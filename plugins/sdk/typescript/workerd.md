@@ -1670,6 +1670,12 @@ Re-exports [NamedSockets](plugin.md#namedsockets)
 
 ***
 
+### NetworkGrant
+
+Re-exports [NetworkGrant](generated.md#networkgrant)
+
+***
+
 ### NO\_FEED\_CURSOR
 
 Re-exports [NO_FEED_CURSOR](README.md#no_feed_cursor)
@@ -1721,6 +1727,36 @@ Re-exports [NotifierEntrypoint](plugin.md#notifierentrypoint)
 ### NotifyBinding
 
 Re-exports [NotifyBinding](env.md#notifybinding)
+
+***
+
+### NotifyCheckOutcome
+
+Re-exports [NotifyCheckOutcome](abi.md#notifycheckoutcome)
+
+***
+
+### NotifyDeliverabilityAdvice
+
+Re-exports [NotifyDeliverabilityAdvice](generated.md#notifydeliverabilityadvice)
+
+***
+
+### NotifyDeliverabilityCheck
+
+Re-exports [NotifyDeliverabilityCheck](generated.md#notifydeliverabilitycheck)
+
+***
+
+### NotifyDeliverabilityParams
+
+Re-exports [NotifyDeliverabilityParams](generated.md#notifydeliverabilityparams)
+
+***
+
+### NotifyDeliverabilityReport
+
+Re-exports [NotifyDeliverabilityReport](generated.md#notifydeliverabilityreport)
 
 ***
 
@@ -2189,6 +2225,12 @@ Re-exports [SecureTransport](README.md#securetransport-1)
 ### SeriesEntry
 
 Re-exports [SeriesEntry](generated.md#seriesentry)
+
+***
+
+### SettingNetworkGrant
+
+Re-exports [SettingNetworkGrant](generated.md#settingnetworkgrant)
 
 ***
 
