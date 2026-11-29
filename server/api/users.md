@@ -7447,11 +7447,11 @@ browser never contacts Gravatar.
   - `error` *string*, **required** — Machine slug (same as [`ErrorBody::code`]).
   - `message` *string*, **required** — Operator-facing explanation.
   - `status` *integer (int32)*, **required** — Numeric HTTP status (duplicates the response status for clients). At least 0.
-- `404` — The hash is not 64 lowercase hex digits. Body: [`ApiError`](schemas.md#apierror) (`application/json`)
+- `404` — The hash is not 64 lowercase hex digits, or the email has no Gravatar. Body: [`ApiError`](schemas.md#apierror) (`application/json`)
   - `error` *string*, **required** — Stable machine slug.
   - `message` *string* — Explanation for people.
   - `status` *integer* — The HTTP status, repeated.
-- `502` — The email has no Gravatar, or the image is not a supported image. Body: [`ApiError`](schemas.md#apierror) (`application/json`)
+- `502` — Gravatar could not be reached, or the image is not a supported image. Body: [`ApiError`](schemas.md#apierror) (`application/json`)
   - `error` *string*, **required** — Stable machine slug.
   - `message` *string* — Explanation for people.
   - `status` *integer* — The HTTP status, repeated.
@@ -7598,7 +7598,7 @@ Schema:
 }
 ```
 
-Status `404`: The hash is not 64 lowercase hex digits.
+Status `404`: The hash is not 64 lowercase hex digits, or the email has no Gravatar.
 
 ```json
 {
@@ -7643,7 +7643,7 @@ Schema:
 }
 ```
 
-Status `502`: The email has no Gravatar, or the image is not a supported image.
+Status `502`: Gravatar could not be reached, or the image is not a supported image.
 
 ```json
 {

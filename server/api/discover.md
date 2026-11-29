@@ -511,7 +511,7 @@ so a client revalidating anyway gets `304 Not Modified`.
   - `error` *string*, **required** — Machine slug (same as [`ErrorBody::code`]).
   - `message` *string*, **required** — Operator-facing explanation.
   - `status` *integer (int32)*, **required** — Numeric HTTP status (duplicates the response status for clients). At least 0.
-- `404` — The token was not issued by this node, or the size is unknown. Body: [`ApiError`](schemas.md#apierror) (`application/json`)
+- `404` — The token was not issued by this node, the size is unknown, or the image host says the image does not exist. Body: [`ApiError`](schemas.md#apierror) (`application/json`)
   - `error` *string*, **required** — Stable machine slug.
   - `message` *string* — Explanation for people.
   - `status` *integer* — The HTTP status, repeated.
@@ -662,7 +662,7 @@ Schema:
 }
 ```
 
-Status `404`: The token was not issued by this node, or the size is unknown.
+Status `404`: The token was not issued by this node, the size is unknown, or the image host says the image does not exist.
 
 ```json
 {
@@ -837,7 +837,7 @@ image host in the background.
   - `error` *string*, **required** — Machine slug (same as [`ErrorBody::code`]).
   - `message` *string*, **required** — Operator-facing explanation.
   - `status` *integer (int32)*, **required** — Numeric HTTP status (duplicates the response status for clients). At least 0.
-- `404` — The token was not issued by this node. Body: [`ApiError`](schemas.md#apierror) (`application/json`)
+- `404` — The token was not issued by this node, or the image host says the image does not exist. Body: [`ApiError`](schemas.md#apierror) (`application/json`)
   - `error` *string*, **required** — Stable machine slug.
   - `message` *string* — Explanation for people.
   - `status` *integer* — The HTTP status, repeated.
@@ -988,7 +988,7 @@ Schema:
 }
 ```
 
-Status `404`: The token was not issued by this node.
+Status `404`: The token was not issued by this node, or the image host says the image does not exist.
 
 ```json
 {
@@ -1159,7 +1159,7 @@ that is not deployed on this node, or names no icon, is a 404.
   - `error` *string*, **required** — Machine slug (same as [`ErrorBody::code`]).
   - `message` *string*, **required** — Operator-facing explanation.
   - `status` *integer (int32)*, **required** — Numeric HTTP status (duplicates the response status for clients). At least 0.
-- `404` — No deployed storefront or integration has this id, or it names no icon. Body: [`ApiError`](schemas.md#apierror) (`application/json`)
+- `404` — No deployed storefront or integration has this id, it names no icon, or the image host says the icon does not exist. Body: [`ApiError`](schemas.md#apierror) (`application/json`)
   - `error` *string*, **required** — Stable machine slug.
   - `message` *string* — Explanation for people.
   - `status` *integer* — The HTTP status, repeated.
@@ -1310,7 +1310,7 @@ Schema:
 }
 ```
 
-Status `404`: No deployed storefront or integration has this id, or it names no icon.
+Status `404`: No deployed storefront or integration has this id, it names no icon, or the image host says the icon does not exist.
 
 ```json
 {

@@ -157,6 +157,12 @@ pub fn get_age(self) -> Result<Reader<'a>>
 pub fn has_age(&self) -> bool
 ```
 
+#### Reader::get_status
+
+```rust
+pub fn get_status(self) -> u16
+```
+
 Implements: `Clone`, `Copy`, `Debug`, `From<Reader<'a>>`, `From<StructReader<'a>>`, `FromPointerReader<'a>`, `HasTypeId`, `Imbue<'a>`, `IntoInternalStructReader<'a>`, `SetterInput<Owned>`
 
 ### Builder
@@ -429,6 +435,18 @@ pub fn init_age(self, size: u32) -> Builder<'a>
 
 ```rust
 pub fn has_age(&self) -> bool
+```
+
+#### Builder::get_status
+
+```rust
+pub fn get_status(self) -> u16
+```
+
+#### Builder::set_status
+
+```rust
+pub fn set_status(&mut self, value: u16)
 ```
 
 Implements: `From<Builder<'a>>`, `From<StructBuilder<'a>>`, `FromPointerBuilder<'a>`, `HasStructSize`, `HasTypeId`, `ImbueMut<'a>`

@@ -2781,6 +2781,7 @@ pub struct DownloadResult {
     pub expires: Option<String>,
     pub date: Option<String>,
     pub age: Option<String>,
+    pub status: Option<u16>,
 }
 ```
 
@@ -2808,6 +2809,13 @@ What happened to one requested URL.
 - `date`: `Date` the server sent, verbatim.
   `None` when absent (wire zero value).
 - `age`: `Age` the server (or a cache in front of it) sent, verbatim.
+  `None` when absent (wire zero value).
+- `status`: HTTP status of the final response when the server answered but nothing
+  was stored because of that answer (for example `404` for an image that
+  does not exist). Absent when something else stopped the download (a
+  timeout, a refused host, the size cap) or a body was stored. The host
+  answers its own clients `404` for a `404` or `410` here instead of a
+  gateway failure.
   `None` when absent (wire zero value).
 
 Implements: `Clone`, `Debug`, `Default`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`

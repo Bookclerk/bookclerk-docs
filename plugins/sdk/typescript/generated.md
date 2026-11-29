@@ -3418,6 +3418,20 @@ notModified: boolean;
 The server answered `304 Not Modified` to the URL's conditions: nothing
 was put into the sink and the host's copy is still current.
 
+##### status?
+
+```ts
+status?: number;
+```
+
+HTTP status of the final response when the server answered but nothing
+was stored because of that answer (for example `404` for an image that
+does not exist). Absent when something else stopped the download (a
+timeout, a refused host, the size cap) or a body was stored. The host
+answers its own clients `404` for a `404` or `410` here instead of a
+gateway failure.
+Omitted when absent (wire zero value).
+
 ##### stored
 
 ```ts

@@ -552,6 +552,7 @@ RPC). Product spawn requires `plugin.toml` `api_version = 3`. There is no
 - [`scan_page::validate_refreshed_credentials`](scan_page.md#validate_refreshed_credentials)
 - [`scan_page::validate_scan_page`](scan_page.md#validate_scan_page)
 - [`scan_page::ScanPageError`](scan_page.md#scanpageerror)
+- [`scan_page::RESERVED_JSON_KEY_PREFIX`](scan_page.md#reserved_json_key_prefix)
 - [`settings_schema::is_valid_setting_key`](settings_schema.md#is_valid_setting_key)
 - [`settings_schema::EffectiveConfig`](settings_schema.md#effectiveconfig)
 - [`settings_schema::SettingKind`](settings_schema.md#settingkind)

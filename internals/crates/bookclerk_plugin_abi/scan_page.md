@@ -15,6 +15,7 @@ reaches the library. The `scan_page` fuzz target drives this function
 | [`validate_refreshed_credentials`](#validate_refreshed_credentials) | function | Checks credentials a storefront handed back after refreshing them (`ScanPage.refreshedCredentials`, `PlainFetch.refreshedCredentials`) before the host stores them: at most `maxRefreshedCredentialBytes`, and one JSON object, the encoding login credentials are stored in. An empty blob is the wire's "nothing changed" and is accepted; the host stores nothing for it. |
 | [`decode_scan_page_bytes`](#decode_scan_page_bytes) | function | Decodes an unpacked single-segment Cap'n Proto message whose root is a `ScanPage`, with a traversal budget derived from the input size. |
 | [`encode_scan_page_bytes`](#encode_scan_page_bytes) | function | Encodes `page` as an unpacked single-segment Cap'n Proto message, the inverse of `decode_scan_page_bytes`. |
+| [`RESERVED_JSON_KEY_PREFIX`](#reserved_json_key_prefix) | constant | Prefix of the object keys `serde_json` reserves for its own markers (`$serde_json::private::RawValue`, `$serde_json::private::Number`). |
 
 ## Enums
 
@@ -113,6 +114,13 @@ one JSON object, the encoding login credentials are stored in. An empty
 blob is the wire's "nothing changed" and is accepted; the host stores
 nothing for it.
 
+The object is read as a typed map, so the answer does not depend on
+which `serde_json` features the build enables. A top-level key that
+starts with [`RESERVED_JSON_KEY_PREFIX`](#reserved_json_key_prefix) is refused: with `raw_value` or
+`arbitrary_precision` on, `serde_json::Value` reads such an object as
+one of its own internal markers rather than an object, and the host
+reads stored credentials back as a `Value`.
+
 #### Arguments
 
 * `bytes` - The blob the guest answered (untrusted).
@@ -166,3 +174,14 @@ The message bytes.
 #### Errors
 
 Returns the Cap'n Proto error the builder reports.
+
+## Constants
+
+### RESERVED_JSON_KEY_PREFIX
+
+```rust
+pub const RESERVED_JSON_KEY_PREFIX: &str = "$serde_json::private::";
+```
+
+Prefix of the object keys `serde_json` reserves for its own markers
+(`$serde_json::private::RawValue`, `$serde_json::private::Number`).
