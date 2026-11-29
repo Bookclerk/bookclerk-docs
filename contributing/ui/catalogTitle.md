@@ -1022,13 +1022,38 @@ Sorted copy or original order for server-ranked keys.
 
 ***
 
+### splitGenres()
+
+```ts
+function splitGenres(raw): string[];
+```
+
+Splits a genre / category line into its labels, as the server's
+`genre_labels` does: a line holding `;`, `|` or `>` splits on those alone,
+so a label with a comma ("Mystery, Thriller & Suspense") stays whole; any
+other line splits on commas. `&` and `/` never split.
+
+#### Parameters
+
+| Parameter | Type | Description |
+| ------ | ------ | ------ |
+| `raw` | `string` \| `null` \| `undefined` | Genre line as a store wrote it. |
+
+#### Returns
+
+`string`[]
+
+Trimmed non-empty labels in written order.
+
+***
+
 ### splitMetaList()
 
 ```ts
 function splitMetaList(raw): string[];
 ```
 
-Splits genre / category blobs (`Fantasy; Epic` / comma / pipe).
+Splits a list of names on commas, semicolons and bars.
 
 #### Parameters
 

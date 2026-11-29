@@ -350,6 +350,7 @@ the external guest RPC. This crate owns the greenfield schema
 | [`validate_execute_reply`](#validate_execute_reply) | function | Rejects a guest `ExecuteReply` that does not echo the sent request or exceeds negotiated caps. |
 | [`validate_streamed_execute_reply`](#validate_streamed_execute_reply) | function | `validate_execute_reply` for a reply reassembled from `executeStreamed` frames. |
 | [`facet_key`](#facet_key) | function | The key a facet value or tag is stored and matched under: trimmed and lower-cased, so "Fantasy" and "fantasy " are one value. |
+| [`genre_labels`](#genre_labels) | function | Splits a store's genre / category text into its labels, trimmed, empty pieces dropped: the one splitter every reader of `categories` shares. |
 | [`sort_title`](#sort_title) | function | The sort key of a title: lower case, with one leading English article dropped, so "The Hobbit" sorts under h. |
 | [`normalize_work_tags`](#normalize_work_tags) | function | Trims, drops empties and duplicates (by `facet_key`, first spelling kept) and checks the bounds. |
 | [`parse_work_tags_request`](#parse_work_tags_request) | function | Parses and validates a `PUT /api/library/works/{id}/tags` body from its raw bytes, sans IO, the way the route reads it: JSON into `WorkTagsBody`, then `WorkTagsBody::validate`. |
@@ -21972,6 +21973,31 @@ lower-cased, so "Fantasy" and "fantasy " are one value.
 
 * `value` - A value as shown or as a client sent it.
 
+### genre_labels
+
+```rust
+pub fn genre_labels(text: &str) -> impl Iterator<Item = &str>
+```
+
+Splits a store's genre / category text into its labels, trimmed, empty
+pieces dropped: the one splitter every reader of `categories` shares.
+
+Stores list several labels with `;` (Audible, Chirp, Libro.fm,
+Audnexus), and a store category may itself hold a comma ("Mystery,
+Thriller & Suspense"), so text that holds a `;`, `|` or `>` is split on
+those alone and its commas stay inside labels. Only text with none of
+them is split on commas. `&` and `/` never split: "Science Fiction &
+Fantasy" is one label.
+
+#### Arguments
+
+* `text` - A `categories` value as a store or metadata source wrote it.
+
+#### Returns
+
+The labels in written order; repeats are left for the caller to fold
+(by [`facet_key`](#facet_key) or its own key).
+
 ### sort_title
 
 ```rust
@@ -22828,7 +22854,7 @@ appear. Newer events still reach subscribers through delivery.
 ### LIBRARY_INDEX_LAYOUT
 
 ```rust
-pub const LIBRARY_INDEX_LAYOUT: i64 = 3;
+pub const LIBRARY_INDEX_LAYOUT: i64 = 4;
 ```
 
 Layout of `library_work_rows` this binary writes. A library with no
@@ -22840,6 +22866,9 @@ rows are derived needs every row rewritten.
   (no cover edition unless the edition row had a cover) are rebuilt.
 - 3: rows count the held editions an acquire would still queue
   (`acquirable_editions`).
+- 4: genre facets split store categories with [`genre_labels`](#genre_labels), which
+  keeps a category holding a comma whole, so facets written under 3
+  ("Mystery" and "Thriller & Suspense" from one category) are rebuilt.
 
 ### MAX_WORK_TAGS
 
