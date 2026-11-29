@@ -34,6 +34,7 @@ Generate a real workerd Cap'n Proto config for one plugin isolate.
 | [`SDK_PY_SCAN_PAGE_MODULE`](#sdk_py_scan_page_module) | constant | Python module path for the storefront `scan` paging helper. |
 | [`SDK_PY_OBJECT_STORE_MODULE`](#sdk_py_object_store_module) | constant | Python module path for the object-store destination and queue feed helpers. |
 | [`SDK_PY_TCP_MODULE`](#sdk_py_tcp_module) | constant | Python module path for the TCP `connect()` and `start_tls()`. |
+| [`SDK_PY_FETCH_STREAM_MODULE`](#sdk_py_fetch_stream_module) | constant | Python module path for streamed `fetchTitle` bodies. |
 | [`SDK_PY_INIT_MODULE`](#sdk_py_init_module) | constant | Python module path that initializes the sparse workerd guest SDK. |
 | [`WORKERD_STATE_DIR_ENV`](#workerd_state_dir_env) | constant | Env var the host sets to the per-session workerd state directory. |
 
@@ -586,6 +587,14 @@ pub const SDK_PY_TCP_MODULE: &str = "bookclerk_plugin_sdk/tcp.py";
 ```
 
 Python module path for the TCP `connect()` and `start_tls()`.
+
+### SDK_PY_FETCH_STREAM_MODULE
+
+```rust
+pub const SDK_PY_FETCH_STREAM_MODULE: &str = "bookclerk_plugin_sdk/fetch_stream.py";
+```
+
+Python module path for streamed `fetchTitle` bodies.
 
 ### SDK_PY_INIT_MODULE
 

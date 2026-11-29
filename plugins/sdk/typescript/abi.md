@@ -960,6 +960,36 @@ Maximum decoded size of a domain-event scalar payload (not a stream).
 
 ***
 
+### MAX\_FETCH\_KEY\_BYTES
+
+```ts
+const MAX_FETCH_KEY_BYTES: 64;
+```
+
+Longest `FetchedStream.key` / `FetchResume.key`, in bytes.
+
+***
+
+### MAX\_FETCH\_VALIDATOR\_BYTES
+
+```ts
+const MAX_FETCH_VALIDATOR_BYTES: 256;
+```
+
+Longest `FetchedStream.validator` / `FetchResume.validator`, in bytes.
+
+***
+
+### MAX\_FETCHED\_FILES
+
+```ts
+const MAX_FETCHED_FILES: 512;
+```
+
+Most files in one `PlainFetch.files` list; the host refuses more.
+
+***
+
 ### MAX\_GENRE\_LABEL\_PIECE\_BYTES
 
 ```ts

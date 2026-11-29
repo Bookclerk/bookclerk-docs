@@ -1,4 +1,4 @@
-# bookclerk_plugin_abi::plugin_capnp::fetched_file
+# bookclerk_plugin_abi::plugin_capnp::fetched_stream
 
 | Item | Kind | Summary |
 | --- | --- | --- |
@@ -37,16 +37,16 @@ pub fn reborrow(&self) -> Reader<'_>
 pub fn total_size(&self) -> Result<MessageSize>
 ```
 
-#### Reader::get_path
+#### Reader::get_key
 
 ```rust
-pub fn get_path(self) -> Result<Reader<'a>>
+pub fn get_key(self) -> Result<Reader<'a>>
 ```
 
-#### Reader::has_path
+#### Reader::has_key
 
 ```rust
-pub fn has_path(&self) -> bool
+pub fn has_key(&self) -> bool
 ```
 
 #### Reader::get_role
@@ -85,6 +85,42 @@ pub fn has_title(&self) -> bool
 pub fn get_duration_ms(self) -> u64
 ```
 
+#### Reader::get_size
+
+```rust
+pub fn get_size(self) -> u64
+```
+
+#### Reader::get_start_offset
+
+```rust
+pub fn get_start_offset(self) -> u64
+```
+
+#### Reader::get_body
+
+```rust
+pub fn get_body(self) -> Result<Client>
+```
+
+#### Reader::has_body
+
+```rust
+pub fn has_body(&self) -> bool
+```
+
+#### Reader::get_validator
+
+```rust
+pub fn get_validator(self) -> Result<Reader<'a>>
+```
+
+#### Reader::has_validator
+
+```rust
+pub fn has_validator(&self) -> bool
+```
+
 Implements: `Clone`, `Copy`, `Debug`, `From<Reader<'a>>`, `From<StructReader<'a>>`, `FromPointerReader<'a>`, `HasTypeId`, `Imbue<'a>`, `IntoInternalStructReader<'a>`, `SetterInput<Owned>`
 
 ### Builder
@@ -119,28 +155,28 @@ pub fn reborrow_as_reader(&self) -> Reader<'_>
 pub fn total_size(&self) -> Result<MessageSize>
 ```
 
-#### Builder::get_path
+#### Builder::get_key
 
 ```rust
-pub fn get_path(self) -> Result<Builder<'a>>
+pub fn get_key(self) -> Result<Builder<'a>>
 ```
 
-#### Builder::set_path
+#### Builder::set_key
 
 ```rust
-pub fn set_path(&mut self, value: impl SetterInput<Owned>)
+pub fn set_key(&mut self, value: impl SetterInput<Owned>)
 ```
 
-#### Builder::init_path
+#### Builder::init_key
 
 ```rust
-pub fn init_path(self, size: u32) -> Builder<'a>
+pub fn init_key(self, size: u32) -> Builder<'a>
 ```
 
-#### Builder::has_path
+#### Builder::has_key
 
 ```rust
-pub fn has_path(&self) -> bool
+pub fn has_key(&self) -> bool
 ```
 
 #### Builder::get_role
@@ -215,6 +251,72 @@ pub fn get_duration_ms(self) -> u64
 pub fn set_duration_ms(&mut self, value: u64)
 ```
 
+#### Builder::get_size
+
+```rust
+pub fn get_size(self) -> u64
+```
+
+#### Builder::set_size
+
+```rust
+pub fn set_size(&mut self, value: u64)
+```
+
+#### Builder::get_start_offset
+
+```rust
+pub fn get_start_offset(self) -> u64
+```
+
+#### Builder::set_start_offset
+
+```rust
+pub fn set_start_offset(&mut self, value: u64)
+```
+
+#### Builder::get_body
+
+```rust
+pub fn get_body(self) -> Result<Client>
+```
+
+#### Builder::set_body
+
+```rust
+pub fn set_body(&mut self, value: Client)
+```
+
+#### Builder::has_body
+
+```rust
+pub fn has_body(&self) -> bool
+```
+
+#### Builder::get_validator
+
+```rust
+pub fn get_validator(self) -> Result<Builder<'a>>
+```
+
+#### Builder::set_validator
+
+```rust
+pub fn set_validator(&mut self, value: impl SetterInput<Owned>)
+```
+
+#### Builder::init_validator
+
+```rust
+pub fn init_validator(self, size: u32) -> Builder<'a>
+```
+
+#### Builder::has_validator
+
+```rust
+pub fn has_validator(&self) -> bool
+```
+
 Implements: `From<Builder<'a>>`, `From<StructBuilder<'a>>`, `FromPointerBuilder<'a>`, `HasStructSize`, `HasTypeId`, `ImbueMut<'a>`
 
 ### Pipeline
@@ -223,6 +325,12 @@ Implements: `From<Builder<'a>>`, `From<StructBuilder<'a>>`, `FromPointerBuilder<
 pub struct Pipeline {
     /* private fields */
 }
+```
+
+#### Pipeline::get_body
+
+```rust
+pub fn get_body(&self) -> Client
 ```
 
 Implements: `FromTypelessPipeline`

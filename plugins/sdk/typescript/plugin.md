@@ -5026,14 +5026,17 @@ bookclerkInvoke(
 
 **`Internal`**
 
-Adapter dispatch: install granted bindings, then call `method`.
+Adapter dispatch with the streamed fetch hand-off: a `fetchTitle` reply's
+bodies stay in this isolate behind markers, and `openFetchStream` opens
+one when the host reads that file; `releaseFetchStreams` drops the ones
+the host let go of unopened.
 
 ###### Parameters
 
 | Parameter | Type | Description |
 | ------ | ------ | ------ |
 | `context` | [`GrantedContext`](#grantedcontext) | Granted bindings for this invocation. |
-| `method` | `string` | Method name from the static allowlist. |
+| `method` | `string` | Method name from the static allowlist, `openFetchStream` or `releaseFetchStreams`. |
 | ...`args` | `unknown`[] | Method arguments. |
 
 ###### Returns
@@ -5042,7 +5045,7 @@ Adapter dispatch: install granted bindings, then call `method`.
 
 Method result.
 
-###### Inherited from
+###### Overrides
 
 [`NamedEntrypoint`](#namedentrypoint).[`bookclerkInvoke`](#bookclerkinvoke-7)
 
@@ -5127,22 +5130,27 @@ Always a 404 empty response.
 ##### fetchTitle()
 
 ```ts
-fetchTitle(_params): Promise<PlainFetch>;
+fetchTitle(_params): Promise<StreamedFetch>;
 ```
 
-Fetches one title into `params.cacheDir` and returns plain media paths.
+Fetches one title and returns its plain (DRM-free) files with streamed
+bodies, the way a Worker returns a `Response`. The host drains each body
+into its own cache, one file at a time, in list order; a body given as a
+function is called only when the host reads that file. On a retry,
+`params.resume` says how much of each file the host already holds (see
+`resumableBody`).
 
 ###### Parameters
 
 | Parameter | Type | Description |
 | ------ | ------ | ------ |
-| `_params` | [`FetchTitleParams`](generated.md#fetchtitleparams) | Title identifiers, credentials, fetch options. |
+| `_params` | [`FetchTitleParams`](generated.md#fetchtitleparams) | Title identifiers, credentials, fetch options, resume offsets. |
 
 ###### Returns
 
-`Promise`\<[`PlainFetch`](generated.md#plainfetch)\>
+`Promise`\<[`StreamedFetch`](README.md#streamedfetch)\>
 
-Plain media parts plus metadata.
+The files plus chapters and other metadata.
 
 ##### health()
 

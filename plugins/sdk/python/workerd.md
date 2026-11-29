@@ -1578,7 +1578,9 @@ def details_text(self) -> str
 
 **Returns**
 
-JSON object text, or an empty string when the error has none.
+JSON object text, or an empty string when the error has none or
+its details are not JSON (such as a set): the code and message
+still reach the host.
 
 ### QueueBatch
 
@@ -2124,6 +2126,24 @@ TypedDict shapes as plain dicts (`LoginParams` → `LoginResult`, …).
 Override only the operations the storefront supports; the rest raise
 `unsupported`.
 
+#### StorefrontEntrypoint.bookclerkInvoke
+
+```python
+async def bookclerkInvoke(self, context=None, method='', *args)
+```
+
+Adapter dispatch with the streamed fetch hand-off.
+
+A `fetchTitle` reply's bodies stay in this isolate behind markers
+(see [`bookclerk_plugin_sdk.fetch_stream`](fetch_stream.md)), and
+`openFetchStream` opens one when the host reads that file, answering
+`{"ok": body}` or `{"err": {"code", "message", "details"}}`;
+`releaseFetchStreams` drops the ones the host let go of unopened.
+
+**Raises**
+
+- `PluginError`: `unsupported` for methods outside `bookclerk_methods`.
+
 #### StorefrontEntrypoint.login
 
 ```python
@@ -2146,7 +2166,14 @@ Return one page of one account's library (`ScanParams` → `ScanPage`).
 async def fetchTitle(self, _params: abi.FetchTitleParams)
 ```
 
-Fetch one title's media and metadata (`FetchTitleParams` → `PlainFetch`).
+Fetch one title's files as streamed bodies (see [`bookclerk_plugin_sdk.fetch_stream`](fetch_stream.md)).
+
+Returns a `PlainFetch`-shaped dict whose files carry a `body`
+instead of a path: `bytes`, or a function (sync or async) called
+when the host reads that file, which returns `bytes` or makes the
+JS `Response` or `ReadableStream` there (one made earlier is
+refused: workerd does not let a later request read it).
+`params["resume"]` says how much of each file the host holds.
 
 #### StorefrontEntrypoint.listAccounts
 

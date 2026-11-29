@@ -20,7 +20,7 @@ the library database.
 | [`request_content_license`](#request_content_license) | function | Request an Adrm/Mpeg download license for `asin`. |
 | [`summarize_license`](#summarize_license) | function | Summarize a license without exposing voucher / URL query secrets. |
 | [`deregister_device`](#deregister_device) | function | Deregister the device behind `client`, leaving the account's other devices registered. |
-| [`guest_fetch_title`](#guest_fetch_title) | function | Download + decrypt one title; return plain paths (never encrypted on the wire). |
+| [`guest_fetch_title`](#guest_fetch_title) | function | Download + decrypt one title into the guest's scratch folder; return the clear files as streamed bodies (never encrypted on the wire). |
 | [`guest_login_complete`](#guest_login_complete) | function | Await a pending OAuth session and return account + opaque credential bytes. |
 | [`guest_login_start`](#guest_login_start) | function | Start LoginServer OAuth; return `(session_id, browser_url)`. |
 | [`guest_quality_offers`](#guest_quality_offers) | function | Answers `qualityOffers`: the stream the account would download for each title today, from Audible's content metadata (nothing is licensed). |
@@ -402,14 +402,15 @@ deregistration.
 pub async fn guest_fetch_title(
     credentials: &Value,
     title_id: &str,
-    cache_dir: &Path,
+    scratch: &FetchScratch,
     source_config: &Value,
     fetch: &FetchOptions,
     refresh_kept_elsewhere: bool,
 ) -> Result<PlainFetch>
 ```
 
-Download + decrypt one title; return plain paths (never encrypted on the wire).
+Download + decrypt one title into the guest's scratch folder; return the
+clear files as streamed bodies (never encrypted on the wire).
 
 `fetch` carries the host fetch knobs from the ABI `FetchTitleParams.fetch`
 field, and the instance's `bitrate` setting in `source_config` picks the

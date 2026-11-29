@@ -314,6 +314,7 @@ module, and what the package itself exports.
 | [`bookclerk_plugin_sdk.abi`](abi.md) | GENERATED FILE - do not edit. Run `python3 scripts/gen-plugin-abi.py --write` after changing crates/bookclerk-plugin-abi/schema/plugin.capnp. |
 | [`bookclerk_plugin_sdk.cli`](cli.md) | CLI entry: `bookclerk-plugin` / `python -m bookclerk_plugin_sdk`. |
 | [`bookclerk_plugin_sdk.db_value`](db_value.md) | Universal Cap'n database value domain (`DbValue`) and unpacked codec. |
+| [`bookclerk_plugin_sdk.fetch_stream`](fetch_stream.md) | Streamed `fetchTitle` files for Python storefronts. |
 | [`bookclerk_plugin_sdk.guest_sql`](guest_sql.md) | Guest SQL classification — must match host `guest_statement_kind`. |
 | [`bookclerk_plugin_sdk.limits`](limits.md) | Typed `limit_exceeded` errors: the SQL-v1 cap a request or result broke. |
 | [`bookclerk_plugin_sdk.object_store`](object_store.md) | Object-store destination helpers and the queue change feed. |
@@ -327,6 +328,7 @@ module, and what the package itself exports.
 | [`bookclerk_plugin_sdk.tcp`](tcp.md) | TCP sockets for workerd plugins, with `start_tls` that works under Bookclerk. |
 | [`bookclerk_plugin_sdk.testkit`](testkit.md) | Contract conformance test kit: a plugin database binding like the host's. |
 | [`bookclerk_plugin_sdk.testkit_bindings`](testkit_bindings.md) | In-memory `KV` and `WEBHOOKS` bindings for plugin tests. |
+| [`bookclerk_plugin_sdk.testkit_fetch`](testkit_fetch.md) | A fake host drain for storefront tests. |
 | [`bookclerk_plugin_sdk.testkit_tcp`](testkit_tcp.md) | An in-memory `connect()` for plugin tests: a scripted server behind a fake relay. |
 | [`bookclerk_plugin_sdk.tools`](tools.md) | check / fmt / types / package / sync-embed — mirrors Rust/TS author tools. |
 | [`bookclerk_plugin_sdk.workerd`](workerd.md) | Workerd author runtime — `BookclerkEntrypoint` and the named entrypoints. |

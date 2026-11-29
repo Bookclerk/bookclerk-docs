@@ -62,6 +62,9 @@ Included at crate root because `capnpc` emits `crate::plugin_capnp` paths.
 | [`MAX_CONFIG_PAYLOAD_BYTES`](#max_config_payload_bytes) | constant |  |
 | [`MAX_EVENT_PAYLOAD_BYTES`](#max_event_payload_bytes) | constant |  |
 | [`MAX_KV_VALUE_BYTES`](#max_kv_value_bytes) | constant |  |
+| [`MAX_FETCHED_FILES`](#max_fetched_files) | constant |  |
+| [`MAX_FETCH_KEY_BYTES`](#max_fetch_key_bytes) | constant |  |
+| [`MAX_FETCH_VALIDATOR_BYTES`](#max_fetch_validator_bytes) | constant |  |
 | [`MAX_DOWNLOAD_URLS`](#max_download_urls) | constant |  |
 | [`MAX_IMAGE_BYTES`](#max_image_bytes) | constant |  |
 | [`MAX_AUDIO_BYTES`](#max_audio_bytes) | constant |  |
@@ -291,10 +294,8 @@ Included at crate root because `capnpc` emits `crate::plugin_capnp` paths.
 - [`scan_reply`](scan_reply.md)
 - [`fetch_options`](fetch_options.md)
 - [`fetch_title_params`](fetch_title_params.md)
-- [`fetched_file`](fetched_file.md)
+- [`fetch_resume`](fetch_resume.md)
 - [`chapter_marker`](chapter_marker.md)
-- [`plain_fetch`](plain_fetch.md)
-- [`fetch_title_reply`](fetch_title_reply.md)
 - [`source_accounts`](source_accounts.md)
 - [`source_accounts_reply`](source_accounts_reply.md)
 - [`search_catalog_params`](search_catalog_params.md)
@@ -445,6 +446,9 @@ Included at crate root because `capnpc` emits `crate::plugin_capnp` paths.
 - [`deprovision_request`](deprovision_request.md)
 - [`event_poll_params`](event_poll_params.md)
 - [`event_ack_params`](event_ack_params.md)
+- [`fetched_stream`](fetched_stream.md)
+- [`plain_fetch`](plain_fetch.md)
+- [`fetch_title_reply`](fetch_title_reply.md)
 - [`db_value`](db_value.md)
 - [`db_column`](db_column.md)
 - [`db_row`](db_row.md)
@@ -1130,6 +1134,24 @@ pub const MAX_EVENT_PAYLOAD_BYTES: u32 = 65536;
 
 ```rust
 pub const MAX_KV_VALUE_BYTES: u32 = 1048576;
+```
+
+### MAX_FETCHED_FILES
+
+```rust
+pub const MAX_FETCHED_FILES: u32 = 512;
+```
+
+### MAX_FETCH_KEY_BYTES
+
+```rust
+pub const MAX_FETCH_KEY_BYTES: u32 = 64;
+```
+
+### MAX_FETCH_VALIDATOR_BYTES
+
+```rust
+pub const MAX_FETCH_VALIDATOR_BYTES: u32 = 256;
 ```
 
 ### MAX_DOWNLOAD_URLS

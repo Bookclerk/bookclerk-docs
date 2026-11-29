@@ -15,6 +15,8 @@ Wire optionality follows the ABI convention: empty text / zero numbers mean
 | Item | Kind | Summary |
 | --- | --- | --- |
 | [`FetchConversionError`](#fetchconversionerror) | enum | Why a fetch the guest answered cannot become a host `PlainFetch`. |
+| [`part_key`](#part_key) | function | The reply key of the `index`-th (0-based) audio part: `part-0001`, `part-0002`, ... |
+| [`into_wire_fetch`](#into_wire_fetch) | function | Turns a guest's finished fetch into the streamed wire reply. |
 | [`abridgement_from_flag`](#abridgement_from_flag) | function | Tri-state abridgement flag ↔ the host's `Option<bool>`. |
 | [`abridgement_to_flag`](#abridgement_to_flag) | function | Host `Option<bool>` view of the wire tri-state abridgement flag. |
 | [`explicitness_from_flag`](#explicitness_from_flag) | function | Tri-state explicit flag ↔ the host's `Option<bool>`. |
@@ -33,6 +35,10 @@ Wire optionality follows the ABI convention: empty text / zero numbers mean
 | [`credentials_from_bytes`](#credentials_from_bytes) | function | Decodes an opaque credential blob into the JSON document guests store. |
 | [`DEFAULT_LIST_DEALS_LIMIT`](#default_list_deals_limit) | constant | `limit` sent for the host's `ContentSource::list_deals` when the caller omits one. |
 | [`DEFAULT_EXTERNAL_SORT_KEY`](#default_external_sort_key) | constant | Host-side registry sort key for guests that leave `sortKey` at zero. |
+| [`WHOLE_KEY`](#whole_key) | constant | Reply key of an assembled whole-edition file. |
+| [`COVER_KEY`](#cover_key) | constant | Reply key of the cover image. |
+| [`CATALOG_RECORD_KEY`](#catalog_record_key) | constant | Reply key of the store's catalog record. |
+| [`ANNOTATIONS_KEY`](#annotations_key) | constant | Reply key of the account's annotations. |
 
 ## Enums
 
@@ -54,6 +60,44 @@ Why a fetch the guest answered cannot become a host [`PlainFetch`](README.md#pla
 Implements: `Clone`, `Debug`, `Display`, `Eq`, `Error`, `PartialEq`
 
 ## Functions
+
+### part_key
+
+```rust
+pub fn part_key(index: usize) -> String
+```
+
+The reply key of the `index`-th (0-based) audio part: `part-0001`, `part-0002`, ...
+
+### into_wire_fetch
+
+```rust
+pub fn into_wire_fetch<E>(
+    plain: PlainFetch,
+    file: impl FnMut(&str, FetchedFileRole, &Path) -> Result<FetchedStream, E>,
+) -> Result<PlainFetch, E>
+```
+
+Turns a guest's finished fetch into the streamed wire reply.
+
+Each file gets a stable key ([`part_key`](#part_key), [`WHOLE_KEY`](#whole_key), [`COVER_KEY`](#cover_key),
+[`CATALOG_RECORD_KEY`](#catalog_record_key), [`ANNOTATIONS_KEY`](#annotations_key)) and `file` makes its stream
+(normally `bookclerk_plugin_sdk::FetchScratch::file`). An assembled M4B
+is the whole edition, so when one is set the parts it was built from are
+left out. Titles, durations and content types are filled in here.
+
+#### Arguments
+
+* `plain` - The guest's fetch, with every file finished on disk.
+* `file` - Makes one file's stream from its key, role and path.
+
+#### Returns
+
+The wire reply.
+
+#### Errors
+
+Returns the first error `file` returns.
 
 ### abridgement_from_flag
 
@@ -230,3 +274,35 @@ pub const DEFAULT_EXTERNAL_SORT_KEY: u32 = 200;
 ```
 
 Host-side registry sort key for guests that leave `sortKey` at zero.
+
+### WHOLE_KEY
+
+```rust
+pub const WHOLE_KEY: &str = "whole";
+```
+
+Reply key of an assembled whole-edition file.
+
+### COVER_KEY
+
+```rust
+pub const COVER_KEY: &str = "cover";
+```
+
+Reply key of the cover image.
+
+### CATALOG_RECORD_KEY
+
+```rust
+pub const CATALOG_RECORD_KEY: &str = "catalog-record";
+```
+
+Reply key of the store's catalog record.
+
+### ANNOTATIONS_KEY
+
+```rust
+pub const ANNOTATIONS_KEY: &str = "annotations";
+```
+
+Reply key of the account's annotations.

@@ -9,6 +9,7 @@ Proto `/invoke` bodies, and streamed object bodies).
 | [`CapnpResponse`](#capnpresponse) | struct | Fully buffered reply of `BridgeHttp::capnp_post`. |
 | [`generate_bridge_token`](#generate_bridge_token) | function | Generate a 32-byte hex bearer token for one isolate (`BRIDGE_TOKEN`). |
 | [`check_health`](#check_health) | function | `GET /health` on the bridge at `addr` with `token`, through `BridgeHttp::health`. |
+| [`envelope_error`](#envelope_error) | function | The isolate's error from a bridge error envelope (`{ "error": { "code", "message", "details"? } }`), or `None` when the body is not one. |
 
 ## Structs
 
@@ -87,7 +88,27 @@ GET a streamed object body plus metadata headers, with extra request headers.
 
 ##### Errors
 
-Returns transport or HTTP failures.
+Returns transport or HTTP failures. A non-2xx reply that carries the
+isolate's `{ error: { code, message, details? } }` envelope fails
+with that [`bookclerk_plugin_abi::PluginError`](../bookclerk_plugin_abi/error.md#pluginerror) (downcast it to keep
+its code and details), any other as `bridge HTTP <status>`.
+
+#### BridgeHttp::delete
+
+```rust
+pub async fn delete(&self, path: &str) -> Result<()>
+```
+
+`DELETE` a path, reading and discarding the reply.
+
+##### Arguments
+
+* `path` - Request path with its query.
+
+##### Errors
+
+Returns transport failures, `bridge unauthorized` on 401, and any other
+non-2xx status as `bridge HTTP <status>`.
 
 #### BridgeHttp::put_stream
 
@@ -209,3 +230,18 @@ token stays on loopback.
 #### Errors
 
 The errors of [`BridgeHttp::health`](#bridgehttphealth).
+
+### envelope_error
+
+```rust
+pub fn envelope_error(body: &[u8]) -> Option<PluginError>
+```
+
+The isolate's error from a bridge error envelope
+(`{ "error": { "code", "message", "details"? } }`), or `None` when the
+body is not one.
+
+#### Arguments
+
+* `body` - The reply body (guest-produced, untrusted; the
+  `bridge_error` fuzz target covers it).

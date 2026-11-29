@@ -216,7 +216,7 @@ Binding name for `guestDatabase`.
 id?: string;
 ```
 
-Isolate object id for `adapterSession`.
+Isolate object id for `adapterSession` and `fetchStream`.
 
 ##### kind
 
@@ -224,7 +224,7 @@ Isolate object id for `adapterSession`.
 kind: string;
 ```
 
-`source` / `destination` / `progress` / `cancellation` / … / `adapterSession`.
+`source` / `destination` / `progress` / `cancellation` / … / `adapterSession` / `fetchStream`.
 
 ##### token?
 
@@ -1142,6 +1142,36 @@ Re-exports [FEATURE_STREAMS](abi.md#feature_streams)
 
 ***
 
+### FETCH\_STREAM\_TTL\_MS
+
+Re-exports [FETCH_STREAM_TTL_MS](README.md#fetch_stream_ttl_ms)
+
+***
+
+### FetchBodySource
+
+Re-exports [FetchBodySource](README.md#fetchbodysource)
+
+***
+
+### FetchBodyValue
+
+Re-exports [FetchBodyValue](README.md#fetchbodyvalue)
+
+***
+
+### FetchedFile
+
+Re-exports [FetchedFile](README.md#fetchedfile)
+
+***
+
+### fetchResume
+
+Re-exports [fetchResume](README.md#fetchresume)
+
+***
+
 ### FetchStorePage
 
 Re-exports [FetchStorePage](README.md#fetchstorepage)
@@ -1289,6 +1319,12 @@ Re-exports [Invocation](generated.md#invocation)
 ### invocationOf
 
 Re-exports [invocationOf](plugin.md#invocationof)
+
+***
+
+### isValidFetchKey
+
+Re-exports [isValidFetchKey](README.md#isvalidfetchkey)
 
 ***
 
@@ -1475,6 +1511,12 @@ Re-exports [MAX_LIST_PAGE](abi.md#max_list_page)
 ### MAX\_OBJECT\_KEY\_BYTES
 
 Re-exports [MAX_OBJECT_KEY_BYTES](README.md#max_object_key_bytes)
+
+***
+
+### MAX\_PENDING\_FETCH\_STREAMS
+
+Re-exports [MAX_PENDING_FETCH_STREAMS](README.md#max_pending_fetch_streams)
 
 ***
 
@@ -2186,6 +2228,18 @@ Re-exports [requirePluginMigrationRegistration](README.md#requirepluginmigration
 
 ***
 
+### responseValidator
+
+Re-exports [responseValidator](README.md#responsevalidator)
+
+***
+
+### resumableBody
+
+Re-exports [resumableBody](README.md#resumablebody)
+
+***
+
 ### RetryOptions
 
 Re-exports [RetryOptions](plugin.md#retryoptions)
@@ -2381,6 +2435,12 @@ Re-exports [streamCopyCommitToken](README.md#streamcopycommittoken)
 ### StreamCopySpec
 
 Re-exports [StreamCopySpec](README.md#streamcopyspec)
+
+***
+
+### StreamedFetch
+
+Re-exports [StreamedFetch](README.md#streamedfetch)
 
 ***
 

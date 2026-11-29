@@ -1412,6 +1412,140 @@ Capability field `maxRows` came from, for the error it raises.
 
 ***
 
+### FetchedFile
+
+One file of a streamed fetch, as a storefront returns it.
+
+#### Extends
+
+- `Omit`\<[`FetchedStream`](generated.md#fetchedstream), `"body"` \| `"startOffset"`\>
+
+#### Properties
+
+##### body
+
+```ts
+body: FetchBodySource;
+```
+
+The file's bytes from `startOffset` to the end.
+
+##### contentType?
+
+```ts
+contentType?: string;
+```
+
+MIME type when the guest knows it (`audio/mp4`, `application/epub+zip`,
+`image/jpeg`); the host sniffs the file either way.
+Omitted when absent (wire zero value).
+
+###### Inherited from
+
+[`FetchedStream`](generated.md#fetchedstream).[`contentType`](generated.md#contenttype-1)
+
+##### durationMs?
+
+```ts
+durationMs?: number;
+```
+
+Playing time of the file in milliseconds, for audio, when known.
+Omitted when absent (wire zero value).
+
+###### Inherited from
+
+[`FetchedStream`](generated.md#fetchedstream).[`durationMs`](generated.md#durationms)
+
+##### key
+
+```ts
+key: string;
+```
+
+Stable name of the file across attempts at the same title (`part-003`,
+`cover`): 1 to `maxFetchKeyBytes` of `[a-z0-9-]`, unique in the list,
+never a path, and not a name Windows keeps for a device (`con`, `prn`,
+`aux`, `nul`, `com0`-`com9`, `lpt0`-`lpt9`). The host names its own
+files and refuses the whole reply on a bad or repeated key.
+
+###### Inherited from
+
+[`FetchedStream`](generated.md#fetchedstream).[`key`](generated.md#key-1)
+
+##### role
+
+```ts
+role: 
+  | "unspecified"
+  | "part"
+  | "whole"
+  | "cover"
+  | "catalogRecord"
+  | "annotations";
+```
+
+What the file is to the edition.
+
+###### Inherited from
+
+[`FetchedStream`](generated.md#fetchedstream).[`role`](generated.md#role-2)
+
+##### size?
+
+```ts
+size?: number;
+```
+
+Total length of the file in bytes, when known. The host refuses a file
+larger than its remaining scratch budget before reading it, and treats
+a body that ends short of it as a retryable failure.
+Omitted when absent (wire zero value).
+
+###### Inherited from
+
+[`FetchedStream`](generated.md#fetchedstream).[`size`](generated.md#size)
+
+##### startOffset?
+
+```ts
+startOffset?: number;
+```
+
+Byte offset of the file where `body` begins: `0` (the default) or the
+offset the host asked for in `FetchTitleParams.resume`.
+
+##### title?
+
+```ts
+title?: string;
+```
+
+Part title (disc or chapter label), for a `part`.
+Omitted when absent (wire zero value).
+
+###### Inherited from
+
+[`FetchedStream`](generated.md#fetchedstream).[`title`](generated.md#title-3)
+
+##### validator?
+
+```ts
+validator?: string;
+```
+
+Version of the file at the store (an ETag, a Last-Modified value, or a
+guest-chosen token), at most `maxFetchValidatorBytes`; empty when
+unknown. Echoed in the next attempt's `FetchResume.validator`. Without
+one, the host resumes only when `size` matches the earlier attempt's.
+Omitted when absent (wire zero value).
+
+###### Inherited from
+
+[`FetchedStream`](generated.md#fetchedstream).[`validator`](generated.md#validator)
+
+***
+
 ### LeasedMessage
 
 One leased message.
@@ -2331,6 +2465,93 @@ Destination object key, written to `controller.output`.
 
 ***
 
+### StreamedFetch
+
+What `fetchTitle` returns: the reply with streamed files.
+
+#### Extends
+
+- `Omit`\<[`PlainFetch`](generated.md#plainfetch), `"files"`\>
+
+#### Properties
+
+##### chapterKind
+
+```ts
+chapterKind: "unknown" | "chapters" | "tracks";
+```
+
+What `chapters` marks. The host ranks literary chapters above track
+boundaries when it decides an edition's chapters.
+
+###### Inherited from
+
+[`PlainFetch`](generated.md#plainfetch).[`chapterKind`](generated.md#chapterkind)
+
+##### chapters
+
+```ts
+chapters: ChapterMarker[];
+```
+
+Chapter markers; empty when unknown.
+
+###### Inherited from
+
+[`PlainFetch`](generated.md#plainfetch).[`chapters`](generated.md#chapters-3)
+
+##### files
+
+```ts
+files: FetchedFile[];
+```
+
+The files, in the order the host drains them.
+
+##### mediaKind
+
+```ts
+mediaKind: "unspecified" | "audio" | "ebook" | "print";
+```
+
+Carrier of what was fetched. Must be one of the storefront's declared
+`MediaSupport.fetches`; `unspecified` is refused.
+
+###### Inherited from
+
+[`PlainFetch`](generated.md#plainfetch).[`mediaKind`](generated.md#mediakind-2)
+
+##### pdfUrl?
+
+```ts
+pdfUrl?: string;
+```
+
+Companion PDF download URL when the store exposes one; the host
+downloads it itself.
+Omitted when absent (wire zero value).
+
+###### Inherited from
+
+[`PlainFetch`](generated.md#plainfetch).[`pdfUrl`](generated.md#pdfurl)
+
+##### refreshedCredentials?
+
+```ts
+refreshedCredentials?: Uint8Array<ArrayBufferLike>;
+```
+
+The account's credentials as the guest holds them after refreshing them
+during the fetch, as in `ScanPage.refreshedCredentials`. Empty when
+nothing changed.
+Omitted when absent (wire zero value).
+
+###### Inherited from
+
+[`PlainFetch`](generated.md#plainfetch).[`refreshedCredentials`](generated.md#refreshedcredentials)
+
+***
+
 ### TcpSocket
 
 A TCP socket, as Workers `Socket`.
@@ -2516,6 +2737,32 @@ type AdapterBatchStatement = Pick<AdapterStatement, "sql" | "parameters" | "kind
 ```
 
 The parts of an [AdapterStatement](generated.md#adapterstatement) an adapter executes.
+
+***
+
+### FetchBodySource
+
+```ts
+type FetchBodySource = 
+  | Uint8Array
+  | (() => 
+  | FetchBodyValue
+  | Promise<FetchBodyValue>);
+```
+
+A file body: bytes, or a function that makes the body on the host's first
+read (a `Response` there must be a `200`, or a `206` starting at the
+file's `startOffset`).
+
+***
+
+### FetchBodyValue
+
+```ts
+type FetchBodyValue = Response | ReadableStream<Uint8Array> | Uint8Array;
+```
+
+A file body a storefront hands back, opened when the host first reads it.
 
 ***
 
@@ -2743,6 +2990,19 @@ A write's precondition.
 
 ## Variables
 
+### FETCH\_STREAM\_TTL\_MS
+
+```ts
+const FETCH_STREAM_TTL_MS: number;
+```
+
+How long a registered body waits for the host's first read of its reply
+before it is dropped, in milliseconds. Once the host has opened one of a
+reply's bodies, the rest wait until the host opens them or lets them go
+(`DELETE /fetch/stream`), however long one file takes.
+
+***
+
 ### GUEST\_READ\_ONLY\_REPLAY\_PAYLOAD
 
 ```ts
@@ -2822,6 +3082,16 @@ const MAX_OBJECT_KEY_BYTES: 1024 = 1024;
 ```
 
 Longest object-store key, in UTF-8 bytes (prefix included).
+
+***
+
+### MAX\_PENDING\_FETCH\_STREAMS
+
+```ts
+const MAX_PENDING_FETCH_STREAMS: number;
+```
+
+Most bodies one isolate holds waiting for the host.
 
 ***
 
@@ -3202,6 +3472,29 @@ Limits for an [ExecuteStreamDecoder](#executestreamdecoder).
 
 ***
 
+### fetchResume()
+
+```ts
+function fetchResume(params, key): FetchResume | undefined;
+```
+
+The resume entry the host sent for `key`, if any.
+
+#### Parameters
+
+| Parameter | Type | Description |
+| ------ | ------ | ------ |
+| `params` | [`FetchTitleParams`](generated.md#fetchtitleparams) | The `fetchTitle` params. |
+| `key` | `string` | File key. |
+
+#### Returns
+
+[`FetchResume`](generated.md#fetchresume) \| `undefined`
+
+The host's held offset and echoed validator, or `undefined`.
+
+***
+
 ### guestBatchIsReadOnly()
 
 ```ts
@@ -3294,6 +3587,30 @@ The payload text.
 
 `PluginError` `internal` when a cell does not encode or the
   payload is over [GUEST\_REPLAY\_PAYLOAD\_MAX\_BYTES](#guest_replay_payload_max_bytes).
+
+***
+
+### isValidFetchKey()
+
+```ts
+function isValidFetchKey(key): boolean;
+```
+
+Whether `key` is a valid fetched-file key: 1 to `MAX_FETCH_KEY_BYTES` of `[a-z0-9-]`,
+and not a name Windows keeps for a device (`con`, `prn`, `aux`, `nul`,
+`com0`-`com9`, `lpt0`-`lpt9`), which the host refuses on every platform.
+
+#### Parameters
+
+| Parameter | Type | Description |
+| ------ | ------ | ------ |
+| `key` | `string` | Candidate key. |
+
+#### Returns
+
+`boolean`
+
+`true` when the host accepts it.
 
 ***
 
@@ -3519,6 +3836,67 @@ The same array when within limits.
 #### Throws
 
 Error with `code` / `wireCode` `payload_too_large` when a limit is exceeded.
+
+***
+
+### responseValidator()
+
+```ts
+function responseValidator(response): string | undefined;
+```
+
+The validator a `Response` carries: a strong `ETag`, else `Last-Modified`,
+when it fits `MAX_FETCH_VALIDATOR_BYTES`.
+
+#### Parameters
+
+| Parameter | Type | Description |
+| ------ | ------ | ------ |
+| `response` | `Response` | The store's answer. |
+
+#### Returns
+
+`string` \| `undefined`
+
+The validator, or `undefined`.
+
+***
+
+### resumableBody()
+
+```ts
+function resumableBody(
+   params, 
+   key, 
+   url, 
+   init?, 
+   validator?
+): Pick<FetchedFile, "startOffset" | "body" | "validator">;
+```
+
+A lazy body that downloads `url` from where the host left off.
+
+When the host holds part of `key` and `validator` (the store's current
+one) matches the echoed one, or neither has one, the body asks for
+`Range: bytes=<offset>-` (with `If-Range` when there is a validator) and
+the file's `startOffset` is that offset; otherwise it starts at 0. The
+request is made on the host's first read.
+
+#### Parameters
+
+| Parameter | Type | Description |
+| ------ | ------ | ------ |
+| `params` | [`FetchTitleParams`](generated.md#fetchtitleparams) | The `fetchTitle` params. |
+| `key` | `string` | File key. |
+| `url` | `string` | Where the file is. |
+| `init?` | `RequestInit` | Extra request options (headers are merged). |
+| `validator?` | `string` | The store's current validator, when the guest knows it. |
+
+#### Returns
+
+`Pick`\<[`FetchedFile`](#fetchedfile), `"startOffset"` \| `"body"` \| `"validator"`\>
+
+`startOffset`, `body` and `validator` (when given) for a [FetchedFile](#fetchedfile).
 
 ***
 
@@ -4916,21 +5294,27 @@ Re-exports [FEATURE_STREAMS](abi.md#feature_streams)
 
 ***
 
-### FetchedFile
-
-Re-exports [FetchedFile](generated.md#fetchedfile)
-
-***
-
 ### FetchedFileRole
 
 Re-exports [FetchedFileRole](abi.md#fetchedfilerole)
 
 ***
 
+### FetchedStream
+
+Re-exports [FetchedStream](generated.md#fetchedstream)
+
+***
+
 ### FetchOptions
 
 Re-exports [FetchOptions](generated.md#fetchoptions)
+
+***
+
+### FetchResume
+
+Re-exports [FetchResume](generated.md#fetchresume)
 
 ***
 

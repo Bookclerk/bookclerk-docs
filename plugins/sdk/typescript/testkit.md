@@ -46,6 +46,129 @@ module runs under Node, not inside an isolate.
 
 ## Interfaces
 
+### DrainedFetch
+
+What [drainTestFetch](#draintestfetch) read.
+
+#### Properties
+
+##### cutAt?
+
+```ts
+cutAt?: string;
+```
+
+The key the drain was cut at, if any.
+
+##### files
+
+```ts
+files: DrainedFile[];
+```
+
+Files read, in order (a cut file holds only the bytes before the cut).
+
+##### resume
+
+```ts
+resume: FetchResume[];
+```
+
+The resume list a host would send on the next attempt: every file read,
+with the bytes held (start offset plus bytes read) and its validator.
+
+***
+
+### DrainedFile
+
+One drained file.
+
+#### Properties
+
+##### bytes
+
+```ts
+bytes: Uint8Array;
+```
+
+The bytes read (from `startOffset`).
+
+##### key
+
+```ts
+key: string;
+```
+
+The file's key.
+
+##### role
+
+```ts
+role: 
+  | "unspecified"
+  | "part"
+  | "whole"
+  | "cover"
+  | "catalogRecord"
+  | "annotations";
+```
+
+Its role.
+
+##### size?
+
+```ts
+size?: number;
+```
+
+Its declared total length, when given.
+
+##### startOffset
+
+```ts
+startOffset: number;
+```
+
+Where its body began.
+
+##### validator?
+
+```ts
+validator?: string;
+```
+
+Its validator, when given.
+
+***
+
+### DrainTestFetchOptions
+
+Options for [drainTestFetch](#draintestfetch).
+
+#### Properties
+
+##### cut?
+
+```ts
+cut?: object;
+```
+
+Stop reading `key` after `afterBytes` bytes and stop the drain there.
+
+###### afterBytes
+
+```ts
+afterBytes: number;
+```
+
+###### key
+
+```ts
+key: string;
+```
+
+***
+
 ### TestConnect()
 
 The fake `connect()`, plus what it saw.
@@ -1065,6 +1188,34 @@ The profile a test runs under: the option, else the one
 `"first-party"` \| `"d1"` \| `"minimum"`
 
 The profile name, unchecked.
+
+***
+
+### drainTestFetch()
+
+```ts
+function drainTestFetch(fetched, options?): Promise<DrainedFetch>;
+```
+
+Drains a `fetchTitle` reply like the host.
+
+#### Parameters
+
+| Parameter | Type | Description |
+| ------ | ------ | ------ |
+| `fetched` | [`StreamedFetch`](README.md#streamedfetch) | What the storefront's `fetchTitle` returned. |
+| `options?` | [`DrainTestFetchOptions`](#draintestfetchoptions) | Optional cut. |
+
+#### Returns
+
+`Promise`\<[`DrainedFetch`](#drainedfetch)\>
+
+Every file read, and the resume list for a retry.
+
+#### Throws
+
+whatever the runtime would refuse (bad keys, a
+  failing store answer, a body at the wrong offset).
 
 ***
 

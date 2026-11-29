@@ -78,9 +78,43 @@ into a `network = "tcp"` setting arrives in `Bindings::network`
 invalid for each setting); the first-party email notifier reads its mail
 server that way.
 
+### Returning fetched files
+
+`fetchTitle` returns files, not paths. Each `FetchedStream` has a stable
+`key` (`[a-z0-9-]`, 1 to 64 bytes, unique, never a Windows device name such
+as `con` or `com1`: `part-0001`, `whole`, `cover`),
+a `role`, and a lazy `FetchBody` the host drains into its own cache, one
+file at a time, in list order. `FetchBody::lazy` takes a function that
+opens an `AsyncRead` on the host's first read, so a body can stream
+straight from the store.
+
+A storefront that must finish a file before handing it back (unzip,
+decrypt, remux) works in `FetchScratch`, a per-title folder under the
+guest's `TMPDIR`:
+
+```rust
+use bookclerk_plugin_sdk::{FetchScratch, FetchedFileRole};
+
+let scratch = FetchScratch::open(&params)?;
+let path = scratch.dir().join("book.m4b");
+// ... download and decrypt into `path` ...
+let file = scratch.file("whole", FetchedFileRole::Whole, &path)?;
+```
+
+`file` sets `size` and a validator holding the SHA-256 of the file's
+contents, opens the file only when the host reads it, starts at the host's
+resume offset (`params.resume`) when the earlier attempt's file had the
+same contents, and removes the file after its last byte. The path must
+resolve inside the scratch folder; a link out of it is refused. A body dropped early leaves
+the file for the next attempt, and folders untouched for a day are swept.
+`bookclerk_storefront::abi::into_wire_fetch` turns a storefront's
+`PlainFetch` of finished files into the reply with the standard keys, and
+`bookclerk_plugin_sdk::fetch::drain_fetch` drains a reply like the host in
+tests, optionally cutting one file to exercise a resume.
+
 ### Large downloads
 
-A storefront that writes a title into the `fetchTitle` work folder should
+A storefront that writes a title into its fetch scratch folder should
 download it with `bookclerk_plugin_sdk::download::Download` (feature
 `http`) rather than reading the body into memory. It streams the body to
 `<dest>.part` and, when the connection drops, stalls (no data for the idle
@@ -95,7 +129,7 @@ use bookclerk_plugin_sdk::download::Download;
 
 let done = Download::new()
     .expected_size(store_size) // when the store states it
-    .to_file(&work_dir.join("book.m4b"), || http.get(&url))
+    .to_file(&scratch.dir().join("book.m4b"), || http.get(&url))
     .await?;
 ```
 
@@ -106,9 +140,10 @@ themselves are the sans-IO functions in `bookclerk_plugin_sdk::resume`,
 which a guest with its own HTTP stack can reuse.
 
 > [!NOTE]
-> The host clears the work folder after every `fetchTitle`, so a download
-> resumes within one call. A partial kept across failed attempts or a
-> host restart is not supported yet.
+> The scratch folder for a title survives between attempts, so a
+> `<dest>.part` left by a failed call resumes on the next one. The host
+> resumes its own copy of each streamed file separately, through
+> `params.resume`.
 
 Older SDKs that only opened a pathname or named-pipe proxy cannot reach
 the host and fail closed; rebuild guests against this SDK. Pathname,
@@ -193,7 +228,8 @@ points are:
 | Need | Entry point |
 | --- | --- |
 | Native guest (`runtime = "native"`) | [`PluginWorker`](../../../internals/crates/bookclerk_plugin_abi/README.md#pluginworker) / [`serve`](#serve) (`api_version = 3`) |
-| Fetch / upload work paths | [`fetch_work_dir`](#fetch_work_dir), [`upload_file_path`](#upload_file_path) |
+| Streamed `fetchTitle` files from a scratch folder | [`fetch::FetchScratch`](fetch.md#fetchscratch) |
+| Legacy upload path | [`upload_file_path`](#upload_file_path) |
 | Mediated TCP sockets | [`connect_socket`](net.md#connect) / [`net`](net.md) (Workers `connect()` equivalent) |
 | Host-held WebSockets that let the plugin sleep (`[sockets]`) | [`sockets`](sockets.md) / [`HostWebSocket`](sockets.md#hostwebsocket) |
 | Native HTTPS through the socket proxy | feature `http` → `http::Client` |
@@ -205,7 +241,7 @@ points are:
 | Author CLI (`check` / `fmt` / `sync-embed` / `package` / `smoke`) | separate crate `bookclerk-plugin-tools` (`cargo plugin`) |
 
 Crate-root `pub use` items are the stable import surface for guests
-(describe-metadata DTOs, [`PluginError`](../../../internals/crates/bookclerk_plugin_abi/error.md#pluginerror), fetch path helpers, tunnel
+(describe-metadata DTOs, [`PluginError`](../../../internals/crates/bookclerk_plugin_abi/error.md#pluginerror), fetch scratch helpers, tunnel
 types). Prefer `use bookclerk_plugin_sdk::…` over reaching into
 submodules unless you need module-level docs.
 
@@ -222,7 +258,6 @@ submodules unless you need module-level docs.
 | [`RowStream`](#rowstream) | struct | Rows of one read, handed out one at a time (`PreparedStatement::iterate`). |
 | [`WriteChunksError`](#writechunkserror) | struct | A `DatabaseBinding::write_chunks` run that failed part way. |
 | [`WriteProgress`](#writeprogress) | struct | Where a `DatabaseBinding::write_chunks` run stands. |
-| [`FetchWorkDir`](#fetchworkdir) | struct | An open fetch work directory received from the host for one `fetchTitle` call. |
 | [`UploadFile`](#uploadfile) | struct | An open upload file received from the host for one `putFile` call. |
 | [`StorePage`](#storepage) | struct | One page of a storefront's own library listing, as the plugin fetched it. |
 | [`SdkError`](#sdkerror) | enum | Errors from the guest stdio loop and SDK helpers (not plugin business logic). |
@@ -232,7 +267,6 @@ submodules unless you need module-level docs.
 | [`execute_reply_to_d1_results`](#execute_reply_to_d1_results) | function | Maps a typed execute reply to Cloudflare `D1Result` per statement. |
 | [`statement_result_to_d1_result`](#statement_result_to_d1_result) | function | Maps one typed statement result to Cloudflare `D1Result`. |
 | [`write_chunks_operation_id`](#write_chunks_operation_id) | function | The operation id `DatabaseBinding::write_chunks` sends for the batch that starts at `offset` of the write named `key`. |
-| [`fetch_work_dir`](#fetch_work_dir) | function | Resolves the directory a `fetchTitle` call should write into. |
 | [`upload_file_path`](#upload_file_path) | function | Resolves the local file path for a `putFile` call. |
 | [`decode_json`](#decode_json) | function | Deserialize a role-method JSON argument. |
 | [`encode_json`](#encode_json) | function | Serialize a role-method JSON result. |
@@ -257,6 +291,7 @@ submodules unless you need module-level docs.
 - [`callback_tunnel::TunnelGuest`](callback_tunnel.md#tunnelguest)
 - [`callback_tunnel::TunnelHost`](callback_tunnel.md#tunnelhost)
 - [`callback_tunnel::TunnelStream`](callback_tunnel.md#tunnelstream)
+- [`fetch::FetchScratch`](fetch.md#fetchscratch)
 - [`net::connect` as `connect_socket`](net.md#connect)
 - [`net::nested_native_jail_requested`](net.md#nested_native_jail_requested)
 - [`net::ConnectOptions`](net.md#connectoptions)
@@ -306,10 +341,13 @@ submodules unless you need module-level docs.
 - [`protocol::Explicitness`](../../../internals/crates/bookclerk_plugin_abi/generated.md#explicitness)
 - [`protocol::ExpressionKind`](../../../internals/crates/bookclerk_plugin_abi/generated.md#expressionkind)
 - [`protocol::ExternalUser`](../../../internals/crates/bookclerk_plugin_abi/generated.md#externaluser)
+- [`protocol::FetchBody`](../../../internals/crates/bookclerk_plugin_abi/fetch_stream.md#fetchbody)
 - [`protocol::FetchOptions`](../../../internals/crates/bookclerk_plugin_abi/generated.md#fetchoptions)
+- [`protocol::FetchReader`](../../../internals/crates/bookclerk_plugin_abi/fetch_stream.md#fetchreader)
+- [`protocol::FetchResume`](../../../internals/crates/bookclerk_plugin_abi/generated.md#fetchresume)
 - [`protocol::FetchTitleParams`](../../../internals/crates/bookclerk_plugin_abi/generated.md#fetchtitleparams)
-- [`protocol::FetchedFile`](../../../internals/crates/bookclerk_plugin_abi/generated.md#fetchedfile)
 - [`protocol::FetchedFileRole`](../../../internals/crates/bookclerk_plugin_abi/generated.md#fetchedfilerole)
+- [`protocol::FetchedStream`](../../../internals/crates/bookclerk_plugin_abi/fetch_stream.md#fetchedstream)
 - [`protocol::Identifier`](../../../internals/crates/bookclerk_plugin_abi/generated.md#identifier)
 - [`protocol::IdentifierScheme`](../../../internals/crates/bookclerk_plugin_abi/generated.md#identifierscheme)
 - [`protocol::ListDealsParams`](../../../internals/crates/bookclerk_plugin_abi/generated.md#listdealsparams)
@@ -324,7 +362,7 @@ submodules unless you need module-level docs.
 - [`protocol::OfferedCodec`](../../../internals/crates/bookclerk_plugin_abi/generated.md#offeredcodec)
 - [`protocol::OutputLocalContextDto`](../../../internals/crates/bookclerk_plugin_abi/kind.md#outputlocalcontextdto)
 - [`protocol::OutputS3ContextDto`](../../../internals/crates/bookclerk_plugin_abi/kind.md#outputs3contextdto)
-- [`protocol::PlainFetch`](../../../internals/crates/bookclerk_plugin_abi/generated.md#plainfetch)
+- [`protocol::PlainFetch`](../../../internals/crates/bookclerk_plugin_abi/fetch_stream.md#plainfetch)
 - [`protocol::PortalAuthMode`](../../../internals/crates/bookclerk_plugin_abi/generated.md#portalauthmode)
 - [`protocol::PurchaseHint`](../../../internals/crates/bookclerk_plugin_abi/generated.md#purchasehint)
 - [`protocol::PurchaseHintParams`](../../../internals/crates/bookclerk_plugin_abi/generated.md#purchasehintparams)
@@ -649,6 +687,7 @@ submodules unless you need module-level docs.
 - [`callback_tunnel`](callback_tunnel.md): Multiplexed byte tunnel for host-owned OAuth callback listeners.
 - [`database_adapter`](database_adapter/README.md): Database adapter helpers for third-party database plugin authors.
 - [`download`](download.md): Resumable downloads to a file for native guests.
+- [`fetch`](fetch.md): Return `fetchTitle` files as streamed bodies from a guest scratch folder.
 - [`http`](http/README.md): Native guest HTTP through the workerd socket proxy.
 - [`mux`](mux.md): Bidirectional multiplexed byte streams with per-stream credit windows.
 - [`net`](net.md): Mediated TCP sockets for native guests (Workers `connect()` equivalent).
@@ -1201,62 +1240,6 @@ Where a [`DatabaseBinding::write_chunks`](#databasebindingwrite_chunks) run stan
 
 Implements: `Clone`, `Copy`, `Debug`, `Eq`, `PartialEq`
 
-### FetchWorkDir
-
-```rust
-pub struct FetchWorkDir {
-    /* private fields */
-}
-```
-
-An open fetch work directory received from the host for one `fetchTitle` call.
-
-Holds the descriptor open for its lifetime so `/proc/self/fd/N` (or
-`/dev/fd/N`) stays valid for the duration of the call. When the side channel
-is not armed, falls back to the `cache_dir` field on
-[`FetchTitleParams`](../../../internals/crates/bookclerk_plugin_abi/generated.md#fetchtitleparams) from the RPC params (absolute path string the host
-already prepared inside the guest jail).
-
-#### FetchWorkDir::open
-
-```rust
-pub fn open(params: &FetchTitleParams) -> Result<Self>
-```
-
-Resolves the directory a `fetchTitle` call should write downloaded audio into.
-
-Uses the `cache_dir` field on `params` (hosts pass a jail-granted
-directory under the guest `TMPDIR`). When [`PLUGIN_FD_CHANNEL_ENV`](#plugin_fd_channel_env) is
-set, receives one SCM_RIGHTS directory FD instead — hosts do not set
-this env; do not arm it without a matching host send.
-
-##### Arguments
-
-* `params` - Host `fetchTitle` params; `cache_dir` is the work directory
-  unless the unused FD side channel is armed.
-
-##### Returns
-
-A [`FetchWorkDir`](#fetchworkdir) whose [`Self::path`](#fetchworkdirpath) is valid for the rest of the RPC.
-
-##### Errors
-
-Returns [`SdkError`](#sdkerror) when the side channel env is set but
-[`recv_passed_fd`](#recv_passed_fd) fails, or when FD → path mapping fails on this OS.
-
-#### FetchWorkDir::path
-
-```rust
-pub fn path(&self) -> &Path
-```
-
-Absolute filesystem path of the fetch work directory.
-
-On Unix with a passed FD this is typically `/proc/self/fd/N` (Linux) or
-`/dev/fd/N` (macOS/BSD). Keep `self` alive while writing under this path.
-
-Implements: `Deref`
-
 ### UploadFile
 
 ```rust
@@ -1267,7 +1250,7 @@ pub struct UploadFile {
 
 An open upload file received from the host for one `putFile` call.
 
-Same FD-lifetime rules as [`FetchWorkDir`]: keep the value alive while
+Keep the value alive while
 reading the path so the `/proc/self/fd/N` symlink remains valid.
 
 #### UploadFile::open
@@ -1470,28 +1453,6 @@ lowercase hex grouped 8-4-4-4-12. The TypeScript and Python SDKs derive
 the same id, so a write resumed from another SDK replays the same
 receipts.
 
-### fetch_work_dir
-
-```rust
-pub fn fetch_work_dir(params: &FetchTitleParams) -> Result<FetchWorkDir>
-```
-
-Resolves the directory a `fetchTitle` call should write into.
-
-Thin wrapper around [`FetchWorkDir::open`](#fetchworkdiropen).
-
-#### Arguments
-
-* `params` - Host `fetchTitle` params (see [`FetchWorkDir::open`](#fetchworkdiropen)).
-
-#### Returns
-
-Open work directory for this RPC.
-
-#### Errors
-
-Propagates [`FetchWorkDir::open`](#fetchworkdiropen) failures.
-
 ### upload_file_path
 
 ```rust
@@ -1682,7 +1643,7 @@ native shortcut that actually `sendmsg`s.
 #### Returns
 
 Raw OS file descriptor owned by the caller. Prefer wrapping it immediately
-(see [`crate::FetchWorkDir`](#fetchworkdir) / [`crate::UploadFile`](#uploadfile)) so Drop closes it.
+(see [`crate::UploadFile`](#uploadfile)) so Drop closes it.
 
 #### Errors
 
@@ -1781,6 +1742,5 @@ pub const PLUGIN_FD_CHANNEL_ENV: &str = "BOOKCLERK_PLUGIN_FD_CHANNEL";
 
 Environment variable the host *would* set to the decimal form of [`PLUGIN_FD_CHANNEL`](#plugin_fd_channel).
 
-Hosts do **not** set this. Presence still arms [`crate::FetchWorkDir::open`](#fetchworkdiropen)
-/ [`crate::UploadFile::open`](#uploadfileopen) to call [`recv_passed_fd`](#recv_passed_fd) instead of path
+Hosts do **not** set this. Presence still arms [`crate::UploadFile::open`](#uploadfileopen) to call [`recv_passed_fd`](#recv_passed_fd) instead of path
 strings — only set it when the host is actually sending an FD.

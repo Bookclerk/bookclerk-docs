@@ -306,6 +306,9 @@ RPC). Product spawn requires `plugin.toml` `api_version = 3`. There is no
 | [`MAX_DOWNLOAD_URLS`](#max_download_urls) | constant | Most URLs in one `MediaDownloader.downloadMedia` call. |
 | [`MAX_EVENT_CURSOR_BYTES`](#max_event_cursor_bytes) | constant | Longest `EventPublisher.read` cursor in bytes. |
 | [`MAX_EVENT_PAYLOAD_BYTES`](#max_event_payload_bytes) | constant | Maximum decoded size of a domain-event scalar payload (not a stream). |
+| [`MAX_FETCHED_FILES`](#max_fetched_files) | constant | Most files in one `fetchTitle` reply (`PlainFetch.files`). |
+| [`MAX_FETCH_KEY_BYTES`](#max_fetch_key_bytes) | constant | Longest fetched-file key (`FetchedStream.key`, `FetchResume.key`), in bytes. |
+| [`MAX_FETCH_VALIDATOR_BYTES`](#max_fetch_validator_bytes) | constant | Longest fetched-file validator (`FetchedStream.validator`), in bytes. |
 | [`MAX_GENRE_LABELS`](#max_genre_labels) | constant | Most genre label paths one title record carries; the host keeps the first this many. |
 | [`MAX_GENRE_LABEL_PIECES`](#max_genre_label_pieces) | constant | Most pieces one genre label path holds; the host keeps the broadest this many. |
 | [`MAX_GENRE_LABEL_PIECE_BYTES`](#max_genre_label_piece_bytes) | constant | Longest genre label piece name or source id, in UTF-8 bytes; the host drops a longer piece. |
@@ -452,6 +455,21 @@ RPC). Product spawn requires `plugin.toml` `api_version = 3`. There is no
 - [`event_read::EventReadStart`](event_read.md#eventreadstart)
 - [`event_read::MAX_CURSOR_CREATED_AT_BYTES`](event_read.md#max_cursor_created_at_bytes)
 - [`event_read::MAX_CURSOR_EVENT_ID_BYTES`](event_read.md#max_cursor_event_id_bytes)
+- [`fetch_format::extension_for`](fetch_format.md#extension_for)
+- [`fetch_format::sniff_extension`](fetch_format.md#sniff_extension)
+- [`fetch_format::FETCHED_EXTENSIONS`](fetch_format.md#fetched_extensions)
+- [`fetch_format::SNIFF_HEAD_BYTES`](fetch_format.md#sniff_head_bytes)
+- [`fetch_resume::check_resume_start`](fetch_resume.md#check_resume_start)
+- [`fetch_resume::BodyLength`](fetch_resume.md#bodylength)
+- [`fetch_resume::BodyStart`](fetch_resume.md#bodystart)
+- [`fetch_resume::HeldFile`](fetch_resume.md#heldfile)
+- [`fetch_resume::LengthBroken`](fetch_resume.md#lengthbroken)
+- [`fetch_resume::StartRefused`](fetch_resume.md#startrefused)
+- [`fetch_stream::FetchBody`](fetch_stream.md#fetchbody)
+- [`fetch_stream::FetchOpenFuture`](fetch_stream.md#fetchopenfuture)
+- [`fetch_stream::FetchReader`](fetch_stream.md#fetchreader)
+- [`fetch_stream::FetchedStream`](fetch_stream.md#fetchedstream)
+- [`fetch_stream::PlainFetch`](fetch_stream.md#plainfetch)
 - [`guest_sql::authorize_guest_sql_policy`](guest_sql.md#authorize_guest_sql_policy)
 - [`guest_sql::guest_statement_kind`](guest_sql.md#guest_statement_kind)
 - [`guest_sql::is_reserved_binding_name`](guest_sql.md#is_reserved_binding_name)
@@ -523,7 +541,7 @@ RPC). Product spawn requires `plugin.toml` `api_version = 3`. There is no
 - [`media::encode_plain_fetch_bytes`](media.md#encode_plain_fetch_bytes)
 - [`media::media_support_is_empty`](media.md#media_support_is_empty)
 - [`media::same_media_support`](media.md#same_media_support)
-- [`media::validate_fetched_paths`](media.md#validate_fetched_paths)
+- [`media::valid_fetch_key`](media.md#valid_fetch_key)
 - [`media::validate_media_support`](media.md#validate_media_support)
 - [`media::validate_plain_fetch`](media.md#validate_plain_fetch)
 - [`media::FetchError`](media.md#fetcherror)
@@ -628,9 +646,8 @@ RPC). Product spawn requires `plugin.toml` `api_version = 3`. There is no
 - [`generated::ScanPage`](generated.md#scanpage)
 - [`generated::FetchOptions`](generated.md#fetchoptions)
 - [`generated::FetchTitleParams`](generated.md#fetchtitleparams)
-- [`generated::FetchedFile`](generated.md#fetchedfile)
+- [`generated::FetchResume`](generated.md#fetchresume)
 - [`generated::ChapterMarker`](generated.md#chaptermarker)
-- [`generated::PlainFetch`](generated.md#plainfetch)
 - [`generated::SourceAccounts`](generated.md#sourceaccounts)
 - [`generated::SearchCatalogParams`](generated.md#searchcatalogparams)
 - [`generated::ExpandCandidatesParams`](generated.md#expandcandidatesparams)
@@ -818,14 +835,10 @@ RPC). Product spawn requires `plugin.toml` `api_version = 3`. There is no
 - [`generated::read_fetch_options`](generated.md#read_fetch_options)
 - [`generated::write_fetch_title_params`](generated.md#write_fetch_title_params)
 - [`generated::read_fetch_title_params`](generated.md#read_fetch_title_params)
-- [`generated::write_fetched_file`](generated.md#write_fetched_file)
-- [`generated::read_fetched_file`](generated.md#read_fetched_file)
+- [`generated::write_fetch_resume`](generated.md#write_fetch_resume)
+- [`generated::read_fetch_resume`](generated.md#read_fetch_resume)
 - [`generated::write_chapter_marker`](generated.md#write_chapter_marker)
 - [`generated::read_chapter_marker`](generated.md#read_chapter_marker)
-- [`generated::write_plain_fetch`](generated.md#write_plain_fetch)
-- [`generated::read_plain_fetch`](generated.md#read_plain_fetch)
-- [`generated::write_fetch_title_reply`](generated.md#write_fetch_title_reply)
-- [`generated::read_fetch_title_reply`](generated.md#read_fetch_title_reply)
 - [`generated::write_source_accounts`](generated.md#write_source_accounts)
 - [`generated::read_source_accounts`](generated.md#read_source_accounts)
 - [`generated::write_source_accounts_reply`](generated.md#write_source_accounts_reply)
@@ -1144,6 +1157,9 @@ RPC). Product spawn requires `plugin.toml` `api_version = 3`. There is no
 - [`db_value`](db_value.md): Universal Cap'n database value domain (`DbValue`).
 - [`error`](error.md): Plugin error model shared by host and guests.
 - [`event_read`](event_read.md): Validation of one `EventPublisher.read` request and its opaque cursor.
+- [`fetch_format`](fetch_format.md): The host's rules for naming a streamed file's format from what the guest sent.
+- [`fetch_resume`](fetch_resume.md): The host's rules for appending a guest's streamed bytes to a file it kept from an earlier attempt.
+- [`fetch_stream`](fetch_stream.md): Streamed `fetchTitle` results: each fetched file travels as metadata plus a lazy `ByteSource` body, which the host drains into its own work folder.
 - [`generated`](generated.md): GENERATED FILE - do not edit. Run `python3 scripts/gen-plugin-abi.py --write` after changing crates/bookclerk-plugin-abi/schema/plugin.capnp.
 - [`genre_labels`](genre_labels.md): Helpers for genre label paths: building them in plugins, bounding them at the host boundary, and the interim flat text the library stores.
 - [`guest_sql`](guest_sql.md): Host-side grammar and scope checks for guest-authored typed SQL.
@@ -9068,6 +9084,30 @@ pub const MAX_EVENT_PAYLOAD_BYTES: u32 = crate::plugin_capnp::MAX_EVENT_PAYLOAD_
 ```
 
 Maximum decoded size of a domain-event scalar payload (not a stream).
+
+### MAX_FETCHED_FILES
+
+```rust
+pub const MAX_FETCHED_FILES: u32 = crate::plugin_capnp::MAX_FETCHED_FILES;
+```
+
+Most files in one `fetchTitle` reply (`PlainFetch.files`).
+
+### MAX_FETCH_KEY_BYTES
+
+```rust
+pub const MAX_FETCH_KEY_BYTES: u32 = crate::plugin_capnp::MAX_FETCH_KEY_BYTES;
+```
+
+Longest fetched-file key (`FetchedStream.key`, `FetchResume.key`), in bytes.
+
+### MAX_FETCH_VALIDATOR_BYTES
+
+```rust
+pub const MAX_FETCH_VALIDATOR_BYTES: u32 = crate::plugin_capnp::MAX_FETCH_VALIDATOR_BYTES;
+```
+
+Longest fetched-file validator (`FetchedStream.validator`), in bytes.
 
 ### MAX_GENRE_LABELS
 

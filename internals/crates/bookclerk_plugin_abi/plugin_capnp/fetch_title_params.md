@@ -73,18 +73,6 @@ pub fn get_title_id(self) -> Result<Reader<'a>>
 pub fn has_title_id(&self) -> bool
 ```
 
-#### Reader::get_cache_dir
-
-```rust
-pub fn get_cache_dir(self) -> Result<Reader<'a>>
-```
-
-#### Reader::has_cache_dir
-
-```rust
-pub fn has_cache_dir(&self) -> bool
-```
-
 #### Reader::get_credentials
 
 ```rust
@@ -125,6 +113,18 @@ pub fn has_fetch(&self) -> bool
 
 ```rust
 pub fn get_refresh_kept_elsewhere(self) -> bool
+```
+
+#### Reader::get_resume
+
+```rust
+pub fn get_resume(self) -> Result<Reader<'a, Owned>>
+```
+
+#### Reader::has_resume
+
+```rust
+pub fn has_resume(&self) -> bool
 ```
 
 Implements: `Clone`, `Copy`, `Debug`, `From<Reader<'a>>`, `From<StructReader<'a>>`, `FromPointerReader<'a>`, `HasTypeId`, `Imbue<'a>`, `IntoInternalStructReader<'a>`, `SetterInput<Owned>`
@@ -233,30 +233,6 @@ pub fn init_title_id(self, size: u32) -> Builder<'a>
 pub fn has_title_id(&self) -> bool
 ```
 
-#### Builder::get_cache_dir
-
-```rust
-pub fn get_cache_dir(self) -> Result<Builder<'a>>
-```
-
-#### Builder::set_cache_dir
-
-```rust
-pub fn set_cache_dir(&mut self, value: impl SetterInput<Owned>)
-```
-
-#### Builder::init_cache_dir
-
-```rust
-pub fn init_cache_dir(self, size: u32) -> Builder<'a>
-```
-
-#### Builder::has_cache_dir
-
-```rust
-pub fn has_cache_dir(&self) -> bool
-```
-
 #### Builder::get_credentials
 
 ```rust
@@ -339,6 +315,30 @@ pub fn get_refresh_kept_elsewhere(self) -> bool
 
 ```rust
 pub fn set_refresh_kept_elsewhere(&mut self, value: bool)
+```
+
+#### Builder::get_resume
+
+```rust
+pub fn get_resume(self) -> Result<Builder<'a, Owned>>
+```
+
+#### Builder::set_resume
+
+```rust
+pub fn set_resume(&mut self, value: Reader<'_, Owned>) -> Result<()>
+```
+
+#### Builder::init_resume
+
+```rust
+pub fn init_resume(self, size: u32) -> Builder<'a, Owned>
+```
+
+#### Builder::has_resume
+
+```rust
+pub fn has_resume(&self) -> bool
 ```
 
 Implements: `From<Builder<'a>>`, `From<StructBuilder<'a>>`, `FromPointerBuilder<'a>`, `HasStructSize`, `HasTypeId`, `ImbueMut<'a>`

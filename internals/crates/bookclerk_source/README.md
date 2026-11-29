@@ -24,6 +24,7 @@ Product narrative: `docs/plugins/README.md`. Style: `docs/contributing/code-docu
 | [`PortalAuthMode`](#portalauthmode) | enum | How the connect portal authenticates this source. |
 | [`revoke_credentials_default`](#revoke_credentials_default) | function | Shared revoke path for plugins that seal as `.plugin.auth` (and legacy names). |
 | [`source_scope`](#source_scope) | function | Opens the `SourceScope` for `source`: rows are isolated by its `ContentSource::plugin_key` and labelled with its `ContentSource::id`. |
+| [`RESUME_MANIFEST`](#resume_manifest) | constant | Name of the manifest the host keeps in a resume folder (and the prefix of its staged copy). It is small bounded metadata (one entry per fetched file), so neither the drain's budget nor the acquire's scratch quota counts it: both measure the same bytes, the files' own. |
 
 ## Re-exports
 
@@ -843,6 +844,7 @@ pub struct FetchOptions {
     pub files_dir: PathBuf,
     pub max_cache_bytes: Option<u64>,
     pub cancel: Option<Arc<AtomicBool>>,
+    pub resume_dir: Option<PathBuf>,
 }
 ```
 
@@ -858,6 +860,12 @@ Options passed to [`crate::ContentSource::fetch_title`](#contentsourcefetch_titl
 - `max_cache_bytes`: Optional on-disk budget for `cache_dir` (bytes). Sources should call
   [`Self::enforce_cache_budget`](#fetchoptionsenforce_cache_budget) between chunks.
 - `cancel`: Cooperative cancel for mid-fetch quota or a lost job fence.
+- `resume_dir`: Folder kept between attempts at this title where the host drains the
+  files a guest streams back, so a retry resumes each file at the bytes
+  already held. [`Self::max_cache_bytes`](#fetchoptions) covers what it holds plus
+  what the fetch adds. `None` drains into a fresh folder under `cache_dir`
+  with nothing to resume. The acquire removes it once the title is
+  stored.
 
 #### FetchOptions::enforce_cache_budget
 
@@ -1378,3 +1386,16 @@ Opens the [`SourceScope`](../bookclerk_library/scope.md#sourcescope) for `source
 
 Every instance of one plugin shares this scope; accounts are not tied
 to a plugin instance.
+
+## Constants
+
+### RESUME_MANIFEST
+
+```rust
+pub const RESUME_MANIFEST: &str = ".resume.json";
+```
+
+Name of the manifest the host keeps in a resume folder (and the prefix of
+its staged copy). It is small bounded metadata (one entry per fetched
+file), so neither the drain's budget nor the acquire's scratch quota
+counts it: both measure the same bytes, the files' own.

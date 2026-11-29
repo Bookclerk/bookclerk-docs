@@ -40,10 +40,9 @@ the capnpc builders and readers. `$optional` scalars are `Option<T>`
 | [`ScanBook`](#scanbook) | struct | One library title returned by `ContentSource.scan`. The host forces `source` to the plugin id and, until the library stores works, expressions and editions, maps the record onto one flat library row. |
 | [`ScanPage`](#scanpage) | struct | One page of an account's scan pass, the result of `ContentSource.scan`. A pass is the run of pages from an empty `cursor` to the page whose `nextCursor` is empty; `syncToken` and `complete` are read from that last page only. A guest that does not page answers the first call with every title, an empty `nextCursor` and `complete = true`. |
 | [`FetchOptions`](#fetchoptions) | struct | Fetch-relevant acquire knobs the host forwards so external load matches in-process. Packaging / naming knobs stay host-side. |
-| [`FetchTitleParams`](#fetchtitleparams) | struct | Params of `ContentSource.fetchTitle`. The plugin writes media under `cacheDir` and returns plain (DRM-free) paths. The host injects credentials; guests must not open `library.db` or `master.key`. |
-| [`FetchedFile`](#fetchedfile) | struct | One file `fetchTitle` wrote under the cache directory. |
+| [`FetchTitleParams`](#fetchtitleparams) | struct | Params of `ContentSource.fetchTitle`. The plugin answers with plain (DRM-free) streams, which the host drains into its own work folder. The host injects credentials; guests must not open `library.db` or `master.key`. |
+| [`FetchResume`](#fetchresume) | struct | How far an earlier attempt got with one file (`FetchTitleParams.resume`). |
 | [`ChapterMarker`](#chaptermarker) | struct | One chapter marker of a fetched title. |
-| [`PlainFetch`](#plainfetch) | struct | Plain (DRM-free) fetch result. Sources always return decrypted media; DRM guests decrypt before responding. |
 | [`SourceAccounts`](#sourceaccounts) | struct | Success payload of `ContentSource.listAccounts`. |
 | [`SearchCatalogParams`](#searchcatalogparams) | struct | Params of `ContentSource.searchCatalog`. |
 | [`ExpandCandidatesParams`](#expandcandidatesparams) | struct | Params of `ContentSource.expandCandidates`. Seed fields identify a known title; the guest returns related catalog hits. |
@@ -261,14 +260,10 @@ the capnpc builders and readers. `$optional` scalars are `Option<T>`
 | [`read_fetch_options`](#read_fetch_options) | function | Decode a `FetchOptions` from a Cap'n Proto reader. |
 | [`write_fetch_title_params`](#write_fetch_title_params) | function | Encode a `FetchTitleParams` onto a Cap'n Proto builder. |
 | [`read_fetch_title_params`](#read_fetch_title_params) | function | Decode a `FetchTitleParams` from a Cap'n Proto reader. |
-| [`write_fetched_file`](#write_fetched_file) | function | Encode a `FetchedFile` onto a Cap'n Proto builder. |
-| [`read_fetched_file`](#read_fetched_file) | function | Decode a `FetchedFile` from a Cap'n Proto reader. |
+| [`write_fetch_resume`](#write_fetch_resume) | function | Encode a `FetchResume` onto a Cap'n Proto builder. |
+| [`read_fetch_resume`](#read_fetch_resume) | function | Decode a `FetchResume` from a Cap'n Proto reader. |
 | [`write_chapter_marker`](#write_chapter_marker) | function | Encode a `ChapterMarker` onto a Cap'n Proto builder. |
 | [`read_chapter_marker`](#read_chapter_marker) | function | Decode a `ChapterMarker` from a Cap'n Proto reader. |
-| [`write_plain_fetch`](#write_plain_fetch) | function | Encode a `PlainFetch` onto a Cap'n Proto builder. |
-| [`read_plain_fetch`](#read_plain_fetch) | function | Decode a `PlainFetch` from a Cap'n Proto reader. |
-| [`write_fetch_title_reply`](#write_fetch_title_reply) | function | Encode a `FetchTitleReply` union from a typed result. |
-| [`read_fetch_title_reply`](#read_fetch_title_reply) | function | Decode a `FetchTitleReply` union into a typed result. |
 | [`write_source_accounts`](#write_source_accounts) | function | Encode a `SourceAccounts` onto a Cap'n Proto builder. |
 | [`read_source_accounts`](#read_source_accounts) | function | Decode a `SourceAccounts` from a Cap'n Proto reader. |
 | [`write_source_accounts_reply`](#write_source_accounts_reply) | function | Encode a `SourceAccountsReply` union from a typed result. |
@@ -1451,56 +1446,53 @@ pub struct FetchTitleParams {
     pub plugin_data_dir: String,
     pub account_id: String,
     pub title_id: String,
-    pub cache_dir: String,
     pub credentials: Option<Vec<u8>>,
     pub source_config: ExtensibleConfig,
     pub fetch: FetchOptions,
     pub refresh_kept_elsewhere: bool,
+    pub resume: Vec<FetchResume>,
 }
 ```
 
-Params of `ContentSource.fetchTitle`. The plugin writes media under
-`cacheDir` and returns plain (DRM-free) paths. The host injects
-credentials; guests must not open `library.db` or `master.key`.
+Params of `ContentSource.fetchTitle`. The plugin answers with plain
+(DRM-free) streams, which the host drains into its own work folder. The
+host injects credentials; guests must not open `library.db` or
+`master.key`.
 
 **Fields**
 
 - `plugin_data_dir`: Scoped plugin data directory.
 - `account_id`: Account whose credentials apply.
 - `title_id`: Library / storefront title id to download.
-- `cache_dir`: Absolute path the guest should write media into (jail-granted TMPDIR).
 - `credentials`: Host-loaded credential blob for this account; empty when unavailable.
   `None` when absent (wire zero value).
 - `source_config`: Granted `\[sources.<id>\]` table as `application/json`.
 - `fetch`: Fetch-relevant acquire options.
 - `refresh_kept_elsewhere`: As `AccountCredential.refreshKeptElsewhere`, for `credentials`.
+- `resume`: Bytes the host already holds from an earlier attempt at this title, per
+  file key. Empty on a fresh start. The guest may begin those files'
+  bodies at the given offsets (`FetchedStream.startOffset`).
 
 Implements: `Clone`, `Debug`, `Default`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`
 
-### FetchedFile
+### FetchResume
 
 ```rust
-pub struct FetchedFile {
-    pub path: String,
-    pub role: FetchedFileRole,
-    pub content_type: Option<String>,
-    pub title: Option<String>,
-    pub duration_ms: Option<u64>,
+pub struct FetchResume {
+    pub key: String,
+    pub offset: u64,
+    pub validator: Option<String>,
 }
 ```
 
-One file `fetchTitle` wrote under the cache directory.
+How far an earlier attempt got with one file (`FetchTitleParams.resume`).
 
 **Fields**
 
-- `path`: Absolute path to the file under `cacheDir`.
-- `role`: What the file is to the edition.
-- `content_type`: MIME type when the guest knows it (`audio/mp4`, `application/epub+zip`,
-  `image/jpeg`); the host sniffs the file either way.
-  `None` when absent (wire zero value).
-- `title`: Part title (disc or chapter label), for a `part`.
-  `None` when absent (wire zero value).
-- `duration_ms`: Playing time of the file in milliseconds, for audio, when known.
+- `key`: The file's `FetchedStream.key` from the earlier attempt.
+- `offset`: Bytes of the file the host holds, from the start of the file.
+- `validator`: The earlier attempt's `FetchedStream.validator`, echoed; empty when it
+  had none. A guest whose current validator differs restarts the file.
   `None` when absent (wire zero value).
 
 Implements: `Clone`, `Debug`, `Default`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`
@@ -1520,41 +1512,6 @@ One chapter marker of a fetched title.
 
 - `title`: Chapter title.
 - `start_ms`: Chapter start offset in milliseconds from the beginning of the title.
-
-Implements: `Clone`, `Debug`, `Default`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`
-
-### PlainFetch
-
-```rust
-pub struct PlainFetch {
-    pub media_kind: MediaKind,
-    pub files: Vec<FetchedFile>,
-    pub chapters: Vec<ChapterMarker>,
-    pub pdf_url: Option<String>,
-    pub refreshed_credentials: Option<Vec<u8>>,
-    pub chapter_kind: ChapterKind,
-}
-```
-
-Plain (DRM-free) fetch result. Sources always return decrypted media; DRM
-guests decrypt before responding.
-
-**Fields**
-
-- `media_kind`: Carrier of what was fetched. Must be one of the storefront's declared
-  `MediaSupport.fetches`; `unspecified` is refused.
-- `files`: The files the guest wrote under the cache directory: the edition's
-  ordered `part`s or one `whole` file, plus an optional `cover`.
-- `chapters`: Chapter markers; empty when unknown.
-- `pdf_url`: Companion PDF download URL when the store exposes one; the host
-  downloads it itself.
-  `None` when absent (wire zero value).
-- `refreshed_credentials`: The account's credentials as the guest holds them after refreshing them
-  during the fetch, as in `ScanPage.refreshedCredentials`. Empty when
-  nothing changed.
-  `None` when absent (wire zero value).
-- `chapter_kind`: What `chapters` marks. The host ranks literary chapters above track
-  boundaries when it decides an edition's chapters.
 
 Implements: `Clone`, `Debug`, `Default`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`
 
@@ -6348,25 +6305,25 @@ Decode a [`FetchTitleParams`](#fetchtitleparams) from a Cap'n Proto reader.
 
 Returns a Cap'n Proto error when a text field is not UTF-8 or a pointer is malformed.
 
-### write_fetched_file
+### write_fetch_resume
 
 ```rust
-pub fn write_fetched_file(b: Builder<'_>, v: &FetchedFile) -> Result<()>
+pub fn write_fetch_resume(b: Builder<'_>, v: &FetchResume) -> Result<()>
 ```
 
-Encode a [`FetchedFile`](#fetchedfile) onto a Cap'n Proto builder.
+Encode a [`FetchResume`](#fetchresume) onto a Cap'n Proto builder.
 
 #### Errors
 
 Returns a Cap'n Proto error when a list is too long or a nested field cannot be encoded.
 
-### read_fetched_file
+### read_fetch_resume
 
 ```rust
-pub fn read_fetched_file(r: Reader<'_>) -> Result<FetchedFile>
+pub fn read_fetch_resume(r: Reader<'_>) -> Result<FetchResume>
 ```
 
-Decode a [`FetchedFile`](#fetchedfile) from a Cap'n Proto reader.
+Decode a [`FetchResume`](#fetchresume) from a Cap'n Proto reader.
 
 #### Errors
 
@@ -6395,57 +6352,6 @@ Decode a [`ChapterMarker`](#chaptermarker) from a Cap'n Proto reader.
 #### Errors
 
 Returns a Cap'n Proto error when a text field is not UTF-8 or a pointer is malformed.
-
-### write_plain_fetch
-
-```rust
-pub fn write_plain_fetch(b: Builder<'_>, v: &PlainFetch) -> Result<()>
-```
-
-Encode a [`PlainFetch`](#plainfetch) onto a Cap'n Proto builder.
-
-#### Errors
-
-Returns a Cap'n Proto error when a list is too long or a nested field cannot be encoded.
-
-### read_plain_fetch
-
-```rust
-pub fn read_plain_fetch(r: Reader<'_>) -> Result<PlainFetch>
-```
-
-Decode a [`PlainFetch`](#plainfetch) from a Cap'n Proto reader.
-
-#### Errors
-
-Returns a Cap'n Proto error when a text field is not UTF-8 or a pointer is malformed.
-
-### write_fetch_title_reply
-
-```rust
-pub fn write_fetch_title_reply(
-    b: Builder<'_>,
-    v: &Result<PlainFetch, PluginError>,
-) -> Result<()>
-```
-
-Encode a `FetchTitleReply` union from a typed result.
-
-#### Errors
-
-Returns a Cap'n Proto error when a nested field cannot be encoded.
-
-### read_fetch_title_reply
-
-```rust
-pub fn read_fetch_title_reply(r: Reader<'_>) -> Result<Result<PlainFetch, PluginError>>
-```
-
-Decode a `FetchTitleReply` union into a typed result.
-
-#### Errors
-
-Returns a Cap'n Proto error when the union is unset or a field is malformed.
 
 ### write_source_accounts
 
@@ -10305,7 +10211,7 @@ when the decoded value does not survive `write_*` then `read_*` intact.
 ### READ_ANY_COUNT
 
 ```rust
-pub const READ_ANY_COUNT: u8 = 191;
+pub const READ_ANY_COUNT: u8 = 189;
 ```
 
 Number of root structs [`read_any_message`](#read_any_message) can decode; selectors are

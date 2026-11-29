@@ -2,7 +2,7 @@
 
 Download/decrypt one title into the host cache directory.
 
-Params: [`crate::FetchTitleParams`](../generated.md#fetchtitleparams). Result: [`crate::PlainFetch`](../generated.md#plainfetch).
+Params: [`crate::FetchTitleParams`](../generated.md#fetchtitleparams). Result: [`crate::PlainFetch`](../fetch_stream.md#plainfetch).
 
 ## Constants
 

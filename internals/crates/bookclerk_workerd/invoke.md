@@ -125,6 +125,7 @@ pub enum CapDescriptor {
     EventPublisher { token: String },
     GuestDatabase { token: String, binding: String },
     AdapterSession { id: String },
+    FetchStream { id: String },
 }
 ```
 
@@ -149,6 +150,9 @@ index `i` of the message beside it.
 - `AdapterSession`: Isolate-served `AdapterDatabaseSession`; later calls carry `id` in
   `X-Bookclerk-Target`.
   - `id`: Isolate-side object id.
+- `FetchStream`: Isolate-served `ByteSource` of one fetched file (`FetchedStream.body`);
+  the launcher streams it from `GET /fetch/stream` on the first pull.
+  - `id`: Isolate-side stream id.
 
 Implements: `Clone`, `Debug`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`
 

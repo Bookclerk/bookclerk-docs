@@ -507,7 +507,34 @@ return clear media here — the host never sees ciphertext or keys.
 - `store_records`: The store's own records of the title the guest handed back, stored
   beside the audio as they are.
 
-Implements: `Clone`, `Debug`, `From<PlainFetch>`, `TryFrom<PlainFetch>`
+#### PlainFetch::from_drained
+
+```rust
+pub fn from_drained(
+    plain: PlainFetch,
+    path_of: impl FnMut(&FetchedStream) -> PathBuf,
+) -> Result<Self, FetchConversionError>
+```
+
+Maps a validated wire fetch ([`abi::validate_plain_fetch`](../bookclerk_plugin_abi/media.md#validate_plain_fetch)) whose
+bodies the host has drained onto the host's audio fetch: `part`s in
+order, the `whole` file as the M4B, the `cover` and the store records.
+
+##### Arguments
+
+* `plain` - The reply, bodies already drained.
+* `path_of` - Where the host wrote each file.
+
+##### Returns
+
+The host fetch.
+
+##### Errors
+
+Returns [`FetchConversionError::CarrierNotAcquired`](abi.md#fetchconversionerror) for a carrier
+other than audio.
+
+Implements: `Clone`, `Debug`
 
 ### PricedAnswer
 
