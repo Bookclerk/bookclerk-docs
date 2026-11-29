@@ -261,6 +261,35 @@ if (res.headers.get("x-bookclerk-error") === "network_not_granted") {
 }
 ```
 
+## TCP sockets
+
+`connect()` from `@bookclerk/plugin-sdk/workerd` opens a socket to a host
+the `tcp` grant names, with Workers' `connect()` signature. Use it instead
+of `cloudflare:sockets`: its `startTls()` works under Bookclerk, where the
+pinned workerd's doesn't (the launcher starts TLS and checks the
+certificate; see
+[STARTTLS through the relay](../../../internals/workerd-bridge.md#starttls-through-the-relay)).
+
+```ts
+import { connect } from "@bookclerk/plugin-sdk/workerd";
+
+const plain = connect({ hostname: "smtp.example.com", port: 587 }, { secureTransport: "starttls" });
+// ... read the greeting, send EHLO and STARTTLS, read "220" ...
+const secure = plain.startTls(); // the plain socket is spent
+await secure.opened; // rejects when the certificate doesn't verify
+```
+
+`secureTransport: "on"` starts in TLS. A refused grant rejects `opened`
+with `network_not_granted`. After an upgrade, the readable ends cleanly only
+when the server ends TLS with `close_notify`; a connection that is cut
+instead errors the read, because the reply may be truncated.
+
+In tests, `createTestConnect` from `@bookclerk/plugin-sdk/testkit` stands in
+for `connect()`: a scripted server behind a fake relay that speaks the same
+frames, with `allows` to refuse a grant and `tlsFailure` to fail a
+handshake. The server's `close()` ends TLS cleanly and `cut()` drops the
+connection instead. `connect.dials` lists what the plugin opened.
+
 ## Testing database code
 
 `createTestDatabase()` from `@bookclerk/plugin-sdk/testkit` gives a
@@ -1083,6 +1112,83 @@ The page.
 ###### Implementation of
 
 [`ChangeFeed`](#changefeed).[`changes`](#changes-2)
+
+***
+
+### RelayFrameDecoder
+
+Splits the relay's byte stream into [RelayFrame](#relayframe)s. Sans-IO, so the
+tests and fuzzing drive the same code the socket runs.
+
+#### Constructors
+
+##### Constructor
+
+```ts
+new RelayFrameDecoder(): RelayFrameDecoder;
+```
+
+###### Returns
+
+[`RelayFrameDecoder`](#relayframedecoder)
+
+#### Accessors
+
+##### buffered
+
+###### Get Signature
+
+```ts
+get buffered(): number;
+```
+
+Bytes buffered that do not yet make a whole frame.
+
+###### Returns
+
+`number`
+
+The byte count.
+
+#### Methods
+
+##### next()
+
+```ts
+next(): RelayFrame | null;
+```
+
+Takes the next complete frame, if one is buffered.
+
+###### Returns
+
+[`RelayFrame`](#relayframe) \| `null`
+
+The frame, or `null` when more bytes are needed.
+
+###### Throws
+
+TypeError when the header shows a malformed frame.
+
+##### push()
+
+```ts
+push(bytes): void;
+```
+
+Appends bytes read from the relay. Consumed bytes are dropped only when
+room is needed, and the store at least doubles when it grows, so each
+byte is copied a bounded number of times however the stream is split.
+
+###### Parameters
+
+| Parameter | Type | Description |
+| ------ | ------ | ------ |
+| `bytes` | `Uint8Array` | The next bytes, in order. |
+
+###### Returns
+
+`void`
 
 ## Interfaces
 
@@ -2220,6 +2326,152 @@ Destination object key, written to `controller.output`.
 
 ***
 
+### TcpSocket
+
+A TCP socket, as Workers `Socket`.
+
+#### Properties
+
+##### closed
+
+```ts
+readonly closed: Promise<void>;
+```
+
+Resolves when the socket has closed.
+
+##### opened
+
+```ts
+readonly opened: Promise<TcpSocketInfo>;
+```
+
+Resolves once connected (after the handshake for TLS).
+
+##### readable
+
+```ts
+readonly readable: ReadableStream<Uint8Array<ArrayBufferLike>>;
+```
+
+Bytes from the server; plaintext after an upgrade.
+
+##### writable
+
+```ts
+readonly writable: WritableStream<Uint8Array<ArrayBufferLike>>;
+```
+
+Bytes to the server; plaintext after an upgrade.
+
+#### Methods
+
+##### close()
+
+```ts
+close(): Promise<void>;
+```
+
+Closes both directions.
+
+###### Returns
+
+`Promise`\<`void`\>
+
+##### startTls()
+
+```ts
+startTls(): TcpSocket;
+```
+
+Upgrades to TLS and returns the secure socket; this socket stops being
+usable. Only on a socket opened with `secureTransport: "starttls"`, and
+only once. Call it after reading the server's go-ahead.
+
+###### Returns
+
+[`TcpSocket`](#tcpsocket)
+
+###### Throws
+
+TypeError when the socket was not opened for STARTTLS or has
+already upgraded.
+
+***
+
+### TcpSocketAddress
+
+Where to connect, as Workers `connect()` takes it.
+
+#### Properties
+
+##### hostname
+
+```ts
+hostname: string;
+```
+
+Host name or IP address; IPv6 without brackets.
+
+##### port
+
+```ts
+port: number;
+```
+
+TCP port, 1 to 65535.
+
+***
+
+### TcpSocketInfo
+
+What [TcpSocket.opened](#opened) resolves to, as Workers `SocketInfo`.
+
+#### Properties
+
+##### localAddress?
+
+```ts
+localAddress?: string;
+```
+
+The local address workerd reports, when it reports one.
+
+##### remoteAddress?
+
+```ts
+remoteAddress?: string;
+```
+
+The peer address workerd reports, when it reports one.
+
+***
+
+### TcpSocketOptions
+
+Options for `connect()`, as Workers `SocketOptions`.
+
+#### Properties
+
+##### allowHalfOpen?
+
+```ts
+allowHalfOpen?: boolean;
+```
+
+Keep reading after the writable side closes (default `false`).
+
+##### secureTransport?
+
+```ts
+secureTransport?: SecureTransport;
+```
+
+`"off"` (default): plain TCP. `"starttls"`: plain until
+[TcpSocket.startTls](#starttls). `"on"`: TLS from the start.
+
+***
+
 ### WrittenObject
 
 What a write stored.
@@ -2274,7 +2526,7 @@ Fetches one store page.
 
 | Parameter | Type | Description |
 | ------ | ------ | ------ |
-| `storeCursor` | `string` | The storefront's own cursor: empty for the first store page of a pass, otherwise a [StorePage.next](#next) it returned. |
+| `storeCursor` | `string` | The storefront's own cursor: empty for the first store page of a pass, otherwise a [StorePage.next](#next-1) it returned. |
 | `params` | [`ScanParams`](generated.md#scanparams) | The scan call's params (account, credential, sync token). |
 
 #### Returns
@@ -2390,6 +2642,85 @@ One transport answer: the library's response, or a typed failure.
 
 ***
 
+### RelayFrame
+
+```ts
+type RelayFrame = 
+  | {
+  bytes: Uint8Array;
+  kind: "data";
+}
+  | {
+  kind: "tlsReady";
+}
+  | {
+  kind: "tlsFailed";
+  reason: string;
+}
+  | {
+  kind: "tlsClosed";
+};
+```
+
+One frame the relay sent.
+
+***
+
+### SecureTransport
+
+```ts
+type SecureTransport = "off" | "on" | "starttls";
+```
+
+How the socket uses TLS, as Workers `SocketOptions.secureTransport`.
+
+***
+
+### TcpConnect
+
+```ts
+type TcpConnect = (address, options?) => TcpSocket;
+```
+
+`connect()` as this module exports it.
+
+#### Parameters
+
+| Parameter | Type |
+| ------ | ------ |
+| `address` | `string` \| [`TcpSocketAddress`](#tcpsocketaddress) |
+| `options?` | [`TcpSocketOptions`](#tcpsocketoptions) |
+
+#### Returns
+
+[`TcpSocket`](#tcpsocket)
+
+***
+
+### TcpDial
+
+```ts
+type TcpDial = (address, options) => TcpSocket;
+```
+
+The Workers `connect()` this module builds on: in an isolate,
+`connect` from `cloudflare:sockets`; in tests, a fake.
+
+#### Parameters
+
+| Parameter | Type |
+| ------ | ------ |
+| `address` | [`TcpSocketAddress`](#tcpsocketaddress) |
+| `options` | \{ `allowHalfOpen`: `boolean`; `secureTransport`: `"off"`; \} |
+| `options.allowHalfOpen` | `boolean` |
+| `options.secureTransport` | `"off"` |
+
+#### Returns
+
+[`TcpSocket`](#tcpsocket)
+
+***
+
 ### WriteCondition
 
 ```ts
@@ -2489,6 +2820,26 @@ Longest object-store key, in UTF-8 bytes (prefix included).
 
 ***
 
+### MAX\_TCP\_FRAME\_PAYLOAD
+
+```ts
+const MAX_TCP_FRAME_PAYLOAD: number;
+```
+
+Largest payload one frame carries, in bytes.
+
+***
+
+### MAX\_TLS\_FAILURE\_REASON\_BYTES
+
+```ts
+const MAX_TLS_FAILURE_REASON_BYTES: 512 = 512;
+```
+
+Largest reason a TLS-failed frame carries, in bytes.
+
+***
+
 ### NO\_FEED\_CURSOR
 
 ```ts
@@ -2516,6 +2867,16 @@ const STAGE_FOLDER: ".bookclerk-stage" = ".bookclerk-stage";
 ```
 
 Folder under which staged writes wait for their commit.
+
+***
+
+### STARTTLS\_HOST\_SUFFIX
+
+```ts
+const STARTTLS_HOST_SUFFIX: ".starttls.bookclerk.invalid" = ".starttls.bookclerk.invalid";
+```
+
+Host-name suffix that asks the egress gate and relay for a framed tunnel.
 
 ***
 
@@ -2614,6 +2975,28 @@ The reassembled reply.
 
 ***
 
+### createConnect()
+
+```ts
+function createConnect(dial): TcpConnect;
+```
+
+Builds `connect()` over a Workers-style `dial`.
+
+#### Parameters
+
+| Parameter | Type | Description |
+| ------ | ------ | ------ |
+| `dial` | [`TcpDial`](#tcpdial) | `connect` from `cloudflare:sockets`, or a test fake. |
+
+#### Returns
+
+[`TcpConnect`](#tcpconnect)
+
+A `connect()` with working `startTls()` and `secureTransport: "on"`.
+
+***
+
 ### decodeExecuteStream()
 
 ```ts
@@ -2638,6 +3021,28 @@ The reassembled reply.
 #### Throws
 
 See [ExecuteStreamDecoder.push](#push) and [ExecuteStreamDecoder.finish](#finish).
+
+***
+
+### encodeDataFrames()
+
+```ts
+function encodeDataFrames(bytes): Uint8Array;
+```
+
+Encodes plaintext for the server as data frames.
+
+#### Parameters
+
+| Parameter | Type | Description |
+| ------ | ------ | ------ |
+| `bytes` | `Uint8Array` | Bytes to send; empty encodes nothing. |
+
+#### Returns
+
+`Uint8Array`
+
+One frame per [MAX\_TCP\_FRAME\_PAYLOAD](#max_tcp_frame_payload) bytes.
 
 ***
 
@@ -2674,6 +3079,22 @@ Every frame, concatenated.
 
 `PluginError` `limit_exceeded` (`maxScalarBytes`) when the frames
   pass `maxBytes`.
+
+***
+
+### encodeStartTlsFrame()
+
+```ts
+function encodeStartTlsFrame(): Uint8Array;
+```
+
+The start-TLS frame.
+
+#### Returns
+
+`Uint8Array`
+
+The three-byte frame.
 
 ***
 
@@ -2996,6 +3417,32 @@ The feed id and sequence.
 
 ***
 
+### parseTcpAddress()
+
+```ts
+function parseTcpAddress(address): TcpSocketAddress;
+```
+
+Parses a `"host:port"` address as Workers `connect()` does.
+
+#### Parameters
+
+| Parameter | Type | Description |
+| ------ | ------ | ------ |
+| `address` | `string` \| [`TcpSocketAddress`](#tcpsocketaddress) | `host:port`, IPv6 in brackets, or an address object. |
+
+#### Returns
+
+[`TcpSocketAddress`](#tcpsocketaddress)
+
+The validated address.
+
+#### Throws
+
+TypeError for a missing host or a port outside 1 to 65535.
+
+***
+
 ### rawStreamCeiling()
 
 ```ts
@@ -3121,7 +3568,7 @@ Answers one `scan` call from the storefront's own pages.
 Fetches the store page `params.cursor` names and returns at most
 `MAX_SCAN_PAGE_BOOKS` of its titles and removed ids. A store page larger
 than that is returned over several calls, each fetching it again. The pass
-ends on the last slice of the store page whose [StorePage.next](#next) is
+ends on the last slice of the store page whose [StorePage.next](#next-1) is
 empty, which carries that page's `syncToken` and `complete`.
 
 #### Parameters

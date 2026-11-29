@@ -642,7 +642,7 @@ class ExecuteStreamDecoder
 
 Sans-IO decoder of a streamed execute reply.
 
-Feed it bytes in any split with [`push`](#executestreamdecoderpush), then take the reassembled
+Feed it bytes in any split with `push`, then take the reassembled
 `ExecuteReply` with [`finish`](#executestreamdecoderfinish). It fails closed on more raw bytes
 than the budget allows, on a statement with more rows than the row cap,
 and on any frame out of sequence; fed in any split it yields the same

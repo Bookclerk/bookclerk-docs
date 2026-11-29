@@ -52,6 +52,7 @@ tests drive the same code the relay runs.
 | [`parse_request_head`](#parse_request_head) | function | Parses the head workerd sent and decides what to do with the connection. |
 | [`parse_response_head`](#parse_response_head) | function | Parses a response head from an origin and rewrites a final one. |
 | [`open_tunnel`](#open_tunnel) | function | Asks the host for a tunnel to `target` on a fresh stream. |
+| [`open_tunnel_with_early_bytes`](#open_tunnel_with_early_bytes) | function | Asks the host for a tunnel to `target` and keeps any server bytes that arrived with the answer, for server-first protocols (SMTP greets before the client speaks). |
 | [`host_link_from_env`](#host_link_from_env) | function | Opens the host's proxy link that the host delivered to this process. |
 | [`serve`](#serve) | function | Accepts workerd connections and relays each through the host until the listener fails. |
 | [`MAX_HEAD_BYTES`](#max_head_bytes) | constant | Largest request or response head the relay buffers, in bytes. |
@@ -222,6 +223,7 @@ Implements: `Clone`, `Copy`, `Debug`, `Eq`, `PartialEq`
 ```rust
 pub enum RelayRequest {
     Tunnel(TunnelTarget),
+    FramedTunnel(TunnelTarget),
     Forward { scheme: Scheme, target: TunnelTarget, head: Vec<u8> },
 }
 ```
@@ -231,6 +233,10 @@ What workerd asked the relay to do with one connection.
 **Variants**
 
 - `Tunnel`: A `connect()` socket: open a tunnel and splice raw bytes.
+- `FramedTunnel`: A `connect()` socket from the SDK that may upgrade to TLS: open a
+  tunnel to the real host (the dialed name without
+  [`crate::egress_starttls::STARTTLS_HOST_SUFFIX`](egress_starttls.md#starttls_host_suffix)) and speak the
+  framed protocol ([`crate::egress_starttls`](egress_starttls.md)) with workerd.
 - `Forward`: A `fetch()` request: open a tunnel, add TLS for `https`, then send
   [`Self::Forward::head`](#relayrequest) followed by the request body as workerd sends
   it.
@@ -274,7 +280,9 @@ Parses the head workerd sent and decides what to do with the connection.
 
 #### Returns
 
-[`RelayRequest::Tunnel`](#relayrequest) for `CONNECT host:port`, or
+[`RelayRequest::Tunnel`](#relayrequest) for `CONNECT host:port`,
+[`RelayRequest::FramedTunnel`](#relayrequest) for a host ending in
+[`crate::egress_starttls::STARTTLS_HOST_SUFFIX`](egress_starttls.md#starttls_host_suffix), or
 [`RelayRequest::Forward`](#relayrequest) with the head rewritten to origin form: `host`
 set from the URL, proxy and hop-by-hop headers dropped, and `connection:
 close` (or `connection: upgrade` when the request carries `upgrade`).
@@ -325,6 +333,35 @@ Asks the host for a tunnel to `target` on a fresh stream.
 #### Returns
 
 The stream, now carrying the tunnel's bytes.
+
+#### Errors
+
+When the stream cannot be opened, the host refuses (any status but 200),
+the server's bytes arrive with the answer (a request-first protocol such
+as HTTP never sends any first), or the host does not answer within 30
+seconds.
+
+### open_tunnel_with_early_bytes
+
+```rust
+pub async fn open_tunnel_with_early_bytes<O: TunnelOpener>(
+    opener: &O,
+    target: &TunnelTarget,
+) -> Result<(<O as >::Stream, Vec<u8>)>
+```
+
+Asks the host for a tunnel to `target` and keeps any server bytes that
+arrived with the answer, for server-first protocols (SMTP greets before
+the client speaks).
+
+#### Arguments
+
+* `opener` - Opens streams on the host's proxy link.
+* `target` - Where the tunnel should go.
+
+#### Returns
+
+The stream and the server bytes read past the host's answer, in order.
 
 #### Errors
 

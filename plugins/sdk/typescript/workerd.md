@@ -391,6 +391,35 @@ type InvokeOutcome = InvokeReply | InvokeFailure;
 
 What the adapter's `invoke` resolves to.
 
+## Variables
+
+### connect
+
+```ts
+const connect: TcpConnect;
+```
+
+Opens a TCP socket, as Workers `connect()` from `cloudflare:sockets`, with
+`startTls()` and `secureTransport: "on"` that work under Bookclerk: the
+launcher's egress relay does the TLS (see the `tcp` module). The host
+must be in the plugin's `[capabilities.network] tcp` grant.
+
+#### Param
+
+**address**
+
+`"host:port"` or `{ hostname, port }`.
+
+#### Param
+
+**options**
+
+`secureTransport` and `allowHalfOpen`, as on Workers.
+
+#### Returns
+
+The socket.
+
 ## Functions
 
 ### dispatchInvoke()
@@ -699,6 +728,12 @@ Re-exports [CopyResult](plugin.md#copyresult)
 
 ***
 
+### createConnect
+
+Re-exports [createConnect](README.md#createconnect)
+
+***
+
 ### createDatabaseBinding
 
 Re-exports [createDatabaseBinding](db-execute.md#createdatabasebinding)
@@ -873,6 +908,12 @@ Re-exports [DownloadResults](generated.md#downloadresults)
 
 ***
 
+### encodeDataFrames
+
+Re-exports [encodeDataFrames](README.md#encodedataframes)
+
+***
+
 ### encodeDbValue
 
 Re-exports [encodeDbValue](db-value.md#encodedbvalue)
@@ -894,6 +935,12 @@ Re-exports [encodeExecuteResultReply](db-execute.md#encodeexecuteresultreply)
 ### encodeExecuteStream
 
 Re-exports [encodeExecuteStream](README.md#encodeexecutestream)
+
+***
+
+### encodeStartTlsFrame
+
+Re-exports [encodeStartTlsFrame](README.md#encodestarttlsframe)
 
 ***
 
@@ -1449,6 +1496,18 @@ Re-exports [MAX_STREAM_WINDOW_BYTES](abi.md#max_stream_window_bytes)
 
 ***
 
+### MAX\_TCP\_FRAME\_PAYLOAD
+
+Re-exports [MAX_TCP_FRAME_PAYLOAD](README.md#max_tcp_frame_payload)
+
+***
+
+### MAX\_TLS\_FAILURE\_REASON\_BYTES
+
+Re-exports [MAX_TLS_FAILURE_REASON_BYTES](README.md#max_tls_failure_reason_bytes)
+
+***
+
 ### MAX\_WRITE\_KEY\_BYTES
 
 Re-exports [MAX_WRITE_KEY_BYTES](db-execute.md#max_write_key_bytes)
@@ -1851,6 +1910,12 @@ Re-exports [parseQueueCursor](README.md#parsequeuecursor)
 
 ***
 
+### parseTcpAddress
+
+Re-exports [parseTcpAddress](README.md#parsetcpaddress)
+
+***
+
 ### PluginCapabilities
 
 Re-exports [PluginCapabilities](generated.md#plugincapabilities)
@@ -2043,6 +2108,18 @@ Re-exports [Received](README.md#received)
 
 ***
 
+### RelayFrame
+
+Re-exports [RelayFrame](README.md#relayframe)
+
+***
+
+### RelayFrameDecoder
+
+Re-exports [RelayFrameDecoder](README.md#relayframedecoder)
+
+***
+
 ### RemoteLibraryEntrypoint
 
 Re-exports [RemoteLibraryEntrypoint](plugin.md#remotelibraryentrypoint)
@@ -2100,6 +2177,12 @@ Re-exports [ScheduledFire](plugin.md#scheduledfire)
 ### schemaMigrationOp
 
 Re-exports [schemaMigrationOp](plugin.md#schemamigrationop)
+
+***
+
+### SecureTransport
+
+Re-exports [SecureTransport](README.md#securetransport-1)
 
 ***
 
@@ -2166,6 +2249,12 @@ Re-exports [STAGE_FOLDER](README.md#stage_folder)
 ### stageKey
 
 Re-exports [stageKey](README.md#stagekey)
+
+***
+
+### STARTTLS\_HOST\_SUFFIX
+
+Re-exports [STARTTLS_HOST_SUFFIX](README.md#starttls_host_suffix)
 
 ***
 
@@ -2244,6 +2333,42 @@ Re-exports [StreamCopySpec](README.md#streamcopyspec)
 ### streamsResults
 
 Re-exports [streamsResults](README.md#streamsresults)
+
+***
+
+### TcpConnect
+
+Re-exports [TcpConnect](README.md#tcpconnect)
+
+***
+
+### TcpDial
+
+Re-exports [TcpDial](README.md#tcpdial)
+
+***
+
+### TcpSocket
+
+Re-exports [TcpSocket](README.md#tcpsocket)
+
+***
+
+### TcpSocketAddress
+
+Re-exports [TcpSocketAddress](README.md#tcpsocketaddress)
+
+***
+
+### TcpSocketInfo
+
+Re-exports [TcpSocketInfo](README.md#tcpsocketinfo)
+
+***
+
+### TcpSocketOptions
+
+Re-exports [TcpSocketOptions](README.md#tcpsocketoptions)
 
 ***
 

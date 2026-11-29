@@ -57,8 +57,10 @@
     "plugins/sdk/python/sparse_workerd/config",
     "plugins/sdk/python/sparse_workerd/ensure",
     "plugins/sdk/python/sparse_workerd/smoke",
+    "plugins/sdk/python/tcp",
     "plugins/sdk/python/testkit",
     "plugins/sdk/python/testkit_bindings",
+    "plugins/sdk/python/testkit_tcp",
     "plugins/sdk/python/tools",
     "plugins/sdk/python/workerd"
    ]
@@ -1125,6 +1127,7 @@
     "internals/crates/bookclerk_workerd/control",
     "internals/crates/bookclerk_workerd/egress",
     "internals/crates/bookclerk_workerd/egress_relay",
+    "internals/crates/bookclerk_workerd/egress_starttls",
     "internals/crates/bookclerk_workerd/ensure",
     "internals/crates/bookclerk_workerd/grant",
     "internals/crates/bookclerk_workerd/granted",

@@ -46,6 +46,108 @@ module runs under Node, not inside an isolate.
 
 ## Interfaces
 
+### TestConnect()
+
+The fake `connect()`, plus what it saw.
+
+#### Extends
+
+- [`TcpConnect`](README.md#tcpconnect)
+
+```ts
+TestConnect(address, options?): TcpSocket;
+```
+
+The fake `connect()`, plus what it saw.
+
+#### Parameters
+
+| Parameter | Type |
+| ------ | ------ |
+| `address` | `string` \| [`TcpSocketAddress`](README.md#tcpsocketaddress) |
+| `options?` | [`TcpSocketOptions`](README.md#tcpsocketoptions) |
+
+#### Returns
+
+[`TcpSocket`](README.md#tcpsocket)
+
+#### Properties
+
+##### dials
+
+```ts
+readonly dials: readonly TestDial[];
+```
+
+Every connection opened, in order.
+
+***
+
+### TestConnectOptions
+
+Options for [createTestConnect](#createtestconnect).
+
+#### Methods
+
+##### allows()?
+
+```ts
+allows?(hostname, port): boolean;
+```
+
+Stands in for the plugin's `tcp` grant: return `false` to refuse, as the
+egress gate does (`network_not_granted`). Default: allow all.
+
+###### Parameters
+
+| Parameter | Type |
+| ------ | ------ |
+| `hostname` | `string` |
+| `port` | `number` |
+
+###### Returns
+
+`boolean`
+
+##### serve()
+
+```ts
+serve(conn): void | Promise<void>;
+```
+
+Runs the server for each connection the plugin opens.
+
+###### Parameters
+
+| Parameter | Type |
+| ------ | ------ |
+| `conn` | [`TestTcpConnection`](#testtcpconnection) |
+
+###### Returns
+
+`void` \| `Promise`\<`void`\>
+
+##### tlsFailure()?
+
+```ts
+tlsFailure?(hostname): string | null | undefined;
+```
+
+The handshake outcome for an upgrade: a reason string fails it, as a
+certificate that does not verify would. Default: succeed.
+
+###### Parameters
+
+| Parameter | Type |
+| ------ | ------ |
+| `hostname` | `string` |
+
+###### Returns
+
+`string` \| `null` \| `undefined`
+
+***
+
 ### TestDatabase
 
 A served test binding and the process behind it.
@@ -131,6 +233,38 @@ profile?: "first-party" | "d1" | "minimum";
 
 Capability profile to enforce. Defaults to `BOOKCLERK_DB_TESTKIT_PROFILE`
 when `bookclerk-plugin test` sets it, else `minimum`, the strictest.
+
+***
+
+### TestDial
+
+One connection the plugin opened.
+
+#### Properties
+
+##### hostname
+
+```ts
+hostname: string;
+```
+
+Host without the framing suffix.
+
+##### port
+
+```ts
+port: number;
+```
+
+Port.
+
+##### tunnel
+
+```ts
+tunnel: "off" | "framed";
+```
+
+`"off"` for a plain socket, `"framed"` for one that may use TLS.
 
 ***
 
@@ -455,6 +589,124 @@ Clock in milliseconds since the Unix epoch (default `Date.now`).
 
 ***
 
+### TestTcpConnection
+
+The server's side of one test connection.
+
+#### Properties
+
+##### hostname
+
+```ts
+readonly hostname: string;
+```
+
+Host the plugin dialed, without the framing suffix.
+
+##### port
+
+```ts
+readonly port: number;
+```
+
+Port the plugin dialed.
+
+##### tls
+
+```ts
+readonly tls: boolean;
+```
+
+Whether the connection has upgraded to (simulated) TLS.
+
+#### Methods
+
+##### close()
+
+```ts
+close(): Promise<void>;
+```
+
+Ends the connection. After an upgrade the server ends TLS cleanly
+(`close_notify`), so the plugin's reads end normally.
+
+###### Returns
+
+`Promise`\<`void`\>
+
+##### cut()
+
+```ts
+cut(): Promise<void>;
+```
+
+Cuts the connection without ending TLS, as a dropped connection would:
+after an upgrade the plugin's next read fails as possibly truncated.
+
+###### Returns
+
+`Promise`\<`void`\>
+
+##### read()
+
+```ts
+read(): Promise<Uint8Array<ArrayBufferLike> | null>;
+```
+
+The next plaintext bytes the plugin wrote.
+
+###### Returns
+
+`Promise`\<`Uint8Array`\<`ArrayBufferLike`\> \| `null`\>
+
+The bytes, or `null` once the plugin closed its side.
+
+##### readLine()
+
+```ts
+readLine(): Promise<string | null>;
+```
+
+Reads up to and including the next `\n`, decoded as UTF-8.
+
+###### Returns
+
+`Promise`\<`string` \| `null`\>
+
+The line, or `null` when the plugin closed first.
+
+##### waitForTls()
+
+```ts
+waitForTls(): Promise<void>;
+```
+
+Waits until the plugin asks to upgrade and the upgrade is answered.
+
+###### Returns
+
+`Promise`\<`void`\>
+
+##### write()
+
+```ts
+write(data): Promise<void>;
+```
+
+Sends bytes (or UTF-8 text) to the plugin.
+
+###### Parameters
+
+| Parameter | Type | Description |
+| ------ | ------ | ------ |
+| `data` | `string` \| `Uint8Array`\<`ArrayBufferLike`\> | What to send. |
+
+###### Returns
+
+`Promise`\<`void`\>
+
+***
+
 ### TestWebhooks
 
 A [WebhooksBinding](env.md#webhooksbinding) held in memory, with test controls.
@@ -694,6 +946,28 @@ const TEST_DATABASE_PROFILES: readonly ["first-party", "d1", "minimum"];
 The capability profiles the kit enforces, in the order conformance runs report them.
 
 ## Functions
+
+### createTestConnect()
+
+```ts
+function createTestConnect(options): TestConnect;
+```
+
+Creates the fake `connect()`.
+
+#### Parameters
+
+| Parameter | Type | Description |
+| ------ | ------ | ------ |
+| `options` | [`TestConnectOptions`](#testconnectoptions) | The server script and optional grant and TLS outcomes. |
+
+#### Returns
+
+[`TestConnect`](#testconnect)
+
+A `connect()` to use where the plugin uses the SDK's.
+
+***
 
 ### createTestDatabase()
 

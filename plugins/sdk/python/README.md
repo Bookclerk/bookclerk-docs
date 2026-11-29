@@ -210,6 +210,36 @@ if row and row["state"] == "pending":
 A refused fetch answers `403` with an `x-bookclerk-error:
 network_not_granted` header; report it rather than retrying.
 
+## TCP sockets
+
+`bookclerk_plugin_sdk.tcp.connect()` opens a socket to a host the `tcp`
+grant names, and its `start_tls()` works under Bookclerk: the launcher
+starts TLS and checks the certificate (see
+[STARTTLS through the relay](../../../internals/workerd-bridge.md#starttls-through-the-relay)).
+Reads and writes are plaintext bytes.
+
+```python
+from bookclerk_plugin_sdk.tcp import connect
+
+sock = await connect(("smtp.example.com", 587), secure_transport="starttls")
+# ... read the greeting, send EHLO and STARTTLS, read "220" ...
+sock = await sock.start_tls()  # raises ConnectionError when the certificate doesn't verify
+```
+
+`secure_transport="on"` starts in TLS. After an upgrade, `read()` returns
+`None` only when the server ends TLS with `close_notify`; a connection that
+is cut instead raises `ConnectionError`, because the reply may be truncated.
+`close_write()` half-closes, and `start_tls()` refuses while another task's
+`read()` is still waiting for the server.
+
+In tests, `TestConnect` from `bookclerk_plugin_sdk.testkit` is a scripted
+server behind a fake relay that speaks the same frames: pass `fake.dial` as
+`connect(..., dial=fake.dial)` or call `fake.connect(...)`. `allows` refuses
+a grant, `tls_failure` fails a handshake, the server's `close()` ends TLS
+cleanly and `cut()` drops the connection, and `fake.dials` lists what the
+plugin opened. The TypeScript testkit's `createTestConnect` behaves the same
+way.
+
 ## Testing database code
 
 `create_test_database()` from `bookclerk_plugin_sdk.testkit` gives a
@@ -294,8 +324,10 @@ module, and what the package itself exports.
 | [`bookclerk_plugin_sdk.sparse_workerd.config`](sparse_workerd/config.md) | Materialize Cap'n Proto workerd config + bridge (mirrors config.rs). |
 | [`bookclerk_plugin_sdk.sparse_workerd.ensure`](sparse_workerd/ensure.md) | Download / refresh the pinned Cloudflare `workerd` binary (mirrors ensure.rs). |
 | [`bookclerk_plugin_sdk.sparse_workerd.smoke`](sparse_workerd/smoke.md) | Out-of-tree workerd plugin smoke: ensure → materialize → describe + health. |
+| [`bookclerk_plugin_sdk.tcp`](tcp.md) | TCP sockets for workerd plugins, with `start_tls` that works under Bookclerk. |
 | [`bookclerk_plugin_sdk.testkit`](testkit.md) | Contract conformance test kit: a plugin database binding like the host's. |
 | [`bookclerk_plugin_sdk.testkit_bindings`](testkit_bindings.md) | In-memory `KV` and `WEBHOOKS` bindings for plugin tests. |
+| [`bookclerk_plugin_sdk.testkit_tcp`](testkit_tcp.md) | An in-memory `connect()` for plugin tests: a scripted server behind a fake relay. |
 | [`bookclerk_plugin_sdk.tools`](tools.md) | check / fmt / types / package / sync-embed — mirrors Rust/TS author tools. |
 | [`bookclerk_plugin_sdk.workerd`](workerd.md) | Workerd author runtime — `BookclerkEntrypoint` and the named entrypoints. |
 
