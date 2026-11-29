@@ -5982,6 +5982,24 @@ Re-exports [ReadResult](plugin.md#readresult)
 
 ***
 
+### RefreshCredentialsParams
+
+Re-exports [RefreshCredentialsParams](generated.md#refreshcredentialsparams)
+
+***
+
+### RefreshCredentialsReply
+
+Re-exports [RefreshCredentialsReply](generated.md#refreshcredentialsreply)
+
+***
+
+### RefreshCredentialsResult
+
+Re-exports [RefreshCredentialsResult](generated.md#refreshcredentialsresult)
+
+***
+
 ### RejectedOutcome
 
 Re-exports [RejectedOutcome](generated.md#rejectedoutcome)

@@ -35,6 +35,18 @@ credentials: Uint8Array;
 
 Opaque credential bytes exactly as the guest returned them at login.
 
+##### refreshKeptElsewhere
+
+```ts
+refreshKeptElsewhere: boolean;
+```
+
+True when another install keeps this account's sign-in (a branch keeps a
+`credentials = "single_keeper"` account for this library): use the
+access token as it is and never refresh it at the store. When it has
+expired, fail with `unauthorized` and `details.reason =
+"refresh_kept_elsewhere"`; the host then asks the keeper to refresh.
+
 ***
 
 ### AdapterDatabaseSession
@@ -2106,6 +2118,30 @@ holds is on offer. Asked only of guests that declare
 `Promise`\<[`QualityOffersReply`](#qualityoffersreply)\>
 
 [QualityOffersReply](#qualityoffersreply)
+
+##### refreshCredentials()
+
+```ts
+refreshCredentials(params): Promise<RefreshCredentialsReply>;
+```
+
+Refresh one account's sign-in now when its access token expires within
+`refreshWithinMs`, and say until when it is good. The install that keeps
+a single-keeper account calls this ahead of expiry, so the libraries it
+shares the account with get the new sign-in before the old one lapses.
+It must not download or license. The SDK default answers `unsupported`.
+
+###### Parameters
+
+| Parameter | Type | Description |
+| ------ | ------ | ------ |
+| `params` | [`RefreshCredentialsParams`](#refreshcredentialsparams) | Account, credentials, and window. |
+
+###### Returns
+
+`Promise`\<[`RefreshCredentialsReply`](#refreshcredentialsreply)\>
+
+[RefreshCredentialsReply](#refreshcredentialsreply)
 
 ##### revokeAccount()
 
@@ -4534,6 +4570,14 @@ pluginDataDir: string;
 ```
 
 Scoped plugin data directory.
+
+##### refreshKeptElsewhere
+
+```ts
+refreshKeptElsewhere: boolean;
+```
+
+As `AccountCredential.refreshKeptElsewhere`, for `credentials`.
 
 ##### sourceConfig
 
@@ -9762,6 +9806,14 @@ fetch: FetchOptions;
 The fetch options a download would carry (DRM path, xHE-AAC), so the
 answer names what that download would get.
 
+##### refreshKeptElsewhere
+
+```ts
+refreshKeptElsewhere: boolean;
+```
+
+As `AccountCredential.refreshKeptElsewhere`, for `credentials`.
+
 ##### sourceConfig
 
 ```ts
@@ -10073,6 +10125,77 @@ range: ByteRange;
 ```
 
 Byte range to read; an all-zero range reads the whole object.
+
+***
+
+### RefreshCredentialsParams
+
+Params of `ContentSource.refreshCredentials`.
+
+#### Properties
+
+##### accountId
+
+```ts
+accountId: string;
+```
+
+Account whose sign-in to refresh.
+
+##### credentials
+
+```ts
+credentials: Uint8Array;
+```
+
+Decrypted credential blob for this account; never log it.
+
+##### refreshWithinMs
+
+```ts
+refreshWithinMs: number;
+```
+
+Refresh when the access token expires within this many milliseconds
+(`0` refreshes only an expired token; the largest value always
+refreshes).
+
+##### sourceConfig
+
+```ts
+sourceConfig: ExtensibleConfig;
+```
+
+The instance's settings as `application/json`.
+
+***
+
+### RefreshCredentialsResult
+
+Success payload of `ContentSource.refreshCredentials`.
+
+#### Properties
+
+##### refreshedCredentials?
+
+```ts
+refreshedCredentials?: Uint8Array<ArrayBufferLike>;
+```
+
+The account's credentials after the refresh, as in
+`ScanPage.refreshedCredentials`; empty when nothing changed. At most
+`maxRefreshedCredentialBytes`.
+Omitted when absent (wire zero value).
+
+##### validUntilUnixMs?
+
+```ts
+validUntilUnixMs?: number;
+```
+
+When the access token the guest now holds expires, UTC Unix
+milliseconds; absent when the store does not say.
+Omitted when absent (wire zero value).
 
 ***
 
@@ -13519,6 +13642,24 @@ type QueueSendReply =
 ```
 
 Result union of `QueueProducer.send` / `sendBatch`.
+
+***
+
+### RefreshCredentialsReply
+
+```ts
+type RefreshCredentialsReply = 
+  | {
+  kind: "ok";
+  value: RefreshCredentialsResult;
+}
+  | {
+  kind: "err";
+  value: PluginError;
+};
+```
+
+Result union of `ContentSource.refreshCredentials`.
 
 ***
 

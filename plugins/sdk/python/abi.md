@@ -385,6 +385,10 @@ is `bytes`. Interfaces are `Protocol` classes with `async` methods.
 | [`Provisioned`](#provisioned) | class | Success payload of `Provisioning.provision`. |
 | [`ProvisionReplyOk`](#provisionreplyok) | class | `ProvisionReply` member `ok`. |
 | [`ProvisionReplyErr`](#provisionreplyerr) | class | `ProvisionReply` member `err`. |
+| [`RefreshCredentialsParams`](#refreshcredentialsparams) | class | Params of `ContentSource.refreshCredentials`. |
+| [`RefreshCredentialsResult`](#refreshcredentialsresult) | class | Success payload of `ContentSource.refreshCredentials`. |
+| [`RefreshCredentialsReplyOk`](#refreshcredentialsreplyok) | class | `RefreshCredentialsReply` member `ok`. |
+| [`RefreshCredentialsReplyErr`](#refreshcredentialsreplyerr) | class | `RefreshCredentialsReply` member `err`. |
 | [`DeprovisionRequest`](#deprovisionrequest) | class | Arguments of `Provisioning.deprovision`. |
 | [`EventPollParams`](#eventpollparams) | class | Params of `RemoteLibrary.pollEvents`. |
 | [`EventAckParams`](#eventackparams) | class | Params of `RemoteLibrary.ackEvents`. |
@@ -570,6 +574,7 @@ is `bytes`. Interfaces are `Protocol` classes with `async` methods.
 | [`WebhookPullReply`](#webhookpullreply) | constant | Result union of `Webhooks.pull`. |
 | [`IngressHealthReply`](#ingresshealthreply) | constant | Result union of `Ingress.health`. |
 | [`ProvisionReply`](#provisionreply) | constant | Result union of `Provisioning.provision`. |
+| [`RefreshCredentialsReply`](#refreshcredentialsreply) | constant | Result union of `ContentSource.refreshCredentials`. |
 | [`DbValue`](#dbvalue) | constant | One typed SQL cell or bind parameter. |
 | [`OptionalColumnReference`](#optionalcolumnreference) | constant | Per-column `REFERENCES` slot in `CreateTableSchema`. |
 | [`TableConstraint`](#tableconstraint) | constant | One table-level constraint. |
@@ -3590,6 +3595,29 @@ holds is on offer. Asked only of guests that declare
 
 `QualityOffersReply`
 
+#### ContentSource.refresh_credentials
+
+```python
+async def refresh_credentials(
+    self,
+    params: RefreshCredentialsParams,
+) -> RefreshCredentialsReply
+```
+
+Refresh one account's sign-in now when its access token expires within
+`refreshWithinMs`, and say until when it is good. The install that keeps
+a single-keeper account calls this ahead of expiry, so the libraries it
+shares the account with get the new sign-in before the old one lapses.
+It must not download or license. The SDK default answers `unsupported`.
+
+**Args**
+
+- `params`: Account, credentials, and window.
+
+**Returns**
+
+`RefreshCredentialsReply`
+
 ### RemoteLibrary
 
 ```python
@@ -4618,6 +4646,7 @@ Host-sealed credentials for one account, delivered on `scan`.
 
 - `accountId`: Account id the blob belongs to.
 - `credentials`: Opaque credential bytes exactly as the guest returned them at login.
+- `refreshKeptElsewhere`: True when another install keeps this account's sign-in (a branch keeps a `credentials = "single_keeper"` account for this library): use the access token as it is and never refresh it at the store. When it has expired, fail with `unauthorized` and `details.reason = "refresh_kept_elsewhere"`; the host then asks the keeper to refresh.
 
 ### ScanParams
 
@@ -4831,6 +4860,7 @@ credentials; guests must not open `library.db` or `master.key`.
 - `credentials`: Host-loaded credential blob for this account; empty when unavailable. Omitted when absent (wire zero value).
 - `sourceConfig`: Granted `[sources.<id>]` table as `application/json`.
 - `fetch`: Fetch-relevant acquire options.
+- `refreshKeptElsewhere`: As `AccountCredential.refreshKeptElsewhere`, for `credentials`.
 
 ### FetchedFile
 
@@ -5340,6 +5370,7 @@ Params of `ContentSource.qualityOffers`: the titles one account holds.
 - `sourceConfig`: The instance's settings as `application/json` (bitrate tier and the like, which change what a download gets).
 - `titleIds`: Store product ids, as the account's scan listed them; at most `maxListPage`.
 - `fetch`: The fetch options a download would carry (DRM path, xHE-AAC), so the answer names what that download would get.
+- `refreshKeptElsewhere`: As `AccountCredential.refreshKeptElsewhere`, for `credentials`.
 
 ### TitleQualityOffer
 
@@ -7655,6 +7686,64 @@ or `forbidden` when the grant cannot do what is needed.
 - `kind`: Always `"err"`.
 - `value`: Typed failure: `invalid_params` for a refused choice, `unauthorized` or `forbidden` when the grant cannot do what is needed.
 
+### RefreshCredentialsParams
+
+```python
+class RefreshCredentialsParams(TypedDict)
+```
+
+Params of `ContentSource.refreshCredentials`.
+
+**Attributes**
+
+- `accountId`: Account whose sign-in to refresh.
+- `credentials`: Decrypted credential blob for this account; never log it.
+- `sourceConfig`: The instance's settings as `application/json`.
+- `refreshWithinMs`: Refresh when the access token expires within this many milliseconds (`0` refreshes only an expired token; the largest value always refreshes).
+
+### RefreshCredentialsResult
+
+```python
+class RefreshCredentialsResult(TypedDict)
+```
+
+Success payload of `ContentSource.refreshCredentials`.
+
+**Attributes**
+
+- `refreshedCredentials`: The account's credentials after the refresh, as in `ScanPage.refreshedCredentials`; empty when nothing changed. At most `maxRefreshedCredentialBytes`. Omitted when absent (wire zero value).
+- `validUntilUnixMs`: When the access token the guest now holds expires, UTC Unix milliseconds; absent when the store does not say. Omitted when absent (wire zero value).
+
+### RefreshCredentialsReplyOk
+
+```python
+class RefreshCredentialsReplyOk(TypedDict)
+```
+
+`RefreshCredentialsReply` member `ok`.
+
+Success: the refreshed credentials, if any, and their expiry.
+
+**Attributes**
+
+- `kind`: Always `"ok"`.
+- `value`: Success: the refreshed credentials, if any, and their expiry.
+
+### RefreshCredentialsReplyErr
+
+```python
+class RefreshCredentialsReplyErr(TypedDict)
+```
+
+`RefreshCredentialsReply` member `err`.
+
+Typed failure; `code` is a `PluginErrorCode` wire string.
+
+**Attributes**
+
+- `kind`: Always `"err"`.
+- `value`: Typed failure; `code` is a `PluginErrorCode` wire string.
+
 ### DeprovisionRequest
 
 ```python
@@ -9952,6 +10041,14 @@ ProvisionReply = Union[ProvisionReplyOk, ProvisionReplyErr]
 ```
 
 Result union of `Provisioning.provision`.
+
+### RefreshCredentialsReply
+
+```python
+RefreshCredentialsReply = Union[RefreshCredentialsReplyOk, RefreshCredentialsReplyErr]
+```
+
+Result union of `ContentSource.refreshCredentials`.
 
 ### DbValue
 

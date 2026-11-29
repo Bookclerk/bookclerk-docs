@@ -2269,6 +2269,23 @@ cannot say); it must not license or download anything. The host asks
 only a store that declares `catalog.qualityOffers`; the default
 raises unsupported (`QualityOffersParams` → `QualityOffersResult`).
 
+#### StorefrontEntrypoint.refreshCredentials
+
+```python
+async def refreshCredentials(
+    self,
+    _params: abi.RefreshCredentialsParams,
+) -> abi.RefreshCredentialsResult
+```
+
+Refresh one account's sign-in ahead of expiry and say until when it holds.
+
+Refresh when the access token expires within `refreshWithinMs`. The
+install that keeps a single-keeper account calls this so the libraries
+sharing the account get the new sign-in before the old one lapses; it
+must not license or download anything. The default raises unsupported
+(`RefreshCredentialsParams` → `RefreshCredentialsResult`).
+
 #### StorefrontEntrypoint.health
 
 ```python

@@ -460,6 +460,25 @@ none of its own refreshes of the account: the branch pushes them.
 
 Returns the read error.
 
+#### SourceScope::request_keeper_refresh
+
+```rust
+pub async fn request_keeper_refresh(&self, account_id: &str) -> Result<bool>
+```
+
+Asks the branch that keeps this account's sign-in for this library to
+refresh it now ([`crate::control_plane::request_keeper_refresh`](control_plane.md#request_keeper_refresh)):
+a guest call found the access token expired and was told not to
+refresh it here.
+
+##### Returns
+
+True when a keeper was asked.
+
+##### Errors
+
+Returns the write error.
+
 #### SourceScope::replace_refreshed_credentials
 
 ```rust

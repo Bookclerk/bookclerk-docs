@@ -727,6 +727,21 @@ Returns [`OwnerCallError::Refused`](#ownercallerror) with the library's reason, 
 [`OwnerCallError::Unavailable`](#ownercallerror) when no connection answered or the
 bundle could not be sealed.
 
+#### HostClientHandle::refreshes_wanted
+
+```rust
+pub async fn refreshes_wanted(&self) -> Result<Vec<KeptAccountRef>, OwnerCallError>
+```
+
+Asks the library which of the single-keeper accounts this branch
+keeps for it it wants refreshed now (`accounts.refresh_requests`).
+
+##### Errors
+
+Returns [`OwnerCallError::Refused`](#ownercallerror) when the library refuses the
+call, or [`OwnerCallError::Unavailable`](#ownercallerror) when no connection answers
+or the answer fails [`bookclerk_node_proto::refresh_wanted_problem`](../bookclerk_node_proto/README.md#refresh_wanted_problem).
+
 #### HostClientHandle::push_sign_in
 
 ```rust

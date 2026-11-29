@@ -38,6 +38,8 @@
 | [`PurchaseHintsResults`](#purchasehintsresults) | type alias |  |
 | [`QualityOffersParams`](#qualityoffersparams) | type alias |  |
 | [`QualityOffersResults`](#qualityoffersresults) | type alias |  |
+| [`RefreshCredentialsParams`](#refreshcredentialsparams) | type alias |  |
+| [`RefreshCredentialsResults`](#refreshcredentialsresults) | type alias |  |
 
 ## Modules
 
@@ -73,6 +75,8 @@
 - [`purchase_hints_results`](purchase_hints_results.md)
 - [`quality_offers_params`](quality_offers_params.md)
 - [`quality_offers_results`](quality_offers_results.md)
+- [`refresh_credentials_params`](refresh_credentials_params.md)
+- [`refresh_credentials_results`](refresh_credentials_results.md)
 
 ## Traits
 
@@ -159,6 +163,11 @@ pub trait Server: 'static {
         self: Rc<Self>,
         _: QualityOffersParams,
         _: QualityOffersResults,
+    ) -> impl Future<Output = Result<(), Error>> + 'static;
+    fn refresh_credentials(
+        self: Rc<Self>,
+        _: RefreshCredentialsParams,
+        _: RefreshCredentialsResults,
     ) -> impl Future<Output = Result<(), Error>> + 'static;
 }
 ```
@@ -323,6 +332,16 @@ fn quality_offers(
 ) -> impl Future<Output = Result<(), Error>> + 'static
 ```
 
+#### Server::refresh_credentials
+
+```rust
+fn refresh_credentials(
+    self: Rc<Self>,
+    _: RefreshCredentialsParams,
+    _: RefreshCredentialsResults,
+) -> impl Future<Output = Result<(), Error>> + 'static
+```
+
 ## Structs
 
 ### Client
@@ -427,6 +446,12 @@ pub fn purchase_hints_request(&self) -> Request<Owned, Owned>
 
 ```rust
 pub fn quality_offers_request(&self) -> Request<Owned, Owned>
+```
+
+#### Client::refresh_credentials_request
+
+```rust
+pub fn refresh_credentials_request(&self) -> Request<Owned, Owned>
 ```
 
 Implements: `Clone`, `FromClientHook`, `FromPointerBuilder<'a>`, `FromPointerReader<'a>`, `FromServer<_S>`, `HasTypeId`, `SetterInput<Owned>`
@@ -652,4 +677,16 @@ pub type QualityOffersParams = Params<Owned>;
 
 ```rust
 pub type QualityOffersResults = Results<Owned>;
+```
+
+### RefreshCredentialsParams
+
+```rust
+pub type RefreshCredentialsParams = Params<Owned>;
+```
+
+### RefreshCredentialsResults
+
+```rust
+pub type RefreshCredentialsResults = Results<Owned>;
 ```

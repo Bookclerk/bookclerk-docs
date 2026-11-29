@@ -15,6 +15,7 @@ collapsed to [`PluginErrorCode::Internal`](#pluginerrorcode).
 | [`LimitExceeded`](#limitexceeded) | struct | One exceeded negotiated limit: which cap, its value, and the value that exceeded it. |
 | [`PluginErrorCode`](#pluginerrorcode) | enum | Stable error codes for plugin RPC failures (schema `PluginError.code`). |
 | [`Result`](#result) | type alias | Result alias for ABI operations that fail as `PluginError`. |
+| [`REFRESH_KEPT_ELSEWHERE`](#refresh_kept_elsewhere) | constant | `details.reason` of the `unauthorized` error a storefront answers when it may not refresh an expired sign-in another install keeps (`PluginError::refresh_kept_elsewhere`). |
 
 ## Structs
 
@@ -152,6 +153,31 @@ pub fn retry_after(&self) -> Option<Duration>
 
 How long a [`PluginErrorCode::RateLimited`](#pluginerrorcode) error asks the caller to
 wait, when the backend said (`details.retryAfterMs`).
+
+#### PluginError::refresh_kept_elsewhere
+
+```rust
+pub fn refresh_kept_elsewhere(message: impl Into<String>) -> Self
+```
+
+The [`PluginErrorCode::Unauthorized`](#pluginerrorcode) error a single-keeper storefront
+answers when it was told another install keeps the account's sign-in
+(`refreshKeptElsewhere`) and the access token has expired: it may not
+refresh it, so the host asks the keeper to. `details.reason` is
+[`REFRESH_KEPT_ELSEWHERE`](#refresh_kept_elsewhere).
+
+##### Arguments
+
+* `message` - Human-readable explanation; never the token.
+
+#### PluginError::is_refresh_kept_elsewhere
+
+```rust
+pub fn is_refresh_kept_elsewhere(&self) -> bool
+```
+
+True for a [`Self::refresh_kept_elsewhere`](#pluginerrorrefresh_kept_elsewhere) error: `unauthorized`
+with `details.reason` [`REFRESH_KEPT_ELSEWHERE`](#refresh_kept_elsewhere).
 
 #### PluginError::payload_too_large
 
@@ -376,3 +402,15 @@ pub type Result<T> = Result<T, PluginError>;
 ```
 
 Result alias for ABI operations that fail as [`PluginError`](#pluginerror).
+
+## Constants
+
+### REFRESH_KEPT_ELSEWHERE
+
+```rust
+pub const REFRESH_KEPT_ELSEWHERE: &str = "refresh_kept_elsewhere";
+```
+
+`details.reason` of the `unauthorized` error a storefront answers when it
+may not refresh an expired sign-in another install keeps
+([`PluginError::refresh_kept_elsewhere`](#pluginerrorrefresh_kept_elsewhere)).

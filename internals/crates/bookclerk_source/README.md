@@ -18,6 +18,7 @@ Product narrative: `docs/plugins/README.md`. Style: `docs/contributing/code-docu
 | --- | --- | --- |
 | [`ContentSource`](#contentsource) | trait | Pluggable audiobook storefront (auth, scan, fetch, catalog). |
 | [`FetchOptions`](#fetchoptions) | struct | Options passed to `crate::ContentSource::fetch_title`. |
+| [`CredentialRefresh`](#credentialrefresh) | struct | What `ContentSource::refresh_credentials` did. |
 | [`DownloadOptions`](#downloadoptions) | struct | Options for acquire / fetch packaging and naming. |
 | [`SourceRegistry`](#sourceregistry) | struct | Maps a registry address to an installed `ContentSource`. |
 | [`PortalAuthMode`](#portalauthmode) | enum | How the connect portal authenticates this source. |
@@ -247,6 +248,17 @@ pub trait ContentSource: Send + Sync {
         'life2: 'async_trait,
         'life3: 'async_trait,
         'life4: 'async_trait,;
+    fn refresh_credentials<'life0, 'life1, 'life2, 'async_trait>(
+        &'life0 self,
+        scope: &'life1 SourceScope,
+        account_id: &'life2 str,
+        within: Duration,
+    ) -> Pin<Box<dyn Future<Output = Result<Option<CredentialRefresh>>> + Send + 'async_trait>>
+    where
+        Self: 'async_trait,
+        'life0: 'async_trait,
+        'life1: 'async_trait,
+        'life2: 'async_trait,;
     fn list_deals<'life0, 'async_trait>(
         &'life0 self,
         limit: usize,
@@ -770,6 +782,40 @@ Returns `SourceError::RateLimited` when the store asked to slow
 down, and another error when the credentials cannot be read or the
 call or its reply fails; either applies to the whole batch.
 
+#### ContentSource::refresh_credentials
+
+```rust
+fn refresh_credentials<'life0, 'life1, 'life2, 'async_trait>(
+    &'life0 self,
+    scope: &'life1 SourceScope,
+    account_id: &'life2 str,
+    within: Duration,
+) -> Pin<Box<dyn Future<Output = Result<Option<CredentialRefresh>>> + Send + 'async_trait>>
+where
+    Self: 'async_trait,
+    'life0: 'async_trait,
+    'life1: 'async_trait,
+    'life2: 'async_trait,
+```
+
+Refreshes `account_id`'s stored sign-in now when its access token
+expires within `within`, storing what the store handed back, as the
+install that keeps a single-keeper account does ahead of expiry
+(`ContentSource.refreshCredentials`).
+
+Default: `Ok(None)` (the storefront cannot refresh on request).
+
+##### Returns
+
+`None` when the storefront does not refresh on request or no
+credentials are stored; otherwise what the refresh did.
+
+##### Errors
+
+Returns `SourceError::Auth` when the store refused the sign-in, or
+another error when the credentials cannot be read or stored or the
+call fails.
+
 #### ContentSource::list_deals
 
 ```rust
@@ -827,6 +873,29 @@ Returns `SourceError::Other` when the fetch was cancelled or the
 cache directory is over the remaining scratch quota.
 
 Implements: `Clone`, `Debug`
+
+### CredentialRefresh
+
+```rust
+pub struct CredentialRefresh {
+    pub refreshed: bool,
+    pub valid_until_unix_ms: Option<u64>,
+}
+```
+
+What [`ContentSource::refresh_credentials`](#contentsourcerefresh_credentials) did.
+
+**Fields**
+
+- `refreshed`: True when the store issued new credentials and they replaced the
+  stored ones; false when nothing was renewed, or a newer sign-in
+  landed meanwhile and was kept instead.
+- `valid_until_unix_ms`: When the access token of the stored sign-in expires, UTC Unix
+  milliseconds; `None` when the store does not say. `Some(0)` (already
+  lapsed) when a newer sign-in was kept over the refresh, whose expiry
+  is unknown here, so the keeper checks it on its next pass.
+
+Implements: `Clone`, `Copy`, `Debug`, `Eq`, `PartialEq`
 
 ### DownloadOptions
 

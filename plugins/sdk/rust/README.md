@@ -330,6 +330,8 @@ submodules unless you need module-level docs.
 - [`protocol::QualityOffer`](../../../internals/crates/bookclerk_plugin_abi/generated.md#qualityoffer)
 - [`protocol::QualityOffersParams`](../../../internals/crates/bookclerk_plugin_abi/generated.md#qualityoffersparams)
 - [`protocol::QualityOffersResult`](../../../internals/crates/bookclerk_plugin_abi/generated.md#qualityoffersresult)
+- [`protocol::RefreshCredentialsParams`](../../../internals/crates/bookclerk_plugin_abi/generated.md#refreshcredentialsparams)
+- [`protocol::RefreshCredentialsResult`](../../../internals/crates/bookclerk_plugin_abi/generated.md#refreshcredentialsresult)
 - [`protocol::RevokeAccountParams`](../../../internals/crates/bookclerk_plugin_abi/generated.md#revokeaccountparams)
 - [`protocol::S3CredentialsDto`](../../../internals/crates/bookclerk_plugin_abi/kind.md#s3credentialsdto)
 - [`protocol::ScanBook`](../../../internals/crates/bookclerk_plugin_abi/generated.md#scanbook)

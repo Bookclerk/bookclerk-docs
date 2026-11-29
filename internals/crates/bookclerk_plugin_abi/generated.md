@@ -147,6 +147,8 @@ the capnpc builders and readers. `$optional` scalars are `Option<T>`
 | [`ProvisionRequest`](#provisionrequest) | struct | Arguments of `Provisioning.provision`. |
 | [`ProvisionedSecret`](#provisionedsecret) | struct | One credential a guided setup returns for the host to seal. |
 | [`Provisioned`](#provisioned) | struct | Success payload of `Provisioning.provision`. |
+| [`RefreshCredentialsParams`](#refreshcredentialsparams) | struct | Params of `ContentSource.refreshCredentials`. |
+| [`RefreshCredentialsResult`](#refreshcredentialsresult) | struct | Success payload of `ContentSource.refreshCredentials`. |
 | [`DeprovisionRequest`](#deprovisionrequest) | struct | Arguments of `Provisioning.deprovision`. |
 | [`EventPollParams`](#eventpollparams) | struct | Params of `RemoteLibrary.pollEvents`. |
 | [`EventAckParams`](#eventackparams) | struct | Params of `RemoteLibrary.ackEvents`. |
@@ -549,6 +551,12 @@ the capnpc builders and readers. `$optional` scalars are `Option<T>`
 | [`read_provisioned`](#read_provisioned) | function | Decode a `Provisioned` from a Cap'n Proto reader. |
 | [`write_provision_reply`](#write_provision_reply) | function | Encode a `ProvisionReply` union from a typed result. |
 | [`read_provision_reply`](#read_provision_reply) | function | Decode a `ProvisionReply` union into a typed result. |
+| [`write_refresh_credentials_params`](#write_refresh_credentials_params) | function | Encode a `RefreshCredentialsParams` onto a Cap'n Proto builder. |
+| [`read_refresh_credentials_params`](#read_refresh_credentials_params) | function | Decode a `RefreshCredentialsParams` from a Cap'n Proto reader. |
+| [`write_refresh_credentials_result`](#write_refresh_credentials_result) | function | Encode a `RefreshCredentialsResult` onto a Cap'n Proto builder. |
+| [`read_refresh_credentials_result`](#read_refresh_credentials_result) | function | Decode a `RefreshCredentialsResult` from a Cap'n Proto reader. |
+| [`write_refresh_credentials_reply`](#write_refresh_credentials_reply) | function | Encode a `RefreshCredentialsReply` union from a typed result. |
+| [`read_refresh_credentials_reply`](#read_refresh_credentials_reply) | function | Decode a `RefreshCredentialsReply` union into a typed result. |
 | [`write_deprovision_request`](#write_deprovision_request) | function | Encode a `DeprovisionRequest` onto a Cap'n Proto builder. |
 | [`read_deprovision_request`](#read_deprovision_request) | function | Decode a `DeprovisionRequest` from a Cap'n Proto reader. |
 | [`write_event_poll_params`](#write_event_poll_params) | function | Encode a `EventPollParams` onto a Cap'n Proto builder. |
@@ -1056,6 +1064,7 @@ Implements: `Clone`, `Debug`, `Default`, `Deserialize<'de>`, `Eq`, `PartialEq`, 
 pub struct AccountCredential {
     pub account_id: String,
     pub credentials: Vec<u8>,
+    pub refresh_kept_elsewhere: bool,
 }
 ```
 
@@ -1065,6 +1074,11 @@ Host-sealed credentials for one account, delivered on `scan`.
 
 - `account_id`: Account id the blob belongs to.
 - `credentials`: Opaque credential bytes exactly as the guest returned them at login.
+- `refresh_kept_elsewhere`: True when another install keeps this account's sign-in (a branch keeps a
+  `credentials = "single_keeper"` account for this library): use the
+  access token as it is and never refresh it at the store. When it has
+  expired, fail with `unauthorized` and `details.reason =
+  "refresh_kept_elsewhere"`; the host then asks the keeper to refresh.
 
 Implements: `Clone`, `Debug`, `Default`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`
 
@@ -1360,6 +1374,7 @@ pub struct FetchTitleParams {
     pub credentials: Option<Vec<u8>>,
     pub source_config: ExtensibleConfig,
     pub fetch: FetchOptions,
+    pub refresh_kept_elsewhere: bool,
 }
 ```
 
@@ -1377,6 +1392,7 @@ credentials; guests must not open `library.db` or `master.key`.
   `None` when absent (wire zero value).
 - `source_config`: Granted `\[sources.<id>\]` table as `application/json`.
 - `fetch`: Fetch-relevant acquire options.
+- `refresh_kept_elsewhere`: As `AccountCredential.refreshKeptElsewhere`, for `credentials`.
 
 Implements: `Clone`, `Debug`, `Default`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`
 
@@ -1929,6 +1945,7 @@ pub struct QualityOffersParams {
     pub source_config: ExtensibleConfig,
     pub title_ids: Vec<String>,
     pub fetch: FetchOptions,
+    pub refresh_kept_elsewhere: bool,
 }
 ```
 
@@ -1946,6 +1963,7 @@ Params of `ContentSource.qualityOffers`: the titles one account holds.
   `maxListPage`.
 - `fetch`: The fetch options a download would carry (DRM path, xHE-AAC), so the
   answer names what that download would get.
+- `refresh_kept_elsewhere`: As `AccountCredential.refreshKeptElsewhere`, for `credentials`.
 
 Implements: `Clone`, `Debug`, `Default`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`
 
@@ -3972,6 +3990,53 @@ Success payload of `Provisioning.provision`.
 - `summary`: Short lines for the setup screen ("Created bucket books"), at most
   `maxProvisionSummaryLines` of `maxProvisionSummaryLineBytes`. Never a
   credential.
+
+Implements: `Clone`, `Debug`, `Default`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`
+
+### RefreshCredentialsParams
+
+```rust
+pub struct RefreshCredentialsParams {
+    pub account_id: String,
+    pub credentials: Vec<u8>,
+    pub source_config: ExtensibleConfig,
+    pub refresh_within_ms: u64,
+}
+```
+
+Params of `ContentSource.refreshCredentials`.
+
+**Fields**
+
+- `account_id`: Account whose sign-in to refresh.
+- `credentials`: Decrypted credential blob for this account; never log it.
+- `source_config`: The instance's settings as `application/json`.
+- `refresh_within_ms`: Refresh when the access token expires within this many milliseconds
+  (`0` refreshes only an expired token; the largest value always
+  refreshes).
+
+Implements: `Clone`, `Debug`, `Default`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`
+
+### RefreshCredentialsResult
+
+```rust
+pub struct RefreshCredentialsResult {
+    pub refreshed_credentials: Option<Vec<u8>>,
+    pub valid_until_unix_ms: Option<u64>,
+}
+```
+
+Success payload of `ContentSource.refreshCredentials`.
+
+**Fields**
+
+- `refreshed_credentials`: The account's credentials after the refresh, as in
+  `ScanPage.refreshedCredentials`; empty when nothing changed. At most
+  `maxRefreshedCredentialBytes`.
+  `None` when absent (wire zero value).
+- `valid_until_unix_ms`: When the access token the guest now holds expires, UTC Unix
+  milliseconds; absent when the store does not say.
+  `None` when absent (wire zero value).
 
 Implements: `Clone`, `Debug`, `Default`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`
 
@@ -9898,6 +9963,89 @@ Decode a `ProvisionReply` union into a typed result.
 
 Returns a Cap'n Proto error when the union is unset or a field is malformed.
 
+### write_refresh_credentials_params
+
+```rust
+pub fn write_refresh_credentials_params(
+    b: Builder<'_>,
+    v: &RefreshCredentialsParams,
+) -> Result<()>
+```
+
+Encode a [`RefreshCredentialsParams`](#refreshcredentialsparams) onto a Cap'n Proto builder.
+
+#### Errors
+
+Returns a Cap'n Proto error when a list is too long or a nested field cannot be encoded.
+
+### read_refresh_credentials_params
+
+```rust
+pub fn read_refresh_credentials_params(r: Reader<'_>) -> Result<RefreshCredentialsParams>
+```
+
+Decode a [`RefreshCredentialsParams`](#refreshcredentialsparams) from a Cap'n Proto reader.
+
+#### Errors
+
+Returns a Cap'n Proto error when a text field is not UTF-8 or a pointer is malformed.
+
+### write_refresh_credentials_result
+
+```rust
+pub fn write_refresh_credentials_result(
+    b: Builder<'_>,
+    v: &RefreshCredentialsResult,
+) -> Result<()>
+```
+
+Encode a [`RefreshCredentialsResult`](#refreshcredentialsresult) onto a Cap'n Proto builder.
+
+#### Errors
+
+Returns a Cap'n Proto error when a list is too long or a nested field cannot be encoded.
+
+### read_refresh_credentials_result
+
+```rust
+pub fn read_refresh_credentials_result(r: Reader<'_>) -> Result<RefreshCredentialsResult>
+```
+
+Decode a [`RefreshCredentialsResult`](#refreshcredentialsresult) from a Cap'n Proto reader.
+
+#### Errors
+
+Returns a Cap'n Proto error when a text field is not UTF-8 or a pointer is malformed.
+
+### write_refresh_credentials_reply
+
+```rust
+pub fn write_refresh_credentials_reply(
+    b: Builder<'_>,
+    v: &Result<RefreshCredentialsResult, PluginError>,
+) -> Result<()>
+```
+
+Encode a `RefreshCredentialsReply` union from a typed result.
+
+#### Errors
+
+Returns a Cap'n Proto error when a nested field cannot be encoded.
+
+### read_refresh_credentials_reply
+
+```rust
+pub fn read_refresh_credentials_reply(
+    r: Reader<'_>,
+) -> Result<Result<RefreshCredentialsResult, PluginError>>
+```
+
+Decode a `RefreshCredentialsReply` union into a typed result.
+
+#### Errors
+
+Returns a Cap'n Proto error when the union is unset or a field is malformed.
+
 ### write_deprovision_request
 
 ```rust
@@ -10022,7 +10170,7 @@ when the decoded value does not survive `write_*` then `read_*` intact.
 ### READ_ANY_COUNT
 
 ```rust
-pub const READ_ANY_COUNT: u8 = 186;
+pub const READ_ANY_COUNT: u8 = 189;
 ```
 
 Number of root structs [`read_any_message`](#read_any_message) can decode; selectors are

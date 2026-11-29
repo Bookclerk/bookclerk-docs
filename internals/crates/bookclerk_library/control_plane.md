@@ -101,6 +101,7 @@ See `docs/adr/control-plane.md`.
 | [`JobClaimRequest`](#jobclaimrequest) | struct | One routed claim attempt by one worker. |
 | [`RoutedJobClaim`](#routedjobclaim) | struct | A claimed job and the semaphore permits it holds. |
 | [`KeptShare`](#keptshare) | struct | One account this install shares with a library it joined, as the keeper sees it. |
+| [`RefreshWanted`](#refreshwanted) | struct | One account a library asks its keeper branch to refresh (`request_keeper_refresh`). |
 | [`SignIn`](#signin) | struct | An account's current sign-in on its keeper (`sign_in_revision`). |
 | [`LeaseFence`](#leasefence) | struct | Proof, checked against the database, that this holder still holds a lease. Call `LeaseFence::check` before each destructive step. |
 | [`LibraryLease`](#librarylease) | struct | A held library lease. |
@@ -474,6 +475,8 @@ See `docs/adr/control-plane.md`.
 | [`keeps_for_link`](#keeps_for_link) | function | True when this install keeps the account for the library it joined as `library_id` (it holds a share with that library). |
 | [`kept_shares`](#kept_shares) | function | Every account this install shares with a library it joined, each library once, with the revision last pushed there. |
 | [`record_pushed_revision`](#record_pushed_revision) | function | Records that the keeper sent `revision` of the account to the library `library_id` (whether it applied it or already had it), for the sign-in whose fingerprint is `observed` (`SignIn::fingerprint`). Never lowers the recorded revision. |
+| [`refreshes_wanted_from`](#refreshes_wanted_from) | function | The accounts this library asks the branch `node_id` to refresh now, oldest request first, at most one read page (`read_page`); the rest are answered once pushes clear these. |
+| [`request_keeper_refresh`](#request_keeper_refresh) | function | Asks the branch that keeps this account for this library to refresh its sign-in now: one of the library's own guest calls found the access token expired and, the account being kept elsewhere, could not refresh it here (`refresh_kept_elsewhere`). Marks the keeper's `node:` row (`refresh_wanted_at`); the keeper reads the marks over its link (`refreshes_wanted_from`) and the next push that applies clears it. |
 | [`sign_in_revision`](#sign_in_revision) | function | The keeper's view of an account's sign-in: when its newest secret was written here and a fingerprint of all of them, or `None` when it has no secret. |
 | [`still_as_received`](#still_as_received) | function | True when this install's copy of an account it received from the library `library_id` is still the one it was sent: none of its secrets was written after the account last arrived from there. |
 | [`acquire_lease`](#acquire_lease) | function | Acquires or renews `name` for `holder` for `ttl`. |
@@ -3423,6 +3426,25 @@ already sent. A sign-in counts as new whenever its fingerprint
 differs from the one last sent, and each push carries a revision
 above the last one sent (its write time, when that is higher), so
 the library takes it even after the clock went back.
+
+Implements: `Clone`, `Debug`, `Eq`, `PartialEq`
+
+### RefreshWanted
+
+```rust
+pub struct RefreshWanted {
+    pub plugin_key: String,
+    pub account_id: String,
+}
+```
+
+One account a library asks its keeper branch to refresh
+([`request_keeper_refresh`](#request_keeper_refresh)).
+
+**Fields**
+
+- `plugin_key`: Provenance-qualified plugin key of the storefront.
+- `account_id`: Store account id.
 
 Implements: `Clone`, `Debug`, `Eq`, `PartialEq`
 
@@ -12877,6 +12899,52 @@ Records that the keeper sent `revision` of the account to the library
 `library_id` (whether it applied it or already had it), for the sign-in
 whose fingerprint is `observed` ([`SignIn::fingerprint`](#signin)). Never lowers
 the recorded revision.
+
+#### Errors
+
+Returns the write error.
+
+### refreshes_wanted_from
+
+```rust
+pub async fn refreshes_wanted_from(
+    store: &LibraryStore,
+    node_id: &str,
+) -> Result<Vec<RefreshWanted>>
+```
+
+The accounts this library asks the branch `node_id` to refresh now,
+oldest request first, at most one read page (`read_page`); the rest
+are answered once pushes clear these.
+
+#### Errors
+
+Returns the read error.
+
+### request_keeper_refresh
+
+```rust
+pub async fn request_keeper_refresh(
+    store: &LibraryStore,
+    plugin_key: &str,
+    account_id: &str,
+) -> Result<bool>
+```
+
+Asks the branch that keeps this account for this library to refresh
+its sign-in now: one of the library's own guest calls found the access
+token expired and, the account being kept elsewhere, could not refresh
+it here (`refresh_kept_elsewhere`). Marks the keeper's `node:` row
+(`refresh_wanted_at`); the keeper reads the marks over its link
+([`refreshes_wanted_from`](#refreshes_wanted_from)) and the next push that applies clears it.
+
+No lock or check that the keeper is online: it reads the mark whenever
+it next connects, and refreshes ahead of expiry on its own anyway.
+
+#### Returns
+
+True when a keeper's row was marked (false when no branch has pushed a
+sign-in for the account here, so the library still keeps it itself).
 
 #### Errors
 

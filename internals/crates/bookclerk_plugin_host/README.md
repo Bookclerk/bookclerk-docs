@@ -5327,6 +5327,7 @@ pub enum PluginError {
     Manifest(Error),
     Other(Error),
     RateLimited { message: String, retry_after: Option<Duration> },
+    RefreshKeptElsewhere(String),
     Abi { code: String, message: String, details: Option<Map<String, Value>> },
 }
 ```
@@ -5353,6 +5354,9 @@ Failures from discovery, RPC, consent, or plugin adapters.
   `retry_after` is how long it said, when it did.
   - `message`: Operator-facing explanation (which backend, which call).
   - `retry_after`: How long the backend asked to be left alone, when it said.
+- `RefreshKeptElsewhere`: A single-keeper storefront refused an expired sign-in it was told
+  another install keeps (ABI `unauthorized`, `details.reason =
+  "refresh_kept_elsewhere"`): it did not refresh it at the store.
 - `Abi`: Guest ABI error with a preserved wire `code` (including `unknown`).
   - `code`: Wire error code (`not_found`, `unknown`, …).
   - `message`: Operator-facing explanation.

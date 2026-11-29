@@ -5344,6 +5344,31 @@ default rejects as unsupported.
 
 One answer per title, plus any refreshed credentials.
 
+##### refreshCredentials()
+
+```ts
+refreshCredentials(_params): Promise<RefreshCredentialsResult>;
+```
+
+Refresh one account's sign-in now when its access token expires within
+`refreshWithinMs`, and say until when it is good. The install that keeps
+a single-keeper account calls this ahead of expiry so the libraries it
+shares the account with get the new sign-in before the old one lapses.
+It must not license or download anything. The default rejects as
+unsupported.
+
+###### Parameters
+
+| Parameter | Type | Description |
+| ------ | ------ | ------ |
+| `_params` | [`RefreshCredentialsParams`](generated.md#refreshcredentialsparams) | Account, its credentials, settings and the refresh window. |
+
+###### Returns
+
+`Promise`\<[`RefreshCredentialsResult`](generated.md#refreshcredentialsresult)\>
+
+The refreshed credentials (empty when nothing changed) and their expiry.
+
 ##### revokeAccount()
 
 ```ts

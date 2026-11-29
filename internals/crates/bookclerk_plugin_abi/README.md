@@ -438,6 +438,7 @@ RPC). Product spawn requires `plugin.toml` `api_version = 3`. There is no
 - [`error::PluginError`](error.md#pluginerror)
 - [`error::PluginErrorCode`](error.md#pluginerrorcode)
 - [`error::Result`](error.md#result)
+- [`error::REFRESH_KEPT_ELSEWHERE`](error.md#refresh_kept_elsewhere)
 - [`event_read::is_cursor_event_id`](event_read.md#is_cursor_event_id)
 - [`event_read::parse_event_read_json`](event_read.md#parse_event_read_json)
 - [`event_read::validate_event_read_request`](event_read.md#validate_event_read_request)
@@ -732,6 +733,8 @@ RPC). Product spawn requires `plugin.toml` `api_version = 3`. There is no
 - [`generated::ProvisionRequest`](generated.md#provisionrequest)
 - [`generated::ProvisionedSecret`](generated.md#provisionedsecret)
 - [`generated::Provisioned`](generated.md#provisioned)
+- [`generated::RefreshCredentialsParams`](generated.md#refreshcredentialsparams)
+- [`generated::RefreshCredentialsResult`](generated.md#refreshcredentialsresult)
 - [`generated::DeprovisionRequest`](generated.md#deprovisionrequest)
 - [`generated::EventPollParams`](generated.md#eventpollparams)
 - [`generated::EventAckParams`](generated.md#eventackparams)
@@ -1101,6 +1104,12 @@ RPC). Product spawn requires `plugin.toml` `api_version = 3`. There is no
 - [`generated::read_provisioned`](generated.md#read_provisioned)
 - [`generated::write_provision_reply`](generated.md#write_provision_reply)
 - [`generated::read_provision_reply`](generated.md#read_provision_reply)
+- [`generated::write_refresh_credentials_params`](generated.md#write_refresh_credentials_params)
+- [`generated::read_refresh_credentials_params`](generated.md#read_refresh_credentials_params)
+- [`generated::write_refresh_credentials_result`](generated.md#write_refresh_credentials_result)
+- [`generated::read_refresh_credentials_result`](generated.md#read_refresh_credentials_result)
+- [`generated::write_refresh_credentials_reply`](generated.md#write_refresh_credentials_reply)
+- [`generated::read_refresh_credentials_reply`](generated.md#read_refresh_credentials_reply)
 - [`generated::write_deprovision_request`](generated.md#write_deprovision_request)
 - [`generated::read_deprovision_request`](generated.md#read_deprovision_request)
 - [`generated::write_event_poll_params`](generated.md#write_event_poll_params)
@@ -1897,6 +1906,13 @@ pub trait ContentSource {
     where
         Self: 'async_trait,
         'life0: 'async_trait,;
+    fn refresh_credentials<'life0, 'async_trait>(
+        &'life0 self,
+        _params: RefreshCredentialsParams,
+    ) -> Pin<Box<dyn Future<Output = Result<RefreshCredentialsResult>> + 'async_trait>>
+    where
+        Self: 'async_trait,
+        'life0: 'async_trait,;
     fn revoke_account<'life0, 'async_trait>(
         &'life0 self,
         _params: RevokeAccountParams,
@@ -2164,6 +2180,28 @@ download anything; the host asks only when the guest declares
 
 The default answers `unsupported`; a store's own error fails the
 whole batch.
+
+#### ContentSource::refresh_credentials
+
+```rust
+fn refresh_credentials<'life0, 'async_trait>(
+    &'life0 self,
+    _params: RefreshCredentialsParams,
+) -> Pin<Box<dyn Future<Output = Result<RefreshCredentialsResult>> + 'async_trait>>
+where
+    Self: 'async_trait,
+    'life0: 'async_trait,
+```
+
+Refreshes `params.account_id`'s sign-in when its access token
+expires within `params.refresh_within_ms`, and says until when the
+token it now holds is good. The install that keeps a single-keeper
+account calls this ahead of expiry; it must not download or license.
+
+##### Errors
+
+The default answers `unsupported`; the host then refreshes the
+account only as a side effect of its other calls.
 
 #### ContentSource::revoke_account
 

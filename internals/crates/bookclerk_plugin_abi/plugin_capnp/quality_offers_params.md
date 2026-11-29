@@ -97,6 +97,12 @@ pub fn get_fetch(self) -> Result<Reader<'a>>
 pub fn has_fetch(&self) -> bool
 ```
 
+#### Reader::get_refresh_kept_elsewhere
+
+```rust
+pub fn get_refresh_kept_elsewhere(self) -> bool
+```
+
 Implements: `Clone`, `Copy`, `Debug`, `From<Reader<'a>>`, `From<StructReader<'a>>`, `FromPointerReader<'a>`, `HasTypeId`, `Imbue<'a>`, `IntoInternalStructReader<'a>`, `SetterInput<Owned>`
 
 ### Builder
@@ -249,6 +255,18 @@ pub fn init_fetch(self) -> Builder<'a>
 
 ```rust
 pub fn has_fetch(&self) -> bool
+```
+
+#### Builder::get_refresh_kept_elsewhere
+
+```rust
+pub fn get_refresh_kept_elsewhere(self) -> bool
+```
+
+#### Builder::set_refresh_kept_elsewhere
+
+```rust
+pub fn set_refresh_kept_elsewhere(&mut self, value: bool)
 ```
 
 Implements: `From<Builder<'a>>`, `From<StructBuilder<'a>>`, `FromPointerBuilder<'a>`, `HasStructSize`, `HasTypeId`, `ImbueMut<'a>`

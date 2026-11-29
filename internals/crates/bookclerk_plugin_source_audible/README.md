@@ -24,6 +24,7 @@ the library database.
 | [`guest_login_complete`](#guest_login_complete) | function | Await a pending OAuth session and return account + opaque credential bytes. |
 | [`guest_login_start`](#guest_login_start) | function | Start LoginServer OAuth; return `(session_id, browser_url)`. |
 | [`guest_quality_offers`](#guest_quality_offers) | function | Answers `qualityOffers`: the stream the account would download for each title today, from Audible's content metadata (nothing is licensed). |
+| [`guest_refresh_credentials`](#guest_refresh_credentials) | function | Renews the account's access token when it expires within `refresh_within_ms` (`ContentSource.refreshCredentials`), as the install that keeps the sign-in does ahead of expiry, and hands back the renewed credentials with the token's expiry. |
 | [`guest_revoke_account`](#guest_revoke_account) | function | Deregister the Audible device that login registered for these credentials. |
 | [`guest_scan_page`](#guest_scan_page) | function | RPC scan: one page of one account's pass (the host upserts books). |
 | [`collect_account_books`](#collect_account_books) | function | Fetch every library page for one account without touching the library DB (a full pass). |
@@ -225,6 +226,7 @@ pub enum AudibleError {
     NoAaxcAsset { asin: String, message: String },
     Widevine(String),
     Download(String),
+    RefreshKeptElsewhere(String),
     Io(Error),
     Other(Error),
 }
@@ -246,6 +248,8 @@ Failures from Audible login, library sync, licensing, or download/decrypt.
   - `message`: Upstream error detail from Audible.
 - `Widevine`: Widevine CDM load, provisioning, or CENC decrypt failed.
 - `Download`: HTTP download of audio/PDF/cover bytes failed.
+- `RefreshKeptElsewhere`: The access token has expired and another install keeps the account's
+  sign-in, so this call may not refresh it (`refreshKeptElsewhere`).
 - `Io`: Local filesystem I/O while reading or writing cache files.
 - `Other`: Unexpected failure wrapped from `anyhow`.
 
@@ -271,6 +275,15 @@ pub fn is_throttled(&self) -> bool
 ```
 
 True when this error says Audible is throttling the account.
+
+#### AudibleError::is_refresh_kept_elsewhere
+
+```rust
+pub fn is_refresh_kept_elsewhere(&self) -> bool
+```
+
+True when the call refused an expired sign-in it may not refresh
+([`Self::RefreshKeptElsewhere`](#audibleerror)).
 
 #### AudibleError::is_no_aaxc_asset
 
@@ -392,6 +405,7 @@ pub async fn guest_fetch_title(
     cache_dir: &Path,
     source_config: &Value,
     fetch: &FetchOptions,
+    refresh_kept_elsewhere: bool,
 ) -> Result<PlainFetch>
 ```
 
@@ -455,6 +469,25 @@ token refreshed on the way is handed back.
 
 Returns an error when the credentials do not sign in or Audible
 throttles the account.
+
+### guest_refresh_credentials
+
+```rust
+pub async fn guest_refresh_credentials(
+    credentials: &Value,
+    refresh_within_ms: u64,
+) -> Result<RefreshCredentialsResult>
+```
+
+Renews the account's access token when it expires within
+`refresh_within_ms` (`ContentSource.refreshCredentials`), as the install
+that keeps the sign-in does ahead of expiry, and hands back the renewed
+credentials with the token's expiry.
+
+#### Errors
+
+Returns an error when the credentials do not decode or Audible refuses
+the refresh.
 
 ### guest_revoke_account
 

@@ -95,6 +95,7 @@ bytes.
 | [`AccountBundle`](#accountbundle) | struct | The store accounts a library hands a joining branch, for one person. `Debug` prints no secret. |
 | [`CarriedAccount`](#carriedaccount) | struct | One store account in an `AccountBundle`. |
 | [`CarriedSecret`](#carriedsecret) | struct | One secret of a `CarriedAccount`: an `encrypted_secrets` row of the account, by kind and name. |
+| [`KeptAccountRef`](#keptaccountref) | struct | Names one store account without its secrets, as a library asks its keeper branch to refresh it (`crate::Body::AccountsRefreshWanted`). |
 | [`CatalogFile`](#catalogfile) | struct | One file of a `CatalogTitle`. |
 | [`CatalogMetadata`](#catalogmetadata) | struct | Bibliographic metadata of a `CatalogTitle`. |
 | [`CatalogRef`](#catalogref) | struct | A title named by store, product id and marketplace: the identity of a `CatalogTitle` on both ends of a catalog sync. |
@@ -179,6 +180,7 @@ bytes.
 | [`open_account_offer`](#open_account_offer) | function | Opens an offer made by `seal_account_offer` with the library's owner box secret, for the library id and the node id of the authenticated connection it arrived on. |
 | [`open_account_reconcile`](#open_account_reconcile) | function | Opens a library's sign-in made by `seal_account_reconcile` with the branch's box secret, for the library it joined and its own node id. |
 | [`parse_account_bundle`](#parse_account_bundle) | function | Parses the opened bytes of an account bundle for `node_id` of `library_id` and checks it (`check_account_bundle`). Sans-IO: the branch runs it on what `open` returns, and the fuzz target runs it on arbitrary bytes. |
+| [`refresh_wanted_problem`](#refresh_wanted_problem) | function | Why a list of accounts to refresh is refused, or `None` when it holds: at most `MAX_REFRESH_WANTED` entries, each with a non-empty plugin key and account id within their carried bounds and free of control characters, and no account named twice. |
 | [`seal_account_bundle`](#seal_account_bundle) | function | Seals `bundle` to the joining node's box key `recipient`, as base64url text for the redeem answer. |
 | [`seal_account_offer`](#seal_account_offer) | function | Seals a branch's `bundle` to its library's owner box key `recipient` (`crate::Body::Welcome`), for `crate::Body::AccountsAdd`. The box is bound with `account_offer_aad`, so a joining bundle never opens as an offer, nor the other way round. |
 | [`seal_account_reconcile`](#seal_account_reconcile) | function | Seals a library's own sign-in of one account (`bundle`) to the keeping branch's box key `recipient`, for the `sealed` of an `crate::Body::AccountsUpdated` with `crate::KeeperOutcome::Reconcile`. Bound with `account_reconcile_aad`. |
@@ -272,6 +274,7 @@ bytes.
 | [`MAX_CARRIED_FIELD_BYTES`](#max_carried_field_bytes) | constant | Longest source alias, marketplace, secret kind or label carried, in bytes. |
 | [`MAX_CARRIED_PLUGIN_KEY_BYTES`](#max_carried_plugin_key_bytes) | constant | Longest plugin key carried, in bytes. |
 | [`MAX_CARRIED_SECRET_BYTES`](#max_carried_secret_bytes) | constant | Largest secret value carried, in bytes. |
+| [`MAX_REFRESH_WANTED`](#max_refresh_wanted) | constant | Most accounts one `crate::Body::AccountsRefreshWanted` names. |
 | [`CATALOG_ITEM`](#catalog_item) | constant | Item kind of the catalog fence (`lost.item`), and the job id a catalog upload's token is sealed for. |
 | [`MAX_ANCESTRY`](#max_ancestry) | constant | Most library ids an ancestry may list. |
 | [`MAX_CATALOG_BATCH_TITLES`](#max_catalog_batch_titles) | constant | Most titles one `crate::Body::CatalogSync` batch may carry. |
@@ -456,6 +459,26 @@ account, by kind and name.
 - `value`: The secret bytes.
 
 Implements: `Clone`, `Debug`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`
+
+### KeptAccountRef
+
+```rust
+pub struct KeptAccountRef {
+    pub plugin_key: String,
+    pub account_id: String,
+}
+```
+
+Names one store account without its secrets, as a library asks its
+keeper branch to refresh it ([`crate::Body::AccountsRefreshWanted`](#body)).
+
+**Fields**
+
+- `plugin_key`: Provenance-qualified plugin key of the storefront, at most
+  [`MAX_CARRIED_PLUGIN_KEY_BYTES`](#max_carried_plugin_key_bytes).
+- `account_id`: Store account id, at most [`MAX_CARRIED_ACCOUNT_ID_BYTES`](#max_carried_account_id_bytes).
+
+Implements: `Clone`, `Debug`, `Deserialize<'de>`, `Eq`, `Ord`, `PartialEq`, `PartialOrd`, `Serialize`
 
 ### CatalogFile
 
@@ -2410,6 +2433,8 @@ pub enum Body {
     AccountsRemove { plugin_key: String, account_id: String },
     AccountsUpdate { sealed: String, revision: i64, keeps_own: bool },
     AccountsUpdated { outcome: KeeperOutcome, sealed: Option<String> },
+    AccountsRefreshRequests {  },
+    AccountsRefreshWanted { accounts: Vec<KeptAccountRef> },
     CatalogQuestions {  },
     CatalogAsk { works: Vec<LookupWork> },
     CatalogFound { answers: Vec<LookupAnswer>, missing: Vec<String> },
@@ -2785,6 +2810,18 @@ What a frame says, tagged by `type`.
     sign-in of the account, a one-account [`crate::AccountBundle`](#accountbundle)
     sealed to the branch's box key
     ([`crate::seal_account_reconcile`](#seal_account_reconcile)), base64url without padding.
+- `AccountsRefreshRequests`: Branch → library: which of the single-keeper accounts this branch
+  keeps for the library the library wants refreshed now (one of its
+  own guest calls found the sign-in expired and was told not to
+  refresh it there). Answered with [`Body::AccountsRefreshWanted`](#body) or
+  `error`.
+- `AccountsRefreshWanted`: Library → branch: the accounts asked for by
+  [`Body::AccountsRefreshRequests`](#body), oldest request first, at most
+  [`crate::MAX_REFRESH_WANTED`](#max_refresh_wanted) (checked by
+  [`crate::refresh_wanted_problem`](#refresh_wanted_problem)). The branch refreshes each one it
+  keeps there and pushes the result (`accounts.update`), which clears
+  the request.
+  - `accounts`: The accounts to refresh.
 - `CatalogQuestions`: Branch → library: send the catalog questions waiting for this
   branch (see [`crate::LookupWork`](#lookupwork)). Answered with
   [`Body::CatalogAsk`](#body), or `error {code: "refused"}` when the node is
@@ -3386,6 +3423,17 @@ arbitrary bytes.
 Returns [`SealError::Bundle`](#sealerror) for bytes over
 [`MAX_ACCOUNT_BUNDLE_BYTES`](#max_account_bundle_bytes), bytes that are not a bundle, and a bundle
 the check refuses.
+
+### refresh_wanted_problem
+
+```rust
+pub fn refresh_wanted_problem(accounts: &[KeptAccountRef]) -> Option<&'static str>
+```
+
+Why a list of accounts to refresh is refused, or `None` when it holds:
+at most [`MAX_REFRESH_WANTED`](#max_refresh_wanted) entries, each with a non-empty plugin key
+and account id within their carried bounds and free of control
+characters, and no account named twice.
 
 ### seal_account_bundle
 
@@ -4692,6 +4740,14 @@ pub const MAX_CARRIED_SECRET_BYTES: usize = _;
 ```
 
 Largest secret value carried, in bytes.
+
+### MAX_REFRESH_WANTED
+
+```rust
+pub const MAX_REFRESH_WANTED: usize = 256;
+```
+
+Most accounts one [`crate::Body::AccountsRefreshWanted`](#body) names.
 
 ### CATALOG_ITEM
 

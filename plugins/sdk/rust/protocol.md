@@ -82,6 +82,8 @@ Prefer product docs under `docs/plugins/README.md` for jail / capability rules.
 - [`bookclerk_plugin_abi::QualityOffer`](../../../internals/crates/bookclerk_plugin_abi/generated.md#qualityoffer)
 - [`bookclerk_plugin_abi::QualityOffersParams`](../../../internals/crates/bookclerk_plugin_abi/generated.md#qualityoffersparams)
 - [`bookclerk_plugin_abi::QualityOffersResult`](../../../internals/crates/bookclerk_plugin_abi/generated.md#qualityoffersresult)
+- [`bookclerk_plugin_abi::RefreshCredentialsParams`](../../../internals/crates/bookclerk_plugin_abi/generated.md#refreshcredentialsparams)
+- [`bookclerk_plugin_abi::RefreshCredentialsResult`](../../../internals/crates/bookclerk_plugin_abi/generated.md#refreshcredentialsresult)
 - [`bookclerk_plugin_abi::RevokeAccountParams`](../../../internals/crates/bookclerk_plugin_abi/generated.md#revokeaccountparams)
 - [`bookclerk_plugin_abi::S3CredentialsDto`](../../../internals/crates/bookclerk_plugin_abi/kind.md#s3credentialsdto)
 - [`bookclerk_plugin_abi::ScanBook`](../../../internals/crates/bookclerk_plugin_abi/generated.md#scanbook)
