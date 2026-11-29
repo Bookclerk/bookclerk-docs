@@ -4952,6 +4952,18 @@ Re-exports [ForeignKeyConstraint](generated.md#foreignkeyconstraint)
 
 ***
 
+### GenreLabel
+
+Re-exports [GenreLabel](generated.md#genrelabel)
+
+***
+
+### GenreLabelPiece
+
+Re-exports [GenreLabelPiece](generated.md#genrelabelpiece)
+
+***
+
 ### GetOk
 
 Re-exports [GetOk](generated.md#getok)

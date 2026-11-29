@@ -306,6 +306,9 @@ RPC). Product spawn requires `plugin.toml` `api_version = 3`. There is no
 | [`MAX_DOWNLOAD_URLS`](#max_download_urls) | constant | Most URLs in one `MediaDownloader.downloadMedia` call. |
 | [`MAX_EVENT_CURSOR_BYTES`](#max_event_cursor_bytes) | constant | Longest `EventPublisher.read` cursor in bytes. |
 | [`MAX_EVENT_PAYLOAD_BYTES`](#max_event_payload_bytes) | constant | Maximum decoded size of a domain-event scalar payload (not a stream). |
+| [`MAX_GENRE_LABELS`](#max_genre_labels) | constant | Most genre label paths one title record carries; the host keeps the first this many. |
+| [`MAX_GENRE_LABEL_PIECES`](#max_genre_label_pieces) | constant | Most pieces one genre label path holds; the host keeps the broadest this many. |
+| [`MAX_GENRE_LABEL_PIECE_BYTES`](#max_genre_label_piece_bytes) | constant | Longest genre label piece name or source id, in UTF-8 bytes; the host drops a longer piece. |
 | [`MAX_IMAGE_BYTES`](#max_image_bytes) | constant | Largest image body one `MediaDownloader.downloadMedia` URL may return (`media = image`). |
 | [`MAX_INGRESS_ORIGIN_BYTES`](#max_ingress_origin_bytes) | constant | Longest host name in `IngressStarted.origin`, in bytes. |
 | [`MAX_KV_KEY_BYTES`](#max_kv_key_bytes) | constant | Longest `KvNamespace` key in UTF-8 bytes. |
@@ -618,6 +621,8 @@ RPC). Product spawn requires `plugin.toml` `api_version = 3`. There is no
 - [`generated::MediaSupport`](generated.md#mediasupport)
 - [`generated::Identifier`](generated.md#identifier)
 - [`generated::Credit`](generated.md#credit)
+- [`generated::GenreLabelPiece`](generated.md#genrelabelpiece)
+- [`generated::GenreLabel`](generated.md#genrelabel)
 - [`generated::SeriesEntry`](generated.md#seriesentry)
 - [`generated::ScanBook`](generated.md#scanbook)
 - [`generated::ScanPage`](generated.md#scanpage)
@@ -797,6 +802,10 @@ RPC). Product spawn requires `plugin.toml` `api_version = 3`. There is no
 - [`generated::read_identifier`](generated.md#read_identifier)
 - [`generated::write_credit`](generated.md#write_credit)
 - [`generated::read_credit`](generated.md#read_credit)
+- [`generated::write_genre_label_piece`](generated.md#write_genre_label_piece)
+- [`generated::read_genre_label_piece`](generated.md#read_genre_label_piece)
+- [`generated::write_genre_label`](generated.md#write_genre_label)
+- [`generated::read_genre_label`](generated.md#read_genre_label)
 - [`generated::write_series_entry`](generated.md#write_series_entry)
 - [`generated::read_series_entry`](generated.md#read_series_entry)
 - [`generated::write_scan_book`](generated.md#write_scan_book)
@@ -1136,6 +1145,7 @@ RPC). Product spawn requires `plugin.toml` `api_version = 3`. There is no
 - [`error`](error.md): Plugin error model shared by host and guests.
 - [`event_read`](event_read.md): Validation of one `EventPublisher.read` request and its opaque cursor.
 - [`generated`](generated.md): GENERATED FILE - do not edit. Run `python3 scripts/gen-plugin-abi.py --write` after changing crates/bookclerk-plugin-abi/schema/plugin.capnp.
+- [`genre_labels`](genre_labels.md): Helpers for genre label paths: building them in plugins, bounding them at the host boundary, and the interim flat text the library stores.
 - [`guest_sql`](guest_sql.md): Host-side grammar and scope checks for guest-authored typed SQL.
 - [`json_bytes`](json_bytes/README.md): Serde helpers projecting Cap'n Proto `Data` fields as base64 text in JSON.
 - [`kind`](kind.md): Output-plugin configuration DTOs carried as `application/json` inside `crate::ExtensibleConfig` (`Bindings.config` for the `storage` entrypoint).
@@ -9058,6 +9068,33 @@ pub const MAX_EVENT_PAYLOAD_BYTES: u32 = crate::plugin_capnp::MAX_EVENT_PAYLOAD_
 ```
 
 Maximum decoded size of a domain-event scalar payload (not a stream).
+
+### MAX_GENRE_LABELS
+
+```rust
+pub const MAX_GENRE_LABELS: u32 = crate::plugin_capnp::MAX_GENRE_LABELS;
+```
+
+Most genre label paths one title record carries; the host keeps the first
+this many.
+
+### MAX_GENRE_LABEL_PIECES
+
+```rust
+pub const MAX_GENRE_LABEL_PIECES: u32 = crate::plugin_capnp::MAX_GENRE_LABEL_PIECES;
+```
+
+Most pieces one genre label path holds; the host keeps the broadest this
+many.
+
+### MAX_GENRE_LABEL_PIECE_BYTES
+
+```rust
+pub const MAX_GENRE_LABEL_PIECE_BYTES: u32 = crate::plugin_capnp::MAX_GENRE_LABEL_PIECE_BYTES;
+```
+
+Longest genre label piece name or source id, in UTF-8 bytes; the host
+drops a longer piece.
 
 ### MAX_IMAGE_BYTES
 

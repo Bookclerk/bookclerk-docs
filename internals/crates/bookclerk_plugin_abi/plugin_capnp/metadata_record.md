@@ -127,16 +127,16 @@ pub fn get_published_at(self) -> Result<Reader<'a>>
 pub fn has_published_at(&self) -> bool
 ```
 
-#### Reader::get_categories
+#### Reader::get_genres
 
 ```rust
-pub fn get_categories(self) -> Result<Reader<'a>>
+pub fn get_genres(self) -> Result<Reader<'a, Owned>>
 ```
 
-#### Reader::has_categories
+#### Reader::has_genres
 
 ```rust
-pub fn has_categories(&self) -> bool
+pub fn has_genres(&self) -> bool
 ```
 
 #### Reader::get_language
@@ -437,28 +437,28 @@ pub fn init_published_at(self, size: u32) -> Builder<'a>
 pub fn has_published_at(&self) -> bool
 ```
 
-#### Builder::get_categories
+#### Builder::get_genres
 
 ```rust
-pub fn get_categories(self) -> Result<Builder<'a>>
+pub fn get_genres(self) -> Result<Builder<'a, Owned>>
 ```
 
-#### Builder::set_categories
+#### Builder::set_genres
 
 ```rust
-pub fn set_categories(&mut self, value: impl SetterInput<Owned>)
+pub fn set_genres(&mut self, value: Reader<'_, Owned>) -> Result<()>
 ```
 
-#### Builder::init_categories
+#### Builder::init_genres
 
 ```rust
-pub fn init_categories(self, size: u32) -> Builder<'a>
+pub fn init_genres(self, size: u32) -> Builder<'a, Owned>
 ```
 
-#### Builder::has_categories
+#### Builder::has_genres
 
 ```rust
-pub fn has_categories(&self) -> bool
+pub fn has_genres(&self) -> bool
 ```
 
 #### Builder::get_language

@@ -251,6 +251,9 @@ submodules unless you need module-level docs.
 
 ## Re-exports
 
+- [`bookclerk_plugin_abi::genre_labels`](../../../internals/crates/bookclerk_plugin_abi/genre_labels.md)
+- [`bookclerk_plugin_abi::GenreLabel`](../../../internals/crates/bookclerk_plugin_abi/generated.md#genrelabel)
+- [`bookclerk_plugin_abi::GenreLabelPiece`](../../../internals/crates/bookclerk_plugin_abi/generated.md#genrelabelpiece)
 - [`callback_tunnel::TunnelGuest`](callback_tunnel.md#tunnelguest)
 - [`callback_tunnel::TunnelHost`](callback_tunnel.md#tunnelhost)
 - [`callback_tunnel::TunnelStream`](callback_tunnel.md#tunnelstream)

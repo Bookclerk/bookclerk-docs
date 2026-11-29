@@ -190,6 +190,8 @@ is `bytes`. Interfaces are `Protocol` classes with `async` methods.
 | [`MediaSupport`](#mediasupport) | class | Media a plugin works with, declared in `describe()` and in the manifest's `[media]` table. Required for plugins that export the storefront or metadata entrypoint: the host refuses to spawn one whose `workKinds` or `lists` is empty, holds `unspecified`, or is wider than its manifest, and refuses any record whose kinds fall outside the declaration. |
 | [`Identifier`](#identifier) | class | One external identifier a storefront or metadata provider reports. |
 | [`Credit`](#credit) | class | One credited contributor. Credits are listed in billing order. |
+| [`GenreLabelPiece`](#genrelabelpiece) | class | One piece of a genre label path, as the source names it. |
+| [`GenreLabel`](#genrelabel) | class | One genre label as the source gives it. A store with a category tree sends the whole ladder, broadest first ("Science Fiction & Fantasy" > "Fantasy" > "Epic"); a flat tag is a one-piece path. Plugins split combined strings into labels but never map them: the host matches every label to the library's genre vocabulary (docs/adr/genre-vocabulary.md). |
 | [`SeriesEntry`](#seriesentry) | class | A work's place in one series. |
 | [`ScanBook`](#scanbook) | class | One library title returned by `ContentSource.scan`. The host forces `source` to the plugin id and, until the library stores works, expressions and editions, maps the record onto one flat library row. |
 | [`ScanPage`](#scanpage) | class | One page of an account's scan pass, the result of `ContentSource.scan`. A pass is the run of pages from an empty `cursor` to the page whose `nextCursor` is empty; `syncToken` and `complete` are read from that last page only. A guest that does not page answers the first call with every title, an empty `nextCursor` and `complete = true`. |
@@ -4717,6 +4719,35 @@ One credited contributor. Credits are listed in billing order.
 - `role`: What the contributor did.
 - `level`: Level the credit attaches to.
 
+### GenreLabelPiece
+
+```python
+class GenreLabelPiece(TypedDict)
+```
+
+One piece of a genre label path, as the source names it.
+
+**Attributes**
+
+- `name`: The piece's display text as the source prints it ("Epic", "Fantasy", "FIC009000"). Never translated or mapped by the plugin.
+- `sourceId`: The source's own id for this node when it has one (an Audible category id, a Thema or BISAC code an ONIX feed carried). Omitted when absent (wire zero value).
+
+### GenreLabel
+
+```python
+class GenreLabel(TypedDict)
+```
+
+One genre label as the source gives it. A store with a category tree sends
+the whole ladder, broadest first ("Science Fiction & Fantasy" > "Fantasy" >
+"Epic"); a flat tag is a one-piece path. Plugins split combined strings
+into labels but never map them: the host matches every label to the
+library's genre vocabulary (docs/adr/genre-vocabulary.md).
+
+**Attributes**
+
+- `path`: The path's pieces, broadest first; never empty.
+
 ### SeriesEntry
 
 ```python
@@ -4761,7 +4792,7 @@ editions, maps the record onto one flat library row.
 - `abridgement`: Whether the edition is abridged when the storefront says so.
 - `publishedAt`: Publication date as RFC 3339 when known. Omitted when absent (wire zero value).
 - `purchasedAt`: When the account bought or added the title, as RFC 3339, when known. Omitted when absent (wire zero value).
-- `categories`: Category / genre labels as a single string when known. Omitted when absent (wire zero value).
+- `genres`: Genre labels as the source gives them, ladders whole.
 - `explicitness`: Whether the storefront marks the edition explicit (adult) content.
 
 ### ScanPage
@@ -5103,7 +5134,7 @@ One catalog / candidate hit returned by `searchCatalog`,
 - `publisher`: Publisher name when known. Omitted when absent (wire zero value).
 - `lengthMinutes`: Runtime in whole minutes. Omitted when absent (wire zero value).
 - `publishedAt`: Publication date string as provided by the storefront. Omitted when absent (wire zero value).
-- `categories`: Category / genre labels as a single string when known. Omitted when absent (wire zero value).
+- `genres`: Genre labels as the source gives them, ladders whole.
 - `language`: Content language code when known. Omitted when absent (wire zero value).
 - `priceCents`: Current price in minor units (cents). Omitted when absent (wire zero value).
 - `currency`: ISO currency code for `priceCents`. Omitted when absent (wire zero value).
@@ -6154,7 +6185,7 @@ fields as `CatalogHit`, without store pricing.
 - `publisher`: Publisher name when known. Omitted when absent (wire zero value).
 - `lengthMinutes`: Runtime in whole minutes when known. Omitted when absent (wire zero value).
 - `publishedAt`: Publication date string as the provider prints it. Omitted when absent (wire zero value).
-- `categories`: Category / genre labels as a single string when known. Omitted when absent (wire zero value).
+- `genres`: Genre labels as the source gives them, ladders whole.
 - `language`: Content language code when known. Omitted when absent (wire zero value).
 - `abridgement`: Whether the edition is abridged when the provider says so.
 - `workKind`: Kind of work the record describes.

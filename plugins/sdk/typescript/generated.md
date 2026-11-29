@@ -1176,15 +1176,6 @@ abridgement: "unknown" | "unabridged" | "abridged";
 
 Whether the edition is abridged when the storefront says so.
 
-##### categories?
-
-```ts
-categories?: string;
-```
-
-Category / genre labels as a single string when known.
-Omitted when absent (wire zero value).
-
 ##### coverUrl?
 
 ```ts
@@ -1241,6 +1232,14 @@ expressionKind:
 ```
 
 How the work is realised in this edition.
+
+##### genres
+
+```ts
+genres: GenreLabel[];
+```
+
+Genre labels as the source gives them, ladders whole.
 
 ##### identifiers
 
@@ -4643,6 +4642,53 @@ Referenced table.
 
 ***
 
+### GenreLabel
+
+One genre label as the source gives it. A store with a category tree sends
+the whole ladder, broadest first ("Science Fiction & Fantasy" > "Fantasy" >
+"Epic"); a flat tag is a one-piece path. Plugins split combined strings
+into labels but never map them: the host matches every label to the
+library's genre vocabulary (docs/adr/genre-vocabulary.md).
+
+#### Properties
+
+##### path
+
+```ts
+path: GenreLabelPiece[];
+```
+
+The path's pieces, broadest first; never empty.
+
+***
+
+### GenreLabelPiece
+
+One piece of a genre label path, as the source names it.
+
+#### Properties
+
+##### name
+
+```ts
+name: string;
+```
+
+The piece's display text as the source prints it ("Epic", "Fantasy",
+"FIC009000"). Never translated or mapped by the plugin.
+
+##### sourceId?
+
+```ts
+sourceId?: string;
+```
+
+The source's own id for this node when it has one (an Audible category
+id, a Thema or BISAC code an ONIX feed carried).
+Omitted when absent (wire zero value).
+
+***
+
 ### GetOk
 
 Success payload of `Destination.get`.
@@ -6869,15 +6915,6 @@ abridgement: "unknown" | "unabridged" | "abridged";
 
 Whether the edition is abridged when the provider says so.
 
-##### categories?
-
-```ts
-categories?: string;
-```
-
-Category / genre labels as a single string when known.
-Omitted when absent (wire zero value).
-
 ##### coverUrl?
 
 ```ts
@@ -6917,6 +6954,14 @@ expressionKind:
 ```
 
 How the work is realised in this edition.
+
+##### genres
+
+```ts
+genres: GenreLabel[];
+```
+
+Genre labels as the source gives them, ladders whole.
 
 ##### identifiers
 
@@ -10591,15 +10636,6 @@ accountId: string;
 
 Account that owns this library entry.
 
-##### categories?
-
-```ts
-categories?: string;
-```
-
-Category / genre labels as a single string when known.
-Omitted when absent (wire zero value).
-
 ##### credits
 
 ```ts
@@ -10629,6 +10665,14 @@ expressionKind:
 ```
 
 How the work is realised in this edition.
+
+##### genres
+
+```ts
+genres: GenreLabel[];
+```
+
+Genre labels as the source gives them, ladders whole.
 
 ##### identifiers
 

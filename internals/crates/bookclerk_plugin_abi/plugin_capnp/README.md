@@ -80,6 +80,9 @@ Included at crate root because `capnpc` emits `crate::plugin_capnp` paths.
 | [`MAX_DELIVERABILITY_CHECKS`](#max_deliverability_checks) | constant |  |
 | [`MAX_DELIVERABILITY_ADVICE`](#max_deliverability_advice) | constant |  |
 | [`DELIVERABILITY_CHECK_DEADLINE_MS`](#deliverability_check_deadline_ms) | constant |  |
+| [`MAX_GENRE_LABELS`](#max_genre_labels) | constant |  |
+| [`MAX_GENRE_LABEL_PIECES`](#max_genre_label_pieces) | constant |  |
+| [`MAX_GENRE_LABEL_PIECE_BYTES`](#max_genre_label_piece_bytes) | constant |  |
 | [`MAX_AI_MODEL_NAME_BYTES`](#max_ai_model_name_bytes) | constant |  |
 | [`MAX_AI_MODELS`](#max_ai_models) | constant |  |
 | [`MAX_AI_EMBED_TEXTS`](#max_ai_embed_texts) | constant |  |
@@ -280,6 +283,8 @@ Included at crate root because `capnpc` emits `crate::plugin_capnp` paths.
 - [`media_support`](media_support.md)
 - [`identifier`](identifier.md)
 - [`credit`](credit.md)
+- [`genre_label_piece`](genre_label_piece.md)
+- [`genre_label`](genre_label.md)
 - [`series_entry`](series_entry.md)
 - [`scan_book`](scan_book.md)
 - [`scan_page`](scan_page.md)
@@ -1233,6 +1238,24 @@ pub const MAX_DELIVERABILITY_ADVICE: u32 = 32;
 
 ```rust
 pub const DELIVERABILITY_CHECK_DEADLINE_MS: u32 = 120000;
+```
+
+### MAX_GENRE_LABELS
+
+```rust
+pub const MAX_GENRE_LABELS: u32 = 64;
+```
+
+### MAX_GENRE_LABEL_PIECES
+
+```rust
+pub const MAX_GENRE_LABEL_PIECES: u32 = 8;
+```
+
+### MAX_GENRE_LABEL_PIECE_BYTES
+
+```rust
+pub const MAX_GENRE_LABEL_PIECE_BYTES: u32 = 256;
 ```
 
 ### MAX_AI_MODEL_NAME_BYTES

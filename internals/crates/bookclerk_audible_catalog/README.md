@@ -16,6 +16,7 @@ library stack.
 | [`CatalogRating`](#catalograting) | struct | Community ratings from a single Audible catalog product (`response_groups=rating`). |
 | [`CatalogReview`](#catalogreview) | struct | One customer review from Audible's public catalog reviews endpoint. |
 | [`CatalogReviewsPage`](#catalogreviewspage) | struct | One page of helpful Audible customer reviews (public; no account). |
+| [`GenreRung`](#genrerung) | struct | One rung of an Audible genre ladder. |
 | [`CatalogError`](#catalogerror) | enum | Failures talking to the public Audible catalog. |
 | [`CatalogList`](#cataloglist) | enum | Which product list of an Audible catalog answer to read. |
 | [`CatalogReviewsSort`](#catalogreviewssort) | enum | Audible catalog reviews sort (`MostHelpful` or `MostRecent`). |
@@ -24,6 +25,7 @@ library stack.
 | [`fetch_audible_catalog_reviews`](#fetch_audible_catalog_reviews) | function | Fetch a short list of helpful Audible customer reviews (public; no account). |
 | [`fetch_audible_catalog_reviews_page`](#fetch_audible_catalog_reviews_page) | function | Paginated Audible catalog reviews (`page` is 1-based). |
 | [`fetch_products_by_asins`](#fetch_products_by_asins) | function | Looks titles up by ASIN in the public catalog, with their genre ladders and audio sample. |
+| [`genre_ladders`](#genre_ladders) | function | Reads a product's or library item's `category_ladders` whole. |
 | [`is_audible_podcast_product`](#is_audible_podcast_product) | function | True for Audible podcast shows / episodes (`content_type` / delivery type). |
 | [`normalize_region`](#normalize_region) | function | Normalize a marketplace string to an Audible / Audnexus `region` value. |
 | [`normalize_review_body`](#normalize_review_body) | function | Normalize review text for clients: decode HTML entities and preserve Audible guided questionnaire JSON (`[{ type, question, id, answer }, …]`) so the UI can render Q&A sections. Unrelated JSON arrays are left unchanged. |
@@ -69,6 +71,7 @@ pub struct CatalogProduct {
     pub published_at: Option<String>,
     pub categories: Option<String>,
     pub genre_roots: Vec<String>,
+    pub genre_ladders: Vec<Vec<GenreRung>>,
     pub language: Option<String>,
     pub isbn: Option<String>,
     pub is_abridged: Option<bool>,
@@ -105,6 +108,8 @@ One Audible catalog product (public search hit).
   in ladder order; empty when the catalog gave no ladders. Unlike
   [`Self::categories`](#catalogproduct), which joins every rung, this tells an adult
   "Action & Adventure" from a children's one.
+- `genre_ladders`: The title's genre ladders whole, each broadest first, with Audible's
+  category node ids; empty when the catalog gave no ladders.
 - `language`: BCP-47 / storefront language code (`en`, `de`, …) when known.
 - `isbn`: The edition's ISBN as the catalog's `isbn` attribute (in
   `product_attrs`) reports it, digits and a final `X` only; `None` when
@@ -207,6 +212,25 @@ One page of helpful Audible customer reviews (public; no account).
 - `page_size`: Maximum number of items returned in this page.
 - `has_more`: When true, another page is available by incrementing [`Self::page`](#catalogreviewspage).
 - `sort_by`: Remote sort key for reviews (`most_helpful`, `most_recent`, …).
+
+Implements: `Clone`, `Debug`, `Eq`, `PartialEq`
+
+### GenreRung
+
+```rust
+pub struct GenreRung {
+    pub id: Option<String>,
+    pub name: String,
+}
+```
+
+One rung of an Audible genre ladder.
+
+**Fields**
+
+- `id`: Audible's category node id for the rung, when the catalog gave one.
+- `name`: The rung's name as Audible prints it ("Epic"), trimmed and never
+  empty.
 
 Implements: `Clone`, `Debug`, `Eq`, `PartialEq`
 
@@ -435,6 +459,27 @@ The titles the catalog knows, in its order; none when no value is an ASIN.
 #### Errors
 
 Returns an error when the request fails or the answer is not JSON.
+
+### genre_ladders
+
+```rust
+pub fn genre_ladders(p: &Value) -> Vec<Vec<GenreRung>>
+```
+
+Reads a product's or library item's `category_ladders` whole.
+
+Each ladder is either `{"ladder": [rung, …]}` or a bare rung array; a
+rung is `{"id": "…", "name": "…"}`. Rungs without a name are skipped,
+ladders left empty are dropped, and a ladder repeating an earlier one is
+dropped.
+
+#### Arguments
+
+* `p` - The product or library item JSON.
+
+#### Returns
+
+The ladders, each broadest first, in the order Audible lists them.
 
 ### is_audible_podcast_product
 

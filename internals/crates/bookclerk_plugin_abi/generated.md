@@ -34,6 +34,8 @@ the capnpc builders and readers. `$optional` scalars are `Option<T>`
 | [`MediaSupport`](#mediasupport) | struct | Media a plugin works with, declared in `describe()` and in the manifest's `\[media\]` table. Required for plugins that export the storefront or metadata entrypoint: the host refuses to spawn one whose `workKinds` or `lists` is empty, holds `unspecified`, or is wider than its manifest, and refuses any record whose kinds fall outside the declaration. |
 | [`Identifier`](#identifier) | struct | One external identifier a storefront or metadata provider reports. |
 | [`Credit`](#credit) | struct | One credited contributor. Credits are listed in billing order. |
+| [`GenreLabelPiece`](#genrelabelpiece) | struct | One piece of a genre label path, as the source names it. |
+| [`GenreLabel`](#genrelabel) | struct | One genre label as the source gives it. A store with a category tree sends the whole ladder, broadest first ("Science Fiction & Fantasy" > "Fantasy" > "Epic"); a flat tag is a one-piece path. Plugins split combined strings into labels but never map them: the host matches every label to the library's genre vocabulary (docs/adr/genre-vocabulary.md). |
 | [`SeriesEntry`](#seriesentry) | struct | A work's place in one series. |
 | [`ScanBook`](#scanbook) | struct | One library title returned by `ContentSource.scan`. The host forces `source` to the plugin id and, until the library stores works, expressions and editions, maps the record onto one flat library row. |
 | [`ScanPage`](#scanpage) | struct | One page of an account's scan pass, the result of `ContentSource.scan`. A pass is the run of pages from an empty `cursor` to the page whose `nextCursor` is empty; `syncToken` and `complete` are read from that last page only. A guest that does not page answers the first call with every title, an empty `nextCursor` and `complete = true`. |
@@ -243,6 +245,10 @@ the capnpc builders and readers. `$optional` scalars are `Option<T>`
 | [`read_identifier`](#read_identifier) | function | Decode a `Identifier` from a Cap'n Proto reader. |
 | [`write_credit`](#write_credit) | function | Encode a `Credit` onto a Cap'n Proto builder. |
 | [`read_credit`](#read_credit) | function | Decode a `Credit` from a Cap'n Proto reader. |
+| [`write_genre_label_piece`](#write_genre_label_piece) | function | Encode a `GenreLabelPiece` onto a Cap'n Proto builder. |
+| [`read_genre_label_piece`](#read_genre_label_piece) | function | Decode a `GenreLabelPiece` from a Cap'n Proto reader. |
+| [`write_genre_label`](#write_genre_label) | function | Encode a `GenreLabel` onto a Cap'n Proto builder. |
+| [`read_genre_label`](#read_genre_label) | function | Decode a `GenreLabel` from a Cap'n Proto reader. |
 | [`write_series_entry`](#write_series_entry) | function | Encode a `SeriesEntry` onto a Cap'n Proto builder. |
 | [`read_series_entry`](#read_series_entry) | function | Decode a `SeriesEntry` from a Cap'n Proto reader. |
 | [`write_scan_book`](#write_scan_book) | function | Encode a `ScanBook` onto a Cap'n Proto builder. |
@@ -1186,6 +1192,82 @@ One credited contributor. Credits are listed in billing order.
 
 Implements: `Clone`, `Debug`, `Default`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`
 
+### GenreLabelPiece
+
+```rust
+pub struct GenreLabelPiece {
+    pub name: String,
+    pub source_id: Option<String>,
+}
+```
+
+One piece of a genre label path, as the source names it.
+
+**Fields**
+
+- `name`: The piece's display text as the source prints it ("Epic", "Fantasy",
+  "FIC009000"). Never translated or mapped by the plugin.
+- `source_id`: The source's own id for this node when it has one (an Audible category
+  id, a Thema or BISAC code an ONIX feed carried).
+  `None` when absent (wire zero value).
+
+Implements: `Clone`, `Debug`, `Default`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`
+
+### GenreLabel
+
+```rust
+pub struct GenreLabel {
+    pub path: Vec<GenreLabelPiece>,
+}
+```
+
+One genre label as the source gives it. A store with a category tree sends
+the whole ladder, broadest first ("Science Fiction & Fantasy" > "Fantasy" >
+"Epic"); a flat tag is a one-piece path. Plugins split combined strings
+into labels but never map them: the host matches every label to the
+library's genre vocabulary (docs/adr/genre-vocabulary.md).
+
+**Fields**
+
+- `path`: The path's pieces, broadest first; never empty.
+
+#### GenreLabel::flat
+
+```rust
+pub fn flat(name: impl Into<String>) -> Self
+```
+
+Builds a one-piece label from a flat tag.
+
+##### Arguments
+
+* `name` - The tag as the source prints it.
+
+##### Returns
+
+A label whose path is the single piece `name`, with no source id.
+
+#### GenreLabel::ladder
+
+```rust
+pub fn ladder<I, S>(names: I) -> Self
+where
+    I: IntoIterator<Item = S>,
+    S: Into<String>,
+```
+
+Builds a label from a category ladder, broadest first.
+
+##### Arguments
+
+* `names` - The ladder's piece names, broadest first.
+
+##### Returns
+
+A label with one piece per name and no source ids.
+
+Implements: `Clone`, `Debug`, `Default`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`
+
 ### SeriesEntry
 
 ```rust
@@ -1230,7 +1312,7 @@ pub struct ScanBook {
     pub abridgement: Abridgement,
     pub published_at: Option<String>,
     pub purchased_at: Option<String>,
-    pub categories: Option<String>,
+    pub genres: Vec<GenreLabel>,
     pub explicitness: Explicitness,
 }
 ```
@@ -1267,8 +1349,7 @@ editions, maps the record onto one flat library row.
   `None` when absent (wire zero value).
 - `purchased_at`: When the account bought or added the title, as RFC 3339, when known.
   `None` when absent (wire zero value).
-- `categories`: Category / genre labels as a single string when known.
-  `None` when absent (wire zero value).
+- `genres`: Genre labels as the source gives them, ladders whole.
 - `explicitness`: Whether the storefront marks the edition explicit (adult) content.
 
 Implements: `Clone`, `Debug`, `Default`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`
@@ -1674,7 +1755,7 @@ pub struct CatalogHit {
     pub publisher: Option<String>,
     pub length_minutes: Option<i64>,
     pub published_at: Option<String>,
-    pub categories: Option<String>,
+    pub genres: Vec<GenreLabel>,
     pub language: Option<String>,
     pub price_cents: Option<i64>,
     pub currency: Option<String>,
@@ -1717,8 +1798,7 @@ One catalog / candidate hit returned by `searchCatalog`,
   `None` when absent (wire zero value).
 - `published_at`: Publication date string as provided by the storefront.
   `None` when absent (wire zero value).
-- `categories`: Category / genre labels as a single string when known.
-  `None` when absent (wire zero value).
+- `genres`: Genre labels as the source gives them, ladders whole.
 - `language`: Content language code when known.
   `None` when absent (wire zero value).
 - `price_cents`: Current price in minor units (cents).
@@ -2591,7 +2671,7 @@ pub struct MetadataRecord {
     pub publisher: Option<String>,
     pub length_minutes: Option<u32>,
     pub published_at: Option<String>,
-    pub categories: Option<String>,
+    pub genres: Vec<GenreLabel>,
     pub language: Option<String>,
     pub abridgement: Abridgement,
     pub work_kind: WorkKind,
@@ -2625,8 +2705,7 @@ fields as `CatalogHit`, without store pricing.
   `None` when absent (wire zero value).
 - `published_at`: Publication date string as the provider prints it.
   `None` when absent (wire zero value).
-- `categories`: Category / genre labels as a single string when known.
-  `None` when absent (wire zero value).
+- `genres`: Genre labels as the source gives them, ladders whole.
 - `language`: Content language code when known.
   `None` when absent (wire zero value).
 - `abridgement`: Whether the edition is abridged when the provider says so.
@@ -6072,6 +6151,54 @@ pub fn read_credit(r: Reader<'_>) -> Result<Credit>
 ```
 
 Decode a [`Credit`](#credit) from a Cap'n Proto reader.
+
+#### Errors
+
+Returns a Cap'n Proto error when a text field is not UTF-8 or a pointer is malformed.
+
+### write_genre_label_piece
+
+```rust
+pub fn write_genre_label_piece(b: Builder<'_>, v: &GenreLabelPiece) -> Result<()>
+```
+
+Encode a [`GenreLabelPiece`](#genrelabelpiece) onto a Cap'n Proto builder.
+
+#### Errors
+
+Returns a Cap'n Proto error when a list is too long or a nested field cannot be encoded.
+
+### read_genre_label_piece
+
+```rust
+pub fn read_genre_label_piece(r: Reader<'_>) -> Result<GenreLabelPiece>
+```
+
+Decode a [`GenreLabelPiece`](#genrelabelpiece) from a Cap'n Proto reader.
+
+#### Errors
+
+Returns a Cap'n Proto error when a text field is not UTF-8 or a pointer is malformed.
+
+### write_genre_label
+
+```rust
+pub fn write_genre_label(b: Builder<'_>, v: &GenreLabel) -> Result<()>
+```
+
+Encode a [`GenreLabel`](#genrelabel) onto a Cap'n Proto builder.
+
+#### Errors
+
+Returns a Cap'n Proto error when a list is too long or a nested field cannot be encoded.
+
+### read_genre_label
+
+```rust
+pub fn read_genre_label(r: Reader<'_>) -> Result<GenreLabel>
+```
+
+Decode a [`GenreLabel`](#genrelabel) from a Cap'n Proto reader.
 
 #### Errors
 
@@ -10178,7 +10305,7 @@ when the decoded value does not survive `write_*` then `read_*` intact.
 ### READ_ANY_COUNT
 
 ```rust
-pub const READ_ANY_COUNT: u8 = 189;
+pub const READ_ANY_COUNT: u8 = 191;
 ```
 
 Number of root structs [`read_any_message`](#read_any_message) can decode; selectors are

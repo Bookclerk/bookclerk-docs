@@ -131,6 +131,7 @@ pub struct CatalogHit {
     pub length_minutes: Option<i64>,
     pub published_at: Option<String>,
     pub categories: Option<String>,
+    pub genres: Vec<GenreLabel>,
     pub language: Option<String>,
     pub price_cents: Option<i64>,
     pub currency: Option<String>,
@@ -169,7 +170,12 @@ second Audnexus / purchase-hint round-trip for Discover detail).
 - `publisher`: Publisher imprint name when known.
 - `length_minutes`: Runtime in whole minutes when the storefront reports duration.
 - `published_at`: ISO-8601 / store release date string when known.
-- `categories`: Genre / subject labels (`;`-separated).
+- `categories`: Genre labels as the host stores them for now: each path's pieces
+  joined with `" > "`, paths joined with `"; "` (see
+  [`bookclerk_plugin_abi::genre_labels`](../bookclerk_plugin_abi/genre_labels.md)). Filled from [`Self::genres`](#cataloghit)
+  when a hit crosses the plugin boundary; plugins set `genres` instead.
+- `genres`: Genre label paths as the storefront gives them, ladders whole and
+  never mapped. Plugins fill this; the host reads [`Self::categories`](#cataloghit).
 - `language`: Content language (BCP-47 or storefront display name).
 - `price_cents`: List / deal price from the same catalog payload (optional).
 - `currency`: ISO 4217 currency code for [`Self::price_cents`](#cataloghit) when priced.

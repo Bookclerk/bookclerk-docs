@@ -38,6 +38,7 @@ the `access` plugin setting (default `web`):
 | [`fetch_title_with_mode`](#fetch_title_with_mode) | function | Fetch owned audio for one product using the configured access path only (no ZIP→web→device cascade). |
 | [`collect_account_books`](#collect_account_books) | function | Collect owned titles for one account (no DB writes). |
 | [`product_to_scan_book`](#product_to_scan_book) | function | Map a GraphicAudio product JSON object to a structured scan row. |
+| [`genre_labels`](#genre_labels) | function | Splits a GraphicAudio genre line ("Fantasy, Science Fiction") into flat genre labels. |
 | [`Result`](#result) | type alias | Result alias for GraphicAudio auth, sync, and download operations. |
 | [`DEFAULT_BASE_URL`](#default_base_url) | constant | Default API origin (no trailing slash after `/access`). |
 | [`LOGIN_PATH`](#login_path) | constant | Device activation / password login. |
@@ -1137,6 +1138,23 @@ Map a GraphicAudio product JSON object to a structured scan row.
 
 Every GraphicAudio production is a full-cast dramatisation of the work,
 so the expression kind is `ExpressionKind::Dramatisation`.
+
+### genre_labels
+
+```rust
+pub fn genre_labels(line: Option<&str>) -> Vec<GenreLabel>
+```
+
+Splits a GraphicAudio genre line ("Fantasy, Science Fiction") into flat
+genre labels.
+
+#### Arguments
+
+* `line` - The genre text as the store prints it.
+
+#### Returns
+
+One label per non-empty comma-separated name.
 
 ## Type aliases
 

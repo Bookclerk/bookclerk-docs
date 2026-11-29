@@ -960,6 +960,39 @@ Maximum decoded size of a domain-event scalar payload (not a stream).
 
 ***
 
+### MAX\_GENRE\_LABEL\_PIECE\_BYTES
+
+```ts
+const MAX_GENRE_LABEL_PIECE_BYTES: 256;
+```
+
+Longest `GenreLabelPiece.name` or `sourceId`, in UTF-8 bytes; the host
+drops a longer piece.
+
+***
+
+### MAX\_GENRE\_LABEL\_PIECES
+
+```ts
+const MAX_GENRE_LABEL_PIECES: 8;
+```
+
+Most pieces one `GenreLabel` path holds; the host keeps the broadest this
+many.
+
+***
+
+### MAX\_GENRE\_LABELS
+
+```ts
+const MAX_GENRE_LABELS: 64;
+```
+
+Most `GenreLabel` paths one title record carries; the host keeps the first
+this many.
+
+***
+
 ### MAX\_IDENTIFIER\_BYTES
 
 ```ts

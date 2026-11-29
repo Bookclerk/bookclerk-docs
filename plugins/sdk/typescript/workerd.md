@@ -1154,6 +1154,18 @@ Re-exports [fromBridgeJson](plugin.md#frombridgejson)
 
 ***
 
+### GenreLabel
+
+Re-exports [GenreLabel](generated.md#genrelabel)
+
+***
+
+### GenreLabelPiece
+
+Re-exports [GenreLabelPiece](generated.md#genrelabelpiece)
+
+***
+
 ### GrantedContext
 
 Re-exports [GrantedContext](plugin.md#grantedcontext)
