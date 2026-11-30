@@ -119,8 +119,12 @@ Sign-in, sessions, passkeys, TOTP and the operator's elevation.
 | [`POST /api/auth/password-reset/check`](auth.md#post-apiauthpassword-resetcheck) | Checks a reset link without using it, and says which second factor finishing it asks for. |
 | [`POST /api/auth/password-reset/passkey`](auth.md#post-apiauthpassword-resetpasskey) | Begins the passkey step of a reset, for an account whose link asks for a passkey. The challenge works once, for five minutes. |
 | [`POST /api/auth/password-reset/finish`](auth.md#post-apiauthpassword-resetfinish) | Finishes a reset: checks the account's second factor when it has one, uses the link up, sets the password, signs every device out and mails a password-changed notice to the verified address. |
+| [`POST /api/auth/password-reset/recovery`](auth.md#post-apiauthpassword-resetrecovery) | Starts a recovery for an account whose second factor and recovery codes are lost: uses the link up and keeps the new password until the recovery completes, when an administrator approves it or, unless the library turned it off for the account's role, once its wait is over. Nothing about the account changes until then. A notice with a link that cancels it goes to the verified address now and daily, and signing in to the web app also cancels it (a clerk app's library-card sign-in does not). Other Owners hear when an Administrator or Owner starts one. |
 | [`GET /api/auth/recovery-codes`](auth.md#get-apiauthrecovery-codes) | How many recovery codes the caller has left. |
 | [`POST /api/auth/recovery-codes`](auth.md#post-apiauthrecovery-codes) | Makes a new set of ten recovery codes, replacing the caller's current set, and shows it this once. |
+| [`POST /api/auth/recovery/cancel`](auth.md#post-apiauthrecoverycancel) | Cancels a recovery from the link in one of its notices, without signing in. The answer is the same whether or not the link cancelled anything. |
+| [`GET /api/auth/recovery-policy`](auth.md#get-apiauthrecovery-policy) | The library's delayed self-recovery policy. |
+| [`PUT /api/auth/recovery-policy`](auth.md#put-apiauthrecovery-policy) | Sets the library's delayed self-recovery policy. Recoveries already started keep the wait they started with. |
 | [`GET /api/auth/player-passwords`](auth.md#get-apiauthplayer-passwords) | Lists the caller's player passwords. |
 | [`POST /api/auth/player-passwords`](auth.md#post-apiauthplayer-passwords) | Makes a player password for the caller and shows it once. |
 | [`DELETE /api/auth/player-passwords/{id}`](auth.md#delete-apiauthplayer-passwordsid) | Removes one of the caller's player passwords and signs out every app it signed in. |
@@ -154,6 +158,9 @@ Library users and their claim tickets.
 | [`POST /api/users/{id}/reset-password`](users.md#post-apiusersidreset-password) | Invalidate a user's password, revoke sessions, and mint a claim ticket for reset. |
 | [`GET /api/avatars/gravatar/{hash}`](users.md#get-apiavatarsgravatarhash) | Serves a user's Gravatar as a 128 px JPEG through the cover service. |
 | [`GET /api/users/{id}/avatar`](users.md#get-apiusersidavatar) | Serves a stored avatar JPEG for any authenticated household member. |
+| [`GET /api/users/recoveries`](users.md#get-apiusersrecoveries) | Pending recoveries, by user id, with whether the caller may approve or refuse each. |
+| [`POST /api/users/{id}/recovery/approve`](users.md#post-apiusersidrecoveryapprove) | Approves a user's pending recovery: sets the password it was started with, removes the account's authenticator, passkeys and recovery codes, signs every device out and mails the patron. |
+| [`DELETE /api/users/{id}/recovery`](users.md#delete-apiusersidrecovery) | Refuses a user's pending recovery; nothing about the account changes. |
 
 ### [Library](library.md)
 

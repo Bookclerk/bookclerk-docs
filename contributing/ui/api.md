@@ -3772,6 +3772,70 @@ Visibility rules; empty means every book is visible.
 
 ***
 
+### PendingRecovery
+
+One pending recovery in the administrators' list.
+
+#### Properties
+
+##### actionable
+
+```ts
+actionable: boolean;
+```
+
+Whether the caller may approve or refuse it.
+
+##### completes\_at
+
+```ts
+completes_at: string | null;
+```
+
+When it completes on its own (RFC 3339), or `null` when it waits for an approval.
+
+##### display\_name
+
+```ts
+display_name: string | null;
+```
+
+Their display name, when they have one.
+
+##### email
+
+```ts
+email: string;
+```
+
+The verified address the reset link went to.
+
+##### role
+
+```ts
+role: string;
+```
+
+Their role.
+
+##### started\_at
+
+```ts
+started_at: string;
+```
+
+When it started (RFC 3339).
+
+##### user\_id
+
+```ts
+user_id: number;
+```
+
+The user recovering.
+
+***
+
 ### PluginConsentBrand
 
 Branded display metadata for a plugin consent dialog.
@@ -5897,6 +5961,30 @@ Stable bibliographic key (`isbn:` / `asin:` / `soft:`…).
 
 ***
 
+### RecoveryPolicy
+
+The library's delayed self-recovery waits, in days; 0 means off.
+
+#### Properties
+
+##### administrator\_delay\_days
+
+```ts
+administrator_delay_days: number;
+```
+
+Days for Administrators and Owners.
+
+##### member\_delay\_days
+
+```ts
+member_delay_days: number;
+```
+
+Days for Members.
+
+***
+
 ### RemoteApprovalBody
 
 Body of an approval: the reviewed request and what of it to leave out.
@@ -6303,6 +6391,16 @@ recovery_code: boolean;
 ```
 
 Whether a recovery code may stand in for that factor.
+
+##### recovery\_delay\_days
+
+```ts
+recovery_delay_days: number | null;
+```
+
+For an account with a second factor: the days a recovery started from
+this link waits before it completes on its own, or `null` when only an
+administrator's approval completes it.
 
 ##### second\_factor
 
@@ -8683,6 +8781,29 @@ Updated consent response after approval.
 
 ***
 
+### approveRecovery()
+
+```ts
+function approveRecovery(id, startedAt): Promise<void>;
+```
+
+Approves a user's pending recovery, only while it is the one reviewed.
+
+#### Parameters
+
+| Parameter | Type | Description |
+| ------ | ------ | ------ |
+| `id` | `number` | User id. |
+| `startedAt` | `string` | The reviewed recovery's `started_at`; the library answers `409` `recovery_changed` when it started again since. |
+
+#### Returns
+
+`Promise`\<`void`\>
+
+Resolves once the recovery completed.
+
+***
+
 ### authMe()
 
 ```ts
@@ -8882,6 +9003,29 @@ Requests cancel of a pending job or cooperative stop of a running job.
 `Promise`\<[`ActionResponse`](#actionresponse)\>
 
 Action ack including the job id.
+
+***
+
+### cancelRecovery()
+
+```ts
+function cancelRecovery(token): Promise<void>;
+```
+
+Cancels a recovery from the link in one of its notices. Needs no
+sign-in, and answers the same whether or not anything was cancelled.
+
+#### Parameters
+
+| Parameter | Type | Description |
+| ------ | ------ | ------ |
+| `token` | `string` | The token from the link. |
+
+#### Returns
+
+`Promise`\<`void`\>
+
+Resolves once the library answered.
 
 ***
 
@@ -10125,6 +10269,22 @@ The default.
 
 ***
 
+### getRecoveryPolicy()
+
+```ts
+function getRecoveryPolicy(): Promise<RecoveryPolicy>;
+```
+
+Reads the delayed self-recovery policy (the operator or an Owner).
+
+#### Returns
+
+`Promise`\<[`RecoveryPolicy`](#recoverypolicy)\>
+
+The waits.
+
+***
+
 ### getUserAdminControls()
 
 ```ts
@@ -10369,6 +10529,22 @@ Passkeys registered to the current User.
 #### Returns
 
 `Promise`\<[`ListedPasskey`](#listedpasskey)[]\>
+
+***
+
+### listRecoveries()
+
+```ts
+function listRecoveries(): Promise<PendingRecovery[]>;
+```
+
+Lists every pending recovery, following the pages.
+
+#### Returns
+
+`Promise`\<[`PendingRecovery`](#pendingrecovery)[]\>
+
+The pending recoveries, by user id.
 
 ***
 
@@ -11491,6 +11667,28 @@ The stored placement.
 
 ***
 
+### putRecoveryPolicy()
+
+```ts
+function putRecoveryPolicy(policy): Promise<RecoveryPolicy>;
+```
+
+Sets the delayed self-recovery policy (the operator or an Owner).
+
+#### Parameters
+
+| Parameter | Type | Description |
+| ------ | ------ | ------ |
+| `policy` | [`RecoveryPolicy`](#recoverypolicy) | The new waits, 0 to 90 days each. |
+
+#### Returns
+
+`Promise`\<[`RecoveryPolicy`](#recoverypolicy)\>
+
+The policy after the change.
+
+***
+
 ### putUserScope()
 
 ```ts
@@ -11592,6 +11790,29 @@ Administrators, Owners and the operator only.
 `Promise`\<[`ChapterAlignResponse`](#chapteralignresponse)\>
 
 The queued job.
+
+***
+
+### refuseRecovery()
+
+```ts
+function refuseRecovery(id, startedAt): Promise<void>;
+```
+
+Refuses a user's pending recovery, only while it is the one reviewed.
+
+#### Parameters
+
+| Parameter | Type | Description |
+| ------ | ------ | ------ |
+| `id` | `number` | User id. |
+| `startedAt` | `string` | The reviewed recovery's `started_at`; the library answers `409` `recovery_changed` when it started again since. |
+
+#### Returns
+
+`Promise`\<`void`\>
+
+Resolves once it was refused.
 
 ***
 
@@ -12055,6 +12276,36 @@ belongs to the identity being left.
 `Promise`\<`void`\>
 
 Resolves when impersonation is active.
+
+***
+
+### startRecovery()
+
+```ts
+function startRecovery(token, password): Promise<{
+  completes_at: string | null;
+}>;
+```
+
+Starts a recovery for an account whose second factor and recovery codes
+are lost. The link is used up; the new password applies when the
+recovery completes.
+
+#### Parameters
+
+| Parameter | Type | Description |
+| ------ | ------ | ------ |
+| `token` | `string` | The token from the link. |
+| `password` | `string` | The password the recovery sets. |
+
+#### Returns
+
+`Promise`\<\{
+  `completes_at`: `string` \| `null`;
+\}\>
+
+When it completes on its own, or `null` when it waits for an
+  administrator.
 
 ***
 

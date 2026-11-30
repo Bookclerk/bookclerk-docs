@@ -19714,6 +19714,7 @@ toward the client's sign-in throttle.
 - `200` — The link works. Body: [`PasswordResetLinkState`](schemas.md#passwordresetlinkstate) (`application/json`)
   - `second_factor` *[`ResetFactor`](schemas.md#resetfactor)*, **required** — The second factor the finish step asks for.
   - `recovery_code` *boolean*, **required** — Whether the account has an unused recovery code, which the finish step takes (`recovery_code`) in place of `second_factor`.
+  - `recovery_delay_days` *integer (int32) or null* — For an account with a second factor, the days a recovery started from this link (`POST /api/auth/password-reset/recovery`) waits before it completes on its own; `null` when only an administrator's approval completes it, or when the account has no second factor. At least 0.
 - `400` — `bad_request` when the body is not one object whose only key is `token`; `invalid_link` when the link is unknown, used, expired, for an address the account no longer has verified, or for a disabled account. Body: [`ErrorJson`](schemas.md#errorjson) (`application/json`)
   - `error` *string*, **required** — Machine slug (same as [`ErrorBody::code`]).
   - `message` *string*, **required** — Operator-facing explanation.
@@ -19789,7 +19790,8 @@ Status `200`: The link works.
 ```json
 {
   "second_factor": "none",
-  "recovery_code": true
+  "recovery_code": true,
+  "recovery_delay_days": 3
 }
 ```
 
@@ -19817,6 +19819,16 @@ Schema:
       "type": "boolean",
       "description": "Whether the account has an unused recovery code, which the finish\nstep takes (`recovery_code`) in place of `second_factor`.",
       "example": true
+    },
+    "recovery_delay_days": {
+      "type": [
+        "integer",
+        "null"
+      ],
+      "format": "int32",
+      "description": "For an account with a second factor, the days a recovery started\nfrom this link (`POST /api/auth/password-reset/recovery`) waits\nbefore it completes on its own; `null` when only an\nadministrator's approval completes it, or when the account has no\nsecond factor.",
+      "example": 3,
+      "minimum": 0
     }
   }
 }
@@ -20919,6 +20931,380 @@ Schema:
 
 A `text/plain` body: a string.
 
+## `POST /api/auth/password-reset/recovery`
+
+Starts a recovery for an account whose second factor and recovery
+codes are lost: uses the link up and keeps the new password until the
+recovery completes, when an administrator approves it or, unless the
+library turned it off for the account's role, once its wait is over.
+Nothing about the account changes until then. A notice with a link
+that cancels it goes to the verified address now and daily, and
+signing in to the web app also cancels it (a clerk app's library-card
+sign-in does not). Other Owners hear when an Administrator or Owner
+starts one.
+
+Access: anyone holding the link; a link that does not work counts
+toward the client's sign-in throttle.
+
+**Access:** No auth layer. Routes that need a caller say so in `security`; the handler checks it.
+
+**Credentials:** none
+
+### Request body
+
+`application/json`: [`PasswordResetRecoveryBody`](schemas.md#passwordresetrecoverybody)
+
+- `token` *string*, **required** — The token from the link: 64 lowercase hex characters. At least 64 characters; at most 64 characters; matches `^[0-9a-f]{64}$`.
+- `password` *string*, **required** — The password the recovery sets when it completes: 1 to 1024 bytes after trimming.
+
+### Responses
+
+- `202` — The recovery started. Body: [`PasswordResetRecoveryStarted`](schemas.md#passwordresetrecoverystarted) (`application/json`)
+  - `ok` *boolean*, **required** — Always true.
+  - `completes_at` *string (date-time) or null* — When the recovery becomes due to complete on its own unless it is cancelled. From then on a sweep (they run every minute) may complete it, while the account is enabled and still has the verified address the recovery started from; it may stay pending after this time. `null` when it waits for an administrator's approval.
+- `400` — `bad_request` when the body is malformed, the password is blank or longer than 1024 bytes, or the account has no second factor to recover (finish the reset instead); `invalid_link` when the link is unknown, used, expired, for an address the account no longer has verified, or for a disabled account. Body: [`ErrorJson`](schemas.md#errorjson) (`application/json`)
+  - `error` *string*, **required** — Machine slug (same as [`ErrorBody::code`]).
+  - `message` *string*, **required** — Operator-facing explanation.
+  - `status` *integer (int32)*, **required** — Numeric HTTP status (duplicates the response status for clients). At least 0.
+- `403` — A write sent with a session cookie but without a matching `Origin` or `Referer` is refused. Body: [`ApiError`](schemas.md#apierror) (`application/json`)
+  - `error` *string*, **required** — Stable machine slug.
+  - `message` *string* — Explanation for people.
+  - `status` *integer* — The HTTP status, repeated.
+- `415` — The body is not sent as `application/json`. Body: [`ErrorJson`](schemas.md#errorjson) (`application/json`)
+  - `error` *string*, **required** — Machine slug (same as [`ErrorBody::code`]).
+  - `message` *string*, **required** — Operator-facing explanation.
+  - `status` *integer (int32)*, **required** — Numeric HTTP status (duplicates the response status for clients). At least 0.
+- `429` — Too many failed attempts from this client; retry after `Retry-After` seconds. Body: [`LoginThrottled`](schemas.md#loginthrottled) (`application/json`)
+  - `error` *string*, **required** — Always `too_many_requests`.
+  - `message` *string*, **required** — Caller-facing explanation naming the wait.
+  - `status` *integer (int32)*, **required** — Always 429 (duplicates the response status for clients). At least 0.
+  - `retry_after_secs` *integer (int64)*, **required** — Seconds until this client may try again; the same value as `Retry-After`. At least 0.
+- `500` — The password could not be hashed, or the library could not be read or written. Body: [`ErrorJson`](schemas.md#errorjson) (`application/json`)
+  - `error` *string*, **required** — Machine slug (same as [`ErrorBody::code`]).
+  - `message` *string*, **required** — Operator-facing explanation.
+  - `status` *integer (int32)*, **required** — Numeric HTTP status (duplicates the response status for clients). At least 0.
+- `504` — The request ran past the API's time budget. Body: string (`text/plain`)
+
+### Example request
+
+```console
+$ curl 'http://127.0.0.1:8787/api/auth/password-reset/recovery' \
+    -X POST \
+    -H 'Content-Type: application/json' \
+    -d '{"token": "9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08", "password": "new horse battery staple"}'
+```
+
+```powershell
+Invoke-RestMethod -Uri 'http://127.0.0.1:8787/api/auth/password-reset/recovery' `
+    -Method Post `
+    -ContentType 'application/json' `
+    -Body '{"token": "9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08", "password": "new horse battery staple"}'
+```
+
+```python
+import requests
+
+response = requests.post(
+    "http://127.0.0.1:8787/api/auth/password-reset/recovery",
+    json={"token": "9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08", "password": "new horse battery staple"},
+)
+print(response.status_code, response.text)
+```
+
+```javascript
+const response = await fetch("http://127.0.0.1:8787/api/auth/password-reset/recovery", {
+  method: "POST",
+  headers: { "Content-Type": "application/json" },
+  body: JSON.stringify({"token": "9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08", "password": "new horse battery staple"}),
+});
+console.log(response.status, await response.text());
+```
+
+```rust
+let client = reqwest::Client::new();
+let response = client
+    .post("http://127.0.0.1:8787/api/auth/password-reset/recovery")
+    .json(&serde_json::json!({"token": "9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08", "password": "new horse battery staple"}))
+    .send()
+    .await?;
+println!("{} {}", response.status(), response.text().await?);
+```
+
+### Example response
+
+Status `202`: The recovery started.
+
+```json
+{
+  "ok": true,
+  "completes_at": "2026-11-29T09:30:00Z"
+}
+```
+
+Schema:
+
+```json
+{
+  "type": "object",
+  "description": "The answer to a started recovery.",
+  "required": [
+    "ok"
+  ],
+  "properties": {
+    "ok": {
+      "type": "boolean",
+      "description": "Always true.",
+      "example": true
+    },
+    "completes_at": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "format": "date-time",
+      "description": "When the recovery becomes due to complete on its own unless it is\ncancelled. From then on a sweep (they run every minute) may\ncomplete it, while the account is enabled and still has the\nverified address the recovery started from; it may stay pending\nafter this time. `null` when it waits for an administrator's\napproval.",
+      "example": "2026-11-29T09:30:00Z"
+    }
+  }
+}
+```
+
+Status `400`: `bad_request` when the body is malformed, the password is blank or longer than 1024 bytes, or the account has no second factor to recover (finish the reset instead); `invalid_link` when the link is unknown, used, expired, for an address the account no longer has verified, or for a disabled account.
+
+```json
+{
+  "error": "invalid_link",
+  "message": "This reset link is invalid or has expired. Ask for a new one.",
+  "status": 400
+}
+```
+
+Schema:
+
+```json
+{
+  "type": "object",
+  "description": "JSON error object (`error`, `message`, numeric `status`) for API clients.",
+  "required": [
+    "error",
+    "message",
+    "status"
+  ],
+  "properties": {
+    "error": {
+      "type": "string",
+      "description": "Machine slug (same as [`ErrorBody::code`]).",
+      "example": "not_found"
+    },
+    "message": {
+      "type": "string",
+      "description": "Operator-facing explanation.",
+      "example": "That page or resource was not found."
+    },
+    "status": {
+      "type": "integer",
+      "format": "int32",
+      "description": "Numeric HTTP status (duplicates the response status for clients).",
+      "example": 404,
+      "minimum": 0
+    }
+  }
+}
+```
+
+Status `403`: A write sent with a session cookie but without a matching `Origin` or `Referer` is refused.
+
+```json
+{
+  "error": "forbidden",
+  "message": "You do not have access to this resource.",
+  "status": 403
+}
+```
+
+Schema:
+
+```json
+{
+  "type": "object",
+  "description": "An error. `error` is a stable slug; bodies the error middleware writes also carry `message` and `status`, and some routes add fields of their own.",
+  "required": [
+    "error"
+  ],
+  "properties": {
+    "error": {
+      "type": "string",
+      "description": "Stable machine slug.",
+      "examples": [
+        "not_found"
+      ]
+    },
+    "message": {
+      "type": "string",
+      "description": "Explanation for people.",
+      "examples": [
+        "That page or resource was not found."
+      ]
+    },
+    "status": {
+      "type": "integer",
+      "description": "The HTTP status, repeated.",
+      "examples": [
+        404
+      ]
+    }
+  }
+}
+```
+
+Status `415`: The body is not sent as `application/json`.
+
+```json
+{
+  "error": "unsupported_media_type",
+  "message": "Send JSON with Content-Type: application/json.",
+  "status": 415
+}
+```
+
+Schema:
+
+```json
+{
+  "type": "object",
+  "description": "JSON error object (`error`, `message`, numeric `status`) for API clients.",
+  "required": [
+    "error",
+    "message",
+    "status"
+  ],
+  "properties": {
+    "error": {
+      "type": "string",
+      "description": "Machine slug (same as [`ErrorBody::code`]).",
+      "example": "not_found"
+    },
+    "message": {
+      "type": "string",
+      "description": "Operator-facing explanation.",
+      "example": "That page or resource was not found."
+    },
+    "status": {
+      "type": "integer",
+      "format": "int32",
+      "description": "Numeric HTTP status (duplicates the response status for clients).",
+      "example": 404,
+      "minimum": 0
+    }
+  }
+}
+```
+
+Status `429`: Too many failed attempts from this client; retry after `Retry-After` seconds.
+
+```json
+{
+  "error": "too_many_requests",
+  "message": "Too many failed login attempts. Try again in 45 seconds.",
+  "retry_after_secs": 45,
+  "status": 429
+}
+```
+
+Schema:
+
+```json
+{
+  "type": "object",
+  "description": "JSON body of a 429 after too many failed sign-in attempts from one client.",
+  "required": [
+    "error",
+    "message",
+    "status",
+    "retry_after_secs"
+  ],
+  "properties": {
+    "error": {
+      "type": "string",
+      "description": "Always `too_many_requests`.",
+      "example": "too_many_requests"
+    },
+    "message": {
+      "type": "string",
+      "description": "Caller-facing explanation naming the wait.",
+      "example": "Too many failed login attempts. Try again in 45 seconds."
+    },
+    "status": {
+      "type": "integer",
+      "format": "int32",
+      "description": "Always 429 (duplicates the response status for clients).",
+      "example": 429,
+      "minimum": 0
+    },
+    "retry_after_secs": {
+      "type": "integer",
+      "format": "int64",
+      "description": "Seconds until this client may try again; the same value as `Retry-After`.",
+      "example": 45,
+      "minimum": 0
+    }
+  }
+}
+```
+
+Status `500`: The password could not be hashed, or the library could not be read or written.
+
+```json
+{
+  "error": "internal_error",
+  "message": "Something went wrong on the Bookclerk daemon.",
+  "status": 500
+}
+```
+
+Schema:
+
+```json
+{
+  "type": "object",
+  "description": "JSON error object (`error`, `message`, numeric `status`) for API clients.",
+  "required": [
+    "error",
+    "message",
+    "status"
+  ],
+  "properties": {
+    "error": {
+      "type": "string",
+      "description": "Machine slug (same as [`ErrorBody::code`]).",
+      "example": "not_found"
+    },
+    "message": {
+      "type": "string",
+      "description": "Operator-facing explanation.",
+      "example": "That page or resource was not found."
+    },
+    "status": {
+      "type": "integer",
+      "format": "int32",
+      "description": "Numeric HTTP status (duplicates the response status for clients).",
+      "example": 404,
+      "minimum": 0
+    }
+  }
+}
+```
+
+Status `504`: The request ran past the API's time budget.
+
+```text
+request timed out
+```
+
+Schema:
+
+A `text/plain` body: a string.
+
 ## `GET /api/auth/recovery-codes`
 
 How many recovery codes the caller has left.
@@ -21561,6 +21947,1072 @@ Schema:
 ```
 
 Status `503`: The sign-in could not be checked because the library did not answer in time (`session_check_unavailable`); ask again after `Retry-After` seconds.
+
+```json
+{
+  "error": "session_check_unavailable",
+  "message": "Your sign-in could not be checked yet. Try again in a moment.",
+  "status": 503
+}
+```
+
+Schema:
+
+```json
+{
+  "type": "object",
+  "description": "JSON error object (`error`, `message`, numeric `status`) for API clients.",
+  "required": [
+    "error",
+    "message",
+    "status"
+  ],
+  "properties": {
+    "error": {
+      "type": "string",
+      "description": "Machine slug (same as [`ErrorBody::code`]).",
+      "example": "not_found"
+    },
+    "message": {
+      "type": "string",
+      "description": "Operator-facing explanation.",
+      "example": "That page or resource was not found."
+    },
+    "status": {
+      "type": "integer",
+      "format": "int32",
+      "description": "Numeric HTTP status (duplicates the response status for clients).",
+      "example": 404,
+      "minimum": 0
+    }
+  }
+}
+```
+
+Status `504`: The request ran past the API's time budget.
+
+```text
+request timed out
+```
+
+Schema:
+
+A `text/plain` body: a string.
+
+## `POST /api/auth/recovery/cancel`
+
+Cancels a recovery from the link in one of its notices, without
+signing in. The answer is the same whether or not the link cancelled
+anything.
+
+Access: anyone holding the link; a link that cancels nothing counts
+toward a per-client limit.
+
+**Access:** No auth layer. Routes that need a caller say so in `security`; the handler checks it.
+
+**Credentials:** none
+
+### Request body
+
+`application/json`: [`RecoveryCancelBody`](schemas.md#recoverycancelbody)
+
+- `token` *string*, **required** — The token from the notice's link: 64 lowercase hex characters. At least 64 characters; at most 64 characters; matches `^[0-9a-f]{64}$`.
+
+### Responses
+
+- `200` — Done; any recovery the link names is cancelled. Body: [`RecoveryCancelDone`](schemas.md#recoverycanceldone) (`application/json`)
+  - `ok` *boolean*, **required** — Always true.
+- `400` — The body is not one object whose only key is a 64-character lowercase hex `token` (`bad_request`). Body: [`ErrorJson`](schemas.md#errorjson) (`application/json`)
+  - `error` *string*, **required** — Machine slug (same as [`ErrorBody::code`]).
+  - `message` *string*, **required** — Operator-facing explanation.
+  - `status` *integer (int32)*, **required** — Numeric HTTP status (duplicates the response status for clients). At least 0.
+- `403` — A write sent with a session cookie but without a matching `Origin` or `Referer` is refused. Body: [`ApiError`](schemas.md#apierror) (`application/json`)
+  - `error` *string*, **required** — Stable machine slug.
+  - `message` *string* — Explanation for people.
+  - `status` *integer* — The HTTP status, repeated.
+- `415` — The body is not sent as `application/json`. Body: [`ErrorJson`](schemas.md#errorjson) (`application/json`)
+  - `error` *string*, **required** — Machine slug (same as [`ErrorBody::code`]).
+  - `message` *string*, **required** — Operator-facing explanation.
+  - `status` *integer (int32)*, **required** — Numeric HTTP status (duplicates the response status for clients). At least 0.
+- `429` — Too many links from this client cancelled nothing; retry after `Retry-After` seconds. Body: [`LoginThrottled`](schemas.md#loginthrottled) (`application/json`)
+  - `error` *string*, **required** — Always `too_many_requests`.
+  - `message` *string*, **required** — Caller-facing explanation naming the wait.
+  - `status` *integer (int32)*, **required** — Always 429 (duplicates the response status for clients). At least 0.
+  - `retry_after_secs` *integer (int64)*, **required** — Seconds until this client may try again; the same value as `Retry-After`. At least 0.
+- `500` — The library could not be read or written. Body: [`ErrorJson`](schemas.md#errorjson) (`application/json`)
+  - `error` *string*, **required** — Machine slug (same as [`ErrorBody::code`]).
+  - `message` *string*, **required** — Operator-facing explanation.
+  - `status` *integer (int32)*, **required** — Numeric HTTP status (duplicates the response status for clients). At least 0.
+- `504` — The request ran past the API's time budget. Body: string (`text/plain`)
+
+### Example request
+
+```console
+$ curl 'http://127.0.0.1:8787/api/auth/recovery/cancel' \
+    -X POST \
+    -H 'Content-Type: application/json' \
+    -d '{"token": "9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08"}'
+```
+
+```powershell
+Invoke-RestMethod -Uri 'http://127.0.0.1:8787/api/auth/recovery/cancel' `
+    -Method Post `
+    -ContentType 'application/json' `
+    -Body '{"token": "9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08"}'
+```
+
+```python
+import requests
+
+response = requests.post(
+    "http://127.0.0.1:8787/api/auth/recovery/cancel",
+    json={"token": "9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08"},
+)
+print(response.status_code, response.text)
+```
+
+```javascript
+const response = await fetch("http://127.0.0.1:8787/api/auth/recovery/cancel", {
+  method: "POST",
+  headers: { "Content-Type": "application/json" },
+  body: JSON.stringify({"token": "9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08"}),
+});
+console.log(response.status, await response.text());
+```
+
+```rust
+let client = reqwest::Client::new();
+let response = client
+    .post("http://127.0.0.1:8787/api/auth/recovery/cancel")
+    .json(&serde_json::json!({"token": "9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08"}))
+    .send()
+    .await?;
+println!("{} {}", response.status(), response.text().await?);
+```
+
+### Example response
+
+Status `200`: Done; any recovery the link names is cancelled.
+
+```json
+{
+  "ok": true
+}
+```
+
+Schema:
+
+```json
+{
+  "type": "object",
+  "description": "The answer to a cancel link, the same whether or not it cancelled\nanything.",
+  "required": [
+    "ok"
+  ],
+  "properties": {
+    "ok": {
+      "type": "boolean",
+      "description": "Always true.",
+      "example": true
+    }
+  }
+}
+```
+
+Status `400`: The body is not one object whose only key is a 64-character lowercase hex `token` (`bad_request`).
+
+```json
+{
+  "error": "bad_request",
+  "message": "The request could not be understood.",
+  "status": 400
+}
+```
+
+Schema:
+
+```json
+{
+  "type": "object",
+  "description": "JSON error object (`error`, `message`, numeric `status`) for API clients.",
+  "required": [
+    "error",
+    "message",
+    "status"
+  ],
+  "properties": {
+    "error": {
+      "type": "string",
+      "description": "Machine slug (same as [`ErrorBody::code`]).",
+      "example": "not_found"
+    },
+    "message": {
+      "type": "string",
+      "description": "Operator-facing explanation.",
+      "example": "That page or resource was not found."
+    },
+    "status": {
+      "type": "integer",
+      "format": "int32",
+      "description": "Numeric HTTP status (duplicates the response status for clients).",
+      "example": 404,
+      "minimum": 0
+    }
+  }
+}
+```
+
+Status `403`: A write sent with a session cookie but without a matching `Origin` or `Referer` is refused.
+
+```json
+{
+  "error": "forbidden",
+  "message": "You do not have access to this resource.",
+  "status": 403
+}
+```
+
+Schema:
+
+```json
+{
+  "type": "object",
+  "description": "An error. `error` is a stable slug; bodies the error middleware writes also carry `message` and `status`, and some routes add fields of their own.",
+  "required": [
+    "error"
+  ],
+  "properties": {
+    "error": {
+      "type": "string",
+      "description": "Stable machine slug.",
+      "examples": [
+        "not_found"
+      ]
+    },
+    "message": {
+      "type": "string",
+      "description": "Explanation for people.",
+      "examples": [
+        "That page or resource was not found."
+      ]
+    },
+    "status": {
+      "type": "integer",
+      "description": "The HTTP status, repeated.",
+      "examples": [
+        404
+      ]
+    }
+  }
+}
+```
+
+Status `415`: The body is not sent as `application/json`.
+
+```json
+{
+  "error": "unsupported_media_type",
+  "message": "Send JSON with Content-Type: application/json.",
+  "status": 415
+}
+```
+
+Schema:
+
+```json
+{
+  "type": "object",
+  "description": "JSON error object (`error`, `message`, numeric `status`) for API clients.",
+  "required": [
+    "error",
+    "message",
+    "status"
+  ],
+  "properties": {
+    "error": {
+      "type": "string",
+      "description": "Machine slug (same as [`ErrorBody::code`]).",
+      "example": "not_found"
+    },
+    "message": {
+      "type": "string",
+      "description": "Operator-facing explanation.",
+      "example": "That page or resource was not found."
+    },
+    "status": {
+      "type": "integer",
+      "format": "int32",
+      "description": "Numeric HTTP status (duplicates the response status for clients).",
+      "example": 404,
+      "minimum": 0
+    }
+  }
+}
+```
+
+Status `429`: Too many links from this client cancelled nothing; retry after `Retry-After` seconds.
+
+```json
+{
+  "error": "too_many_requests",
+  "message": "Too many failed login attempts. Try again in 45 seconds.",
+  "retry_after_secs": 45,
+  "status": 429
+}
+```
+
+Schema:
+
+```json
+{
+  "type": "object",
+  "description": "JSON body of a 429 after too many failed sign-in attempts from one client.",
+  "required": [
+    "error",
+    "message",
+    "status",
+    "retry_after_secs"
+  ],
+  "properties": {
+    "error": {
+      "type": "string",
+      "description": "Always `too_many_requests`.",
+      "example": "too_many_requests"
+    },
+    "message": {
+      "type": "string",
+      "description": "Caller-facing explanation naming the wait.",
+      "example": "Too many failed login attempts. Try again in 45 seconds."
+    },
+    "status": {
+      "type": "integer",
+      "format": "int32",
+      "description": "Always 429 (duplicates the response status for clients).",
+      "example": 429,
+      "minimum": 0
+    },
+    "retry_after_secs": {
+      "type": "integer",
+      "format": "int64",
+      "description": "Seconds until this client may try again; the same value as `Retry-After`.",
+      "example": 45,
+      "minimum": 0
+    }
+  }
+}
+```
+
+Status `500`: The library could not be read or written.
+
+```json
+{
+  "error": "internal_error",
+  "message": "Something went wrong on the Bookclerk daemon.",
+  "status": 500
+}
+```
+
+Schema:
+
+```json
+{
+  "type": "object",
+  "description": "JSON error object (`error`, `message`, numeric `status`) for API clients.",
+  "required": [
+    "error",
+    "message",
+    "status"
+  ],
+  "properties": {
+    "error": {
+      "type": "string",
+      "description": "Machine slug (same as [`ErrorBody::code`]).",
+      "example": "not_found"
+    },
+    "message": {
+      "type": "string",
+      "description": "Operator-facing explanation.",
+      "example": "That page or resource was not found."
+    },
+    "status": {
+      "type": "integer",
+      "format": "int32",
+      "description": "Numeric HTTP status (duplicates the response status for clients).",
+      "example": 404,
+      "minimum": 0
+    }
+  }
+}
+```
+
+Status `504`: The request ran past the API's time budget.
+
+```text
+request timed out
+```
+
+Schema:
+
+A `text/plain` body: a string.
+
+## `GET /api/auth/recovery-policy`
+
+The library's delayed self-recovery policy.
+
+Access: the operator or an Owner.
+
+**Access:** The operator, or a signed-in Owner.
+
+**Credentials:** `operatorToken` or `operatorSession` or `portalSession`
+
+### Responses
+
+- `200` — The waits, in days; 0 means off. Body: [`RecoveryPolicyJson`](schemas.md#recoverypolicyjson) (`application/json`)
+  - `member_delay_days` *integer (int32)*, **required** — Days a Member's recovery waits before it completes on its own, 0 to 90; 0 turns delayed recovery off for Members, so only an administrator's approval completes theirs. At least 0; at most 90.
+  - `administrator_delay_days` *integer (int32)*, **required** — Days an Administrator's or Owner's recovery waits, 0 to 90; 0 turns it off for them. At least 0; at most 90.
+- `401` — The caller is not signed in. Body: [`ApiError`](schemas.md#apierror) (`application/json`)
+  - `error` *string*, **required** — Stable machine slug.
+  - `message` *string* — Explanation for people.
+  - `status` *integer* — The HTTP status, repeated.
+- `403` — The caller is neither the operator nor an Owner. A signed-in user who must enroll a second factor first gets `mfa_enrollment_required`. Body: [`ErrorJson`](schemas.md#errorjson) (`application/json`)
+  - `error` *string*, **required** — Machine slug (same as [`ErrorBody::code`]).
+  - `message` *string*, **required** — Operator-facing explanation.
+  - `status` *integer (int32)*, **required** — Numeric HTTP status (duplicates the response status for clients). At least 0.
+- `500` — The library could not be read. Body: [`ErrorJson`](schemas.md#errorjson) (`application/json`)
+  - `error` *string*, **required** — Machine slug (same as [`ErrorBody::code`]).
+  - `message` *string*, **required** — Operator-facing explanation.
+  - `status` *integer (int32)*, **required** — Numeric HTTP status (duplicates the response status for clients). At least 0.
+- `503` — The sign-in could not be checked because the library did not answer in time (`session_check_unavailable`). The response carries `Retry-After`; ask again rather than treating the caller as signed out. Body: [`ErrorJson`](schemas.md#errorjson) (`application/json`)
+  - `error` *string*, **required** — Machine slug (same as [`ErrorBody::code`]).
+  - `message` *string*, **required** — Operator-facing explanation.
+  - `status` *integer (int32)*, **required** — Numeric HTTP status (duplicates the response status for clients). At least 0.
+- `504` — The request ran past the API's time budget. Body: string (`text/plain`)
+
+### Example request
+
+```console
+$ curl 'http://127.0.0.1:8787/api/auth/recovery-policy' \
+    -H 'Authorization: Bearer <operatorToken>'
+```
+
+```powershell
+Invoke-RestMethod -Uri 'http://127.0.0.1:8787/api/auth/recovery-policy' `
+    -Headers @{ Authorization = 'Bearer <operatorToken>' }
+```
+
+```python
+import requests
+
+response = requests.get(
+    "http://127.0.0.1:8787/api/auth/recovery-policy",
+    headers={"Authorization": "Bearer <operatorToken>"},
+)
+print(response.status_code, response.text)
+```
+
+```javascript
+const response = await fetch("http://127.0.0.1:8787/api/auth/recovery-policy", {
+  headers: { Authorization: "Bearer <operatorToken>" },
+});
+console.log(response.status, await response.text());
+```
+
+```rust
+let client = reqwest::Client::new();
+let response = client
+    .get("http://127.0.0.1:8787/api/auth/recovery-policy")
+    .header("Authorization", "Bearer <operatorToken>")
+    .send()
+    .await?;
+println!("{} {}", response.status(), response.text().await?);
+```
+
+### Example response
+
+Status `200`: The waits, in days; 0 means off.
+
+```json
+{
+  "member_delay_days": 3,
+  "administrator_delay_days": 7
+}
+```
+
+Schema:
+
+```json
+{
+  "type": "object",
+  "description": "The library's delayed self-recovery policy.",
+  "required": [
+    "member_delay_days",
+    "administrator_delay_days"
+  ],
+  "properties": {
+    "member_delay_days": {
+      "type": "integer",
+      "format": "int32",
+      "description": "Days a Member's recovery waits before it completes on its own, 0\nto 90; 0 turns delayed recovery off for Members, so only an\nadministrator's approval completes theirs.",
+      "example": 3,
+      "maximum": 90,
+      "minimum": 0
+    },
+    "administrator_delay_days": {
+      "type": "integer",
+      "format": "int32",
+      "description": "Days an Administrator's or Owner's recovery waits, 0 to 90; 0\nturns it off for them.",
+      "example": 7,
+      "maximum": 90,
+      "minimum": 0
+    }
+  },
+  "additionalProperties": false
+}
+```
+
+Status `401`: The caller is not signed in.
+
+```json
+{
+  "error": "unauthorized",
+  "message": "Operator authentication is required. Sign in with your operator token.",
+  "status": 401
+}
+```
+
+Schema:
+
+```json
+{
+  "type": "object",
+  "description": "An error. `error` is a stable slug; bodies the error middleware writes also carry `message` and `status`, and some routes add fields of their own.",
+  "required": [
+    "error"
+  ],
+  "properties": {
+    "error": {
+      "type": "string",
+      "description": "Stable machine slug.",
+      "examples": [
+        "not_found"
+      ]
+    },
+    "message": {
+      "type": "string",
+      "description": "Explanation for people.",
+      "examples": [
+        "That page or resource was not found."
+      ]
+    },
+    "status": {
+      "type": "integer",
+      "description": "The HTTP status, repeated.",
+      "examples": [
+        404
+      ]
+    }
+  }
+}
+```
+
+Status `403`: The caller is neither the operator nor an Owner. A signed-in user who must enroll a second factor first gets `mfa_enrollment_required`.
+
+```json
+{
+  "error": "forbidden",
+  "message": "You do not have access to this resource.",
+  "status": 403
+}
+```
+
+Schema:
+
+```json
+{
+  "type": "object",
+  "description": "JSON error object (`error`, `message`, numeric `status`) for API clients.",
+  "required": [
+    "error",
+    "message",
+    "status"
+  ],
+  "properties": {
+    "error": {
+      "type": "string",
+      "description": "Machine slug (same as [`ErrorBody::code`]).",
+      "example": "not_found"
+    },
+    "message": {
+      "type": "string",
+      "description": "Operator-facing explanation.",
+      "example": "That page or resource was not found."
+    },
+    "status": {
+      "type": "integer",
+      "format": "int32",
+      "description": "Numeric HTTP status (duplicates the response status for clients).",
+      "example": 404,
+      "minimum": 0
+    }
+  }
+}
+```
+
+Status `500`: The library could not be read.
+
+```json
+{
+  "error": "internal_error",
+  "message": "Something went wrong on the Bookclerk daemon.",
+  "status": 500
+}
+```
+
+Schema:
+
+```json
+{
+  "type": "object",
+  "description": "JSON error object (`error`, `message`, numeric `status`) for API clients.",
+  "required": [
+    "error",
+    "message",
+    "status"
+  ],
+  "properties": {
+    "error": {
+      "type": "string",
+      "description": "Machine slug (same as [`ErrorBody::code`]).",
+      "example": "not_found"
+    },
+    "message": {
+      "type": "string",
+      "description": "Operator-facing explanation.",
+      "example": "That page or resource was not found."
+    },
+    "status": {
+      "type": "integer",
+      "format": "int32",
+      "description": "Numeric HTTP status (duplicates the response status for clients).",
+      "example": 404,
+      "minimum": 0
+    }
+  }
+}
+```
+
+Status `503`: The sign-in could not be checked because the library did not answer in time (`session_check_unavailable`). The response carries `Retry-After`; ask again rather than treating the caller as signed out.
+
+```json
+{
+  "error": "session_check_unavailable",
+  "message": "Your sign-in could not be checked yet. Try again in a moment.",
+  "status": 503
+}
+```
+
+Schema:
+
+```json
+{
+  "type": "object",
+  "description": "JSON error object (`error`, `message`, numeric `status`) for API clients.",
+  "required": [
+    "error",
+    "message",
+    "status"
+  ],
+  "properties": {
+    "error": {
+      "type": "string",
+      "description": "Machine slug (same as [`ErrorBody::code`]).",
+      "example": "not_found"
+    },
+    "message": {
+      "type": "string",
+      "description": "Operator-facing explanation.",
+      "example": "That page or resource was not found."
+    },
+    "status": {
+      "type": "integer",
+      "format": "int32",
+      "description": "Numeric HTTP status (duplicates the response status for clients).",
+      "example": 404,
+      "minimum": 0
+    }
+  }
+}
+```
+
+Status `504`: The request ran past the API's time budget.
+
+```text
+request timed out
+```
+
+Schema:
+
+A `text/plain` body: a string.
+
+## `PUT /api/auth/recovery-policy`
+
+Sets the library's delayed self-recovery policy. Recoveries already
+started keep the wait they started with.
+
+Access: the operator or an Owner.
+
+**Access:** The operator, or a signed-in Owner.
+
+**Credentials:** `operatorToken` or `operatorSession` or `portalSession`
+
+### Request body
+
+`application/json`: [`RecoveryPolicyJson`](schemas.md#recoverypolicyjson)
+
+- `member_delay_days` *integer (int32)*, **required** — Days a Member's recovery waits before it completes on its own, 0 to 90; 0 turns delayed recovery off for Members, so only an administrator's approval completes theirs. At least 0; at most 90.
+- `administrator_delay_days` *integer (int32)*, **required** — Days an Administrator's or Owner's recovery waits, 0 to 90; 0 turns it off for them. At least 0; at most 90.
+
+### Responses
+
+- `200` — The policy after the change. Body: [`RecoveryPolicyJson`](schemas.md#recoverypolicyjson) (`application/json`)
+  - `member_delay_days` *integer (int32)*, **required** — Days a Member's recovery waits before it completes on its own, 0 to 90; 0 turns delayed recovery off for Members, so only an administrator's approval completes theirs. At least 0; at most 90.
+  - `administrator_delay_days` *integer (int32)*, **required** — Days an Administrator's or Owner's recovery waits, 0 to 90; 0 turns it off for them. At least 0; at most 90.
+- `400` — A wait is above 90 days, or the body is malformed (`bad_request`). Body: [`ErrorJson`](schemas.md#errorjson) (`application/json`)
+  - `error` *string*, **required** — Machine slug (same as [`ErrorBody::code`]).
+  - `message` *string*, **required** — Operator-facing explanation.
+  - `status` *integer (int32)*, **required** — Numeric HTTP status (duplicates the response status for clients). At least 0.
+- `401` — The caller is not signed in. Body: [`ApiError`](schemas.md#apierror) (`application/json`)
+  - `error` *string*, **required** — Stable machine slug.
+  - `message` *string* — Explanation for people.
+  - `status` *integer* — The HTTP status, repeated.
+- `403` — The caller is neither the operator nor an Owner. A signed-in user who must enroll a second factor first gets `mfa_enrollment_required`. A write sent with a session cookie but without a matching `Origin` or `Referer` is refused. Body: [`ErrorJson`](schemas.md#errorjson) (`application/json`)
+  - `error` *string*, **required** — Machine slug (same as [`ErrorBody::code`]).
+  - `message` *string*, **required** — Operator-facing explanation.
+  - `status` *integer (int32)*, **required** — Numeric HTTP status (duplicates the response status for clients). At least 0.
+- `415` — The body is not sent as `application/json`. Body: [`ErrorJson`](schemas.md#errorjson) (`application/json`)
+  - `error` *string*, **required** — Machine slug (same as [`ErrorBody::code`]).
+  - `message` *string*, **required** — Operator-facing explanation.
+  - `status` *integer (int32)*, **required** — Numeric HTTP status (duplicates the response status for clients). At least 0.
+- `500` — The library could not be written. Body: [`ErrorJson`](schemas.md#errorjson) (`application/json`)
+  - `error` *string*, **required** — Machine slug (same as [`ErrorBody::code`]).
+  - `message` *string*, **required** — Operator-facing explanation.
+  - `status` *integer (int32)*, **required** — Numeric HTTP status (duplicates the response status for clients). At least 0.
+- `503` — The sign-in could not be checked because the library did not answer in time (`session_check_unavailable`). The response carries `Retry-After`; ask again rather than treating the caller as signed out. Body: [`ErrorJson`](schemas.md#errorjson) (`application/json`)
+  - `error` *string*, **required** — Machine slug (same as [`ErrorBody::code`]).
+  - `message` *string*, **required** — Operator-facing explanation.
+  - `status` *integer (int32)*, **required** — Numeric HTTP status (duplicates the response status for clients). At least 0.
+- `504` — The request ran past the API's time budget. Body: string (`text/plain`)
+
+### Example request
+
+```console
+$ curl 'http://127.0.0.1:8787/api/auth/recovery-policy' \
+    -X PUT \
+    -H 'Authorization: Bearer <operatorToken>' \
+    -H 'Content-Type: application/json' \
+    -d '{"member_delay_days": 3, "administrator_delay_days": 7}'
+```
+
+```powershell
+Invoke-RestMethod -Uri 'http://127.0.0.1:8787/api/auth/recovery-policy' `
+    -Method Put `
+    -Headers @{ Authorization = 'Bearer <operatorToken>' } `
+    -ContentType 'application/json' `
+    -Body '{"member_delay_days": 3, "administrator_delay_days": 7}'
+```
+
+```python
+import requests
+
+response = requests.put(
+    "http://127.0.0.1:8787/api/auth/recovery-policy",
+    headers={"Authorization": "Bearer <operatorToken>"},
+    json={"member_delay_days": 3, "administrator_delay_days": 7},
+)
+print(response.status_code, response.text)
+```
+
+```javascript
+const response = await fetch("http://127.0.0.1:8787/api/auth/recovery-policy", {
+  method: "PUT",
+  headers: { Authorization: "Bearer <operatorToken>", "Content-Type": "application/json" },
+  body: JSON.stringify({"member_delay_days": 3, "administrator_delay_days": 7}),
+});
+console.log(response.status, await response.text());
+```
+
+```rust
+let client = reqwest::Client::new();
+let response = client
+    .put("http://127.0.0.1:8787/api/auth/recovery-policy")
+    .header("Authorization", "Bearer <operatorToken>")
+    .json(&serde_json::json!({"member_delay_days": 3, "administrator_delay_days": 7}))
+    .send()
+    .await?;
+println!("{} {}", response.status(), response.text().await?);
+```
+
+### Example response
+
+Status `200`: The policy after the change.
+
+```json
+{
+  "member_delay_days": 3,
+  "administrator_delay_days": 7
+}
+```
+
+Schema:
+
+```json
+{
+  "type": "object",
+  "description": "The library's delayed self-recovery policy.",
+  "required": [
+    "member_delay_days",
+    "administrator_delay_days"
+  ],
+  "properties": {
+    "member_delay_days": {
+      "type": "integer",
+      "format": "int32",
+      "description": "Days a Member's recovery waits before it completes on its own, 0\nto 90; 0 turns delayed recovery off for Members, so only an\nadministrator's approval completes theirs.",
+      "example": 3,
+      "maximum": 90,
+      "minimum": 0
+    },
+    "administrator_delay_days": {
+      "type": "integer",
+      "format": "int32",
+      "description": "Days an Administrator's or Owner's recovery waits, 0 to 90; 0\nturns it off for them.",
+      "example": 7,
+      "maximum": 90,
+      "minimum": 0
+    }
+  },
+  "additionalProperties": false
+}
+```
+
+Status `400`: A wait is above 90 days, or the body is malformed (`bad_request`).
+
+```json
+{
+  "error": "bad_request",
+  "message": "The request could not be understood.",
+  "status": 400
+}
+```
+
+Schema:
+
+```json
+{
+  "type": "object",
+  "description": "JSON error object (`error`, `message`, numeric `status`) for API clients.",
+  "required": [
+    "error",
+    "message",
+    "status"
+  ],
+  "properties": {
+    "error": {
+      "type": "string",
+      "description": "Machine slug (same as [`ErrorBody::code`]).",
+      "example": "not_found"
+    },
+    "message": {
+      "type": "string",
+      "description": "Operator-facing explanation.",
+      "example": "That page or resource was not found."
+    },
+    "status": {
+      "type": "integer",
+      "format": "int32",
+      "description": "Numeric HTTP status (duplicates the response status for clients).",
+      "example": 404,
+      "minimum": 0
+    }
+  }
+}
+```
+
+Status `401`: The caller is not signed in.
+
+```json
+{
+  "error": "unauthorized",
+  "message": "Operator authentication is required. Sign in with your operator token.",
+  "status": 401
+}
+```
+
+Schema:
+
+```json
+{
+  "type": "object",
+  "description": "An error. `error` is a stable slug; bodies the error middleware writes also carry `message` and `status`, and some routes add fields of their own.",
+  "required": [
+    "error"
+  ],
+  "properties": {
+    "error": {
+      "type": "string",
+      "description": "Stable machine slug.",
+      "examples": [
+        "not_found"
+      ]
+    },
+    "message": {
+      "type": "string",
+      "description": "Explanation for people.",
+      "examples": [
+        "That page or resource was not found."
+      ]
+    },
+    "status": {
+      "type": "integer",
+      "description": "The HTTP status, repeated.",
+      "examples": [
+        404
+      ]
+    }
+  }
+}
+```
+
+Status `403`: The caller is neither the operator nor an Owner. A signed-in user who must enroll a second factor first gets `mfa_enrollment_required`. A write sent with a session cookie but without a matching `Origin` or `Referer` is refused.
+
+```json
+{
+  "error": "forbidden",
+  "message": "You do not have access to this resource.",
+  "status": 403
+}
+```
+
+Schema:
+
+```json
+{
+  "type": "object",
+  "description": "JSON error object (`error`, `message`, numeric `status`) for API clients.",
+  "required": [
+    "error",
+    "message",
+    "status"
+  ],
+  "properties": {
+    "error": {
+      "type": "string",
+      "description": "Machine slug (same as [`ErrorBody::code`]).",
+      "example": "not_found"
+    },
+    "message": {
+      "type": "string",
+      "description": "Operator-facing explanation.",
+      "example": "That page or resource was not found."
+    },
+    "status": {
+      "type": "integer",
+      "format": "int32",
+      "description": "Numeric HTTP status (duplicates the response status for clients).",
+      "example": 404,
+      "minimum": 0
+    }
+  }
+}
+```
+
+Status `415`: The body is not sent as `application/json`.
+
+```json
+{
+  "error": "unsupported_media_type",
+  "message": "Send JSON with Content-Type: application/json.",
+  "status": 415
+}
+```
+
+Schema:
+
+```json
+{
+  "type": "object",
+  "description": "JSON error object (`error`, `message`, numeric `status`) for API clients.",
+  "required": [
+    "error",
+    "message",
+    "status"
+  ],
+  "properties": {
+    "error": {
+      "type": "string",
+      "description": "Machine slug (same as [`ErrorBody::code`]).",
+      "example": "not_found"
+    },
+    "message": {
+      "type": "string",
+      "description": "Operator-facing explanation.",
+      "example": "That page or resource was not found."
+    },
+    "status": {
+      "type": "integer",
+      "format": "int32",
+      "description": "Numeric HTTP status (duplicates the response status for clients).",
+      "example": 404,
+      "minimum": 0
+    }
+  }
+}
+```
+
+Status `500`: The library could not be written.
+
+```json
+{
+  "error": "internal_error",
+  "message": "Something went wrong on the Bookclerk daemon.",
+  "status": 500
+}
+```
+
+Schema:
+
+```json
+{
+  "type": "object",
+  "description": "JSON error object (`error`, `message`, numeric `status`) for API clients.",
+  "required": [
+    "error",
+    "message",
+    "status"
+  ],
+  "properties": {
+    "error": {
+      "type": "string",
+      "description": "Machine slug (same as [`ErrorBody::code`]).",
+      "example": "not_found"
+    },
+    "message": {
+      "type": "string",
+      "description": "Operator-facing explanation.",
+      "example": "That page or resource was not found."
+    },
+    "status": {
+      "type": "integer",
+      "format": "int32",
+      "description": "Numeric HTTP status (duplicates the response status for clients).",
+      "example": 404,
+      "minimum": 0
+    }
+  }
+}
+```
+
+Status `503`: The sign-in could not be checked because the library did not answer in time (`session_check_unavailable`). The response carries `Retry-After`; ask again rather than treating the caller as signed out.
 
 ```json
 {

@@ -41,6 +41,13 @@ A paused destination is skipped.
 | [`PasswordResetLink`](#passwordresetlink) | struct | The body of `POST /api/auth/password-reset/check` and `POST /api/auth/password-reset/passkey`: a reset link's token, read from a JSON object only. |
 | [`ResetFinish`](#resetfinish) | struct | A checked `PasswordResetFinish`. |
 | [`PasswordResetFinish`](#passwordresetfinish) | struct | The body of `POST /api/auth/password-reset/finish`, read from a JSON object only. |
+| [`ResetRecovery`](#resetrecovery) | struct | A checked `PasswordResetRecovery`: the reset link and the password the recovery sets when it completes. |
+| [`PasswordResetRecovery`](#passwordresetrecovery) | struct | The body of `POST /api/auth/password-reset/recovery`, read from a JSON object only: a reset link and a new password, for a patron who lost every second factor and recovery code. |
+| [`RecoveryCancelToken`](#recoverycanceltoken) | struct | The token of a recovery's cancel link, as the browser sends it back: exactly `VERIFY_TOKEN_CHARS` lowercase hex characters. |
+| [`RecoveryCancelLink`](#recoverycancellink) | struct | The body of `POST /api/auth/recovery/cancel`: a cancel link's token, read from a JSON object only. |
+| [`RecoveryPolicy`](#recoverypolicy) | struct | The library's delayed self-recovery policy (ADR decision 8): how many days a recovery without a second factor waits before it completes on its own. 0 turns delayed recovery off for those roles, so only an administrator's approval (or the operator) completes it. |
+| [`RecoveryPolicyRequest`](#recoverypolicyrequest) | struct | The body of `PUT /api/auth/recovery-policy`, read from a JSON object only: both waits, in whole days. |
+| [`RecoveryRequest`](#recoveryrequest) | struct | A user's pending recovery. |
 | [`HostNotificationType`](#hostnotificationtype) | struct | A notification type the host itself raises. |
 | [`NewNotification`](#newnotification) | struct | A notification for the router to accept: rendered once, copied to every destination. |
 | [`PendingDelivery`](#pendingdelivery) | struct | One accepted notification's delivery waiting for its send job. |
@@ -60,12 +67,16 @@ A paused destination is skipped.
 | [`AccountMailKind`](#accountmailkind) | enum | What an account-mail message says. |
 | [`PasswordResetFactor`](#passwordresetfactor) | enum | The second factor a reset was checked with. |
 | [`ResetSecondFactor`](#resetsecondfactor) | enum | The second factor a reset is finished with. |
+| [`RecoveryCancel`](#recoverycancel) | enum | Who ended a pending recovery without completing it, as the audit row records it. |
 | [`StallOutcome`](#stalloutcome) | enum | What failing one `StalledSend` did. |
 | [`FailureEffect`](#failureeffect) | enum | What a finished send attempt did to its destination. |
 | [`FailedAttempt`](#failedattempt) | enum | Whether recording a failed delivery spends one more attempt. |
 | [`parse_password_reset_ask`](#parse_password_reset_ask) | function | Parses the body of `POST /api/auth/password-reset` from bytes (sans-IO), for the fuzz target and tests; the route reads the same `PasswordResetAsk` with the JSON extractor. |
 | [`parse_password_reset_link`](#parse_password_reset_link) | function | Parses the body of `POST /api/auth/password-reset/check` from bytes (sans-IO), for the fuzz target and tests; the route reads the same `PasswordResetLink` with the JSON extractor. |
 | [`parse_password_reset_finish`](#parse_password_reset_finish) | function | Parses the body of `POST /api/auth/password-reset/finish` from bytes (sans-IO), for the fuzz target and tests; the route reads the same `PasswordResetFinish` with the JSON extractor. |
+| [`parse_password_reset_recovery`](#parse_password_reset_recovery) | function | Parses the body of `POST /api/auth/password-reset/recovery` from bytes (sans-IO), for the fuzz target and tests; the route reads the same `PasswordResetRecovery` with the JSON extractor. |
+| [`parse_recovery_cancel`](#parse_recovery_cancel) | function | Parses the body of `POST /api/auth/recovery/cancel` from bytes (sans-IO), for the fuzz target and tests; the route reads the same `RecoveryCancelLink` with the JSON extractor. |
+| [`parse_recovery_policy`](#parse_recovery_policy) | function | Parses the body of `PUT /api/auth/recovery-policy` from bytes (sans-IO), for the fuzz target and tests; the route reads the same `RecoveryPolicyRequest` with the JSON extractor. |
 | [`parse_account_mail_settings`](#parse_account_mail_settings) | function | Parses the body of `PUT /api/notifications/account-mail` from bytes (sans-IO), for the fuzz target and tests. The route reads the same `AccountMailSettingsRequest` with the JSON extractor and calls the same validation. |
 | [`parse_verify_email_request`](#parse_verify_email_request) | function | Parses the body of `POST /api/auth/verify-email` from bytes (sans-IO), for the fuzz target and tests. The route reads the same `VerifyEmailRequest` with the JSON extractor and calls the same validation. |
 | [`host_notification_type`](#host_notification_type) | function | The host type named `id`, if it is one. |
@@ -88,6 +99,7 @@ A paused destination is skipped.
 | [`VERIFY_TOKEN_CHARS`](#verify_token_chars) | constant | Length of a verification link's token: 32 random bytes as lowercase hex. |
 | [`MAX_INSTANCE_ID_BYTES`](#max_instance_id_bytes) | constant | Longest plugin instance id the account-mail settings body takes. |
 | [`MAX_PASSWORD_BYTES`](#max_password_bytes) | constant | Longest password a reset link sets, in bytes. |
+| [`MAX_RECOVERY_DELAY_DAYS`](#max_recovery_delay_days) | constant | Longest delayed-recovery wait an Owner may set, in days. |
 | [`AUDIENCES`](#audiences) | constant | Every audience, in the order of the `audience` column's CHECK list. |
 | [`SEVERITIES`](#severities) | constant | Every severity, lowest first, in the order of the CHECK lists. |
 | [`ALERT_ACTIONS`](#alert_actions) | constant | Every alert action, in the order of the `alert_action` CHECK list. |
@@ -133,7 +145,8 @@ A message to queue: what it says, who it is for and who asked for it.
 - `user_id`: The user it is for.
 - `address`: The address it goes to.
 - `requested_by`: The Administrator who asked for it, recorded so an invite can name
-  them; `None` when the library sends it on its own.
+  them, or for a [`AccountMailKind::RecoveryAlert`](#accountmailkind) the account
+  recovering; `None` when the library sends it on its own.
 
 Implements: `Clone`, `Copy`, `Debug`, `Eq`, `PartialEq`
 
@@ -163,8 +176,9 @@ One account-mail message and where its delivery stands.
 - `plugin_instance_id`: The notifier instance that sends it.
 - `state`: Where it stands.
 - `attempts`: Send attempts made.
-- `requested_by`: The Administrator who asked for an invite, named in its subject;
-  `None` when the library sent it on its own or that user is gone.
+- `requested_by`: The Administrator who asked for an invite, named in its subject, or
+  the account a recovery alert is about; `None` when the library sent
+  it on its own or that user is gone.
 
 Implements: `Clone`, `Debug`, `Eq`, `PartialEq`
 
@@ -411,6 +425,203 @@ object; or `recovery_code` is not a recovery code
 ([`crate::recovery_code::RecoveryCode::parse`](recovery_code.md#recoverycodeparse)).
 
 Implements: `Debug`, `Deserialize<'de>`
+
+### ResetRecovery
+
+```rust
+pub struct ResetRecovery {
+    pub token: PasswordResetToken,
+    pub password: Zeroizing<String>,
+}
+```
+
+A checked [`PasswordResetRecovery`]: the reset link and the password
+the recovery sets when it completes.
+
+**Fields**
+
+- `token`: The link's token.
+- `password`: The new password, trimmed; 1 to [`MAX_PASSWORD_BYTES`](#max_password_bytes) bytes.
+
+Implements: `Debug`
+
+### PasswordResetRecovery
+
+```rust
+pub struct PasswordResetRecovery(/* private */);
+```
+
+The body of `POST /api/auth/password-reset/recovery`, read from a JSON
+object only: a reset link and a new password, for a patron who lost
+every second factor and recovery code.
+
+#### PasswordResetRecovery::validate
+
+```rust
+pub fn validate(self) -> Result<ResetRecovery>
+```
+
+Checks the body.
+
+##### Returns
+
+The token and the trimmed password.
+
+##### Errors
+
+[`crate::LibraryError::Invalid`](README.md#libraryerror) when the token is not a link token
+or the password is empty or longer than [`MAX_PASSWORD_BYTES`](#max_password_bytes).
+
+Implements: `Debug`, `Deserialize<'de>`
+
+### RecoveryCancelToken
+
+```rust
+pub struct RecoveryCancelToken(/* private */);
+```
+
+The token of a recovery's cancel link, as the browser sends it back:
+exactly [`VERIFY_TOKEN_CHARS`](#verify_token_chars) lowercase hex characters.
+
+#### RecoveryCancelToken::expose
+
+```rust
+pub fn expose(&self) -> &str
+```
+
+The raw token, to hash and look up. Never logged.
+
+Implements: `Clone`, `Debug`, `Eq`, `PartialEq`
+
+### RecoveryCancelLink
+
+```rust
+pub struct RecoveryCancelLink(/* private */);
+```
+
+The body of `POST /api/auth/recovery/cancel`: a cancel link's token,
+read from a JSON object only.
+
+#### RecoveryCancelLink::validate
+
+```rust
+pub fn validate(self) -> Result<RecoveryCancelToken>
+```
+
+Checks the token.
+
+##### Errors
+
+[`crate::LibraryError::Invalid`](README.md#libraryerror) when it is not a link token.
+
+Implements: `Debug`, `Deserialize<'de>`
+
+### RecoveryPolicy
+
+```rust
+pub struct RecoveryPolicy {
+    pub member_delay_days: u32,
+    pub administrator_delay_days: u32,
+}
+```
+
+The library's delayed self-recovery policy (ADR decision 8): how many
+days a recovery without a second factor waits before it completes on
+its own. 0 turns delayed recovery off for those roles, so only an
+administrator's approval (or the operator) completes it.
+
+**Fields**
+
+- `member_delay_days`: Days for Members; 0 to [`MAX_RECOVERY_DELAY_DAYS`](#max_recovery_delay_days).
+- `administrator_delay_days`: Days for Administrators and Owners; 0 to
+  [`MAX_RECOVERY_DELAY_DAYS`](#max_recovery_delay_days).
+
+#### RecoveryPolicy::delay_for
+
+```rust
+pub fn delay_for(self, role: UserRole) -> Option<Duration>
+```
+
+The wait for a user of `role`; `None` when delayed recovery is off
+for that role.
+
+#### RecoveryPolicy::validate
+
+```rust
+pub fn validate(self) -> Result<Self>
+```
+
+Checks both waits.
+
+##### Errors
+
+[`crate::LibraryError::Invalid`](README.md#libraryerror) when either is above
+[`MAX_RECOVERY_DELAY_DAYS`](#max_recovery_delay_days).
+
+Implements: `Clone`, `Copy`, `Debug`, `Default`, `Eq`, `PartialEq`
+
+### RecoveryPolicyRequest
+
+```rust
+pub struct RecoveryPolicyRequest(/* private */);
+```
+
+The body of `PUT /api/auth/recovery-policy`, read from a JSON object
+only: both waits, in whole days.
+
+#### RecoveryPolicyRequest::validate
+
+```rust
+pub fn validate(self) -> Result<RecoveryPolicy>
+```
+
+Checks both waits.
+
+##### Errors
+
+[`crate::LibraryError::Invalid`](README.md#libraryerror) when either is above
+[`MAX_RECOVERY_DELAY_DAYS`](#max_recovery_delay_days).
+
+Implements: `Debug`, `Deserialize<'de>`
+
+### RecoveryRequest
+
+```rust
+pub struct RecoveryRequest {
+    pub user_id: i64,
+    pub email: String,
+    pub started_as: UserRole,
+    pub started_at: DateTime<Utc>,
+    pub completes_at: Option<DateTime<Utc>>,
+}
+```
+
+A user's pending recovery.
+
+**Fields**
+
+- `user_id`: The user recovering.
+- `email`: The verified address the reset link went to, where its notices go.
+- `started_as`: The account's role when it started, which `completes_at` was
+  computed for.
+- `started_at`: When it started.
+- `completes_at`: When delayed recovery completes it, while the account still has
+  the role it started as; `None` while only an administrator's
+  approval can. [`Self::completes_at_for`](#recoveryrequestcompletes_at_for) gives the time that holds
+  for the account's current role.
+
+#### RecoveryRequest::completes_at_for
+
+```rust
+pub fn completes_at_for(&self, role: UserRole) -> Option<DateTime<Utc>>
+```
+
+When delayed recovery completes it for an account that now has
+`role`: [`Self::completes_at`](#recoveryrequest) while that is the role it started
+as, otherwise `None`, because a recovery whose account changed
+role waits for an administrator's approval.
+
+Implements: `Clone`, `Debug`, `Eq`, `PartialEq`
 
 ### HostNotificationType
 
@@ -909,6 +1120,9 @@ pub enum AccountMailKind {
     VerifyEmail,
     PasswordReset,
     PasswordChanged,
+    RecoveryStarted,
+    RecoveryCompleted,
+    RecoveryAlert,
 }
 ```
 
@@ -923,11 +1137,19 @@ What an account-mail message says.
 - `PasswordReset`: A link that sets a new password, sent only to a verified address.
 - `PasswordChanged`: A notice, with no link, that the password was changed through a
   reset link.
+- `RecoveryStarted`: A notice that a recovery of the account started, with a link that
+  cancels it without signing in; sent when it starts and daily until
+  it ends, only to the verified address the reset link went to.
+- `RecoveryCompleted`: A notice, with no link, that a recovery completed: the password was
+  set and the account's second factors removed.
+- `RecoveryAlert`: A notice, with no link, to another Owner that an Administrator or
+  Owner started a recovery; `requested_by` names the account
+  recovering.
 
 #### AccountMailKind::ALL
 
 ```rust
-pub const ALL: [Self; 5] = _
+pub const ALL: [Self; 8] = _
 ```
 
 Every kind, in the order of the `kind` column's CHECK list.
@@ -1005,6 +1227,39 @@ The second factor a reset is finished with.
   or passkey.
 
 Implements: `Clone`, `Debug`, `PartialEq`
+
+### RecoveryCancel
+
+```rust
+pub enum RecoveryCancel {
+    Link,
+    SignIn,
+    Reset,
+    Denied,
+}
+```
+
+Who ended a pending recovery without completing it, as the audit row
+records it.
+
+**Variants**
+
+- `Link`: The patron opened a cancel link from a recovery notice
+  (`recovery_cancelled_link`).
+- `SignIn`: The patron signed in (`recovery_cancelled_sign_in`).
+- `Reset`: The patron reset their password with a second factor or recovery
+  code (`recovery_cancelled_reset`).
+- `Denied`: An administrator or the operator refused it (`recovery_denied`).
+
+#### RecoveryCancel::audit_action
+
+```rust
+pub fn audit_action(self) -> &'static str
+```
+
+The audit action.
+
+Implements: `Clone`, `Copy`, `Debug`, `Eq`, `PartialEq`
 
 ### StallOutcome
 
@@ -1105,6 +1360,52 @@ pub fn parse_password_reset_finish(body: &[u8]) -> Result<ResetFinish>
 Parses the body of `POST /api/auth/password-reset/finish` from bytes
 (sans-IO), for the fuzz target and tests; the route reads the same
 [`PasswordResetFinish`](#passwordresetfinish) with the JSON extractor.
+
+#### Errors
+
+[`crate::LibraryError::Invalid`](README.md#libraryerror) naming the first rule the body breaks.
+
+### parse_password_reset_recovery
+
+```rust
+pub fn parse_password_reset_recovery(body: &[u8]) -> Result<ResetRecovery>
+```
+
+Parses the body of `POST /api/auth/password-reset/recovery` from bytes
+(sans-IO), for the fuzz target and tests; the route reads the same
+[`PasswordResetRecovery`](#passwordresetrecovery) with the JSON extractor.
+
+#### Errors
+
+[`crate::LibraryError::Invalid`](README.md#libraryerror) naming the first rule the body breaks.
+
+### parse_recovery_cancel
+
+```rust
+pub fn parse_recovery_cancel(body: &[u8]) -> Result<RecoveryCancelToken>
+```
+
+Parses the body of `POST /api/auth/recovery/cancel` from bytes
+(sans-IO), for the fuzz target and tests; the route reads the same
+[`RecoveryCancelLink`](#recoverycancellink) with the JSON extractor.
+
+#### Errors
+
+[`crate::LibraryError::Invalid`](README.md#libraryerror) naming the first rule the body breaks.
+
+### parse_recovery_policy
+
+```rust
+pub fn parse_recovery_policy(body: &[u8]) -> Result<RecoveryPolicy>
+```
+
+Parses the body of `PUT /api/auth/recovery-policy` from bytes
+(sans-IO), for the fuzz target and tests; the route reads the same
+[`RecoveryPolicyRequest`](#recoverypolicyrequest) with the JSON extractor.
+
+The body is one JSON object of exactly `member_delay_days` and
+`administrator_delay_days`, each a whole number from 0 to
+[`MAX_RECOVERY_DELAY_DAYS`](#max_recovery_delay_days); neither key may repeat.
 
 #### Errors
 
@@ -1331,6 +1632,14 @@ pub const MAX_PASSWORD_BYTES: usize = 1024;
 ```
 
 Longest password a reset link sets, in bytes.
+
+### MAX_RECOVERY_DELAY_DAYS
+
+```rust
+pub const MAX_RECOVERY_DELAY_DAYS: u32 = 90;
+```
+
+Longest delayed-recovery wait an Owner may set, in days.
 
 ### AUDIENCES
 

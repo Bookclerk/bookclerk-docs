@@ -208,6 +208,7 @@ the external guest RPC. This crate owns the greenfield schema
 | [`UnprobedFile`](#unprobedfile) | struct | An audio file that was never probed, from `LibraryStore::unprobed_audio_files`. |
 | [`UserBookFields`](#userbookfields) | struct | Partial update for user-defined book fields. |
 | [`WishWork`](#wishwork) | struct | The work a wish is for, read from a store listing in the shared pool. |
+| [`CompletedRecovery`](#completedrecovery) | struct | What became of completing a recovery. |
 | [`NewVector`](#newvector) | struct | One vector to store. |
 | [`SpaceCoverage`](#spacecoverage) | struct | How many work vectors one space holds. |
 | [`VectorSpace`](#vectorspace) | struct | What made a set of vectors. Vectors of two different spaces are never compared. |
@@ -272,6 +273,8 @@ the external guest RPC. This crate owns the greenfield schema
 | [`RecordedFile`](#recordedfile) | enum | What recording a key an acquire run is about to write did (`LibraryStore::record_run_edition_file`). |
 | [`SeedScope`](#seedscope) | enum | Which seeds a subject's candidates and feed were built from. |
 | [`UnlabelledAudio`](#unlabelledaudio) | enum | Whether an audio file of an edition recorded with no library copy (a host upload's, or a destination sync's) holds its key against a copy (`LibraryStore::key_held_by_another_copy`). |
+| [`RecoveryCompletion`](#recoverycompletion) | enum | Who completes a recovery, as the audit row records it. |
+| [`RecoveryRefusal`](#recoveryrefusal) | enum | What came of refusing a recovery. |
 | [`migrate_library_backend`](#migrate_library_backend) | function | Copy the whole library from `source` into `dest`. |
 | [`restore_backup_unit`](#restore_backup_unit) | function | Destructively replaces one logical database with `unit`. Never merges. |
 | [`library_ddl_for_schema_state`](#library_ddl_for_schema_state) | function | Library DDL that matches `state`, not necessarily this binary's latest pack. |
@@ -465,6 +468,7 @@ the external guest RPC. This crate owns the greenfield schema
 | [`MAX_COPY_ATTEMPTS`](#max_copy_attempts) | constant | Failed attempts after which a pending copy turns `CopyState::Failed` and is no longer retried in the background. |
 | [`MAX_QUEUE_REASONS`](#max_queue_reasons) | constant | Most taste reasons one stored row keeps, so a row stays small whatever the ranking explains. |
 | [`OBJECT_TOMBSTONE_DAYS`](#object_tombstone_days) | constant | Days a removed object's tombstone is kept for readers that page changes. |
+| [`RECOVERY_NOTICE_INTERVAL`](#recovery_notice_interval) | constant | How long a recovery notice waits before the next one. |
 | [`VECTOR_KIND_TEXT`](#vector_kind_text) | constant | `embeddings.target_kind` of a plain text's vector; the target id is the SHA-256 hex of the text. |
 | [`VECTOR_KIND_WORK`](#vector_kind_work) | constant | `embeddings.target_kind` of a work's vector; the target id is `works.id`. |
 | [`MAX_NOTIFY_PAGE`](#max_notify_page) | constant | Most rows one page of the delivery log or the inbox returns. |
@@ -7561,7 +7565,8 @@ pub async fn redeem_password_reset(
 
 Redeems a reset link: sets the new password, signs the account out
 everywhere (portal and elevated sessions, and OpenID refresh
-tokens), records `password_reset_self` in the security audit log
+tokens), cancels a pending recovery (`recovery_cancelled_reset`),
+records `password_reset_self` in the security audit log
 (`password_reset_recovery_code` when a recovery code was used) and
 spends the link, all in one atomic batch.
 
@@ -13034,6 +13039,526 @@ The stored hash of `user_id`'s unused code with this selector.
 
 An error when the library cannot be read.
 
+#### LibraryStore::recovery_policy
+
+```rust
+pub async fn recovery_policy(&self) -> Result<RecoveryPolicy>
+```
+
+The library's delayed self-recovery policy; the defaults (3 and 7
+days) until an Owner changes it.
+
+##### Errors
+
+An error when the read fails.
+
+#### LibraryStore::set_recovery_policy
+
+```rust
+pub async fn set_recovery_policy(&self, policy: RecoveryPolicy, actor: &str) -> Result<()>
+```
+
+Stores the delayed self-recovery policy, with an audit row
+(`recovery_policy_changed`) in the same write. Recoveries already
+started keep the wait they started with.
+
+##### Arguments
+
+* `policy` - The new policy, already validated.
+* `actor` - Who changed it, as the security audit log writes it.
+
+##### Errors
+
+[`LibraryError::Invalid`](#libraryerror) for a wait above the maximum, or an error
+when the batch fails.
+
+#### LibraryStore::update_recovery_policy
+
+```rust
+pub async fn update_recovery_policy(
+    &self,
+    member_delay_days: Option<u32>,
+    administrator_delay_days: Option<u32>,
+    actor: &str,
+) -> Result<RecoveryPolicy>
+```
+
+Changes only the waits given, leaving the other as stored, with an
+audit row (`recovery_policy_changed`) in the same write, so a change
+someone else made to the other wait meanwhile is kept.
+
+##### Arguments
+
+* `member_delay_days` - The Members' new wait, if it changes.
+* `administrator_delay_days` - The Administrators' and Owners' new
+  wait, if it changes.
+* `actor` - Who changed it, as the security audit log writes it.
+
+##### Returns
+
+The policy as stored afterwards.
+
+##### Errors
+
+[`LibraryError::Invalid`](#libraryerror) for a wait above the maximum, or an error
+when the batch or the read fails.
+
+#### LibraryStore::start_recovery
+
+```rust
+pub async fn start_recovery(
+    &self,
+    token: &PasswordResetToken,
+    user_id: i64,
+    role: UserRole,
+    password_hash: &str,
+    completes_at: Option<DateTime<Utc>>,
+    now: DateTime<Utc>,
+) -> Result<bool>
+```
+
+Starts a recovery from a reset link, for an account that has a
+second factor the patron can no longer use: stores the new
+password's hash, records `recovery_started` in the security audit
+log and spends the link, all in one atomic batch. A recovery the
+user already had is replaced, and its cancel links stop working.
+
+The first statement claims the link as
+[`Self::redeem_password_reset`](#librarystoreredeem_password_reset) does: only while it is unexpired,
+for `user_id`, still names the account's verified address, the
+account is not disabled, still has `role` and still has a second
+factor. When the claim matches nothing, nothing changes.
+
+##### Arguments
+
+* `token` - The link's token.
+* `user_id` - The account the link was checked for.
+* `role` - The account's role that `completes_at` was computed
+  from; a recovery does not start when the role changed since.
+* `password_hash` - The new password's Argon2id hash, applied when
+  the recovery completes.
+* `completes_at` - When delayed recovery completes it; `None` when
+  only an administrator's approval can.
+* `now` - The current time.
+
+##### Returns
+
+Whether the recovery started; `false` when the link no longer works
+for this account (nothing was changed).
+
+##### Errors
+
+An error when the batch fails.
+
+#### LibraryStore::recovery_request
+
+```rust
+pub async fn recovery_request(&self, user_id: i64) -> Result<Option<RecoveryRequest>>
+```
+
+The user's pending recovery; `None` when there is none.
+
+##### Errors
+
+An error when the read fails.
+
+#### LibraryStore::pending_recoveries
+
+```rust
+pub async fn pending_recoveries(
+    &self,
+    after_user_id: Option<i64>,
+    limit: u64,
+) -> Result<Vec<RecoveryRequest>>
+```
+
+Pending recoveries after `after_user_id`, by user id, for the
+administrators' list.
+
+##### Arguments
+
+* `after_user_id` - The last user id of the previous page; `None`
+  for the first.
+* `limit` - Most rows to return; the database's result cap may make
+  it fewer.
+
+##### Errors
+
+An error when the read fails.
+
+#### LibraryStore::verified_owners_after
+
+```rust
+pub async fn verified_owners_after(
+    &self,
+    after_user_id: Option<i64>,
+    limit: u64,
+) -> Result<Vec<UserRecord>>
+```
+
+Active Owners with a verified address after `after_user_id`, by user
+id: who hears of an Administrator's or Owner's recovery.
+
+##### Arguments
+
+* `after_user_id` - The last user id of the previous page; `None`
+  for the first.
+* `limit` - Most rows to return; the database's result cap may make
+  it fewer.
+
+##### Errors
+
+An error when the read fails.
+
+#### LibraryStore::due_recoveries
+
+```rust
+pub async fn due_recoveries(&self, now: DateTime<Utc>, limit: u64) -> Result<Vec<i64>>
+```
+
+Recoveries whose wait is over and that can still complete, oldest
+first: the account is enabled, still has, verified, the address
+the recovery started from, and still has the role it started as.
+One that can no longer complete this way stays for an administrator
+to approve or refuse, and is left out here so it never
+fills the batch ahead of the ones that can.
+
+##### Errors
+
+An error when the read fails.
+
+#### LibraryStore::recoveries_due_a_notice
+
+```rust
+pub async fn recoveries_due_a_notice(
+    &self,
+    now: DateTime<Utc>,
+    limit: u64,
+) -> Result<Vec<RecoveryRequest>>
+```
+
+Recoveries whose patron has had no notice for
+[`RECOVERY_NOTICE_INTERVAL`](#recovery_notice_interval), or none yet.
+
+##### Errors
+
+An error when the read fails.
+
+#### LibraryStore::take_recovery_notice
+
+```rust
+pub async fn take_recovery_notice(
+    &self,
+    user_id: i64,
+    started_at: DateTime<Utc>,
+    now: DateTime<Utc>,
+) -> Result<bool>
+```
+
+Takes the next notice of a recovery: records `now` as its last
+notice, only while it has had none for [`RECOVERY_NOTICE_INTERVAL`](#recovery_notice_interval)
+and still started at `started_at`, so of several daemons sweeping
+at once only one queues the notice.
+
+##### Returns
+
+Whether the caller should queue the notice.
+
+##### Errors
+
+An error when the batch fails.
+
+#### LibraryStore::release_recovery_notice
+
+```rust
+pub async fn release_recovery_notice(
+    &self,
+    user_id: i64,
+    started_at: DateTime<Utc>,
+    claimed_at: DateTime<Utc>,
+) -> Result<bool>
+```
+
+Gives back a notice taken with [`Self::take_recovery_notice`](#librarystoretake_recovery_notice) that
+could not be queued, so the next sweep sends it rather than waiting
+a day: moves the last notice back one [`RECOVERY_NOTICE_INTERVAL`](#recovery_notice_interval)
+from `claimed_at`, only while the recovery still started at
+`started_at` and the claim is still `claimed_at`.
+
+##### Arguments
+
+* `user_id` - The user recovering.
+* `started_at` - When the recovery the notice was taken for started.
+* `claimed_at` - The `now` the notice was taken with.
+
+##### Returns
+
+Whether the claim was given back; `false` when the recovery ended,
+restarted or a later sweep took the notice since.
+
+##### Errors
+
+An error when the write fails.
+
+#### LibraryStore::recoveries_awaiting_alerts
+
+```rust
+pub async fn recoveries_awaiting_alerts(
+    &self,
+    now: DateTime<Utc>,
+    limit: u64,
+) -> Result<Vec<RecoveryRequest>>
+```
+
+Recoveries whose Owner alerts were not sent yet and that no sweep
+holds a fresh claim on, by user id.
+
+##### Errors
+
+An error when the read fails.
+
+#### LibraryStore::claim_owner_alerts
+
+```rust
+pub async fn claim_owner_alerts(
+    &self,
+    user_id: i64,
+    started_at: DateTime<Utc>,
+    now: DateTime<Utc>,
+) -> Result<bool>
+```
+
+Claims a recovery's Owner alerts for one sweep, only while they were
+not sent, no other sweep holds a fresh claim and the recovery still
+started at `started_at`.
+
+##### Returns
+
+Whether the caller should send them.
+
+##### Errors
+
+An error when the batch fails.
+
+#### LibraryStore::finish_owner_alerts
+
+```rust
+pub async fn finish_owner_alerts(
+    &self,
+    user_id: i64,
+    started_at: DateTime<Utc>,
+    claimed_at: DateTime<Utc>,
+    sent: bool,
+    now: DateTime<Utc>,
+) -> Result<bool>
+```
+
+Ends a claim on a recovery's Owner alerts: records them as sent, or
+releases the claim so the next sweep tries again.
+
+##### Arguments
+
+* `user_id` - The user recovering.
+* `started_at` - When the recovery started; a newer one is left
+  alone.
+* `claimed_at` - The `now` the caller's
+  [`Self::claim_owner_alerts`](#librarystoreclaim_owner_alerts) wrote; a claim another sweep took
+  over since is left alone.
+* `sent` - Whether every alert was queued.
+* `now` - The current time.
+
+##### Returns
+
+Whether the caller still held the claim.
+
+##### Errors
+
+An error when the batch fails.
+
+#### LibraryStore::mint_recovery_cancel
+
+```rust
+pub async fn mint_recovery_cancel(
+    &self,
+    user_id: i64,
+    email: &str,
+    fence: Option<&JobFence>,
+) -> Result<Option<MintedToken>>
+```
+
+Mints the cancel link a recovery notice carries. Earlier links keep
+working until the recovery ends.
+
+##### Arguments
+
+* `user_id` - The user recovering.
+* `email` - The address the notice goes to; nothing is minted
+  unless the recovery was started from it and the user still has
+  it, verified.
+* `fence` - The send job's claim; nothing is minted once it lost the
+  job.
+
+##### Returns
+
+The raw token, for the link; `None` when there is no such pending
+recovery or the fence no longer holds.
+
+##### Errors
+
+An error when the batch fails.
+
+#### LibraryStore::cancel_recovery_by_link
+
+```rust
+pub async fn cancel_recovery_by_link(
+    &self,
+    token: &RecoveryCancelToken,
+) -> Result<Option<i64>>
+```
+
+Cancels a pending recovery from one of its cancel links, recording
+`recovery_cancelled_link` in the same write.
+
+##### Returns
+
+The user whose recovery was cancelled; `None` for a link that is
+unknown or whose recovery already ended.
+
+##### Errors
+
+An error when a read or the batch fails.
+
+#### LibraryStore::cancel_recovery
+
+```rust
+pub async fn cancel_recovery(
+    &self,
+    user_id: i64,
+    actor: &str,
+    why: RecoveryCancel,
+) -> Result<bool>
+```
+
+Cancels the user's pending recovery, if any, recording why in the
+same write.
+
+##### Arguments
+
+* `user_id` - The user.
+* `actor` - Who cancelled it, as the security audit log writes it.
+* `why` - Why, which names the audit action.
+
+##### Returns
+
+Whether a recovery was cancelled.
+
+##### Errors
+
+An error when the batch fails.
+
+#### LibraryStore::cancel_recovery_on_sign_in
+
+```rust
+pub async fn cancel_recovery_on_sign_in(&self, user_id: i64) -> Result<bool>
+```
+
+Cancels the user's pending recovery because the user signed in to
+the web app (`recovery_cancelled_sign_in`, by `user:<id>`), reading
+first so a sign-in with nothing pending writes nothing.
+
+Every path that issues a web-app session calls this before the
+session reaches the browser and fails the sign-in when it errors,
+so a successful sign-in never leaves a recovery pending. Library
+card sign-ins from clerk apps do not call it.
+
+##### Arguments
+
+* `user_id` - The user who signed in.
+
+##### Returns
+
+Whether a recovery was cancelled.
+
+##### Errors
+
+An error when the read or the batch fails.
+
+#### LibraryStore::refuse_recovery
+
+```rust
+pub async fn refuse_recovery(
+    &self,
+    user_id: i64,
+    actor: &str,
+    started_at: DateTime<Utc>,
+    role: UserRole,
+) -> Result<RecoveryRefusal>
+```
+
+Refuses a user's pending recovery (`recovery_denied`), only while it
+is the one the administrator reviewed and the account still has the
+role the refusal was authorized against: one the patron started
+again since, or one whose account changed role, is left pending.
+
+##### Arguments
+
+* `user_id` - The user recovering.
+* `actor` - Who refused it, as the security audit log writes it.
+* `started_at` - When the reviewed recovery started.
+* `role` - The account's role the caller authorized against.
+
+##### Returns
+
+[`RecoveryRefusal::Changed`](#recoveryrefusal) when a recovery is still pending but
+was not the one reviewed or the account changed role.
+
+##### Errors
+
+An error when the read or the batch fails.
+
+#### LibraryStore::complete_recovery
+
+```rust
+pub async fn complete_recovery(
+    &self,
+    user_id: i64,
+    how: &RecoveryCompletion,
+    now: DateTime<Utc>,
+) -> Result<Option<CompletedRecovery>>
+```
+
+Completes a pending recovery: sets the password it was started
+with, removes the account's authenticator, passkeys and recovery
+codes, spends any live reset link, signs every device out (portal
+and elevated sessions, OpenID refresh tokens and unused
+authorization codes) and records
+`recovery_completed` or `recovery_approved`, all in one atomic
+batch.
+
+The first statement claims the recovery, only while it still holds
+the password hash read for it, the user still has its address
+verified and is not disabled, and either its wait is over and the
+account still has the role it started as, or it was
+approved: then only while it is the recovery the approver reviewed
+(the same `started_at`) and the account still has the role the
+approval was checked against. Every later write is guarded by that claim, and the
+claimed row is deleted last. When the claim matches nothing, nothing
+changes.
+
+##### Arguments
+
+* `user_id` - The user recovering.
+* `how` - Whether its wait is over or who approved it.
+* `now` - The current time.
+
+##### Returns
+
+The completed recovery; `None` when there is none to complete.
+
+##### Errors
+
+An error when a read or the batch fails.
+
 #### LibraryStore::replace_request_queue_ranks
 
 ```rust
@@ -18326,6 +18851,22 @@ The work a wish is for, read from a store listing in the shared pool.
 
 Implements: `Clone`, `Debug`, `Eq`, `PartialEq`
 
+### CompletedRecovery
+
+```rust
+pub struct CompletedRecovery {
+    pub revoked_sessions: u64,
+}
+```
+
+What became of completing a recovery.
+
+**Fields**
+
+- `revoked_sessions`: How many portal sessions were signed out.
+
+Implements: `Clone`, `Copy`, `Debug`, `Eq`, `PartialEq`
+
 ### NewVector
 
 ```rust
@@ -20762,6 +21303,50 @@ Whether an audio file of an edition recorded with no library copy
   edition's earlier file at its own key.
 - `Guarded`: No copy may write over it: a convert adds a copy beside the files
   the edition has and never replaces one.
+
+Implements: `Clone`, `Copy`, `Debug`, `Eq`, `PartialEq`
+
+### RecoveryCompletion
+
+```rust
+pub enum RecoveryCompletion {
+    Delay,
+    Approved { actor: String, started_at: DateTime<Utc>, role: UserRole },
+}
+```
+
+Who completes a recovery, as the audit row records it.
+
+**Variants**
+
+- `Delay`: Its wait is over (`recovery_completed`, by the user).
+- `Approved`: An administrator or the operator approved it (`recovery_approved`).
+  - `actor`: Who approved it, as the security audit log writes it.
+  - `started_at`: When the recovery they reviewed started: a recovery the patron
+    started again since is a different one, and is left pending.
+  - `role`: The role the approval was checked against: an account whose
+    role changed since is left pending.
+
+Implements: `Clone`, `Debug`, `Eq`, `PartialEq`
+
+### RecoveryRefusal
+
+```rust
+pub enum RecoveryRefusal {
+    Refused,
+    NoRecovery,
+    Changed,
+}
+```
+
+What came of refusing a recovery.
+
+**Variants**
+
+- `Refused`: The recovery was refused.
+- `NoRecovery`: The user has no pending recovery.
+- `Changed`: The user's pending recovery is not the one reviewed: it started
+  again since. It is left pending.
 
 Implements: `Clone`, `Copy`, `Debug`, `Eq`, `PartialEq`
 
@@ -23264,6 +23849,14 @@ pub const OBJECT_TOMBSTONE_DAYS: i64 = 30;
 ```
 
 Days a removed object's tombstone is kept for readers that page changes.
+
+### RECOVERY_NOTICE_INTERVAL
+
+```rust
+pub const RECOVERY_NOTICE_INTERVAL: Duration = _;
+```
+
+How long a recovery notice waits before the next one.
 
 ### VECTOR_KIND_TEXT
 

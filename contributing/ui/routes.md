@@ -166,6 +166,16 @@ callback (`callback`), this install's library card callback
 
 ## Variables
 
+### CANCEL\_RECOVERY\_PATH
+
+```ts
+const CANCEL_RECOVERY_PATH: "/cancel-recovery" = "/cancel-recovery";
+```
+
+The page the link in a recovery notice opens, which cancels the recovery.
+
+***
+
 ### CLERK\_APPROVE\_PATH
 
 ```ts
@@ -270,6 +280,28 @@ Returns whether `pathname` is a known GUI route (not an API/static/unknown URL).
 `boolean`
 
 True when the path is owned by the React SPA.
+
+***
+
+### isCancelRecoveryPath()
+
+```ts
+function isCancelRecoveryPath(pathname?): boolean;
+```
+
+True when this document is the page a recovery notice's cancel link opens.
+
+#### Parameters
+
+| Parameter | Type | Default value | Description |
+| ------ | ------ | ------ | ------ |
+| `pathname?` | `string` | `window.location.pathname` | Document pathname. |
+
+#### Returns
+
+`boolean`
+
+True for `/cancel-recovery` (trailing slash ignored).
 
 ***
 

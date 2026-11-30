@@ -3330,6 +3330,7 @@ What a working reset link needs to finish.
 
 - `second_factor` *[`ResetFactor`](#resetfactor)*, **required** — The second factor the finish step asks for.
 - `recovery_code` *boolean*, **required** — Whether the account has an unused recovery code, which the finish step takes (`recovery_code`) in place of `second_factor`.
+- `recovery_delay_days` *integer (int32) or null* — For an account with a second factor, the days a recovery started from this link (`POST /api/auth/password-reset/recovery`) waits before it completes on its own; `null` when only an administrator's approval completes it, or when the account has no second factor. At least 0.
 
 ## PasswordResetPasskeyBody
 
@@ -3337,6 +3338,20 @@ A passkey assertion in the finish body.
 
 - `challenge_id` *string*, **required** — The challenge from `POST /api/auth/password-reset/passkey`.
 - `credential` *any JSON*, **required** — W3C PublicKeyCredential from `navigator.credentials.get()`, as the browser serializes it: an authentication assertion (`response.authenticatorData`, `clientDataJSON`, `signature`, `userHandle`), binary fields base64url-encoded.
+
+## PasswordResetRecoveryBody
+
+The body of `POST /api/auth/password-reset/recovery`.
+
+- `token` *string*, **required** — The token from the link: 64 lowercase hex characters. At least 64 characters; at most 64 characters; matches `^[0-9a-f]{64}$`.
+- `password` *string*, **required** — The password the recovery sets when it completes: 1 to 1024 bytes after trimming.
+
+## PasswordResetRecoveryStarted
+
+The answer to a started recovery.
+
+- `ok` *boolean*, **required** — Always true.
+- `completes_at` *string (date-time) or null* — When the recovery becomes due to complete on its own unless it is cancelled. From then on a sweep (they run every minute) may complete it, while the account is enabled and still has the verified address the recovery started from; it may stay pending after this time. `null` when it waits for an administrator's approval.
 
 ## PasswordSet
 
@@ -3446,6 +3461,25 @@ One patron type and what the patron chose for it.
 - `chosen` *boolean*, **required** — Whether the patron made a choice; without one the defaults apply.
 - `enabled` *boolean*, **required** — The patron's preference, not a delivery result: `false` keeps the type in the inbox only. `true` when nothing is chosen, in which case the offers' defaults pick where it goes.
 - `destination_ids` *array of string*, **required** — The destinations the patron saved for it, when chosen. These are saved choices, not live targets: routing skips one whose notifier is no longer offered for the type, so check `offers` before showing one as eligible or sending the list back.
+
+## PendingRecovery
+
+One pending recovery in the administrators' list.
+
+- `user_id` *integer (int64)*, **required** — The user recovering (`users.id`).
+- `display_name` *string or null* — Their display name, when they have one.
+- `role` *string*, **required** — Their role: `owner`, `administrator` or `member`.
+- `email` *string*, **required** — The verified address the reset link went to.
+- `started_at` *string (date-time)*, **required** — When it started; approving or refusing passes it back, so a recovery started again since is not acted on unseen.
+- `completes_at` *string (date-time) or null* — When it becomes due to complete on its own. From then on a sweep (they run every minute, up to 100 due recoveries each) may complete it, while the account is enabled and still has the verified address the recovery started from; it may stay pending after this time. `null` while only an approval completes it, including while the account's current role differs from the role the recovery started as, whose wait this is; should the account return to that role, the wait applies again.
+- `actionable` *boolean*, **required** — Whether the caller may approve or refuse it: the provisioning rules allow them to act on this account (an Administrator only on a Member, and only with member management on; an Owner's recovery needs the operator or an elevated Owner), and it is not their own.
+
+## PendingRecoveryPage
+
+One page of pending recoveries.
+
+- `recoveries` *array of [`PendingRecovery`](#pendingrecovery)*, **required** — The page, by user id.
+- `next_after` *integer (int64) or null*, **required** — The `after` to pass for the next page: the last user id this page scanned, which may not be the last one listed, since a recovery whose account could not be read is skipped. `null` when the scan found nothing more. Keep asking until it is `null`: a page may be empty with a cursor, and a page shorter than `limit` does not mean the list ended, since the database may cap a page.
 
 ## Permissions
 
@@ -4444,6 +4478,26 @@ One ranked recommendation (typically an unowned storefront title).
 - `starter_genre` *string or null* — Starter genre this card was browsed from while the taste was thin.
 - `available_through` *array of [`BranchAvailability`](#branchavailability)* — Branches of this library that currently list this title (they answered a catalog lookup for its work). Filled when the feed is read, never stored with it.
 
+## RecoveryApproved
+
+The answer to an approved recovery.
+
+- `ok` *boolean*, **required** — Always true.
+- `revoked_sessions` *integer (int64)*, **required** — How many of the account's portal sessions were signed out: browser, clerk and player sessions alike. Elevated sessions and OpenID tokens are revoked too but not counted. At least 0.
+
+## RecoveryCancelBody
+
+The body of `POST /api/auth/recovery/cancel`.
+
+- `token` *string*, **required** — The token from the notice's link: 64 lowercase hex characters. At least 64 characters; at most 64 characters; matches `^[0-9a-f]{64}$`.
+
+## RecoveryCancelDone
+
+The answer to a cancel link, the same whether or not it cancelled
+anything.
+
+- `ok` *boolean*, **required** — Always true.
+
 ## RecoveryCodeSet
 
 A new set of recovery codes, shown this once.
@@ -4485,6 +4539,13 @@ Type: one of `saved`, `skipped`
 `PUT /api/config/master-key/recovery-copy/state` body.
 
 - `state` *[`RecoveryCopyChoiceBody`](#recoverycopychoicebody)*, **required** — What the operator did.
+
+## RecoveryPolicyJson
+
+The library's delayed self-recovery policy.
+
+- `member_delay_days` *integer (int32)*, **required** — Days a Member's recovery waits before it completes on its own, 0 to 90; 0 turns delayed recovery off for Members, so only an administrator's approval completes theirs. At least 0; at most 90.
+- `administrator_delay_days` *integer (int32)*, **required** — Days an Administrator's or Owner's recovery waits, 0 to 90; 0 turns it off for them. At least 0; at most 90.
 
 ## RedeemBody
 
