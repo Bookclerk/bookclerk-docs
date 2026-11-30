@@ -121,6 +121,7 @@ pub trait LibraryCopy: Send + Sync {
     fn source_store(&self) -> Option<&str>;
     fn probe(&self) -> FileProbe;
     fn files(&self) -> &[LibraryCopyFile];
+    fn stored_here(&self) -> bool;
     fn fetch_file<'life0, 'life1, 'async_trait>(
         &'life0 self,
         index: usize,
@@ -169,6 +170,16 @@ fn files(&self) -> &[LibraryCopyFile]
 
 The copy's files, the primary audio first; a file's place is its
 download index.
+
+#### LibraryCopy::stored_here
+
+```rust
+fn stored_here(&self) -> bool
+```
+
+True when the copy is one this install already stores (another of
+its own destinations), not a library's: an acquire that takes it
+is not "from a library". `false` unless an implementation says so.
 
 #### LibraryCopy::fetch_file
 

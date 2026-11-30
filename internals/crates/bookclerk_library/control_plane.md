@@ -50,6 +50,7 @@ See `docs/adr/control-plane.md`.
 | [`OpenedCopy`](#openedcopy) | struct | A grant just opened by `open_copy`. |
 | [`PlaybackPlan`](#playbackplan) | struct | What a person may play of one edition (`plan_playback`). |
 | [`PlaybackTrack`](#playbacktrack) | struct | One audio file a player streams for an edition, on one destination. |
+| [`StoredCopyFile`](#storedcopyfile) | struct | One file of a node's stored copy (`stored_copy_files`). |
 | [`CronCursor`](#croncursor) | struct | One `plugin_cron_cursors` row. |
 | [`DeploymentObservation`](#deploymentobservation) | struct | One node's observation of a deployment. |
 | [`PluginDeployment`](#plugindeployment) | struct | One desired deployment row. |
@@ -341,6 +342,7 @@ See `docs/adr/control-plane.md`.
 | [`open_copy`](#open_copy) | function | Records that `holder` may download `plan`'s files from `destination` on node `serving_node_id`, and mints the token. |
 | [`plan_copy`](#plan_copy) | function | Decides whether `holder` may take this library's copy of the edition `listing` names, and lists the copy's files. |
 | [`plan_playback`](#plan_playback) | function | Decides whether `person` may play this library's copy of `edition_id`, and lists its tracks: the one check behind the playback manifest, a new play session and every stream request. |
+| [`stored_copy_files`](#stored_copy_files) | function | The files of this library's stored copy of `edition_id` on `destination`, in the order a copy offer lists them: the primary audio first, its parts numbered in playing order, then the edition's other files in the title's folder. |
 | [`claim_cron_fire`](#claim_cron_fire) | function | Claims the fire at `fire_ms` for `(plugin_instance_id, cron)` and admits its `plugin_scheduled` job in the same batch. |
 | [`ensure_cron_cursor`](#ensure_cron_cursor) | function | Creates the cursor at `initial_last_ms` unless one exists, and returns the stored cursor. |
 | [`load_cron_cursor`](#load_cron_cursor) | function | Reads one cursor. |
@@ -1995,6 +1997,37 @@ One audio file a player streams for an edition, on one destination.
 - `content_type`: Media type of the file, once probed.
 - `bitrate_kbps`: Average bitrate in kilobits per second, once probed.
 - `lossless`: True for a lossless encoding; false also for a file not probed.
+
+Implements: `Clone`, `Debug`, `Eq`, `PartialEq`
+
+### StoredCopyFile
+
+```rust
+pub struct StoredCopyFile {
+    pub key: String,
+    pub name: String,
+    pub role: FileRole,
+    pub track: Option<u32>,
+    pub content_type: Option<String>,
+    pub bitrate_kbps: Option<u32>,
+    pub lossless: bool,
+    pub source_store: Option<String>,
+}
+```
+
+One file of a node's stored copy ([`stored_copy_files`](#stored_copy_files)).
+
+**Fields**
+
+- `key`: Storage key on the destination.
+- `name`: The key below the title's folder.
+- `role`: What the file is; the edition's primary audio is [`FileRole::Audio`](README.md#filerole)
+  and every other audio file a [`FileRole::Part`](README.md#filerole).
+- `track`: Where the file plays, from 1, for the primary audio and parts.
+- `content_type`: Media type the probe found, for probed audio.
+- `bitrate_kbps`: Average bitrate the probe found, in kilobits per second.
+- `lossless`: True for a lossless encoding the probe found.
+- `source_store`: Plain id of the store the audio was downloaded from, when recorded.
 
 Implements: `Clone`, `Debug`, `Eq`, `PartialEq`
 
@@ -10369,6 +10402,38 @@ book may listen to it.
 #### Returns
 
 The plan, or `None` for "you may not" and "there is no copy" alike.
+
+#### Errors
+
+Returns the read error.
+
+### stored_copy_files
+
+```rust
+pub async fn stored_copy_files(
+    store: &LibraryStore,
+    edition_id: &str,
+    destination: &str,
+    primary: &str,
+) -> Result<Option<Vec<StoredCopyFile>>>
+```
+
+The files of this library's stored copy of `edition_id` on
+`destination`, in the order a copy offer lists them: the primary audio first,
+its parts numbered in playing order, then the edition's other files in
+the title's folder.
+
+This is the node's own copy, read to fill another of its destinations
+through the acquire pipeline, so no person is checked: the caller is
+the node's own acquire of a title it already holds. `primary` is the
+primary audio's key where the caller found the title (the acquire
+marks the edition queued before it runs, so the acquisition's own key
+is not read); a destination with its own naming is matched by its
+recorded primary audio instead.
+
+#### Returns
+
+`None` when `destination` holds no primary audio of the edition.
 
 #### Errors
 
