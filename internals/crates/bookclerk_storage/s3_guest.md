@@ -2,9 +2,8 @@
 
 A storage guest's `Destination` capability over an object store.
 
-The `s3` and `r2` destination plugins store through an `S3Backend` (each
-built its own way: endpoint, credentials, change feed). They answer the
-plugin ABI the same way:
+The `s3` destination plugin stores through an `S3Backend` and answers
+the plugin ABI this way:
 streamed writes with optional conditions, staged writes committed by
 token, and the intent operations through [`crate::guest`](guest.md).
 
