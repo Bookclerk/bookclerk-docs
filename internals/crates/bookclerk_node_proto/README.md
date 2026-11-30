@@ -203,7 +203,8 @@ bytes.
 | [`parse_library_frame`](#parse_library_frame) | function | Reads a frame a library sent: at most `crate::MAX_FRAME_BYTES`, one JSON object with `v` (1), a known `type`, and exactly that type's fields, each once. |
 | [`copy_answer_head_end`](#copy_answer_head_end) | function | Finds where the head of a download's answer ends in the bytes received so far, however the library's writes were cut into reads. |
 | [`copy_grant_problem`](#copy_grant_problem) | function | Why a `crate::Body::CopyGrant` is malformed, or `None`: a store id, a marketplace (empty when the store has none) and a product id. |
-| [`copy_granted_problem`](#copy_granted_problem) | function | Why a `crate::Body::CopyGranted` is malformed, or `None`: a copy id (`is_copy_id`), a non-empty sealed token of base64url text, a life of 1 to `MAX_COPY_TOKEN_SECS` seconds, a well-formed copy, and 1 to `MAX_COPY_FILES` well-formed files with distinct names, exactly one of them the primary audio (`CopyRole::Audio`). |
+| [`copy_granted_problem`](#copy_granted_problem) | function | Why a `crate::Body::CopyGranted` is malformed, or `None`: a copy id (`is_copy_id`), a non-empty sealed token of base64url text, a life of 1 to `MAX_COPY_TOKEN_SECS` seconds, a well-formed copy, and 1 to `MAX_COPY_FILES` well-formed files with distinct names, exactly one of them the primary audio (`CopyRole::Audio`), in a well-formed playing order (`copy_tracks_problem`). |
+| [`copy_tracks_problem`](#copy_tracks_problem) | function | Why the playing order of `files` is malformed, or `None`. |
 | [`is_copy_id`](#is_copy_id) | function | True for a copy id: a lowercase hyphenated UUID. |
 | [`parse_copy_answer`](#parse_copy_answer) | function | Reads the head of the answer to a download of a file of `size` bytes that asked for the bytes from `asked_from` on (0 for the whole file). |
 | [`parse_copy_range`](#parse_copy_range) | function | Reads the `Range` header of a download of a file of `size` bytes. |
@@ -839,6 +840,7 @@ pub struct CopyFile {
     pub size: u64,
     pub content_type: Option<String>,
     pub probe: Option<UploadProbe>,
+    pub track: Option<u32>,
 }
 ```
 
@@ -856,6 +858,12 @@ One file of a copy ([`crate::Body::CopyGranted`](#body)).
 - `content_type`: The media type the library's probe found, for a probed audio file.
 - `probe`: What the library's probe found in an audio file; absent for other
   files and for audio it has not probed.
+- `track`: Where the file plays in the copy, from 1, for the primary audio
+  ([`CopyRole::Audio`](#copyrole), always 1) and each part ([`CopyRole::Part`](#copyrole)).
+  The library numbers them in the order its own player plays them, so
+  a reader never infers order from names. A copy that lists parts
+  numbers every audio file and part 1 to n ([`copy_tracks_problem`](#copy_tracks_problem));
+  absent on every other file.
 
 #### CopyFile::is_well_formed
 
@@ -3792,7 +3800,22 @@ Why a [`crate::Body::CopyGranted`](#body) is malformed, or `None`: a copy id
 ([`is_copy_id`](#is_copy_id)), a non-empty sealed token of base64url text, a life of
 1 to [`MAX_COPY_TOKEN_SECS`](#max_copy_token_secs) seconds, a well-formed copy, and 1 to
 [`MAX_COPY_FILES`](#max_copy_files) well-formed files with distinct names, exactly one
-of them the primary audio ([`CopyRole::Audio`](#copyrole)).
+of them the primary audio ([`CopyRole::Audio`](#copyrole)), in a well-formed
+playing order ([`copy_tracks_problem`](#copy_tracks_problem)).
+
+### copy_tracks_problem
+
+```rust
+pub fn copy_tracks_problem(files: &[CopyFile]) -> Option<&'static str>
+```
+
+Why the playing order of `files` is malformed, or `None`.
+
+Only the primary audio and parts carry a [`CopyFile::track`](#copyfile). A copy
+with no parts may leave the primary audio's out, and states 1 when it
+gives one. A copy with parts numbers the primary audio 1 and its parts
+2 to n, each number once, so a reader can lay the files end to end
+without reading their names.
 
 ### is_copy_id
 

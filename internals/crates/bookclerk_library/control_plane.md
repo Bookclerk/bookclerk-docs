@@ -6035,8 +6035,11 @@ pub fn admits_primary(&self, key: &str) -> bool
 ```
 
 True when `key` may be the title's primary audio key here: in scope
-([`Self::admits`](#uploaddestinationadmits)) and, in a shared folder, one of the title's
-planned audio keys with any extension ([`TitleNames::admits_audio`](#titlenamesadmits_audio)).
+([`Self::admits`](#uploaddestinationadmits)), named as audio (an audio extension, the
+[`FileRole::Audio`](README.md#filerole) that [`FileRole::for_key`](README.md#filerolefor_key) gives it) and, in a
+shared folder, one of the title's planned audio keys
+([`TitleNames::admits_audio`](#titlenamesadmits_audio)). The extension may differ from the
+planned one, since a better copy may change the format (#314).
 
 Implements: `Clone`, `Debug`, `Eq`, `PartialEq`
 

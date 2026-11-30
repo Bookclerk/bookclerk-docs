@@ -500,6 +500,7 @@ pub struct LibraryCopyFile {
     pub name: String,
     pub role: FileRole,
     pub size: u64,
+    pub track: Option<u32>,
 }
 ```
 
@@ -512,6 +513,9 @@ One file of a library's copy, as the library listed it.
   written to this path.
 - `role`: What the file is.
 - `size`: Exact size in bytes.
+- `track`: Where the file plays in the copy, from 1, as the library numbered
+  its primary audio and parts; `None` on every other file and on a
+  copy of one audio file that states none.
 
 Implements: `Clone`, `Debug`, `Eq`, `PartialEq`
 
