@@ -4537,6 +4537,7 @@ pub enum FetchedFileRole {
     Cover,
     CatalogRecord,
     Annotations,
+    Archive,
 }
 ```
 
@@ -4555,6 +4556,12 @@ What one fetched file is to the edition it belongs to.
 - `Annotations`: The account's clips, notes and bookmarks for the title, as JSON, when the
   host asked for them (`FetchOptions.downloadClipsBookmarks`). The host
   stores it beside the audio as `<name>.clips.json` and never parses it.
+- `Archive`: A ZIP or tar archive of ordered parts, as the store hands it out. The
+  host expands it in its confined media worker, under the fetch's byte
+  budget, and the archive's audio entries, in entry-name order, become
+  `part`s in its place (each titled by its file name without the
+  extension). Other entries are dropped; an archive with no audio entry
+  fails the fetch. Counts as a part: a reply may not also carry `whole`.
 
 #### FetchedFileRole::wire_name
 

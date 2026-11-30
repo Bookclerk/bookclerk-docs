@@ -146,8 +146,10 @@ pub fn guest_plugin_key(guest: &DiscoveredGuest) -> Result<PluginKey>
 Canonical PluginKey used when staging/installing `guest`.
 
 Platform artifacts use `platform:bookclerk/{package}`. Workspace
-Cargo packages use the crates.io `cargo:` form so dest leaves stay stable.
-Other trees use a path key of the source directory.
+Cargo packages, and workerd guests ported from one that opt in from
+`package.json`, use the crates.io `cargo:` form so dest leaves stay stable
+and a guest ported between languages keeps its key. Other trees use a path
+key of the source directory.
 
 #### Errors
 

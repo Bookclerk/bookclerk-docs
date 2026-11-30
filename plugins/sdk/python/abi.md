@@ -9276,7 +9276,7 @@ a guest sets this only when a credit departs from it.
 ### FetchedFileRole
 
 ```python
-FetchedFileRole = Literal['unspecified', 'part', 'whole', 'cover', 'catalogRecord', 'annotations']
+FetchedFileRole = Literal['unspecified', 'part', 'whole', 'cover', 'catalogRecord', 'annotation...
 ```
 
 What one fetched file is to the edition it belongs to.

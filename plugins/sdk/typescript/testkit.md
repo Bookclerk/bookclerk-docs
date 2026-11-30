@@ -110,7 +110,8 @@ role:
   | "whole"
   | "cover"
   | "catalogRecord"
-  | "annotations";
+  | "annotations"
+  | "archive";
 ```
 
 Its role.

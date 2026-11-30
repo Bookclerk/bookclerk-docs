@@ -4416,7 +4416,8 @@ role:
   | "whole"
   | "cover"
   | "catalogRecord"
-  | "annotations";
+  | "annotations"
+  | "archive";
 ```
 
 What the file is to the edition.

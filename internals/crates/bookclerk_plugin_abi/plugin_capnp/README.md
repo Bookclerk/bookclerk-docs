@@ -698,6 +698,7 @@ pub enum FetchedFileRole {
     Cover = 3,
     CatalogRecord = 4,
     Annotations = 5,
+    Archive = 6,
 }
 ```
 

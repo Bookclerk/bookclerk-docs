@@ -40,7 +40,7 @@ new InvokeError(
 
 ###### Overrides
 
-[`PluginError`](README.md#pluginerror).[`constructor`](README.md#constructor-2)
+[`PluginError`](README.md#pluginerror).[`constructor`](README.md#constructor-3)
 
 #### Properties
 
@@ -470,6 +470,12 @@ Re-exports [Abridgement](abi.md#abridgement)
 
 ***
 
+### abridgementFromFlag
+
+Re-exports [abridgementFromFlag](README.md#abridgementfromflag)
+
+***
+
 ### AdapterBatchOptions
 
 Re-exports [AdapterBatchOptions](README.md#adapterbatchoptions)
@@ -632,6 +638,12 @@ Re-exports [BookclerkEnv](env.md#bookclerkenv)
 
 ***
 
+### Brand
+
+Re-exports [Brand](generated.md#brand)
+
+***
+
 ### ByteRange
 
 Re-exports [ByteRange](plugin.md#byterange)
@@ -641,6 +653,24 @@ Re-exports [ByteRange](plugin.md#byterange)
 ### canonicalExecuteRequestHash
 
 Re-exports [canonicalExecuteRequestHash](db-execute.md#canonicalexecuterequesthash)
+
+***
+
+### CatalogCapabilities
+
+Re-exports [CatalogCapabilities](generated.md#catalogcapabilities)
+
+***
+
+### CatalogDetailParams
+
+Re-exports [CatalogDetailParams](generated.md#catalogdetailparams)
+
+***
+
+### CatalogHit
+
+Re-exports [CatalogHit](generated.md#cataloghit)
 
 ***
 
@@ -740,6 +770,12 @@ Re-exports [createDatabaseBinding](db-execute.md#createdatabasebinding)
 
 ***
 
+### credit
+
+Re-exports [credit](README.md#credit)
+
+***
+
 ### Credit
 
 Re-exports [Credit](generated.md#credit)
@@ -755,6 +791,18 @@ Re-exports [CreditLevel](abi.md#creditlevel)
 ### CreditRole
 
 Re-exports [CreditRole](abi.md#creditrole)
+
+***
+
+### creditsFromDisplay
+
+Re-exports [creditsFromDisplay](README.md#creditsfromdisplay)
+
+***
+
+### creditsFromNames
+
+Re-exports [creditsFromNames](README.md#creditsfromnames)
 
 ***
 
@@ -872,9 +920,27 @@ Re-exports [decodeExtensibleConfig](plugin.md#decodeextensibleconfig)
 
 ***
 
+### decodeHtmlEntities
+
+Re-exports [decodeHtmlEntities](README.md#decodehtmlentities)
+
+***
+
+### DEFAULT\_PREFERRED\_LANGUAGE
+
+Re-exports [DEFAULT_PREFERRED_LANGUAGE](README.md#default_preferred_language)
+
+***
+
 ### DeliveredCheckpoint
 
 Re-exports [DeliveredCheckpoint](plugin.md#deliveredcheckpoint)
+
+***
+
+### DeltaPage
+
+Re-exports [DeltaPage](README.md#deltapage)
 
 ***
 
@@ -1064,6 +1130,12 @@ Re-exports [ExecuteStreamLimits](README.md#executestreamlimits)
 
 ***
 
+### ExpandCandidatesParams
+
+Re-exports [ExpandCandidatesParams](generated.md#expandcandidatesparams)
+
+***
+
 ### ExpressionKind
 
 Re-exports [ExpressionKind](abi.md#expressionkind)
@@ -1178,6 +1250,12 @@ Re-exports [FetchStorePage](README.md#fetchstorepage)
 
 ***
 
+### FetchTitleParams
+
+Re-exports [FetchTitleParams](generated.md#fetchtitleparams)
+
+***
+
 ### fromBridgeJson
 
 Re-exports [fromBridgeJson](plugin.md#frombridgejson)
@@ -1271,6 +1349,30 @@ Re-exports [HealthOk](generated.md#healthok)
 ### HostWebSocket
 
 Re-exports [HostWebSocket](env.md#hostwebsocket)
+
+***
+
+### HtmlElement
+
+Re-exports [HtmlElement](README.md#htmlelement)
+
+***
+
+### HtmlNode
+
+Re-exports [HtmlNode](README.md#htmlnode)
+
+***
+
+### HtmlText
+
+Re-exports [HtmlText](README.md#htmltext)
+
+***
+
+### identifier
+
+Re-exports [identifier](README.md#identifier)
 
 ***
 
@@ -1442,9 +1544,21 @@ Re-exports [KvValueWithMetadata](env.md#kvvaluewithmetadata)
 
 ***
 
+### languageRank
+
+Re-exports [languageRank](README.md#languagerank)
+
+***
+
 ### LeasedMessage
 
 Re-exports [LeasedMessage](README.md#leasedmessage)
+
+***
+
+### ListDealsParams
+
+Re-exports [ListDealsParams](generated.md#listdealsparams)
 
 ***
 
@@ -1463,6 +1577,30 @@ Re-exports [ListOptions](plugin.md#listoptions)
 ### ListPage
 
 Re-exports [ListPage](plugin.md#listpage)
+
+***
+
+### LoginCompleteParams
+
+Re-exports [LoginCompleteParams](generated.md#logincompleteparams)
+
+***
+
+### LoginParams
+
+Re-exports [LoginParams](generated.md#loginparams)
+
+***
+
+### LoginResult
+
+Re-exports [LoginResult](generated.md#loginresult)
+
+***
+
+### LoginStartResult
+
+Re-exports [LoginStartResult](generated.md#loginstartresult)
 
 ***
 
@@ -1694,6 +1832,12 @@ Re-exports [MoveResult](plugin.md#moveresult)
 
 ***
 
+### NAME\_SEPARATOR
+
+Re-exports [NAME_SEPARATOR](README.md#name_separator)
+
+***
+
 ### NamedDatabase
 
 Re-exports [NamedDatabase](plugin.md#nameddatabase)
@@ -1733,6 +1877,18 @@ Re-exports [NetworkGrant](generated.md#networkgrant)
 ### NO\_FEED\_CURSOR
 
 Re-exports [NO_FEED_CURSOR](README.md#no_feed_cursor)
+
+***
+
+### normalizeIdentifier
+
+Re-exports [normalizeIdentifier](README.md#normalizeidentifier)
+
+***
+
+### normalizeLanguage
+
+Re-exports [normalizeLanguage](README.md#normalizelanguage)
 
 ***
 
@@ -1994,9 +2150,21 @@ Re-exports [parseHostKey](README.md#parsehostkey)
 
 ***
 
+### parseHtml
+
+Re-exports [parseHtml](README.md#parsehtml)
+
+***
+
 ### parseQueueCursor
 
 Re-exports [parseQueueCursor](README.md#parsequeuecursor)
+
+***
+
+### parseSelector
+
+Re-exports [parseSelector](README.md#parseselector)
 
 ***
 
@@ -2039,6 +2207,12 @@ Re-exports [PluginMigrationOp](generated.md#pluginmigrationop)
 ### PreparedStatement
 
 Re-exports [PreparedStatement](db-execute.md#preparedstatement)
+
+***
+
+### PricedRecord
+
+Re-exports [PricedRecord](generated.md#pricedrecord)
 
 ***
 
@@ -2102,9 +2276,45 @@ Re-exports [PublishEvent](env.md#publishevent)
 
 ***
 
+### PurchaseHint
+
+Re-exports [PurchaseHint](generated.md#purchasehint-1)
+
+***
+
+### PurchaseHintAnswer
+
+Re-exports [PurchaseHintAnswer](plugin.md#purchasehintanswer)
+
+***
+
+### PurchaseHintParams
+
+Re-exports [PurchaseHintParams](generated.md#purchasehintparams)
+
+***
+
+### PurchaseHintsParams
+
+Re-exports [PurchaseHintsParams](generated.md#purchasehintsparams)
+
+***
+
 ### PutResult
 
 Re-exports [PutResult](plugin.md#putresult)
+
+***
+
+### QualityOffersParams
+
+Re-exports [QualityOffersParams](generated.md#qualityoffersparams)
+
+***
+
+### QualityOffersResult
+
+Re-exports [QualityOffersResult](generated.md#qualityoffersresult)
 
 ***
 
@@ -2180,6 +2390,12 @@ Re-exports [rawStreamCeiling](README.md#rawstreamceiling)
 
 ***
 
+### readKeyed
+
+Re-exports [readKeyed](README.md#readkeyed)
+
+***
+
 ### ReadOptions
 
 Re-exports [ReadOptions](plugin.md#readoptions)
@@ -2195,6 +2411,18 @@ Re-exports [ReadResult](plugin.md#readresult)
 ### Received
 
 Re-exports [Received](README.md#received)
+
+***
+
+### RefreshCredentialsParams
+
+Re-exports [RefreshCredentialsParams](generated.md#refreshcredentialsparams)
+
+***
+
+### RefreshCredentialsResult
+
+Re-exports [RefreshCredentialsResult](generated.md#refreshcredentialsresult)
 
 ***
 
@@ -2252,9 +2480,57 @@ Re-exports [RetryToken](db-execute.md#retrytoken)
 
 ***
 
+### RevokeAccountParams
+
+Re-exports [RevokeAccountParams](generated.md#revokeaccountparams)
+
+***
+
 ### runAdapterBatch
 
 Re-exports [runAdapterBatch](README.md#runadapterbatch)
+
+***
+
+### sampleUrl
+
+Re-exports [sampleUrl](README.md#sampleurl)
+
+***
+
+### SCAN\_DELTA\_RETENTION\_SECONDS
+
+Re-exports [SCAN_DELTA_RETENTION_SECONDS](README.md#scan_delta_retention_seconds)
+
+***
+
+### SCAN\_STATE\_BINDING
+
+Re-exports [SCAN_STATE_BINDING](README.md#scan_state_binding)
+
+***
+
+### ScanBook
+
+Re-exports [ScanBook](generated.md#scanbook)
+
+***
+
+### ScanDelta
+
+Re-exports [ScanDelta](README.md#scandelta)
+
+***
+
+### scanDeltaMigrations
+
+Re-exports [scanDeltaMigrations](README.md#scandeltamigrations)
+
+***
+
+### scanDeltaMigrationsFor
+
+Re-exports [scanDeltaMigrationsFor](README.md#scandeltamigrationsfor)
 
 ***
 
@@ -2270,6 +2546,18 @@ Re-exports [scanPage](README.md#scanpage)
 
 ***
 
+### ScanPage
+
+Re-exports [ScanPage](generated.md#scanpage)
+
+***
+
+### ScanParams
+
+Re-exports [ScanParams](generated.md#scanparams)
+
+***
+
 ### ScheduledFire
 
 Re-exports [ScheduledFire](plugin.md#scheduledfire)
@@ -2282,9 +2570,27 @@ Re-exports [schemaMigrationOp](plugin.md#schemamigrationop)
 
 ***
 
+### SearchCatalogParams
+
+Re-exports [SearchCatalogParams](generated.md#searchcatalogparams)
+
+***
+
 ### SecureTransport
 
 Re-exports [SecureTransport](README.md#securetransport-1)
+
+***
+
+### Selector
+
+Re-exports [Selector](README.md#selector)
+
+***
+
+### seriesEntries
+
+Re-exports [seriesEntries](README.md#seriesentries)
 
 ***
 
@@ -2345,6 +2651,18 @@ Re-exports [SocketSendData](env.md#socketsenddata)
 ### Source
 
 Re-exports [Source](plugin.md#source-2)
+
+***
+
+### SourceAccount
+
+Re-exports [SourceAccount](generated.md#sourceaccount)
+
+***
+
+### splitDisplayNames
+
+Re-exports [splitDisplayNames](README.md#splitdisplaynames)
 
 ***
 

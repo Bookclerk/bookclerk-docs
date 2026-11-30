@@ -134,7 +134,25 @@ resumably; see
 [Working within database limits](../../database-limits.md).
 A storefront's `scan` can hand its paging to `scanPage(params, fetch)`,
 which slices the store's own pages into replies the host accepts; see
-[Paged scans](../../abi.md#paged-scans).
+[Paged scans](../../abi.md#paged-scans). A store with no "changed since"
+query can still send only what changed: declare a `SCAN_STATE` database,
+return `scanDeltaMigrations()` from `databaseMigrations`, open
+`ScanDelta.open(env.SCAN_STATE, params)` and pass each store page through
+`delta.page(...)` inside `scanPage`. Its tokens match the Rust
+`bookclerk-scan-delta` crate and the Python SDK, so a plugin keeps them when
+it changes language. The record helpers (`creditsFromDisplay`,
+`splitDisplayNames`, `decodeHtmlEntities`, `identifier`,
+`normalizeIdentifier`, `seriesEntries`, `sampleUrl`, `normalizeLanguage`,
+`languageRank`, `abridgementFromFlag`) build listings the way the
+first-party storefronts do.
+A storefront that scrapes HTML reads the page with `parseHtml(text)`, which
+gives a tree of `HtmlElement`s (`attr`, `classes`, `text`, `elements`,
+`ancestors`) and never throws, and finds things in it with
+`select(selector)` / `selectFirst(selector)`. Selectors cover tags, `*`,
+`.class`, `#id`, `[attr]`, `[attr=v]`, `[attr*=v]`, `[attr^=v]`,
+`[attr$=v]` and `[attr~=v]`, the descendant and `>` combinators and comma
+lists; `parseSelector` parses one once for reuse and throws a `SyntaxError`
+outside that subset.
 A storage plugin can build its entrypoint from `ObjectStoreDestination`
 over a small backend, follow bucket notifications with `QueueFeed` and
 `webhookQueue(env.WEBHOOKS, name)`, and answer the `stream_copy` job with
@@ -506,6 +524,209 @@ The frames completed by these bytes, in order.
 `PluginError` `limit_exceeded` when the stream exceeds the byte
   or row budget, `invalid_params` when a frame is malformed or out of
   sequence or bytes follow the final frame.
+
+***
+
+### HtmlElement
+
+An element: its name, attributes and children.
+
+#### Constructors
+
+##### Constructor
+
+```ts
+new HtmlElement(
+   name, 
+   attributes, 
+   parent
+): HtmlElement;
+```
+
+Makes an element.
+
+###### Parameters
+
+| Parameter | Type | Description |
+| ------ | ------ | ------ |
+| `name` | `string` | The lower-cased tag name. |
+| `attributes` | `ReadonlyMap`\<`string`, `string`\> | Its attributes. |
+| `parent` | [`HtmlElement`](#htmlelement) \| `null` | The parent element, or `null` for a root. |
+
+###### Returns
+
+[`HtmlElement`](#htmlelement)
+
+#### Properties
+
+##### attributes
+
+```ts
+readonly attributes: ReadonlyMap<string, string>;
+```
+
+Attributes by lower-cased name, values decoded.
+
+##### children
+
+```ts
+readonly children: HtmlNode[] = [];
+```
+
+Child elements and text, in order.
+
+##### name
+
+```ts
+readonly name: string;
+```
+
+The lower-cased tag name; the root of a parsed page is `#document`.
+
+##### parent
+
+```ts
+readonly parent: HtmlElement | null;
+```
+
+The parent element; `null` only for the root.
+
+##### type
+
+```ts
+readonly type: "element" = "element";
+```
+
+Always `"element"`.
+
+#### Methods
+
+##### ancestors()
+
+```ts
+ancestors(): HtmlElement[];
+```
+
+The ancestors, nearest first, ending with the root.
+
+###### Returns
+
+[`HtmlElement`](#htmlelement)[]
+
+The ancestors.
+
+##### attr()
+
+```ts
+attr(name): string | undefined;
+```
+
+One attribute's value.
+
+###### Parameters
+
+| Parameter | Type | Description |
+| ------ | ------ | ------ |
+| `name` | `string` | The attribute name, any case. |
+
+###### Returns
+
+`string` \| `undefined`
+
+The decoded value, or `undefined` when absent.
+
+##### classes()
+
+```ts
+classes(): string[];
+```
+
+The element's class names.
+
+###### Returns
+
+`string`[]
+
+The `class` attribute split on white space.
+
+##### elements()
+
+```ts
+elements(): HtmlElement[];
+```
+
+The child elements, without text.
+
+###### Returns
+
+[`HtmlElement`](#htmlelement)[]
+
+The elements, in order.
+
+##### select()
+
+```ts
+select(selector): HtmlElement[];
+```
+
+Every descendant element matching `selector`, in document order, each
+once. Ancestors above this element count for descendant combinators,
+as in a browser's `querySelectorAll`.
+
+###### Parameters
+
+| Parameter | Type | Description |
+| ------ | ------ | ------ |
+| `selector` | `string` \| [`Selector`](#selector) | A selector in the supported subset (see [parseSelector](#parseselector)). |
+
+###### Returns
+
+[`HtmlElement`](#htmlelement)[]
+
+The matching elements.
+
+###### Throws
+
+`SyntaxError` when the selector is outside the subset.
+
+##### selectFirst()
+
+```ts
+selectFirst(selector): HtmlElement | undefined;
+```
+
+The first descendant element matching `selector`.
+
+###### Parameters
+
+| Parameter | Type | Description |
+| ------ | ------ | ------ |
+| `selector` | `string` \| [`Selector`](#selector) | A selector in the supported subset. |
+
+###### Returns
+
+[`HtmlElement`](#htmlelement) \| `undefined`
+
+The element, or `undefined`.
+
+###### Throws
+
+`SyntaxError` when the selector is outside the subset.
+
+##### text()
+
+```ts
+text(): string;
+```
+
+All the text under the element, in order, as written (raw text such as
+a script's included).
+
+###### Returns
+
+`string`
+
+The text.
 
 ***
 
@@ -1195,6 +1416,126 @@ byte is copied a bounded number of times however the stream is split.
 
 `void`
 
+***
+
+### ScanDelta
+
+One pass of one account's scan, with or without the scan-state database.
+
+#### Methods
+
+##### page()
+
+```ts
+page(
+   storeCursor, 
+   books, 
+   last
+): Promise<DeltaPage>;
+```
+
+Records one store page's titles and filters them to what changed.
+
+###### Parameters
+
+| Parameter | Type | Description |
+| ------ | ------ | ------ |
+| `storeCursor` | `string` | The store's own cursor for this page (`""` for the first). |
+| `books` | [`ScanBook`](generated.md#scanbook)[] | Every title the store listed on this page. |
+| `last` | `boolean` | True on the account's last store page. |
+
+###### Returns
+
+`Promise`\<[`DeltaPage`](#deltapage)\>
+
+The titles to send, and on the last page the removals and token.
+
+###### Throws
+
+`PluginError` `invalid_cursor` when another pass of the account
+started meanwhile and cleared this one.
+
+##### open()
+
+```ts
+static open(db, params): Promise<ScanDelta>;
+```
+
+Opens the pass `params` names: records it on its first page and checks
+that its base pass finished.
+
+###### Parameters
+
+| Parameter | Type | Description |
+| ------ | ------ | ------ |
+| `db` | [`DatabaseBinding`](db-execute.md#databasebinding) \| `undefined` | The `SCAN_STATE` binding, or `undefined` when not granted. |
+| `params` | [`ScanParams`](generated.md#scanparams) | The host's scan request. |
+
+###### Returns
+
+`Promise`\<[`ScanDelta`](#scandelta)\>
+
+The pass.
+
+###### Throws
+
+`PluginError` `invalid_cursor` when the sync token is not one this
+plugin can use (malformed, unfinished, expired, or issued while the
+binding was granted and it no longer is).
+
+***
+
+### Selector
+
+A parsed selector list, reusable across calls.
+
+Supported: type selectors and `*`; `.class`, `#id` and `[attr]`,
+`[attr=v]`, `[attr*=v]`, `[attr^=v]`, `[attr$=v]` and `[attr~=v]` (values
+quoted or bare); the descendant (space) and child (`>`) combinators; and
+comma-separated lists. A backslash escapes the next character in a name.
+
+#### Constructors
+
+##### Constructor
+
+```ts
+new Selector(alternatives): Selector;
+```
+
+Wraps parsed alternatives.
+
+###### Parameters
+
+| Parameter | Type | Description |
+| ------ | ------ | ------ |
+| `alternatives` | readonly (readonly `Step`[])[] | The steps of each alternative. |
+
+###### Returns
+
+[`Selector`](#selector)
+
+#### Methods
+
+##### matches()
+
+```ts
+matches(el): boolean;
+```
+
+Whether `el` matches any alternative.
+
+###### Parameters
+
+| Parameter | Type | Description |
+| ------ | ------ | ------ |
+| `el` | [`HtmlElement`](#htmlelement) | The element. |
+
+###### Returns
+
+`boolean`
+
+Whether it matches.
+
 ## Interfaces
 
 ### AdapterBatchOptions
@@ -1372,6 +1713,46 @@ The page, or `null` when the feed is off (the host lists).
 
 ***
 
+### DeltaPage
+
+One store page after the delta filter.
+
+#### Properties
+
+##### books
+
+```ts
+books: ScanBook[];
+```
+
+Titles to send: all of them on a full pass, the changed ones on a delta pass.
+
+##### complete
+
+```ts
+complete: boolean;
+```
+
+True when this reply replaces the account's whole listing (a full pass's last page).
+
+##### removed
+
+```ts
+removed: string[];
+```
+
+On a delta pass's last page: product ids gone since the base pass.
+
+##### syncToken
+
+```ts
+syncToken: string;
+```
+
+On the last page with the binding granted: the account's next sync token.
+
+***
+
 ### ExecuteStreamLimits
 
 What a receiver lets a streamed reply grow to.
@@ -1482,7 +1863,8 @@ role:
   | "whole"
   | "cover"
   | "catalogRecord"
-  | "annotations";
+  | "annotations"
+  | "archive";
 ```
 
 What the file is to the edition.
@@ -1543,6 +1925,38 @@ Omitted when absent (wire zero value).
 ###### Inherited from
 
 [`FetchedStream`](generated.md#fetchedstream).[`validator`](generated.md#validator)
+
+***
+
+### HtmlText
+
+A run of text in the tree.
+
+#### Properties
+
+##### parent
+
+```ts
+readonly parent: HtmlElement;
+```
+
+The element holding it.
+
+##### text
+
+```ts
+readonly text: string;
+```
+
+The text, references decoded.
+
+##### type
+
+```ts
+readonly type: "text";
+```
+
+Always `"text"`.
 
 ***
 
@@ -2789,6 +3203,16 @@ That store page.
 
 ***
 
+### HtmlNode
+
+```ts
+type HtmlNode = HtmlElement | HtmlText;
+```
+
+An element, or text.
+
+***
+
 ### MessageParser
 
 ```ts
@@ -2990,6 +3414,16 @@ A write's precondition.
 
 ## Variables
 
+### DEFAULT\_PREFERRED\_LANGUAGE
+
+```ts
+const DEFAULT_PREFERRED_LANGUAGE: "en" = "en";
+```
+
+The language a person is assumed to want when they set none.
+
+***
+
 ### FETCH\_STREAM\_TTL\_MS
 
 ```ts
@@ -3115,6 +3549,16 @@ Largest reason a TLS-failed frame carries, in bytes.
 
 ***
 
+### NAME\_SEPARATOR
+
+```ts
+const NAME_SEPARATOR: ", " = ", ";
+```
+
+Joins a name and its suffix ("Martin King, Jr.").
+
+***
+
 ### NO\_FEED\_CURSOR
 
 ```ts
@@ -3132,6 +3576,26 @@ const QUEUE_LEASE_MS: number;
 ```
 
 How long a received message stays leased: 12 hours, within the binding's cap.
+
+***
+
+### SCAN\_DELTA\_RETENTION\_SECONDS
+
+```ts
+const SCAN_DELTA_RETENTION_SECONDS: number;
+```
+
+How long, in seconds, an idle account's passes are kept: 21 days.
+
+***
+
+### SCAN\_STATE\_BINDING
+
+```ts
+const SCAN_STATE_BINDING: "SCAN_STATE" = "SCAN_STATE";
+```
+
+Binding name a storefront declares for its scan fingerprints.
 
 ***
 
@@ -3174,6 +3638,28 @@ const STREAM_FRAME_TARGET_BYTES: number;
 Encoded size an encoder aims for per `rows` frame (one wider row may exceed it).
 
 ## Functions
+
+### abridgementFromFlag()
+
+```ts
+function abridgementFromFlag(isAbridged): "unknown" | "unabridged" | "abridged";
+```
+
+Whether an edition is abridged, from a store's flag.
+
+#### Parameters
+
+| Parameter | Type | Description |
+| ------ | ------ | ------ |
+| `isAbridged` | `boolean` \| `null` \| `undefined` | The store's flag, if it sent one. |
+
+#### Returns
+
+`"unknown"` \| `"unabridged"` \| `"abridged"`
+
+`unknown` without a flag, else `abridged` or `unabridged`.
+
+***
 
 ### checkByteRange()
 
@@ -3272,6 +3758,75 @@ A `connect()` with working `startTls()` and `secureTransport: "on"`.
 
 ***
 
+### credit()
+
+```ts
+function credit(name, role): Credit | undefined;
+```
+
+One credit at the role's default level, or none for a blank name.
+
+#### Parameters
+
+| Parameter | Type | Description |
+| ------ | ------ | ------ |
+| `name` | `string` | The person's name. |
+| `role` | \| `"author"` \| `"narrator"` \| `"translator"` \| `"editor"` \| `"illustrator"` \| `"publisher"` \| `"host"` \| `"cast"` \| `"adaptor"` | What they did. |
+
+#### Returns
+
+[`Credit`](generated.md#credit) \| `undefined`
+
+The credit, or `undefined` when the name is blank.
+
+***
+
+### creditsFromDisplay()
+
+```ts
+function creditsFromDisplay(display, role): Credit[];
+```
+
+Credits for a store's display list ("Jane Doe & John Roe").
+
+#### Parameters
+
+| Parameter | Type | Description |
+| ------ | ------ | ------ |
+| `display` | `string` \| `null` \| `undefined` | The list, if the store sent one. |
+| `role` | \| `"author"` \| `"narrator"` \| `"translator"` \| `"editor"` \| `"illustrator"` \| `"publisher"` \| `"host"` \| `"cast"` \| `"adaptor"` | What they did. |
+
+#### Returns
+
+[`Credit`](generated.md#credit)[]
+
+A credit per name [splitDisplayNames](#splitdisplaynames) finds.
+
+***
+
+### creditsFromNames()
+
+```ts
+function creditsFromNames(names, role): Credit[];
+```
+
+Credits for a list of names, all with one role.
+
+#### Parameters
+
+| Parameter | Type | Description |
+| ------ | ------ | ------ |
+| `names` | `Iterable`\<`string`\> | The names. |
+| `role` | \| `"author"` \| `"narrator"` \| `"translator"` \| `"editor"` \| `"illustrator"` \| `"publisher"` \| `"host"` \| `"cast"` \| `"adaptor"` | What they did. |
+
+#### Returns
+
+[`Credit`](generated.md#credit)[]
+
+A credit per non-blank name, in order.
+
+***
+
 ### decodeExecuteStream()
 
 ```ts
@@ -3296,6 +3851,31 @@ The reassembled reply.
 #### Throws
 
 See [ExecuteStreamDecoder.push](#push) and [ExecuteStreamDecoder.finish](#finish).
+
+***
+
+### decodeHtmlEntities()
+
+```ts
+function decodeHtmlEntities(raw): string;
+```
+
+Decodes HTML character references that end in `;`: named ones from the
+WHATWG table, decimal (`&#39;`) and hex (`&#x27;`). A reference that does
+not decode (an unknown name, a surrogate, a control character other than
+tab, line feed, form feed or carriage return) is left as written.
+
+#### Parameters
+
+| Parameter | Type | Description |
+| ------ | ------ | ------ |
+| `raw` | `string` | Text as the store sent it. |
+
+#### Returns
+
+`string`
+
+The decoded text.
 
 ***
 
@@ -3590,6 +4170,34 @@ The payload text.
 
 ***
 
+### identifier()
+
+```ts
+function identifier(
+   scheme, 
+   value, 
+   marketplace?
+): Identifier | undefined;
+```
+
+An identifier, or none for a blank value.
+
+#### Parameters
+
+| Parameter | Type | Description |
+| ------ | ------ | ------ |
+| `scheme` | `"isbn"` \| `"asin"` \| `"openLibraryEdition"` \| `"openLibraryWork"` | The identifier's scheme. |
+| `value` | `string` | Its value. |
+| `marketplace?` | `string` \| `null` | The marketplace it belongs to (ASINs), if any. |
+
+#### Returns
+
+[`Identifier`](generated.md#identifier) \| `undefined`
+
+The identifier with value and marketplace trimmed.
+
+***
+
 ### isValidFetchKey()
 
 ```ts
@@ -3614,6 +4222,29 @@ and not a name Windows keeps for a device (`con`, `prn`, `aux`, `nul`,
 
 ***
 
+### languageRank()
+
+```ts
+function languageRank(hitLanguage, preferred): 0 | 1 | 2;
+```
+
+How well a listing's language fits a preference, for ordering hits.
+
+#### Parameters
+
+| Parameter | Type | Description |
+| ------ | ------ | ------ |
+| `hitLanguage` | `string` \| `null` \| `undefined` | The listing's language, if known. |
+| `preferred` | `string` | The person's preferred language. |
+
+#### Returns
+
+`0` \| `1` \| `2`
+
+`0` for the preferred language, `1` for unknown, `2` for another.
+
+***
+
 ### limitExceededMessage()
 
 ```ts
@@ -3633,6 +4264,54 @@ Canonical message for a limit error: `limit exceeded: maxResultBytes is 262144; 
 `string`
 
 Message text the host and every SDK parse back with [parseLimitExceeded](#parselimitexceeded).
+
+***
+
+### normalizeIdentifier()
+
+```ts
+function normalizeIdentifier(scheme, raw): string | undefined;
+```
+
+An identifier in the form the library compares: ASINs upper-cased, ISBNs
+without separators and as ISBN-13 when they are a valid ISBN-10.
+
+#### Parameters
+
+| Parameter | Type | Description |
+| ------ | ------ | ------ |
+| `scheme` | `"isbn"` \| `"asin"` \| `"openLibraryEdition"` \| `"openLibraryWork"` | The identifier's scheme. |
+| `raw` | `string` | The value as the store gave it. |
+
+#### Returns
+
+`string` \| `undefined`
+
+The normalized value, or `undefined` when blank.
+
+***
+
+### normalizeLanguage()
+
+```ts
+function normalizeLanguage(raw): string | undefined;
+```
+
+A language as a two- or three-letter code: BCP 47 tags keep their primary
+subtag, common names and MARC codes map to ISO 639-1 ("English", "eng",
+"fre"), and any other two- or three-byte subtag stays as it is.
+
+#### Parameters
+
+| Parameter | Type | Description |
+| ------ | ------ | ------ |
+| `raw` | `string` | The language as the store gave it. |
+
+#### Returns
+
+`string` \| `undefined`
+
+The code, lowercased, or `undefined` when unknown or blank.
 
 ***
 
@@ -3682,6 +4361,29 @@ The key.
 #### Throws
 
 `invalid_params` when it is not one.
+
+***
+
+### parseHtml()
+
+```ts
+function parseHtml(html): HtmlElement;
+```
+
+Reads a page into a tree. Never throws: anything it cannot read becomes
+text or is dropped (see the module notes).
+
+#### Parameters
+
+| Parameter | Type | Description |
+| ------ | ------ | ------ |
+| `html` | `string` | The page's text. |
+
+#### Returns
+
+[`HtmlElement`](#htmlelement)
+
+The root (`#document`), whose children are the page's top-level nodes.
 
 ***
 
@@ -3739,6 +4441,58 @@ The feed id and sequence.
 
 ***
 
+### parseScanDeltaToken()
+
+```ts
+function parseScanDeltaToken(token): string;
+```
+
+The generation a sync token names, if it is one this module writes.
+
+#### Parameters
+
+| Parameter | Type | Description |
+| ------ | ------ | ------ |
+| `token` | `string` | `ScanParams.syncToken` (non-empty). |
+
+#### Returns
+
+`string`
+
+32 lowercase hex digits.
+
+#### Throws
+
+`PluginError` `invalid_cursor` for any other text.
+
+***
+
+### parseSelector()
+
+```ts
+function parseSelector(text): Selector;
+```
+
+Parses a selector list in the supported subset (see [Selector](#selector)).
+
+#### Parameters
+
+| Parameter | Type | Description |
+| ------ | ------ | ------ |
+| `text` | `string` | The selector. |
+
+#### Returns
+
+[`Selector`](#selector)
+
+The parsed selector.
+
+#### Throws
+
+`SyntaxError` when it is empty or outside the subset.
+
+***
+
 ### parseTcpAddress()
 
 ```ts
@@ -3785,6 +4539,46 @@ plus one eighth for frame headers and one window of slack.
 `number`
 
 Byte ceiling on the whole frame sequence and on any one frame.
+
+***
+
+### readKeyed()
+
+```ts
+function readKeyed(
+   db, 
+   sql, 
+   binds, 
+   key
+): Promise<Record<string, DbValue>[]>;
+```
+
+Reads every row of a keyset-paged query, in pages the binding can return.
+
+`sql` ends with `AND <key> > ? ORDER BY <key> LIMIT ?`; this appends those
+two binds. On a database that streams results it reads once with no
+limit; otherwise it pages by `maxResultRows`, halving the page when a page
+runs into `maxResultBytes`.
+
+#### Parameters
+
+| Parameter | Type | Description |
+| ------ | ------ | ------ |
+| `db` | [`DatabaseBinding`](db-execute.md#databasebinding) | The binding to read. |
+| `sql` | `string` | The query, ending in the key comparison and limit. |
+| `binds` | [`DbValue`](db-value.md#dbvalue)[] | Binds before the two this appends. |
+| `key` | `string` | The text column the query orders and pages by. |
+
+#### Returns
+
+`Promise`\<`Record`\<`string`, [`DbValue`](db-value.md#dbvalue)\>[]\>
+
+Every row, in key order.
+
+#### Throws
+
+`PluginError` from the database, or `internal` for a row without a
+text `key`.
 
 ***
 
@@ -3940,6 +4734,136 @@ The reply to deliver once the transaction commits.
 
 ***
 
+### sampleUrl()
+
+```ts
+function sampleUrl(raw): string | undefined;
+```
+
+A sample link, kept only when it is an absolute `https://` URL with a host
+and no whitespace or control characters.
+
+#### Parameters
+
+| Parameter | Type | Description |
+| ------ | ------ | ------ |
+| `raw` | `string` | The link as the store gave it. |
+
+#### Returns
+
+`string` \| `undefined`
+
+The trimmed link, or `undefined`.
+
+***
+
+### scanBookFingerprint()
+
+```ts
+function scanBookFingerprint(book): Promise<bigint>;
+```
+
+A title's fingerprint: any change to any field changes it.
+
+#### Parameters
+
+| Parameter | Type | Description |
+| ------ | ------ | ------ |
+| `book` | [`ScanBook`](generated.md#scanbook) | The title as the scan lists it. |
+
+#### Returns
+
+`Promise`\<`bigint`\>
+
+The first 8 bytes of a domain-separated SHA-256 of its JSON, as a
+signed big-endian 64-bit integer.
+
+***
+
+### scanDeltaGeneration()
+
+```ts
+function scanDeltaGeneration(accountId, syncToken): Promise<string>;
+```
+
+The generation of the pass that starts from `syncToken` for `accountId`.
+
+#### Parameters
+
+| Parameter | Type | Description |
+| ------ | ------ | ------ |
+| `accountId` | `string` | The store account. |
+| `syncToken` | `string` | The token the pass starts from (`""` on a full pass). |
+
+#### Returns
+
+`Promise`\<`string`\>
+
+32 lowercase hex digits: the first 16 bytes of a domain-separated SHA-256.
+
+***
+
+### scanDeltaKey()
+
+```ts
+function scanDeltaKey(raw): Promise<string>;
+```
+
+The column key stored for raw text (an account id or a store cursor), so
+the database never holds the raw value.
+
+#### Parameters
+
+| Parameter | Type | Description |
+| ------ | ------ | ------ |
+| `raw` | `Uint8Array` | The bytes to key. |
+
+#### Returns
+
+`Promise`\<`string`\>
+
+16 lowercase hex digits: the first 8 bytes of a domain-separated SHA-256.
+
+***
+
+### scanDeltaMigrations()
+
+```ts
+function scanDeltaMigrations(): PluginMigration[];
+```
+
+The schema of the `SCAN_STATE` database, as one migration.
+
+#### Returns
+
+[`PluginMigration`](generated.md#pluginmigration)[]
+
+The migration list `databaseMigrations("SCAN_STATE")` returns.
+
+***
+
+### scanDeltaMigrationsFor()
+
+```ts
+function scanDeltaMigrationsFor(binding): PluginMigration[];
+```
+
+[scanDeltaMigrations](#scandeltamigrations) for `binding`, or none for any other binding.
+
+#### Parameters
+
+| Parameter | Type | Description |
+| ------ | ------ | ------ |
+| `binding` | `string` | The binding name the host asked about. |
+
+#### Returns
+
+[`PluginMigration`](generated.md#pluginmigration)[]
+
+The scan-state migrations for `SCAN_STATE`, else an empty list.
+
+***
+
 ### scanPage()
 
 ```ts
@@ -3992,6 +4916,29 @@ scan(params: ScanParams): Promise<ScanPage> {
 
 ***
 
+### seriesEntries()
+
+```ts
+function seriesEntries(name, position?): SeriesEntry[];
+```
+
+The series a title belongs to, as a list of at most one entry.
+
+#### Parameters
+
+| Parameter | Type | Description |
+| ------ | ------ | ------ |
+| `name` | `string` \| `null` \| `undefined` | The series name, if any. |
+| `position?` | `string` \| `null` | The title's place in it ("3", "1.5"), if any. |
+
+#### Returns
+
+[`SeriesEntry`](generated.md#seriesentry)[]
+
+One entry for a non-blank name, else none.
+
+***
+
 ### shouldSkipRemainingGuestWork()
 
 ```ts
@@ -4022,6 +4969,32 @@ reports the conflict).
 `boolean`
 
 Whether to pad the remaining results instead of running them.
+
+***
+
+### splitDisplayNames()
+
+```ts
+function splitDisplayNames(display): string[];
+```
+
+Splits a store's display list of names ("Jane Doe, John Roe & Ann Poe") into
+names, after decoding HTML entities.
+
+Names split on `,`, `;`, `&` and the word `and`; a suffix such as `Jr.`
+stays with the name before it. Whitespace runs read as one space.
+
+#### Parameters
+
+| Parameter | Type | Description |
+| ------ | ------ | ------ |
+| `display` | `string` | The list as the store shows it. |
+
+#### Returns
+
+`string`[]
+
+The names, trimmed, in order; empty pieces are dropped.
 
 ***
 

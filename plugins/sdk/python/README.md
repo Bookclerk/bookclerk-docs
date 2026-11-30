@@ -119,7 +119,21 @@ batches resumably; see
 storefront's `scan` can hand its paging to `scan_page(params, fetch)`
 (`from bookclerk_plugin_sdk.scan_page import scan_page`, which also works
 inside a workerd isolate), which slices the store's own pages into replies
-the host accepts; see [Paged scans](../../abi.md#paged-scans). A storage
+the host accepts; see [Paged scans](../../abi.md#paged-scans). The same
+module's `ScanDelta` sends only what changed for a store with no "changed
+since" query: declare a `SCAN_STATE` database, return
+`scan_delta_migrations()` from `databaseMigrations`, open
+`await ScanDelta.open(env.SCAN_STATE, params)` and pass each store page
+through `delta.page(...)` inside `scan_page`; its tokens match the Rust crate
+and the TypeScript SDK. `bookclerk_plugin_sdk.storefront` (injected into
+isolates too) holds the record helpers (`credits_from_display`,
+`split_display_names`, `decode_html_entities`, `identifier`,
+`normalize_identifier`, `series_entries`, `sample_url`,
+`normalize_language`, `language_rank`, `abridgement_from_flag`).
+`bookclerk_plugin_sdk.html_tree` (injected too) is the TypeScript SDK's HTML
+reader ported line by line: `parse_html(text)` gives a tree of
+`HtmlElement`s and never raises, `select` / `select_first` take the same
+selector subset, and `parse_selector` raises `ValueError` outside it. A storage
 plugin can build its entrypoint from `ObjectStoreDestination` over a small
 backend, follow bucket notifications with `QueueFeed` and
 `webhook_queue(env.WEBHOOKS, name)` (all from
@@ -316,15 +330,17 @@ module, and what the package itself exports.
 | [`bookclerk_plugin_sdk.db_value`](db_value.md) | Universal Cap'n database value domain (`DbValue`) and unpacked codec. |
 | [`bookclerk_plugin_sdk.fetch_stream`](fetch_stream.md) | Streamed `fetchTitle` files for Python storefronts. |
 | [`bookclerk_plugin_sdk.guest_sql`](guest_sql.md) | Guest SQL classification — must match host `guest_statement_kind`. |
+| [`bookclerk_plugin_sdk.html_tree`](html_tree.md) | A small, tolerant HTML reader for store pages. |
 | [`bookclerk_plugin_sdk.limits`](limits.md) | Typed `limit_exceeded` errors: the SQL-v1 cap a request or result broke. |
 | [`bookclerk_plugin_sdk.object_store`](object_store.md) | Object-store destination helpers and the queue change feed. |
 | [`bookclerk_plugin_sdk.path_guard`](path_guard.md) | Path containment helpers for authoring tools and sparse workerd launchers. |
 | [`bookclerk_plugin_sdk.plugin_migration`](plugin_migration.md) | Resource bounds for plugin-owned `databaseMigrations` registration. |
-| [`bookclerk_plugin_sdk.scan_page`](scan_page.md) | Paging helper for a storefront's `scan`. |
+| [`bookclerk_plugin_sdk.scan_page`](scan_page.md) | Paging and hash-delta helpers for a storefront's `scan`. |
 | [`bookclerk_plugin_sdk.sparse_workerd`](sparse_workerd/README.md) | Sparse out-of-tree workerd launcher (no Rust `bookclerk-workerd` binary). |
 | [`bookclerk_plugin_sdk.sparse_workerd.config`](sparse_workerd/config.md) | Materialize Cap'n Proto workerd config + bridge (mirrors config.rs). |
 | [`bookclerk_plugin_sdk.sparse_workerd.ensure`](sparse_workerd/ensure.md) | Download / refresh the pinned Cloudflare `workerd` binary (mirrors ensure.rs). |
 | [`bookclerk_plugin_sdk.sparse_workerd.smoke`](sparse_workerd/smoke.md) | Out-of-tree workerd plugin smoke: ensure → materialize → describe + health. |
+| [`bookclerk_plugin_sdk.storefront`](storefront.md) | Record helpers for storefront plugins. |
 | [`bookclerk_plugin_sdk.tcp`](tcp.md) | TCP sockets for workerd plugins, with `start_tls` that works under Bookclerk. |
 | [`bookclerk_plugin_sdk.testkit`](testkit.md) | Contract conformance test kit: a plugin database binding like the host's. |
 | [`bookclerk_plugin_sdk.testkit_bindings`](testkit_bindings.md) | In-memory `KV` and `WEBHOOKS` bindings for plugin tests. |
@@ -386,6 +402,13 @@ source of truth.
 - [`ScanParams`](abi.md#scanparams) from `bookclerk_plugin_sdk.abi`
 - [`StorePage`](scan_page.md#storepage) from `bookclerk_plugin_sdk.scan_page`
 - [`scan_page`](scan_page.md#scan_page) from `bookclerk_plugin_sdk.scan_page`
+- [`SCAN_DELTA_RETENTION_SECONDS`](scan_page.md#scan_delta_retention_seconds) from `bookclerk_plugin_sdk.scan_page`
+- [`SCAN_STATE_BINDING`](scan_page.md#scan_state_binding) from `bookclerk_plugin_sdk.scan_page`
+- [`DeltaPage`](scan_page.md#deltapage) from `bookclerk_plugin_sdk.scan_page`
+- [`ScanDelta`](scan_page.md#scandelta) from `bookclerk_plugin_sdk.scan_page`
+- [`read_keyed`](scan_page.md#read_keyed) from `bookclerk_plugin_sdk.scan_page`
+- [`scan_delta_migrations`](scan_page.md#scan_delta_migrations) from `bookclerk_plugin_sdk.scan_page`
+- [`scan_delta_migrations_for`](scan_page.md#scan_delta_migrations_for) from `bookclerk_plugin_sdk.scan_page`
 - [`canonical_execute_request_hash`](db_value.md#canonical_execute_request_hash) from `bookclerk_plugin_sdk.db_value`
 - [`chunk_indexes`](db_value.md#chunk_indexes) from `bookclerk_plugin_sdk.db_value`
 - [`create_database_binding`](db_value.md#create_database_binding) from `bookclerk_plugin_sdk.db_value`
