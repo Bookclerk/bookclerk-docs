@@ -1676,8 +1676,11 @@ Type: one of `text`, `narration`, `dramatisation`, `graphic`, `original_audio`
 
 One value of a facet.
 
-- `value` *string*, **required** — The value, as `value` of `GET /api/library/works` takes it.
+- `value` *string*, **required** — The value, as `value` of `GET /api/library/works` takes it. For `genre`, the vocabulary concept's name.
 - `works` *integer (int64)*, **required** — How many held works have it. At least 0.
+- `id` *string or null* — For `genre`: the vocabulary concept's id.
+- `parent` *string or null* — For `genre`: the id of the concept one level up, absent for a root. A work has every ancestor of its concepts, so a parent's count includes its descendants'.
+- `group` *[`GenreFacetJson`](#genrefacetjson) or null* — For `genre`: the vocabulary facet the concept belongs to.
 
 ## FacetValuesJson
 
@@ -1757,6 +1760,12 @@ effect.
 - `field` *[`FilterField`](#filterfield)*, **required** — The field the rule matches.
 - `value` *string*, **required** — The value: a user id for `patron`, `book` or `podcast` for `media_kind`, a copy format for `format`, a copy quality for `quality`, otherwise 1 to 128 bytes of text.
 - `effect` *[`FilterEffect`](#filtereffect)*, **required** — Include or exclude.
+
+## GenreFacetJson
+
+A facet of the genre vocabulary.
+
+Type: one of `genre`, `audience`, `form`, `theme`
 
 ## GuestReservation
 
@@ -5229,6 +5238,13 @@ One storefront edition of a work (for multi-store purchase links).
 - `source` *string*, **required** — Canonical storefront / plugin id (`audible`, `libro`, `chirp`, …).
 - `product_id` *string*, **required** — Storefront-native product id (ASIN, ISBN, UUID, …).
 
+## StoreGenresJson
+
+The genre labels one source gave a work.
+
+- `plugin_key` *string or null* — The storefront plugin of the listing; absent for the work's own metadata.
+- `labels` *array of string*, **required** — Each label path, its pieces joined with `" > "`.
+
 ## SyncBody
 
 `POST /player/api/session/{id}/sync` and `.../close`: where the patron
@@ -5902,6 +5918,16 @@ Storefront edition key for wishlist / queue payloads.
 - `editions` *array of [`EditionJson`](#editionjson)*, **required** — Editions; a show's episodes' editions included.
 - `state` *[`WorkStateJson`](#workstatejson) or null* — The caller's own state; absent for the operator or when the caller recorded nothing.
 - `can_edit_state` *boolean*, **required** — Whether the caller can keep their own state for the work (`PUT /api/library/works/{id}/state`): false when the session has no library user, such as the operator token.
+- `genres` *array of [`WorkGenreJson`](#workgenrejson)*, **required** — The genre vocabulary concepts the work's labels resolve to, most specific only.
+- `store_genres` *array of [`StoreGenresJson`](#storegenresjson)*, **required** — The genre labels each source gave, as stored ("What the stores say"): the work's own metadata first, then each store listing.
+
+## WorkGenreJson
+
+One genre vocabulary concept of a work.
+
+- `id` *string*, **required** — The concept's id, which `value` of `GET /api/library/works` takes for the `genre` facet.
+- `label` *string*, **required** — The concept's name.
+- `facet` *[`GenreFacetJson`](#genrefacetjson)*, **required** — The vocabulary facet the concept belongs to.
 
 ## WorkKindJson
 

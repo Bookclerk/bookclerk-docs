@@ -103,7 +103,9 @@ the external guest RPC. This crate owns the greenfield schema
 | [`EditionDetail`](#editiondetail) | struct | One edition of a work with its expression and listings. |
 | [`EditionListing`](#editionlisting) | struct | One store listing of an edition. |
 | [`ListingHolding`](#listingholding) | struct | One holding of a listing. |
+| [`StoreGenres`](#storegenres) | struct | The genre labels one source gave a work. |
 | [`WorkDetail`](#workdetail) | struct | A top-level work with everything its detail view shows. |
+| [`WorkGenre`](#workgenre) | struct | One genre vocabulary concept of a work. |
 | [`WorkSearchDoc`](#worksearchdoc) | struct | The searchable text of one held top-level work. |
 | [`WorkTag`](#worktag) | struct | One library tag on a work. |
 | [`WorkTagsBody`](#worktagsbody) | struct | `PUT /api/library/works/{id}/tags` body: the tags an Administrator sets. |
@@ -352,7 +354,10 @@ the external guest RPC. This crate owns the greenfield schema
 | [`interpret_typed_exec`](#interpret_typed_exec) | function | Maps a typed `ExecuteReply` onto a host `DbAtomicResult`. |
 | [`validate_execute_reply`](#validate_execute_reply) | function | Rejects a guest `ExecuteReply` that does not echo the sent request or exceeds negotiated caps. |
 | [`validate_streamed_execute_reply`](#validate_streamed_execute_reply) | function | `validate_execute_reply` for a reply reassembled from `executeStreamed` frames. |
+| [`facet_filter_keys`](#facet_filter_keys) | function | The keys a filter or scope value matches under a facet; a work matches the value when it carries any of them. |
 | [`facet_key`](#facet_key) | function | The key a facet value or tag is stored and matched under: trimmed and lower-cased, so "Fantasy" and "fantasy " are one value. |
+| [`genre_facet_values`](#genre_facet_values) | function | A record's genre facet values from its stored genre texts: the vocabulary concepts its labels resolve to and all their ancestors, as `(concept id, label)`. Labels no concept matches are left out of the index (a store's raw labels stay on the record). |
+| [`genre_label_keys`](#genre_label_keys) | function | The `WorkFacet::GenreLabel` keys a genre value written as a store label matches: the whole value, plus the pieces the index would split it into (`genre_labels`). A ladder ("Fiction > Sea Stories") adds only its last, most specific piece; a value with `;`, `\|` or `>` keeps the commas inside its labels, and one with none of them adds each comma-separated label beside the whole. |
 | [`genre_labels`](#genre_labels) | function | Splits a store's genre / category text into its labels, trimmed, empty pieces dropped: the one splitter every reader of `categories` shares. |
 | [`sort_title`](#sort_title) | function | The sort key of a title: lower case, with one leading English article dropped, so "The Hobbit" sorts under h. |
 | [`normalize_work_tags`](#normalize_work_tags) | function | Trims, drops empties and duplicates (by `facet_key`, first spelling kept) and checks the bounds. |
@@ -4524,6 +4529,25 @@ One holding of a listing.
 
 Implements: `Clone`, `Debug`, `Eq`, `PartialEq`
 
+### StoreGenres
+
+```rust
+pub struct StoreGenres {
+    pub plugin_key: Option<String>,
+    pub labels: Vec<String>,
+}
+```
+
+The genre labels one source gave a work.
+
+**Fields**
+
+- `plugin_key`: The storefront plugin of the listing; `None` for the work's own
+  metadata (a metadata source or a file's tags).
+- `labels`: Each label path, its pieces joined with `" > "`.
+
+Implements: `Clone`, `Debug`, `Eq`, `PartialEq`
+
 ### WorkDetail
 
 ```rust
@@ -4536,6 +4560,8 @@ pub struct WorkDetail {
     pub series: Option<String>,
     pub series_position: Option<String>,
     pub editions: Vec<EditionDetail>,
+    pub genres: Vec<WorkGenre>,
+    pub store_genres: Vec<StoreGenres>,
 }
 ```
 
@@ -4551,8 +4577,32 @@ A top-level work with everything its detail view shows.
 - `series`: First series name.
 - `series_position`: Position in [`Self::series`](#workdetail).
 - `editions`: Editions, by id; a show's episodes' editions included.
+- `genres`: The genre vocabulary concepts the work's labels resolve to, most
+  specific only (the page index adds their ancestors).
+- `store_genres`: The genre labels each source gave, as stored: the work's own
+  metadata first, then each store listing that has any.
 
 Implements: `Clone`, `Debug`, `PartialEq`
+
+### WorkGenre
+
+```rust
+pub struct WorkGenre {
+    pub id: String,
+    pub label: String,
+    pub facet: &'static str,
+}
+```
+
+One genre vocabulary concept of a work.
+
+**Fields**
+
+- `id`: The concept's stable id, which the `genre` filter takes.
+- `label`: The concept's name as shown.
+- `facet`: The vocabulary facet: `genre`, `audience`, `form` or `theme`.
+
+Implements: `Clone`, `Debug`, `Eq`, `PartialEq`
 
 ### WorkSearchDoc
 
@@ -20132,6 +20182,7 @@ pub enum WorkFacet {
     Tag,
     Collection,
     Explicit,
+    GenreLabel,
 }
 ```
 
@@ -20142,7 +20193,10 @@ A filter value list of the page index (`library_work_facets`).
 - `Author`: Authors (hosts, for a podcast).
 - `Narrator`: Narrators.
 - `Series`: Series names.
-- `Genre`: Genres (store categories).
+- `Genre`: Genres: concepts of the genre vocabulary (`bookclerk-genres`), from
+  all four of its facets (genre, audience, form, theme), keyed by
+  concept id and shown by label. A work has its matched concepts and
+  every ancestor of them, so a parent finds its descendants.
 - `Publisher`: Publishers.
 - `Source`: Storefront plugins the work is held through.
 - `Tag`: Library tags (`work_tags`): set by an Administrator or read from a
@@ -20151,11 +20205,16 @@ A filter value list of the page index (`library_work_facets`).
 - `Explicit`: Whether a store marks one of the work's listings explicit (adult)
   content: the single value `explicit`, which a patron scope that
   hides explicit books excludes. Not offered as a Library filter.
+- `GenreLabel`: Each genre label a source gave the work, as written (one per ladder
+  piece or flat tag, split by [`genre_labels`](#genre_labels)), so a patron scope's
+  genre rule naming a label that no vocabulary concept matches still
+  shows or hides the works carrying it. Not offered as a Library
+  filter; the menu lists [`WorkFacet::Genre`](#workfacet) concepts.
 
 #### WorkFacet::ALL
 
 ```rust
-pub const ALL: [Self; 9] = _
+pub const ALL: [Self; 10] = _
 ```
 
 Every facet, in the order a work's values are written.
@@ -22545,6 +22604,35 @@ from retrying the same read in inline pieces.
 
 As [`validate_execute_reply`](#validate_execute_reply).
 
+### facet_filter_keys
+
+```rust
+pub fn facet_filter_keys(facet: WorkFacet, value: &str) -> Vec<String>
+```
+
+The keys a filter or scope value matches under a facet; a work matches
+the value when it carries any of them.
+
+A genre value is read as a vocabulary concept, by id or by label
+("Epic Fantasy" and `epic-fantasy` both key `epic-fantasy`), since the
+index keys genres by concept id. A value that is neither is matched as a
+store label would be (aliases and codes included), so a scope rule saved
+with a store's word keeps its meaning: "Kids" keys `children`, a
+composite label such as "Science Fiction & Fantasy" keys every concept
+it names, and a word stores use only under a parent ("Epic", under
+"Fantasy") keys every concept it names there (see
+`Vocabulary::value_concepts`). A value matching no concept, and every other facet's value,
+has the one key [`facet_key`](#facet_key).
+
+#### Arguments
+
+* `facet` - The facet the value is for.
+* `value` - The value as a client or a scope rule wrote it.
+
+#### Returns
+
+At least one key, in the vocabulary's order for a composite label.
+
 ### facet_key
 
 ```rust
@@ -22557,6 +22645,46 @@ lower-cased, so "Fantasy" and "fantasy " are one value.
 #### Arguments
 
 * `value` - A value as shown or as a client sent it.
+
+### genre_facet_values
+
+```rust
+pub fn genre_facet_values<'a>(
+    texts: impl IntoIterator<Item = &'a str>,
+) -> Vec<(String, String)>
+```
+
+A record's genre facet values from its stored genre texts: the
+vocabulary concepts its labels resolve to and all their ancestors, as
+`(concept id, label)`. Labels no concept matches are left out of the
+index (a store's raw labels stay on the record).
+
+#### Arguments
+
+* `texts` - The record's stored genre texts (a work's and its
+  listings' `categories`), read as label paths with
+  [`bookclerk_plugin_abi::genre_labels::genre_labels_from_text`](../bookclerk_plugin_abi/genre_labels.md#genre_labels_from_text).
+
+### genre_label_keys
+
+```rust
+pub fn genre_label_keys(value: &str) -> Vec<String>
+```
+
+The [`WorkFacet::GenreLabel`](#workfacet) keys a genre value written as a store
+label matches: the whole value, plus the pieces the index would split
+it into ([`genre_labels`](#genre_labels)). A ladder ("Fiction > Sea Stories") adds
+only its last, most specific piece; a value with `;`, `|` or `>` keeps
+the commas inside its labels, and one with none of them adds each
+comma-separated label beside the whole.
+
+#### Arguments
+
+* `value` - The value as a client or a scope rule wrote it.
+
+#### Returns
+
+The keys, deduplicated, the whole value's first.
 
 ### genre_labels
 
@@ -23439,7 +23567,7 @@ appear. Newer events still reach subscribers through delivery.
 ### LIBRARY_INDEX_LAYOUT
 
 ```rust
-pub const LIBRARY_INDEX_LAYOUT: i64 = 4;
+pub const LIBRARY_INDEX_LAYOUT: i64 = 5;
 ```
 
 Layout of `library_work_rows` this binary writes. A library with no
@@ -23454,6 +23582,8 @@ rows are derived needs every row rewritten.
 - 4: genre facets split store categories with [`genre_labels`](#genre_labels), which
   keeps a category holding a comma whole, so facets written under 3
   ("Mystery" and "Thriller & Suspense" from one category) are rebuilt.
+- 5: genre facets hold genre vocabulary concepts (keyed by concept id,
+  with their ancestors) instead of each store's spelling.
 
 ### MAX_WORK_TAGS
 

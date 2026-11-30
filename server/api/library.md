@@ -25385,6 +25385,8 @@ own state.
   - `editions` *array of [`EditionJson`](schemas.md#editionjson)*, **required** — Editions; a show's episodes' editions included.
   - `state` *[`WorkStateJson`](schemas.md#workstatejson) or null* — The caller's own state; absent for the operator or when the caller recorded nothing.
   - `can_edit_state` *boolean*, **required** — Whether the caller can keep their own state for the work (`PUT /api/library/works/{id}/state`): false when the session has no library user, such as the operator token.
+  - `genres` *array of [`WorkGenreJson`](schemas.md#workgenrejson)*, **required** — The genre vocabulary concepts the work's labels resolve to, most specific only.
+  - `store_genres` *array of [`StoreGenresJson`](schemas.md#storegenresjson)*, **required** — The genre labels each source gave, as stored ("What the stores say"): the work's own metadata first, then each store listing.
 - `401` — The caller is not signed in, or the credential is wrong. Body: [`ApiError`](schemas.md#apierror) (`application/json`)
   - `error` *string*, **required** — Stable machine slug.
   - `message` *string* — Explanation for people.
@@ -25490,7 +25492,22 @@ Status `200`: The work.
     "rating_story": 5.0,
     "tags": "classics"
   },
-  "can_edit_state": true
+  "can_edit_state": true,
+  "genres": [
+    {
+      "id": "epic-fantasy",
+      "label": "Epic Fantasy",
+      "facet": "genre"
+    }
+  ],
+  "store_genres": [
+    {
+      "plugin_key": "audible",
+      "labels": [
+        "Science Fiction & Fantasy > Fantasy > Epic"
+      ]
+    }
+  ]
 }
 ```
 
@@ -25506,7 +25523,9 @@ Schema:
     "title",
     "authors",
     "editions",
-    "can_edit_state"
+    "can_edit_state",
+    "genres",
+    "store_genres"
   ],
   "properties": {
     "id": {
@@ -25908,6 +25927,72 @@ Schema:
       "type": "boolean",
       "description": "Whether the caller can keep their own state for the work\n(`PUT /api/library/works/{id}/state`): false when the session has no\nlibrary user, such as the operator token.",
       "example": true
+    },
+    "genres": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "description": "One genre vocabulary concept of a work.",
+        "required": [
+          "id",
+          "label",
+          "facet"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The concept's id, which `value` of `GET /api/library/works` takes\nfor the `genre` facet.",
+            "example": "epic-fantasy"
+          },
+          "label": {
+            "type": "string",
+            "description": "The concept's name.",
+            "example": "Epic Fantasy"
+          },
+          "facet": {
+            "type": "string",
+            "description": "The vocabulary facet the concept belongs to.",
+            "enum": [
+              "genre",
+              "audience",
+              "form",
+              "theme"
+            ]
+          }
+        }
+      },
+      "description": "The genre vocabulary concepts the work's labels resolve to, most\nspecific only."
+    },
+    "store_genres": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "description": "The genre labels one source gave a work.",
+        "required": [
+          "labels"
+        ],
+        "properties": {
+          "plugin_key": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The storefront plugin of the listing; absent for the work's own\nmetadata.",
+            "example": "audible"
+          },
+          "labels": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Each label path, its pieces joined with `\" > \"`.",
+            "example": [
+              "Science Fiction & Fantasy > Fantasy > Epic"
+            ]
+          }
+        }
+      },
+      "description": "The genre labels each source gave, as stored (\"What the stores\nsay\"): the work's own metadata first, then each store listing."
     }
   }
 }
@@ -26689,7 +26774,10 @@ Status `200`: A page of values.
   "values": [
     {
       "value": "Science Fiction",
-      "works": 12
+      "works": 12,
+      "id": "science-fiction",
+      "parent": null,
+      "group": "genre"
     }
   ],
   "next_cursor": "c2NpZW5jZSBmaWN0aW9u"
@@ -26718,7 +26806,7 @@ Schema:
         "properties": {
           "value": {
             "type": "string",
-            "description": "The value, as `value` of `GET /api/library/works` takes it.",
+            "description": "The value, as `value` of `GET /api/library/works` takes it. For\n`genre`, the vocabulary concept's name.",
             "example": "Science Fiction"
           },
           "works": {
@@ -26727,6 +26815,39 @@ Schema:
             "description": "How many held works have it.",
             "example": 12,
             "minimum": 0
+          },
+          "id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "For `genre`: the vocabulary concept's id.",
+            "example": "science-fiction"
+          },
+          "parent": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "For `genre`: the id of the concept one level up, absent for a root.\nA work has every ancestor of its concepts, so a parent's count\nincludes its descendants'.",
+            "example": null
+          },
+          "group": {
+            "oneOf": [
+              {
+                "type": "string",
+                "description": "For `genre`: the vocabulary facet the concept belongs to.",
+                "enum": [
+                  "genre",
+                  "audience",
+                  "form",
+                  "theme"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         }
       },

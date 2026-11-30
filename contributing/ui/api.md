@@ -1739,13 +1739,37 @@ One value of a facet, from `GET /api/library/works/facets/{facet}`.
 
 #### Properties
 
+##### group?
+
+```ts
+group?: GenreFacet;
+```
+
+For `genre`: the vocabulary facet the concept belongs to.
+
+##### id?
+
+```ts
+id?: string;
+```
+
+For `genre`: the vocabulary concept's id (also a valid [WorksQuery.value](#value-5)).
+
+##### parent?
+
+```ts
+parent?: string;
+```
+
+For `genre`: the id of the concept one level up; absent for a root.
+
 ##### value
 
 ```ts
 value: string;
 ```
 
-The value, as [WorksQuery.value](#value-5) takes it.
+The value, as [WorksQuery.value](#value-5) takes it; for `genre`, the concept's name.
 
 ##### works
 
@@ -6717,6 +6741,30 @@ source: string;
 
 ***
 
+### StoreGenres
+
+The genre labels one source gave a work, as stored.
+
+#### Properties
+
+##### labels
+
+```ts
+labels: string[];
+```
+
+Each label path, its pieces joined with " > ".
+
+##### plugin\_key?
+
+```ts
+plugin_key?: string | null;
+```
+
+The storefront plugin of the listing; absent for the work's own metadata.
+
+***
+
 ### TitleMeta
 
 Public Audnexus / Audible catalog fields for detail dialogs.
@@ -7412,6 +7460,14 @@ editions: Edition[];
 
 Its editions.
 
+##### genres?
+
+```ts
+genres?: WorkGenre[];
+```
+
+The genre vocabulary concepts the work's labels resolve to, most specific only.
+
 ##### id
 
 ```ts
@@ -7452,6 +7508,14 @@ state?: WorkState | null;
 
 The caller's own state; absent when they recorded none.
 
+##### store\_genres?
+
+```ts
+store_genres?: StoreGenres[];
+```
+
+The genre labels each source gave ("What the stores say").
+
 ##### title
 
 ```ts
@@ -7459,6 +7523,38 @@ title: string;
 ```
 
 Display title.
+
+***
+
+### WorkGenre
+
+One genre vocabulary concept of a work.
+
+#### Properties
+
+##### facet
+
+```ts
+facet: GenreFacet;
+```
+
+The vocabulary facet the concept belongs to.
+
+##### id
+
+```ts
+id: string;
+```
+
+The concept's id, as the `genre` filter takes it.
+
+##### label
+
+```ts
+label: string;
+```
+
+The concept's name.
 
 ***
 
@@ -8155,6 +8251,16 @@ type ExpressionKind = "text" | "narration" | "dramatisation" | "graphic" | "orig
 ```
 
 How an expression renders its work.
+
+***
+
+### GenreFacet
+
+```ts
+type GenreFacet = "genre" | "audience" | "form" | "theme";
+```
+
+A facet of the genre vocabulary.
 
 ***
 

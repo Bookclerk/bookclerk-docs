@@ -4899,8 +4899,12 @@ pub fn facet_keys(&self, effect: RuleEffect) -> Vec<(WorkFacet, String)>
 ```
 
 The rules with the given effect, as `(facet, facet key)` pairs for
-the page index. Hiding explicit books adds an exclude pair on
-[`WorkFacet::Explicit`](README.md#workfacet).
+the page index. A genre rule gives a pair for each concept it names
+(see [`crate::facet_filter_keys`](README.md#facet_filter_keys)) and one on
+[`WorkFacet::GenreLabel`](README.md#workfacet) for the label as written (split as the
+index splits stored labels, see [`crate::genre_label_keys`](README.md#genre_label_keys)), so a
+rule naming a store label no concept matches still applies.
+Hiding explicit books adds an exclude pair on [`WorkFacet::Explicit`](README.md#workfacet).
 
 #### PatronScope::validate
 

@@ -192,6 +192,84 @@ Matches one genre label path against the vocabulary.
 Each piece's outcome and the most specific concepts the whole path
 stands for.
 
+#### Vocabulary::record_concepts
+
+```rust
+pub fn record_concepts(&self, paths: &[Vec<LabelPiece<'_>>]) -> Vec<&Concept>
+```
+
+Resolves all of one record's genre label paths.
+
+Each path is matched on its own first. A one-piece path nothing
+matched is then tried again with the concepts the record's other
+paths matched as context, so a flat "Epic" beside "Fantasy" (a store
+that sends a ladder as separate tags) finds Epic Fantasy. Concepts
+another resolved concept sits below are left out.
+
+##### Arguments
+
+* `paths` - The record's label paths, each broadest first.
+
+##### Returns
+
+The record's most specific concepts, in first-matched order, each
+once.
+
+#### Vocabulary::with_ancestors
+
+```rust
+pub fn with_ancestors<'a>(&'a self, concepts: &[&'a Concept]) -> Vec<&'a Concept>
+```
+
+Expands concepts with all their ancestors.
+
+##### Arguments
+
+* `concepts` - Concepts, such as [`Self::record_concepts`](#vocabularyrecord_concepts) returns.
+
+##### Returns
+
+Each concept followed by its ancestors nearest first, every concept
+once.
+
+#### Vocabulary::find
+
+```rust
+pub fn find(&self, value: &str) -> Option<&Concept>
+```
+
+Finds the concept a filter or scope value names.
+
+##### Arguments
+
+* `value` - A concept id, or a concept's label in any case and
+  punctuation ("Epic Fantasy", "epic-fantasy").
+
+##### Returns
+
+The concept, or `None` when the value names none.
+
+#### Vocabulary::value_concepts
+
+```rust
+pub fn value_concepts(&self, value: &str) -> Vec<&Concept>
+```
+
+The concepts a filter or rule value names: the concept with that id
+or label; else whatever the value matches as a flat store label
+(aliases, codes and composite labels, which name several); else
+every concept the value names under some ancestor ("Epic" names
+Epic Fantasy, since a store says it under "Fantasy").
+
+##### Arguments
+
+* `value` - The value as a client or a saved rule wrote it.
+
+##### Returns
+
+The concepts, most specific first and without duplicates; empty when
+the value names none.
+
 #### Vocabulary::bundled
 
 ```rust
