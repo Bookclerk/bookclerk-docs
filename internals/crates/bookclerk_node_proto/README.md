@@ -109,6 +109,7 @@ bytes.
 | [`CopyToken`](#copytoken) | struct | A copy token as a clerk socket frame carries it: the bearer of the download endpoint (`crate::COPY_AUTH_SCHEME`). Its `Debug` prints no token, and the text is zeroized when dropped. |
 | [`CopyFile`](#copyfile) | struct | One file of a copy (`crate::Body::CopyGranted`). |
 | [`CopyGrantedFrame`](#copygrantedframe) | struct | The fields of a `crate::Body::CopyGranted`, borrowed for `copy_granted_problem`. |
+| [`OfferedFile`](#offeredfile) | struct | One file of a copy a branch offers its library (`crate::Body::CopyOffer`): what the file is, as the branch's own acquire recorded it, and the digest the library checks the streamed bytes against. |
 | [`AcquireTarget`](#acquiretarget) | struct | One title an acquire job should fetch on a host (`Body::AcquireTargets`). |
 | [`CallNumber`](#callnumber) | struct | A title's short call number as the owner names it: 1 to `MAX_CALL_NUMBER_BYTES` ASCII letters and digits, so it is safe in any storage key segment. Deserializing anything else fails, which refuses the whole frame. |
 | [`ClaimFilter`](#claimfilter) | struct | What a host is willing to claim (`claim.filter`). |
@@ -204,6 +205,7 @@ bytes.
 | [`copy_answer_head_end`](#copy_answer_head_end) | function | Finds where the head of a download's answer ends in the bytes received so far, however the library's writes were cut into reads. |
 | [`copy_grant_problem`](#copy_grant_problem) | function | Why a `crate::Body::CopyGrant` is malformed, or `None`: a store id, a marketplace (empty when the store has none) and a product id. |
 | [`copy_granted_problem`](#copy_granted_problem) | function | Why a `crate::Body::CopyGranted` is malformed, or `None`: a copy id (`is_copy_id`), a non-empty sealed token of base64url text, a life of 1 to `MAX_COPY_TOKEN_SECS` seconds, a well-formed copy, and 1 to `MAX_COPY_FILES` well-formed files with distinct names, exactly one of them the primary audio (`CopyRole::Audio`), in a well-formed playing order (`copy_tracks_problem`). |
+| [`copy_offer_problem`](#copy_offer_problem) | function | Why a `crate::Body::CopyOffer` is malformed, or `None`: a non-empty holding id of at most 128 bytes with no control character, and 1 to `crate::MAX_UPLOAD_FILES` well-formed files (`OfferedFile::is_well_formed`) with distinct names, exactly one of them the primary audio (`CopyRole::Audio`), in a well-formed playing order (`copy_tracks_problem`). |
 | [`copy_tracks_problem`](#copy_tracks_problem) | function | Why the playing order of `files` is malformed, or `None`. |
 | [`is_copy_id`](#is_copy_id) | function | True for a copy id: a lowercase hyphenated UUID. |
 | [`parse_copy_answer`](#parse_copy_answer) | function | Reads the head of the answer to a download of a file of `size` bytes that asked for the bytes from `asked_from` on (0 for the whole file). |
@@ -902,6 +904,66 @@ The fields of a [`crate::Body::CopyGranted`](#body), borrowed for
 
 Implements: `Clone`, `Copy`, `Debug`
 
+### OfferedFile
+
+```rust
+pub struct OfferedFile {
+    pub name: String,
+    pub role: CopyRole,
+    pub size: u64,
+    pub sha256: String,
+    pub content_type: Option<String>,
+    pub probe: Option<UploadProbe>,
+    pub track: Option<u32>,
+}
+```
+
+One file of a copy a branch offers its library
+([`crate::Body::CopyOffer`](#body)): what the file is, as the branch's own
+acquire recorded it, and the digest the library checks the streamed
+bytes against.
+
+The branch names no storage key on the library: the library takes the
+files through its own acquire, which names, tags and records them as a
+store download (see `docs/adr/copy-sources.md`).
+
+**Fields**
+
+- `name`: The file's path below the title's folder on the branch, `/`
+  separated ([`crate::is_storage_key`](#is_storage_key), at most
+  [`MAX_COPY_NAME_BYTES`](#max_copy_name_bytes)). Only its extension is read on the
+  library; nothing is written to this path.
+- `role`: What the file is.
+- `size`: Exact size in bytes, at most [`crate::MAX_UPLOAD_FILE_BYTES`](#max_upload_file_bytes).
+- `sha256`: Lowercase hex SHA-256 of the content.
+- `content_type`: The media type the branch's probe found, for a probed audio file.
+- `probe`: What the branch's probe found in an audio file.
+- `track`: Where the file plays in the copy, from 1, under the rules of
+  [`CopyFile::track`](#copyfile) ([`copy_tracks_problem`](#copy_tracks_problem)).
+
+#### OfferedFile::as_copy_file
+
+```rust
+pub fn as_copy_file(&self) -> CopyFile
+```
+
+The file as a copy lists it, without its digest, for the rules a
+copy's files share ([`CopyFile::is_well_formed`](#copyfileis_well_formed),
+[`copy_tracks_problem`](#copy_tracks_problem)).
+
+#### OfferedFile::is_well_formed
+
+```rust
+pub fn is_well_formed(&self) -> bool
+```
+
+True when the file is a well-formed copy file
+([`CopyFile::is_well_formed`](#copyfileis_well_formed)) of at most
+[`crate::MAX_UPLOAD_FILE_BYTES`](#max_upload_file_bytes) whose digest is lowercase hex
+SHA-256.
+
+Implements: `Clone`, `Debug`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`
+
 ### AcquireTarget
 
 ```rust
@@ -1315,8 +1377,10 @@ Answer of the upload endpoint (every status carries one).
 **Fields**
 
 - `status`: Stable outcome: `received`, `partial` (a part that is not the
-  file's last was taken), `committed`, `lost`, `refused`,
-  `misdirected`, `unauthorized`, `unavailable`.
+  file's last was taken), `committed`, `taking` (an offered copy's
+  commit is still running on the library: commit again to wait for
+  it), `lost`, `refused`, `misdirected`, `unauthorized`,
+  `unavailable`.
 - `reason`: Why, for `refused`, and `resume` for an `unavailable` part that
   does not continue the open file at [`Self::offset`](#uploadanswer).
 - `offset`: For `partial`, and an `unavailable` part with reason `resume`: the
@@ -2423,6 +2487,7 @@ pub enum Body {
     AcquirePlan { job_id: String, fence: i64, after: Option<String> },
     AcquireTargets { targets: Vec<AcquireTarget>, destinations: Vec<PlanDestination>, next: Option<String> },
     UploadGrant { job_id: String, fence: i64, holding_id: String, primary_key: String, pdf_key: Option<String>, files: Vec<UploadFile> },
+    CopyOffer { job_id: String, fence: i64, holding_id: String, files: Vec<OfferedFile> },
     UploadGranted { upload_id: String, sealed_token: String, expires_in_secs: u64 },
     ScanRequest { account: Option<String>, plugin_instance_id: Option<String> },
     ScanPlanned { created: Vec<String>, duplicates: Vec<String>, queue_full: u64 },
@@ -2690,6 +2755,20 @@ What a frame says, tagged by `type`.
   - `files`: Every file, in upload order. Empty, with an empty `holding_id`,
     for the job's closing upload, whose commit only completes the
     job.
+- `CopyOffer`: Host → owner: offer one title's copy, which the library takes
+  through its own acquire instead of the host naming its keys
+  (`copy_offer_problem`). Answered with [`Body::UploadGranted`]: the
+  files stream to the upload endpoint as an upload's do, the library
+  keeps them aside until the commit, and the commit takes them into
+  its destinations. Answered `error` with `refused` (with the reason)
+  or `unavailable`, or [`Body::Lost`](#body). A library that predates offers
+  answers `unsupported`, and the host uploads the title instead.
+  - `job_id`: The acquire job.
+  - `fence`: Lease generation the host holds.
+  - `holding_id`: The account holding of the title the copy is for
+    (`holdings.id` on the owner; one of the job's targets).
+  - `files`: Every file of the copy, the primary audio first; a file's index
+    here is its `<n>` on the upload endpoint.
 - `UploadGranted`: Owner → host: the upload is open.
   - `upload_id`: Upload id; the files go to `UPLOADS_PATH<upload_id>/files/<n>`.
   - `sealed_token`: The bearer token for the upload endpoint, sealed to the node's
@@ -3802,6 +3881,19 @@ Why a [`crate::Body::CopyGranted`](#body) is malformed, or `None`: a copy id
 [`MAX_COPY_FILES`](#max_copy_files) well-formed files with distinct names, exactly one
 of them the primary audio ([`CopyRole::Audio`](#copyrole)), in a well-formed
 playing order ([`copy_tracks_problem`](#copy_tracks_problem)).
+
+### copy_offer_problem
+
+```rust
+pub fn copy_offer_problem(holding_id: &str, files: &[OfferedFile]) -> Option<&'static str>
+```
+
+Why a [`crate::Body::CopyOffer`](#body) is malformed, or `None`: a non-empty
+holding id of at most 128 bytes with no control character, and 1 to
+[`crate::MAX_UPLOAD_FILES`](#max_upload_files) well-formed files ([`OfferedFile::is_well_formed`](#offeredfileis_well_formed))
+with distinct names, exactly one of them the primary audio
+([`CopyRole::Audio`](#copyrole)), in a well-formed playing order
+([`copy_tracks_problem`](#copy_tracks_problem)).
 
 ### copy_tracks_problem
 

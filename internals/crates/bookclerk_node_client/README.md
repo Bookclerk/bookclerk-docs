@@ -96,6 +96,7 @@ job runs its guest are the daemon's.
 | [`CopyStreamError`](#copystreamerror) | enum | Why `OwnerEndpoint::get_copy_stream` did not bring the bytes. |
 | [`DialError`](#dialerror) | enum | Why the owner could not be reached. |
 | [`JoinError`](#joinerror) | enum | Why joining failed. |
+| [`OfferCommit`](#offercommit) | enum | Where the owner's acquire of an offered copy stands (`HostJobCtx::commit_offer`). |
 | [`OwnerCallError`](#ownercallerror) | enum | Why a call the job makes to the owner (results, plan, upload) failed. |
 | [`WriteBackError`](#writebackerror) | enum | Why a token write-back was not stored. |
 | [`announce_leaving`](#announce_leaving) | function | Tells the library of `link` that this install is leaving: connects with the link's keys (claiming nothing; `sampler` answers the connection's first heartbeat), sends `node.leaving`, and waits for the answer for up to `timeout`. Answers true when the library accepted it. Call it before the keys are deleted. |
@@ -130,6 +131,7 @@ job runs its guest are the daemon's.
 | [`CONNECT_PATH`](#connect_path) | constant | Path of the node socket. |
 | [`ENROLL_PATH`](#enroll_path) | constant | Path of the enroll endpoint. |
 | [`MAX_UPLOAD_RESUMES`](#max_upload_resumes) | constant | Most times one file sent in parts resumes before `OwnerEndpoint::put_file` gives up (a later attempt resumes again). |
+| [`UNSUPPORTED`](#unsupported) | constant | The reason of `OwnerCallError::Refused` when the owner does not know the frame (it answered `unsupported`): an owner that predates offers answers a `HostJobCtx::offer_copy` so, and the host uploads instead. |
 | [`DATABASE_ENV_OVERRIDES`](#database_env_overrides) | constant | Environment variables that would outrank a shared branch's `[database]` bootstrap; a shared branch join is refused while one is set. |
 | [`SHARED_BRANCH_POSTGRES_URL_FILE`](#shared_branch_postgres_url_file) | constant | File under the files directory where an earlier version kept a shared branch's Postgres URL in the clear (mode `0600`, named by `[database.postgres].url_file`). A join now seals the URL into `database.credential` instead; the name stays one of the files a join record may list, so an earlier join can still be confirmed or undone. |
 
@@ -1798,6 +1800,43 @@ Commits `upload`. With `finish`, the owner also completes the job
 
 Returns [`OwnerCallError`](#ownercallerror); `Lost` also cancels the job.
 
+#### HostJobCtx::offer_copy
+
+```rust
+pub async fn offer_copy(
+    &self,
+    holding_id: &str,
+    files: Vec<OfferedFile>,
+) -> Result<HostUpload, OwnerCallError>
+```
+
+Offers one title's copy to the owner, which takes `files` through
+its own acquire (`copy.offer`), and opens their upload: stream each
+with [`Self::upload_file`](#hostjobctxupload_file), then [`Self::commit_offer`](#hostjobctxcommit_offer).
+
+##### Errors
+
+Returns [`OwnerCallError`]: `Refused` with reason [`UNSUPPORTED`](#unsupported)
+from an owner that predates offers; `Lost` also cancels the job.
+
+#### HostJobCtx::commit_offer
+
+```rust
+pub async fn commit_offer(
+    &self,
+    upload: &HostUpload,
+) -> Result<OfferCommit, OwnerCallError>
+```
+
+Commits an offered copy's upload once; the owner answers
+[`OfferCommit::Taking`](#offercommit) while its acquire of the copy runs, and the
+caller commits again to wait.
+
+##### Errors
+
+Returns [`OwnerCallError`]: `Refused` when the owner could not take
+the copy; `Lost` also cancels the job.
+
 Implements: `Debug`
 
 ### HostJobError
@@ -2163,6 +2202,26 @@ may have been lost after it enrolled the node, which a repeat gets
 again), busy, or the local write failed.
 
 Implements: `Debug`, `Display`, `Error`, `From<DialError>`
+
+### OfferCommit
+
+```rust
+pub enum OfferCommit {
+    Taking,
+    Taken,
+}
+```
+
+Where the owner's acquire of an offered copy stands
+([`HostJobCtx::commit_offer`](#hostjobctxcommit_offer)).
+
+**Variants**
+
+- `Taking`: The owner is still taking the copy into its destinations: commit
+  again to wait for it.
+- `Taken`: The owner took the copy: the title is acquired there.
+
+Implements: `Clone`, `Copy`, `Debug`, `Eq`, `PartialEq`
 
 ### OwnerCallError
 
@@ -2779,6 +2838,16 @@ pub const MAX_UPLOAD_RESUMES: u32 = 8;
 
 Most times one file sent in parts resumes before
 [`OwnerEndpoint::put_file`](#ownerendpointput_file) gives up (a later attempt resumes again).
+
+### UNSUPPORTED
+
+```rust
+pub const UNSUPPORTED: &str = "unsupported";
+```
+
+The reason of [`OwnerCallError::Refused`](#ownercallerror) when the owner does not know
+the frame (it answered `unsupported`): an owner that predates offers
+answers a [`HostJobCtx::offer_copy`](#hostjobctxoffer_copy) so, and the host uploads instead.
 
 ### DATABASE_ENV_OVERRIDES
 

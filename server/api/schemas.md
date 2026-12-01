@@ -5709,7 +5709,7 @@ JSON returned to the tray after a successful prepare.
 
 Answer of the upload endpoint (every status carries one).
 
-- `status` *string*, **required** — Stable outcome: `received`, `partial` (a part that is not the file's last was taken), `committed`, `lost`, `refused`, `misdirected`, `unauthorized`, `unavailable`.
+- `status` *string*, **required** — Stable outcome: `received`, `partial` (a part that is not the file's last was taken), `committed`, `taking` (an offered copy's commit is still running on the library: commit again to wait for it), `lost`, `refused`, `misdirected`, `unauthorized`, `unavailable`.
 - `reason` *string or null* — Why, for `refused`, and `resume` for an `unavailable` part that does not continue the open file at [`Self::offset`].
 - `offset` *integer (int64) or null* — For `partial`, and an `unavailable` part with reason `resume`: the offset of the next byte of the file the owner needs. At least 0.
 - `job_completed` *boolean* — For `committed`: the job is finished.

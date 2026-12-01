@@ -664,12 +664,16 @@ See `docs/adr/control-plane.md`.
 | [`abort_job_uploads`](#abort_job_uploads) | function | Aborts every open upload `node_id` was granted under the job's lease generation `generation` (the job finished or its fence was lost, so none of them can commit); answers the aborted sessions. |
 | [`abort_upload`](#abort_upload) | function | Aborts an open upload (its fence was lost, its commit was refused for a lost fence, or the destinations changed). Answers the session as it stood when this call aborted it, its receipts final (no file is recorded on an aborted upload), so the receiving node can delete every copy it received; `None` when it was not open. |
 | [`authorize_upload`](#authorize_upload) | function | The upload `token` opens: `upload_id`'s row when the token's hash matches, the token has not expired, and the upload was neither aborted nor (unless `allow_committed`) committed. |
+| [`commit_copy_offer`](#commit_copy_offer) | function | Marks the offered copy `upload_id` committed once the receiving node's acquire took it into the library, while the job's fence is still live. |
 | [`commit_upload`](#commit_upload) | function | Commits an upload whose every file was received. |
+| [`copy_offer_scope`](#copy_offer_scope) | function | Checks that `holding_id` is a title node `node_id` may offer in its acquire job `job_id` under fence `generation`, as `grant_copy_offer` checks it, before anything about the title's state is answered. |
 | [`extend_job_uploads`](#extend_job_uploads) | function | Extends the token of every open upload `node_id` holds under the job's lease generation `generation`, after that lease was renewed; answers how many were extended. |
+| [`grant_copy_offer`](#grant_copy_offer) | function | Opens the upload of a copy a Host offers for one title of its acquire job (`copy.offer`, `docs/adr/copy-sources.md`). |
 | [`grant_upload`](#grant_upload) | function | Opens an upload of one title of the acquire job `node_id` holds at `generation`, to be received by `receiving_node_id`. |
 | [`job_titles`](#job_titles) | function | The titles the acquire `job` run by `node_id` covers, read from the account holdings as a local acquire reads them: of the job's plugins (`job_plugin_keys`), of the accounts its account selector names (`job_accounts`, so a job naming its account by label or in another case covers that account's titles) and its title when it names one (`LibraryStore::acquire_titles_named`, matched as the executor matches it), and, for a Host trusted only with its owner's accounts, one of that user's. `None` when the node is trusted with nothing. |
 | [`load_upload`](#load_upload) | function | Loads one upload by id. |
 | [`mark_discarded`](#mark_discarded) | function | Marks an aborted upload's files on its receiving node deleted: a `discarding` upload becomes `aborted`. Called by the receiving node once it has deleted (or found it cannot ever reach) what the upload had received; a no-op for any other state. |
+| [`record_offer_download`](#record_offer_download) | function | Records offer `upload_id`'s store download in its account's pace ledger without committing the offer: for a take whose acquire wrote the copy and then failed, which the library holds all the same. |
 | [`record_upload_file`](#record_upload_file) | function | Records that file `index` reached every destination and extends the upload's token. Answers false when the upload is no longer open (it was aborted meanwhile: the caller deletes the copies it just wrote). |
 | [`upload_fence_live`](#upload_fence_live) | function | True while the upload's fence is the job's live lease for its node and the node is still trusted with the job. |
 | [`upload_owns_key`](#upload_owns_key) | function | True while `key` on `destination` is still `session`'s own: its recorded latest writer is this upload (an upload id is unique, and claims keys for its own title only). A later upload of the title, an acquire run on this node, or another title may have written the key since; the receiving node then leaves the file alone when it cleans up after `session`, so a stale abort never deletes a replacement's file. |
@@ -6154,6 +6158,7 @@ pub struct UploadSession {
     pub catalog_digest: Option<String>,
     pub catalog_edition: Option<String>,
     pub upgrade: bool,
+    pub offer: Option<Vec<OfferedFile>>,
 }
 ```
 
@@ -6188,6 +6193,10 @@ One open upload, as the upload endpoint sees it.
   ([`Self::write_key`](#uploadsessionwrite_key)) and moved onto its granted key only when the
   upload commits, so an upload that never commits leaves the copy it
   would have replaced as it was.
+- `offer`: For a Host's copy offer ([`grant_copy_offer`](#grant_copy_offer)): what each file is,
+  in [`Self::files`](#uploadsession) order. The files are kept aside on the receiving
+  node, not written to destinations, and the commit takes them through
+  the library's own acquire.
 
 #### UploadSession::write_key
 
@@ -16611,6 +16620,36 @@ nor (unless `allow_committed`) committed.
 
 Returns an error when the read fails.
 
+### commit_copy_offer
+
+```rust
+pub async fn commit_copy_offer(
+    store: &LibraryStore,
+    upload_id: &str,
+) -> Result<UploadCommit>
+```
+
+Marks the offered copy `upload_id` committed once the receiving node's
+acquire took it into the library, while the job's fence is still live.
+
+The acquire already recorded the title, so a fence lost meanwhile does
+not undo it: the library holds the copy as its own. The upload is then
+only left open for the sweep, which deletes what was kept aside. The
+commit also records the branch's store download in its account's pace
+ledger (`account_downloads`), in the same batch, as an upload's does,
+and records it even when the session was aborted meanwhile, since the
+acquire already made the download.
+
+#### Returns
+
+[`UploadCommit::Committed`](#uploadcommit) (never completing the job: only the closing
+upload does), [`UploadCommit::Lost`](#uploadcommit) when the fence is gone, or
+[`UploadCommit::Refused`](#uploadcommit) when the upload is not an open offer.
+
+#### Errors
+
+Returns an error when a read or write fails.
+
 ### commit_upload
 
 ```rust
@@ -16649,6 +16688,31 @@ batch.
 
 Returns an error when a read or the batch fails.
 
+### copy_offer_scope
+
+```rust
+pub async fn copy_offer_scope(
+    store: &LibraryStore,
+    node_id: &str,
+    job_id: &str,
+    generation: i64,
+    holding_id: &str,
+) -> Result<Option<UploadGrant>>
+```
+
+Checks that `holding_id` is a title node `node_id` may offer in its
+acquire job `job_id` under fence `generation`, as [`grant_copy_offer`](#grant_copy_offer)
+checks it, before anything about the title's state is answered.
+
+#### Returns
+
+`None` when it may, else the refusal (or [`UploadGrant::Lost`](#uploadgrant)) to
+answer.
+
+#### Errors
+
+Returns an error when a read fails.
+
 ### extend_job_uploads
 
 ```rust
@@ -16667,6 +16731,40 @@ how many were extended.
 #### Errors
 
 Returns an error when the write fails.
+
+### grant_copy_offer
+
+```rust
+pub async fn grant_copy_offer(
+    store: &LibraryStore,
+    node_id: &str,
+    job_id: &str,
+    generation: i64,
+    receiving_node_id: &str,
+    holding_id: &str,
+    files: &[OfferedFile],
+) -> Result<UploadGrant>
+```
+
+Opens the upload of a copy a Host offers for one title of its acquire
+job (`copy.offer`, `docs/adr/copy-sources.md`).
+
+The job, its fence and the title are checked as [`grant_upload`](#grant_upload) checks
+them. Unlike an upload, the offer names no storage key here: the
+receiving node keeps the streamed files aside and, at the commit, takes
+them through the library's own acquire, which names, writes and records
+them as a store download. So nothing is claimed at grant, and an offer
+of a title whose edition the library already holds is refused
+(`edition_acquired`), which the Host counts as shared, as it does for an
+upload.
+
+The newest grant of a title wins, as for uploads: an earlier open offer
+or upload of the title in the job is superseded and answered in
+`superseded`, so the receiving node drops what it received.
+
+#### Errors
+
+Returns an error when a read or write fails.
 
 ### grant_upload
 
@@ -16761,6 +16859,20 @@ received; a no-op for any other state.
 #### Errors
 
 Returns an error when the write fails.
+
+### record_offer_download
+
+```rust
+pub async fn record_offer_download(store: &LibraryStore, upload_id: &str) -> Result<()>
+```
+
+Records offer `upload_id`'s store download in its account's pace ledger
+without committing the offer: for a take whose acquire wrote the copy
+and then failed, which the library holds all the same.
+
+#### Errors
+
+Returns an error when a read or the write fails.
 
 ### record_upload_file
 
