@@ -27,6 +27,7 @@ content-source plugins; this crate never sees license keys. See
 | [`CopyOutcome`](#copyoutcome) | struct | What one destination ended up with in one acquire. |
 | [`PlannedTitleNames`](#plannedtitlenames) | struct | The names an acquire of one title writes on one destination, as the owner plans them, to bound a host's upload of that title. |
 | [`CopyAudio`](#copyaudio) | struct | One audio file of a stored copy, read to local disk, in play order. |
+| [`PreparedAlignment`](#preparedalignment) | struct | A provider layout placed on the timeline of a specific copy. Preparing it requires durations; only recording it needs the audio. |
 | [`RealignTarget`](#realigntarget) | struct | The edition a copy belongs to and how its provider is asked. |
 | [`ReconcileOptions`](#reconcileoptions) | struct | Options for `reconcile_library`. |
 | [`ReconcileSummary`](#reconcilesummary) | struct | Summary of a reconcile run. |
@@ -930,6 +931,54 @@ One audio file of a stored copy, read to local disk, in play order.
 - `duration_ms`: Its running time in milliseconds, as its probe recorded it.
 
 Implements: `Clone`, `Debug`
+
+### PreparedAlignment
+
+```rust
+pub struct PreparedAlignment {
+    /* private fields */
+}
+```
+
+A provider layout placed on the timeline of a specific copy. Preparing
+it requires durations; only recording it needs the audio.
+
+#### PreparedAlignment::lookup
+
+```rust
+pub async fn lookup(
+    providers: &dyn MetadataProviders,
+    target: RealignTarget<'_>,
+    copy_ms: u64,
+    options: &DownloadOptions,
+) -> Option<Self>
+```
+
+Asks the providers once and applies the destination's layout rules
+using the probed duration. Returns no plan for an absent or empty layout.
+
+#### PreparedAlignment::needs_audio
+
+```rust
+pub fn needs_audio(&self, start_ms: u64, end_ms: u64) -> bool
+```
+
+True when an interior chapter start needs decoding in the file that
+spans these absolute offsets (milliseconds). File boundaries stay fixed.
+
+#### PreparedAlignment::record
+
+```rust
+pub async fn record(
+    self,
+    library: &LibraryStore,
+    edition_id: &str,
+    files: &[CopyAudio],
+) -> RealignOutcome
+```
+
+Records the original and aligned claims for the edition. Supply every
+file's duration in order; paths are read only for interior starts.
 
 ### RealignTarget
 
