@@ -39,6 +39,7 @@ content-source plugins; this crate never sees license keys. See
 | [`from_store`](#from_store) | function | True when the library downloaded its copy from `store`, the store this install's title belongs to. A copy whose store the library does not know is never taken, and one from another store only replaces the install's own download when it is the better copy. |
 | [`match_storage_to_library`](#match_storage_to_library) | function | List audio in storage, probe metadata (no body download), match to library. |
 | [`match_storage_using_index`](#match_storage_using_index) | function | Match library rows against an existing scan index. |
+| [`prepare_acquire_index`](#prepare_acquire_index) | function | Prepares the storage index used throughout an acquire. A named acquire matches just its holdings against recorded keys; unrestricted jobs maintain the full library inventory and can relocate misplaced files. |
 | [`audio_basename`](#audio_basename) | function | Basename of the acquired audio file (for `.cue` `FILE` lines). |
 | [`chapter_storage_key`](#chapter_storage_key) | function | Storage key for a split chapter file. |
 | [`chapter_storage_key_with_folder`](#chapter_storage_key_with_folder) | function | Chapter storage key with a separate folder naming context (podcast parent folder). |
@@ -397,6 +398,23 @@ listing error.
 ##### Errors
 
 Returns [`AcquireError::NoDestinationReachable`](#acquireerror) when none answers.
+
+#### AcquireDestinations::reachable_for_title
+
+```rust
+pub async fn reachable_for_title(
+    &self,
+    library: &LibraryStore,
+    title: &AcquireTitle,
+) -> Result<(AcquireDestinations, Vec<(DestinationId, String)>)>
+```
+
+Checks destination availability with one exact key per destination for
+a named title. An absent object still proves the backend answered.
+
+##### Errors
+
+Returns an error when every destination is unavailable.
 
 #### AcquireDestinations::copy_plan
 
@@ -1296,6 +1314,27 @@ Does not delete the generation. The caller finishes it when the job completes.
 #### Errors
 
 Returns an error when the operation fails.
+
+### prepare_acquire_index
+
+```rust
+pub async fn prepare_acquire_index(
+    library: &LibraryStore,
+    destinations: &AcquireDestinations,
+    title: Option<&str>,
+    options: MatchStorageOptions,
+    fence: Option<&JobFence>,
+    prior: Option<&JobCheckpoint>,
+) -> Result<StorageIndex>
+```
+
+Prepares the storage index used throughout an acquire. A named acquire
+matches just its holdings against recorded keys; unrestricted jobs maintain
+the full library inventory and can relocate misplaced files.
+
+#### Errors
+
+Propagates storage, database and checkpoint errors before acquisition starts.
 
 ### audio_basename
 
