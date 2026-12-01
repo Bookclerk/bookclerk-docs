@@ -22266,7 +22266,7 @@ Adds up the library's items and their runtimes.
 
 ### Responses
 
-- `200` — Totals over the items the patron may see (runtimes over the first 20000). Body: [`LibraryStats`](schemas.md#librarystats) (`application/json`)
+- `200` — Totals over the items the patron may see. Body: [`LibraryStats`](schemas.md#librarystats) (`application/json`)
   - `totalItems` *integer (int64)*, **required** — Items. At least 0.
   - `totalAuthors` *integer (int64)*, **required** — Authors. At least 0.
   - `totalGenres` *integer (int64)*, **required** — Genres. At least 0.
@@ -22320,7 +22320,7 @@ println!("{} {}", response.status(), response.text().await?);
 
 ### Example response
 
-Status `200`: Totals over the items the patron may see (runtimes over the first 20000).
+Status `200`: Totals over the items the patron may see.
 
 ```json
 {

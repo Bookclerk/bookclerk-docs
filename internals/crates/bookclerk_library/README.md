@@ -160,6 +160,7 @@ the external guest RPC. This crate owns the greenfield schema
 | [`PlayerCard`](#playercard) | struct | A live player card, as an access token resolves to it. |
 | [`PlayerCardTokens`](#playercardtokens) | struct | What signing a card in or refreshing it hands out, as digests: the caller holds the tokens themselves. |
 | [`PlayerPassword`](#playerpassword) | struct | A player password as its owner sees it in Account settings. |
+| [`PlayerCatalogTotals`](#playercatalogtotals) | struct | Player catalog totals over visible works and their representative audio editions. |
 | [`PlayerFacet`](#playerfacet) | struct | One value of the page index on an item: its key and how it is written. |
 | [`PlayerItem`](#playeritem) | struct | What the player API shows of one item (`LibraryStore::player_items`). |
 | [`PluginDatabaseRecord`](#plugindatabaserecord) | struct | One provisioned plugin database binding registry row. |
@@ -6138,6 +6139,28 @@ A player password as its owner sees it in Account settings.
 - `last_used_at`: When it last signed an app in.
 
 Implements: `Clone`, `Debug`, `Eq`, `PartialEq`
+
+### PlayerCatalogTotals
+
+```rust
+pub struct PlayerCatalogTotals {
+    pub items: u64,
+    pub minutes: u64,
+    pub authors: u64,
+    pub genres: u64,
+}
+```
+
+Player catalog totals over visible works and their representative audio editions.
+
+**Fields**
+
+- `items`: Number of works matching the player's page filters.
+- `minutes`: Runtime of their latest acquired audio editions, in whole minutes.
+- `authors`: Distinct author facet keys across these works.
+- `genres`: Distinct genre facet keys across these works.
+
+Implements: `Debug`, `Default`, `Eq`, `PartialEq`
 
 ### PlayerFacet
 
@@ -12936,6 +12959,42 @@ True when a live card was ended.
 ##### Errors
 
 Returns the database error.
+
+#### LibraryStore::player_matching_facets
+
+```rust
+pub async fn player_matching_facets(
+    &self,
+    query: &WorkPageQuery,
+    facet: WorkFacet,
+    text: &str,
+    limit: u64,
+) -> Result<Vec<FacetValue>>
+```
+
+Returns at most `limit` display values containing the literal search text
+in their normalized keys, counting only works visible through `query`.
+
+##### Errors
+
+Returns an error when the scope or facet index cannot be read.
+
+#### LibraryStore::player_catalog_totals
+
+```rust
+pub async fn player_catalog_totals(
+    &self,
+    query: &WorkPageQuery,
+) -> Result<PlayerCatalogTotals>
+```
+
+Counts works and distinct facets in the player's scope. The duration
+uses the same newest-acquisition and edition-id ordering as
+[`Self::player_editions_of_works`](#librarystoreplayer_editions_of_works).
+
+##### Errors
+
+Returns an error when the scope, index or acquisition records cannot be read.
 
 #### LibraryStore::player_editions_of_works
 
