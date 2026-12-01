@@ -10563,6 +10563,19 @@ Heartbeat one node's plugin registration at an explicit timestamp.
 
 Returns [`LibraryError::Orm`](#libraryerror) when the write fails.
 
+#### LibraryStore::renew_event_subscribers
+
+```rust
+pub async fn renew_event_subscribers(&self, node: &str, members: &[String]) -> Result<u64>
+```
+
+Extends the liveness of the specified, verified members on one node.
+Returns how many rows still exist, so the caller can repair a missing row.
+
+##### Errors
+
+Returns the database error if any bounded update fails.
+
 #### LibraryStore::list_live_event_subscribers
 
 ```rust

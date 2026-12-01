@@ -48,6 +48,7 @@ See `docs/plugins/README.md`, `docs/adr/plugin-workers-rpc-workerd.md`, and
 | [`PluginGrantStore`](#plugingrantstore) | struct | On-disk grant store. |
 | [`SettingNetworkOverlay`](#settingnetworkoverlay) | struct | Network destinations one spawn adds from approved network settings. |
 | [`AuthorizedLocalPackages`](#authorizedlocalpackages) | struct | Operator-placed archives keyed by canonical plugin key. |
+| [`DeploymentCatalogSnapshot`](#deploymentcatalogsnapshot) | struct | Membership inputs observed while reconciling this node. Comparing two snapshots requires no second database or filesystem discovery pass. |
 | [`DeploymentSpawn`](#deploymentspawn) | struct | Spawn request after config resolution. |
 | [`LiveDeploymentRuntime`](#livedeploymentruntime) | struct | Production runtime: spawn through the existing host adapters and register the session on the live registry. |
 | [`LocalPackage`](#localpackage) | struct | Local archive the reconciler may install when the ledger has no row. |
@@ -140,6 +141,7 @@ See `docs/plugins/README.md`, `docs/adr/plugin-workers-rpc-workerd.md`, and
 | [`register_session_revisions`](#register_session_revisions) | function | Registers a live session with distinct persisted vs effective revisions. |
 | [`register_session_with_shutdown`](#register_session_with_shutdown) | function | Registers a live session whose shutdown hook runs the instant it is fenced. |
 | [`spawn_grant_watcher`](#spawn_grant_watcher) | function | Spawn the daemon grant watcher (fire-and-forget). |
+| [`subscribe_grant_changes`](#subscribe_grant_changes) | function | Subscribes to applied changes, including grant files written by the CLI. |
 | [`unregister_session`](#unregister_session) | function | Drops a previously registered cancel flag from the live set. |
 | [`watch_grants_loop`](#watch_grants_loop) | function | Watch `plugin-grants.json` until the process exits. |
 | [`install_bundled_platform_plugins`](#install_bundled_platform_plugins) | function | Installs bundled platform plugins from beside the running executable into `files_dir`. |
@@ -200,6 +202,7 @@ See `docs/plugins/README.md`, `docs/adr/plugin-workers-rpc-workerd.md`, and
 | [`windows_session_active_processes`](#windows_session_active_processes) | function | Windows outer session Job active-process cap: baseline 5 plus `extra`. |
 | [`search_crates_io`](#search_crates_io) | function | Search crates.io for Bookclerk plugins. |
 | [`load_authorized_local_packages`](#load_authorized_local_packages) | function | Loads operator-placed archives under `$FILES_DIR/plugin-packages/<name>/`. |
+| [`reconcile_deployment_catalog`](#reconcile_deployment_catalog) | function | Reconciles deployments and returns the inputs that determine event membership. |
 | [`reconcile_local_deployments`](#reconcile_local_deployments) | function | Reconciles every present deployment for `node_id`. |
 | [`build_acquire_destinations`](#build_acquire_destinations) | function | Build destination backends for acquire from the deployed output plugins. |
 | [`build_storage_backend`](#build_storage_backend) | function | Build listing/storage backends from the deployed output plugins. |
@@ -1510,6 +1513,19 @@ pub fn insert(&mut self, key: String, package: LocalPackage)
 Inserts `package` under `key`, clearing a previous conflict on that key.
 
 Implements: `Clone`, `Debug`, `Default`
+
+### DeploymentCatalogSnapshot
+
+```rust
+pub struct DeploymentCatalogSnapshot {
+    /* private fields */
+}
+```
+
+Membership inputs observed while reconciling this node. Comparing two
+snapshots requires no second database or filesystem discovery pass.
+
+Implements: `Debug`, `Eq`, `PartialEq`
 
 ### DeploymentSpawn
 
@@ -6227,6 +6243,14 @@ Spawn the daemon grant watcher (fire-and-forget).
 Stop flag; set it to end the loop (tests). Production callers leak the task
 until process exit.
 
+### subscribe_grant_changes
+
+```rust
+pub fn subscribe_grant_changes() -> Receiver<u64>
+```
+
+Subscribes to applied changes, including grant files written by the CLI.
+
 ### unregister_session
 
 ```rust
@@ -7000,6 +7024,24 @@ is an empty map.
 
 Returns an error when `plugin-packages` itself cannot be read. One bad
 package is skipped and does not abort the rest of the directory.
+
+### reconcile_deployment_catalog
+
+```rust
+pub async fn reconcile_deployment_catalog(
+    store: &LibraryStore,
+    config: &Config,
+    node_id: &str,
+    packages: &AuthorizedLocalPackages,
+    runtime: &dyn DeploymentRuntime,
+) -> Result<DeploymentCatalogSnapshot>
+```
+
+Reconciles deployments and returns the inputs that determine event membership.
+
+#### Errors
+
+Returns the same deployment read errors as [`reconcile_local_deployments`](#reconcile_local_deployments).
 
 ### reconcile_local_deployments
 
