@@ -119,7 +119,11 @@ Keys are the host's object keys; the backend adds its own prefix. Objects
 are dicts shaped like `ObjectMetadata` (`key`, `size`, optional
 `contentType`, `etag`, `sha256`, `modifiedAtMs`, `versionId`,
 `signature`) plus an optional `commitToken`. Every failure is a
-`PluginError`.
+`PluginError`. A backend that stores digests separately can
+implement `repair_published_digest(current, expected)`. It must read
+the published version, verify its SHA-256 and repair that version's
+metadata without rewriting the payload. It must raise on a changed
+identity, mismatched digest or failed repair.
 
 **Attributes**
 
@@ -348,7 +352,7 @@ Remove an object.
 async def commit(self, key: str, commit_token: str) -> dict[str, Any]
 ```
 
-Publish a staged write; again after the stage is gone, check the token.
+Reconcile the publication token before copying a staged write.
 
 **Args**
 
@@ -361,7 +365,7 @@ The published object.
 
 **Raises**
 
-- `PluginError`: `not_found` when neither the stage nor a commit of this token exists.
+- `PluginError`: `not_found` when neither the stage nor a commit of this token exists, or `conflict` when the publication differs from the stage or its digest cannot be recovered.
 
 #### ObjectStoreDestination.abort_stage
 

@@ -2320,6 +2320,27 @@ A conditional write, when the backend has one. Leave it out and
 
 What was stored; `conflict` when the condition failed.
 
+##### repairPublishedDigest()?
+
+```ts
+repairPublishedDigest?(current, expected): Promise<void>;
+```
+
+Finish publishing a checksum stored separately from the object. Verify
+the bytes and identity of `current` before recording `expected` for
+that version. A mismatch must fail and leave the stage available.
+
+###### Parameters
+
+| Parameter | Type | Description |
+| ------ | ------ | ------ |
+| `current` | [`StoredObject`](#storedobject) | The published object with a matching token and size. |
+| `expected` | `Uint8Array` | The SHA-256 recorded on its retained stage. |
+
+###### Returns
+
+`Promise`\<`void`\>
+
 ***
 
 ### ObjectWrite
