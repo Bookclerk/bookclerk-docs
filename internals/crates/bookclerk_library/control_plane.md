@@ -15082,7 +15082,10 @@ the instance is missing, or the write fails.
 ### schedule_placements
 
 ```rust
-pub async fn schedule_placements(store: &LibraryStore) -> Result<ScheduleReport>
+pub async fn schedule_placements(
+    store: &LibraryStore,
+    lease: &LibraryLease,
+) -> Result<ScheduleReport>
 ```
 
 One scheduler pass: plans every placement against the nodes' last
