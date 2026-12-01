@@ -2153,6 +2153,7 @@ pub struct DestinationSettings {
     pub prefix: String,
     pub naming: DestinationNaming,
     pub config_revision: i64,
+    /* private fields */
 }
 ```
 
@@ -2176,6 +2177,17 @@ pub fn from_granted_config(granted: &Value) -> Self
 ```
 
 Reads the layout settings from a resolved `CONFIG` object.
+
+#### DestinationSettings::effective_intake
+
+```rust
+pub fn effective_intake(&self, settings: IntakeSettings) -> IntakeSettings
+```
+
+Applies the drop folder policy supported by this deployment.
+
+Bucket plugins have no version-conditioned delete in the current ABI.
+Keep their source objects, including unsuccessful imports and old archives.
 
 Implements: `Clone`, `Debug`, `Default`, `Eq`, `PartialEq`
 
