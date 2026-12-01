@@ -70,6 +70,8 @@ See `docs/plugins/README.md`, `docs/adr/plugin-workers-rpc-workerd.md`, and
 | [`HostControlPlane`](#hostcontrolplane) | struct | Open control plane for this process. |
 | [`NodeEnrollment`](#nodeenrollment) | struct | Result of `enroll_node`: the bootstrap half of a host control plane. |
 | [`PresentDeployment`](#presentdeployment) | struct | A deployment the database wants present on this node, joined with the instance row and the local install it will run. |
+| [`HostGrants`](#hostgrants) | struct | The approved host values one plugin may read, and where they come from. |
+| [`ProtectedPaths`](#protectedpaths) | struct | The folders no plugin may reach on this host, resolved once. |
 | [`BrokeredOrigin`](#brokeredorigin) | struct | The `ORIGIN` binding a relay plugin's session hands out: the library, with accepted upgrades made sockets of the instance's broker. |
 | [`AddedVersion`](#addedversion) | struct | What `add_package_version` recorded. |
 | [`InstallRequest`](#installrequest) | struct | An operator's `install`: what `bookclerk plugins install` and `POST /api/config/plugin-versions` both install. |
@@ -113,6 +115,7 @@ See `docs/plugins/README.md`, `docs/adr/plugin-workers-rpc-workerd.md`, and
 | [`PluginError`](#pluginerror) | enum | Failures from discovery, RPC, consent, or plugin adapters. |
 | [`DestinationSession`](#destinationsession) | enum | A deployed destination's guest, as handed to a job that calls the guest's entrypoints directly. |
 | [`StorageRole`](#storagerole) | enum | What the host does with a deployed storage instance. |
+| [`PathRefusal`](#pathrefusal) | enum | Why a path was refused. |
 | [`OriginUpgrade`](#originupgrade) | enum | The library's answer to one WebSocket upgrade a relay plugin carries. |
 | [`Activate`](#activate) | enum | When installing moves the active pointer. |
 | [`ModelState`](#modelstate) | enum | Where one model stands on this node. |
@@ -164,10 +167,14 @@ See `docs/plugins/README.md`, `docs/adr/plugin-workers-rpc-workerd.md`, and
 | [`grant_within_ceiling`](#grant_within_ceiling) | function | True when an existing grant stays within the manifest request surface. |
 | [`granted_consumers_from_manifest`](#granted_consumers_from_manifest) | function | Consumers declared by `plugin.toml` as structural grant entries. |
 | [`granted_database_bindings`](#granted_database_bindings) | function | Consented database binding names on a grant, in manifest-set order. |
+| [`granted_host_env`](#granted_host_env) | function | Approved `[capabilities.host_env]` names on a grant, in name order. |
+| [`granted_host_files`](#granted_host_files) | function | Approved `[capabilities.host_files]` paths on a grant, in path order. |
 | [`granted_jobs_from_manifest`](#granted_jobs_from_manifest) | function | Job trigger types declared by `[triggers].jobs`. |
 | [`granted_queue_consumers`](#granted_queue_consumers) | function | Consented queue consumer names on a grant. |
 | [`host_cpu_cores_max`](#host_cpu_cores_max) | function | Host max jail CPU in cores (`logical_cpus` as a 2 d.p. float). |
 | [`host_cpu_rate_max`](#host_cpu_rate_max) | function | Host CPU rate ceiling in one-core percent units (`logical_cpus × 100`). |
+| [`host_env_grant`](#host_env_grant) | function | Grant token for reading the `[capabilities.host_env]` name `name`. |
+| [`host_file_grant`](#host_file_grant) | function | Grant token for reading the `[capabilities.host_files]` path `path`. |
 | [`host_overlay_config_digest`](#host_overlay_config_digest) | function | SHA-256 of host config that participates in implied network overlays. |
 | [`inject_workerd_grant_env`](#inject_workerd_grant_env) | function | Injects effective-grant overrides for `bookclerk-workerd` into a guest command. |
 | [`is_platform_envelope`](#is_platform_envelope) | function | True when `grant` stays inside the platform installer envelope (deny network, only `config` / `work_fs` bindings): the request a Bookclerk platform plugin may receive without the operator being asked. |
@@ -189,6 +196,7 @@ See `docs/plugins/README.md`, `docs/adr/plugin-workers-rpc-workerd.md`, and
 | [`validate_described_capabilities`](#validate_described_capabilities) | function | Reject `describe()` capability claims that exceed the manifest and the covering grant. |
 | [`validate_described_config_options`](#validate_described_config_options) | function | Validates `describe().configOptions` against the manifest `[[settings]]`. |
 | [`validate_described_media`](#validate_described_media) | function | Checks the `media` a guest's `describe()` returns against its manifest. |
+| [`validated_host_file_targets`](#validated_host_file_targets) | function | Checks the operator's host file targets against the approved bindings. |
 | [`windows_session_active_processes`](#windows_session_active_processes) | function | Windows outer session Job active-process cap: baseline 5 plus `extra`. |
 | [`search_crates_io`](#search_crates_io) | function | Search crates.io for Bookclerk plugins. |
 | [`load_authorized_local_packages`](#load_authorized_local_packages) | function | Loads operator-placed archives under `$FILES_DIR/plugin-packages/<name>/`. |
@@ -200,7 +208,6 @@ See `docs/plugins/README.md`, `docs/adr/plugin-workers-rpc-workerd.md`, and
 | [`identity_matches_occupancy`](#identity_matches_occupancy) | function | True when `plugin_key` / `alias` is the occupant named by `spec`. |
 | [`is_first_party_local_output`](#is_first_party_local_output) | function | True when this install is the verified Bookclerk local-filesystem destination. |
 | [`is_first_party_local_output_key`](#is_first_party_local_output_key) | function | True when `key` names the Bookclerk local-filesystem destination. |
-| [`is_first_party_s3_output`](#is_first_party_s3_output) | function | True when this install is the verified Bookclerk S3 destination. |
 | [`occupancy_matches_alias`](#occupancy_matches_alias) | function | True when occupancy `spec` names the display alias (or kind token) `alias`. |
 | [`occupancy_names_alias`](#occupancy_names_alias) | function | True when occupancy `spec` names `alias` among `discovered` installs. |
 | [`occupancy_spec`](#occupancy_spec) | function | Config occupancy selector (`plugin = "…"`), or `alias` when the field is empty. |
@@ -233,6 +240,8 @@ See `docs/plugins/README.md`, `docs/adr/plugin-workers-rpc-workerd.md`, and
 | [`open_host_control_plane`](#open_host_control_plane) | function | Opens the library database and the control plane for `config`. |
 | [`open_host_control_plane_with_store`](#open_host_control_plane_with_store) | function | `open_host_control_plane` on a library that is already open. |
 | [`refresh_present`](#refresh_present) | function | Loads an already-open host control plane's deployments again, for callers that changed desired state and want a fresh view without re-enrolling. |
+| [`resolve_host_path`](#resolve_host_path) | function | The folder a `HostPath` names on this host, or `None` when it names a folder this operating system does not have (a Windows drive on Linux, `/` on Windows, a user folder that is not set up). |
+| [`state_files`](#state_files) | function | Bookclerk's state where the configuration actually keeps it: the configuration file, the database with its SQLite sidecars, the search index and the log folder, which `PROTECTED_FILES_DIR_ENTRIES` covers only under their default names. |
 | [`add_package_version`](#add_package_version) | function | Verifies `package`, records a `PluginVersion`, and moves the active pointer per `VersionRequest::activate`. |
 | [`enroll_version`](#enroll_version) | function | Creates the default instance of a installed plugin with its schema defaults, as enrollment does for a host-local plugin. Idempotent. |
 | [`grant_covers_version`](#grant_covers_version) | function | True when `grant` still covers everything `version` requests, so an update may carry an earlier approval forward. A widened request needs a fresh `plugins approve`. |
@@ -301,6 +310,8 @@ See `docs/plugins/README.md`, `docs/adr/plugin-workers-rpc-workerd.md`, and
 | [`AI_TASK_BINDING_PREFIX`](#ai_task_binding_prefix) | constant | Grant `bindings` entry prefix for one `[ai].calls` task (`ai:<task>`, such as `ai:textEmbeddings`): the plugin may run models of that task through its `AI` binding. |
 | [`GRANTS_FILE`](#grants_file) | constant | Filename under `$BOOKCLERK_FILES_DIR` for persisted grants. |
 | [`GRANT_SCHEMA_VERSION`](#grant_schema_version) | constant | Current persisted `PluginGrant` document version. |
+| [`HOST_ENV_BINDING_PREFIX`](#host_env_binding_prefix) | constant | Grant `bindings` entry prefix for one `[capabilities.host_env]` name (`host_env:<NAME>`): the guest may read the host variable `BOOKCLERK_PLUGIN_<ID>_<NAME>` as `HOST_ENV.<NAME>`. |
+| [`HOST_FILE_BINDING_PREFIX`](#host_file_binding_prefix) | constant | Grant `bindings` entry prefix for one `[capabilities.host_files]` path (`host_file:<path>`): the host reads that path for the guest's `HOST_FILES`. |
 | [`KNOWN_HOST_BINDINGS`](#known_host_bindings) | constant | Host binding names operators may grant (widen or narrow). |
 | [`PENDING_HEADER`](#pending_header) | constant | First line of `PendingStructural::summary_lines` and `crate::remote_request_changes`. |
 | [`PLUGIN_JAIL_ACTIVE_PROCESSES_MAX`](#plugin_jail_active_processes_max) | constant | Absolute OS jail PID ceiling (`overhead + extra`, inclusive). |
@@ -391,6 +402,7 @@ See `docs/plugins/README.md`, `docs/adr/plugin-workers-rpc-workerd.md`, and
 - [`bookclerk_plugin_sdk::JobCheckpoint`](../bookclerk_plugin_abi/README.md#jobcheckpoint)
 - [`bookclerk_plugin_sdk::JobInvocationLease`](../bookclerk_plugin_abi/README.md#jobinvocationlease)
 - [`bookclerk_plugin_sdk::JobOutcome`](../bookclerk_plugin_abi/README.md#joboutcome)
+- [`consent::MAX_HOST_FILE_TARGET_LEN`](../bookclerk_plugin_manifest/host_paths.md#max_host_file_target_len)
 - [`manifest::embedded_logo_api_path`](../bookclerk_plugin_manifest/logo.md#embedded_logo_api_path)
 - [`manifest::entrypoint_family`](../bookclerk_plugin_manifest/types.md#entrypoint_family)
 - [`manifest::logo_content_type`](../bookclerk_plugin_manifest/logo.md#logo_content_type)
@@ -1057,6 +1069,9 @@ pub struct PluginGrant {
     pub operator_allow_undeclared_public_redirects: Option<bool>,
     pub own_user_agent_hosts: Option<BTreeSet<String>>,
     pub own_user_agent_reason: Option<String>,
+    pub host_env_reason: Option<String>,
+    pub host_files_reason: Option<String>,
+    pub host_file_targets: BTreeMap<String, String>,
     pub own_user_agent_refused_hosts: BTreeSet<String>,
     pub declared_own_user_agent_hosts: Option<BTreeSet<String>>,
     pub bindings: BTreeSet<String>,
@@ -1133,6 +1148,19 @@ One approved grant snapshot for a provenance-qualified plugin.
   `Some` is the operator's approval and narrows the manifest request.
 - `own_user_agent_reason`: The manifest's reason for [`Self::own_user_agent_hosts`](#plugingrant), shown on the
   consent form. Display only; it grants nothing.
+- `host_env_reason`: The manifest's `[capabilities.host_env]` reason, shown on the consent
+  form. Display only; it grants nothing.
+- `host_files_reason`: The manifest's `[capabilities.host_files]` reason, shown on the
+  consent form. Display only; it grants nothing.
+- `host_file_targets`: Where the operator points approved `[capabilities.host_files]` paths
+  instead: manifest path (as `host_file:<path>` names it) to an
+  absolute path on the computer that runs the plugin.
+  
+  The plugin never sees the target; its values stay keyed by the
+  manifest path. Only approved paths keep a target, every target is
+  checked against the protected folders when it is approved and again
+  on every read, and a path without one is read where the manifest
+  says. Part of both revisions, so a new target reopens the plugin.
 - `own_user_agent_refused_hosts`: Declared own-agent hosts the operator reviewed and left unticked.
   
   They are not pending (the operator answered), and they grant nothing.
@@ -2680,6 +2708,215 @@ instance row and the local install it will run.
 - `deployment`: Desired row.
 - `instance`: Instance the row runs.
 - `plugin`: Install discovered on this node, when there is one.
+
+Implements: `Clone`, `Debug`
+
+### HostGrants
+
+```rust
+pub struct HostGrants {
+    /* private fields */
+}
+```
+
+The approved host values one plugin may read, and where they come from.
+
+#### HostGrants::granted
+
+```rust
+pub fn granted(
+    manifest: &PluginManifest,
+    grant: &PluginGrant,
+    files_dir: &Path,
+) -> Option<Self>
+```
+
+The values `grant` approves among those `manifest` declares, or
+`None` when there are none.
+
+##### Arguments
+
+* `manifest` - The installed manifest.
+* `grant` - The effective grant.
+
+* `files_dir` - Bookclerk's files directory, kept out of reach.
+
+##### Returns
+
+The grants, reading `~/` paths under the current user's home.
+
+#### HostGrants::granted_with_home
+
+```rust
+pub fn granted_with_home(
+    manifest: &PluginManifest,
+    grant: &PluginGrant,
+    files_dir: &Path,
+    home: Option<PathBuf>,
+) -> Option<Self>
+```
+
+As [`Self::granted`](#hostgrantsgranted), with an explicit home folder.
+
+##### Arguments
+
+* `manifest` - The installed manifest.
+* `grant` - The effective grant.
+* `files_dir` - Bookclerk's files directory, kept out of reach.
+* `home` - The folder `~` stands for; `None` reads no `~/` path.
+
+##### Returns
+
+The grants, or `None` when nothing is both declared and approved.
+
+#### HostGrants::read
+
+```rust
+pub fn read(&self) -> (HostValues, HostValues)
+```
+
+Reads `HOST_ENV` from the process environment and `HOST_FILES` from
+disk, bounded by the schema limits, and registers both for log
+redaction.
+
+##### Returns
+
+`(host_env, host_files)`.
+
+#### HostGrants::with_state_files
+
+```rust
+pub fn with_state_files(self, files: Vec<PathBuf>) -> Self
+```
+
+Also keeps `files` out of reach: the configuration file and database
+wherever the configuration puts them (see
+[`crate::host_paths::state_files`](#state_files)).
+
+##### Arguments
+
+* `files` - The state files.
+
+#### HostGrants::read_with
+
+```rust
+pub fn read_with(
+    &self,
+    lookup: impl Fn(&str) -> Option<String>,
+) -> (HostValues, HostValues)
+```
+
+As [`Self::read`](#hostgrantsread), looking variables up with `lookup`.
+
+##### Arguments
+
+* `lookup` - Returns the value of one host variable, if set.
+
+##### Returns
+
+`(host_env, host_files)`.
+
+Implements: `Clone`, `Debug`, `Eq`, `PartialEq`
+
+### ProtectedPaths
+
+```rust
+pub struct ProtectedPaths {
+    /* private fields */
+}
+```
+
+The folders no plugin may reach on this host, resolved once.
+
+#### ProtectedPaths::for_host
+
+```rust
+pub fn for_host(files_dir: &Path, home: Option<&Path>) -> Self
+```
+
+The protected folders of this host.
+
+##### Arguments
+
+* `files_dir` - Bookclerk's files directory.
+* `home` - The host user's home folder, if known.
+
+##### Returns
+
+The list, with every entry resolved through symlinks where it exists.
+
+#### ProtectedPaths::for_config
+
+```rust
+pub fn for_config(paths: &Paths, home: Option<&Path>) -> Self
+```
+
+The protected folders of this host for a loaded configuration:
+[`Self::for_host`](#protectedpathsfor_host) over its files directory, plus the configuration
+file and database wherever the configuration puts them (see
+[`state_files`](#state_files)).
+
+##### Arguments
+
+* `paths` - The configuration's resolved paths.
+* `home` - The host user's home folder, if known.
+
+#### ProtectedPaths::with_state_files
+
+```rust
+pub fn with_state_files(self, files: &[PathBuf]) -> Self
+```
+
+Adds files that are protected wherever they are, such as a database
+the configuration keeps outside the files directory.
+
+##### Arguments
+
+* `files` - The files, resolved through symlinks where they exist.
+
+#### ProtectedPaths::check_read
+
+```rust
+pub fn check_read(&self, path: &Path) -> Result<PathBuf, PathRefusal>
+```
+
+Checks a path the host is about to read.
+
+##### Arguments
+
+* `path` - An absolute path.
+
+##### Returns
+
+The path with every symlink followed (the part that does not exist
+yet kept as written), for the caller to read.
+
+##### Errors
+
+[`PathRefusal::Inside`](#pathrefusal) when the resolved path is a protected folder
+or inside one, and [`PathRefusal::Relative`](#pathrefusal) for a relative path.
+
+#### ProtectedPaths::check_tree
+
+```rust
+pub fn check_tree(&self, path: &Path) -> Result<PathBuf, PathRefusal>
+```
+
+Checks a folder the host is about to hand a plugin whole, such as an
+output root it may write under.
+
+##### Arguments
+
+* `path` - An absolute path.
+
+##### Returns
+
+The resolved path, as for [`Self::check_read`](#protectedpathscheck_read).
+
+##### Errors
+
+As [`Self::check_read`](#protectedpathscheck_read), and [`PathRefusal::Holds`](#pathrefusal) when a protected
+folder is inside it.
 
 Implements: `Clone`, `Debug`
 
@@ -4763,7 +5000,6 @@ pub struct SessionServices {
     pub spawn_transport: SpawnTransport,
     pub selected_instance_id: Option<String>,
     pub local_output_root: Option<PathBuf>,
-    pub deployed_endpoint: Option<Option<String>>,
     pub sockets: Option<SocketBroker>,
     pub ai: Option<Arc<AiRouter>>,
     pub origin: Option<Arc<dyn LibraryOrigin>>,
@@ -4793,12 +5029,6 @@ binding on the manifest declaration plus the covering consent grant.
   
   Set from the deployed local destination's instance document; it is the
   jail write grant. `None` grants no output directory.
-- `deployed_endpoint`: Network authority from the deployed instance document: the S3
-  `endpoint`.
-  
-  `Some(Some(url))` grants that host in addition to the manifest's fixed
-  TCP list; `Some(None)` records that the document names none; `None`
-  means this spawn is not a deployed instance of such a plugin.
 - `sockets`: The instance's socket broker, behind the `SOCKETS` binding.
   
   Owned by the deployment so sockets outlive the guest process. The
@@ -5507,6 +5737,30 @@ deployed (`bookclerk_library::control_plane::set_intake`).
 
 Implements: `Clone`, `Copy`, `Debug`, `Eq`, `PartialEq`
 
+### PathRefusal
+
+```rust
+pub enum PathRefusal {
+    Inside { path: PathBuf, protected: PathBuf },
+    Holds { path: PathBuf, protected: PathBuf },
+    Relative(PathBuf),
+}
+```
+
+Why a path was refused.
+
+**Variants**
+
+- `Inside`: The path is, or is inside, a protected folder.
+  - `path`: The resolved path.
+  - `protected`: The protected folder.
+- `Holds`: The path is a folder that holds a protected one.
+  - `path`: The resolved path.
+  - `protected`: The protected folder inside it.
+- `Relative`: The path is not absolute once resolved.
+
+Implements: `Clone`, `Debug`, `Display`, `Eq`, `Error`, `PartialEq`
+
 ### OriginUpgrade
 
 ```rust
@@ -6214,6 +6468,22 @@ pub fn granted_database_bindings(grant: &PluginGrant) -> Vec<String>
 
 Consented database binding names on a grant, in manifest-set order.
 
+### granted_host_env
+
+```rust
+pub fn granted_host_env(grant: &PluginGrant) -> Vec<String>
+```
+
+Approved `[capabilities.host_env]` names on a grant, in name order.
+
+### granted_host_files
+
+```rust
+pub fn granted_host_files(grant: &PluginGrant) -> Vec<String>
+```
+
+Approved `[capabilities.host_files]` paths on a grant, in path order.
+
 ### granted_jobs_from_manifest
 
 ```rust
@@ -6246,6 +6516,22 @@ pub fn host_cpu_rate_max() -> u32
 
 Host CPU rate ceiling in one-core percent units (`logical_cpus × 100`).
 
+### host_env_grant
+
+```rust
+pub fn host_env_grant(name: &str) -> String
+```
+
+Grant token for reading the `[capabilities.host_env]` name `name`.
+
+### host_file_grant
+
+```rust
+pub fn host_file_grant(path: &str) -> String
+```
+
+Grant token for reading the `[capabilities.host_files]` path `path`.
+
 ### host_overlay_config_digest
 
 ```rust
@@ -6255,8 +6541,8 @@ pub fn host_overlay_config_digest(config: &Config) -> String
 SHA-256 of host config that participates in implied network overlays.
 
 Changing a Postgres URL or D1 API origin must mint a new executor
-`configuration_revision` and fence live sessions. Plugin endpoints (the
-S3 `endpoint`) come from instance documents, not `config.toml`.
+`configuration_revision` and fence live sessions. Plugin endpoints are
+network settings the operator approves, not host overlays.
 
 ### inject_workerd_grant_env
 
@@ -6344,7 +6630,6 @@ native guest can `connect()` it. Covers:
 
 - active Postgres `[database.postgres].url`
 - active D1 `[database.d1].api_base`
-- S3 `[output.s3].endpoint` (custom/MinIO)
 
 Occupancy is uniquified with [`crate::resolve_plugin_slot`]: a bare alias
 overlays only the unique occupant, and a PluginKey never overlays a twin.
@@ -6450,14 +6735,9 @@ Recomputes effective overlay authority and fences sessions that no longer match.
 Host-config destination changes do not touch `plugin-grants.json`, so the
 grant watcher cannot see them. Config reload must call this.
 
-A deployed S3 session is recomputed with the document endpoint recorded at
-registration. That path does not read `[output.s3].endpoint`, so a settings
-reload cannot cancel an in-flight upload because the TOML endpoint differs
-or is unset. Transitional sessions still overlay the TOML endpoint.
-
 A revision mismatch fences that session only. Several vats may share one
 PluginKey with different effective revisions, and cancelling the key would
-kill a deployed upload when a transitional session's TOML endpoint changes.
+kill a sibling whose authority did not change.
 
 ### require_binding
 
@@ -6630,6 +6910,35 @@ manifest does.
 Returns an error when the declaration differs from `[media]` or breaks a
 declaration rule (empty for a storefront or metadata provider, names
 `unspecified`, fetches a carrier it does not list).
+
+### validated_host_file_targets
+
+```rust
+pub fn validated_host_file_targets(
+    targets: &BTreeMap<String, String>,
+    bindings: &BTreeSet<String>,
+) -> Result<BTreeMap<String, String>>
+```
+
+Checks the operator's host file targets against the approved bindings.
+
+#### Arguments
+
+* `targets` - Manifest path to operator target, as submitted.
+* `bindings` - The approved bindings.
+
+#### Returns
+
+The targets, trimmed, with empty ones dropped.
+
+#### Errors
+
+Returns an error for a target whose path is not an approved
+`host_file:` binding, one that
+`bookclerk_plugin_manifest::HostPath::parse_target` refuses, or one
+inside a protected system folder on its face. The resolved path is
+checked against every protected folder by the caller, which knows the
+host's files directory, and again on every read.
 
 ### windows_session_active_processes
 
@@ -6822,14 +7131,6 @@ plugin keys rather than installs.
 
 `true` for the first-party local destination package on a first-party
 provenance scheme.
-
-### is_first_party_s3_output
-
-```rust
-pub fn is_first_party_s3_output(plugin: &DiscoveredPlugin) -> bool
-```
-
-True when this install is the verified Bookclerk S3 destination.
 
 ### occupancy_matches_alias
 
@@ -7338,6 +7639,40 @@ that changed desired state and want a fresh view without re-enrolling.
 #### Errors
 
 Returns an error when the deployment table cannot be read.
+
+### resolve_host_path
+
+```rust
+pub fn resolve_host_path(path: &HostPath, home: Option<&Path>) -> Option<PathBuf>
+```
+
+The folder a [`HostPath`](../bookclerk_plugin_manifest/host_paths.md#hostpath) names on this host, or `None` when it names a
+folder this operating system does not have (a Windows drive on Linux,
+`/` on Windows, a user folder that is not set up).
+
+#### Arguments
+
+* `path` - The parsed manifest path.
+* `home` - The host user's home folder, if known.
+
+#### Returns
+
+The absolute path, not yet checked against [`ProtectedPaths`](#protectedpaths).
+
+### state_files
+
+```rust
+pub fn state_files(paths: &Paths) -> Vec<PathBuf>
+```
+
+Bookclerk's state where the configuration actually keeps it: the
+configuration file, the database with its SQLite sidecars, the search
+index and the log folder, which `PROTECTED_FILES_DIR_ENTRIES` covers
+only under their default names.
+
+#### Arguments
+
+* `paths` - The configuration's resolved paths.
 
 ### add_package_version
 
@@ -8499,6 +8834,26 @@ This constant versions the on-disk grant representation. Missing / `0` JSON
 is a legacy document. Empty structural sets are fail-closed at **every**
 schema version: they approve nothing and do not acquire capabilities merely
 because a newer manifest requests them.
+
+### HOST_ENV_BINDING_PREFIX
+
+```rust
+pub const HOST_ENV_BINDING_PREFIX: &str = "host_env:";
+```
+
+Grant `bindings` entry prefix for one `[capabilities.host_env]` name
+(`host_env:<NAME>`): the guest may read the host variable
+`BOOKCLERK_PLUGIN_<ID>_<NAME>` as `HOST_ENV.<NAME>`.
+
+### HOST_FILE_BINDING_PREFIX
+
+```rust
+pub const HOST_FILE_BINDING_PREFIX: &str = "host_file:";
+```
+
+Grant `bindings` entry prefix for one `[capabilities.host_files]` path
+(`host_file:<path>`): the host reads that path for the guest's
+`HOST_FILES`.
 
 ### KNOWN_HOST_BINDINGS
 

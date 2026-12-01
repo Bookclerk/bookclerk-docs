@@ -62,7 +62,7 @@ See `docs/plugins/registry.md`.
 | [`sha256_bytes`](#sha256_bytes) | function | SHA-256 hex digest of bytes. |
 | [`sha256_file`](#sha256_file) | function | SHA-256 hex digest of a file. |
 | [`is_first_party_database_adapter`](#is_first_party_database_adapter) | function | True when `key` names a host-controlled first-party database adapter. |
-| [`is_first_party_destination`](#is_first_party_destination) | function | True when `key` names a host-controlled first-party destination (`local` / `s3`). |
+| [`is_first_party_destination`](#is_first_party_destination) | function | True when `key` names a host-controlled first-party destination (`local`). |
 | [`is_platform_plugin_key`](#is_platform_plugin_key) | function | True when `key` is a known Bookclerk platform `PluginKey`. |
 | [`platform_artifact`](#platform_artifact) | function | Looks up a known platform artifact by package name + manifest id. |
 | [`fetch_artifact`](#fetch_artifact) | function | Fetches an artifact URL (`file://` or local path, or HTTPS/localhost HTTP bounded by `MAX_DOWNLOAD_BYTES` and `DOWNLOAD_TIMEOUT`) into `dest`, refusing oversized bodies. |
@@ -97,7 +97,7 @@ See `docs/plugins/registry.md`.
 | [`MAX_EXTRACTED_BYTES`](#max_extracted_bytes) | constant | Hard cap on total extracted archive bytes. |
 | [`CRATES_IO_INDEX`](#crates_io_index) | constant | Default Cargo registry origin used in canonical `cargo:` PluginKeys. |
 | [`FIRST_PARTY_DATABASE_ADAPTERS`](#first_party_database_adapters) | constant | Host-controlled first-party database adapter identities. |
-| [`FIRST_PARTY_DESTINATIONS`](#first_party_destinations) | constant | Host-controlled first-party destination identities (`local`, `s3`). |
+| [`FIRST_PARTY_DESTINATIONS`](#first_party_destinations) | constant | Host-controlled first-party destination identities (`local`). |
 | [`PLATFORM_ARTIFACTS`](#platform_artifacts) | constant | Known installer-shipped platform packages. Host-controlled; never read from plugin-authored manifest fields other than matching `id` after provenance is already established. |
 | [`PLATFORM_PRODUCT`](#platform_product) | constant | Product name recorded on Bookclerk-shipped platform artifacts. |
 | [`PLUGIN_KEY_FS_ID_HEX_CHARS`](#plugin_key_fs_id_hex_chars) | constant | Hex characters of SHA-256 used in `PluginKey::fs_id` (128 bits). |
@@ -2330,7 +2330,7 @@ verified provenance and the expected alias on the discovered plugin.
 pub fn is_first_party_destination(key: &PluginKey) -> bool
 ```
 
-True when `key` names a host-controlled first-party destination (`local` / `s3`).
+True when `key` names a host-controlled first-party destination (`local`).
 
 ### is_platform_plugin_key
 
@@ -2831,12 +2831,12 @@ provenance. A third-party tree that merely reuses the `sqlite` /
 pub const FIRST_PARTY_DESTINATIONS: &[PlatformArtifact] = _;
 ```
 
-Host-controlled first-party destination identities (`local`, `s3`).
+Host-controlled first-party destination identities (`local`).
 
-Typed `[output.local]` / `[output.s3]` secrets and extra jail grants require
-this exact package on `platform:` or the canonical crates.io `cargo:` index
-**and** a verified artifact. A third-party tree that merely reuses the
-`local` / `s3` alias never matches. The live manifest alias is **not**
+The local destination's extra jail grants require this exact package on
+`platform:` or the canonical crates.io `cargo:` index **and** a verified
+artifact. A third-party tree that merely reuses the `local` alias never
+matches. Every other destination, `s3` included, is an ordinary guest. The live manifest alias is **not**
 consulted here.
 
 ### PLATFORM_ARTIFACTS

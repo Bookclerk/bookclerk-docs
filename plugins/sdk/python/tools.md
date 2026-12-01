@@ -25,6 +25,9 @@ See `docs/plugins/README.md` for manifest fields and runtime requirements.
 | [`validate_logo`](#validate_logo) | function | Classify and validate a `plugin.toml` logo value. |
 | [`validate_plugin_id`](#validate_plugin_id) | function | Validate a plugin id against the strict `[a-z0-9_]{2,32}` grammar. |
 | [`own_user_agent_host_ascii`](#own_user_agent_host_ascii) | function | Normalize an own-agent host to the form the host's policy holds. |
+| [`host_env_variable`](#host_env_variable) | function | Return the host variable that carries `name` for `plugin_id`. |
+| [`is_valid_host_env_name`](#is_valid_host_env_name) | function | Return whether `name` may be listed in `[capabilities.host_env]`. |
+| [`is_valid_host_file_path`](#is_valid_host_file_path) | function | Return whether `path` may be listed in `[capabilities.host_files]`. |
 | [`validate_manifest`](#validate_manifest) | function | Validate a parsed `plugin.toml` mapping. |
 | [`check_main_module_source`](#check_main_module_source) | function | Check a workerd main module against the v3 author model. |
 | [`check_plugin`](#check_plugin) | function | Validate a plugin directory and its `plugin.toml`. |
@@ -46,6 +49,17 @@ See `docs/plugins/README.md` for manifest fields and runtime requirements.
 | [`LOGO_EXTENSIONS`](#logo_extensions) | constant | Allowed file extensions for embedded `plugin.toml` logo paths. |
 | [`MAX_OWN_USER_AGENT_HOSTS`](#max_own_user_agent_hosts) | constant | Most hosts one `[capabilities.network.own_user_agent]` table may list. |
 | [`MAX_OWN_USER_AGENT_REASON_CHARS`](#max_own_user_agent_reason_chars) | constant | Longest `own_user_agent.reason`, in characters. |
+| [`MAX_HOST_ENV_NAMES`](#max_host_env_names) | constant | Most variables one `[capabilities.host_env]` table may list. |
+| [`MAX_HOST_ENV_NAME_LEN`](#max_host_env_name_len) | constant | Longest `host_env` variable name, in bytes. |
+| [`MAX_HOST_FILE_PATHS`](#max_host_file_paths) | constant | Most paths one `[capabilities.host_files]` table may list. |
+| [`MAX_HOST_FILE_PATH_LEN`](#max_host_file_path_len) | constant | Longest `host_files` path, in bytes. |
+| [`RESERVED_HOST_ENV_PREFIX`](#reserved_host_env_prefix) | constant | Variable-name prefix a `host_env` entry may never start with. |
+| [`HOST_ENV_PLUGIN_PREFIX`](#host_env_plugin_prefix) | constant | Prefix of the host variables that carry `host_env` values. |
+| [`HOST_PATH_ROOTS`](#host_path_roots) | constant | Named folders a `host_files` path may start with. |
+| [`PROTECTED_UNIX_PATHS`](#protected_unix_paths) | constant | System folders on Linux and macOS no plugin may read. |
+| [`UNPROTECTED_UNIX_HOLES`](#unprotected_unix_holes) | constant | Folders inside `PROTECTED_UNIX_PATHS` that stay readable. |
+| [`PROTECTED_WINDOWS_PATHS`](#protected_windows_paths) | constant | Folders on a Windows drive no plugin may read, compared without case. |
+| [`PROTECTED_HOME_PATHS`](#protected_home_paths) | constant | Folders under the home folder no plugin may read: other programs' keys. |
 | [`AI_TASK_NAMES`](#ai_task_names) | constant | Model tasks `[ai].serves` and `[ai].calls` may name. |
 | [`ENTRYPOINT_NAMES`](#entrypoint_names) | constant | Entrypoint wire names accepted in `entrypoints`. |
 | [`ENTRYPOINT_EXPORT_CLASSES`](#entrypoint_export_classes) | constant | Exported class name the launcher binds for each `entrypoints` wire name. |
@@ -306,6 +320,59 @@ host character (IDNA can map a fullwidth comma to `,`) and no invalid
 **Returns**
 
 The normalized pattern, or `None` when the host would refuse it.
+
+### host_env_variable
+
+```python
+def host_env_variable(plugin_id: str, name: str) -> str
+```
+
+Return the host variable that carries `name` for `plugin_id`.
+
+**Args**
+
+- `plugin_id`: The manifest `id`.
+- `name`: A `[capabilities.host_env].names` entry.
+
+**Returns**
+
+`BOOKCLERK_PLUGIN_<ID>_<NAME>` with the id upper-cased.
+
+### is_valid_host_env_name
+
+```python
+def is_valid_host_env_name(name: str) -> bool
+```
+
+Return whether `name` may be listed in `[capabilities.host_env]`.
+
+**Args**
+
+- `name`: Variable name as written in `plugin.toml`.
+
+**Returns**
+
+True for `[A-Z_][A-Z0-9_]*` of at most 64 bytes not starting with
+`BOOKCLERK_`.
+
+### is_valid_host_file_path
+
+```python
+def is_valid_host_file_path(path: str) -> bool
+```
+
+Return whether `path` may be listed in `[capabilities.host_files]`.
+
+**Args**
+
+- `path`: Path as written in `plugin.toml`.
+
+**Returns**
+
+True for `~/<path>`, one of `HOST_PATH_ROOTS` optionally followed
+by `/<path>`, `/<path>` or `C:/<path>`, with no empty, `.` or
+`..` part and no backslash, colon or control character, at most
+200 bytes, and not naming a protected folder.
 
 ### validate_manifest
 
@@ -631,6 +698,94 @@ MAX_OWN_USER_AGENT_REASON_CHARS = 300
 ```
 
 Longest `own_user_agent.reason`, in characters.
+
+### MAX_HOST_ENV_NAMES
+
+```python
+MAX_HOST_ENV_NAMES = 32
+```
+
+Most variables one `[capabilities.host_env]` table may list.
+
+### MAX_HOST_ENV_NAME_LEN
+
+```python
+MAX_HOST_ENV_NAME_LEN = 64
+```
+
+Longest `host_env` variable name, in bytes.
+
+### MAX_HOST_FILE_PATHS
+
+```python
+MAX_HOST_FILE_PATHS = 8
+```
+
+Most paths one `[capabilities.host_files]` table may list.
+
+### MAX_HOST_FILE_PATH_LEN
+
+```python
+MAX_HOST_FILE_PATH_LEN = 200
+```
+
+Longest `host_files` path, in bytes.
+
+### RESERVED_HOST_ENV_PREFIX
+
+```python
+RESERVED_HOST_ENV_PREFIX = 'BOOKCLERK_'
+```
+
+Variable-name prefix a `host_env` entry may never start with.
+
+### HOST_ENV_PLUGIN_PREFIX
+
+```python
+HOST_ENV_PLUGIN_PREFIX = 'BOOKCLERK_PLUGIN_'
+```
+
+Prefix of the host variables that carry `host_env` values.
+
+### HOST_PATH_ROOTS
+
+```python
+HOST_PATH_ROOTS = ('xdg-config', 'xdg-data', 'xdg-cache', 'xdg-documents', 'xdg-download', 'xdg...
+```
+
+Named folders a `host_files` path may start with.
+
+### PROTECTED_UNIX_PATHS
+
+```python
+PROTECTED_UNIX_PATHS = ('/bin', '/sbin', '/lib', '/lib32', '/lib64', '/libx32', '/usr', '/boot', '/e...
+```
+
+System folders on Linux and macOS no plugin may read.
+
+### UNPROTECTED_UNIX_HOLES
+
+```python
+UNPROTECTED_UNIX_HOLES = ('/run/media', '/var/home', '/var/mnt', '/var/media')
+```
+
+Folders inside `PROTECTED_UNIX_PATHS` that stay readable.
+
+### PROTECTED_WINDOWS_PATHS
+
+```python
+PROTECTED_WINDOWS_PATHS = ('Windows', 'Program Files', 'Program Files (x86)', 'ProgramData', 'System Vo...
+```
+
+Folders on a Windows drive no plugin may read, compared without case.
+
+### PROTECTED_HOME_PATHS
+
+```python
+PROTECTED_HOME_PATHS = ('.ssh', '.gnupg', '.pki', '.password-store', '.local/share/keyrings', 'Libra...
+```
+
+Folders under the home folder no plugin may read: other programs' keys.
 
 ### AI_TASK_NAMES
 

@@ -6418,6 +6418,12 @@ Re-exports [HealthReply](generated.md#healthreply)
 
 ***
 
+### HostValue
+
+Re-exports [HostValue](generated.md#hostvalue)
+
+***
+
 ### HostWebSocket
 
 Re-exports [HostWebSocket](env.md#hostwebsocket)

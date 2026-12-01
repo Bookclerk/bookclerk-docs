@@ -217,6 +217,30 @@ pub fn get_webhooks(self) -> Result<Client>
 pub fn has_webhooks(&self) -> bool
 ```
 
+#### Reader::get_host_env
+
+```rust
+pub fn get_host_env(self) -> Result<Reader<'a, Owned>>
+```
+
+#### Reader::has_host_env
+
+```rust
+pub fn has_host_env(&self) -> bool
+```
+
+#### Reader::get_host_files
+
+```rust
+pub fn get_host_files(self) -> Result<Reader<'a, Owned>>
+```
+
+#### Reader::has_host_files
+
+```rust
+pub fn has_host_files(&self) -> bool
+```
+
 Implements: `Clone`, `Copy`, `Debug`, `From<Reader<'a>>`, `From<StructReader<'a>>`, `FromPointerReader<'a>`, `HasTypeId`, `Imbue<'a>`, `IntoInternalStructReader<'a>`, `SetterInput<Owned>`
 
 ### Builder
@@ -561,6 +585,54 @@ pub fn set_webhooks(&mut self, value: Client)
 
 ```rust
 pub fn has_webhooks(&self) -> bool
+```
+
+#### Builder::get_host_env
+
+```rust
+pub fn get_host_env(self) -> Result<Builder<'a, Owned>>
+```
+
+#### Builder::set_host_env
+
+```rust
+pub fn set_host_env(&mut self, value: Reader<'_, Owned>) -> Result<()>
+```
+
+#### Builder::init_host_env
+
+```rust
+pub fn init_host_env(self, size: u32) -> Builder<'a, Owned>
+```
+
+#### Builder::has_host_env
+
+```rust
+pub fn has_host_env(&self) -> bool
+```
+
+#### Builder::get_host_files
+
+```rust
+pub fn get_host_files(self) -> Result<Builder<'a, Owned>>
+```
+
+#### Builder::set_host_files
+
+```rust
+pub fn set_host_files(&mut self, value: Reader<'_, Owned>) -> Result<()>
+```
+
+#### Builder::init_host_files
+
+```rust
+pub fn init_host_files(self, size: u32) -> Builder<'a, Owned>
+```
+
+#### Builder::has_host_files
+
+```rust
+pub fn has_host_files(&self) -> bool
 ```
 
 Implements: `From<Builder<'a>>`, `From<StructBuilder<'a>>`, `FromPointerBuilder<'a>`, `HasStructSize`, `HasTypeId`, `ImbueMut<'a>`

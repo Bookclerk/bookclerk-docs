@@ -9590,6 +9590,11 @@ Status `200`: What the plugin asks for and what is granted.
       "*.libro.fm"
     ],
     "ownUserAgentReason": "Libro.fm's sign-in, library and download API answers the HTTP client of the Libro.fm Android app.",
+    "hostEnvReason": "The AWS credential chain reads these when no keys are saved.",
+    "hostFilesReason": "Shared AWS credentials and profiles.",
+    "hostFileTargets": {
+      "~/.aws": "/mnt/secrets/aws"
+    },
     "grantRevision": "9b74c9897bac770ffc029102a200c5de3a9c4a1d6c2f1e0b5a7d8c9e0f1a2b3c",
     "authorityRevision": "1f3870be274f6c49b3e31a0c6728957f4e1d5b2c7a8d9e0f1a2b3c4d5e6f7a8b",
     "bindings": [
@@ -9683,6 +9688,11 @@ Status `200`: What the plugin asks for and what is granted.
       "*.libro.fm"
     ],
     "ownUserAgentReason": "Libro.fm's sign-in, library and download API answers the HTTP client of the Libro.fm Android app.",
+    "hostEnvReason": "The AWS credential chain reads these when no keys are saved.",
+    "hostFilesReason": "Shared AWS credentials and profiles.",
+    "hostFileTargets": {
+      "~/.aws": "/mnt/secrets/aws"
+    },
     "grantRevision": "9b74c9897bac770ffc029102a200c5de3a9c4a1d6c2f1e0b5a7d8c9e0f1a2b3c",
     "authorityRevision": "1f3870be274f6c49b3e31a0c6728957f4e1d5b2c7a8d9e0f1a2b3c4d5e6f7a8b",
     "bindings": [
@@ -10084,6 +10094,35 @@ Schema:
           "description": "The plugin's reason for [`Self::own_user_agent_hosts`], from\n`plugin.toml`.",
           "example": "Libro.fm's sign-in, library and download API answers the HTTP client of the Libro.fm Android app."
         },
+        "hostEnvReason": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "The plugin's `[capabilities.host_env]` reason, from `plugin.toml`:\nwhy it reads the `host_env:<NAME>` values in [`Self::bindings`].",
+          "example": "The AWS credential chain reads these when no keys are saved."
+        },
+        "hostFilesReason": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "The plugin's `[capabilities.host_files]` reason, from `plugin.toml`:\nwhy it reads the `host_file:<path>` files in [`Self::bindings`].",
+          "example": "Shared AWS credentials and profiles."
+        },
+        "hostFileTargets": {
+          "type": "object",
+          "description": "Where the operator points approved `host_file:<path>` paths instead:\nmanifest path to an absolute path on the computer that runs the\nplugin. The plugin never sees these.",
+          "additionalProperties": {
+            "type": "string"
+          },
+          "propertyNames": {
+            "type": "string"
+          },
+          "example": {
+            "~/.aws": "/mnt/secrets/aws"
+          }
+        },
         "grantRevision": {
           "type": "string",
           "description": "SHA-256 of persisted operator consent (no host overlays).",
@@ -10476,6 +10515,35 @@ Schema:
               ],
               "description": "The plugin's reason for [`Self::own_user_agent_hosts`], from\n`plugin.toml`.",
               "example": "Libro.fm's sign-in, library and download API answers the HTTP client of the Libro.fm Android app."
+            },
+            "hostEnvReason": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "description": "The plugin's `[capabilities.host_env]` reason, from `plugin.toml`:\nwhy it reads the `host_env:<NAME>` values in [`Self::bindings`].",
+              "example": "The AWS credential chain reads these when no keys are saved."
+            },
+            "hostFilesReason": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "description": "The plugin's `[capabilities.host_files]` reason, from `plugin.toml`:\nwhy it reads the `host_file:<path>` files in [`Self::bindings`].",
+              "example": "Shared AWS credentials and profiles."
+            },
+            "hostFileTargets": {
+              "type": "object",
+              "description": "Where the operator points approved `host_file:<path>` paths instead:\nmanifest path to an absolute path on the computer that runs the\nplugin. The plugin never sees these.",
+              "additionalProperties": {
+                "type": "string"
+              },
+              "propertyNames": {
+                "type": "string"
+              },
+              "example": {
+                "~/.aws": "/mnt/secrets/aws"
+              }
             },
             "grantRevision": {
               "type": "string",
@@ -11307,6 +11375,11 @@ Status `200`: The grant was stored.
       "*.libro.fm"
     ],
     "ownUserAgentReason": "Libro.fm's sign-in, library and download API answers the HTTP client of the Libro.fm Android app.",
+    "hostEnvReason": "The AWS credential chain reads these when no keys are saved.",
+    "hostFilesReason": "Shared AWS credentials and profiles.",
+    "hostFileTargets": {
+      "~/.aws": "/mnt/secrets/aws"
+    },
     "grantRevision": "9b74c9897bac770ffc029102a200c5de3a9c4a1d6c2f1e0b5a7d8c9e0f1a2b3c",
     "authorityRevision": "1f3870be274f6c49b3e31a0c6728957f4e1d5b2c7a8d9e0f1a2b3c4d5e6f7a8b",
     "bindings": [
@@ -11400,6 +11473,11 @@ Status `200`: The grant was stored.
       "*.libro.fm"
     ],
     "ownUserAgentReason": "Libro.fm's sign-in, library and download API answers the HTTP client of the Libro.fm Android app.",
+    "hostEnvReason": "The AWS credential chain reads these when no keys are saved.",
+    "hostFilesReason": "Shared AWS credentials and profiles.",
+    "hostFileTargets": {
+      "~/.aws": "/mnt/secrets/aws"
+    },
     "grantRevision": "9b74c9897bac770ffc029102a200c5de3a9c4a1d6c2f1e0b5a7d8c9e0f1a2b3c",
     "authorityRevision": "1f3870be274f6c49b3e31a0c6728957f4e1d5b2c7a8d9e0f1a2b3c4d5e6f7a8b",
     "bindings": [
@@ -11801,6 +11879,35 @@ Schema:
           "description": "The plugin's reason for [`Self::own_user_agent_hosts`], from\n`plugin.toml`.",
           "example": "Libro.fm's sign-in, library and download API answers the HTTP client of the Libro.fm Android app."
         },
+        "hostEnvReason": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "The plugin's `[capabilities.host_env]` reason, from `plugin.toml`:\nwhy it reads the `host_env:<NAME>` values in [`Self::bindings`].",
+          "example": "The AWS credential chain reads these when no keys are saved."
+        },
+        "hostFilesReason": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "The plugin's `[capabilities.host_files]` reason, from `plugin.toml`:\nwhy it reads the `host_file:<path>` files in [`Self::bindings`].",
+          "example": "Shared AWS credentials and profiles."
+        },
+        "hostFileTargets": {
+          "type": "object",
+          "description": "Where the operator points approved `host_file:<path>` paths instead:\nmanifest path to an absolute path on the computer that runs the\nplugin. The plugin never sees these.",
+          "additionalProperties": {
+            "type": "string"
+          },
+          "propertyNames": {
+            "type": "string"
+          },
+          "example": {
+            "~/.aws": "/mnt/secrets/aws"
+          }
+        },
         "grantRevision": {
           "type": "string",
           "description": "SHA-256 of persisted operator consent (no host overlays).",
@@ -12193,6 +12300,35 @@ Schema:
               ],
               "description": "The plugin's reason for [`Self::own_user_agent_hosts`], from\n`plugin.toml`.",
               "example": "Libro.fm's sign-in, library and download API answers the HTTP client of the Libro.fm Android app."
+            },
+            "hostEnvReason": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "description": "The plugin's `[capabilities.host_env]` reason, from `plugin.toml`:\nwhy it reads the `host_env:<NAME>` values in [`Self::bindings`].",
+              "example": "The AWS credential chain reads these when no keys are saved."
+            },
+            "hostFilesReason": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "description": "The plugin's `[capabilities.host_files]` reason, from `plugin.toml`:\nwhy it reads the `host_file:<path>` files in [`Self::bindings`].",
+              "example": "Shared AWS credentials and profiles."
+            },
+            "hostFileTargets": {
+              "type": "object",
+              "description": "Where the operator points approved `host_file:<path>` paths instead:\nmanifest path to an absolute path on the computer that runs the\nplugin. The plugin never sees these.",
+              "additionalProperties": {
+                "type": "string"
+              },
+              "propertyNames": {
+                "type": "string"
+              },
+              "example": {
+                "~/.aws": "/mnt/secrets/aws"
+              }
             },
             "grantRevision": {
               "type": "string",

@@ -3790,6 +3790,7 @@ Operator-supplied grant fields that replace matching request values.
 - `allowUndeclaredPublicRedirects` *boolean or null* — Override undeclared-public-redirect permission when set.
 - `ownUserAgentHosts` *array of string or null* — Override the hosts that keep the plugin's own `User-Agent` when set. Each entry must be one the request lists; leaving one out sends the host's agent there instead.
 - `bindings` *array of string or null* — Override approved bindings when set. Entries are host binding names (`config`, `secrets`, `plugin_kv`, `work_fs`, `oauth`) and the manifest tokens the consent request lists (`database:<NAME>`, `queue:<BINDING>`, `queue_consumer:<queue>`, `cron:<schedule>`). A manifest token must match one in the request exactly; leaving one out narrows the grant.
+- `hostFileTargets` *map of string to string or null* — Point approved `host_file:<path>` paths elsewhere when set: manifest path to an absolute path on the computer that runs the plugin, read in its place without the plugin knowing. An empty value reads the manifest path again. A target inside a protected folder is refused. Left out, the stored targets stay.
 - `compatibilityFlags` *array of string or null* — Override compatibility flags when set.
 - `cpuMs` *integer (int32) or null* — Override workerd CPU milliseconds when set. At least 0.
 - `subrequests` *integer (int32) or null* — Override workerd subrequest budget when set. At least 0.
@@ -3822,6 +3823,9 @@ Operator-facing grant JSON: CPU as cores (not Spec percent).
 - `allowUndeclaredPublicRedirects` *boolean*, **required** — Undeclared public redirect permission.
 - `ownUserAgentHosts` *array of string or null* — Hosts (exact or `*.` wildcard) that receive the plugin's own `User-Agent`; every other request carries the host's agent. Absent on a grant approved before this permission existed, which keeps the hosts the plugin's manifest declares.
 - `ownUserAgentReason` *string or null* — The plugin's reason for [`Self::own_user_agent_hosts`], from `plugin.toml`.
+- `hostEnvReason` *string or null* — The plugin's `[capabilities.host_env]` reason, from `plugin.toml`: why it reads the `host_env:<NAME>` values in [`Self::bindings`].
+- `hostFilesReason` *string or null* — The plugin's `[capabilities.host_files]` reason, from `plugin.toml`: why it reads the `host_file:<path>` files in [`Self::bindings`].
+- `hostFileTargets` *map of string to string* — Where the operator points approved `host_file:<path>` paths instead: manifest path to an absolute path on the computer that runs the plugin. The plugin never sees these.
 - `grantRevision` *string*, **required** — SHA-256 of persisted operator consent (no host overlays).
 - `authorityRevision` *string*, **required** — SHA-256 of the canonical effective authority.
 - `bindings` *array of string*, **required** — Host bindings the operator approved.

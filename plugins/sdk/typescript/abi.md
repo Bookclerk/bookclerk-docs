@@ -1023,6 +1023,47 @@ this many.
 
 ***
 
+### MAX\_HOST\_ENV\_VALUE\_BYTES
+
+```ts
+const MAX_HOST_ENV_VALUE_BYTES: 8192;
+```
+
+Longest `Bindings.hostEnv` value, in bytes; a longer variable is left out.
+
+***
+
+### MAX\_HOST\_FILE\_BYTES
+
+```ts
+const MAX_HOST_FILE_BYTES: 16384;
+```
+
+Longest `Bindings.hostFiles` file, in bytes; a larger file is left out.
+
+***
+
+### MAX\_HOST\_FILE\_ENTRIES
+
+```ts
+const MAX_HOST_FILE_ENTRIES: 64;
+```
+
+Most entries in `Bindings.hostFiles`.
+
+***
+
+### MAX\_HOST\_FILES\_TOTAL\_BYTES
+
+```ts
+const MAX_HOST_FILES_TOTAL_BYTES: 32768;
+```
+
+Most bytes of all `Bindings.hostFiles` contents together; files past it
+are left out.
+
+***
+
 ### MAX\_IDENTIFIER\_BYTES
 
 ```ts

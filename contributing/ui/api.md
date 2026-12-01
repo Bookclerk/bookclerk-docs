@@ -4338,6 +4338,31 @@ extraProcesses?: number;
 
 Extra process/thread budget beyond launcher overhead (native).
 
+##### hostEnvReason?
+
+```ts
+hostEnvReason?: string;
+```
+
+The plugin's `[capabilities.host_env]` reason, from `plugin.toml`.
+
+##### hostFilesReason?
+
+```ts
+hostFilesReason?: string;
+```
+
+The plugin's `[capabilities.host_files]` reason, from `plugin.toml`.
+
+##### hostFileTargets?
+
+```ts
+hostFileTargets?: Record<string, string>;
+```
+
+Where the operator points approved `host_file:<path>` paths instead:
+manifest path to an absolute path on the computer that runs the plugin.
+
 ##### jobs?
 
 ```ts
@@ -6315,6 +6340,22 @@ extraProcesses?: number | null;
 ```
 
 Processes or threads allowed beyond the launcher's own (native guests).
+
+##### hostEnvReason?
+
+```ts
+hostEnvReason?: string | null;
+```
+
+The plugin's `[capabilities.host_env]` reason.
+
+##### hostFilesReason?
+
+```ts
+hostFilesReason?: string | null;
+```
+
+The plugin's `[capabilities.host_files]` reason.
 
 ##### jobs?
 
@@ -8861,7 +8902,7 @@ Approves network consent for a plugin.
 | Parameter | Type | Description |
 | ------ | ------ | ------ |
 | `id` | `string` | Display alias from Settings. |
-| `grant?` | \{ `addressCidrs?`: `string`[]; `allowUndeclaredPublicRedirects?`: `boolean`; `bindings`: `string`[]; `compatibilityFlags`: `string`[]; `cpuCores?`: `number`; `cpuMs?`: `number`; `diskMib?`: `number`; `domains`: `string`[]; `extraProcesses?`: `number`; `memoryMib?`: `number`; `networkMode`: `string`; `ownUserAgentHosts?`: `string`[]; `subrequests?`: `number`; `tcp?`: `object`[]; \} | Operator-approved grant overlay; omitted fields keep defaults. |
+| `grant?` | \{ `addressCidrs?`: `string`[]; `allowUndeclaredPublicRedirects?`: `boolean`; `bindings`: `string`[]; `compatibilityFlags`: `string`[]; `cpuCores?`: `number`; `cpuMs?`: `number`; `diskMib?`: `number`; `domains`: `string`[]; `extraProcesses?`: `number`; `hostFileTargets?`: `Record`\<`string`, `string`\>; `memoryMib?`: `number`; `networkMode`: `string`; `ownUserAgentHosts?`: `string`[]; `subrequests?`: `number`; `tcp?`: `object`[]; \} | Operator-approved grant overlay; omitted fields keep defaults. |
 | `grant.addressCidrs?` | `string`[] | - |
 | `grant.allowUndeclaredPublicRedirects?` | `boolean` | - |
 | `grant.bindings` | `string`[] | - |
@@ -8871,6 +8912,7 @@ Approves network consent for a plugin.
 | `grant.diskMib?` | `number` | - |
 | `grant.domains` | `string`[] | - |
 | `grant.extraProcesses?` | `number` | - |
+| `grant.hostFileTargets?` | `Record`\<`string`, `string`\> | Manifest path to the operator's target; an empty value reads the manifest path. |
 | `grant.memoryMib?` | `number` | - |
 | `grant.networkMode` | `string` | - |
 | `grant.ownUserAgentHosts?` | `string`[] | - |

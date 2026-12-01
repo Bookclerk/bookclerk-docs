@@ -91,6 +91,14 @@ assert_eq!(manifest.id, "echo");
 - [`error::Error`](error.md#error)
 - [`error::Result`](error.md#result)
 - [`fmt::format_manifest`](fmt.md#format_manifest)
+- [`host_paths::HostPath`](host_paths.md#hostpath)
+- [`host_paths::HostPathRoot`](host_paths.md#hostpathroot)
+- [`host_paths::MAX_HOST_FILE_TARGET_LEN`](host_paths.md#max_host_file_target_len)
+- [`host_paths::MAX_HOST_PATH_LEN`](host_paths.md#max_host_path_len)
+- [`host_paths::PROTECTED_HOME_PATHS`](host_paths.md#protected_home_paths)
+- [`host_paths::PROTECTED_UNIX_PATHS`](host_paths.md#protected_unix_paths)
+- [`host_paths::PROTECTED_WINDOWS_PATHS`](host_paths.md#protected_windows_paths)
+- [`host_paths::UNPROTECTED_UNIX_HOLES`](host_paths.md#unprotected_unix_holes)
 - [`id::validate_plugin_id`](id.md#validate_plugin_id)
 - [`logo::embedded_logo_api_path`](logo.md#embedded_logo_api_path)
 - [`logo::logo_content_type`](logo.md#logo_content_type)
@@ -191,6 +199,19 @@ assert_eq!(manifest.id, "echo");
 - [`types::MAX_CRON_TRIGGERS`](types.md#max_cron_triggers)
 - [`types::TriggersManifest`](types.md#triggersmanifest)
 - [`types::CapabilitiesManifest`](types.md#capabilitiesmanifest)
+- [`types::HOST_ENV_BINDING`](types.md#host_env_binding)
+- [`types::HOST_FILES_BINDING`](types.md#host_files_binding)
+- [`types::MAX_HOST_ENV_NAMES`](types.md#max_host_env_names)
+- [`types::MAX_HOST_ENV_NAME_LEN`](types.md#max_host_env_name_len)
+- [`types::MAX_HOST_FILE_PATHS`](types.md#max_host_file_paths)
+- [`types::MAX_HOST_FILE_PATH_LEN`](types.md#max_host_file_path_len)
+- [`types::RESERVED_HOST_ENV_PREFIX`](types.md#reserved_host_env_prefix)
+- [`types::HOST_ENV_PLUGIN_PREFIX`](types.md#host_env_plugin_prefix)
+- [`types::host_env_variable`](types.md#host_env_variable)
+- [`types::HostEnvCapability`](types.md#hostenvcapability)
+- [`types::HostFilesCapability`](types.md#hostfilescapability)
+- [`types::is_valid_host_env_name`](types.md#is_valid_host_env_name)
+- [`types::is_valid_host_file_path`](types.md#is_valid_host_file_path)
 - [`types::EventConsumer`](types.md#eventconsumer)
 - [`types::EventProducer`](types.md#eventproducer)
 - [`types::EventsManifest`](types.md#eventsmanifest)
@@ -228,6 +249,7 @@ assert_eq!(manifest.id, "echo");
 - [`egress`](egress.md): Shared host/egress allowlist policy (workerd JS bridge + native mediator).
 - [`error`](error.md): Manifest parse and semantic-validation errors.
 - [`fmt`](fmt.md): Canonical `plugin.toml` formatting for SDK `fmt` / `fmt --check`.
+- [`host_paths`](host_paths.md): Where a `[capabilities.host_files]` path points, and the places no plugin may read on any operating system.
 - [`id`](id.md): Display-alias grammar shared by manifest parse, host registry, and SDKs.
 - [`logo`](logo.md): Plugin logo validation: remote `http(s)` URL or relative image path.
 - [`setting_network`](setting_network.md): Network destinations named by plugin settings.

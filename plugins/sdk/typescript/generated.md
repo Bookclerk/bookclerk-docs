@@ -805,6 +805,30 @@ events?: EventPublisher | null;
 `EVENTS`: outbox publisher; null unless `[[events.producers]]` is granted.
 Null when the guest does not export this capability.
 
+##### hostEnv
+
+```ts
+hostEnv: HostValue[];
+```
+
+`HOST_ENV`: the `[capabilities.host_env]` names the operator approved,
+each with the value of the host variable `BOOKCLERK_PLUGIN_<ID>_<NAME>`;
+a name whose variable is unset (or longer than `maxHostEnvValueBytes`)
+is left out. Sorted by `key`; empty when none is declared or approved.
+
+##### hostFiles
+
+```ts
+hostFiles: HostValue[];
+```
+
+`HOST_FILES`: the contents of the `[capabilities.host_files]` files the
+operator approved, read by the host at open. `key` is the path as the
+manifest writes it (a granted folder contributes the regular UTF-8 files
+directly inside it, as `<folder>/<file>`). Unreadable, non-UTF-8 or oversized files are left out; see
+`maxHostFileBytes`, `maxHostFilesTotalBytes` and `maxHostFileEntries`.
+Sorted by `key`; empty when none is declared or approved.
+
 ##### kv
 
 ```ts
@@ -4945,6 +4969,31 @@ ok: boolean;
 ```
 
 True when the guest is healthy enough for traffic.
+
+***
+
+### HostValue
+
+One read-only value the host hands a guest: a `HOST_ENV` variable or a
+`HOST_FILES` file.
+
+#### Properties
+
+##### key
+
+```ts
+key: string;
+```
+
+The variable's short name, or the file's manifest path.
+
+##### value
+
+```ts
+value: string;
+```
+
+The variable's value, or the file's UTF-8 contents.
 
 ***
 

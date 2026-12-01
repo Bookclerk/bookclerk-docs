@@ -162,6 +162,27 @@ EVENTS?: EventPublisherBinding;
 
 `[[events.producers]]` outbox publisher.
 
+##### HOST\_ENV?
+
+```ts
+HOST_ENV?: Readonly<Record<string, string>>;
+```
+
+`[capabilities.host_env]`: values the operator set on the host as
+`BOOKCLERK_PLUGIN_<ID>_<NAME>` and approved, keyed by `<NAME>`. A name
+whose variable is unset is absent.
+
+##### HOST\_FILES?
+
+```ts
+HOST_FILES?: Readonly<Record<string, string>>;
+```
+
+`[capabilities.host_files]`: contents of the approved files the host
+read, keyed by the path as the manifest writes it (a folder's files as
+`<folder>/<file>`, such as `~/.aws/credentials`). Read-only;
+unreadable and protected files are absent.
+
 ##### KV?
 
 ```ts

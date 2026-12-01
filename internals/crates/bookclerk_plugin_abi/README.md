@@ -536,6 +536,14 @@ RPC). Product spawn requires `plugin.toml` `api_version = 3`. There is no
 - [`db_stream::ExecuteStreamFrame`](db_stream.md#executestreamframe)
 - [`db_stream::ExecuteStreamLimits`](db_stream.md#executestreamlimits)
 - [`db_stream::STREAM_FRAME_TARGET_BYTES`](db_stream.md#stream_frame_target_bytes)
+- [`host_values::bound_host_env`](host_values.md#bound_host_env)
+- [`host_values::bound_host_files`](host_values.md#bound_host_files)
+- [`host_values::HostValues`](host_values.md#hostvalues)
+- [`host_values::MAX_HOST_ENV_ENTRIES`](host_values.md#max_host_env_entries)
+- [`host_values::MAX_HOST_ENV_VALUE_BYTES`](host_values.md#max_host_env_value_bytes)
+- [`host_values::MAX_HOST_FILES_TOTAL_BYTES`](host_values.md#max_host_files_total_bytes)
+- [`host_values::MAX_HOST_FILE_BYTES`](host_values.md#max_host_file_bytes)
+- [`host_values::MAX_HOST_FILE_ENTRIES`](host_values.md#max_host_file_entries)
 - [`media::check_record_kinds`](media.md#check_record_kinds)
 - [`media::decode_plain_fetch_bytes`](media.md#decode_plain_fetch_bytes)
 - [`media::encode_plain_fetch_bytes`](media.md#encode_plain_fetch_bytes)
@@ -1143,8 +1151,6 @@ RPC). Product spawn requires `plugin.toml` `api_version = 3`. There is no
 - [`generated::read_any_message`](generated.md#read_any_message)
 - [`generated::RoundTripFailure`](generated.md#roundtripfailure)
 - [`generated::roundtrip_any_message`](generated.md#roundtrip_any_message)
-- [`kind::S3CredentialsDto`](kind.md#s3credentialsdto)
-- [`kind::OutputS3ContextDto`](kind.md#outputs3contextdto)
 - [`kind::OutputLocalContextDto`](kind.md#outputlocalcontextdto)
 
 ## Modules
@@ -1163,6 +1169,7 @@ RPC). Product spawn requires `plugin.toml` `api_version = 3`. There is no
 - [`generated`](generated.md): GENERATED FILE - do not edit. Run `python3 scripts/gen-plugin-abi.py --write` after changing crates/bookclerk-plugin-abi/schema/plugin.capnp.
 - [`genre_labels`](genre_labels.md): Helpers for genre label paths: building them in plugins, bounding them at the host boundary, and the interim flat text the library stores.
 - [`guest_sql`](guest_sql.md): Host-side grammar and scope checks for guest-authored typed SQL.
+- [`host_values`](host_values.md): Read-only host values a guest sees at `open`: `HOST_ENV` (`Bindings.hostEnv`) and `HOST_FILES` (`Bindings.hostFiles`).
 - [`json_bytes`](json_bytes/README.md): Serde helpers projecting Cap'n Proto `Data` fields as base64 text in JSON.
 - [`kind`](kind.md): Output-plugin configuration DTOs carried as `application/json` inside `crate::ExtensibleConfig` (`Bindings.config` for the `storage` entrypoint).
 - [`media`](media.md): The media a plugin declares it works with, and the checks the host runs against that declaration.
@@ -5086,6 +5093,8 @@ pub struct BindingValues {
     pub secrets: ExtensibleConfig,
     pub adapter: DatabaseAdapterConfig,
     pub network: NetworkGrant,
+    pub host_env: HostValues,
+    pub host_files: HostValues,
     pub purpose: InvocationPurpose,
 }
 ```
@@ -5106,6 +5115,10 @@ when they call `open`.
   carries host-private params instead.
 - `network`: `NETWORK`: the network grant in effect, with each network setting's
   destination and approval state. Read-only feedback for the guest.
+- `host_env`: `HOST_ENV`: approved `[capabilities.host_env]` values that are set,
+  keyed by short name (see [`crate::host_values`](host_values.md)).
+- `host_files`: `HOST_FILES`: approved `[capabilities.host_files]` contents keyed by
+  manifest path (see [`crate::host_values`](host_values.md)).
 - `purpose`: Not a binding: why the host opens the entrypoints, carried to the
   guest as `Invocation.purpose`. A provision open may lack required
   settings and exports only `provisioning`.
@@ -5136,6 +5149,8 @@ pub struct Bindings {
     pub sockets: Option<Box<dyn Sockets>>,
     pub webhooks: Option<Box<dyn Webhooks>>,
     pub network: NetworkGrant,
+    pub host_env: HostValues,
+    pub host_files: HostValues,
     pub notify: Option<Box<dyn NotificationRaiser>>,
     pub origin: Option<Box<dyn Origin>>,
     pub ai: Option<Box<dyn AiRunner>>,
@@ -5167,6 +5182,8 @@ declare (or the operator did not grant) the binding.
   manifest declares `[[webhooks]]`.
 - `network`: `NETWORK`: the network grant in effect (see
   [`BindingValues::network`](#bindingvalues)).
+- `host_env`: `HOST_ENV`: approved host variables (see [`BindingValues::host_env`](#bindingvalues)).
+- `host_files`: `HOST_FILES`: approved host files (see [`BindingValues::host_files`](#bindingvalues)).
 - `notify`: `NOTIFY`: raises declared notification types; `None` unless the
   manifest declares `[[notifications.types]]`.
 - `origin`: `ORIGIN`: the library, for the active relay `ingress` plugin; `None`

@@ -125,6 +125,10 @@ Included at crate root because `capnpc` emits `crate::plugin_capnp` paths.
 | [`MAX_PROVISION_SUMMARY_LINE_BYTES`](#max_provision_summary_line_bytes) | constant |  |
 | [`MAX_KV_METADATA_BYTES`](#max_kv_metadata_bytes) | constant |  |
 | [`MAX_NETWORK_GRANT_ENTRIES`](#max_network_grant_entries) | constant |  |
+| [`MAX_HOST_ENV_VALUE_BYTES`](#max_host_env_value_bytes) | constant |  |
+| [`MAX_HOST_FILE_BYTES`](#max_host_file_bytes) | constant |  |
+| [`MAX_HOST_FILES_TOTAL_BYTES`](#max_host_files_total_bytes) | constant |  |
+| [`MAX_HOST_FILE_ENTRIES`](#max_host_file_entries) | constant |  |
 | [`MAX_PLUGIN_MIGRATION_OPS`](#max_plugin_migration_ops) | constant |  |
 | [`MAX_PLUGIN_MIGRATION_TOTAL_OPS`](#max_plugin_migration_total_ops) | constant |  |
 | [`MAX_PLUGIN_MIGRATION_REGISTRATION_BYTES`](#max_plugin_migration_registration_bytes) | constant |  |
@@ -173,6 +177,7 @@ Included at crate root because `capnpc` emits `crate::plugin_capnp` paths.
 - [`oidc_clients_reply`](oidc_clients_reply.md)
 - [`extensible_config`](extensible_config.md)
 - [`bindings`](bindings.md)
+- [`host_value`](host_value.md)
 - [`network_grant`](network_grant.md)
 - [`setting_network_grant`](setting_network_grant.md)
 - [`entrypoints`](entrypoints.md)
@@ -1513,6 +1518,30 @@ pub const MAX_KV_METADATA_BYTES: u32 = 1024;
 
 ```rust
 pub const MAX_NETWORK_GRANT_ENTRIES: u32 = 256;
+```
+
+### MAX_HOST_ENV_VALUE_BYTES
+
+```rust
+pub const MAX_HOST_ENV_VALUE_BYTES: u32 = 8192;
+```
+
+### MAX_HOST_FILE_BYTES
+
+```rust
+pub const MAX_HOST_FILE_BYTES: u32 = 16384;
+```
+
+### MAX_HOST_FILES_TOTAL_BYTES
+
+```rust
+pub const MAX_HOST_FILES_TOTAL_BYTES: u32 = 32768;
+```
+
+### MAX_HOST_FILE_ENTRIES
+
+```rust
+pub const MAX_HOST_FILE_ENTRIES: u32 = 64;
 ```
 
 ### MAX_PLUGIN_MIGRATION_OPS

@@ -29,6 +29,8 @@ Semantic rules that cannot be expressed in serde alone live in
 | [`KvNamespaceManifest`](#kvnamespacemanifest) | struct | One `[[kv_namespaces]]` row — a durable key/value namespace the host serves from the library database, scoped to this plugin. |
 | [`TriggersManifest`](#triggersmanifest) | struct | `[triggers]` — handlers on the default entrypoint the host invokes. |
 | [`CapabilitiesManifest`](#capabilitiesmanifest) | struct | Full `[capabilities]` table required on every manifest. |
+| [`HostEnvCapability`](#hostenvcapability) | struct | `[capabilities.host_env]`: values the operator sets in the host's environment for this plugin, such as the AWS SDK's `AWS_ACCESS_KEY_ID`. |
+| [`HostFilesCapability`](#hostfilescapability) | struct | `[capabilities.host_files]`: files or folders on the host that a plugin asks to read, such as `~/.aws` or `xdg-config/rclone`. |
 | [`EventConsumer`](#eventconsumer) | struct | One `[[events.consumers]]` row — a durable domain-event trigger for the default entrypoint's `event(batch)` handler. |
 | [`EventProducer`](#eventproducer) | struct | One `[[events.producers]]` row — an event type the plugin may publish through its `EVENTS` binding. |
 | [`EventsManifest`](#eventsmanifest) | struct | `[events]` — consumers (triggers) and producers (publish grants). |
@@ -54,6 +56,9 @@ Semantic rules that cannot be expressed in serde alone live in
 | [`entrypoint_family`](#entrypoint_family) | function | Handler family an `Entrypoint` belongs to. |
 | [`reaches_notification_host`](#reaches_notification_host) | function | Whether a declared or granted network host (exact, `*.` wildcard, or `crate::ANY_PUBLIC_HOST`) reaches one of `KNOWN_NOTIFICATION_HOSTS`. |
 | [`is_valid_database_binding_name`](#is_valid_database_binding_name) | function | True when `name` is a valid Workers-style binding name (`A-Z*`). |
+| [`host_env_variable`](#host_env_variable) | function | The host environment variable that carries `name` for plugin `plugin_id`: `BOOKCLERK_PLUGIN_<ID>_<NAME>`, with the id upper-cased. |
+| [`is_valid_host_env_name`](#is_valid_host_env_name) | function | True when `name` is a variable name a plugin may ask to read: the `A-Z_*` grammar, at most `MAX_HOST_ENV_NAME_LEN` bytes, and not under `RESERVED_HOST_ENV_PREFIX`. |
+| [`is_valid_host_file_path`](#is_valid_host_file_path) | function | True when `path` is a host file path a plugin may ask to read: one of the `crate::HostPath` forms (`~/<path>`, an `xdg-*` folder, `/<path>` or `C:/<path>`), at most `MAX_HOST_FILE_PATH_LEN` bytes, and not naming a protected folder (`crate::HostPath::is_protected`). |
 | [`is_host_event_type`](#is_host_event_type) | function | True when `event_type` is in `HOST_EVENT_TYPES`. |
 | [`is_valid_queue_name`](#is_valid_queue_name) | function | True when `name` is a valid queue name: `a-z0-9*`, at most `MAX_QUEUE_NAME_LEN` characters. |
 | [`is_reserved_queue_name`](#is_reserved_queue_name) | function | True when `name` starts with a `RESERVED_QUEUE_PREFIXES` entry. |
@@ -88,6 +93,14 @@ Semantic rules that cannot be expressed in serde alone live in
 | [`CONFIG_BINDING`](#config_binding) | constant | Binding name the host uses for operator config (`[vars]`). |
 | [`NETWORK_BINDING`](#network_binding) | constant | Binding name the host uses for the network grant (`env.NETWORK`); no declared binding may take it. |
 | [`MAX_CRON_TRIGGERS`](#max_cron_triggers) | constant | Most `[triggers] crons` entries one manifest may declare. |
+| [`HOST_ENV_BINDING`](#host_env_binding) | constant | Binding name of the approved host environment variables on `env`. |
+| [`HOST_FILES_BINDING`](#host_files_binding) | constant | Binding name of the approved host files on `env`. |
+| [`MAX_HOST_ENV_NAMES`](#max_host_env_names) | constant | Most variables one `HostEnvCapability` may list. |
+| [`MAX_HOST_ENV_NAME_LEN`](#max_host_env_name_len) | constant | Longest variable name a `HostEnvCapability` may list, in bytes. |
+| [`MAX_HOST_FILE_PATHS`](#max_host_file_paths) | constant | Most paths one `HostFilesCapability` may list. |
+| [`MAX_HOST_FILE_PATH_LEN`](#max_host_file_path_len) | constant | Longest path a `HostFilesCapability` may list, in bytes. |
+| [`RESERVED_HOST_ENV_PREFIX`](#reserved_host_env_prefix) | constant | Variable-name prefix a plugin may never ask for: the host's own settings and secrets (operator token, `master.key` password) live under it. |
+| [`HOST_ENV_PLUGIN_PREFIX`](#host_env_plugin_prefix) | constant | Prefix of every host environment variable a plugin can be given: `BOOKCLERK_PLUGIN_<ID>_<NAME>`, see `host_env_variable`. |
 | [`HOST_EVENT_TYPES`](#host_event_types) | constant | Domain event types only the host emits. |
 | [`MAX_QUEUE_NAME_LEN`](#max_queue_name_len) | constant | Maximum length of a queue name. |
 | [`RESERVED_QUEUE_PREFIXES`](#reserved_queue_prefixes) | constant | Queue-name prefixes only the host may use (`core.events`, `node.<id>`). |
@@ -569,6 +582,8 @@ pub struct BindingCapabilities {
     pub sockets: bool,
     pub webhooks: bool,
     pub databases: Vec<String>,
+    pub host_env: Vec<String>,
+    pub host_files: Vec<String>,
 }
 ```
 
@@ -599,6 +614,10 @@ jail layout, consent, and env injection uniformly.
   `WEBHOOKS` binding that pulls stored deliveries, plus the optional
   `webhookHandler` entrypoint the host wakes after storing one.
 - `databases`: Named plugin-owned database bindings (`[[databases]] binding = "DB"`).
+- `host_env`: Host environment variables requested by `[capabilities.host_env]`,
+  in declaration order.
+- `host_files`: Host file paths requested by `[capabilities.host_files]`, in
+  declaration order.
 
 Implements: `Clone`, `Debug`, `Default`, `Eq`, `PartialEq`
 
@@ -741,6 +760,8 @@ Implements: `Clone`, `Debug`, `Default`, `Deserialize<'de>`, `Eq`, `PartialEq`, 
 ```rust
 pub struct CapabilitiesManifest {
     pub network: NetworkCapabilities,
+    pub host_env: Option<HostEnvCapability>,
+    pub host_files: Option<HostFilesCapability>,
 }
 ```
 
@@ -752,6 +773,74 @@ bindings and triggers moved to top-level Wrangler-shaped tables.
 **Fields**
 
 - `network`: Network mode and optional workerd domain allowlist.
+- `host_env`: Host environment variables the plugin asks to read
+  (`[capabilities.host_env]`), delivered as [`HOST_ENV_BINDING`](#host_env_binding) once
+  the operator approves them.
+- `host_files`: Host files or folders the plugin asks to read
+  (`[capabilities.host_files]`), delivered as [`HOST_FILES_BINDING`](#host_files_binding)
+  once the operator approves them.
+
+Implements: `Clone`, `Debug`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`
+
+### HostEnvCapability
+
+```rust
+pub struct HostEnvCapability {
+    pub names: Vec<String>,
+    pub reason: String,
+}
+```
+
+`[capabilities.host_env]`: values the operator sets in the host's
+environment for this plugin, such as the AWS SDK's `AWS_ACCESS_KEY_ID`.
+
+The host reads only its own prefix: name `N` of plugin `id` comes from
+`BOOKCLERK_PLUGIN_<ID>_N` ([`host_env_variable`](#host_env_variable)), never from `N` itself,
+so nothing outside that prefix reaches a plugin. The consent form shows
+every name, the variable it comes from and the reason; the operator
+approves or clears each one. Approved variables that are set reach the
+guest under the short name as the read-only [`HOST_ENV_BINDING`](#host_env_binding) binding
+(never as process environment), and their values are registered for log
+redaction.
+
+**Fields**
+
+- `names`: Exact variable names, `[A-Z_][A-Z0-9_]*`, between 1 and
+  [`MAX_HOST_ENV_NAMES`](#max_host_env_names) unique entries of at most
+  [`MAX_HOST_ENV_NAME_LEN`](#max_host_env_name_len) bytes, none under
+  [`RESERVED_HOST_ENV_PREFIX`](#reserved_host_env_prefix).
+- `reason`: One sentence for the operator on what the plugin reads them for.
+  Non-empty, at most [`MAX_OWN_USER_AGENT_REASON_CHARS`](#max_own_user_agent_reason_chars) characters, no
+  control characters.
+
+Implements: `Clone`, `Debug`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`
+
+### HostFilesCapability
+
+```rust
+pub struct HostFilesCapability {
+    pub paths: Vec<String>,
+    pub reason: String,
+}
+```
+
+`[capabilities.host_files]`: files or folders on the host that a plugin
+asks to read, such as `~/.aws` or `xdg-config/rclone`.
+
+The consent form shows every path and the reason; the operator approves
+or clears each one. The host reads approved paths itself when it opens
+the guest and hands the contents over as the read-only
+[`HOST_FILES_BINDING`](#host_files_binding) binding; the guest never gets a file handle.
+
+**Fields**
+
+- `paths`: Paths in one of the [`crate::HostPath`](host_paths.md#hostpath) forms, none inside a
+  protected folder; between 1 and [`MAX_HOST_FILE_PATHS`](#max_host_file_paths) unique
+  entries of at most [`MAX_HOST_FILE_PATH_LEN`](#max_host_file_path_len) bytes. A folder
+  grants the regular files directly inside it, not its subfolders.
+- `reason`: One sentence for the operator on what the plugin reads them for.
+  Non-empty, at most [`MAX_OWN_USER_AGENT_REASON_CHARS`](#max_own_user_agent_reason_chars) characters, no
+  control characters.
 
 Implements: `Clone`, `Debug`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`
 
@@ -2028,6 +2117,46 @@ pub fn is_valid_database_binding_name(name: &str) -> bool
 
 True when `name` is a valid Workers-style binding name (`[A-Z][A-Z0-9_]*`).
 
+### host_env_variable
+
+```rust
+pub fn host_env_variable(plugin_id: &str, name: &str) -> String
+```
+
+The host environment variable that carries `name` for plugin `plugin_id`:
+`BOOKCLERK_PLUGIN_<ID>_<NAME>`, with the id upper-cased.
+
+#### Arguments
+
+* `plugin_id` - The manifest `id` (`[a-z0-9_]{2,32}`).
+* `name` - A [`HostEnvCapability::names`](#hostenvcapability) entry.
+
+#### Returns
+
+The variable the operator sets, such as
+`BOOKCLERK_PLUGIN_S3_AWS_ACCESS_KEY_ID`.
+
+### is_valid_host_env_name
+
+```rust
+pub fn is_valid_host_env_name(name: &str) -> bool
+```
+
+True when `name` is a variable name a plugin may ask to read: the
+`[A-Z_][A-Z0-9_]*` grammar, at most [`MAX_HOST_ENV_NAME_LEN`](#max_host_env_name_len) bytes, and
+not under [`RESERVED_HOST_ENV_PREFIX`](#reserved_host_env_prefix).
+
+### is_valid_host_file_path
+
+```rust
+pub fn is_valid_host_file_path(path: &str) -> bool
+```
+
+True when `path` is a host file path a plugin may ask to read: one of
+the [`crate::HostPath`](host_paths.md#hostpath) forms (`~/<path>`, an `xdg-*` folder, `/<path>`
+or `C:/<path>`), at most [`MAX_HOST_FILE_PATH_LEN`](#max_host_file_path_len) bytes, and not
+naming a protected folder ([`crate::HostPath::is_protected`](host_paths.md#hostpathis_protected)).
+
 ### is_host_event_type
 
 ```rust
@@ -2314,6 +2443,72 @@ pub const MAX_CRON_TRIGGERS: usize = 8;
 ```
 
 Most `[triggers] crons` entries one manifest may declare.
+
+### HOST_ENV_BINDING
+
+```rust
+pub const HOST_ENV_BINDING: &str = "HOST_ENV";
+```
+
+Binding name of the approved host environment variables on `env`.
+
+### HOST_FILES_BINDING
+
+```rust
+pub const HOST_FILES_BINDING: &str = "HOST_FILES";
+```
+
+Binding name of the approved host files on `env`.
+
+### MAX_HOST_ENV_NAMES
+
+```rust
+pub const MAX_HOST_ENV_NAMES: usize = 32;
+```
+
+Most variables one [`HostEnvCapability`](#hostenvcapability) may list.
+
+### MAX_HOST_ENV_NAME_LEN
+
+```rust
+pub const MAX_HOST_ENV_NAME_LEN: usize = 64;
+```
+
+Longest variable name a [`HostEnvCapability`](#hostenvcapability) may list, in bytes.
+
+### MAX_HOST_FILE_PATHS
+
+```rust
+pub const MAX_HOST_FILE_PATHS: usize = 8;
+```
+
+Most paths one [`HostFilesCapability`](#hostfilescapability) may list.
+
+### MAX_HOST_FILE_PATH_LEN
+
+```rust
+pub const MAX_HOST_FILE_PATH_LEN: usize = 200;
+```
+
+Longest path a [`HostFilesCapability`](#hostfilescapability) may list, in bytes.
+
+### RESERVED_HOST_ENV_PREFIX
+
+```rust
+pub const RESERVED_HOST_ENV_PREFIX: &str = "BOOKCLERK_";
+```
+
+Variable-name prefix a plugin may never ask for: the host's own settings
+and secrets (operator token, `master.key` password) live under it.
+
+### HOST_ENV_PLUGIN_PREFIX
+
+```rust
+pub const HOST_ENV_PLUGIN_PREFIX: &str = "BOOKCLERK_PLUGIN_";
+```
+
+Prefix of every host environment variable a plugin can be given:
+`BOOKCLERK_PLUGIN_<ID>_<NAME>`, see [`host_env_variable`](#host_env_variable).
 
 ### HOST_EVENT_TYPES
 

@@ -5600,6 +5600,30 @@ eventsToken?: string;
 
 Granted-channel bearer for `env.EVENTS.publish`; stripped before dispatch.
 
+##### hostEnv?
+
+```ts
+hostEnv?: Record<string, string>;
+```
+
+Approved host variables by short name, handed over as `env.HOST_ENV`.
+
+###### Inherited from
+
+[`GrantedContext`](#grantedcontext).[`hostEnv`](#hostenv-1)
+
+##### hostFiles?
+
+```ts
+hostFiles?: Record<string, string>;
+```
+
+Approved host file contents by manifest path, handed over as `env.HOST_FILES`.
+
+###### Inherited from
+
+[`GrantedContext`](#grantedcontext).[`hostFiles`](#hostfiles-1)
+
 ##### invocation?
 
 ```ts
@@ -5955,6 +5979,22 @@ events?: SettledTransport;
 ```
 
 `EVENTS` publisher, when `[[events.producers]]` is granted.
+
+##### hostEnv?
+
+```ts
+hostEnv?: Record<string, string>;
+```
+
+Approved host variables by short name, handed over as `env.HOST_ENV`.
+
+##### hostFiles?
+
+```ts
+hostFiles?: Record<string, string>;
+```
+
+Approved host file contents by manifest path, handed over as `env.HOST_FILES`.
 
 ##### invocation?
 
@@ -6405,6 +6445,30 @@ events?: SettledTransport;
 ###### Inherited from
 
 [`GrantedContext`](#grantedcontext).[`events`](#events-1)
+
+##### hostEnv?
+
+```ts
+hostEnv?: Record<string, string>;
+```
+
+Approved host variables by short name, handed over as `env.HOST_ENV`.
+
+###### Inherited from
+
+[`GrantedContext`](#grantedcontext).[`hostEnv`](#hostenv-1)
+
+##### hostFiles?
+
+```ts
+hostFiles?: Record<string, string>;
+```
+
+Approved host file contents by manifest path, handed over as `env.HOST_FILES`.
+
+###### Inherited from
+
+[`GrantedContext`](#grantedcontext).[`hostFiles`](#hostfiles-1)
 
 ##### invocation?
 

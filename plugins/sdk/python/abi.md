@@ -42,6 +42,7 @@ is `bytes`. Interfaces are `Protocol` classes with `async` methods.
 | [`OidcClientsReplyErr`](#oidcclientsreplyerr) | class | `OidcClientsReply` member `err`. |
 | [`ExtensibleConfig`](#extensibleconfig) | class | Plugin-specific extensible config. Not a substitute for typed ABI fields. |
 | [`Bindings`](#bindings) | class | Host-granted bindings for one `PluginWorker.open` (`env` in the Workers idiom). OS paths, FDs, and sockets are transport-private. Capability fields are null when the manifest does not declare (or the operator did not grant) the binding. |
+| [`HostValue`](#hostvalue) | class | One read-only value the host hands a guest: a `HOST_ENV` variable or a `HOST_FILES` file. |
 | [`NetworkGrant`](#networkgrant) | class | The network grant in effect for one `PluginWorker.open`. Read-only feedback: the host enforces the grant whatever the guest does with this. |
 | [`SettingNetworkGrant`](#settingnetworkgrant) | class | One network setting and the destination its value names. |
 | [`Entrypoints`](#entrypoints) | class | Exported entrypoints returned by `PluginWorker.open`. One capability per `plugin.toml` `entrypoints` entry / trigger; null when not exported. The host refuses an entrypoint the manifest or operator grant did not allow. |
@@ -1074,6 +1075,22 @@ the binding.
 - `origin`: `ORIGIN`: the library itself, for a relay `ingress` plugin to send the public requests it carries to; null unless the plugin is the library's active relay ingress. Null when the guest does not export this capability.
 - `ai`: `AI`: runs models other plugins serve; null unless `[ai]` names the tasks the plugin calls and the operator granted them. Null when the guest does not export this capability.
 - `webhooks`: `WEBHOOKS`: the instance's inbound webhooks, their URLs and the deliveries the host stored; null unless `[[webhooks]]` is declared and granted. Null when the guest does not export this capability.
+- `hostEnv`: `HOST_ENV`: the `[capabilities.host_env]` names the operator approved, each with the value of the host variable `BOOKCLERK_PLUGIN_<ID>_<NAME>`; a name whose variable is unset (or longer than `maxHostEnvValueBytes`) is left out. Sorted by `key`; empty when none is declared or approved.
+- `hostFiles`: `HOST_FILES`: the contents of the `[capabilities.host_files]` files the operator approved, read by the host at open. `key` is the path as the manifest writes it (a granted folder contributes the regular UTF-8 files directly inside it, as `<folder>/<file>`). Unreadable, non-UTF-8 or oversized files are left out; see `maxHostFileBytes`, `maxHostFilesTotalBytes` and `maxHostFileEntries`. Sorted by `key`; empty when none is declared or approved.
+
+### HostValue
+
+```python
+class HostValue(TypedDict)
+```
+
+One read-only value the host hands a guest: a `HOST_ENV` variable or a
+`HOST_FILES` file.
+
+**Attributes**
+
+- `key`: The variable's short name, or the file's manifest path.
+- `value`: The variable's value, or the file's UTF-8 contents.
 
 ### NetworkGrant
 
