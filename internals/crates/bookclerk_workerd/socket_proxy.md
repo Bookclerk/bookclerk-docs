@@ -332,8 +332,8 @@ Parses `host:port` or `[ipv6]:port`.
 
 #### Errors
 
-Returns an error when the target is missing a port or the port is not a
-`u16`.
+Returns an error when the target is missing a port, the port is not a
+`u16`, or brackets hold anything but an IPv6 address.
 
 ### resolved_addresses_denied
 
