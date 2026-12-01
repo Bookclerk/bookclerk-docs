@@ -188,6 +188,7 @@ the external guest RPC. This crate owns the greenfield schema
 | [`EditionFile`](#editionfile) | struct | Who holds a recorded file key, and what the file is. |
 | [`EnrichCandidate`](#enrichcandidate) | struct | One held edition, with what an enricher needs to look it up and the fields it may fill. |
 | [`EnrichCandidatePage`](#enrichcandidatepage) | struct | One page of `LibraryStore::enrich_candidates_page`. |
+| [`FeedGuard`](#feedguard) | struct | What a ranking read before it started, which must still stand when its feed is stored (`LibraryStore::put_discover_feed_if_current`). |
 | [`FileProbe`](#fileprobe) | struct | What a probe found in one stored audio file, and where the copy came from (`edition_files`). |
 | [`HeldIdentifiers`](#heldidentifiers) | struct | Which of a set of store identifiers belong to titles the library holds. |
 | [`LibraryStore`](#librarystore) | struct | Handle to the Bookclerk library database. |
@@ -203,14 +204,27 @@ the external guest RPC. This crate owns the greenfield schema
 | [`SeenObject`](#seenobject) | struct | One object as a listing or a change feed reports it. |
 | [`StoreCallHit`](#storecallhit) | struct | One listing a cached storefront call answered. |
 | [`StoredCandidate`](#storedcandidate) | struct | One stored storefront candidate of a subject: the shared listing joined with what is personal to the subject. |
-| [`StoredDiscoverTaste`](#storeddiscovertaste) | struct | One subject's stored Discover taste. |
+| [`StoredDiscoverTaste`](#storeddiscovertaste) | struct | One subject's stored Discover taste: the generation its pointer names. |
 | [`StoredFeed`](#storedfeed) | struct | One subject's stored, ranked Discover feed. |
 | [`StoredQueueRank`](#storedqueuerank) | struct | One stored queue ranking row. |
+| [`TasteGeneration`](#tastegeneration) | struct | Random id of one taste generation, never reused, so a fence on it cannot be fooled by a later write that happens to look the same. |
+| [`TasteInputDigest`](#tasteinputdigest) | struct | Opaque digest of everything a taste build consumed (evidence, exclusions, settings, member-vector generations, policy versions). |
+| [`TasteInputFence`](#tasteinputfence) | struct | The input revisions a taste was built or activated at. |
+| [`TastePublication`](#tastepublication) | struct | One taste to publish (`LibraryStore::publish_discover_taste`). |
+| [`TasteRevision`](#tasterevision) | struct | How many activations a subject's taste has had, from 1; grows by one with each, so a later generation has a larger revision. |
 | [`TitleHolding`](#titleholding) | struct | The edition a library title sells and the account holding it is held by: the key its acquire writes are recorded under. |
 | [`UnprobedFile`](#unprobedfile) | struct | An audio file that was never probed, from `LibraryStore::unprobed_audio_files`. |
 | [`UserBookFields`](#userbookfields) | struct | Partial update for user-defined book fields. |
 | [`WishWork`](#wishwork) | struct | The work a wish is for, read from a store listing in the shared pool. |
+| [`AxisChoiceBody`](#axischoicebody) | struct | Body of `PATCH /api/discover/taste/axes/{axis_id}`: each field left out stays as it is. |
+| [`RadarRequest`](#radarrequest) | struct | Body of `POST /api/discover/taste/radar`: a library work by id, or a store title by what is known of it. |
+| [`TasteSettingsBody`](#tastesettingsbody) | struct | Body of `PATCH /api/discover/taste`. |
 | [`CompletedRecovery`](#completedrecovery) | struct | What became of completing a recovery. |
+| [`TasteAxisChange`](#tasteaxischange) | struct | A change to one axis choice: each field left `None` stays as it is. |
+| [`TasteAxisChoice`](#tasteaxischoice) | struct | A patron's choice for one axis. |
+| [`TasteAxisId`](#tasteaxisid) | struct | The stable id of one axis of a taste profile: `ax_` and up to 40 ASCII letters, digits or underscores. |
+| [`TasteChoices`](#tastechoices) | struct | Everything one patron has said about their taste. |
+| [`TasteWorkId`](#tasteworkid) | struct | The id of a work a patron leaves out: up to 64 ASCII letters, digits or hyphens (a `works.id`). |
 | [`NewVector`](#newvector) | struct | One vector to store. |
 | [`SpaceCoverage`](#spacecoverage) | struct | How many work vectors one space holds. |
 | [`VectorSpace`](#vectorspace) | struct | What made a set of vectors. Vectors of two different spaces are never compared. |
@@ -274,9 +288,14 @@ the external guest RPC. This crate owns the greenfield schema
 | [`NodeHoldingSelection`](#nodeholdingselection) | enum | Which holdings of one branch (node) a removal takes. |
 | [`RecordedFile`](#recordedfile) | enum | What recording a key an acquire run is about to write did (`LibraryStore::record_run_edition_file`). |
 | [`SeedScope`](#seedscope) | enum | Which seeds a subject's candidates and feed were built from. |
+| [`TasteBase`](#tastebase) | enum | The taste a builder read when it started, which its publication must still replace. |
+| [`TastePublished`](#tastepublished) | enum | What became of a publication. |
 | [`UnlabelledAudio`](#unlabelledaudio) | enum | Whether an audio file of an edition recorded with no library copy (a host upload's, or a destination sync's) holds its key against a copy (`LibraryStore::key_held_by_another_copy`). |
+| [`RadarBook`](#radarbook) | enum | The book a radar is asked for. |
 | [`RecoveryCompletion`](#recoverycompletion) | enum | Who completes a recovery, as the audit row records it. |
 | [`RecoveryRefusal`](#recoveryrefusal) | enum | What came of refusing a recovery. |
+| [`LibraryPrior`](#libraryprior) | enum | Whether the library's shelves may stand in for a patron's taste while they have few books of their own. |
+| [`TasteImportance`](#tasteimportance) | enum | How much a patron wants one axis of their taste to count. |
 | [`migrate_library_backend`](#migrate_library_backend) | function | Copy the whole library from `source` into `dest`. |
 | [`restore_backup_unit`](#restore_backup_unit) | function | Destructively replaces one logical database with `unit`. Never merges. |
 | [`library_ddl_for_schema_state`](#library_ddl_for_schema_state) | function | Library DDL that matches `state`, not necessarily this binary's latest pack. |
@@ -388,6 +407,9 @@ the external guest RPC. This crate owns the greenfield schema
 | [`plan_pass`](#plan_pass) | function | Decides how the next pass of an account starts. |
 | [`set_dispatch_chunk_for_test`](#set_dispatch_chunk_for_test) | function | Override subscribers-per-plan for dispatch paging tests. |
 | [`parse_work_split_request`](#parse_work_split_request) | function | Parses and validates a `POST /api/library/works/{id}/split` body from its raw bytes, sans IO, the way the route reads it: JSON into `WorkSplitBody`, then `WorkSplitBody::validate`. |
+| [`parse_taste_axis_request`](#parse_taste_axis_request) | function | Parses and checks a `PATCH /api/discover/taste/axes/{axis_id}` body from its raw bytes, the way the route reads it: JSON into `AxisChoiceBody`, then `AxisChoiceBody::validate`. |
+| [`parse_taste_radar_request`](#parse_taste_radar_request) | function | Parses and checks a `POST /api/discover/taste/radar` body from its raw bytes, the way the route reads it: JSON into `RadarRequest`, then `RadarRequest::book`. |
+| [`parse_taste_settings_request`](#parse_taste_settings_request) | function | Parses a `PATCH /api/discover/taste` body from its raw bytes, the way the route reads it: JSON into `TasteSettingsBody`. |
 | [`derive_claim_password_fingerprint`](#derive_claim_password_fingerprint) | function | Stable, non-secret fingerprint of an invite/reset password for idempotency. |
 | [`derive_claim_session_token`](#derive_claim_session_token) | function | Derive the portal session token for a claim ticket plus browser nonce. |
 | [`hash_token`](#hash_token) | function | SHA-256 hex digest of a raw ticket/session token for durable storage. |
@@ -473,7 +495,11 @@ the external guest RPC. This crate owns the greenfield schema
 | [`MAX_COPY_ATTEMPTS`](#max_copy_attempts) | constant | Failed attempts after which a pending copy turns `CopyState::Failed` and is no longer retried in the background. |
 | [`MAX_QUEUE_REASONS`](#max_queue_reasons) | constant | Most taste reasons one stored row keeps, so a row stays small whatever the ranking explains. |
 | [`OBJECT_TOMBSTONE_DAYS`](#object_tombstone_days) | constant | Days a removed object's tombstone is kept for readers that page changes. |
+| [`MAX_RADAR_TITLE_BYTES`](#max_radar_title_bytes) | constant | Most bytes the text fields of a store title sent for a radar may take together: its title, authors, series, genres and description. |
 | [`RECOVERY_NOTICE_INTERVAL`](#recovery_notice_interval) | constant | How long a recovery notice waits before the next one. |
+| [`MAX_TASTE_AXIS_CHOICES`](#max_taste_axis_choices) | constant | Most axis choices one patron keeps. A choice for an axis that is gone waits in case the axis comes back; past this many, those are dropped to make room for a choice on a current axis. |
+| [`MAX_TASTE_AXIS_NAME_CHARS`](#max_taste_axis_name_chars) | constant | Most characters a patron's name for an axis may have. |
+| [`MAX_TASTE_EXCLUSIONS`](#max_taste_exclusions) | constant | Most works one patron may leave out of their taste. |
 | [`VECTOR_KIND_TEXT`](#vector_kind_text) | constant | `embeddings.target_kind` of a plain text's vector; the target id is the SHA-256 hex of the text. |
 | [`VECTOR_KIND_WORK`](#vector_kind_work) | constant | `embeddings.target_kind` of a work's vector; the target id is `works.id`. |
 | [`MAX_NOTIFY_PAGE`](#max_notify_page) | constant | Most rows one page of the delivery log or the inbox returns. |
@@ -7022,6 +7048,26 @@ One page of [`LibraryStore::enrich_candidates_page`](#librarystoreenrich_candida
 
 Implements: `Clone`, `Debug`, `PartialEq`
 
+### FeedGuard
+
+```rust
+pub struct FeedGuard {
+    pub inputs: TasteInputFence,
+    pub profile: TasteRevision,
+}
+```
+
+What a ranking read before it started, which must still stand when
+its feed is stored ([`LibraryStore::put_discover_feed_if_current`](#librarystoreput_discover_feed_if_current)).
+
+**Fields**
+
+- `inputs`: The taste input revisions read before the taste; the decision
+  counters (choices, scope, evidence) are the ones checked.
+- `profile`: The revision of the taste the feed was ranked by.
+
+Implements: `Clone`, `Copy`, `Debug`, `Eq`, `PartialEq`
+
 ### FileProbe
 
 ```rust
@@ -8660,7 +8706,7 @@ pub async fn forget_discover_subject(&self, subject: &DiscoverSubject) -> Result
 ```
 
 Deletes every stored Discover row of one subject (candidates, feed,
-taste and fetch marker).
+taste, fetch marker and the subject's own taste choices).
 
 ##### Errors
 
@@ -8673,21 +8719,99 @@ pub async fn put_discover_taste(
     &self,
     subject: &DiscoverSubject,
     taste_json: &str,
+    profile_json: Option<&str>,
     scope: SeedScope,
 ) -> Result<()>
 ```
 
-Stores one subject's taste, replacing the previous one.
+Stores one subject's taste and its profile, replacing the active one
+whatever it is.
+
+A thin caller of [`Self::publish_discover_taste`](#librarystorepublish_discover_taste) for the callers not
+yet moved to it: it fences on the generation it reads just before,
+records no input digest and retries once when another writer won in
+between. To be removed once the Discover crate publishes through
+[`Self::publish_discover_taste`](#librarystorepublish_discover_taste), which a builder fences on what it
+read when it started.
 
 ##### Arguments
 
 * `subject` - Whose taste it is.
-* `taste_json` - The taste, as the Discover crate encodes it.
+* `taste_json` - The compact ranking context, as the Discover crate
+  encodes it.
+* `profile_json` - The taste profile, when the taste has one.
 * `scope` - Seeds it comes from.
 
 ##### Errors
 
-Returns the database error.
+Returns the database error, or [`LibraryError::Conflict`](#libraryerror) when
+another writer replaced the taste on both attempts.
+
+#### LibraryStore::publish_discover_taste
+
+```rust
+pub async fn publish_discover_taste<F, Fut>(
+    &self,
+    subject: &DiscoverSubject,
+    base: TasteBase,
+    publication: TastePublication<'_>,
+    current_inputs: F,
+) -> Result<TastePublished>
+where
+    F: FnMut() -> Fut,
+    Fut: Future<Output = Result<TasteInputDigest>>,
+```
+
+Publishes one subject's taste and its profile as a new immutable
+generation, if nothing replaced the generation the builder started
+from and its inputs are unchanged.
+
+1. The generation is staged: its row, then every profile piece
+   (the profile is never cut to fit; one wider than a piece the
+   database plugin carries goes into `discover_taste_parts`, in as
+   few batches as the limits allow). Readers do not see it yet.
+2. The input revisions are read ([`Self::taste_input_fence`](#librarystoretaste_input_fence)). When
+   they are the ones the build started at
+   ([`TastePublication::built_at`](#tastepublication)) nothing the build read has
+   changed. Otherwise `current_inputs` is asked for the digest of
+   the builder's inputs as they are now; when it differs from
+   [`TastePublication::built_from`](#tastepublication) the generation is withdrawn and
+   [`TastePublished::InputsChanged`](#tastepublished) returned.
+3. One atomic batch moves the subject's pointer to the generation,
+   only while the pointer still names `base`'s generation, the
+   staged one is live with all its pieces **and the decision
+   counters still read as in step 2**, records those revisions on
+   the generation and marks the replaced generation retired. A
+   choice, a rating or a visibility change that commits after the
+   verification makes the statement change nothing, and step 2
+   runs again (at most `TASTE_VERIFY_ATTEMPTS` times). A reader
+   sees the earlier taste or the new one whole, never a mix.
+4. Generations of the subject retired longer than the reader grace,
+   or staged and never activated for longer than the abandon age,
+   are deleted.
+
+A write that stops part way changes nothing a reader sees; the
+previous generation stays active and the partial one is abandoned.
+
+##### Arguments
+
+* `subject` - Whose taste it is.
+* `base` - The taste the builder read when it started
+  ([`TasteBase::of`](#tastebaseof)).
+* `publication` - The taste, its profile and its input digest.
+* `current_inputs` - Computes the digest of the builder's inputs as
+  they are now; called after staging, each time the input
+  revisions are found moved, and not at all when they never moved.
+
+##### Returns
+
+[`TastePublished::Active`](#tastepublished) with the new revision, or why the
+generation was not activated (it is then withdrawn).
+
+##### Errors
+
+Returns the database error or the error `current_inputs` returns;
+a generation staged before the error is abandoned.
 
 #### LibraryStore::get_discover_taste
 
@@ -8698,7 +8822,13 @@ pub async fn get_discover_taste(
 ) -> Result<Option<StoredDiscoverTaste>>
 ```
 
-Returns one subject's stored taste, when it has one.
+Returns one subject's active taste, when it has one, with its
+profile whole.
+
+Reads the pointer, then the generation it names. A generation that
+is retired and swept between the two reads (a reader slower than
+the grace) is not answered as "no profile": the read starts over
+once on the pointer as it is then.
 
 ##### Errors
 
@@ -8881,6 +9011,63 @@ in. Pieces the row no longer names are dropped afterwards.
 * `feed_json` - The feed, before hidden shelves are filtered out.
 * `scope` - Seeds it was ranked from.
 * `candidates_fetched_at` - Newest candidate fetch it used, when any.
+
+##### Errors
+
+Returns the database error.
+
+#### LibraryStore::put_discover_feed_if_current
+
+```rust
+pub async fn put_discover_feed_if_current(
+    &self,
+    subject: &DiscoverSubject,
+    feed_json: &str,
+    scope: SeedScope,
+    candidates_fetched_at: Option<DateTime<Utc>>,
+    guard: &FeedGuard,
+) -> Result<bool>
+```
+
+Stores one subject's ranked feed only while what it was ranked by
+still stands: the decision counters of the subject's taste inputs
+read as `guard.inputs` has them, and the subject's active taste is
+the one at `guard.profile`. Both are checked in the statements
+that write the row, so a ranking that started before a choice, a
+rating, a wish, a visibility change or a newer taste cannot store
+its feed over one ranked after it, whichever finishes last.
+
+The feed is cut into pieces as [`Self::put_discover_feed`](#librarystoreput_discover_feed) cuts
+it; the pieces of a refused feed are dropped again.
+
+##### Arguments
+
+* `subject` - Whose feed it is.
+* `feed_json` - The feed, before hidden shelves are filtered out.
+* `scope` - Seeds it was ranked from.
+* `candidates_fetched_at` - Newest candidate fetch it used, when any.
+* `guard` - What the ranking read before it started.
+
+##### Returns
+
+Whether the feed was stored. `false` leaves the stored feed as it
+was: the caller ranks again.
+
+##### Errors
+
+Returns the database error.
+
+#### LibraryStore::discover_taste_revision
+
+```rust
+pub async fn discover_taste_revision(
+    &self,
+    subject: &DiscoverSubject,
+) -> Result<Option<TasteRevision>>
+```
+
+The revision of `subject`'s active taste, without reading the
+taste; `None` when they have none.
 
 ##### Errors
 
@@ -10856,6 +11043,31 @@ The work a listing's edition belongs to.
 ##### Errors
 
 Returns [`LibraryError::Orm`](#libraryerror) when the read fails.
+
+#### LibraryStore::works_hidden_by
+
+```rust
+pub async fn works_hidden_by(
+    &self,
+    scope: &WorkScope,
+    ids: Vec<String>,
+) -> Result<HashSet<String>>
+```
+
+The works among `ids` that `scope` hides.
+
+A work no account holds (a wish, a book since removed) has no row
+to be shown by, so it counts as hidden; a caller that lets a
+patron's own wishes through does so itself.
+
+##### Arguments
+
+* `scope` - The patron's page index filter.
+* `ids` - Top-level work ids; duplicates are fine.
+
+##### Errors
+
+Returns [`LibraryError::Orm`](#libraryerror) when a read fails.
 
 #### LibraryStore::library_works_by_ids
 
@@ -14034,6 +14246,137 @@ them. Pass the returned cursor back; `None` means the walk wrapped.
 
 Returns [`LibraryError::Orm`](#libraryerror) when a read or delete fails. A delete
 error leaves that generation for a later retry.
+
+#### LibraryStore::taste_choices
+
+```rust
+pub async fn taste_choices(&self, subject: &DiscoverSubject) -> Result<TasteChoices>
+```
+
+Everything `subject` has said about their taste.
+
+##### Errors
+
+Returns the database error.
+
+#### LibraryStore::set_taste_axis_choice
+
+```rust
+pub async fn set_taste_axis_choice(
+    &self,
+    subject: &DiscoverSubject,
+    axis_id: &TasteAxisId,
+    change: TasteAxisChange,
+    current: &[TasteAxisId],
+) -> Result<Option<TasteAxisChoice>>
+```
+
+Changes `subject`'s choice for one axis. A choice back at the
+profile's name and the usual importance is removed.
+
+##### Arguments
+
+* `subject` - Whose taste it is.
+* `axis_id` - The axis.
+* `change` - What changes.
+* `current` - The axes of the subject's current profile. When the
+  subject already keeps [`MAX_TASTE_AXIS_CHOICES`](#max_taste_axis_choices) choices, those
+  for axes not among these are dropped to make room.
+
+##### Returns
+
+The choice as stored, or `None` when it was removed.
+
+##### Errors
+
+[`LibraryError::Invalid`](#libraryerror) for a name that is empty, too long or holds
+control characters, or when no room can be made; otherwise the
+database error.
+
+#### LibraryStore::set_taste_exclusion
+
+```rust
+pub async fn set_taste_exclusion(
+    &self,
+    subject: &DiscoverSubject,
+    work_id: &TasteWorkId,
+    excluded: bool,
+) -> Result<bool>
+```
+
+Leaves `work_id` out of `subject`'s taste, or takes it back in.
+
+##### Arguments
+
+* `subject` - Whose taste it is.
+* `work_id` - The work.
+* `excluded` - `true` to leave it out, `false` to take it back.
+
+##### Returns
+
+Whether anything changed.
+
+##### Errors
+
+[`LibraryError::Invalid`](#libraryerror) when the subject already leaves out
+[`MAX_TASTE_EXCLUSIONS`](#max_taste_exclusions) works; otherwise the database error.
+
+#### LibraryStore::set_taste_library_prior
+
+```rust
+pub async fn set_taste_library_prior(
+    &self,
+    subject: &DiscoverSubject,
+    prior: LibraryPrior,
+) -> Result<bool>
+```
+
+Sets whether the library's shelves may stand in for `subject`'s
+taste.
+
+##### Returns
+
+Whether anything changed.
+
+##### Errors
+
+Returns the database error.
+
+#### LibraryStore::reset_taste_choices
+
+```rust
+pub async fn reset_taste_choices(&self, subject: &DiscoverSubject) -> Result<bool>
+```
+
+Forgets everything `subject` has said about their taste: names,
+weights, works left out and the library setting.
+
+##### Returns
+
+Whether the taste is built differently now (works were left out or
+the library setting was off), so it should be built again.
+
+##### Errors
+
+Returns the database error.
+
+#### LibraryStore::taste_input_fence
+
+```rust
+pub async fn taste_input_fence(
+    &self,
+    subject: &DiscoverSubject,
+) -> Result<TasteInputFence>
+```
+
+The input revisions of `subject`'s taste as they are now.
+
+A builder reads this before it reads its inputs, so whatever it
+then reads is at least as new as the fence.
+
+##### Errors
+
+Returns the database error.
 
 #### LibraryStore::taste_titles
 
@@ -18762,16 +19105,31 @@ pub struct StoredDiscoverTaste {
     pub taste_json: String,
     pub seed_scope: SeedScope,
     pub computed_at: DateTime<Utc>,
+    pub profile_json: Option<String>,
+    pub generation: TasteGeneration,
+    pub revision: TasteRevision,
+    pub input_digest: Option<TasteInputDigest>,
+    pub input_fence: Option<TasteInputFence>,
 }
 ```
 
-One subject's stored Discover taste.
+One subject's stored Discover taste: the generation its pointer names.
 
 **Fields**
 
 - `taste_json`: The taste as JSON (`bookclerk_discover::StoredTaste`).
 - `seed_scope`: Seeds the taste comes from.
 - `computed_at`: When the taste was computed.
+- `profile_json`: The taste profile stored with it, as JSON
+  (`bookclerk_discover::SemanticProfile`). `None` when the taste was
+  stored without one: a profile is read whole or not at all.
+- `generation`: The generation read, which a builder passes back as
+  [`TasteBase::Replacing`](#tastebase) to fence its publication on it.
+- `revision`: The subject's activation count when this generation was read.
+- `input_digest`: Digest of the inputs the generation was built from, when its
+  writer supplied one.
+- `input_fence`: The input revisions the generation was activated at; `None` for a
+  generation written before fences, which a reader takes as stale.
 
 Implements: `Clone`, `Debug`, `Eq`, `PartialEq`
 
@@ -18814,6 +19172,168 @@ One stored queue ranking row.
 - `ranked_at`: When the ranking pass that wrote the row ran.
 
 Implements: `Clone`, `Debug`, `PartialEq`
+
+### TasteGeneration
+
+```rust
+pub struct TasteGeneration(/* private */);
+```
+
+Random id of one taste generation, never reused, so a fence on it
+cannot be fooled by a later write that happens to look the same.
+
+#### TasteGeneration::new
+
+```rust
+pub fn new(id: impl Into<String>) -> Self
+```
+
+Wraps a generation id read elsewhere, such as one recorded with a
+feed; [`LibraryStore::get_discover_taste`](#librarystoreget_discover_taste) returns the active one.
+
+#### TasteGeneration::as_str
+
+```rust
+pub fn as_str(&self) -> &str
+```
+
+The id's text, as stored.
+
+Implements: `Clone`, `Debug`, `Eq`, `Hash`, `PartialEq`
+
+### TasteInputDigest
+
+```rust
+pub struct TasteInputDigest(/* private */);
+```
+
+Opaque digest of everything a taste build consumed (evidence,
+exclusions, settings, member-vector generations, policy versions).
+
+The Discover crate computes it; the store only records it on a
+generation and compares two for equality.
+
+#### TasteInputDigest::new
+
+```rust
+pub fn new(digest: impl Into<String>) -> Self
+```
+
+Wraps a digest the Discover crate computed.
+
+#### TasteInputDigest::as_str
+
+```rust
+pub fn as_str(&self) -> &str
+```
+
+The digest's text, as stored.
+
+Implements: `Clone`, `Debug`, `Eq`, `Hash`, `PartialEq`
+
+### TasteInputFence
+
+```rust
+pub struct TasteInputFence {
+    pub subject: i64,
+    pub scope: i64,
+    pub evidence: i64,
+    pub library: i64,
+    pub catalog: i64,
+}
+```
+
+The input revisions a taste was built or activated at.
+
+**Fields**
+
+- `subject`: The subject's own taste choices.
+- `scope`: What patrons may see.
+- `evidence`: Evidence people give.
+- `library`: The `library` live topic: holdings, editions and scans.
+- `catalog`: Work vectors and metadata fills.
+
+#### TasteInputFence::encode
+
+```rust
+pub fn encode(&self) -> String
+```
+
+The fence as stored on a generation: its five counters joined by
+dots.
+
+#### TasteInputFence::parse
+
+```rust
+pub fn parse(text: &str) -> Option<Self>
+```
+
+The fence [`Self::encode`](#tasteinputfenceencode) wrote, or `None` for any other text
+(a generation written before fences is empty there).
+
+#### TasteInputFence::same_decisions
+
+```rust
+pub fn same_decisions(&self, other: &Self) -> bool
+```
+
+Whether the counters of people's decisions (choices, scope and
+evidence) are the same in both; the catalog counters may differ.
+
+Implements: `Clone`, `Copy`, `Debug`, `Default`, `Deserialize<'de>`, `Eq`, `Hash`, `PartialEq`, `Serialize`
+
+### TastePublication
+
+```rust
+pub struct TastePublication<'a> {
+    pub taste_json: &'a str,
+    pub profile_json: Option<&'a str>,
+    pub scope: SeedScope,
+    pub built_from: TasteInputDigest,
+    pub built_at: TasteInputFence,
+}
+```
+
+One taste to publish ([`LibraryStore::publish_discover_taste`](#librarystorepublish_discover_taste)).
+
+**Fields**
+
+- `taste_json`: The compact ranking context, as the Discover crate encodes it.
+- `profile_json`: The taste profile, when the taste has one; stored whole.
+- `scope`: Seeds it comes from.
+- `built_from`: Digest of the inputs the build read.
+- `built_at`: The input revisions read before the build read its inputs
+  ([`LibraryStore::taste_input_fence`](#librarystoretaste_input_fence)).
+
+Implements: `Clone`, `Debug`
+
+### TasteRevision
+
+```rust
+pub struct TasteRevision(/* private */);
+```
+
+How many activations a subject's taste has had, from 1; grows by one
+with each, so a later generation has a larger revision.
+
+#### TasteRevision::new
+
+```rust
+pub fn new(revision: i64) -> Self
+```
+
+Wraps a revision number read elsewhere, such as one recorded with
+a feed.
+
+#### TasteRevision::get
+
+```rust
+pub fn get(self) -> i64
+```
+
+The revision's number.
+
+Implements: `Clone`, `Copy`, `Debug`, `Eq`, `Hash`, `Ord`, `PartialEq`, `PartialOrd`
 
 ### TitleHolding
 
@@ -18901,6 +19421,111 @@ The work a wish is for, read from a store listing in the shared pool.
 
 Implements: `Clone`, `Debug`, `Eq`, `PartialEq`
 
+### AxisChoiceBody
+
+```rust
+pub struct AxisChoiceBody {
+    pub name: Option<Option<String>>,
+    pub importance: Option<TasteImportance>,
+}
+```
+
+Body of `PATCH /api/discover/taste/axes/{axis_id}`: each field left
+out stays as it is.
+
+**Fields**
+
+- `name`: The caller's name for the axis, at most 60 characters; `null`
+  gives back the profile's name.
+- `importance`: How much the axis should count.
+
+#### AxisChoiceBody::validate
+
+```rust
+pub fn validate(self) -> Result<TasteAxisChange>
+```
+
+Checks the body and gives the change it asks for, a name trimmed
+with its runs of white space made one space.
+
+##### Errors
+
+Returns [`LibraryError::Invalid`](#libraryerror) for a name that is empty, longer
+than [`MAX_TASTE_AXIS_NAME_CHARS`](#max_taste_axis_name_chars)
+or holds control characters.
+
+Implements: `ComposeSchema`, `Debug`, `Default`, `Deserialize<'de>`, `ToSchema`
+
+### RadarRequest
+
+```rust
+pub struct RadarRequest {
+    pub work_id: Option<String>,
+    pub title: Option<String>,
+    pub authors: Option<String>,
+    pub series: Option<String>,
+    pub genres: Option<String>,
+    pub description: Option<String>,
+}
+```
+
+Body of `POST /api/discover/taste/radar`: a library work by id, or a
+store title by what is known of it.
+
+**Fields**
+
+- `work_id`: The library work to place. When set, the other fields are not read.
+- `title`: Display title of a store title; required without `work_id`.
+- `authors`: Its authors, as one comma-separated line.
+- `series`: Its series names, as one comma-separated line.
+- `genres`: Its genres or categories, as one line.
+- `description`: Its synopsis; only the first 1,200 characters are read.
+
+#### RadarRequest::book
+
+```rust
+pub fn book(&self) -> Result<RadarBook<'_>>
+```
+
+Which book the request asks about.
+
+A `work_id` that is not blank names a library work, and nothing
+else is read. Without one the request needs a `title` that is not
+blank, and its text fields may take at most
+[`MAX_RADAR_TITLE_BYTES`](#max_radar_title_bytes) together.
+
+##### Errors
+
+Returns [`LibraryError::Invalid`](#libraryerror) for a request that names neither
+a work nor a title, or whose title fields are too long.
+
+Implements: `Clone`, `ComposeSchema`, `Debug`, `Default`, `Deserialize<'de>`, `Eq`, `PartialEq`, `ToSchema`
+
+### TasteSettingsBody
+
+```rust
+pub struct TasteSettingsBody {
+    pub library_prior: LibraryPrior,
+}
+```
+
+Body of `PATCH /api/discover/taste`.
+
+**Fields**
+
+- `library_prior`: Whether the library's shelves may stand in while the caller has few
+  books of their own.
+
+#### TasteSettingsBody::library_prior
+
+```rust
+pub fn library_prior(&self) -> LibraryPrior
+```
+
+Whether the library's shelves may stand in.
+
+Implements: `ComposeSchema`, `Debug`, `Deserialize<'de>`, `ToSchema`
+
 ### CompletedRecovery
 
 ```rust
@@ -18916,6 +19541,162 @@ What became of completing a recovery.
 - `revoked_sessions`: How many portal sessions were signed out.
 
 Implements: `Clone`, `Copy`, `Debug`, `Eq`, `PartialEq`
+
+### TasteAxisChange
+
+```rust
+pub struct TasteAxisChange {
+    pub name: Option<Option<String>>,
+    pub importance: Option<TasteImportance>,
+}
+```
+
+A change to one axis choice: each field left `None` stays as it is.
+
+**Fields**
+
+- `name`: `Some(Some(name))` renames the axis, `Some(None)` gives back the
+  profile's name.
+- `importance`: A new importance.
+
+Implements: `Clone`, `Debug`, `Default`, `Eq`, `PartialEq`
+
+### TasteAxisChoice
+
+```rust
+pub struct TasteAxisChoice {
+    pub axis_id: TasteAxisId,
+    pub name: Option<String>,
+    pub importance: TasteImportance,
+}
+```
+
+A patron's choice for one axis.
+
+**Fields**
+
+- `axis_id`: The axis.
+- `name`: The patron's name for it; `None` keeps the profile's.
+- `importance`: How much it should count.
+
+Implements: `Clone`, `Debug`, `Eq`, `PartialEq`
+
+### TasteAxisId
+
+```rust
+pub struct TasteAxisId(/* private */);
+```
+
+The stable id of one axis of a taste profile: `ax_` and up to 40 ASCII
+letters, digits or underscores.
+
+#### TasteAxisId::parse
+
+```rust
+pub fn parse(text: &str) -> Option<Self>
+```
+
+Parses an axis id from untrusted text.
+
+##### Returns
+
+`None` unless the text is `ax_` followed by 1 to 40 ASCII letters,
+digits or underscores.
+
+#### TasteAxisId::as_str
+
+```rust
+pub fn as_str(&self) -> &str
+```
+
+The id as text.
+
+Implements: `Clone`, `Debug`, `Eq`, `Hash`, `Ord`, `PartialEq`, `PartialOrd`
+
+### TasteChoices
+
+```rust
+pub struct TasteChoices {
+    pub axes: Vec<TasteAxisChoice>,
+    pub excluded: BTreeSet<String>,
+    pub library_prior: LibraryPrior,
+    pub changed_at: Option<DateTime<Utc>>,
+}
+```
+
+Everything one patron has said about their taste.
+
+**Fields**
+
+- `axes`: Their axis choices, in axis id order.
+- `excluded`: The works they left out.
+- `library_prior`: Whether the library's shelves may stand in.
+- `changed_at`: When an exclusion or [`Self::library_prior`](#tastechoices) last changed; `None`
+  when they never did.
+
+#### TasteChoices::axis
+
+```rust
+pub fn axis(&self, axis_id: &str) -> Option<&TasteAxisChoice>
+```
+
+The choice for `axis_id`, when there is one.
+
+#### TasteChoices::build_key
+
+```rust
+pub fn build_key(&self) -> String
+```
+
+A short key of what changes how the taste is built: the works left
+out and [`Self::library_prior`](#tastechoices). Names and weights are not part of
+it; they are applied to a built profile. A profile built under
+another key is out of date.
+
+##### Returns
+
+The first 16 hex digits of a SHA-256 over those choices.
+
+#### TasteChoices::is_empty
+
+```rust
+pub fn is_empty(&self) -> bool
+```
+
+Whether the patron has said anything at all.
+
+Implements: `Clone`, `Debug`, `Default`, `Eq`, `PartialEq`
+
+### TasteWorkId
+
+```rust
+pub struct TasteWorkId(/* private */);
+```
+
+The id of a work a patron leaves out: up to 64 ASCII letters, digits
+or hyphens (a `works.id`).
+
+#### TasteWorkId::parse
+
+```rust
+pub fn parse(text: &str) -> Option<Self>
+```
+
+Parses a work id from untrusted text.
+
+##### Returns
+
+`None` unless the text is 1 to 64 ASCII letters, digits or hyphens.
+
+#### TasteWorkId::as_str
+
+```rust
+pub fn as_str(&self) -> &str
+```
+
+The id as text.
+
+Implements: `Clone`, `Debug`, `Eq`, `Hash`, `Ord`, `PartialEq`, `PartialOrd`
 
 ### NewVector
 
@@ -21343,6 +22124,60 @@ Parses [`Self::as_str`](#seedscopeas_str) text; anything else is `None`.
 
 Implements: `Clone`, `Copy`, `Debug`, `Eq`, `PartialEq`
 
+### TasteBase
+
+```rust
+pub enum TasteBase {
+    Absent,
+    Replacing { generation: TasteGeneration, revision: TasteRevision },
+}
+```
+
+The taste a builder read when it started, which its publication must
+still replace.
+
+**Variants**
+
+- `Absent`: The subject had no stored taste; publishing refuses if one
+  appeared since.
+- `Replacing`: The subject's active generation; publishing refuses if the pointer
+  names another.
+  - `generation`: The generation read.
+  - `revision`: Its revision.
+
+#### TasteBase::of
+
+```rust
+pub fn of(stored: Option<&StoredDiscoverTaste>) -> Self
+```
+
+The base for a build that started from `stored`
+([`LibraryStore::get_discover_taste`](#librarystoreget_discover_taste)).
+
+Implements: `Clone`, `Debug`, `Eq`, `PartialEq`
+
+### TastePublished
+
+```rust
+pub enum TastePublished {
+    Active(TasteRevision),
+    Superseded,
+    InputsChanged,
+}
+```
+
+What became of a publication.
+
+**Variants**
+
+- `Active`: The new generation is active, at this revision.
+- `Superseded`: Another writer replaced the base generation first, or the staged
+  generation was abandoned before activation; nothing changed.
+- `InputsChanged`: The builder's inputs changed while it built, or kept changing
+  while the store verified them; nothing changed.
+
+Implements: `Clone`, `Copy`, `Debug`, `Eq`, `PartialEq`
+
 ### UnlabelledAudio
 
 ```rust
@@ -21362,6 +22197,25 @@ Whether an audio file of an edition recorded with no library copy
   edition's earlier file at its own key.
 - `Guarded`: No copy may write over it: a convert adds a copy beside the files
   the edition has and never replaces one.
+
+Implements: `Clone`, `Copy`, `Debug`, `Eq`, `PartialEq`
+
+### RadarBook
+
+```rust
+pub enum RadarBook<'a> {
+    Work(&'a str),
+    Title(&'a str),
+}
+```
+
+The book a radar is asked for.
+
+**Variants**
+
+- `Work`: A library work, by its id with the white space around it removed.
+- `Title`: A store title, by its display title with the white space around
+  it removed; the request's other fields say the rest.
 
 Implements: `Clone`, `Copy`, `Debug`, `Eq`, `PartialEq`
 
@@ -21408,6 +22262,90 @@ What came of refusing a recovery.
   again since. It is left pending.
 
 Implements: `Clone`, `Copy`, `Debug`, `Eq`, `PartialEq`
+
+### LibraryPrior
+
+```rust
+pub enum LibraryPrior {
+    On,
+    Off,
+}
+```
+
+Whether the library's shelves may stand in for a patron's taste while
+they have few books of their own.
+
+**Variants**
+
+- `On`: The library's books blend in until the patron has enough of their own.
+- `Off`: Only the patron's own books and wishes make their taste.
+
+#### LibraryPrior::as_str
+
+```rust
+pub fn as_str(self) -> &'static str
+```
+
+The stored text.
+
+#### LibraryPrior::parse
+
+```rust
+pub fn parse(text: &str) -> Self
+```
+
+Parses the stored text; anything but `off` reads as on.
+
+Implements: `Clone`, `ComposeSchema`, `Copy`, `Debug`, `Default`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`, `ToSchema`
+
+### TasteImportance
+
+```rust
+pub enum TasteImportance {
+    Less,
+    Usual,
+    More,
+}
+```
+
+How much a patron wants one axis of their taste to count.
+
+**Variants**
+
+- `Less`: Count it less than its evidence says.
+- `Usual`: Count it as its evidence says.
+- `More`: Count it more than its evidence says.
+
+#### TasteImportance::as_str
+
+```rust
+pub fn as_str(self) -> &'static str
+```
+
+The stored text.
+
+#### TasteImportance::parse
+
+```rust
+pub fn parse(text: &str) -> Option<Self>
+```
+
+Parses the stored text.
+
+##### Returns
+
+`None` for any other text.
+
+#### TasteImportance::factor
+
+```rust
+pub fn factor(self) -> f32
+```
+
+What the axis's strength is multiplied by when a ranking weighs it:
+0.5, 1 or 1.5. First settings, not measured.
+
+Implements: `Clone`, `ComposeSchema`, `Copy`, `Debug`, `Default`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`, `ToSchema`
 
 ## Functions
 
@@ -23141,6 +24079,55 @@ Returns [`LibraryError::Invalid`](#libraryerror) for bytes that are not the body
 shape (unknown or repeated fields, wrong types, a missing field, an
 array instead of an object) or ids outside the bounds.
 
+### parse_taste_axis_request
+
+```rust
+pub fn parse_taste_axis_request(body: &[u8]) -> Result<TasteAxisChange>
+```
+
+Parses and checks a `PATCH /api/discover/taste/axes/{axis_id}` body
+from its raw bytes, the way the route reads it: JSON into
+[`AxisChoiceBody`](#axischoicebody), then [`AxisChoiceBody::validate`](#axischoicebodyvalidate).
+
+#### Errors
+
+Returns [`LibraryError::Invalid`](#libraryerror) for bytes that are not the body's
+JSON shape (unknown or repeated fields, wrong types, an importance
+that is none of `less`, `usual` and `more`) or a name outside its
+bounds.
+
+### parse_taste_radar_request
+
+```rust
+pub fn parse_taste_radar_request(body: &[u8]) -> Result<RadarRequest>
+```
+
+Parses and checks a `POST /api/discover/taste/radar` body from its raw
+bytes, the way the route reads it: JSON into [`RadarRequest`](#radarrequest), then
+[`RadarRequest::book`](#radarrequestbook).
+
+#### Errors
+
+Returns [`LibraryError::Invalid`](#libraryerror) for bytes that are not the body's
+JSON shape (a field written twice, a field that is not a string or
+`null`, an array instead of an object) or a request
+[`RadarRequest::book`](#radarrequestbook) refuses.
+
+### parse_taste_settings_request
+
+```rust
+pub fn parse_taste_settings_request(body: &[u8]) -> Result<LibraryPrior>
+```
+
+Parses a `PATCH /api/discover/taste` body from its raw bytes, the way
+the route reads it: JSON into [`TasteSettingsBody`](#tastesettingsbody).
+
+#### Errors
+
+Returns [`LibraryError::Invalid`](#libraryerror) for bytes that are not the body's
+JSON shape (unknown or repeated fields, a missing `library_prior`, or
+one that is neither `on` nor `off`).
+
 ### derive_claim_password_fingerprint
 
 ```rust
@@ -23980,6 +24967,15 @@ pub const OBJECT_TOMBSTONE_DAYS: i64 = 30;
 
 Days a removed object's tombstone is kept for readers that page changes.
 
+### MAX_RADAR_TITLE_BYTES
+
+```rust
+pub const MAX_RADAR_TITLE_BYTES: usize = _;
+```
+
+Most bytes the text fields of a store title sent for a radar may take
+together: its title, authors, series, genres and description.
+
 ### RECOVERY_NOTICE_INTERVAL
 
 ```rust
@@ -23987,6 +24983,32 @@ pub const RECOVERY_NOTICE_INTERVAL: Duration = _;
 ```
 
 How long a recovery notice waits before the next one.
+
+### MAX_TASTE_AXIS_CHOICES
+
+```rust
+pub const MAX_TASTE_AXIS_CHOICES: u64 = 64;
+```
+
+Most axis choices one patron keeps. A choice for an axis that is gone
+waits in case the axis comes back; past this many, those are dropped
+to make room for a choice on a current axis.
+
+### MAX_TASTE_AXIS_NAME_CHARS
+
+```rust
+pub const MAX_TASTE_AXIS_NAME_CHARS: usize = 60;
+```
+
+Most characters a patron's name for an axis may have.
+
+### MAX_TASTE_EXCLUSIONS
+
+```rust
+pub const MAX_TASTE_EXCLUSIONS: u64 = 500;
+```
+
+Most works one patron may leave out of their taste.
 
 ### VECTOR_KIND_TEXT
 

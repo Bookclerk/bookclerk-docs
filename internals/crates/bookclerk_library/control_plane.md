@@ -574,6 +574,7 @@ See `docs/adr/control-plane.md`.
 | [`set_default_patron_scope`](#set_default_patron_scope) | function | Replaces the library's default scope under compare-and-swap, creating the document when absent and retrying a few times on a concurrent edit. |
 | [`set_patron_scope`](#set_patron_scope) | function | Gives a user their own scope, or with `None` returns them to the library's default. |
 | [`verify_patron_administrator`](#verify_patron_administrator) | function | Checks that `user_id` is an active Owner or Administrator and returns the actor that may write the library's default scope. |
+| [`work_scope_for_subject`](#work_scope_for_subject) | function | The page index filter for a Discover subject: what a taste built for it may draw on, and what its taste pages may show. |
 | [`work_scope_for_user`](#work_scope_for_user) | function | The page index filter for `user`: `None` when nothing is hidden from them (an Owner or Administrator, or a patron whose scope has no rules). |
 | [`create_pending_join`](#create_pending_join) | function | Records a sign-in in progress: seals `verifier` and `keys` and writes the row under `hash_token(state)`. Expired rows are purged first. |
 | [`finish_pending_join`](#finish_pending_join) | function | Ends the pending join for `state`: deletes its row and sealed material. |
@@ -14763,6 +14764,32 @@ the actor that may write the library's default scope.
 
 Returns [`LibraryError::Forbidden`](README.md#libraryerror) for anyone else (including an unknown
 user), and the read error when the lookup fails.
+
+### work_scope_for_subject
+
+```rust
+pub async fn work_scope_for_subject(
+    store: &LibraryStore,
+    subject: &DiscoverSubject,
+) -> Result<Option<WorkScope>>
+```
+
+The page index filter for a Discover subject: what a taste built for
+it may draw on, and what its taste pages may show.
+
+The operator sees everything. A user gets [`work_scope_for_user`](#work_scope_for_user); a
+user that no longer exists, and a portal identity linked to nobody,
+get the library default ([`default_work_scope`](#default_work_scope)), as a signed-in
+caller with no user does. A portal identity linked to a user gets that
+user's scope.
+
+#### Returns
+
+`None` when nothing is hidden from the subject.
+
+#### Errors
+
+Returns a read or parse error; callers fail closed on it.
 
 ### work_scope_for_user
 

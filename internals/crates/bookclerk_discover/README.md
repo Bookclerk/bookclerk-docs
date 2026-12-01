@@ -24,7 +24,9 @@ See `docs/` Discover / library product docs for operator-facing behavior.
 | [`EmbedFields`](#embedfields) | struct | What is known of a book when its text is embedded. Works and storefront candidates are embedded from the same fields in the same order, so a candidate is compared with works on equal terms. |
 | [`EmbedPass`](#embedpass) | struct | What one `embed_dirty_works` call did. |
 | [`HashEmbedder`](#hashembedder) | struct | Deterministic offline embedder for discovery similarity. |
+| [`KindPlan`](#kindplan) | struct | What a model is asked for to embed a batch of book texts, and how its answers become the books' vectors. |
 | [`VectorSource`](#vectorsource) | struct | Where a ranking gets its vectors. |
+| [`WishText`](#wishtext) | struct | What a wish knows of the book it is for, from the store it was made at: what a work that only a wish names is embedded from, since the work itself then carries a title and an author and nothing else. |
 | [`StoreEdition`](#storeedition) | struct | One storefront edition of a work (for multi-store purchase links). |
 | [`WorkIdentity`](#workidentity) | struct | Bibliographic identity slice used for merge decisions. |
 | [`MetadataEnrichOptions`](#metadataenrichoptions) | struct | Pacing for one enrichment run. |
@@ -44,6 +46,23 @@ See `docs/` Discover / library product docs for operator-facing behavior.
 | [`DiscoverShelf`](#discovershelf) | struct | One horizontal Discover row (series to finish, more by author, …). |
 | [`ShelfKindInfo`](#shelfkindinfo) | struct | A shelf kind the operator can ignore (all offered by default). |
 | [`ShelfTaste`](#shelftaste) | struct | Taste context used to title and fill personalized shelves. |
+| [`ScoringContext`](#scoringcontext) | struct | What a stored feed was scored by: the three things besides the candidates that decide a card's score, each versioned on its own. |
+| [`AxisBook`](#axisbook) | struct | What is known of a work when axes are named. |
+| [`AxisScale`](#axisscale) | struct | One axis as a book is measured against it. |
+| [`AxisSeed`](#axisseed) | struct | One seed work as it is grouped. |
+| [`AxisCalibration`](#axiscalibration) | struct | What an axis's scale was measured from. |
+| [`AxisDraft`](#axisdraft) | struct | One group of seed works before it is an axis. |
+| [`AxisFit`](#axisfit) | struct | A book placed on one axis. |
+| [`BookFit`](#bookfit) | struct | A book's semantic fit to a profile. |
+| [`ProfileAxis`](#profileaxis) | struct | One axis of a profile. |
+| [`ProfileMember`](#profilemember) | struct | One work on a profile. |
+| [`ProfileSeed`](#profileseed) | struct | One seed work of a taste as a profile is built from it. |
+| [`ProfileSpace`](#profilespace) | struct | Everything that decides what a vector means: two vectors are compared only when all of it is the same. |
+| [`Reference`](#reference) | struct | A background of books to measure a taste's axes against, in one space: an axis then ends where nine tenths of them are left behind. |
+| [`SeedCoverage`](#seedcoverage) | struct | How many of a taste's seed works a profile could use. |
+| [`SemanticProfile`](#semanticprofile) | struct | A subject's taste profile in one embedding space. |
+| [`Spread`](#spread) | struct | How a set of cosines to one axis is spread. |
+| [`StoredProfile`](#storedprofile) | struct | One subject's stored taste profile. |
 | [`FillStoreLookups`](#fillstorelookups) | struct | What a store declared about catalog-detail lookups, as a title-meta fill plan reads it. |
 | [`TitleMeta`](#titlemeta) | struct | Bibliographic fields suitable for an Audible-style detail panel. |
 | [`TitleMetaAnswer`](#titlemetaanswer) | struct | A title-meta answer and whether it is final. |
@@ -54,7 +73,10 @@ See `docs/` Discover / library product docs for operator-facing behavior.
 | [`PooledEdition`](#poolededition) | struct | One store edition a wish names, as placed in the shared pool. |
 | [`DiscoverError`](#discovererror) | enum | Errors from embeddings, catalog fan-out, and recommendation pipelines. |
 | [`LibraryCopy`](#librarycopy) | enum | How the library holds a catalog search hit. |
+| [`FeedStanding`](#feedstanding) | enum | How a stored feed stands against what it would be ranked by now. |
 | [`FeedState`](#feedstate) | enum | How current a stored Discover feed is. |
+| [`Evidence`](#evidence) | enum | What a work on a taste is evidence of. Kept on every member so a reader can tell a book someone finished from one that only sits in the household's library. |
+| [`FitUnavailable`](#fitunavailable) | enum | Why a book has no fit to a profile. |
 | [`FillLookup`](#filllookup) | enum | One storefront catalog-detail lookup a title-meta fill can make. |
 | [`Settlement`](#settlement) | enum | Whether a title-meta answer is final or may change when asked again. |
 | [`TitleMetaQueryProblem`](#titlemetaqueryproblem) | enum | Why a title-meta query was refused before any lookup ran. |
@@ -67,13 +89,16 @@ See `docs/` Discover / library product docs for operator-facing behavior.
 | [`catalog_search_with_field`](#catalog_search_with_field) | function | Like `catalog_search`, optionally scoping storefront queries to a facet (author / narrator / series / genre). When `language` is set it is applied as a hard include filter (unknown/missing language still passes). |
 | [`bytes_to_vector`](#bytes_to_vector) | function | Decode little-endian f32 blob. |
 | [`embed_dirty_works`](#embed_dirty_works) | function | Embed works whose text hash changed (or are missing) in the embedder's space, and drop the vectors of works that no longer exist. |
+| [`embed_dirty_works_from`](#embed_dirty_works_from) | function | `embed_dirty_works`, going on after the work a pass that met its deadline stopped at. |
 | [`embed_text`](#embed_text) | function | The text embedded for a book: each known field on its own line. |
 | [`is_stand_in`](#is_stand_in) | function | Whether `space` is the stand-in's: hash vectors that carry no meaning. |
 | [`open_embedder`](#open_embedder) | function | Opens the embedder the host uses while no plugin serves text embeddings. |
 | [`prune_vectors`](#prune_vectors) | function | Removes vectors nobody reads any more: text vectors unused for `TEXT_VECTOR_MAX_AGE` and, once a model's space serves, the vectors of every other space not written for `OLD_SPACE_MAX_AGE`. |
 | [`serving_space`](#serving_space) | function | The space a ranking reads on a node whose embedder makes `current`. |
 | [`stand_in_space`](#stand_in_space) | function | The stand-in's vector space. |
-| [`text_for_work`](#text_for_work) | function | Build the text blob embedded for a work. |
+| [`text_for_wished_work`](#text_for_wished_work) | function | The text embedded for a work: the work's own fields and, for each the work lacks, what an open wish for it knows. |
+| [`text_for_work`](#text_for_work) | function | Build the text blob embedded for a work, from the work's own fields. |
+| [`text_hash`](#text_hash) | function | SHA-256 hex of embedding input text. |
 | [`text_vectors`](#text_vectors) | function | The vectors of `texts` in `space`, keyed by the SHA-256 of each text. |
 | [`vector_to_bytes`](#vector_to_bytes) | function | Encode f32 slice as little-endian bytes. |
 | [`candidate_map_key`](#candidate_map_key) | function | Stable HashMap key for a storefront candidate (hard id, soft title+author, or source:product). |
@@ -90,7 +115,9 @@ See `docs/` Discover / library product docs for operator-facing behavior.
 | [`works_match`](#works_match) | function | Whether two titles should be treated as the same work. |
 | [`join_search_library_copies`](#join_search_library_copies) | function | Sets `in_library` on every hit of a catalog search page. |
 | [`enrich_books_from_metadata`](#enrich_books_from_metadata) | function | Fills missing description, subjects, cover and language from the deployed metadata providers. |
+| [`feed_standing`](#feed_standing) | function | How `feed` stands now (`FeedStanding`): two small reads, made on each read of a feed, so a feed ranked before a change is seen as such whether or not the event that should have ranked it again arrived. |
 | [`fetch_subject_candidates`](#fetch_subject_candidates) | function | Fetches one subject's storefront candidates and stores them store by store. |
+| [`household_blend_weight`](#household_blend_weight) | function | How much a household book counts in the taste of a member with `own` books, listens and wishes of their own, relative to one of those. |
 | [`load_subject_taste`](#load_subject_taste) | function | Loads one subject's taste. |
 | [`rank_subject_feed`](#rank_subject_feed) | function | Ranks one subject's stored candidates into shelves and stores the feed. |
 | [`refresh_subject_taste`](#refresh_subject_taste) | function | Loads `subject`'s taste from the library and stores it, so the next ranking reads it: what a candidate fetch does first, for a fetch that calls no storefront (`storefront_candidates = false`), whose taste events must still refresh the ranking. |
@@ -116,6 +143,12 @@ See `docs/` Discover / library product docs for operator-facing behavior.
 | [`flatten_feed`](#flatten_feed) | function | Flatten shelves into a unique score-sorted list (CLI / legacy). |
 | [`shelf_is_disabled`](#shelf_is_disabled) | function | Whether `shelf_id` matches an ignore entry (exact, kind prefix, or `from_store`). |
 | [`shelf_kind_catalog`](#shelf_kind_catalog) | function | Shelf kinds Discover can emit (for config / UI ignore lists). |
+| [`axis_centroid`](#axis_centroid) | function | Where a group of works points: the weighted mean of their vectors, each first scaled to length 1 so a long vector counts no more than a short one. Not unit length itself. |
+| [`cluster`](#cluster) | function | Splits the seed works of a taste into groups that sit together in the embedding space. |
+| [`name_axes`](#name_axes) | function | Names each group of a taste by what its works share and the person's other works lack. |
+| [`taste_fit`](#taste_fit) | function | How well a book fits a whole taste, from its fit on each axis: its best one. |
+| [`stored_profile`](#stored_profile) | function | The profile stored with `subject`'s taste. |
+| [`vector_stamp`](#vector_stamp) | function | A short stamp of one vector: 12 hex characters of the SHA-256 of its components' bytes. Two vectors with the same stamp are the same vector; a work embedded again from changed text has another. |
 | [`check_title_meta_query`](#check_title_meta_query) | function | Checks a title-meta query from a client before it is resolved. |
 | [`plan_title_meta_fill`](#plan_title_meta_fill) | function | Plans the catalog-detail lookups that can fill `query`, in the order to try them. |
 | [`resolve_title_meta`](#resolve_title_meta) | function | Resolve public metadata for a title detail dialog. |
@@ -127,14 +160,16 @@ See `docs/` Discover / library product docs for operator-facing behavior.
 | [`record_wish_member_offers`](#record_wish_member_offers) | function | Stores the member prices `hints` quote for editions already pooled. |
 | [`SharedEmbedder`](#sharedembedder) | type alias | An embedder several rankings share, one call at a time. |
 | [`EMBED_PAGE_WORKS`](#embed_page_works) | constant | Works read per page by `embed_dirty_works`; also the most texts one embedder call receives. |
+| [`EMBED_TEXT_FORMAT`](#embed_text_format) | constant | Version of how a book's vector is made: which fields its text holds, in what order, how much of the description, and how the model's answers for the text and for the kind are put together. A vector is comparable only with vectors made the same way, so a taste profile records this beside its model and revision (`ProfileSpace`). Raise it with any change to `embed_text`, `KindPlan` or the kind's weight. |
 | [`LOCAL_HASH_DIMENSIONS`](#local_hash_dimensions) | constant | Numbers in one hash vector. |
 | [`MODEL_LOCAL_HASH_V1`](#model_local_hash_v1) | constant | Model id stored beside hash vectors. They are never compared with a model's vectors. |
 | [`OLD_SPACE_MAX_AGE`](#old_space_max_age) | constant | How long the vectors of a space the library left are kept after their last write, so a node still on that space does not lose its work. |
 | [`TEXT_VECTOR_MAX_AGE`](#text_vector_max_age) | constant | How long a text vector may go unused before it is pruned. |
 | [`DEFAULT_MAX_REQUESTS_PER_RUN`](#default_max_requests_per_run) | constant | Default cap on provider asks in one run. |
 | [`METADATA_ENRICH_SOURCE_PREFIX`](#metadata_enrich_source_prefix) | constant | `enrich_source` prefix marking a title filled by a metadata provider; the provider's plugin key follows it. |
-| [`HOUSEHOLD_BLEND_WEIGHT`](#household_blend_weight) | constant | How much a household book counts in a member's taste while it blends in, relative to one of their own. |
+| [`HOUSEHOLD_BLEND_WEIGHT`](#household_blend_weight-1) | constant | The most a household book counts in a member's taste while it blends in, relative to one of their own (`household_blend_weight`). |
 | [`OWN_TASTE_THRESHOLD`](#own_taste_threshold) | constant | Books and listens of their own a subject needs before the household's books stop blending into their taste. |
+| [`RANKING_POLICY_VERSION`](#ranking_policy_version) | constant | Version of the rules a ranking scores by beside the profile: how evidence becomes seed weights, the library's share and what a low rating does. Part of a taste's input digest, so a release that weighs evidence another way builds every taste again. |
 | [`STARTER_GENRES`](#starter_genres) | constant | Genres browsed for a thin taste, in the order the stores are asked (the call budget may stop before the end). |
 | [`STARTER_GENRE_MIN_SEEDS`](#starter_genre_min_seeds) | constant | Seeds below which a fetch also browses each store's `STARTER_GENRES`, so a new library still gets shelves. |
 | [`STORE_CALL_MAX_AGE`](#store_call_max_age) | constant | How long a cached storefront answer is reused (the daily refresh). |
@@ -148,6 +183,16 @@ See `docs/` Discover / library product docs for operator-facing behavior.
 | [`WISH_COUNT_WEIGHT`](#wish_count_weight) | constant | Per open wish on the global queue. Large enough that multi-user demand dominates typical local taste scores (~1–25) while recommend signals still order titles that share the same wish count. |
 | [`REQUEST_QUEUE_MAX_AGE`](#request_queue_max_age) | constant | How old the stored ranking may get before a read asks for a new pass, so taste changes no event announces (a book removed, a rating edited) still reach the queue within a day. |
 | [`SERIES_CAP`](#series_cap) | constant | Most titles of one series on a shelf that is not about series, so one long series cannot crowd the others out. |
+| [`AXIS_MIN_WORKS`](#axis_min_works) | constant | Fewest works on an axis. One book is a book, not a leaning. |
+| [`MAX_AXIS_SEEDS`](#max_axis_seeds) | constant | Most seed works grouped, heaviest first. Bounds the grouping and the stored cell for a library of many thousands of works. |
+| [`MAX_TASTE_AXES`](#max_taste_axes) | constant | Most axes a taste has. More wedges than this are too thin to read on a radar or to touch on a phone. |
+| [`MIN_TASTE_AXES`](#min_taste_axes) | constant | Fewest axes a taste has. A handful of books that all sit together are one axis: a ranking still measures against it, with the axis's own scale deciding what is close, though it takes `RADAR_MIN_AXES` to draw a shape. |
+| [`RADAR_MIN_AXES`](#radar_min_axes) | constant | Fewest axes that make a shape on a radar; a taste with fewer is shown as a row for each axis. |
+| [`WISH_SEED_WEIGHT`](#wish_seed_weight) | constant | What an open wish weighs as a seed. More than a book that is only in the library (0.5, less still when it is the household's), less than a book the person finished (3) or rated four stars or more (2): a wish says "I want this", a finish says "I read all of it". |
+| [`CALIBRATION_VERSION`](#calibration_version) | constant | Version of how an axis is calibrated: which statistics of the taste's works make its scale. Part of a profile's identity, so a release that calibrates another way builds profiles again instead of reading old scales as its own. 2: from the seed works alone, where 1 measured against a corpus of invented books. |
+| [`IMPORTANCE_LEAST`](#importance_least) | constant | The least a person's choice can make an axis count (`ProfileAxis::importance`). |
+| [`IMPORTANCE_MOST`](#importance_most) | constant | The most a person's choice can make an axis count: a ranking's score for similarity then reaches at most twice what the profile alone gives. |
+| [`SEMANTIC_PROFILE_FORMAT`](#semantic_profile_format) | constant | Format of the stored profile this release writes and reads. A profile of another format does not decode and the taste is built again. |
 | [`TITLE_META_BATCH_DEADLINE`](#title_meta_batch_deadline) | constant | Longest a title-meta batch waits before answering with what resolved. |
 | [`TITLE_META_MAX_STORE_EDITIONS`](#title_meta_max_store_editions) | constant | Most store editions one title-meta query may name; the API rejects more (keep `TitleMetaQuery::store_editions`'s doc in step). |
 | [`TITLE_META_RETRY_TTL`](#title_meta_retry_ttl) | constant | How long an unsettled title-meta answer is remembered before the providers and stores are asked again. |
@@ -670,6 +715,7 @@ Implements: `Clone`, `Copy`, `Debug`, `Default`
 pub struct EmbedPass {
     pub written: usize,
     pub finished: bool,
+    pub resume: Option<String>,
 }
 ```
 
@@ -679,9 +725,11 @@ What one [`embed_dirty_works`](#embed_dirty_works) call did.
 
 - `written`: Vectors written.
 - `finished`: Whether every work was looked at. False when the deadline passed
-  first; the next call starts over and skips what is stored.
+  first; the next call goes on from [`Self::resume`](#embedpass).
+- `resume`: Id of the last work looked at when the deadline passed, for
+  [`embed_dirty_works_from`](#embed_dirty_works_from); `None` once the walk finished.
 
-Implements: `Clone`, `Copy`, `Debug`, `Default`, `Eq`, `PartialEq`
+Implements: `Clone`, `Debug`, `Default`, `Eq`, `PartialEq`
 
 ### HashEmbedder
 
@@ -714,6 +762,57 @@ Creates a hash embedder with the given vector length (clamped to 8..=384).
 Embedder that maps text to deterministic unit vectors of length `dims`.
 
 Implements: `Debug`, `Default`, `Embedder`
+
+### KindPlan
+
+```rust
+pub struct KindPlan {
+    /* private fields */
+}
+```
+
+What a model is asked for to embed a batch of book texts, and how its
+answers become the books' vectors.
+
+A model reads a synopsis for what happens in it and tells a thriller
+from a family saga poorly: on a library of thirty books with real
+store records, 21 sat nearest their own genre. So a book's genre line
+is also embedded alone, and the book's vector is the two together,
+each at length 1. The same thirty books then sit
+29 nearest their own genre, and a search still finds a book by what
+its synopsis says.
+
+#### KindPlan::of
+
+```rust
+pub fn of(books: &[String]) -> Self
+```
+
+Plans the embedding of `books`, each an [`embed_text`](#embed_text) (any other
+text is embedded as it is).
+
+#### KindPlan::texts
+
+```rust
+pub fn texts(&self) -> &[String]
+```
+
+The texts to embed, as documents, in this order.
+
+#### KindPlan::vectors
+
+```rust
+pub fn vectors(&self, vectors: Vec<Vec<f32>>) -> Option<Vec<Vec<f32>>>
+```
+
+The books' vectors from the model's answers to [`Self::texts`](#kindplantexts).
+
+##### Returns
+
+One vector per book, in the books' order; `None` when `vectors`
+is not one per text.
+
+Implements: `Clone`, `Debug`, `Eq`, `PartialEq`
 
 ### VectorSource
 
@@ -750,6 +849,36 @@ pub fn new(space: VectorSpace, embedder: Option<Box<dyn Embedder>>) -> Self
 A source that reads `space` and embeds missing texts with `embedder`.
 
 Implements: `Clone`, `Debug`
+
+### WishText
+
+```rust
+pub struct WishText {
+    pub series: Option<String>,
+    pub genres: Option<String>,
+    pub description: Option<String>,
+}
+```
+
+What a wish knows of the book it is for, from the store it was made
+at: what a work that only a wish names is embedded from, since the
+work itself then carries a title and an author and nothing else.
+
+**Fields**
+
+- `series`: Series name, when the store names one.
+- `genres`: Genres or categories, as one line.
+- `description`: Synopsis; may contain HTML.
+
+#### WishText::of
+
+```rust
+pub fn of(entry: &GlobalQueueEntry) -> Self
+```
+
+What `entry` of the wishlist knows of its book.
+
+Implements: `Clone`, `Debug`, `Default`, `Eq`, `PartialEq`
 
 ### StoreEdition
 
@@ -943,6 +1072,7 @@ pub struct RankReport {
     pub candidates: usize,
     pub cards: usize,
     pub stored_bytes: usize,
+    pub stored: bool,
 }
 ```
 
@@ -956,6 +1086,10 @@ What one ranking did.
 - `cards`: Cards on the stored shelves, after any trimming to fit the budget.
 - `stored_bytes`: Bytes of the stored feed as the database counts it (an escaped JSON
   string), at most the 192 KiB stored-feed budget.
+- `stored`: Whether the feed was stored. `false` when every ranking tried was
+  overtaken by a choice, a rating, a wish, a visibility change or a
+  newer taste before it could be stored: the stored feed is as it
+  was, and the next read or event ranks again.
 
 Implements: `Clone`, `Debug`, `Eq`, `PartialEq`
 
@@ -967,6 +1101,7 @@ pub struct StoredSubjectFeed {
     pub scope: SeedScope,
     pub computed_at: DateTime<Utc>,
     pub candidates_fetched_at: Option<DateTime<Utc>>,
+    pub scored: Option<ScoringContext>,
 }
 ```
 
@@ -978,6 +1113,8 @@ One subject's stored feed, ready for the page.
 - `scope`: Seeds the feed was ranked from.
 - `computed_at`: When it was ranked.
 - `candidates_fetched_at`: Newest storefront fetch it used, when any.
+- `scored`: What it was scored by; `None` for a feed stored before feeds
+  recorded it.
 
 Implements: `Clone`, `Debug`
 
@@ -991,6 +1128,7 @@ pub struct SubjectTaste {
     pub listening: Vec<ListeningSignal>,
     pub wishlist: Vec<SeedTitle>,
     pub wish_titles: Vec<String>,
+    pub wish_work_ids: Vec<String>,
     pub linked_sources: HashSet<String>,
     pub owned: OwnedIdentities,
 }
@@ -1005,12 +1143,17 @@ One subject's taste: whose seeds Discover uses and what they read.
   the subject's own, then the household's blended in while the
   subject's own are fewer than [`OWN_TASTE_THRESHOLD`](#own_taste_threshold).
 - `weights`: How much each book in `books` counts; a blended household book is
-  listed at [`HOUSEHOLD_BLEND_WEIGHT`](#household_blend_weight), the subject's own count in full.
+  listed at [`HOUSEHOLD_BLEND_WEIGHT`](#household_blend_weight-1), the subject's own count in full.
 - `listening`: The subject's listening rows (all rows for the household). While
   household books blend in, the household's rows for those books are
   added too, and count at their book's weight.
 - `wishlist`: The subject's open wishlist titles, newest first, used as extra seeds.
 - `wish_titles`: Display titles of `wishlist`, newest first.
+- `wish_work_ids`: The works of every open wish that shapes the taste, each once: the
+  subject's own, or everyone's for the household's taste. They are
+  seed works beside `books` and count at
+  [`crate::taste_axes::WISH_SEED_WEIGHT`](#wish_seed_weight) when the taste's axes are
+  found.
 - `linked_sources`: Lowercase storefront ids the subject has an account with.
 - `owned`: Identifiers of every title the library holds, read with the taste so
   a subject job reads the library once.
@@ -1254,6 +1397,8 @@ Implements: `Clone`, `Debug`, `Default`
 pub struct Recommendation {
     pub work_id: Option<String>,
     pub expression_id: Option<String>,
+    pub taste_points: f64,
+    pub taste_axis: Option<usize>,
     pub title: String,
     pub authors: Option<String>,
     pub narrators: Option<String>,
@@ -1300,6 +1445,16 @@ One ranked recommendation (typically an unowned storefront title).
 - `expression_id`: `expressions.id` of the card's edition, when known: the recording
   (or text) it is. Only listings of this expression add prices to the
   card. Used while ranking; never stored or sent.
+- `taste_points`: Points of [`Self::score`](#recommendation) that come from the card's fit to the
+  subject's taste by meaning (its taste axes, or the seed centroid
+  without them); 0 when the card does not count as similar. The
+  "Similar to your books and wishes" shelf is ordered by it, so that
+  shelf shows what the taste is about and not who wrote or read it.
+  Kept only while a feed is built, not stored or served.
+- `taste_axis`: The position, in the subject's taste profile, of the axis the card
+  fits best, when it fits one. The "Similar to your books and
+  wishes" shelf uses it so that one interest does not fill the row.
+  Kept only while a feed is built, not stored or served.
 - `title`: Display title as shown on the storefront or library card.
 - `authors`: Comma-separated author names when the storefront provides them.
 - `narrators`: Comma-separated narrator names when known.
@@ -1487,6 +1642,886 @@ Taste context used to title and fill personalized shelves.
   at member price when a card is placed on a store shelf.
 
 Implements: `Clone`, `Debug`, `Default`, `Deserialize<'de>`, `PartialEq`, `Serialize`
+
+### ScoringContext
+
+```rust
+pub struct ScoringContext {
+    pub profile_revision: Option<i64>,
+    pub choices_revision: String,
+    pub ranking_policy: u32,
+    pub inputs: Option<TasteInputFence>,
+}
+```
+
+What a stored feed was scored by: the three things besides the
+candidates that decide a card's score, each versioned on its own.
+
+A feed whose context differs from the subject's current one was scored
+by an earlier taste, earlier choices or an earlier release's rules.
+
+**Fields**
+
+- `profile_revision`: Revision of the stored taste (and its profile) the feed was ranked
+  by: `discover_tastes.revision`, which grows by one with each
+  published taste. `None` when no stored taste was read.
+- `choices_revision`: Digest of the person's axis choices the profile was weighed by:
+  16 hex characters over each chosen axis and how much it counts, in
+  axis id order. The same for everyone who chose nothing.
+- `ranking_policy`: The ranking policy version the scores follow
+  ([`crate::RANKING_POLICY_VERSION`](#ranking_policy_version)).
+- `inputs`: The taste input revisions read before the ranking read anything
+  else: the choices, the visibility rules and the evidence it ranked
+  under are at least this new. `None` for a feed stored before feeds
+  recorded it, which cannot be told current.
+
+#### ScoringContext::of
+
+```rust
+pub fn of(profile_revision: Option<TasteRevision>, choices: &TasteChoices) -> Self
+```
+
+The context of a ranking by the taste at `profile_revision`, weighed
+by `choices`, under this release's ranking policy.
+
+An axis's name is not part of the digest, since it moves no score,
+and neither is an axis left at its usual importance.
+
+#### ScoringContext::read_at
+
+```rust
+pub fn read_at(self, inputs: TasteInputFence) -> Self
+```
+
+This context, of a ranking that read the taste input revisions as
+`inputs` before it read anything else.
+
+#### ScoringContext::guard
+
+```rust
+pub fn guard(&self) -> Option<FeedGuard>
+```
+
+The guard a feed with this context is stored under; `None` when
+the context names no taste or no input revisions.
+
+Implements: `Clone`, `Debug`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`
+
+### AxisBook
+
+```rust
+pub struct AxisBook {
+    pub title: String,
+    pub genres: Option<String>,
+    pub series: Vec<String>,
+    pub description: Option<String>,
+    pub weight: f64,
+}
+```
+
+What is known of a work when axes are named.
+
+**Fields**
+
+- `title`: Display title.
+- `genres`: Genres, categories or subjects, as one line of labels.
+- `series`: Names of the series the work belongs to.
+- `description`: Synopsis; may contain HTML.
+- `weight`: How much the work counts in the taste: a name is judged by the
+  weight of the works that carry it, so a few light library books
+  do not name an axis of wishes.
+
+#### AxisBook::says_something
+
+```rust
+pub fn says_something(&self) -> bool
+```
+
+Whether anything is known of what the work is about: a genre, a
+series or a description. A work with none is embedded from its
+title and author alone.
+
+#### AxisBook::of
+
+```rust
+pub fn of(work: &WorkRecord) -> Self
+```
+
+What naming reads of a library work that counts 1.
+
+#### AxisBook::of_wished
+
+```rust
+pub fn of_wished(work: &WorkRecord, wish: Option<&WishText>, weight: f64) -> Self
+```
+
+What naming reads of a library work that counts `weight`, with
+what an open wish for it knows wherever the work has none of its
+own: a work only a wish names carries no genres or description.
+
+Implements: `Clone`, `Debug`, `Default`
+
+### AxisScale
+
+```rust
+pub struct AxisScale {
+    pub centroid: Vec<f32>,
+    pub near: f32,
+    pub far: f32,
+    pub strength: f32,
+}
+```
+
+One axis as a book is measured against it.
+
+A model's vectors all point roughly the same way, so a cosine of 0.8
+says nothing by itself. An axis therefore carries its own scale: how
+close its own works sit to where it points, and how close books that
+do not fit it do. A book's fit is where it lands between the two.
+The scale is measured once, when the taste's profile is built
+(`taste_profile`), and stored with it.
+
+**Fields**
+
+- `centroid`: Where the axis points ([`axis_centroid`](#axis_centroid)).
+- `near`: The cosine at which a book fits the axis in full: how close the
+  axis's own works sit to it.
+- `far`: The cosine at which a book does not fit the axis at all.
+- `strength`: How much the axis counts in a ranking beside the taste's other
+  axes, above 0 and at most 1: the square root of its works' mean
+  weight over the heaviest axis's. An axis of books somebody wished
+  for or finished pulls harder than one of books that are only in
+  the library.
+
+#### AxisScale::closeness
+
+```rust
+pub fn closeness(&self, vector: &[f32]) -> Option<f32>
+```
+
+The cosine of `vector` to where the axis points; `None` when it is
+of another length.
+
+#### AxisScale::fit
+
+```rust
+pub fn fit(&self, closeness: f32) -> f32
+```
+
+How well a book at cosine `closeness` to the axis fits it: 0 when it
+is no closer than a book that does not fit, 1 when it is as close
+as the axis's own.
+
+Implements: `Clone`, `Debug`, `PartialEq`
+
+### AxisSeed
+
+```rust
+pub struct AxisSeed {
+    pub work_id: String,
+    pub weight: f64,
+    pub vector: Vec<f32>,
+}
+```
+
+One seed work as it is grouped.
+
+**Fields**
+
+- `work_id`: The work.
+- `weight`: How much the work counts in the taste.
+- `vector`: The work's vector, any length above zero.
+
+Implements: `Clone`, `Debug`
+
+### AxisCalibration
+
+```rust
+pub struct AxisCalibration {
+    pub own_inside: f32,
+    pub own_held_out: f32,
+    pub own_expected: f32,
+    pub own_lowest: f32,
+    pub reference: Option<Spread>,
+}
+```
+
+What an axis's scale was measured from.
+
+**Fields**
+
+- `own_inside`: Weighted mean cosine of the axis's works to where it points, each
+  work included in that point. This is the scale's upper end: a
+  book fits in full when it sits as close as the axis's own works.
+  A small axis sets the bar high (with two works each is half of
+  what it is measured against), so a few works do not make much of
+  the catalog read as a full fit.
+- `own_held_out`: Weighted mean cosine of the axis's works to where the axis points
+  without that work.
+- `own_expected`: How close a further book of the same kind can be expected to sit
+  to the axis, from `own_held_out` and the number of works. An axis
+  is kept only when this passes the cosine at which a book does not
+  fit at all.
+- `own_lowest`: The lowest held-out cosine among the axis's works.
+- `reference`: How a background's books sit to the axis; `None` when the scale
+  was measured from the taste's works alone, as every install's is.
+
+Implements: `Clone`, `Debug`, `Deserialize<'de>`, `PartialEq`, `Serialize`
+
+### AxisDraft
+
+```rust
+pub struct AxisDraft<'a> {
+    pub name: String,
+    pub named_after: Option<String>,
+    pub members: Vec<(ProfileMember, &'a [f32])>,
+}
+```
+
+One group of seed works before it is an axis.
+
+**Fields**
+
+- `name`: What names the group.
+- `named_after`: The work whose title `name` carries, when the group is named after
+  one work ("Like *title*") and not after what its works share.
+- `members`: Its works with their vectors, in any order.
+
+Implements: `Clone`, `Debug`
+
+### AxisFit
+
+```rust
+pub struct AxisFit {
+    pub closeness: f32,
+    pub fit: f32,
+}
+```
+
+A book placed on one axis.
+
+**Fields**
+
+- `closeness`: The cosine of the book to where the axis points.
+- `fit`: Where that lands on the axis's scale: 0 is no closer than books
+  that do not fit, 1 as close as the axis's own. Little demonstrated
+  similarity, not dislike, when low.
+
+Implements: `Clone`, `Copy`, `Debug`, `PartialEq`
+
+### BookFit
+
+```rust
+pub struct BookFit {
+    pub axes: Vec<AxisFit>,
+    pub aggregate: f32,
+    pub ranked_by: Option<usize>,
+}
+```
+
+A book's semantic fit to a profile.
+
+**Fields**
+
+- `axes`: The book on each axis, in the profile's order.
+- `aggregate`: The fit to the taste as a whole: the largest of each axis's fit
+  times its pull (as [`crate::taste_axes::taste_fit`](#taste_fit) takes the best). What a ranking
+  adds for similarity. From 0 to 1 for a profile as stored; up to
+  [`IMPORTANCE_MOST`](#importance_most) where a person asked an axis to count for more.
+- `ranked_by`: The position of the axis `aggregate` comes from: the one whose fit
+  times pull is largest, the first of equals; `None` when the book
+  fits no axis.
+
+#### BookFit::best_axis
+
+```rust
+pub fn best_axis(&self) -> Option<usize>
+```
+
+The position of the axis the book ranks by: the one its score
+comes from ([`Self::ranked_by`](#bookfit)), which a shelf shares its row by
+and an explanation names. With axes of different pull this is not
+always the axis of the largest raw fit ([`Self::closest_axis`](#bookfitclosest_axis)).
+
+#### BookFit::closest_axis
+
+```rust
+pub fn closest_axis(&self) -> Option<usize>
+```
+
+The position of the axis the book fits best before any pull, when
+it fits one at all; the first of equals.
+
+#### BookFit::nearest
+
+```rust
+pub fn nearest(&self) -> Option<f32>
+```
+
+The cosine to the axis the book fits best (by fit, then by
+cosine); `None` for a profile without axes.
+
+Implements: `Clone`, `Debug`, `PartialEq`
+
+### ProfileAxis
+
+```rust
+pub struct ProfileAxis {
+    pub id: String,
+    pub name: String,
+    pub named_after: Option<String>,
+    pub members: Vec<ProfileMember>,
+    pub centroid: Vec<f32>,
+    pub mass: f64,
+    pub near: f32,
+    pub far: f32,
+    pub strength: f32,
+    pub calibration: AxisCalibration,
+    pub importance: f32,
+}
+```
+
+One axis of a profile.
+
+**Fields**
+
+- `id`: What identifies the axis within its profile and, while the work at
+  its middle stays, across revisions: `ax_` and ten hex digits.
+- `name`: What the axis's works have in common, for display.
+- `named_after`: The work whose title `name` carries, when the axis is named after
+  one work and not after what its works share. A reader who may not
+  see that work is not shown the name.
+- `members`: The works on the axis, heaviest first. Never cut: the profile is
+  stored whole.
+- `centroid`: Where the axis points: the weighted mean of its works' unit
+  vectors when the profile was built. Not unit length.
+- `mass`: The summed weight of the works behind `centroid`.
+- `near`: The cosine at which a book fits the axis in full
+  ([`AxisCalibration::own_inside`](#axiscalibration)).
+- `far`: The cosine at which a book does not fit the axis at all: the upper
+  end of where the works of the taste's other interests sit, at most
+  a fixed band below `near`.
+- `strength`: How strong the evidence for the axis is beside the profile's other
+  axes, above 0 and at most 1: the square root of its works' mean
+  weight over that of the heaviest axis. A ranking reads it through
+  [`ProfileAxis::pull`](#profileaxispull).
+- `calibration`: What `near` and `far` were measured from.
+- `importance`: How much the person asked this axis to count, from
+  [`IMPORTANCE_LEAST`](#importance_least) to [`IMPORTANCE_MOST`](#importance_most); 1 unless a reader set
+  it ([`SemanticProfile::weighing`](#semanticprofileweighing)). It is this axis's alone: what
+  is set for another axis does not change it. Never stored: it is
+  the person's choice, not part of the derived profile or of its
+  revision.
+
+#### ProfileAxis::scale
+
+```rust
+pub fn scale(&self) -> AxisScale
+```
+
+The axis as a book is measured against it.
+
+#### ProfileAxis::pull
+
+```rust
+pub fn pull(&self) -> f32
+```
+
+What a ranking multiplies a book's fit on this axis by: half, and
+half of the axis's strength, so from above 0.5 to 1, times what the
+person asked of the axis.
+
+The strength alone let an axis of a few heavy works (wishes) take
+a whole shelf from an axis of many light ones (books only held in
+the library); without it a wish counted no more than a held book.
+What the person asked of the axis ([`Self::importance`](#profileaxis)) multiplies
+that.
+Half of each ranked best of the rules measured
+(`docs/internals/taste-evaluation.md`).
+
+#### ProfileAxis::learned_pull
+
+```rust
+pub fn learned_pull(&self) -> f32
+```
+
+The pull the evidence alone gives the axis, from above 0.5 to 1:
+[`Self::pull`](#profileaxispull) before the person's importance.
+
+#### ProfileAxis::support
+
+```rust
+pub fn support(&self) -> usize
+```
+
+How many works stand behind the axis.
+
+#### ProfileAxis::confidence
+
+```rust
+pub fn confidence(&self) -> f32
+```
+
+How far the axis can be trusted as a lasting interest, from 0 to
+below 1: `n / (n + 2)` for `n` works counted by their weights (a
+work much lighter than the rest counts as less than one). Two
+equal works give 0.5 and eight give 0.8.
+
+It is told to the reader and not used to rank: lowering the fit of
+axes with few works was measured and ranked no better.
+
+Implements: `Clone`, `Debug`, `Deserialize<'de>`, `PartialEq`, `Serialize`
+
+### ProfileMember
+
+```rust
+pub struct ProfileMember {
+    pub work_id: String,
+    pub weight: f64,
+    pub evidence: Vec<Evidence>,
+    pub also: Vec<usize>,
+    pub built_with: Option<String>,
+}
+```
+
+One work on a profile.
+
+**Fields**
+
+- `work_id`: The work.
+- `weight`: How much it counts toward where its axis points.
+- `evidence`: What it is evidence of.
+- `also`: The positions, in the profile's axes, of other axes the work also
+  fits (a fit of 0.4 or more): a work between two interests is on
+  the axis it is nearest and is told as near the other. It counts
+  toward where its own axis points only.
+- `built_with`: The stamp ([`vector_stamp`](#vector_stamp)) of the vector the work had when the
+  profile was built: the one that is part of where its axis points.
+  `None` in a profile stored before members recorded it.
+
+Implements: `Clone`, `Debug`, `Deserialize<'de>`, `PartialEq`, `Serialize`
+
+### ProfileSeed
+
+```rust
+pub struct ProfileSeed {
+    pub weight: f64,
+    pub evidence: Vec<Evidence>,
+}
+```
+
+One seed work of a taste as a profile is built from it.
+
+**Fields**
+
+- `weight`: How much the work counts in the taste.
+- `evidence`: What it is evidence of, each kind once, in [`Evidence`](#evidence)'s order.
+
+Implements: `Clone`, `Debug`, `Default`, `PartialEq`
+
+### ProfileSpace
+
+```rust
+pub struct ProfileSpace {
+    pub model: String,
+    pub revision: String,
+    pub packs: String,
+    pub text_format: u32,
+}
+```
+
+Everything that decides what a vector means: two vectors are compared
+only when all of it is the same.
+
+**Fields**
+
+- `model`: What made the vectors (`VectorSpace::model`).
+- `revision`: The model's digest of its weights, tokenizer and language packs.
+- `packs`: The languages the model was loaded for; recorded, and covered by
+  `revision`.
+- `text_format`: How a book's text is written and its vector made from the model's
+  answers ([`EMBED_TEXT_FORMAT`](#embed_text_format)).
+
+#### ProfileSpace::of
+
+```rust
+pub fn of(space: &VectorSpace) -> Self
+```
+
+The identity of `space` as this release embeds into it.
+
+#### ProfileSpace::is
+
+```rust
+pub fn is(&self, space: &VectorSpace) -> bool
+```
+
+Whether vectors this release reads from `space` are comparable
+with the profile's.
+
+Implements: `Clone`, `Debug`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`
+
+### Reference
+
+```rust
+pub struct Reference {
+    pub id: String,
+    pub vectors: Vec<Vec<f32>>,
+}
+```
+
+A background of books to measure a taste's axes against, in one
+space: an axis then ends where nine tenths of them are left behind.
+
+No install builds one. The evaluation harness does, to compare scales
+measured from the seed works alone with scales measured against a
+corpus of invented books or against real ones
+(`docs/internals/taste-evaluation.md`).
+
+**Fields**
+
+- `id`: What names the background.
+- `vectors`: One vector for each of its books.
+
+Implements: `Clone`, `Debug`, `PartialEq`
+
+### SeedCoverage
+
+```rust
+pub struct SeedCoverage {
+    pub wanted: usize,
+    pub with_vector: usize,
+}
+```
+
+How many of a taste's seed works a profile could use.
+
+**Fields**
+
+- `wanted`: Seed works the taste offered, at most [`MAX_AXIS_SEEDS`](#max_axis_seeds).
+- `with_vector`: Those with a vector in the profile's space.
+
+Implements: `Clone`, `Copy`, `Debug`, `Default`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`
+
+### SemanticProfile
+
+```rust
+pub struct SemanticProfile {
+    pub revision: String,
+    pub space: ProfileSpace,
+    pub calibration_version: u32,
+    pub reference: Option<String>,
+    pub axes: Vec<ProfileAxis>,
+    pub unplaced: Vec<ProfileMember>,
+    pub seeds: SeedCoverage,
+    /* private fields */
+}
+```
+
+A subject's taste profile in one embedding space.
+
+**Fields**
+
+- `revision`: What names this profile: a digest of everything below. The same
+  seeds, vectors and release give the same revision on any
+  database.
+- `space`: The space its vectors and scales belong to.
+- `calibration_version`: [`CALIBRATION_VERSION`](#calibration_version) when written.
+- `reference`: The background the axes were measured against
+  ([`Reference::id`](#reference)); `None` when the scales come from the taste's
+  own works alone, as every install's do.
+- `axes`: The axes, the one with the most weight first; empty when fewer
+  than two seed works sit together.
+- `unplaced`: Seed works with a vector that are on no axis: nothing is known of
+  what they are about, they sat alone, or the works they were
+  grouped with do not sit closer to each other than unrelated books
+  do. They are evidence of no leaning yet and score nothing.
+- `seeds`: How many seed works had a vector.
+
+#### SemanticProfile::assemble
+
+```rust
+pub fn assemble(
+    space: &VectorSpace,
+    drafts: Vec<AxisDraft<'_>>,
+    unplaced: Vec<ProfileMember>,
+    reference: Option<&Reference>,
+    seeds: SeedCoverage,
+) -> Self
+```
+
+A profile of `drafts` in `space`.
+
+Each draft becomes an axis with its scale. Without a `reference`,
+as on every install, every draft is kept and its scale ends at the
+upper end of where the works of the taste's other interests sit,
+at most `SEED_AXIS_BAND` (0.20) below its own works. With one, an axis
+whose own works, held out, sit no closer to it than the books of
+the background that do not fit is no axis, and its works go to the
+unplaced works.
+
+##### Arguments
+
+* `space` - The space the vectors belong to.
+* `drafts` - The groups, the one with the most weight first.
+* `unplaced` - Seed works with a vector that are in no group.
+* `reference` - A background to measure against; `None` on an install.
+* `seeds` - How many seed works had a vector.
+
+#### SemanticProfile::empty
+
+```rust
+pub fn empty(space: &VectorSpace, seeds: SeedCoverage) -> Self
+```
+
+A profile without axes in `space`: what a taste with too few works
+stores, so a reader can tell "no axes here" from "not built yet".
+
+#### SemanticProfile::weighing
+
+```rust
+pub fn weighing(self, factor: impl Fn(&str) -> f32) -> Self
+```
+
+The profile with each axis counting as the person asked.
+
+`factor` gives what the person chose for an axis id (1 when they
+chose nothing). Each axis takes its own factor, kept within
+[`IMPORTANCE_LEAST`](#importance_least) and [`IMPORTANCE_MOST`]: a choice for one axis
+changes that axis alone, and a person with one axis can still make
+it count for more or less beside the other things a ranking
+weighs. A ranking's score for similarity can then pass 1. The
+revision stays: the stored profile is the same one, and the
+person's choices have their own revision.
+
+##### Arguments
+
+* `factor` - An axis id's factor; a value that is not above 0
+  counts as 1.
+
+#### SemanticProfile::weighing_choices
+
+```rust
+pub fn weighing_choices(self, choices: &TasteChoices) -> Self
+```
+
+The profile with each axis counting as `choices` say
+([`Self::weighing`](#semanticprofileweighing) with each choice's
+`bookclerk_library::TasteImportance::factor`): what every
+personalized ranking reads, on shelves and in search alike.
+
+#### SemanticProfile::continuing
+
+```rust
+pub fn continuing(self, previous: &Self) -> Self
+```
+
+Gives each axis the id of the axis of `previous` it continues, so
+what a person set for an axis (a name, how much it counts) and
+what a reader remembers of it stay with it when the profile is
+built again.
+
+An axis continues an earlier axis made of mostly the same works,
+counted once each whatever they weigh, or one it grew out of or
+shrank from while pointing the same way (`same_interest`). Of all
+the ways to pair the axes, the one whose pairs are most alike in
+all is taken, and an earlier id is given once. An axis that
+continues none is new: it takes the id of its middle work, changed
+when a carried id took it. An id is only born from a work; from
+then on it is carried, so it stays when the middle work changes or
+leaves. An axis that goes away and comes back with the same middle
+work has its old id again; the choices for it were kept. The
+revision follows.
+
+#### SemanticProfile::has_background
+
+```rust
+pub fn has_background(&self) -> bool
+```
+
+Whether the axes were measured against a background of books, as
+only the evaluation harness does.
+
+#### SemanticProfile::is_settled
+
+```rust
+pub fn is_settled(&self) -> bool
+```
+
+Whether at least half of the taste's seed works had a vector when
+the profile was built. One built while the library was still
+being embedded is built again.
+
+#### SemanticProfile::serves
+
+```rust
+pub fn serves(&self, space: &VectorSpace) -> bool
+```
+
+Whether this release can measure vectors of `space` against the
+profile.
+
+#### SemanticProfile::encode
+
+```rust
+pub fn encode(&self) -> Result<String>
+```
+
+The profile as JSON. Never cut: it is stored whole or not at all.
+
+##### Errors
+
+Returns the encoder's error.
+
+#### SemanticProfile::decode
+
+```rust
+pub fn decode(json: &str) -> Option<Self>
+```
+
+Reads a stored profile; `None` when it is not this release's
+format, or its revision is not the digest of its content (a
+profile cut or changed after it was written).
+
+The digest is checked on the stored text, not on the profile read
+from it: a number read from JSON and written again is not always
+the same digits (`227.42857142857162` comes back as
+`227.4285714285716`), so a digest of the re-encoded profile would
+refuse a profile nobody changed.
+
+#### SemanticProfile::fit
+
+```rust
+pub fn fit(&self, space: &VectorSpace, vector: &[f32]) -> Result<BookFit, FitUnavailable>
+```
+
+The fit of a book that is not one of the taste's own works.
+
+##### Arguments
+
+* `space` - The space `vector` belongs to.
+* `vector` - The book's vector.
+
+##### Errors
+
+Returns [`FitUnavailable`](#fitunavailable) when the vector cannot be compared with
+the profile's. That is never a fit of 0.
+
+#### SemanticProfile::fit_known
+
+```rust
+pub fn fit_known(
+    &self,
+    space: &VectorSpace,
+    vector: &[f32],
+    work_id: &str,
+) -> Result<BookFit, FitUnavailable>
+```
+
+The fit of a library work, which may be one of the taste's own.
+
+A work on an axis is part of where that axis points, so it would
+sit closer to it than any other book could. It is measured
+against the axis without itself instead: the fit says how well
+the work goes with the person's other works on that axis.
+
+The work is found by its work id, the library's identity for it
+whatever edition or store listing it is reached through: a caller
+that knows the work passes its id and the work's own vector, never
+one made from a listing's text, so one work has one fit. Its share
+is taken out only when `vector` is the one the profile was built
+with ([`ProfileMember::built_with`](#profilemember)): what is in the axis is that
+vector, and taking another one out would move the axis somewhere
+no work put it.
+
+A work on an axis that was embedded again since the build has no
+fit until the profile is built again
+([`FitUnavailable::KnownWorkChanged`](#fitunavailable)). Measured as any other
+book, it would be compared with an axis its own earlier vector is
+still part of, which reads as a closer fit than it has. Its
+changed vector moves the catalog's input revision, so the next
+build takes it in; the caller shows the taste as being rebuilt
+and asks for that build. A work the profile left unplaced is on no
+axis and is measured as any book.
+
+##### Errors
+
+Returns [`FitUnavailable`](#fitunavailable) when the vector cannot be compared with
+the profile's, or the work's vector is not the one its axis was
+built with.
+
+#### SemanticProfile::fit_known_stamped
+
+```rust
+pub fn fit_known_stamped(
+    &self,
+    space: &VectorSpace,
+    vector: &[f32],
+    work_id: &str,
+    stamp: &str,
+) -> Result<BookFit, FitUnavailable>
+```
+
+[`Self::fit_known`](#semanticprofilefit_known) for a caller that holds the work's vector in
+another form than it is stored in (scaled to unit length, say):
+`stamp` is the [`vector_stamp`](#vector_stamp) of the vector as stored, which is
+what a member's [`ProfileMember::built_with`](#profilemember) is compared with.
+Scaling a vector does not change its fit.
+
+##### Errors
+
+As [`Self::fit_known`](#semanticprofilefit_known).
+
+Implements: `Clone`, `Debug`, `Deserialize<'de>`, `PartialEq`, `Serialize`
+
+### Spread
+
+```rust
+pub struct Spread {
+    pub count: usize,
+    pub p50: f32,
+    pub p75: f32,
+    pub p90: f32,
+    pub max: f32,
+}
+```
+
+How a set of cosines to one axis is spread.
+
+**Fields**
+
+- `count`: How many cosines were measured.
+- `p50`: Their median.
+- `p75`: The cosine three quarters of them stay under.
+- `p90`: The cosine nine tenths of them stay under.
+- `max`: The highest of them.
+
+Implements: `Clone`, `Copy`, `Debug`, `Deserialize<'de>`, `PartialEq`, `Serialize`
+
+### StoredProfile
+
+```rust
+pub struct StoredProfile {
+    pub computed_at: DateTime<Utc>,
+    pub profile: Option<SemanticProfile>,
+    pub seeded: bool,
+}
+```
+
+One subject's stored taste profile.
+
+**Fields**
+
+- `computed_at`: When the taste was stored.
+- `profile`: The profile; `None` when the taste was stored without one (no
+  model served) or it does not read whole in this release's format:
+  it is then being built, not empty.
+- `seeded`: Whether the stored taste names any seed work. A taste without one
+  (an empty library, a person with no books and no wishes) has
+  nothing a profile could be built from: it is empty, not being
+  built, whatever [`Self::profile`](#storedprofile) says.
+
+Implements: `Clone`, `Debug`, `PartialEq`
 
 ### FillStoreLookups
 
@@ -1790,6 +2825,50 @@ How the library holds a catalog search hit.
 
 Implements: `Clone`, `ComposeSchema`, `Copy`, `Debug`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`, `ToSchema`
 
+### FeedStanding
+
+```rust
+pub enum FeedStanding {
+    Current,
+    Outdated,
+    Withheld,
+}
+```
+
+How a stored feed stands against what it would be ranked by now.
+
+**Variants**
+
+- `Current`: Ranked by the subject's taste, choices, evidence and visibility
+  rules as they are, under this release's policy.
+- `Outdated`: Ranked by an earlier taste, earlier choices, earlier evidence or an
+  earlier release's policy: still theirs to see, and to be ranked
+  again.
+- `Withheld`: Ranked before a visibility rule or a membership changed, or by
+  nothing that says when: it may hold what the subject may no longer
+  see, in a card or in a reason, so it is not shown, and is ranked
+  again.
+
+#### FeedStanding::of
+
+```rust
+pub fn of(
+    scored: Option<&ScoringContext>,
+    now: &TasteInputFence,
+    profile: Option<TasteRevision>,
+) -> Self
+```
+
+How a feed scored by `scored` stands, with the subject's taste
+input revisions at `now` and their active taste at `profile`.
+
+The catalog's revisions are not compared: a scan moves them many
+times a second, the next ranking builds the taste again when they
+moved, and what a card shows of the catalog is read when the feed
+is.
+
+Implements: `Clone`, `Copy`, `Debug`, `Eq`, `PartialEq`
+
 ### FeedState
 
 ```rust
@@ -1809,6 +2888,62 @@ How current a stored Discover feed is.
 - `Preparing`: No shelves are stored yet; a fetch is queued and the page shows placeholders.
 
 Implements: `Clone`, `ComposeSchema`, `Copy`, `Debug`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`, `ToSchema`
+
+### Evidence
+
+```rust
+pub enum Evidence {
+    Finished,
+    Rated,
+    Listened,
+    Held,
+    Wished,
+    Household,
+}
+```
+
+What a work on a taste is evidence of. Kept on every member so a
+reader can tell a book someone finished from one that only sits in the
+household's library.
+
+**Variants**
+
+- `Finished`: The subject finished it.
+- `Rated`: The subject rated it three stars or more.
+- `Listened`: The subject listened to some of it.
+- `Held`: It is in the library on an account of the subject's (for the
+  household's taste, on any account).
+- `Wished`: The subject has an open wish for it (for the household's taste,
+  anyone has).
+- `Household`: It is the household's and not the subject's own: blended in while
+  the subject has few books of their own.
+
+Implements: `Clone`, `ComposeSchema`, `Copy`, `Debug`, `Deserialize<'de>`, `Eq`, `Hash`, `Ord`, `PartialEq`, `PartialOrd`, `Serialize`, `ToSchema`
+
+### FitUnavailable
+
+```rust
+pub enum FitUnavailable {
+    OtherSpace,
+    OtherLength,
+    KnownWorkChanged,
+}
+```
+
+Why a book has no fit to a profile.
+
+**Variants**
+
+- `OtherSpace`: The book's vector is of another space than the profile, or was
+  made from text written another way.
+- `OtherLength`: The book's vector has another length than the profile's.
+- `KnownWorkChanged`: The book is one of the taste's own works on an axis, and was
+  embedded again since the profile was built: the axis still points
+  where the earlier vector put it, so the work can be measured
+  neither against the axis without itself nor as a book the axis
+  does not know. The profile is to be built again.
+
+Implements: `Clone`, `Copy`, `Debug`, `Eq`, `PartialEq`
 
 ### FillLookup
 
@@ -2153,6 +3288,43 @@ Returns an error when a store read or write fails, or when the
 embedder fails or returns a different number of vectors than texts.
 Pages before the failure stay stored.
 
+### embed_dirty_works_from
+
+```rust
+pub async fn embed_dirty_works_from(
+    library: &LibraryStore,
+    embedder: &mut dyn Embedder,
+    deadline: Option<Instant>,
+    resume: Option<&str>,
+) -> Result<EmbedPass, DiscoverError>
+```
+
+[`embed_dirty_works`](#embed_dirty_works), going on after the work a pass that met its
+deadline stopped at.
+
+A walk cut into passes must not start over each time: looking at the
+works already embedded costs a read and a hash of each, and once that
+alone outlasts a pass's time no pass would reach a work that still
+needs a vector. So each pass looks at one page at least, whatever its
+deadline, and hands back where it stopped.
+
+#### Arguments
+
+* `library` - Open library store used for reads/writes.
+* `embedder` - Embedding backend that produces dense vectors.
+* `deadline` - When to stop between pages; `None` to run to the end.
+* `resume` - [`EmbedPass::resume`](#embedpass) of the pass before; `None` to start
+  at the first work.
+
+#### Returns
+
+How many vectors were written, whether the walk reached the end, and
+where to go on when it did not.
+
+#### Errors
+
+As [`embed_dirty_works`](#embed_dirty_works).
+
 ### embed_text
 
 ```rust
@@ -2161,8 +3333,18 @@ pub fn embed_text(fields: &EmbedFields<'_>) -> String
 
 The text embedded for a book: each known field on its own line.
 
-Narrators are left out: who reads a book says little about what it is,
-and Discover scores a liked narrator on its own.
+A book's vector says what kind of book it is, not who made it: names
+are scored on their own (liked authors and narrators, series
+completion), so they are left out of the text and do not count twice.
+Authors and series are left out whenever the book has genres or a
+description. A book with neither keeps them, so it is not embedded
+from its title alone. Measured on two models, taking names
+out changed ranking quality by under 0.005 of NDCG and put fewer books
+by the seeds' authors among the ten best
+(`docs/internals/taste-evaluation.md`).
+
+Narrators are always left out: who reads a book says little about what
+it is.
 
 ### is_stand_in
 
@@ -2246,13 +3428,35 @@ pub fn stand_in_space() -> VectorSpace
 
 The stand-in's vector space.
 
+### text_for_wished_work
+
+```rust
+pub fn text_for_wished_work(work: &WorkRecord, wish: Option<&WishText>) -> String
+```
+
+The text embedded for a work: the work's own fields and, for each the
+work lacks, what an open wish for it knows.
+
+A wished book and the same book on a store shelf are then embedded
+from the same kind of text, so they land close, and wishes group by
+what the books are about, not by their titles' words.
+
+#### Arguments
+
+* `work` - The library work.
+* `wish` - What an open wish for the work knows, when there is one.
+
+#### Returns
+
+The work's [`embed_text`](#embed_text).
+
 ### text_for_work
 
 ```rust
 pub fn text_for_work(work: &WorkRecord) -> String
 ```
 
-Build the text blob embedded for a work.
+Build the text blob embedded for a work, from the work's own fields.
 
 #### Arguments
 
@@ -2260,7 +3464,23 @@ Build the text blob embedded for a work.
 
 #### Returns
 
-The work's [`embed_text`](#embed_text).
+The work's [`embed_text`](#embed_text); [`text_for_wished_work`](#text_for_wished_work) with no wish.
+
+### text_hash
+
+```rust
+pub fn text_hash(text: &str) -> String
+```
+
+SHA-256 hex of embedding input text.
+
+#### Arguments
+
+* `text` - Input text to hash or embed.
+
+#### Returns
+
+String result for this operation.
 
 ### text_vectors
 
@@ -2583,6 +3803,24 @@ The number of editions filled.
 
 Returns an error when a library read or write fails.
 
+### feed_standing
+
+```rust
+pub async fn feed_standing(
+    library: &LibraryStore,
+    subject: &DiscoverSubject,
+    feed: &StoredSubjectFeed,
+) -> Result<FeedStanding, DiscoverError>
+```
+
+How `feed` stands now ([`FeedStanding`](#feedstanding)): two small reads, made on
+each read of a feed, so a feed ranked before a change is seen as such
+whether or not the event that should have ranked it again arrived.
+
+#### Errors
+
+Returns the library read error; the caller then shows no feed.
+
 ### fetch_subject_candidates
 
 ```rust
@@ -2616,6 +3854,19 @@ that fails keeps what it returned last time.
 Returns a library error from loading the taste. Store failures are
 reported in [`FetchReport::stores_failed`](#fetchreport), not as errors.
 
+### household_blend_weight
+
+```rust
+pub fn household_blend_weight(own: usize) -> f64
+```
+
+How much a household book counts in the taste of a member with `own`
+books, listens and wishes of their own, relative to one of those.
+
+[`HOUSEHOLD_BLEND_WEIGHT`](#household_blend_weight-1) with none or one of their own, then evenly
+less with each further one, and nothing from [`OWN_TASTE_THRESHOLD`]:
+the library stands in less the more is known of the person.
+
 ### load_subject_taste
 
 ```rust
@@ -2636,8 +3887,10 @@ recorded for them (by identity id, or by provider and external user id on
 rows recorded before the identity was known), and their open wishlist.
 While they have fewer than [`OWN_TASTE_THRESHOLD`](#own_taste_threshold) books and listens of
 their own, the rest of the household's books blend in at
-[`HOUSEHOLD_BLEND_WEIGHT`](#household_blend_weight), so a first wish or book adds to the shelves
-they already had instead of replacing them. With no signal of their own
+[`household_blend_weight`](#household_blend_weight), so a first wish or book adds to the shelves
+they already had instead of replacing them. A work they left out of
+their taste is no part of it, and with the library's books turned off
+(`LibraryStore::taste_choices`) nothing of the household's stands in. With no signal of their own
 at all (a new member, or a visitor who has connected no store yet), and
 always for the operator, the household library is used as it stands.
 
@@ -2667,6 +3920,12 @@ Ranks one subject's stored candidates into shelves and stores the feed.
 No storefront is called (`include_purchase_hints` is ignored: cards fetch
 live prices when they scroll into view). Owned titles are filtered again,
 so a title bought since the fetch drops out.
+
+A ranking overtaken while it ran (a choice, a rating, a wish, a
+visibility change or a newer taste) does not store its feed: it would
+be older than what a ranking started since has stored or will store.
+It is run again, three times at most; [`RankReport::stored`](#rankreport) says
+whether one was stored.
 
 #### Arguments
 
@@ -3247,6 +4506,156 @@ pub fn shelf_kind_catalog() -> Vec<ShelfKindInfo>
 
 Shelf kinds Discover can emit (for config / UI ignore lists).
 
+### axis_centroid
+
+```rust
+pub fn axis_centroid(members: &[(f64, &[f32])]) -> Option<Vec<f32>>
+```
+
+Where a group of works points: the weighted mean of their vectors,
+each first scaled to length 1 so a long vector counts no more than a
+short one. Not unit length itself.
+
+#### Arguments
+
+* `members` - Each work's weight and vector. Vectors of another
+  length than the first, or of no length, are left out.
+
+#### Returns
+
+`None` when no member has a direction and a weight.
+
+### cluster
+
+```rust
+pub fn cluster(seeds: &[AxisSeed]) -> Vec<Vec<usize>>
+```
+
+Splits the seed works of a taste into groups that sit together in the
+embedding space.
+
+The works are grouped by meaning alone: how much a work counts decides
+which works are grouped when there are too many and where an axis
+points afterwards ([`axis_centroid`](#axis_centroid)), never which group a work joins,
+so a few heavy works do not pull unlike ones in with them. What the
+works all share is taken out first (their plain mean), so themes sit
+apart.
+
+Nothing is left to chance, so the same taste gives the same groups,
+and a taste whose vectors move a little keeps them:
+
+1. The two most alike groups are joined again and again, from every
+   work on its own (`splits`). That gives one way to split the works
+   into each number of groups from two to [`MAX_TASTE_AXES`](#max_taste_axes) (fewer
+   when there are not [`AXIS_MIN_WORKS`](#axis_min_works) works for each).
+2. Each split is settled: works move to the group they are most like,
+   and a group left with one work is dissolved (`settle`).
+3. The split whose groups hold together best is kept (`cohesion`);
+   of two that hold as well, the one with fewer groups. A small taste
+   with one clear leaning is two groups, not three made up to fill a
+   chart. Works that do not split at all (under
+   `GROUPING_MIN_COHESION`), or fewer than four of them, are one
+   group.
+
+#### Arguments
+
+* `seeds` - The seed works. Only the [`MAX_AXIS_SEEDS`](#max_axis_seeds) heaviest are
+  grouped; a work without a direction, or whose vector differs in
+  length from the heaviest work's, is left out.
+
+#### Returns
+
+The groups as positions in `seeds`, the group with the most weight
+first and each group's heaviest work first. Empty when fewer than
+[`AXIS_MIN_WORKS`](#axis_min_works) works have a vector.
+
+### name_axes
+
+```rust
+pub fn name_axes(groups: &[Vec<usize>], books: &[AxisBook]) -> Vec<String>
+```
+
+Names each group of a taste by what its works share and the person's
+other works lack.
+
+A name is a genre label, a series, or a phrase of two to four words
+from the works' descriptions. Its distinctiveness is the share of the
+group's works that carry it less the share of the other groups' works
+that do, each work counted by its weight, so the works that make the
+axis name it and not the light ones that sit with them, and only works
+that carry a name of that kind at all counted, and those at least
+half of the group's weight; the most distinctive names the group, a genre or series
+winning over a phrase unless the phrase is clearly more distinctive
+(`PHRASE_HANDICAP`), and among names about as distinctive as the best
+the one with the most words, so a longer phrase wins over the shorter
+one inside it. A group with nothing distinctive enough is named after its first
+work, "Like *title*". No two groups share a name.
+
+#### Arguments
+
+* `groups` - The groups, each a list of positions in `books`, the
+  work that best stands for the group first.
+* `books` - What is known of each work.
+
+#### Returns
+
+One name for each group, in the order of `groups`.
+
+### taste_fit
+
+```rust
+pub fn taste_fit(fits: impl IntoIterator<Item = f32>) -> f32
+```
+
+How well a book fits a whole taste, from its fit on each axis: its
+best one.
+
+A taste is several leanings, and a book that suits one of them well is
+a good suggestion. Adding the fits of further axes was measured
+against this on the evaluation's tastes (`taste_eval`): with the best
+axis in full, the second at half and the third at a quarter, the ten
+best books were as relevant (NDCG 0.970 against 0.971), but a taste's
+small interest was among them in 58 of 100 tastes against 83, because
+a book that half fits two parts of the large interest then passes a
+book that fully fits the small one.
+
+#### Returns
+
+0 to 1.
+
+### stored_profile
+
+```rust
+pub async fn stored_profile(
+    library: &LibraryStore,
+    subject: &DiscoverSubject,
+) -> Result<Option<StoredProfile>, DiscoverError>
+```
+
+The profile stored with `subject`'s taste.
+
+Reads only what a candidate fetch or a ranking stored. A taste past
+its age is still read: a profile a day old is better than none, and
+the next fetch replaces it.
+
+#### Returns
+
+`None` when the subject has no stored taste.
+
+#### Errors
+
+Returns the library read error.
+
+### vector_stamp
+
+```rust
+pub fn vector_stamp(vector: &[f32]) -> String
+```
+
+A short stamp of one vector: 12 hex characters of the SHA-256 of its
+components' bytes. Two vectors with the same stamp are the same
+vector; a work embedded again from changed text has another.
+
 ### check_title_meta_query
 
 ```rust
@@ -3529,6 +4938,23 @@ pub const EMBED_PAGE_WORKS: u64 = 128;
 Works read per page by [`embed_dirty_works`](#embed_dirty_works); also the most texts one
 embedder call receives.
 
+### EMBED_TEXT_FORMAT
+
+```rust
+pub const EMBED_TEXT_FORMAT: u32 = 3;
+```
+
+Version of how a book's vector is made: which fields its text holds,
+in what order, how much of the description, and how the model's
+answers for the text and for the kind are put together. A vector is
+comparable only with vectors made the same way, so a taste profile
+records this beside its model and revision
+(`ProfileSpace`). Raise it with any change to
+[`embed_text`](#embed_text), [`KindPlan`](#kindplan) or the kind's weight.
+
+Format 3 leaves authors and series out of a book that has genres or a
+description.
+
 ### LOCAL_HASH_DIMENSIONS
 
 ```rust
@@ -3586,8 +5012,8 @@ provider's plugin key follows it.
 pub const HOUSEHOLD_BLEND_WEIGHT: f64 = 0.5;
 ```
 
-How much a household book counts in a member's taste while it blends in,
-relative to one of their own.
+The most a household book counts in a member's taste while it blends
+in, relative to one of their own ([`household_blend_weight`](#household_blend_weight)).
 
 ### OWN_TASTE_THRESHOLD
 
@@ -3597,6 +5023,17 @@ pub const OWN_TASTE_THRESHOLD: usize = 5;
 
 Books and listens of their own a subject needs before the household's
 books stop blending into their taste.
+
+### RANKING_POLICY_VERSION
+
+```rust
+pub const RANKING_POLICY_VERSION: u32 = 1;
+```
+
+Version of the rules a ranking scores by beside the profile: how
+evidence becomes seed weights, the library's share and what a low
+rating does. Part of a taste's input digest, so a release that weighs
+evidence another way builds every taste again.
 
 ### STARTER_GENRES
 
@@ -3717,6 +5154,102 @@ pub const SERIES_CAP: usize = 2;
 
 Most titles of one series on a shelf that is not about series, so one
 long series cannot crowd the others out.
+
+### AXIS_MIN_WORKS
+
+```rust
+pub const AXIS_MIN_WORKS: usize = 2;
+```
+
+Fewest works on an axis. One book is a book, not a leaning.
+
+### MAX_AXIS_SEEDS
+
+```rust
+pub const MAX_AXIS_SEEDS: usize = 400;
+```
+
+Most seed works grouped, heaviest first. Bounds the grouping and the
+stored cell for a library of many thousands of works.
+
+### MAX_TASTE_AXES
+
+```rust
+pub const MAX_TASTE_AXES: usize = 6;
+```
+
+Most axes a taste has. More wedges than this are too thin to read on a
+radar or to touch on a phone.
+
+### MIN_TASTE_AXES
+
+```rust
+pub const MIN_TASTE_AXES: usize = 1;
+```
+
+Fewest axes a taste has. A handful of books that all sit together are
+one axis: a ranking still measures against it, with the axis's own
+scale deciding what is close, though it takes [`RADAR_MIN_AXES`](#radar_min_axes) to
+draw a shape.
+
+### RADAR_MIN_AXES
+
+```rust
+pub const RADAR_MIN_AXES: usize = 3;
+```
+
+Fewest axes that make a shape on a radar; a taste with fewer is shown
+as a row for each axis.
+
+### WISH_SEED_WEIGHT
+
+```rust
+pub const WISH_SEED_WEIGHT: f64 = 1.5;
+```
+
+What an open wish weighs as a seed. More than a book that is only in
+the library (0.5, less still when it is the household's), less than a
+book the person finished (3) or rated four stars or more (2): a wish
+says "I want this", a finish says "I read all of it".
+
+### CALIBRATION_VERSION
+
+```rust
+pub const CALIBRATION_VERSION: u32 = 2;
+```
+
+Version of how an axis is calibrated: which statistics of the taste's
+works make its scale. Part of a profile's identity, so a release that
+calibrates another way builds profiles again instead of reading old
+scales as its own. 2: from the seed works alone, where 1 measured
+against a corpus of invented books.
+
+### IMPORTANCE_LEAST
+
+```rust
+pub const IMPORTANCE_LEAST: f32 = 0.25;
+```
+
+The least a person's choice can make an axis count
+([`ProfileAxis::importance`](#profileaxis)).
+
+### IMPORTANCE_MOST
+
+```rust
+pub const IMPORTANCE_MOST: f32 = 2.0;
+```
+
+The most a person's choice can make an axis count: a ranking's score
+for similarity then reaches at most twice what the profile alone gives.
+
+### SEMANTIC_PROFILE_FORMAT
+
+```rust
+pub const SEMANTIC_PROFILE_FORMAT: u32 = 1;
+```
+
+Format of the stored profile this release writes and reads. A profile
+of another format does not decode and the taste is built again.
 
 ### TITLE_META_BATCH_DEADLINE
 

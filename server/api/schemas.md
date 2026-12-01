@@ -305,6 +305,20 @@ JSON body after the caller's avatar was stored or removed.
 - `has_avatar` *boolean*, **required** — Whether an uploaded picture is stored now.
 - `avatar_source` *string or null* — Present only after an upload, always `upload`; absent after a removal (the stored source is then unchanged unless it was `upload`).
 
+## AxisChoiceBody
+
+Body of `PATCH /api/discover/taste/axes/{axis_id}`: each field left
+out stays as it is.
+
+- `name` *string or null* — The caller's name for the axis, at most 60 characters; `null` gives back the profile's name.
+- `importance` *[`TasteImportance`](#tasteimportance) or null* — How much the axis should count.
+
+## AxisProvenance
+
+Whose works make an axis.
+
+Type: one of `own`, `library`, `mixed`
+
 ## BadBookAction
 
 How to handle acquire failures (`BadBook` setting).
@@ -1660,6 +1674,14 @@ Typed `[events]` document, schema version 1.
 - `dead_letter_retention_days` *integer (int64)*, **required** — Days to keep dead-lettered deliveries. At least 0.
 - `concurrency` *integer (int32)*, **required** — Local delivery workers and the library in-flight cap. At least 0.
 
+## Evidence
+
+What a work on a taste is evidence of. Kept on every member so a
+reader can tell a book someone finished from one that only sits in the
+household's library.
+
+Type: one of `finished`, `rated`, `listened`, `held`, `wished`, `household`
+
 ## ExplicitContent
 
 Whether a patron sees books marked as explicit (adult) content.
@@ -2259,6 +2281,13 @@ A library this install is a branch of: ids, origin and state, never key material
 - `keep_copies` *boolean*, **required** — "Keep copies on this computer": the branch takes the library's copies of its person's books into its own storage. The branch takes the library's work and shows its books whether or not this is on.
 - `running` *boolean or null* — Whether this install's client for the link is running now; only the join routes report it.
 
+## LibraryPrior
+
+Whether the library's shelves may stand in for a patron's taste while
+they have few books of their own.
+
+Type: one of `on`, `off`
+
 ## LibraryScanBody
 
 `POST /api/config/libraries/{library_id}/scan` body.
@@ -2568,6 +2597,37 @@ Type: one of `not_installed`, `checking`, `downloading`, `waiting`, `downloads_o
 Behavior when some output destinations already have a title and others do not.
 
 Type: one of `sync_missing`, `refetch_missing`, `refetch_all`
+
+## MyTaste
+
+Answer of the My Taste routes.
+
+- `state` *[`RadarState`](#radarstate)*, **required** — `ready` when `axes` holds the caller's taste; otherwise why it is empty. Never `embedding` for a work: the page asks about no book.
+- `profile_revision` *string or null* — The revision of the profile shown; absent unless `state` is `ready`.
+- `built_at` *string or null* — When the taste shown was built (RFC 3339); absent with no taste.
+- `up_to_date` *boolean*, **required** — `false` while a change to what the taste is built from (a work left out or taken back, the library setting, a reset) is newer than the taste shown: the next fetch builds it again.
+- `library_prior` *[`LibraryPrior`](#libraryprior)*, **required** — Whether the library's shelves may stand in while the caller has few books of their own.
+- `uses_library` *boolean*, **required** — Whether any of the taste shown comes from the library's shelves rather than the caller's own books and wishes.
+- `axes` *array of [`MyTasteAxis`](#mytasteaxis)*, **required** — The axes, the one that weighs most first.
+- `unplaced` *integer*, **required** — How many of the caller's works are on no axis yet: they show no leaning so far. At least 0.
+- `excluded` *array of [`TasteWork`](#tastework)*, **required** — The works the caller left out, by title.
+
+## MyTasteAxis
+
+One axis of the caller's taste, with their choices for it.
+
+- `id` *string*, **required** — What identifies the axis, across revisions of the profile while the work at its middle stays. Choices are kept by this id.
+- `name` *string*, **required** — What the axis is called: the caller's name for it when they gave one, otherwise [`Self::profile_name`].
+- `profile_name` *string*, **required** — What the profile calls the axis. A caller who may not see the work it is named after gets a name that does not carry its title.
+- `renamed` *boolean*, **required** — Whether [`Self::name`] is the caller's own.
+- `importance` *[`TasteImportance`](#tasteimportance)*, **required** — How much the caller wants the axis to count.
+- `importance_factor` *number (float)*, **required** — [`Self::importance`] as the factor a ranking applies: 0.5 for less, 1 for usual, 1.5 for more.
+- `pull` *number (float)*, **required** — What a ranking multiplies a book's fit on this axis by: half, and half of [`Self::strength`], times [`Self::importance_factor`], so from above 0.25 to 1.5. A book ranks by the axis where its fit times this is largest.
+- `strength` *number (float)*, **required** — How much the axis weighs in the caller's taste when shelves are ranked, 0 to 1: 1 for the axis whose works weigh most. It says how strong the interest is, not how well any book fits it.
+- `confidence` *number (float)*, **required** — How far the axis can be trusted as a lasting interest, 0 to below 1: two equally weighted works give 0.5 and eight give 0.8.
+- `books` *integer*, **required** — How many books and wishes make the axis. At least 0.
+- `provenance` *[`AxisProvenance`](#axisprovenance)*, **required** — Whose works make the axis.
+- `works` *array of [`TasteWork`](#tastework)*, **required** — Up to 24 of its works the caller may see, heaviest first.
 
 ## NamedRef
 
@@ -4410,6 +4470,47 @@ Compact wisher shown on the global queue (avatar + label).
 - `picture_url` *string or null* — HTTPS picture from the wishing identity, when any.
 - `picture_path` *string or null* — Same-origin 128 px copy of `picture_url` for the web app to show (filled by the daemon; never stored).
 
+## RadarAxis
+
+One axis of a radar, with the book placed on it.
+
+- `id` *string*, **required** — What identifies the axis in the caller's profile, and across revisions of it while the work at its middle stays.
+- `name` *string*, **required** — What the axis's works have in common and the caller's other works lack: a genre, a series, a phrase their descriptions share, or "Like" and the title of the work at its middle, or the name the caller gave the axis on their My Taste page. A caller who may not see the work it is named after gets a name that does not carry its title.
+- `score` *number (float)*, **required** — How well the book fits the axis, 0 to 1: 0 is no closer than books that have nothing to do with it, 1 as close as the axis's own works sit to each other. A low score says little similarity was found, not that the caller would dislike the book.
+- `importance_factor` *number (float)*, **required** — What the caller asked of the axis, as the factor a ranking applies: 0.5 for less, 1 for usual, 1.5 for more.
+- `contribution` *number (float)*, **required** — What the axis adds to the book's place on the caller's shelves: `score` times the axis's pull (half, and half of its strength) times `importance_factor`, so from 0 to 1.5. A ranking takes the largest over the axes (`ranked_by`); `score` alone is the raw fit.
+- `strength` *number (float)*, **required** — How much the axis weighs in the caller's taste when shelves are ranked, 0 to 1: 1 for the axis whose works weigh most. A property of the caller's taste, not of the book: a book that fits an axis in full need not reach its strength, and the two together are no measure of a match.
+- `confidence` *number (float)*, **required** — How far the axis can be trusted as a lasting interest, 0 to below 1: two equally weighted works give 0.5 and eight give 0.8. Told to the reader; it does not change the score.
+- `books` *integer*, **required** — How many books and wishes make the axis. At least 0.
+- `provenance` *[`AxisProvenance`](#axisprovenance)*, **required** — Whose works make the axis.
+- `examples` *array of [`RadarExample`](#radarexample)*, **required** — The works of the axis nearest the book asked about that the caller may see, nearest first, without that book itself.
+
+## RadarExample
+
+One of the works on an axis.
+
+- `work_id` *string*, **required** — The work.
+- `title` *string*, **required** — Its display title.
+- `evidence` *array of [`Evidence`](#evidence)*, **required** — Why the work is part of the caller's taste. `household` alone marks a work that is the library's and not the caller's own.
+
+## RadarRequest
+
+Body of `POST /api/discover/taste/radar`: a library work by id, or a
+store title by what is known of it.
+
+- `work_id` *string or null* — The library work to place. When set, the other fields are not read.
+- `title` *string or null* — Display title of a store title; required without `work_id`.
+- `authors` *string or null* — Its authors, as one comma-separated line.
+- `series` *string or null* — Its series names, as one comma-separated line.
+- `genres` *string or null* — Its genres or categories, as one line.
+- `description` *string or null* — Its synopsis; only the first 1,200 characters are read.
+
+## RadarState
+
+Why a radar has axes or has none.
+
+Type: one of `ready`, `no_model`, `embedding`, `no_taste`, `rebuilding`
+
 ## RankedQueueEntry
 
 Global wishlist queue entry ranked by overall/operator recommend taste +
@@ -5278,6 +5379,35 @@ One entry's outcome in a batch sync.
 `POST /api/session/local-all`.
 
 - `results` *array of [`SyncResult`](#syncresult)*, **required** — One outcome per entry, in the order sent.
+
+## TasteImportance
+
+How much a patron wants one axis of their taste to count.
+
+Type: one of `less`, `usual`, `more`
+
+## TasteRadar
+
+Answer of `POST /api/discover/taste/radar`.
+
+- `state` *[`RadarState`](#radarstate)*, **required** — `ready` when `axes` places the book; otherwise why it is empty.
+- `profile_revision` *string or null* — The revision of the caller's taste profile the book was measured against. A book's scores are the same wherever they are shown while this stays; absent unless `state` is `ready`.
+- `axes` *array of [`RadarAxis`](#radaraxis)*, **required** — One to six axes, the one that weighs most in the caller's taste first. Empty unless `state` is `ready`.
+- `ranked_by` *string or null* — The id of the axis the book ranks by on the caller's shelves: the one of the largest `contribution`, which need not be the one of the largest `score`. Absent when the book fits no axis.
+
+## TasteSettingsBody
+
+Body of `PATCH /api/discover/taste`.
+
+- `library_prior` *[`LibraryPrior`](#libraryprior)*, **required** — Whether the library's shelves may stand in while the caller has few books of their own.
+
+## TasteWork
+
+One work on the page.
+
+- `work_id` *string*, **required** — The work.
+- `title` *string*, **required** — Its display title.
+- `evidence` *array of [`Evidence`](#evidence)*, **required** — Why the work is part of the caller's taste. `household` alone marks a work that is the library's and not the caller's own.
 
 ## TcpGrantView
 

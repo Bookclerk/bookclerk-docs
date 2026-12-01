@@ -259,6 +259,13 @@ Recommendations, catalog search and title metadata.
 | Route | Summary |
 | --- | --- |
 | [`POST /api/discover/sync-listening`](discover.md#post-apidiscoversync-listening) | Enqueues a listening-progress sync; 400 when no capable integrations are loaded. |
+| [`POST /api/discover/taste/radar`](discover.md#post-apidiscovertasteradar) | Places one book on the caller's taste radar. |
+| [`GET /api/discover/taste`](discover.md#get-apidiscovertaste) | Shows the caller's taste: the axes of their taste profile with the works that make each, how much each weighs, and their choices for it. |
+| [`PATCH /api/discover/taste`](discover.md#patch-apidiscovertaste) | Sets whether the library's shelves may stand in for the caller's taste while they have few books of their own. A change builds the taste again. |
+| [`PATCH /api/discover/taste/axes/{axis_id}`](discover.md#patch-apidiscovertasteaxesaxis_id) | Renames one axis of the caller's taste or sets how much it should count. The axis must be on the caller's current profile. A name is shown at once; how much an axis counts reaches the shelves at their next ranking. |
+| [`PUT /api/discover/taste/exclusions/{work_id}`](discover.md#put-apidiscovertasteexclusionswork_id) | Leaves one work out of the caller's taste. The work must be on their current profile and one they may see. The taste is built again without it. |
+| [`DELETE /api/discover/taste/exclusions/{work_id}`](discover.md#delete-apidiscovertasteexclusionswork_id) | Takes a work the caller left out back into their taste. Taking back a work that was not left out changes nothing. |
+| [`DELETE /api/discover/taste/choices`](discover.md#delete-apidiscovertastechoices) | Forgets every choice the caller made about their taste: names, weights, works left out and the library setting. The taste is built again when that changes what it is built from. |
 | [`GET /api/covers/{token}/{size}`](discover.md#get-apicoverstokensize) | Serves one size of a cover the API linked to. |
 | [`GET /api/images/{token}`](discover.md#get-apiimagestoken) | Serves a signed image that is not a cover as a 128 px JPEG. |
 | [`GET /api/stores/{id}/icon`](discover.md#get-apistoresidicon) | Serves a storefront's or integration's icon as a 128 px JPEG through the cover service. |

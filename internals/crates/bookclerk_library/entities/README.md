@@ -43,9 +43,15 @@ at the record boundary and uses these entities (`Entity::find`,
 - [`discover_feed_parts`](discover_feed_parts.md): SeaORM entity for the `discover_feed_parts` table (composite primary key).
 - [`discover_feeds`](discover_feeds.md): SeaORM entity for the `discover_feeds` table.
 - [`discover_fetches`](discover_fetches.md): SeaORM entity for the `discover_fetches` table.
+- [`discover_input_revisions`](discover_input_revisions.md): SeaORM entity for the `discover_input_revisions` table.
 - [`discover_request_queue`](discover_request_queue.md): SeaORM entity for the `discover_request_queue` table.
 - [`discover_store_call_hits`](discover_store_call_hits.md): SeaORM entity for the `discover_store_call_hits` table (composite primary key).
 - [`discover_store_calls`](discover_store_calls.md): SeaORM entity for the `discover_store_calls` table.
+- [`discover_taste_axis_choices`](discover_taste_axis_choices.md): SeaORM entity for the `discover_taste_axis_choices` table (composite primary key).
+- [`discover_taste_exclusions`](discover_taste_exclusions.md): SeaORM entity for the `discover_taste_exclusions` table (composite primary key).
+- [`discover_taste_generations`](discover_taste_generations.md): SeaORM entity for the `discover_taste_generations` table (composite primary key).
+- [`discover_taste_parts`](discover_taste_parts.md): SeaORM entity for the `discover_taste_parts` table (composite primary key).
+- [`discover_taste_settings`](discover_taste_settings.md): SeaORM entity for the `discover_taste_settings` table.
 - [`discover_tastes`](discover_tastes.md): SeaORM entity for the `discover_tastes` table.
 - [`domain_events`](domain_events.md): SeaORM entity for the durable `domain_events` outbox.
 - [`edition_acquisitions`](edition_acquisitions.md): SeaORM entity for `edition_acquisitions`: each edition's acquire state.

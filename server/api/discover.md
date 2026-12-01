@@ -479,6 +479,3767 @@ Schema:
 
 A `text/plain` body: a string.
 
+## `POST /api/discover/taste/radar`
+
+Places one book on the caller's taste radar.
+
+The axes are the caller's taste profile: their books and open wishes,
+grouped by meaning as the library's embedding model reads them. Each
+axis says how well the book fits it and names the nearest of its
+works the caller may see. A book scores the same here as on the
+caller's shelves for one `profile_revision`.
+Send `work_id` for a library work, or what is known of a store title.
+
+**Access:** The operator, or any library session, including a library card (refused with 403 `transport_insecure` off loopback without TLS, or `clerk_sign_in_unavailable` where remote installs are not served).
+
+**Credentials:** `operatorToken` or `operatorSession` or `portalSession` or `clerkToken`
+
+### Request body
+
+`application/json`: [`RadarRequest`](schemas.md#radarrequest)
+
+- `work_id` *string or null* — The library work to place. When set, the other fields are not read.
+- `title` *string or null* — Display title of a store title; required without `work_id`.
+- `authors` *string or null* — Its authors, as one comma-separated line.
+- `series` *string or null* — Its series names, as one comma-separated line.
+- `genres` *string or null* — Its genres or categories, as one line.
+- `description` *string or null* — Its synopsis; only the first 1,200 characters are read.
+
+### Responses
+
+- `200` — The radar, or why it has no axes. Body: [`TasteRadar`](schemas.md#tasteradar) (`application/json`)
+  - `state` *[`RadarState`](schemas.md#radarstate)*, **required** — `ready` when `axes` places the book; otherwise why it is empty.
+  - `profile_revision` *string or null* — The revision of the caller's taste profile the book was measured against. A book's scores are the same wherever they are shown while this stays; absent unless `state` is `ready`.
+  - `axes` *array of [`RadarAxis`](schemas.md#radaraxis)*, **required** — One to six axes, the one that weighs most in the caller's taste first. Empty unless `state` is `ready`.
+  - `ranked_by` *string or null* — The id of the axis the book ranks by on the caller's shelves: the one of the largest `contribution`, which need not be the one of the largest `score`. Absent when the book fits no axis.
+- `400` — Neither a work nor a title was sent, or the title's fields are too long. As `text/plain`, when the body is not syntactically valid JSON. Body: [`ErrorMessage`](schemas.md#errormessage) (`application/json`); string (`text/plain`)
+  - `error` *string*, **required** — What went wrong, as the handler describes it.
+- `401` — The caller has no portal identity, or their session ended. Body: string (`text/plain`)
+- `403` — A signed-in user who must enroll a second factor first gets `mfa_enrollment_required`. A library card sent over plain HTTP from another machine gets `transport_insecure`. A library card sent where the node API is not mounted gets `clerk_sign_in_unavailable`. A write sent with a session cookie but without a matching `Origin` or `Referer` is refused. Body: [`ErrorJson`](schemas.md#errorjson) (`application/json`)
+  - `error` *string*, **required** — Machine slug (same as [`ErrorBody::code`]).
+  - `message` *string*, **required** — Operator-facing explanation.
+  - `status` *integer (int32)*, **required** — Numeric HTTP status (duplicates the response status for clients). At least 0.
+- `404` — No such work. Body: [`ErrorMessage`](schemas.md#errormessage) (`application/json`)
+  - `error` *string*, **required** — What went wrong, as the handler describes it.
+- `415` — The request did not declare a JSON body. Body: string (`text/plain`)
+- `422` — The JSON does not fit the body: a missing field, a wrong type or an unknown shape. Body: string (`text/plain`)
+- `500` — The library could not be read. Body: [`ErrorMessage`](schemas.md#errormessage) (`application/json`)
+  - `error` *string*, **required** — What went wrong, as the handler describes it.
+- `503` — The embedding model did not answer in time. When the sign-in could not be checked because the library did not answer in time, the answer is `session_check_unavailable` instead, with `Retry-After`; ask again rather than treating the caller as signed out. Body: [`ErrorMessage`](schemas.md#errormessage) or [`ErrorJson`](schemas.md#errorjson) (`application/json`)
+- `504` — The request ran past the API's time budget. Body: string (`text/plain`)
+
+### Example request
+
+```console
+$ curl 'http://127.0.0.1:8787/api/discover/taste/radar' \
+    -X POST \
+    -H 'Authorization: Bearer <operatorToken>' \
+    -H 'Content-Type: application/json' \
+    -d '{}'
+```
+
+```powershell
+Invoke-RestMethod -Uri 'http://127.0.0.1:8787/api/discover/taste/radar' `
+    -Method Post `
+    -Headers @{ Authorization = 'Bearer <operatorToken>' } `
+    -ContentType 'application/json' `
+    -Body '{}'
+```
+
+```python
+import requests
+
+response = requests.post(
+    "http://127.0.0.1:8787/api/discover/taste/radar",
+    headers={"Authorization": "Bearer <operatorToken>"},
+    json={},
+)
+print(response.status_code, response.text)
+```
+
+```javascript
+const response = await fetch("http://127.0.0.1:8787/api/discover/taste/radar", {
+  method: "POST",
+  headers: { Authorization: "Bearer <operatorToken>", "Content-Type": "application/json" },
+  body: JSON.stringify({}),
+});
+console.log(response.status, await response.text());
+```
+
+```rust
+let client = reqwest::Client::new();
+let response = client
+    .post("http://127.0.0.1:8787/api/discover/taste/radar")
+    .header("Authorization", "Bearer <operatorToken>")
+    .json(&serde_json::json!({}))
+    .send()
+    .await?;
+println!("{} {}", response.status(), response.text().await?);
+```
+
+### Example response
+
+Status `200`: The radar, or why it has no axes.
+
+```json
+{
+  "state": "ready",
+  "profile_revision": "9f2c4e6a8b0d1f35",
+  "axes": [
+    {
+      "id": "ax_3f9c1d2e4a",
+      "name": "Science Fiction",
+      "score": 0.72,
+      "importance_factor": 1.0,
+      "contribution": 0.61,
+      "strength": 0.82,
+      "confidence": 0.8,
+      "books": 9,
+      "provenance": "own",
+      "examples": [
+        {
+          "work_id": "7c1d2e3f-4a5b-4c6d-8e7f-9a0b1c2d3e4f",
+          "title": "The Dispossessed",
+          "evidence": []
+        }
+      ]
+    }
+  ],
+  "ranked_by": "ax_3f9c1d2e4a"
+}
+```
+
+Schema:
+
+```json
+{
+  "type": "object",
+  "description": "Answer of `POST /api/discover/taste/radar`.",
+  "required": [
+    "state",
+    "axes"
+  ],
+  "properties": {
+    "state": {
+      "type": "string",
+      "description": "`ready` when `axes` places the book; otherwise why it is empty.",
+      "enum": [
+        "ready",
+        "no_model",
+        "embedding",
+        "no_taste",
+        "rebuilding"
+      ]
+    },
+    "profile_revision": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "The revision of the caller's taste profile the book was measured\nagainst. A book's scores are the same wherever they are shown\nwhile this stays; absent unless `state` is `ready`.",
+      "example": "9f2c4e6a8b0d1f35"
+    },
+    "axes": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "description": "One axis of a radar, with the book placed on it.",
+        "required": [
+          "id",
+          "name",
+          "score",
+          "importance_factor",
+          "contribution",
+          "strength",
+          "confidence",
+          "books",
+          "provenance",
+          "examples"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "What identifies the axis in the caller's profile, and across\nrevisions of it while the work at its middle stays.",
+            "example": "ax_3f9c1d2e4a"
+          },
+          "name": {
+            "type": "string",
+            "description": "What the axis's works have in common and the caller's other works\nlack: a genre, a series, a phrase their descriptions share, or\n\"Like\" and the title of the work at its middle, or the name the\ncaller gave the axis on their My Taste page. A caller who may not\nsee the work it is named after gets a name that does not carry its\ntitle.",
+            "example": "Science Fiction"
+          },
+          "score": {
+            "type": "number",
+            "format": "float",
+            "description": "How well the book fits the axis, 0 to 1: 0 is no closer than\nbooks that have nothing to do with it, 1 as close as the axis's\nown works sit to each other. A low score says little similarity\nwas found, not that the caller would dislike the book.",
+            "example": 0.72
+          },
+          "importance_factor": {
+            "type": "number",
+            "format": "float",
+            "description": "What the caller asked of the axis, as the factor a ranking applies:\n0.5 for less, 1 for usual, 1.5 for more.",
+            "example": 1.0
+          },
+          "contribution": {
+            "type": "number",
+            "format": "float",
+            "description": "What the axis adds to the book's place on the caller's shelves:\n`score` times the axis's pull (half, and half of its strength)\ntimes `importance_factor`, so from 0 to 1.5. A ranking takes the\nlargest over the axes (`ranked_by`); `score` alone is the raw fit.",
+            "example": 0.61
+          },
+          "strength": {
+            "type": "number",
+            "format": "float",
+            "description": "How much the axis weighs in the caller's taste when shelves are\nranked, 0 to 1: 1 for the axis whose works weigh most. A property\nof the caller's taste, not of the book: a book that fits an axis\nin full need not reach its strength, and the two together are no\nmeasure of a match.",
+            "example": 0.82
+          },
+          "confidence": {
+            "type": "number",
+            "format": "float",
+            "description": "How far the axis can be trusted as a lasting interest, 0 to below\n1: two equally weighted works give 0.5 and eight give 0.8. Told to\nthe reader; it does not change the score.",
+            "example": 0.8
+          },
+          "books": {
+            "type": "integer",
+            "description": "How many books and wishes make the axis.",
+            "example": 9,
+            "minimum": 0
+          },
+          "provenance": {
+            "type": "string",
+            "description": "Whose works make the axis.",
+            "enum": [
+              "own",
+              "library",
+              "mixed"
+            ]
+          },
+          "examples": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "description": "One of the works on an axis.",
+              "required": [
+                "work_id",
+                "title",
+                "evidence"
+              ],
+              "properties": {
+                "work_id": {
+                  "type": "string",
+                  "description": "The work.",
+                  "example": "7c1d2e3f-4a5b-4c6d-8e7f-9a0b1c2d3e4f"
+                },
+                "title": {
+                  "type": "string",
+                  "description": "Its display title.",
+                  "example": "The Dispossessed"
+                },
+                "evidence": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "description": "What a work on a taste is evidence of. Kept on every member so a\nreader can tell a book someone finished from one that only sits in the\nhousehold's library.",
+                    "enum": [
+                      "finished",
+                      "rated",
+                      "listened",
+                      "held",
+                      "wished",
+                      "household"
+                    ]
+                  },
+                  "description": "Why the work is part of the caller's taste. `household` alone\nmarks a work that is the library's and not the caller's own."
+                }
+              }
+            },
+            "description": "The works of the axis nearest the book asked about that the\ncaller may see, nearest first, without that book itself."
+          }
+        }
+      },
+      "description": "One to six axes, the one that weighs most in the caller's taste\nfirst. Empty unless `state` is `ready`."
+    },
+    "ranked_by": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "The id of the axis the book ranks by on the caller's shelves: the\none of the largest `contribution`, which need not be the one of\nthe largest `score`. Absent when the book fits no axis.",
+      "example": "ax_3f9c1d2e4a"
+    }
+  }
+}
+```
+
+Status `400`: Neither a work nor a title was sent, or the title's fields are too long. As `text/plain`, when the body is not syntactically valid JSON.
+
+```json
+{
+  "error": "a radar needs a work_id or a title"
+}
+```
+
+Schema:
+
+```json
+{
+  "type": "object",
+  "description": "JSON error object with a single `error` message, written by handlers\nthat report a library or plugin error in their own words.",
+  "required": [
+    "error"
+  ],
+  "properties": {
+    "error": {
+      "type": "string",
+      "description": "What went wrong, as the handler describes it.",
+      "example": "plugin instance 3f9c2b7e-1d4a-4c8e-9b2f-6a7d8e9f0a1b not found"
+    }
+  }
+}
+```
+
+Status `401`: The caller has no portal identity, or their session ended.
+
+```text
+Unauthorized
+```
+
+Schema:
+
+A `text/plain` body: a string.
+
+Status `403`: A signed-in user who must enroll a second factor first gets `mfa_enrollment_required`. A library card sent over plain HTTP from another machine gets `transport_insecure`. A library card sent where the node API is not mounted gets `clerk_sign_in_unavailable`. A write sent with a session cookie but without a matching `Origin` or `Referer` is refused.
+
+```json
+{
+  "error": "clerk_sign_in_unavailable",
+  "message": "This library does not accept clerks on this address.",
+  "status": 403
+}
+```
+
+Schema:
+
+```json
+{
+  "type": "object",
+  "description": "JSON error object (`error`, `message`, numeric `status`) for API clients.",
+  "required": [
+    "error",
+    "message",
+    "status"
+  ],
+  "properties": {
+    "error": {
+      "type": "string",
+      "description": "Machine slug (same as [`ErrorBody::code`]).",
+      "example": "not_found"
+    },
+    "message": {
+      "type": "string",
+      "description": "Operator-facing explanation.",
+      "example": "That page or resource was not found."
+    },
+    "status": {
+      "type": "integer",
+      "format": "int32",
+      "description": "Numeric HTTP status (duplicates the response status for clients).",
+      "example": 404,
+      "minimum": 0
+    }
+  }
+}
+```
+
+Status `404`: No such work.
+
+```json
+{
+  "error": "work 0b8f6a52-3c1d-4e2f-9a7b-6c5d4e3f2a1b not found"
+}
+```
+
+Schema:
+
+```json
+{
+  "type": "object",
+  "description": "JSON error object with a single `error` message, written by handlers\nthat report a library or plugin error in their own words.",
+  "required": [
+    "error"
+  ],
+  "properties": {
+    "error": {
+      "type": "string",
+      "description": "What went wrong, as the handler describes it.",
+      "example": "plugin instance 3f9c2b7e-1d4a-4c8e-9b2f-6a7d8e9f0a1b not found"
+    }
+  }
+}
+```
+
+Status `415`: The request did not declare a JSON body.
+
+```text
+Expected request with `Content-Type: application/json`
+```
+
+Schema:
+
+A `text/plain` body: a string.
+
+Status `422`: The JSON does not fit the body: a missing field, a wrong type or an unknown shape.
+
+```text
+Failed to deserialize the JSON body into the target type: work_id: invalid type: integer `1`, expected a string at line 1 column 12
+```
+
+Schema:
+
+A `text/plain` body: a string.
+
+Status `500`: The library could not be read.
+
+```json
+{
+  "error": "the library could not be read"
+}
+```
+
+Schema:
+
+```json
+{
+  "type": "object",
+  "description": "JSON error object with a single `error` message, written by handlers\nthat report a library or plugin error in their own words.",
+  "required": [
+    "error"
+  ],
+  "properties": {
+    "error": {
+      "type": "string",
+      "description": "What went wrong, as the handler describes it.",
+      "example": "plugin instance 3f9c2b7e-1d4a-4c8e-9b2f-6a7d8e9f0a1b not found"
+    }
+  }
+}
+```
+
+Status `503`: The embedding model did not answer in time. When the sign-in could not be checked because the library did not answer in time, the answer is `session_check_unavailable` instead, with `Retry-After`; ask again rather than treating the caller as signed out.
+
+```json
+{
+  "error": "the embedding model did not answer; try again shortly"
+}
+```
+
+Schema:
+
+```json
+{
+  "anyOf": [
+    {
+      "type": "object",
+      "description": "JSON error object with a single `error` message, written by handlers\nthat report a library or plugin error in their own words.",
+      "required": [
+        "error"
+      ],
+      "properties": {
+        "error": {
+          "type": "string",
+          "description": "What went wrong, as the handler describes it.",
+          "example": "plugin instance 3f9c2b7e-1d4a-4c8e-9b2f-6a7d8e9f0a1b not found"
+        }
+      }
+    },
+    {
+      "type": "object",
+      "description": "JSON error object (`error`, `message`, numeric `status`) for API clients.",
+      "required": [
+        "error",
+        "message",
+        "status"
+      ],
+      "properties": {
+        "error": {
+          "type": "string",
+          "description": "Machine slug (same as [`ErrorBody::code`]).",
+          "example": "not_found"
+        },
+        "message": {
+          "type": "string",
+          "description": "Operator-facing explanation.",
+          "example": "That page or resource was not found."
+        },
+        "status": {
+          "type": "integer",
+          "format": "int32",
+          "description": "Numeric HTTP status (duplicates the response status for clients).",
+          "example": 404,
+          "minimum": 0
+        }
+      }
+    }
+  ]
+}
+```
+
+Status `504`: The request ran past the API's time budget.
+
+```text
+request timed out
+```
+
+Schema:
+
+A `text/plain` body: a string.
+
+## `GET /api/discover/taste`
+
+Shows the caller's taste: the axes of their taste profile with the
+works that make each, how much each weighs, and their choices for
+it.
+
+**Access:** The operator, or any library session, including a library card (refused with 403 `transport_insecure` off loopback without TLS, or `clerk_sign_in_unavailable` where remote installs are not served).
+
+**Credentials:** `operatorToken` or `operatorSession` or `portalSession` or `clerkToken`
+
+### Responses
+
+- `200` — The caller's taste, or why there is none to show. Body: [`MyTaste`](schemas.md#mytaste) (`application/json`)
+  - `state` *[`RadarState`](schemas.md#radarstate)*, **required** — `ready` when `axes` holds the caller's taste; otherwise why it is empty. Never `embedding` for a work: the page asks about no book.
+  - `profile_revision` *string or null* — The revision of the profile shown; absent unless `state` is `ready`.
+  - `built_at` *string or null* — When the taste shown was built (RFC 3339); absent with no taste.
+  - `up_to_date` *boolean*, **required** — `false` while a change to what the taste is built from (a work left out or taken back, the library setting, a reset) is newer than the taste shown: the next fetch builds it again.
+  - `library_prior` *[`LibraryPrior`](schemas.md#libraryprior)*, **required** — Whether the library's shelves may stand in while the caller has few books of their own.
+  - `uses_library` *boolean*, **required** — Whether any of the taste shown comes from the library's shelves rather than the caller's own books and wishes.
+  - `axes` *array of [`MyTasteAxis`](schemas.md#mytasteaxis)*, **required** — The axes, the one that weighs most first.
+  - `unplaced` *integer*, **required** — How many of the caller's works are on no axis yet: they show no leaning so far. At least 0.
+  - `excluded` *array of [`TasteWork`](schemas.md#tastework)*, **required** — The works the caller left out, by title.
+- `401` — The caller has no portal identity, or their session ended. Body: string (`text/plain`)
+- `403` — A signed-in user who must enroll a second factor first gets `mfa_enrollment_required`. A library card sent over plain HTTP from another machine gets `transport_insecure`. A library card sent where the node API is not mounted gets `clerk_sign_in_unavailable`. Body: [`ErrorJson`](schemas.md#errorjson) (`application/json`)
+  - `error` *string*, **required** — Machine slug (same as [`ErrorBody::code`]).
+  - `message` *string*, **required** — Operator-facing explanation.
+  - `status` *integer (int32)*, **required** — Numeric HTTP status (duplicates the response status for clients). At least 0.
+- `500` — The library could not be read. Body: [`ErrorMessage`](schemas.md#errormessage) (`application/json`)
+  - `error` *string*, **required** — What went wrong, as the handler describes it.
+- `503` — The sign-in could not be checked because the library did not answer in time (`session_check_unavailable`). The response carries `Retry-After`; ask again rather than treating the caller as signed out. Body: [`ErrorJson`](schemas.md#errorjson) (`application/json`)
+  - `error` *string*, **required** — Machine slug (same as [`ErrorBody::code`]).
+  - `message` *string*, **required** — Operator-facing explanation.
+  - `status` *integer (int32)*, **required** — Numeric HTTP status (duplicates the response status for clients). At least 0.
+- `504` — The request ran past the API's time budget. Body: string (`text/plain`)
+
+### Example request
+
+```console
+$ curl 'http://127.0.0.1:8787/api/discover/taste' \
+    -H 'Authorization: Bearer <operatorToken>'
+```
+
+```powershell
+Invoke-RestMethod -Uri 'http://127.0.0.1:8787/api/discover/taste' `
+    -Headers @{ Authorization = 'Bearer <operatorToken>' }
+```
+
+```python
+import requests
+
+response = requests.get(
+    "http://127.0.0.1:8787/api/discover/taste",
+    headers={"Authorization": "Bearer <operatorToken>"},
+)
+print(response.status_code, response.text)
+```
+
+```javascript
+const response = await fetch("http://127.0.0.1:8787/api/discover/taste", {
+  headers: { Authorization: "Bearer <operatorToken>" },
+});
+console.log(response.status, await response.text());
+```
+
+```rust
+let client = reqwest::Client::new();
+let response = client
+    .get("http://127.0.0.1:8787/api/discover/taste")
+    .header("Authorization", "Bearer <operatorToken>")
+    .send()
+    .await?;
+println!("{} {}", response.status(), response.text().await?);
+```
+
+### Example response
+
+Status `200`: The caller's taste, or why there is none to show.
+
+```json
+{
+  "state": "ready",
+  "profile_revision": "9f2c4e6a8b0d1f35",
+  "built_at": "2026-11-29T02:40:00Z",
+  "up_to_date": true,
+  "library_prior": "on",
+  "uses_library": false,
+  "axes": [
+    {
+      "id": "ax_3f9c1d2e4a",
+      "name": "Cosy mysteries",
+      "profile_name": "Mystery",
+      "renamed": false,
+      "importance": "less",
+      "importance_factor": 1.5,
+      "pull": 1.35,
+      "strength": 0.82,
+      "confidence": 0.8,
+      "books": 9,
+      "provenance": "own",
+      "works": [
+        {
+          "work_id": "7c1d2e3f-4a5b-4c6d-8e7f-9a0b1c2d3e4f",
+          "title": "The Dispossessed",
+          "evidence": []
+        }
+      ]
+    }
+  ],
+  "unplaced": 2,
+  "excluded": [
+    {
+      "work_id": "7c1d2e3f-4a5b-4c6d-8e7f-9a0b1c2d3e4f",
+      "title": "The Dispossessed",
+      "evidence": [
+        "finished"
+      ]
+    }
+  ]
+}
+```
+
+Schema:
+
+```json
+{
+  "type": "object",
+  "description": "Answer of the My Taste routes.",
+  "required": [
+    "state",
+    "up_to_date",
+    "library_prior",
+    "uses_library",
+    "axes",
+    "unplaced",
+    "excluded"
+  ],
+  "properties": {
+    "state": {
+      "type": "string",
+      "description": "`ready` when `axes` holds the caller's taste; otherwise why it is\nempty. Never `embedding` for a work: the page asks about no book.",
+      "enum": [
+        "ready",
+        "no_model",
+        "embedding",
+        "no_taste",
+        "rebuilding"
+      ]
+    },
+    "profile_revision": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "The revision of the profile shown; absent unless `state` is `ready`.",
+      "example": "9f2c4e6a8b0d1f35"
+    },
+    "built_at": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "When the taste shown was built (RFC 3339); absent with no taste.",
+      "example": "2026-11-29T02:40:00Z"
+    },
+    "up_to_date": {
+      "type": "boolean",
+      "description": "`false` while a change to what the taste is built from (a work\nleft out or taken back, the library setting, a reset) is newer\nthan the taste shown: the next fetch builds it again.",
+      "example": true
+    },
+    "library_prior": {
+      "type": "string",
+      "description": "Whether the library's shelves may stand in while the caller has\nfew books of their own.",
+      "enum": [
+        "on",
+        "off"
+      ]
+    },
+    "uses_library": {
+      "type": "boolean",
+      "description": "Whether any of the taste shown comes from the library's shelves\nrather than the caller's own books and wishes.",
+      "example": false
+    },
+    "axes": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "description": "One axis of the caller's taste, with their choices for it.",
+        "required": [
+          "id",
+          "name",
+          "profile_name",
+          "renamed",
+          "importance",
+          "importance_factor",
+          "pull",
+          "strength",
+          "confidence",
+          "books",
+          "provenance",
+          "works"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "What identifies the axis, across revisions of the profile while the\nwork at its middle stays. Choices are kept by this id.",
+            "example": "ax_3f9c1d2e4a"
+          },
+          "name": {
+            "type": "string",
+            "description": "What the axis is called: the caller's name for it when they gave\none, otherwise [`Self::profile_name`].",
+            "example": "Cosy mysteries"
+          },
+          "profile_name": {
+            "type": "string",
+            "description": "What the profile calls the axis. A caller who may not see the work\nit is named after gets a name that does not carry its title.",
+            "example": "Mystery"
+          },
+          "renamed": {
+            "type": "boolean",
+            "description": "Whether [`Self::name`] is the caller's own.",
+            "example": false
+          },
+          "importance": {
+            "type": "string",
+            "description": "How much the caller wants the axis to count.",
+            "enum": [
+              "less",
+              "usual",
+              "more"
+            ]
+          },
+          "importance_factor": {
+            "type": "number",
+            "format": "float",
+            "description": "[`Self::importance`] as the factor a ranking applies: 0.5 for\nless, 1 for usual, 1.5 for more.",
+            "example": 1.5
+          },
+          "pull": {
+            "type": "number",
+            "format": "float",
+            "description": "What a ranking multiplies a book's fit on this axis by: half, and\nhalf of [`Self::strength`], times [`Self::importance_factor`], so\nfrom above 0.25 to 1.5. A book ranks by the axis where its fit\ntimes this is largest.",
+            "example": 1.35
+          },
+          "strength": {
+            "type": "number",
+            "format": "float",
+            "description": "How much the axis weighs in the caller's taste when shelves are\nranked, 0 to 1: 1 for the axis whose works weigh most. It says how\nstrong the interest is, not how well any book fits it.",
+            "example": 0.82
+          },
+          "confidence": {
+            "type": "number",
+            "format": "float",
+            "description": "How far the axis can be trusted as a lasting interest, 0 to below\n1: two equally weighted works give 0.5 and eight give 0.8.",
+            "example": 0.8
+          },
+          "books": {
+            "type": "integer",
+            "description": "How many books and wishes make the axis.",
+            "example": 9,
+            "minimum": 0
+          },
+          "provenance": {
+            "type": "string",
+            "description": "Whose works make the axis.",
+            "enum": [
+              "own",
+              "library",
+              "mixed"
+            ]
+          },
+          "works": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "description": "One work on the page.",
+              "required": [
+                "work_id",
+                "title",
+                "evidence"
+              ],
+              "properties": {
+                "work_id": {
+                  "type": "string",
+                  "description": "The work.",
+                  "example": "7c1d2e3f-4a5b-4c6d-8e7f-9a0b1c2d3e4f"
+                },
+                "title": {
+                  "type": "string",
+                  "description": "Its display title.",
+                  "example": "The Dispossessed"
+                },
+                "evidence": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "description": "What a work on a taste is evidence of. Kept on every member so a\nreader can tell a book someone finished from one that only sits in the\nhousehold's library.",
+                    "enum": [
+                      "finished",
+                      "rated",
+                      "listened",
+                      "held",
+                      "wished",
+                      "household"
+                    ]
+                  },
+                  "description": "Why the work is part of the caller's taste. `household` alone\nmarks a work that is the library's and not the caller's own."
+                }
+              }
+            },
+            "description": "Up to 24 of its works the caller may see, heaviest first."
+          }
+        }
+      },
+      "description": "The axes, the one that weighs most first."
+    },
+    "unplaced": {
+      "type": "integer",
+      "description": "How many of the caller's works are on no axis yet: they show no\nleaning so far.",
+      "example": 2,
+      "minimum": 0
+    },
+    "excluded": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "description": "One work on the page.",
+        "required": [
+          "work_id",
+          "title",
+          "evidence"
+        ],
+        "properties": {
+          "work_id": {
+            "type": "string",
+            "description": "The work.",
+            "example": "7c1d2e3f-4a5b-4c6d-8e7f-9a0b1c2d3e4f"
+          },
+          "title": {
+            "type": "string",
+            "description": "Its display title.",
+            "example": "The Dispossessed"
+          },
+          "evidence": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "description": "What a work on a taste is evidence of. Kept on every member so a\nreader can tell a book someone finished from one that only sits in the\nhousehold's library.",
+              "enum": [
+                "finished",
+                "rated",
+                "listened",
+                "held",
+                "wished",
+                "household"
+              ]
+            },
+            "description": "Why the work is part of the caller's taste. `household` alone\nmarks a work that is the library's and not the caller's own."
+          }
+        }
+      },
+      "description": "The works the caller left out, by title."
+    }
+  }
+}
+```
+
+Status `401`: The caller has no portal identity, or their session ended.
+
+```text
+Unauthorized
+```
+
+Schema:
+
+A `text/plain` body: a string.
+
+Status `403`: A signed-in user who must enroll a second factor first gets `mfa_enrollment_required`. A library card sent over plain HTTP from another machine gets `transport_insecure`. A library card sent where the node API is not mounted gets `clerk_sign_in_unavailable`.
+
+```json
+{
+  "error": "clerk_sign_in_unavailable",
+  "message": "This library does not accept clerks on this address.",
+  "status": 403
+}
+```
+
+Schema:
+
+```json
+{
+  "type": "object",
+  "description": "JSON error object (`error`, `message`, numeric `status`) for API clients.",
+  "required": [
+    "error",
+    "message",
+    "status"
+  ],
+  "properties": {
+    "error": {
+      "type": "string",
+      "description": "Machine slug (same as [`ErrorBody::code`]).",
+      "example": "not_found"
+    },
+    "message": {
+      "type": "string",
+      "description": "Operator-facing explanation.",
+      "example": "That page or resource was not found."
+    },
+    "status": {
+      "type": "integer",
+      "format": "int32",
+      "description": "Numeric HTTP status (duplicates the response status for clients).",
+      "example": 404,
+      "minimum": 0
+    }
+  }
+}
+```
+
+Status `500`: The library could not be read.
+
+```json
+{
+  "error": "the library could not be read"
+}
+```
+
+Schema:
+
+```json
+{
+  "type": "object",
+  "description": "JSON error object with a single `error` message, written by handlers\nthat report a library or plugin error in their own words.",
+  "required": [
+    "error"
+  ],
+  "properties": {
+    "error": {
+      "type": "string",
+      "description": "What went wrong, as the handler describes it.",
+      "example": "plugin instance 3f9c2b7e-1d4a-4c8e-9b2f-6a7d8e9f0a1b not found"
+    }
+  }
+}
+```
+
+Status `503`: The sign-in could not be checked because the library did not answer in time (`session_check_unavailable`). The response carries `Retry-After`; ask again rather than treating the caller as signed out.
+
+```json
+{
+  "error": "session_check_unavailable",
+  "message": "Your sign-in could not be checked yet. Try again in a moment.",
+  "status": 503
+}
+```
+
+Schema:
+
+```json
+{
+  "type": "object",
+  "description": "JSON error object (`error`, `message`, numeric `status`) for API clients.",
+  "required": [
+    "error",
+    "message",
+    "status"
+  ],
+  "properties": {
+    "error": {
+      "type": "string",
+      "description": "Machine slug (same as [`ErrorBody::code`]).",
+      "example": "not_found"
+    },
+    "message": {
+      "type": "string",
+      "description": "Operator-facing explanation.",
+      "example": "That page or resource was not found."
+    },
+    "status": {
+      "type": "integer",
+      "format": "int32",
+      "description": "Numeric HTTP status (duplicates the response status for clients).",
+      "example": 404,
+      "minimum": 0
+    }
+  }
+}
+```
+
+Status `504`: The request ran past the API's time budget.
+
+```text
+request timed out
+```
+
+Schema:
+
+A `text/plain` body: a string.
+
+## `PATCH /api/discover/taste`
+
+Sets whether the library's shelves may stand in for the caller's taste
+while they have few books of their own. A change builds the taste
+again.
+
+**Access:** The operator, or any library session, including a library card (refused with 403 `transport_insecure` off loopback without TLS, or `clerk_sign_in_unavailable` where remote installs are not served).
+
+**Credentials:** `operatorToken` or `operatorSession` or `portalSession` or `clerkToken`
+
+### Request body
+
+`application/json`: [`TasteSettingsBody`](schemas.md#tastesettingsbody)
+
+- `library_prior` *[`LibraryPrior`](schemas.md#libraryprior)*, **required** — Whether the library's shelves may stand in while the caller has few books of their own.
+
+### Responses
+
+- `200` — The caller's taste after the change. Body: [`MyTaste`](schemas.md#mytaste) (`application/json`)
+  - `state` *[`RadarState`](schemas.md#radarstate)*, **required** — `ready` when `axes` holds the caller's taste; otherwise why it is empty. Never `embedding` for a work: the page asks about no book.
+  - `profile_revision` *string or null* — The revision of the profile shown; absent unless `state` is `ready`.
+  - `built_at` *string or null* — When the taste shown was built (RFC 3339); absent with no taste.
+  - `up_to_date` *boolean*, **required** — `false` while a change to what the taste is built from (a work left out or taken back, the library setting, a reset) is newer than the taste shown: the next fetch builds it again.
+  - `library_prior` *[`LibraryPrior`](schemas.md#libraryprior)*, **required** — Whether the library's shelves may stand in while the caller has few books of their own.
+  - `uses_library` *boolean*, **required** — Whether any of the taste shown comes from the library's shelves rather than the caller's own books and wishes.
+  - `axes` *array of [`MyTasteAxis`](schemas.md#mytasteaxis)*, **required** — The axes, the one that weighs most first.
+  - `unplaced` *integer*, **required** — How many of the caller's works are on no axis yet: they show no leaning so far. At least 0.
+  - `excluded` *array of [`TasteWork`](schemas.md#tastework)*, **required** — The works the caller left out, by title.
+- `400` — The body is not syntactically valid JSON. Body: string (`text/plain`)
+- `401` — The caller has no portal identity, or their session ended. Body: string (`text/plain`)
+- `403` — A signed-in user who must enroll a second factor first gets `mfa_enrollment_required`. A library card sent over plain HTTP from another machine gets `transport_insecure`. A library card sent where the node API is not mounted gets `clerk_sign_in_unavailable`. A write sent with a session cookie but without a matching `Origin` or `Referer` is refused. Body: [`ErrorJson`](schemas.md#errorjson) (`application/json`)
+  - `error` *string*, **required** — Machine slug (same as [`ErrorBody::code`]).
+  - `message` *string*, **required** — Operator-facing explanation.
+  - `status` *integer (int32)*, **required** — Numeric HTTP status (duplicates the response status for clients). At least 0.
+- `415` — The request did not declare a JSON body. Body: string (`text/plain`)
+- `422` — The JSON does not fit the body. Body: string (`text/plain`)
+- `500` — The library could not be read or written. Body: [`ErrorMessage`](schemas.md#errormessage) (`application/json`)
+  - `error` *string*, **required** — What went wrong, as the handler describes it.
+- `503` — The sign-in could not be checked because the library did not answer in time (`session_check_unavailable`). The response carries `Retry-After`; ask again rather than treating the caller as signed out. Body: [`ErrorJson`](schemas.md#errorjson) (`application/json`)
+  - `error` *string*, **required** — Machine slug (same as [`ErrorBody::code`]).
+  - `message` *string*, **required** — Operator-facing explanation.
+  - `status` *integer (int32)*, **required** — Numeric HTTP status (duplicates the response status for clients). At least 0.
+- `504` — The request ran past the API's time budget. Body: string (`text/plain`)
+
+### Example request
+
+```console
+$ curl 'http://127.0.0.1:8787/api/discover/taste' \
+    -X PATCH \
+    -H 'Authorization: Bearer <operatorToken>' \
+    -H 'Content-Type: application/json' \
+    -d '{"library_prior": "on"}'
+```
+
+```powershell
+Invoke-RestMethod -Uri 'http://127.0.0.1:8787/api/discover/taste' `
+    -Method Patch `
+    -Headers @{ Authorization = 'Bearer <operatorToken>' } `
+    -ContentType 'application/json' `
+    -Body '{"library_prior": "on"}'
+```
+
+```python
+import requests
+
+response = requests.patch(
+    "http://127.0.0.1:8787/api/discover/taste",
+    headers={"Authorization": "Bearer <operatorToken>"},
+    json={"library_prior": "on"},
+)
+print(response.status_code, response.text)
+```
+
+```javascript
+const response = await fetch("http://127.0.0.1:8787/api/discover/taste", {
+  method: "PATCH",
+  headers: { Authorization: "Bearer <operatorToken>", "Content-Type": "application/json" },
+  body: JSON.stringify({"library_prior": "on"}),
+});
+console.log(response.status, await response.text());
+```
+
+```rust
+let client = reqwest::Client::new();
+let response = client
+    .patch("http://127.0.0.1:8787/api/discover/taste")
+    .header("Authorization", "Bearer <operatorToken>")
+    .json(&serde_json::json!({"library_prior": "on"}))
+    .send()
+    .await?;
+println!("{} {}", response.status(), response.text().await?);
+```
+
+### Example response
+
+Status `200`: The caller's taste after the change.
+
+```json
+{
+  "state": "ready",
+  "profile_revision": "9f2c4e6a8b0d1f35",
+  "built_at": "2026-11-29T02:40:00Z",
+  "up_to_date": true,
+  "library_prior": "on",
+  "uses_library": false,
+  "axes": [
+    {
+      "id": "ax_3f9c1d2e4a",
+      "name": "Cosy mysteries",
+      "profile_name": "Mystery",
+      "renamed": false,
+      "importance": "less",
+      "importance_factor": 1.5,
+      "pull": 1.35,
+      "strength": 0.82,
+      "confidence": 0.8,
+      "books": 9,
+      "provenance": "own",
+      "works": [
+        {
+          "work_id": "7c1d2e3f-4a5b-4c6d-8e7f-9a0b1c2d3e4f",
+          "title": "The Dispossessed",
+          "evidence": []
+        }
+      ]
+    }
+  ],
+  "unplaced": 2,
+  "excluded": [
+    {
+      "work_id": "7c1d2e3f-4a5b-4c6d-8e7f-9a0b1c2d3e4f",
+      "title": "The Dispossessed",
+      "evidence": [
+        "finished"
+      ]
+    }
+  ]
+}
+```
+
+Schema:
+
+```json
+{
+  "type": "object",
+  "description": "Answer of the My Taste routes.",
+  "required": [
+    "state",
+    "up_to_date",
+    "library_prior",
+    "uses_library",
+    "axes",
+    "unplaced",
+    "excluded"
+  ],
+  "properties": {
+    "state": {
+      "type": "string",
+      "description": "`ready` when `axes` holds the caller's taste; otherwise why it is\nempty. Never `embedding` for a work: the page asks about no book.",
+      "enum": [
+        "ready",
+        "no_model",
+        "embedding",
+        "no_taste",
+        "rebuilding"
+      ]
+    },
+    "profile_revision": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "The revision of the profile shown; absent unless `state` is `ready`.",
+      "example": "9f2c4e6a8b0d1f35"
+    },
+    "built_at": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "When the taste shown was built (RFC 3339); absent with no taste.",
+      "example": "2026-11-29T02:40:00Z"
+    },
+    "up_to_date": {
+      "type": "boolean",
+      "description": "`false` while a change to what the taste is built from (a work\nleft out or taken back, the library setting, a reset) is newer\nthan the taste shown: the next fetch builds it again.",
+      "example": true
+    },
+    "library_prior": {
+      "type": "string",
+      "description": "Whether the library's shelves may stand in while the caller has\nfew books of their own.",
+      "enum": [
+        "on",
+        "off"
+      ]
+    },
+    "uses_library": {
+      "type": "boolean",
+      "description": "Whether any of the taste shown comes from the library's shelves\nrather than the caller's own books and wishes.",
+      "example": false
+    },
+    "axes": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "description": "One axis of the caller's taste, with their choices for it.",
+        "required": [
+          "id",
+          "name",
+          "profile_name",
+          "renamed",
+          "importance",
+          "importance_factor",
+          "pull",
+          "strength",
+          "confidence",
+          "books",
+          "provenance",
+          "works"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "What identifies the axis, across revisions of the profile while the\nwork at its middle stays. Choices are kept by this id.",
+            "example": "ax_3f9c1d2e4a"
+          },
+          "name": {
+            "type": "string",
+            "description": "What the axis is called: the caller's name for it when they gave\none, otherwise [`Self::profile_name`].",
+            "example": "Cosy mysteries"
+          },
+          "profile_name": {
+            "type": "string",
+            "description": "What the profile calls the axis. A caller who may not see the work\nit is named after gets a name that does not carry its title.",
+            "example": "Mystery"
+          },
+          "renamed": {
+            "type": "boolean",
+            "description": "Whether [`Self::name`] is the caller's own.",
+            "example": false
+          },
+          "importance": {
+            "type": "string",
+            "description": "How much the caller wants the axis to count.",
+            "enum": [
+              "less",
+              "usual",
+              "more"
+            ]
+          },
+          "importance_factor": {
+            "type": "number",
+            "format": "float",
+            "description": "[`Self::importance`] as the factor a ranking applies: 0.5 for\nless, 1 for usual, 1.5 for more.",
+            "example": 1.5
+          },
+          "pull": {
+            "type": "number",
+            "format": "float",
+            "description": "What a ranking multiplies a book's fit on this axis by: half, and\nhalf of [`Self::strength`], times [`Self::importance_factor`], so\nfrom above 0.25 to 1.5. A book ranks by the axis where its fit\ntimes this is largest.",
+            "example": 1.35
+          },
+          "strength": {
+            "type": "number",
+            "format": "float",
+            "description": "How much the axis weighs in the caller's taste when shelves are\nranked, 0 to 1: 1 for the axis whose works weigh most. It says how\nstrong the interest is, not how well any book fits it.",
+            "example": 0.82
+          },
+          "confidence": {
+            "type": "number",
+            "format": "float",
+            "description": "How far the axis can be trusted as a lasting interest, 0 to below\n1: two equally weighted works give 0.5 and eight give 0.8.",
+            "example": 0.8
+          },
+          "books": {
+            "type": "integer",
+            "description": "How many books and wishes make the axis.",
+            "example": 9,
+            "minimum": 0
+          },
+          "provenance": {
+            "type": "string",
+            "description": "Whose works make the axis.",
+            "enum": [
+              "own",
+              "library",
+              "mixed"
+            ]
+          },
+          "works": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "description": "One work on the page.",
+              "required": [
+                "work_id",
+                "title",
+                "evidence"
+              ],
+              "properties": {
+                "work_id": {
+                  "type": "string",
+                  "description": "The work.",
+                  "example": "7c1d2e3f-4a5b-4c6d-8e7f-9a0b1c2d3e4f"
+                },
+                "title": {
+                  "type": "string",
+                  "description": "Its display title.",
+                  "example": "The Dispossessed"
+                },
+                "evidence": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "description": "What a work on a taste is evidence of. Kept on every member so a\nreader can tell a book someone finished from one that only sits in the\nhousehold's library.",
+                    "enum": [
+                      "finished",
+                      "rated",
+                      "listened",
+                      "held",
+                      "wished",
+                      "household"
+                    ]
+                  },
+                  "description": "Why the work is part of the caller's taste. `household` alone\nmarks a work that is the library's and not the caller's own."
+                }
+              }
+            },
+            "description": "Up to 24 of its works the caller may see, heaviest first."
+          }
+        }
+      },
+      "description": "The axes, the one that weighs most first."
+    },
+    "unplaced": {
+      "type": "integer",
+      "description": "How many of the caller's works are on no axis yet: they show no\nleaning so far.",
+      "example": 2,
+      "minimum": 0
+    },
+    "excluded": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "description": "One work on the page.",
+        "required": [
+          "work_id",
+          "title",
+          "evidence"
+        ],
+        "properties": {
+          "work_id": {
+            "type": "string",
+            "description": "The work.",
+            "example": "7c1d2e3f-4a5b-4c6d-8e7f-9a0b1c2d3e4f"
+          },
+          "title": {
+            "type": "string",
+            "description": "Its display title.",
+            "example": "The Dispossessed"
+          },
+          "evidence": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "description": "What a work on a taste is evidence of. Kept on every member so a\nreader can tell a book someone finished from one that only sits in the\nhousehold's library.",
+              "enum": [
+                "finished",
+                "rated",
+                "listened",
+                "held",
+                "wished",
+                "household"
+              ]
+            },
+            "description": "Why the work is part of the caller's taste. `household` alone\nmarks a work that is the library's and not the caller's own."
+          }
+        }
+      },
+      "description": "The works the caller left out, by title."
+    }
+  }
+}
+```
+
+Status `400`: The body is not syntactically valid JSON.
+
+```text
+Failed to parse the request body as JSON: expected value at line 1 column 1
+```
+
+Schema:
+
+A `text/plain` body: a string.
+
+Status `401`: The caller has no portal identity, or their session ended.
+
+```text
+Unauthorized
+```
+
+Schema:
+
+A `text/plain` body: a string.
+
+Status `403`: A signed-in user who must enroll a second factor first gets `mfa_enrollment_required`. A library card sent over plain HTTP from another machine gets `transport_insecure`. A library card sent where the node API is not mounted gets `clerk_sign_in_unavailable`. A write sent with a session cookie but without a matching `Origin` or `Referer` is refused.
+
+```json
+{
+  "error": "clerk_sign_in_unavailable",
+  "message": "This library does not accept clerks on this address.",
+  "status": 403
+}
+```
+
+Schema:
+
+```json
+{
+  "type": "object",
+  "description": "JSON error object (`error`, `message`, numeric `status`) for API clients.",
+  "required": [
+    "error",
+    "message",
+    "status"
+  ],
+  "properties": {
+    "error": {
+      "type": "string",
+      "description": "Machine slug (same as [`ErrorBody::code`]).",
+      "example": "not_found"
+    },
+    "message": {
+      "type": "string",
+      "description": "Operator-facing explanation.",
+      "example": "That page or resource was not found."
+    },
+    "status": {
+      "type": "integer",
+      "format": "int32",
+      "description": "Numeric HTTP status (duplicates the response status for clients).",
+      "example": 404,
+      "minimum": 0
+    }
+  }
+}
+```
+
+Status `415`: The request did not declare a JSON body.
+
+```text
+Expected request with `Content-Type: application/json`
+```
+
+Schema:
+
+A `text/plain` body: a string.
+
+Status `422`: The JSON does not fit the body.
+
+```text
+Failed to deserialize the JSON body into the target type: library_prior: unknown variant `maybe`, expected `on` or `off` at line 1 column 25
+```
+
+Schema:
+
+A `text/plain` body: a string.
+
+Status `500`: The library could not be read or written.
+
+```json
+{
+  "error": "the library could not be read"
+}
+```
+
+Schema:
+
+```json
+{
+  "type": "object",
+  "description": "JSON error object with a single `error` message, written by handlers\nthat report a library or plugin error in their own words.",
+  "required": [
+    "error"
+  ],
+  "properties": {
+    "error": {
+      "type": "string",
+      "description": "What went wrong, as the handler describes it.",
+      "example": "plugin instance 3f9c2b7e-1d4a-4c8e-9b2f-6a7d8e9f0a1b not found"
+    }
+  }
+}
+```
+
+Status `503`: The sign-in could not be checked because the library did not answer in time (`session_check_unavailable`). The response carries `Retry-After`; ask again rather than treating the caller as signed out.
+
+```json
+{
+  "error": "session_check_unavailable",
+  "message": "Your sign-in could not be checked yet. Try again in a moment.",
+  "status": 503
+}
+```
+
+Schema:
+
+```json
+{
+  "type": "object",
+  "description": "JSON error object (`error`, `message`, numeric `status`) for API clients.",
+  "required": [
+    "error",
+    "message",
+    "status"
+  ],
+  "properties": {
+    "error": {
+      "type": "string",
+      "description": "Machine slug (same as [`ErrorBody::code`]).",
+      "example": "not_found"
+    },
+    "message": {
+      "type": "string",
+      "description": "Operator-facing explanation.",
+      "example": "That page or resource was not found."
+    },
+    "status": {
+      "type": "integer",
+      "format": "int32",
+      "description": "Numeric HTTP status (duplicates the response status for clients).",
+      "example": 404,
+      "minimum": 0
+    }
+  }
+}
+```
+
+Status `504`: The request ran past the API's time budget.
+
+```text
+request timed out
+```
+
+Schema:
+
+A `text/plain` body: a string.
+
+## `PATCH /api/discover/taste/axes/{axis_id}`
+
+Renames one axis of the caller's taste or sets how much it should
+count. The axis must be on the caller's current profile. A name is
+shown at once; how much an axis counts reaches the shelves at their
+next ranking.
+
+**Access:** The operator, or any library session, including a library card (refused with 403 `transport_insecure` off loopback without TLS, or `clerk_sign_in_unavailable` where remote installs are not served).
+
+**Credentials:** `operatorToken` or `operatorSession` or `portalSession` or `clerkToken`
+
+### Parameters
+
+- `axis_id` (path) *string*, **required** — The axis's id.
+
+### Request body
+
+`application/json`: [`AxisChoiceBody`](schemas.md#axischoicebody)
+
+- `name` *string or null* — The caller's name for the axis, at most 60 characters; `null` gives back the profile's name.
+- `importance` *[`TasteImportance`](schemas.md#tasteimportance) or null* — How much the axis should count.
+
+### Responses
+
+- `200` — The caller's taste after the change. Body: [`MyTaste`](schemas.md#mytaste) (`application/json`)
+  - `state` *[`RadarState`](schemas.md#radarstate)*, **required** — `ready` when `axes` holds the caller's taste; otherwise why it is empty. Never `embedding` for a work: the page asks about no book.
+  - `profile_revision` *string or null* — The revision of the profile shown; absent unless `state` is `ready`.
+  - `built_at` *string or null* — When the taste shown was built (RFC 3339); absent with no taste.
+  - `up_to_date` *boolean*, **required** — `false` while a change to what the taste is built from (a work left out or taken back, the library setting, a reset) is newer than the taste shown: the next fetch builds it again.
+  - `library_prior` *[`LibraryPrior`](schemas.md#libraryprior)*, **required** — Whether the library's shelves may stand in while the caller has few books of their own.
+  - `uses_library` *boolean*, **required** — Whether any of the taste shown comes from the library's shelves rather than the caller's own books and wishes.
+  - `axes` *array of [`MyTasteAxis`](schemas.md#mytasteaxis)*, **required** — The axes, the one that weighs most first.
+  - `unplaced` *integer*, **required** — How many of the caller's works are on no axis yet: they show no leaning so far. At least 0.
+  - `excluded` *array of [`TasteWork`](schemas.md#tastework)*, **required** — The works the caller left out, by title.
+- `400` — The name is empty, too long or holds control characters. As `text/plain`, when the body is not syntactically valid JSON. Body: [`ErrorMessage`](schemas.md#errormessage) (`application/json`); string (`text/plain`)
+  - `error` *string*, **required** — What went wrong, as the handler describes it.
+- `401` — The caller has no portal identity, or their session ended. Body: string (`text/plain`)
+- `403` — A signed-in user who must enroll a second factor first gets `mfa_enrollment_required`. A library card sent over plain HTTP from another machine gets `transport_insecure`. A library card sent where the node API is not mounted gets `clerk_sign_in_unavailable`. A write sent with a session cookie but without a matching `Origin` or `Referer` is refused. Body: [`ErrorJson`](schemas.md#errorjson) (`application/json`)
+  - `error` *string*, **required** — Machine slug (same as [`ErrorBody::code`]).
+  - `message` *string*, **required** — Operator-facing explanation.
+  - `status` *integer (int32)*, **required** — Numeric HTTP status (duplicates the response status for clients). At least 0.
+- `404` — No such axis on the caller's taste. Body: [`ErrorMessage`](schemas.md#errormessage) (`application/json`)
+  - `error` *string*, **required** — What went wrong, as the handler describes it.
+- `415` — The request did not declare a JSON body. Body: string (`text/plain`)
+- `422` — The JSON does not fit the body. Body: string (`text/plain`)
+- `500` — The library could not be read or written. Body: [`ErrorMessage`](schemas.md#errormessage) (`application/json`)
+  - `error` *string*, **required** — What went wrong, as the handler describes it.
+- `503` — The sign-in could not be checked because the library did not answer in time (`session_check_unavailable`). The response carries `Retry-After`; ask again rather than treating the caller as signed out. Body: [`ErrorJson`](schemas.md#errorjson) (`application/json`)
+  - `error` *string*, **required** — Machine slug (same as [`ErrorBody::code`]).
+  - `message` *string*, **required** — Operator-facing explanation.
+  - `status` *integer (int32)*, **required** — Numeric HTTP status (duplicates the response status for clients). At least 0.
+- `504` — The request ran past the API's time budget. Body: string (`text/plain`)
+
+### Example request
+
+```console
+$ curl 'http://127.0.0.1:8787/api/discover/taste/axes/<axis_id>' \
+    -X PATCH \
+    -H 'Authorization: Bearer <operatorToken>' \
+    -H 'Content-Type: application/json' \
+    -d '{}'
+```
+
+```powershell
+Invoke-RestMethod -Uri 'http://127.0.0.1:8787/api/discover/taste/axes/<axis_id>' `
+    -Method Patch `
+    -Headers @{ Authorization = 'Bearer <operatorToken>' } `
+    -ContentType 'application/json' `
+    -Body '{}'
+```
+
+```python
+import requests
+
+response = requests.patch(
+    "http://127.0.0.1:8787/api/discover/taste/axes/<axis_id>",
+    headers={"Authorization": "Bearer <operatorToken>"},
+    json={},
+)
+print(response.status_code, response.text)
+```
+
+```javascript
+const response = await fetch("http://127.0.0.1:8787/api/discover/taste/axes/<axis_id>", {
+  method: "PATCH",
+  headers: { Authorization: "Bearer <operatorToken>", "Content-Type": "application/json" },
+  body: JSON.stringify({}),
+});
+console.log(response.status, await response.text());
+```
+
+```rust
+let client = reqwest::Client::new();
+let response = client
+    .patch("http://127.0.0.1:8787/api/discover/taste/axes/<axis_id>")
+    .header("Authorization", "Bearer <operatorToken>")
+    .json(&serde_json::json!({}))
+    .send()
+    .await?;
+println!("{} {}", response.status(), response.text().await?);
+```
+
+### Example response
+
+Status `200`: The caller's taste after the change.
+
+```json
+{
+  "state": "ready",
+  "profile_revision": "9f2c4e6a8b0d1f35",
+  "built_at": "2026-11-29T02:40:00Z",
+  "up_to_date": true,
+  "library_prior": "on",
+  "uses_library": false,
+  "axes": [
+    {
+      "id": "ax_3f9c1d2e4a",
+      "name": "Cosy mysteries",
+      "profile_name": "Mystery",
+      "renamed": false,
+      "importance": "less",
+      "importance_factor": 1.5,
+      "pull": 1.35,
+      "strength": 0.82,
+      "confidence": 0.8,
+      "books": 9,
+      "provenance": "own",
+      "works": [
+        {
+          "work_id": "7c1d2e3f-4a5b-4c6d-8e7f-9a0b1c2d3e4f",
+          "title": "The Dispossessed",
+          "evidence": []
+        }
+      ]
+    }
+  ],
+  "unplaced": 2,
+  "excluded": [
+    {
+      "work_id": "7c1d2e3f-4a5b-4c6d-8e7f-9a0b1c2d3e4f",
+      "title": "The Dispossessed",
+      "evidence": [
+        "finished"
+      ]
+    }
+  ]
+}
+```
+
+Schema:
+
+```json
+{
+  "type": "object",
+  "description": "Answer of the My Taste routes.",
+  "required": [
+    "state",
+    "up_to_date",
+    "library_prior",
+    "uses_library",
+    "axes",
+    "unplaced",
+    "excluded"
+  ],
+  "properties": {
+    "state": {
+      "type": "string",
+      "description": "`ready` when `axes` holds the caller's taste; otherwise why it is\nempty. Never `embedding` for a work: the page asks about no book.",
+      "enum": [
+        "ready",
+        "no_model",
+        "embedding",
+        "no_taste",
+        "rebuilding"
+      ]
+    },
+    "profile_revision": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "The revision of the profile shown; absent unless `state` is `ready`.",
+      "example": "9f2c4e6a8b0d1f35"
+    },
+    "built_at": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "When the taste shown was built (RFC 3339); absent with no taste.",
+      "example": "2026-11-29T02:40:00Z"
+    },
+    "up_to_date": {
+      "type": "boolean",
+      "description": "`false` while a change to what the taste is built from (a work\nleft out or taken back, the library setting, a reset) is newer\nthan the taste shown: the next fetch builds it again.",
+      "example": true
+    },
+    "library_prior": {
+      "type": "string",
+      "description": "Whether the library's shelves may stand in while the caller has\nfew books of their own.",
+      "enum": [
+        "on",
+        "off"
+      ]
+    },
+    "uses_library": {
+      "type": "boolean",
+      "description": "Whether any of the taste shown comes from the library's shelves\nrather than the caller's own books and wishes.",
+      "example": false
+    },
+    "axes": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "description": "One axis of the caller's taste, with their choices for it.",
+        "required": [
+          "id",
+          "name",
+          "profile_name",
+          "renamed",
+          "importance",
+          "importance_factor",
+          "pull",
+          "strength",
+          "confidence",
+          "books",
+          "provenance",
+          "works"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "What identifies the axis, across revisions of the profile while the\nwork at its middle stays. Choices are kept by this id.",
+            "example": "ax_3f9c1d2e4a"
+          },
+          "name": {
+            "type": "string",
+            "description": "What the axis is called: the caller's name for it when they gave\none, otherwise [`Self::profile_name`].",
+            "example": "Cosy mysteries"
+          },
+          "profile_name": {
+            "type": "string",
+            "description": "What the profile calls the axis. A caller who may not see the work\nit is named after gets a name that does not carry its title.",
+            "example": "Mystery"
+          },
+          "renamed": {
+            "type": "boolean",
+            "description": "Whether [`Self::name`] is the caller's own.",
+            "example": false
+          },
+          "importance": {
+            "type": "string",
+            "description": "How much the caller wants the axis to count.",
+            "enum": [
+              "less",
+              "usual",
+              "more"
+            ]
+          },
+          "importance_factor": {
+            "type": "number",
+            "format": "float",
+            "description": "[`Self::importance`] as the factor a ranking applies: 0.5 for\nless, 1 for usual, 1.5 for more.",
+            "example": 1.5
+          },
+          "pull": {
+            "type": "number",
+            "format": "float",
+            "description": "What a ranking multiplies a book's fit on this axis by: half, and\nhalf of [`Self::strength`], times [`Self::importance_factor`], so\nfrom above 0.25 to 1.5. A book ranks by the axis where its fit\ntimes this is largest.",
+            "example": 1.35
+          },
+          "strength": {
+            "type": "number",
+            "format": "float",
+            "description": "How much the axis weighs in the caller's taste when shelves are\nranked, 0 to 1: 1 for the axis whose works weigh most. It says how\nstrong the interest is, not how well any book fits it.",
+            "example": 0.82
+          },
+          "confidence": {
+            "type": "number",
+            "format": "float",
+            "description": "How far the axis can be trusted as a lasting interest, 0 to below\n1: two equally weighted works give 0.5 and eight give 0.8.",
+            "example": 0.8
+          },
+          "books": {
+            "type": "integer",
+            "description": "How many books and wishes make the axis.",
+            "example": 9,
+            "minimum": 0
+          },
+          "provenance": {
+            "type": "string",
+            "description": "Whose works make the axis.",
+            "enum": [
+              "own",
+              "library",
+              "mixed"
+            ]
+          },
+          "works": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "description": "One work on the page.",
+              "required": [
+                "work_id",
+                "title",
+                "evidence"
+              ],
+              "properties": {
+                "work_id": {
+                  "type": "string",
+                  "description": "The work.",
+                  "example": "7c1d2e3f-4a5b-4c6d-8e7f-9a0b1c2d3e4f"
+                },
+                "title": {
+                  "type": "string",
+                  "description": "Its display title.",
+                  "example": "The Dispossessed"
+                },
+                "evidence": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "description": "What a work on a taste is evidence of. Kept on every member so a\nreader can tell a book someone finished from one that only sits in the\nhousehold's library.",
+                    "enum": [
+                      "finished",
+                      "rated",
+                      "listened",
+                      "held",
+                      "wished",
+                      "household"
+                    ]
+                  },
+                  "description": "Why the work is part of the caller's taste. `household` alone\nmarks a work that is the library's and not the caller's own."
+                }
+              }
+            },
+            "description": "Up to 24 of its works the caller may see, heaviest first."
+          }
+        }
+      },
+      "description": "The axes, the one that weighs most first."
+    },
+    "unplaced": {
+      "type": "integer",
+      "description": "How many of the caller's works are on no axis yet: they show no\nleaning so far.",
+      "example": 2,
+      "minimum": 0
+    },
+    "excluded": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "description": "One work on the page.",
+        "required": [
+          "work_id",
+          "title",
+          "evidence"
+        ],
+        "properties": {
+          "work_id": {
+            "type": "string",
+            "description": "The work.",
+            "example": "7c1d2e3f-4a5b-4c6d-8e7f-9a0b1c2d3e4f"
+          },
+          "title": {
+            "type": "string",
+            "description": "Its display title.",
+            "example": "The Dispossessed"
+          },
+          "evidence": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "description": "What a work on a taste is evidence of. Kept on every member so a\nreader can tell a book someone finished from one that only sits in the\nhousehold's library.",
+              "enum": [
+                "finished",
+                "rated",
+                "listened",
+                "held",
+                "wished",
+                "household"
+              ]
+            },
+            "description": "Why the work is part of the caller's taste. `household` alone\nmarks a work that is the library's and not the caller's own."
+          }
+        }
+      },
+      "description": "The works the caller left out, by title."
+    }
+  }
+}
+```
+
+Status `400`: The name is empty, too long or holds control characters. As `text/plain`, when the body is not syntactically valid JSON.
+
+```json
+{
+  "error": "an axis name has at most 60 characters"
+}
+```
+
+Schema:
+
+```json
+{
+  "type": "object",
+  "description": "JSON error object with a single `error` message, written by handlers\nthat report a library or plugin error in their own words.",
+  "required": [
+    "error"
+  ],
+  "properties": {
+    "error": {
+      "type": "string",
+      "description": "What went wrong, as the handler describes it.",
+      "example": "plugin instance 3f9c2b7e-1d4a-4c8e-9b2f-6a7d8e9f0a1b not found"
+    }
+  }
+}
+```
+
+Status `401`: The caller has no portal identity, or their session ended.
+
+```text
+Unauthorized
+```
+
+Schema:
+
+A `text/plain` body: a string.
+
+Status `403`: A signed-in user who must enroll a second factor first gets `mfa_enrollment_required`. A library card sent over plain HTTP from another machine gets `transport_insecure`. A library card sent where the node API is not mounted gets `clerk_sign_in_unavailable`. A write sent with a session cookie but without a matching `Origin` or `Referer` is refused.
+
+```json
+{
+  "error": "clerk_sign_in_unavailable",
+  "message": "This library does not accept clerks on this address.",
+  "status": 403
+}
+```
+
+Schema:
+
+```json
+{
+  "type": "object",
+  "description": "JSON error object (`error`, `message`, numeric `status`) for API clients.",
+  "required": [
+    "error",
+    "message",
+    "status"
+  ],
+  "properties": {
+    "error": {
+      "type": "string",
+      "description": "Machine slug (same as [`ErrorBody::code`]).",
+      "example": "not_found"
+    },
+    "message": {
+      "type": "string",
+      "description": "Operator-facing explanation.",
+      "example": "That page or resource was not found."
+    },
+    "status": {
+      "type": "integer",
+      "format": "int32",
+      "description": "Numeric HTTP status (duplicates the response status for clients).",
+      "example": 404,
+      "minimum": 0
+    }
+  }
+}
+```
+
+Status `404`: No such axis on the caller's taste.
+
+```json
+{
+  "error": "no such axis on your taste"
+}
+```
+
+Schema:
+
+```json
+{
+  "type": "object",
+  "description": "JSON error object with a single `error` message, written by handlers\nthat report a library or plugin error in their own words.",
+  "required": [
+    "error"
+  ],
+  "properties": {
+    "error": {
+      "type": "string",
+      "description": "What went wrong, as the handler describes it.",
+      "example": "plugin instance 3f9c2b7e-1d4a-4c8e-9b2f-6a7d8e9f0a1b not found"
+    }
+  }
+}
+```
+
+Status `415`: The request did not declare a JSON body.
+
+```text
+Expected request with `Content-Type: application/json`
+```
+
+Schema:
+
+A `text/plain` body: a string.
+
+Status `422`: The JSON does not fit the body.
+
+```text
+Failed to deserialize the JSON body into the target type: importance: unknown variant `lots`, expected one of `less`, `usual`, `more` at line 1 column 21
+```
+
+Schema:
+
+A `text/plain` body: a string.
+
+Status `500`: The library could not be read or written.
+
+```json
+{
+  "error": "the library could not be read"
+}
+```
+
+Schema:
+
+```json
+{
+  "type": "object",
+  "description": "JSON error object with a single `error` message, written by handlers\nthat report a library or plugin error in their own words.",
+  "required": [
+    "error"
+  ],
+  "properties": {
+    "error": {
+      "type": "string",
+      "description": "What went wrong, as the handler describes it.",
+      "example": "plugin instance 3f9c2b7e-1d4a-4c8e-9b2f-6a7d8e9f0a1b not found"
+    }
+  }
+}
+```
+
+Status `503`: The sign-in could not be checked because the library did not answer in time (`session_check_unavailable`). The response carries `Retry-After`; ask again rather than treating the caller as signed out.
+
+```json
+{
+  "error": "session_check_unavailable",
+  "message": "Your sign-in could not be checked yet. Try again in a moment.",
+  "status": 503
+}
+```
+
+Schema:
+
+```json
+{
+  "type": "object",
+  "description": "JSON error object (`error`, `message`, numeric `status`) for API clients.",
+  "required": [
+    "error",
+    "message",
+    "status"
+  ],
+  "properties": {
+    "error": {
+      "type": "string",
+      "description": "Machine slug (same as [`ErrorBody::code`]).",
+      "example": "not_found"
+    },
+    "message": {
+      "type": "string",
+      "description": "Operator-facing explanation.",
+      "example": "That page or resource was not found."
+    },
+    "status": {
+      "type": "integer",
+      "format": "int32",
+      "description": "Numeric HTTP status (duplicates the response status for clients).",
+      "example": 404,
+      "minimum": 0
+    }
+  }
+}
+```
+
+Status `504`: The request ran past the API's time budget.
+
+```text
+request timed out
+```
+
+Schema:
+
+A `text/plain` body: a string.
+
+## `PUT /api/discover/taste/exclusions/{work_id}`
+
+Leaves one work out of the caller's taste. The work must be on their
+current profile and one they may see. The taste is built again
+without it.
+
+**Access:** The operator, or any library session, including a library card (refused with 403 `transport_insecure` off loopback without TLS, or `clerk_sign_in_unavailable` where remote installs are not served).
+
+**Credentials:** `operatorToken` or `operatorSession` or `portalSession` or `clerkToken`
+
+### Parameters
+
+- `work_id` (path) *string*, **required** — The work to leave out.
+
+### Responses
+
+- `200` — The caller's taste after the change. Body: [`MyTaste`](schemas.md#mytaste) (`application/json`)
+  - `state` *[`RadarState`](schemas.md#radarstate)*, **required** — `ready` when `axes` holds the caller's taste; otherwise why it is empty. Never `embedding` for a work: the page asks about no book.
+  - `profile_revision` *string or null* — The revision of the profile shown; absent unless `state` is `ready`.
+  - `built_at` *string or null* — When the taste shown was built (RFC 3339); absent with no taste.
+  - `up_to_date` *boolean*, **required** — `false` while a change to what the taste is built from (a work left out or taken back, the library setting, a reset) is newer than the taste shown: the next fetch builds it again.
+  - `library_prior` *[`LibraryPrior`](schemas.md#libraryprior)*, **required** — Whether the library's shelves may stand in while the caller has few books of their own.
+  - `uses_library` *boolean*, **required** — Whether any of the taste shown comes from the library's shelves rather than the caller's own books and wishes.
+  - `axes` *array of [`MyTasteAxis`](schemas.md#mytasteaxis)*, **required** — The axes, the one that weighs most first.
+  - `unplaced` *integer*, **required** — How many of the caller's works are on no axis yet: they show no leaning so far. At least 0.
+  - `excluded` *array of [`TasteWork`](schemas.md#tastework)*, **required** — The works the caller left out, by title.
+- `400` — The caller already leaves out as many works as a taste may. Body: [`ErrorMessage`](schemas.md#errormessage) (`application/json`)
+  - `error` *string*, **required** — What went wrong, as the handler describes it.
+- `401` — The caller has no portal identity, or their session ended. Body: string (`text/plain`)
+- `403` — A signed-in user who must enroll a second factor first gets `mfa_enrollment_required`. A library card sent over plain HTTP from another machine gets `transport_insecure`. A library card sent where the node API is not mounted gets `clerk_sign_in_unavailable`. A write sent with a session cookie but without a matching `Origin` or `Referer` is refused. Body: [`ErrorJson`](schemas.md#errorjson) (`application/json`)
+  - `error` *string*, **required** — Machine slug (same as [`ErrorBody::code`]).
+  - `message` *string*, **required** — Operator-facing explanation.
+  - `status` *integer (int32)*, **required** — Numeric HTTP status (duplicates the response status for clients). At least 0.
+- `404` — No such work on the caller's taste. Body: [`ErrorMessage`](schemas.md#errormessage) (`application/json`)
+  - `error` *string*, **required** — What went wrong, as the handler describes it.
+- `500` — The library could not be read or written. Body: [`ErrorMessage`](schemas.md#errormessage) (`application/json`)
+  - `error` *string*, **required** — What went wrong, as the handler describes it.
+- `503` — The sign-in could not be checked because the library did not answer in time (`session_check_unavailable`). The response carries `Retry-After`; ask again rather than treating the caller as signed out. Body: [`ErrorJson`](schemas.md#errorjson) (`application/json`)
+  - `error` *string*, **required** — Machine slug (same as [`ErrorBody::code`]).
+  - `message` *string*, **required** — Operator-facing explanation.
+  - `status` *integer (int32)*, **required** — Numeric HTTP status (duplicates the response status for clients). At least 0.
+- `504` — The request ran past the API's time budget. Body: string (`text/plain`)
+
+### Example request
+
+```console
+$ curl 'http://127.0.0.1:8787/api/discover/taste/exclusions/<work_id>' \
+    -X PUT \
+    -H 'Authorization: Bearer <operatorToken>'
+```
+
+```powershell
+Invoke-RestMethod -Uri 'http://127.0.0.1:8787/api/discover/taste/exclusions/<work_id>' `
+    -Method Put `
+    -Headers @{ Authorization = 'Bearer <operatorToken>' }
+```
+
+```python
+import requests
+
+response = requests.put(
+    "http://127.0.0.1:8787/api/discover/taste/exclusions/<work_id>",
+    headers={"Authorization": "Bearer <operatorToken>"},
+)
+print(response.status_code, response.text)
+```
+
+```javascript
+const response = await fetch("http://127.0.0.1:8787/api/discover/taste/exclusions/<work_id>", {
+  method: "PUT",
+  headers: { Authorization: "Bearer <operatorToken>" },
+});
+console.log(response.status, await response.text());
+```
+
+```rust
+let client = reqwest::Client::new();
+let response = client
+    .put("http://127.0.0.1:8787/api/discover/taste/exclusions/<work_id>")
+    .header("Authorization", "Bearer <operatorToken>")
+    .send()
+    .await?;
+println!("{} {}", response.status(), response.text().await?);
+```
+
+### Example response
+
+Status `200`: The caller's taste after the change.
+
+```json
+{
+  "state": "ready",
+  "profile_revision": "9f2c4e6a8b0d1f35",
+  "built_at": "2026-11-29T02:40:00Z",
+  "up_to_date": true,
+  "library_prior": "on",
+  "uses_library": false,
+  "axes": [
+    {
+      "id": "ax_3f9c1d2e4a",
+      "name": "Cosy mysteries",
+      "profile_name": "Mystery",
+      "renamed": false,
+      "importance": "less",
+      "importance_factor": 1.5,
+      "pull": 1.35,
+      "strength": 0.82,
+      "confidence": 0.8,
+      "books": 9,
+      "provenance": "own",
+      "works": [
+        {
+          "work_id": "7c1d2e3f-4a5b-4c6d-8e7f-9a0b1c2d3e4f",
+          "title": "The Dispossessed",
+          "evidence": []
+        }
+      ]
+    }
+  ],
+  "unplaced": 2,
+  "excluded": [
+    {
+      "work_id": "7c1d2e3f-4a5b-4c6d-8e7f-9a0b1c2d3e4f",
+      "title": "The Dispossessed",
+      "evidence": [
+        "finished"
+      ]
+    }
+  ]
+}
+```
+
+Schema:
+
+```json
+{
+  "type": "object",
+  "description": "Answer of the My Taste routes.",
+  "required": [
+    "state",
+    "up_to_date",
+    "library_prior",
+    "uses_library",
+    "axes",
+    "unplaced",
+    "excluded"
+  ],
+  "properties": {
+    "state": {
+      "type": "string",
+      "description": "`ready` when `axes` holds the caller's taste; otherwise why it is\nempty. Never `embedding` for a work: the page asks about no book.",
+      "enum": [
+        "ready",
+        "no_model",
+        "embedding",
+        "no_taste",
+        "rebuilding"
+      ]
+    },
+    "profile_revision": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "The revision of the profile shown; absent unless `state` is `ready`.",
+      "example": "9f2c4e6a8b0d1f35"
+    },
+    "built_at": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "When the taste shown was built (RFC 3339); absent with no taste.",
+      "example": "2026-11-29T02:40:00Z"
+    },
+    "up_to_date": {
+      "type": "boolean",
+      "description": "`false` while a change to what the taste is built from (a work\nleft out or taken back, the library setting, a reset) is newer\nthan the taste shown: the next fetch builds it again.",
+      "example": true
+    },
+    "library_prior": {
+      "type": "string",
+      "description": "Whether the library's shelves may stand in while the caller has\nfew books of their own.",
+      "enum": [
+        "on",
+        "off"
+      ]
+    },
+    "uses_library": {
+      "type": "boolean",
+      "description": "Whether any of the taste shown comes from the library's shelves\nrather than the caller's own books and wishes.",
+      "example": false
+    },
+    "axes": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "description": "One axis of the caller's taste, with their choices for it.",
+        "required": [
+          "id",
+          "name",
+          "profile_name",
+          "renamed",
+          "importance",
+          "importance_factor",
+          "pull",
+          "strength",
+          "confidence",
+          "books",
+          "provenance",
+          "works"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "What identifies the axis, across revisions of the profile while the\nwork at its middle stays. Choices are kept by this id.",
+            "example": "ax_3f9c1d2e4a"
+          },
+          "name": {
+            "type": "string",
+            "description": "What the axis is called: the caller's name for it when they gave\none, otherwise [`Self::profile_name`].",
+            "example": "Cosy mysteries"
+          },
+          "profile_name": {
+            "type": "string",
+            "description": "What the profile calls the axis. A caller who may not see the work\nit is named after gets a name that does not carry its title.",
+            "example": "Mystery"
+          },
+          "renamed": {
+            "type": "boolean",
+            "description": "Whether [`Self::name`] is the caller's own.",
+            "example": false
+          },
+          "importance": {
+            "type": "string",
+            "description": "How much the caller wants the axis to count.",
+            "enum": [
+              "less",
+              "usual",
+              "more"
+            ]
+          },
+          "importance_factor": {
+            "type": "number",
+            "format": "float",
+            "description": "[`Self::importance`] as the factor a ranking applies: 0.5 for\nless, 1 for usual, 1.5 for more.",
+            "example": 1.5
+          },
+          "pull": {
+            "type": "number",
+            "format": "float",
+            "description": "What a ranking multiplies a book's fit on this axis by: half, and\nhalf of [`Self::strength`], times [`Self::importance_factor`], so\nfrom above 0.25 to 1.5. A book ranks by the axis where its fit\ntimes this is largest.",
+            "example": 1.35
+          },
+          "strength": {
+            "type": "number",
+            "format": "float",
+            "description": "How much the axis weighs in the caller's taste when shelves are\nranked, 0 to 1: 1 for the axis whose works weigh most. It says how\nstrong the interest is, not how well any book fits it.",
+            "example": 0.82
+          },
+          "confidence": {
+            "type": "number",
+            "format": "float",
+            "description": "How far the axis can be trusted as a lasting interest, 0 to below\n1: two equally weighted works give 0.5 and eight give 0.8.",
+            "example": 0.8
+          },
+          "books": {
+            "type": "integer",
+            "description": "How many books and wishes make the axis.",
+            "example": 9,
+            "minimum": 0
+          },
+          "provenance": {
+            "type": "string",
+            "description": "Whose works make the axis.",
+            "enum": [
+              "own",
+              "library",
+              "mixed"
+            ]
+          },
+          "works": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "description": "One work on the page.",
+              "required": [
+                "work_id",
+                "title",
+                "evidence"
+              ],
+              "properties": {
+                "work_id": {
+                  "type": "string",
+                  "description": "The work.",
+                  "example": "7c1d2e3f-4a5b-4c6d-8e7f-9a0b1c2d3e4f"
+                },
+                "title": {
+                  "type": "string",
+                  "description": "Its display title.",
+                  "example": "The Dispossessed"
+                },
+                "evidence": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "description": "What a work on a taste is evidence of. Kept on every member so a\nreader can tell a book someone finished from one that only sits in the\nhousehold's library.",
+                    "enum": [
+                      "finished",
+                      "rated",
+                      "listened",
+                      "held",
+                      "wished",
+                      "household"
+                    ]
+                  },
+                  "description": "Why the work is part of the caller's taste. `household` alone\nmarks a work that is the library's and not the caller's own."
+                }
+              }
+            },
+            "description": "Up to 24 of its works the caller may see, heaviest first."
+          }
+        }
+      },
+      "description": "The axes, the one that weighs most first."
+    },
+    "unplaced": {
+      "type": "integer",
+      "description": "How many of the caller's works are on no axis yet: they show no\nleaning so far.",
+      "example": 2,
+      "minimum": 0
+    },
+    "excluded": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "description": "One work on the page.",
+        "required": [
+          "work_id",
+          "title",
+          "evidence"
+        ],
+        "properties": {
+          "work_id": {
+            "type": "string",
+            "description": "The work.",
+            "example": "7c1d2e3f-4a5b-4c6d-8e7f-9a0b1c2d3e4f"
+          },
+          "title": {
+            "type": "string",
+            "description": "Its display title.",
+            "example": "The Dispossessed"
+          },
+          "evidence": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "description": "What a work on a taste is evidence of. Kept on every member so a\nreader can tell a book someone finished from one that only sits in the\nhousehold's library.",
+              "enum": [
+                "finished",
+                "rated",
+                "listened",
+                "held",
+                "wished",
+                "household"
+              ]
+            },
+            "description": "Why the work is part of the caller's taste. `household` alone\nmarks a work that is the library's and not the caller's own."
+          }
+        }
+      },
+      "description": "The works the caller left out, by title."
+    }
+  }
+}
+```
+
+Status `400`: The caller already leaves out as many works as a taste may.
+
+```json
+{
+  "error": "a taste leaves out at most 500 works"
+}
+```
+
+Schema:
+
+```json
+{
+  "type": "object",
+  "description": "JSON error object with a single `error` message, written by handlers\nthat report a library or plugin error in their own words.",
+  "required": [
+    "error"
+  ],
+  "properties": {
+    "error": {
+      "type": "string",
+      "description": "What went wrong, as the handler describes it.",
+      "example": "plugin instance 3f9c2b7e-1d4a-4c8e-9b2f-6a7d8e9f0a1b not found"
+    }
+  }
+}
+```
+
+Status `401`: The caller has no portal identity, or their session ended.
+
+```text
+Unauthorized
+```
+
+Schema:
+
+A `text/plain` body: a string.
+
+Status `403`: A signed-in user who must enroll a second factor first gets `mfa_enrollment_required`. A library card sent over plain HTTP from another machine gets `transport_insecure`. A library card sent where the node API is not mounted gets `clerk_sign_in_unavailable`. A write sent with a session cookie but without a matching `Origin` or `Referer` is refused.
+
+```json
+{
+  "error": "clerk_sign_in_unavailable",
+  "message": "This library does not accept clerks on this address.",
+  "status": 403
+}
+```
+
+Schema:
+
+```json
+{
+  "type": "object",
+  "description": "JSON error object (`error`, `message`, numeric `status`) for API clients.",
+  "required": [
+    "error",
+    "message",
+    "status"
+  ],
+  "properties": {
+    "error": {
+      "type": "string",
+      "description": "Machine slug (same as [`ErrorBody::code`]).",
+      "example": "not_found"
+    },
+    "message": {
+      "type": "string",
+      "description": "Operator-facing explanation.",
+      "example": "That page or resource was not found."
+    },
+    "status": {
+      "type": "integer",
+      "format": "int32",
+      "description": "Numeric HTTP status (duplicates the response status for clients).",
+      "example": 404,
+      "minimum": 0
+    }
+  }
+}
+```
+
+Status `404`: No such work on the caller's taste.
+
+```json
+{
+  "error": "no such work on your taste"
+}
+```
+
+Schema:
+
+```json
+{
+  "type": "object",
+  "description": "JSON error object with a single `error` message, written by handlers\nthat report a library or plugin error in their own words.",
+  "required": [
+    "error"
+  ],
+  "properties": {
+    "error": {
+      "type": "string",
+      "description": "What went wrong, as the handler describes it.",
+      "example": "plugin instance 3f9c2b7e-1d4a-4c8e-9b2f-6a7d8e9f0a1b not found"
+    }
+  }
+}
+```
+
+Status `500`: The library could not be read or written.
+
+```json
+{
+  "error": "the library could not be read"
+}
+```
+
+Schema:
+
+```json
+{
+  "type": "object",
+  "description": "JSON error object with a single `error` message, written by handlers\nthat report a library or plugin error in their own words.",
+  "required": [
+    "error"
+  ],
+  "properties": {
+    "error": {
+      "type": "string",
+      "description": "What went wrong, as the handler describes it.",
+      "example": "plugin instance 3f9c2b7e-1d4a-4c8e-9b2f-6a7d8e9f0a1b not found"
+    }
+  }
+}
+```
+
+Status `503`: The sign-in could not be checked because the library did not answer in time (`session_check_unavailable`). The response carries `Retry-After`; ask again rather than treating the caller as signed out.
+
+```json
+{
+  "error": "session_check_unavailable",
+  "message": "Your sign-in could not be checked yet. Try again in a moment.",
+  "status": 503
+}
+```
+
+Schema:
+
+```json
+{
+  "type": "object",
+  "description": "JSON error object (`error`, `message`, numeric `status`) for API clients.",
+  "required": [
+    "error",
+    "message",
+    "status"
+  ],
+  "properties": {
+    "error": {
+      "type": "string",
+      "description": "Machine slug (same as [`ErrorBody::code`]).",
+      "example": "not_found"
+    },
+    "message": {
+      "type": "string",
+      "description": "Operator-facing explanation.",
+      "example": "That page or resource was not found."
+    },
+    "status": {
+      "type": "integer",
+      "format": "int32",
+      "description": "Numeric HTTP status (duplicates the response status for clients).",
+      "example": 404,
+      "minimum": 0
+    }
+  }
+}
+```
+
+Status `504`: The request ran past the API's time budget.
+
+```text
+request timed out
+```
+
+Schema:
+
+A `text/plain` body: a string.
+
+## `DELETE /api/discover/taste/exclusions/{work_id}`
+
+Takes a work the caller left out back into their taste. Taking back a
+work that was not left out changes nothing.
+
+**Access:** The operator, or any library session, including a library card (refused with 403 `transport_insecure` off loopback without TLS, or `clerk_sign_in_unavailable` where remote installs are not served).
+
+**Credentials:** `operatorToken` or `operatorSession` or `portalSession` or `clerkToken`
+
+### Parameters
+
+- `work_id` (path) *string*, **required** — The work to take back.
+
+### Responses
+
+- `200` — The caller's taste after the change. Body: [`MyTaste`](schemas.md#mytaste) (`application/json`)
+  - `state` *[`RadarState`](schemas.md#radarstate)*, **required** — `ready` when `axes` holds the caller's taste; otherwise why it is empty. Never `embedding` for a work: the page asks about no book.
+  - `profile_revision` *string or null* — The revision of the profile shown; absent unless `state` is `ready`.
+  - `built_at` *string or null* — When the taste shown was built (RFC 3339); absent with no taste.
+  - `up_to_date` *boolean*, **required** — `false` while a change to what the taste is built from (a work left out or taken back, the library setting, a reset) is newer than the taste shown: the next fetch builds it again.
+  - `library_prior` *[`LibraryPrior`](schemas.md#libraryprior)*, **required** — Whether the library's shelves may stand in while the caller has few books of their own.
+  - `uses_library` *boolean*, **required** — Whether any of the taste shown comes from the library's shelves rather than the caller's own books and wishes.
+  - `axes` *array of [`MyTasteAxis`](schemas.md#mytasteaxis)*, **required** — The axes, the one that weighs most first.
+  - `unplaced` *integer*, **required** — How many of the caller's works are on no axis yet: they show no leaning so far. At least 0.
+  - `excluded` *array of [`TasteWork`](schemas.md#tastework)*, **required** — The works the caller left out, by title.
+- `401` — The caller has no portal identity, or their session ended. Body: string (`text/plain`)
+- `403` — A signed-in user who must enroll a second factor first gets `mfa_enrollment_required`. A library card sent over plain HTTP from another machine gets `transport_insecure`. A library card sent where the node API is not mounted gets `clerk_sign_in_unavailable`. A write sent with a session cookie but without a matching `Origin` or `Referer` is refused. Body: [`ErrorJson`](schemas.md#errorjson) (`application/json`)
+  - `error` *string*, **required** — Machine slug (same as [`ErrorBody::code`]).
+  - `message` *string*, **required** — Operator-facing explanation.
+  - `status` *integer (int32)*, **required** — Numeric HTTP status (duplicates the response status for clients). At least 0.
+- `404` — The id is not a work id. Body: [`ErrorMessage`](schemas.md#errormessage) (`application/json`)
+  - `error` *string*, **required** — What went wrong, as the handler describes it.
+- `500` — The library could not be read or written. Body: [`ErrorMessage`](schemas.md#errormessage) (`application/json`)
+  - `error` *string*, **required** — What went wrong, as the handler describes it.
+- `503` — The sign-in could not be checked because the library did not answer in time (`session_check_unavailable`). The response carries `Retry-After`; ask again rather than treating the caller as signed out. Body: [`ErrorJson`](schemas.md#errorjson) (`application/json`)
+  - `error` *string*, **required** — Machine slug (same as [`ErrorBody::code`]).
+  - `message` *string*, **required** — Operator-facing explanation.
+  - `status` *integer (int32)*, **required** — Numeric HTTP status (duplicates the response status for clients). At least 0.
+- `504` — The request ran past the API's time budget. Body: string (`text/plain`)
+
+### Example request
+
+```console
+$ curl 'http://127.0.0.1:8787/api/discover/taste/exclusions/<work_id>' \
+    -X DELETE \
+    -H 'Authorization: Bearer <operatorToken>'
+```
+
+```powershell
+Invoke-RestMethod -Uri 'http://127.0.0.1:8787/api/discover/taste/exclusions/<work_id>' `
+    -Method Delete `
+    -Headers @{ Authorization = 'Bearer <operatorToken>' }
+```
+
+```python
+import requests
+
+response = requests.delete(
+    "http://127.0.0.1:8787/api/discover/taste/exclusions/<work_id>",
+    headers={"Authorization": "Bearer <operatorToken>"},
+)
+print(response.status_code, response.text)
+```
+
+```javascript
+const response = await fetch("http://127.0.0.1:8787/api/discover/taste/exclusions/<work_id>", {
+  method: "DELETE",
+  headers: { Authorization: "Bearer <operatorToken>" },
+});
+console.log(response.status, await response.text());
+```
+
+```rust
+let client = reqwest::Client::new();
+let response = client
+    .delete("http://127.0.0.1:8787/api/discover/taste/exclusions/<work_id>")
+    .header("Authorization", "Bearer <operatorToken>")
+    .send()
+    .await?;
+println!("{} {}", response.status(), response.text().await?);
+```
+
+### Example response
+
+Status `200`: The caller's taste after the change.
+
+```json
+{
+  "state": "ready",
+  "profile_revision": "9f2c4e6a8b0d1f35",
+  "built_at": "2026-11-29T02:40:00Z",
+  "up_to_date": true,
+  "library_prior": "on",
+  "uses_library": false,
+  "axes": [
+    {
+      "id": "ax_3f9c1d2e4a",
+      "name": "Cosy mysteries",
+      "profile_name": "Mystery",
+      "renamed": false,
+      "importance": "less",
+      "importance_factor": 1.5,
+      "pull": 1.35,
+      "strength": 0.82,
+      "confidence": 0.8,
+      "books": 9,
+      "provenance": "own",
+      "works": [
+        {
+          "work_id": "7c1d2e3f-4a5b-4c6d-8e7f-9a0b1c2d3e4f",
+          "title": "The Dispossessed",
+          "evidence": []
+        }
+      ]
+    }
+  ],
+  "unplaced": 2,
+  "excluded": [
+    {
+      "work_id": "7c1d2e3f-4a5b-4c6d-8e7f-9a0b1c2d3e4f",
+      "title": "The Dispossessed",
+      "evidence": [
+        "finished"
+      ]
+    }
+  ]
+}
+```
+
+Schema:
+
+```json
+{
+  "type": "object",
+  "description": "Answer of the My Taste routes.",
+  "required": [
+    "state",
+    "up_to_date",
+    "library_prior",
+    "uses_library",
+    "axes",
+    "unplaced",
+    "excluded"
+  ],
+  "properties": {
+    "state": {
+      "type": "string",
+      "description": "`ready` when `axes` holds the caller's taste; otherwise why it is\nempty. Never `embedding` for a work: the page asks about no book.",
+      "enum": [
+        "ready",
+        "no_model",
+        "embedding",
+        "no_taste",
+        "rebuilding"
+      ]
+    },
+    "profile_revision": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "The revision of the profile shown; absent unless `state` is `ready`.",
+      "example": "9f2c4e6a8b0d1f35"
+    },
+    "built_at": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "When the taste shown was built (RFC 3339); absent with no taste.",
+      "example": "2026-11-29T02:40:00Z"
+    },
+    "up_to_date": {
+      "type": "boolean",
+      "description": "`false` while a change to what the taste is built from (a work\nleft out or taken back, the library setting, a reset) is newer\nthan the taste shown: the next fetch builds it again.",
+      "example": true
+    },
+    "library_prior": {
+      "type": "string",
+      "description": "Whether the library's shelves may stand in while the caller has\nfew books of their own.",
+      "enum": [
+        "on",
+        "off"
+      ]
+    },
+    "uses_library": {
+      "type": "boolean",
+      "description": "Whether any of the taste shown comes from the library's shelves\nrather than the caller's own books and wishes.",
+      "example": false
+    },
+    "axes": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "description": "One axis of the caller's taste, with their choices for it.",
+        "required": [
+          "id",
+          "name",
+          "profile_name",
+          "renamed",
+          "importance",
+          "importance_factor",
+          "pull",
+          "strength",
+          "confidence",
+          "books",
+          "provenance",
+          "works"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "What identifies the axis, across revisions of the profile while the\nwork at its middle stays. Choices are kept by this id.",
+            "example": "ax_3f9c1d2e4a"
+          },
+          "name": {
+            "type": "string",
+            "description": "What the axis is called: the caller's name for it when they gave\none, otherwise [`Self::profile_name`].",
+            "example": "Cosy mysteries"
+          },
+          "profile_name": {
+            "type": "string",
+            "description": "What the profile calls the axis. A caller who may not see the work\nit is named after gets a name that does not carry its title.",
+            "example": "Mystery"
+          },
+          "renamed": {
+            "type": "boolean",
+            "description": "Whether [`Self::name`] is the caller's own.",
+            "example": false
+          },
+          "importance": {
+            "type": "string",
+            "description": "How much the caller wants the axis to count.",
+            "enum": [
+              "less",
+              "usual",
+              "more"
+            ]
+          },
+          "importance_factor": {
+            "type": "number",
+            "format": "float",
+            "description": "[`Self::importance`] as the factor a ranking applies: 0.5 for\nless, 1 for usual, 1.5 for more.",
+            "example": 1.5
+          },
+          "pull": {
+            "type": "number",
+            "format": "float",
+            "description": "What a ranking multiplies a book's fit on this axis by: half, and\nhalf of [`Self::strength`], times [`Self::importance_factor`], so\nfrom above 0.25 to 1.5. A book ranks by the axis where its fit\ntimes this is largest.",
+            "example": 1.35
+          },
+          "strength": {
+            "type": "number",
+            "format": "float",
+            "description": "How much the axis weighs in the caller's taste when shelves are\nranked, 0 to 1: 1 for the axis whose works weigh most. It says how\nstrong the interest is, not how well any book fits it.",
+            "example": 0.82
+          },
+          "confidence": {
+            "type": "number",
+            "format": "float",
+            "description": "How far the axis can be trusted as a lasting interest, 0 to below\n1: two equally weighted works give 0.5 and eight give 0.8.",
+            "example": 0.8
+          },
+          "books": {
+            "type": "integer",
+            "description": "How many books and wishes make the axis.",
+            "example": 9,
+            "minimum": 0
+          },
+          "provenance": {
+            "type": "string",
+            "description": "Whose works make the axis.",
+            "enum": [
+              "own",
+              "library",
+              "mixed"
+            ]
+          },
+          "works": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "description": "One work on the page.",
+              "required": [
+                "work_id",
+                "title",
+                "evidence"
+              ],
+              "properties": {
+                "work_id": {
+                  "type": "string",
+                  "description": "The work.",
+                  "example": "7c1d2e3f-4a5b-4c6d-8e7f-9a0b1c2d3e4f"
+                },
+                "title": {
+                  "type": "string",
+                  "description": "Its display title.",
+                  "example": "The Dispossessed"
+                },
+                "evidence": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "description": "What a work on a taste is evidence of. Kept on every member so a\nreader can tell a book someone finished from one that only sits in the\nhousehold's library.",
+                    "enum": [
+                      "finished",
+                      "rated",
+                      "listened",
+                      "held",
+                      "wished",
+                      "household"
+                    ]
+                  },
+                  "description": "Why the work is part of the caller's taste. `household` alone\nmarks a work that is the library's and not the caller's own."
+                }
+              }
+            },
+            "description": "Up to 24 of its works the caller may see, heaviest first."
+          }
+        }
+      },
+      "description": "The axes, the one that weighs most first."
+    },
+    "unplaced": {
+      "type": "integer",
+      "description": "How many of the caller's works are on no axis yet: they show no\nleaning so far.",
+      "example": 2,
+      "minimum": 0
+    },
+    "excluded": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "description": "One work on the page.",
+        "required": [
+          "work_id",
+          "title",
+          "evidence"
+        ],
+        "properties": {
+          "work_id": {
+            "type": "string",
+            "description": "The work.",
+            "example": "7c1d2e3f-4a5b-4c6d-8e7f-9a0b1c2d3e4f"
+          },
+          "title": {
+            "type": "string",
+            "description": "Its display title.",
+            "example": "The Dispossessed"
+          },
+          "evidence": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "description": "What a work on a taste is evidence of. Kept on every member so a\nreader can tell a book someone finished from one that only sits in the\nhousehold's library.",
+              "enum": [
+                "finished",
+                "rated",
+                "listened",
+                "held",
+                "wished",
+                "household"
+              ]
+            },
+            "description": "Why the work is part of the caller's taste. `household` alone\nmarks a work that is the library's and not the caller's own."
+          }
+        }
+      },
+      "description": "The works the caller left out, by title."
+    }
+  }
+}
+```
+
+Status `401`: The caller has no portal identity, or their session ended.
+
+```text
+Unauthorized
+```
+
+Schema:
+
+A `text/plain` body: a string.
+
+Status `403`: A signed-in user who must enroll a second factor first gets `mfa_enrollment_required`. A library card sent over plain HTTP from another machine gets `transport_insecure`. A library card sent where the node API is not mounted gets `clerk_sign_in_unavailable`. A write sent with a session cookie but without a matching `Origin` or `Referer` is refused.
+
+```json
+{
+  "error": "clerk_sign_in_unavailable",
+  "message": "This library does not accept clerks on this address.",
+  "status": 403
+}
+```
+
+Schema:
+
+```json
+{
+  "type": "object",
+  "description": "JSON error object (`error`, `message`, numeric `status`) for API clients.",
+  "required": [
+    "error",
+    "message",
+    "status"
+  ],
+  "properties": {
+    "error": {
+      "type": "string",
+      "description": "Machine slug (same as [`ErrorBody::code`]).",
+      "example": "not_found"
+    },
+    "message": {
+      "type": "string",
+      "description": "Operator-facing explanation.",
+      "example": "That page or resource was not found."
+    },
+    "status": {
+      "type": "integer",
+      "format": "int32",
+      "description": "Numeric HTTP status (duplicates the response status for clients).",
+      "example": 404,
+      "minimum": 0
+    }
+  }
+}
+```
+
+Status `404`: The id is not a work id.
+
+```json
+{
+  "error": "no such work on your taste"
+}
+```
+
+Schema:
+
+```json
+{
+  "type": "object",
+  "description": "JSON error object with a single `error` message, written by handlers\nthat report a library or plugin error in their own words.",
+  "required": [
+    "error"
+  ],
+  "properties": {
+    "error": {
+      "type": "string",
+      "description": "What went wrong, as the handler describes it.",
+      "example": "plugin instance 3f9c2b7e-1d4a-4c8e-9b2f-6a7d8e9f0a1b not found"
+    }
+  }
+}
+```
+
+Status `500`: The library could not be read or written.
+
+```json
+{
+  "error": "the library could not be read"
+}
+```
+
+Schema:
+
+```json
+{
+  "type": "object",
+  "description": "JSON error object with a single `error` message, written by handlers\nthat report a library or plugin error in their own words.",
+  "required": [
+    "error"
+  ],
+  "properties": {
+    "error": {
+      "type": "string",
+      "description": "What went wrong, as the handler describes it.",
+      "example": "plugin instance 3f9c2b7e-1d4a-4c8e-9b2f-6a7d8e9f0a1b not found"
+    }
+  }
+}
+```
+
+Status `503`: The sign-in could not be checked because the library did not answer in time (`session_check_unavailable`). The response carries `Retry-After`; ask again rather than treating the caller as signed out.
+
+```json
+{
+  "error": "session_check_unavailable",
+  "message": "Your sign-in could not be checked yet. Try again in a moment.",
+  "status": 503
+}
+```
+
+Schema:
+
+```json
+{
+  "type": "object",
+  "description": "JSON error object (`error`, `message`, numeric `status`) for API clients.",
+  "required": [
+    "error",
+    "message",
+    "status"
+  ],
+  "properties": {
+    "error": {
+      "type": "string",
+      "description": "Machine slug (same as [`ErrorBody::code`]).",
+      "example": "not_found"
+    },
+    "message": {
+      "type": "string",
+      "description": "Operator-facing explanation.",
+      "example": "That page or resource was not found."
+    },
+    "status": {
+      "type": "integer",
+      "format": "int32",
+      "description": "Numeric HTTP status (duplicates the response status for clients).",
+      "example": 404,
+      "minimum": 0
+    }
+  }
+}
+```
+
+Status `504`: The request ran past the API's time budget.
+
+```text
+request timed out
+```
+
+Schema:
+
+A `text/plain` body: a string.
+
+## `DELETE /api/discover/taste/choices`
+
+Forgets every choice the caller made about their taste: names,
+weights, works left out and the library setting. The taste is built
+again when that changes what it is built from.
+
+**Access:** The operator, or any library session, including a library card (refused with 403 `transport_insecure` off loopback without TLS, or `clerk_sign_in_unavailable` where remote installs are not served).
+
+**Credentials:** `operatorToken` or `operatorSession` or `portalSession` or `clerkToken`
+
+### Responses
+
+- `200` — The caller's taste after the reset. Body: [`MyTaste`](schemas.md#mytaste) (`application/json`)
+  - `state` *[`RadarState`](schemas.md#radarstate)*, **required** — `ready` when `axes` holds the caller's taste; otherwise why it is empty. Never `embedding` for a work: the page asks about no book.
+  - `profile_revision` *string or null* — The revision of the profile shown; absent unless `state` is `ready`.
+  - `built_at` *string or null* — When the taste shown was built (RFC 3339); absent with no taste.
+  - `up_to_date` *boolean*, **required** — `false` while a change to what the taste is built from (a work left out or taken back, the library setting, a reset) is newer than the taste shown: the next fetch builds it again.
+  - `library_prior` *[`LibraryPrior`](schemas.md#libraryprior)*, **required** — Whether the library's shelves may stand in while the caller has few books of their own.
+  - `uses_library` *boolean*, **required** — Whether any of the taste shown comes from the library's shelves rather than the caller's own books and wishes.
+  - `axes` *array of [`MyTasteAxis`](schemas.md#mytasteaxis)*, **required** — The axes, the one that weighs most first.
+  - `unplaced` *integer*, **required** — How many of the caller's works are on no axis yet: they show no leaning so far. At least 0.
+  - `excluded` *array of [`TasteWork`](schemas.md#tastework)*, **required** — The works the caller left out, by title.
+- `401` — The caller has no portal identity, or their session ended. Body: string (`text/plain`)
+- `403` — A signed-in user who must enroll a second factor first gets `mfa_enrollment_required`. A library card sent over plain HTTP from another machine gets `transport_insecure`. A library card sent where the node API is not mounted gets `clerk_sign_in_unavailable`. A write sent with a session cookie but without a matching `Origin` or `Referer` is refused. Body: [`ErrorJson`](schemas.md#errorjson) (`application/json`)
+  - `error` *string*, **required** — Machine slug (same as [`ErrorBody::code`]).
+  - `message` *string*, **required** — Operator-facing explanation.
+  - `status` *integer (int32)*, **required** — Numeric HTTP status (duplicates the response status for clients). At least 0.
+- `500` — The library could not be read or written. Body: [`ErrorMessage`](schemas.md#errormessage) (`application/json`)
+  - `error` *string*, **required** — What went wrong, as the handler describes it.
+- `503` — The sign-in could not be checked because the library did not answer in time (`session_check_unavailable`). The response carries `Retry-After`; ask again rather than treating the caller as signed out. Body: [`ErrorJson`](schemas.md#errorjson) (`application/json`)
+  - `error` *string*, **required** — Machine slug (same as [`ErrorBody::code`]).
+  - `message` *string*, **required** — Operator-facing explanation.
+  - `status` *integer (int32)*, **required** — Numeric HTTP status (duplicates the response status for clients). At least 0.
+- `504` — The request ran past the API's time budget. Body: string (`text/plain`)
+
+### Example request
+
+```console
+$ curl 'http://127.0.0.1:8787/api/discover/taste/choices' \
+    -X DELETE \
+    -H 'Authorization: Bearer <operatorToken>'
+```
+
+```powershell
+Invoke-RestMethod -Uri 'http://127.0.0.1:8787/api/discover/taste/choices' `
+    -Method Delete `
+    -Headers @{ Authorization = 'Bearer <operatorToken>' }
+```
+
+```python
+import requests
+
+response = requests.delete(
+    "http://127.0.0.1:8787/api/discover/taste/choices",
+    headers={"Authorization": "Bearer <operatorToken>"},
+)
+print(response.status_code, response.text)
+```
+
+```javascript
+const response = await fetch("http://127.0.0.1:8787/api/discover/taste/choices", {
+  method: "DELETE",
+  headers: { Authorization: "Bearer <operatorToken>" },
+});
+console.log(response.status, await response.text());
+```
+
+```rust
+let client = reqwest::Client::new();
+let response = client
+    .delete("http://127.0.0.1:8787/api/discover/taste/choices")
+    .header("Authorization", "Bearer <operatorToken>")
+    .send()
+    .await?;
+println!("{} {}", response.status(), response.text().await?);
+```
+
+### Example response
+
+Status `200`: The caller's taste after the reset.
+
+```json
+{
+  "state": "ready",
+  "profile_revision": "9f2c4e6a8b0d1f35",
+  "built_at": "2026-11-29T02:40:00Z",
+  "up_to_date": true,
+  "library_prior": "on",
+  "uses_library": false,
+  "axes": [
+    {
+      "id": "ax_3f9c1d2e4a",
+      "name": "Cosy mysteries",
+      "profile_name": "Mystery",
+      "renamed": false,
+      "importance": "less",
+      "importance_factor": 1.5,
+      "pull": 1.35,
+      "strength": 0.82,
+      "confidence": 0.8,
+      "books": 9,
+      "provenance": "own",
+      "works": [
+        {
+          "work_id": "7c1d2e3f-4a5b-4c6d-8e7f-9a0b1c2d3e4f",
+          "title": "The Dispossessed",
+          "evidence": []
+        }
+      ]
+    }
+  ],
+  "unplaced": 2,
+  "excluded": [
+    {
+      "work_id": "7c1d2e3f-4a5b-4c6d-8e7f-9a0b1c2d3e4f",
+      "title": "The Dispossessed",
+      "evidence": [
+        "finished"
+      ]
+    }
+  ]
+}
+```
+
+Schema:
+
+```json
+{
+  "type": "object",
+  "description": "Answer of the My Taste routes.",
+  "required": [
+    "state",
+    "up_to_date",
+    "library_prior",
+    "uses_library",
+    "axes",
+    "unplaced",
+    "excluded"
+  ],
+  "properties": {
+    "state": {
+      "type": "string",
+      "description": "`ready` when `axes` holds the caller's taste; otherwise why it is\nempty. Never `embedding` for a work: the page asks about no book.",
+      "enum": [
+        "ready",
+        "no_model",
+        "embedding",
+        "no_taste",
+        "rebuilding"
+      ]
+    },
+    "profile_revision": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "The revision of the profile shown; absent unless `state` is `ready`.",
+      "example": "9f2c4e6a8b0d1f35"
+    },
+    "built_at": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "When the taste shown was built (RFC 3339); absent with no taste.",
+      "example": "2026-11-29T02:40:00Z"
+    },
+    "up_to_date": {
+      "type": "boolean",
+      "description": "`false` while a change to what the taste is built from (a work\nleft out or taken back, the library setting, a reset) is newer\nthan the taste shown: the next fetch builds it again.",
+      "example": true
+    },
+    "library_prior": {
+      "type": "string",
+      "description": "Whether the library's shelves may stand in while the caller has\nfew books of their own.",
+      "enum": [
+        "on",
+        "off"
+      ]
+    },
+    "uses_library": {
+      "type": "boolean",
+      "description": "Whether any of the taste shown comes from the library's shelves\nrather than the caller's own books and wishes.",
+      "example": false
+    },
+    "axes": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "description": "One axis of the caller's taste, with their choices for it.",
+        "required": [
+          "id",
+          "name",
+          "profile_name",
+          "renamed",
+          "importance",
+          "importance_factor",
+          "pull",
+          "strength",
+          "confidence",
+          "books",
+          "provenance",
+          "works"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "What identifies the axis, across revisions of the profile while the\nwork at its middle stays. Choices are kept by this id.",
+            "example": "ax_3f9c1d2e4a"
+          },
+          "name": {
+            "type": "string",
+            "description": "What the axis is called: the caller's name for it when they gave\none, otherwise [`Self::profile_name`].",
+            "example": "Cosy mysteries"
+          },
+          "profile_name": {
+            "type": "string",
+            "description": "What the profile calls the axis. A caller who may not see the work\nit is named after gets a name that does not carry its title.",
+            "example": "Mystery"
+          },
+          "renamed": {
+            "type": "boolean",
+            "description": "Whether [`Self::name`] is the caller's own.",
+            "example": false
+          },
+          "importance": {
+            "type": "string",
+            "description": "How much the caller wants the axis to count.",
+            "enum": [
+              "less",
+              "usual",
+              "more"
+            ]
+          },
+          "importance_factor": {
+            "type": "number",
+            "format": "float",
+            "description": "[`Self::importance`] as the factor a ranking applies: 0.5 for\nless, 1 for usual, 1.5 for more.",
+            "example": 1.5
+          },
+          "pull": {
+            "type": "number",
+            "format": "float",
+            "description": "What a ranking multiplies a book's fit on this axis by: half, and\nhalf of [`Self::strength`], times [`Self::importance_factor`], so\nfrom above 0.25 to 1.5. A book ranks by the axis where its fit\ntimes this is largest.",
+            "example": 1.35
+          },
+          "strength": {
+            "type": "number",
+            "format": "float",
+            "description": "How much the axis weighs in the caller's taste when shelves are\nranked, 0 to 1: 1 for the axis whose works weigh most. It says how\nstrong the interest is, not how well any book fits it.",
+            "example": 0.82
+          },
+          "confidence": {
+            "type": "number",
+            "format": "float",
+            "description": "How far the axis can be trusted as a lasting interest, 0 to below\n1: two equally weighted works give 0.5 and eight give 0.8.",
+            "example": 0.8
+          },
+          "books": {
+            "type": "integer",
+            "description": "How many books and wishes make the axis.",
+            "example": 9,
+            "minimum": 0
+          },
+          "provenance": {
+            "type": "string",
+            "description": "Whose works make the axis.",
+            "enum": [
+              "own",
+              "library",
+              "mixed"
+            ]
+          },
+          "works": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "description": "One work on the page.",
+              "required": [
+                "work_id",
+                "title",
+                "evidence"
+              ],
+              "properties": {
+                "work_id": {
+                  "type": "string",
+                  "description": "The work.",
+                  "example": "7c1d2e3f-4a5b-4c6d-8e7f-9a0b1c2d3e4f"
+                },
+                "title": {
+                  "type": "string",
+                  "description": "Its display title.",
+                  "example": "The Dispossessed"
+                },
+                "evidence": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "description": "What a work on a taste is evidence of. Kept on every member so a\nreader can tell a book someone finished from one that only sits in the\nhousehold's library.",
+                    "enum": [
+                      "finished",
+                      "rated",
+                      "listened",
+                      "held",
+                      "wished",
+                      "household"
+                    ]
+                  },
+                  "description": "Why the work is part of the caller's taste. `household` alone\nmarks a work that is the library's and not the caller's own."
+                }
+              }
+            },
+            "description": "Up to 24 of its works the caller may see, heaviest first."
+          }
+        }
+      },
+      "description": "The axes, the one that weighs most first."
+    },
+    "unplaced": {
+      "type": "integer",
+      "description": "How many of the caller's works are on no axis yet: they show no\nleaning so far.",
+      "example": 2,
+      "minimum": 0
+    },
+    "excluded": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "description": "One work on the page.",
+        "required": [
+          "work_id",
+          "title",
+          "evidence"
+        ],
+        "properties": {
+          "work_id": {
+            "type": "string",
+            "description": "The work.",
+            "example": "7c1d2e3f-4a5b-4c6d-8e7f-9a0b1c2d3e4f"
+          },
+          "title": {
+            "type": "string",
+            "description": "Its display title.",
+            "example": "The Dispossessed"
+          },
+          "evidence": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "description": "What a work on a taste is evidence of. Kept on every member so a\nreader can tell a book someone finished from one that only sits in the\nhousehold's library.",
+              "enum": [
+                "finished",
+                "rated",
+                "listened",
+                "held",
+                "wished",
+                "household"
+              ]
+            },
+            "description": "Why the work is part of the caller's taste. `household` alone\nmarks a work that is the library's and not the caller's own."
+          }
+        }
+      },
+      "description": "The works the caller left out, by title."
+    }
+  }
+}
+```
+
+Status `401`: The caller has no portal identity, or their session ended.
+
+```text
+Unauthorized
+```
+
+Schema:
+
+A `text/plain` body: a string.
+
+Status `403`: A signed-in user who must enroll a second factor first gets `mfa_enrollment_required`. A library card sent over plain HTTP from another machine gets `transport_insecure`. A library card sent where the node API is not mounted gets `clerk_sign_in_unavailable`. A write sent with a session cookie but without a matching `Origin` or `Referer` is refused.
+
+```json
+{
+  "error": "clerk_sign_in_unavailable",
+  "message": "This library does not accept clerks on this address.",
+  "status": 403
+}
+```
+
+Schema:
+
+```json
+{
+  "type": "object",
+  "description": "JSON error object (`error`, `message`, numeric `status`) for API clients.",
+  "required": [
+    "error",
+    "message",
+    "status"
+  ],
+  "properties": {
+    "error": {
+      "type": "string",
+      "description": "Machine slug (same as [`ErrorBody::code`]).",
+      "example": "not_found"
+    },
+    "message": {
+      "type": "string",
+      "description": "Operator-facing explanation.",
+      "example": "That page or resource was not found."
+    },
+    "status": {
+      "type": "integer",
+      "format": "int32",
+      "description": "Numeric HTTP status (duplicates the response status for clients).",
+      "example": 404,
+      "minimum": 0
+    }
+  }
+}
+```
+
+Status `500`: The library could not be read or written.
+
+```json
+{
+  "error": "the library could not be read"
+}
+```
+
+Schema:
+
+```json
+{
+  "type": "object",
+  "description": "JSON error object with a single `error` message, written by handlers\nthat report a library or plugin error in their own words.",
+  "required": [
+    "error"
+  ],
+  "properties": {
+    "error": {
+      "type": "string",
+      "description": "What went wrong, as the handler describes it.",
+      "example": "plugin instance 3f9c2b7e-1d4a-4c8e-9b2f-6a7d8e9f0a1b not found"
+    }
+  }
+}
+```
+
+Status `503`: The sign-in could not be checked because the library did not answer in time (`session_check_unavailable`). The response carries `Retry-After`; ask again rather than treating the caller as signed out.
+
+```json
+{
+  "error": "session_check_unavailable",
+  "message": "Your sign-in could not be checked yet. Try again in a moment.",
+  "status": 503
+}
+```
+
+Schema:
+
+```json
+{
+  "type": "object",
+  "description": "JSON error object (`error`, `message`, numeric `status`) for API clients.",
+  "required": [
+    "error",
+    "message",
+    "status"
+  ],
+  "properties": {
+    "error": {
+      "type": "string",
+      "description": "Machine slug (same as [`ErrorBody::code`]).",
+      "example": "not_found"
+    },
+    "message": {
+      "type": "string",
+      "description": "Operator-facing explanation.",
+      "example": "That page or resource was not found."
+    },
+    "status": {
+      "type": "integer",
+      "format": "int32",
+      "description": "Numeric HTTP status (duplicates the response status for clients).",
+      "example": 404,
+      "minimum": 0
+    }
+  }
+}
+```
+
+Status `504`: The request ran past the API's time budget.
+
+```text
+request timed out
+```
+
+Schema:
+
+A `text/plain` body: a string.
+
 ## `GET /api/covers/{token}/{size}`
 
 Serves one size of a cover the API linked to.

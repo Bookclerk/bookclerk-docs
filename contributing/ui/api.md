@@ -2871,6 +2871,191 @@ Whether [fetchSimilarWorks](#fetchsimilarworks) lists works.
 
 ***
 
+### MyTaste
+
+What the My Taste routes answer.
+
+#### Properties
+
+##### axes
+
+```ts
+axes: MyTasteAxis[];
+```
+
+The axes, the one that weighs most first.
+
+##### built\_at
+
+```ts
+built_at: string | null;
+```
+
+When the taste shown was built (RFC 3339).
+
+##### excluded
+
+```ts
+excluded: TasteWork[];
+```
+
+The works the viewer left out.
+
+##### library\_prior
+
+```ts
+library_prior: TasteLibraryPrior;
+```
+
+Whether the library's shelves may stand in.
+
+##### profile\_revision
+
+```ts
+profile_revision: string | null;
+```
+
+The revision of the profile shown.
+
+##### state
+
+```ts
+state: MeaningState | "no_taste" | "rebuilding";
+```
+
+`ready` when `axes` holds the viewer's taste; otherwise why it is empty.
+
+##### unplaced
+
+```ts
+unplaced: number;
+```
+
+How many of the viewer's works are on no axis yet.
+
+##### up\_to\_date
+
+```ts
+up_to_date: boolean;
+```
+
+`false` while a change to what the taste is built from waits for the next build.
+
+##### uses\_library
+
+```ts
+uses_library: boolean;
+```
+
+Whether any of the taste shown comes from the library's shelves.
+
+***
+
+### MyTasteAxis
+
+One axis of the viewer's taste, with their choices for it.
+
+#### Properties
+
+##### books
+
+```ts
+books: number;
+```
+
+How many books and wishes make the axis.
+
+##### confidence
+
+```ts
+confidence: number;
+```
+
+How far the axis can be trusted as a lasting interest, 0 to below 1:
+two equally weighted works give 0.5 and eight give 0.8.
+
+##### id
+
+```ts
+id: string;
+```
+
+What identifies the axis; choices are kept by it.
+
+##### importance
+
+```ts
+importance: TasteImportance;
+```
+
+How much the viewer wants the axis to count.
+
+##### importance\_factor
+
+```ts
+importance_factor: number;
+```
+
+`importance` as the factor a ranking applies (0.5, 1 or 1.5).
+
+##### name
+
+```ts
+name: string;
+```
+
+What the axis is called: the viewer's name when they gave one.
+
+##### profile\_name
+
+```ts
+profile_name: string;
+```
+
+What the taste profile calls the axis.
+
+##### provenance
+
+```ts
+provenance: TasteAxisProvenance;
+```
+
+Whose works make the axis.
+
+##### pull
+
+```ts
+pull: number;
+```
+
+What a ranking multiplies a book's fit on this axis by, importance included.
+
+##### renamed
+
+```ts
+renamed: boolean;
+```
+
+Whether `name` is the viewer's own.
+
+##### strength
+
+```ts
+strength: number;
+```
+
+How much the axis weighs when shelves are ranked, 0 to 1.
+
+##### works
+
+```ts
+works: TasteWork[];
+```
+
+Up to 24 of its works the viewer may see, heaviest first.
+
+***
+
 ### NodeCapabilities
 
 What the caller may do on the nodes it was sent.
@@ -6806,6 +6991,269 @@ The storefront plugin of the listing; absent for the work's own metadata.
 
 ***
 
+### TasteRadar
+
+What [fetchTasteRadar](#fetchtasteradar) reports.
+
+#### Properties
+
+##### axes
+
+```ts
+axes: TasteRadarAxis[];
+```
+
+One to six axes; empty unless `state` is `ready`.
+
+##### profile\_revision
+
+```ts
+profile_revision: string | null;
+```
+
+The revision of the viewer's taste profile the book was measured
+against; a book scores the same wherever it is shown while this
+stays. Absent unless `state` is `ready`.
+
+##### ranked\_by?
+
+```ts
+ranked_by?: string | null;
+```
+
+The id of the axis the book ranks by on the viewer's shelves, if it fits one.
+
+##### state
+
+```ts
+state: MeaningState | "no_taste" | "rebuilding";
+```
+
+`ready` when `axes` places the book; otherwise why it is empty: no
+embedding model, the library still being embedded, a taste with too
+few books and wishes that sit together, or (`rebuilding`) a taste
+profile that is being built again and cannot place a book yet.
+
+***
+
+### TasteRadarAxis
+
+One axis of a taste radar, with the book placed on it.
+
+#### Properties
+
+##### books
+
+```ts
+books: number;
+```
+
+How many books and wishes make the axis.
+
+##### confidence
+
+```ts
+confidence: number;
+```
+
+How far the axis can be trusted as a lasting interest, 0 to below 1:
+two equally weighted works give 0.5 and eight give 0.8.
+
+##### contribution
+
+```ts
+contribution: number;
+```
+
+What the axis adds to the book's place on the viewer's shelves:
+`score` times the axis's pull times `importance_factor`, 0 to 1.5.
+
+##### examples
+
+```ts
+examples: TasteRadarExample[];
+```
+
+The works of the axis nearest the book that the viewer may see, nearest first.
+
+##### id
+
+```ts
+id: string;
+```
+
+What identifies the axis in the viewer's taste profile.
+
+##### importance\_factor
+
+```ts
+importance_factor: number;
+```
+
+What the viewer asked of the axis, as the factor a ranking applies (0.5, 1 or 1.5).
+
+##### name
+
+```ts
+name: string;
+```
+
+What the axis's works share and the viewer's other works lack: a
+genre, a series, a phrase from their descriptions, or "Like" and a
+title.
+
+##### provenance
+
+```ts
+provenance: TasteAxisProvenance;
+```
+
+Whose works make the axis.
+
+##### score
+
+```ts
+score: number;
+```
+
+How well the book fits the axis, 0 to 1: 0 is no closer than books
+that have nothing to do with it, 1 as close as the axis's own works
+sit to each other. A low score says little similarity was found, not
+that the viewer would dislike the book.
+
+##### strength
+
+```ts
+strength: number;
+```
+
+How much the axis weighs in the viewer's taste when shelves are
+ranked, 0 to 1. A property of the taste, not of the book: a book that
+fits an axis in full need not reach its strength, and the gap between
+the two is no measure of a match.
+
+***
+
+### TasteRadarExample
+
+One of the works on a radar axis.
+
+#### Properties
+
+##### evidence
+
+```ts
+evidence: TasteEvidence[];
+```
+
+Why the work is part of the viewer's taste.
+
+##### title
+
+```ts
+title: string;
+```
+
+Its display title.
+
+##### work\_id
+
+```ts
+work_id: string;
+```
+
+The work.
+
+***
+
+### TasteRadarQuery
+
+The book a radar is asked for: a library work, or a store title.
+
+#### Properties
+
+##### authors?
+
+```ts
+authors?: string | null;
+```
+
+Its authors, as one comma-separated line.
+
+##### description?
+
+```ts
+description?: string | null;
+```
+
+Its synopsis; the daemon reads the first 1,200 characters.
+
+##### genres?
+
+```ts
+genres?: string | null;
+```
+
+Its genres or categories, as one line.
+
+##### series?
+
+```ts
+series?: string | null;
+```
+
+Its series names, as one comma-separated line.
+
+##### title?
+
+```ts
+title?: string | null;
+```
+
+Display title of a store title.
+
+##### work\_id?
+
+```ts
+work_id?: string | null;
+```
+
+The library work; when set, the other fields are not read.
+
+***
+
+### TasteWork
+
+One work on the My Taste page.
+
+#### Properties
+
+##### evidence
+
+```ts
+evidence: TasteEvidence[];
+```
+
+Why the work is part of the viewer's taste; empty for a work left out.
+
+##### title
+
+```ts
+title: string;
+```
+
+Its display title.
+
+##### work\_id
+
+```ts
+work_id: string;
+```
+
+The work.
+
+***
+
 ### TitleMeta
 
 Public Audnexus / Audible catalog fields for detail dialogs.
@@ -8082,7 +8530,14 @@ What a change does to one of an Administrator's switches.
 ### AppView
 
 ```ts
-type AppView = "discover" | "library" | "accounts" | "wishlist" | "status" | "settings";
+type AppView = 
+  | "discover"
+  | "library"
+  | "accounts"
+  | "wishlist"
+  | "taste"
+  | "status"
+  | "settings";
 ```
 
 Primary authenticated SPA views mirrored in the URL path.
@@ -8506,6 +8961,49 @@ type SettingRow = Record<string, SettingCellValue>;
 ```
 
 One stored row of a `table` setting, keyed by column.
+
+***
+
+### TasteAxisProvenance
+
+```ts
+type TasteAxisProvenance = "own" | "library" | "mixed";
+```
+
+Whose works make a radar axis: the viewer's own, the library's (blended
+in while the viewer has few books of their own), or some of each.
+
+***
+
+### TasteEvidence
+
+```ts
+type TasteEvidence = "finished" | "rated" | "listened" | "held" | "wished" | "household";
+```
+
+Why a work is part of a taste: the viewer finished it, rated it three
+stars or more, listened to some of it, holds it, or wished for it;
+`household` marks a work that is the library's and not the viewer's own.
+
+***
+
+### TasteImportance
+
+```ts
+type TasteImportance = "less" | "usual" | "more";
+```
+
+How much a patron wants one axis of their taste to count.
+
+***
+
+### TasteLibraryPrior
+
+```ts
+type TasteLibraryPrior = "on" | "off";
+```
+
+Whether the library's shelves may stand in while a patron has few books of their own.
 
 ***
 
@@ -9849,6 +10347,22 @@ Whether password login requires a second factor.
 
 ***
 
+### fetchMyTaste()
+
+```ts
+function fetchMyTaste(): Promise<MyTaste>;
+```
+
+Fetches the viewer's taste: its axes, their works and the viewer's choices.
+
+#### Returns
+
+`Promise`\<[`MyTaste`](#mytaste)\>
+
+The taste, or the reason there is none to show.
+
+***
+
 ### fetchOidcConfig()
 
 ```ts
@@ -10123,6 +10637,28 @@ Loads aggregate library status counters.
 `Promise`\<[`StatusResponse`](#statusresponse)\>
 
 Status payload for the jobs strip / library header.
+
+***
+
+### fetchTasteRadar()
+
+```ts
+function fetchTasteRadar(query): Promise<TasteRadar>;
+```
+
+Asks how close one book is to each part of the viewer's taste.
+
+#### Parameters
+
+| Parameter | Type | Description |
+| ------ | ------ | ------ |
+| `query` | [`TasteRadarQuery`](#tasteradarquery) | The library work, or what is known of a store title. |
+
+#### Returns
+
+`Promise`\<[`TasteRadar`](#tasteradar)\>
+
+The radar, or the reason it has no axes.
 
 ***
 
@@ -12096,6 +12632,22 @@ Resolves once the library accepted the request.
 
 ***
 
+### resetTasteChoices()
+
+```ts
+function resetTasteChoices(): Promise<MyTaste>;
+```
+
+Forgets every choice the viewer made about their taste.
+
+#### Returns
+
+`Promise`\<[`MyTaste`](#mytaste)\>
+
+The taste after the reset.
+
+***
+
 ### resetUserPassword()
 
 ```ts
@@ -12377,6 +12929,51 @@ Sets a password for self or for a managed user.
 \}\>
 
 Count of revoked sessions.
+
+***
+
+### setTasteExclusion()
+
+```ts
+function setTasteExclusion(workId, excluded): Promise<MyTaste>;
+```
+
+Leaves one work out of the viewer's taste, or takes it back in.
+
+#### Parameters
+
+| Parameter | Type | Description |
+| ------ | ------ | ------ |
+| `workId` | `string` | The work. |
+| `excluded` | `boolean` | `true` to leave it out, `false` to take it back. |
+
+#### Returns
+
+`Promise`\<[`MyTaste`](#mytaste)\>
+
+The taste after the change.
+
+***
+
+### setTasteLibraryPrior()
+
+```ts
+function setTasteLibraryPrior(libraryPrior): Promise<MyTaste>;
+```
+
+Sets whether the library's shelves may stand in for the viewer's taste.
+
+#### Parameters
+
+| Parameter | Type | Description |
+| ------ | ------ | ------ |
+| `libraryPrior` | [`TasteLibraryPrior`](#tastelibraryprior) | `on` or `off`. |
+
+#### Returns
+
+`Promise`\<[`MyTaste`](#mytaste)\>
+
+The taste after the change.
 
 ***
 
@@ -12665,6 +13262,31 @@ Updates an OIDC client without echoing a secret unless flipping to confidential.
 `Promise`\<[`OidcAsClient`](#oidcasclient)\>
 
 Updated client row (no plaintext secret unless flipping to confidential).
+
+***
+
+### updateTasteAxis()
+
+```ts
+function updateTasteAxis(axisId, change): Promise<MyTaste>;
+```
+
+Renames one axis of the viewer's taste or sets how much it counts.
+
+#### Parameters
+
+| Parameter | Type | Description |
+| ------ | ------ | ------ |
+| `axisId` | `string` | The axis. |
+| `change` | \{ `importance?`: [`TasteImportance`](#tasteimportance); `name?`: `string` \| `null`; \} | `name` (`null` gives back the profile's name) and/or `importance`. |
+| `change.importance?` | [`TasteImportance`](#tasteimportance) | - |
+| `change.name?` | `string` \| `null` | - |
+
+#### Returns
+
+`Promise`\<[`MyTaste`](#mytaste)\>
+
+The taste after the change.
 
 ***
 
