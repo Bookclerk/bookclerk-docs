@@ -18579,6 +18579,22 @@ taste plus a heavy per-wisher boost for the Wishlist sidebar.
 
 Returns an error when the operation fails.
 
+#### LibraryStore::request_queue_for_works
+
+```rust
+pub async fn request_queue_for_works(
+    &self,
+    work_ids: &[String],
+) -> Result<Vec<GlobalQueueEntry>>
+```
+
+Open wishlist entries for the given works, with the same merged store
+metadata as the global queue. Unrelated wishes are never hydrated.
+
+##### Errors
+
+Returns the database read error.
+
 #### LibraryStore::get_title_request_by_uuid
 
 ```rust
