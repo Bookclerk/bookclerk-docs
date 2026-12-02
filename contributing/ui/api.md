@@ -8053,6 +8053,14 @@ A page of works and the cursor of the next one.
 
 #### Properties
 
+##### changed\_ids?
+
+```ts
+changed_ids?: string[];
+```
+
+Empty when a conditional read covers the complete unchanged interval.
+
 ##### next\_cursor?
 
 ```ts
@@ -8060,6 +8068,14 @@ next_cursor?: string | null;
 ```
 
 Pass as `cursor` for the next page; absent on the last.
+
+##### revision?
+
+```ts
+revision?: string;
+```
+
+Opaque revision for the same authorized browse query.
 
 ##### works
 
@@ -8140,6 +8156,14 @@ search?: WorkSearchMode;
 ```
 
 How `q` is matched; `words` when omitted. Only sent with `q`.
+
+##### since?
+
+```ts
+since?: string;
+```
+
+Ask for a revision or condition the read on a prior one.
 
 ##### sort?
 

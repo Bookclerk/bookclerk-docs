@@ -93,6 +93,7 @@ the external guest RPC. This crate owns the greenfield schema
 | [`NamedAtomicBackend`](#namedatomicbackend) | struct | An `AtomicTxnBackend` that compiles every named operation and hands the plan to a `NamedAtomicRunner`. |
 | [`SchemaWalk`](#schemawalk) | struct | Result of walking a host migration plan from one version to another. |
 | [`SessionClientInfo`](#sessionclientinfo) | struct | Parsed client presentation for a session row. |
+| [`BrowseOwnerAccounts`](#browseowneraccounts) | struct | A scoped patron’s effective ownership at the time of a conditional read. Constructed by `LibraryStore::pin_browse_accounts` from the same store. |
 | [`FacetValue`](#facetvalue) | struct | One value of a facet value list. |
 | [`FacetValuesPage`](#facetvaluespage) | struct | One page of a facet value list. |
 | [`LibraryWorkRow`](#libraryworkrow) | struct | One row of the page index, as list views show it. |
@@ -254,6 +255,7 @@ the external guest RPC. This crate owns the greenfield schema
 | [`UserRole`](#userrole) | enum | First-party user role (`owner` \| `administrator` \| `member`). |
 | [`UserStatus`](#userstatus) | enum | First-party user status. |
 | [`SchemaState`](#schemastate) | enum | Durable Bookclerk library schema state. |
+| [`BrowseRevisionDecision`](#browserevisiondecision) | enum | How to answer a conditional Library read for the caller's current query and scope. |
 | [`FacetValuesOf`](#facetvaluesof) | enum | Whose values a facet value list reads. |
 | [`WorkFacet`](#workfacet) | enum | A filter value list of the page index (`library_work_facets`). |
 | [`WorkFilter`](#workfilter) | enum | One filter on a page of library works. |
@@ -381,6 +383,7 @@ the external guest RPC. This crate owns the greenfield schema
 | [`genre_facet_values`](#genre_facet_values) | function | A record's genre facet values from its stored genre texts: the vocabulary concepts its labels resolve to and all their ancestors, as `(concept id, label)`. Labels no concept matches are left out of the index (a store's raw labels stay on the record). |
 | [`genre_label_keys`](#genre_label_keys) | function | The `WorkFacet::GenreLabel` keys a genre value written as a store label matches: the whole value, plus the pieces the index would split it into (`genre_labels`). A ladder ("Fiction > Sea Stories") adds only its last, most specific piece; a value with `;`, `\|` or `>` keeps the commas inside its labels, and one with none of them adds each comma-separated label beside the whole. |
 | [`genre_labels`](#genre_labels) | function | Splits a store's genre / category text into its labels, trimmed, empty pieces dropped: the one splitter every reader of `categories` shares. |
+| [`reconcile_browse_revision`](#reconcile_browse_revision) | function | Reconciles the HTTP `since` token against the server's trusted context, current counter and retained changes. Each issued token ends with the canonical decimal encoding of a nonnegative revision. A missed or oversized interval requires a full page, even when some individual IDs are known. |
 | [`sort_title`](#sort_title) | function | The sort key of a title: lower case, with one leading English article dropped, so "The Hobbit" sorts under h. |
 | [`normalize_work_tags`](#normalize_work_tags) | function | Trims, drops empties and duplicates (by `facet_key`, first spelling kept) and checks the bounds. |
 | [`parse_work_tags_request`](#parse_work_tags_request) | function | Parses and validates a `PUT /api/library/works/{id}/tags` body from its raw bytes, sans IO, the way the route reads it: JSON into `WorkTagsBody`, then `WorkTagsBody::validate`. |
@@ -4218,6 +4221,19 @@ Parsed client presentation for a session row.
 
 Implements: `Clone`, `Debug`, `Eq`, `PartialEq`
 
+### BrowseOwnerAccounts
+
+```rust
+pub struct BrowseOwnerAccounts {
+    /* private fields */
+}
+```
+
+A scoped patron’s effective ownership at the time of a conditional read.
+Constructed by [`LibraryStore::pin_browse_accounts`](#librarystorepin_browse_accounts) from the same store.
+
+Implements: `Clone`, `Debug`, `Eq`, `PartialEq`
+
 ### FacetValue
 
 ```rust
@@ -4405,6 +4421,7 @@ pub struct WorkPageQuery {
     pub account: Option<String>,
     pub filter: Option<WorkFilter>,
     pub scope: Option<WorkScope>,
+    pub owner_accounts: Option<BrowseOwnerAccounts>,
     pub after: Option<WorkCursor>,
     pub limit: u64,
 }
@@ -4422,6 +4439,8 @@ Filters and position of one page of library works.
 - `filter`: Only works that pass this filter.
 - `scope`: Only works inside this patron scope; `None` for a caller who sees
   the whole library.
+- `owner_accounts`: Exact owner account keys from [`LibraryStore::pin_browse_accounts`](#librarystorepin_browse_accounts) when
+  a conditional view needs a stable snapshot of the ownership exception.
 - `after`: Continue after this cursor.
 - `limit`: Most rows to return; at least 1.
 
@@ -7220,6 +7239,18 @@ Handle to the Bookclerk library database.
 
 Async API over a SeaORM [`DatabaseConnection`](https://docs.rs/sea_orm/latest/sea_orm/database/db_connection/struct.DatabaseConnection.html). `DatabaseConnection` is
 cheaply cloneable (shared connection), so `LibraryStore` is `Clone`.
+
+#### LibraryStore::topic_counter
+
+```rust
+pub async fn topic_counter(&self, topic: LiveTopic) -> Result<i64>
+```
+
+Reads a committed topic counter.
+
+##### Errors
+
+Returns the database read error or a missing-counter error.
 
 #### LibraryStore::scope
 
@@ -11018,6 +11049,49 @@ later refresh already wrote the row is not counted).
 
 Returns [`LibraryError::Orm`](#libraryerror) or a batch error when a read or write
 fails.
+
+#### LibraryStore::browse_revision
+
+```rust
+pub async fn browse_revision(&self) -> Result<i64>
+```
+
+Reads the durable revision of the library topic for a conditional browse request.
+
+##### Errors
+
+Returns the database read error.
+
+#### LibraryStore::pin_browse_accounts
+
+```rust
+pub async fn pin_browse_accounts(&self, query: &mut WorkPageQuery) -> Result<bool>
+```
+
+Captures the ownership exception for conditional browsing in one indexed
+read. Page selection and the revision token use these same account keys,
+even when granting and revoking a link overlaps the page read.
+
+Returns false when the bounded read cannot prove it saw every link.
+The caller then serves a fresh page with the live ownership join.
+
+##### Errors
+
+Returns the database error if the ownership query fails.
+
+#### LibraryStore::browse_revision_decision
+
+```rust
+pub fn browse_revision_decision(
+    &self,
+    since: &str,
+    context: &str,
+    current: i64,
+) -> BrowseRevisionDecision
+```
+
+Reconciles a conditional read with the changes observed by this process.
+The caller must still check each changed work against the request's scope.
 
 #### LibraryStore::rebuild_library_index_page
 
@@ -15935,6 +16009,14 @@ pub fn same_store(&self, other: &Self) -> bool
 Whether `other` is this store or a clone of it: the same opened
 database, not merely an equal one. A cache built from one store
 uses it to tell that the daemon now reads another.
+
+#### LibraryStore::browse_epoch
+
+```rust
+pub fn browse_epoch(&self) -> Uuid
+```
+
+Opaque identity of this open store; clones share it, a reopened database gets a new one.
 
 #### LibraryStore::with_db_capabilities
 
@@ -21159,6 +21241,27 @@ Checksum when the database has applied Bookclerk schema.
 
 Implements: `Clone`, `Debug`, `Display`, `Eq`, `PartialEq`
 
+### BrowseRevisionDecision
+
+```rust
+pub enum BrowseRevisionDecision {
+    Replace,
+    Unchanged,
+    Changed(Vec<String>),
+}
+```
+
+How to answer a conditional Library read for the caller's current query and scope.
+
+**Variants**
+
+- `Replace`: Read the current authorized page.
+- `Unchanged`: The caller already has the current revision under the same scope.
+- `Changed`: Candidate IDs from a complete history interval. Return a delta only if
+  every ID is visible under the request's current filters and pinned scope.
+
+Implements: `Clone`, `Debug`, `Eq`, `PartialEq`
+
 ### FacetValuesOf
 
 ```rust
@@ -23873,6 +23976,22 @@ Fantasy" is one label.
 
 The labels in written order; repeats are left for the caller to fold
 (by [`facet_key`](#facet_key) or its own key).
+
+### reconcile_browse_revision
+
+```rust
+pub fn reconcile_browse_revision(
+    since: &str,
+    context: &str,
+    current: i64,
+    history: &BTreeMap<i64, Vec<String>>,
+) -> BrowseRevisionDecision
+```
+
+Reconciles the HTTP `since` token against the server's trusted context,
+current counter and retained changes. Each issued token ends with the
+canonical decimal encoding of a nonnegative revision. A missed or oversized
+interval requires a full page, even when some individual IDs are known.
 
 ### sort_title
 

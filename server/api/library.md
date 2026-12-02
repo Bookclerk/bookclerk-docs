@@ -21620,16 +21620,38 @@ operator or an Owner: every book of each library this install is a
 branch of, or holds a library card for, merged by work, each edition marked when it
 is this install's person's (`{libraries, cards, books}`).
 
+With no query parameters the response includes every linked work. With
+`work_ids` it includes only attachments for those exact ids, regardless
+of paging or filtering options, and omits `next_cursor`. Any other listed
+parameter, including `sort` alone, requests a page of up to 40 entries
+by default.
+
 **Access:** The operator, or any signed-in user.
 
 **Credentials:** `operatorToken` or `operatorSession` or `portalSession`
 
+### Parameters
+
+- `after` (query) *string* — Opaque cursor from the preceding page in the same order.
+- `limit` (query) *integer* — Most entries in a page, clamped to 1–200. Defaults to 40 in paged requests.
+- `work_ids` (query) *string* — Select attachments for up to 200 distinct, comma-separated local work ids. Empty fields are skipped. With zero ids the response contains links alone. This mode ignores paging and filters and omits the cursor.
+- `sort` (query) *one of `title`, `author`, `added`, `series`, `purchased`, `length`* — Library ordering for the keyset, default title.
+- `q` (query) *string* — Match all search terms before paging. Double quotes group a phrase. Fields include title, author, narrator, series, asin and isbn. Ignored for attachments.
+- `library_id` (query) *string* — Limit pages to entries held by this linked library.
+- `host` (query) *string* — Limit pages to entries at this URL authority (the UI's host filter).
+- `yours` (query) *boolean* — Limit pages to the install owner's own holdings in linked libraries.
+
 ### Responses
 
 - `200` — The libraries this install is a branch of or holds a card for, and their books. Body: [`WindowBooks`](schemas.md#windowbooks) (`application/json`)
+  - `revision` *string or null* — Opaque revision shared by pages and attachments for the same authorized inventory. Omitted for the full legacy view or when the read could not establish a stable revision.
   - `libraries` *array of [`LibraryLinkView`](schemas.md#librarylinkview)*, **required** — The libraries this install is an active branch of.
   - `cards` *array of [`ClerkLinkView`](schemas.md#clerklinkview)*, **required** — The libraries this install holds an active library card for.
-  - `books` *array of [`WindowEntryView`](schemas.md#windowentryview)*, **required** — Their books, every one they list for a member, one entry per work, by title; each edition says whether it is this install's person's.
+  - `next_cursor` *string or null* — Exclusive key for the next page; omitted at the end.
+  - `books` *array of [`WindowEntryView`](schemas.md#windowentryview)*, **required** — Linked works selected by the request: the ordered page, attachments for the requested ids, or every linked work in title order for the full legacy view.
+- `400` — A query parameter, linked-work cursor, or attachment selection is invalid. Body: [`ErrorDetail`](schemas.md#errordetail) (`application/json`)
+  - `error` *string*, **required** — Stable machine slug clients branch on.
+  - `detail` *string*, **required** — What went wrong, for the person reading the answer.
 - `401` — The caller is not signed in. Body: [`ApiError`](schemas.md#apierror) (`application/json`)
   - `error` *string*, **required** — Stable machine slug.
   - `message` *string* — Explanation for people.
@@ -21688,6 +21710,7 @@ Status `200`: The libraries this install is a branch of or holds a card for, and
 
 ```json
 {
+  "revision": "6ace7a9e1803e42cc150db77a7e54a6161cd4a494fef23b84fdad795188d478c",
   "libraries": [
     {
       "library_id": "c1f2e3d4-5a6b-4c7d-8e9f-0a1b2c3d4e5f",
@@ -21719,6 +21742,7 @@ Status `200`: The libraries this install is a branch of or holds a card for, and
       "signed_in_at": "2026-11-17T09:02:41Z"
     }
   ],
+  "next_cursor": "[\"title\",[\"\",\"dune\",\"work:0b8f2c1e-1a2b-4c3d-8e9f-0a1b2c3d4e5f\"]]",
   "books": [
     {
       "key": "work:0b8f2c1e-1a2b-4c3d-8e9f-0a1b2c3d4e5f",
@@ -21754,6 +21778,14 @@ Schema:
     "books"
   ],
   "properties": {
+    "revision": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "Opaque revision shared by pages and attachments for the same authorized inventory.\nOmitted for the full legacy view or when the read could not establish a stable revision.",
+      "example": "6ace7a9e1803e42cc150db77a7e54a6161cd4a494fef23b84fdad795188d478c"
+    },
     "libraries": {
       "type": "array",
       "items": {
@@ -21927,6 +21959,14 @@ Schema:
       },
       "description": "The libraries this install holds an active library card for."
     },
+    "next_cursor": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "Exclusive key for the next page; omitted at the end.",
+      "example": "[\"title\",[\"\",\"dune\",\"work:0b8f2c1e-1a2b-4c3d-8e9f-0a1b2c3d4e5f\"]]"
+    },
     "books": {
       "type": "array",
       "items": {
@@ -22096,7 +22136,41 @@ Schema:
           }
         }
       },
-      "description": "Their books, every one they list for a member, one entry per work,\nby title; each edition says whether it is this install's person's."
+      "description": "Linked works selected by the request: the ordered page, attachments for the\nrequested ids, or every linked work in title order for the full legacy view."
+    }
+  }
+}
+```
+
+Status `400`: A query parameter, linked-work cursor, or attachment selection is invalid.
+
+```json
+{
+  "detail": "invalid linked works cursor",
+  "error": "invalid_request"
+}
+```
+
+Schema:
+
+```json
+{
+  "type": "object",
+  "description": "JSON error body with a machine slug and a longer explanation (`detail`).",
+  "required": [
+    "error",
+    "detail"
+  ],
+  "properties": {
+    "error": {
+      "type": "string",
+      "description": "Stable machine slug clients branch on.",
+      "example": "invalid_request"
+    },
+    "detail": {
+      "type": "string",
+      "description": "What went wrong, for the person reading the answer.",
+      "example": "the redirect URI must be loopback or https"
     }
   }
 }
@@ -24126,11 +24200,14 @@ match come best first; pass `next_cursor` back with the same `q`.
 - `facet` (query) *one of `author`, `narrator`, `series`, `genre`, `publisher`, `source`, `tag`, `library_tag`, `collection`, `progress`* — Only works with `value` under this facet. Values match ignoring case; `tag` and `progress` read the caller's own state.
 - `value` (query) *string* — The value `facet` must have, as `GET /api/library/works/facets/{facet}` lists it (or `finished` / `not_finished` for `progress`).
 - `cursor` (query) *string* — `next_cursor` of the previous page, under the same `sort` (or the same `q`).
+- `since` (query) *string* — Opaque revision of a previous browse. An empty value requests an initial revision. With a cursor, the response contains the continuation page and its current revision when available.
 - `limit` (query) *integer (int64)* — Page size, clamped to 1–200 (default 40).
 
 ### Responses
 
 - `200` — A page of works. Body: [`WorksPage`](schemas.md#workspage) (`application/json`)
+  - `revision` *string or null* — Revision of the authorized query at the start of this read, when requested.
+  - `changed_ids` *array of string or null* — Visible work ids changed since the client's revision. An empty list means the client can keep its rows; absence requires using this fresh page.
   - `works` *array of [`WorkSummaryJson`](schemas.md#worksummaryjson)*, **required** — The works, in the requested order.
   - `next_cursor` *string or null* — Pass as `cursor` for the next page; absent on the last page.
 - `400` — A filter, the query or the cursor is invalid. Body: [`ErrorMessage`](schemas.md#errormessage) (`application/json`)
@@ -24193,6 +24270,10 @@ Status `200`: A page of works.
 
 ```json
 {
+  "revision": "813d4a8f160e93d64e396da7da876bfb932b287224adae8c3aeebe6211ad0d55.12",
+  "changed_ids": [
+    "0b8f2c1e-1a2b-4c3d-8e9f-0a1b2c3d4e5f"
+  ],
   "works": [
     {
       "id": "0b8f6a52-3c1d-4e2f-9a7b-6c5d4e3f2a1b",
@@ -24229,6 +24310,27 @@ Schema:
     "works"
   ],
   "properties": {
+    "revision": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "Revision of the authorized query at the start of this read, when requested.",
+      "example": "813d4a8f160e93d64e396da7da876bfb932b287224adae8c3aeebe6211ad0d55.12"
+    },
+    "changed_ids": {
+      "type": [
+        "array",
+        "null"
+      ],
+      "items": {
+        "type": "string"
+      },
+      "description": "Visible work ids changed since the client's revision. An empty list\nmeans the client can keep its rows; absence requires using this fresh page.",
+      "example": [
+        "0b8f2c1e-1a2b-4c3d-8e9f-0a1b2c3d4e5f"
+      ]
+    },
     "works": {
       "type": "array",
       "items": {

@@ -5976,9 +5976,11 @@ The body of `POST /api/auth/verify-email`.
 
 JSON body for `GET /api/config/join/window`.
 
+- `revision` *string or null* — Opaque revision shared by pages and attachments for the same authorized inventory. Omitted for the full legacy view or when the read could not establish a stable revision.
 - `libraries` *array of [`LibraryLinkView`](#librarylinkview)*, **required** — The libraries this install is an active branch of.
 - `cards` *array of [`ClerkLinkView`](#clerklinkview)*, **required** — The libraries this install holds an active library card for.
-- `books` *array of [`WindowEntryView`](#windowentryview)*, **required** — Their books, every one they list for a member, one entry per work, by title; each edition says whether it is this install's person's.
+- `next_cursor` *string or null* — Exclusive key for the next page; omitted at the end.
+- `books` *array of [`WindowEntryView`](#windowentryview)*, **required** — Linked works selected by the request: the ordered page, attachments for the requested ids, or every linked work in title order for the full legacy view.
 
 ## WindowEditionView
 
@@ -6073,6 +6075,8 @@ Type: one of `book`, `podcast`
 
 A page of `GET /api/library/works`.
 
+- `revision` *string or null* — Revision of the authorized query at the start of this read, when requested.
+- `changed_ids` *array of string or null* — Visible work ids changed since the client's revision. An empty list means the client can keep its rows; absence requires using this fresh page.
 - `works` *array of [`WorkSummaryJson`](#worksummaryjson)*, **required** — The works, in the requested order.
 - `next_cursor` *string or null* — Pass as `cursor` for the next page; absent on the last page.
 

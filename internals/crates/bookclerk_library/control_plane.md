@@ -185,6 +185,8 @@ See `docs/adr/control-plane.md`.
 | [`WebhookUrlToken`](#webhookurltoken) | struct | A webhook URL token: 43 characters of unpadded base64url. |
 | [`WindowEntry`](#windowentry) | struct | One work in the window's merged view. |
 | [`WindowEntryEdition`](#windowentryedition) | struct | One edition of a `WindowEntry`, and the library that holds it. |
+| [`WindowSnapshot`](#windowsnapshot) | struct | Merged edition groups indexed by entry key and local work for paged reads. |
+| [`WindowSearch`](#windowsearch) | struct | Parsed Library search terms, applied before paging the linked inventory. |
 | [`EventsSettingsV1`](#eventssettingsv1) | struct | Typed `[events]` document, schema version 1. |
 | [`NodeRuntimeSettingsV1`](#noderuntimesettingsv1) | struct | Typed node-scoped runtime document, schema version 1. |
 | [`ConfigurationDocument`](#configurationdocument) | struct | A parsed domain document plus its revision metadata. |
@@ -702,6 +704,8 @@ See `docs/adr/control-plane.md`.
 | [`record_window_page`](#record_window_page) | function | Stores one `window.page` from library `parent_library_id`, read under `seen_at` (`window_read_stamp`). |
 | [`window_books_page`](#window_books_page) | function | One page of the books this library holds for branch `node_id`'s owner, for the `window.books` frame. |
 | [`window_read_stamp`](#window_read_stamp) | function | A stamp for one complete read of a library's window books: pass it to every `record_window_page` of the read and then to `finish_window_read`. |
+| [`window_snapshot`](#window_snapshot) | function | Shares the transitive identifier merge across pages of the same linked inventory. |
+| [`window_snapshot_for_links`](#window_snapshot_for_links) | function | Reads the sorted inventory for the current links and cards already read from this store. Cache hits reuse those listings without rereading them. A rebuild checks both the revision and the active origins before caching. |
 | [`window_view`](#window_view) | function | The merged view of every library this install is a branch of or holds a library card for: their books, one entry per work, sorted by title. |
 | [`bootstrap_control_plane`](#bootstrap_control_plane) | function | Enrolls this files directory and imports `[events]` and `[output]` when their documents are absent. |
 | [`overlay_core_documents`](#overlay_core_documents) | function | Copies every authoritative library document in `session` onto `config`. |
@@ -6482,6 +6486,109 @@ One edition of a [`WindowEntry`](#windowentry), and the library that holds it.
   library for when only one of its branches lists the edition.
 
 Implements: `Clone`, `Debug`, `Eq`, `PartialEq`
+
+### WindowSnapshot
+
+```rust
+pub struct WindowSnapshot {
+    pub revision: i64,
+    /* private fields */
+}
+```
+
+Merged edition groups indexed by entry key and local work for paged reads.
+
+**Fields**
+
+- `revision`: Monotonic revision of the links and the entries read.
+
+#### WindowSnapshot::from_entries
+
+```rust
+pub fn from_entries(revision: i64, entries: Vec<WindowEntry>) -> Self
+```
+
+Indexes the merged entries of a single linked-inventory revision.
+
+#### WindowSnapshot::entries
+
+```rust
+pub fn entries(&self) -> &BTreeMap<String, WindowEntry>
+```
+
+Returns the merged entries by stable identity.
+
+```rust
+use bookclerk_library::control_plane::WindowSnapshot;
+let mut snapshot = WindowSnapshot::from_entries(0, Vec::new());
+snapshot.entries.clear();
+```
+
+#### WindowSnapshot::attachment_ids
+
+```rust
+pub fn attachment_ids(work_ids: &str) -> impl Iterator<Item = &str>
+```
+
+Yields the exact, nonempty work ids in a comma-separated attachment selection.
+
+#### WindowSnapshot::attachments
+
+```rust
+pub fn attachments(&self, work_ids: &str) -> Result<Vec<WindowEntry>>
+```
+
+Returns only the merged editions attached to the selected visible local works.
+
+##### Errors
+
+Returns an invalid-input error for selections over 200 ids.
+
+#### WindowSnapshot::page
+
+```rust
+pub fn page(
+    &self,
+    sort: WorkSort,
+    after: Option<&str>,
+    limit: usize,
+    matches: impl Fn(&WindowEntry) -> bool,
+) -> Result<(Vec<WindowEntry>, Option<String>)>
+```
+
+Returns one keyset page of matching entries in the requested Library
+order. The cursor includes sort values so removing its work between
+pages does not invalidate it.
+
+##### Errors
+
+Returns an invalid-input error for a malformed cursor or one issued under another sort.
+
+### WindowSearch
+
+```rust
+pub struct WindowSearch(/* private */);
+```
+
+Parsed Library search terms, applied before paging the linked inventory.
+
+#### WindowSearch::parse
+
+```rust
+pub fn parse(input: &str) -> Self
+```
+
+Parses words, quoted phrases and field-qualified terms using the same
+syntax as the Library's client-side filter. Unknown prefixes are literal text.
+
+#### WindowSearch::matches
+
+```rust
+pub fn matches(&self, entry: &WindowEntry) -> bool
+```
+
+Returns whether every term matches some edition. Different terms may
+match different editions of the same merged work.
 
 ### EventsSettingsV1
 
@@ -17481,6 +17588,37 @@ pub fn window_read_stamp() -> String
 A stamp for one complete read of a library's window books: pass it to
 every [`record_window_page`](#record_window_page) of the read and then to
 [`finish_window_read`](#finish_window_read).
+
+### window_snapshot
+
+```rust
+pub async fn window_snapshot(store: &LibraryStore) -> Result<Arc<WindowSnapshot>>
+```
+
+Shares the transitive identifier merge across pages of the same linked inventory.
+
+#### Errors
+
+Returns the database read error, or an unavailable error if publications
+keep changing the revision while the snapshot is read.
+
+### window_snapshot_for_links
+
+```rust
+pub async fn window_snapshot_for_links(
+    store: &LibraryStore,
+    links: &[LibraryLink],
+    cards: &[ClerkLink],
+) -> Result<Arc<WindowSnapshot>>
+```
+
+Reads the sorted inventory for the current links and cards already read
+from this store. Cache hits reuse those listings without rereading them.
+A rebuild checks both the revision and the active origins before caching.
+
+#### Errors
+
+Returns a database read error or an unavailable error under continuous publication.
 
 ### window_view
 
