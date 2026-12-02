@@ -279,6 +279,7 @@
     "internals/crates/bookclerk_library/entities/plugin_deployment_observations",
     "internals/crates/bookclerk_library/entities/plugin_deployments",
     "internals/crates/bookclerk_library/entities/plugin_installs",
+    "internals/crates/bookclerk_library/entities/plugin_instance_defaults",
     "internals/crates/bookclerk_library/entities/plugin_instances",
     "internals/crates/bookclerk_library/entities/plugin_kv",
     "internals/crates/bookclerk_library/entities/plugin_placements",

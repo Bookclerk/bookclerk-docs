@@ -124,6 +124,7 @@ at the record boundary and uses these entities (`Entity::find`,
 - [`plugin_deployment_observations`](plugin_deployment_observations.md): SeaORM entity for observed plugin deployment state.
 - [`plugin_deployments`](plugin_deployments.md): SeaORM entity for desired plugin deployment state.
 - [`plugin_installs`](plugin_installs.md): SeaORM entity for `plugin_installs`: the active version per plugin.
+- [`plugin_instance_defaults`](plugin_instance_defaults.md): The instance selected for unpinned jobs of a plugin key.
 - [`plugin_instances`](plugin_instances.md): SeaORM entity for a durable plugin instance.
 - [`plugin_kv`](plugin_kv.md): SeaORM entity for the per-plugin durable key/value table `plugin_kv`.
 - [`plugin_placements`](plugin_placements.md): SeaORM entity for `plugin_placements`: the scheduler's input per instance.
