@@ -146,6 +146,8 @@ at the record boundary and uses these entities (`Entity::find`,
 - [`storage_scan_generations`](storage_scan_generations.md): Ownership row for one durable storage-scan generation.
 - [`storage_scan_rows`](storage_scan_rows.md): SeaORM entity for paged storage-scan rows.
 - [`store_listings`](store_listings.md): SeaORM entity for the `store_listings` table (text primary key).
+- [`taste_work_row_parts`](taste_work_row_parts.md): SeaORM entity for `taste_work_row_parts`: the later pieces of a `taste_work_rows` title too wide for one piece the database plugin carries.
+- [`taste_work_rows`](taste_work_rows.md): SeaORM entity for `taste_work_rows`: what Discover reads of each work for a taste, kept current work by work.
 - [`title_request_sources`](title_request_sources.md): SeaORM entity for the `title_request_sources` — per-storefront catalog/pricing snapshot for a wish.
 - [`title_requests`](title_requests.md): SeaORM entity for the `title_requests` table.
 - [`user_invites`](user_invites.md): SeaORM entity for the `user_invites` table entity — admin/operator invite tickets with role.

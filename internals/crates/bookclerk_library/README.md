@@ -453,6 +453,7 @@ the external guest RPC. This crate owns the greenfield schema
 | [`EVENT_STREAM_SCAN_FACTOR`](#event_stream_scan_factor) | constant | Rows one `LibraryStore::read_event_stream` call may examine per event it may return. |
 | [`EVENT_STREAM_SETTLE_SECS`](#event_stream_settle_secs) | constant | Seconds an outbox row must age before `LibraryStore::read_event_stream` returns it. `created_at` is stamped before the insert commits, so a publication can commit after a newer one; a read that stops short of the last few seconds never moves its cursor past a row that has yet to appear. Newer events still reach subscribers through delivery. |
 | [`LIBRARY_INDEX_LAYOUT`](#library_index_layout) | constant | Layout of `library_work_rows` this binary writes. A library with no finished build of this layout is rebuilt; bump it when a change to how rows are derived needs every row rewritten. |
+| [`TASTE_ROWS_LAYOUT`](#taste_rows_layout) | constant | Layout of `taste_work_rows` this binary writes. A library whose rows have no finished build of this layout reads its titles from the model and is rebuilt; bump it when `TasteTitle` gains, loses or renames a field, or a field is derived another way. |
 | [`MAX_WORK_TAGS`](#max_work_tags) | constant | Most tags an Administrator may set on one work. With the delete this fits one batch of the smallest statement count a database plugin may advertise (40). |
 | [`MAX_WORK_TAG_BYTES`](#max_work_tag_bytes) | constant | Longest tag, in UTF-8 bytes after trimming: the longest value the page index keeps under a facet, and the longest value a scope rule matches. |
 | [`CATALOG_LISTING_REFRESH`](#catalog_listing_refresh) | constant | How long a catalog listing counts as current: a store answer for a listing seen more recently than this refreshes only its prices, not its resolution or text, so overlapping tastes cost one resolve a day. |
@@ -3564,7 +3565,6 @@ pub struct TasteTitle {
     pub publisher: Option<String>,
     pub categories: Option<String>,
     pub subjects: Option<String>,
-    pub description: Option<String>,
     pub language: Option<String>,
     pub cover_url: Option<String>,
     pub length_minutes: Option<i64>,
@@ -3584,9 +3584,15 @@ pub struct TasteTitle {
 
 One work the library holds, as Discover reads it for taste and seeds.
 
-Bibliographic fields come from the work (credits, series, subjects,
-description) and from a representative edition and store listing: one
-whose edition has files, else the most recently bought. The person's
+Bibliographic fields come from the work (credits, series, subjects) and
+from a representative edition and store listing: one whose edition has
+files, else the most recently bought. The work's synopsis is not part
+of it: a reader that needs one loads the work (a taste does for its
+seed works only).
+
+The library stores these per work (`taste_work_rows`) as JSON: a
+change to the fields or to how one is derived bumps
+`TASTE_ROWS_LAYOUT`. The person's
 fields (`is_finished`, ratings, `tags`) start empty and are filled from
 `user_title_state` for whichever people the reader asks about.
 
@@ -3610,7 +3616,6 @@ fields (`is_finished`, ratings, `tags`) start empty and are filled from
 - `publisher`: The edition's first credited publisher.
 - `categories`: Store categories (serialized), from the listing or the work.
 - `subjects`: Subject tags of the work (serialized), when enriched.
-- `description`: The work's synopsis (may contain HTML).
 - `language`: The expression's language, when known.
 - `cover_url`: Cover art URL of the edition, else of the work.
 - `length_minutes`: The edition's running time in minutes, when known.
@@ -11068,7 +11073,8 @@ pub async fn library_index_built(&self) -> Result<bool>
 ```
 
 True when the page index has a finished build of
-[`LIBRARY_INDEX_LAYOUT`](#library_index_layout).
+[`LIBRARY_INDEX_LAYOUT`](#library_index_layout) and the taste rows one of
+[`super::taste_rows::TASTE_ROWS_LAYOUT`](#taste_rows_layout).
 
 ##### Errors
 
@@ -11095,7 +11101,9 @@ Returns a batch error when the write fails.
 pub async fn finish_library_index_build(&self) -> Result<()>
 ```
 
-Records a finished build of [`LIBRARY_INDEX_LAYOUT`](#library_index_layout).
+Records a finished build of [`LIBRARY_INDEX_LAYOUT`](#library_index_layout) and of the
+taste rows ([`super::taste_rows::TASTE_ROWS_LAYOUT`](#taste_rows_layout)), which the
+same walk fills.
 
 ##### Errors
 
@@ -14512,6 +14520,52 @@ then reads is at least as new as the fence.
 
 Returns the database error.
 
+#### LibraryStore::refresh_taste_work_rows
+
+```rust
+pub async fn refresh_taste_work_rows(&self, work_ids: &[String]) -> Result<u64>
+```
+
+Refreshes the taste rows of `work_ids`: stores each held work's
+title and keeps an empty row for a work nobody holds (the row of a
+work that is gone went with the work).
+
+The `*held` counter moves, in the batch that writes the row, for
+each work whose held title was added, removed or changed; a work
+whose title reads the same as its stored checksum moves nothing.
+Whether a title changed is decided inside that batch, against the
+row as it stands once the batch holds it, so a refresh that
+overlaps another counts what it replaces and not what it read
+earlier. The title is written whole each time: a row that changed
+since it was read is still replaced.
+
+##### Arguments
+
+* `work_ids` - The works to refresh, episodes by their own id.
+
+##### Returns
+
+How many works' held titles were added, removed or changed, going
+by the rows as this refresh read them.
+
+##### Errors
+
+Returns [`crate::LibraryError::Orm`](#libraryerror) or a batch error when a read
+or write fails.
+
+#### LibraryStore::taste_rows_built
+
+```rust
+pub async fn taste_rows_built(&self) -> Result<bool>
+```
+
+Whether the taste rows have a finished build of
+[`TASTE_ROWS_LAYOUT`](#taste_rows_layout), so [`Self::taste_titles`](#librarystoretaste_titles) reads them.
+
+##### Errors
+
+Returns the database error.
+
 #### LibraryStore::taste_titles
 
 ```rust
@@ -14524,6 +14578,12 @@ order, with no person's state applied.
 A work is held when an account or a branch holds a listing of one
 of its editions. [`TasteTitle::holders`](#tastetitle) lists the accounts that
 hold it (a branch-held work has none).
+
+The titles are read from the rows the page index refresh keeps per
+work (`store::taste_rows`), so the read costs a narrow table, not
+every held work's model; while those rows have no finished build
+they are read from the model. Either way one read is shared for a
+short while by everything that asks at the same revisions.
 
 ##### Errors
 
@@ -19400,7 +19460,12 @@ The input revisions a taste was built or activated at.
 - `subject`: The subject's own taste choices.
 - `scope`: What patrons may see.
 - `evidence`: Evidence people give.
-- `library`: The `library` live topic: holdings, editions and scans.
+- `library`: What the taste reads of the held works. Zero or more: the `*held`
+  counter (`TasteInputKey::Held`), read while the taste rows have a
+  finished build. Below zero: the `library` live topic (holdings,
+  editions and scans) as `-(revision + 1)`, read while they have
+  none and the titles come from the library's model, so the two
+  sources never read alike.
 - `catalog`: Work vectors and metadata fills.
 
 #### TasteInputFence::encode
@@ -19420,6 +19485,16 @@ pub fn parse(text: &str) -> Option<Self>
 
 The fence [`Self::encode`](#tasteinputfenceencode) wrote, or `None` for any other text
 (a generation written before fences is empty there).
+
+#### TasteInputFence::held_rows_built
+
+```rust
+pub fn held_rows_built(&self) -> bool
+```
+
+Whether the fence was read while the taste rows had a finished
+build ([`super::taste_rows::TASTE_ROWS_LAYOUT`](#taste_rows_layout)), so the held
+works' titles are read from them.
 
 #### TasteInputFence::same_decisions
 
@@ -24721,6 +24796,17 @@ rows are derived needs every row rewritten.
   ("Mystery" and "Thriller & Suspense" from one category) are rebuilt.
 - 5: genre facets hold genre vocabulary concepts (keyed by concept id,
   with their ancestors) instead of each store's spelling.
+
+### TASTE_ROWS_LAYOUT
+
+```rust
+pub const TASTE_ROWS_LAYOUT: i64 = 1;
+```
+
+Layout of `taste_work_rows` this binary writes. A library whose rows
+have no finished build of this layout reads its titles from the model
+and is rebuilt; bump it when [`TasteTitle`](#tastetitle) gains, loses or renames a
+field, or a field is derived another way.
 
 ### MAX_WORK_TAGS
 

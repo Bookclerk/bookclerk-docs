@@ -29,6 +29,7 @@ opens it on in-memory SQLite and adds fixtures.
 
 ## Re-exports
 
+- [`bookclerk_db_exec::begin_gate::ReadTally`](../../bookclerk_db_exec/begin_gate.md#readtally)
 - [`bookclerk_db_exec::begin_gate::INTERACTIVE_TRANSACTIONS_REFUSED`](../../bookclerk_db_exec/begin_gate.md#interactive_transactions_refused)
 
 ## Modules
@@ -216,6 +217,17 @@ pub fn batch_sizes(&self) -> Vec<usize>
 
 Statement counts of every batch sent so far, in arrival order,
 including batches a fault turned away.
+
+#### ProfileStore::read_tally
+
+```rust
+pub fn read_tally(&self) -> ReadTally
+```
+
+What the store's plain reads have cost so far (statements, rows
+and encoded bytes), leaving out a test's own [`uncapped`](#uncapped) reads.
+With [`Self::batch_sizes`](#profilestorebatch_sizes), whose length counts the batches, this
+is every round trip the store made to the database.
 
 #### ProfileStore::lose_next_replies
 

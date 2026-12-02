@@ -301,6 +301,8 @@
     "internals/crates/bookclerk_library/entities/storage_scan_generations",
     "internals/crates/bookclerk_library/entities/storage_scan_rows",
     "internals/crates/bookclerk_library/entities/store_listings",
+    "internals/crates/bookclerk_library/entities/taste_work_row_parts",
+    "internals/crates/bookclerk_library/entities/taste_work_rows",
     "internals/crates/bookclerk_library/entities/title_request_sources",
     "internals/crates/bookclerk_library/entities/title_requests",
     "internals/crates/bookclerk_library/entities/user_invites",

@@ -42,6 +42,7 @@ proxy's first-party caps, as on the shipped sqlite adapter.
 - [`bookclerk_library::test_support::paging`](../bookclerk_library/test_support/paging.md)
 - [`bookclerk_library::test_support::uncapped`](../bookclerk_library/test_support/README.md#uncapped)
 - [`bookclerk_library::test_support::Profile`](../bookclerk_library/test_support/README.md#profile)
+- [`bookclerk_library::test_support::ReadTally`](../bookclerk_db_exec/begin_gate.md#readtally)
 - [`bookclerk_library::test_support::INTERACTIVE_TRANSACTIONS_REFUSED`](../bookclerk_db_exec/begin_gate.md#interactive_transactions_refused)
 
 ## Modules
@@ -149,6 +150,20 @@ pub fn batch_sizes(&self) -> Vec<usize>
 
 Statement counts of every batch sent so far, in arrival order,
 including batches a fault turned away.
+
+#### TestDatabase::read_tally
+
+```rust
+pub fn read_tally(&self) -> ReadTally
+```
+
+What the store's plain reads have cost so far: statements, rows
+and encoded bytes, leaving out a test's own [`uncapped`](../bookclerk_library/test_support/README.md#uncapped) reads.
+
+Take one before and one after the code under test and hold
+`ReadTally::since` to a budget; with the length of
+[`Self::batch_sizes`](#testdatabasebatch_sizes), which counts the batches, it is every round
+trip the store made.
 
 #### TestDatabase::execute_batch
 

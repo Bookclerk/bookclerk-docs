@@ -11,6 +11,7 @@ Wrapping the engine proxy in a [`BeginGate`](#begingate) closes that gap.
 
 | Item | Kind | Summary |
 | --- | --- | --- |
+| [`ReadTally`](#readtally) | struct | What the plain reads through a `BeginGate` have cost so far: the reads the code under test made outside an atomic batch, not a test's own look at the tables (`with_uncapped_reads`). |
 | [`ReadCaps`](#readcaps) | struct | The result limits a database plugin holds a host's plain proxy read to. |
 | [`BeginGateHandle`](#begingatehandle) | struct | The test's handle on a `BeginGate`: the refusal switch and the count. |
 | [`BeginGate`](#begingate) | struct | An engine proxy whose `begin()` can be refused. |
@@ -19,6 +20,40 @@ Wrapping the engine proxy in a [`BeginGate`](#begingate) closes that gap.
 | [`INTERACTIVE_TRANSACTIONS_REFUSED`](#interactive_transactions_refused) | constant | The message the host sees when a guest refuses `begin()`. |
 
 ## Structs
+
+### ReadTally
+
+```rust
+pub struct ReadTally {
+    pub statements: u64,
+    pub rows: u64,
+    pub bytes: u64,
+}
+```
+
+What the plain reads through a [`BeginGate`](#begingate) have cost so far: the
+reads the code under test made outside an atomic batch, not a test's
+own look at the tables ([`with_uncapped_reads`](#with_uncapped_reads)).
+
+A test takes one before and one after the code it measures and holds
+the difference to a budget, so a change that reads more of the library
+fails there.
+
+**Fields**
+
+- `statements`: Read statements sent.
+- `rows`: Rows returned.
+- `bytes`: Encoded JSON bytes of the rows returned.
+
+#### ReadTally::since
+
+```rust
+pub fn since(&self, earlier: &Self) -> Self
+```
+
+What was read between `earlier` and this tally.
+
+Implements: `Clone`, `Copy`, `Debug`, `Default`, `Eq`, `PartialEq`
 
 ### ReadCaps
 
@@ -93,6 +128,14 @@ pub fn refused(&self) -> u32
 ```
 
 Refused `begin()` calls so far.
+
+#### BeginGateHandle::read_tally
+
+```rust
+pub fn read_tally(&self) -> ReadTally
+```
+
+What the code under test's plain reads have cost so far.
 
 #### BeginGateHandle::cap_reads
 
