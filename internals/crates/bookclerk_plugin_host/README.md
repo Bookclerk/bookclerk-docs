@@ -232,7 +232,7 @@ See `docs/plugins/README.md`, `docs/adr/plugin-workers-rpc-workerd.md`, and
 | [`database_connect_bindings`](#database_connect_bindings) | function | Builds the `bookclerk_plugin_sdk::BindingValues` for the adapter's `PluginWorker.open` (then `databaseAdapter.openSession`). |
 | [`export_registered_plugin_units`](#export_registered_plugin_units) | function | Exports every registered plugin-owned database binding as SeaORM sessions. |
 | [`load_external_database`](#load_external_database) | function | Discover and spawn the external database plugin matching `[database].plugin`. |
-| [`migrate_database_plugin`](#migrate_database_plugin) | function | Copy library data from one database plugin backend to another. |
+| [`migrate_database_plugin`](#migrate_database_plugin) | function | Preview the source row counts without initializing a destination. |
 | [`migrate_library_schema`](#migrate_library_schema) | function | Opens the active database guest without auto-apply and migrates to `target`. |
 | [`open_library_store`](#open_library_store) | function | Open `bookclerk_library::LibraryStore` via the external database guest (required). |
 | [`open_library_store_for_plugin`](#open_library_store_for_plugin) | function | Open the library for a specific `[database].plugin` id (ignoring the active config value). |
@@ -2251,6 +2251,25 @@ diagnostics can compare the front door against direct native.
 ##### Errors
 
 Returns an error when the guest cannot start or negotiate.
+
+#### ExternalDatabase::bind_runtime_config
+
+```rust
+pub fn bind_runtime_config(&self, config: &mut Config)
+```
+
+Carries the same effective connection into a daemon config used by
+runtime reopen, job binding, backup, drop and branch enrollment paths.
+
+#### ExternalDatabase::accepts_runtime_config
+
+```rust
+pub fn accepts_runtime_config(&self, candidate: &mut Config) -> bool
+```
+
+Compares a candidate's current credential source with the connection
+already open. Read failure refuses the reload without publishing an error
+containing the URL. Accepted runtime configs inherit the existing pin.
 
 #### ExternalDatabase::connect
 
@@ -7526,7 +7545,10 @@ pub async fn migrate_database_plugin(
 ) -> Result<BackendMigrateSummary>
 ```
 
-Copy library data from one database plugin backend to another.
+Preview the source row counts without initializing a destination.
+
+A write requires a writer fence on both backends that survives through
+verification and cutover. No current adapter advertises that guarantee.
 
 #### Errors
 

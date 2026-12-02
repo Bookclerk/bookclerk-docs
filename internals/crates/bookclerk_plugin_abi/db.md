@@ -28,6 +28,7 @@ Semantic capability limits live in [`crate::DbCapabilities`](db_execute.md#dbcap
 | [`database_adapter_config_from_bindings`](#database_adapter_config_from_bindings) | function | Decodes the public `crate::DatabaseAdapterConfig` from the bindings of a `databaseAdapter` open (third-party adapter bootstrap). |
 | [`binding_values_from_params`](#binding_values_from_params) | function | Builds `crate::BindingValues` from host-internal connect params. |
 | [`connect_params_from_bindings`](#connect_params_from_bindings) | function | Decodes host-internal connect params from `databaseAdapter` bindings. |
+| [`SQLITE_PREVIEW_PATH_ENV`](#sqlite_preview_path_env) | constant | Host-only path passed to a first-party SQLite guest spawned for migration preview. This guest gets no writable SQLite path through its environment or bindings. |
 | [`DATABASE_CONTEXT_MEDIA_TYPE`](#database_context_media_type) | constant | Media type for `crate::BindingValues::config` connect payloads. |
 
 ## Enums
@@ -136,6 +137,15 @@ Decodes host-internal connect params from `databaseAdapter` bindings.
 Returns when the bindings omit connect params or JSON is invalid.
 
 ## Constants
+
+### SQLITE_PREVIEW_PATH_ENV
+
+```rust
+pub const SQLITE_PREVIEW_PATH_ENV: &str = "BOOKCLERK_SQLITE_PREVIEW_PATH";
+```
+
+Host-only path passed to a first-party SQLite guest spawned for migration preview.
+This guest gets no writable SQLite path through its environment or bindings.
 
 ### DATABASE_CONTEXT_MEDIA_TYPE
 

@@ -298,7 +298,8 @@ the external guest RPC. This crate owns the greenfield schema
 | [`RecoveryRefusal`](#recoveryrefusal) | enum | What came of refusing a recovery. |
 | [`LibraryPrior`](#libraryprior) | enum | Whether the library's shelves may stand in for a patron's taste while they have few books of their own. |
 | [`TasteImportance`](#tasteimportance) | enum | How much a patron wants one axis of their taste to count. |
-| [`migrate_library_backend`](#migrate_library_backend) | function | Copy the whole library from `source` into `dest`. |
+| [`migrate_library_backend`](#migrate_library_backend) | function | Preview a copy between the supplied stores. |
+| [`preview_backend_migration`](#preview_backend_migration) | function | Counts the rows a backend copy would read, without opening the destination. |
 | [`restore_backup_unit`](#restore_backup_unit) | function | Destructively replaces one logical database with `unit`. Never merges. |
 | [`library_ddl_for_schema_state`](#library_ddl_for_schema_state) | function | Library DDL that matches `state`, not necessarily this binary's latest pack. |
 | [`sort_tables_by_foreign_keys`](#sort_tables_by_foreign_keys) | function | FK-safe table order (parents before children). Cycles fail closed. |
@@ -421,6 +422,7 @@ the external guest RPC. This crate owns the greenfield schema
 | [`Result`](#result) | type alias | Result alias for `LibraryError`. |
 | [`InProcessSqliteAtomic`](#inprocesssqliteatomic) | type alias | The `crate::AtomicTxnBackend` over a local SQLite connection. |
 | [`LEFT_BEHIND_TABLES`](#left_behind_tables) | constant | Tables the copy leaves behind on purpose, each with the reason. |
+| [`MIGRATION_REQUIRES_EXCLUSIVITY`](#migration_requires_exclusivity) | constant | Explains why a data-copy request cannot safely start on today's adapters. |
 | [`CHUNK_TARGET_UNCOMPRESSED_BYTES`](#chunk_target_uncompressed_bytes) | constant | Target uncompressed JSON size for one table-data chunk. |
 | [`BACKUPS_DIR`](#backups_dir) | constant | Subdirectory of `$BOOKCLERK_FILES_DIR` holding the backup repository. |
 | [`BACKUP_FORMAT_VERSION`](#backup_format_version) | constant | Manifest format written by this binary. |
@@ -22584,28 +22586,26 @@ pub async fn migrate_library_backend(
 ) -> Result<BackendMigrateSummary>
 ```
 
-Copy the whole library from `source` into `dest`.
-
-The destination should be empty unless [`BackendMigrateOptions::force`](#backendmigrateoptions) is set.
-Plugin artifacts are written first through the destination's own chunked
-writer (they are content-addressed, so a second run rewrites nothing);
-every other row is then copied in a single transaction on the
-destination.
-
-#### Arguments
-
-* `source` - Existing library backend to read from.
-* `dest` - Target backend to write into (must already be migrated).
-* `opts` - Dry-run / force behavior.
-
-#### Returns
-
-Per-table row counts copied (or that would be copied when `dry_run`).
+Preview a copy between the supplied stores.
 
 #### Errors
 
-Returns [`LibraryError`](#libraryerror) when the destination is non-empty without `force`,
-or when any read/write fails.
+Returns an error for a write request because opening two stores does not
+exclude other writers. A preview can fail while counting the source.
+
+### preview_backend_migration
+
+```rust
+pub async fn preview_backend_migration(
+    source: &DatabaseConnection,
+) -> Result<BackendMigrateSummary>
+```
+
+Counts the rows a backend copy would read, without opening the destination.
+
+#### Errors
+
+Returns a database error if a source table cannot be counted.
 
 ### restore_backup_unit
 
@@ -24492,6 +24492,14 @@ Tables the copy leaves behind on purpose, each with the reason.
 
 Every other table of the library schema is copied; a test checks that
 the two lists together cover the schema.
+
+### MIGRATION_REQUIRES_EXCLUSIVITY
+
+```rust
+pub const MIGRATION_REQUIRES_EXCLUSIVITY: &str = "database migration requires exclusive access to every writer through copy, verification and cutover; the configured adapters cannot establish that guarantee";
+```
+
+Explains why a data-copy request cannot safely start on today's adapters.
 
 ### CHUNK_TARGET_UNCOMPRESSED_BYTES
 

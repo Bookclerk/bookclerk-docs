@@ -1151,13 +1151,13 @@ Provisioner body for creating a user and optional invite ticket.
 
 ## DatabaseMigrateRequest
 
-Body for copying library rows between database plugins.
+Preview the number of source rows available for migration. Send `dry_run: true`.
 
-- `from` *string or null* — Source plugin id. Defaults to the active `[database].plugin` before reload.
-- `to` *string*, **required** — Destination database plugin id to copy into.
-- `dry_run` *boolean* — When true, count rows without writing.
-- `force` *boolean* — When true, overwrite a destination that is not empty.
-- `apply` *boolean* — Update `[database].plugin` in config.toml after a successful copy.
+- `from` *string or null* — Source database adapter id. Defaults to the active `[database].plugin`.
+- `to` *string*, **required** — Destination adapter id to resolve. The preview does not open or validate its database.
+- `dry_run` *boolean* — Set to true to count source rows. A false or omitted value returns HTTP 409.
+- `force` *boolean* — Legacy input. The preview ignores this flag.
+- `apply` *boolean* — Legacy input. The preview ignores this flag and keeps the active database.
 
 ## DefaultAdminControlsJson
 

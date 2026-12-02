@@ -422,6 +422,9 @@ The PostgreSQL connection URL: `[database.postgres].url_file` or
 joined shared branch keeps its library's). A stored URL is registered for
 log redaction.
 
+A runtime config carries the URL already used by the verified adapter.
+Reopening a binding or sharing the library then uses those same bytes.
+
 #### Arguments
 
 * `config` - the loaded configuration.

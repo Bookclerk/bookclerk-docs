@@ -1005,7 +1005,7 @@ Validates, writes, and reloads allowlisted Settings keys under `reload_lock`.
   - `error` *string*, **required** — Stable machine slug.
   - `message` *string* — Explanation for people.
   - `status` *integer* — The HTTP status, repeated.
-- `409` — `output.*` keys were sent with a stale `expected_output_revision`, or another write won; the body's `current_revision` is the revision to retry against (`revision_conflict`). Body: [`ApiError`](schemas.md#apierror) (`application/json`)
+- `409` — A stale or concurrent output update returns `revision_conflict` with the `current_revision` to retry. An update that would change the live database returns `migration_requires_exclusivity`. An eligible plugin enable that needs approval returns `consent_required`. An ambiguous plugin selection also returns a conflict. Body: [`ApiError`](schemas.md#apierror) (`application/json`)
   - `error` *string*, **required** — Stable machine slug.
   - `message` *string* — Explanation for people.
   - `status` *integer* — The HTTP status, repeated.
@@ -1951,7 +1951,7 @@ Schema:
 }
 ```
 
-Status `409`: `output.*` keys were sent with a stale `expected_output_revision`, or another write won; the body's `current_revision` is the revision to retry against (`revision_conflict`).
+Status `409`: A stale or concurrent output update returns `revision_conflict` with the `current_revision` to retry. An update that would change the live database returns `migration_requires_exclusivity`. An eligible plugin enable that needs approval returns `consent_required`. An ambiguous plugin selection also returns a conflict.
 
 ```json
 {
@@ -3447,7 +3447,7 @@ A `text/plain` body: a string.
 
 ## `POST /api/database/migrate`
 
-Copies library rows between database plugins and optionally switches `[database].plugin`.
+Previews the source row counts for a backend migration.
 
 **Access:** The operator (token or session) only.
 
@@ -3457,20 +3457,20 @@ Copies library rows between database plugins and optionally switches `[database]
 
 `application/json`: [`DatabaseMigrateRequest`](schemas.md#databasemigraterequest)
 
-- `from` *string or null* — Source plugin id. Defaults to the active `[database].plugin` before reload.
-- `to` *string*, **required** — Destination database plugin id to copy into.
-- `dry_run` *boolean* — When true, count rows without writing.
-- `force` *boolean* — When true, overwrite a destination that is not empty.
-- `apply` *boolean* — Update `[database].plugin` in config.toml after a successful copy.
+- `from` *string or null* — Source database adapter id. Defaults to the active `[database].plugin`.
+- `to` *string*, **required** — Destination adapter id to resolve. The preview does not open or validate its database.
+- `dry_run` *boolean* — Set to true to count source rows. A false or omitted value returns HTTP 409.
+- `force` *boolean* — Legacy input. The preview ignores this flag.
+- `apply` *boolean* — Legacy input. The preview ignores this flag and keeps the active database.
 
 ### Responses
 
-- `200` — The rows were copied. Body: [`ActionResponse`](schemas.md#actionresponse) (`application/json`)
+- `200` — The preview counted source rows and resolved the destination adapter id. It did not open or validate the destination database. Body: [`ActionResponse`](schemas.md#actionresponse) (`application/json`)
   - `ok` *boolean*, **required** — True when the action was accepted or completed.
   - `message` *string*, **required** — Operator-facing status text.
   - `job_id` *string*, **required** — Queued job id, or empty when the action is synchronous.
   - `error` *string or null* — Machine slug when admission failed (`conflict`, `queue_full`).
-- `400` — The target is invalid. As `text/plain`, when the body is not syntactically valid JSON. Body: [`ErrorJson`](schemas.md#errorjson) (`application/json`); string (`text/plain`)
+- `400` — The adapter selection is invalid or the source could not be counted. As `text/plain`, when the body is not syntactically valid JSON. Body: [`ErrorJson`](schemas.md#errorjson) (`application/json`); string (`text/plain`)
   - `error` *string*, **required** — Machine slug (same as [`ErrorBody::code`]).
   - `message` *string*, **required** — Operator-facing explanation.
   - `status` *integer (int32)*, **required** — Numeric HTTP status (duplicates the response status for clients). At least 0.
@@ -3482,16 +3482,11 @@ Copies library rows between database plugins and optionally switches `[database]
   - `error` *string*, **required** — Stable machine slug.
   - `message` *string* — Explanation for people.
   - `status` *integer* — The HTTP status, repeated.
-- `409` — The migration target matches more than one database plugin. Body: [`ApiError`](schemas.md#apierror) (`application/json`)
-  - `error` *string*, **required** — Stable machine slug.
-  - `message` *string* — Explanation for people.
-  - `status` *integer* — The HTTP status, repeated.
+- `409` — The adapters cannot exclude every writer through cutover. Body: [`ErrorDetail`](schemas.md#errordetail) (`application/json`)
+  - `error` *string*, **required** — Stable machine slug clients branch on.
+  - `detail` *string*, **required** — What went wrong, for the person reading the answer.
 - `415` — The request did not declare a JSON body. Body: string (`text/plain`)
 - `422` — The JSON does not fit the body: a missing field, a wrong type or an unknown shape. Body: string (`text/plain`)
-- `500` — The copy failed. Body: [`ErrorJson`](schemas.md#errorjson) (`application/json`)
-  - `error` *string*, **required** — Machine slug (same as [`ErrorBody::code`]).
-  - `message` *string*, **required** — Operator-facing explanation.
-  - `status` *integer (int32)*, **required** — Numeric HTTP status (duplicates the response status for clients). At least 0.
 - `504` — The request ran past the API's time budget. Body: string (`text/plain`)
 
 ### Example request
@@ -3545,12 +3540,12 @@ println!("{} {}", response.status(), response.text().await?);
 
 ### Example response
 
-Status `200`: The rows were copied.
+Status `200`: The preview counted source rows and resolved the destination adapter id. It did not open or validate the destination database.
 
 ```json
 {
   "job_id": "",
-  "message": "copied 1284 row(s) from `sqlite` to `postgres`; updated [database].plugin, wrote /home/bookclerk/BookclerkFiles/config.toml, and reloaded library connection",
+  "message": "Counted 1284 source rows in `sqlite`. The preview did not open or validate the destination database for `postgres`.",
   "ok": true
 }
 ```
@@ -3594,7 +3589,7 @@ Schema:
 }
 ```
 
-Status `400`: The target is invalid. As `text/plain`, when the body is not syntactically valid JSON.
+Status `400`: The adapter selection is invalid or the source could not be counted. As `text/plain`, when the body is not syntactically valid JSON.
 
 ```json
 {
@@ -3727,13 +3722,12 @@ Schema:
 }
 ```
 
-Status `409`: The migration target matches more than one database plugin.
+Status `409`: The adapters cannot exclude every writer through cutover.
 
 ```json
 {
-  "error": "conflict",
-  "message": "Conflict",
-  "status": 409
+  "detail": "database migration requires exclusive access to every writer through copy, verification and cutover; the configured adapters cannot establish that guarantee",
+  "error": "migration_requires_exclusivity"
 }
 ```
 
@@ -3742,31 +3736,21 @@ Schema:
 ```json
 {
   "type": "object",
-  "description": "An error. `error` is a stable slug; bodies the error middleware writes also carry `message` and `status`, and some routes add fields of their own.",
+  "description": "JSON error body with a machine slug and a longer explanation (`detail`).",
   "required": [
-    "error"
+    "error",
+    "detail"
   ],
   "properties": {
     "error": {
       "type": "string",
-      "description": "Stable machine slug.",
-      "examples": [
-        "not_found"
-      ]
+      "description": "Stable machine slug clients branch on.",
+      "example": "invalid_request"
     },
-    "message": {
+    "detail": {
       "type": "string",
-      "description": "Explanation for people.",
-      "examples": [
-        "That page or resource was not found."
-      ]
-    },
-    "status": {
-      "type": "integer",
-      "description": "The HTTP status, repeated.",
-      "examples": [
-        404
-      ]
+      "description": "What went wrong, for the person reading the answer.",
+      "example": "the redirect URI must be loopback or https"
     }
   }
 }
@@ -3791,49 +3775,6 @@ Failed to deserialize the JSON body into the target type: missing field `to` at 
 Schema:
 
 A `text/plain` body: a string.
-
-Status `500`: The copy failed.
-
-```json
-{
-  "error": "internal_error",
-  "message": "Something went wrong on the Bookclerk daemon.",
-  "status": 500
-}
-```
-
-Schema:
-
-```json
-{
-  "type": "object",
-  "description": "JSON error object (`error`, `message`, numeric `status`) for API clients.",
-  "required": [
-    "error",
-    "message",
-    "status"
-  ],
-  "properties": {
-    "error": {
-      "type": "string",
-      "description": "Machine slug (same as [`ErrorBody::code`]).",
-      "example": "not_found"
-    },
-    "message": {
-      "type": "string",
-      "description": "Operator-facing explanation.",
-      "example": "That page or resource was not found."
-    },
-    "status": {
-      "type": "integer",
-      "format": "int32",
-      "description": "Numeric HTTP status (duplicates the response status for clients).",
-      "example": 404,
-      "minimum": 0
-    }
-  }
-}
-```
 
 Status `504`: The request ran past the API's time budget.
 

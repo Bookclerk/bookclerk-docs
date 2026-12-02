@@ -388,6 +388,7 @@ RPC). Product spawn requires `plugin.toml` `api_version = 3`. There is no
 - [`db::binding_values_from_params`](db.md#binding_values_from_params)
 - [`db::connect_params_from_bindings`](db.md#connect_params_from_bindings)
 - [`db::DbConnectParams`](db.md#dbconnectparams)
+- [`db::SQLITE_PREVIEW_PATH_ENV`](db.md#sqlite_preview_path_env)
 - [`db_execute::lowered_statement_preflight_len_proven`](db_execute.md#lowered_statement_preflight_len_proven)
 - [`db_execute::lowered_statement_preflight_len`](db_execute.md#lowered_statement_preflight_len)
 - [`db_execute::lowered_statement_upper_bound_len`](db_execute.md#lowered_statement_upper_bound_len)

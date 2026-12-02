@@ -13,6 +13,7 @@ Product narrative: `docs/server/configuration.md`, `docs/server/diagnostics.md`.
 
 | Item | Kind | Summary |
 | --- | --- | --- |
+| [`ConnectedPostgresUrl`](#connectedpostgresurl) | struct | The PostgreSQL URL a verified running adapter was opened with. Its last in-memory copy is zeroized and its debug representation is redacted. |
 | [`DatabaseConfig`](#databaseconfig) | struct | Top-level `[database]` — selects the active backend plugin. |
 | [`DatabaseD1Config`](#databased1config) | struct | Cloudflare D1 backend (`[database.d1]`). |
 | [`DatabasePostgresConfig`](#databasepostgresconfig) | struct | PostgreSQL backend (`[database.postgres]`). |
@@ -251,6 +252,33 @@ Product narrative: `docs/server/configuration.md`, `docs/server/diagnostics.md`.
 | [`TRAY_HANDOFF_TTL_SECS_MIN`](#tray_handoff_ttl_secs_min) | constant | Minimum allowed `DaemonAuthConfig::tray_handoff_ttl_secs`. |
 
 ## Structs
+
+### ConnectedPostgresUrl
+
+```rust
+pub struct ConnectedPostgresUrl(/* private */);
+```
+
+The PostgreSQL URL a verified running adapter was opened with. Its
+last in-memory copy is zeroized and its debug representation is redacted.
+
+#### ConnectedPostgresUrl::new
+
+```rust
+pub fn new(url: Zeroizing<String>) -> Self
+```
+
+Retains the already-resolved URL for this adapter and its bindings.
+
+#### ConnectedPostgresUrl::as_str
+
+```rust
+pub fn as_str(&self) -> &str
+```
+
+The exact URL to pass to a trusted PostgreSQL adapter.
+
+Implements: `Clone`, `Debug`, `Eq`, `PartialEq`
 
 ### DatabaseConfig
 
@@ -2634,6 +2662,7 @@ pub struct Config {
     pub output_revision: Option<i64>,
     pub output_authority: Option<String>,
     pub env_auth_password: EnvAuthPassword,
+    pub connected_postgres_url: Option<ConnectedPostgresUrl>,
 }
 ```
 
@@ -2672,6 +2701,9 @@ Top-level Bookclerk configuration.
 - `output_authority`: Library id that produced [`Self::output_revision`](#config). Not serialized.
 - `env_auth_password`: The environment's auth password, resolved once by [`Self::load`](#configload) so
   a secret file changing mid-run can't change it. Not serialized.
+- `connected_postgres_url`: Exact connection selected by the running first-party Postgres adapter.
+  Runtime clones (including plugin restarts) keep it. Disk reads and
+  serialized settings contain only the operator's configured source.
 
 #### Config::load
 
@@ -4601,7 +4633,8 @@ pub fn resolve_postgres_url(config: &Config) -> Result<String>
 
 Resolve the Postgres connection URL from config (env already applied).
 
-`url_file` takes precedence over `url`.
+A running verified adapter uses its pinned connection URL. For freshly
+loaded settings, `url_file` takes precedence over `url`.
 
 #### Errors
 
