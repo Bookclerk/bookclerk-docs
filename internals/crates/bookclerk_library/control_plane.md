@@ -343,6 +343,7 @@ See `docs/adr/control-plane.md`.
 | [`plan_copy`](#plan_copy) | function | Decides whether `holder` may take this library's copy of the edition `listing` names, and lists the copy's files. |
 | [`plan_playback`](#plan_playback) | function | Decides whether `person` may play this library's copy of `edition_id`, and lists its tracks: the one check behind the playback manifest, a new play session and every stream request. |
 | [`stored_copy_files`](#stored_copy_files) | function | The files of this library's stored copy of `edition_id` on `destination`, in the order a copy offer lists them: the primary audio first, its parts numbered in playing order, then the edition's other files in the title's folder. |
+| [`stored_copy_files_in`](#stored_copy_files_in) | function | The files of this library's stored copy `copy` (one of the destination's `output.copies`) of `edition_id` on `destination`, in the order `stored_copy_files` lists the main copy's: the copy's primary audio first, its parts numbered in playing order, then the other files in the copy's folder. |
 | [`claim_cron_fire`](#claim_cron_fire) | function | Claims the fire at `fire_ms` for `(plugin_instance_id, cron)` and admits its `plugin_scheduled` job in the same batch. |
 | [`ensure_cron_cursor`](#ensure_cron_cursor) | function | Creates the cursor at `initial_last_ms` unless one exists, and returns the stored cursor. |
 | [`load_cron_cursor`](#load_cron_cursor) | function | Reads one cursor. |
@@ -10457,6 +10458,35 @@ recorded primary audio instead.
 #### Returns
 
 `None` when `destination` holds no primary audio of the edition.
+
+#### Errors
+
+Returns the read error.
+
+### stored_copy_files_in
+
+```rust
+pub async fn stored_copy_files_in(
+    store: &LibraryStore,
+    edition_id: &str,
+    destination: &str,
+    copy: &OutputCopy,
+) -> Result<Option<Vec<StoredCopyFile>>>
+```
+
+The files of this library's stored copy `copy` (one of the
+destination's `output.copies`) of `edition_id` on `destination`, in the
+order [`stored_copy_files`](#stored_copy_files) lists the main copy's: the copy's primary
+audio first, its parts numbered in playing order, then the other files
+in the copy's folder.
+
+A branch reads this from its scratch library to offer a destination's
+own copy in a format the main copy does not have, so the library makes
+that destination's files from it (`docs/adr/copy-sources.md`).
+
+#### Returns
+
+`None` when `destination` holds no one primary audio of that copy.
 
 #### Errors
 
