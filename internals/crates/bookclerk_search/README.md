@@ -12,6 +12,7 @@ Style: `docs/contributing/code-documentation.md`.
 | Item | Kind | Summary |
 | --- | --- | --- |
 | [`WorkHit`](#workhit) | struct | One work a search found. |
+| [`WorkMatchWindow`](#workmatchwindow) | struct | A page's scored document addresses and the committed generation they refer to. |
 | [`WorkMatches`](#workmatches) | struct | One window of a query's matches. |
 | [`WorkSearchIndex`](#worksearchindex) | struct | On-disk Tantivy index of works. |
 | [`SavedFilter`](#savedfilter) | struct | A saved filter expression (Bookclerk quick-filter parity). |
@@ -39,6 +40,35 @@ One work a search found.
 - `score`: Tantivy relevance score; higher is a better match.
 
 Implements: `Clone`, `Debug`, `PartialEq`
+
+### WorkMatchWindow
+
+```rust
+pub struct WorkMatchWindow {
+    pub total: usize,
+    /* private fields */
+}
+```
+
+A page's scored document addresses and the committed generation they refer to.
+
+**Fields**
+
+- `total`: Number of matches before scoping and pagination.
+
+#### WorkMatchWindow::ids
+
+```rust
+pub async fn ids(&self, skip: usize, take: usize) -> Result<Vec<String>>
+```
+
+Decodes a bounded batch of work ids off the async executor.
+
+##### Errors
+
+Returns an index error when stored documents cannot be read.
+
+Implements: `Clone`
 
 ### WorkMatches
 
@@ -228,6 +258,24 @@ count. Only the window's documents are read. Blocking.
 
 Returns [`SearchError::Query`](#searcherror) for a query that does not parse, or
 [`SearchError::Index`](#searcherror) when the index cannot be read.
+
+#### WorkSearchIndex::cached_window
+
+```rust
+pub async fn cached_window(
+    dir: PathBuf,
+    query: String,
+    offset: usize,
+    limit: usize,
+) -> Result<WorkMatchWindow>
+```
+
+Scores matches against a shared committed reader on a blocking thread.
+Each request pins its generation while reading further filtered hits.
+
+##### Errors
+
+Returns a readiness, index or query error.
 
 #### WorkSearchIndex::search
 

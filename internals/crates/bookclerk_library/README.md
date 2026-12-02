@@ -74,6 +74,7 @@ the external guest RPC. This crate owns the greenfield schema
 | [`QueueWisher`](#queuewisher) | struct | Compact wisher shown on the global queue (avatar + label). |
 | [`SecurityAuditEvent`](#securityauditevent) | struct | Security audit event (elevate / impersonate / login / provision). |
 | [`StoredPasskey`](#storedpasskey) | struct | Stored WebAuthn credential (passkey JSON plus the label shown in Settings). |
+| [`StorefrontAllowance`](#storefrontallowance) | struct | A pinned storefront's immutable share of its parent subject fetch. |
 | [`TasteHolder`](#tasteholder) | struct | A storefront account that holds a work, as a `TasteTitle` lists it. |
 | [`TasteTitle`](#tastetitle) | struct | One work the library holds, as Discover reads it for taste and seeds. |
 | [`TitleRequestRecord`](#titlerequestrecord) | struct | Personal wishlist row (also contributes to the shared global queue while open). |
@@ -2974,6 +2975,7 @@ pub struct JobPayload {
     pub branch_request: Option<BranchRequestTarget>,
     pub ingest_batch: Option<String>,
     pub convert: Option<OutputCopy>,
+    pub storefront_allowance: Option<StorefrontAllowance>,
     pub notify_delivery: Option<String>,
     pub account_mail: Option<String>,
     pub password_reset_request: Option<String>,
@@ -3059,6 +3061,8 @@ JSON command envelope stored on a job row.
   
   Run only by nodes that hold the library database, since the copy is
   made from the edition's recorded files.
+- `storefront_allowance`: For a pinned Discover fetch, the parent job that apportioned the calls
+  and this instance's share. Old pins without an allowance spend zero.
 - `notify_delivery`: For [`JobKind::NotifySend`]: the `notify_deliveries.id` to send.
 - `account_mail`: For [`JobKind::NotifySend`]: the `account_mail.id` to send instead of
   a delivery-log row. The job mints the message's link when it sends.
@@ -3499,6 +3503,24 @@ Stored WebAuthn credential (passkey JSON plus the label shown in Settings).
 - `name`: Label chosen at registration; `None` for rows created before names existed.
 
 Implements: `Clone`, `Debug`
+
+### StorefrontAllowance
+
+```rust
+pub struct StorefrontAllowance {
+    pub fetch_id: String,
+    pub calls: usize,
+}
+```
+
+A pinned storefront's immutable share of its parent subject fetch.
+
+**Fields**
+
+- `fetch_id`: Parent subject fetch job id that owns the durable call receipts.
+- `calls`: Maximum uncached calls this instance may make across all attempts.
+
+Implements: `Clone`, `Debug`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`
 
 ### TasteHolder
 
@@ -8640,6 +8662,46 @@ copies name.
 ##### Errors
 
 Returns an error when a read fails.
+
+#### LibraryStore::reserve_discover_call
+
+```rust
+pub async fn reserve_discover_call(
+    &self,
+    fetch_id: &str,
+    store_id: &str,
+    request_key: &str,
+    allowance: usize,
+) -> Result<bool>
+```
+
+Reserves the next slot of a fetch's fixed store allowance before
+making an uncached request. Both the slot and request key are unique.
+A concurrent claim for the same slot, a replay, or a spent allowance
+returns false. A lost reply can leave an unused slot reserved.
+
+##### Errors
+
+Returns the database error if the reservation could not be observed.
+
+#### LibraryStore::discover_call_allowance_remaining
+
+```rust
+pub async fn discover_call_allowance_remaining(
+    &self,
+    fetch_id: &str,
+    store_id: &str,
+    allowance: usize,
+) -> Result<bool>
+```
+
+Whether a denied reservation can still be followed by a different
+request for this fetch and store. Only a successful reservation
+authorizes a call; a later claimant may take any remaining slot.
+
+##### Errors
+
+Returns the database error if the number of reservations cannot be read.
 
 #### LibraryStore::replace_discover_candidates
 

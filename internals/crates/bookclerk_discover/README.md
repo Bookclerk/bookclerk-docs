@@ -116,6 +116,7 @@ See `docs/` Discover / library product docs for operator-facing behavior.
 | [`join_search_library_copies`](#join_search_library_copies) | function | Sets `in_library` on every hit of a catalog search page. |
 | [`enrich_books_from_metadata`](#enrich_books_from_metadata) | function | Fills missing description, subjects, cover and language from the deployed metadata providers. |
 | [`feed_standing`](#feed_standing) | function | How `feed` stands now (`FeedStanding`): two small reads, made on each read of a feed, so a feed ranked before a change is seen as such whether or not the event that should have ranked it again arrived. |
+| [`fetch_allocated_subject_candidates`](#fetch_allocated_subject_candidates) | function | Fetches a subject with the caller's durable allowance for each store. Synchronous callers can omit the plan to divide their in-process limit. |
 | [`fetch_subject_candidates`](#fetch_subject_candidates) | function | Fetches one subject's storefront candidates and stores them store by store. |
 | [`household_blend_weight`](#household_blend_weight) | function | How much a household book counts in the taste of a member with `own` books, listens and wishes of their own, relative to one of those. |
 | [`load_subject_taste`](#load_subject_taste) | function | Loads one subject's taste. |
@@ -3820,6 +3821,25 @@ whether or not the event that should have ranked it again arrived.
 #### Errors
 
 Returns the library read error; the caller then shows no feed.
+
+### fetch_allocated_subject_candidates
+
+```rust
+pub async fn fetch_allocated_subject_candidates(
+    library: &LibraryStore,
+    registry: &SourceRegistry,
+    subject: &DiscoverSubject,
+    opts: &RecommendOptions,
+    plan: Option<(Option<&str>, &BTreeMap<String, usize>)>,
+) -> Result<FetchReport, DiscoverError>
+```
+
+Fetches a subject with the caller's durable allowance for each store.
+Synchronous callers can omit the plan to divide their in-process limit.
+
+#### Errors
+
+Returns a library error when reading taste or saving candidates fails.
 
 ### fetch_subject_candidates
 

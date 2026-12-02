@@ -39,6 +39,7 @@ at the record boundary and uses these entities (`Entity::find`,
 - [`credits`](credits.md): SeaORM entity for the `credits` table (composite primary key).
 - [`destination_feeds`](destination_feeds.md): SeaORM entity for `destination_feeds`: how each output destination's outside changes are followed, and how healthy that is (storage destinations ADR, `docs/adr/storage-destinations.md`, decision 5).
 - [`destination_objects`](destination_objects.md): SeaORM entity for `destination_objects`: the last known state of every object at each output destination (storage destinations ADR, `docs/adr/storage-destinations.md`, decision 5).
+- [`discover_call_slots`](discover_call_slots.md): Durable storefront calls charged to one subject fetch.
 - [`discover_candidates`](discover_candidates.md): SeaORM entity for the `discover_candidates` table.
 - [`discover_feed_parts`](discover_feed_parts.md): SeaORM entity for the `discover_feed_parts` table (composite primary key).
 - [`discover_feeds`](discover_feeds.md): SeaORM entity for the `discover_feeds` table.
