@@ -263,6 +263,16 @@ pub trait StorageBackend: Send + Sync {
         Self: 'async_trait,
         'life0: 'async_trait,
         'life1: 'async_trait,;
+    fn delete_if_match<'life0, 'life1, 'life2, 'async_trait>(
+        &'life0 self,
+        key: &'life1 str,
+        _etag: &'life2 str,
+    ) -> Pin<Box<dyn Future<Output = Result<()>> + Send + 'async_trait>>
+    where
+        Self: 'async_trait,
+        'life0: 'async_trait,
+        'life1: 'async_trait,
+        'life2: 'async_trait,;
     fn head<'life0, 'life1, 'async_trait>(
         &'life0 self,
         key: &'life1 str,
@@ -801,6 +811,27 @@ where
 ```
 
 Delete an object (no-op if missing).
+
+#### StorageBackend::delete_if_match
+
+```rust
+fn delete_if_match<'life0, 'life1, 'life2, 'async_trait>(
+    &'life0 self,
+    key: &'life1 str,
+    _etag: &'life2 str,
+) -> Pin<Box<dyn Future<Output = Result<()>> + Send + 'async_trait>>
+where
+    Self: 'async_trait,
+    'life0: 'async_trait,
+    'life1: 'async_trait,
+    'life2: 'async_trait,
+```
+
+Delete only the listed identity, using an atomic condition or immutable version.
+
+##### Errors
+
+Returns an error when the storage cannot enforce the condition.
 
 #### StorageBackend::head
 

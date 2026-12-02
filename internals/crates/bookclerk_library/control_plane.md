@@ -3278,6 +3278,7 @@ Implements: `Clone`, `Debug`, `Default`, `Eq`, `PartialEq`, `Serialize`
 pub struct IntakeItemRecord {
     pub item_key: String,
     pub tracked: TrackedItem,
+    pub alternate_signature: Option<ItemSignature>,
     pub batch_id: Option<String>,
     pub error: Option<String>,
 }
@@ -3289,6 +3290,8 @@ One item's stored record.
 
 - `item_key`: The item's path relative to the folder root.
 - `tracked`: State, signature and quiet time.
+- `alternate_signature`: The other unchanged membership if a provider lost the response to a removal.
+  Only failed cleanup records carry a second signature.
 - `batch_id`: The ingest batch the item was handed to, once queued.
 - `error`: Why the last ingest failed.
 
@@ -7700,6 +7703,7 @@ pub enum IntakeFinish {
     Removed,
     Failed(String),
     PartlyRemoved { reason: String, remaining: ItemSignature },
+    UnconfirmedRemoval { reason: String, with_member: ItemSignature, without_member: ItemSignature },
     Retry { quiet_since_ms: u64 },
 }
 ```
@@ -7717,6 +7721,11 @@ How an ingest batch ended for one item.
   offered again only when they change.
   - `reason`: What went wrong.
   - `remaining`: The signature of the members still in place.
+- `UnconfirmedRemoval`: A provider may have removed a member before its response was lost.
+  Both possible remainders belong to the already attempted batch.
+  - `reason`: The provider error reported to the operator.
+  - `with_member`: Remaining members if the unacknowledged removal did not commit.
+  - `without_member`: Remaining members if the unacknowledged removal committed.
 - `Retry`: The batch never became one the job runs (it was not written, or
   was not queued and has been cancelled): the item settles again from
   this time, unix milliseconds, and is handed off anew.

@@ -890,6 +890,27 @@ Remove an object.
 
 Resolves once it is gone.
 
+##### deleteIfMatch()
+
+```ts
+deleteIfMatch(key, etag): Promise<void>;
+```
+
+Deletes precisely the requested source identity.
+
+###### Parameters
+
+| Parameter | Type | Description |
+| ------ | ------ | ------ |
+| `key` | `string` | Object key. |
+| `etag` | `string` | Identity returned by the backend. |
+
+###### Returns
+
+`Promise`\<`void`\>
+
+Resolves when the provider has removed the listed identity.
+
 ##### deleteMany()
 
 ```ts
@@ -1090,6 +1111,7 @@ One translated key per host key.
 ```ts
 static features(store, options?): (
   | "storage.copy"
+  | "storage.deleteIfMatch"
   | "storage.conditionalWrite"
   | "storage.checkedWrite"
   | "storage.changes"
@@ -1102,7 +1124,7 @@ The `rpcFeatures` this destination supports natively, for `describe()`.
 
 | Parameter | Type | Description |
 | ------ | ------ | ------ |
-| `store` | `Pick`\<[`ObjectStore`](#objectstore), `"conditionalWrites"`\> | The backend (only how it keeps write conditions is read). |
+| `store` | `Pick`\<[`ObjectStore`](#objectstore), `"conditionalWrites"` \| `"deleteIfMatch"`\> | The backend with its supported write and deletion conditions. |
 | `options?` | \{ `changes?`: `boolean`; \} | `changes: true` when the plugin serves a feed (even one that may be off; a page from a feed that is off says so). |
 | `options.changes?` | `boolean` | - |
 
@@ -1110,6 +1132,7 @@ The `rpcFeatures` this destination supports natively, for `describe()`.
 
 (
   \| `"storage.copy"`
+  \| `"storage.deleteIfMatch"`
   \| `"storage.conditionalWrite"`
   \| `"storage.checkedWrite"`
   \| `"storage.changes"`
@@ -2191,6 +2214,27 @@ Removes the object at `key`; a missing object is not an error.
 `Promise`\<`void`\>
 
 Resolves once it is gone.
+
+##### deleteIfMatch()?
+
+```ts
+deleteIfMatch?(key, etag): Promise<void>;
+```
+
+Removes only the named identity using a provider-enforced condition or version id.
+
+###### Parameters
+
+| Parameter | Type | Description |
+| ------ | ------ | ------ |
+| `key` | `string` | Source key. |
+| `etag` | `string` | Nonempty ETag from the listing or probe. |
+
+###### Returns
+
+`Promise`\<`void`\>
+
+Resolves when the provider has removed the listed identity.
 
 ##### get()
 
@@ -6256,6 +6300,12 @@ Re-exports [FEATURE_STORAGE_CONDITIONAL_WRITE](abi.md#feature_storage_conditiona
 ### FEATURE\_STORAGE\_COPY
 
 Re-exports [FEATURE_STORAGE_COPY](abi.md#feature_storage_copy)
+
+***
+
+### FEATURE\_STORAGE\_DELETE\_IF\_MATCH
+
+Re-exports [FEATURE_STORAGE_DELETE_IF_MATCH](abi.md#feature_storage_delete_if_match)
 
 ***
 

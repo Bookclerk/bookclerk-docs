@@ -42,7 +42,8 @@ Row shape for this table (`DeriveEntityModel`).
 - `item_key`: The item's path relative to the folder root: its top-level name, or
   `<patron folder>/<name>` in subfolder mode.
 - `state`: `settling`, `queued`, `done` or `failed`.
-- `signature`: The item's signature as 64 hex characters.
+- `signature`: A 64-hex signature, or two separated by `:` on a failed cleanup whose
+  unacknowledged removal can leave either membership unchanged.
 - `quiet_since_ms`: Unix milliseconds since which `signature` has not changed.
 - `batch_id`: The ingest batch the item was handed to, once queued.
 - `error`: Why the last ingest failed, bounded; `None` otherwise.

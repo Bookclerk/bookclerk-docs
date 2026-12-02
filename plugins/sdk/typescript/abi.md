@@ -644,6 +644,16 @@ Guest implements server-side `Destination.copy` (`storage.copy`).
 
 ***
 
+### FEATURE\_STORAGE\_DELETE\_IF\_MATCH
+
+```ts
+const FEATURE_STORAGE_DELETE_IF_MATCH: "storage.deleteIfMatch";
+```
+
+Guest enforces object identity in the provider delete operation.
+
+***
+
 ### FEATURE\_STORAGE\_DELETE\_MANY
 
 ```ts

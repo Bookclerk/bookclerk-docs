@@ -1184,6 +1184,12 @@ Re-exports [FEATURE_STORAGE_COPY](abi.md#feature_storage_copy)
 
 ***
 
+### FEATURE\_STORAGE\_DELETE\_IF\_MATCH
+
+Re-exports [FEATURE_STORAGE_DELETE_IF_MATCH](abi.md#feature_storage_delete_if_match)
+
+***
+
 ### FEATURE\_STORAGE\_DELETE\_MANY
 
 Re-exports [FEATURE_STORAGE_DELETE_MANY](abi.md#feature_storage_delete_many)

@@ -2602,6 +2602,24 @@ feature the host stores each host key as written.
 
 `TranslateKeysReply`
 
+#### Destination.delete_if_match
+
+```python
+async def delete_if_match(self, key: str, etag: str) -> EmptyReply
+```
+
+Remove only the named object identity, using a provider-enforced condition
+or immutable version id (requires `storage.deleteIfMatch`).
+
+**Args**
+
+- `key`: Object key.
+- `etag`: Nonempty identity from a previous listing or probe.
+
+**Returns**
+
+`EmptyReply`
+
 ### Source
 
 ```python

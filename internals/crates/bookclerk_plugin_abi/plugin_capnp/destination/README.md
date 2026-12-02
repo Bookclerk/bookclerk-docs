@@ -34,6 +34,8 @@
 | [`ChangesResults`](#changesresults) | type alias |  |
 | [`TranslateKeysParams`](#translatekeysparams) | type alias |  |
 | [`TranslateKeysResults`](#translatekeysresults) | type alias |  |
+| [`DeleteIfMatchParams`](#deleteifmatchparams) | type alias |  |
+| [`DeleteIfMatchResults`](#deleteifmatchresults) | type alias |  |
 
 ## Modules
 
@@ -65,6 +67,8 @@
 - [`changes_results`](changes_results.md)
 - [`translate_keys_params`](translate_keys_params.md)
 - [`translate_keys_results`](translate_keys_results.md)
+- [`delete_if_match_params`](delete_if_match_params.md)
+- [`delete_if_match_results`](delete_if_match_results.md)
 
 ## Traits
 
@@ -141,6 +145,11 @@ pub trait Server: 'static {
         self: Rc<Self>,
         _: TranslateKeysParams,
         _: TranslateKeysResults,
+    ) -> impl Future<Output = Result<(), Error>> + 'static;
+    fn delete_if_match(
+        self: Rc<Self>,
+        _: DeleteIfMatchParams,
+        _: DeleteIfMatchResults,
     ) -> impl Future<Output = Result<(), Error>> + 'static;
 }
 ```
@@ -285,6 +294,16 @@ fn translate_keys(
 ) -> impl Future<Output = Result<(), Error>> + 'static
 ```
 
+#### Server::delete_if_match
+
+```rust
+fn delete_if_match(
+    self: Rc<Self>,
+    _: DeleteIfMatchParams,
+    _: DeleteIfMatchResults,
+) -> impl Future<Output = Result<(), Error>> + 'static
+```
+
 Implemented by: `DestinationServer`
 
 ## Structs
@@ -379,6 +398,12 @@ pub fn changes_request(&self) -> Request<Owned, Owned>
 
 ```rust
 pub fn translate_keys_request(&self) -> Request<Owned, Owned>
+```
+
+#### Client::delete_if_match_request
+
+```rust
+pub fn delete_if_match_request(&self) -> Request<Owned, Owned>
 ```
 
 Implements: `Clone`, `FromClientHook`, `FromPointerBuilder<'a>`, `FromPointerReader<'a>`, `FromServer<_S>`, `HasTypeId`, `SetterInput<Owned>`
@@ -580,4 +605,16 @@ pub type TranslateKeysParams = Params<Owned>;
 
 ```rust
 pub type TranslateKeysResults = Results<Owned>;
+```
+
+### DeleteIfMatchParams
+
+```rust
+pub type DeleteIfMatchParams = Params<Owned>;
+```
+
+### DeleteIfMatchResults
+
+```rust
+pub type DeleteIfMatchResults = Results<Owned>;
 ```

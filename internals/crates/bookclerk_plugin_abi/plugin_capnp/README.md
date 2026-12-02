@@ -137,6 +137,7 @@ Included at crate root because `capnpc` emits `crate::plugin_capnp` paths.
 | [`FEATURE_STORAGE_COPY`](#feature_storage_copy) | constant |  |
 | [`FEATURE_STORAGE_MOVE`](#feature_storage_move) | constant |  |
 | [`FEATURE_STORAGE_MOVE_MANY`](#feature_storage_move_many) | constant |  |
+| [`FEATURE_STORAGE_DELETE_IF_MATCH`](#feature_storage_delete_if_match) | constant |  |
 | [`FEATURE_STORAGE_DELETE_MANY`](#feature_storage_delete_many) | constant |  |
 | [`FEATURE_STORAGE_HEAD_MANY`](#feature_storage_head_many) | constant |  |
 | [`FEATURE_STORAGE_CONDITIONAL_WRITE`](#feature_storage_conditional_write) | constant |  |
@@ -1590,6 +1591,12 @@ pub const FEATURE_STORAGE_MOVE: &str = "storage.move";
 
 ```rust
 pub const FEATURE_STORAGE_MOVE_MANY: &str = "storage.moveMany";
+```
+
+### FEATURE_STORAGE_DELETE_IF_MATCH
+
+```rust
+pub const FEATURE_STORAGE_DELETE_IF_MATCH: &str = "storage.deleteIfMatch";
 ```
 
 ### FEATURE_STORAGE_DELETE_MANY

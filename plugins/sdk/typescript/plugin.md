@@ -1458,6 +1458,27 @@ Delete a key (no-op if missing).
 
 Resolves when the delete is complete.
 
+##### deleteIfMatch()
+
+```ts
+deleteIfMatch(_key, _etag): Promise<void>;
+```
+
+Delete only the listed version of a key, enforced by the provider.
+
+###### Parameters
+
+| Parameter | Type | Description |
+| ------ | ------ | ------ |
+| `_key` | `string` | Source key. |
+| `_etag` | `string` | Nonempty identity from the listing or probe. |
+
+###### Returns
+
+`Promise`\<`void`\>
+
+Resolves after the identified object is gone.
+
 ##### deleteMany()
 
 ```ts
@@ -4700,6 +4721,27 @@ Delete a key (no-op if missing).
 `Promise`\<`void`\>
 
 Resolves when the delete is complete.
+
+##### deleteIfMatch()
+
+```ts
+deleteIfMatch(_key, _etag): Promise<void>;
+```
+
+Delete only the listed version of a key, enforced by the provider.
+
+###### Parameters
+
+| Parameter | Type | Description |
+| ------ | ------ | ------ |
+| `_key` | `string` | Source key. |
+| `_etag` | `string` | Nonempty identity from the listing or probe. |
+
+###### Returns
+
+`Promise`\<`void`\>
+
+Resolves after the identified object is gone.
 
 ##### deleteMany()
 
@@ -8291,6 +8333,12 @@ Re-exports [FEATURE_STORAGE_CONDITIONAL_WRITE](abi.md#feature_storage_conditiona
 ### FEATURE\_STORAGE\_COPY
 
 Re-exports [FEATURE_STORAGE_COPY](abi.md#feature_storage_copy)
+
+***
+
+### FEATURE\_STORAGE\_DELETE\_IF\_MATCH
+
+Re-exports [FEATURE_STORAGE_DELETE_IF_MATCH](abi.md#feature_storage_delete_if_match)
 
 ***
 

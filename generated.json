@@ -818,6 +818,8 @@
     "internals/crates/bookclerk_plugin_abi/plugin_capnp/destination/changes_results",
     "internals/crates/bookclerk_plugin_abi/plugin_capnp/destination/translate_keys_params",
     "internals/crates/bookclerk_plugin_abi/plugin_capnp/destination/translate_keys_results",
+    "internals/crates/bookclerk_plugin_abi/plugin_capnp/destination/delete_if_match_params",
+    "internals/crates/bookclerk_plugin_abi/plugin_capnp/destination/delete_if_match_results",
     "internals/crates/bookclerk_plugin_abi/plugin_capnp/source/open_params",
     "internals/crates/bookclerk_plugin_abi/plugin_capnp/source/open_results",
     "internals/crates/bookclerk_plugin_abi/plugin_capnp/progress_sink/report_params",

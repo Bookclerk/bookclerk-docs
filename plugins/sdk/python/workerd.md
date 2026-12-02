@@ -84,6 +84,7 @@ Outside the isolate (authoring / unit tests), lightweight stubs stand in for
 | [`FEATURE_STORAGE_CHECKED_WRITE`](#feature_storage_checked_write) | constant | Guest enforces `WriteOptions.ifMatch` / `ifNoneMatch` by writing, then checking and withdrawing its write when another got in first (`storage.checkedWrite`); a reader may briefly see the losing write. |
 | [`FEATURE_STORAGE_CONDITIONAL_WRITE`](#feature_storage_conditional_write) | constant | Guest enforces `WriteOptions.ifMatch` / `ifNoneMatch` (`storage.conditionalWrite`). |
 | [`FEATURE_STORAGE_COPY`](#feature_storage_copy) | constant | Guest implements server-side `Destination.copy` (`storage.copy`). |
+| [`FEATURE_STORAGE_DELETE_IF_MATCH`](#feature_storage_delete_if_match) | constant | Guest enforces object identity in the provider delete operation. |
 | [`FEATURE_STORAGE_DELETE_MANY`](#feature_storage_delete_many) | constant | Guest implements `Destination.deleteMany` (`storage.deleteMany`). |
 | [`FEATURE_STORAGE_HEAD_MANY`](#feature_storage_head_many) | constant | Guest implements `Destination.headMany` (`storage.headMany`). |
 | [`FEATURE_STORAGE_MOVE`](#feature_storage_move) | constant | Guest implements `Destination.move` (`storage.move`). |
@@ -2067,6 +2068,14 @@ most `MAX_BATCH_KEYS`) or `{"kind": "prefix", "value": {...}}`,
 paged through `cursor`. Returns ``{"results", "nextCursor",
 "atomic", "objectsMoved"}``, one result per pair in order.
 
+#### StorageEntrypoint.deleteIfMatch
+
+```python
+async def deleteIfMatch(self, _key: str, _etag: str) -> None
+```
+
+Delete the exact listed identity using a provider-enforced condition.
+
 #### StorageEntrypoint.deleteMany
 
 ```python
@@ -2937,6 +2946,14 @@ FEATURE_STORAGE_COPY: str = 'storage.copy'
 ```
 
 Guest implements server-side `Destination.copy` (`storage.copy`).
+
+### FEATURE_STORAGE_DELETE_IF_MATCH
+
+```python
+FEATURE_STORAGE_DELETE_IF_MATCH: str = 'storage.deleteIfMatch'
+```
+
+Guest enforces object identity in the provider delete operation.
 
 ### FEATURE_STORAGE_DELETE_MANY
 

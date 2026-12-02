@@ -253,6 +253,7 @@ RPC). Product spawn requires `plugin.toml` `api_version = 3`. There is no
 | [`decode_empty_reply_bytes`](#decode_empty_reply_bytes) | function | Decodes a standalone `EmptyReply` message the way the host decodes a guest's payload-free reply, for the `abi_decode` fuzz target and its corpus replay. |
 | [`decode_plugin_error_bytes`](#decode_plugin_error_bytes) | function | Decodes a standalone `PluginError` message the way the host decodes a guest's error, for the `abi_decode` fuzz target and its corpus replay. |
 | [`pull_byte_source_to_writer`](#pull_byte_source_to_writer) | function | Pulls `source` into `writer` using bounded windows. |
+| [`read_delete_if_match`](#read_delete_if_match) | function | Reads the exact object key and provider identity for a conditional deletion. Both fields must be present as nonempty UTF-8. The delegate receives their original contents, including quotes and other provider-specific syntax. |
 | [`roundtrip_event_read_message`](#roundtrip_event_read_message) | function | Decodes one unpacked single-segment `EventReadRequest` or `EventReadPage` message with the codec the RPC server and client use, then checks `read(write(v)) == v`. The fuzz target and its replay test drive this, so they reach the same bounds checks a peer's bytes do. |
 | [`roundtrip_socket_message`](#roundtrip_socket_message) | function | Decodes one unpacked single-segment `SocketConnectRequest` or `SocketMessage` with the codec the RPC server and client use, then checks `read(write(v)) == v`. The `socket_request` fuzz target and its replay test drive this, so they reach the same decoder a peer's bytes do; the caller then applies `crate::sockets` checks to the value. |
 | [`roundtrip_webhook_message`](#roundtrip_webhook_message) | function | Decodes one unpacked single-segment webhook message with the codec the RPC server and client use, then checks `read(write(v)) == v`. The `webhook_rpc` fuzz target and its replay test drive this, so they reach the same decoder a peer's bytes do; the caller then applies the `crate::webhooks` checks to the value. |
@@ -284,6 +285,7 @@ RPC). Product spawn requires `plugin.toml` `api_version = 3`. There is no
 | [`FEATURE_STORAGE_CHECKED_WRITE`](#feature_storage_checked_write) | constant | Guest enforces `super::WriteOptions::if_match` and `super::WriteOptions::if_none_match` without an atomic primitive: it writes, then checks and withdraws its write when another got in first, so a reader may briefly see the losing write. The host reports such a write as not atomic. |
 | [`FEATURE_STORAGE_CONDITIONAL_WRITE`](#feature_storage_conditional_write) | constant | Guest enforces `super::WriteOptions::if_match` and `super::WriteOptions::if_none_match`. |
 | [`FEATURE_STORAGE_COPY`](#feature_storage_copy) | constant | Guest implements server-side `super::Destination::copy`. |
+| [`FEATURE_STORAGE_DELETE_IF_MATCH`](#feature_storage_delete_if_match) | constant | Guest deletes the specified object identity, with the precondition enforced by storage. |
 | [`FEATURE_STORAGE_DELETE_MANY`](#feature_storage_delete_many) | constant | Guest implements `super::Destination::delete_many`. |
 | [`FEATURE_STORAGE_HEAD_MANY`](#feature_storage_head_many) | constant | Guest implements `super::Destination::head_many`. |
 | [`FEATURE_STORAGE_MOVE`](#feature_storage_move) | constant | Guest implements `super::Destination::move_object`. |
@@ -2416,6 +2418,16 @@ pub trait Destination {
         Self: 'async_trait,
         'life0: 'async_trait,
         'life1: 'async_trait,;
+    fn delete_if_match<'life0, 'life1, 'life2, 'async_trait>(
+        &'life0 self,
+        _key: &'life1 str,
+        _etag: &'life2 str,
+    ) -> Pin<Box<dyn Future<Output = Result<()>> + 'async_trait>>
+    where
+        Self: 'async_trait,
+        'life0: 'async_trait,
+        'life1: 'async_trait,
+        'life2: 'async_trait,;
     fn commit<'life0, 'life1, 'life2, 'async_trait>(
         &'life0 self,
         _key: &'life1 str,
@@ -2587,6 +2599,24 @@ where
 ```
 
 Delete a key (no-op if missing).
+
+#### Destination::delete_if_match
+
+```rust
+fn delete_if_match<'life0, 'life1, 'life2, 'async_trait>(
+    &'life0 self,
+    _key: &'life1 str,
+    _etag: &'life2 str,
+) -> Pin<Box<dyn Future<Output = Result<()>> + 'async_trait>>
+where
+    Self: 'async_trait,
+    'life0: 'async_trait,
+    'life1: 'async_trait,
+    'life2: 'async_trait,
+```
+
+Remove only the object identified by this key and nonempty ETag.
+An unsupported guest must fail before issuing any delete.
 
 #### Destination::commit
 
@@ -8467,6 +8497,20 @@ EOF. Destinations must abort rather than commit.
 
 Returns a plugin error when the stream or writer fails.
 
+### read_delete_if_match
+
+```rust
+pub fn read_delete_if_match(params: Reader<'_>) -> Result<(String, String)>
+```
+
+Reads the exact object key and provider identity for a conditional deletion.
+Both fields must be present as nonempty UTF-8. The delegate receives their
+original contents, including quotes and other provider-specific syntax.
+
+#### Errors
+
+Returns a plugin error if either field cannot be read or is empty.
+
 ### roundtrip_event_read_message
 
 ```rust
@@ -8920,6 +8964,14 @@ pub const FEATURE_STORAGE_COPY: &str = crate::plugin_capnp::FEATURE_STORAGE_COPY
 ```
 
 Guest implements server-side [`super::Destination::copy`](#destinationcopy).
+
+### FEATURE_STORAGE_DELETE_IF_MATCH
+
+```rust
+pub const FEATURE_STORAGE_DELETE_IF_MATCH: &str = crate::plugin_capnp::FEATURE_STORAGE_DELETE_IF_MATCH;
+```
+
+Guest deletes the specified object identity, with the precondition enforced by storage.
 
 ### FEATURE_STORAGE_DELETE_MANY
 

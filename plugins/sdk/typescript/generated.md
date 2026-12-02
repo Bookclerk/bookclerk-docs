@@ -2979,6 +2979,28 @@ Remove an object; deleting a missing key is a success.
 
 [EmptyReply](#emptyreply)
 
+##### deleteIfMatch()
+
+```ts
+deleteIfMatch(key, etag): Promise<EmptyReply>;
+```
+
+Remove only the named object identity, using a provider-enforced condition
+or immutable version id (requires `storage.deleteIfMatch`).
+
+###### Parameters
+
+| Parameter | Type | Description |
+| ------ | ------ | ------ |
+| `key` | `string` | Object key. |
+| `etag` | `string` | Nonempty identity from a previous listing or probe. |
+
+###### Returns
+
+`Promise`\<[`EmptyReply`](#emptyreply)\>
+
+[EmptyReply](#emptyreply)
+
 ##### deleteMany()
 
 ```ts

@@ -2197,13 +2197,17 @@ Reads the layout settings from a resolved `CONFIG` object.
 #### DestinationSettings::effective_intake
 
 ```rust
-pub fn effective_intake(&self, settings: IntakeSettings) -> IntakeSettings
+pub fn effective_intake(
+    &self,
+    settings: IntakeSettings,
+    capabilities: StorageCapabilities,
+) -> IntakeSettings
 ```
 
 Applies the drop folder policy supported by this deployment.
 
-Bucket plugins have no version-conditioned delete in the current ABI.
-Keep their source objects, including unsuccessful imports and old archives.
+Bucket cleanup needs a negotiated provider-enforced delete. Without
+it the source stays in place, including unsuccessful imports and old archives.
 
 Implements: `Clone`, `Debug`, `Default`, `Eq`, `PartialEq`
 
