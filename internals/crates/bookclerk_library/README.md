@@ -14657,9 +14657,11 @@ hold it (a branch-held work has none).
 
 The titles are read from the rows the page index refresh keeps per
 work (`store::taste_rows`), so the read costs a narrow table, not
-every held work's model; while those rows have no finished build
-they are read from the model. Either way one read is shared for a
-short while by everything that asks at the same revisions.
+every held work's model, and this process reads that table whole
+only once: afterwards it reads the rows changed since its last
+read. While those rows have no finished build the titles are read
+from the model, and one read is shared for a short while by
+everything that asks at the same revisions.
 
 ##### Errors
 
