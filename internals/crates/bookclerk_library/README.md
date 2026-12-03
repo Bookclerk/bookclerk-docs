@@ -12673,6 +12673,30 @@ One page of a patron's inbox, newest first.
 
 An error when a read fails or a stored value is malformed.
 
+#### LibraryStore::inbox_page
+
+```rust
+pub async fn inbox_page(
+    &self,
+    user_id: i64,
+    before: Option<&NotifyCursor>,
+    limit: u64,
+) -> Result<(NotifyPage<InboxEntry>, u64)>
+```
+
+One page of `user_id`'s inbox, as [`Self::inbox`](#librarystoreinbox), with the
+patron's unread total read in the same statement as the page's
+rows, so the count agrees with the read state the page shows
+(#1280). An empty page reads the total on its own.
+
+##### Returns
+
+The page and the unread total.
+
+##### Errors
+
+An error when a read fails or a stored notification is malformed.
+
 #### LibraryStore::inbox_unread
 
 ```rust
@@ -21222,7 +21246,8 @@ Result of admitting a job into the durable queue.
 
 - `Created`: A new row was inserted.
   - `id`: New job id.
-- `Duplicate`: An equivalent pending/running job already exists.
+- `Duplicate`: An equivalent pending/running job already exists (for a key
+  admitted once, such as a delivery's send job, a job in any state).
   - `existing_id`: Existing job id that satisfies the dedup key.
 - `QueueFull`: `pending + running` already equals `max_pending`.
 
