@@ -818,8 +818,8 @@ Resolves once it is gone.
 changes(request): Promise<ChangesPage>;
 ```
 
-One page of the change feed, or the "no feed" page when there is none
-or it is off.
+One page of the change feed, or the "no feed" page (`feedOff`, so the
+host lists on its schedule) when there is none or it is off.
 
 ###### Parameters
 
@@ -3198,6 +3198,16 @@ bytesWritten: number;
 
 Bytes stored.
 
+##### conditionCheckedFirst?
+
+```ts
+conditionCheckedFirst?: boolean;
+```
+
+True when a conditional write kept its condition with a probe before an
+unconditional write (the service ignores write conditions), so it was
+not atomic.
+
 ##### etag?
 
 ```ts
@@ -5073,28 +5083,40 @@ The names, trimmed, in order; empty pieces are dropped.
 ### stageKey()
 
 ```ts
-function stageKey(token, key): string;
+function stageKey(
+   token, 
+   key, 
+   prefixBytes?
+): Promise<string>;
 ```
 
-The key a staged write waits under: `.bookclerk-stage/<token>/<key>`.
+The key a staged write waits under: `.bookclerk-stage/<token>/<key>`, or
+`.bookclerk-stage/<token>/~sha256-<hex>` (the SHA-256 of the key) when
+that would not fit [MAX\_OBJECT\_KEY\_BYTES](#max_object_key_bytes) after the backend's own
+prefix. The same token and key always give the same stage key, so `put`,
+`commit` and `abortStage` agree. A prefix so long that even the digest
+form does not fit (more than about 900 bytes) leaves no room to stage,
+and the write fails before anything is sent.
 
 #### Parameters
 
-| Parameter | Type | Description |
-| ------ | ------ | ------ |
-| `token` | `string` \| `undefined` | The commit token. |
-| `key` | `string` | The object key. |
+| Parameter | Type | Default value | Description |
+| ------ | ------ | ------ | ------ |
+| `token` | `string` \| `undefined` | `undefined` | The commit token. |
+| `key` | `string` | `undefined` | The object key. |
+| `prefixBytes?` | `number` | `0` | UTF-8 bytes of the backend's own key prefix. |
 
 #### Returns
 
-`string`
+`Promise`\<`string`\>
 
 The stage key.
 
 #### Throws
 
 `invalid_params` for an empty token, one holding a
-  path separator, `..` or NUL, or an empty key.
+  path separator, `..` or NUL, an empty key, or a prefix that leaves no
+  room for the stage key.
 
 ***
 

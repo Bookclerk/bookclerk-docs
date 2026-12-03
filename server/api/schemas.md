@@ -3990,6 +3990,7 @@ One plugin instance with its schema, document, and deployments.
 - `is_default` *boolean*, **required** — True when a bare plugin key or alias routes to this instance.
 - `created_at` *string*, **required** — RFC 3339 creation time.
 - `schema` *array of [`SettingSpec`](#settingspec)*, **required** — Declared settings from the pinned schema.
+- `families` *array of string*, **required** — Families the pinned plugin version provides (`output` for storage, `source` for a storefront, and so on); empty until a node pins the plugin. Only an instance of an `output` plugin can be a drop folder or take a destination filter.
 - `config` *[`InstanceConfigView`](#instanceconfigview) or null* — Current document, when the instance has one.
 - `deployments` *array of [`PluginDeploymentView`](#plugindeploymentview)*, **required** — Deployment rows across nodes.
 - `placement` *[`PlacementView`](#placementview) or null* — Scheduler placement; absent when the instance is hand-managed.

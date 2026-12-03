@@ -6443,6 +6443,16 @@ cursor: string;
 
 Cursor for the next call; never empty.
 
+##### feedOff?
+
+```ts
+feedOff?: boolean;
+```
+
+True when the destination has no feed or its feed is off: the page
+carries no changes and the host lists on its regular schedule instead
+of at once.
+
 ##### more?
 
 ```ts
@@ -7797,6 +7807,16 @@ Result of a streamed put.
 ```ts
 bytesWritten: number;
 ```
+
+##### conditionCheckedFirst?
+
+```ts
+conditionCheckedFirst?: boolean;
+```
+
+True when a conditional write's condition was checked by a probe before
+an unconditional write instead of being enforced by the service; the
+host then reports the write as not atomic.
 
 ##### etag?
 

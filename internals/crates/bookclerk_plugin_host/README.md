@@ -2106,6 +2106,21 @@ Several instances of one plugin are separate destinations. Drop
 folders ([`StorageRole::Intake`](#storagerole)) are not destinations and are left
 out; see [`Self::intakes`](#destinationregistryintakes).
 
+#### DestinationRegistry::refresh_roles
+
+```rust
+pub async fn refresh_roles(&self, store: &LibraryStore)
+```
+
+Reads every deployed slot's role from its stored `core.intake`
+document again, so [`Self::destinations`](#destinationregistrydestinations) and [`Self::intakes`](#destinationregistryintakes)
+answer by the role stored now rather than the one the guest started
+under. A slot whose document cannot be read drops out of both until
+a later refresh reads it.
+
+Call it before a routing decision: an acquire choosing where to
+write, the drop folder runner choosing what to list.
+
 #### DestinationRegistry::intakes
 
 ```rust
@@ -5970,9 +5985,11 @@ pub enum StorageRole {
 
 What the host does with a deployed storage instance.
 
-The role comes from the instance's `core.intake` document, read when the
-guest starts; the library refuses to change it while the instance is
-deployed (`bookclerk_library::control_plane::set_intake`).
+The role comes from the instance's `core.intake` document. It is read
+when the guest starts and again by
+[`DestinationRegistry::refresh_roles`](#destinationregistryrefresh_roles) before every routing decision,
+so the registered role follows the stored one even when the document
+changes after the guest was published.
 
 **Variants**
 

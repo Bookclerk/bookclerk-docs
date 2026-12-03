@@ -249,6 +249,7 @@ pub enum TrackedState {
     Queued,
     Done,
     Failed,
+    Cleanup,
 }
 ```
 
@@ -261,6 +262,10 @@ What the host stored about one item.
 - `Done`: Ingested and left in place (`after_ingest = leave`); ingested again
   only if it changes.
 - `Failed`: Ingest failed; tried again only if it changes.
+- `Cleanup`: The ingest ended and moving or deleting the item's files has not
+  finished: the host retries it with a backoff while the remaining
+  files keep this signature. Files that change are a new version and
+  settle as a new item.
 
 Implements: `Clone`, `Copy`, `Debug`, `Eq`, `PartialEq`
 

@@ -760,6 +760,7 @@ Summary of a stored (or committed) object.
 - `modifiedAtMs`: Modification time of the stored object, UTC unix milliseconds; zero when unknown.
 - `versionId`: Version id of the stored object; empty when none.
 - `signature`: Change signature of the stored object (`ObjectMetadata.signature`), so the host can recognise its own write in a later listing; empty when none.
+- `conditionCheckedFirst`: True when a conditional write (`ifMatch` / `ifNoneMatch`) was kept by a probe before an unconditional write rather than enforced by the service, as on an S3-compatible endpoint that ignores write conditions. A writer between the probe and the write can be overwritten, so the host reports the write as not atomic. False for plain writes and enforced conditions.
 
 ### CopyResult
 
@@ -952,6 +953,7 @@ One page of `Destination.changes`.
 - `more`: True when more changes are ready now; call again with `cursor`.
 - `complete`: False when the feed may have missed changes since the request's cursor (an overflowed watcher, expired queue retention, a restart): the host backs it with a full listing. True means these are all the changes.
 - `liveWatch`: True when this running guest produces the feed itself (a filesystem watcher) and stopping it would lose changes, so the host keeps it awake while `complete` stays true. Durable feeds (a notification queue) leave it false. The host honours it only from the first-party storage plugins it starts on demand.
+- `feedOff`: True when the destination has no change feed, or its feed is off (an object store without a notification queue, a `local` instance with `watch` off). The page then carries no changes and `complete` is false; the host lists the destination on its regular schedule instead of treating the page as a gap that needs a listing at once.
 
 ### PluginDescribe
 

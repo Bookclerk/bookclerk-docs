@@ -109,6 +109,12 @@ pub fn get_signature(self) -> Result<Reader<'a>>
 pub fn has_signature(&self) -> bool
 ```
 
+#### Reader::get_condition_checked_first
+
+```rust
+pub fn get_condition_checked_first(self) -> bool
+```
+
 Implements: `Clone`, `Copy`, `Debug`, `From<Reader<'a>>`, `From<StructReader<'a>>`, `FromPointerReader<'a>`, `HasTypeId`, `Imbue<'a>`, `IntoInternalStructReader<'a>`, `SetterInput<Owned>`
 
 ### Builder
@@ -285,6 +291,18 @@ pub fn init_signature(self, size: u32) -> Builder<'a>
 
 ```rust
 pub fn has_signature(&self) -> bool
+```
+
+#### Builder::get_condition_checked_first
+
+```rust
+pub fn get_condition_checked_first(self) -> bool
+```
+
+#### Builder::set_condition_checked_first
+
+```rust
+pub fn set_condition_checked_first(&mut self, value: bool)
 ```
 
 Implements: `From<Builder<'a>>`, `From<StructBuilder<'a>>`, `FromPointerBuilder<'a>`, `HasStructSize`, `HasTypeId`, `ImbueMut<'a>`

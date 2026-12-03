@@ -96,6 +96,7 @@ See `docs/adr/control-plane.md`.
 | [`PluginInstance`](#plugininstance) | struct | One `plugin_instances` row. |
 | [`PluginInstanceId`](#plugininstanceid) | struct | Stable id of one plugin instance. |
 | [`IntakeRoleV1`](#intakerolev1) | struct | The body of a `core.intake` document. |
+| [`CleanupPlan`](#cleanupplan) | struct | A cleanup in progress: how the ingest ended, what happens to the files, and when to try again. |
 | [`IntakeItemRecord`](#intakeitemrecord) | struct | One item's stored record. |
 | [`JobClaimFilter`](#jobclaimfilter) | struct | What a Host is willing to claim: the job kinds it runs and the plugin keys its operator consented to. Both must admit a job. |
 | [`JobClaimLimits`](#jobclaimlimits) | struct | Library-wide permit counts a routed claim enforces. |
@@ -223,7 +224,9 @@ See `docs/adr/control-plane.md`.
 | [`RequiredSettings`](#requiredsettings) | enum | Whether `resolve_instance_bindings_with` insists on required settings and secrets. |
 | [`SettingCell`](#settingcell) | enum | One cell of a table setting row: the scalar kinds only. |
 | [`SettingValue`](#settingvalue) | enum | One setting value: a scalar, or the rows of a table setting. |
-| [`IntakeFinish`](#intakefinish) | enum | How an ingest batch ended for one item. |
+| [`CleanupAction`](#cleanupaction) | enum | What happens to an ingested item's files. |
+| [`CleanupOutcome`](#cleanupoutcome) | enum | How an item's ingest ended, kept while its files are moved or deleted. |
+| [`IntakeFinish`](#intakefinish) | enum | How an ingest batch ended for one item, or how its cleanup went. |
 | [`IntakeWrite`](#intakewrite) | enum | One change to a drop folder's records. |
 | [`KeeperUpdate`](#keeperupdate) | enum | What `apply_keeper_update` did. |
 | [`CopyTarget`](#copytarget) | enum | Whether a key held a file before an attempt wrote its copy there. |
@@ -456,7 +459,7 @@ See `docs/adr/control-plane.md`.
 | [`set_intake`](#set_intake) | function | Makes the instance a drop folder with `settings`, changes a drop folder's settings, or (with `None`) makes it a destination again, under compare-and-swap. |
 | [`set_intake_at`](#set_intake_at) | function | `set_intake` for a caller that changed settings it read: the write applies only while the document is still at `expected_revision` (`0` when none was written), so an edit never restores fields another writer changed meanwhile. |
 | [`apply_intake_writes`](#apply_intake_writes) | function | Applies `writes` to the drop folder `instance_id`'s records. |
-| [`finish_intake_item`](#finish_intake_item) | function | Records how the ingest batch `batch_id` ended for one item, if the item is still queued on that batch. |
+| [`finish_intake_item`](#finish_intake_item) | function | Records how the ingest batch `batch_id` ended for one item, if the item is still queued on that batch, or how its cleanup went, if it is still in cleanup for that batch. |
 | [`intake_item_hash`](#intake_item_hash) | function | The lowercase hex SHA-256 of an item key: its row's key. |
 | [`load_intake_items`](#load_intake_items) | function | Every stored record of the drop folder `instance_id`, by item key. Read in keyset pages no larger than the plugin's `maxResultRows`. |
 | [`account_semaphore`](#account_semaphore) | function | Name of the library semaphore for one store account. |
@@ -633,6 +636,7 @@ See `docs/adr/control-plane.md`.
 | [`pin_plugin_schema`](#pin_plugin_schema) | function | Pins `pin` according to the version rule in the module docs. |
 | [`pin_version_schema`](#pin_version_schema) | function | Pins the schema of the plugin's active release. |
 | [`require_plugin_schema`](#require_plugin_schema) | function | Loads the pinned schema or fails closed with an operator-facing message. |
+| [`require_storage_instance`](#require_storage_instance) | function | Refuses a write that only makes sense for storage (drop folder settings) on an instance whose pinned plugin does not provide storage (`PluginFamily::Output`). |
 | [`schema_fingerprint`](#schema_fingerprint) | function | Hex SHA-256 of the schema's canonical JSON. Two manifests that declare the same settings fingerprint the same, whatever their bytes. |
 | [`stale_against_pin`](#stale_against_pin) | function | Whether the pinned row for `plugin_key` is newer than `local_version`. |
 | [`align_library_root`](#align_library_root) | function | Ensures this process's DEK is the library secret root. |
@@ -783,6 +787,8 @@ See `docs/adr/control-plane.md`.
 | [`PLUGIN_INSTANCE_CONFIG_SCHEMA_VERSION`](#plugin_instance_config_schema_version) | constant | Domain schema of `PluginInstanceConfigV1`. |
 | [`INTAKE_NAMESPACE`](#intake_namespace) | constant | Namespace of a storage instance's role document. |
 | [`INTAKE_SCHEMA_VERSION`](#intake_schema_version) | constant | Schema version of `IntakeRoleV1`. |
+| [`CLEANUP_BACKOFF_MS`](#cleanup_backoff_ms) | constant | Wait before the first retry of a cleanup, in milliseconds. |
+| [`MAX_CLEANUP_BACKOFF_MS`](#max_cleanup_backoff_ms) | constant | Longest wait between two cleanup attempts, in milliseconds. |
 | [`MAX_INTAKE_ERROR_BYTES`](#max_intake_error_bytes) | constant | Longest stored failure reason, in bytes; longer text is cut at a character boundary. |
 | [`ACCOUNT_SEMAPHORE_LIMIT`](#account_semaphore_limit) | constant | Permits an account semaphore grants: one job per store account at a time. |
 | [`ROUTED_CLAIM_CANDIDATES`](#routed_claim_candidates) | constant | Pending candidates read per page of a routed claim attempt (the claim pages on until it claims a job or the ready rows run out). |
@@ -861,6 +867,7 @@ See `docs/adr/control-plane.md`.
 - [`cache::MAX_CACHE_BUDGET_BYTES`](../bookclerk_config/README.md#max_cache_budget_bytes)
 - [`cache::MAX_CACHE_UNVIEWED_DAYS`](../bookclerk_config/README.md#max_cache_unviewed_days)
 - [`cache::MIN_CACHE_BUDGET_BYTES`](../bookclerk_config/README.md#min_cache_budget_bytes)
+- [`schemas::PluginFamily`](../bookclerk_plugin_manifest/types.md#pluginfamily)
 
 ## Structs
 
@@ -3277,6 +3284,50 @@ The body of a `core.intake` document.
 
 Implements: `Clone`, `Debug`, `Default`, `Eq`, `PartialEq`, `Serialize`
 
+### CleanupPlan
+
+```rust
+pub struct CleanupPlan {
+    pub outcome: CleanupOutcome,
+    pub action: CleanupAction,
+    pub note_written: bool,
+    pub attempts: u32,
+    pub next_attempt_ms: u64,
+}
+```
+
+A cleanup in progress: how the ingest ended, what happens to the files,
+and when to try again.
+
+**Fields**
+
+- `outcome`: How the ingest ended.
+- `action`: Where the files go.
+- `note_written`: True once the failure note was written beside an item moved to
+  `_failed/`.
+- `attempts`: Attempts that stopped with files left.
+- `next_attempt_ms`: Unix milliseconds before which no new attempt starts; zero for now.
+
+#### CleanupPlan::new
+
+```rust
+pub fn new(outcome: CleanupOutcome, action: CleanupAction) -> Self
+```
+
+A plan nobody has tried yet.
+
+#### CleanupPlan::after_attempt
+
+```rust
+pub fn after_attempt(&self, now_ms: u64) -> Self
+```
+
+This plan after an attempt at `now_ms` that left files: the next
+attempt waits a minute, doubling each time, at most
+[`MAX_CLEANUP_BACKOFF_MS`](#max_cleanup_backoff_ms).
+
+Implements: `Clone`, `Debug`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`
+
 ### IntakeItemRecord
 
 ```rust
@@ -3286,6 +3337,7 @@ pub struct IntakeItemRecord {
     pub alternate_signature: Option<ItemSignature>,
     pub batch_id: Option<String>,
     pub error: Option<String>,
+    pub cleanup: Option<CleanupPlan>,
 }
 ```
 
@@ -3298,7 +3350,8 @@ One item's stored record.
 - `alternate_signature`: The other unchanged membership if a provider lost the response to a removal.
   Only failed cleanup records carry a second signature.
 - `batch_id`: The ingest batch the item was handed to, once queued.
-- `error`: Why the last ingest failed.
+- `error`: Why the last ingest, or the last cleanup attempt, failed.
+- `cleanup`: The cleanup plan of a `TrackedState::Cleanup` record.
 
 Implements: `Clone`, `Debug`, `Eq`, `PartialEq`
 
@@ -5773,6 +5826,7 @@ pub struct PinnedPluginSchema {
     pub schema_sha256: String,
     pub package_version: String,
     pub schema: SettingsSchema,
+    pub families: Vec<PluginFamily>,
     pub recorded_at: String,
     pub recorded_by_node: String,
 }
@@ -5787,6 +5841,9 @@ One `plugin_schemas` row.
 - `schema_sha256`: Fingerprint of the normalized schema ([`schema_fingerprint`](#schema_fingerprint)).
 - `package_version`: Semver package version that produced the pinned schema.
 - `schema`: Declared settings.
+- `families`: Families the pinned version provides (storage is
+  `PluginFamily::Output`), so a write that only makes sense for one
+  family can refuse an instance of another.
 - `recorded_at`: RFC 3339 time of the last pin.
 - `recorded_by_node`: Node that recorded the last pin.
 
@@ -5800,6 +5857,7 @@ pub struct SchemaPin<'a> {
     pub manifest_id: &'a str,
     pub package_version: &'a str,
     pub schema: &'a SettingsSchema,
+    pub families: &'a [PluginFamily],
     pub node_id: &'a str,
 }
 ```
@@ -5812,6 +5870,7 @@ Inputs for [`pin_plugin_schema`](#pin_plugin_schema).
 - `manifest_id`: Manifest id (display alias).
 - `package_version`: Semver package version of the local manifest.
 - `schema`: Declared settings.
+- `families`: Families the version provides (`PluginManifest::families`).
 - `node_id`: Node recording the pin.
 
 Implements: `Clone`, `Debug`
@@ -7803,37 +7862,88 @@ The value as JSON, the form `CONFIG` and the API carry.
 
 Implements: `Clone`, `ComposeSchema`, `Debug`, `Deserialize<'de>`, `PartialEq`, `Serialize`, `ToSchema`
 
+### CleanupAction
+
+```rust
+pub enum CleanupAction {
+    Move { target: String },
+    Delete,
+}
+```
+
+What happens to an ingested item's files.
+
+**Variants**
+
+- `Move`: Moved under this folder, relative to the drop folder
+  (`_imported/<day>` or `_failed`).
+  - `target`: The target folder.
+- `Delete`: Deleted.
+
+Implements: `Clone`, `Debug`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`
+
+### CleanupOutcome
+
+```rust
+pub enum CleanupOutcome {
+    Added,
+    Failed { reason: String },
+}
+```
+
+How an item's ingest ended, kept while its files are moved or deleted.
+
+**Variants**
+
+- `Added`: The books were added.
+- `Failed`: Nothing was added, for this reason (bounded like `error`).
+  - `reason`: Why the ingest failed.
+
+Implements: `Clone`, `Debug`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`
+
 ### IntakeFinish
 
 ```rust
 pub enum IntakeFinish {
     Done,
-    Removed,
     Failed(String),
-    PartlyRemoved { reason: String, remaining: ItemSignature },
-    UnconfirmedRemoval { reason: String, with_member: ItemSignature, without_member: ItemSignature },
+    BeginCleanup(CleanupPlan),
+    CleanupProgress { remaining: ItemSignature, next: ItemSignature },
+    CleanupPending { plan: CleanupPlan, reason: String, remaining: ItemSignature, alternate: Option<ItemSignature> },
+    CleanupFinished { failure: Option<String> },
     Retry { quiet_since_ms: u64 },
 }
 ```
 
-How an ingest batch ended for one item.
+How an ingest batch ended for one item, or how its cleanup went.
 
 **Variants**
 
-- `Done`: Ingested and left in place (`after_ingest = leave`).
-- `Removed`: Ingested and moved or deleted: the record is dropped.
-- `Failed`: The ingest failed for this reason.
-- `PartlyRemoved`: Some members were moved or deleted and the rest could not be. The
-  record is kept `failed` with this reason under the signature of the
-  members left, so they are not ingested again on their own; they are
-  offered again only when they change.
-  - `reason`: What went wrong.
-  - `remaining`: The signature of the members still in place.
-- `UnconfirmedRemoval`: A provider may have removed a member before its response was lost.
-  Both possible remainders belong to the already attempted batch.
-  - `reason`: The provider error reported to the operator.
-  - `with_member`: Remaining members if the unacknowledged removal did not commit.
-  - `without_member`: Remaining members if the unacknowledged removal committed.
+- `Done`: Ingested and left in place (`after_ingest = leave`), or the files
+  changed meanwhile and were left.
+- `Failed`: The ingest failed for this reason, and the files stay in place.
+- `BeginCleanup`: The ingest ended and the item's files are to be moved or deleted:
+  the queued record turns `cleanup` with this plan, before any file is
+  touched, so a stop between two files is resumed.
+- `CleanupProgress`: The cleanup is about to move or delete one more file: the record
+  takes the signature of the files left now and, as its alternate, of
+  the files left once that file is gone, so a stop before the result
+  is stored still recognizes what is left and resumes it.
+  - `remaining`: The signature of the files left before this step.
+  - `next`: The signature of the files left after this step.
+- `CleanupPending`: A cleanup attempt stopped with files left: the record keeps the
+  plan (attempts and next attempt updated) under the signature of the
+  files left, so they are not ingested again on their own and the
+  runner retries them; files that change are a new version.
+  - `plan`: The plan after this attempt.
+  - `reason`: Why the attempt stopped.
+  - `remaining`: The signature of the files left.
+  - `alternate`: The other possible remainder when the provider may have removed
+    one more file before its answer was lost.
+- `CleanupFinished`: Every file is moved or deleted. An added item's record is dropped;
+  a failed one is kept `failed` with this reason until the folder no
+  longer lists it.
+  - `failure`: The ingest's failure, `None` when the books were added.
 - `Retry`: The batch never became one the job runs (it was not written, or
   was not queued and has been cancelled): the item settles again from
   this time, unix milliseconds, and is handed off anew.
@@ -12556,8 +12666,10 @@ compare-and-swap.
 
 #### Errors
 
-Returns [`LibraryError::Invalid`](README.md#libraryerror) for settings that fail
-`IntakeSettings::validate` or name a patron who is not an active user,
+Returns [`LibraryError::Invalid`](README.md#libraryerror) for settings on an instance whose
+plugin provides no storage (or is not enrolled yet), settings that fail
+`IntakeSettings::validate`, or settings that name a patron who is not
+an active user,
 [`LibraryError::Conflict`](README.md#libraryerror) when the role would change while the instance
 is deployed on some node or when the document keeps changing underneath,
 or the write's error.
@@ -12626,16 +12738,17 @@ pub async fn finish_intake_item(
 ```
 
 Records how the ingest batch `batch_id` ended for one item, if the item
-is still queued on that batch.
+is still queued on that batch, or how its cleanup went, if it is still
+in cleanup for that batch.
 
 #### Returns
 
 True when the record was updated; false when the item is no longer
-queued on `batch_id` (a later listing replaced it).
+queued (or in cleanup) on `batch_id` (a later listing replaced it).
 
 #### Errors
 
-Returns an error when the write fails.
+Returns an error when the plan cannot be encoded or the write fails.
 
 ### intake_item_hash
 
@@ -16007,6 +16120,26 @@ Loads the pinned schema or fails closed with an operator-facing message.
 
 Returns [`LibraryError::NotFound`](README.md#libraryerror) when no node has pinned the plugin yet.
 
+### require_storage_instance
+
+```rust
+pub async fn require_storage_instance(
+    store: &LibraryStore,
+    instance_id: &PluginInstanceId,
+) -> Result<()>
+```
+
+Refuses a write that only makes sense for storage (drop folder
+settings) on an instance whose pinned plugin does
+not provide storage (`PluginFamily::Output`).
+
+#### Errors
+
+Returns [`LibraryError::NotFound`](README.md#libraryerror) for an unknown instance, and
+[`LibraryError::Invalid`](README.md#libraryerror) when its plugin provides no storage or no node
+has pinned it yet (whether it does is then unknown, so the write fails
+closed), or the read error.
+
 ### schema_fingerprint
 
 ```rust
@@ -18371,6 +18504,22 @@ pub const INTAKE_SCHEMA_VERSION: i64 = 1;
 ```
 
 Schema version of [`IntakeRoleV1`](#intakerolev1).
+
+### CLEANUP_BACKOFF_MS
+
+```rust
+pub const CLEANUP_BACKOFF_MS: u64 = _;
+```
+
+Wait before the first retry of a cleanup, in milliseconds.
+
+### MAX_CLEANUP_BACKOFF_MS
+
+```rust
+pub const MAX_CLEANUP_BACKOFF_MS: u64 = _;
+```
+
+Longest wait between two cleanup attempts, in milliseconds.
 
 ### MAX_INTAKE_ERROR_BYTES
 

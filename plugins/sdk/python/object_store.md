@@ -33,7 +33,7 @@ Bodies are opaque here: whatever the backend's `get` returns is what its
 | [`parse_host_key`](#parse_host_key) | function | Check a host key. |
 | [`parse_queue_cursor`](#parse_queue_cursor) | function | Split a `q1.<feed>.<seq>` cursor. |
 | [`require_disjoint_prefixes`](#require_disjoint_prefixes) | function | Refuse a prefix move whose source is empty or whose prefixes overlap. |
-| [`stage_key`](#stage_key) | function | Return the key a staged write waits under: `.bookclerk-stage/<token>/<key>`. |
+| [`stage_key`](#stage_key) | function | Return the key a staged write waits under. |
 | [`translate_for_object_store`](#translate_for_object_store) | function | Translate a checked host key into a key an object store holds well. |
 | [`webhook_queue`](#webhook_queue) | function | Return the plugin's `WEBHOOKS` binding as a queue for one `[[webhooks]]` row. |
 | [`write_condition`](#write_condition) | function | Return the precondition write `options` ask for. |
@@ -729,15 +729,25 @@ Refuse a prefix move whose source is empty or whose prefixes overlap.
 ### stage_key
 
 ```python
-def stage_key(token: str | None, key: str) -> str
+def stage_key(token: str | None, key: str, prefix_bytes: int=0) -> str
 ```
 
-Return the key a staged write waits under: `.bookclerk-stage/<token>/<key>`.
+Return the key a staged write waits under.
+
+That is `.bookclerk-stage/<token>/<key>`, or
+`.bookclerk-stage/<token>/~sha256-<hex>` (the SHA-256 of the key) when
+that would not fit [`MAX_OBJECT_KEY_BYTES`](#max_object_key_bytes) after the backend's own
+prefix. The same token and key always give the same stage key, so
+`put`, `commit` and `abort_stage` agree. A prefix so long that even
+the digest form does not fit (more than about 900 bytes) leaves no room
+to stage, and the write fails before anything is sent. Matches the
+TypeScript SDK's `stageKey`.
 
 **Args**
 
 - `token`: The commit token.
 - `key`: The object key.
+- `prefix_bytes`: UTF-8 bytes of the backend's own key prefix.
 
 **Returns**
 
@@ -745,7 +755,7 @@ The stage key.
 
 **Raises**
 
-- `PluginError`: `invalid_params` for an empty token, one holding a path separator, `..` or NUL, or an empty key.
+- `PluginError`: `invalid_params` for an empty token, one holding a path separator, `..` or NUL, an empty key, or a prefix that leaves no room for the stage key.
 
 ### translate_for_object_store
 

@@ -89,6 +89,9 @@ Status `200`: Every plugin instance with its deployments.
           "type": "string"
         }
       ],
+      "families": [
+        "output"
+      ],
       "config": {
         "revision": 5,
         "settings": {
@@ -161,6 +164,7 @@ Schema:
           "is_default",
           "created_at",
           "schema",
+          "families",
           "deployments"
         ],
         "properties": {
@@ -294,6 +298,16 @@ Schema:
               }
             },
             "description": "Declared settings from the pinned schema."
+          },
+          "families": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Families the pinned plugin version provides (`output` for storage,\n`source` for a storefront, and so on); empty until a node pins the\nplugin. Only an instance of an `output` plugin can be a drop folder\nor take a destination filter.",
+            "example": [
+              "output"
+            ]
           },
           "config": {
             "oneOf": [

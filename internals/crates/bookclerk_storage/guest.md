@@ -23,7 +23,7 @@ natively (see `docs/plugins/abi.md#intent-operations`).
 | [`head_many`](#head_many) | function | Probes up to `MAX_BATCH_KEYS` keys, one entry per key in order. |
 | [`translate_keys`](#translate_keys) | function | Translates up to `MAX_BATCH_KEYS` host keys into the keys the backend stores them under, one per key in order. |
 | [`changes`](#changes) | function | Serves `changes` from the backend's change feed. |
-| [`changes_page`](#changes_page) | function | The ABI page of a change-feed page; `None` (no feed) is an empty page that says changes may have been missed, so the host lists instead. |
+| [`changes_page`](#changes_page) | function | The ABI page of a change-feed page; `None` (no feed) is an empty, incomplete page marked `feedOff`, so the host lists on its regular schedule (a host that predates `feedOff` reads it as a gap and lists). |
 
 ## Functions
 
@@ -189,8 +189,8 @@ pub async fn changes<B: StorageBackend + ?Sized>(
 Serves `changes` from the backend's change feed.
 
 A backend without a feed (for the `local` plugin, an instance with
-`watch` off) answers with an empty page that says changes may have been
-missed, so the host lists instead.
+`watch` off) answers with an empty page marked `feedOff`, so the host
+lists on its regular schedule.
 
 #### Errors
 
@@ -203,5 +203,6 @@ feed's other failures.
 pub fn changes_page(page: Option<ChangeFeedPage>) -> ChangesPage
 ```
 
-The ABI page of a change-feed page; `None` (no feed) is an empty page
-that says changes may have been missed, so the host lists instead.
+The ABI page of a change-feed page; `None` (no feed) is an empty,
+incomplete page marked `feedOff`, so the host lists on its regular
+schedule (a host that predates `feedOff` reads it as a gap and lists).

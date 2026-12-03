@@ -7269,6 +7269,7 @@ pub struct PutResult {
     pub modified_at_ms: Option<u64>,
     pub version_id: Option<String>,
     pub signature: Option<String>,
+    pub condition_checked_first: bool,
 }
 ```
 
@@ -7285,6 +7286,10 @@ Result of a streamed put.
 - `version_id`: Version id of the stored object, when there is one.
 - `signature`: Change signature of the stored object, so the host can recognise its
   own write in a later listing.
+- `condition_checked_first`: True when a conditional write's condition was checked by a probe
+  before an unconditional write instead of being enforced by the
+  service, so the write was not atomic (a writer in between can be
+  overwritten). False for plain writes and enforced conditions.
 
 Implements: `Clone`, `Debug`, `Default`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`
 
@@ -7367,6 +7372,7 @@ pub struct ChangesPage {
     pub more: bool,
     pub complete: bool,
     pub live_watch: bool,
+    pub feed_off: bool,
 }
 ```
 
@@ -7384,6 +7390,9 @@ One page of [`crate::Destination::changes`](#destinationchanges).
   guest awake while `complete` stays true, and honours this only from
   the first-party storage plugins it starts on demand. Durable feeds
   leave it false.
+- `feed_off`: True when the destination has no change feed or its feed is off:
+  the page carries no changes, and the host lists on its regular
+  schedule instead of treating the page as a gap.
 
 Implements: `Clone`, `Debug`, `Default`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`
 
@@ -7954,6 +7963,7 @@ pub enum StorageReply {
     Changes(ChangesPage),
     List(ListPage),
     TranslateKeys(Vec<String>),
+    Put(PutResult),
 }
 ```
 
@@ -7967,6 +7977,7 @@ A guest reply the `storage_reply` fuzz target decodes.
 - `Changes`: A `changes` page.
 - `List`: A `list` page.
 - `TranslateKeys`: `translateKeys` keys.
+- `Put`: A streamed `put` result.
 
 Implements: `Clone`, `Debug`, `Eq`, `PartialEq`
 
@@ -7980,6 +7991,7 @@ pub enum StorageReplyKind {
     Changes,
     List,
     TranslateKeys,
+    Put,
 }
 ```
 
@@ -7993,6 +8005,7 @@ Which reply [`decode_storage_reply_bytes`](#decode_storage_reply_bytes) reads.
 - `Changes`: `ChangesPage`.
 - `List`: `ListPage`.
 - `TranslateKeys`: `TranslateKeysResult`.
+- `Put`: `PutResult`.
 
 Implements: `Clone`, `Copy`, `Debug`, `Eq`, `PartialEq`
 
