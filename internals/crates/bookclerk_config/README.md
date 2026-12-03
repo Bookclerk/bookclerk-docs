@@ -253,6 +253,10 @@ Product narrative: `docs/server/configuration.md`, `docs/server/diagnostics.md`.
 | [`TRAY_HANDOFF_TTL_SECS_MAX`](#tray_handoff_ttl_secs_max) | constant | Maximum allowed `DaemonAuthConfig::tray_handoff_ttl_secs`. |
 | [`TRAY_HANDOFF_TTL_SECS_MIN`](#tray_handoff_ttl_secs_min) | constant | Minimum allowed `DaemonAuthConfig::tray_handoff_ttl_secs`. |
 
+## Modules
+
+- [`trace_context`](trace_context.md): W3C trace context for every span: trace and span ids on log lines, and the `traceparent` header that carries a trace between processes.
+
 ## Structs
 
 ### ConnectedPostgresUrl
