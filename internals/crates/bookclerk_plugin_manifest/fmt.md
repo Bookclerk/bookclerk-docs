@@ -2,8 +2,14 @@
 
 Canonical `plugin.toml` formatting for SDK `fmt` / `fmt --check`.
 
-Serializes a validated [`crate::PluginManifest`](types.md#pluginmanifest) with `toml::to_string_pretty`
-and ensures a trailing newline so `fmt --check` diffs stay stable across tools.
+Serializes a validated [`crate::PluginManifest`](types.md#pluginmanifest) with `toml::to_string_pretty`,
+rewrites every string as a TOML basic string, and ensures a trailing newline
+so `fmt --check` diffs stay stable across tools.
+
+The `toml` crate picks a literal (`'...'`) or multi-line string when the
+text holds `"`, `\` or a newline. The TypeScript and Python SDK formatters
+always write basic strings (double-quoted, escaped), so the Rust formatter
+does too: one file passes `fmt --check` in every SDK.
 
 ## Functions
 
@@ -17,7 +23,9 @@ Serializes a validated manifest to canonical TOML.
 
 The output is suitable for rewriting `plugin.toml` on disk or comparing
 against the on-disk file in `fmt --check`. Field order and pretty-print
-style follow `toml` crate defaults; a trailing `\n` is always present.
+style follow `toml` crate defaults, except that every string value and
+quoted key is a basic string (double-quoted and escaped, as the SDK
+formatters write it); a trailing `\n` is always present.
 
 #### Arguments
 
@@ -30,7 +38,9 @@ Pretty-printed TOML ending with a newline.
 
 #### Errors
 
-Returns [`crate::Error::TomlSer`](error.md#error) when serialization fails.
+Returns [`crate::Error::TomlSer`](error.md#error) when serialization fails, or
+[`crate::Error::Message`](error.md#error) if a serialized string does not decode (which
+would be a bug in the `toml` crate).
 
 #### Examples
 
