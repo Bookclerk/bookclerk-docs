@@ -91,6 +91,7 @@ Product narrative: `docs/server/configuration.md`, `docs/server/diagnostics.md`.
 | [`Isolation`](#isolation) | enum | What to do when a child process cannot be confined. |
 | [`OsLogFacility`](#oslogfacility) | enum | Which OS facility was attached (if any). |
 | [`LogFormat`](#logformat) | enum | Output format for the stderr sink. |
+| [`StatementTraceMode`](#statementtracemode) | enum | Whether the stderr and OS facility sinks log the database statement trace (`STATEMENT_TRACE_TARGET`) whatever the filter says. |
 | [`NamingProfile`](#namingprofile) | enum | Preset path-template profile. |
 | [`OidcProvisionMode`](#oidcprovisionmode) | enum | How an upstream provider decides who may become a first-party User. |
 | [`ResolveOperatorTokenEnv`](#resolveoperatortokenenv) | enum | How an operator token was resolved from env (config-layer only). |
@@ -143,7 +144,7 @@ Product narrative: `docs/server/configuration.md`, `docs/server/diagnostics.md`.
 | [`os_log_available`](#os_log_available) | function | Probe whether an OS log facility appears available. |
 | [`init_tracing`](#init_tracing) | function | Convenience wrapper matching the historical CLI/daemon call site. |
 | [`init_tracing_with`](#init_tracing_with) | function | Install a global tracing subscriber (stderr + optional OS facility + diagnostics). |
-| [`ring_filter`](#ring_filter) | function | The diagnostics ring's per-layer filter: TRACE for `RING_TRACE_TARGETS` (matched as prefixes, so `bookclerkd` and `bookclerk_library` count), `RING_DEPENDENCY_LEVEL` for the rest. |
+| [`ring_filter`](#ring_filter) | function | The diagnostics ring's per-layer filter: TRACE for `RING_TRACE_TARGETS` (matched as prefixes, so `bookclerkd` and `bookclerk_library` count), DEBUG for `STATEMENT_TRACE_TARGET`, `RING_DEPENDENCY_LEVEL` for the rest. |
 | [`strip_ansi_escapes`](#strip_ansi_escapes) | function | Remove ECMA-48/ANSI escape sequences so piped guest logs stay plain text. |
 | [`allowlist_permits`](#allowlist_permits) | function | Whether an allowlist provider admits this `(email, sub)`. |
 | [`email_domain_allowed`](#email_domain_allowed) | function | Whether `email` matches an allowlist of domains (empty list = unrestricted). |
@@ -223,6 +224,7 @@ Product narrative: `docs/server/configuration.md`, `docs/server/diagnostics.md`.
 | [`MIN_SETTLE_SECONDS`](#min_settle_seconds) | constant | Shortest quiet time an operator may set, in seconds. |
 | [`RING_DEPENDENCY_LEVEL`](#ring_dependency_level) | constant | Level the diagnostics ring keeps for targets outside `RING_TRACE_TARGETS`. |
 | [`RING_TRACE_TARGETS`](#ring_trace_targets) | constant | Target prefixes the diagnostics ring keeps through TRACE. Every other target (dependencies such as `h2`, `hyper`, `rustls`, `reqwest`, and `log`-crate records) is kept from INFO up, so their per-frame TRACE events do not crowd Bookclerk's own events out of the ring. |
+| [`STATEMENT_TRACE_TARGET`](#statement_trace_target) | constant | The tracing target of the database statement trace: one DEBUG event per request a host or plugin sends to the database plugin, carrying statement shapes and counts, never a value. |
 | [`MAX_EXTRA_COPIES`](#max_extra_copies) | constant | Most copies a library may keep beside its main output. |
 | [`MAX_QUALITY_BYTES`](#max_quality_bytes) | constant | Longest quality name, in bytes (`320k-mono` is nine). |
 | [`MP3_CBR_KBPS`](#mp3_cbr_kbps-1) | constant | The constant bitrates, in kbit/s, the MP3 encoder writes. |
@@ -240,7 +242,7 @@ Product narrative: `docs/server/configuration.md`, `docs/server/diagnostics.md`.
 | [`MAX_REPORT_HISTORY`](#max_report_history) | constant | How many reports the history keeps; older ones are dropped first. |
 | [`MAX_SUBMIT_REPLY_BYTES`](#max_submit_reply_bytes) | constant | Longest collector reply, in bytes, that `parse_submit_reply` reads. The real reply is about 200 bytes. |
 | [`REPORT_HISTORY_FILE`](#report_history_file) | constant | File, relative to the files directory, that holds the report history. |
-| [`MAX_LOOKUP_REPLY_BYTES`](#max_lookup_reply_bytes) | constant | Longest collector answer, in bytes, that `parse_lookup_reply` and `parse_delete_reply` read. A stored report is at most 256 KiB, and the answer caps every event, so a real answer is well under this. |
+| [`MAX_LOOKUP_REPLY_BYTES`](#max_lookup_reply_bytes) | constant | Longest collector answer, in bytes, that `parse_lookup_reply` and `parse_delete_reply` read. The collector accepts a report of up to 1 MiB and 1000 events; the answer caps every event but gives each one all of its keys, and adds the report's issues, so it can run somewhat past the report's own size. Twice that size leaves the margin. |
 | [`DEFAULT_UPGRADE_DAILY_LIMIT`](#default_upgrade_daily_limit) | constant | Default for `LibraryConfig::upgrade_daily_limit`. |
 | [`LETS_ENCRYPT_DIRECTORY`](#lets_encrypt_directory) | constant | Let's Encrypt's production ACME directory. |
 | [`MAX_UPGRADE_DAILY_LIMIT`](#max_upgrade_daily_limit) | constant | Highest `LibraryConfig::upgrade_daily_limit` the settings accept. |
@@ -1213,6 +1215,7 @@ pub struct TracingOptions {
     pub version: String,
     pub enable_journald: bool,
     pub role: ProcessRole,
+    pub statement_trace: StatementTraceMode,
 }
 ```
 
@@ -1229,6 +1232,8 @@ Options for [`init_tracing_with`](#init_tracing_with).
 - `version`: Package version embedded in diagnostics uploads.
 - `enable_journald`: Attempt to attach an OS log facility (no-op when unavailable).
 - `role`: What kind of process this is, reported in diagnostics uploads.
+- `statement_trace`: Whether stderr and the OS facility log the database statement trace
+  whatever the filter says.
 
 Implements: `Clone`, `Debug`, `Default`
 
@@ -2985,7 +2990,8 @@ runtime (Windows Event Log / macOS unified logging are future work).
 - `warn_burst_threshold`: Number of WARN events inside the window that trigger an upload.
 - `warn_burst_window_secs`: Sliding window length for warn-burst detection, in seconds.
 - `ring_buffer_capacity`: Max redacted events retained for upload: Bookclerk's own events
-  through TRACE, other crates' from INFO up.
+  through TRACE, the database statement trace, other crates' from INFO
+  up.
 - `share_usage`: When true, send a weekly anonymous check-in (a random install ID,
   version, platform and kind) so the project can count active installs.
   Separate from `share_reports`; reports carry the install ID only when
@@ -3660,6 +3666,27 @@ Output format for the stderr sink.
 
 - `Text`: Human-oriented text (CLI default).
 - `Json`: Structured JSON (daemon default / log aggregators).
+
+Implements: `Clone`, `Copy`, `Debug`, `Default`, `Eq`, `PartialEq`
+
+### StatementTraceMode
+
+```rust
+pub enum StatementTraceMode {
+    AlwaysOn,
+    FollowFilter,
+}
+```
+
+Whether the stderr and OS facility sinks log the database statement
+trace ([`STATEMENT_TRACE_TARGET`](#statement_trace_target)) whatever the filter says.
+
+**Variants**
+
+- `AlwaysOn`: Logged unless the filter names [`STATEMENT_TRACE_TARGET`](#statement_trace_target) itself
+  (`sql_trace=off` turns it off). The daemon's mode.
+- `FollowFilter`: Logged only when the filter asks for it, like any other target.
+  The CLI's mode, so command output stays readable.
 
 Implements: `Clone`, `Copy`, `Debug`, `Default`, `Eq`, `PartialEq`
 
@@ -4896,7 +4923,8 @@ pub fn ring_filter() -> Targets
 
 The diagnostics ring's per-layer filter: TRACE for
 [`RING_TRACE_TARGETS`](#ring_trace_targets) (matched as prefixes, so `bookclerkd` and
-`bookclerk_library` count), [`RING_DEPENDENCY_LEVEL`](#ring_dependency_level) for the rest.
+`bookclerk_library` count), DEBUG for [`STATEMENT_TRACE_TARGET`](#statement_trace_target),
+[`RING_DEPENDENCY_LEVEL`](#ring_dependency_level) for the rest.
 
 ### strip_ansi_escapes
 
@@ -5866,6 +5894,20 @@ target (dependencies such as `h2`, `hyper`, `rustls`, `reqwest`, and
 `log`-crate records) is kept from INFO up, so their per-frame TRACE events
 do not crowd Bookclerk's own events out of the ring.
 
+### STATEMENT_TRACE_TARGET
+
+```rust
+pub const STATEMENT_TRACE_TARGET: &str = "sql_trace";
+```
+
+The tracing target of the database statement trace: one DEBUG event
+per request a host or plugin sends to the database plugin, carrying
+statement shapes and counts, never a value.
+
+The diagnostics ring keeps it at DEBUG ([`ring_filter`](#ring_filter)), so a report
+shows the database requests that led up to it. On the stderr and OS
+facility sinks it follows [`StatementTraceMode`](#statementtracemode).
+
 ### MAX_EXTRA_COPIES
 
 ```rust
@@ -6019,8 +6061,10 @@ pub const MAX_LOOKUP_REPLY_BYTES: usize = _;
 ```
 
 Longest collector answer, in bytes, that [`parse_lookup_reply`](#parse_lookup_reply) and
-[`parse_delete_reply`](#parse_delete_reply) read. A stored report is at most 256 KiB, and the
-answer caps every event, so a real answer is well under this.
+[`parse_delete_reply`](#parse_delete_reply) read. The collector accepts a report of up to
+1 MiB and 1000 events; the answer caps every event but gives each one all
+of its keys, and adds the report's issues, so it can run somewhat past
+the report's own size. Twice that size leaves the margin.
 
 ### DEFAULT_UPGRADE_DAILY_LIMIT
 
