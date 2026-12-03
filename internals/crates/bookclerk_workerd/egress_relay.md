@@ -45,6 +45,7 @@ tests drive the same code the relay runs.
 | [`TunnelOpener`](#tunnelopener) | trait | Opens one stream on the host's proxy link. |
 | [`TunnelTarget`](#tunneltarget) | struct | A tunnel target: host and port, as the host proxy's `CONNECT` line names them. |
 | [`ResponseHead`](#responsehead) | struct | A parsed response head from an origin. |
+| [`WithEarlyBytes`](#withearlybytes) | struct | A tunnel stream that first yields the server bytes read past the host's answer, then the stream's own bytes; writes go straight to the stream. |
 | [`HeadError`](#headerror) | enum | Why a head was refused. |
 | [`Scheme`](#scheme) | enum | URL scheme of a forwarded request. |
 | [`RelayRequest`](#relayrequest) | enum | What workerd asked the relay to do with one connection. |
@@ -53,6 +54,7 @@ tests drive the same code the relay runs.
 | [`parse_response_head`](#parse_response_head) | function | Parses a response head from an origin and rewrites a final one. |
 | [`open_tunnel`](#open_tunnel) | function | Asks the host for a tunnel to `target` on a fresh stream. |
 | [`open_tunnel_with_early_bytes`](#open_tunnel_with_early_bytes) | function | Asks the host for a tunnel to `target` and keeps any server bytes that arrived with the answer, for server-first protocols (SMTP greets before the client speaks). |
+| [`open_tunnel_stream`](#open_tunnel_stream) | function | Asks the host for a tunnel to `target` and returns a stream that hands on any server bytes that arrived with the answer before the rest, so a server that speaks first (an SMTP or IMAP greeting) loses nothing however the host's reads fall. |
 | [`host_link_from_env`](#host_link_from_env) | function | Opens the host's proxy link that the host delivered to this process. |
 | [`serve`](#serve) | function | Accepts workerd connections and relays each through the host until the listener fails. |
 | [`MAX_HEAD_BYTES`](#max_head_bytes) | constant | Largest request or response head the relay buffers, in bytes. |
@@ -163,6 +165,19 @@ Whether another head follows this one (an interim `1xx` other than
 `101 Switching Protocols`).
 
 Implements: `Clone`, `Debug`, `Eq`, `PartialEq`
+
+### WithEarlyBytes
+
+```rust
+pub struct WithEarlyBytes<S> {
+    /* private fields */
+}
+```
+
+A tunnel stream that first yields the server bytes read past the host's
+answer, then the stream's own bytes; writes go straight to the stream.
+
+Implements: `AsyncRead`, `AsyncWrite`
 
 ## Enums
 
@@ -362,6 +377,34 @@ the client speaks).
 #### Returns
 
 The stream and the server bytes read past the host's answer, in order.
+
+#### Errors
+
+When the stream cannot be opened, the host refuses (any status but 200),
+or the host does not answer within 30 seconds.
+
+### open_tunnel_stream
+
+```rust
+pub async fn open_tunnel_stream<O: TunnelOpener>(
+    opener: &O,
+    target: &TunnelTarget,
+) -> Result<WithEarlyBytes<<O as >::Stream>>
+```
+
+Asks the host for a tunnel to `target` and returns a stream that hands on
+any server bytes that arrived with the answer before the rest, so a
+server that speaks first (an SMTP or IMAP greeting) loses nothing however
+the host's reads fall.
+
+#### Arguments
+
+* `opener` - Opens streams on the host's proxy link.
+* `target` - Where the tunnel should go.
+
+#### Returns
+
+The tunnel stream, early bytes first.
 
 #### Errors
 

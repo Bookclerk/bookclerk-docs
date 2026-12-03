@@ -199,6 +199,26 @@ pub fn ai_only(ai: Rc<dyn AiRunner>, expires: Instant) -> Self
 A grant that only runs models over `/ai/run` (no streams, no
 database, no events).
 
+#### GrantedSlot::invocation_copy
+
+```rust
+pub fn invocation_copy(&self, expires: Instant) -> Option<Self>
+```
+
+A copy of a binding-only grant for one invocation, sharing its host
+bindings, so the copy can be revoked on its own (a cron fire's
+bindings end with the fire, or when the host cancels it).
+
+##### Arguments
+
+* `expires` - Expiry of the copy; the earlier of this and the
+  original's expiry applies.
+
+##### Returns
+
+`None` for a grant that holds per-invocation capabilities (a source,
+a progress sink or a cancellation probe), which are never shared.
+
 #### GrantedSlot::events_only
 
 ```rust

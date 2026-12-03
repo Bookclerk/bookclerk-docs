@@ -496,6 +496,35 @@ Method result.
 
 [`NamedEntrypoint`](#namedentrypoint).[`bookclerkInvoke`](#bookclerkinvoke-7)
 
+##### bookclerkSettle()
+
+```ts
+bookclerkSettle(method, args): Promise<GrantedReply>;
+```
+
+**`Internal`**
+
+Adapter entry for [NamedEntrypoint.bookclerkInvoke](#bookclerkinvoke-7): runs it and
+settles its outcome, so a typed failure keeps its code and `details`
+across the Workers RPC hop whatever the plugin's compatibility date.
+
+###### Parameters
+
+| Parameter | Type | Description |
+| ------ | ------ | ------ |
+| `method` | `string` | `bookclerkInvoke`. |
+| `args` | `unknown`[] | Its arguments (granted context, method name, arguments). |
+
+###### Returns
+
+`Promise`\<[`GrantedReply`](#grantedreply)\>
+
+`{ ok }` with the method's value, or `{ err }`; never throws.
+
+###### Inherited from
+
+[`NamedEntrypoint`](#namedentrypoint).[`bookclerkSettle`](#bookclerksettle-8)
+
 ##### fetch()
 
 ```ts
@@ -799,6 +828,31 @@ Adapter dispatch for the `scheduled(controller)` trigger.
 `Promise`\<`void`\>
 
 Resolves when the author's handler completes.
+
+##### bookclerkSettle()
+
+```ts
+bookclerkSettle(method, args): Promise<GrantedReply>;
+```
+
+**`Internal`**
+
+Adapter entry for every dispatch method below: runs `method` and settles
+its outcome, so a typed failure keeps its code and `details` across the
+Workers RPC hop whatever the plugin's compatibility date.
+
+###### Parameters
+
+| Parameter | Type | Description |
+| ------ | ------ | ------ |
+| `method` | `string` | A `bookclerk*` dispatch method of this class (`bookclerkEvent`, `bookclerkJob`, ...). |
+| `args` | `unknown`[] | That method's arguments. |
+
+###### Returns
+
+`Promise`\<[`GrantedReply`](#grantedreply)\>
+
+`{ ok }` with the method's value, or `{ err }`; never throws.
 
 ##### bookclerkShutdown()
 
@@ -1243,6 +1297,35 @@ Method result.
 
 [`NamedEntrypoint`](#namedentrypoint).[`bookclerkInvoke`](#bookclerkinvoke-7)
 
+##### bookclerkSettle()
+
+```ts
+bookclerkSettle(method, args): Promise<GrantedReply>;
+```
+
+**`Internal`**
+
+Adapter entry for [NamedEntrypoint.bookclerkInvoke](#bookclerkinvoke-7): runs it and
+settles its outcome, so a typed failure keeps its code and `details`
+across the Workers RPC hop whatever the plugin's compatibility date.
+
+###### Parameters
+
+| Parameter | Type | Description |
+| ------ | ------ | ------ |
+| `method` | `string` | `bookclerkInvoke`. |
+| `args` | `unknown`[] | Its arguments (granted context, method name, arguments). |
+
+###### Returns
+
+`Promise`\<[`GrantedReply`](#grantedreply)\>
+
+`{ ok }` with the method's value, or `{ err }`; never throws.
+
+###### Inherited from
+
+[`NamedEntrypoint`](#namedentrypoint).[`bookclerkSettle`](#bookclerksettle-8)
+
 ##### describe()
 
 ```ts
@@ -1426,6 +1509,35 @@ Session id for `openSession`, else the session method result.
 ###### Overrides
 
 [`NamedEntrypoint`](#namedentrypoint).[`bookclerkInvoke`](#bookclerkinvoke-7)
+
+##### bookclerkSettle()
+
+```ts
+bookclerkSettle(method, args): Promise<GrantedReply>;
+```
+
+**`Internal`**
+
+Adapter entry for [NamedEntrypoint.bookclerkInvoke](#bookclerkinvoke-7): runs it and
+settles its outcome, so a typed failure keeps its code and `details`
+across the Workers RPC hop whatever the plugin's compatibility date.
+
+###### Parameters
+
+| Parameter | Type | Description |
+| ------ | ------ | ------ |
+| `method` | `string` | `bookclerkInvoke`. |
+| `args` | `unknown`[] | Its arguments (granted context, method name, arguments). |
+
+###### Returns
+
+`Promise`\<[`GrantedReply`](#grantedreply)\>
+
+`{ ok }` with the method's value, or `{ err }`; never throws.
+
+###### Inherited from
+
+[`NamedEntrypoint`](#namedentrypoint).[`bookclerkSettle`](#bookclerksettle-8)
 
 ##### dropUnit()
 
@@ -2329,6 +2441,35 @@ Method result.
 
 [`NamedEntrypoint`](#namedentrypoint).[`bookclerkInvoke`](#bookclerkinvoke-7)
 
+##### bookclerkSettle()
+
+```ts
+bookclerkSettle(method, args): Promise<GrantedReply>;
+```
+
+**`Internal`**
+
+Adapter entry for [NamedEntrypoint.bookclerkInvoke](#bookclerkinvoke-7): runs it and
+settles its outcome, so a typed failure keeps its code and `details`
+across the Workers RPC hop whatever the plugin's compatibility date.
+
+###### Parameters
+
+| Parameter | Type | Description |
+| ------ | ------ | ------ |
+| `method` | `string` | `bookclerkInvoke`. |
+| `args` | `unknown`[] | Its arguments (granted context, method name, arguments). |
+
+###### Returns
+
+`Promise`\<[`GrantedReply`](#grantedreply)\>
+
+`{ ok }` with the method's value, or `{ err }`; never throws.
+
+###### Inherited from
+
+[`NamedEntrypoint`](#namedentrypoint).[`bookclerkSettle`](#bookclerksettle-8)
+
 ##### fetch()
 
 ```ts
@@ -2788,6 +2929,35 @@ Method result.
 
 [`NamedEntrypoint`](#namedentrypoint).[`bookclerkInvoke`](#bookclerkinvoke-7)
 
+##### bookclerkSettle()
+
+```ts
+bookclerkSettle(method, args): Promise<GrantedReply>;
+```
+
+**`Internal`**
+
+Adapter entry for [NamedEntrypoint.bookclerkInvoke](#bookclerkinvoke-7): runs it and
+settles its outcome, so a typed failure keeps its code and `details`
+across the Workers RPC hop whatever the plugin's compatibility date.
+
+###### Parameters
+
+| Parameter | Type | Description |
+| ------ | ------ | ------ |
+| `method` | `string` | `bookclerkInvoke`. |
+| `args` | `unknown`[] | Its arguments (granted context, method name, arguments). |
+
+###### Returns
+
+`Promise`\<[`GrantedReply`](#grantedreply)\>
+
+`{ ok }` with the method's value, or `{ err }`; never throws.
+
+###### Inherited from
+
+[`NamedEntrypoint`](#namedentrypoint).[`bookclerkSettle`](#bookclerksettle-8)
+
 ##### downloadMedia()
 
 ```ts
@@ -2967,6 +3137,35 @@ Method result.
 ###### Inherited from
 
 [`NamedEntrypoint`](#namedentrypoint).[`bookclerkInvoke`](#bookclerkinvoke-7)
+
+##### bookclerkSettle()
+
+```ts
+bookclerkSettle(method, args): Promise<GrantedReply>;
+```
+
+**`Internal`**
+
+Adapter entry for [NamedEntrypoint.bookclerkInvoke](#bookclerkinvoke-7): runs it and
+settles its outcome, so a typed failure keeps its code and `details`
+across the Workers RPC hop whatever the plugin's compatibility date.
+
+###### Parameters
+
+| Parameter | Type | Description |
+| ------ | ------ | ------ |
+| `method` | `string` | `bookclerkInvoke`. |
+| `args` | `unknown`[] | Its arguments (granted context, method name, arguments). |
+
+###### Returns
+
+`Promise`\<[`GrantedReply`](#grantedreply)\>
+
+`{ ok }` with the method's value, or `{ err }`; never throws.
+
+###### Inherited from
+
+[`NamedEntrypoint`](#namedentrypoint).[`bookclerkSettle`](#bookclerksettle-8)
 
 ##### chapters()
 
@@ -3190,6 +3389,35 @@ Method result.
 
 [`NamedEntrypoint`](#namedentrypoint).[`bookclerkInvoke`](#bookclerkinvoke-7)
 
+##### bookclerkSettle()
+
+```ts
+bookclerkSettle(method, args): Promise<GrantedReply>;
+```
+
+**`Internal`**
+
+Adapter entry for [NamedEntrypoint.bookclerkInvoke](#bookclerkinvoke-7): runs it and
+settles its outcome, so a typed failure keeps its code and `details`
+across the Workers RPC hop whatever the plugin's compatibility date.
+
+###### Parameters
+
+| Parameter | Type | Description |
+| ------ | ------ | ------ |
+| `method` | `string` | `bookclerkInvoke`. |
+| `args` | `unknown`[] | Its arguments (granted context, method name, arguments). |
+
+###### Returns
+
+`Promise`\<[`GrantedReply`](#grantedreply)\>
+
+`{ ok }` with the method's value, or `{ err }`; never throws.
+
+###### Inherited from
+
+[`NamedEntrypoint`](#namedentrypoint).[`bookclerkSettle`](#bookclerksettle-8)
+
 ##### fetch()
 
 ```ts
@@ -3398,6 +3626,31 @@ Adapter dispatch: install granted bindings, then call `method`.
 
 Method result.
 
+##### bookclerkSettle()
+
+```ts
+bookclerkSettle(method, args): Promise<GrantedReply>;
+```
+
+**`Internal`**
+
+Adapter entry for [NamedEntrypoint.bookclerkInvoke](#bookclerkinvoke-7): runs it and
+settles its outcome, so a typed failure keeps its code and `details`
+across the Workers RPC hop whatever the plugin's compatibility date.
+
+###### Parameters
+
+| Parameter | Type | Description |
+| ------ | ------ | ------ |
+| `method` | `string` | `bookclerkInvoke`. |
+| `args` | `unknown`[] | Its arguments (granted context, method name, arguments). |
+
+###### Returns
+
+`Promise`\<[`GrantedReply`](#grantedreply)\>
+
+`{ ok }` with the method's value, or `{ err }`; never throws.
+
 ##### fetch()
 
 ```ts
@@ -3541,6 +3794,35 @@ Method result.
 ###### Inherited from
 
 [`NamedEntrypoint`](#namedentrypoint).[`bookclerkInvoke`](#bookclerkinvoke-7)
+
+##### bookclerkSettle()
+
+```ts
+bookclerkSettle(method, args): Promise<GrantedReply>;
+```
+
+**`Internal`**
+
+Adapter entry for [NamedEntrypoint.bookclerkInvoke](#bookclerkinvoke-7): runs it and
+settles its outcome, so a typed failure keeps its code and `details`
+across the Workers RPC hop whatever the plugin's compatibility date.
+
+###### Parameters
+
+| Parameter | Type | Description |
+| ------ | ------ | ------ |
+| `method` | `string` | `bookclerkInvoke`. |
+| `args` | `unknown`[] | Its arguments (granted context, method name, arguments). |
+
+###### Returns
+
+`Promise`\<[`GrantedReply`](#grantedreply)\>
+
+`{ ok }` with the method's value, or `{ err }`; never throws.
+
+###### Inherited from
+
+[`NamedEntrypoint`](#namedentrypoint).[`bookclerkSettle`](#bookclerksettle-8)
 
 ##### checkDeliverability()
 
@@ -3789,6 +4071,35 @@ Method result.
 
 [`NamedEntrypoint`](#namedentrypoint).[`bookclerkInvoke`](#bookclerkinvoke-7)
 
+##### bookclerkSettle()
+
+```ts
+bookclerkSettle(method, args): Promise<GrantedReply>;
+```
+
+**`Internal`**
+
+Adapter entry for [NamedEntrypoint.bookclerkInvoke](#bookclerkinvoke-7): runs it and
+settles its outcome, so a typed failure keeps its code and `details`
+across the Workers RPC hop whatever the plugin's compatibility date.
+
+###### Parameters
+
+| Parameter | Type | Description |
+| ------ | ------ | ------ |
+| `method` | `string` | `bookclerkInvoke`. |
+| `args` | `unknown`[] | Its arguments (granted context, method name, arguments). |
+
+###### Returns
+
+`Promise`\<[`GrantedReply`](#grantedreply)\>
+
+`{ ok }` with the method's value, or `{ err }`; never throws.
+
+###### Inherited from
+
+[`NamedEntrypoint`](#namedentrypoint).[`bookclerkSettle`](#bookclerksettle-8)
+
 ##### clients()
 
 ```ts
@@ -4002,6 +4313,35 @@ Method result.
 ###### Inherited from
 
 [`NamedEntrypoint`](#namedentrypoint).[`bookclerkInvoke`](#bookclerkinvoke-7)
+
+##### bookclerkSettle()
+
+```ts
+bookclerkSettle(method, args): Promise<GrantedReply>;
+```
+
+**`Internal`**
+
+Adapter entry for [NamedEntrypoint.bookclerkInvoke](#bookclerkinvoke-7): runs it and
+settles its outcome, so a typed failure keeps its code and `details`
+across the Workers RPC hop whatever the plugin's compatibility date.
+
+###### Parameters
+
+| Parameter | Type | Description |
+| ------ | ------ | ------ |
+| `method` | `string` | `bookclerkInvoke`. |
+| `args` | `unknown`[] | Its arguments (granted context, method name, arguments). |
+
+###### Returns
+
+`Promise`\<[`GrantedReply`](#grantedreply)\>
+
+`{ ok }` with the method's value, or `{ err }`; never throws.
+
+###### Inherited from
+
+[`NamedEntrypoint`](#namedentrypoint).[`bookclerkSettle`](#bookclerksettle-8)
 
 ##### deprovision()
 
@@ -4471,6 +4811,35 @@ Method result.
 
 [`NamedEntrypoint`](#namedentrypoint).[`bookclerkInvoke`](#bookclerkinvoke-7)
 
+##### bookclerkSettle()
+
+```ts
+bookclerkSettle(method, args): Promise<GrantedReply>;
+```
+
+**`Internal`**
+
+Adapter entry for [NamedEntrypoint.bookclerkInvoke](#bookclerkinvoke-7): runs it and
+settles its outcome, so a typed failure keeps its code and `details`
+across the Workers RPC hop whatever the plugin's compatibility date.
+
+###### Parameters
+
+| Parameter | Type | Description |
+| ------ | ------ | ------ |
+| `method` | `string` | `bookclerkInvoke`. |
+| `args` | `unknown`[] | Its arguments (granted context, method name, arguments). |
+
+###### Returns
+
+`Promise`\<[`GrantedReply`](#grantedreply)\>
+
+`{ ok }` with the method's value, or `{ err }`; never throws.
+
+###### Inherited from
+
+[`NamedEntrypoint`](#namedentrypoint).[`bookclerkSettle`](#bookclerksettle-8)
+
 ##### diagnose()
 
 ```ts
@@ -4798,6 +5167,35 @@ Method result.
 ###### Inherited from
 
 [`NamedEntrypoint`](#namedentrypoint).[`bookclerkInvoke`](#bookclerkinvoke-7)
+
+##### bookclerkSettle()
+
+```ts
+bookclerkSettle(method, args): Promise<GrantedReply>;
+```
+
+**`Internal`**
+
+Adapter entry for [NamedEntrypoint.bookclerkInvoke](#bookclerkinvoke-7): runs it and
+settles its outcome, so a typed failure keeps its code and `details`
+across the Workers RPC hop whatever the plugin's compatibility date.
+
+###### Parameters
+
+| Parameter | Type | Description |
+| ------ | ------ | ------ |
+| `method` | `string` | `bookclerkInvoke`. |
+| `args` | `unknown`[] | Its arguments (granted context, method name, arguments). |
+
+###### Returns
+
+`Promise`\<[`GrantedReply`](#grantedreply)\>
+
+`{ ok }` with the method's value, or `{ err }`; never throws.
+
+###### Inherited from
+
+[`NamedEntrypoint`](#namedentrypoint).[`bookclerkSettle`](#bookclerksettle-8)
 
 ##### changes()
 
@@ -5249,6 +5647,35 @@ Method result.
 ###### Overrides
 
 [`NamedEntrypoint`](#namedentrypoint).[`bookclerkInvoke`](#bookclerkinvoke-7)
+
+##### bookclerkSettle()
+
+```ts
+bookclerkSettle(method, args): Promise<GrantedReply>;
+```
+
+**`Internal`**
+
+Adapter entry for [NamedEntrypoint.bookclerkInvoke](#bookclerkinvoke-7): runs it and
+settles its outcome, so a typed failure keeps its code and `details`
+across the Workers RPC hop whatever the plugin's compatibility date.
+
+###### Parameters
+
+| Parameter | Type | Description |
+| ------ | ------ | ------ |
+| `method` | `string` | `bookclerkInvoke`. |
+| `args` | `unknown`[] | Its arguments (granted context, method name, arguments). |
+
+###### Returns
+
+`Promise`\<[`GrantedReply`](#grantedreply)\>
+
+`{ ok }` with the method's value, or `{ err }`; never throws.
+
+###### Inherited from
+
+[`NamedEntrypoint`](#namedentrypoint).[`bookclerkSettle`](#bookclerksettle-8)
 
 ##### catalogDetail()
 

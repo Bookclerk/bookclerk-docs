@@ -377,6 +377,23 @@ Reject HTTP fetch — workerd guests are Workers-RPC only.
 
 A 404 `Response`.
 
+#### BookclerkEntrypoint.bookclerkSettle
+
+```python
+async def bookclerkSettle(self, method: Any='', args: Any=None) -> Any
+```
+
+Adapter entry for every dispatch method: run it and settle the outcome.
+
+**Args**
+
+- `method`: One of the `bookclerk*` dispatch methods below.
+- `args`: That method's arguments, as one list.
+
+**Returns**
+
+`{"ok": value}` or `{"err": {"code", "message", "details"}}`.
+
 #### BookclerkEntrypoint.bookclerkDescribe
 
 ```python
@@ -1382,6 +1399,23 @@ Reject HTTP fetch — workerd guests are Workers-RPC only.
 **Returns**
 
 A 404 `Response`.
+
+#### NamedEntrypoint.bookclerkSettle
+
+```python
+async def bookclerkSettle(self, method: Any='', args: Any=None) -> Any
+```
+
+Adapter entry for `bookclerkInvoke`: run it and settle the outcome.
+
+**Args**
+
+- `method`: `bookclerkInvoke`.
+- `args`: Its arguments (granted context, method name, arguments).
+
+**Returns**
+
+`{"ok": value}` or `{"err": {"code", "message", "details"}}`.
 
 #### NamedEntrypoint.bookclerkInvoke
 
