@@ -223,6 +223,7 @@ the external guest RPC. This crate owns the greenfield schema
 | [`RadarRequest`](#radarrequest) | struct | Body of `POST /api/discover/taste/radar`: a library work by id, or a store title by what is known of it. |
 | [`TasteSettingsBody`](#tastesettingsbody) | struct | Body of `PATCH /api/discover/taste`. |
 | [`CompletedRecovery`](#completedrecovery) | struct | What became of completing a recovery. |
+| [`OwedRecoveryNotice`](#owedrecoverynotice) | struct | A recovery-completed notice the library still owes a patron: the batch that completed the recovery recorded it, and it stays until the mail queue took the notice (`LibraryStore::finish_recovery_notice`). |
 | [`TasteAxisChange`](#tasteaxischange) | struct | A change to one axis choice: each field left `None` stays as it is. |
 | [`TasteAxisChoice`](#tasteaxischoice) | struct | A patron's choice for one axis. |
 | [`TasteAxisId`](#tasteaxisid) | struct | The stable id of one axis of a taste profile: `ax_` and up to 40 ASCII letters, digits or underscores. |
@@ -14039,6 +14040,87 @@ The completed recovery; `None` when there is none to complete.
 
 An error when a read or the batch fails.
 
+#### LibraryStore::owed_recovery_notices
+
+```rust
+pub async fn owed_recovery_notices(
+    &self,
+    now: DateTime<Utc>,
+    limit: u64,
+) -> Result<Vec<OwedRecoveryNotice>>
+```
+
+Recovery-completed notices still owed that no sender holds a fresh
+claim on, by user id.
+
+##### Arguments
+
+* `now` - The current time; a claim older than the lease is taken
+  over.
+* `limit` - Most notices to return.
+
+##### Errors
+
+An error when the read fails.
+
+#### LibraryStore::claim_recovery_notice
+
+```rust
+pub async fn claim_recovery_notice(
+    &self,
+    notice: &OwedRecoveryNotice,
+    now: DateTime<Utc>,
+) -> Result<bool>
+```
+
+Claims an owed recovery-completed notice for one sender, only while
+it is still owed and no other sender holds a fresh claim.
+
+##### Arguments
+
+* `notice` - The owed notice.
+* `now` - The claim's time, which [`Self::finish_recovery_notice`](#librarystorefinish_recovery_notice)
+  is given back.
+
+##### Returns
+
+Whether the caller should send it.
+
+##### Errors
+
+An error when the batch fails.
+
+#### LibraryStore::finish_recovery_notice
+
+```rust
+pub async fn finish_recovery_notice(
+    &self,
+    notice: &OwedRecoveryNotice,
+    claimed_at: DateTime<Utc>,
+    sent: bool,
+) -> Result<bool>
+```
+
+Ends a claim on an owed recovery-completed notice: deletes it once
+the mail queue took it (or it is not owed after all), or releases
+the claim so the next sweep tries again.
+
+##### Arguments
+
+* `notice` - The owed notice.
+* `claimed_at` - The `now` the caller's
+  [`Self::claim_recovery_notice`](#librarystoreclaim_recovery_notice) wrote; a claim another sender
+  took over since is left alone.
+* `sent` - Whether the notice is no longer owed.
+
+##### Returns
+
+Whether the caller still held the claim.
+
+##### Errors
+
+An error when the batch fails.
+
 #### LibraryStore::replace_request_queue_ranks
 
 ```rust
@@ -19842,6 +19924,7 @@ Implements: `ComposeSchema`, `Debug`, `Deserialize<'de>`, `ToSchema`
 ```rust
 pub struct CompletedRecovery {
     pub revoked_sessions: u64,
+    pub notice: OwedRecoveryNotice,
 }
 ```
 
@@ -19850,8 +19933,32 @@ What became of completing a recovery.
 **Fields**
 
 - `revoked_sessions`: How many portal sessions were signed out.
+- `notice`: The recovery-completed notice the completion recorded as owed.
 
-Implements: `Clone`, `Copy`, `Debug`, `Eq`, `PartialEq`
+Implements: `Clone`, `Debug`, `Eq`, `PartialEq`
+
+### OwedRecoveryNotice
+
+```rust
+pub struct OwedRecoveryNotice {
+    pub user_id: i64,
+    pub email: String,
+    pub completed_at: DateTime<Utc>,
+}
+```
+
+A recovery-completed notice the library still owes a patron: the
+batch that completed the recovery recorded it, and it stays until the
+mail queue took the notice ([`LibraryStore::finish_recovery_notice`](#librarystorefinish_recovery_notice)).
+
+**Fields**
+
+- `user_id`: The user whose recovery completed.
+- `email`: The verified address the recovery was started from.
+- `completed_at`: When the recovery completed; names this notice, so a later
+  recovery's notice is not mistaken for it.
+
+Implements: `Clone`, `Debug`, `Eq`, `PartialEq`
 
 ### TasteAxisChange
 
