@@ -24,6 +24,7 @@ Host wrap lives in `bookclerk-library`; adapters run
 | [`GUEST_TYPED_REPLAY_PAYLOAD_MAX_BYTES`](#guest_typed_replay_payload_max_bytes) | constant | Maximum UTF-8 bytes stored in `bookclerk_receipts.payload` for guest replay. |
 | [`GUEST_READ_ONLY_REPLAY_PAYLOAD`](#guest_read_only_replay_payload) | constant | Payload stored for a read-only guest batch instead of its results. |
 | [`GUEST_RECEIPT_RESULT_LOST`](#guest_receipt_result_lost) | constant | Error text when a receipt committed but the caller-visible payload was lost. |
+| [`GUEST_RECEIPT_CLAIM_LOST`](#guest_receipt_claim_lost) | constant | Error text when a concurrent attempt claimed the receipt between this attempt's prior-receipt `SELECT` and its stub `INSERT` (#826). |
 | [`GUEST_RECEIPT_STATUS_CLAIMED`](#guest_receipt_status_claimed) | constant | In-flight guest-receipt claim (D1 commits the stub INSERT before DDL). |
 | [`GUEST_RECEIPT_STATUS_OK`](#guest_receipt_status_ok) | constant | Finalized guest-receipt row; payload is the durable replay body. |
 | [`GUEST_RECEIPT_STATUS_APPLIED`](#guest_receipt_status_applied) | constant | Claimed-owner guest SQL finished on D1 (prune + ungated guest in one HTTP). |
@@ -176,7 +177,9 @@ a large read is not bounded by the payload cap.
 #### Errors
 
 Returns [`DbErr`](https://docs.rs/sea_orm/latest/sea_orm/error/enum.DbErr.html) when the envelope is malformed or the payload exceeds
-[`GUEST_TYPED_REPLAY_PAYLOAD_MAX_BYTES`](#guest_typed_replay_payload_max_bytes).
+[`GUEST_TYPED_REPLAY_PAYLOAD_MAX_BYTES`](#guest_typed_replay_payload_max_bytes), and [`GUEST_RECEIPT_CLAIM_LOST`](#guest_receipt_claim_lost)
+when no prior receipt was read and the stub inserted none (a concurrent
+attempt claimed the receipt in between).
 
 ### guest_receipt_read_only_finalize_stmt
 
@@ -226,10 +229,19 @@ own rows.
 ### GUEST_RECEIPT_RESULT_LOST
 
 ```rust
-pub const GUEST_RECEIPT_RESULT_LOST: &str = "guest receipt committed without payload; original response lost";
+pub const GUEST_RECEIPT_RESULT_LOST: &str = bookclerk_plugin_abi::GUEST_RECEIPT_RESULT_LOST;
 ```
 
 Error text when a receipt committed but the caller-visible payload was lost.
+
+### GUEST_RECEIPT_CLAIM_LOST
+
+```rust
+pub const GUEST_RECEIPT_CLAIM_LOST: &str = bookclerk_plugin_abi::GUEST_RECEIPT_CLAIM_LOST;
+```
+
+Error text when a concurrent attempt claimed the receipt between this
+attempt's prior-receipt `SELECT` and its stub `INSERT` (#826).
 
 ### GUEST_RECEIPT_STATUS_CLAIMED
 

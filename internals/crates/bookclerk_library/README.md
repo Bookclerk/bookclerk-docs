@@ -738,18 +738,6 @@ pub trait AtomicTxnBackend: Send + Sync {
     where
         Self: 'async_trait,
         'life0: 'async_trait,;
-    fn claim_next_job<'life0, 'life1, 'life2, 'async_trait>(
-        &'life0 self,
-        resource_class: JobResourceClass,
-        owner: &'life1 str,
-        lease_secs: u64,
-        operation_id: &'life2 str,
-    ) -> Pin<Box<dyn Future<Output = Result<Option<JobRecord>>> + Send + 'async_trait>>
-    where
-        Self: 'async_trait,
-        'life0: 'async_trait,
-        'life1: 'async_trait,
-        'life2: 'async_trait,;
     fn reserve_job_temp_path<'life0, 'life1, 'life2, 'async_trait>(
         &'life0 self,
         job_id: &'life1 str,
@@ -990,25 +978,6 @@ where
 ```
 
 Admit a durable job in one atomic transaction.
-
-#### AtomicTxnBackend::claim_next_job
-
-```rust
-fn claim_next_job<'life0, 'life1, 'life2, 'async_trait>(
-    &'life0 self,
-    resource_class: JobResourceClass,
-    owner: &'life1 str,
-    lease_secs: u64,
-    operation_id: &'life2 str,
-) -> Pin<Box<dyn Future<Output = Result<Option<JobRecord>>> + Send + 'async_trait>>
-where
-    Self: 'async_trait,
-    'life0: 'async_trait,
-    'life1: 'async_trait,
-    'life2: 'async_trait,
-```
-
-Claim the next ready job; `operation_id` makes a lost response replay-safe.
 
 #### AtomicTxnBackend::reserve_job_temp_path
 
@@ -10090,21 +10059,26 @@ pub async fn clear_edition_file_probe(
     destination: &str,
     key: &str,
     owner: &FileOwner,
+    writer: &AcquireWriter,
 ) -> Result<bool>
 ```
 
 Clears any probe and stream values on `owner`'s row of `key` on
-`destination` and stamps its `written_at` anew, leaving it for the
-next `file_probe` walk.
+`destination` that `writer` recorded, marks it write-complete and
+stamps its `written_at` anew, leaving it for the next `file_probe`
+walk.
 
-An acquire whose own probe of a file it just wrote failed calls this:
-a walk on another node sharing the destination may have stored a
-probe of the bytes the write replaced, and only a probe taken after
-the write may stand.
+An acquire whose own probe of a file it just wrote failed calls this,
+as does a write with no local file to probe: a walk on another node
+sharing the destination may have stored a probe of the bytes the
+write replaced, and only a probe taken after the write may stand.
+Only the write that recorded the row completes it: once a later
+writer recorded the key, an earlier writer's clear changes nothing,
+so it cannot mark a row complete whose bytes are still being written.
 
 ##### Returns
 
-`true` when the row was `owner`'s.
+`true` when the row was `owner`'s and `writer`'s.
 
 ##### Errors
 
@@ -10132,6 +10106,36 @@ describes nothing.
 ##### Returns
 
 `true` when the row was `owner`'s and now carries `probe`.
+
+##### Errors
+
+Returns an error when `probe` is not well formed
+([`FileProbe::is_well_formed`](#fileprobeis_well_formed)) or the write fails.
+
+#### LibraryStore::set_written_file_probe
+
+```rust
+pub async fn set_written_file_probe(
+    &self,
+    destination: &str,
+    key: &str,
+    owner: &FileOwner,
+    writer: &AcquireWriter,
+    probe: &FileProbe,
+) -> Result<bool>
+```
+
+[`Self::set_edition_file_probe`](#librarystoreset_edition_file_probe) for the write that recorded the
+row: the row must also name `writer`, and the probe marks it
+write-complete, since it describes the bytes that write just put on
+the destination. Once a later writer recorded the key, this changes
+nothing, so an earlier write never describes or completes a row
+whose bytes are still being written.
+
+##### Returns
+
+`true` when the row was `owner`'s and `writer`'s and now carries
+`probe`.
 
 ##### Errors
 
@@ -15633,18 +15637,26 @@ pub async fn claim_next_job(
     resource_class: JobResourceClass,
     owner: &str,
     lease_secs: u64,
-    operation_id: &str,
 ) -> Result<Option<JobRecord>>
 ```
 
-Claim the next ready job with a conditional `pending` → `running` mutation.
+Claims the next ready job that carries no routing requirements.
 
-`operation_id` is the atomic / local-txn idempotency key: retrying a
-lost response with the same id must not claim a different row.
+This is the routed claim without a node: it pages through
+[`Self::list_job_claim_candidates`](#librarystorelist_job_claim_candidates) and claims the first job with no
+requirements and no pinned node through [`Self::claim_job_by_id`](#librarystoreclaim_job_by_id),
+so a job resumed after a suspension does not spend an attempt and
+its `resume_pending` flag is cleared, exactly as on the daemon's
+routed path (#800). Jobs with requirements are left for the routed
+claim, which checks the node and takes the job's semaphores.
+
+A claim that loses its compare-and-swap to another claimer moves on
+to the next candidate; a lost reply leaves the job `running` under
+`owner` until its lease expires.
 
 ##### Errors
 
-Returns [`LibraryError::Orm`](#libraryerror) when the claim write fails.
+Returns [`LibraryError::Orm`](#libraryerror) when a read or the claim write fails.
 
 #### LibraryStore::list_job_claim_candidates
 
@@ -20577,7 +20589,6 @@ pub enum DbAtomicParams {
     TakeOidcRpState { state_hash: String },
     TakeWebauthnChallenge { challenge_id: String, kind: String },
     EnqueueJob { kind: String, payload_json: String, priority: i64, max_attempts: i64, max_pending: i64, run_after: Option<String> },
-    ClaimNextJob { resource_class: String, owner: String, lease_secs: i64 },
     ReserveJobTemp { job_id: String, path: String, reserved_bytes: i64, quota_bytes: i64 },
     ConfirmTotpEnrollment { user_id: i64, format: String, ciphertext: String, cipher_algorithm: Option<String>, cipher_nonce: Option<String>, kdf_algorithm: Option<String>, kdf_salt: Option<String>, kdf_m_cost: Option<i64>, kdf_t_cost: Option<i64>, kdf_p_cost: Option<i64>, created_at: String },
     DisableUserTotp { user_id: i64 },
@@ -20626,10 +20637,6 @@ Named atomic library operation compiled by the host into a generic plan.
   - `max_attempts`: Maximum claims before a failure is terminal.
   - `max_pending`: Global cap on pending+running rows.
   - `run_after`: Optional RFC 3339 delay before the job becomes claimable.
-- `ClaimNextJob`: Claim the next ready job in `resource_class` for `owner`.
-  - `resource_class`: Resource class wire string (`network`, …).
-  - `owner`: Worker id stored as `lease_owner`.
-  - `lease_secs`: Lease length in seconds.
 - `ReserveJobTemp`: Reserve scratch-quota bytes for one job path.
   - `job_id`: Owning job id.
   - `path`: Absolute filesystem path.

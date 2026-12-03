@@ -15,6 +15,7 @@ execute the statements as one transaction and return a typed
 | [`CompiledAtomic`](#compiledatomic) | struct | Compiled typed request plus host result-selection indexes. |
 | [`execute_compiled_on`](#execute_compiled_on) | function | Executes a compiled named atomic as one transaction and interprets the reply. |
 | [`execute_compiled_on_capped`](#execute_compiled_on_capped) | function | Like `execute_compiled_on`, failing when a statement returns more than `max_result_rows`. |
+| [`execute_compiled_on_with_caps`](#execute_compiled_on_with_caps) | function | Like `execute_compiled_on`, held to `caps`' result budgets before COMMIT. |
 | [`execute_typed_on`](#execute_typed_on) | function | Executes a typed request as one transaction on the opened adapter connection against the host library. |
 | [`execute_typed_on_binding`](#execute_typed_on_binding) | function | Typed execute against an isolated plugin binding. |
 | [`execute_typed_on_session`](#execute_typed_on_session) | function | `execute_typed_on` with session cancel / deadline checks. |
@@ -134,6 +135,27 @@ Like [`execute_compiled_on`](#execute_compiled_on), failing when a statement ret
 #### Errors
 
 Returns [`LibraryError::Orm`](../README.md#libraryerror) when a statement fails or exceeds the row cap.
+
+### execute_compiled_on_with_caps
+
+```rust
+pub async fn execute_compiled_on_with_caps(
+    db: &DatabaseConnection,
+    compiled: CompiledAtomic,
+    caps: &DbCapabilities,
+) -> Result<DbAtomicResult>
+```
+
+Like [`execute_compiled_on`](#execute_compiled_on), held to `caps`' result budgets before COMMIT.
+
+Rows, per-statement bytes, cells and the encoded reply are checked the way
+the adapter advertising `caps` checks them, so a reply that adapter would
+refuse rolls back with the typed limit instead of committing.
+
+#### Errors
+
+Returns [`LibraryError::Orm`](../README.md#libraryerror) when a statement fails or a result passes a
+budget in `caps`.
 
 ### execute_typed_on
 

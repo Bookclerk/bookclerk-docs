@@ -109,6 +109,7 @@ those lowerers.
 - [`guest_receipt::should_skip_remaining_guest_work`](guest_receipt.md#should_skip_remaining_guest_work)
 - [`guest_receipt::strip_guest_receipt_write_gate`](guest_receipt.md#strip_guest_receipt_write_gate)
 - [`guest_receipt::GUEST_READ_ONLY_REPLAY_PAYLOAD`](guest_receipt.md#guest_read_only_replay_payload)
+- [`guest_receipt::GUEST_RECEIPT_CLAIM_LOST`](guest_receipt.md#guest_receipt_claim_lost)
 - [`guest_receipt::GUEST_RECEIPT_RESULT_LOST`](guest_receipt.md#guest_receipt_result_lost)
 - [`guest_receipt::GUEST_RECEIPT_STATUS_APPLIED`](guest_receipt.md#guest_receipt_status_applied)
 - [`guest_receipt::GUEST_RECEIPT_STATUS_CLAIMED`](guest_receipt.md#guest_receipt_status_claimed)

@@ -389,6 +389,8 @@ RPC). Product spawn requires `plugin.toml` `api_version = 3`. There is no
 - [`backup_ops::SharedAdapterBackupOps`](backup_ops.md#sharedadapterbackupops)
 - [`db::binding_values_from_adapter_config`](db.md#binding_values_from_adapter_config)
 - [`db::database_adapter_config_from_bindings`](db.md#database_adapter_config_from_bindings)
+- [`db::GUEST_RECEIPT_CLAIM_LOST`](db.md#guest_receipt_claim_lost)
+- [`db::GUEST_RECEIPT_RESULT_LOST`](db.md#guest_receipt_result_lost)
 - [`db::binding_values_from_params`](db.md#binding_values_from_params)
 - [`db::connect_params_from_bindings`](db.md#connect_params_from_bindings)
 - [`db::DbConnectParams`](db.md#dbconnectparams)
