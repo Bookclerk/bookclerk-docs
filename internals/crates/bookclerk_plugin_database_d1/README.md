@@ -22,4 +22,7 @@ interactive `BEGIN`.
 - [`adapter`](adapter.md): The `AdapterDatabaseSession` the D1 guest serves.
 - [`atomic`](atomic.md): Generic D1 HTTP `batch()` executor for host-authored SQL plans.
 - [`d1`](d1.md): Cloudflare D1 HTTP API proxy for SeaORM.
+- [`dump`](dump.md): Loading a D1 export dump into a local SQLite file.
+- [`export`](export.md): D1 read views: a consistent export of the live database, loaded into a local SQLite file.
 - [`provision`](provision.md): The D1 database's guided setup: with the operator's Cloudflare API token it finds (or creates) the library's D1 database and mints an account token that can use D1 and nothing else, for the host to keep.
+- [`units`](units.md): D1 read views and staged restore units (`AdapterDatabaseSession` unit-handle methods).

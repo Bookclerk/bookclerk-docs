@@ -15,6 +15,7 @@ the external guest RPC. This crate owns the greenfield schema
 | [`TypedAtomicExec`](#typedatomicexec) | trait | Runs a host-authorized typed `bookclerk_plugin_abi::ExecuteRequest` as one guest `executeAtomic`. |
 | [`AdapterUnitHandles`](#adapterunithandles) | trait | Opens adapter-held unit handles for one logical database unit. |
 | [`UnitHandleControl`](#unithandlecontrol) | trait | Commits or releases one open handle. |
+| [`UnitRebind`](#unitrebind) | trait | Repoints one logical database at a new adapter unit after a staged restore committed into it (`replacesInPlace = false`), for example a new D1 database. The host implements it: config for the library unit, the plugin database registry for a binding. |
 | [`NamedAtomicRunner`](#namedatomicrunner) | trait | Runs one compiled named plan as a single atomic batch. |
 | [`DbAtomicResult`](#dbatomicresult) | struct | Host-interpreted result of a named atomic operation. |
 | [`LosingCopy`](#losingcopy) | struct | The stored copy a release sets aside: the copy at `destination` as it was read, identified by its `write_id`. |
@@ -430,6 +431,7 @@ the external guest RPC. This crate owns the greenfield schema
 | [`apply_merged_sources`](#apply_merged_sources) | function | Apply merged bib / editions / hints onto a wishlist row from its source snapshots. |
 | [`pick_better_description`](#pick_better_description) | function | Prefer HTML blurbs over plain text; otherwise the longer string wins. |
 | [`SharedAdapterUnitHandles`](#sharedadapterunithandles) | type alias | Shared handle stored on backup and restore options. |
+| [`SharedUnitRebind`](#sharedunitrebind) | type alias | Shared rebind stored on unit handles. |
 | [`Result`](#result) | type alias | Result alias for `LibraryError`. |
 | [`InProcessSqliteAtomic`](#inprocesssqliteatomic) | type alias | The `crate::AtomicTxnBackend` over a local SQLite connection. |
 | [`LEFT_BEHIND_TABLES`](#left_behind_tables) | constant | Tables the copy leaves behind on purpose, each with the reason. |
@@ -1219,6 +1221,15 @@ pub trait AdapterUnitHandles: Send + Sync {
     where
         Self: 'async_trait,
         'life0: 'async_trait,;
+    fn can_rebind(&self) -> bool;
+    fn rebind<'life0, 'life1, 'async_trait>(
+        &'life0 self,
+        unit_ref: &'life1 str,
+    ) -> Pin<Box<dyn Future<Output = Result<()>> + Send + 'async_trait>>
+    where
+        Self: 'async_trait,
+        'life0: 'async_trait,
+        'life1: 'async_trait,;
 }
 ```
 
@@ -1259,6 +1270,39 @@ Opens a fresh, empty staging unit beside the live one.
 
 Returns when the adapter cannot provide one (`unsupported` without
 `atomicUnitRestore`) or the call fails.
+
+#### AdapterUnitHandles::can_rebind
+
+```rust
+fn can_rebind(&self) -> bool
+```
+
+Whether [`AdapterUnitHandles::rebind`](#adapterunithandlesrebind) can point the live binding at a
+new unit. A staged unit that does not replace the live one in place is
+refused before anything is written when this is false.
+
+#### AdapterUnitHandles::rebind
+
+```rust
+fn rebind<'life0, 'life1, 'async_trait>(
+    &'life0 self,
+    unit_ref: &'life1 str,
+) -> Pin<Box<dyn Future<Output = Result<()>> + Send + 'async_trait>>
+where
+    Self: 'async_trait,
+    'life0: 'async_trait,
+    'life1: 'async_trait,
+```
+
+Points the live binding at `unit_ref`, the new unit a staged commit
+created, then drops the unit it replaced. Afterwards either the
+binding names the new unit or it still names the old one, which is
+then untouched.
+
+##### Errors
+
+Returns when the binding cannot be repointed; the old unit is then
+still live and the new one is dropped when possible.
 
 ### UnitHandleControl
 
@@ -1314,6 +1358,46 @@ Releases a read view or discards an uncommitted staged unit.
 ##### Errors
 
 Returns when the adapter cannot release the handle.
+
+### UnitRebind
+
+```rust
+pub trait UnitRebind: Send + Sync {
+    fn rebind<'life0, 'life1, 'async_trait>(
+        &'life0 self,
+        unit_ref: &'life1 str,
+    ) -> Pin<Box<dyn Future<Output = Result<()>> + Send + 'async_trait>>
+    where
+        Self: 'async_trait,
+        'life0: 'async_trait,
+        'life1: 'async_trait,;
+}
+```
+
+Repoints one logical database at a new adapter unit after a staged
+restore committed into it (`replacesInPlace = false`), for example a new
+D1 database. The host implements it: config for the library unit, the
+plugin database registry for a binding.
+
+#### UnitRebind::rebind
+
+```rust
+fn rebind<'life0, 'life1, 'async_trait>(
+    &'life0 self,
+    unit_ref: &'life1 str,
+) -> Pin<Box<dyn Future<Output = Result<()>> + Send + 'async_trait>>
+where
+    Self: 'async_trait,
+    'life0: 'async_trait,
+    'life1: 'async_trait,
+```
+
+Points the binding at `unit_ref` and drops the unit it replaced.
+
+##### Errors
+
+Returns when the binding cannot be repointed; the old unit is then
+still live.
 
 ### NamedAtomicRunner
 
@@ -25007,6 +25091,14 @@ pub type SharedAdapterUnitHandles = Arc<dyn AdapterUnitHandles>;
 ```
 
 Shared handle stored on backup and restore options.
+
+### SharedUnitRebind
+
+```rust
+pub type SharedUnitRebind = Arc<dyn UnitRebind>;
+```
+
+Shared rebind stored on unit handles.
 
 ### Result
 

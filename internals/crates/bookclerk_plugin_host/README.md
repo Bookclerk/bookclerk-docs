@@ -68,6 +68,7 @@ See `docs/plugins/README.md`, `docs/adr/plugin-workers-rpc-workerd.md`, and
 | [`ExternalSource`](#externalsource) | struct | External content source backed by a discovered plugin binary. |
 | [`HandedPass`](#handedpass) | struct | How one account's pass of a handed scan ended. |
 | [`HandedScan`](#handedscan) | struct | What a scan with handed credentials found (`ExternalSource::scan_handed`). |
+| [`LiveBindingUnits`](#livebindingunits) | struct | Where each plugin database binding lives on the active adapter, read from the live `plugin_databases` registry before a library restore replaces it. |
 | [`HostControlPlane`](#hostcontrolplane) | struct | Open control plane for this process. |
 | [`NodeEnrollment`](#nodeenrollment) | struct | Result of `enroll_node`: the bootstrap half of a host control plane. |
 | [`PresentDeployment`](#presentdeployment) | struct | A deployment the database wants present on this node, joined with the instance row and the local install it will run. |
@@ -230,6 +231,7 @@ See `docs/plugins/README.md`, `docs/adr/plugin-workers-rpc-workerd.md`, and
 | [`granted_event_subscriptions`](#granted_event_subscriptions) | function | Keeps the catalog rows an operator grant admits. |
 | [`manifest_event_subscriptions`](#manifest_event_subscriptions) | function | Catalog rows for a manifest's `[[events.consumers]]` declarations, before consent narrows them. |
 | [`backup_adapter_id`](#backup_adapter_id) | function | Adapter id recorded on a backup (diagnostic; restore is capability-driven). |
+| [`capture_live_binding_units`](#capture_live_binding_units) | function | Reads where each binding lives on `ext`'s adapter, before a library restore replaces the registry. |
 | [`database_connect_bindings`](#database_connect_bindings) | function | Builds the `bookclerk_plugin_sdk::BindingValues` for the adapter's `PluginWorker.open` (then `databaseAdapter.openSession`). |
 | [`export_registered_plugin_units`](#export_registered_plugin_units) | function | Exports every registered plugin-owned database binding as SeaORM sessions. |
 | [`load_external_database`](#load_external_database) | function | Discover and spawn the external database plugin matching `[database].plugin`. |
@@ -2341,6 +2343,19 @@ pub fn library_unit_handles(&self, caps: DbCapabilities) -> SharedAdapterUnitHan
 
 Adapter-held read views and staged units for the library unit.
 
+#### ExternalDatabase::library_unit_handles_with_rebind
+
+```rust
+pub fn library_unit_handles_with_rebind(
+    &self,
+    caps: DbCapabilities,
+    rebind: SharedUnitRebind,
+) -> SharedAdapterUnitHandles
+```
+
+[`ExternalDatabase::library_unit_handles`](#externaldatabaselibrary_unit_handles) that repoint the library
+through `rebind` when a staged restore lands in a new unit.
+
 #### ExternalDatabase::binding_unit_handles
 
 ```rust
@@ -2352,6 +2367,20 @@ pub fn binding_unit_handles(
 ```
 
 Adapter-held read views and staged units for one named binding.
+
+#### ExternalDatabase::binding_unit_handles_with_rebind
+
+```rust
+pub fn binding_unit_handles_with_rebind(
+    &self,
+    key: impl Into<String>,
+    caps: DbCapabilities,
+    rebind: SharedUnitRebind,
+) -> SharedAdapterUnitHandles
+```
+
+[`ExternalDatabase::binding_unit_handles`](#externaldatabasebinding_unit_handles) that repoint the binding
+through `rebind` when a staged restore lands in a new unit.
 
 #### ExternalDatabase::migrate_to
 
@@ -2679,6 +2708,24 @@ What a scan with handed credentials found ([`ExternalSource::scan_handed`](#exte
 - `passes`: How each account's pass ended, in the order the accounts ran.
 
 Implements: `Debug`, `Default`
+
+### LiveBindingUnits
+
+```rust
+pub struct LiveBindingUnits(/* private */);
+```
+
+Where each plugin database binding lives on the active adapter, read
+from the live `plugin_databases` registry before a library restore
+replaces it.
+
+A library restore that carries plugin units restores the captured
+registry, whose unit references are the ones at capture time. A binding
+an earlier restore rebound into a new unit (a D1 `*-r…` database) lives
+elsewhere now, so plugin restore replaces and deletes the unit named
+here instead.
+
+Implements: `Clone`, `Debug`, `Default`
 
 ### HostControlPlane
 
@@ -7689,6 +7736,24 @@ pub fn backup_adapter_id(plugin_id: &str) -> String
 
 Adapter id recorded on a backup (diagnostic; restore is capability-driven).
 
+### capture_live_binding_units
+
+```rust
+pub async fn capture_live_binding_units(
+    ext: &ExternalDatabase,
+    library: &DatabaseConnection,
+) -> Result<LiveBindingUnits>
+```
+
+Reads where each binding lives on `ext`'s adapter, before a library
+restore replaces the registry.
+
+A missing registry (uninitialized library) yields no bindings.
+
+#### Errors
+
+Returns when the registry cannot be read.
+
 ### database_connect_bindings
 
 ```rust
@@ -7827,6 +7892,7 @@ pub async fn restore_plugin_backup_units(
     library: &DatabaseConnection,
     repo: &BackupRepository,
     units: &[BackupUnit],
+    live: &LiveBindingUnits,
 ) -> Result<()>
 ```
 
@@ -7836,6 +7902,10 @@ Each unit is replaced independently. A later failure leaves earlier units
 already replaced (no cross-database atomicity). Plugin migrations are not
 run; version rows restore as captured data. Registry rows are rebound to
 the target adapter's physical placement.
+
+Each binding is replaced in the unit `live` names (captured with
+[`capture_live_binding_units`](#capture_live_binding_units) before the library restore), else the one
+the restored registry names, else the adapter's default unit.
 
 Each `open_binding_seaorm` session must itself advertise `atomicUnitRestore`.
 Restore binds, payload, and request limits come from that session.

@@ -26,6 +26,11 @@ Every reply is the v4 envelope:
 A failed call keeps only its error codes and short, single-line
 messages; nothing else from a failed reply reaches the operator.
 
+The `d1` guest also reads D1's export replies here when it takes a
+consistent backup read ([`parse_d1_export`](#parse_d1_export)), and the live database's
+jurisdiction when it stages a restore beside it
+([`parse_d1_jurisdiction`](#parse_d1_jurisdiction)).
+
 | Item | Kind | Summary |
 | --- | --- | --- |
 | [`ApiFault`](#apifault) | struct | One error a failed reply reported. |
@@ -33,6 +38,7 @@ messages; nothing else from a failed reply reaches the operator.
 | [`MintedToken`](#mintedtoken) | struct | A token the create call minted. |
 | [`ApiReplyError`](#apireplyerror) | enum | Why a reply could not be used. |
 | [`BucketCreated`](#bucketcreated) | enum | What a bucket create call did. |
+| [`D1Export`](#d1export) | enum | Where a D1 export stands after one `POST .../export` call. |
 | [`parse_envelope`](#parse_envelope) | function | Reads the envelope and returns its result. |
 | [`parse_accounts`](#parse_accounts) | function | Reads a `GET /accounts` reply. |
 | [`parse_bucket_created`](#parse_bucket_created) | function | Reads a `POST /accounts/{id}/r2/buckets` reply. |
@@ -41,6 +47,9 @@ messages; nothing else from a failed reply reaches the operator.
 | [`parse_done`](#parse_done) | function | Reads a reply whose result the setup does not need (a token delete). |
 | [`find_d1_database`](#find_d1_database) | function | Reads a `GET /accounts/{id}/d1/database?name=` reply and returns the id of the database named exactly `name` (the filter also matches names that only contain it). |
 | [`parse_d1_created`](#parse_d1_created) | function | Reads a `POST /accounts/{id}/d1/database` reply and returns the new database's UUID, lowercased. |
+| [`parse_d1_jurisdiction`](#parse_d1_jurisdiction) | function | Reads a `GET /accounts/{id}/d1/database/{uuid}` reply and returns the database's jurisdiction (such as `eu`), or `None` when it has none. |
+| [`parse_d1_export`](#parse_d1_export) | function | Reads a `POST /accounts/{id}/d1/database/{uuid}/export` reply (`output_format: "polling"`). |
+| [`check_d1_export_url`](#check_d1_export_url) | function | Checks a D1 export download link: printable ASCII, at most `MAX_D1_EXPORT_URL_BYTES`, `https://`, a lowercase host ending in `D1_EXPORT_HOST_SUFFIX` with no user info or port, then a path. |
 | [`check_d1_database_name`](#check_d1_database_name) | function | Checks a D1 database name: 1 to `MAX_D1_DATABASE_NAME_CHARS` lowercase letters, digits, hyphens and underscores, starting with a letter or digit. |
 | [`account_resource`](#account_resource) | function | The token policy resource that names a whole account. |
 | [`check_bucket_name`](#check_bucket_name) | function | Checks an R2 bucket name: 3 to 63 lowercase letters, digits and hyphens, not starting or ending with a hyphen. |
@@ -56,6 +65,10 @@ messages; nothing else from a failed reply reaches the operator.
 | [`D1_WRITE`](#d1_write) | constant | The permission group that lets a token read and write the account's D1 databases (shown as "D1 Edit" in the dashboard). |
 | [`D1_EDIT`](#d1_edit) | constant | The dashboard's name for `D1_WRITE`, which some accounts' permission group lists use. |
 | [`MAX_D1_DATABASE_NAME_CHARS`](#max_d1_database_name_chars) | constant | Longest D1 database name accepted, in characters. |
+| [`MAX_D1_JURISDICTION_CHARS`](#max_d1_jurisdiction_chars) | constant | Longest D1 jurisdiction name accepted, in characters. |
+| [`MAX_D1_EXPORT_URL_BYTES`](#max_d1_export_url_bytes) | constant | Longest export download link accepted, in bytes. |
+| [`D1_EXPORT_HOST_SUFFIX`](#d1_export_host_suffix) | constant | Host suffix every D1 export download link must have: the R2 endpoint that serves the account's export files. |
+| [`MAX_D1_EXPORT_TEXT_CHARS`](#max_d1_export_text_chars) | constant | Longest bookmark or export error message kept, in characters. |
 
 ## Structs
 
@@ -169,6 +182,30 @@ What a bucket create call did.
 - `AlreadyOwned`: The caller already owned a bucket of that name; it is reused.
 
 Implements: `Clone`, `Copy`, `Debug`, `Eq`, `PartialEq`
+
+### D1Export
+
+```rust
+pub enum D1Export {
+    Complete { signed_url: String },
+    Active { bookmark: String },
+    Failed { message: String },
+}
+```
+
+Where a D1 export stands after one `POST .../export` call.
+
+**Variants**
+
+- `Complete`: The dump is ready at a presigned `https` link on an R2 host.
+  - `signed_url`: The link, checked by [`check_d1_export_url`](#check_d1_export_url).
+- `Active`: The export is still running; poll again with this bookmark.
+  - `bookmark`: The bookmark the export reads at, passed back as
+    `current_bookmark`.
+- `Failed`: D1 reported that the export failed.
+  - `message`: D1's reason, single-line and short.
+
+Implements: `Clone`, `Debug`, `Eq`, `PartialEq`
 
 ## Functions
 
@@ -294,6 +331,55 @@ database's UUID, lowercased.
 
 As [`parse_envelope`](#parse_envelope), and [`ApiReplyError::Malformed`](#apireplyerror) when the result
 has no UUID.
+
+### parse_d1_jurisdiction
+
+```rust
+pub fn parse_d1_jurisdiction(reply: &[u8]) -> Result<Option<String>, ApiReplyError>
+```
+
+Reads a `GET /accounts/{id}/d1/database/{uuid}` reply and returns the
+database's jurisdiction (such as `eu`), or `None` when it has none.
+
+A jurisdiction is 1 to [`MAX_D1_JURISDICTION_CHARS`](#max_d1_jurisdiction_chars) lowercase ASCII
+letters; a missing, `null` or empty one means none.
+
+#### Errors
+
+As [`parse_envelope`](#parse_envelope), and [`ApiReplyError::Malformed`](#apireplyerror) when the result
+is not an object or the jurisdiction is not a string of that shape.
+
+### parse_d1_export
+
+```rust
+pub fn parse_d1_export(reply: &[u8]) -> Result<D1Export, ApiReplyError>
+```
+
+Reads a `POST /accounts/{id}/d1/database/{uuid}/export` reply
+(`output_format: "polling"`).
+
+The result's `status` is `complete` (the link is at
+`result.result.signed_url`), `active` (poll again with `at_bookmark`) or
+`error` (the reason is `error`).
+
+#### Errors
+
+As [`parse_envelope`](#parse_envelope), and [`ApiReplyError::Malformed`](#apireplyerror) for an unknown
+status, a missing bookmark, or a link [`check_d1_export_url`](#check_d1_export_url) refuses.
+
+### check_d1_export_url
+
+```rust
+pub fn check_d1_export_url(url: &str) -> Result<(), String>
+```
+
+Checks a D1 export download link: printable ASCII, at most
+[`MAX_D1_EXPORT_URL_BYTES`](#max_d1_export_url_bytes), `https://`, a lowercase host ending in
+[`D1_EXPORT_HOST_SUFFIX`](#d1_export_host_suffix) with no user info or port, then a path.
+
+#### Errors
+
+A sentence saying what is wrong.
 
 ### check_d1_database_name
 
@@ -443,3 +529,36 @@ pub const MAX_D1_DATABASE_NAME_CHARS: usize = 64;
 ```
 
 Longest D1 database name accepted, in characters.
+
+### MAX_D1_JURISDICTION_CHARS
+
+```rust
+pub const MAX_D1_JURISDICTION_CHARS: usize = 16;
+```
+
+Longest D1 jurisdiction name accepted, in characters.
+
+### MAX_D1_EXPORT_URL_BYTES
+
+```rust
+pub const MAX_D1_EXPORT_URL_BYTES: usize = 4096;
+```
+
+Longest export download link accepted, in bytes.
+
+### D1_EXPORT_HOST_SUFFIX
+
+```rust
+pub const D1_EXPORT_HOST_SUFFIX: &str = ".r2.cloudflarestorage.com";
+```
+
+Host suffix every D1 export download link must have: the R2 endpoint
+that serves the account's export files.
+
+### MAX_D1_EXPORT_TEXT_CHARS
+
+```rust
+pub const MAX_D1_EXPORT_TEXT_CHARS: usize = 160;
+```
+
+Longest bookmark or export error message kept, in characters.
