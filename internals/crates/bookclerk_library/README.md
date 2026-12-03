@@ -15991,6 +15991,30 @@ Mark a running job succeeded when `fence` still owns the generation.
 
 Returns [`LibraryError::Orm`](#libraryerror) when the update fails.
 
+#### LibraryStore::complete_live_job_unless_cancelled
+
+```rust
+pub async fn complete_live_job_unless_cancelled(
+    &self,
+    fence: &JobFence,
+    progress: Option<&str>,
+) -> Result<bool>
+```
+
+[`Self::complete_job`](#librarystorecomplete_job), but only while the fence's lease has not run
+out and the job's cancel has not been requested, both checked in the
+same statement, so a lease that lapsed or a cancel that landed while
+the caller decided never ends as a success.
+
+##### Returns
+
+Whether the job was marked succeeded; `false` when the fence no
+longer owns it, its lease ran out, or its cancel was requested.
+
+##### Errors
+
+Returns [`LibraryError::Orm`](#libraryerror) when the update fails.
+
 #### LibraryStore::suspend_job
 
 ```rust

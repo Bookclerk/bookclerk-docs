@@ -36,10 +36,11 @@ active link, [`HostClient`](#hostclient) keeps one socket to the owner's
 
 - a scan's rows returned in fenced batches
   ([`HostJobCtx::send_scan_results`](#hostjobctxsend_scan_results)); an acquire's titles asked for
-  ([`HostJobCtx::acquire_plan`](#hostjobctxacquire_plan)) and its files streamed to the owner
-  under a sealed upload token ([`HostJobCtx::grant_upload`](#hostjobctxgrant_upload),
-  [`HostJobCtx::upload_file`](#hostjobctxupload_file), [`HostJobCtx::commit_upload`](#hostjobctxcommit_upload)); the job
-  completes with its closing upload's commit.
+  ([`HostJobCtx::acquire_plan`](#hostjobctxacquire_plan)) and each title's copy offered to the
+  owner and streamed under a sealed upload token
+  ([`HostJobCtx::offer_copy`](#hostjobctxoffer_copy), [`HostJobCtx::upload_file`](#hostjobctxupload_file),
+  [`HostJobCtx::commit_offer`](#hostjobctxcommit_offer)); the job completes once the owner
+  accepts its `complete` ([`HostJobCtx::complete`](#hostjobctxcomplete)).
 
 A branch may also take the copy the library already holds of an
 edition: [`HostClientHandle::copy_grant`](#hostclienthandlecopy_grant) asks for it and
@@ -1742,25 +1743,6 @@ its own `DownloadOptions`).
 
 Returns [`OwnerCallError`](#ownercallerror); `Lost` also cancels the job.
 
-#### HostJobCtx::grant_upload
-
-```rust
-pub async fn grant_upload(
-    &self,
-    holding_id: &str,
-    primary_key: &str,
-    pdf_key: Option<&str>,
-    files: Vec<UploadFile>,
-) -> Result<HostUpload, OwnerCallError>
-```
-
-Opens an upload of one title's `files` (an empty `holding_id` and no
-files for the job's closing upload).
-
-##### Errors
-
-Returns [`OwnerCallError`](#ownercallerror); `Lost` also cancels the job.
-
 #### HostJobCtx::upload_file
 
 ```rust
@@ -1782,23 +1764,21 @@ arrives; an interrupted file resumes where the owner stands.
 Returns [`OwnerCallError`](#ownercallerror); `Lost` (the owner aborted the upload)
 also cancels the job.
 
-#### HostJobCtx::commit_upload
+#### HostJobCtx::complete
 
 ```rust
-pub async fn commit_upload(
-    &self,
-    upload: &HostUpload,
-    finish: Option<&str>,
-) -> Result<bool, OwnerCallError>
+pub async fn complete(&self, detail: &str) -> Result<(), OwnerCallError>
 ```
 
-Commits `upload`. With `finish`, the owner also completes the job
-(recording the text as its progress) and the client sends no
-`complete` afterwards. Answers whether the job is finished.
+Asks the owner to complete the job now, recording `detail` as its
+progress. The owner decides: it completes an acquire only once
+every title of it is acquired there. Once it has, the client sends
+no `complete` of its own when the runner returns.
 
 ##### Errors
 
-Returns [`OwnerCallError`](#ownercallerror); `Lost` also cancels the job.
+Returns [`OwnerCallError`]: `Refused` with the owner's reason (an
+acquire's `titles_remaining`, say); `Lost` also cancels the job.
 
 #### HostJobCtx::offer_copy
 

@@ -41,12 +41,13 @@ reports the ids a delta pass found gone ([`Body::ScanRemoved`](#body)) and how
 it ended ([`Body::ScanPassEnd`](#body)), so the owner keeps the account's sync
 token ([`WorkJob::scan_tokens`](#workjob) hands it back) and prunes after a
 complete full pass. An acquire asks
-[`Body::AcquirePlan`](#body) for its titles, then for each title asks
-[`Body::UploadGrant`](#body) and streams the files over HTTP at
+[`Body::AcquirePlan`](#body) for its titles, then for each title offers its
+copy ([`Body::CopyOffer`](#body)) and streams the files over HTTP at
 [`UPLOADS_PATH`](#uploads_path) with the token sealed in [`Body::UploadGranted`](#body) (a file
 larger than [`UPLOAD_PART_BYTES`](#upload_part_bytes) as consecutive [`UploadPart`](#uploadpart)s); the
-owner streams them on to its output destinations without staging them,
-and the job completes when the last title's upload commits.
+owner keeps them aside and takes them through its own acquire at the
+commit. The job ends with [`Body::Complete`](#body), which the owner accepts
+only once every title of it is acquired there.
 
 A branch shares the titles of its own library with the library it
 joined ([`Body::CatalogBegin`](#body), [`Body::CatalogSync`](#body),
@@ -125,8 +126,8 @@ bytes.
 | [`ScanToken`](#scantoken) | struct | The sync token an owner holds for one account a host scan covers. |
 | [`TargetTitle`](#targettitle) | struct | A title an `AcquireTarget` names, as the owner's library holds it: the store listing's identity and the metadata a host names the title's files from and seeds its scratch library with. The store and account are the target's own. |
 | [`UploadAnswer`](#uploadanswer) | struct | Answer of the upload endpoint (every status carries one). |
-| [`UploadCommitRequest`](#uploadcommitrequest) | struct | Body of `POST <UPLOADS_PATH><upload_id>/commit`. |
-| [`UploadFile`](#uploadfile) | struct | One file of an upload (`Body::UploadGrant`). Its content crosses the network once and is written to every copy, each destination under the key that destination's own naming options give it. |
+| [`UploadCommitRequest`](#uploadcommitrequest) | struct | Body of `POST <UPLOADS_PATH><upload_id>/commit`: an empty object. A commit never completes a job (a branch reports that with `complete`), so a body asking to finish one is refused. |
+| [`UploadFile`](#uploadfile) | struct | One file of a catalog upload (`Body::CatalogUpload`). Its content crosses the network once and is written to every copy, each destination under the key that destination's own naming options give it. |
 | [`UploadProbe`](#uploadprobe) | struct | What a node's probe found in an audio file it uploads (`UploadFile::probe`). The media type travels as `UploadFile::content_type`. |
 | [`WorkJob`](#workjob) | struct | A job handed to a host. |
 | [`OAuthEnrollAnswer`](#oauthenrollanswer) | struct | `POST /api/node/v1/enroll/oauth` answer. |
@@ -1368,7 +1369,6 @@ pub struct UploadAnswer {
     pub status: String,
     pub reason: Option<String>,
     pub offset: Option<u64>,
-    pub job_completed: bool,
 }
 ```
 
@@ -1385,25 +1385,18 @@ Answer of the upload endpoint (every status carries one).
   does not continue the open file at [`Self::offset`](#uploadanswer).
 - `offset`: For `partial`, and an `unavailable` part with reason `resume`: the
   offset of the next byte of the file the owner needs.
-- `job_completed`: For `committed`: the job is finished.
 
 Implements: `Clone`, `ComposeSchema`, `Debug`, `Default`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`, `ToSchema`
 
 ### UploadCommitRequest
 
 ```rust
-pub struct UploadCommitRequest {
-    pub finish: bool,
-    pub detail: Option<String>,
-}
+pub struct UploadCommitRequest {}
 ```
 
-Body of `POST <UPLOADS_PATH><upload_id>/commit`.
-
-**Fields**
-
-- `finish`: Complete the job with this commit (the job's closing upload).
-- `detail`: Outcome text recorded as the job's progress when `finish` is set.
+Body of `POST <UPLOADS_PATH><upload_id>/commit`: an empty object. A
+commit never completes a job (a branch reports that with `complete`),
+so a body asking to finish one is refused.
 
 Implements: `Clone`, `ComposeSchema`, `Debug`, `Default`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`, `ToSchema`
 
@@ -1419,7 +1412,7 @@ pub struct UploadFile {
 }
 ```
 
-One file of an upload ([`Body::UploadGrant`](#body)). Its content crosses the
+One file of a catalog upload ([`Body::CatalogUpload`](#body)). Its content crosses the
 network once and is written to every copy, each destination under the
 key that destination's own naming options give it.
 
@@ -2486,7 +2479,6 @@ pub enum Body {
     ScanPassEnd { job_id: String, fence: i64, plugin_key: String, account_id: String, sync_token: String, complete: bool, full: bool },
     AcquirePlan { job_id: String, fence: i64, after: Option<String> },
     AcquireTargets { targets: Vec<AcquireTarget>, destinations: Vec<PlanDestination>, next: Option<String> },
-    UploadGrant { job_id: String, fence: i64, holding_id: String, primary_key: String, pdf_key: Option<String>, files: Vec<UploadFile> },
     CopyOffer { job_id: String, fence: i64, holding_id: String, files: Vec<OfferedFile> },
     UploadGranted { upload_id: String, sealed_token: String, expires_in_secs: u64 },
     ScanRequest { account: Option<String>, plugin_instance_id: Option<String> },
@@ -2741,20 +2733,6 @@ What a frame says, tagged by `type`.
     that need no fetch add no target): ask again with this holding
     id as `after`, even when `targets` is empty. Absent, a plan
     with no new target means no title is left to try.
-- `UploadGrant`: Host → owner: ask to upload one title's files. Answered with
-  [`Body::UploadGranted`](#body), [`Body::Lost`](#body), or `error`.
-  - `job_id`: The acquire job.
-  - `fence`: Lease generation the host holds.
-  - `holding_id`: The account holding of the title the files are for
-    (`holdings.id` on the owner; one of the job's targets).
-  - `primary_key`: Storage key of the title's primary audio file on the primary
-    destination (one of `files`' copies there).
-  - `pdf_key`: Storage key of the title's companion PDF on the primary
-    destination (one of `files`' copies there), when one is
-    uploaded.
-  - `files`: Every file, in upload order. Empty, with an empty `holding_id`,
-    for the job's closing upload, whose commit only completes the
-    job.
 - `CopyOffer`: Host → owner: offer one title's copy, which the library takes
   through its own acquire instead of the host naming its keys
   (`copy_offer_problem`). Answered with [`Body::UploadGranted`]: the
@@ -2762,7 +2740,7 @@ What a frame says, tagged by `type`.
   keeps them aside until the commit, and the commit takes them into
   its destinations. Answered `error` with `refused` (with the reason)
   or `unavailable`, or [`Body::Lost`](#body). A library that predates offers
-  answers `unsupported`, and the host uploads the title instead.
+  answers `unsupported`, and the title fails on the host.
   - `job_id`: The acquire job.
   - `fence`: Lease generation the host holds.
   - `holding_id`: The account holding of the title the copy is for

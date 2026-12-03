@@ -1481,12 +1481,10 @@ A `text/plain` body: a string.
   - `status` *string*, **required** — Stable outcome: `received`, `partial` (a part that is not the file's last was taken), `committed`, `taking` (an offered copy's commit is still running on the library: commit again to wait for it), `lost`, `refused`, `misdirected`, `unauthorized`, `unavailable`.
   - `reason` *string or null* — Why, for `refused`, and `resume` for an `unavailable` part that does not continue the open file at [`Self::offset`].
   - `offset` *integer (int64) or null* — For `partial`, and an `unavailable` part with reason `resume`: the offset of the next byte of the file the owner needs. At least 0.
-  - `job_completed` *boolean* — For `committed`: the job is finished.
 - `401` — The upload token is missing or wrong, or names no live upload (`unauthorized`). Body: [`UploadAnswer`](schemas.md#uploadanswer) (`application/json`)
   - `status` *string*, **required** — Stable outcome: `received`, `partial` (a part that is not the file's last was taken), `committed`, `taking` (an offered copy's commit is still running on the library: commit again to wait for it), `lost`, `refused`, `misdirected`, `unauthorized`, `unavailable`.
   - `reason` *string or null* — Why, for `refused`, and `resume` for an `unavailable` part that does not continue the open file at [`Self::offset`].
   - `offset` *integer (int64) or null* — For `partial`, and an `unavailable` part with reason `resume`: the offset of the next byte of the file the owner needs. At least 0.
-  - `job_completed` *boolean* — For `committed`: the job is finished.
 - `403` — The connection failed the transport policy (`transport_insecure`, with the check in `reason`). Body: [`TransportRefused`](schemas.md#transportrefused) (`application/json`)
   - `error` *string*, **required** — Always `transport_insecure`.
   - `reason` *string*, **required** — The transport check that refused the connection (`plain_http`, `unknown_peer`, `untrusted_forwarding`, `proxy_proto_missing`, `proxy_proto_ambiguous`, `proxy_proto_not_https`, `public_origin_not_https`, `listener_mode_mismatch`, `node_api_misconfigured`).
@@ -1496,22 +1494,18 @@ A `text/plain` body: a string.
   - `status` *string*, **required** — Stable outcome: `received`, `partial` (a part that is not the file's last was taken), `committed`, `taking` (an offered copy's commit is still running on the library: commit again to wait for it), `lost`, `refused`, `misdirected`, `unauthorized`, `unavailable`.
   - `reason` *string or null* — Why, for `refused`, and `resume` for an `unavailable` part that does not continue the open file at [`Self::offset`].
   - `offset` *integer (int64) or null* — For `partial`, and an `unavailable` part with reason `resume`: the offset of the next byte of the file the owner needs. At least 0.
-  - `job_completed` *boolean* — For `committed`: the job is finished.
 - `421` — This node is not the upload's receiving node (`misdirected`). Body: [`UploadAnswer`](schemas.md#uploadanswer) (`application/json`)
   - `status` *string*, **required** — Stable outcome: `received`, `partial` (a part that is not the file's last was taken), `committed`, `taking` (an offered copy's commit is still running on the library: commit again to wait for it), `lost`, `refused`, `misdirected`, `unauthorized`, `unavailable`.
   - `reason` *string or null* — Why, for `refused`, and `resume` for an `unavailable` part that does not continue the open file at [`Self::offset`].
   - `offset` *integer (int64) or null* — For `partial`, and an `unavailable` part with reason `resume`: the offset of the next byte of the file the owner needs. At least 0.
-  - `job_completed` *boolean* — For `committed`: the job is finished.
 - `422` — The file was refused (`refused`): not in the upload (`unknown_file`), a `Content-Range` that is not exactly a part of the declared file (`invalid_range`), a size or content mismatch (`size_mismatch`, `content_mismatch`), the destinations or their configuration changed (`destinations_changed`), or a granted storage key now belongs to another title or writer (`key_taken`). Body: [`UploadAnswer`](schemas.md#uploadanswer) (`application/json`)
   - `status` *string*, **required** — Stable outcome: `received`, `partial` (a part that is not the file's last was taken), `committed`, `taking` (an offered copy's commit is still running on the library: commit again to wait for it), `lost`, `refused`, `misdirected`, `unauthorized`, `unavailable`.
   - `reason` *string or null* — Why, for `refused`, and `resume` for an `unavailable` part that does not continue the open file at [`Self::offset`].
   - `offset` *integer (int64) or null* — For `partial`, and an `unavailable` part with reason `resume`: the offset of the next byte of the file the owner needs. At least 0.
-  - `job_completed` *boolean* — For `committed`: the job is finished.
 - `503` — Storage or the upload record is unavailable, or the file lock timed out; retry (`unavailable`). With reason `resume`, a part did not start where the open file stands, or broke part way: send the file from `offset` (0 when no write is open here). Body: [`UploadAnswer`](schemas.md#uploadanswer) (`application/json`)
   - `status` *string*, **required** — Stable outcome: `received`, `partial` (a part that is not the file's last was taken), `committed`, `taking` (an offered copy's commit is still running on the library: commit again to wait for it), `lost`, `refused`, `misdirected`, `unauthorized`, `unavailable`.
   - `reason` *string or null* — Why, for `refused`, and `resume` for an `unavailable` part that does not continue the open file at [`Self::offset`].
   - `offset` *integer (int64) or null* — For `partial`, and an `unavailable` part with reason `resume`: the offset of the next byte of the file the owner needs. At least 0.
-  - `job_completed` *boolean* — For `committed`: the job is finished.
 
 ### Example request
 
@@ -1571,7 +1565,6 @@ Status `200`: The file was stored (`received`), or a part that is not the file's
 
 ```json
 {
-  "job_completed": false,
   "offset": 67108864,
   "status": "partial"
 }
@@ -1609,11 +1602,6 @@ Schema:
       "description": "For `partial`, and an `unavailable` part with reason `resume`: the\noffset of the next byte of the file the owner needs.",
       "example": 67108864,
       "minimum": 0
-    },
-    "job_completed": {
-      "type": "boolean",
-      "description": "For `committed`: the job is finished.",
-      "example": false
     }
   }
 }
@@ -1623,7 +1611,6 @@ Status `401`: The upload token is missing or wrong, or names no live upload (`un
 
 ```json
 {
-  "job_completed": false,
   "status": "unauthorized"
 }
 ```
@@ -1660,11 +1647,6 @@ Schema:
       "description": "For `partial`, and an `unavailable` part with reason `resume`: the\noffset of the next byte of the file the owner needs.",
       "example": 67108864,
       "minimum": 0
-    },
-    "job_completed": {
-      "type": "boolean",
-      "description": "For `committed`: the job is finished.",
-      "example": false
     }
   }
 }
@@ -1735,7 +1717,6 @@ Status `409`: The upload lost its fence to a newer one (`lost`).
 
 ```json
 {
-  "job_completed": false,
   "status": "lost"
 }
 ```
@@ -1772,11 +1753,6 @@ Schema:
       "description": "For `partial`, and an `unavailable` part with reason `resume`: the\noffset of the next byte of the file the owner needs.",
       "example": 67108864,
       "minimum": 0
-    },
-    "job_completed": {
-      "type": "boolean",
-      "description": "For `committed`: the job is finished.",
-      "example": false
     }
   }
 }
@@ -1786,7 +1762,6 @@ Status `421`: This node is not the upload's receiving node (`misdirected`).
 
 ```json
 {
-  "job_completed": false,
   "status": "misdirected"
 }
 ```
@@ -1823,11 +1798,6 @@ Schema:
       "description": "For `partial`, and an `unavailable` part with reason `resume`: the\noffset of the next byte of the file the owner needs.",
       "example": 67108864,
       "minimum": 0
-    },
-    "job_completed": {
-      "type": "boolean",
-      "description": "For `committed`: the job is finished.",
-      "example": false
     }
   }
 }
@@ -1837,7 +1807,6 @@ Status `422`: The file was refused (`refused`): not in the upload (`unknown_file
 
 ```json
 {
-  "job_completed": false,
   "reason": "content_mismatch",
   "status": "refused"
 }
@@ -1875,11 +1844,6 @@ Schema:
       "description": "For `partial`, and an `unavailable` part with reason `resume`: the\noffset of the next byte of the file the owner needs.",
       "example": 67108864,
       "minimum": 0
-    },
-    "job_completed": {
-      "type": "boolean",
-      "description": "For `committed`: the job is finished.",
-      "example": false
     }
   }
 }
@@ -1889,7 +1853,6 @@ Status `503`: Storage or the upload record is unavailable, or the file lock time
 
 ```json
 {
-  "job_completed": false,
   "offset": 67108864,
   "reason": "resume",
   "status": "unavailable"
@@ -1928,11 +1891,6 @@ Schema:
       "description": "For `partial`, and an `unavailable` part with reason `resume`: the\noffset of the next byte of the file the owner needs.",
       "example": 67108864,
       "minimum": 0
-    },
-    "job_completed": {
-      "type": "boolean",
-      "description": "For `committed`: the job is finished.",
-      "example": false
     }
   }
 }
@@ -1954,26 +1912,20 @@ Schema:
 
 `application/json`: [`UploadCommitRequest`](schemas.md#uploadcommitrequest)
 
-- `finish` *boolean* — Complete the job with this commit (the job's closing upload).
-- `detail` *string or null* — Outcome text recorded as the job's progress when `finish` is set.
-
 ### Responses
 
 - `200` — The upload was committed to the destinations (`committed`). Body: [`UploadAnswer`](schemas.md#uploadanswer) (`application/json`)
   - `status` *string*, **required** — Stable outcome: `received`, `partial` (a part that is not the file's last was taken), `committed`, `taking` (an offered copy's commit is still running on the library: commit again to wait for it), `lost`, `refused`, `misdirected`, `unauthorized`, `unavailable`.
   - `reason` *string or null* — Why, for `refused`, and `resume` for an `unavailable` part that does not continue the open file at [`Self::offset`].
   - `offset` *integer (int64) or null* — For `partial`, and an `unavailable` part with reason `resume`: the offset of the next byte of the file the owner needs. At least 0.
-  - `job_completed` *boolean* — For `committed`: the job is finished.
 - `202` — An offered copy is still being taken through this library's own acquire (`taking`): commit again to wait for it. Body: [`UploadAnswer`](schemas.md#uploadanswer) (`application/json`)
   - `status` *string*, **required** — Stable outcome: `received`, `partial` (a part that is not the file's last was taken), `committed`, `taking` (an offered copy's commit is still running on the library: commit again to wait for it), `lost`, `refused`, `misdirected`, `unauthorized`, `unavailable`.
   - `reason` *string or null* — Why, for `refused`, and `resume` for an `unavailable` part that does not continue the open file at [`Self::offset`].
   - `offset` *integer (int64) or null* — For `partial`, and an `unavailable` part with reason `resume`: the offset of the next byte of the file the owner needs. At least 0.
-  - `job_completed` *boolean* — For `committed`: the job is finished.
 - `401` — The upload token is missing or wrong, or names no live upload (`unauthorized`). Body: [`UploadAnswer`](schemas.md#uploadanswer) (`application/json`)
   - `status` *string*, **required** — Stable outcome: `received`, `partial` (a part that is not the file's last was taken), `committed`, `taking` (an offered copy's commit is still running on the library: commit again to wait for it), `lost`, `refused`, `misdirected`, `unauthorized`, `unavailable`.
   - `reason` *string or null* — Why, for `refused`, and `resume` for an `unavailable` part that does not continue the open file at [`Self::offset`].
   - `offset` *integer (int64) or null* — For `partial`, and an `unavailable` part with reason `resume`: the offset of the next byte of the file the owner needs. At least 0.
-  - `job_completed` *boolean* — For `committed`: the job is finished.
 - `403` — The connection failed the transport policy (`transport_insecure`, with the check in `reason`). Body: [`TransportRefused`](schemas.md#transportrefused) (`application/json`)
   - `error` *string*, **required** — Always `transport_insecure`.
   - `reason` *string*, **required** — The transport check that refused the connection (`plain_http`, `unknown_peer`, `untrusted_forwarding`, `proxy_proto_missing`, `proxy_proto_ambiguous`, `proxy_proto_not_https`, `public_origin_not_https`, `listener_mode_mismatch`, `node_api_misconfigured`).
@@ -1983,22 +1935,18 @@ Schema:
   - `status` *string*, **required** — Stable outcome: `received`, `partial` (a part that is not the file's last was taken), `committed`, `taking` (an offered copy's commit is still running on the library: commit again to wait for it), `lost`, `refused`, `misdirected`, `unauthorized`, `unavailable`.
   - `reason` *string or null* — Why, for `refused`, and `resume` for an `unavailable` part that does not continue the open file at [`Self::offset`].
   - `offset` *integer (int64) or null* — For `partial`, and an `unavailable` part with reason `resume`: the offset of the next byte of the file the owner needs. At least 0.
-  - `job_completed` *boolean* — For `committed`: the job is finished.
 - `421` — This node is not the upload's receiving node (`misdirected`). Body: [`UploadAnswer`](schemas.md#uploadanswer) (`application/json`)
   - `status` *string*, **required** — Stable outcome: `received`, `partial` (a part that is not the file's last was taken), `committed`, `taking` (an offered copy's commit is still running on the library: commit again to wait for it), `lost`, `refused`, `misdirected`, `unauthorized`, `unavailable`.
   - `reason` *string or null* — Why, for `refused`, and `resume` for an `unavailable` part that does not continue the open file at [`Self::offset`].
   - `offset` *integer (int64) or null* — For `partial`, and an `unavailable` part with reason `resume`: the offset of the next byte of the file the owner needs. At least 0.
-  - `job_completed` *boolean* — For `committed`: the job is finished.
-- `422` — The commit was refused (`refused`), with the cause in `reason`: the body does not parse (`invalid_body`); the upload is unknown, aborted, or its job was cancelled (`unknown_upload`, `upload_aborted`, `job_cancelled`); not every granted file arrived (`files_missing`); the destinations or their configuration changed since the grant (`destinations_changed`); a storage key now belongs to another title or writer, or the title's holding is gone (`key_taken`, `unknown_title`); the title now resolves to another edition than the one its keys were granted under (`edition_changed`); or the closing upload is mismatched: an ordinary upload claims to finish the job (`not_a_closing_upload`), the closing upload does not (`closing_upload_must_finish`), or it arrives while titles are still pending (`titles_remaining`). For an offered copy, an offer commit that carries `finish` is refused `not_a_closing_upload`; the library's own acquire could not take the copy and nothing of it was written, so the title fails on the branch (`copy_not_taken`); the acquire failed after it took the copy, or whether it did is unknown (`take_failed`); no output destination is deployed here any more (`no_destination`); the library took the copy but could not record the commit (`commit_failed`); or an earlier take already acquired the title, so the branch shares its files (`edition_acquired`). Body: [`UploadAnswer`](schemas.md#uploadanswer) (`application/json`)
+- `422` — The commit was refused (`refused`), with the cause in `reason`: the body does not parse (`invalid_body`); the upload is unknown, aborted, or its job was cancelled (`unknown_upload`, `upload_aborted`, `job_cancelled`); not every granted file arrived (`files_missing`); the destinations or their configuration changed since the grant (`destinations_changed`); a storage key now belongs to another title or writer, or the title's holding is gone (`key_taken`, `unknown_title`); the title now resolves to another edition than the one its keys were granted under (`edition_changed`). For an offered copy, the library's own acquire could not take the copy and nothing of it was written, so the title fails on the branch (`copy_not_taken`); the acquire failed after it took the copy, or whether it did is unknown (`take_failed`); no output destination is deployed here any more (`no_destination`); the library took the copy but could not record the commit (`commit_failed`); or an earlier take already acquired the title, so the branch shares its files (`edition_acquired`). Body: [`UploadAnswer`](schemas.md#uploadanswer) (`application/json`)
   - `status` *string*, **required** — Stable outcome: `received`, `partial` (a part that is not the file's last was taken), `committed`, `taking` (an offered copy's commit is still running on the library: commit again to wait for it), `lost`, `refused`, `misdirected`, `unauthorized`, `unavailable`.
   - `reason` *string or null* — Why, for `refused`, and `resume` for an `unavailable` part that does not continue the open file at [`Self::offset`].
   - `offset` *integer (int64) or null* — For `partial`, and an `unavailable` part with reason `resume`: the offset of the next byte of the file the owner needs. At least 0.
-  - `job_completed` *boolean* — For `committed`: the job is finished.
 - `503` — Storage or the upload record is unavailable; retry (`unavailable`). Body: [`UploadAnswer`](schemas.md#uploadanswer) (`application/json`)
   - `status` *string*, **required** — Stable outcome: `received`, `partial` (a part that is not the file's last was taken), `committed`, `taking` (an offered copy's commit is still running on the library: commit again to wait for it), `lost`, `refused`, `misdirected`, `unauthorized`, `unavailable`.
   - `reason` *string or null* — Why, for `refused`, and `resume` for an `unavailable` part that does not continue the open file at [`Self::offset`].
   - `offset` *integer (int64) or null* — For `partial`, and an `unavailable` part with reason `resume`: the offset of the next byte of the file the owner needs. At least 0.
-  - `job_completed` *boolean* — For `committed`: the job is finished.
 - `504` — The request ran past the API's time budget. Body: string (`text/plain`)
 
 ### Example request
@@ -2056,7 +2004,6 @@ Status `200`: The upload was committed to the destinations (`committed`).
 
 ```json
 {
-  "job_completed": true,
   "status": "committed"
 }
 ```
@@ -2093,11 +2040,6 @@ Schema:
       "description": "For `partial`, and an `unavailable` part with reason `resume`: the\noffset of the next byte of the file the owner needs.",
       "example": 67108864,
       "minimum": 0
-    },
-    "job_completed": {
-      "type": "boolean",
-      "description": "For `committed`: the job is finished.",
-      "example": false
     }
   }
 }
@@ -2107,7 +2049,6 @@ Status `202`: An offered copy is still being taken through this library's own ac
 
 ```json
 {
-  "job_completed": false,
   "status": "taking"
 }
 ```
@@ -2144,11 +2085,6 @@ Schema:
       "description": "For `partial`, and an `unavailable` part with reason `resume`: the\noffset of the next byte of the file the owner needs.",
       "example": 67108864,
       "minimum": 0
-    },
-    "job_completed": {
-      "type": "boolean",
-      "description": "For `committed`: the job is finished.",
-      "example": false
     }
   }
 }
@@ -2158,7 +2094,6 @@ Status `401`: The upload token is missing or wrong, or names no live upload (`un
 
 ```json
 {
-  "job_completed": false,
   "status": "unauthorized"
 }
 ```
@@ -2195,11 +2130,6 @@ Schema:
       "description": "For `partial`, and an `unavailable` part with reason `resume`: the\noffset of the next byte of the file the owner needs.",
       "example": 67108864,
       "minimum": 0
-    },
-    "job_completed": {
-      "type": "boolean",
-      "description": "For `committed`: the job is finished.",
-      "example": false
     }
   }
 }
@@ -2270,7 +2200,6 @@ Status `409`: The upload lost its fence to a newer one (`lost`).
 
 ```json
 {
-  "job_completed": false,
   "status": "lost"
 }
 ```
@@ -2307,11 +2236,6 @@ Schema:
       "description": "For `partial`, and an `unavailable` part with reason `resume`: the\noffset of the next byte of the file the owner needs.",
       "example": 67108864,
       "minimum": 0
-    },
-    "job_completed": {
-      "type": "boolean",
-      "description": "For `committed`: the job is finished.",
-      "example": false
     }
   }
 }
@@ -2321,7 +2245,6 @@ Status `421`: This node is not the upload's receiving node (`misdirected`).
 
 ```json
 {
-  "job_completed": false,
   "status": "misdirected"
 }
 ```
@@ -2358,22 +2281,16 @@ Schema:
       "description": "For `partial`, and an `unavailable` part with reason `resume`: the\noffset of the next byte of the file the owner needs.",
       "example": 67108864,
       "minimum": 0
-    },
-    "job_completed": {
-      "type": "boolean",
-      "description": "For `committed`: the job is finished.",
-      "example": false
     }
   }
 }
 ```
 
-Status `422`: The commit was refused (`refused`), with the cause in `reason`: the body does not parse (`invalid_body`); the upload is unknown, aborted, or its job was cancelled (`unknown_upload`, `upload_aborted`, `job_cancelled`); not every granted file arrived (`files_missing`); the destinations or their configuration changed since the grant (`destinations_changed`); a storage key now belongs to another title or writer, or the title's holding is gone (`key_taken`, `unknown_title`); the title now resolves to another edition than the one its keys were granted under (`edition_changed`); or the closing upload is mismatched: an ordinary upload claims to finish the job (`not_a_closing_upload`), the closing upload does not (`closing_upload_must_finish`), or it arrives while titles are still pending (`titles_remaining`). For an offered copy, an offer commit that carries `finish` is refused `not_a_closing_upload`; the library's own acquire could not take the copy and nothing of it was written, so the title fails on the branch (`copy_not_taken`); the acquire failed after it took the copy, or whether it did is unknown (`take_failed`); no output destination is deployed here any more (`no_destination`); the library took the copy but could not record the commit (`commit_failed`); or an earlier take already acquired the title, so the branch shares its files (`edition_acquired`).
+Status `422`: The commit was refused (`refused`), with the cause in `reason`: the body does not parse (`invalid_body`); the upload is unknown, aborted, or its job was cancelled (`unknown_upload`, `upload_aborted`, `job_cancelled`); not every granted file arrived (`files_missing`); the destinations or their configuration changed since the grant (`destinations_changed`); a storage key now belongs to another title or writer, or the title's holding is gone (`key_taken`, `unknown_title`); the title now resolves to another edition than the one its keys were granted under (`edition_changed`). For an offered copy, the library's own acquire could not take the copy and nothing of it was written, so the title fails on the branch (`copy_not_taken`); the acquire failed after it took the copy, or whether it did is unknown (`take_failed`); no output destination is deployed here any more (`no_destination`); the library took the copy but could not record the commit (`commit_failed`); or an earlier take already acquired the title, so the branch shares its files (`edition_acquired`).
 
 ```json
 {
-  "job_completed": false,
-  "reason": "closing_upload_must_finish",
+  "reason": "destinations_changed",
   "status": "refused"
 }
 ```
@@ -2410,11 +2327,6 @@ Schema:
       "description": "For `partial`, and an `unavailable` part with reason `resume`: the\noffset of the next byte of the file the owner needs.",
       "example": 67108864,
       "minimum": 0
-    },
-    "job_completed": {
-      "type": "boolean",
-      "description": "For `committed`: the job is finished.",
-      "example": false
     }
   }
 }
@@ -2424,7 +2336,6 @@ Status `503`: Storage or the upload record is unavailable; retry (`unavailable`)
 
 ```json
 {
-  "job_completed": false,
   "status": "unavailable"
 }
 ```
@@ -2461,11 +2372,6 @@ Schema:
       "description": "For `partial`, and an `unavailable` part with reason `resume`: the\noffset of the next byte of the file the owner needs.",
       "example": 67108864,
       "minimum": 0
-    },
-    "job_completed": {
-      "type": "boolean",
-      "description": "For `committed`: the job is finished.",
-      "example": false
     }
   }
 }

@@ -175,7 +175,6 @@ See `docs/adr/control-plane.md`.
 | [`GrantedDestination`](#granteddestination) | struct | One output destination of the receiving shared node as a grant pins it: its id and the instance document revision its guest runs (`UploadDestination::config_revision`). |
 | [`TitleNames`](#titlenames) | struct | The names a title's acquire writes on one destination, as the owner plans them, all without their extension. |
 | [`UploadDestination`](#uploaddestination) | struct | One output destination of the receiving shared node an upload is granted for, with where the title may be written there. |
-| [`UploadFinish`](#uploadfinish) | struct | How the job's closing upload completes it. |
 | [`UploadGrantRequest`](#uploadgrantrequest) | struct | What a Host asks to upload for one title. |
 | [`UploadSession`](#uploadsession) | struct | One open upload, as the upload endpoint sees it. |
 | [`PluginArtifact`](#pluginartifact) | struct | One downloadable artifact of a version. |
@@ -6152,26 +6151,6 @@ planned one, since a better copy may change the format (#314).
 
 Implements: `Clone`, `Debug`, `Eq`, `PartialEq`
 
-### UploadFinish
-
-```rust
-pub struct UploadFinish<'a> {
-    pub detail: &'a str,
-    pub download_episodes: bool,
-}
-```
-
-How the job's closing upload completes it.
-
-**Fields**
-
-- `detail`: Outcome text recorded as the job's progress.
-- `download_episodes`: Whether the receiving node acquires podcast episodes (its
-  `library.download_episodes`); an episode it would skip does not
-  keep the job open.
-
-Implements: `Clone`, `Copy`, `Debug`
-
 ### UploadGrantRequest
 
 ```rust
@@ -6189,9 +6168,7 @@ What a Host asks to upload for one title.
 **Fields**
 
 - `holding_id`: The title's holding (`holdings.id`): an account holding for a job
-  upload, the node holding for a branch's catalog upload. Empty for the
-  job's closing upload, which carries no files and only completes the
-  job.
+  upload, the node holding for a branch's catalog upload.
 - `primary_key`: Storage key of the title's primary audio file on the primary
   destination (one of `files`' copies there).
 - `pdf_key`: Storage key of the companion PDF on the primary destination (one of
@@ -6200,8 +6177,7 @@ What a Host asks to upload for one title.
 - `destinations`: The receiving shared node's output destinations, the primary first,
   each with the title's key scope there. Each must receive at least
   one file and every copy must name one of them and lie in its scope,
-  so each destination is written only under the title's own keys (a
-  closing upload passes none).
+  so each destination is written only under the title's own keys.
 
 Implements: `Clone`, `Copy`, `Debug`
 
@@ -6238,8 +6214,8 @@ One open upload, as the upload endpoint sees it.
 - `job_id`: Acquire job.
 - `generation`: Lease generation it is bound to.
 - `receiving_node_id`: Shared node that receives the files.
-- `holding_id`: The title's holding (`holdings.id`; empty for the job's closing
-  upload).
+- `holding_id`: The title's holding (`holdings.id`; empty only on a closing upload
+  an older branch opened, which no commit accepts).
 - `primary_key`: Storage key of the primary audio file.
 - `pdf_key`: Storage key of the companion PDF, when uploaded.
 - `destinations`: The receiving node's destination ids at grant, the primary first;
@@ -8524,7 +8500,7 @@ Implements: `Clone`, `Copy`, `Debug`, `Eq`, `PartialEq`
 
 ```rust
 pub enum RemoteOutcome<'a> {
-    Complete(Option<&'a str>),
+    Complete { detail: Option<&'a str>, download_episodes: bool },
     Fail { kind: &'a str, message: &'a str },
 }
 ```
@@ -8533,7 +8509,11 @@ How a Host's job ended.
 
 **Variants**
 
-- `Complete`: The job succeeded; the text is recorded as its progress.
+- `Complete`: The job succeeded.
+  - `detail`: Text recorded as the job's progress.
+  - `download_episodes`: Whether the reporting node acquires podcast episodes (its
+    `library.download_episodes`): for an acquire, an episode it
+    would skip does not keep the job from completing.
 - `Fail`: The job failed.
   - `kind`: Stable error kind.
   - `message`: Operator-facing message.
@@ -8701,7 +8681,7 @@ Implements: `Clone`, `Copy`, `Debug`, `Eq`, `PartialEq`
 
 ```rust
 pub enum UploadCommit {
-    Committed { job_completed: bool },
+    Committed,
     Lost,
     Refused(&'static str),
 }
@@ -8712,7 +8692,6 @@ Outcome of [`commit_upload`](#commit_upload).
 **Variants**
 
 - `Committed`: The title is committed (now or by an earlier identical commit).
-  - `job_completed`: The job is finished.
 - `Lost`: The fence was lost before the commit; nothing was written.
 - `Refused`: Not allowed (the reason is stable).
 
@@ -15821,8 +15800,8 @@ its semaphore permits back.
 
 A failure is always accepted under a live fence, so the job retries
 promptly. A completion also needs the node to still be trusted with the
-job, and is refused for an acquire, which completes only when its
-upload is committed.
+job, and is refused for an acquire while any title of it is not
+acquired here (`titles_remaining`).
 
 #### Errors
 
@@ -16924,8 +16903,8 @@ acquire already made the download.
 
 #### Returns
 
-[`UploadCommit::Committed`](#uploadcommit) (never completing the job: only the closing
-upload does), [`UploadCommit::Lost`](#uploadcommit) when the fence is gone, or
+[`UploadCommit::Committed`](#uploadcommit) (never completing the job),
+[`UploadCommit::Lost`](#uploadcommit) when the fence is gone, or
 [`UploadCommit::Refused`](#uploadcommit) when the upload is not an open offer.
 
 #### Errors
@@ -16935,24 +16914,15 @@ Returns an error when a read or write fails.
 ### commit_upload
 
 ```rust
-pub async fn commit_upload(
-    store: &LibraryStore,
-    upload_id: &str,
-    finish: Option<UploadFinish<'_>>,
-    limits: JobClaimLimits,
-) -> Result<UploadCommit>
+pub async fn commit_upload(store: &LibraryStore, upload_id: &str) -> Result<UploadCommit>
 ```
 
 Commits an upload whose every file was received.
 
 A title's upload marks the title acquired under its primary key (and
-its PDF, when uploaded) and publishes `book_acquired`; it never
-completes the job, so `finish` must be `None`. The job's closing upload
-(no title) must carry `finish`, and completes the job with its detail
-as progress and gives its semaphore permits back, but only when no
-title of the job is left unacquired and the job's cancel was not
-requested; otherwise it is refused (`titles_remaining`,
-`job_cancelled`) and nothing is written.
+its PDF, when uploaded) and publishes `book_acquired`. It never
+completes the job: the branch reports that with `complete`
+([`super::finish_remote_job`](#finish_remote_job)).
 
 One canonical batch, every statement gated on the upload still being
 open, the job still running under this upload's unexpired fence, the node's

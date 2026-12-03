@@ -5713,14 +5713,14 @@ Answer of the upload endpoint (every status carries one).
 - `status` *string*, **required** — Stable outcome: `received`, `partial` (a part that is not the file's last was taken), `committed`, `taking` (an offered copy's commit is still running on the library: commit again to wait for it), `lost`, `refused`, `misdirected`, `unauthorized`, `unavailable`.
 - `reason` *string or null* — Why, for `refused`, and `resume` for an `unavailable` part that does not continue the open file at [`Self::offset`].
 - `offset` *integer (int64) or null* — For `partial`, and an `unavailable` part with reason `resume`: the offset of the next byte of the file the owner needs. At least 0.
-- `job_completed` *boolean* — For `committed`: the job is finished.
 
 ## UploadCommitRequest
 
-Body of `POST <UPLOADS_PATH><upload_id>/commit`.
+Body of `POST <UPLOADS_PATH><upload_id>/commit`: an empty object. A
+commit never completes a job (a branch reports that with `complete`),
+so a body asking to finish one is refused.
 
-- `finish` *boolean* — Complete the job with this commit (the job's closing upload).
-- `detail` *string or null* — Outcome text recorded as the job's progress when `finish` is set.
+Type: object
 
 ## UploadJson
 
