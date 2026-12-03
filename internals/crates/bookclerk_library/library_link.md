@@ -315,6 +315,7 @@ pub struct ListingLinkParams {
     pub holding: Option<LinkHoldingRow>,
     pub conflicts: Vec<LinkConflictRow>,
     pub events: Vec<LinkEvent>,
+    pub taste_mark: Option<String>,
 }
 ```
 
@@ -351,6 +352,11 @@ Everything one listing's link writes, as one atomic batch.
   nobody in the library holds.
 - `conflicts`: Conflicts to record.
 - `events`: Events to publish.
+- `taste_mark`: When set, the batch marks the listing's work for a taste row
+  refresh at this time (RFC 3339, microseconds, UTC) once the listing
+  sells the planned edition and somebody holds the work: the write
+  announces no library event, so its caller refreshes the row next,
+  and the mark has the heartbeat do it when that refresh fails.
 
 Implements: `Clone`, `Debug`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`
 

@@ -148,6 +148,7 @@ at the record boundary and uses these entities (`Entity::find`,
 - [`storage_scan_generations`](storage_scan_generations.md): Ownership row for one durable storage-scan generation.
 - [`storage_scan_rows`](storage_scan_rows.md): SeaORM entity for paged storage-scan rows.
 - [`store_listings`](store_listings.md): SeaORM entity for the `store_listings` table (text primary key).
+- [`taste_row_marks`](taste_row_marks.md): SeaORM entity for `taste_row_marks`: held works whose taste row a write asked to refresh and no refresh has caught up with yet.
 - [`taste_work_row_parts`](taste_work_row_parts.md): SeaORM entity for `taste_work_row_parts`: the later pieces of a `taste_work_rows` title too wide for one piece the database plugin carries.
 - [`taste_work_rows`](taste_work_rows.md): SeaORM entity for `taste_work_rows`: what Discover reads of each work for a taste, kept current work by work.
 - [`title_request_sources`](title_request_sources.md): SeaORM entity for the `title_request_sources` — per-storefront catalog/pricing snapshot for a wish.

@@ -115,6 +115,7 @@ See `docs/` Discover / library product docs for operator-facing behavior.
 | [`works_match`](#works_match) | function | Whether two titles should be treated as the same work. |
 | [`join_search_library_copies`](#join_search_library_copies) | function | Sets `in_library` on every hit of a catalog search page. |
 | [`enrich_books_from_metadata`](#enrich_books_from_metadata) | function | Fills missing description, subjects, cover and language from the deployed metadata providers. |
+| [`drop_hidden_seed_shelves`](#drop_hidden_seed_shelves) | function | Drops each shelf of `feed` whose heading is named only from works `scope` now hides. |
 | [`feed_standing`](#feed_standing) | function | How `feed` stands now (`FeedStanding`): two small reads, made on each read of a feed, so a feed ranked before a change is seen as such whether or not the event that should have ranked it again arrived. |
 | [`fetch_allocated_subject_candidates`](#fetch_allocated_subject_candidates) | function | Fetches a subject with the caller's durable allowance for each store. Synchronous callers can omit the plan to divide their in-process limit. |
 | [`fetch_subject_candidates`](#fetch_subject_candidates) | function | Fetches one subject's storefront candidates and stores them store by store. |
@@ -122,6 +123,7 @@ See `docs/` Discover / library product docs for operator-facing behavior.
 | [`load_subject_taste`](#load_subject_taste) | function | Loads one subject's taste. |
 | [`rank_subject_feed`](#rank_subject_feed) | function | Ranks one subject's stored candidates into shelves and stores the feed. |
 | [`refresh_subject_taste`](#refresh_subject_taste) | function | Loads `subject`'s taste from the library and stores it, so the next ranking reads it: what a candidate fetch does first, for a fetch that calls no storefront (`storefront_candidates = false`), whose taste events must still refresh the ranking. |
+| [`store_key`](#store_key) | function | The key a storefront's candidates and cached answers are kept under: its plugin instance id, or its plugin id when it runs no instance. |
 | [`stored_subject_feed`](#stored_subject_feed) | function | Reads one subject's stored feed, drops their hidden shelves and joins each card's catalog metadata from the candidate pool. |
 | [`stored_subject_feed_state`](#stored_subject_feed_state) | function | Reads one subject's stored feed without joining its catalog metadata, for callers that need only whether it exists and when it was ranked. |
 | [`best_purchase_hint`](#best_purchase_hint) | function | Pick the lowest-priced hint (ties keep earlier order). Unpriced sort after priced. |
@@ -1129,6 +1131,7 @@ pub struct SubjectTaste {
     pub listening: Vec<ListeningSignal>,
     pub wishlist: Vec<SeedTitle>,
     pub wish_titles: Vec<String>,
+    pub wish_title_works: Vec<String>,
     pub wish_work_ids: Vec<String>,
     pub linked_sources: HashSet<String>,
     pub owned: OwnedIdentities,
@@ -1150,6 +1153,8 @@ One subject's taste: whose seeds Discover uses and what they read.
   added too, and count at their book's weight.
 - `wishlist`: The subject's open wishlist titles, newest first, used as extra seeds.
 - `wish_titles`: Display titles of `wishlist`, newest first.
+- `wish_title_works`: The work of each of `wish_titles`, in the same order; empty for a
+  wish that names no work.
 - `wish_work_ids`: The works of every open wish that shapes the taste, each once: the
   subject's own, or everyone's for the household's taste. They are
   seed works beside `books` and count at
@@ -1582,6 +1587,7 @@ pub struct DiscoverShelf {
     pub title: String,
     pub subtitle: Option<String>,
     pub items: Vec<Recommendation>,
+    pub seeds: Vec<String>,
 }
 ```
 
@@ -1593,6 +1599,12 @@ One horizontal Discover row (series to finish, more by author, …).
 - `title`: Display title as shown on the storefront or library card.
 - `subtitle`: Optional subtitle when the catalog distinguishes it from the title.
 - `items`: Ordered collection of child entries for this response.
+- `seeds`: The library works the heading is named from (a wished work, the
+  works that made an author, narrator or genre liked), so a scoped
+  read can drop the shelf once every one of them is hidden. Empty
+  for a heading that names no work, or one also named by something
+  that is not a library work (a listen with no work). Stored beside
+  the feed and never sent to the page.
 
 Implements: `Clone`, `ComposeSchema`, `Debug`, `Deserialize<'de>`, `Serialize`, `ToSchema`
 
@@ -1625,6 +1637,7 @@ pub struct ShelfTaste {
     pub owned_sources: HashSet<String>,
     pub wish_titles: Vec<String>,
     pub linked_sources: HashSet<String>,
+    pub heading_works: HashMap<String, Vec<String>>,
 }
 ```
 
@@ -1641,6 +1654,20 @@ Taste context used to title and fill personalized shelves.
   the "Because you wishlisted" shelves.
 - `linked_sources`: Lowercase storefront ids the subject has an account with, compared
   at member price when a card is placed on a store shelf.
+- `heading_works`: The library works behind each heading the taste can name, keyed by
+  `heading_key`: at most `HEADING_WORKS_CAP` per heading, the
+  heaviest first. A heading also named by something that is not a
+  library work has no entry, and is never dropped for its works.
+
+#### ShelfTaste::keep_shown_heading_works
+
+```rust
+pub fn keep_shown_heading_works(&mut self)
+```
+
+Keeps [`Self::heading_works`](#shelftaste) only for the headings a feed can
+show: the authors, narrator, genres and wishes that would head a
+shelf.
 
 Implements: `Clone`, `Debug`, `Default`, `Deserialize<'de>`, `PartialEq`, `Serialize`
 
@@ -3804,6 +3831,42 @@ The number of editions filled.
 
 Returns an error when a library read or write fails.
 
+### drop_hidden_seed_shelves
+
+```rust
+pub async fn drop_hidden_seed_shelves(
+    library: &LibraryStore,
+    feed: &mut DiscoverFeed,
+    scope: &WorkScope,
+) -> Result<(), DiscoverError>
+```
+
+Drops each shelf of `feed` whose heading is named only from works
+`scope` now hides.
+
+A stored feed is withheld when the scope itself changed
+([`FeedStanding::Withheld`](#feedstanding)), and its cards are checked against the
+scope on every read. A catalog change (a tag, genre or explicit flag on
+a work) can still put the works a heading is named from outside a
+scope that did not change: "Because you wishlisted {Title}" or "More
+from {Author}" would then name what the patron may not see until the
+next ranking. Each shelf records those works
+([`crate::shelves::DiscoverShelf::seeds`](#discovershelf)), and a shelf goes when the
+library holds every one of them and the scope hides them all. A work
+the library does not hold (a wish for a book nobody has) has no row
+for the scope to judge and keeps its shelf, as it keeps its place in
+the taste.
+
+#### Arguments
+
+* `library` - Library store.
+* `feed` - The feed read for a scoped patron.
+* `scope` - What the patron may see.
+
+#### Errors
+
+Returns the library read error; the caller then shows no feed.
+
 ### feed_standing
 
 ```rust
@@ -3976,6 +4039,18 @@ events must still refresh the ranking.
 #### Errors
 
 Returns the library read or write error.
+
+### store_key
+
+```rust
+pub fn store_key(source: &dyn ContentSource) -> &str
+```
+
+The key a storefront's candidates and cached answers are kept under:
+its plugin instance id, or its plugin id when it runs no instance.
+
+Two instances of one storefront plugin can use other accounts or
+marketplaces, so they never share rows or answers.
 
 ### stored_subject_feed
 

@@ -186,6 +186,7 @@ the external guest RPC. This crate owns the greenfield schema
 | [`AcquiredTitleKeyPage`](#acquiredtitlekeypage) | struct | One page of `AcquiredTitleKey`s. |
 | [`AudioStream`](#audiostream) | struct | What a probe found about the audio stream of one file, besides its `FileProbe`: the encoding, channels, sample rate and the running time a player sees. |
 | [`CandidateRef`](#candidateref) | struct | One title a store returned for a subject, as written: the shared listing it is, plus why the subject got it. |
+| [`CandidateStore`](#candidatestore) | struct | The storefront a set of a subject's candidates came from. |
 | [`ChangedObject`](#changedobject) | struct | One object whose row changed after a reader's last sequence. |
 | [`DestinationFeed`](#destinationfeed) | struct | How one destination's outside changes are followed. |
 | [`EditionAcquisition`](#editionacquisition) | struct | An edition's acquire state (`edition_acquisitions`). |
@@ -7007,6 +7008,36 @@ listing it is, plus why the subject got it.
 
 Implements: `Clone`, `Debug`, `Eq`, `PartialEq`
 
+### CandidateStore
+
+```rust
+pub struct CandidateStore<'a> {
+    pub key: &'a str,
+    pub source: &'a str,
+}
+```
+
+The storefront a set of a subject's candidates came from.
+
+**Fields**
+
+- `key`: Plugin instance id of the storefront that answered, or its plugin id
+  for a source that runs no instance. A subject's rows of one key are
+  replaced together, so two instances of one storefront plugin keep
+  their own rows.
+- `source`: Storefront plugin id that returned the titles (`audible`), the
+  candidates' `source`.
+
+#### CandidateStore::standalone
+
+```rust
+pub const fn standalone(source: &'a str) -> Self
+```
+
+A source that runs no plugin instance: its plugin id is its key.
+
+Implements: `Clone`, `Copy`, `Debug`, `Eq`, `PartialEq`
+
 ### ChangedObject
 
 ```rust
@@ -8256,8 +8287,11 @@ A title whose listing a store reported within
 its offers are written. Any other title is resolved into the book
 model as a catalog listing ([`Self::record_catalog_listing`]: work,
 expression, edition and listing row, no holding), then its store
-text is filled. Text and offers go to the database plugin as atomic
-host batches sized from its limits.
+text is filled. The titles planned from the answer's rows read
+ahead share their link and credit batches
+(`write_page_links`); text and offers follow. Every write
+goes to the database plugin as atomic host batches sized from its
+limits.
 
 ##### Arguments
 
@@ -8947,7 +8981,7 @@ Returns the database error if the number of reservations cannot be read.
 pub async fn replace_discover_candidates(
     &self,
     subject: &DiscoverSubject,
-    source: &str,
+    store: CandidateStore<'_>,
     scope: SeedScope,
     rows: &[CandidateRef],
 ) -> Result<()>
@@ -8972,7 +9006,8 @@ deleted yet.
 ##### Arguments
 
 * `subject` - Whose candidates these are.
-* `source` - Storefront plugin id that returned them.
+* `store` - The storefront instance that returned them; only its
+  rows are replaced.
 * `scope` - Seeds that produced them.
 * `rows` - The candidates, as listing references; a listing named
   twice keeps the last.
@@ -14910,6 +14945,35 @@ by the rows as this refresh read them.
 Returns [`crate::LibraryError::Orm`](#libraryerror) or a batch error when a read
 or write fails.
 
+#### LibraryStore::refresh_marked_taste_rows
+
+```rust
+pub async fn refresh_marked_taste_rows(&self, cutoff: DateTime<Utc>) -> Result<usize>
+```
+
+Refreshes the taste rows of works a write marked
+(`taste_row_marks`) no later than `cutoff` and no refresh
+has caught up with since: the refresh that followed the write
+failed after the write committed. The heartbeat runs it with a
+cutoff a minute back, so a refresh still on its way is not
+repeated.
+
+Each refresh removes its works' marks in the batches that write
+their rows, so a work refreshed here is not refreshed again.
+
+##### Arguments
+
+* `cutoff` - Only marks written at or before this time.
+
+##### Returns
+
+How many marked works were refreshed (at most a page of them per
+call).
+
+##### Errors
+
+As [`Self::refresh_taste_work_rows`](#librarystorerefresh_taste_work_rows).
+
 #### LibraryStore::taste_rows_built
 
 ```rust
@@ -19648,6 +19712,7 @@ Implements: `Clone`, `Debug`, `Eq`, `PartialEq`
 
 ```rust
 pub struct StoredCandidate {
+    pub store_key: String,
     pub source: String,
     pub listing: CatalogListingRecord,
     pub seed_scope: SeedScope,
@@ -19664,6 +19729,9 @@ with what is personal to the subject.
 
 **Fields**
 
+- `store_key`: Plugin instance id of the storefront that returned the title, or
+  its plugin id for a source that runs no instance
+  ([`CandidateStore::key`](#candidatestore)).
 - `source`: Storefront plugin id that returned the title (`audible`).
 - `listing`: The listing, read from the shared pool.
 - `seed_scope`: Seeds that produced the row.
