@@ -28,6 +28,22 @@
 | [`AssertRestoreConstraintsResults`](#assertrestoreconstraintsresults) | type alias |  |
 | [`ExecuteStreamedParams`](#executestreamedparams) | type alias |  |
 | [`ExecuteStreamedResults`](#executestreamedresults) | type alias |  |
+| [`OpenReadViewParams`](#openreadviewparams) | type alias |  |
+| [`OpenReadViewResults`](#openreadviewresults) | type alias |  |
+| [`OpenStagedUnitParams`](#openstagedunitparams) | type alias |  |
+| [`OpenStagedUnitResults`](#openstagedunitresults) | type alias |  |
+| [`ExecuteOnHandleParams`](#executeonhandleparams) | type alias |  |
+| [`ExecuteOnHandleResults`](#executeonhandleresults) | type alias |  |
+| [`ExportHandleIdentityParams`](#exporthandleidentityparams) | type alias |  |
+| [`ExportHandleIdentityResults`](#exporthandleidentityresults) | type alias |  |
+| [`ImportHandleIdentityParams`](#importhandleidentityparams) | type alias |  |
+| [`ImportHandleIdentityResults`](#importhandleidentityresults) | type alias |  |
+| [`AssertHandleConstraintsParams`](#asserthandleconstraintsparams) | type alias |  |
+| [`AssertHandleConstraintsResults`](#asserthandleconstraintsresults) | type alias |  |
+| [`CommitStagedUnitParams`](#commitstagedunitparams) | type alias |  |
+| [`CommitStagedUnitResults`](#commitstagedunitresults) | type alias |  |
+| [`CloseHandleParams`](#closehandleparams) | type alias |  |
+| [`CloseHandleResults`](#closehandleresults) | type alias |  |
 
 ## Modules
 
@@ -53,6 +69,22 @@
 - [`assert_restore_constraints_results`](assert_restore_constraints_results.md)
 - [`execute_streamed_params`](execute_streamed_params.md)
 - [`execute_streamed_results`](execute_streamed_results.md)
+- [`open_read_view_params`](open_read_view_params.md)
+- [`open_read_view_results`](open_read_view_results.md)
+- [`open_staged_unit_params`](open_staged_unit_params.md)
+- [`open_staged_unit_results`](open_staged_unit_results.md)
+- [`execute_on_handle_params`](execute_on_handle_params.md)
+- [`execute_on_handle_results`](execute_on_handle_results.md)
+- [`export_handle_identity_params`](export_handle_identity_params.md)
+- [`export_handle_identity_results`](export_handle_identity_results.md)
+- [`import_handle_identity_params`](import_handle_identity_params.md)
+- [`import_handle_identity_results`](import_handle_identity_results.md)
+- [`assert_handle_constraints_params`](assert_handle_constraints_params.md)
+- [`assert_handle_constraints_results`](assert_handle_constraints_results.md)
+- [`commit_staged_unit_params`](commit_staged_unit_params.md)
+- [`commit_staged_unit_results`](commit_staged_unit_results.md)
+- [`close_handle_params`](close_handle_params.md)
+- [`close_handle_results`](close_handle_results.md)
 
 ## Traits
 
@@ -114,6 +146,46 @@ pub trait Server: 'static {
         self: Rc<Self>,
         _: ExecuteStreamedParams,
         _: ExecuteStreamedResults,
+    ) -> impl Future<Output = Result<(), Error>> + 'static;
+    fn open_read_view(
+        self: Rc<Self>,
+        _: OpenReadViewParams,
+        _: OpenReadViewResults,
+    ) -> impl Future<Output = Result<(), Error>> + 'static;
+    fn open_staged_unit(
+        self: Rc<Self>,
+        _: OpenStagedUnitParams,
+        _: OpenStagedUnitResults,
+    ) -> impl Future<Output = Result<(), Error>> + 'static;
+    fn execute_on_handle(
+        self: Rc<Self>,
+        _: ExecuteOnHandleParams,
+        _: ExecuteOnHandleResults,
+    ) -> impl Future<Output = Result<(), Error>> + 'static;
+    fn export_handle_identity(
+        self: Rc<Self>,
+        _: ExportHandleIdentityParams,
+        _: ExportHandleIdentityResults,
+    ) -> impl Future<Output = Result<(), Error>> + 'static;
+    fn import_handle_identity(
+        self: Rc<Self>,
+        _: ImportHandleIdentityParams,
+        _: ImportHandleIdentityResults,
+    ) -> impl Future<Output = Result<(), Error>> + 'static;
+    fn assert_handle_constraints(
+        self: Rc<Self>,
+        _: AssertHandleConstraintsParams,
+        _: AssertHandleConstraintsResults,
+    ) -> impl Future<Output = Result<(), Error>> + 'static;
+    fn commit_staged_unit(
+        self: Rc<Self>,
+        _: CommitStagedUnitParams,
+        _: CommitStagedUnitResults,
+    ) -> impl Future<Output = Result<(), Error>> + 'static;
+    fn close_handle(
+        self: Rc<Self>,
+        _: CloseHandleParams,
+        _: CloseHandleResults,
     ) -> impl Future<Output = Result<(), Error>> + 'static;
 }
 ```
@@ -228,6 +300,86 @@ fn execute_streamed(
 ) -> impl Future<Output = Result<(), Error>> + 'static
 ```
 
+#### Server::open_read_view
+
+```rust
+fn open_read_view(
+    self: Rc<Self>,
+    _: OpenReadViewParams,
+    _: OpenReadViewResults,
+) -> impl Future<Output = Result<(), Error>> + 'static
+```
+
+#### Server::open_staged_unit
+
+```rust
+fn open_staged_unit(
+    self: Rc<Self>,
+    _: OpenStagedUnitParams,
+    _: OpenStagedUnitResults,
+) -> impl Future<Output = Result<(), Error>> + 'static
+```
+
+#### Server::execute_on_handle
+
+```rust
+fn execute_on_handle(
+    self: Rc<Self>,
+    _: ExecuteOnHandleParams,
+    _: ExecuteOnHandleResults,
+) -> impl Future<Output = Result<(), Error>> + 'static
+```
+
+#### Server::export_handle_identity
+
+```rust
+fn export_handle_identity(
+    self: Rc<Self>,
+    _: ExportHandleIdentityParams,
+    _: ExportHandleIdentityResults,
+) -> impl Future<Output = Result<(), Error>> + 'static
+```
+
+#### Server::import_handle_identity
+
+```rust
+fn import_handle_identity(
+    self: Rc<Self>,
+    _: ImportHandleIdentityParams,
+    _: ImportHandleIdentityResults,
+) -> impl Future<Output = Result<(), Error>> + 'static
+```
+
+#### Server::assert_handle_constraints
+
+```rust
+fn assert_handle_constraints(
+    self: Rc<Self>,
+    _: AssertHandleConstraintsParams,
+    _: AssertHandleConstraintsResults,
+) -> impl Future<Output = Result<(), Error>> + 'static
+```
+
+#### Server::commit_staged_unit
+
+```rust
+fn commit_staged_unit(
+    self: Rc<Self>,
+    _: CommitStagedUnitParams,
+    _: CommitStagedUnitResults,
+) -> impl Future<Output = Result<(), Error>> + 'static
+```
+
+#### Server::close_handle
+
+```rust
+fn close_handle(
+    self: Rc<Self>,
+    _: CloseHandleParams,
+    _: CloseHandleResults,
+) -> impl Future<Output = Result<(), Error>> + 'static
+```
+
 ## Structs
 
 ### Client
@@ -302,6 +454,54 @@ pub fn assert_restore_constraints_request(&self) -> Request<Owned, Owned>
 
 ```rust
 pub fn execute_streamed_request(&self) -> Request<Owned, Owned>
+```
+
+#### Client::open_read_view_request
+
+```rust
+pub fn open_read_view_request(&self) -> Request<Owned, Owned>
+```
+
+#### Client::open_staged_unit_request
+
+```rust
+pub fn open_staged_unit_request(&self) -> Request<Owned, Owned>
+```
+
+#### Client::execute_on_handle_request
+
+```rust
+pub fn execute_on_handle_request(&self) -> Request<Owned, Owned>
+```
+
+#### Client::export_handle_identity_request
+
+```rust
+pub fn export_handle_identity_request(&self) -> Request<Owned, Owned>
+```
+
+#### Client::import_handle_identity_request
+
+```rust
+pub fn import_handle_identity_request(&self) -> Request<Owned, Owned>
+```
+
+#### Client::assert_handle_constraints_request
+
+```rust
+pub fn assert_handle_constraints_request(&self) -> Request<Owned, Owned>
+```
+
+#### Client::commit_staged_unit_request
+
+```rust
+pub fn commit_staged_unit_request(&self) -> Request<Owned, Owned>
+```
+
+#### Client::close_handle_request
+
+```rust
+pub fn close_handle_request(&self) -> Request<Owned, Owned>
 ```
 
 Implements: `Clone`, `FromClientHook`, `FromPointerBuilder<'a>`, `FromPointerReader<'a>`, `FromServer<_S>`, `HasTypeId`, `SetterInput<Owned>`
@@ -467,4 +667,100 @@ pub type ExecuteStreamedParams = Params<Owned>;
 
 ```rust
 pub type ExecuteStreamedResults = Results<Owned>;
+```
+
+### OpenReadViewParams
+
+```rust
+pub type OpenReadViewParams = Params<Owned>;
+```
+
+### OpenReadViewResults
+
+```rust
+pub type OpenReadViewResults = Results<Owned>;
+```
+
+### OpenStagedUnitParams
+
+```rust
+pub type OpenStagedUnitParams = Params<Owned>;
+```
+
+### OpenStagedUnitResults
+
+```rust
+pub type OpenStagedUnitResults = Results<Owned>;
+```
+
+### ExecuteOnHandleParams
+
+```rust
+pub type ExecuteOnHandleParams = Params<Owned>;
+```
+
+### ExecuteOnHandleResults
+
+```rust
+pub type ExecuteOnHandleResults = Results<Owned>;
+```
+
+### ExportHandleIdentityParams
+
+```rust
+pub type ExportHandleIdentityParams = Params<Owned>;
+```
+
+### ExportHandleIdentityResults
+
+```rust
+pub type ExportHandleIdentityResults = Results<Owned>;
+```
+
+### ImportHandleIdentityParams
+
+```rust
+pub type ImportHandleIdentityParams = Params<Owned>;
+```
+
+### ImportHandleIdentityResults
+
+```rust
+pub type ImportHandleIdentityResults = Results<Owned>;
+```
+
+### AssertHandleConstraintsParams
+
+```rust
+pub type AssertHandleConstraintsParams = Params<Owned>;
+```
+
+### AssertHandleConstraintsResults
+
+```rust
+pub type AssertHandleConstraintsResults = Results<Owned>;
+```
+
+### CommitStagedUnitParams
+
+```rust
+pub type CommitStagedUnitParams = Params<Owned>;
+```
+
+### CommitStagedUnitResults
+
+```rust
+pub type CommitStagedUnitResults = Results<Owned>;
+```
+
+### CloseHandleParams
+
+```rust
+pub type CloseHandleParams = Params<Owned>;
+```
+
+### CloseHandleResults
+
+```rust
+pub type CloseHandleResults = Results<Owned>;
 ```

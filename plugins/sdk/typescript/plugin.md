@@ -28,6 +28,26 @@ new AdapterDatabaseSession(): AdapterDatabaseSession;
 
 #### Methods
 
+##### assertHandleConstraints()
+
+```ts
+assertHandleConstraints(_handle): Promise<void>;
+```
+
+Fail unless every constraint of the staged unit holds.
+
+###### Parameters
+
+| Parameter | Type | Description |
+| ------ | ------ | ------ |
+| `_handle` | `string` | Staged `DbUnitHandle.id` from this session. |
+
+###### Returns
+
+`Promise`\<`void`\>
+
+Resolves when every constraint holds.
+
 ##### assertRestoreConstraints()
 
 ```ts
@@ -84,6 +104,48 @@ Close the adapter session.
 
 Resolves when the session is closed.
 
+##### closeHandle()
+
+```ts
+closeHandle(_handle): Promise<void>;
+```
+
+Release a read view, or discard an uncommitted staged unit. Unknown or
+already-closed handles are success.
+
+###### Parameters
+
+| Parameter | Type | Description |
+| ------ | ------ | ------ |
+| `_handle` | `string` | `DbUnitHandle.id` from this session. |
+
+###### Returns
+
+`Promise`\<`void`\>
+
+Resolves when the handle is released.
+
+##### commitStagedUnit()
+
+```ts
+commitStagedUnit(_handle): Promise<StagedUnitCommit>;
+```
+
+Atomically make the staged unit the live unit and close the handle:
+afterwards either the whole restored unit is live or the old one still is.
+
+###### Parameters
+
+| Parameter | Type | Description |
+| ------ | ------ | ------ |
+| `_handle` | `string` | Staged `DbUnitHandle.id` from this session. |
+
+###### Returns
+
+`Promise`\<[`StagedUnitCommit`](generated.md#stagedunitcommit)\>
+
+`unitRef` is empty for an in-place swap, else the new unit's identity.
+
 ##### dropUserRelations()
 
 ```ts
@@ -124,6 +186,27 @@ Typed atomic batch (`ExecuteRequest` → `ExecuteReply`).
 
 `ExecuteReply`.
 
+##### executeOnHandle()
+
+```ts
+executeOnHandle(_handle, _request): Promise<ExecuteReply>;
+```
+
+Run one atomic batch on a read view (reads only) or a staged unit.
+
+###### Parameters
+
+| Parameter | Type | Description |
+| ------ | ------ | ------ |
+| `_handle` | `string` | `DbUnitHandle.id` from this session. |
+| `_request` | [`AdapterExecuteRequest`](generated.md#adapterexecuterequest) | Proven statements plus isolation and receipt. |
+
+###### Returns
+
+`Promise`\<[`ExecuteReply`](db-execute.md#executereply)\>
+
+`ExecuteReply`.
+
 ##### executeStreamed()
 
 ```ts
@@ -152,6 +235,26 @@ and checks that bound before it commits.
 
 Every frame of the committed reply, concatenated.
 
+##### exportHandleIdentity()
+
+```ts
+exportHandleIdentity(_handle): Promise<IdentityHighWater[]>;
+```
+
+Identity high-water marks as the handle sees them.
+
+###### Parameters
+
+| Parameter | Type | Description |
+| ------ | ------ | ------ |
+| `_handle` | `string` | `DbUnitHandle.id` from this session. |
+
+###### Returns
+
+`Promise`\<[`IdentityHighWater`](generated.md#identityhighwater)[]\>
+
+One row per identity column.
+
 ##### exportIdentity()
 
 ```ts
@@ -165,6 +268,27 @@ Identity high-water marks for a logical export; optional.
 `Promise`\<[`IdentityHighWater`](generated.md#identityhighwater)[]\>
 
 One row per identity column.
+
+##### importHandleIdentity()
+
+```ts
+importHandleIdentity(_handle, _rows): Promise<void>;
+```
+
+Apply identity high-water marks to a staged unit.
+
+###### Parameters
+
+| Parameter | Type | Description |
+| ------ | ------ | ------ |
+| `_handle` | `string` | Staged `DbUnitHandle.id` from this session. |
+| `_rows` | [`IdentityHighWater`](generated.md#identityhighwater)[] | High-water rows to apply. |
+
+###### Returns
+
+`Promise`\<`void`\>
+
+Resolves when the marks are applied.
 
 ##### importIdentity()
 
@@ -199,6 +323,41 @@ Names of user relations the host may drop before a restore; optional.
 `Promise`\<`string`[]\>
 
 Relation names.
+
+##### openReadView()
+
+```ts
+openReadView(): Promise<DbUnitHandle>;
+```
+
+Open one consistent, read-only view of this unit for backup capture;
+optional. Every read through [AdapterDatabaseSession.executeOnHandle](#executeonhandle)
+and [AdapterDatabaseSession.exportHandleIdentity](#exporthandleidentity) must see the same
+point in time. Adapters that advertise `consistentBackupRead` implement
+it their own way (a read transaction, an exported copy).
+
+###### Returns
+
+`Promise`\<[`DbUnitHandle`](generated.md#dbunithandle)\>
+
+The opened view; `replacesInPlace` is `false`.
+
+##### openStagedUnit()
+
+```ts
+openStagedUnit(): Promise<DbUnitHandle>;
+```
+
+Open a fresh, empty staging unit beside the live one for restore;
+optional. Writes land only in the staging unit until
+[AdapterDatabaseSession.commitStagedUnit](#commitstagedunit). Adapters that advertise
+`atomicUnitRestore` implement it.
+
+###### Returns
+
+`Promise`\<[`DbUnitHandle`](generated.md#dbunithandle)\>
+
+The staging unit and whether committing replaces the live unit in place.
 
 ##### prepareUnitRestore()
 

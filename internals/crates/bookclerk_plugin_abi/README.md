@@ -232,6 +232,8 @@ RPC). Product spawn requires `plugin.toml` `api_version = 3`. There is no
 | [`decode_execute_request_bytes`](#decode_execute_request_bytes) | function | Decodes a standalone Cap'n `ExecuteRequest` message. |
 | [`decode_execute_result_reply_bytes`](#decode_execute_result_reply_bytes) | function | Decodes a standalone Cap'n `ExecuteAtomicReply` message. |
 | [`decode_execute_stream_frame_bytes`](#decode_execute_stream_frame_bytes) | function | Decodes one standalone `ExecuteStreamFrame` message whose traversal is capped at `max_bytes` (at least the scalar ceiling). |
+| [`decode_staged_commit_reply_bytes`](#decode_staged_commit_reply_bytes) | function | Decodes a standalone Cap'n `StagedUnitCommitReply` message, as the host reads a guest's `commitStagedUnit` answer. |
+| [`decode_unit_handle_reply_bytes`](#decode_unit_handle_reply_bytes) | function | Decodes a standalone Cap'n `DbUnitHandleReply` message, as the host reads a guest's `openReadView` / `openStagedUnit` answer. |
 | [`encoded_db_capabilities_reply_bytes`](#encoded_db_capabilities_reply_bytes) | function | Encodes a standalone Cap'n `DbCapabilitiesReply` (`ok` or `err`). |
 | [`encoded_db_value_bytes`](#encoded_db_value_bytes) | function | Encodes a standalone Cap'n `DbValue` message (unpacked stream). |
 | [`encoded_db_value_len`](#encoded_db_value_len) | function | Length in bytes of `encoded_db_value_bytes`'s output, worked out from the value instead of encoding it. |
@@ -239,7 +241,9 @@ RPC). Product spawn requires `plugin.toml` `api_version = 3`. There is no
 | [`encoded_execute_request_bytes`](#encoded_execute_request_bytes) | function | Encodes a standalone Cap'n `ExecuteRequest` message (unpacked stream). |
 | [`encoded_execute_result_reply_bytes`](#encoded_execute_result_reply_bytes) | function | Encodes a standalone Cap'n `ExecuteAtomicReply` (`ok` or `err`). |
 | [`encoded_execute_stream_frame_bytes`](#encoded_execute_stream_frame_bytes) | function | Encodes one standalone `ExecuteStreamFrame` message (unpacked stream, one segment). |
+| [`encoded_staged_commit_reply_bytes`](#encoded_staged_commit_reply_bytes) | function | Encodes a standalone Cap'n `StagedUnitCommitReply` message (fuzz seeds and tests). |
 | [`encoded_statement_result_bytes`](#encoded_statement_result_bytes) | function | Encodes a standalone Cap'n `StatementResult` message (unpacked stream). |
+| [`encoded_unit_handle_reply_bytes`](#encoded_unit_handle_reply_bytes) | function | Encodes a standalone Cap'n `DbUnitHandleReply` message (fuzz seeds and tests). |
 | [`negotiate_rpc_features`](#negotiate_rpc_features) | function | Intersects host-offered and guest-accepted feature lists. |
 | [`read_all`](#read_all) | function | Reads a small transferred body, stopping at `crate::MAX_SCALAR_BYTES`. |
 | [`stream_copy_keys`](#stream_copy_keys) | function | Copies `from` → `to` through granted source/destination streams. |
@@ -402,9 +406,11 @@ RPC). Product spawn requires `plugin.toml` `api_version = 3`. There is no
 - [`db_execute::DbResultSelection`](db_execute.md#dbresultselection)
 - [`db_execute::DbRow`](db_execute.md#dbrow)
 - [`db_execute::DbTiming`](db_execute.md#dbtiming)
+- [`db_execute::DbUnitHandle`](db_execute.md#dbunithandle)
 - [`db_execute::ExecuteReply`](db_execute.md#executereply)
 - [`db_execute::ExecuteRequest`](db_execute.md#executerequest)
 - [`db_execute::IsolationReq`](db_execute.md#isolationreq)
+- [`db_execute::StagedUnitCommit`](db_execute.md#stagedunitcommit)
 - [`db_execute::StatementResult`](db_execute.md#statementresult)
 - [`db_execute::TypedDbStatement`](db_execute.md#typeddbstatement)
 - [`db_execute::D1_MAX_BINDS`](db_execute.md#d1_max_binds)
@@ -1516,6 +1522,69 @@ pub trait AdapterDatabaseSession {
     where
         Self: 'async_trait,
         'life0: 'async_trait,;
+    fn open_read_view<'life0, 'async_trait>(
+        &'life0 self,
+    ) -> Pin<Box<dyn Future<Output = Result<DbUnitHandle>> + 'async_trait>>
+    where
+        Self: 'async_trait,
+        'life0: 'async_trait,;
+    fn open_staged_unit<'life0, 'async_trait>(
+        &'life0 self,
+    ) -> Pin<Box<dyn Future<Output = Result<DbUnitHandle>> + 'async_trait>>
+    where
+        Self: 'async_trait,
+        'life0: 'async_trait,;
+    fn execute_on_handle<'life0, 'life1, 'async_trait>(
+        &'life0 self,
+        handle: &'life1 str,
+        request: AdapterExecuteRequest,
+    ) -> Pin<Box<dyn Future<Output = Result<ExecuteReply>> + 'async_trait>>
+    where
+        Self: 'async_trait,
+        'life0: 'async_trait,
+        'life1: 'async_trait,;
+    fn export_handle_identity<'life0, 'life1, 'async_trait>(
+        &'life0 self,
+        handle: &'life1 str,
+    ) -> Pin<Box<dyn Future<Output = Result<Vec<DbIdentityHighWater>>> + 'async_trait>>
+    where
+        Self: 'async_trait,
+        'life0: 'async_trait,
+        'life1: 'async_trait,;
+    fn import_handle_identity<'life0, 'life1, 'life2, 'async_trait>(
+        &'life0 self,
+        handle: &'life1 str,
+        rows: &'life2 [DbIdentityHighWater],
+    ) -> Pin<Box<dyn Future<Output = Result<()>> + 'async_trait>>
+    where
+        Self: 'async_trait,
+        'life0: 'async_trait,
+        'life1: 'async_trait,
+        'life2: 'async_trait,;
+    fn assert_handle_constraints<'life0, 'life1, 'async_trait>(
+        &'life0 self,
+        handle: &'life1 str,
+    ) -> Pin<Box<dyn Future<Output = Result<()>> + 'async_trait>>
+    where
+        Self: 'async_trait,
+        'life0: 'async_trait,
+        'life1: 'async_trait,;
+    fn commit_staged_unit<'life0, 'life1, 'async_trait>(
+        &'life0 self,
+        handle: &'life1 str,
+    ) -> Pin<Box<dyn Future<Output = Result<StagedUnitCommit>> + 'async_trait>>
+    where
+        Self: 'async_trait,
+        'life0: 'async_trait,
+        'life1: 'async_trait,;
+    fn close_handle<'life0, 'life1, 'async_trait>(
+        &'life0 self,
+        handle: &'life1 str,
+    ) -> Pin<Box<dyn Future<Output = Result<()>> + 'async_trait>>
+    where
+        Self: 'async_trait,
+        'life0: 'async_trait,
+        'life1: 'async_trait,;
 }
 ```
 
@@ -1676,6 +1745,177 @@ where
 ```
 
 Fail closed when the restore transaction still has FK violations.
+
+#### AdapterDatabaseSession::open_read_view
+
+```rust
+fn open_read_view<'life0, 'async_trait>(
+    &'life0 self,
+) -> Pin<Box<dyn Future<Output = Result<DbUnitHandle>> + 'async_trait>>
+where
+    Self: 'async_trait,
+    'life0: 'async_trait,
+```
+
+Opens one consistent, read-only view of this unit for backup capture.
+
+Every read through [`Self::execute_on_handle`](#adapterdatabasesessionexecute_on_handle) and
+[`Self::export_handle_identity`](#adapterdatabasesessionexport_handle_identity) sees the same point in time. The
+adapter realizes it its own way (a read transaction, an exported
+copy); the host never holds a transaction across calls.
+
+##### Errors
+
+The default fails with `unsupported`; adapters that advertise
+`consistentBackupRead` implement it.
+
+#### AdapterDatabaseSession::open_staged_unit
+
+```rust
+fn open_staged_unit<'life0, 'async_trait>(
+    &'life0 self,
+) -> Pin<Box<dyn Future<Output = Result<DbUnitHandle>> + 'async_trait>>
+where
+    Self: 'async_trait,
+    'life0: 'async_trait,
+```
+
+Opens a fresh, empty staging unit beside the live one for restore.
+
+Writes through [`Self::execute_on_handle`](#adapterdatabasesessionexecute_on_handle) land only in the staging
+unit until [`Self::commit_staged_unit`](#adapterdatabasesessioncommit_staged_unit); the live unit is untouched.
+
+##### Errors
+
+The default fails with `unsupported`; adapters that advertise
+`atomicUnitRestore` implement it.
+
+#### AdapterDatabaseSession::execute_on_handle
+
+```rust
+fn execute_on_handle<'life0, 'life1, 'async_trait>(
+    &'life0 self,
+    handle: &'life1 str,
+    request: AdapterExecuteRequest,
+) -> Pin<Box<dyn Future<Output = Result<ExecuteReply>> + 'async_trait>>
+where
+    Self: 'async_trait,
+    'life0: 'async_trait,
+    'life1: 'async_trait,
+```
+
+Runs one atomic batch on a read view (reads only) or a staged unit.
+
+##### Errors
+
+`not_found` for an unknown handle, `invalid_params` for a write on a
+read view; the default fails with `unsupported`.
+
+#### AdapterDatabaseSession::export_handle_identity
+
+```rust
+fn export_handle_identity<'life0, 'life1, 'async_trait>(
+    &'life0 self,
+    handle: &'life1 str,
+) -> Pin<Box<dyn Future<Output = Result<Vec<DbIdentityHighWater>>> + 'async_trait>>
+where
+    Self: 'async_trait,
+    'life0: 'async_trait,
+    'life1: 'async_trait,
+```
+
+Identity high-water marks as the handle sees them.
+
+##### Errors
+
+`not_found` for an unknown handle; the default fails with
+`unsupported`.
+
+#### AdapterDatabaseSession::import_handle_identity
+
+```rust
+fn import_handle_identity<'life0, 'life1, 'life2, 'async_trait>(
+    &'life0 self,
+    handle: &'life1 str,
+    rows: &'life2 [DbIdentityHighWater],
+) -> Pin<Box<dyn Future<Output = Result<()>> + 'async_trait>>
+where
+    Self: 'async_trait,
+    'life0: 'async_trait,
+    'life1: 'async_trait,
+    'life2: 'async_trait,
+```
+
+Applies identity high-water marks to a staged unit.
+
+##### Errors
+
+`not_found` for an unknown handle; the default fails with
+`unsupported`.
+
+#### AdapterDatabaseSession::assert_handle_constraints
+
+```rust
+fn assert_handle_constraints<'life0, 'life1, 'async_trait>(
+    &'life0 self,
+    handle: &'life1 str,
+) -> Pin<Box<dyn Future<Output = Result<()>> + 'async_trait>>
+where
+    Self: 'async_trait,
+    'life0: 'async_trait,
+    'life1: 'async_trait,
+```
+
+Fails unless every constraint of the staged unit holds.
+
+##### Errors
+
+`conflict` when a constraint is violated, `not_found` for an unknown
+handle; the default fails with `unsupported`.
+
+#### AdapterDatabaseSession::commit_staged_unit
+
+```rust
+fn commit_staged_unit<'life0, 'life1, 'async_trait>(
+    &'life0 self,
+    handle: &'life1 str,
+) -> Pin<Box<dyn Future<Output = Result<StagedUnitCommit>> + 'async_trait>>
+where
+    Self: 'async_trait,
+    'life0: 'async_trait,
+    'life1: 'async_trait,
+```
+
+Atomically makes the staged unit the live unit and closes the handle.
+
+Afterwards either the whole restored unit is live or the old one
+still is.
+
+##### Errors
+
+Fails when the swap cannot be made; the live unit is then unchanged.
+The default fails with `unsupported`.
+
+#### AdapterDatabaseSession::close_handle
+
+```rust
+fn close_handle<'life0, 'life1, 'async_trait>(
+    &'life0 self,
+    handle: &'life1 str,
+) -> Pin<Box<dyn Future<Output = Result<()>> + 'async_trait>>
+where
+    Self: 'async_trait,
+    'life0: 'async_trait,
+    'life1: 'async_trait,
+```
+
+Releases a read view, or discards an uncommitted staged unit.
+
+Unknown or already-closed handles are success.
+
+##### Errors
+
+Fails when the adapter cannot release the handle's resources.
 
 ### AiModels
 
@@ -8139,6 +8379,33 @@ capped at `max_bytes` (at least the scalar ceiling).
 
 Returns when the buffer is not one valid unpacked frame.
 
+### decode_staged_commit_reply_bytes
+
+```rust
+pub fn decode_staged_commit_reply_bytes(bytes: &[u8]) -> Result<StagedUnitCommit>
+```
+
+Decodes a standalone Cap'n `StagedUnitCommitReply` message, as the host
+reads a guest's `commitStagedUnit` answer.
+
+#### Errors
+
+Returns the guest [`PluginError`](error.md#pluginerror) on `err`, or a decode failure on `ok`.
+
+### decode_unit_handle_reply_bytes
+
+```rust
+pub fn decode_unit_handle_reply_bytes(bytes: &[u8]) -> Result<DbUnitHandle>
+```
+
+Decodes a standalone Cap'n `DbUnitHandleReply` message, as the host reads
+a guest's `openReadView` / `openStagedUnit` answer.
+
+#### Errors
+
+Returns the guest [`PluginError`](error.md#pluginerror) on `err`, or a decode failure (an empty
+handle id included) on `ok`.
+
 ### encoded_db_capabilities_reply_bytes
 
 ```rust
@@ -8245,6 +8512,21 @@ segment).
 Returns [`PluginError::invalid_params`](error.md#pluginerrorinvalid_params) when a TEXT cell contains U+0000,
 or [`PluginError::internal`](error.md#pluginerrorinternal) when the message cannot be serialized.
 
+### encoded_staged_commit_reply_bytes
+
+```rust
+pub fn encoded_staged_commit_reply_bytes(
+    outcome: Result<StagedUnitCommit>,
+) -> Result<Vec<u8>>
+```
+
+Encodes a standalone Cap'n `StagedUnitCommitReply` message (fuzz seeds and
+tests).
+
+#### Errors
+
+Returns [`PluginError::internal`](error.md#pluginerrorinternal) when the message cannot be serialized.
+
 ### encoded_statement_result_bytes
 
 ```rust
@@ -8260,6 +8542,19 @@ one statement before COMMIT.
 
 Returns [`PluginError::invalid_params`](error.md#pluginerrorinvalid_params) when a TEXT cell contains U+0000,
 or [`PluginError::internal`](error.md#pluginerrorinternal) when the message cannot be serialized.
+
+### encoded_unit_handle_reply_bytes
+
+```rust
+pub fn encoded_unit_handle_reply_bytes(outcome: Result<DbUnitHandle>) -> Result<Vec<u8>>
+```
+
+Encodes a standalone Cap'n `DbUnitHandleReply` message (fuzz seeds and
+tests).
+
+#### Errors
+
+Returns [`PluginError::internal`](error.md#pluginerrorinternal) when the message cannot be serialized.
 
 ### negotiate_rpc_features
 

@@ -478,7 +478,7 @@ pub async fn begin_consistent_snapshot(
 Begins a consistent capture transaction.
 
 Sets `IsolationReq::ConsistentSnapshot` for RPC proxies, and applies
-`SET TRANSACTION ISOLATION LEVEL REPEATABLE READ` on a native Postgres
+`SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY` on a native Postgres
 connection (the host RPC proxy always reports the canonical sqlite backend).
 
 #### Errors

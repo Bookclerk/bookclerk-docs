@@ -5871,6 +5871,18 @@ Re-exports [DbType](abi.md#dbtype)
 
 ***
 
+### DbUnitHandle
+
+Re-exports [DbUnitHandle](generated.md#dbunithandle)
+
+***
+
+### DbUnitHandleReply
+
+Re-exports [DbUnitHandleReply](generated.md#dbunithandlereply)
+
+***
+
 ### DbValue
 
 Re-exports [DbValue](db-value.md#dbvalue)
@@ -8220,6 +8232,18 @@ Re-exports [SourceAccountsReply](generated.md#sourceaccountsreply)
 ### SqlSpan
 
 Re-exports [SqlSpan](generated.md#sqlspan)
+
+***
+
+### StagedUnitCommit
+
+Re-exports [StagedUnitCommit](generated.md#stagedunitcommit)
+
+***
+
+### StagedUnitCommitReply
+
+Re-exports [StagedUnitCommitReply](generated.md#stagedunitcommitreply)
 
 ***
 

@@ -1,0 +1,120 @@
+# bookclerk_plugin_abi::plugin_capnp::staged_unit_commit
+
+| Item | Kind | Summary |
+| --- | --- | --- |
+| [`Owned`](#owned) | struct |  |
+| [`Reader`](#reader) | struct |  |
+| [`Builder`](#builder) | struct |  |
+| [`Pipeline`](#pipeline) | struct |  |
+
+## Structs
+
+### Owned
+
+```rust
+pub struct Owned(/* private */);
+```
+
+Implements: `Clone`, `Copy`, `Introspect`, `Owned`, `OwnedStruct`, `Pipelined`, `SetterInput<Owned>`
+
+### Reader
+
+```rust
+pub struct Reader<'a> {
+    /* private fields */
+}
+```
+
+#### Reader::reborrow
+
+```rust
+pub fn reborrow(&self) -> Reader<'_>
+```
+
+#### Reader::total_size
+
+```rust
+pub fn total_size(&self) -> Result<MessageSize>
+```
+
+#### Reader::get_unit_ref
+
+```rust
+pub fn get_unit_ref(self) -> Result<Reader<'a>>
+```
+
+#### Reader::has_unit_ref
+
+```rust
+pub fn has_unit_ref(&self) -> bool
+```
+
+Implements: `Clone`, `Copy`, `Debug`, `From<Reader<'a>>`, `From<StructReader<'a>>`, `FromPointerReader<'a>`, `HasTypeId`, `Imbue<'a>`, `IntoInternalStructReader<'a>`, `SetterInput<Owned>`
+
+### Builder
+
+```rust
+pub struct Builder<'a> {
+    /* private fields */
+}
+```
+
+#### Builder::into_reader
+
+```rust
+pub fn into_reader(self) -> Reader<'a>
+```
+
+#### Builder::reborrow
+
+```rust
+pub fn reborrow(&mut self) -> Builder<'_>
+```
+
+#### Builder::reborrow_as_reader
+
+```rust
+pub fn reborrow_as_reader(&self) -> Reader<'_>
+```
+
+#### Builder::total_size
+
+```rust
+pub fn total_size(&self) -> Result<MessageSize>
+```
+
+#### Builder::get_unit_ref
+
+```rust
+pub fn get_unit_ref(self) -> Result<Builder<'a>>
+```
+
+#### Builder::set_unit_ref
+
+```rust
+pub fn set_unit_ref(&mut self, value: impl SetterInput<Owned>)
+```
+
+#### Builder::init_unit_ref
+
+```rust
+pub fn init_unit_ref(self, size: u32) -> Builder<'a>
+```
+
+#### Builder::has_unit_ref
+
+```rust
+pub fn has_unit_ref(&self) -> bool
+```
+
+Implements: `From<Builder<'a>>`, `From<StructBuilder<'a>>`, `FromPointerBuilder<'a>`, `HasStructSize`, `HasTypeId`, `ImbueMut<'a>`
+
+### Pipeline
+
+```rust
+pub struct Pipeline {
+    /* private fields */
+}
+```
+
+Implements: `FromTypelessPipeline`

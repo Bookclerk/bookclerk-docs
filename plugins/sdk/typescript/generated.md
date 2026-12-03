@@ -55,6 +55,26 @@ Host ↔ database adapter plugin. Capability negotiation + typed execute only.
 
 #### Methods
 
+##### assertHandleConstraints()
+
+```ts
+assertHandleConstraints(handle): Promise<EmptyReply>;
+```
+
+Fail unless every constraint of the staged unit holds.
+
+###### Parameters
+
+| Parameter | Type | Description |
+| ------ | ------ | ------ |
+| `handle` | `string` | Staged `DbUnitHandle.id` from this session. |
+
+###### Returns
+
+`Promise`\<[`EmptyReply`](#emptyreply)\>
+
+[EmptyReply](#emptyreply)
+
 ##### assertRestoreConstraints()
 
 ```ts
@@ -111,6 +131,48 @@ Release the session; further calls fail.
 
 [EmptyReply](#emptyreply)
 
+##### closeHandle()
+
+```ts
+closeHandle(handle): Promise<EmptyReply>;
+```
+
+Release a read view, or discard an uncommitted staged unit. Unknown or
+already-closed handles are success.
+
+###### Parameters
+
+| Parameter | Type | Description |
+| ------ | ------ | ------ |
+| `handle` | `string` | `DbUnitHandle.id` from this session. |
+
+###### Returns
+
+`Promise`\<[`EmptyReply`](#emptyreply)\>
+
+[EmptyReply](#emptyreply)
+
+##### commitStagedUnit()
+
+```ts
+commitStagedUnit(handle): Promise<StagedUnitCommitReply>;
+```
+
+Atomically make the staged unit the live unit: afterwards either the
+whole restored unit is live or the old one still is. Closes the handle.
+
+###### Parameters
+
+| Parameter | Type | Description |
+| ------ | ------ | ------ |
+| `handle` | `string` | Staged `DbUnitHandle.id` from this session. |
+
+###### Returns
+
+`Promise`\<[`StagedUnitCommitReply`](#stagedunitcommitreply)\>
+
+[StagedUnitCommitReply](#stagedunitcommitreply)
+
 ##### dropUserRelations()
 
 ```ts
@@ -151,6 +213,27 @@ Canonical SQL + required structured proofs (not JSON).
 
 [ExecuteResultReply](#executeresultreply)
 
+##### executeOnHandle()
+
+```ts
+executeOnHandle(handle, request): Promise<ExecuteResultReply>;
+```
+
+Run one atomic batch on a read view (reads only) or a staged unit.
+
+###### Parameters
+
+| Parameter | Type | Description |
+| ------ | ------ | ------ |
+| `handle` | `string` | `DbUnitHandle.id` from this session. |
+| `request` | [`AdapterExecuteRequest`](#adapterexecuterequest) | Proven statements plus isolation and receipt. |
+
+###### Returns
+
+`Promise`\<[`ExecuteResultReply`](#executeresultreply)\>
+
+[ExecuteResultReply](#executeresultreply)
+
 ##### executeStreamed()
 
 ```ts
@@ -174,6 +257,26 @@ advertises no streamed budget.
 
 [ExecuteStreamReply](#executestreamreply)
 
+##### exportHandleIdentity()
+
+```ts
+exportHandleIdentity(handle): Promise<IdentityExportReply>;
+```
+
+Identity high-water marks as the handle sees them.
+
+###### Parameters
+
+| Parameter | Type | Description |
+| ------ | ------ | ------ |
+| `handle` | `string` | `DbUnitHandle.id` from this session. |
+
+###### Returns
+
+`Promise`\<[`IdentityExportReply`](#identityexportreply)\>
+
+[IdentityExportReply](#identityexportreply)
+
 ##### exportIdentity()
 
 ```ts
@@ -187,6 +290,27 @@ Snapshot/identity/restore primitives (not a SQL dialect API).
 `Promise`\<[`IdentityExportReply`](#identityexportreply)\>
 
 [IdentityExportReply](#identityexportreply)
+
+##### importHandleIdentity()
+
+```ts
+importHandleIdentity(handle, rows): Promise<EmptyReply>;
+```
+
+Apply identity high-water marks to a staged unit.
+
+###### Parameters
+
+| Parameter | Type | Description |
+| ------ | ------ | ------ |
+| `handle` | `string` | Staged `DbUnitHandle.id` from this session. |
+| `rows` | [`IdentityHighWater`](#identityhighwater)[] | High-water rows to apply. |
+
+###### Returns
+
+`Promise`\<[`EmptyReply`](#emptyreply)\>
+
+[EmptyReply](#emptyreply)
 
 ##### importIdentity()
 
@@ -221,6 +345,41 @@ Names of user relations present in the logical database unit.
 `Promise`\<[`UserRelationsReply`](#userrelationsreply)\>
 
 [UserRelationsReply](#userrelationsreply)
+
+##### openReadView()
+
+```ts
+openReadView(): Promise<DbUnitHandleReply>;
+```
+
+Open one consistent, read-only view of this unit for backup capture.
+Every read through `executeOnHandle` and `exportHandleIdentity` sees the
+same point in time; the adapter realizes it its own way (a read
+transaction, an exported copy). `unsupported` unless the adapter
+advertises `consistentBackupRead`.
+
+###### Returns
+
+`Promise`\<[`DbUnitHandleReply`](#dbunithandlereply)\>
+
+[DbUnitHandleReply](#dbunithandlereply)
+
+##### openStagedUnit()
+
+```ts
+openStagedUnit(): Promise<DbUnitHandleReply>;
+```
+
+Open a fresh, empty staging unit beside the live one for restore. Writes
+through `executeOnHandle` land only in the staging unit until
+`commitStagedUnit`; the live unit is untouched until then. `unsupported`
+unless the adapter advertises `atomicUnitRestore`.
+
+###### Returns
+
+`Promise`\<[`DbUnitHandleReply`](#dbunithandlereply)\>
+
+[DbUnitHandleReply](#dbunithandlereply)
 
 ##### prepareUnitRestore()
 
@@ -2831,6 +2990,33 @@ dbTimingSource: string;
 ```
 
 How `dbExecutionUs` was measured.
+
+***
+
+### DbUnitHandle
+
+Handle to an adapter-held consistent read view or staged unit, from
+`AdapterDatabaseSession.openReadView` / `openStagedUnit`.
+
+#### Properties
+
+##### id
+
+```ts
+id: string;
+```
+
+Opaque adapter-chosen id, valid only on the session that opened it.
+
+##### replacesInPlace
+
+```ts
+replacesInPlace: boolean;
+```
+
+Staged units only: true when `commitStagedUnit` replaces the live unit
+under its existing identity; false when it answers a new `unitRef` the
+host must rebind to. Always false for read views.
 
 ***
 
@@ -11961,6 +12147,24 @@ Inclusive start byte offset.
 
 ***
 
+### StagedUnitCommit
+
+Outcome of `AdapterDatabaseSession.commitStagedUnit`.
+
+#### Properties
+
+##### unitRef
+
+```ts
+unitRef: string;
+```
+
+Empty when the staged unit replaced the live unit in place; otherwise the
+adapter-native identity of the new unit (the old one is left untouched
+for the host to drop after it rebinds).
+
+***
+
 ### StatementResult
 
 Outcome of one statement.
@@ -12673,6 +12877,24 @@ type DbCapabilitiesReply =
 ```
 
 Result union of `AdapterDatabaseSession.capabilities`.
+
+***
+
+### DbUnitHandleReply
+
+```ts
+type DbUnitHandleReply = 
+  | {
+  kind: "ok";
+  value: DbUnitHandle;
+}
+  | {
+  kind: "err";
+  value: PluginError;
+};
+```
+
+Result union of `AdapterDatabaseSession.openReadView` / `openStagedUnit`.
 
 ***
 
@@ -14006,6 +14228,24 @@ type SourceAccountsReply =
 ```
 
 Result union of `ContentSource.listAccounts`.
+
+***
+
+### StagedUnitCommitReply
+
+```ts
+type StagedUnitCommitReply = 
+  | {
+  kind: "ok";
+  value: StagedUnitCommit;
+}
+  | {
+  kind: "err";
+  value: PluginError;
+};
+```
+
+Result union of `AdapterDatabaseSession.commitStagedUnit`.
 
 ***
 

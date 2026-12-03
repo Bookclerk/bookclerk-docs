@@ -6,6 +6,11 @@ Local SQLite engine for the database plugin (rusqlite SeaORM proxy).
 | --- | --- | --- |
 | [`SqliteProxy`](#sqliteproxy) | struct | SeaORM proxy over a shared rusqlite connection. |
 | [`open`](#open) | function | Opens a SQLite file and returns a SeaORM proxy (no schema application). |
+| [`staged_unit_path`](#staged_unit_path) | function | Where a staged restore copy of a unit lives: a fresh file in the guest's own scratch directory (`TMPDIR`), never beside the live unit. The jailed guest has file-level grants for `library.db`, not its parent directory, so it cannot create or rename files there. |
+| [`open_staged_unit`](#open_staged_unit) | function | Opens a fresh staging database at `path` for a restore. |
+| [`assert_staged_constraints`](#assert_staged_constraints) | function | Fails when the staged database has a foreign-key violation or does not pass SQLite's integrity check. |
+| [`replace_with_staged`](#replace_with_staged) | function | Replaces the contents of the live database at `live` with the staged database at `staged` in one destination transaction. |
+| [`remove_staged_unit`](#remove_staged_unit) | function | Removes a staged restore database and its sidecars. Missing files are success. |
 | [`drop_unit_files`](#drop_unit_files) | function | Deletes a SQLite binding unit and journal sidecars. Missing files are success. |
 | [`open_memory`](#open_memory) | function | Opens an in-memory SQLite database, applies host schema, and returns a SeaORM proxy. |
 | [`open_memory_unmigrated`](#open_memory_unmigrated) | function | Opens in-memory SQLite without applying schema (guest-shaped connect). |
@@ -59,6 +64,81 @@ The host applies DDL after `openSession` + capability negotiation.
 Returns [`DbErr`](https://docs.rs/sea_orm/latest/sea_orm/error/enum.DbErr.html) when the parent directory cannot be created, the file
 cannot be opened, the query-deadline handler cannot be installed, or the
 SeaORM proxy cannot connect.
+
+### staged_unit_path
+
+```rust
+pub fn staged_unit_path() -> PathBuf
+```
+
+Where a staged restore copy of a unit lives: a fresh file in the guest's
+own scratch directory (`TMPDIR`), never beside the live unit. The jailed
+guest has file-level grants for `library.db`, not its parent directory,
+so it cannot create or rename files there.
+
+### open_staged_unit
+
+```rust
+pub async fn open_staged_unit(path: &Path) -> Result<DatabaseConnection, DbErr>
+```
+
+Opens a fresh staging database at `path` for a restore.
+
+Foreign keys are not enforced while rows load (tables arrive in dependency
+order, but rows inside one table may reference each other);
+[`assert_staged_constraints`](#assert_staged_constraints) checks them all before the swap.
+
+#### Errors
+
+Returns when `path` already exists or the database cannot be opened.
+
+### assert_staged_constraints
+
+```rust
+pub async fn assert_staged_constraints(conn: &DatabaseConnection) -> Result<(), DbErr>
+```
+
+Fails when the staged database has a foreign-key violation or does not
+pass SQLite's integrity check.
+
+#### Errors
+
+Returns a message naming the first violating table, or the engine error.
+
+### replace_with_staged
+
+```rust
+pub fn replace_with_staged(staged: &Path, live: &Path) -> Result<(), DbErr>
+```
+
+Replaces the contents of the live database at `live` with the staged
+database at `staged` in one destination transaction.
+
+SQLite's online backup copies every page in a single step while it holds
+the live database's write lock, journaled like any other write: a crash
+part-way rolls the live file back to its old contents, so readers see
+either the old unit or the whole restored one. The live file is rewritten
+in place (no rename), which is all the jailed guest's file-level grants
+allow. Other connections to `live` see the new contents on their next
+statement.
+
+#### Errors
+
+Returns when either file cannot be opened, the live database stays locked
+past the busy timeout, or the copy fails; the live file is then unchanged.
+
+### remove_staged_unit
+
+```rust
+pub fn remove_staged_unit(path: &Path) -> Result<(), DbErr>
+```
+
+Removes a staged restore database and its sidecars. Missing files are
+success.
+
+#### Errors
+
+Returns when a file exists but cannot be removed.
 
 ### drop_unit_files
 

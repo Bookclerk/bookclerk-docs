@@ -8,6 +8,7 @@ D1 guests use this crate for host-mediated session and transaction workers.
 
 | Item | Kind | Summary |
 | --- | --- | --- |
+| [`StagedUnit`](#stagedunit) | trait | A fresh database an adapter created for a restore, beside the live unit. |
 | [`BoundGuestHostAdapterSession`](#boundguesthostadaptersession) | struct | Host-private envelope session bound to one dedicated connection (named bindings). |
 | [`GuestHostAdapterSession`](#guesthostadaptersession) | struct | In-process SeaORM transaction bridge for host `begin` RPC (shared library connection). |
 | [`GuestStatement`](#gueststatement) | struct | SQL text, JSON-encoded binds, and optional txn id for the session worker. |
@@ -25,12 +26,14 @@ D1 guests use this crate for host-mediated session and transaction workers.
 | [`guest_bootstrap`](#guest_bootstrap) | function | Bootstrap-only SeaORM proxy metadata for the connected engine. |
 | [`guest_capabilities`](#guest_capabilities) | function | Typed `AdapterDatabaseSession.capabilities` for the connected engine. |
 | [`guest_commit`](#guest_commit) | function | Commits a transaction previously returned by `guest_begin`. |
+| [`guest_connection`](#guest_connection) | function | The shared library connection `set_connection` installed, for adapter work outside the typed execute path (a staged restore's swap). |
 | [`guest_drop_user_relations`](#guest_drop_user_relations) | function | Drop relations on the process-wide connection. |
 | [`guest_drop_user_relations_on`](#guest_drop_user_relations_on) | function | Drop relations on `conn`. |
 | [`guest_drop_user_relations_on_txn`](#guest_drop_user_relations_on_txn) | function | Drop relations on an open guest transaction. |
 | [`guest_execute`](#guest_execute) | function | Runs a mutating SQL statement through the guest database bridge. |
 | [`guest_execute_atomic`](#guest_execute_atomic) | function | Typed `AdapterDatabaseSession.execute` on the shared library connection. |
 | [`guest_execute_atomic_on`](#guest_execute_atomic_on) | function | Typed `execute` on an explicit connection (per-binding sessions). |
+| [`guest_execute_atomic_on_library`](#guest_execute_atomic_on_library) | function | Typed `execute` on an explicit connection that holds a host library unit (a staged library restore): statements type against the host bookkeeping schema as on the shared library connection, without the process-wide writer gate (the staged database is private to the restore). |
 | [`guest_execute_atomic_on_txn`](#guest_execute_atomic_on_txn) | function | Typed `Transaction.executeAtomic` on an already-open guest transaction. |
 | [`guest_execute_request`](#guest_execute_request) | function | First-party adapter execute: proofs required (`require_stamped=true`). |
 | [`guest_execute_request_on`](#guest_execute_request_on) | function | First-party adapter execute on an explicit connection. |
@@ -55,6 +58,111 @@ D1 guests use this crate for host-mediated session and transaction workers.
 | [`row_to_dto`](#row_to_dto) | function | Projects one SeaORM query row into a `GuestRow` (integration tests). |
 | [`set_connection`](#set_connection) | function | Store the opened engine connection for subsequent ping/query/execute calls. |
 | [`guest_sql`](#guest_sql) | function | Builds a `GuestStatement` for plain SQL without binds. |
+| [`guest_assert_handle_constraints`](#guest_assert_handle_constraints) | function | Fails unless every constraint of the staged unit holds. |
+| [`guest_close_handle`](#guest_close_handle) | function | Releases a read view, or discards an uncommitted staged unit. Unknown ids are success. |
+| [`guest_commit_staged_unit`](#guest_commit_staged_unit) | function | Swaps a staged unit in and closes its handle. |
+| [`guest_execute_on_handle`](#guest_execute_on_handle) | function | Runs one atomic batch on a handle. |
+| [`guest_export_handle_identity`](#guest_export_handle_identity) | function | Identity high-water marks as the handle sees them. |
+| [`guest_import_handle_identity`](#guest_import_handle_identity) | function | Applies identity high-water marks to a staged unit. |
+| [`guest_open_read_view`](#guest_open_read_view) | function | Opens a consistent, read-only view: the shared library connection when `conn` is `None`, otherwise the given binding connection. |
+| [`guest_register_staged_unit`](#guest_register_staged_unit) | function | Registers a staged unit the adapter just created. |
+
+## Traits
+
+### StagedUnit
+
+```rust
+pub trait StagedUnit: Send + Sync {
+    fn connection(&self) -> &DatabaseConnection;
+    fn is_library(&self) -> bool;
+    fn assert_constraints<'life0, 'async_trait>(
+        &'life0 self,
+    ) -> Pin<Box<dyn Future<Output = Result<(), PluginError>> + Send + 'async_trait>>
+    where
+        Self: 'async_trait,
+        'life0: 'async_trait,;
+    fn commit<'async_trait>(
+        self: Box<Self>,
+    ) -> Pin<Box<dyn Future<Output = Result<StagedUnitCommit, PluginError>> + Send + 'async_trait>>
+    where
+        Self: 'async_trait,;
+    fn discard<'async_trait>(
+        self: Box<Self>,
+    ) -> Pin<Box<dyn Future<Output = Result<(), PluginError>> + Send + 'async_trait>>
+    where
+        Self: 'async_trait,;
+}
+```
+
+A fresh database an adapter created for a restore, beside the live unit.
+
+#### StagedUnit::connection
+
+```rust
+fn connection(&self) -> &DatabaseConnection
+```
+
+Connection to the staged database. Batches on it commit on their own.
+
+#### StagedUnit::is_library
+
+```rust
+fn is_library(&self) -> bool
+```
+
+True when this is the host library unit (statements type against the
+host bookkeeping schema), false for a plugin database binding.
+
+#### StagedUnit::assert_constraints
+
+```rust
+fn assert_constraints<'life0, 'async_trait>(
+    &'life0 self,
+) -> Pin<Box<dyn Future<Output = Result<(), PluginError>> + Send + 'async_trait>>
+where
+    Self: 'async_trait,
+    'life0: 'async_trait,
+```
+
+Fails unless every constraint of the staged database holds.
+
+##### Errors
+
+`conflict` naming a violated constraint, or the engine's error.
+
+#### StagedUnit::commit
+
+```rust
+fn commit<'async_trait>(
+    self: Box<Self>,
+) -> Pin<Box<dyn Future<Output = Result<StagedUnitCommit, PluginError>> + Send + 'async_trait>>
+where
+    Self: 'async_trait,
+```
+
+Atomically makes the staged database the live unit, then releases the
+staged resources. Afterwards either the whole staged database is live
+or the old unit still is.
+
+##### Errors
+
+Fails when the swap cannot be made; the live unit is then unchanged.
+
+#### StagedUnit::discard
+
+```rust
+fn discard<'async_trait>(
+    self: Box<Self>,
+) -> Pin<Box<dyn Future<Output = Result<(), PluginError>> + Send + 'async_trait>>
+where
+    Self: 'async_trait,
+```
+
+Drops the staged database without touching the live unit.
+
+##### Errors
+
+Fails when the staged resources cannot be released.
 
 ## Structs
 
@@ -282,6 +390,19 @@ Commits a transaction previously returned by [`guest_begin`](#guest_begin).
 
 Returns an error string when the id is unknown or the engine rejects commit.
 
+### guest_connection
+
+```rust
+pub async fn guest_connection() -> Result<DatabaseConnection, String>
+```
+
+The shared library connection [`set_connection`](#set_connection) installed, for adapter
+work outside the typed execute path (a staged restore's swap).
+
+#### Errors
+
+Returns an error string when no connection is open.
+
 ### guest_drop_user_relations
 
 ```rust
@@ -376,6 +497,24 @@ Typed `execute` on an explicit connection (per-binding sessions).
 Unlike [`guest_execute_atomic`](#guest_execute_atomic), no process-wide writer gate applies:
 plugin database bindings are independent databases, so their transactions
 never interleave with the shared library connection.
+
+#### Errors
+
+Returns when the engine rejects the work.
+
+### guest_execute_atomic_on_library
+
+```rust
+pub async fn guest_execute_atomic_on_library(
+    conn: &DatabaseConnection,
+    envelope: AdapterExecuteRequest,
+) -> Result<ExecuteReply, PluginError>
+```
+
+Typed `execute` on an explicit connection that holds a host library unit
+(a staged library restore): statements type against the host bookkeeping
+schema as on the shared library connection, without the process-wide
+writer gate (the staged database is private to the restore).
 
 #### Errors
 
@@ -735,3 +874,115 @@ pub fn guest_sql(sql: impl Into<String>) -> GuestStatement
 ```
 
 Builds a [`GuestStatement`](#gueststatement) for plain SQL without binds.
+
+### guest_assert_handle_constraints
+
+```rust
+pub async fn guest_assert_handle_constraints(id: &str) -> Result<(), PluginError>
+```
+
+Fails unless every constraint of the staged unit holds.
+
+#### Errors
+
+`not_found` for an unknown handle, `invalid_params` for a read view, or
+the adapter's constraint failure.
+
+### guest_close_handle
+
+```rust
+pub async fn guest_close_handle(id: &str) -> Result<(), PluginError>
+```
+
+Releases a read view, or discards an uncommitted staged unit. Unknown ids
+are success.
+
+#### Errors
+
+Fails when the snapshot cannot be rolled back or the staged unit cannot
+be dropped.
+
+### guest_commit_staged_unit
+
+```rust
+pub async fn guest_commit_staged_unit(id: &str) -> Result<StagedUnitCommit, PluginError>
+```
+
+Swaps a staged unit in and closes its handle.
+
+#### Errors
+
+`not_found` for an unknown handle, `invalid_params` for a read view (which
+stays open), or the adapter's swap failure.
+
+### guest_execute_on_handle
+
+```rust
+pub async fn guest_execute_on_handle(
+    id: &str,
+    request: AdapterExecuteRequest,
+) -> Result<ExecuteReply, PluginError>
+```
+
+Runs one atomic batch on a handle.
+
+#### Errors
+
+`not_found` for an unknown handle, `invalid_params` for a statement that
+is not a `SELECT` on a read view, and the engine's error otherwise.
+
+### guest_export_handle_identity
+
+```rust
+pub async fn guest_export_handle_identity(
+    id: &str,
+) -> Result<Vec<DbIdentityHighWater>, PluginError>
+```
+
+Identity high-water marks as the handle sees them.
+
+#### Errors
+
+`not_found` for an unknown handle, or the engine's error.
+
+### guest_import_handle_identity
+
+```rust
+pub async fn guest_import_handle_identity(
+    id: &str,
+    rows: &[DbIdentityHighWater],
+) -> Result<(), PluginError>
+```
+
+Applies identity high-water marks to a staged unit.
+
+#### Errors
+
+`not_found` for an unknown handle, `invalid_params` for a read view, or
+the engine's error.
+
+### guest_open_read_view
+
+```rust
+pub async fn guest_open_read_view(
+    conn: Option<DatabaseConnection>,
+) -> Result<DbUnitHandle, PluginError>
+```
+
+Opens a consistent, read-only view: the shared library connection when
+`conn` is `None`, otherwise the given binding connection.
+
+#### Errors
+
+Returns the engine's error when the snapshot transaction cannot begin.
+
+### guest_register_staged_unit
+
+```rust
+pub async fn guest_register_staged_unit(
+    unit: Box<dyn StagedUnit>,
+    replaces_in_place: bool,
+) -> DbUnitHandle
+```
+
+Registers a staged unit the adapter just created.

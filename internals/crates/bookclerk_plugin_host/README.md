@@ -115,6 +115,7 @@ See `docs/plugins/README.md`, `docs/adr/plugin-workers-rpc-workerd.md`, and
 | [`StateScope`](#statescope) | enum | Whose library a guest works for, which keeps one library's plugin state apart from another's on the same install. |
 | [`PluginError`](#pluginerror) | enum | Failures from discovery, RPC, consent, or plugin adapters. |
 | [`DestinationSession`](#destinationsession) | enum | A deployed destination's guest, as handed to a job that calls the guest's entrypoints directly. |
+| [`MigrationPreviewError`](#migrationpreviewerror) | enum | Why a backend-migration preview did not count the source. |
 | [`StorageRole`](#storagerole) | enum | What the host does with a deployed storage instance. |
 | [`PathRefusal`](#pathrefusal) | enum | Why a path was refused. |
 | [`OriginUpgrade`](#originupgrade) | enum | The library's answer to one WebSocket upgrade a relay plugin carries. |
@@ -2316,6 +2317,26 @@ pub fn binding_backup_ops(&self, key: impl Into<String>) -> SharedAdapterBackupO
 ```
 
 Adapter snapshot/identity/restore hooks for one named binding session.
+
+#### ExternalDatabase::library_unit_handles
+
+```rust
+pub fn library_unit_handles(&self, caps: DbCapabilities) -> SharedAdapterUnitHandles
+```
+
+Adapter-held read views and staged units for the library unit.
+
+#### ExternalDatabase::binding_unit_handles
+
+```rust
+pub fn binding_unit_handles(
+    &self,
+    key: impl Into<String>,
+    caps: DbCapabilities,
+) -> SharedAdapterUnitHandles
+```
+
+Adapter-held read views and staged units for one named binding.
 
 #### ExternalDatabase::migrate_to
 
@@ -4984,6 +5005,127 @@ Fail closed when restore FK checks still fail.
 
 Returns when the session is closed or the guest rejects the call.
 
+#### PluginSession::db_open_read_view
+
+```rust
+pub async fn db_open_read_view(&self, binding: Option<&str>) -> Result<DbUnitHandle>
+```
+
+Opens an adapter-held consistent read view (`openReadView`).
+
+##### Errors
+
+Returns when the session is closed or the adapter refuses (for
+example `unsupported` without `consistentBackupRead`).
+
+#### PluginSession::db_open_staged_unit
+
+```rust
+pub async fn db_open_staged_unit(&self, binding: Option<&str>) -> Result<DbUnitHandle>
+```
+
+Opens an adapter-held staged restore unit (`openStagedUnit`).
+
+##### Errors
+
+Returns when the session is closed or the adapter refuses (for
+example `unsupported` without `atomicUnitRestore`).
+
+#### PluginSession::db_execute_on_handle
+
+```rust
+pub async fn db_execute_on_handle(
+    &self,
+    binding: Option<&str>,
+    handle: &str,
+    request: AdapterExecuteRequest,
+) -> Result<ExecuteReply>
+```
+
+Runs one stamped batch on a read view or staged unit.
+
+##### Errors
+
+Returns when the session is closed or the adapter rejects the batch.
+
+#### PluginSession::db_export_handle_identity
+
+```rust
+pub async fn db_export_handle_identity(
+    &self,
+    binding: Option<&str>,
+    handle: &str,
+) -> Result<Vec<DbIdentityHighWater>>
+```
+
+Identity high-water marks as a handle sees them.
+
+##### Errors
+
+Returns when the session is closed or the adapter rejects the call.
+
+#### PluginSession::db_import_handle_identity
+
+```rust
+pub async fn db_import_handle_identity(
+    &self,
+    binding: Option<&str>,
+    handle: &str,
+    rows: Vec<DbIdentityHighWater>,
+) -> Result<()>
+```
+
+Applies identity high-water marks to a staged unit.
+
+##### Errors
+
+Returns when the session is closed or the adapter rejects the call.
+
+#### PluginSession::db_assert_handle_constraints
+
+```rust
+pub async fn db_assert_handle_constraints(
+    &self,
+    binding: Option<&str>,
+    handle: &str,
+) -> Result<()>
+```
+
+Fails unless every constraint of a staged unit holds.
+
+##### Errors
+
+Returns when the session is closed or a constraint is violated.
+
+#### PluginSession::db_commit_staged_unit
+
+```rust
+pub async fn db_commit_staged_unit(
+    &self,
+    binding: Option<&str>,
+    handle: &str,
+) -> Result<StagedUnitCommit>
+```
+
+Atomically swaps a staged unit in and closes its handle.
+
+##### Errors
+
+Returns when the session is closed or the swap fails (the live unit is
+then unchanged).
+
+#### PluginSession::db_close_handle
+
+```rust
+pub async fn db_close_handle(&self, binding: Option<&str>, handle: &str) -> Result<()>
+```
+
+Releases a read view or discards a staged unit.
+
+##### Errors
+
+Returns when the session is closed or the adapter cannot release it.
+
 Implements: `Drop`
 
 ### PluginStorage
@@ -5764,6 +5906,58 @@ awake until the returned value is dropped.
 Returns an error when an on-demand guest was retired or cannot start.
 
 Implements: `Clone`
+
+### MigrationPreviewError
+
+```rust
+pub enum MigrationPreviewError {
+    RequiresExclusivity,
+    InvalidAdapter(String),
+    SourceMissing { adapter: String, detail: String },
+    SourceUnreadable { adapter: String, detail: String },
+}
+```
+
+Why a backend-migration preview did not count the source.
+
+Each variant is a category an operator can act on. [`Display`] is the
+full operator-facing text (it can carry adapter or engine detail, so the
+CLI prints it); [`Self::code`](#migrationpreviewerrorcode) and [`Self::public_message`](#migrationpreviewerrorpublic_message) are the safe
+form for an HTTP response.
+
+[`Display`]: https://doc.rust-lang.org/stable/core/fmt/trait.Display.html
+
+**Variants**
+
+- `RequiresExclusivity`: A copy was requested; no adapter can fence every writer through cutover.
+- `InvalidAdapter`: The source or destination selection does not name a usable,
+  distinct database adapter.
+- `SourceMissing`: The source database the adapter was pointed at does not exist.
+  - `adapter`: Source adapter selection as the operator gave it.
+  - `detail`: Adapter or engine detail; never part of an HTTP response.
+- `SourceUnreadable`: The source exists but could not be opened read-only or counted.
+  - `adapter`: Source adapter selection as the operator gave it.
+  - `detail`: Adapter or engine detail; never part of an HTTP response.
+
+#### MigrationPreviewError::code
+
+```rust
+pub fn code(&self) -> &'static str
+```
+
+Stable machine slug for an HTTP error body.
+
+#### MigrationPreviewError::public_message
+
+```rust
+pub fn public_message(&self) -> String
+```
+
+Operator guidance without adapter, engine, or credential detail.
+
+The adapter selections echoed here are the operator's own input.
+
+Implements: `Debug`, `Display`, `Error`
 
 ### StorageRole
 
@@ -7542,7 +7736,7 @@ pub async fn migrate_database_plugin(
     from_plugin: &str,
     to_plugin: &str,
     opts: &BackendMigrateOptions,
-) -> Result<BackendMigrateSummary>
+) -> Result<BackendMigrateSummary, MigrationPreviewError>
 ```
 
 Preview the source row counts without initializing a destination.
@@ -7552,7 +7746,12 @@ verification and cutover. No current adapter advertises that guarantee.
 
 #### Errors
 
-Returns an error when the operation fails.
+[`MigrationPreviewError::RequiresExclusivity`](#migrationpreviewerror) for a copy,
+[`MigrationPreviewError::InvalidAdapter`](#migrationpreviewerror) when either selection is not a
+distinct installed database adapter, and
+[`MigrationPreviewError::SourceMissing`](#migrationpreviewerror) /
+[`MigrationPreviewError::SourceUnreadable`](#migrationpreviewerror) when the source cannot be
+opened or counted.
 
 ### migrate_library_schema
 

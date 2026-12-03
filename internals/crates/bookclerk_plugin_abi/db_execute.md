@@ -14,6 +14,8 @@ Hosts call `AdapterDatabaseSession.capabilities` and
 | [`TypedDbStatement`](#typeddbstatement) | struct | One statement in a typed `ExecuteRequest`. |
 | [`ExecuteRequest`](#executerequest) | struct | Typed atomic batch. Every request is a non-empty ordered statement list. |
 | [`DbIdentityHighWater`](#dbidentityhighwater) | struct | Adapter identity high-water (`sqlite_sequence` / `bookclerk_identity`). |
+| [`DbUnitHandle`](#dbunithandle) | struct | Adapter-held consistent read view or staged restore unit. |
+| [`StagedUnitCommit`](#stagedunitcommit) | struct | Where a committed staged unit now lives. |
 | [`StatementResult`](#statementresult) | struct | Result of one statement in `ExecuteReply`. |
 | [`DbTiming`](#dbtiming) | struct | Engine timing on `ExecuteReply`. |
 | [`ExecuteReply`](#executereply) | struct | Typed atomic reply. |
@@ -204,6 +206,47 @@ The generated column name lives in the canonical backup schema, not here.
 - `last`: Highest generated or stored value that must not be reused.
 
 Implements: `Clone`, `Debug`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`
+
+### DbUnitHandle
+
+```rust
+pub struct DbUnitHandle {
+    pub id: String,
+    pub replaces_in_place: bool,
+}
+```
+
+Adapter-held consistent read view or staged restore unit.
+
+Opened by `AdapterDatabaseSession.openReadView` / `openStagedUnit`; the
+host passes [`Self::id`](#dbunithandle) back on every handle call of the same session.
+
+**Fields**
+
+- `id`: Opaque adapter-chosen id, valid only on the session that opened it.
+- `replaces_in_place`: Staged units only: `true` when committing replaces the live unit under
+  its existing identity, `false` when the commit answers a new unit
+  reference the host must rebind to. Always `false` for read views.
+
+Implements: `Clone`, `Debug`, `Default`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`
+
+### StagedUnitCommit
+
+```rust
+pub struct StagedUnitCommit {
+    pub unit_ref: String,
+}
+```
+
+Where a committed staged unit now lives.
+
+**Fields**
+
+- `unit_ref`: Empty when the staged unit replaced the live unit in place; otherwise
+  the adapter-native identity of the new unit. The old unit is left
+  untouched for the host to drop after it rebinds.
+
+Implements: `Clone`, `Debug`, `Default`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`
 
 ### StatementResult
 

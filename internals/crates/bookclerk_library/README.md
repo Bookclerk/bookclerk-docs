@@ -13,6 +13,8 @@ the external guest RPC. This crate owns the greenfield schema
 | --- | --- | --- |
 | [`AtomicTxnBackend`](#atomictxnbackend) | trait | Backend that runs `crate::LibraryStore` named security operations as a single guest atomic batch. |
 | [`TypedAtomicExec`](#typedatomicexec) | trait | Runs a host-authorized typed `bookclerk_plugin_abi::ExecuteRequest` as one guest `executeAtomic`. |
+| [`AdapterUnitHandles`](#adapterunithandles) | trait | Opens adapter-held unit handles for one logical database unit. |
+| [`UnitHandleControl`](#unithandlecontrol) | trait | Commits or releases one open handle. |
 | [`NamedAtomicRunner`](#namedatomicrunner) | trait | Runs one compiled named plan as a single atomic batch. |
 | [`DbAtomicResult`](#dbatomicresult) | struct | Host-interpreted result of a named atomic operation. |
 | [`LosingCopy`](#losingcopy) | struct | The stored copy a release sets aside: the copy at `destination` as it was read, identified by its `write_id`. |
@@ -32,6 +34,7 @@ the external guest RPC. This crate owns the greenfield schema
 | [`PreparedPluginUnit`](#preparedpluginunit) | struct | Open plugin binding captured through the active adapter session. |
 | [`RestorePlan`](#restoreplan) | struct | Library restore result plus plugin units for the host to apply. |
 | [`SchemaBackupOpts`](#schemabackupopts) | struct | Optional in-place backup taken before applying ups or downs. |
+| [`UnitHandle`](#unithandle) | struct | One open read view or staged unit. |
 | [`ValidatedBackup`](#validatedbackup) | struct | Recovery point whose objects, schema, and typed rows have been verified. |
 | [`Missing`](#missing) | struct | What a `LibraryError::NotFound` could not find: the kind of row and, when the caller named one, its id. |
 | [`SchemaApplyOptions`](#schemaapplyoptions) | struct | Options for `apply_host_schema_with_options`. |
@@ -425,6 +428,7 @@ the external guest RPC. This crate owns the greenfield schema
 | [`parse_claim_redeem_nonce`](#parse_claim_redeem_nonce) | function | Accept a browser-generated claim-redeem nonce. |
 | [`apply_merged_sources`](#apply_merged_sources) | function | Apply merged bib / editions / hints onto a wishlist row from its source snapshots. |
 | [`pick_better_description`](#pick_better_description) | function | Prefer HTML blurbs over plain text; otherwise the longer string wins. |
+| [`SharedAdapterUnitHandles`](#sharedadapterunithandles) | type alias | Shared handle stored on backup and restore options. |
 | [`Result`](#result) | type alias | Result alias for `LibraryError`. |
 | [`InProcessSqliteAtomic`](#inprocesssqliteatomic) | type alias | The `crate::AtomicTxnBackend` over a local SQLite connection. |
 | [`LEFT_BEHIND_TABLES`](#left_behind_tables) | constant | Tables the copy leaves behind on purpose, each with the reason. |
@@ -1229,6 +1233,118 @@ rejects the batch.
 
 Implemented by: `ProfileExec`
 
+### AdapterUnitHandles
+
+```rust
+pub trait AdapterUnitHandles: Send + Sync {
+    fn open_read_view<'life0, 'async_trait>(
+        &'life0 self,
+    ) -> Pin<Box<dyn Future<Output = Result<UnitHandle>> + Send + 'async_trait>>
+    where
+        Self: 'async_trait,
+        'life0: 'async_trait,;
+    fn open_staged_unit<'life0, 'async_trait>(
+        &'life0 self,
+    ) -> Pin<Box<dyn Future<Output = Result<UnitHandle>> + Send + 'async_trait>>
+    where
+        Self: 'async_trait,
+        'life0: 'async_trait,;
+}
+```
+
+Opens adapter-held unit handles for one logical database unit.
+
+#### AdapterUnitHandles::open_read_view
+
+```rust
+fn open_read_view<'life0, 'async_trait>(
+    &'life0 self,
+) -> Pin<Box<dyn Future<Output = Result<UnitHandle>> + Send + 'async_trait>>
+where
+    Self: 'async_trait,
+    'life0: 'async_trait,
+```
+
+Opens a consistent, read-only view of the unit.
+
+##### Errors
+
+Returns when the adapter cannot provide one (`unsupported` without
+`consistentBackupRead`) or the call fails.
+
+#### AdapterUnitHandles::open_staged_unit
+
+```rust
+fn open_staged_unit<'life0, 'async_trait>(
+    &'life0 self,
+) -> Pin<Box<dyn Future<Output = Result<UnitHandle>> + Send + 'async_trait>>
+where
+    Self: 'async_trait,
+    'life0: 'async_trait,
+```
+
+Opens a fresh, empty staging unit beside the live one.
+
+##### Errors
+
+Returns when the adapter cannot provide one (`unsupported` without
+`atomicUnitRestore`) or the call fails.
+
+### UnitHandleControl
+
+```rust
+pub trait UnitHandleControl: Send + Sync {
+    fn commit<'life0, 'async_trait>(
+        &'life0 self,
+    ) -> Pin<Box<dyn Future<Output = Result<StagedUnitCommit>> + Send + 'async_trait>>
+    where
+        Self: 'async_trait,
+        'life0: 'async_trait,;
+    fn close<'life0, 'async_trait>(
+        &'life0 self,
+    ) -> Pin<Box<dyn Future<Output = Result<()>> + Send + 'async_trait>>
+    where
+        Self: 'async_trait,
+        'life0: 'async_trait,;
+}
+```
+
+Commits or releases one open handle.
+
+#### UnitHandleControl::commit
+
+```rust
+fn commit<'life0, 'async_trait>(
+    &'life0 self,
+) -> Pin<Box<dyn Future<Output = Result<StagedUnitCommit>> + Send + 'async_trait>>
+where
+    Self: 'async_trait,
+    'life0: 'async_trait,
+```
+
+Atomically makes a staged unit the live unit and closes the handle.
+
+##### Errors
+
+Returns when the swap fails; the live unit is then unchanged.
+
+#### UnitHandleControl::close
+
+```rust
+fn close<'life0, 'async_trait>(
+    &'life0 self,
+) -> Pin<Box<dyn Future<Output = Result<()>> + Send + 'async_trait>>
+where
+    Self: 'async_trait,
+    'life0: 'async_trait,
+```
+
+Releases a read view or discards an uncommitted staged unit.
+
+##### Errors
+
+Returns when the adapter cannot release the handle.
+
 ### NamedAtomicRunner
 
 ```rust
@@ -1699,6 +1815,7 @@ pub struct BackupRequest {
     pub max_atomic_result_bytes: u32,
     pub plugin_units: Vec<PreparedPluginUnit>,
     pub adapter: Option<SharedAdapterBackupOps>,
+    pub handles: Option<SharedAdapterUnitHandles>,
     pub in_process: bool,
 }
 ```
@@ -1719,6 +1836,9 @@ Inputs for an automatic or CLI backup.
 - `max_atomic_result_bytes`: Negotiated `maxAtomicResultBytes` (capture page budget is the min of both).
 - `plugin_units`: Plugin sessions prepared by the host (must match the registry when inclusion is on).
 - `adapter`: Library adapter hooks. `None` uses the in-process SDK (tests).
+- `handles`: Adapter read-view / staged-unit handles. Set for every external
+  adapter; `None` only for an in-process connection (tests), which
+  captures and restores in one host transaction instead.
 - `in_process`: True when leftover SQL is physically lowered on the opened connection.
 
 Implements: `Clone`, `Debug`
@@ -1822,6 +1942,7 @@ pub struct CanonicalExportOpts {
     pub max_atomic_result_bytes: u32,
     pub chunk_target_bytes: usize,
     pub adapter: Option<SharedAdapterBackupOps>,
+    pub handles: Option<SharedAdapterUnitHandles>,
     pub in_process: bool,
 }
 ```
@@ -1837,6 +1958,9 @@ Options for a consistent canonical export.
 - `max_atomic_result_bytes`: Encoded-byte budget for one atomic reply (`maxAtomicResultBytes`).
 - `chunk_target_bytes`: Uncompressed JSON target for one table-data chunk.
 - `adapter`: Adapter snapshot/identity hooks. `None` uses the in-process SDK (tests).
+- `handles`: Adapter read-view / staged-unit handles. Set for every external
+  adapter; `None` only for an in-process connection (tests), which
+  captures and restores in one host transaction instead.
 - `in_process`: True when leftover SQL is physically lowered on the opened connection.
 
 #### CanonicalExportOpts::from_caps
@@ -1865,7 +1989,9 @@ pub struct CanonicalRestoreOpts {
     pub max_binds: u32,
     pub max_payload_bytes: u32,
     pub max_request_bytes: u32,
+    pub max_result_rows: u32,
     pub adapter: Option<SharedAdapterBackupOps>,
+    pub handles: Option<SharedAdapterUnitHandles>,
     pub in_process: bool,
 }
 ```
@@ -1878,7 +2004,12 @@ Negotiated limits for parameterized canonical restore.
 - `max_binds`: Maximum bound parameters per INSERT (`maxBinds`).
 - `max_payload_bytes`: Maximum UTF-8 bytes of SQL plus binds per statement (`maxPayloadBytes`).
 - `max_request_bytes`: Maximum encoded bytes of one [`bookclerk_plugin_abi::ExecuteRequest`](../bookclerk_plugin_abi/db_execute.md#executerequest).
+- `max_result_rows`: Most rows one read may return (`maxResultRows`); restore pages its
+  reads of the live database within it.
 - `adapter`: Adapter restore hooks. `None` uses the in-process SDK (tests).
+- `handles`: Adapter read-view / staged-unit handles. Set for every external
+  adapter; `None` only for an in-process connection (tests), which
+  captures and restores in one host transaction instead.
 - `in_process`: True when leftover SQL is physically lowered on the opened connection.
 
 #### CanonicalRestoreOpts::from_caps
@@ -1948,6 +2079,7 @@ pub struct PreparedPluginUnit {
     pub max_result_bytes: u32,
     pub max_atomic_result_bytes: u32,
     pub adapter: Option<SharedAdapterBackupOps>,
+    pub handles: Option<SharedAdapterUnitHandles>,
 }
 ```
 
@@ -1963,6 +2095,9 @@ Open plugin binding captured through the active adapter session.
 - `max_result_bytes`: Negotiated `maxResultBytes` for this binding session.
 - `max_atomic_result_bytes`: Negotiated `maxAtomicResultBytes` for this binding session.
 - `adapter`: Binding-scoped adapter hooks. `None` uses the in-process SDK (tests).
+- `handles`: Adapter read-view / staged-unit handles. Set for every external
+  adapter; `None` only for an in-process connection (tests), which
+  captures and restores in one host transaction instead.
 
 Implements: `Clone`, `Debug`
 
@@ -2001,6 +2136,7 @@ pub struct SchemaBackupOpts {
     pub max_atomic_result_bytes: u32,
     pub plugin_units: Vec<PreparedPluginUnit>,
     pub adapter: Option<SharedAdapterBackupOps>,
+    pub handles: Option<SharedAdapterUnitHandles>,
 }
 ```
 
@@ -2017,8 +2153,34 @@ Optional in-place backup taken before applying ups or downs.
 - `max_atomic_result_bytes`: Negotiated encoded atomic-reply budget.
 - `plugin_units`: Plugin sessions prepared by the host when inclusion is requested.
 - `adapter`: Library adapter hooks. `None` uses the in-process SDK (tests).
+- `handles`: Adapter read-view / staged-unit handles. Set for every external
+  adapter; `None` only for an in-process connection (tests), which
+  captures and restores in one host transaction instead.
 
 Implements: `Clone`, `Debug`, `Default`
+
+### UnitHandle
+
+```rust
+pub struct UnitHandle {
+    pub conn: DatabaseConnection,
+    pub ops: SharedAdapterBackupOps,
+    pub control: Arc<dyn UnitHandleControl>,
+    pub replaces_in_place: bool,
+}
+```
+
+One open read view or staged unit.
+
+**Fields**
+
+- `conn`: Connection whose every statement runs on the handle.
+- `ops`: Identity and constraint primitives bound to the handle.
+- `control`: Commit (staged units) and release.
+- `replaces_in_place`: Staged units: whether committing replaces the live unit under its
+  existing identity (otherwise the commit names a new unit to rebind).
+
+Implements: `Debug`
 
 ### ValidatedBackup
 
@@ -24762,6 +24924,14 @@ Prefer HTML blurbs over plain text; otherwise the longer string wins.
 The richer non-empty description, or `None` when both are empty.
 
 ## Type aliases
+
+### SharedAdapterUnitHandles
+
+```rust
+pub type SharedAdapterUnitHandles = Arc<dyn AdapterUnitHandles>;
+```
+
+Shared handle stored on backup and restore options.
 
 ### Result
 

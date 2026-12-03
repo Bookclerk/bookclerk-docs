@@ -1011,7 +1011,7 @@ Validates, writes, and reloads allowlisted Settings keys under `reload_lock`.
   - `status` *integer* — The HTTP status, repeated.
 - `415` — The request did not declare a JSON body. Body: string (`text/plain`)
 - `422` — The JSON does not fit the body: a missing field, a wrong type or an unknown shape. Body: string (`text/plain`)
-- `500` — The settings could not be written. Body: [`ErrorJson`](schemas.md#errorjson) (`application/json`)
+- `500` — The settings could not be written, or the daemon could not apply them. A refused reload returns `settings_reload_failed` and puts the previous `config.toml` back unless it changed meanwhile. Body: [`ErrorJson`](schemas.md#errorjson) (`application/json`)
   - `error` *string*, **required** — Machine slug (same as [`ErrorBody::code`]).
   - `message` *string*, **required** — Operator-facing explanation.
   - `status` *integer (int32)*, **required** — Numeric HTTP status (duplicates the response status for clients). At least 0.
@@ -2016,7 +2016,7 @@ Schema:
 
 A `text/plain` body: a string.
 
-Status `500`: The settings could not be written.
+Status `500`: The settings could not be written, or the daemon could not apply them. A refused reload returns `settings_reload_failed` and puts the previous `config.toml` back unless it changed meanwhile.
 
 ```json
 {
@@ -3470,7 +3470,7 @@ Previews the source row counts for a backend migration.
   - `message` *string*, **required** — Operator-facing status text.
   - `job_id` *string*, **required** — Queued job id, or empty when the action is synchronous.
   - `error` *string or null* — Machine slug when admission failed (`conflict`, `queue_full`).
-- `400` — The adapter selection is invalid or the source could not be counted. As `text/plain`, when the body is not syntactically valid JSON. Body: [`ErrorJson`](schemas.md#errorjson) (`application/json`); string (`text/plain`)
+- `400` — The preview did not count the source. `error` is `invalid_adapter` (fix `from` or `to`), `source_missing` (the source database does not exist), or `source_unreadable` (it exists but cannot be opened read-only); `message` says what to change. As `text/plain`, when the body is not syntactically valid JSON. Body: [`ErrorJson`](schemas.md#errorjson) (`application/json`); string (`text/plain`)
   - `error` *string*, **required** — Machine slug (same as [`ErrorBody::code`]).
   - `message` *string*, **required** — Operator-facing explanation.
   - `status` *integer (int32)*, **required** — Numeric HTTP status (duplicates the response status for clients). At least 0.
@@ -3589,12 +3589,12 @@ Schema:
 }
 ```
 
-Status `400`: The adapter selection is invalid or the source could not be counted. As `text/plain`, when the body is not syntactically valid JSON.
+Status `400`: The preview did not count the source. `error` is `invalid_adapter` (fix `from` or `to`), `source_missing` (the source database does not exist), or `source_unreadable` (it exists but cannot be opened read-only); `message` says what to change. As `text/plain`, when the body is not syntactically valid JSON.
 
 ```json
 {
-  "error": "bad_request",
-  "message": "The request could not be understood.",
+  "error": "source_missing",
+  "message": "The `sqlite` source database does not exist. Check the source path or connection settings; the preview never creates a source.",
   "status": 400
 }
 ```
