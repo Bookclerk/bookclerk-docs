@@ -922,6 +922,7 @@ pub struct DownloadOptions {
     pub download_pdf: bool,
     pub create_cue: bool,
     pub fixup_metadata: bool,
+    pub fixup_passthrough: bool,
     pub keep_codec_in_m4b: bool,
     pub chapter_json: ChapterJsonMode,
     pub save_metadata_json: bool,
@@ -972,6 +973,12 @@ Audible’s download helpers can overlay the plugin bitrate for a single fetch.
 - `download_pdf`: When true, download a companion PDF when the store exposes one.
 - `create_cue`: When true, write a `.cue` sidecar from API chapters.
 - `fixup_metadata`: When true, embed tags, cover, and chapters after packaging.
+- `fixup_passthrough`: When true with [`Self::fixup_metadata`](#downloadoptions), a passthrough (`none`)
+  output of one store file embeds the title's tags, cover and the
+  store's chapters in that file, in its own container and without
+  encoding it: the store's audio a branch offers its library, which
+  reads chapters only from the audio. A user's `original` copy keeps
+  the store's bytes, so no setting turns this on.
 - `keep_codec_in_m4b`: When true, an M4B keeps Opus, FLAC, ALAC, E-AC-3 or AC-4 audio as it
   is instead of encoding it to AAC (`output.keep_codec_in_m4b`).
 - `chapter_json`: Which chapter JSON sidecars to write (`off` / `flat` / `tree` / `both`).

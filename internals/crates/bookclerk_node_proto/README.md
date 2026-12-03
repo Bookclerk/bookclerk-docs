@@ -205,7 +205,7 @@ bytes.
 | [`copy_answer_head_end`](#copy_answer_head_end) | function | Finds where the head of a download's answer ends in the bytes received so far, however the library's writes were cut into reads. |
 | [`copy_grant_problem`](#copy_grant_problem) | function | Why a `crate::Body::CopyGrant` is malformed, or `None`: a store id, a marketplace (empty when the store has none) and a product id. |
 | [`copy_granted_problem`](#copy_granted_problem) | function | Why a `crate::Body::CopyGranted` is malformed, or `None`: a copy id (`is_copy_id`), a non-empty sealed token of base64url text, a life of 1 to `MAX_COPY_TOKEN_SECS` seconds, a well-formed copy, and 1 to `MAX_COPY_FILES` well-formed files with distinct names, exactly one of them the primary audio (`CopyRole::Audio`), in a well-formed playing order (`copy_tracks_problem`). |
-| [`copy_offer_problem`](#copy_offer_problem) | function | Why a `crate::Body::CopyOffer` is malformed, or `None`: a non-empty holding id of at most 128 bytes with no control character, and 1 to `crate::MAX_UPLOAD_FILES` well-formed files (`OfferedFile::is_well_formed`). |
+| [`copy_offer_problem`](#copy_offer_problem) | function | Why a `crate::Body::CopyOffer` is malformed, or `None`: a non-empty holding id of at most 128 bytes with no control character, and 1 to `crate::MAX_UPLOAD_FILES` well-formed files (`OfferedFile::is_well_formed`) with distinct names, exactly one of them the primary audio (`CopyRole::Audio`), in a well-formed playing order (`copy_tracks_problem`). |
 | [`copy_tracks_problem`](#copy_tracks_problem) | function | Why the playing order of `files` is malformed, or `None`. |
 | [`is_copy_id`](#is_copy_id) | function | True for a copy id: a lowercase hyphenated UUID. |
 | [`parse_copy_answer`](#parse_copy_answer) | function | Reads the head of the answer to a download of a file of `size` bytes that asked for the bytes from `asked_from` on (0 for the whole file). |
@@ -915,7 +915,6 @@ pub struct OfferedFile {
     pub content_type: Option<String>,
     pub probe: Option<UploadProbe>,
     pub track: Option<u32>,
-    pub destination: Option<String>,
 }
 ```
 
@@ -941,12 +940,6 @@ store download (see `docs/adr/copy-sources.md`).
 - `probe`: What the branch's probe found in an audio file.
 - `track`: Where the file plays in the copy, from 1, under the rules of
   [`CopyFile::track`](#copyfile) ([`copy_tracks_problem`](#copy_tracks_problem)).
-- `destination`: The library destination ([`crate::is_destination_id`](#is_destination_id)) whose own
-  copy this file belongs to, when the branch offers that destination
-  a copy of its own: one in a format the primary destination's copy
-  could not faithfully make, or with a store file only it keeps.
-  `None` for the primary destination's copy, which fills every
-  destination no other copy names.
 
 #### OfferedFile::as_copy_file
 
@@ -3897,14 +3890,10 @@ pub fn copy_offer_problem(holding_id: &str, files: &[OfferedFile]) -> Option<&'s
 
 Why a [`crate::Body::CopyOffer`](#body) is malformed, or `None`: a non-empty
 holding id of at most 128 bytes with no control character, and 1 to
-[`crate::MAX_UPLOAD_FILES`](#max_upload_files) well-formed files ([`OfferedFile::is_well_formed`](#offeredfileis_well_formed)).
-
-The files form one copy per destination they name
-([`OfferedFile::destination`](#offeredfile), a well-formed destination id), and the
-primary destination's copy (no destination), which every offer holds.
-Each copy lists its files under distinct names, exactly one of them
-the primary audio ([`CopyRole::Audio`](#copyrole)), first among that copy's files,
-in a well-formed playing order ([`copy_tracks_problem`](#copy_tracks_problem)).
+[`crate::MAX_UPLOAD_FILES`](#max_upload_files) well-formed files ([`OfferedFile::is_well_formed`](#offeredfileis_well_formed))
+with distinct names, exactly one of them the primary audio
+([`CopyRole::Audio`](#copyrole)), in a well-formed playing order
+([`copy_tracks_problem`](#copy_tracks_problem)).
 
 ### copy_tracks_problem
 
