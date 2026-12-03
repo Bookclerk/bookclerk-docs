@@ -15,6 +15,7 @@ the external guest RPC. This crate owns the greenfield schema
 | [`TypedAtomicExec`](#typedatomicexec) | trait | Runs a host-authorized typed `bookclerk_plugin_abi::ExecuteRequest` as one guest `executeAtomic`. |
 | [`NamedAtomicRunner`](#namedatomicrunner) | trait | Runs one compiled named plan as a single atomic batch. |
 | [`DbAtomicResult`](#dbatomicresult) | struct | Host-interpreted result of a named atomic operation. |
+| [`LosingCopy`](#losingcopy) | struct | The stored copy a release sets aside: the copy at `destination` as it was read, identified by its `write_id`. |
 | [`BackendMigrateOptions`](#backendmigrateoptions) | struct | Options for a backend-to-backend library copy. |
 | [`BackendMigrateSummary`](#backendmigratesummary) | struct | Per-table row counts copied (or that would be copied in dry-run mode). |
 | [`BackupRepository`](#backuprepository) | struct | On-disk backup repository rooted at `files_dir/backups`. |
@@ -235,6 +236,7 @@ the external guest RPC. This crate owns the greenfield schema
 | [`NotifyCursor`](#notifycursor) | struct | Where a page of the delivery log or an inbox starts: the last row of the previous page (newest first). |
 | [`NotifyPage`](#notifypage) | struct | One page of a newest-first listing. |
 | [`NotifyQueueLimits`](#notifyqueuelimits) | struct | Queue limits a `notify_send` admission uses (the daemon's `[jobs]`). |
+| [`AcquireWriteGuard`](#acquirewriteguard) | enum | Which edition state a `DbAtomicParams::SetAcquireStatus` write may replace, decided by the batch itself. |
 | [`DbAtomicParams`](#dbatomicparams) | enum | Named atomic library operation compiled by the host into a generic plan. |
 | [`CanonicalObject`](#canonicalobject) | enum | One immutable canonical object (hashed before compression). |
 | [`BackupReason`](#backupreason) | enum | Why a backup was written. |
@@ -785,7 +787,8 @@ pub trait AtomicTxnBackend: Send + Sync {
         storage_key: Option<&'life2 str>,
         error_message: Option<&'life3 str>,
         event: PublishDomainEventSpec,
-    ) -> Pin<Box<dyn Future<Output = Result<()>> + Send + 'async_trait>>
+        guard: AcquireWriteGuard,
+    ) -> Pin<Box<dyn Future<Output = Result<bool>> + Send + 'async_trait>>
     where
         Self: 'async_trait,
         'life0: 'async_trait,
@@ -1075,7 +1078,8 @@ fn set_acquire_status<'life0, 'life1, 'life2, 'life3, 'async_trait>(
     storage_key: Option<&'life2 str>,
     error_message: Option<&'life3 str>,
     event: PublishDomainEventSpec,
-) -> Pin<Box<dyn Future<Output = Result<()>> + Send + 'async_trait>>
+    guard: AcquireWriteGuard,
+) -> Pin<Box<dyn Future<Output = Result<bool>> + Send + 'async_trait>>
 where
     Self: 'async_trait,
     'life0: 'async_trait,
@@ -1088,7 +1092,17 @@ Write an edition's acquire state for the account holding that made
 the write, and publish its event, in one batch.
 
 Only the holding that acquired an edition, while it exists, changes
-it.
+it. `guard` narrows the write further, decided in the batch
+([`crate::AcquireWriteGuard`](#acquirewriteguard)).
+
+##### Returns
+
+For [`crate::AcquireWriteGuard::ReleaseUnstored`](#acquirewriteguard), true exactly when
+the release applied (its row update and event), false when the guard
+kept it from applying. For [`crate::AcquireWriteGuard::Plain`](#acquirewriteguard), true
+only says the holding still held the edition: the event may be
+published while the row keeps another live holding's acquired state,
+so it is not a row-change signal.
 
 ##### Errors
 
@@ -1315,6 +1329,29 @@ pub fn with_status(status: &str) -> Self
 Application failure or empty consume-once result (no payload).
 
 Implements: `Clone`, `Debug`, `Deserialize<'de>`, `PartialEq`, `Serialize`
+
+### LosingCopy
+
+```rust
+pub struct LosingCopy {
+    pub destination: String,
+    pub write_id: String,
+}
+```
+
+The stored copy a release sets aside: the copy at `destination` as it
+was read, identified by its `write_id`.
+
+Every copy write sets a fresh `write_id`, so a copy at that destination
+written since (an acquire stored it again, even within the same second)
+counts as stored.
+
+**Fields**
+
+- `destination`: The destination whose copy is being lost.
+- `write_id`: The copy's `edition_copies.write_id` when it was read.
+
+Implements: `Clone`, `Debug`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`
 
 ### BackendMigrateOptions
 
@@ -20268,6 +20305,36 @@ Implements: `Clone`, `Copy`, `Debug`, `Eq`, `PartialEq`
 
 ## Enums
 
+### AcquireWriteGuard
+
+```rust
+pub enum AcquireWriteGuard {
+    Plain,
+    ReleaseUnstored { losing: Option<LosingCopy> },
+}
+```
+
+Which edition state a [`DbAtomicParams::SetAcquireStatus`](#dbatomicparams) write may
+replace, decided by the batch itself.
+
+**Variants**
+
+- `Plain`: Write under the holding rules alone: the writing holding must still
+  hold the edition, and an edition another live holding acquired
+  keeps its state.
+- `ReleaseUnstored`: Release an acquired edition whose copies are gone: write (and
+  publish) only while the edition is acquired by the writing holding
+  and no destination other than `losing` holds a stored copy of it.
+  
+  A copy an acquire records after this write's read of the copies is
+  seen by the batch, so the release never leaves a stored copy behind
+  an edition that reads not acquired.
+  - `losing`: The copy being lost, which does not count as stored while it is
+    still the version that was read; `None` when every stored copy
+    counts.
+
+Implements: `Clone`, `Debug`, `Default`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`
+
 ### DbAtomicParams
 
 ```rust
@@ -20285,7 +20352,7 @@ pub enum DbAtomicParams {
     ConfirmTotpEnrollment { user_id: i64, format: String, ciphertext: String, cipher_algorithm: Option<String>, cipher_nonce: Option<String>, kdf_algorithm: Option<String>, kdf_salt: Option<String>, kdf_m_cost: Option<i64>, kdf_t_cost: Option<i64>, kdf_p_cost: Option<i64>, created_at: String },
     DisableUserTotp { user_id: i64 },
     PublishDomainEvent { id: String, event_type: String, schema_version: i64, account_id: String, source: String, correlation_id: String, causation_id: String, dedup_key: String, payload: String, ordering_key: String, queue_name: String, content_type: String, deliver_after: String },
-    SetAcquireStatus { holding_id: String, edition_id: String, status: String, storage_key: Option<String>, error_message: Option<String>, event_id: String, event_type: String, schema_version: i64, event_account_id: String, source: String, correlation_id: String, causation_id: String, dedup_key: String, payload: String, ordering_key: String },
+    SetAcquireStatus { holding_id: String, edition_id: String, status: String, storage_key: Option<String>, error_message: Option<String>, event_id: String, event_type: String, schema_version: i64, event_account_id: String, source: String, correlation_id: String, causation_id: String, dedup_key: String, payload: String, ordering_key: String, deliver_after: String, guard: AcquireWriteGuard },
     DispatchEventDeliveries { event_id: String, subscribers_json: String, mark_dispatched: bool },
     ClaimNextEventDelivery { owner: String, lease_secs: i64, plugin_ids_json: String, max_in_flight: i64 },
     LinkListing(Box<ListingLinkParams>),
@@ -20384,6 +20451,10 @@ Named atomic library operation compiled by the host into a generic plan.
   - `dedup_key`: Unique with `eventType`.
   - `payload`: Bounded JSON payload.
   - `ordering_key`: FIFO key copied onto deliveries.
+  - `deliver_after`: RFC 3339 earliest delivery time of the event (the spec's
+    delay); empty means now.
+  - `guard`: Which edition state the write may replace; a plain write by
+    default.
 - `DispatchEventDeliveries`: Create per-subscriber deliveries and mark the event dispatched.
   - `event_id`: Parent event id.
   - `subscribers_json`: JSON array of `{ "pluginId": "…" }` subscriber snapshots.
