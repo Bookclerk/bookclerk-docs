@@ -6373,7 +6373,8 @@ Shelves are ranked by queued `discover_candidates` and `discover_feed`
 jobs. This route reads the stored feed, drops the caller's hidden shelves,
 and queues a fetch or ranking when the stored data is missing or stale:
 `state` is `preparing` (no shelves yet), `refreshing` (stored shelves,
-newer ones queued) or `ready`.
+newer ones queued) or `ready`. Each shelf carries its first
+`ROW_LEN` (20) titles and, in `total`, how many its See all page holds.
 
 **Access:** The operator, or any library session, including a library card (refused with 403 `transport_insecure` off loopback without TLS, or `clerk_sign_in_unavailable` where remote installs are not served).
 
@@ -6459,7 +6460,8 @@ Status `200`: The caller's stored Discover feed.
           "purchase_hints": [],
           "from_request": true
         }
-      ]
+      ],
+      "total": 42
     }
   ],
   "shelf_kinds": [
@@ -7014,7 +7016,13 @@ Schema:
                 }
               }
             },
-            "description": "Ordered collection of child entries for this response."
+            "description": "Ordered collection of child entries for this response: the whole\nshelf when stored, the row (or one page of it) when read."
+          },
+          "total": {
+            "type": "integer",
+            "description": "How many titles the whole shelf holds, as its See all page shows\nthem; at least `items.len()`.",
+            "example": 42,
+            "minimum": 0
           }
         }
       },
@@ -7126,6 +7134,880 @@ Schema:
 ```
 
 Status `500`: The lookup failed, or the caller's scope could not be read (no feed is shown unfiltered).
+
+```text
+ORM / database plugin error: Connection Error: pool timed out while waiting for an open connection
+```
+
+Schema:
+
+A `text/plain` body: a string.
+
+Status `503`: The sign-in could not be checked because the library did not answer in time (`session_check_unavailable`). The response carries `Retry-After`; ask again rather than treating the caller as signed out.
+
+```json
+{
+  "error": "session_check_unavailable",
+  "message": "Your sign-in could not be checked yet. Try again in a moment.",
+  "status": 503
+}
+```
+
+Schema:
+
+```json
+{
+  "type": "object",
+  "description": "JSON error object (`error`, `message`, numeric `status`) for API clients.",
+  "required": [
+    "error",
+    "message",
+    "status"
+  ],
+  "properties": {
+    "error": {
+      "type": "string",
+      "description": "Machine slug (same as [`ErrorBody::code`]).",
+      "example": "not_found"
+    },
+    "message": {
+      "type": "string",
+      "description": "Operator-facing explanation.",
+      "example": "That page or resource was not found."
+    },
+    "status": {
+      "type": "integer",
+      "format": "int32",
+      "description": "Numeric HTTP status (duplicates the response status for clients).",
+      "example": 404,
+      "minimum": 0
+    }
+  }
+}
+```
+
+Status `504`: The request ran past the API's time budget.
+
+```text
+request timed out
+```
+
+Schema:
+
+A `text/plain` body: a string.
+
+## `GET /api/discover/shelves/{shelf_id}`
+
+Returns one page of a stored Discover shelf, for its See all view; never
+builds shelves on the request.
+
+The shelf comes from the same stored feed `GET /api/discover/recommendations`
+reads, filtered by the caller's scope and hidden shelves the same way,
+then ordered by `sort` and cut to `offset..offset + limit`.
+
+**Access:** The operator, or any library session, including a library card (refused with 403 `transport_insecure` off loopback without TLS, or `clerk_sign_in_unavailable` where remote installs are not served).
+
+**Credentials:** `operatorToken` or `operatorSession` or `portalSession` or `clerkToken`
+
+### Parameters
+
+- `shelf_id` (path) *string*, **required** — The shelf's id, as the feed gives it: 1 to 200 lowercase letters, digits, `:`, `_` or `-`.
+- `offset` (query) *integer* — Titles to skip (default 0, at most 10000).
+- `limit` (query) *integer* — Most titles to return (default 48; 0 reads as 1, more than 96 as 96).
+- `sort` (query) *one of `best`, `newest`, `price`, `shortest`, `longest`* — How the titles are ordered (default `best`; `price` reads as `best` for a caller who may not see prices).
+
+### Responses
+
+- `200` — One page of the shelf. Body: [`DiscoverShelfPage`](schemas.md#discovershelfpage) (`application/json`)
+  - `shelf` *[`DiscoverShelf`](schemas.md#discovershelf)*, **required** — The shelf, with this page's titles in `items` and how many it holds in `total`.
+  - `next_offset` *integer or null* — The offset to ask for the next page; absent on the last page. At least 0.
+  - `state` *[`FeedState`](schemas.md#feedstate) or null* — How current the stored feed the shelf comes from is.
+  - `computed_at` *string or null* — RFC 3339 time that feed was ranked.
+  - `revision` *string or null* — The shelf's order under this `sort` for this caller: pages with different revisions do not join up, because a newer ranking or a catalog refresh (a changed date or runtime) reordered the shelf between them. Absent when the caller has no stored feed.
+- `400` — The shelf id or a query parameter is malformed: an unknown `sort`, a repeated parameter, a non-numeric `offset` or `limit`, or an `offset` past 10000. Body: string (`text/plain`)
+- `401` — The caller has no portal identity, or their session ended. Body: string (`text/plain`)
+- `403` — A signed-in user who must enroll a second factor first gets `mfa_enrollment_required`. A library card sent over plain HTTP from another machine gets `transport_insecure`. A library card sent where the node API is not mounted gets `clerk_sign_in_unavailable`. Body: [`ErrorJson`](schemas.md#errorjson) (`application/json`)
+  - `error` *string*, **required** — Machine slug (same as [`ErrorBody::code`]).
+  - `message` *string*, **required** — Operator-facing explanation.
+  - `status` *integer (int32)*, **required** — Numeric HTTP status (duplicates the response status for clients). At least 0.
+- `404` — The caller's stored feed has no such shelf (it was hidden, or a newer ranking replaced it). Body: string (`text/plain`)
+- `500` — The lookup failed, or the caller's scope could not be read (no shelf is shown unfiltered). Body: string (`text/plain`)
+- `503` — The sign-in could not be checked because the library did not answer in time (`session_check_unavailable`). The response carries `Retry-After`; ask again rather than treating the caller as signed out. Body: [`ErrorJson`](schemas.md#errorjson) (`application/json`)
+  - `error` *string*, **required** — Machine slug (same as [`ErrorBody::code`]).
+  - `message` *string*, **required** — Operator-facing explanation.
+  - `status` *integer (int32)*, **required** — Numeric HTTP status (duplicates the response status for clients). At least 0.
+- `504` — The request ran past the API's time budget. Body: string (`text/plain`)
+
+### Example request
+
+```console
+$ curl 'http://127.0.0.1:8787/api/discover/shelves/<shelf_id>' \
+    -H 'Authorization: Bearer <operatorToken>'
+```
+
+```powershell
+Invoke-RestMethod -Uri 'http://127.0.0.1:8787/api/discover/shelves/<shelf_id>' `
+    -Headers @{ Authorization = 'Bearer <operatorToken>' }
+```
+
+```python
+import requests
+
+response = requests.get(
+    "http://127.0.0.1:8787/api/discover/shelves/<shelf_id>",
+    headers={"Authorization": "Bearer <operatorToken>"},
+)
+print(response.status_code, response.text)
+```
+
+```javascript
+const response = await fetch("http://127.0.0.1:8787/api/discover/shelves/<shelf_id>", {
+  headers: { Authorization: "Bearer <operatorToken>" },
+});
+console.log(response.status, await response.text());
+```
+
+```rust
+let client = reqwest::Client::new();
+let response = client
+    .get("http://127.0.0.1:8787/api/discover/shelves/<shelf_id>")
+    .header("Authorization", "Bearer <operatorToken>")
+    .send()
+    .await?;
+println!("{} {}", response.status(), response.text().await?);
+```
+
+### Example response
+
+Status `200`: One page of the shelf.
+
+```json
+{
+  "shelf": {
+    "id": "author:ursula-k-le-guin",
+    "title": "More from Ursula K. Le Guin",
+    "subtitle": "Because you’ve liked their work",
+    "items": [
+      {
+        "work_id": "5b7e2c1d-8a4f-4e3b-9c6d-2f1a0b9e8d7c",
+        "title": "The Left Hand of Darkness",
+        "authors": "Ursula K. Le Guin",
+        "narrators": "George Guidall",
+        "series": "Hainish Cycle",
+        "series_index": "4",
+        "asin": "B002V0QK4C",
+        "isbn": "9780441478125",
+        "score": 120.87,
+        "reasons": [
+          "wishlisted by 3 people",
+          "matches liked author (Ursula K. Le Guin)"
+        ],
+        "purchase_hints": [],
+        "from_request": true,
+        "request_uuid": "7c1e5a2b-3d4f-4e6a-9b8c-0d1e2f3a4b5c",
+        "candidate_source": "libro",
+        "candidate_product_id": "9780441478125",
+        "store_editions": [],
+        "seed_categories": "Science Fiction & Fantasy > Science Fiction",
+        "categories": [
+          "finish_series",
+          "author"
+        ],
+        "work_key": "isbn:9780441478125",
+        "cover_url": "https://images.example.com/covers/9780441478125.jpg",
+        "cover_path": "/api/covers/aHR0cHM6Ly9pbWFnZXMuZXhhbXBsZS5jb20vYy5qcGc.q2fW1n4bJm0Rg9xV3kTzPA",
+        "subtitle": "A Hainish Novel",
+        "description": "An envoy to the planet Gethen must win the trust of a people who have no fixed gender.",
+        "publisher": "Blackstone Publishing",
+        "length_minutes": 560,
+        "published_at": "2005-06-21",
+        "genres": "Science Fiction, Classics",
+        "language": "en",
+        "is_explicit": false,
+        "wishers": [],
+        "wish_count": 3,
+        "seed_title": "Dune",
+        "starter_genre": "Science Fiction",
+        "available_through": []
+      }
+    ],
+    "total": 42
+  },
+  "next_offset": 48,
+  "state": "ready",
+  "computed_at": "2026-12-03T10:30:00+00:00",
+  "revision": "3f2a9c0e5b7d41a8c6e2f0b9d8a7c6e5"
+}
+```
+
+Schema:
+
+```json
+{
+  "type": "object",
+  "description": "One page of a shelf's See all view.",
+  "required": [
+    "shelf"
+  ],
+  "properties": {
+    "shelf": {
+      "type": "object",
+      "description": "The shelf, with this page's titles in `items` and how many it holds\nin `total`.",
+      "required": [
+        "id",
+        "title",
+        "items"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Stable identifier for this item.",
+          "example": "author:ursula-k-le-guin"
+        },
+        "title": {
+          "type": "string",
+          "description": "Display title as shown on the storefront or library card.",
+          "example": "More from Ursula K. Le Guin"
+        },
+        "subtitle": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Optional subtitle when the catalog distinguishes it from the title.",
+          "example": "Because you’ve liked their work"
+        },
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "description": "One ranked recommendation (typically an unowned storefront title).",
+            "required": [
+              "title",
+              "score",
+              "reasons",
+              "purchase_hints",
+              "from_request"
+            ],
+            "properties": {
+              "work_id": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "Library `works.id` of the work the card's edition belongs to, when\nthe library's data model places it (a wish, or a store listing from\nthe shared listing pool). Cards for one work are one card.",
+                "example": "5b7e2c1d-8a4f-4e3b-9c6d-2f1a0b9e8d7c"
+              },
+              "title": {
+                "type": "string",
+                "description": "Display title as shown on the storefront or library card.",
+                "example": "The Left Hand of Darkness"
+              },
+              "authors": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "Comma-separated author names when the storefront provides them.",
+                "example": "Ursula K. Le Guin"
+              },
+              "narrators": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "Comma-separated narrator names when known.",
+                "example": "George Guidall"
+              },
+              "series": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "Series name when the title belongs to a named series.",
+                "example": "Hainish Cycle"
+              },
+              "series_index": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "Position within the series (e.g. `1`, `1.5`) when known.",
+                "example": "4"
+              },
+              "asin": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "Audible / Amazon ASIN when this edition is sold on Audible.",
+                "example": "B002V0QK4C"
+              },
+              "isbn": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "Canonical ISBN-13 (or ISBN-10 normalized) when published.",
+                "example": "9780441478125"
+              },
+              "score": {
+                "type": "number",
+                "format": "double",
+                "description": "Ranking score (higher is better); units are algorithm-specific.",
+                "example": 120.87
+              },
+              "reasons": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "description": "Short human-readable explanations for why this item was ranked here.",
+                "example": [
+                  "wishlisted by 3 people",
+                  "matches liked author (Ursula K. Le Guin)"
+                ]
+              },
+              "purchase_hints": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "description": "A purchase / catalog availability hint (optionally priced at view time).",
+                  "required": [
+                    "source",
+                    "product_id"
+                  ],
+                  "properties": {
+                    "source": {
+                      "type": "string",
+                      "description": "Canonical storefront / plugin id (`audible`, `libro`, `chirp`, …).",
+                      "example": "libro"
+                    },
+                    "product_id": {
+                      "type": "string",
+                      "description": "Storefront-native product id (ASIN, ISBN, UUID, …).",
+                      "example": "9780441478125"
+                    },
+                    "title": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "description": "Display title as shown on the storefront or library card.",
+                      "example": "The Left Hand of Darkness"
+                    },
+                    "url": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "description": "Absolute HTTPS URL.",
+                      "example": "https://libro.fm/audiobooks/9780441478125"
+                    },
+                    "price_cents": {
+                      "type": [
+                        "integer",
+                        "null"
+                      ],
+                      "format": "int64",
+                      "description": "Primary / best known sell price in minor units (prefer member when dual).\n`0` = free.",
+                      "example": 1499
+                    },
+                    "currency": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "description": "ISO 4217 currency code for price fields (`USD`, `EUR`, …).",
+                      "example": "USD"
+                    },
+                    "price_label": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "description": "Display string from the store (`$2.99`, `FREE`, …).",
+                      "example": "$14.99"
+                    },
+                    "list_price_cents": {
+                      "type": [
+                        "integer",
+                        "null"
+                      ],
+                      "format": "int64",
+                      "description": "Non-member / list price in integer cents when known.",
+                      "example": 2999
+                    },
+                    "list_price_label": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "description": "Human-readable list price from the storefront.",
+                      "example": "$29.99"
+                    },
+                    "member_price_cents": {
+                      "type": [
+                        "integer",
+                        "null"
+                      ],
+                      "format": "int64",
+                      "description": "Member / credit price in integer cents when known.",
+                      "example": 1499
+                    },
+                    "member_price_label": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "description": "Human-readable member price from the storefront.",
+                      "example": "$14.99"
+                    }
+                  }
+                },
+                "description": "Buy / open-in-store links with optional member vs list pricing."
+              },
+              "from_request": {
+                "type": "boolean",
+                "description": "True when sourced from an open title request rather than storefront discovery.",
+                "example": true
+              },
+              "request_uuid": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "Wishlist / title-request UUID when this card came from a request.",
+                "example": "7c1e5a2b-3d4f-4e6a-9b8c-0d1e2f3a4b5c"
+              },
+              "candidate_source": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "Storefront that proposed this title (`audible`, `libro`, …).",
+                "example": "libro"
+              },
+              "candidate_product_id": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "Storefront product id of the edition that produced this card.",
+                "example": "9780441478125"
+              },
+              "store_editions": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "description": "One storefront edition of a work (for multi-store purchase links).",
+                  "required": [
+                    "source",
+                    "product_id"
+                  ],
+                  "properties": {
+                    "source": {
+                      "type": "string",
+                      "description": "Canonical storefront / plugin id (`audible`, `libro`, `chirp`, …).",
+                      "example": "libro"
+                    },
+                    "product_id": {
+                      "type": "string",
+                      "description": "Storefront-native product id (ASIN, ISBN, UUID, …).",
+                      "example": "9780441478125"
+                    }
+                  }
+                },
+                "description": "All known storefront editions (for multi-store purchase links)."
+              },
+              "seed_categories": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "Categories/subjects copied from the taste seed that produced this hit.",
+                "example": "Science Fiction & Fantasy > Science Fiction"
+              },
+              "categories": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "description": "Stable shelf-kind tags for prefs (`finish_series`, `author`, `chirp_deals`, …).\nDynamic shelf titles stay in `build_discover_feed`; membership uses these.",
+                "example": [
+                  "finish_series",
+                  "author"
+                ]
+              },
+              "work_key": {
+                "type": "string",
+                "description": "Stable bibliographic key for wishlist / merge (`isbn:` / `asin:` / `soft:`…).",
+                "example": "isbn:9780441478125"
+              },
+              "cover_url": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "Cover art URL when known from a storefront catalog hit or wishlist row.",
+                "example": "https://images.example.com/covers/9780441478125.jpg"
+              },
+              "cover_path": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "Same-origin path of this cover's processed images, set by the daemon\nwhen `cover_url` is an `https` URL. Append `/128`\n(thumbnail), `/360` (card) or `/full`, so a client can show covers\nwithout loading `cover_url` from another site.",
+                "example": "/api/covers/aHR0cHM6Ly9pbWFnZXMuZXhhbXBsZS5jb20vYy5qcGc.q2fW1n4bJm0Rg9xV3kTzPA"
+              },
+              "subtitle": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "Optional bibliographic extras from storefront catalog / Audnexus.",
+                "example": "A Hainish Novel"
+              },
+              "description": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "Publisher or storefront synopsis; may be truncated for embeddings.",
+                "example": "An envoy to the planet Gethen must win the trust of a people who have no fixed gender."
+              },
+              "publisher": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "Publisher imprint as reported by the catalog.",
+                "example": "Blackstone Publishing"
+              },
+              "length_minutes": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "format": "int64",
+                "description": "Audiobook runtime in whole minutes when known.",
+                "example": 560
+              },
+              "published_at": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "Publication date string from the catalog (ISO or storefront format).",
+                "example": "2005-06-21"
+              },
+              "genres": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "Candidate genres (not taste-seed `seed_categories`).",
+                "example": "Science Fiction, Classics"
+              },
+              "language": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "BCP-47 / storefront language code (`en`, `de`, …) when known.",
+                "example": "en"
+              },
+              "is_explicit": {
+                "type": [
+                  "boolean",
+                  "null"
+                ],
+                "description": "When `Some(true)`, a storefront marks the edition explicit (adult)\ncontent; `None` when none said (a wishlist entry says nothing).",
+                "example": false
+              },
+              "wishers": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "description": "Compact wisher shown on the global queue (avatar + label).",
+                  "properties": {
+                    "user_id": {
+                      "type": [
+                        "integer",
+                        "null"
+                      ],
+                      "format": "int64",
+                      "description": "First-party `users.id` when the portal identity is linked.",
+                      "example": 7
+                    },
+                    "identity_id": {
+                      "type": [
+                        "integer",
+                        "null"
+                      ],
+                      "format": "int64",
+                      "description": "Portal identity that created the wish (dedupe for unlinked identities).",
+                      "example": 7
+                    },
+                    "display_name": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "description": "Display name, identity label, or `\"Operator\"`.",
+                      "example": "Dana Reader"
+                    },
+                    "login_name": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "description": "Local login name when the first-party user has one.",
+                      "example": "dana"
+                    },
+                    "operator": {
+                      "type": "boolean",
+                      "description": "True when the wish came from the operator token (no portal user).",
+                      "example": false
+                    },
+                    "has_avatar": {
+                      "type": "boolean",
+                      "description": "True when an uploaded avatar file exists (filled by the daemon).",
+                      "example": true
+                    },
+                    "avatar_source": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "description": "Explicit picture choice when the user has set one.",
+                      "example": "upload"
+                    },
+                    "gravatar_hash": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "description": "SHA-256 hex of the contact email for Gravatar.",
+                      "example": "84d2a1a1d9ba6a4c2f4b9d0e7a7c6b5f3e2d1c0b9a8f7e6d5c4b3a2918f7e6d5"
+                    },
+                    "picture_url": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "description": "HTTPS picture from the wishing identity, when any.",
+                      "example": "https://accounts.example.com/u/dana/picture.png"
+                    },
+                    "picture_path": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "description": "Same-origin 128 px copy of `picture_url` for the web app to show\n(filled by the daemon; never stored).",
+                      "example": "/api/images/aHR0cHM6Ly9hY2NvdW50cy5leGFtcGxlLmNvbS91L2RhbmEvcGljdHVyZS5wbmc.N14rqh66Bok9-eCqJKBNoQ"
+                    }
+                  }
+                },
+                "description": "Distinct people who have this title on an open wishlist."
+              },
+              "wish_count": {
+                "type": "integer",
+                "format": "int64",
+                "description": "Number of distinct users who wishlisted this title (may exceed `wishers.len()`).",
+                "example": 3
+              },
+              "seed_title": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "Title of the book or wish the storefront was asked about to find this\ncard, when it came from such an expansion.",
+                "example": "Dune"
+              },
+              "starter_genre": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "Starter genre this card was browsed from while the taste was thin.",
+                "example": "Science Fiction"
+              },
+              "available_through": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "description": "One branch a title is available through.",
+                  "required": [
+                    "work_id",
+                    "node_id",
+                    "store",
+                    "product_id"
+                  ],
+                  "properties": {
+                    "work_id": {
+                      "type": "string",
+                      "description": "This library's work the branch supplies: the `work_id` to send\n`POST /api/branch-requests` to ask the branch for it.",
+                      "example": "0b8f6a52-3c1d-4e2f-9a7b-6c5d4e3f2a1b"
+                    },
+                    "node_id": {
+                      "type": "string",
+                      "description": "The branch node id.",
+                      "example": "node-7f3a"
+                    },
+                    "owner_name": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "description": "The branch owner's display name, for \"available through Riley's\nbranch\"; absent when the owner has none.",
+                      "example": "Riley"
+                    },
+                    "store": {
+                      "type": "string",
+                      "description": "The store the branch has the book from.",
+                      "example": "audible"
+                    },
+                    "product_id": {
+                      "type": "string",
+                      "description": "The store's product id of the branch's copy.",
+                      "example": "B002V0QK4C"
+                    }
+                  }
+                },
+                "description": "Branches of this library that currently list this title (they\nanswered a catalog lookup for its work). Filled when the feed is\nread, never stored with it."
+              }
+            }
+          },
+          "description": "Ordered collection of child entries for this response: the whole\nshelf when stored, the row (or one page of it) when read."
+        },
+        "total": {
+          "type": "integer",
+          "description": "How many titles the whole shelf holds, as its See all page shows\nthem; at least `items.len()`.",
+          "example": 42,
+          "minimum": 0
+        }
+      }
+    },
+    "next_offset": {
+      "type": [
+        "integer",
+        "null"
+      ],
+      "description": "The offset to ask for the next page; absent on the last page.",
+      "example": 48,
+      "minimum": 0
+    },
+    "state": {
+      "oneOf": [
+        {
+          "type": "string",
+          "description": "How current the stored feed the shelf comes from is.",
+          "enum": [
+            "ready",
+            "refreshing",
+            "preparing"
+          ]
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "computed_at": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "RFC 3339 time that feed was ranked.",
+      "example": "2026-12-03T10:30:00+00:00"
+    },
+    "revision": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "The shelf's order under this `sort` for this caller: pages with\ndifferent revisions do not join up, because a newer ranking or a\ncatalog refresh (a changed date or runtime) reordered the shelf\nbetween them. Absent when the caller has no stored feed.",
+      "example": "3f2a9c0e5b7d41a8c6e2f0b9d8a7c6e5"
+    }
+  }
+}
+```
+
+Status `400`: The shelf id or a query parameter is malformed: an unknown `sort`, a repeated parameter, a non-numeric `offset` or `limit`, or an `offset` past 10000.
+
+```text
+sort must be best, newest, price, shortest or longest
+```
+
+Schema:
+
+A `text/plain` body: a string.
+
+Status `401`: The caller has no portal identity, or their session ended.
+
+```text
+Unauthorized
+```
+
+Schema:
+
+A `text/plain` body: a string.
+
+Status `403`: A signed-in user who must enroll a second factor first gets `mfa_enrollment_required`. A library card sent over plain HTTP from another machine gets `transport_insecure`. A library card sent where the node API is not mounted gets `clerk_sign_in_unavailable`.
+
+```json
+{
+  "error": "clerk_sign_in_unavailable",
+  "message": "This library does not accept clerks on this address.",
+  "status": 403
+}
+```
+
+Schema:
+
+```json
+{
+  "type": "object",
+  "description": "JSON error object (`error`, `message`, numeric `status`) for API clients.",
+  "required": [
+    "error",
+    "message",
+    "status"
+  ],
+  "properties": {
+    "error": {
+      "type": "string",
+      "description": "Machine slug (same as [`ErrorBody::code`]).",
+      "example": "not_found"
+    },
+    "message": {
+      "type": "string",
+      "description": "Operator-facing explanation.",
+      "example": "That page or resource was not found."
+    },
+    "status": {
+      "type": "integer",
+      "format": "int32",
+      "description": "Numeric HTTP status (duplicates the response status for clients).",
+      "example": 404,
+      "minimum": 0
+    }
+  }
+}
+```
+
+Status `404`: The caller's stored feed has no such shelf (it was hidden, or a newer ranking replaced it).
+
+```text
+no such shelf
+```
+
+Schema:
+
+A `text/plain` body: a string.
+
+Status `500`: The lookup failed, or the caller's scope could not be read (no shelf is shown unfiltered).
 
 ```text
 ORM / database plugin error: Connection Error: pool timed out while waiting for an open connection

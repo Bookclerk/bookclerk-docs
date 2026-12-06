@@ -42,9 +42,12 @@ See `docs/` Discover / library product docs for operator-facing behavior.
 | [`RecommendOptions`](#recommendoptions) | struct | Tunables for `recommend`. |
 | [`Recommendation`](#recommendation) | struct | One ranked recommendation (typically an unowned storefront title). |
 | [`StoredRequestQueue`](#storedrequestqueue) | struct | The shared request queue as a read builds it. |
+| [`ShelfId`](#shelfid) | struct | A Discover shelf id as the feed gives it: 1 to `SHELF_ID_MAX_BYTES` bytes of ASCII lowercase letters, digits, `:`, `_` and `-`. |
+| [`ShelfPageRequest`](#shelfpagerequest) | struct | One See all page, read from a request. |
 | [`DiscoverFeed`](#discoverfeed) | struct | Full Discover page payload: ordered shelves of personalized candidates. |
 | [`DiscoverShelf`](#discovershelf) | struct | One horizontal Discover row (series to finish, more by author, …). |
 | [`ShelfKindInfo`](#shelfkindinfo) | struct | A shelf kind the operator can ignore (all offered by default). |
+| [`ShelfLayout`](#shelflayout) | struct | How deep shelves go and how much of each row must be fresh. |
 | [`ShelfTaste`](#shelftaste) | struct | Taste context used to title and fill personalized shelves. |
 | [`ScoringContext`](#scoringcontext) | struct | What a stored feed was scored by: the three things besides the candidates that decide a card's score, each versioned on its own. |
 | [`AxisBook`](#axisbook) | struct | What is known of a work when axes are named. |
@@ -74,7 +77,10 @@ See `docs/` Discover / library product docs for operator-facing behavior.
 | [`DiscoverError`](#discovererror) | enum | Errors from embeddings, catalog fan-out, and recommendation pipelines. |
 | [`LibraryCopy`](#librarycopy) | enum | How the library holds a catalog search hit. |
 | [`FeedStanding`](#feedstanding) | enum | How a stored feed stands against what it would be ranked by now. |
+| [`FeedWindow`](#feedwindow) | enum | Which part of a stored feed a read returns. |
+| [`ShelfRequestError`](#shelfrequesterror) | enum | Why a See all request was refused (a 400 answer). |
 | [`FeedState`](#feedstate) | enum | How current a stored Discover feed is. |
+| [`ShelfSort`](#shelfsort) | enum | How a shelf's See all page orders its titles. |
 | [`Evidence`](#evidence) | enum | What a work on a taste is evidence of. Kept on every member so a reader can tell a book someone finished from one that only sits in the household's library. |
 | [`FitUnavailable`](#fitunavailable) | enum | Why a book has no fit to a profile. |
 | [`FillLookup`](#filllookup) | enum | One storefront catalog-detail lookup a title-meta fill can make. |
@@ -124,7 +130,7 @@ See `docs/` Discover / library product docs for operator-facing behavior.
 | [`rank_subject_feed`](#rank_subject_feed) | function | Ranks one subject's stored candidates into shelves and stores the feed. |
 | [`refresh_subject_taste`](#refresh_subject_taste) | function | Loads `subject`'s taste from the library and stores it, so the next ranking reads it: what a candidate fetch does first, for a fetch that calls no storefront (`storefront_candidates = false`), whose taste events must still refresh the ranking. |
 | [`store_key`](#store_key) | function | The key a storefront's candidates and cached answers are kept under: its plugin instance id, or its plugin id when it runs no instance. |
-| [`stored_subject_feed`](#stored_subject_feed) | function | Reads one subject's stored feed, drops their hidden shelves and joins each card's catalog metadata from the candidate pool. |
+| [`stored_subject_feed`](#stored_subject_feed) | function | Reads one subject's stored feed, drops their hidden shelves, keeps the part `window` names and joins each card's catalog metadata from the candidate pool. |
 | [`stored_subject_feed_state`](#stored_subject_feed_state) | function | Reads one subject's stored feed without joining its catalog metadata, for callers that need only whether it exists and when it was ranked. |
 | [`best_purchase_hint`](#best_purchase_hint) | function | Pick the lowest-priced hint (ties keep earlier order). Unpriced sort after priced. |
 | [`best_purchase_hint_preferring`](#best_purchase_hint_preferring) | function | Pick the offer the caller would actually pay least for. |
@@ -142,8 +148,12 @@ See `docs/` Discover / library product docs for operator-facing behavior.
 | [`recommend`](#recommend) | function | Build ranked recommendations for the operator (or a specific external user). |
 | [`recommend_feed`](#recommend_feed) | function | Personalized Discover feed (Netflix-style shelves) from the same candidate pool. |
 | [`read_request_queue`](#read_request_queue) | function | Builds the ranked queue from the open requests and the stored ranking. |
-| [`build_discover_feed`](#build_discover_feed) | function | Partitions scored recommendations into Discover shelves. |
+| [`parse_shelf_page_request`](#parse_shelf_page_request) | function | Reads a See all request from its shelf id path part and its query string. |
+| [`build_discover_feed`](#build_discover_feed) | function | Partitions scored recommendations into Discover shelves, every title on one shelf (`ShelfLayout::partitioned`); see `build_discover_feed_with`. |
+| [`build_discover_feed_with`](#build_discover_feed_with) | function | Groups scored recommendations into Discover shelves. |
 | [`flatten_feed`](#flatten_feed) | function | Flatten shelves into a unique score-sorted list (CLI / legacy). |
+| [`order_shelf`](#order_shelf) | function | Orders `items` (a shelf, best first) by `sort`. Titles that tie, or that lack what `sort` compares, keep the shelf's order. |
+| [`reopen_first_screens`](#reopen_first_screens) | function | Gives the first `FIRST_SCREEN` places of each shelf of `feed` back to titles no earlier shelf opens with, after cards were dropped from the stored shelves (a patron's scope). |
 | [`shelf_is_disabled`](#shelf_is_disabled) | function | Whether `shelf_id` matches an ignore entry (exact, kind prefix, or `from_store`). |
 | [`shelf_kind_catalog`](#shelf_kind_catalog) | function | Shelf kinds Discover can emit (for config / UI ignore lists). |
 | [`axis_centroid`](#axis_centroid) | function | Where a group of works points: the weighted mean of their vectors, each first scaled to length 1 so a long vector counts no more than a short one. Not unit length itself. |
@@ -185,7 +195,15 @@ See `docs/` Discover / library product docs for operator-facing behavior.
 | [`RATE_LIMIT_MAX_PAUSE`](#rate_limit_max_pause) | constant | Longest pause a rate limit can grow to by doubling, and the most a store's own `Retry-After` is honored for. |
 | [`WISH_COUNT_WEIGHT`](#wish_count_weight) | constant | Per open wish on the global queue. Large enough that multi-user demand dominates typical local taste scores (~1–25) while recommend signals still order titles that share the same wish count. |
 | [`REQUEST_QUEUE_MAX_AGE`](#request_queue_max_age) | constant | How old the stored ranking may get before a read asks for a new pass, so taste changes no event announces (a book removed, a rating edited) still reach the queue within a day. |
+| [`SHELF_ID_MAX_BYTES`](#shelf_id_max_bytes) | constant | Longest shelf id, in bytes. Ids are short slugs (`author:ada-author`, `starter_genre:fantasy`); a heading's slug is cut well below this. |
+| [`SHELF_OFFSET_MAX`](#shelf_offset_max) | constant | Largest `offset` accepted. A stored shelf holds at most `crate::SHELF_DEPTH` titles, so anything past this is a mistake. |
+| [`SHELF_PAGE_DEFAULT`](#shelf_page_default) | constant | Titles a See all page holds when `limit` is absent. |
+| [`SHELF_PAGE_MAX`](#shelf_page_max) | constant | Most titles one See all page holds; a larger `limit` is cut to it. |
+| [`FIRST_SCREEN`](#first_screen) | constant | Leading cards of a row that no row above it opens with, so the first screen of the page never shows one title twice. Past them a row may repeat titles other rows hold. |
+| [`MIN_ROW_ITEMS`](#min_row_items) | constant | Fewest cards a shelf needs to be shown at all (the wishlist and the two series shelves are shown with fewer). |
+| [`ROW_LEN`](#row_len) | constant | Cards a Discover row shows before its See all tile. |
 | [`SERIES_CAP`](#series_cap) | constant | Most titles of one series on a shelf that is not about series, so one long series cannot crowd the others out. |
+| [`SHELF_DEPTH`](#shelf_depth) | constant | Most items a shelf keeps for its See all page, best first. |
 | [`AXIS_MIN_WORKS`](#axis_min_works) | constant | Fewest works on an axis. One book is a book, not a leaning. |
 | [`MAX_AXIS_SEEDS`](#max_axis_seeds) | constant | Most seed works grouped, heaviest first. Bounds the grouping and the stored cell for a library of many thousands of works. |
 | [`MAX_TASTE_AXES`](#max_taste_axes) | constant | Most axes a taste has. More wedges than this are too thin to read on a radar or to touch on a phone. |
@@ -1105,6 +1123,7 @@ pub struct StoredSubjectFeed {
     pub computed_at: DateTime<Utc>,
     pub candidates_fetched_at: Option<DateTime<Utc>>,
     pub scored: Option<ScoringContext>,
+    pub shelf_order: Option<String>,
 }
 ```
 
@@ -1118,6 +1137,11 @@ One subject's stored feed, ready for the page.
 - `candidates_fetched_at`: Newest storefront fetch it used, when any.
 - `scored`: What it was scored by; `None` for a feed stored before feeds
   recorded it.
+- `shelf_order`: For a [`FeedWindow::Shelf`](#feedwindow) read, a digest of the ranking time and
+  the whole shelf's order under the window's sort and the reader's
+  scope: two pages join up only when it is the same. A catalog
+  refresh that changes a date or runtime can reorder a sorted shelf
+  without a new ranking, and changes it. `None` for a rows read.
 
 Implements: `Clone`, `Debug`
 
@@ -1540,6 +1564,60 @@ The shared request queue as a read builds it.
 
 Implements: `Clone`, `Debug`, `Default`
 
+### ShelfId
+
+```rust
+pub struct ShelfId(/* private */);
+```
+
+A Discover shelf id as the feed gives it: 1 to [`SHELF_ID_MAX_BYTES`](#shelf_id_max_bytes)
+bytes of ASCII lowercase letters, digits, `:`, `_` and `-`.
+
+#### ShelfId::parse
+
+```rust
+pub fn parse(raw: &str) -> Result<Self, ShelfRequestError>
+```
+
+Reads a shelf id from its path part.
+
+##### Errors
+
+[`ShelfRequestError::ShelfId`](#shelfrequesterror) when it is empty, too long or holds
+any other byte.
+
+#### ShelfId::as_str
+
+```rust
+pub fn as_str(&self) -> &str
+```
+
+The id as the feed spells it.
+
+Implements: `Clone`, `Debug`, `Eq`, `PartialEq`
+
+### ShelfPageRequest
+
+```rust
+pub struct ShelfPageRequest {
+    pub id: ShelfId,
+    pub sort: ShelfSort,
+    pub offset: usize,
+    pub limit: usize,
+}
+```
+
+One See all page, read from a request.
+
+**Fields**
+
+- `id`: The shelf.
+- `sort`: How its titles are ordered.
+- `offset`: Titles to skip, at most [`SHELF_OFFSET_MAX`](#shelf_offset_max).
+- `limit`: Titles to return, 1 to [`SHELF_PAGE_MAX`](#shelf_page_max).
+
+Implements: `Clone`, `Debug`, `Eq`, `PartialEq`
+
 ### DiscoverFeed
 
 ```rust
@@ -1587,6 +1665,7 @@ pub struct DiscoverShelf {
     pub title: String,
     pub subtitle: Option<String>,
     pub items: Vec<Recommendation>,
+    pub total: usize,
     pub seeds: Vec<String>,
 }
 ```
@@ -1598,7 +1677,10 @@ One horizontal Discover row (series to finish, more by author, …).
 - `id`: Stable identifier for this item.
 - `title`: Display title as shown on the storefront or library card.
 - `subtitle`: Optional subtitle when the catalog distinguishes it from the title.
-- `items`: Ordered collection of child entries for this response.
+- `items`: Ordered collection of child entries for this response: the whole
+  shelf when stored, the row (or one page of it) when read.
+- `total`: How many titles the whole shelf holds, as its See all page shows
+  them; at least `items.len()`.
 - `seeds`: The library works the heading is named from (a wished work, the
   works that made an author, narrator or genre liked), so a scoped
   read can drop the shelf once every one of them is hidden. Empty
@@ -1625,6 +1707,47 @@ A shelf kind the operator can ignore (all offered by default).
 - `label`: Operator-visible label for this account or item.
 
 Implements: `Clone`, `ComposeSchema`, `Debug`, `Deserialize<'de>`, `Serialize`, `ToSchema`
+
+### ShelfLayout
+
+```rust
+pub struct ShelfLayout {
+    pub depth: usize,
+    pub min_items: usize,
+    pub first_screen: usize,
+}
+```
+
+How deep shelves go and how much of each row must be fresh.
+
+**Fields**
+
+- `depth`: Most items a shelf keeps, best first.
+- `min_items`: Fewest items a shelf needs to be shown; the wishlist and the two
+  series shelves are shown with fewer.
+- `first_screen`: Leading places of each row that no earlier row opens with. A row
+  with fewer fresh titles than this keeps only those, and holds no
+  repeats; at `depth` or more no title is ever on two shelves.
+
+#### ShelfLayout::DISCOVER
+
+```rust
+pub const DISCOVER: Self = _
+```
+
+The Discover page's layout: [`SHELF_DEPTH`](#shelf_depth) deep, at least
+[`MIN_ROW_ITEMS`](#min_row_items) to show, the first [`FIRST_SCREEN`](#first_screen) fresh.
+
+#### ShelfLayout::partitioned
+
+```rust
+pub fn partitioned(per_shelf: usize) -> Self
+```
+
+A layout where every title lands on one shelf of at most `per_shelf`
+items (clamped to 4..=48) and any non-empty shelf is shown.
+
+Implements: `Clone`, `Copy`, `Debug`, `Eq`, `PartialEq`
 
 ### ShelfTaste
 
@@ -2897,6 +3020,53 @@ is.
 
 Implements: `Clone`, `Copy`, `Debug`, `Eq`, `PartialEq`
 
+### FeedWindow
+
+```rust
+pub enum FeedWindow {
+    Rows(usize),
+    Shelf { id: String, sort: ShelfSort, offset: usize, limit: usize },
+}
+```
+
+Which part of a stored feed a read returns.
+
+**Variants**
+
+- `Rows`: Every shelf, each cut to its first `n` titles (the page's rows).
+- `Shelf`: One shelf's See all page: the shelf `id`, ordered by `sort`, titles
+  `offset..offset + limit`.
+  - `id`: The shelf's id.
+  - `sort`: How its titles are ordered.
+  - `offset`: Titles to skip.
+  - `limit`: Most titles to return.
+
+Implements: `Clone`, `Debug`, `Eq`, `PartialEq`
+
+### ShelfRequestError
+
+```rust
+pub enum ShelfRequestError {
+    ShelfId,
+    Repeated(&'static str),
+    Number(&'static str),
+    OffsetTooLarge,
+    Sort,
+}
+```
+
+Why a See all request was refused (a 400 answer).
+
+**Variants**
+
+- `ShelfId`: The shelf id is empty, too long or holds a byte a shelf id never has.
+- `Repeated`: A query parameter was given twice.
+- `Number`: `offset` or `limit` is not a plain decimal number of up to six digits.
+- `OffsetTooLarge`: `offset` is past [`SHELF_OFFSET_MAX`](#shelf_offset_max).
+- `Sort`: `sort` names no order.
+
+Implements: `Clone`, `Debug`, `Display`, `Eq`, `Error`, `PartialEq`
+
 ### FeedState
 
 ```rust
@@ -2916,6 +3086,31 @@ How current a stored Discover feed is.
 - `Preparing`: No shelves are stored yet; a fetch is queued and the page shows placeholders.
 
 Implements: `Clone`, `ComposeSchema`, `Copy`, `Debug`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`, `ToSchema`
+
+### ShelfSort
+
+```rust
+pub enum ShelfSort {
+    Best,
+    Newest,
+    Price,
+    Shortest,
+    Longest,
+}
+```
+
+How a shelf's See all page orders its titles.
+
+**Variants**
+
+- `Best`: The shelf's own order: best for the subject first.
+- `Newest`: Newest publication date first; titles without a date last.
+- `Price`: Lowest known price first (the cheapest store on the card); titles
+  without a price last.
+- `Shortest`: Shortest runtime first; titles without a runtime last.
+- `Longest`: Longest runtime first; titles without a runtime last.
+
+Implements: `Clone`, `ComposeSchema`, `Copy`, `Debug`, `Default`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`, `ToSchema`
 
 ### Evidence
 
@@ -4059,16 +4254,34 @@ pub async fn stored_subject_feed(
     library: &LibraryStore,
     subject: &DiscoverSubject,
     disabled_shelves: &[String],
+    window: &FeedWindow,
+    scope: Option<&WorkScope>,
 ) -> Result<Option<StoredSubjectFeed>, DiscoverError>
 ```
 
-Reads one subject's stored feed, drops their hidden shelves and joins
-each card's catalog metadata from the candidate pool.
+Reads one subject's stored feed, drops their hidden shelves, keeps the
+part `window` names and joins each card's catalog metadata from the
+candidate pool.
+
+With a `scope`, cards outside it go, and so does each shelf whose
+heading is named only from works it hides
+([`drop_hidden_seed_shelves`](#drop_hidden_seed_shelves)), before the first screens are handed out
+again across the remaining shelves.
 
 The stored feed keeps card references and what is personal to the
 subject; the description, cover and other metadata of the subject's
 listings are read from the pool here, in chunks that stay under the
-database plugin's result limit.
+database plugin's result limit. Each shelf's `total` is how many
+titles it holds once `scope` has had its say, before the window cuts it.
+
+#### Arguments
+
+* `library` - Library store.
+* `subject` - Whose feed to read.
+* `disabled_shelves` - Shelf kinds the subject hides.
+* `window` - The rows, or one shelf's page.
+* `scope` - What the reader may see, for a scoped patron: cards outside
+  it are dropped before the window is cut, so a row still fills.
 
 #### Returns
 
@@ -4525,6 +4738,32 @@ an entry the last pass found in the library is hidden.
 
 Returns the library read error.
 
+### parse_shelf_page_request
+
+```rust
+pub fn parse_shelf_page_request(
+    shelf_id: &str,
+    query: &str,
+) -> Result<ShelfPageRequest, ShelfRequestError>
+```
+
+Reads a See all request from its shelf id path part and its query string.
+
+The query is `application/x-www-form-urlencoded`. `offset` (default 0,
+at most [`SHELF_OFFSET_MAX`](#shelf_offset_max)), `limit` (default [`SHELF_PAGE_DEFAULT`](#shelf_page_default);
+0 reads as 1 and anything over [`SHELF_PAGE_MAX`](#shelf_page_max) as that) and `sort`
+(default `best`) are each read at most once; other parameters are
+ignored.
+
+#### Arguments
+
+* `shelf_id` - The `{shelf_id}` path part, already percent-decoded.
+* `query` - The raw query string, without the `?`; empty when absent.
+
+#### Errors
+
+A [`ShelfRequestError`](#shelfrequesterror) naming what is wrong.
+
 ### build_discover_feed
 
 ```rust
@@ -4536,23 +4775,60 @@ pub fn build_discover_feed(
 ) -> DiscoverFeed
 ```
 
-Partitions scored recommendations into Discover shelves.
-
-Every title lands on one shelf. Shelves claim titles in the order they
-are built: the wishlist first, then the series shelves, the
-subject's wishes, authors, narrators, genres, starter genres, similar
-taste, Chirp deals, then one shelf per store for whatever is left, each
-title under the store where it costs the subject least (member price on
-stores they have an account with, list price elsewhere, its own store
-when no price is known). A wished title shows on the wishlist shelf alone.
-Shelves other than the series shelves and the wishlist keep at most
-[`SERIES_CAP`](#series_cap) titles of one series; those rotate between series instead.
+Partitions scored recommendations into Discover shelves, every title on
+one shelf ([`ShelfLayout::partitioned`](#shelflayoutpartitioned)); see [`build_discover_feed_with`](#build_discover_feed_with).
 
 #### Arguments
 
 * `recs` - Scored recommendations to partition into shelves.
 * `taste` - Local taste context used to title personalized shelves.
 * `per_shelf` - Max items per shelf (clamped).
+* `disabled_shelves` - Shelf kind ids the operator has ignored.
+
+#### Returns
+
+`DiscoverFeed` result.
+
+### build_discover_feed_with
+
+```rust
+pub fn build_discover_feed_with(
+    recs: &[Recommendation],
+    taste: &ShelfTaste,
+    layout: ShelfLayout,
+    previous: &[String],
+    disabled_shelves: &[String],
+) -> DiscoverFeed
+```
+
+Groups scored recommendations into Discover shelves.
+
+Shelves come in a fixed order: the wishlist, the two series shelves,
+the subject's wishes, similar taste, authors, narrators, genres, the
+genres the stores were browsed by, one shelf per store, and deals. Each
+shelf takes, by its own test, the best titles up to `layout.depth`; the
+first `layout.first_screen` places of a row skip titles an earlier row
+opens with, so the top of the page never repeats a title, while further
+places may. A shelf with fewer than `layout.min_items` titles is left
+out, except the wishlist and the series shelves. A wished title shows
+on the wishlist shelf alone. Shelves other than the series shelves and
+the wishlist keep at most [`SERIES_CAP`](#series_cap) titles of one series; those
+rotate between series instead. Every title not wished appears on the
+shelf of the store where it costs the subject least (member price on
+stores they have an account with, list price elsewhere, its own store
+when no price is known).
+
+Headings hold still: the authors, narrator, genres and wishes the last
+feed showed (`previous`, its shelf ids) keep their shelves while they
+stay among the taste's first ten names (a wish while it is
+open), unless a new name is 1.25 times heavier.
+
+#### Arguments
+
+* `recs` - Scored recommendations to group into shelves.
+* `taste` - Local taste context used to title personalized shelves.
+* `layout` - How deep shelves go and how much of each row is fresh.
+* `previous` - Shelf ids of the feed this one replaces, in page order.
 * `disabled_shelves` - Shelf kind ids the operator has ignored.
 
 #### Returns
@@ -4575,6 +4851,34 @@ Flatten shelves into a unique score-sorted list (CLI / legacy).
 #### Returns
 
 Collected results (may be empty).
+
+### order_shelf
+
+```rust
+pub fn order_shelf(items: &mut [Recommendation], sort: ShelfSort)
+```
+
+Orders `items` (a shelf, best first) by `sort`. Titles that tie, or
+that lack what `sort` compares, keep the shelf's order.
+
+### reopen_first_screens
+
+```rust
+pub fn reopen_first_screens(feed: &mut DiscoverFeed)
+```
+
+Gives the first [`FIRST_SCREEN`](#first_screen) places of each shelf of `feed` back to
+titles no earlier shelf opens with, after cards were dropped from the
+stored shelves (a patron's scope).
+
+Follows the rule the ranking applied: the wishlist keeps its order,
+another shelf opens with its fresh titles and keeps the rest after
+them, or keeps only its fresh titles when it has fewer than a first
+screen of them. Shelves left empty are dropped.
+
+#### Arguments
+
+* `feed` - A filtered stored feed, shelves in page order.
 
 ### shelf_is_disabled
 
@@ -5241,6 +5545,67 @@ How old the stored ranking may get before a read asks for a new pass,
 so taste changes no event announces (a book removed, a rating edited)
 still reach the queue within a day.
 
+### SHELF_ID_MAX_BYTES
+
+```rust
+pub const SHELF_ID_MAX_BYTES: usize = 200;
+```
+
+Longest shelf id, in bytes. Ids are short slugs (`author:ada-author`,
+`starter_genre:fantasy`); a heading's slug is cut well below this.
+
+### SHELF_OFFSET_MAX
+
+```rust
+pub const SHELF_OFFSET_MAX: usize = 10_000;
+```
+
+Largest `offset` accepted. A stored shelf holds at most
+[`crate::SHELF_DEPTH`](#shelf_depth) titles, so anything past this is a mistake.
+
+### SHELF_PAGE_DEFAULT
+
+```rust
+pub const SHELF_PAGE_DEFAULT: usize = 48;
+```
+
+Titles a See all page holds when `limit` is absent.
+
+### SHELF_PAGE_MAX
+
+```rust
+pub const SHELF_PAGE_MAX: usize = 96;
+```
+
+Most titles one See all page holds; a larger `limit` is cut to it.
+
+### FIRST_SCREEN
+
+```rust
+pub const FIRST_SCREEN: usize = 6;
+```
+
+Leading cards of a row that no row above it opens with, so the first
+screen of the page never shows one title twice. Past them a row may
+repeat titles other rows hold.
+
+### MIN_ROW_ITEMS
+
+```rust
+pub const MIN_ROW_ITEMS: usize = 8;
+```
+
+Fewest cards a shelf needs to be shown at all (the wishlist and the two
+series shelves are shown with fewer).
+
+### ROW_LEN
+
+```rust
+pub const ROW_LEN: usize = 20;
+```
+
+Cards a Discover row shows before its See all tile.
+
 ### SERIES_CAP
 
 ```rust
@@ -5249,6 +5614,14 @@ pub const SERIES_CAP: usize = 2;
 
 Most titles of one series on a shelf that is not about series, so one
 long series cannot crowd the others out.
+
+### SHELF_DEPTH
+
+```rust
+pub const SHELF_DEPTH: usize = 200;
+```
+
+Most items a shelf keeps for its See all page, best first.
 
 ### AXIS_MIN_WORKS
 

@@ -1393,6 +1393,65 @@ subtitle: string | null;
 title: string;
 ```
 
+##### total?
+
+```ts
+total?: number;
+```
+
+How many titles the shelf holds. A feed row shows only the first of
+them; See all pages through the rest.
+
+***
+
+### DiscoverShelfPage
+
+One page of a shelf's See all view.
+
+#### Properties
+
+##### computed\_at?
+
+```ts
+computed_at?: string;
+```
+
+RFC 3339 time that feed was ranked.
+
+##### next\_offset?
+
+```ts
+next_offset?: number;
+```
+
+The offset of the next page; absent on the last one.
+
+##### revision?
+
+```ts
+revision?: string;
+```
+
+The shelf's order under this sort for this viewer; pages of different
+revisions do not join up (a newer ranking or a catalog refresh
+reordered the shelf between them).
+
+##### shelf
+
+```ts
+shelf: DiscoverShelf;
+```
+
+The shelf, with this page's titles in `items`.
+
+##### state?
+
+```ts
+state?: DiscoverFeedState;
+```
+
+How current the stored feed the shelf comes from is.
+
 ***
 
 ### DiscoverStatus
@@ -8988,6 +9047,16 @@ One stored row of a `table` setting, keyed by column.
 
 ***
 
+### ShelfSort
+
+```ts
+type ShelfSort = "best" | "newest" | "price" | "shortest" | "longest";
+```
+
+How a See all view orders a shelf's titles.
+
+***
+
 ### TasteAxisProvenance
 
 ```ts
@@ -10229,6 +10298,32 @@ Loads the caller's stored Discover shelves.
 `Promise`\<[`DiscoverFeed`](#discoverfeed)\>
 
 Discover feed payload; `state` says whether shelves are still being prepared.
+
+***
+
+### fetchDiscoverShelf()
+
+```ts
+function fetchDiscoverShelf(shelfId, page): Promise<DiscoverShelfPage>;
+```
+
+Loads one page of a stored Discover shelf, for its See all view.
+
+#### Parameters
+
+| Parameter | Type | Description |
+| ------ | ------ | ------ |
+| `shelfId` | `string` | The shelf's id, as the feed gives it. |
+| `page` | \{ `limit`: `number`; `offset`: `number`; `sort`: [`ShelfSort`](#shelfsort); \} | Where the page starts, how many titles it holds and how they are ordered. |
+| `page.limit` | `number` | - |
+| `page.offset` | `number` | - |
+| `page.sort` | [`ShelfSort`](#shelfsort) | - |
+
+#### Returns
+
+`Promise`\<[`DiscoverShelfPage`](#discovershelfpage)\>
+
+The page; a shelf the stored feed no longer holds is a 404 error.
 
 ***
 

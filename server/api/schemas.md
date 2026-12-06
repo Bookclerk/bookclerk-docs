@@ -1389,7 +1389,18 @@ One horizontal Discover row (series to finish, more by author, …).
 - `id` *string*, **required** — Stable identifier for this item.
 - `title` *string*, **required** — Display title as shown on the storefront or library card.
 - `subtitle` *string or null* — Optional subtitle when the catalog distinguishes it from the title.
-- `items` *array of [`Recommendation`](#recommendation)*, **required** — Ordered collection of child entries for this response.
+- `items` *array of [`Recommendation`](#recommendation)*, **required** — Ordered collection of child entries for this response: the whole shelf when stored, the row (or one page of it) when read.
+- `total` *integer* — How many titles the whole shelf holds, as its See all page shows them; at least `items.len()`. At least 0.
+
+## DiscoverShelfPage
+
+One page of a shelf's See all view.
+
+- `shelf` *[`DiscoverShelf`](#discovershelf)*, **required** — The shelf, with this page's titles in `items` and how many it holds in `total`.
+- `next_offset` *integer or null* — The offset to ask for the next page; absent on the last page. At least 0.
+- `state` *[`FeedState`](#feedstate) or null* — How current the stored feed the shelf comes from is.
+- `computed_at` *string or null* — RFC 3339 time that feed was ranked.
+- `revision` *string or null* — The shelf's order under this `sort` for this caller: pages with different revisions do not join up, because a newer ranking or a catalog refresh (a changed date or runtime) reordered the shelf between them. Absent when the caller has no stored feed.
 
 ## DiscoverStatusResponse
 

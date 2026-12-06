@@ -666,7 +666,7 @@ Maps a Discover recommendation into a [CatalogTitle](#catalogtitle).
 | Parameter | Type | Description |
 | ------ | ------ | ------ |
 | `rec` | [`Recommendation`](api.md#recommendation) | Recommendation row. |
-| `wishlistUuid?` | `string` \| `null` | Optional wishlist uuid override. |
+| `wishlistUuid?` | `string` \| `null` | The viewer's wish for it, when the caller knows: a uuid, or `null` for none (which overrides a stale `request_uuid` on the card). Left out, the card's own `request_uuid` is used. |
 
 #### Returns
 
