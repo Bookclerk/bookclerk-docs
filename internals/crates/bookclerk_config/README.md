@@ -252,9 +252,11 @@ Product narrative: `docs/server/configuration.md`, `docs/server/diagnostics.md`.
 | [`TRAY_HANDOFF_TTL_SECS_DEFAULT`](#tray_handoff_ttl_secs_default) | constant | Default tray/CLI loopback sign-in link lifetime (seconds). |
 | [`TRAY_HANDOFF_TTL_SECS_MAX`](#tray_handoff_ttl_secs_max) | constant | Maximum allowed `DaemonAuthConfig::tray_handoff_ttl_secs`. |
 | [`TRAY_HANDOFF_TTL_SECS_MIN`](#tray_handoff_ttl_secs_min) | constant | Minimum allowed `DaemonAuthConfig::tray_handoff_ttl_secs`. |
+| [`root_span`](#root_span) | macro | Opens the root span of one unit of background work: a job, an event delivery, a scheduler pass. The span has no parent, so it starts a new trace whatever span is current, and its target is the calling module's. |
 
 ## Modules
 
+- [`task`](task.md): Task and thread spawning that keeps log lines inside their trace.
 - [`trace_context`](trace_context.md): W3C trace context for every span: trace and span ids on log lines, and the `traceparent` header that carries a trace between processes.
 
 ## Structs
@@ -1193,6 +1195,7 @@ pub struct LoggingHandle {
     pub diagnostics: DiagnosticsHandle,
     pub journald: bool,
     pub os_facility: Option<OsLogFacility>,
+    pub start: Span,
     /* private fields */
 }
 ```
@@ -1207,6 +1210,9 @@ stays running ([`WorkerGuard`](https://docs.rs/tracing_appender/latest/tracing_a
 - `diagnostics`: Diagnostics ring buffer / upload handle.
 - `journald`: Whether an OS facility sink was attached.
 - `os_facility`: Which facility was attached (if any).
+- `start`: The root span of process start-up, opened once the subscriber is
+  installed. Start-up lines logged inside it carry trace ids; the
+  host's own start-up work runs in a child of it, in the same trace.
 
 ### TracingOptions
 
@@ -6144,3 +6150,30 @@ pub const TRAY_HANDOFF_TTL_SECS_MIN: u64 = 30;
 ```
 
 Minimum allowed [`DaemonAuthConfig::tray_handoff_ttl_secs`](#daemonauthconfig).
+
+## Macros
+
+### root_span
+
+```rust
+macro_rules! root_span {
+    (target: $target:expr, $($fields:tt)*) => { ... };
+    ($($fields:tt)*) => { ... };
+}
+```
+
+Opens the root span of one unit of background work: a job, an event
+delivery, a scheduler pass. The span has no parent, so it starts a new
+trace whatever span is current, and its target is the calling module's.
+
+Takes the same arguments as `tracing::info_span!` after the level.
+
+#### Examples
+
+```rust
+use tracing::Instrument as _;
+
+scan()
+    .instrument(bookclerk_config::root_span!("scheduler.scan", accounts = 2))
+    .await;
+```

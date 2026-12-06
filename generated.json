@@ -116,6 +116,7 @@
     "internals/crates/bookclerk_archive/fixtures",
     "internals/crates/bookclerk_audible_catalog/README",
     "internals/crates/bookclerk_config/README",
+    "internals/crates/bookclerk_config/task",
     "internals/crates/bookclerk_config/trace_context",
     "internals/crates/bookclerk_cover/README",
     "internals/crates/bookclerk_cover/http_cache",
