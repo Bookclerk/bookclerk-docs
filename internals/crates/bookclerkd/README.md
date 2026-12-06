@@ -10,7 +10,9 @@ no listener and hands it requests in-process ([`embedded`](embedded/README.md)).
 | --- | --- | --- |
 | [`Args`](#args) | struct | `bookclerkd` CLI flags (files dir, config path, listen overrides). |
 | [`OpenApiVersion`](#openapiversion) | enum | Which OpenAPI version `--print-openapi` writes. |
+| [`run_on_daemon_thread`](#run_on_daemon_thread) | function | Runs `run` on its own Tokio runtime, on a thread with `DAEMON_STACK_BYTES` of stack, and waits for it. |
 | [`run`](#run) | function | Runs the daemon behind its HTTP listeners until the process is asked to stop (Ctrl+C, SIGTERM) or to restart onto new bootstrap files. |
+| [`DAEMON_STACK_BYTES`](#daemon_stack_bytes) | constant | Stack reserved for the thread that drives the daemon's start-up and listeners, in bytes (8 MiB, the Linux main-thread default). |
 
 ## Modules
 
@@ -66,6 +68,31 @@ Implements: `Clone`, `Copy`, `Debug`, `Eq`, `PartialEq`, `ValueEnum`
 
 ## Functions
 
+### run_on_daemon_thread
+
+```rust
+pub fn run_on_daemon_thread(args: Args) -> Result<()>
+```
+
+Runs [`run`](#run) on its own Tokio runtime, on a thread with
+[`DAEMON_STACK_BYTES`](#daemon_stack_bytes) of stack, and waits for it.
+
+The binary calls this instead of running the daemon on the process main
+thread, whose stack size differs by OS.
+
+#### Arguments
+
+* `args` - The parsed command line.
+
+#### Errors
+
+Returns an error when the daemon thread or its runtime cannot start, and
+otherwise the daemon's own error (see [`run`](#run)).
+
+#### Panics
+
+Resumes a panic raised on the daemon thread.
+
 ### run
 
 ```rust
@@ -84,3 +111,19 @@ stop (Ctrl+C, SIGTERM) or to restart onto new bootstrap files.
 Returns an error when the configuration cannot be loaded, the host cannot
 start (the control plane, an interrupted shared branch join, operator auth),
 `daemon.listen` is invalid, or a restart cannot re-exec the binary.
+
+## Constants
+
+### DAEMON_STACK_BYTES
+
+```rust
+pub const DAEMON_STACK_BYTES: usize = _;
+```
+
+Stack reserved for the thread that drives the daemon's start-up and
+listeners, in bytes (8 MiB, the Linux main-thread default).
+
+Windows gives the process main thread 1 MiB. An unoptimized build's
+start-up path (`start_host` through the first deployment reconcile and a
+guest spawn) needs about 900 KiB of poll frames, so a debug daemon
+overflowed there before it bound a listener.
