@@ -295,6 +295,7 @@ See `docs/adr/control-plane.md`.
 | [`record_link_request`](#record_link_request) | function | On a branch: records that the library `library_id` asked for `title` (by its holding account and store listing), so the catalog sync sends it there. Asking again moves the request to now. |
 | [`is_cache_setting_key`](#is_cache_setting_key) | function | True when `key` is one of `CACHE_SETTING_KEYS`. |
 | [`load_cache_settings`](#load_cache_settings) | function | Loads the library cache document. |
+| [`load_cache_settings_cached`](#load_cache_settings_cached) | function | `load_cache_settings` answered from memory while no control-plane write committed here and the read is fresh (`load_document_cached`): for the heartbeat, which reads it on every beat. |
 | [`update_cache_settings`](#update_cache_settings) | function | Applies `edit` to the library cache document under compare-and-swap, creating it with the defaults when absent and retrying a few times on a concurrent edit. Nodes pick the change up at their next heartbeat. |
 | [`account_share_peers`](#account_share_peers) | function | Every peer this install shared the store account with, in either direction (`account_shares`): `node_peer` and `link_peer` values, each once, sorted. |
 | [`accounts_to_carry`](#accounts_to_carry) | function | The store accounts `user_id` connected here that may travel to a branch (`member_accounts` whose plugin `shareable` accepts), each with its secrets unsealed. At most `MAX_BUNDLE_ACCOUNTS`; an account without a secret is left out (there is nothing to sign in with). |
@@ -451,6 +452,7 @@ See `docs/adr/control-plane.md`.
 | [`load_plugin_instance`](#load_plugin_instance) | function | Loads one instance by id. |
 | [`intake_key`](#intake_key) | function | The `core.intake` address for one plugin instance. |
 | [`intake_settings`](#intake_settings) | function | The instance's drop folder settings, or `None` for a destination. |
+| [`intake_settings_cached`](#intake_settings_cached) | function | `intake_settings` through the revision-keyed document cache: a pass that runs every few seconds reads the database again only after a control-plane commit on this node or once the cache entry is a minute old (see `load_document_cached`). |
 | [`load_intake_role`](#load_intake_role) | function | Loads one instance's role document. |
 | [`set_intake`](#set_intake) | function | Makes the instance a drop folder with `settings`, changes a drop folder's settings, or (with `None`) makes it a destination again, under compare-and-swap. |
 | [`set_intake_at`](#set_intake_at) | function | `set_intake` for a caller that changed settings it read: the write applies only while the document is still at `expected_revision` (`0` when none was written), so an edit never restores fields another writer changed meanwhile. |
@@ -712,6 +714,7 @@ See `docs/adr/control-plane.md`.
 | [`import_events_if_absent`](#import_events_if_absent) | function | Inserts `[events]` when the library document is absent. |
 | [`replace_events`](#replace_events) | function | Replaces the library events document. |
 | [`load_node_runtime`](#load_node_runtime) | function | Loads one node's runtime document. |
+| [`load_node_runtime_cached`](#load_node_runtime_cached) | function | `load_node_runtime` answered from memory while no control-plane write committed here and the read is fresh (`load_document_cached`): for the heartbeat, which reads it on every beat. |
 | [`import_node_runtime_if_absent`](#import_node_runtime_if_absent) | function | Inserts a node runtime document when it is absent. |
 | [`replace_node_runtime`](#replace_node_runtime) | function | Replaces one node's runtime document. |
 | [`update_node_runtime`](#update_node_runtime) | function | Applies `edit` to a node's runtime document (creating it with defaults when the node never wrote one) under compare-and-swap, retrying a few times on a concurrent edit. Budgets reach the scheduler with the node's next heartbeat. |
@@ -2178,7 +2181,7 @@ Plugin-instance configuration document.
 The address is `(plugin_instance, instance_id, config)`. It does not
 include a plugin key, capability, alias, or node id.
 
-Implements: `Clone`, `Debug`, `Eq`, `PartialEq`
+Implements: `Clone`, `Debug`, `Eq`, `Hash`, `PartialEq`
 
 ### StoredDocument
 
@@ -9485,6 +9488,23 @@ defaults of `CacheSettingsV1::default` then apply.
 Returns an error when the database read fails or the stored document is
 unsupported or invalid.
 
+### load_cache_settings_cached
+
+```rust
+pub async fn load_cache_settings_cached(
+    store: &LibraryStore,
+) -> Result<Option<ConfigurationDocument<CacheSettingsV1>>>
+```
+
+[`load_cache_settings`](#load_cache_settings) answered from memory while no control-plane
+write committed here and the read is fresh
+(`load_document_cached`): for the heartbeat, which
+reads it on every beat.
+
+#### Errors
+
+As [`load_cache_settings`](#load_cache_settings).
+
 ### update_cache_settings
 
 ```rust
@@ -12424,6 +12444,24 @@ The instance's drop folder settings, or `None` for a destination.
 
 Returns the read or parse error. A caller deciding where acquired books
 go fails closed on it rather than writing into a drop folder.
+
+### intake_settings_cached
+
+```rust
+pub async fn intake_settings_cached(
+    store: &LibraryStore,
+    instance_id: &str,
+) -> Result<Option<IntakeSettings>>
+```
+
+[`intake_settings`](#intake_settings) through the revision-keyed document cache: a pass
+that runs every few seconds reads the database again only after a
+control-plane commit on this node or once the cache entry is a minute
+old (see `load_document_cached`).
+
+#### Errors
+
+Returns the read or parse error, as [`intake_settings`](#intake_settings) does.
 
 ### load_intake_role
 
@@ -17626,6 +17664,24 @@ Loads one node's runtime document.
 
 Returns an error when the document is missing, unsupported, or invalid.
 
+### load_node_runtime_cached
+
+```rust
+pub async fn load_node_runtime_cached(
+    store: &LibraryStore,
+    node_id: &str,
+) -> Result<ConfigurationDocument<NodeRuntimeSettingsV1>>
+```
+
+[`load_node_runtime`](#load_node_runtime) answered from memory while no control-plane
+write committed here and the read is fresh
+(`load_document_cached`): for the heartbeat, which reads it
+on every beat.
+
+#### Errors
+
+As [`load_node_runtime`](#load_node_runtime).
+
 ### import_node_runtime_if_absent
 
 ```rust
@@ -18432,6 +18488,11 @@ pub const NODE_HEARTBEAT_INTERVAL: Duration = _;
 ```
 
 How often a daemon heartbeats.
+
+Thirty seconds, so a node is seen as gone 90 s
+([`NODE_LIVE_INTERVALS`](#node_live_intervals) intervals) after its last beat. Each beat is a
+handful of database requests on every node, so the interval is a large
+share of what an idle install asks of its database.
 
 ### NODE_LIVE_INTERVALS
 

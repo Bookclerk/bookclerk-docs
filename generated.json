@@ -147,6 +147,7 @@
     "internals/crates/bookclerk_libav/fixtures",
     "internals/crates/bookclerk_library/README",
     "internals/crates/bookclerk_library/column_read",
+    "internals/crates/bookclerk_library/commit_signal",
     "internals/crates/bookclerk_library/control_plane",
     "internals/crates/bookclerk_library/database_credential",
     "internals/crates/bookclerk_library/email",

@@ -646,6 +646,7 @@ the external guest RPC. This crate owns the greenfield schema
 ## Modules
 
 - [`column_read`](column_read.md): Column reads that stay correct on the host's proxied store connection.
+- [`commit_signal`](commit_signal.md): Post-commit signals: in-process wake-ups for the host's background workers when a write they care about commits.
 - [`control_plane`](control_plane.md): Database-backed control plane: node identity and typed configuration.
 - [`database_credential`](database_credential.md): The database plugin's own credential, sealed with the DEK and kept where the master key is.
 - [`email`](email.md): Contact-email normalization and library-backed validation.
@@ -10781,6 +10782,41 @@ plugin-id-only filtering (tests).
 
 Returns [`LibraryError::Orm`](#libraryerror) when the claim write fails.
 
+#### LibraryStore::next_event_delivery_due
+
+```rust
+pub async fn next_event_delivery_due(
+    &self,
+    plugin_ids: &[String],
+    after: DateTime<Utc>,
+) -> Result<Option<DateTime<Utc>>>
+```
+
+When the next waiting delivery comes due: the earliest `run_after`
+of a pending delivery that is not due yet (a retry's backoff, a
+suspended delivery's resume time).
+
+A delivery worker that found nothing to claim sleeps until then (or
+a commit signal, or its backstop) instead of polling. One index
+seek on `idx_event_deliveries_claim`.
+
+##### Arguments
+
+* `plugin_ids` - The consumers the worker claims for (empty answers
+  `None`).
+* `after` - The cutoff of the claim that found nothing (`run_after`
+  at or before it was claimable). A delivery due after it is still
+  answered, even one that came due while the claim was in flight;
+  one due before it, which the claim passed over, is not.
+
+##### Returns
+
+`None` when no pending delivery comes due after `after`.
+
+##### Errors
+
+Returns the read error.
+
 #### LibraryStore::lease_next_event_delivery_due_by
 
 ```rust
@@ -16177,6 +16213,39 @@ The work's tags afterwards, every source.
 Returns [`LibraryError::NotFound`](#libraryerror) for a missing work or an episode,
 [`LibraryError::Invalid`](#libraryerror) for too many or too long tags, or the
 read or write error.
+
+#### LibraryStore::next_job_due
+
+```rust
+pub async fn next_job_due(
+    &self,
+    resource_class: JobResourceClass,
+    after: DateTime<Utc>,
+) -> Result<Option<DateTime<Utc>>>
+```
+
+When the next waiting job of `resource_class` comes due: the
+earliest `run_after` of a pending job that is not due yet.
+
+A job worker that found nothing to claim sleeps until then (or a
+commit signal, or its backstop) instead of polling. One index seek
+on `idx_jobs_claim`.
+
+##### Arguments
+
+* `resource_class` - The worker's class.
+* `after` - When the claim that found nothing started. A job that came
+  due while that claim was in flight is still answered (and is
+  claimable at once); one already due before it, which the claim
+  passed over, is not, so it cannot spin the worker.
+
+##### Returns
+
+`None` when no pending job of the class comes due after `after`.
+
+##### Errors
+
+Returns the read error.
 
 #### LibraryStore::enqueue_job
 

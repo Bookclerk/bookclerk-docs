@@ -1,0 +1,343 @@
+# bookclerk_library::commit_signal
+
+Post-commit signals: in-process wake-ups for the host's background
+workers when a write they care about commits.
+
+The job workers, the event dispatcher and delivery workers, the
+placement scheduler and the link supervisors used to poll the database
+every few seconds to find new work. An idle install spent most of its
+database requests on those polls. Instead, each worker now waits on a
+[`CommitWatch`](#commitwatch) for its [`CommitTopic`](#committopic) and keeps a long backstop poll
+(about a minute) for what no signal reaches: another node's writes, a
+lost signal, and work that comes due with time.
+
+## Where signals come from
+
+The library database host calls [`signal_committed`](#signal_committed) after a request it
+sent the database plugin succeeded, and a [`PendingCommit`](#pendingcommit) holds the
+topics of an open transaction until it commits. A statement signals its
+table's topic only when it changed a row, so a pass that finds nothing
+to do does not wake anyone, including itself.
+
+The table a statement writes is read from its text by
+[`written_table`](#written_table), a lexical check of the leading `INSERT`, `UPDATE`,
+`DELETE` or `REPLACE`. A write it cannot place (a `WITH … INSERT`)
+signals every topic: a spurious wake costs one pass, a missed one costs
+up to a backstop.
+
+## Other sources
+
+[`signal_tables`](#signal_tables) is the entry point for any other source of commit
+news. A database that can tell the host about other nodes' commits (a
+Postgres `LISTEN`/`NOTIFY` feed) hands the table names it hears about
+to it, and every worker on this node wakes as it does for a local
+write. Nothing here depends on where the news came from.
+
+## Guarantees
+
+A signal is a hint, never a message: a worker that wakes re-reads the
+database and may find nothing, and signals sent while it was busy fold
+into one wake. The signals are process-wide, so two stores in one
+process (tests, a library and a joined branch) wake each other's
+workers; that costs only a pass.
+
+| Item | Kind | Summary |
+| --- | --- | --- |
+| [`CommitTopics`](#committopics) | struct | A set of `CommitTopic`s, as one bit per topic. |
+| [`CommitWatch`](#commitwatch) | struct | A worker's view of one topic's signals. |
+| [`PendingCommit`](#pendingcommit) | struct | The topics an open transaction has written so far, signalled when it commits and dropped when it rolls back. |
+| [`CommitTopic`](#committopic) | enum | What a background worker waits for: a family of tables whose committed writes may give it work. |
+| [`subscribe`](#subscribe) | function | A watch on `topic`. It waits for signals sent after this call. |
+| [`generation`](#generation) | function | The topic's current generation: a counter that every signal of it moves on. A cache keyed by it is stale once the value changed. Only equality between two reads is meaningful. |
+| [`signal`](#signal) | function | Wakes every watch on each topic in `topics`. |
+| [`signal_topic`](#signal_topic) | function | Wakes every watch on `topic`: for news of a commit that arrived some other way than a table write (a node message saying another node changed the control plane). |
+| [`signal_tables`](#signal_tables) | function | Wakes the watches of the topics `tables` belong to. The entry point for a source of commit news other than this process's own requests (a database's change feed); see the module docs. |
+| [`written_table`](#written_table) | function | The table a write statement names first after its verb: `INSERT [OR <action>] INTO <table>`, `REPLACE INTO <table>`, `UPDATE [OR <action>] <table>` or `DELETE FROM <table>`, matched without regard to case. |
+| [`statement_topics`](#statement_topics) | function | The topics a statement signals once it commits, given what it did. |
+| [`request_topics`](#request_topics) | function | The topics a committed request signals: those of each statement, read against its result in `reply`. |
+| [`signal_committed`](#signal_committed) | function | Signals the topics of a request that committed on its own (not inside an open transaction). Call it only once the database answered success. |
+
+## Structs
+
+### CommitTopics
+
+```rust
+pub struct CommitTopics(/* private */);
+```
+
+A set of [`CommitTopic`](#committopic)s, as one bit per topic.
+
+#### CommitTopics::all
+
+```rust
+pub fn all() -> Self
+```
+
+Every topic.
+
+#### CommitTopics::insert
+
+```rust
+pub fn insert(&mut self, topic: CommitTopic)
+```
+
+Adds `topic`.
+
+#### CommitTopics::extend
+
+```rust
+pub fn extend(&mut self, other: Self)
+```
+
+Adds every topic of `other`.
+
+#### CommitTopics::contains
+
+```rust
+pub fn contains(self, topic: CommitTopic) -> bool
+```
+
+Whether `topic` is in the set.
+
+#### CommitTopics::is_empty
+
+```rust
+pub fn is_empty(self) -> bool
+```
+
+Whether the set is empty.
+
+#### CommitTopics::iter
+
+```rust
+pub fn iter(self) -> impl Iterator<Item = CommitTopic>
+```
+
+The topics in the set, in [`CommitTopic::ALL`](#committopicall) order.
+
+Implements: `Clone`, `Copy`, `Debug`, `Default`, `Eq`, `PartialEq`
+
+### CommitWatch
+
+```rust
+pub struct CommitWatch {
+    /* private fields */
+}
+```
+
+A worker's view of one topic's signals.
+
+#### CommitWatch::changed
+
+```rust
+pub async fn changed(&mut self)
+```
+
+Waits until the topic is signalled after this watch last returned
+(or was made). Signals sent in between fold into one return.
+
+Cancel safe: dropping the future loses no signal.
+
+#### CommitWatch::mark_seen
+
+```rust
+pub fn mark_seen(&mut self)
+```
+
+Forgets signals sent so far, so the next [`Self::changed`](#commitwatchchanged) waits
+for a new one. For a worker about to re-read the database anyway.
+
+Implements: `Clone`, `Debug`
+
+### PendingCommit
+
+```rust
+pub struct PendingCommit {
+    /* private fields */
+}
+```
+
+The topics an open transaction has written so far, signalled when it
+commits and dropped when it rolls back.
+
+#### PendingCommit::record
+
+```rust
+pub fn record(&self, request: &ExecuteRequest, reply: &ExecuteReply)
+```
+
+Records a request that ran inside the open transaction.
+
+#### PendingCommit::committed
+
+```rust
+pub fn committed(&self)
+```
+
+The transaction committed: signals what it wrote and starts over.
+
+#### PendingCommit::discarded
+
+```rust
+pub fn discarded(&self)
+```
+
+The transaction rolled back (or never committed): forgets what it
+wrote.
+
+Implements: `Debug`, `Default`
+
+## Enums
+
+### CommitTopic
+
+```rust
+pub enum CommitTopic {
+    Jobs,
+    Events,
+    Deliveries,
+    Control,
+    Links,
+}
+```
+
+What a background worker waits for: a family of tables whose committed
+writes may give it work.
+
+**Variants**
+
+- `Jobs`: `jobs`: a job was queued, released, finished or rescheduled. The
+  job workers wait for it.
+- `Events`: `domain_events`: an event or queue message was published or
+  dispatched. The event dispatcher waits for it.
+- `Deliveries`: `event_deliveries`: a delivery was written, released, retried or
+  resumed. The delivery workers wait for it.
+- `Control`: The control plane: plugin instances, deployments, placements,
+  installs, versions, nodes and configuration documents. The
+  placement scheduler and the configuration caches wait for it.
+- `Links`: `library_links` and `remote_plugin_consents`: a link to another
+  library or a consent for its plugins changed. The link supervisors
+  wait for it.
+
+#### CommitTopic::ALL
+
+```rust
+pub const ALL: [Self; 5] = _
+```
+
+Every topic, in a fixed order (the index of each in the signal
+table).
+
+#### CommitTopic::for_table
+
+```rust
+pub fn for_table(table: &str) -> Option<Self>
+```
+
+The topic a committed write to `table` signals, or `None` for a
+table no worker waits on. `table` is matched without regard to
+case.
+
+Implements: `Clone`, `Copy`, `Debug`, `Eq`, `Hash`, `Ord`, `PartialEq`, `PartialOrd`
+
+## Functions
+
+### subscribe
+
+```rust
+pub fn subscribe(topic: CommitTopic) -> CommitWatch
+```
+
+A watch on `topic`. It waits for signals sent after this call.
+
+### generation
+
+```rust
+pub fn generation(topic: CommitTopic) -> u64
+```
+
+The topic's current generation: a counter that every signal of it
+moves on. A cache keyed by it is stale once the value changed. Only
+equality between two reads is meaningful.
+
+### signal
+
+```rust
+pub fn signal(topics: CommitTopics)
+```
+
+Wakes every watch on each topic in `topics`.
+
+### signal_topic
+
+```rust
+pub fn signal_topic(topic: CommitTopic)
+```
+
+Wakes every watch on `topic`: for news of a commit that arrived some
+other way than a table write (a node message saying another node
+changed the control plane).
+
+### signal_tables
+
+```rust
+pub fn signal_tables<I, S>(tables: I)
+where
+    I: IntoIterator<Item = S>,
+    S: AsRef<str>,
+```
+
+Wakes the watches of the topics `tables` belong to. The entry point for
+a source of commit news other than this process's own requests (a
+database's change feed); see the module docs.
+
+### written_table
+
+```rust
+pub fn written_table(sql: &str) -> Option<&str>
+```
+
+The table a write statement names first after its verb:
+`INSERT [OR <action>] INTO <table>`, `REPLACE INTO <table>`,
+`UPDATE [OR <action>] <table>` or `DELETE FROM <table>`, matched without
+regard to case.
+
+#### Returns
+
+`None` when `sql` does not start with one of those forms (a read, a
+`WITH` prefix, a comment first), or the table name is not a plain
+identifier.
+
+### statement_topics
+
+```rust
+pub fn statement_topics(
+    statement: &TypedDbStatement,
+    result: Option<&StatementResult>,
+) -> CommitTopics
+```
+
+The topics a statement signals once it commits, given what it did.
+
+A read signals nothing. A write signals its table's topic when it
+changed a row (`rows_affected`, or a returned row). A write whose table
+[`written_table`](#written_table) cannot read signals every topic, when it changed a
+row.
+
+### request_topics
+
+```rust
+pub fn request_topics(request: &ExecuteRequest, reply: &ExecuteReply) -> CommitTopics
+```
+
+The topics a committed request signals: those of each statement, read
+against its result in `reply`.
+
+### signal_committed
+
+```rust
+pub fn signal_committed(request: &ExecuteRequest, reply: &ExecuteReply)
+```
+
+Signals the topics of a request that committed on its own (not inside
+an open transaction). Call it only once the database answered success.
