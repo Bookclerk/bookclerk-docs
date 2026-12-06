@@ -37,6 +37,7 @@ the external guest RPC. This crate owns the greenfield schema
 | [`SchemaBackupOpts`](#schemabackupopts) | struct | Optional in-place backup taken before applying ups or downs. |
 | [`UnitHandle`](#unithandle) | struct | One open read view or staged unit. |
 | [`ValidatedBackup`](#validatedbackup) | struct | Recovery point whose objects, schema, and typed rows have been verified. |
+| [`ConsumeCallId`](#consumecallid) | struct | One request's identity for a consume-once op, reused by every retry of that request and never shared between requests. |
 | [`Missing`](#missing) | struct | What a `LibraryError::NotFound` could not find: the kind of row and, when the caller named one, its id. |
 | [`SchemaApplyOptions`](#schemaapplyoptions) | struct | Options for `apply_host_schema_with_options`. |
 | [`SchemaBatch`](#schemabatch) | struct | Canonical schema apply batch: already-separate host statements plus marker. |
@@ -333,6 +334,7 @@ the external guest RPC. This crate owns the greenfield schema
 | [`binding_bootstrap_plan`](#binding_bootstrap_plan) | function | Statements to apply for `state`, or `None` when the binding already matches. |
 | [`db_atomic_operation_id`](#db_atomic_operation_id) | function | Caller-owned idempotency key for an atomic attempt. |
 | [`db_atomic_request_hash`](#db_atomic_request_hash) | function | SHA-256 hex digest of the idempotency-relevant fields of `op`. |
+| [`db_consume_operation_id`](#db_consume_operation_id) | function | Idempotency key of a consume-once op (`takeOidcRpState`, `takeWebauthnChallenge`) for one request. |
 | [`execute_db_atomic`](#execute_db_atomic) | function | Runs a compiled named atomic as one native SQL transaction. |
 | [`execute_named_atomic`](#execute_named_atomic) | function | Compiles `params` and runs the plan as one native SQL transaction. |
 | [`apply_host_schema`](#apply_host_schema) | function | Applies pending host-authored DDL from the canonical migration plan. |
@@ -716,24 +718,28 @@ pub trait AtomicTxnBackend: Send + Sync {
         'life3: 'async_trait,
         'life4: 'async_trait,
         'life5: 'async_trait,;
-    fn take_oidc_rp_state<'life0, 'life1, 'async_trait>(
+    fn take_oidc_rp_state<'life0, 'life1, 'life2, 'async_trait>(
         &'life0 self,
         state_hash: &'life1 str,
+        call: &'life2 ConsumeCallId,
     ) -> Pin<Box<dyn Future<Output = Result<Option<(String, String, String, String, Option<i64>)>>> + Send + 'async_trait>>
-    where
-        Self: 'async_trait,
-        'life0: 'async_trait,
-        'life1: 'async_trait,;
-    fn take_webauthn_challenge<'life0, 'life1, 'life2, 'async_trait>(
-        &'life0 self,
-        challenge_id: &'life1 str,
-        kind: &'life2 str,
-    ) -> Pin<Box<dyn Future<Output = Result<Option<(Option<i64>, String)>>> + Send + 'async_trait>>
     where
         Self: 'async_trait,
         'life0: 'async_trait,
         'life1: 'async_trait,
         'life2: 'async_trait,;
+    fn take_webauthn_challenge<'life0, 'life1, 'life2, 'life3, 'async_trait>(
+        &'life0 self,
+        challenge_id: &'life1 str,
+        kind: &'life2 str,
+        call: &'life3 ConsumeCallId,
+    ) -> Pin<Box<dyn Future<Output = Result<Option<(Option<i64>, String)>>> + Send + 'async_trait>>
+    where
+        Self: 'async_trait,
+        'life0: 'async_trait,
+        'life1: 'async_trait,
+        'life2: 'async_trait,
+        'life3: 'async_trait,;
     fn enqueue_job<'life0, 'async_trait>(
         &'life0 self,
         spec: EnqueueJobSpec,
@@ -935,28 +941,11 @@ Consume a claim ticket, optionally set a first password, mint a session.
 #### AtomicTxnBackend::take_oidc_rp_state
 
 ```rust
-fn take_oidc_rp_state<'life0, 'life1, 'async_trait>(
+fn take_oidc_rp_state<'life0, 'life1, 'life2, 'async_trait>(
     &'life0 self,
     state_hash: &'life1 str,
+    call: &'life2 ConsumeCallId,
 ) -> Pin<Box<dyn Future<Output = Result<Option<(String, String, String, String, Option<i64>)>>> + Send + 'async_trait>>
-where
-    Self: 'async_trait,
-    'life0: 'async_trait,
-    'life1: 'async_trait,
-```
-
-Consume a one-time OIDC RP state. `Ok(None)` if missing or expired.
-
-Tuple is `(provider_id, pkce_verifier, nonce, purpose, user_id)`.
-
-#### AtomicTxnBackend::take_webauthn_challenge
-
-```rust
-fn take_webauthn_challenge<'life0, 'life1, 'life2, 'async_trait>(
-    &'life0 self,
-    challenge_id: &'life1 str,
-    kind: &'life2 str,
-) -> Pin<Box<dyn Future<Output = Result<Option<(Option<i64>, String)>>> + Send + 'async_trait>>
 where
     Self: 'async_trait,
     'life0: 'async_trait,
@@ -964,8 +953,35 @@ where
     'life2: 'async_trait,
 ```
 
-Consume a one-time WebAuthn challenge. `Ok(None)` if missing or expired.
+Consume a one-time OIDC RP state. `Ok(None)` if missing, expired or
+consumed by another request.
 
+`call` is the request's id: a retry with the same id replays the
+first attempt's payload (see [`crate::db_consume_operation_id`](#db_consume_operation_id)).
+Tuple is `(provider_id, pkce_verifier, nonce, purpose, user_id)`.
+
+#### AtomicTxnBackend::take_webauthn_challenge
+
+```rust
+fn take_webauthn_challenge<'life0, 'life1, 'life2, 'life3, 'async_trait>(
+    &'life0 self,
+    challenge_id: &'life1 str,
+    kind: &'life2 str,
+    call: &'life3 ConsumeCallId,
+) -> Pin<Box<dyn Future<Output = Result<Option<(Option<i64>, String)>>> + Send + 'async_trait>>
+where
+    Self: 'async_trait,
+    'life0: 'async_trait,
+    'life1: 'async_trait,
+    'life2: 'async_trait,
+    'life3: 'async_trait,
+```
+
+Consume a one-time WebAuthn challenge. `Ok(None)` if missing,
+expired or consumed by another request.
+
+`call` is the request's id: a retry with the same id replays the
+first attempt's payload (see [`crate::db_consume_operation_id`](#db_consume_operation_id)).
 Tuple is `(user_id, state_json)`.
 
 #### AtomicTxnBackend::enqueue_job
@@ -2256,6 +2272,39 @@ Recovery point whose objects, schema, and typed rows have been verified.
 - `plugin_units`: Plugin binding units (already verified).
 
 Implements: `Clone`, `Debug`
+
+### ConsumeCallId
+
+```rust
+pub struct ConsumeCallId(/* private */);
+```
+
+One request's identity for a consume-once op, reused by every retry of
+that request and never shared between requests.
+
+The HTTP handler mints one per request with [`ConsumeCallId::new`](#consumecallidnew) and
+hands it to every attempt of the consume, so a lost reply replays the
+stored receipt instead of reporting the state as already used, and two
+requests racing for the same state or challenge get one payload between
+them.
+
+#### ConsumeCallId::new
+
+```rust
+pub fn new() -> Self
+```
+
+A fresh call id (a random UUID) for one request.
+
+#### ConsumeCallId::as_str
+
+```rust
+pub fn as_str(&self) -> &str
+```
+
+The id as it appears inside the operation id.
+
+Implements: `Clone`, `Debug`, `Default`, `Display`, `Eq`, `Hash`, `PartialEq`
 
 ### Missing
 
@@ -18014,17 +18063,21 @@ Returns an error when the operation fails.
 pub async fn take_oidc_rp_state(
     &self,
     state_hash: &str,
+    call: &ConsumeCallId,
 ) -> Result<Option<(String, String, String, String, Option<i64>)>>
 ```
 
 Consume (delete) an OIDC RP state by hash if it has not expired.
 
 Find + delete run in one transaction so concurrent callbacks cannot both
-observe the same unused state.
+observe the same unused state. `call` is the HTTP request's id: an
+attempt whose reply is lost is retried under it and replays the
+payload, while another request presenting the same state gets `None`.
 
 ##### Errors
 
-Returns an error when the operation fails.
+Returns an error when the operation fails, including
+[`LibraryError::Unavailable`](#libraryerror) once the retries are spent.
 
 #### LibraryStore::insert_webauthn_credential
 
@@ -18188,14 +18241,20 @@ pub async fn take_webauthn_challenge(
     &self,
     challenge_id: &str,
     kind: &str,
+    call: &ConsumeCallId,
 ) -> Result<Option<(Option<i64>, String)>>
 ```
 
 Consume a WebAuthn ceremony by id (transactional delete-and-return).
 
+`call` is the HTTP request's id: an attempt whose reply is lost is
+retried under it and replays the payload, while another request
+presenting the same challenge gets `None`.
+
 ##### Errors
 
-Returns an error when the operation fails.
+Returns an error when the operation fails, including
+[`LibraryError::Unavailable`](#libraryerror) once the retries are spent.
 
 #### LibraryStore::prune_expired_oidc_rp_states
 
@@ -23695,11 +23754,12 @@ pub fn db_atomic_operation_id(op: &DbAtomicParams) -> String
 
 Caller-owned idempotency key for an atomic attempt.
 
-Consume-once keys are derived from the operation so an HTTP/RPC retry
-resumes the same receipt. Claim redeem includes the session hash; callers
-must derive that session from the ticket plus browser nonce (see
+Claim redeem includes the session hash; callers must derive that session
+from the ticket plus browser nonce (see
 [`crate::derive_claim_session_token`](#derive_claim_session_token)) so a new HTTP request after a lost
-reply reuses this id. Other ops mint a UUID for this attempt.
+reply reuses this id. Consume-once ops key on their [`ConsumeCallId`](#consumecallid)
+instead (see [`db_consume_operation_id`](#db_consume_operation_id)); called here they, like every
+other op, mint a UUID for this attempt and never replay.
 
 ### db_atomic_request_hash
 
@@ -23716,6 +23776,21 @@ plaintext password) so a retry with a fresh Argon2 salt still matches.
 #### Errors
 
 Returns an error when the operation fails.
+
+### db_consume_operation_id
+
+```rust
+pub fn db_consume_operation_id(op: &DbAtomicParams, call: &ConsumeCallId) -> String
+```
+
+Idempotency key of a consume-once op (`takeOidcRpState`,
+`takeWebauthnChallenge`) for one request.
+
+The key joins the consumed row's identity with the request's
+[`ConsumeCallId`]: a retry of the same request resumes the receipt and
+gets the payload again, while an independent request that consumes the
+same state or challenge runs the plan afresh and finds it gone. Any other
+op falls back to [`db_atomic_operation_id`](#db_atomic_operation_id).
 
 ### execute_db_atomic
 
@@ -23966,6 +24041,7 @@ against it neither migrates nor fails closed.
 pub async fn apply_plugin_migrations(
     db: &DatabaseConnection,
     registered: &PluginMigrationSequence,
+    max_statements: u32,
 ) -> Result<PluginMigrationHistory>
 ```
 
@@ -23982,8 +24058,10 @@ Contradictory history fails closed.
 
 #### Errors
 
-Returns when prefix verification fails, apply exhausts retries, or the
-journal is contradictory.
+Returns when prefix verification fails, a pending migration's apply batch
+(its operations plus the two slot statements and the journal insert)
+exceeds `max_statements` (`0` sets no cap), apply exhausts retries, or
+the journal is contradictory.
 
 ### history_from_execute_reply
 

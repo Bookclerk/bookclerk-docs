@@ -208,6 +208,7 @@ RPC). Product spawn requires `plugin.toml` `api_version = 3`. There is no
 | [`StorageReplyKind`](#storagereplykind) | enum | Which reply `decode_storage_reply_bytes` reads. |
 | [`capnp_u32_len`](#capnp_u32_len) | function | Converts a Rust list length into a Cap'n Proto `UInt32` list size. |
 | [`plugin_migration_registration_bytes`](#plugin_migration_registration_bytes) | function | Aggregate UTF-8 bytes of ids plus SQL across a complete registration. |
+| [`require_plugin_migration_apply_fits`](#require_plugin_migration_apply_fits) | function | Rejects a plugin migration whose apply batch does not fit an adapter's advertised `maxStatements`. |
 | [`require_plugin_migration_json_lists`](#require_plugin_migration_json_lists) | function | Rejects JSON `databaseMigrations` list sizes before deserializing operations. |
 | [`require_plugin_migration_registration`](#require_plugin_migration_registration) | function | Rejects a plugin migration registration that exceeds RPC resource limits. |
 | [`apply_integer_overflow`](#apply_integer_overflow) | function | Wrap each INTEGER `+`/`-`/`*`/`abs` site in a portable overflow CASE. |
@@ -274,6 +275,7 @@ RPC). Product spawn requires `plugin.toml` `api_version = 3`. There is no
 | [`validate_translated_keys`](#validate_translated_keys) | function | Checks a guest's `translateKeys` answer against the host keys it was sent. |
 | [`MAX_PLUGIN_MIGRATION_ID_BYTES`](#max_plugin_migration_id_bytes) | constant | Maximum UTF-8 bytes of one plugin-chosen migration id. |
 | [`PLUGIN_MIGRATIONS_TABLE`](#plugin_migrations_table) | constant | Host-private plugin-binding migration journal (not a plugin-owned table). |
+| [`PLUGIN_MIGRATION_APPLY_OVERHEAD`](#plugin_migration_apply_overhead) | constant | Statements the host adds around a plugin migration's operations when it applies the migration: the two serialization-slot statements before them and the journal insert after them. |
 | [`PHYSICAL_STAR_COLUMN`](#physical_star_column) | constant | Column name recorded for `SELECT *` / `alias.*` / `RETURNING *` on a physical table. |
 | [`D1_PHYSICAL_LIKE_GLOB_PATTERN_BYTES`](#d1_physical_like_glob_pattern_bytes) | constant | Physical D1 LIKE/GLOB pattern cap in bytes. |
 | [`D1_PORTABLE_LIKE_PATTERN_BYTES`](#d1_portable_like_pattern_bytes) | constant | Conservative portable LIKE pattern cap for D1 while LIKE lowers to GLOB. |
@@ -8081,6 +8083,36 @@ pub fn plugin_migration_registration_bytes(migrations: &[PluginMigration]) -> us
 
 Aggregate UTF-8 bytes of ids plus SQL across a complete registration.
 
+### require_plugin_migration_apply_fits
+
+```rust
+pub fn require_plugin_migration_apply_fits(
+    migration_id: &str,
+    operations: usize,
+    max_statements: u32,
+) -> Result<()>
+```
+
+Rejects a plugin migration whose apply batch does not fit an adapter's
+advertised `maxStatements`.
+
+The host applies each pending migration as one atomic batch of its
+`operations` plus [`PLUGIN_MIGRATION_APPLY_OVERHEAD`](#plugin_migration_apply_overhead) statements, so a
+migration with more than `max_statements - 3` operations cannot run as
+one transaction on that adapter. `max_statements` of `0` means the adapter
+sets no cap.
+
+#### Arguments
+
+* `migration_id` - The migration's registered id, named in the error.
+* `operations` - How many operations the migration has.
+* `max_statements` - The adapter's advertised `maxStatements`.
+
+#### Errors
+
+Returns [`PluginError::limit_exceeded`](error.md#pluginerrorlimit_exceeded) for `maxStatements`, whose message
+tells the author to split the migration.
+
 ### require_plugin_migration_json_lists
 
 ```rust
@@ -9190,6 +9222,16 @@ pub const PLUGIN_MIGRATIONS_TABLE: &str = "bookclerk_plugin_migrations";
 ```
 
 Host-private plugin-binding migration journal (not a plugin-owned table).
+
+### PLUGIN_MIGRATION_APPLY_OVERHEAD
+
+```rust
+pub const PLUGIN_MIGRATION_APPLY_OVERHEAD: usize = 3;
+```
+
+Statements the host adds around a plugin migration's operations when it
+applies the migration: the two serialization-slot statements before them
+and the journal insert after them.
 
 ### PHYSICAL_STAR_COLUMN
 

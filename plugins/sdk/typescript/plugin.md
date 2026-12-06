@@ -5628,14 +5628,15 @@ bookclerkInvoke(
 Adapter dispatch with the streamed fetch hand-off: a `fetchTitle` reply's
 bodies stay in this isolate behind markers, and `openFetchStream` opens
 one when the host reads that file; `releaseFetchStreams` drops the ones
-the host let go of unopened.
+the host let go of unopened; `fetchStreamFailure` answers what a body
+failed with after sending bytes.
 
 ###### Parameters
 
 | Parameter | Type | Description |
 | ------ | ------ | ------ |
 | `context` | [`GrantedContext`](#grantedcontext) | Granted bindings for this invocation. |
-| `method` | `string` | Method name from the static allowlist, `openFetchStream` or `releaseFetchStreams`. |
+| `method` | `string` | Method name from the static allowlist, `openFetchStream`, `releaseFetchStreams` or `fetchStreamFailure`. |
 | ...`args` | `unknown`[] | Method arguments. |
 
 ###### Returns
@@ -9010,6 +9011,12 @@ Re-exports [HealthOk](generated.md#healthok)
 
 ***
 
+### HOST\_MIN\_STATEMENTS
+
+Re-exports [HOST_MIN_STATEMENTS](README.md#host_min_statements)
+
+***
+
 ### Invocation
 
 Re-exports [Invocation](generated.md#invocation)
@@ -9274,6 +9281,12 @@ Re-exports [OidcClientTemplate](generated.md#oidcclienttemplate)
 
 ***
 
+### PLUGIN\_MIGRATION\_APPLY\_OVERHEAD
+
+Re-exports [PLUGIN_MIGRATION_APPLY_OVERHEAD](README.md#plugin_migration_apply_overhead)
+
+***
+
 ### PluginCapabilities
 
 Re-exports [PluginCapabilities](generated.md#plugincapabilities)
@@ -9301,6 +9314,12 @@ Re-exports [PluginMigrationOp](generated.md#pluginmigrationop)
 ### PRODUCT\_API\_VERSION
 
 Re-exports [PRODUCT_API_VERSION](abi.md#product_api_version)
+
+***
+
+### requirePluginMigrationApplyFits
+
+Re-exports [requirePluginMigrationApplyFits](README.md#requirepluginmigrationapplyfits)
 
 ***
 

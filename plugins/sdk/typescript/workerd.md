@@ -1352,6 +1352,12 @@ Re-exports [HealthOk](generated.md#healthok)
 
 ***
 
+### HOST\_MIN\_STATEMENTS
+
+Re-exports [HOST_MIN_STATEMENTS](README.md#host_min_statements)
+
+***
+
 ### HostWebSocket
 
 Re-exports [HostWebSocket](env.md#hostwebsocket)
@@ -2180,6 +2186,12 @@ Re-exports [parseTcpAddress](README.md#parsetcpaddress)
 
 ***
 
+### PLUGIN\_MIGRATION\_APPLY\_OVERHEAD
+
+Re-exports [PLUGIN_MIGRATION_APPLY_OVERHEAD](README.md#plugin_migration_apply_overhead)
+
+***
+
 ### PluginCapabilities
 
 Re-exports [PluginCapabilities](generated.md#plugincapabilities)
@@ -2453,6 +2465,12 @@ Re-exports [RemoteLibraryEntrypoint](plugin.md#remotelibraryentrypoint)
 ### requireDisjointPrefixes
 
 Re-exports [requireDisjointPrefixes](README.md#requiredisjointprefixes)
+
+***
+
+### requirePluginMigrationApplyFits
+
+Re-exports [requirePluginMigrationApplyFits](README.md#requirepluginmigrationapplyfits)
 
 ***
 

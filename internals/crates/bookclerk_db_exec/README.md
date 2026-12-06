@@ -44,6 +44,7 @@ those lowerers.
 | [`execute_physical_sql`](#execute_physical_sql) | function | Executes canonical SQL on a physical engine the adapter opened. |
 | [`json_cell_utf8_len`](#json_cell_utf8_len) | function | UTF-8 / JSON length of one cell used for `maxCellBytes`. |
 | [`note_encoded_result_bytes`](#note_encoded_result_bytes) | function | Adds `extra` encoded JSON bytes toward `max_result_bytes`. |
+| [`proxy_row_payload_len`](#proxy_row_payload_len) | function | Lower bound of one SQLite proxy row's encoded size, as the PostgreSQL path charges a PostgreSQL row. |
 | [`query_physical_sql`](#query_physical_sql) | function | Queries canonical SQL on a physical engine the adapter opened. |
 | [`query_physical_sql_typed`](#query_physical_sql_typed) | function | `query_physical_sql` with an optional hash-bound proof (TEXT collate / INTEGER overflow on Postgres). |
 | [`sea_cell_utf8_len`](#sea_cell_utf8_len) | function | UTF-8 length of the cell `sea_value_to_json` maps `v` onto, as `json_cell_utf8_len` measures it, without building the cell. |
@@ -721,6 +722,23 @@ Adds `extra` encoded JSON bytes toward `max_result_bytes`.
 #### Errors
 
 Returns `DbErr::Custom` when the running total would exceed the cap.
+
+### proxy_row_payload_len
+
+```rust
+pub fn proxy_row_payload_len<'a>(values: impl IntoIterator<Item = &'a Value>) -> usize
+```
+
+Lower bound of one SQLite proxy row's encoded size, as
+the PostgreSQL path charges a PostgreSQL row.
+
+Charges the row and cell framing of the encoded result plus each cell's
+raw bytes: text as its UTF-8 bytes and a blob as its bytes, numbers and
+NULL as nothing beyond their framing. The encoded result carries text
+and blobs unescaped, so counting the JSON form instead (six bytes for a
+control character, four thirds for a blob in base64) would refuse a
+result the encoded check accepts. The sum stays below the row's encoded
+size; the encoded result is still checked once built.
 
 ### query_physical_sql
 

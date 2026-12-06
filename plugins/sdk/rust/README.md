@@ -441,6 +441,7 @@ submodules unless you need module-level docs.
 - [`bookclerk_plugin_abi::negotiate_rpc_features`](../../../internals/crates/bookclerk_plugin_abi/README.md#negotiate_rpc_features)
 - [`bookclerk_plugin_abi::pull_byte_source_to_writer`](../../../internals/crates/bookclerk_plugin_abi/README.md#pull_byte_source_to_writer)
 - [`bookclerk_plugin_abi::purchase_hint_results_one_by_one`](../../../internals/crates/bookclerk_plugin_abi/README.md#purchase_hint_results_one_by_one)
+- [`bookclerk_plugin_abi::require_plugin_migration_apply_fits`](../../../internals/crates/bookclerk_plugin_abi/README.md#require_plugin_migration_apply_fits)
 - [`bookclerk_plugin_abi::require_plugin_migration_registration`](../../../internals/crates/bookclerk_plugin_abi/README.md#require_plugin_migration_registration)
 - [`bookclerk_plugin_abi::serve_plugin`](../../../internals/crates/bookclerk_plugin_abi/README.md#serve_plugin)
 - [`bookclerk_plugin_abi::serve_plugin_stdio`](../../../internals/crates/bookclerk_plugin_abi/README.md#serve_plugin_stdio)

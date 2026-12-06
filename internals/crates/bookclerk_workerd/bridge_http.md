@@ -10,6 +10,7 @@ Proto `/invoke` bodies, and streamed object bodies).
 | [`generate_bridge_token`](#generate_bridge_token) | function | Generate a 32-byte hex bearer token for one isolate (`BRIDGE_TOKEN`). |
 | [`check_health`](#check_health) | function | `GET /health` on the bridge at `addr` with `token`, through `BridgeHttp::health`. |
 | [`envelope_error`](#envelope_error) | function | The isolate's error from a bridge error envelope (`{ "error": { "code", "message", "details"? } }`), or `None` when the body is not one. |
+| [`stream_failure_reply`](#stream_failure_reply) | function | The error a reply to `GET /fetch/stream/failure` names: the isolate's `envelope_error` when the reply is a failure status, `None` for a success (no failure recorded), a `401` or any body that is not an envelope. |
 
 ## Structs
 
@@ -92,6 +93,24 @@ Returns transport or HTTP failures. A non-2xx reply that carries the
 isolate's `{ error: { code, message, details? } }` envelope fails
 with that [`bookclerk_plugin_abi::PluginError`](../bookclerk_plugin_abi/error.md#pluginerror) (downcast it to keep
 its code and details), any other as `bridge HTTP <status>`.
+
+#### BridgeHttp::get_stream_failure
+
+```rust
+pub async fn get_stream_failure(&self, path: &str) -> Option<PluginError>
+```
+
+Asks the bridge what a fetched file's body failed with after it sent
+bytes (`GET /fetch/stream/failure?id=`).
+
+##### Arguments
+
+* `path` - Request path with its query.
+
+##### Returns
+
+The isolate's recorded error (see [`stream_failure_reply`](#stream_failure_reply)), or
+`None` when it recorded none or the bridge could not be asked.
 
 #### BridgeHttp::delete
 
@@ -243,5 +262,22 @@ body is not one.
 
 #### Arguments
 
+* `body` - The reply body (guest-produced, untrusted; the
+  `bridge_error` fuzz target covers it).
+
+### stream_failure_reply
+
+```rust
+pub fn stream_failure_reply(status: u16, body: &[u8]) -> Option<PluginError>
+```
+
+The error a reply to `GET /fetch/stream/failure` names: the isolate's
+[`envelope_error`](#envelope_error) when the reply is a failure status, `None` for a
+success (no failure recorded), a `401` or any body that is not an
+envelope.
+
+#### Arguments
+
+* `status` - The reply's HTTP status.
 * `body` - The reply body (guest-produced, untrusted; the
   `bridge_error` fuzz target covers it).

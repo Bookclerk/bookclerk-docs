@@ -3581,6 +3581,17 @@ Largest replay payload, in UTF-8 bytes, a receipt stores for a write batch.
 
 ***
 
+### HOST\_MIN\_STATEMENTS
+
+```ts
+const HOST_MIN_STATEMENTS: 40 = 40;
+```
+
+The `maxStatements` every adapter advertises at least (the host minimum).
+A migration that fits it applies on every adapter.
+
+***
+
 ### MAX\_HOST\_KEY\_BYTES
 
 ```ts
@@ -3648,6 +3659,18 @@ const NO_FEED_CURSOR: "none" = "none";
 ```
 
 Cursor a destination with no feed (or a feed that is off) hands out.
+
+***
+
+### PLUGIN\_MIGRATION\_APPLY\_OVERHEAD
+
+```ts
+const PLUGIN_MIGRATION_APPLY_OVERHEAD: 3 = 3;
+```
+
+Statements the host adds around a plugin migration's operations when it
+applies it: two serialization-slot statements before them and the journal
+insert after them.
 
 ***
 
@@ -4686,6 +4709,41 @@ Refuses a prefix move whose source is empty or whose prefixes overlap.
 #### Throws
 
 `invalid_params` when they cannot be moved apart.
+
+***
+
+### requirePluginMigrationApplyFits()
+
+```ts
+function requirePluginMigrationApplyFits(migrations, maxStatements?): PluginMigration[];
+```
+
+Rejects a registration with a migration whose apply batch does not fit an
+adapter's `maxStatements`.
+
+The host applies each pending migration as one atomic batch of its
+operations plus [PLUGIN\_MIGRATION\_APPLY\_OVERHEAD](#plugin_migration_apply_overhead) statements and
+refuses one that does not fit, so a migration may have at most
+`maxStatements - 3` operations. Checked against the host minimum by
+default, which every adapter accepts.
+
+#### Parameters
+
+| Parameter | Type | Default value | Description |
+| ------ | ------ | ------ | ------ |
+| `migrations` | [`PluginMigration`](generated.md#pluginmigration)[] | `undefined` | Ordered `databaseMigrations` registration. |
+| `maxStatements?` | `number` | `HOST_MIN_STATEMENTS` | The adapter's advertised `maxStatements` (`0` sets no cap). |
+
+#### Returns
+
+[`PluginMigration`](generated.md#pluginmigration)[]
+
+The same array when every migration fits.
+
+#### Throws
+
+PluginError with code `limit_exceeded` for `maxStatements`, naming
+  the migration to split.
 
 ***
 

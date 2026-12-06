@@ -2300,7 +2300,9 @@ A `fetchTitle` reply's bodies stay in this isolate behind markers
 (see [`bookclerk_plugin_sdk.fetch_stream`](fetch_stream.md)), and
 `openFetchStream` opens one when the host reads that file, answering
 `{"ok": body}` or `{"err": {"code", "message", "details"}}`;
-`releaseFetchStreams` drops the ones the host let go of unopened.
+`releaseFetchStreams` drops the ones the host let go of unopened;
+`fetchStreamFailure` answers `None`, since no Python body records
+a typed error after sending bytes.
 
 **Raises**
 
