@@ -172,11 +172,7 @@ See `docs/adr/control-plane.md`.
 | [`SemaphoreRequest`](#semaphorerequest) | struct | One semaphore a caller wants a permit of. |
 | [`LibraryContents`](#librarycontents) | struct | What library data an install holds of its own. |
 | [`TemplateStrip`](#templatestrip) | struct | What `strip_install_state` removed. |
-| [`GrantedDestination`](#granteddestination) | struct | One output destination of the receiving shared node as a grant pins it: its id and the instance document revision its guest runs (`UploadDestination::config_revision`). |
-| [`TitleNames`](#titlenames) | struct | The names a title's acquire writes on one destination, as the owner plans them, all without their extension. |
-| [`UploadDestination`](#uploaddestination) | struct | One output destination of the receiving shared node an upload is granted for, with where the title may be written there. |
-| [`UploadGrantRequest`](#uploadgrantrequest) | struct | What a Host asks to upload for one title. |
-| [`UploadSession`](#uploadsession) | struct | One open upload, as the upload endpoint sees it. |
+| [`UploadSession`](#uploadsession) | struct | One offer's upload, as the upload endpoint sees it. |
 | [`PluginArtifact`](#pluginartifact) | struct | One downloadable artifact of a version. |
 | [`PluginInstall`](#plugininstall) | struct | The active version pointer of one plugin key. |
 | [`PluginVersion`](#pluginversion) | struct | One installed version of a plugin. |
@@ -252,8 +248,8 @@ See `docs/adr/control-plane.md`.
 | [`Claimant`](#claimant) | enum | How the claiming node reaches the job queue. |
 | [`NodeTrust`](#nodetrust) | enum | What a node is trusted with, resolved from the database. |
 | [`ScanRequester`](#scanrequester) | enum | Who asked for a scan. |
-| [`UploadCommit`](#uploadcommit) | enum | Outcome of `commit_upload`. |
-| [`UploadGrant`](#uploadgrant) | enum | Outcome of `grant_upload`. |
+| [`UploadCommit`](#uploadcommit) | enum | Outcome of a commit (`commit_copy_offer`). |
+| [`UploadGrant`](#uploadgrant) | enum | Outcome of a grant (`grant_copy_offer`, `super::grant_catalog_offer`). |
 | [`AddVersion`](#addversion) | enum | What `add_plugin_version` did. |
 | [`WebhookStoreOutcome`](#webhookstoreoutcome) | enum | What `store_webhook_request` did with a request. |
 | [`EventsReplace`](#eventsreplace) | enum | Outcome of `replace_events`. |
@@ -282,11 +278,12 @@ See `docs/adr/control-plane.md`.
 | [`detach_branch_titles`](#detach_branch_titles) | function | Removes every holding of `node_id` (it stopped sharing, left or was revoked; `reason` is logged), each with `holding_removed`; answers how many went. Files already delivered stay with their editions. |
 | [`forwardable_branch_title`](#forwardable_branch_title) | function | On a branch: the title shared through node holding `id` when it may still be passed on (still held, files of its current manifest delivered). |
 | [`forwardable_branch_title_keys_page`](#forwardable_branch_title_keys_page) | function | On a branch: one keyset page of the titles its own branches share with it, identity columns only, by holding id. |
-| [`grant_catalog_upload`](#grant_catalog_upload) | function | Opens an upload of one shared title's files, bound to `node_id`'s catalog `fence` and received by `receiving_node_id`. |
+| [`grant_catalog_offer`](#grant_catalog_offer) | function | Opens the upload of the copy `node_id` offers of one title it shares (`catalog.offer`), bound to its catalog `fence` and received by `receiving_node_id`, for the receiving node to take through the library's own acquire (`super::commit_copy_offer`). |
 | [`list_branch_titles`](#list_branch_titles) | function | Titles branches share, of one branch or all, by holding id, at most `limit`. |
 | [`listing_from_catalog_title`](#listing_from_catalog_title) | function | The listing a shared title describes, filed under `plugin_key`: its metadata, ASIN scoped to its marketplace, ISBN, and media kind from its content kind. |
-| [`pending_deliveries`](#pending_deliveries) | function | Up to `limit` of `node_id`'s shared titles whose files have not arrived (or changed since), leaving out titles whose edition already has audio here from another writer, and titles whose current manifest this library refused for good less than a day ago (a key or folder another title holds here). |
-| [`remove_detached_branch_titles`](#remove_detached_branch_titles) | function | Forgets the files branches left behind (entries "from a branch that left" and the like), of one branch or of every one: the `edition_files` records its catalog uploads wrote for editions nothing here holds any more. Answers how many editions' entries went. The files themselves stay in this library's outputs. |
+| [`pending_deliveries`](#pending_deliveries) | function | Up to `limit` of `node_id`'s shared titles whose files have not arrived (or changed since), leaving out titles whose edition already has audio here from another writer, and titles whose current manifest's copy this library could not take less than a day ago (`refuse_catalog_title`). |
+| [`refuse_catalog_title`](#refuse_catalog_title) | function | Records that this library could not take the copy a branch offered of node holding `holding_id`'s title (its probe failed, a destination refused it, or the acquire failed), against `digest`, the manifest digest the failed offer was granted for, so the title is not asked for again on every session (#321). A changed manifest, or a day, lifts it: nothing is recorded once the holding has moved on to another manifest, which this library has not tried. A holding that is gone records nothing, and neither does one with an open offer of an unexpired token (checked in the same write): that offer may still commit, and a refusal recorded beside it would only hide its title. |
+| [`remove_detached_branch_titles`](#remove_detached_branch_titles) | function | Forgets the files branches left behind (entries "from a branch that left" and the like), of one branch or of every one: the `edition_files` records its catalog offers wrote for editions nothing here holds any more. Answers how many editions' entries went. The files themselves stay in this library's outputs. |
 | [`parse_members_books_request`](#parse_members_books_request) | function | Parses and validates a `PUT /api/config/branches/members-books` body from its raw bytes, sans IO, the way the route reads it: JSON into `MembersBooksBody`, then `MembersBooksBody::validate`. |
 | [`set_branch_members_books`](#set_branch_members_books) | function | Turns "Acquire all of this branch's members' books" on or off for branch `node_id`. |
 | [`books_requested_by_link`](#books_requested_by_link) | function | On a branch: every book the library `library_id` asked for, by store identity, with when it last asked (an unreadable stamp reads as now, so the book is sent rather than skipped). Read in keyset pages no larger than the database plugin's `maxResultRows`. |
@@ -669,22 +666,19 @@ See `docs/adr/control-plane.md`.
 | [`remote_node_may_view_job`](#remote_node_may_view_job) | function | True when a remote node may read `job`'s state. |
 | [`remote_node_requester`](#remote_node_requester) | function | Whom library work a remote node asks for runs as (a `scan.request` over the node API): the user who owns the node, while the node is trusted with anything. `None` for a node that is trusted with nothing (revoked, ownerless, a disabled owner) or unknown, which may ask for nothing. |
 | [`abort_job_uploads`](#abort_job_uploads) | function | Aborts every open upload `node_id` was granted under the job's lease generation `generation` (the job finished or its fence was lost, so none of them can commit); answers the aborted sessions. |
-| [`abort_upload`](#abort_upload) | function | Aborts an open upload (its fence was lost, its commit was refused for a lost fence, or the destinations changed). Answers the session as it stood when this call aborted it, its receipts final (no file is recorded on an aborted upload), so the receiving node can delete every copy it received; `None` when it was not open. |
-| [`authorize_upload`](#authorize_upload) | function | The upload `token` opens: `upload_id`'s row when the token's hash matches, the token has not expired, and the upload was neither aborted nor (unless `allow_committed`) committed. |
-| [`commit_copy_offer`](#commit_copy_offer) | function | Marks the offered copy `upload_id` committed once the receiving node's acquire took it into the library, while the job's fence is still live. |
-| [`commit_upload`](#commit_upload) | function | Commits an upload whose every file was received. |
+| [`abort_upload`](#abort_upload) | function | Aborts an open offer (its fence was lost, it was superseded, or its take was refused). Answers the session as it stood when this call aborted it, its receipts final (no file is recorded on an aborted offer), so the receiving node can delete every file it kept aside; `None` when it was not open. |
+| [`authorize_upload`](#authorize_upload) | function | The upload `token` opens: `upload_id`'s row when the token's hash matches, the token has not expired, and the upload is still open, or (with `allow_settled`) settled: committed, aborted or being discarded, so a commit can still read how its offer ended. |
+| [`commit_copy_offer`](#commit_copy_offer) | function | Marks the offered copy `upload_id` committed once the receiving node's acquire took it into the library, while its fence is still live. |
 | [`copy_offer_scope`](#copy_offer_scope) | function | Checks that `holding_id` is a title node `node_id` may offer in its acquire job `job_id` under fence `generation`, as `grant_copy_offer` checks it, before anything about the title's state is answered. |
 | [`extend_job_uploads`](#extend_job_uploads) | function | Extends the token of every open upload `node_id` holds under the job's lease generation `generation`, after that lease was renewed; answers how many were extended. |
 | [`grant_copy_offer`](#grant_copy_offer) | function | Opens the upload of a copy a Host offers for one title of its acquire job (`copy.offer`, `docs/adr/copy-sources.md`). |
-| [`grant_upload`](#grant_upload) | function | Opens an upload of one title of the acquire job `node_id` holds at `generation`, to be received by `receiving_node_id`. |
 | [`job_titles`](#job_titles) | function | The titles the acquire `job` run by `node_id` covers, read from the account holdings as a local acquire reads them: of the job's plugins (`job_plugin_keys`), of the accounts its account selector names (`job_accounts`, so a job naming its account by label or in another case covers that account's titles) and its title when it names one (`LibraryStore::acquire_titles_named`, matched as the executor matches it), and, for a Host trusted only with its owner's accounts, one of that user's. `None` when the node is trusted with nothing. |
 | [`load_upload`](#load_upload) | function | Loads one upload by id. |
 | [`mark_discarded`](#mark_discarded) | function | Marks an aborted upload's files on its receiving node deleted: a `discarding` upload becomes `aborted`. Called by the receiving node once it has deleted (or found it cannot ever reach) what the upload had received; a no-op for any other state. |
 | [`record_offer_download`](#record_offer_download) | function | Records offer `upload_id`'s store download in its account's pace ledger without committing the offer: for a take whose acquire wrote the copy and then failed, which the library holds all the same. |
-| [`record_upload_file`](#record_upload_file) | function | Records that file `index` reached every destination and extends the upload's token. Answers false when the upload is no longer open (it was aborted meanwhile: the caller deletes the copies it just wrote). |
+| [`record_upload_file`](#record_upload_file) | function | Records that the receiving node kept file `index` aside and extends the offer's token. Answers false when the offer is no longer open (it was aborted meanwhile: the caller deletes the file it just kept). |
 | [`upload_fence_live`](#upload_fence_live) | function | True while the upload's fence is the job's live lease for its node and the node is still trusted with the job. |
-| [`upload_owns_key`](#upload_owns_key) | function | True while `key` on `destination` is still `session`'s own: its recorded latest writer is this upload (an upload id is unique, and claims keys for its own title only). A later upload of the title, an acquire run on this node, or another title may have written the key since; the receiving node then leaves the file alone when it cleans up after `session`, so a stale abort never deletes a replacement's file. |
-| [`uploads_to_sweep`](#uploads_to_sweep) | function | The uploads `receiving_node_id` should sweep (#292), at most `UPLOAD_SWEEP_BATCH`: each open upload it receives whose fence is no longer live (`upload_fence_live`: the Host vanished mid-title and its lease ran out or moved, so no further file, commit, renewal or finish will arrive), and each upload aborted elsewhere whose files it still holds (`discarding`). The caller aborts the first (`abort_upload`) and deletes the files of both, then marks them done (`mark_discarded`). An open upload whose fence is still live is left alone, however long it has been idle: its job may still send the rest. |
+| [`uploads_to_sweep`](#uploads_to_sweep) | function | The uploads `receiving_node_id` should sweep (#292), at most `UPLOAD_SWEEP_BATCH`: each open upload it receives whose fence is no longer live (`upload_fence_live`: the Host vanished mid-title and its lease ran out or moved, so no further file, commit, renewal or finish will arrive), and each upload aborted elsewhere whose files it still holds (`discarding`). The caller aborts the first (`abort_upload`) and deletes the files of both, then marks them done (`mark_discarded`). An open job upload whose fence is still live is left alone, however long it has been idle: its job may still send the rest. A catalog offer's fence has no lease to run out (it lasts until the branch's next catalog session), so an open catalog offer whose token expired is swept too: the branch stopped renewing it and can send nothing more, so its staged files would otherwise wait for the next session. The caller leaves alone one whose take is still running. |
 | [`activate_version`](#activate_version) | function | Moves the active pointer of `plugin_key` to `version` (first install, update, or rollback), pins the version's settings schema, and wakes every node. Pointing at the version that is already active is a no-op. |
 | [`add_plugin_version`](#add_plugin_version) | function | Records a version. Installing the same `(plugin_key, version)` again with the same artifact digests is a no-op (`AddVersion::Existing`); different digests under an installed version are refused, so a version never changes content behind a node's cache. |
 | [`approve_version_grant`](#approve_version_grant) | function | Records the operator-approved consent grant on a version. |
@@ -843,10 +837,8 @@ See `docs/adr/control-plane.md`.
 | [`ROUTE_DEFER_PER_RANK`](#route_defer_per_rank) | constant | How long each rank waits behind the one above it. |
 | [`MAX_SEMAPHORE_LIMIT`](#max_semaphore_limit) | constant | Largest limit a semaphore honours; larger limits are clamped. |
 | [`SEMAPHORE_LEASE_PREFIX`](#semaphore_lease_prefix) | constant | Prefix of every semaphore slot lease name. |
-| [`UPLOAD_NAME_WILDCARD`](#upload_name_wildcard) | constant | In a `TitleNames::part_patterns` pattern: one or more characters of a file name (no `/`), where a part or chapter title goes. Storage keys hold no control character, so the marker never clashes with one. |
-| [`UPLOAD_NUMBER_WILDCARD`](#upload_number_wildcard) | constant | In a `TitleNames::part_patterns` pattern: one or more ASCII digits, where a part or chapter number goes. |
-| [`UPLOAD_SWEEP_BATCH`](#upload_sweep_batch) | constant | How many uploads one sweep (`uploads_to_sweep`) answers. |
-| [`UPLOAD_TOKEN_TTL_SECS`](#upload_token_ttl_secs) | constant | How long a granted upload's token is accepted past its latest extension (the grant, an accepted file, or a renewal of the job's lease). |
+| [`UPLOAD_SWEEP_BATCH`](#upload_sweep_batch) | constant | How many offers one sweep (`uploads_to_sweep`) answers. |
+| [`UPLOAD_TOKEN_TTL_SECS`](#upload_token_ttl_secs) | constant | How long a granted offer's token is accepted past its latest extension (the grant, an accepted file, or a renewal of the job's lease). |
 | [`ARTIFACT_BLOB_SCHEME`](#artifact_blob_scheme) | constant | Artifact URL scheme of an archive stored in the library (`super::artifacts::put_artifact_blob`). |
 | [`MAX_WAITING_WEBHOOK_DELIVERIES`](#max_waiting_webhook_deliveries) | constant | Most requests one plugin instance may have waiting, across its webhooks. Past this the route answers 503 and the next pull reports `missed`. |
 | [`MAX_WEBHOOK_PULL_PAGE_BYTES`](#max_webhook_pull_page_bytes) | constant | Most request body bytes one pull returns, summed over its deliveries; a pull always returns at least one waiting delivery. |
@@ -1137,7 +1129,7 @@ One title a branch shares, as the owner's Settings → Branches lists it.
 
 **Fields**
 
-- `uuid`: The node holding's id (a catalog upload's `holding_id`).
+- `uuid`: The node holding's id (a catalog offer's `holding_id`).
 - `provenance`: `node:<node_id>`.
 - `node_id`: The branch's node id.
 - `owner_user_id`: The user it belongs to here (the branch's owner).
@@ -6022,166 +6014,6 @@ What [`strip_install_state`](#strip_install_state) removed.
 
 Implements: `Clone`, `Copy`, `Debug`, `Eq`, `PartialEq`
 
-### GrantedDestination
-
-```rust
-pub struct GrantedDestination {
-    pub id: String,
-    pub config_revision: i64,
-}
-```
-
-One output destination of the receiving shared node as a grant pins
-it: its id and the instance document revision its guest runs
-([`UploadDestination::config_revision`](#uploaddestination)).
-
-**Fields**
-
-- `id`: The destination's id (`local`, `s3`).
-- `config_revision`: The instance document revision its guest was opened with.
-
-#### GrantedDestination::new
-
-```rust
-pub fn new(id: impl Into<String>, config_revision: i64) -> Self
-```
-
-A destination `id` at `config_revision`.
-
-Implements: `Clone`, `Debug`, `Eq`, `PartialEq`
-
-### TitleNames
-
-```rust
-pub struct TitleNames {
-    pub audio_stems: Vec<String>,
-    pub part_patterns: Vec<String>,
-}
-```
-
-The names a title's acquire writes on one destination, as the owner
-plans them, all without their extension.
-
-**Fields**
-
-- `audio_stems`: The planned audio key of a single-file acquire (one per folder
-  variant).
-- `part_patterns`: Part and chapter keys, with [`UPLOAD_NAME_WILDCARD`](#upload_name_wildcard) and
-  [`UPLOAD_NUMBER_WILDCARD`](#upload_number_wildcard) where the source's part or chapter title
-  and number go: those are not known before the acquire runs.
-
-#### TitleNames::admits
-
-```rust
-pub fn admits(&self, key: &str) -> bool
-```
-
-True when `key` is one of the title's audio keys with any extension
-(a replacement of higher quality may change it) or a sidecar of one:
-the audio stem, a `.` and any suffix (`.cue`, `.jpg`, `.pdf`,
-`.chapters.flat.json`, `.m4b.bookclerk-meta.json`).
-
-#### TitleNames::admits_audio
-
-```rust
-pub fn admits_audio(&self, key: &str) -> bool
-```
-
-True when `key` is one of the title's audio keys with any extension.
-
-Implements: `Clone`, `Debug`, `Default`, `Eq`, `PartialEq`
-
-### UploadDestination
-
-```rust
-pub struct UploadDestination {
-    pub id: String,
-    pub title_folders: Vec<String>,
-    pub title_names: Option<TitleNames>,
-    pub config_revision: i64,
-}
-```
-
-One output destination of the receiving shared node an upload is
-granted for, with where the title may be written there.
-
-The owner computes the scope itself, from its own library row of the
-granted title and that destination's naming options, exactly as a local
-acquire would name the title; the Host's keys are never trusted to say
-where a title belongs. A folder only this title's files use admits any
-key below it; a folder several titles share (or the destination's
-root) admits only the title's own planned names ([`TitleNames`](#titlenames)), so a
-Host trusted with one title cannot claim another title's file there.
-
-**Fields**
-
-- `id`: The destination's id (`local`, `s3`).
-- `title_folders`: The folders the title's files may be written under on this
-  destination: a key must lie below one of them. An empty folder is
-  the destination's root and admits only top-level keys. Empty means
-  nothing may be written there.
-- `title_names`: The title's planned names, when its folder is shared with other
-  titles (or is the root): every key must then also be one of them.
-  `None` when the folder is the title's own.
-- `config_revision`: The destination's instance document revision on the receiving node
-  at grant. The grant records it, and the receiving node writes no
-  further file and refuses the commit (`destinations_changed`) once
-  the destination runs another, so a moved root or bucket never
-  splits a title across two backends (#313).
-
-#### UploadDestination::admits
-
-```rust
-pub fn admits(&self, key: &str) -> bool
-```
-
-True when `key` lies in this destination's scope for the title.
-
-#### UploadDestination::admits_primary
-
-```rust
-pub fn admits_primary(&self, key: &str) -> bool
-```
-
-True when `key` may be the title's primary audio key here: in scope
-([`Self::admits`](#uploaddestinationadmits)), named as audio (an audio extension, the
-[`FileRole::Audio`](README.md#filerole) that [`FileRole::for_key`](README.md#filerolefor_key) gives it) and, in a
-shared folder, one of the title's planned audio keys
-([`TitleNames::admits_audio`](#titlenamesadmits_audio)). The extension may differ from the
-planned one, since a better copy may change the format (#314).
-
-Implements: `Clone`, `Debug`, `Eq`, `PartialEq`
-
-### UploadGrantRequest
-
-```rust
-pub struct UploadGrantRequest<'a> {
-    pub holding_id: &'a str,
-    pub primary_key: &'a str,
-    pub pdf_key: Option<&'a str>,
-    pub files: &'a [UploadFile],
-    pub destinations: &'a [UploadDestination],
-}
-```
-
-What a Host asks to upload for one title.
-
-**Fields**
-
-- `holding_id`: The title's holding (`holdings.id`): an account holding for a job
-  upload, the node holding for a branch's catalog upload.
-- `primary_key`: Storage key of the title's primary audio file on the primary
-  destination (one of `files`' copies there).
-- `pdf_key`: Storage key of the companion PDF on the primary destination (one of
-  `files`' copies there), when uploaded.
-- `files`: Every file, in upload order.
-- `destinations`: The receiving shared node's output destinations, the primary first,
-  each with the title's key scope there. Each must receive at least
-  one file and every copy must name one of them and lie in its scope,
-  so each destination is written only under the title's own keys.
-
-Implements: `Clone`, `Copy`, `Debug`
-
 ### UploadSession
 
 ```rust
@@ -6192,76 +6024,35 @@ pub struct UploadSession {
     pub generation: i64,
     pub receiving_node_id: String,
     pub holding_id: String,
-    pub primary_key: String,
-    pub pdf_key: Option<String>,
-    pub destinations: Vec<String>,
-    pub destination_revisions: Vec<i64>,
-    pub files: Vec<UploadFile>,
+    pub files: Vec<OfferedFile>,
     pub received: BTreeSet<usize>,
     pub state: String,
     pub catalog_digest: Option<String>,
     pub catalog_edition: Option<String>,
-    pub upgrade: bool,
-    pub offer: Option<Vec<OfferedFile>>,
 }
 ```
 
-One open upload, as the upload endpoint sees it.
+One offer's upload, as the upload endpoint sees it.
 
 **Fields**
 
 - `upload_id`: Upload id.
 - `node_id`: Branch node it was granted to.
-- `job_id`: Acquire job.
-- `generation`: Lease generation it is bound to.
+- `job_id`: Acquire job, or [`bookclerk_node_proto::CATALOG_ITEM`](../bookclerk_node_proto/README.md#catalog_item) for a
+  catalog offer.
+- `generation`: Fence generation it is bound to: the job's lease generation, or the
+  branch's catalog fence.
 - `receiving_node_id`: Shared node that receives the files.
-- `holding_id`: The title's holding (`holdings.id`; empty only on a closing upload
-  an older branch opened, which no commit accepts).
-- `primary_key`: Storage key of the primary audio file.
-- `pdf_key`: Storage key of the companion PDF, when uploaded.
-- `destinations`: The receiving node's destination ids at grant, the primary first;
-  the files are written only while the node still has exactly these.
-- `destination_revisions`: Each of [`Self::destinations`](#uploadsession)' configuration revision at grant, in
-  the same order ([`UploadDestination::config_revision`](#uploaddestination)); empty for
-  an upload granted before revisions were pinned.
-- `files`: The declared files.
-- `received`: Indexes of the files every destination has.
-- `state`: `open`, `committed` or `aborted`.
-- `catalog_digest`: For a branch's catalog upload ([`Self::is_catalog`](#uploadsessionis_catalog)): the title's
-  manifest digest at grant.
-- `catalog_edition`: For a branch's catalog upload: the edition the holding's listing
-  sold at grant. The upload writes under that edition's keys, so it
-  is recorded as delivered only while the listing still sells it.
-- `upgrade`: True when the upload replaces its edition's copy with a better one
-  (#300): each file is written under its staged key
-  ([`Self::write_key`](#uploadsessionwrite_key)) and moved onto its granted key only when the
-  upload commits, so an upload that never commits leaves the copy it
-  would have replaced as it was.
-- `offer`: For a Host's copy offer ([`grant_copy_offer`](#grant_copy_offer)): what each file is,
-  in [`Self::files`](#uploadsession) order. The files are kept aside on the receiving
-  node, not written to destinations, and the commit takes them through
-  the library's own acquire.
-
-#### UploadSession::write_key
-
-```rust
-pub fn write_key<'a>(&self, key: &'a str) -> Cow<'a, str>
-```
-
-Where the receiving node writes the copy granted at `key`: `key`
-itself, or for a better copy of the edition ([`Self::upgrade`](#uploadsession)) a
-staged key beside it, unique to this upload, that the commit moves
-onto `key` ([`Self::staged_key`](#uploadsessionstaged_key)).
-
-#### UploadSession::staged_key
-
-```rust
-pub fn staged_key(&self, key: &str) -> String
-```
-
-The staged key of the copy granted at `key`: `key` with a suffix
-naming this upload. It ends in no audio, PDF or sidecar extension
-of the title, and no other upload writes it.
+- `holding_id`: The title's holding (`holdings.id`): an account holding for a job's
+  offer, the branch's node holding for a catalog offer.
+- `files`: Every offered file, in upload order; empty only on a row written
+  before offers, which no commit takes.
+- `received`: Indexes of the files the receiving node kept aside.
+- `state`: `open`, `committed`, `discarding` or `aborted`.
+- `catalog_digest`: For a catalog offer ([`Self::is_catalog`](#uploadsessionis_catalog)): the title's manifest
+  digest at grant.
+- `catalog_edition`: For a catalog offer: the edition the holding's listing sold at
+  grant.
 
 #### UploadSession::is_catalog
 
@@ -6269,7 +6060,7 @@ of the title, and no other upload writes it.
 pub fn is_catalog(&self) -> bool
 ```
 
-True for a branch's catalog upload, bound to the node's catalog
+True for a branch's catalog offer, bound to the node's catalog
 fence instead of a job's.
 
 #### UploadSession::complete
@@ -6278,7 +6069,8 @@ fence instead of a job's.
 pub fn complete(&self) -> bool
 ```
 
-True once every declared file was received.
+True once every offered file was received (and at least one was
+offered).
 
 Implements: `Clone`, `Debug`
 
@@ -8688,12 +8480,12 @@ pub enum UploadCommit {
 }
 ```
 
-Outcome of [`commit_upload`](#commit_upload).
+Outcome of a commit ([`commit_copy_offer`](#commit_copy_offer)).
 
 **Variants**
 
-- `Committed`: The title is committed (now or by an earlier identical commit).
-- `Lost`: The fence was lost before the commit; nothing was written.
+- `Committed`: The offer is committed (now or by an earlier identical commit).
+- `Lost`: The fence was lost before the commit.
 - `Refused`: Not allowed (the reason is stable).
 
 Implements: `Clone`, `Copy`, `Debug`, `Eq`, `PartialEq`
@@ -8708,20 +8500,21 @@ pub enum UploadGrant {
 }
 ```
 
-Outcome of [`grant_upload`](#grant_upload).
+Outcome of a grant ([`grant_copy_offer`](#grant_copy_offer),
+[`super::grant_catalog_offer`](#grant_catalog_offer)).
 
 **Variants**
 
-- `Granted`: The upload is open.
+- `Granted`: The offer's upload is open.
   - `upload_id`: Upload id.
   - `token`: The bearer token (zeroized on drop; seal it before it leaves
     the process).
   - `expires_at`: When the token stops being accepted unless extended.
-  - `superseded`: Earlier open uploads of the same title by the same job, aborted
-    by this grant, as they stood; the receiving node deletes what
-    each had received.
-- `Lost`: The fence no longer owns the job, or the node is no longer trusted
-  with it.
+  - `superseded`: Earlier open offers of the same title under the same job (or
+    catalog), aborted by this grant, as they stood; the receiving
+    node deletes what each had received.
+- `Lost`: The fence no longer owns the job (or the catalog), or the node is no
+  longer trusted with it.
 - `Refused`: Not allowed (the reason is stable).
 
 Implements: `Debug`
@@ -9332,34 +9125,33 @@ last page.
 
 Returns the read error.
 
-### grant_catalog_upload
+### grant_catalog_offer
 
 ```rust
-pub async fn grant_catalog_upload(
+pub async fn grant_catalog_offer(
     store: &LibraryStore,
     node_id: &str,
     fence: i64,
     receiving_node_id: &str,
     reference: &CatalogRef,
-    files: &[UploadFile],
-    destinations: &[GrantedDestination],
+    digest: &str,
+    files: &[OfferedFile],
 ) -> Result<UploadGrant>
 ```
 
-Opens an upload of one shared title's files, bound to `node_id`'s
-catalog `fence` and received by `receiving_node_id`.
+Opens the upload of the copy `node_id` offers of one title it shares
+(`catalog.offer`), bound to its catalog `fence` and received by
+`receiving_node_id`, for the receiving node to take through the
+library's own acquire ([`super::commit_copy_offer`](#commit_copy_offer)).
 
-Granted only while the fence is live, for a title the branch holds
-here, when every file is copied to each of `destinations` (this node's,
-the primary first) under its manifest key, the files are exactly the
-shared manifest, the title's edition has no audio here from another
-writer (`edition_has_files`), no key is one another title here already
-uses (`key_in_use`: another edition's file, or a file beside one of its
-audio files with the same stem; `key_of_another_title`: any of a
-library book's keys or their sidecars), and no key lies in or below a
-folder holding another title's audio (`folder_of_another_book`). The
-keys are then claimed for this upload as the edition's in
-`edition_files`, refused when another title holds one there.
+Granted only while the fence is live, for a title the branch shares
+here, with well-formed files (`catalog_offer_problem`) read as the
+manifest `digest` the holding shares (`manifest_changed` otherwise),
+when the title's edition has no audio here from another writer
+(`edition_has_files`). The offer names no storage key: the library's
+acquire names every file itself, so a branch never chooses where a
+file goes. The newest offer of a title from the branch wins, as for a
+job's offers.
 
 #### Errors
 
@@ -9412,18 +9204,43 @@ pub async fn pending_deliveries(
 
 Up to `limit` of `node_id`'s shared titles whose files have not
 arrived (or changed since), leaving out titles whose edition already
-has audio here from another writer, and titles whose current manifest
-this library refused for good less than a day ago (a key or folder
-another title holds here).
+has audio here from another writer, and titles whose current manifest's
+copy this library could not take less than a day ago
+([`refuse_catalog_title`](#refuse_catalog_title)).
 
-A left-out title whose edition's files on record are exactly its own
-manifest, left behind by a branch that no longer holds the title while
-no node holding of that edition is delivered, is recorded as delivered
-by those files, so it can still be passed on after that branch left.
+A left-out title whose edition's audio on record was all left behind by
+a branch that no longer holds the title, while no node holding of that
+edition is delivered, is recorded as delivered by those files, so it
+can still be passed on after that branch left.
 
 #### Errors
 
 Returns the read error.
+
+### refuse_catalog_title
+
+```rust
+pub async fn refuse_catalog_title(
+    store: &LibraryStore,
+    holding_id: &str,
+    digest: &str,
+) -> Result<()>
+```
+
+Records that this library could not take the copy a branch offered of
+node holding `holding_id`'s title (its probe failed, a destination
+refused it, or the acquire failed), against `digest`, the manifest
+digest the failed offer was granted for, so the title is not asked for
+again on every session (#321). A changed manifest, or a day, lifts it:
+nothing is recorded once the holding has moved on to another manifest,
+which this library has not tried. A holding that is gone records
+nothing, and neither does one with an open offer of an unexpired token
+(checked in the same write): that offer may still commit, and a
+refusal recorded beside it would only hide its title.
+
+#### Errors
+
+Returns the write error.
 
 ### remove_detached_branch_titles
 
@@ -9436,9 +9253,16 @@ pub async fn remove_detached_branch_titles(
 
 Forgets the files branches left behind (entries "from a branch that
 left" and the like), of one branch or of every one: the
-`edition_files` records its catalog uploads wrote for editions nothing
+`edition_files` records its catalog offers wrote for editions nothing
 here holds any more. Answers how many editions' entries went. The files
 themselves stay in this library's outputs.
+
+An edition left with no file on record also loses its acquire state in
+the same batch: the library no longer knows a copy of it, so a branch
+that shares the title again is asked for its files and its take
+acquires them, rather than finding the edition acquired and recording
+a delivery with no files behind it. An edition that keeps files of
+another writer (an acquire, another branch's offer) keeps its state.
 
 #### Errors
 
@@ -16871,11 +16695,11 @@ pub async fn abort_upload(
 ) -> Result<Option<UploadSession>>
 ```
 
-Aborts an open upload (its fence was lost, its commit was refused for
-a lost fence, or the destinations changed). Answers the session as it
-stood when this call aborted it, its receipts final (no file is
-recorded on an aborted upload), so the receiving node can delete every
-copy it received; `None` when it was not open.
+Aborts an open offer (its fence was lost, it was superseded, or its
+take was refused). Answers the session as it stood when this call
+aborted it, its receipts final (no file is recorded on an aborted
+offer), so the receiving node can delete every file it kept aside;
+`None` when it was not open.
 
 #### Errors
 
@@ -16888,13 +16712,14 @@ pub async fn authorize_upload(
     store: &LibraryStore,
     upload_id: &str,
     token: &str,
-    allow_committed: bool,
+    allow_settled: bool,
 ) -> Result<Option<UploadSession>>
 ```
 
 The upload `token` opens: `upload_id`'s row when the token's hash
-matches, the token has not expired, and the upload was neither aborted
-nor (unless `allow_committed`) committed.
+matches, the token has not expired, and the upload is still open, or
+(with `allow_settled`) settled: committed, aborted or being discarded,
+so a commit can still read how its offer ended.
 
 #### Errors
 
@@ -16910,15 +16735,18 @@ pub async fn commit_copy_offer(
 ```
 
 Marks the offered copy `upload_id` committed once the receiving node's
-acquire took it into the library, while the job's fence is still live.
+acquire took it into the library, while its fence is still live.
 
 The acquire already recorded the title, so a fence lost meanwhile does
-not undo it: the library holds the copy as its own. The upload is then
-only left open for the sweep, which deletes what was kept aside. The
-commit also records the branch's store download in its account's pace
-ledger (`account_downloads`), in the same batch, as an upload's does,
-and records it even when the session was aborted meanwhile, since the
-acquire already made the download.
+not undo it: the library holds the copy as its own. The offer is then
+only left open for the sweep, which deletes what was kept aside.
+
+A job's offer also records the branch's store download in its
+account's pace ledger (`account_downloads`), in the same batch, and
+records it even when the session was aborted meanwhile, since the
+acquire already made the download. A catalog offer records the title's
+manifest as delivered on the branch's node holding instead
+(`branch_catalog`).
 
 #### Returns
 
@@ -16929,35 +16757,6 @@ acquire already made the download.
 #### Errors
 
 Returns an error when a read or write fails.
-
-### commit_upload
-
-```rust
-pub async fn commit_upload(store: &LibraryStore, upload_id: &str) -> Result<UploadCommit>
-```
-
-Commits an upload whose every file was received.
-
-A title's upload marks the title acquired under its primary key (and
-its PDF, when uploaded) and publishes `book_acquired`. It never
-completes the job: the branch reports that with `complete`
-([`super::finish_remote_job`](#finish_remote_job)).
-
-One canonical batch, every statement gated on the upload still being
-open, the job still running under this upload's unexpired fence, the node's
-credential still being live, the node still trusted with the title
-(`commit_trust_gate`), and the upload still holding every key it was
-granted (`upload_holds_its_keys`); trust and the keys are also
-re-checked just before. A key another title or an acquire took since
-the grant refuses the commit (`key_taken`) and records nothing. A repeat
-of a commit that already landed answers [`UploadCommit::Committed`](#uploadcommit)
-again without writing. A title's commit also records the store
-download in its account's pace ledger (`account_downloads`), in the same
-batch.
-
-#### Errors
-
-Returns an error when a read or the batch fails.
 
 ### copy_offer_scope
 
@@ -17020,59 +16819,20 @@ pub async fn grant_copy_offer(
 Opens the upload of a copy a Host offers for one title of its acquire
 job (`copy.offer`, `docs/adr/copy-sources.md`).
 
-The job, its fence and the title are checked as [`grant_upload`](#grant_upload) checks
-them. Unlike an upload, the offer names no storage key here: the
-receiving node keeps the streamed files aside and, at the commit, takes
-them through the library's own acquire, which names, writes and records
-them as a store download. So nothing is claimed at grant, and an offer
-of a title whose edition the library already holds is refused
-(`edition_acquired`), which the Host counts as shared, as it does for an
-upload.
+The job, its fence and the title are checked ([`copy_offer_scope`](#copy_offer_scope)).
+The offer names no storage key here: the receiving node keeps the
+streamed files aside and, at the commit, takes them through the
+library's own acquire, which names, writes and records them as a store
+download. An offer of a title whose edition the library already holds
+is refused (`edition_acquired`), which the Host counts as shared.
 
-The newest grant of a title wins, as for uploads: an earlier open offer
-or upload of the title in the job is superseded and answered in
-`superseded`, so the receiving node drops what it received.
+The newest grant of a title wins: an earlier open offer of the title in
+the job is superseded and answered in `superseded`, so the receiving
+node drops what it received.
 
 #### Errors
 
 Returns an error when a read or write fails.
-
-### grant_upload
-
-```rust
-pub async fn grant_upload(
-    store: &LibraryStore,
-    node_id: &str,
-    job_id: &str,
-    generation: i64,
-    receiving_node_id: &str,
-    req: &UploadGrantRequest<'_>,
-) -> Result<UploadGrant>
-```
-
-Opens an upload of one title of the acquire job `node_id` holds at
-`generation`, to be received by `receiving_node_id`.
-
-Granted only when all of these hold: the fence is the job's live lease
-for this node and the node is still trusted with the job; the job is an
-acquire; the title exists, is one of the job's plugins and accounts (and
-the job's title, when it names one), and for a Host trusted only with
-its owner's accounts is one of that user's; and the manifest is well
-formed, every key inside the title's own scope on its destination
-([`UploadDestination`](#uploaddestination)) and none another title's: neither another
-title's recorded audio, PDF or audio sidecar (`claims_another_titles_key`)
-nor any key recorded for another title on that destination
-(`claim_upload_keys`, which then claims every key for this upload). An
-earlier open upload of the same title by the same job is aborted: the
-newest grant wins, and one overtaken by a newer grant of the title
-while it was being made is refused (`superseded`) instead. A
-grant refused or failed once claiming began claims nothing in the end:
-the session row is inserted first and aborted again, and every key
-claimed goes back to its prior holder (`undo_grant`).
-
-#### Errors
-
-Returns an error when a read or the insert fails.
 
 ### job_titles
 
@@ -17155,9 +16915,9 @@ pub async fn record_upload_file(
 ) -> Result<bool>
 ```
 
-Records that file `index` reached every destination and extends the
-upload's token. Answers false when the upload is no longer open (it was
-aborted meanwhile: the caller deletes the copies it just wrote).
+Records that the receiving node kept file `index` aside and extends the
+offer's token. Answers false when the offer is no longer open (it was
+aborted meanwhile: the caller deletes the file it just kept).
 
 #### Errors
 
@@ -17179,28 +16939,6 @@ the node is still trusted with the job.
 
 Returns an error when a read fails.
 
-### upload_owns_key
-
-```rust
-pub async fn upload_owns_key(
-    store: &LibraryStore,
-    session: &UploadSession,
-    destination: &str,
-    key: &str,
-) -> Result<bool>
-```
-
-True while `key` on `destination` is still `session`'s own: its
-recorded latest writer is this upload (an upload id is unique, and
-claims keys for its own title only). A later upload of the title, an
-acquire run on this node, or another title may have written the key
-since; the receiving node then leaves the file alone when it cleans up
-after `session`, so a stale abort never deletes a replacement's file.
-
-#### Errors
-
-Returns an error when the read fails.
-
 ### uploads_to_sweep
 
 ```rust
@@ -17217,8 +16955,13 @@ lease ran out or moved, so no further file, commit, renewal or finish
 will arrive), and each upload aborted elsewhere whose files it still
 holds (`discarding`). The caller aborts the first ([`abort_upload`](#abort_upload)) and
 deletes the files of both, then marks them done ([`mark_discarded`](#mark_discarded)).
-An open upload whose fence is still live is left alone, however long
-it has been idle: its job may still send the rest.
+An open job upload whose fence is still live is left alone, however
+long it has been idle: its job may still send the rest. A catalog
+offer's fence has no lease to run out (it lasts until the branch's next
+catalog session), so an open catalog offer whose token expired is swept
+too: the branch stopped renewing it and can send nothing more, so its
+staged files would otherwise wait for the next session. The caller
+leaves alone one whose take is still running.
 
 #### Errors
 
@@ -18967,32 +18710,13 @@ pub const SEMAPHORE_LEASE_PREFIX: &str = "sem:";
 
 Prefix of every semaphore slot lease name.
 
-### UPLOAD_NAME_WILDCARD
-
-```rust
-pub const UPLOAD_NAME_WILDCARD: char = '\u{1}';
-```
-
-In a [`TitleNames::part_patterns`](#titlenames) pattern: one or more characters of a
-file name (no `/`), where a part or chapter title goes. Storage keys
-hold no control character, so the marker never clashes with one.
-
-### UPLOAD_NUMBER_WILDCARD
-
-```rust
-pub const UPLOAD_NUMBER_WILDCARD: char = '\u{2}';
-```
-
-In a [`TitleNames::part_patterns`](#titlenames) pattern: one or more ASCII digits,
-where a part or chapter number goes.
-
 ### UPLOAD_SWEEP_BATCH
 
 ```rust
 pub const UPLOAD_SWEEP_BATCH: usize = 64;
 ```
 
-How many uploads one sweep ([`uploads_to_sweep`](#uploads_to_sweep)) answers.
+How many offers one sweep ([`uploads_to_sweep`](#uploads_to_sweep)) answers.
 
 ### UPLOAD_TOKEN_TTL_SECS
 
@@ -19000,9 +18724,8 @@ How many uploads one sweep ([`uploads_to_sweep`](#uploads_to_sweep)) answers.
 pub const UPLOAD_TOKEN_TTL_SECS: i64 = _;
 ```
 
-How long a granted upload's token is accepted past its latest
-extension (the grant, an accepted file, or a renewal of the job's
-lease).
+How long a granted offer's token is accepted past its latest extension
+(the grant, an accepted file, or a renewal of the job's lease).
 
 ### ARTIFACT_BLOB_SCHEME
 

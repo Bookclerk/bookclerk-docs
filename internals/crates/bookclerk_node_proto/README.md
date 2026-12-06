@@ -51,8 +51,10 @@ only once every title of it is acquired there.
 
 A branch shares the titles of its own library with the library it
 joined ([`Body::CatalogBegin`](#body), [`Body::CatalogSync`](#body),
-[`Body::CatalogUpload`](#body); see [`CatalogTitle`](#catalogtitle)): titles carry no account
-or user field, and files reuse the upload endpoint.
+[`Body::CatalogOffer`](#body); see [`CatalogTitle`](#catalogtitle)): titles carry no account
+or user field, and a wanted title's copy is offered as an acquire's is,
+over the upload endpoint, for the library to take through its own
+acquire.
 
 A library asks its branches whether they can supply works it knows
 ([`LookupWork`](#lookupwork), by strong identifiers, never titles): it stores the
@@ -110,11 +112,10 @@ bytes.
 | [`CopyToken`](#copytoken) | struct | A copy token as a clerk socket frame carries it: the bearer of the download endpoint (`crate::COPY_AUTH_SCHEME`). Its `Debug` prints no token, and the text is zeroized when dropped. |
 | [`CopyFile`](#copyfile) | struct | One file of a copy (`crate::Body::CopyGranted`). |
 | [`CopyGrantedFrame`](#copygrantedframe) | struct | The fields of a `crate::Body::CopyGranted`, borrowed for `copy_granted_problem`. |
-| [`OfferedFile`](#offeredfile) | struct | One file of a copy a branch offers its library (`crate::Body::CopyOffer`): what the file is, as the branch's own acquire recorded it, and the digest the library checks the streamed bytes against. |
+| [`OfferedFile`](#offeredfile) | struct | One file of a copy a branch offers its library (`crate::Body::CopyOffer`, `crate::Body::CatalogOffer`): what the file is, as the branch's own acquire recorded it, and the digest the library checks the streamed bytes against. |
 | [`AcquireTarget`](#acquiretarget) | struct | One title an acquire job should fetch on a host (`Body::AcquireTargets`). |
 | [`CallNumber`](#callnumber) | struct | A title's short call number as the owner names it: 1 to `MAX_CALL_NUMBER_BYTES` ASCII letters and digits, so it is safe in any storage key segment. Deserializing anything else fails, which refuses the whole frame. |
 | [`ClaimFilter`](#claimfilter) | struct | What a host is willing to claim (`claim.filter`). |
-| [`FileCopy`](#filecopy) | struct | Where one uploaded file is written: a destination and its key there. |
 | [`Frame`](#frame) | struct | One frame: the envelope and its body. |
 | [`HeldFence`](#heldfence) | struct | A lease the host still holds when it reconnects (`hello.resume`). |
 | [`JobStatusEntry`](#jobstatusentry) | struct | One job's state in `Body::JobStatuses`. |
@@ -127,8 +128,7 @@ bytes.
 | [`TargetTitle`](#targettitle) | struct | A title an `AcquireTarget` names, as the owner's library holds it: the store listing's identity and the metadata a host names the title's files from and seeds its scratch library with. The store and account are the target's own. |
 | [`UploadAnswer`](#uploadanswer) | struct | Answer of the upload endpoint (every status carries one). |
 | [`UploadCommitRequest`](#uploadcommitrequest) | struct | Body of `POST <UPLOADS_PATH><upload_id>/commit`: an empty object. A commit never completes a job (a branch reports that with `complete`), so a body asking to finish one is refused. |
-| [`UploadFile`](#uploadfile) | struct | One file of a catalog upload (`Body::CatalogUpload`). Its content crosses the network once and is written to every copy, each destination under the key that destination's own naming options give it. |
-| [`UploadProbe`](#uploadprobe) | struct | What a node's probe found in an audio file it uploads (`UploadFile::probe`). The media type travels as `UploadFile::content_type`. |
+| [`UploadProbe`](#uploadprobe) | struct | What a node's probe found in an audio file it offers (`crate::OfferedFile::probe`). The media type travels as `crate::OfferedFile::content_type`. |
 | [`WorkJob`](#workjob) | struct | A job handed to a host. |
 | [`OAuthEnrollAnswer`](#oauthenrollanswer) | struct | `POST /api/node/v1/enroll/oauth` answer. |
 | [`OAuthEnrollRequest`](#oauthenrollrequest) | struct | `POST /api/node/v1/enroll/oauth` body. Keys are base64url without padding. |
@@ -203,10 +203,11 @@ bytes.
 | [`is_topic_name`](#is_topic_name) | function | True when `name` could be a topic name: 1 to `MAX_CLERK_TOPIC_BYTES` bytes of lowercase ASCII letters, digits, `_` and `.`. |
 | [`parse_clerk_frame`](#parse_clerk_frame) | function | Reads a frame a clerk sent: at most `MAX_CLERK_FRAME_BYTES`, one JSON object with `v` (1), a known `type`, and exactly that type's fields, each once (a field written as `null` counts as absent). |
 | [`parse_library_frame`](#parse_library_frame) | function | Reads a frame a library sent: at most `crate::MAX_FRAME_BYTES`, one JSON object with `v` (1), a known `type`, and exactly that type's fields, each once. |
+| [`catalog_offer_problem`](#catalog_offer_problem) | function | Why a `crate::Body::CatalogOffer` is malformed, or `None`: a well-formed catalog reference (`CatalogRef::is_well_formed`), and well-formed files, as `copy_offer_problem` wants them. |
 | [`copy_answer_head_end`](#copy_answer_head_end) | function | Finds where the head of a download's answer ends in the bytes received so far, however the library's writes were cut into reads. |
 | [`copy_grant_problem`](#copy_grant_problem) | function | Why a `crate::Body::CopyGrant` is malformed, or `None`: a store id, a marketplace (empty when the store has none) and a product id. |
 | [`copy_granted_problem`](#copy_granted_problem) | function | Why a `crate::Body::CopyGranted` is malformed, or `None`: a copy id (`is_copy_id`), a non-empty sealed token of base64url text, a life of 1 to `MAX_COPY_TOKEN_SECS` seconds, a well-formed copy, and 1 to `MAX_COPY_FILES` well-formed files with distinct names, exactly one of them the primary audio (`CopyRole::Audio`), in a well-formed playing order (`copy_tracks_problem`). |
-| [`copy_offer_problem`](#copy_offer_problem) | function | Why a `crate::Body::CopyOffer` is malformed, or `None`: a non-empty holding id of at most 128 bytes with no control character, and 1 to `crate::MAX_UPLOAD_FILES` well-formed files (`OfferedFile::is_well_formed`) with distinct names, exactly one of them the primary audio (`CopyRole::Audio`), in a well-formed playing order (`copy_tracks_problem`). |
+| [`copy_offer_problem`](#copy_offer_problem) | function | Why a `crate::Body::CopyOffer` is malformed, or `None`: a non-empty holding id of at most 128 bytes with no control character, and well-formed files: 1 to `crate::MAX_UPLOAD_FILES` of them (`OfferedFile::is_well_formed`) with distinct names, exactly one the primary audio, in a well-formed playing order. |
 | [`copy_tracks_problem`](#copy_tracks_problem) | function | Why the playing order of `files` is malformed, or `None`. |
 | [`is_copy_id`](#is_copy_id) | function | True for a copy id: a lowercase hyphenated UUID. |
 | [`parse_copy_answer`](#parse_copy_answer) | function | Reads the head of the answer to a download of a file of `size` bytes that asked for the bytes from `asked_from` on (0 for the whole file). |
@@ -279,7 +280,7 @@ bytes.
 | [`MAX_CARRIED_PLUGIN_KEY_BYTES`](#max_carried_plugin_key_bytes) | constant | Longest plugin key carried, in bytes. |
 | [`MAX_CARRIED_SECRET_BYTES`](#max_carried_secret_bytes) | constant | Largest secret value carried, in bytes. |
 | [`MAX_REFRESH_WANTED`](#max_refresh_wanted) | constant | Most accounts one `crate::Body::AccountsRefreshWanted` names. |
-| [`CATALOG_ITEM`](#catalog_item) | constant | Item kind of the catalog fence (`lost.item`), and the job id a catalog upload's token is sealed for. |
+| [`CATALOG_ITEM`](#catalog_item) | constant | Item kind of the catalog fence (`lost.item`), and the job id a catalog offer's token is sealed for. |
 | [`MAX_ANCESTRY`](#max_ancestry) | constant | Most library ids an ancestry may list. |
 | [`MAX_CATALOG_BATCH_TITLES`](#max_catalog_batch_titles) | constant | Most titles one `crate::Body::CatalogSync` batch may carry. |
 | [`MAX_CATALOG_CURSOR_BYTES`](#max_catalog_cursor_bytes) | constant | Longest cursor. |
@@ -323,7 +324,6 @@ bytes.
 | [`MAX_SCAN_SYNC_TOKEN_BYTES`](#max_scan_sync_token_bytes) | constant | Longest sync token a `Body::ScanPassEnd` or `ScanToken` may carry (a scan page's own cap). |
 | [`MAX_SCAN_TOKENS`](#max_scan_tokens) | constant | Most `ScanToken`s one `WorkJob` may carry. |
 | [`MAX_STATUS_JOBS`](#max_status_jobs) | constant | Most job ids one `Body::JobStatus` may ask about. |
-| [`MAX_UPLOAD_COPIES`](#max_upload_copies) | constant | Most destinations one uploaded file may be written to. |
 | [`MAX_UPLOAD_FILES`](#max_upload_files) | constant | Most files one upload may declare. |
 | [`MAX_UPLOAD_FILE_BYTES`](#max_upload_file_bytes) | constant | Largest file one upload may declare (8 GiB). |
 | [`MAX_UPLOAD_KEY_BYTES`](#max_upload_key_bytes) | constant | Longest storage key an upload may declare. |
@@ -921,7 +921,7 @@ pub struct OfferedFile {
 ```
 
 One file of a copy a branch offers its library
-([`crate::Body::CopyOffer`](#body)): what the file is, as the branch's own
+([`crate::Body::CopyOffer`](#body), [`crate::Body::CatalogOffer`](#body)): what the file is, as the branch's own
 acquire recorded it, and the digest the library checks the streamed
 bytes against.
 
@@ -1050,24 +1050,6 @@ What a host is willing to claim (`claim.filter`).
 - `scope`: Whose work the host takes. Absent means [`ClaimScope::Own`](#claimscope).
 
 Implements: `Clone`, `Debug`, `Default`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`
-
-### FileCopy
-
-```rust
-pub struct FileCopy {
-    pub destination: String,
-    pub key: String,
-}
-```
-
-Where one uploaded file is written: a destination and its key there.
-
-**Fields**
-
-- `destination`: A [`PlanDestination::id`](#plandestination).
-- `key`: Storage key on that destination.
-
-Implements: `Clone`, `Debug`, `Deserialize<'de>`, `Eq`, `Ord`, `PartialEq`, `PartialOrd`, `Serialize`
 
 ### Frame
 
@@ -1401,55 +1383,6 @@ so a body asking to finish one is refused.
 
 Implements: `Clone`, `ComposeSchema`, `Debug`, `Default`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`, `ToSchema`
 
-### UploadFile
-
-```rust
-pub struct UploadFile {
-    pub copies: Vec<FileCopy>,
-    pub size: u64,
-    pub sha256: String,
-    pub content_type: Option<String>,
-    pub probe: Option<UploadProbe>,
-}
-```
-
-One file of a catalog upload ([`Body::CatalogUpload`](#body)). Its content crosses the
-network once and is written to every copy, each destination under the
-key that destination's own naming options give it.
-
-**Fields**
-
-- `copies`: Where the file is written; at most one copy per destination.
-- `size`: Exact size in bytes.
-- `sha256`: Lowercase hex SHA-256 of the content.
-- `content_type`: MIME type to store with it.
-- `probe`: What the sender's probe found in an audio file, so the library
-  keeps it on the file's row without reading the file back; absent
-  for other files and for audio the sender could not probe.
-
-#### UploadFile::is_well_formed
-
-```rust
-pub fn is_well_formed(&self) -> bool
-```
-
-True when the file has between one and [`MAX_UPLOAD_COPIES`](#max_upload_copies)
-copies, each naming a different destination id
-([`is_destination_id`](#is_destination_id)) and a storage key ([`is_storage_key`](#is_storage_key)); the
-size is within [`MAX_UPLOAD_FILE_BYTES`](#max_upload_file_bytes); the digest is lowercase
-hex SHA-256; and the probe, if there is one, is well formed
-([`UploadProbe::is_well_formed`](#uploadprobeis_well_formed)).
-
-#### UploadFile::key_on
-
-```rust
-pub fn key_on(&self, destination: &str) -> Option<&str>
-```
-
-This file's key on `destination`, if it is written there.
-
-Implements: `Clone`, `Debug`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`
-
 ### UploadProbe
 
 ```rust
@@ -1460,9 +1393,9 @@ pub struct UploadProbe {
 }
 ```
 
-What a node's probe found in an audio file it uploads
-([`UploadFile::probe`](#uploadfile)). The media type travels as
-[`UploadFile::content_type`](#uploadfile).
+What a node's probe found in an audio file it offers
+([`crate::OfferedFile::probe`](#offeredfile)). The media type travels as
+[`crate::OfferedFile::content_type`](#offeredfile).
 
 The library stores these values as the sender states them: the sender
 is a node it trusts with the title, and they decide only which of two
@@ -2500,7 +2433,7 @@ pub enum Body {
     CatalogSession { fence: i64, cursor: String, ancestry: Vec<String>, destinations: Vec<String>, wanted: Vec<CatalogRef>, members_books: bool },
     CatalogSync { fence: i64, batch: u64, cursor: String, done: bool, titles: Vec<CatalogTitle> },
     CatalogAccepted { batch: u64, upserted: u64, skipped: u64, wanted: Vec<CatalogRef> },
-    CatalogUpload { fence: i64, store: String, product_id: String, marketplace: String, files: Vec<UploadFile> },
+    CatalogOffer { fence: i64, store: String, product_id: String, marketplace: String, digest: String, files: Vec<OfferedFile> },
     AccountsAdd { sealed: String },
     AccountsAdded { added: u64, already_here: u64, taken: u64, failed: u64, not_allowed: bool },
     AccountsRemove { plugin_key: String, account_id: String },
@@ -2801,8 +2734,9 @@ What a frame says, tagged by `type`.
   - `cursor`: Resume after this cursor (empty: from the start).
   - `ancestry`: The library's ancestry: its own library id, then each library
     above it, up to the root.
-  - `destinations`: The library node's output destination ids, the primary first;
-    a catalog upload copies each file to every one under its key.
+  - `destinations`: The library node's output destination ids, the primary first; a
+    branch offers no title's copy while the list is empty, since the
+    library has nowhere to take it.
   - `wanted`: Titles recorded earlier whose files have not arrived yet.
   - `members_books`: The library's "Acquire all of this branch's members' books":
     when true, the branch also sends the books its members acquired
@@ -2827,17 +2761,27 @@ What a frame says, tagged by `type`.
   - `skipped`: Titles not recorded because this library already holds them
     (no echo back).
   - `wanted`: Titles whose files the library wants.
-- `CatalogUpload`: Branch → library: open an upload of one recorded title's files.
-  Answered with [`Body::UploadGranted`](#body) (the token sealed for job
-  [`crate::CATALOG_ITEM`](#catalog_item) under the catalog fence), [`Body::Lost`](#body), or
-  `error`.
+- `CatalogOffer`: Branch → library: offer the copy of one recorded title the library
+  wants, which the library takes through its own acquire as it takes
+  a branch's acquire job copy ([`Body::CopyOffer`](#body),
+  `catalog_offer_problem`). Answered with [`Body::UploadGranted`](#body) (the
+  token sealed for job [`crate::CATALOG_ITEM`](#catalog_item) under the catalog
+  fence): the files stream to the upload endpoint, the library keeps
+  them aside, and the commit takes them into its destinations under
+  its own names. Answered `error` with `refused` (with the reason) or
+  `unavailable`, or [`Body::Lost`](#body).
   - `fence`: The catalog fence.
   - `store`: Store id of the title.
   - `product_id`: Product id of the title.
   - `marketplace`: Marketplace of the title ([`crate::CatalogRef::marketplace`](#catalogref));
     empty, and left out of the frame, when the store has none.
-  - `files`: The title's files, in upload order, each copied to every
-    destination of the session under its manifest key.
+  - `digest`: The manifest digest ([`crate::CatalogTitle::manifest_digest`](#catalogtitlemanifest_digest))
+    of the title as the branch read the offered files: the library
+    refuses the offer (`manifest_changed`) unless it is the digest
+    the title's holding shares, so files changed since the branch
+    last listed the title are not recorded as that listing's.
+  - `files`: Every file of the copy, the primary audio first; a file's index
+    here is its `<n>` on the upload endpoint.
 - `AccountsAdd`: Branch → library: add the branch person's store connections to this
   library ("Add my connections to *library*"). `sealed` is an
   [`crate::AccountBundle`](#accountbundle) sealed to the connection's owner box key
@@ -3816,6 +3760,19 @@ each once.
 
 The frame, or `None` when it breaks any rule.
 
+### catalog_offer_problem
+
+```rust
+pub fn catalog_offer_problem(
+    reference: &CatalogRef,
+    files: &[OfferedFile],
+) -> Option<&'static str>
+```
+
+Why a [`crate::Body::CatalogOffer`](#body) is malformed, or `None`: a
+well-formed catalog reference ([`CatalogRef::is_well_formed`](#catalogrefis_well_formed)), and
+well-formed files, as [`copy_offer_problem`](#copy_offer_problem) wants them.
+
 ### copy_answer_head_end
 
 ```rust
@@ -3875,11 +3832,10 @@ pub fn copy_offer_problem(holding_id: &str, files: &[OfferedFile]) -> Option<&'s
 ```
 
 Why a [`crate::Body::CopyOffer`](#body) is malformed, or `None`: a non-empty
-holding id of at most 128 bytes with no control character, and 1 to
-[`crate::MAX_UPLOAD_FILES`](#max_upload_files) well-formed files ([`OfferedFile::is_well_formed`](#offeredfileis_well_formed))
-with distinct names, exactly one of them the primary audio
-([`CopyRole::Audio`](#copyrole)), in a well-formed playing order
-([`copy_tracks_problem`](#copy_tracks_problem)).
+holding id of at most 128 bytes with no control character, and
+well-formed files: 1 to [`crate::MAX_UPLOAD_FILES`](#max_upload_files) of them
+([`OfferedFile::is_well_formed`](#offeredfileis_well_formed)) with distinct names, exactly one the
+primary audio, in a well-formed playing order.
 
 ### copy_tracks_problem
 
@@ -4857,7 +4813,7 @@ pub const CATALOG_ITEM: &str = "catalog";
 ```
 
 Item kind of the catalog fence (`lost.item`), and the job id a catalog
-upload's token is sealed for.
+offer's token is sealed for.
 
 ### MAX_ANCESTRY
 
@@ -5211,14 +5167,6 @@ pub const MAX_STATUS_JOBS: usize = 64;
 ```
 
 Most job ids one [`Body::JobStatus`](#body) may ask about.
-
-### MAX_UPLOAD_COPIES
-
-```rust
-pub const MAX_UPLOAD_COPIES: usize = 16;
-```
-
-Most destinations one uploaded file may be written to.
 
 ### MAX_UPLOAD_FILES
 

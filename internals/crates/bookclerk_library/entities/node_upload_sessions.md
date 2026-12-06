@@ -49,14 +49,14 @@ Row shape for one upload.
 - `job_id`: Acquire job the upload belongs to.
 - `lease_generation`: Lease generation the grant was made under; the upload is accepted
   only while it is the job's live fence for this node.
-- `receiving_node_id`: Shared node that streams the files to its destinations.
-- `holding_id`: The title's holding (`holdings.id`): the account holding of a job
-  upload, or the node holding of a branch's catalog upload; empty for
-  a job's closing upload.
-- `primary_key`: Storage key of the title's primary audio file.
-- `manifest_json`: The declared files and PDF key (JSON object `{files, pdfKey}`, each
-  file `{key, size, sha256, content_type}`).
-- `received_json`: Indexes of the files written to every destination (JSON list).
+- `receiving_node_id`: Shared node that keeps the offered files aside for its acquire.
+- `holding_id`: The title's holding (`holdings.id`): the account holding of a job's
+  copy offer, or the node holding of a branch's catalog offer.
+- `primary_key`: Empty: an offer names no storage key (the column predates offers,
+  when an upload's primary audio key was kept here).
+- `manifest_json`: The offer (JSON object `{offer, catalogDigest?}`): every offered
+  file, and for a catalog offer the title's manifest digest at grant.
+- `received_json`: Indexes of the offered files received whole (JSON list).
 - `state`: `open`, `committed` or `aborted`.
 - `created_at`: RFC 3339 grant time.
 - `expires_at`: RFC 3339 time after which the token is refused.

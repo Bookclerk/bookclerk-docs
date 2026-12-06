@@ -304,8 +304,9 @@ close` (or `connection: upgrade` when the request carries `upgrade`).
 
 #### Errors
 
-[`HeadError`](#headerror) when the head is malformed or the target is not an absolute
-`http`/`https` URL or a `CONNECT` authority.
+[`HeadError`](#headerror) when the head is malformed, the target is not an absolute
+`http`/`https` URL or a `CONNECT` authority, or a `CONNECT` host carries
+the STARTTLS suffix with no name before it.
 
 ### parse_response_head
 

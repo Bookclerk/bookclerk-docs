@@ -1003,24 +1003,29 @@ Returns [`crate::CopyFetchError`]: `OtherLibrary` when another
 library granted `copy` (its token is not sent), `NoSuchFile` when
 the grant lists no file at `index`.
 
-#### HostClientHandle::catalog_upload
+#### HostClientHandle::catalog_offer
 
 ```rust
-pub async fn catalog_upload(
+pub async fn catalog_offer(
     &self,
     fence: i64,
     title: &CatalogRef,
-    files: Vec<UploadFile>,
+    digest: &str,
+    files: Vec<OfferedFile>,
 ) -> Result<HostUpload, OwnerCallError>
 ```
 
-`catalog.upload`: opens an upload of one shared title's `files` and
-opens its sealed token (bound to this node, [`CATALOG_ITEM`](../bookclerk_node_proto/README.md#catalog_item), the
-fence and the upload).
+`catalog.offer`: offers the copy of one shared title, which the
+library takes through its own acquire, and opens the upload of its
+`files` and its sealed token (bound to this node, [`CATALOG_ITEM`](../bookclerk_node_proto/README.md#catalog_item),
+the fence and the upload): stream each with
+[`Self::upload_catalog_file`](#hostclienthandleupload_catalog_file), then [`Self::commit_catalog_offer`](#hostclienthandlecommit_catalog_offer).
+`digest` is the manifest digest of the title as `files` were read.
 
 ##### Errors
 
-Returns [`OwnerCallError`](#ownercallerror).
+Returns [`OwnerCallError`]: `Refused` with reason
+[`crate::UNSUPPORTED`](#unsupported) from a library that predates catalog offers.
 
 #### HostClientHandle::upload_catalog_file
 
@@ -1034,7 +1039,7 @@ pub async fn upload_catalog_file<S: UploadSource + ?Sized>(
 ) -> Result<(), OwnerCallError>
 ```
 
-Streams declared file `index` of a catalog `upload` (`length` bytes
+Streams offered file `index` of a catalog `upload` (`length` bytes
 read from `source`) to the library's upload endpoint, resuming an
 interrupted file where the library stands.
 
@@ -1042,20 +1047,23 @@ interrupted file where the library stands.
 
 Returns [`OwnerCallError`](#ownercallerror).
 
-#### HostClientHandle::commit_catalog_upload
+#### HostClientHandle::commit_catalog_offer
 
 ```rust
-pub async fn commit_catalog_upload(
+pub async fn commit_catalog_offer(
     &self,
     upload: &HostUpload,
-) -> Result<(), OwnerCallError>
+) -> Result<OfferCommit, OwnerCallError>
 ```
 
-Commits a catalog `upload`.
+Commits a catalog offer's `upload` once; the library answers
+[`OfferCommit::Taking`](#offercommit) while its acquire of the copy runs, and the
+caller commits again to wait.
 
 ##### Errors
 
-Returns [`OwnerCallError`](#ownercallerror).
+Returns [`OwnerCallError`]: `Refused` when the library could not
+take the copy, `Lost` when the catalog fence moved on.
 
 Implements: `Clone`
 

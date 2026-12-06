@@ -25,7 +25,6 @@ content-source plugins; this crate never sees license keys. See
 | [`AcquireRequest`](#acquirerequest) | struct | Request to acquire a single title. |
 | [`AcquireResult`](#acquireresult) | struct | Result after a successful acquire. |
 | [`CopyOutcome`](#copyoutcome) | struct | What one destination ended up with in one acquire. |
-| [`PlannedTitleNames`](#plannedtitlenames) | struct | The names an acquire of one title writes on one destination, as the owner plans them, to bound a host's upload of that title. |
 | [`CopyAudio`](#copyaudio) | struct | One audio file of a stored copy, read to local disk, in play order. |
 | [`PreparedAlignment`](#preparedalignment) | struct | A provider layout placed on the timeline of a specific copy. Preparing it requires durations; only recording it needs the audio. |
 | [`RealignTarget`](#realigntarget) | struct | The edition a copy belongs to and how its provider is asked. |
@@ -59,7 +58,6 @@ content-source plugins; this crate never sees license keys. See
 | [`planned_storage_key_for`](#planned_storage_key_for) | function | Planned audio storage key for `ext`, honoring folder/file templates and `save_podcasts_to_parent_folder`: the host key the templates build, translated by the request's destination (`AcquireRequest::destination_keys`). |
 | [`planned_storage_key_with_rules`](#planned_storage_key_with_rules) | function | The host key `planned_storage_key_for` translates, built with an explicit replacement-rule set and not translated (used by reconcile to probe wildcard patterns across sanitization profiles). |
 | [`planned_title_folders`](#planned_title_folders) | function | The folders an acquire of `req` writes the title's files under on a destination with `req.options`: the folder of its planned audio key, which its sidecars, chapter files and parts share. When podcast episodes are saved to the parent's folder, the episode's own folder is included too, since a library without the parent's row names it so. An empty string is the destination's root (a template with no folder). |
-| [`planned_title_names`](#planned_title_names) | function | The title's planned names on the destination `req.options` describe: `PlannedTitleNames`. |
 | [`share_acquired_sibling`](#share_acquired_sibling) | function | Marks `book` acquired at the files of its edition, when another book of the edition acquired it (`edition_acquisitions`) and every destination holds the copy, so the edition is not fetched again. The edition's companion PDF is shared too when that book has one. |
 | [`realign_copy`](#realign_copy) | function | Asks the providers for the layout of `target` and records it, aligned to `files`, as the edition's provider and processed claims. |
 | [`extract_asins_from_key`](#extract_asins_from_key) | function | Extract Audible-like ASINs and ISBN-13 tokens from a storage key / file path. |
@@ -69,8 +67,6 @@ content-source plugins; this crate never sees license keys. See
 | [`scan_storage`](#scan_storage) | function | Builds or resumes a durable identity/object index. |
 | [`Result`](#result) | type alias | Result alias for `AcquireError`. |
 | [`LibraryCopyError`](#librarycopyerror) | type alias | Why a library's copy could not be asked for, downloaded or used. The acquire logs it and fetches from the store instead. |
-| [`NAME_WILDCARD`](#name_wildcard) | constant | In a `PlannedTitleNames` pattern: one or more characters of a file name (no `/`), where the source's part or chapter title goes; the marker the owner's upload scope matches (`bookclerk_library::control_plane::TitleNames`). |
-| [`NUMBER_WILDCARD`](#number_wildcard) | constant | In a `PlannedTitleNames` pattern: one or more ASCII digits, where a part or chapter number goes (the owner's upload scope matches it too). |
 
 ## Traits
 
@@ -792,6 +788,7 @@ pub struct AcquireRequest {
     pub metadata: AcquireMetadata,
     pub library_copies: LibraryCopySource,
     pub destination_keys: DestinationKeys,
+    pub record_as: Option<AcquireWriter>,
 }
 ```
 
@@ -839,6 +836,11 @@ Request to acquire a single title.
 - `destination_keys`: The destination this request names files for, which translates the
   host keys its naming templates build. The default keeps host keys;
   the per-destination requests set it for each destination.
+- `record_as`: The writer the files this acquire writes are recorded under
+  (`edition_files.writer`) instead of one of the run's own: the take
+  of a branch's catalog offer records them under the offer
+  (`bookclerk_library::AcquireWriter::for_offer`), so they stay
+  known as that branch's delivery. `None` for every other acquire.
 
 Implements: `Clone`, `Debug`
 
@@ -897,40 +899,6 @@ What one destination ended up with in one acquire.
 - `result`: Whether the destination now holds the audio.
 
 Implements: `Clone`, `Debug`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`
-
-### PlannedTitleNames
-
-```rust
-pub struct PlannedTitleNames {
-    pub folders: Vec<String>,
-    pub own_folder: bool,
-    pub audio_stems: Vec<String>,
-    pub part_patterns: Vec<String>,
-}
-```
-
-The names an acquire of one title writes on one destination, as the
-owner plans them, to bound a host's upload of that title.
-
-**Fields**
-
-- `folders`: The folders the title's files go under ([`planned_title_folders`](#planned_title_folders)).
-- `own_folder`: True when the folder template has a component of the title's own
-  (its id, title or subtitle), so no other title's files go there and
-  any name under it is the title's. False for a folder several titles
-  share (`<author>`), the destination's root, or a podcast parent's
-  folder: there only the names below are the title's.
-- `audio_stems`: The planned audio key of a single-file acquire, without its
-  extension (one per folder variant): the title's audio is this stem
-  with any audio extension, and its sidecars this stem, a `.` and a
-  suffix.
-- `part_patterns`: Part and chapter keys without their extension, with
-  [`NAME_WILDCARD`](#name_wildcard) and [`NUMBER_WILDCARD`](#number_wildcard) where the source's part or
-  chapter title and number go. Those titles are not known before the
-  acquire runs, so they are matched rather than listed; a template
-  with no part or chapter field yields a literal name.
-
-Implements: `Clone`, `Debug`, `Eq`, `PartialEq`
 
 ### CopyAudio
 
@@ -1673,18 +1641,6 @@ episodes are saved to the parent's folder, the episode's own folder is
 included too, since a library without the parent's row names it so. An
 empty string is the destination's root (a template with no folder).
 
-### planned_title_names
-
-```rust
-pub async fn planned_title_names(
-    library: &LibraryStore,
-    req: &AcquireRequest,
-) -> PlannedTitleNames
-```
-
-The title's planned names on the destination `req.options` describe:
-[`PlannedTitleNames`](#plannedtitlenames).
-
 ### share_acquired_sibling
 
 ```rust
@@ -1866,25 +1822,3 @@ pub type LibraryCopyError = Box<dyn Error + Send + Sync>;
 
 Why a library's copy could not be asked for, downloaded or used. The
 acquire logs it and fetches from the store instead.
-
-## Constants
-
-### NAME_WILDCARD
-
-```rust
-pub const NAME_WILDCARD: char = bookclerk_library::control_plane::UPLOAD_NAME_WILDCARD;
-```
-
-In a [`PlannedTitleNames`](#plannedtitlenames) pattern: one or more characters of a file
-name (no `/`), where the source's part or chapter title goes; the
-marker the owner's upload scope matches
-([`bookclerk_library::control_plane::TitleNames`](../bookclerk_library/control_plane.md#titlenames)).
-
-### NUMBER_WILDCARD
-
-```rust
-pub const NUMBER_WILDCARD: char = bookclerk_library::control_plane::UPLOAD_NUMBER_WILDCARD;
-```
-
-In a [`PlannedTitleNames`](#plannedtitlenames) pattern: one or more ASCII digits, where a
-part or chapter number goes (the owner's upload scope matches it too).

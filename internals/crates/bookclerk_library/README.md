@@ -183,7 +183,7 @@ the external guest RPC. This crate owns the greenfield schema
 | [`WorkSplitRequest`](#worksplitrequest) | struct | A validated `WorkSplitBody`: 1 to `MAX_SPLIT_EXPRESSIONS` distinct expression ids, each 1 to `MAX_SPLIT_EXPRESSION_ID_BYTES` bytes, sorted. |
 | [`AcquireTitle`](#acquiretitle) | struct | One title an account holds, as acquire reads it from the library model. |
 | [`AcquireTitlePage`](#acquiretitlepage) | struct | One page of `LibraryStore::acquire_titles_page`. |
-| [`AcquireWriter`](#acquirewriter) | struct | The `writer` one acquire run records its keys under: `acquire:<32 hex>`, unique to the run. |
+| [`AcquireWriter`](#acquirewriter) | struct | The `writer` one acquire run records its keys under: `acquire:<32 hex>`, unique to the run, or for the run that takes a branch's catalog offer, the offer's upload id (`Self::for_offer`). |
 | [`AcquiredTitleKey`](#acquiredtitlekey) | struct | One account's title of an edition acquired with a stored file, without its metadata. |
 | [`AcquiredTitleKeyPage`](#acquiredtitlekeypage) | struct | One page of `AcquiredTitleKey`s. |
 | [`AudioStream`](#audiostream) | struct | What a probe found about the audio stream of one file, besides its `FileProbe`: the encoding, channels, sample rate and the running time a player sees. |
@@ -6863,14 +6863,17 @@ One title an account holds, as acquire reads it from the library model.
 
 **Fields**
 
-- `holding_id`: `holdings.id` of the account's holding.
+- `holding_id`: `holdings.id` of the account's holding (or, from
+  [`LibraryStore::title_of_holding`](#librarystoretitle_of_holding), a branch's node holding).
 - `edition_id`: The edition the listing sells: the key the title's files and acquire
   state belong to.
 - `listing_id`: `store_listings.id`.
 - `plugin_key`: Provenance-qualified PluginKey of the store.
 - `source`: Display alias of the store's plugin (`audible`, `libro`, …), as the
-  account records it.
-- `account_id`: The holding account's id at that store.
+  account records it (for a node holding, the store id the branch
+  named).
+- `account_id`: The holding account's id at that store; empty for a branch's node
+  holding ([`LibraryStore::title_of_holding`](#librarystoretitle_of_holding)).
 - `marketplace`: Lower-cased marketplace (empty for a store with one).
 - `product_id`: The store's own product id: what its download and fetch APIs take.
 - `asin`: The edition's ASIN, preferring one scoped to the marketplace.
@@ -6959,12 +6962,13 @@ pub struct AcquireWriter(/* private */);
 ```
 
 The `writer` one acquire run records its keys under:
-`acquire:<32 hex>`, unique to the run.
+`acquire:<32 hex>`, unique to the run, or for the run that takes a
+branch's catalog offer, the offer's upload id ([`Self::for_offer`](#acquirewriterfor_offer)).
 
 Each run has its own, so a write that fails can release exactly the
 record this run made for it ([`LibraryStore::release_run_edition_file`](#librarystorerelease_run_edition_file))
-and never a concurrent run's record of the same key. It is never a host
-upload id, so no upload's claim mistakes a run's key for its own.
+and never a concurrent run's record of the same key: one offer is taken
+by one run at a time.
 
 #### AcquireWriter::for_run
 
@@ -6973,6 +6977,17 @@ pub fn for_run() -> Self
 ```
 
 A writer no other run has.
+
+#### AcquireWriter::for_offer
+
+```rust
+pub fn for_offer(upload_id: &str) -> Self
+```
+
+The writer of the files a branch's catalog offer delivered: the
+offer's upload id, so the files stay known as that branch's
+delivery (a branch that leaves may have them forgotten in bulk, and
+another branch sharing the edition may adopt them).
 
 #### AcquireWriter::as_str
 
@@ -8258,6 +8273,47 @@ it.
 `None` when no account holding has that id (a node holding, a
 holding withdrawn, or an id this library never had) or its listing
 is gone.
+
+##### Errors
+
+Returns [`LibraryError::Orm`](#libraryerror) when a read fails.
+
+#### LibraryStore::title_of_holding
+
+```rust
+pub async fn title_of_holding(&self, holding_id: &str) -> Result<Option<AcquireTitle>>
+```
+
+The title of one holding acquire may write for (`holdings.id`): an
+account's holding, or a branch's node holding whose copy this
+library takes from the branch's catalog offer
+(`docs/adr/copy-sources.md`). A node holding's title names no
+account ([`AcquireTitle::account_id`](#acquiretitle) is empty) and stands for the
+store its listing is on.
+
+##### Returns
+
+`None` when no account or node holding has that id or its listing
+is gone.
+
+##### Errors
+
+Returns [`LibraryError::Orm`](#libraryerror) when a read fails.
+
+#### LibraryStore::node_holding_owner
+
+```rust
+pub async fn node_holding_owner(&self, holding_id: &str) -> Result<Option<i64>>
+```
+
+The patron a branch's node holding (`holdings.id`) is shared for:
+the user who owns the holding branch, whom a destination's patron
+filter matches for that title.
+
+##### Returns
+
+`None` for an account holding, a holding this library does not
+have, or a branch with no owner.
 
 ##### Errors
 
@@ -9990,128 +10046,6 @@ upload that recorded the key since keeps its record.
 
 Returns an error when the delete fails.
 
-#### LibraryStore::claim_edition_file
-
-```rust
-pub async fn claim_edition_file(
-    &self,
-    destination: &str,
-    key: &str,
-    owner: &FileOwner,
-    writer: &str,
-    role: FileRole,
-    sha256: Option<&str>,
-    expected: Option<&EditionFile>,
-    title: &str,
-    catalog: bool,
-    upgrade: bool,
-) -> Result<bool>
-```
-
-Claims `key` on `destination` for `owner`, with `writer` (a host
-upload id) as its latest writer.
-
-The claim succeeds when the key is unrecorded, already the owner's
-(any account's row of the same edition), or recorded for an owner
-that holds no key against this claim; answers false, changing
-nothing, when another edition holds it. An edition holds its keys
-against every claim while it exists. Each claim
-is one conditional write, so of two uploads of different editions
-racing for one key only one wins.
-
-`expected` is the record the caller read before
-([`Self::edition_file`](#librarystoreedition_file); `None` when unrecorded), which a refused
-claim's release restores: the claim also answers false, changing
-nothing, when the record is no longer that one (an acquire recorded
-the key in between), so a release never removes a record the claim
-did not replace.
-
-##### Arguments
-
-* `destination`, `key` - The file's place.
-* `owner` - Who claims it.
-* `writer` - The host upload id.
-* `role`, `sha256` - What the file is and its declared digest.
-* `expected` - The record read before the claim.
-* `title` - What the upload writes for: the
-  account holding (`holdings.id`) of a job upload, or the node holding
-  (`holdings.id`) of a catalog upload. A key its edition already
-  holds is taken over only when this upload or an earlier upload for
-  the same title (or, for a catalog upload, an earlier catalog upload
-  of the same branch) wrote it, never one an acquire or another
-  account's upload wrote: the edition's files are shared, so one node cannot
-  replace them. A job upload may also take over a key a branch's
-  catalog upload wrote (`catalog` false), as an acquire on this node
-  would replace a delivered copy with its own.
-* `catalog` - True for a catalog upload's claim.
-* `upgrade` - True when the upload is a better copy of `owner`'s
-  edition than the library holds: it takes over any key of that
-  edition, whoever wrote it, though still never another edition's.
-  An existing record keeps describing its file (only its writer
-  changes), since the better copy is moved onto the key only at its
-  commit ([`Self::describe_uploaded_file`](#librarystoredescribe_uploaded_file)).
-
-##### Errors
-
-Returns an error when a write fails.
-
-#### LibraryStore::release_edition_file
-
-```rust
-pub async fn release_edition_file(
-    &self,
-    destination: &str,
-    key: &str,
-    writer: &str,
-    prior: Option<&EditionFile>,
-) -> Result<()>
-```
-
-Gives back a claim `writer` made on `key` on `destination`: the
-record returns to `prior` (who held it before the claim), or is
-removed when `prior` is `None` (the claim created it). Changes
-nothing once someone else has written the key since (its writer is
-no longer `writer`), so a release never takes a key from a later
-claim or acquire.
-
-##### Errors
-
-Returns an error when the write fails.
-
-#### LibraryStore::count_edition_files_by
-
-```rust
-pub async fn count_edition_files_by(&self, writer: &str) -> Result<u64>
-```
-
-How many keys `writer` (a host upload id) holds, on every
-destination together. An upload id is unique and claims keys for one
-owner only, so this is how many keys that upload's title still holds
-through it.
-
-##### Errors
-
-Returns an error when the read fails.
-
-#### LibraryStore::count_edition_files_by_owner
-
-```rust
-pub async fn count_edition_files_by_owner(
-    &self,
-    writer: &str,
-    owner: &FileOwner,
-) -> Result<u64>
-```
-
-How many keys `writer` (a host upload id) is recorded as the latest
-writer of under `owner`: compared with
-[`Self::count_edition_files_by`](#librarystorecount_edition_files_by), it says whether every key the
-upload holds is still filed under that owner.
-
-##### Errors
-
-Returns an error when the read fails.
-
 #### LibraryStore::key_held_by_another_edition
 
 ```rust
@@ -10304,60 +10238,6 @@ whose bytes are still being written.
 
 Returns an error when `probe` is not well formed
 ([`FileProbe::is_well_formed`](#fileprobeis_well_formed)) or the write fails.
-
-#### LibraryStore::describe_uploaded_file
-
-```rust
-pub async fn describe_uploaded_file(
-    &self,
-    destination: &str,
-    key: &str,
-    writer: &str,
-    sha256: &str,
-) -> Result<()>
-```
-
-Describes the file the committed upload `writer` moved onto `key` on
-`destination` as a new copy: its digest is `sha256`, and what the
-record said of the copy it replaced (probe, stream, format) is
-cleared. A better copy of an edition claims its keys without
-touching their records ([`Self::claim_edition_file`](#librarystoreclaim_edition_file)), so the commit
-calls this before storing the new probe.
-
-The row is changed only while `writer` is still the upload that
-claimed the key last.
-
-##### Errors
-
-Returns an error when the write fails.
-
-#### LibraryStore::set_uploaded_file_probe
-
-```rust
-pub async fn set_uploaded_file_probe(
-    &self,
-    destination: &str,
-    key: &str,
-    writer: &str,
-    probe: &FileProbe,
-) -> Result<bool>
-```
-
-Stores what a probe found in the file the upload `writer` wrote at
-`key` on `destination`, as [`Self::set_edition_file_probe`](#librarystoreset_edition_file_probe) does for
-an owner.
-
-The row is changed only while `writer` is still the upload that
-claimed the key last, so a committed upload never describes a file
-a later write replaced.
-
-##### Returns
-
-`true` when the row was `writer`'s and now carries `probe`.
-
-##### Errors
-
-Returns an error when `probe` is not well formed or the write fails.
 
 #### LibraryStore::set_edition_file_stream
 
@@ -10554,7 +10434,7 @@ that name, so an acquire of `owner` is refused rather than overwrite
 them. A longer name that only starts with `stem` (`stem Peaks.m4b`)
 is not the same name. A branch title's file, or a file of an edition
 no longer in the library, does not count: an acquire takes those
-keys over, as [`LibraryStore::claim_edition_file`](#librarystoreclaim_edition_file) does.
+keys over.
 
 ##### Errors
 
@@ -18926,22 +18806,23 @@ pub async fn set_holding_pdf_status(
 ) -> Result<()>
 ```
 
-Records the companion PDF state account holding `holding_id`
-(`holdings.id`) wrote for the edition its listing sells.
+Records the companion PDF state holding `holding_id` (`holdings.id`:
+an account's, or a branch's node holding,
+[`Self::title_of_holding`](#librarystoretitle_of_holding)) wrote for the edition its listing sells.
 
 Once the PDF is acquired, only the holding that acquired it changes
 it while that holding exists.
 
 ##### Arguments
 
-* `holding_id` - The account holding that wrote the state.
+* `holding_id` - The holding that wrote the state.
 * `status` - The new PDF state.
 * `pdf_storage_key` - Object-storage key for the companion PDF.
 
 ##### Errors
 
-Returns [`LibraryError::NotFound`](#libraryerror) when no account holding has that
-id, or the database error.
+Returns [`LibraryError::NotFound`](#libraryerror) when no account or node holding
+has that id, or the database error.
 
 #### LibraryStore::is_ignored
 
@@ -19037,8 +18918,9 @@ pub async fn set_holding_acquire_status(
 ) -> Result<()>
 ```
 
-Records the acquire state account holding `holding_id`
-(`holdings.id`) wrote for the edition its listing sells.
+Records the acquire state holding `holding_id` (`holdings.id`: an
+account's, or a branch's node holding whose offered copy this
+library took) wrote for the edition its listing sells.
 
 The edition's `edition_acquisitions` row (read with
 [`Self::edition_acquisition`](#librarystoreedition_acquisition)) and the state's event, which names
@@ -19047,15 +18929,16 @@ acquired keeps its state while that holding exists.
 
 ##### Arguments
 
-* `holding_id` - The account holding that wrote the state.
+* `holding_id` - The holding that wrote the state.
 * `status` - The new acquire state.
 * `storage_key` - Object-storage key for the primary audio artifact.
 * `error_message` - Optional failure message to persist.
 
 ##### Errors
 
-Returns [`LibraryError::NotFound`](#libraryerror) when no account holding has that
-id or it no longer holds the edition, or the database error.
+Returns [`LibraryError::NotFound`](#libraryerror) when no account or node holding
+has that id ([`Self::title_of_holding`](#librarystoretitle_of_holding)) or it no longer holds the
+edition, or the database error.
 
 #### LibraryStore::bulk_set_acquire_status
 
