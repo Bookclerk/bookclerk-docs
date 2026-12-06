@@ -44,7 +44,7 @@
   "contributing/ci": "2026-12-03T00:32:51Z",
   "contributing/code-documentation": "2026-11-06T00:46:07Z",
   "contributing/devcontainer": "2026-11-22T01:51:50Z",
-  "contributing/fuzzing": "2026-12-06T07:57:46Z",
+  "contributing/fuzzing": "2026-12-06T08:17:41Z",
   "contributing/licensing": "2026-12-02T22:10:23Z",
   "contributing/packaging": "2026-12-03T09:36:56Z",
   "contributing/research/README": "2026-11-06T00:46:07Z",
@@ -81,7 +81,7 @@
   "internals/crates/bookclerk_acquire/README": "2026-12-01T20:50:28Z",
   "internals/crates/bookclerk_archive/README": "2026-11-21T00:09:51Z",
   "internals/crates/bookclerk_archive/fixtures": "2026-11-21T00:09:51Z",
-  "internals/crates/bookclerk_audible_catalog/README": "2026-11-29T17:32:35Z",
+  "internals/crates/bookclerk_audible_catalog/README": "2026-12-06T09:31:12Z",
   "internals/crates/bookclerk_config/README": "2026-12-06T06:00:17Z",
   "internals/crates/bookclerk_config/task": "2026-12-06T06:00:17Z",
   "internals/crates/bookclerk_config/trace_context": "2026-12-03T06:49:39Z",
@@ -1274,7 +1274,7 @@
   "server/plugins": "2026-12-06T02:53:16Z",
   "server/security": "2026-12-06T02:44:56Z",
   "server/sign-in": "2026-12-03T00:32:51Z",
-  "server/stores": "2026-12-06T02:44:56Z",
+  "server/stores": "2026-12-06T08:17:41Z",
   "server/uploads": "2026-11-23T03:36:06Z"
  }
 }

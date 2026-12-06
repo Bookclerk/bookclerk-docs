@@ -20,6 +20,7 @@ library stack.
 | [`CatalogError`](#catalogerror) | enum | Failures talking to the public Audible catalog. |
 | [`CatalogList`](#cataloglist) | enum | Which product list of an Audible catalog answer to read. |
 | [`CatalogReviewsSort`](#catalogreviewssort) | enum | Audible catalog reviews sort (`MostHelpful` or `MostRecent`). |
+| [`marketplace_for_languages`](#marketplace_for_languages) | function | The marketplace a browser's `Accept-Language` points to. |
 | [`catalog_origin`](#catalog_origin) | function | The public catalog's origin for a marketplace, without a trailing slash (`https://api.audible.co.uk` for `uk`). |
 | [`fetch_audible_catalog_rating`](#fetch_audible_catalog_rating) | function | Fetch Audible community ratings for one ASIN (public catalog; no account). |
 | [`fetch_audible_catalog_reviews`](#fetch_audible_catalog_reviews) | function | Fetch a short list of helpful Audible customer reviews (public; no account). |
@@ -49,6 +50,7 @@ library stack.
 | [`search_similar_products_at`](#search_similar_products_at) | function | `search_similar_products` against a given catalog origin, such as a test server. |
 | [`is_valid_asin`](#is_valid_asin) | function | True when `s` (trimmed) has the shape of an Audible ASIN: ten ASCII letters or digits. |
 | [`Result`](#result) | type alias | Result alias for catalog lookups. |
+| [`MARKETPLACES`](#marketplaces) | constant | Every Audible marketplace code the reader can answer, matching the sign-in page's choices. |
 
 ## Structs
 
@@ -324,6 +326,27 @@ Updated `Self` for chaining.
 Implements: `Clone`, `Copy`, `Debug`, `Eq`, `PartialEq`
 
 ## Functions
+
+### marketplace_for_languages
+
+```rust
+pub fn marketplace_for_languages(header: &str) -> Option<&'static str>
+```
+
+The marketplace a browser's `Accept-Language` points to.
+
+Takes the first language tag, in the header's order and ignoring
+weights, that names a known marketplace: by its first two-letter region
+subtag (`en-GB` is `uk`, `de-AT` is `de`), else by its language alone
+(`ja` is `jp`). Tags split on `-` or `_`.
+
+#### Arguments
+
+* `header` - The `Accept-Language` value, as the browser sent it.
+
+#### Returns
+
+One of [`MARKETPLACES`](#marketplaces), or `None` when no tag names one.
 
 ### catalog_origin
 
@@ -1119,3 +1142,14 @@ pub type Result<T> = Result<T, CatalogError>;
 ```
 
 Result alias for catalog lookups.
+
+## Constants
+
+### MARKETPLACES
+
+```rust
+pub const MARKETPLACES: [&str; 11] = _;
+```
+
+Every Audible marketplace code the reader can answer, matching the
+sign-in page's choices.
