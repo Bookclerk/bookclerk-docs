@@ -224,8 +224,8 @@ refuses it, or the worker cannot decode it.
 pub async fn shutdown(&self)
 ```
 
-Stops the integration watchers before the process exits, as
-`bookclerkd` does on shutdown.
+Stops the integration watchers and every plugin guest before the
+process exits, as `bookclerkd` does on shutdown.
 
 Implements: `Debug`
 

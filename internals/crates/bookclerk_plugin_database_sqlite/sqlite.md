@@ -5,7 +5,8 @@ Local SQLite engine for the database plugin (rusqlite SeaORM proxy).
 | Item | Kind | Summary |
 | --- | --- | --- |
 | [`SqliteProxy`](#sqliteproxy) | struct | SeaORM proxy over a shared rusqlite connection. |
-| [`open`](#open) | function | Opens a SQLite file and returns a SeaORM proxy (no schema application). |
+| [`open`](#open) | function | Opens a SQLite library file in WAL mode and returns a SeaORM proxy (no schema application). |
+| [`checkpoint_open_databases`](#checkpoint_open_databases) | function | Rolls back any open transaction on each open WAL library and copies its WAL into the database file (`wal_checkpoint(TRUNCATE)`). |
 | [`staged_unit_path`](#staged_unit_path) | function | Where a staged restore copy of a unit lives: a fresh file in the guest's own scratch directory (`TMPDIR`), never beside the live unit. The jailed guest has file-level grants for `library.db`, not its parent directory, so it cannot create or rename files there. |
 | [`open_staged_unit`](#open_staged_unit) | function | Opens a fresh staging database at `path` for a restore. |
 | [`assert_staged_constraints`](#assert_staged_constraints) | function | Fails when the staged database has a foreign-key violation or does not pass SQLite's integrity check. |
@@ -55,15 +56,49 @@ Implements: `Debug`, `ProxyDatabaseTrait`
 pub async fn open(path: &Path) -> Result<DatabaseConnection, DbErr>
 ```
 
-Opens a SQLite file and returns a SeaORM proxy (no schema application).
+Opens a SQLite library file in WAL mode and returns a SeaORM proxy (no
+schema application).
+
+One writer connection runs transactions and writes; a small pool of
+`query_only` reader connections serves autocommit reads from their own
+WAL snapshots, so reads do not queue behind an open write transaction.
+A file still in rollback mode first has any hot journal rolled back
+under EXCLUSIVE locking, then switches to WAL. Every connection
+goes through the truncating VFS, so the switch and the final checkpoint
+at close never unlink a sidecar the jail cannot delete.
+
+When the file system cannot hold a WAL (SQLite keeps the old mode), the
+library stays on its rollback journal with the writer alone, and a
+warning says so.
 
 The host applies DDL after `openSession` + capability negotiation.
 
 #### Errors
 
 Returns [`DbErr`](https://docs.rs/sea_orm/latest/sea_orm/error/enum.DbErr.html) when the parent directory cannot be created, the file
-cannot be opened, the query-deadline handler cannot be installed, or the
-SeaORM proxy cannot connect.
+cannot be opened or recovered, the read pool cannot be opened, the
+query-deadline handler cannot be installed, or the SeaORM proxy cannot
+connect.
+
+### checkpoint_open_databases
+
+```rust
+pub fn checkpoint_open_databases() -> usize
+```
+
+Rolls back any open transaction on each open WAL library and copies its
+WAL into the database file (`wal_checkpoint(TRUNCATE)`).
+
+The guest calls this when it is told to stop (SIGTERM), before exiting,
+so committed pages do not stay only in `-wal`. A transaction still open
+at that point was never committed; rolling it back is what the process
+exit would do. Waits for a statement already running on a writer to
+finish. A checkpoint that cannot complete (a reader still holds a
+snapshot) is logged and left for the next open, which replays the WAL.
+
+#### Returns
+
+How many databases were fully checkpointed.
 
 ### staged_unit_path
 

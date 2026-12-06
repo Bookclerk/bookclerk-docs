@@ -9,6 +9,7 @@ through `bookclerk-plugin-sdk`.
 
 ## Re-exports
 
+- [`sqlite::checkpoint_open_databases`](sqlite.md#checkpoint_open_databases)
 - [`sqlite::drop_unit_files`](sqlite.md#drop_unit_files)
 - [`sqlite::open`](sqlite.md#open)
 - [`sqlite::open_memory_unmigrated`](sqlite.md#open_memory_unmigrated)

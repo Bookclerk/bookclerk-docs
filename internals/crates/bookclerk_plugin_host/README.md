@@ -303,6 +303,7 @@ See `docs/plugins/README.md`, `docs/adr/plugin-workers-rpc-workerd.md`, and
 | [`recent_spawn_diagnostics`](#recent_spawn_diagnostics) | function | Bounded startup log for the current process. |
 | [`retry_abandoned_acl_journals`](#retry_abandoned_acl_journals) | function | Retry abandoned journals for every plugin under `files_dir/plugin-state`. |
 | [`revoke_plugin_state_before_purge`](#revoke_plugin_state_before_purge) | function | Revoke this plugin's journal before `--purge-state` deletes the directory. |
+| [`stop_all_vats`](#stop_all_vats) | function | Stops every running plugin vat and waits for their teardown, plugins first and database adapters last. |
 | [`set_webhook_public_origin`](#set_webhook_public_origin) | function | Sets the origin webhook URLs are built on. |
 | [`webhook_public_origin`](#webhook_public_origin) | function | The origin webhook URLs are built on, when one is set. |
 | [`SessionShutdown`](#sessionshutdown) | type alias | Shutdown hook invoked the moment a live session is fenced. |
@@ -9069,6 +9070,32 @@ A readable journal that is still present is never discarded that way.
 Returns an error when a journal file is still present, when a live session
 holds one, or when a rejected record remains and `discard_rejected` is
 false. Purge then leaves plugin-state in place.
+
+### stop_all_vats
+
+```rust
+pub async fn stop_all_vats(grace: Duration) -> usize
+```
+
+Stops every running plugin vat and waits for their teardown, plugins
+first and database adapters last.
+
+Call it once on the way out of a host process, after the work that uses
+plugins has stopped. Each vat asks its guest processes to stop, waits
+briefly for them, then kills what is left, so a database guest can
+checkpoint and no `bookclerk-workerd` front outlives the host.
+
+#### Arguments
+
+* `grace` - Longest the whole stop may take. The database wave keeps
+  10 seconds of it (at most half, at least a third), and the
+  plugin wave gets the rest. Vats still running then are left to process
+  exit.
+
+#### Returns
+
+How many vats were still running when `grace` ran out (`0` when every vat
+finished its teardown).
 
 ### set_webhook_public_origin
 

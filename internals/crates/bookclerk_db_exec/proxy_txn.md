@@ -30,6 +30,10 @@ Proxies record a per-task fault instead and refuse subsequent statements.
 | [`inject_atomic_interrupt_after`](#inject_atomic_interrupt_after) | function | Like `inject_atomic_interrupt`, ignoring `skip` observations of `phase` first. |
 | [`consume_atomic_interrupt`](#consume_atomic_interrupt) | function | Consume an injected interrupt when the executor reaches `phase`. |
 | [`with_exec_budget`](#with_exec_budget) | function | Runs `fut` with `budget` as the request-scoped execution budget. |
+| [`with_read_snapshot`](#with_read_snapshot) | function | Runs `fut` as a batch that only reads, on this task. |
+| [`with_batch_scope`](#with_batch_scope) | function | Runs `fut` as one atomic batch with its own id, unless it already runs inside one (a nested batch keeps the outer id). |
+| [`current_batch_scope`](#current_batch_scope) | function | Id of the `with_batch_scope` batch this future runs in, if any. |
+| [`current_read_snapshot`](#current_read_snapshot) | function | Id of the `with_read_snapshot` batch this future runs in, if any. |
 | [`current_exec_budget`](#current_exec_budget) | function | Request-scoped budget for the current Tokio task, if an atomic attempt armed one. |
 | [`suspend_execute_row_cap`](#suspend_execute_row_cap) | function | Suspends the execute-request row and result byte caps until the guard is dropped. |
 | [`record_query_rows_seen`](#record_query_rows_seen) | function | Records `seen` for `query_rows_seen` after an atomic attempt completes. |
@@ -425,6 +429,56 @@ where
 ```
 
 Runs `fut` with `budget` as the request-scoped execution budget.
+
+### with_read_snapshot
+
+```rust
+pub async fn with_read_snapshot<Fut: Future>(fut: Fut) -> <Fut as >::Output
+```
+
+Runs `fut` as a batch that only reads, on this task.
+
+An engine that can serve a read transaction beside its writer (a SQLite
+library file in WAL mode) opens the batch's `BEGIN` on a read connection
+instead of taking the write lock, so the batch neither waits for a writer
+nor holds one up. The batch still sees one consistent snapshot. An engine
+that cannot ignores the hint. The caller must only use it for batches
+whose every statement is a `SELECT`; a read connection refuses writes.
+
+Each call gets its own id, which [`current_read_snapshot`](#current_read_snapshot) returns inside
+`fut`. Engines key the batch's read transaction by that id rather than by
+Tokio task: concurrent batches can share one task (an RPC server polling
+every call inline, or `join_all`), and must not share a transaction.
+
+### with_batch_scope
+
+```rust
+pub async fn with_batch_scope<Fut: Future>(fut: Fut) -> <Fut as >::Output
+```
+
+Runs `fut` as one atomic batch with its own id, unless it already runs
+inside one (a nested batch keeps the outer id).
+
+An engine that shares one connection between callers keys the batch's
+transaction by [`current_batch_scope`](#current_batch_scope) rather than by Tokio task, so two
+batches polled by one task (`join!`, an RPC server polling calls inline)
+never run statements in each other's transaction.
+
+### current_batch_scope
+
+```rust
+pub fn current_batch_scope() -> Option<u64>
+```
+
+Id of the [`with_batch_scope`](#with_batch_scope) batch this future runs in, if any.
+
+### current_read_snapshot
+
+```rust
+pub fn current_read_snapshot() -> Option<u64>
+```
+
+Id of the [`with_read_snapshot`](#with_read_snapshot) batch this future runs in, if any.
 
 ### current_exec_budget
 
