@@ -656,6 +656,7 @@ the external guest RPC. This crate owns the greenfield schema
 - [`secrets`](secrets.md): Encrypted secrets store — DB-backed credential storage.
 - [`sql_plan`](sql_plan/README.md): Host-owned generic SQL atomic plans for database adapters. Host-owned SQL atomic plans for database plugins.
 - [`test_support`](test_support/README.md): A library store that behaves like one opened on an external database plugin, for tests.
+- [`unsubscribe`](unsubscribe.md): One-click unsubscribe tokens: the link a patron notification carries so its recipient can stop that notification type at that address without signing in (RFC 8058).
 - [`atomic_status`](atomic_status.md): Application status strings produced by host plan interpretation.
 - [`secret_account_type`](secret_account_type.md): Ownership namespace for `encrypted_secrets.account_type`.
 - [`secret_kind`](secret_kind.md): Well-known `kind` values for the `encrypted_secrets` table.
@@ -12654,6 +12655,41 @@ Drops one patron's choice for a type, so the defaults apply again.
 ##### Errors
 
 An error when the batch fails.
+
+#### LibraryStore::unsubscribe_patron_address
+
+```rust
+pub async fn unsubscribe_patron_address(&self, scope: &UnsubscribeScope) -> Result<bool>
+```
+
+Turns one patron notification type off at one of the patron's
+personal addresses: the one-click unsubscribe write (RFC 8058).
+
+One atomic batch, so it is safe to repeat and to race with the
+patron's own saves:
+
+1. With no saved choice for the type (the defaults apply), it saves
+   the defaults as a choice: on, to every personal address of the
+   patron on a default-on notifier for the type.
+2. It removes the address from the choice and stamps the choice's
+   `updated_at`, so a router paging the addresses meanwhile restarts.
+3. It drops the address's pending deliveries of that type.
+
+The patron's other addresses and types keep what they had, and the
+patron can turn the address back on in their settings.
+
+##### Arguments
+
+* `scope` - The patron, address and type an unsubscribe token names.
+
+##### Returns
+
+False, with nothing written, when the address is gone or is not that
+patron's personal address.
+
+##### Errors
+
+An error when a read or the batch fails.
 
 #### LibraryStore::notify_deliveries
 

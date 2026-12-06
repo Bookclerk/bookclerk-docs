@@ -306,10 +306,12 @@ Queued and running control-plane jobs.
 
 ### [Notifications](notifications.md)
 
-Channels, routing rules, patron offers, the delivery log, and each user's own notification settings and inbox.
+Channels, routing rules, patron offers, the delivery log, each user's own notification settings and inbox, and one-click unsubscribe links.
 
 | Route | Summary |
 | --- | --- |
+| [`GET /unsubscribe/{token}`](notifications.md#get-unsubscribetoken) | Shows the page that asks the recipient to confirm turning this notification type off at this address. It never changes anything, so a link scanner opening it turns nothing off. |
+| [`POST /unsubscribe/{token}`](notifications.md#post-unsubscribetoken) | Turns this notification type off at this address: the RFC 8058 one-click request a mail provider sends from its Unsubscribe button, and the confirmation page's button. |
 | [`GET /api/notifications/catalog`](notifications.md#get-apinotificationscatalog) | Lists the notification types and the notifier instances the routing screens pick from. |
 | [`GET /api/notifications/channels`](notifications.md#get-apinotificationschannels) | Lists the library's channels. |
 | [`POST /api/notifications/channels`](notifications.md#post-apinotificationschannels) | Makes a library channel on a notifier instance. |

@@ -166,6 +166,7 @@
     "internals/crates/bookclerk_library/secrets",
     "internals/crates/bookclerk_library/sql_plan/README",
     "internals/crates/bookclerk_library/test_support/README",
+    "internals/crates/bookclerk_library/unsubscribe",
     "internals/crates/bookclerk_library/atomic_status",
     "internals/crates/bookclerk_library/secret_account_type",
     "internals/crates/bookclerk_library/secret_kind",

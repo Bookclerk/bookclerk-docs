@@ -3184,6 +3184,7 @@ pub struct NotificationMessage {
     pub alert_key: Option<String>,
     pub sensitive: bool,
     pub library_origin: Option<String>,
+    pub unsubscribe_url: Option<String>,
 }
 ```
 
@@ -3216,6 +3217,16 @@ from the library's public origin, never from a request.
 - `library_origin`: The library's home page (`https://library.example.com/`), built from its
   public origin like `link`; absent when no public origin is set. Email
   footers link to it.
+  `None` when absent (wire zero value).
+- `unsubscribe_url`: One-click unsubscribe link (RFC 8058) for a patron notification sent to
+  one patron's personal address, built from the public origin like `link`:
+  a POST of `List-Unsubscribe=One-Click` to it turns this notification
+  type off at this address, and a GET shows a confirmation page. Absent
+  for channel destinations, account mail and when the public origin is
+  not set or not `https`. Email notifiers put it in `List-Unsubscribe`
+  with `List-Unsubscribe-Post` and link it from the footer. The URL is a
+  credential (its token turns the type off without signing in): the
+  plugin and SDKs must never log it, even when `sensitive` is false.
   `None` when absent (wire zero value).
 
 Implements: `Clone`, `Debug`, `Default`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`

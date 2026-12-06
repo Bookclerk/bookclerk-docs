@@ -3085,6 +3085,13 @@ Acknowledgement body (`{"ok": true}`) for actions with nothing else to report.
 
 - `ok` *boolean*, **required** — Always `true`: a failure answers with an error status instead.
 
+## OneClickForm
+
+The RFC 8058 one-click body (`List-Unsubscribe=One-Click`), sent as an
+`application/x-www-form-urlencoded` form or a `multipart/form-data` part.
+
+- `List-Unsubscribe` *string*, **required** — Always `One-Click`; any other value is refused. Matches `^One-Click$`.
+
 ## OpenApiDocument
 
 An OpenAPI document as this daemon serves it: the `openapi` version string, `info` about the daemon, every route under `paths` and the schemas under `components`.

@@ -2949,11 +2949,21 @@ a {
   font-size: 0.95rem;
   text-decoration: none;
 }
-a.primary {
+a.primary, button {
   background: var(--ink);
   color: var(--parchment);
 }
-a.primary:hover { background: var(--ink-soft); }
+a.primary:hover, button:hover { background: var(--ink-soft); }
+form { margin: 0; }
+button {
+  padding: 0.55rem 1rem;
+  border: 0;
+  border-radius: 0.4rem;
+  font: inherit;
+  font-weight: 600;
+  font-size: 0.95rem;
+  cursor: pointer;
+}
 a.secondary {
   background: color-mix(in srgb, var(--fold) 70%, var(--paper));
   color: var(--ink);
@@ -3128,11 +3138,21 @@ a {
   font-size: 0.95rem;
   text-decoration: none;
 }
-a.primary {
+a.primary, button {
   background: var(--ink);
   color: var(--parchment);
 }
-a.primary:hover { background: var(--ink-soft); }
+a.primary:hover, button:hover { background: var(--ink-soft); }
+form { margin: 0; }
+button {
+  padding: 0.55rem 1rem;
+  border: 0;
+  border-radius: 0.4rem;
+  font: inherit;
+  font-weight: 600;
+  font-size: 0.95rem;
+  cursor: pointer;
+}
 a.secondary {
   background: color-mix(in srgb, var(--fold) 70%, var(--paper));
   color: var(--ink);
@@ -3307,11 +3327,21 @@ a {
   font-size: 0.95rem;
   text-decoration: none;
 }
-a.primary {
+a.primary, button {
   background: var(--ink);
   color: var(--parchment);
 }
-a.primary:hover { background: var(--ink-soft); }
+a.primary:hover, button:hover { background: var(--ink-soft); }
+form { margin: 0; }
+button {
+  padding: 0.55rem 1rem;
+  border: 0;
+  border-radius: 0.4rem;
+  font: inherit;
+  font-weight: 600;
+  font-size: 0.95rem;
+  cursor: pointer;
+}
 a.secondary {
   background: color-mix(in srgb, var(--fold) 70%, var(--paper));
   color: var(--ink);
@@ -3486,11 +3516,21 @@ a {
   font-size: 0.95rem;
   text-decoration: none;
 }
-a.primary {
+a.primary, button {
   background: var(--ink);
   color: var(--parchment);
 }
-a.primary:hover { background: var(--ink-soft); }
+a.primary:hover, button:hover { background: var(--ink-soft); }
+form { margin: 0; }
+button {
+  padding: 0.55rem 1rem;
+  border: 0;
+  border-radius: 0.4rem;
+  font: inherit;
+  font-weight: 600;
+  font-size: 0.95rem;
+  cursor: pointer;
+}
 a.secondary {
   background: color-mix(in srgb, var(--fold) 70%, var(--paper));
   color: var(--ink);
@@ -3767,11 +3807,21 @@ a {
   font-size: 0.95rem;
   text-decoration: none;
 }
-a.primary {
+a.primary, button {
   background: var(--ink);
   color: var(--parchment);
 }
-a.primary:hover { background: var(--ink-soft); }
+a.primary:hover, button:hover { background: var(--ink-soft); }
+form { margin: 0; }
+button {
+  padding: 0.55rem 1rem;
+  border: 0;
+  border-radius: 0.4rem;
+  font: inherit;
+  font-weight: 600;
+  font-size: 0.95rem;
+  cursor: pointer;
+}
 a.secondary {
   background: color-mix(in srgb, var(--fold) 70%, var(--paper));
   color: var(--ink);
@@ -3991,11 +4041,21 @@ a {
   font-size: 0.95rem;
   text-decoration: none;
 }
-a.primary {
+a.primary, button {
   background: var(--ink);
   color: var(--parchment);
 }
-a.primary:hover { background: var(--ink-soft); }
+a.primary:hover, button:hover { background: var(--ink-soft); }
+form { margin: 0; }
+button {
+  padding: 0.55rem 1rem;
+  border: 0;
+  border-radius: 0.4rem;
+  font: inherit;
+  font-weight: 600;
+  font-size: 0.95rem;
+  cursor: pointer;
+}
 a.secondary {
   background: color-mix(in srgb, var(--fold) 70%, var(--paper));
   color: var(--ink);
@@ -4170,11 +4230,21 @@ a {
   font-size: 0.95rem;
   text-decoration: none;
 }
-a.primary {
+a.primary, button {
   background: var(--ink);
   color: var(--parchment);
 }
-a.primary:hover { background: var(--ink-soft); }
+a.primary:hover, button:hover { background: var(--ink-soft); }
+form { margin: 0; }
+button {
+  padding: 0.55rem 1rem;
+  border: 0;
+  border-radius: 0.4rem;
+  font: inherit;
+  font-weight: 600;
+  font-size: 0.95rem;
+  cursor: pointer;
+}
 a.secondary {
   background: color-mix(in srgb, var(--fold) 70%, var(--paper));
   color: var(--ink);
@@ -4349,11 +4419,21 @@ a {
   font-size: 0.95rem;
   text-decoration: none;
 }
-a.primary {
+a.primary, button {
   background: var(--ink);
   color: var(--parchment);
 }
-a.primary:hover { background: var(--ink-soft); }
+a.primary:hover, button:hover { background: var(--ink-soft); }
+form { margin: 0; }
+button {
+  padding: 0.55rem 1rem;
+  border: 0;
+  border-radius: 0.4rem;
+  font: inherit;
+  font-weight: 600;
+  font-size: 0.95rem;
+  cursor: pointer;
+}
 a.secondary {
   background: color-mix(in srgb, var(--fold) 70%, var(--paper));
   color: var(--ink);
@@ -4528,11 +4608,21 @@ a {
   font-size: 0.95rem;
   text-decoration: none;
 }
-a.primary {
+a.primary, button {
   background: var(--ink);
   color: var(--parchment);
 }
-a.primary:hover { background: var(--ink-soft); }
+a.primary:hover, button:hover { background: var(--ink-soft); }
+form { margin: 0; }
+button {
+  padding: 0.55rem 1rem;
+  border: 0;
+  border-radius: 0.4rem;
+  font: inherit;
+  font-weight: 600;
+  font-size: 0.95rem;
+  cursor: pointer;
+}
 a.secondary {
   background: color-mix(in srgb, var(--fold) 70%, var(--paper));
   color: var(--ink);
@@ -4777,11 +4867,21 @@ a {
   font-size: 0.95rem;
   text-decoration: none;
 }
-a.primary {
+a.primary, button {
   background: var(--ink);
   color: var(--parchment);
 }
-a.primary:hover { background: var(--ink-soft); }
+a.primary:hover, button:hover { background: var(--ink-soft); }
+form { margin: 0; }
+button {
+  padding: 0.55rem 1rem;
+  border: 0;
+  border-radius: 0.4rem;
+  font: inherit;
+  font-weight: 600;
+  font-size: 0.95rem;
+  cursor: pointer;
+}
 a.secondary {
   background: color-mix(in srgb, var(--fold) 70%, var(--paper));
   color: var(--ink);
@@ -4956,11 +5056,21 @@ a {
   font-size: 0.95rem;
   text-decoration: none;
 }
-a.primary {
+a.primary, button {
   background: var(--ink);
   color: var(--parchment);
 }
-a.primary:hover { background: var(--ink-soft); }
+a.primary:hover, button:hover { background: var(--ink-soft); }
+form { margin: 0; }
+button {
+  padding: 0.55rem 1rem;
+  border: 0;
+  border-radius: 0.4rem;
+  font: inherit;
+  font-weight: 600;
+  font-size: 0.95rem;
+  cursor: pointer;
+}
 a.secondary {
   background: color-mix(in srgb, var(--fold) 70%, var(--paper));
   color: var(--ink);
@@ -5135,11 +5245,21 @@ a {
   font-size: 0.95rem;
   text-decoration: none;
 }
-a.primary {
+a.primary, button {
   background: var(--ink);
   color: var(--parchment);
 }
-a.primary:hover { background: var(--ink-soft); }
+a.primary:hover, button:hover { background: var(--ink-soft); }
+form { margin: 0; }
+button {
+  padding: 0.55rem 1rem;
+  border: 0;
+  border-radius: 0.4rem;
+  font: inherit;
+  font-weight: 600;
+  font-size: 0.95rem;
+  cursor: pointer;
+}
 a.secondary {
   background: color-mix(in srgb, var(--fold) 70%, var(--paper));
   color: var(--ink);
@@ -5314,11 +5434,21 @@ a {
   font-size: 0.95rem;
   text-decoration: none;
 }
-a.primary {
+a.primary, button {
   background: var(--ink);
   color: var(--parchment);
 }
-a.primary:hover { background: var(--ink-soft); }
+a.primary:hover, button:hover { background: var(--ink-soft); }
+form { margin: 0; }
+button {
+  padding: 0.55rem 1rem;
+  border: 0;
+  border-radius: 0.4rem;
+  font: inherit;
+  font-weight: 600;
+  font-size: 0.95rem;
+  cursor: pointer;
+}
 a.secondary {
   background: color-mix(in srgb, var(--fold) 70%, var(--paper));
   color: var(--ink);
@@ -5596,11 +5726,21 @@ a {
   font-size: 0.95rem;
   text-decoration: none;
 }
-a.primary {
+a.primary, button {
   background: var(--ink);
   color: var(--parchment);
 }
-a.primary:hover { background: var(--ink-soft); }
+a.primary:hover, button:hover { background: var(--ink-soft); }
+form { margin: 0; }
+button {
+  padding: 0.55rem 1rem;
+  border: 0;
+  border-radius: 0.4rem;
+  font: inherit;
+  font-weight: 600;
+  font-size: 0.95rem;
+  cursor: pointer;
+}
 a.secondary {
   background: color-mix(in srgb, var(--fold) 70%, var(--paper));
   color: var(--ink);
@@ -5820,11 +5960,21 @@ a {
   font-size: 0.95rem;
   text-decoration: none;
 }
-a.primary {
+a.primary, button {
   background: var(--ink);
   color: var(--parchment);
 }
-a.primary:hover { background: var(--ink-soft); }
+a.primary:hover, button:hover { background: var(--ink-soft); }
+form { margin: 0; }
+button {
+  padding: 0.55rem 1rem;
+  border: 0;
+  border-radius: 0.4rem;
+  font: inherit;
+  font-weight: 600;
+  font-size: 0.95rem;
+  cursor: pointer;
+}
 a.secondary {
   background: color-mix(in srgb, var(--fold) 70%, var(--paper));
   color: var(--ink);
@@ -5999,11 +6149,21 @@ a {
   font-size: 0.95rem;
   text-decoration: none;
 }
-a.primary {
+a.primary, button {
   background: var(--ink);
   color: var(--parchment);
 }
-a.primary:hover { background: var(--ink-soft); }
+a.primary:hover, button:hover { background: var(--ink-soft); }
+form { margin: 0; }
+button {
+  padding: 0.55rem 1rem;
+  border: 0;
+  border-radius: 0.4rem;
+  font: inherit;
+  font-weight: 600;
+  font-size: 0.95rem;
+  cursor: pointer;
+}
 a.secondary {
   background: color-mix(in srgb, var(--fold) 70%, var(--paper));
   color: var(--ink);
@@ -6178,11 +6338,21 @@ a {
   font-size: 0.95rem;
   text-decoration: none;
 }
-a.primary {
+a.primary, button {
   background: var(--ink);
   color: var(--parchment);
 }
-a.primary:hover { background: var(--ink-soft); }
+a.primary:hover, button:hover { background: var(--ink-soft); }
+form { margin: 0; }
+button {
+  padding: 0.55rem 1rem;
+  border: 0;
+  border-radius: 0.4rem;
+  font: inherit;
+  font-weight: 600;
+  font-size: 0.95rem;
+  cursor: pointer;
+}
 a.secondary {
   background: color-mix(in srgb, var(--fold) 70%, var(--paper));
   color: var(--ink);
@@ -6357,11 +6527,21 @@ a {
   font-size: 0.95rem;
   text-decoration: none;
 }
-a.primary {
+a.primary, button {
   background: var(--ink);
   color: var(--parchment);
 }
-a.primary:hover { background: var(--ink-soft); }
+a.primary:hover, button:hover { background: var(--ink-soft); }
+form { margin: 0; }
+button {
+  padding: 0.55rem 1rem;
+  border: 0;
+  border-radius: 0.4rem;
+  font: inherit;
+  font-weight: 600;
+  font-size: 0.95rem;
+  cursor: pointer;
+}
 a.secondary {
   background: color-mix(in srgb, var(--fold) 70%, var(--paper));
   color: var(--ink);

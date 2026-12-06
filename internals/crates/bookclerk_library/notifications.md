@@ -83,6 +83,7 @@ A paused destination is skipped.
 | [`qualified_plugin_type`](#qualified_plugin_type) | function | The routed id of a plugin's type: `<plugin id>:<type id>`. |
 | [`fields_text`](#fields_text) | function | A plain-text body from labelled fields: one `name: value` line each, cut at a character boundary (ending in `…`) when it would pass `maxNotificationTextBytes`, so a raise within the field limits is never refused for its rendered body; the fields themselves are kept whole. |
 | [`link_for`](#link_for) | function | The link a notifier is sent: the library's public origin and the path. `None` when either is missing, or when the result is not a link a notifier may be sent (an `http://` origin that is not loopback, say), so the message goes without a link rather than not at all. |
+| [`unsubscribe_link`](#unsubscribe_link) | function | The one-click unsubscribe link for sending `notification` to `destination`, built from the public origin like `link_for`. |
 | [`severity_reaches`](#severity_reaches) | function | Whether a route with minimum severity `min` takes a notification of `severity`. |
 | [`PAUSE_AFTER_FAILURES`](#pause_after_failures) | constant | Permanent send failures in a row after which a destination is paused. A delivery clears the count; an administrator or the patron resumes a paused destination by hand. |
 | [`MAX_ADDRESS_BYTES`](#max_address_bytes) | constant | Longest stored destination address, in bytes of its JSON text. A database whose cell limit is smaller lowers it further. 1 KiB keeps the insert inside the smallest statement payload any adapter advertises. |
@@ -104,6 +105,7 @@ A paused destination is skipped.
 | [`SEVERITIES`](#severities) | constant | Every severity, lowest first, in the order of the CHECK lists. |
 | [`ALERT_ACTIONS`](#alert_actions) | constant | Every alert action, in the order of the `alert_action` CHECK list. |
 | [`HOST_NOTIFICATION_TYPES`](#host_notification_types) | constant | The host's own notification types. Producers of operational and patron events add theirs here as they land. |
+| [`UNSUBSCRIBE_PATH`](#unsubscribe_path) | constant | The path of the one-click unsubscribe routes, before the token. |
 
 ## Structs
 
@@ -1492,6 +1494,36 @@ The link a notifier is sent: the library's public origin and the path.
 notifier may be sent (an `http://` origin that is not loopback, say), so
 the message goes without a link rather than not at all.
 
+### unsubscribe_link
+
+```rust
+pub fn unsubscribe_link(
+    public_origin: Option<&str>,
+    notification: &NewNotification,
+    destination: &Destination,
+    key: &UnsubscribeKey,
+    issued_at: u64,
+) -> Option<String>
+```
+
+The one-click unsubscribe link for sending `notification` to
+`destination`, built from the public origin like [`link_for`](#link_for).
+
+#### Arguments
+
+* `public_origin` - The library's public origin, if set.
+* `notification` - The notification being sent.
+* `destination` - Where this copy goes.
+* `key` - The library's unsubscribe token key.
+* `issued_at` - Now, in Unix seconds, recorded in the token.
+
+#### Returns
+
+`None` unless the notification is for a patron and the destination is
+that patron's personal address (channels and account mail never carry
+one), or when the public origin is not set or is not `https` (RFC 8058
+one-click needs HTTPS, so a loopback `http` origin gets no link).
+
 ### severity_reaches
 
 ```rust
@@ -1673,3 +1705,11 @@ pub const HOST_NOTIFICATION_TYPES: &[HostNotificationType] = _;
 
 The host's own notification types. Producers of operational and patron
 events add theirs here as they land.
+
+### UNSUBSCRIBE_PATH
+
+```rust
+pub const UNSUBSCRIBE_PATH: &str = "/unsubscribe/";
+```
+
+The path of the one-click unsubscribe routes, before the token.

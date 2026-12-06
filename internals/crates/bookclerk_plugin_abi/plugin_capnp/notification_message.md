@@ -187,6 +187,18 @@ pub fn get_library_origin(self) -> Result<Reader<'a>>
 pub fn has_library_origin(&self) -> bool
 ```
 
+#### Reader::get_unsubscribe_url
+
+```rust
+pub fn get_unsubscribe_url(self) -> Result<Reader<'a>>
+```
+
+#### Reader::has_unsubscribe_url
+
+```rust
+pub fn has_unsubscribe_url(&self) -> bool
+```
+
 Implements: `Clone`, `Copy`, `Debug`, `From<Reader<'a>>`, `From<StructReader<'a>>`, `FromPointerReader<'a>`, `HasTypeId`, `Imbue<'a>`, `IntoInternalStructReader<'a>`, `SetterInput<Owned>`
 
 ### Builder
@@ -519,6 +531,30 @@ pub fn init_library_origin(self, size: u32) -> Builder<'a>
 
 ```rust
 pub fn has_library_origin(&self) -> bool
+```
+
+#### Builder::get_unsubscribe_url
+
+```rust
+pub fn get_unsubscribe_url(self) -> Result<Builder<'a>>
+```
+
+#### Builder::set_unsubscribe_url
+
+```rust
+pub fn set_unsubscribe_url(&mut self, value: impl SetterInput<Owned>)
+```
+
+#### Builder::init_unsubscribe_url
+
+```rust
+pub fn init_unsubscribe_url(self, size: u32) -> Builder<'a>
+```
+
+#### Builder::has_unsubscribe_url
+
+```rust
+pub fn has_unsubscribe_url(&self) -> bool
 ```
 
 Implements: `From<Builder<'a>>`, `From<StructBuilder<'a>>`, `FromPointerBuilder<'a>`, `HasStructSize`, `HasTypeId`, `ImbueMut<'a>`
