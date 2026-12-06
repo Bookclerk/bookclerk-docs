@@ -675,6 +675,7 @@ One autocomplete / results-page hit (possibly spanning multiple storefronts).
 - `purchase_hints` *array of [`PurchaseHint`](#purchasehint)* — Buy / open-in-store links with optional member vs list pricing.
 - `available_through` *array of [`BranchAvailability`](#branchavailability)* — Branches of this library that currently list this title, matched through a store listing the library already holds. Filled by the daemon after the search.
 - `in_library` *[`LibraryCopy`](#librarycopy) or null* — Whether the library already holds this edition or another edition of the book; absent when it holds neither. Filled by the daemon after the search.
+- `library_work_id` *string or null* — The library work this hit is a copy of, when the library holds that work (whichever edition), so the hit's dialog can open the library's own record. Filled by the daemon after the search.
 
 ## CatalogSearchPage
 
@@ -2406,6 +2407,7 @@ One store listing of an edition.
 
 - `id` *string*, **required** — Listing id.
 - `plugin_key` *string*, **required** — The storefront plugin that lists it.
+- `store` *string or null* — The id of the deployed storefront whose plugin is `plugin_key` (what store names and icons are looked up by), when one is deployed on this node; a plugin installed from a path has a key that is not its id.
 - `marketplace` *string*, **required** — Store marketplace; empty when the store has one.
 - `product_id` *string*, **required** — The store's product id.
 - `url` *string or null* — The product page, when known.
@@ -5369,6 +5371,7 @@ One storefront edition of a work (for multi-store purchase links).
 The genre labels one source gave a work.
 
 - `plugin_key` *string or null* — The storefront plugin of the listing; absent for the work's own metadata.
+- `store` *string or null* — The id of the deployed storefront whose plugin is `plugin_key`, when one is deployed on this node.
 - `labels` *array of string*, **required** — Each label path, its pieces joined with `" > "`.
 
 ## SyncBody
@@ -5465,6 +5468,7 @@ Bibliographic fields suitable for an Audible-style detail panel.
 - `categories` *string or null* — Genre / subject tags as a single delimited string when known.
 - `language` *string or null* — BCP-47 / storefront language code (`en`, `de`, …) when known.
 - `is_abridged` *boolean or null* — `Some(true)` abridged / `Some(false)` unabridged when the storefront said so.
+- `genre_concepts` *array of [`WorkGenreJson`](#workgenrejson)* — The genre vocabulary concepts [`Self::categories`] resolve to, most specific only, as a library work's details list them, so a dialog shows the same normalized genres for a store record as for a work.
 - `rating_overall` *number (double) or null* — Audible community overall rating (0–5).
 - `rating_performance` *number (double) or null* — Narration / performance sub-score when the storefront splits ratings.
 - `rating_story` *number (double) or null* — Story / content sub-score when the storefront splits ratings.
@@ -6080,7 +6084,7 @@ Storefront edition key for wishlist / queue payloads.
 
 ## WorkGenreJson
 
-One genre vocabulary concept of a work.
+One genre vocabulary concept of a title.
 
 - `id` *string*, **required** — The concept's id, which `value` of `GET /api/library/works` takes for the `genre` facet.
 - `label` *string*, **required** — The concept's name.

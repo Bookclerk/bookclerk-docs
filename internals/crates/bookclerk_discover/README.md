@@ -28,6 +28,7 @@ See `docs/` Discover / library product docs for operator-facing behavior.
 | [`KindPlan`](#kindplan) | struct | What a model is asked for to embed a batch of book texts, and how its answers become the books' vectors. |
 | [`VectorSource`](#vectorsource) | struct | Where a ranking gets its vectors. |
 | [`WishText`](#wishtext) | struct | What a wish knows of the book it is for, from the store it was made at: what a work that only a wish names is embedded from, since the work itself then carries a title and an author and nothing else. |
+| [`GenreConcept`](#genreconcept) | struct | One genre vocabulary concept of a title. |
 | [`StoreEdition`](#storeedition) | struct | One storefront edition of a work (for multi-store purchase links). |
 | [`WorkIdentity`](#workidentity) | struct | Bibliographic identity slice used for merge decisions. |
 | [`MetadataEnrichOptions`](#metadataenrichoptions) | struct | Pacing for one enrichment run. |
@@ -68,6 +69,7 @@ See `docs/` Discover / library product docs for operator-facing behavior.
 | [`Spread`](#spread) | struct | How a set of cosines to one axis is spread. |
 | [`StoredProfile`](#storedprofile) | struct | One subject's stored taste profile. |
 | [`FillStoreLookups`](#fillstorelookups) | struct | What a store declared about catalog-detail lookups, as a title-meta fill plan reads it. |
+| [`FoundCoverPlan`](#foundcoverplan) | struct | A cover a title-meta answer found, and the stored store products it may be kept on (`plan_found_cover`). |
 | [`TitleMeta`](#titlemeta) | struct | Bibliographic fields suitable for an Audible-style detail panel. |
 | [`TitleMetaAnswer`](#titlemetaanswer) | struct | A title-meta answer and whether it is final. |
 | [`TitleMetaQuery`](#titlemetaquery) | struct | Query for public title metadata (Audnexus / Audible catalog). |
@@ -77,6 +79,7 @@ See `docs/` Discover / library product docs for operator-facing behavior.
 | [`PooledEdition`](#poolededition) | struct | One store edition a wish names, as placed in the shared pool. |
 | [`FillEnd`](#fillend) | enum | How one target's listing ended. |
 | [`DiscoverError`](#discovererror) | enum | Errors from embeddings, catalog fan-out, and recommendation pipelines. |
+| [`GenreFacet`](#genrefacet) | enum | A facet of the genre vocabulary. |
 | [`LibraryCopy`](#librarycopy) | enum | How the library holds a catalog search hit. |
 | [`FeedStanding`](#feedstanding) | enum | How a stored feed stands against what it would be ranked by now. |
 | [`FeedWindow`](#feedwindow) | enum | Which part of a stored feed a read returns. |
@@ -110,6 +113,8 @@ See `docs/` Discover / library product docs for operator-facing behavior.
 | [`text_hash`](#text_hash) | function | SHA-256 hex of embedding input text. |
 | [`text_vectors`](#text_vectors) | function | The vectors of `texts` in `space`, keyed by the SHA-256 of each text. |
 | [`vector_to_bytes`](#vector_to_bytes) | function | Encode f32 slice as little-endian bytes. |
+| [`genre_concepts_json`](#genre_concepts_json) | function | The wire form of `genres`, dropping any whose id the bundled vocabulary no longer knows. |
+| [`genre_concepts_of_text`](#genre_concepts_of_text) | function | The concepts a store record's genre text resolves to, as the library resolves a work's (most specific only); empty when it has none. |
 | [`candidate_map_key`](#candidate_map_key) | function | Stable HashMap key for a storefront candidate (hard id, soft title+author, or source:product). |
 | [`hard_work_key`](#hard_work_key) | function | Hard bibliographic key: canonical ISBN first, then ASIN. |
 | [`identities_match`](#identities_match) | function | Whether two bibliographic identities refer to the same work. |
@@ -122,7 +127,7 @@ See `docs/` Discover / library product docs for operator-facing behavior.
 | [`soft_work_key`](#soft_work_key) | function | Soft key from cleaned title + primary author (exact string match only). |
 | [`work_map_key`](#work_map_key) | function | Best stable map key for a recommendation / candidate. |
 | [`works_match`](#works_match) | function | Whether two titles should be treated as the same work. |
-| [`join_search_library_copies`](#join_search_library_copies) | function | Sets `in_library` on every hit of a catalog search page. |
+| [`join_search_library_copies`](#join_search_library_copies) | function | Sets `in_library` and `library_work_id` on every hit of a catalog search page. |
 | [`enrich_books_from_metadata`](#enrich_books_from_metadata) | function | Fills missing description, subjects, cover and language from the deployed metadata providers. |
 | [`drop_hidden_seed_shelves`](#drop_hidden_seed_shelves) | function | Drops each shelf of `feed` whose heading is named only from works `scope` now hides. |
 | [`feed_standing`](#feed_standing) | function | How `feed` stands now (`FeedStanding`): two small reads, made on each read of a feed, so a feed ranked before a change is seen as such whether or not the event that should have ranked it again arrived. |
@@ -166,12 +171,14 @@ See `docs/` Discover / library product docs for operator-facing behavior.
 | [`stored_profile`](#stored_profile) | function | The profile stored with `subject`'s taste. |
 | [`vector_stamp`](#vector_stamp) | function | A short stamp of one vector: 12 hex characters of the SHA-256 of its components' bytes. Two vectors with the same stamp are the same vector; a work embedded again from changed text has another. |
 | [`check_title_meta_query`](#check_title_meta_query) | function | Checks a title-meta query from a client before it is resolved. |
+| [`plan_found_cover`](#plan_found_cover) | function | Decides where a cover a title-meta lookup found may be kept. |
 | [`plan_title_meta_fill`](#plan_title_meta_fill) | function | Plans the catalog-detail lookups that can fill `query`, in the order to try them. |
 | [`resolve_title_meta`](#resolve_title_meta) | function | Resolve public metadata for a title detail dialog. |
 | [`resolve_title_meta_answer`](#resolve_title_meta_answer) | function | Resolve public metadata for a title, saying whether the answer is final. |
 | [`resolve_title_meta_batch`](#resolve_title_meta_batch) | function | Resolve many title-meta queries with bounded concurrency (order preserved). |
 | [`resolve_title_reviews`](#resolve_title_reviews) | function | Resolve one page of Audible customer reviews for infinite scroll. |
 | [`resolve_title_sample`](#resolve_title_sample) | function | The public audio sample a storefront offers for a title, for the "Play sample" control of a title's details. |
+| [`title_meta_products`](#title_meta_products) | function | The `(plugin key, product id)` pairs a title-meta query's store editions name, in edition order. |
 | [`pool_wish_editions`](#pool_wish_editions) | function | Asks each store about the editions a wish names and records the answers in the shared pool. |
 | [`record_wish_member_offers`](#record_wish_member_offers) | function | Stores the member prices `hints` quote for editions already pooled. |
 | [`SharedEmbedder`](#sharedembedder) | type alias | An embedder several rankings share, one call at a time. |
@@ -590,6 +597,7 @@ pub struct CatalogSearchHit {
     pub purchase_hints: Vec<PurchaseHint>,
     pub available_through: Vec<BranchAvailability>,
     pub in_library: Option<LibraryCopy>,
+    pub library_work_id: Option<String>,
 }
 ```
 
@@ -632,6 +640,9 @@ One autocomplete / results-page hit (possibly spanning multiple storefronts).
 - `in_library`: Whether the library already holds this edition or another edition
   of the book; absent when it holds neither. Filled by the daemon
   after the search.
+- `library_work_id`: The library work this hit is a copy of, when the library holds that
+  work (whichever edition), so the hit's dialog can open the library's
+  own record. Filled by the daemon after the search.
 
 #### CatalogSearchHit::hide_prices_and_links
 
@@ -925,6 +936,27 @@ pub fn of(entry: &GlobalQueueEntry) -> Self
 What `entry` of the wishlist knows of its book.
 
 Implements: `Clone`, `Debug`, `Default`, `Eq`, `PartialEq`
+
+### GenreConcept
+
+```rust
+pub struct GenreConcept {
+    pub id: String,
+    pub label: String,
+    pub facet: GenreFacet,
+}
+```
+
+One genre vocabulary concept of a title.
+
+**Fields**
+
+- `id`: The concept's id, which `value` of `GET /api/library/works` takes
+  for the `genre` facet.
+- `label`: The concept's name.
+- `facet`: The vocabulary facet the concept belongs to.
+
+Implements: `Clone`, `ComposeSchema`, `Debug`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`, `ToSchema`
 
 ### StoreEdition
 
@@ -2722,6 +2754,26 @@ plan reads it.
 
 Implements: `Clone`, `Debug`, `Eq`, `PartialEq`
 
+### FoundCoverPlan
+
+```rust
+pub struct FoundCoverPlan {
+    pub cover_url: String,
+    pub products: Vec<(String, String)>,
+}
+```
+
+A cover a title-meta answer found, and the stored store products it may
+be kept on ([`plan_found_cover`](#plan_found_cover)).
+
+**Fields**
+
+- `cover_url`: The found cover's URL, trimmed; always `https://`.
+- `products`: The `(plugin key, product id)` pairs the cover describes: those
+  whose product id is an id of the record the cover came from.
+
+Implements: `Clone`, `Debug`, `Eq`, `PartialEq`
+
 ### TitleMeta
 
 ```rust
@@ -2743,6 +2795,8 @@ pub struct TitleMeta {
     pub categories: Option<String>,
     pub language: Option<String>,
     pub is_abridged: Option<bool>,
+    pub genre_concepts: Vec<GenreConcept>,
+    pub cover_source_ids: Option<Vec<String>>,
     pub rating_overall: Option<f64>,
     pub rating_performance: Option<f64>,
     pub rating_story: Option<f64>,
@@ -2776,6 +2830,14 @@ Bibliographic fields suitable for an Audible-style detail panel.
 - `categories`: Genre / subject tags as a single delimited string when known.
 - `language`: BCP-47 / storefront language code (`en`, `de`, …) when known.
 - `is_abridged`: `Some(true)` abridged / `Some(false)` unabridged when the storefront said so.
+- `genre_concepts`: The genre vocabulary concepts [`Self::categories`](#titlemeta) resolve to, most
+  specific only, as a library work's details list them, so a dialog
+  shows the same normalized genres for a store record as for a work.
+- `cover_source_ids`: The ASIN and ISBN of the record that supplied [`Self::cover_url`](#titlemeta),
+  once records were merged: another record may have filled the
+  answer's own ids, and the cover still belongs to the record it came
+  from. `None` when the answer is one record ([`Self::cover_ids`](#titlemetacover_ids)).
+  Never sent.
 - `rating_overall`: Audible community overall rating (0–5).
 - `rating_performance`: Narration / performance sub-score when the storefront splits ratings.
 - `rating_story`: Story / content sub-score when the storefront splits ratings.
@@ -2783,6 +2845,20 @@ Bibliographic fields suitable for an Audible-style detail panel.
 - `review_count`: Count of written reviews (Audible `num_reviews`).
 - `reviews`: Deprecated: reviews load via `/api/discover/title-reviews`. Kept empty
   for older clients; prefer the paginated reviews endpoint.
+
+#### TitleMeta::cover_ids
+
+```rust
+pub fn cover_ids(&self) -> Vec<&str>
+```
+
+The ids that name the book [`Self::cover_url`](#titlemeta) shows: the record it
+came from once records were merged, else the answer's own ASIN and
+ISBN.
+
+##### Returns
+
+The ids, trimmed, never empty strings.
 
 Implements: `Clone`, `ComposeSchema`, `Debug`, `Deserialize<'de>`, `Serialize`, `ToSchema`
 
@@ -3012,6 +3088,28 @@ Builds a [`DiscoverError::Message`](#discovererror) from operator-facing text.
 A [`DiscoverError::Message`](#discovererror) variant.
 
 Implements: `Debug`, `Display`, `Error`, `From<EnrichError>`, `From<Error>`, `From<LibraryError>`
+
+### GenreFacet
+
+```rust
+pub enum GenreFacet {
+    Genre,
+    Audience,
+    Form,
+    Theme,
+}
+```
+
+A facet of the genre vocabulary.
+
+**Variants**
+
+- `Genre`: What kind of story or subject the book is (the browsable tree).
+- `Audience`: Who the book is written for.
+- `Form`: How the book is made (short stories, dramatized, graphic novel).
+- `Theme`: Tropes, settings and representation.
+
+Implements: `Clone`, `ComposeSchema`, `Copy`, `Debug`, `Deserialize<'de>`, `Eq`, `From<Facet>`, `PartialEq`, `Serialize`, `ToSchema`
 
 ### LibraryCopy
 
@@ -3841,6 +3939,36 @@ Encode f32 slice as little-endian bytes.
 
 Collected results (may be empty).
 
+### genre_concepts_json
+
+```rust
+pub fn genre_concepts_json(genres: Vec<WorkGenre>) -> Vec<GenreConcept>
+```
+
+The wire form of `genres`, dropping any whose id the bundled vocabulary
+no longer knows.
+
+#### Arguments
+
+* `genres` - Concepts as the library resolved them.
+
+#### Returns
+
+The concepts the bundled vocabulary knows, in the given order.
+
+### genre_concepts_of_text
+
+```rust
+pub fn genre_concepts_of_text(categories: Option<&str>) -> Vec<GenreConcept>
+```
+
+The concepts a store record's genre text resolves to, as the library
+resolves a work's (most specific only); empty when it has none.
+
+#### Arguments
+
+* `categories` - The record's genre text, as the store gave it.
+
 ### candidate_map_key
 
 ```rust
@@ -4064,12 +4192,14 @@ pub async fn join_search_library_copies(
 ) -> Result<(), DiscoverError>
 ```
 
-Sets `in_library` on every hit of a catalog search page.
+Sets `in_library` and `library_work_id` on every hit of a catalog
+search page.
 
 A hit is this edition when one of its ASIN, ISBN or store products
 belongs to a held edition, and another edition when only its work (from
 the listing pool, or else the library's resolver) is held. A hit the library
-does not hold gets `None`.
+does not hold gets `None`. A hit whose work is held also names that work,
+so its dialog shows the library's own record of the book.
 
 #### Arguments
 
@@ -5037,11 +5167,16 @@ and a taste whose vectors move a little keeps them:
 2. Each split is settled: works move to the group they are most like,
    and a group left with one work is dissolved (`settle`).
 3. The split whose groups hold together best is kept (`cohesion`);
-   of two that hold as well, the one with fewer groups. A small taste
-   with one clear leaning is two groups, not three made up to fill a
-   chart. Works that do not split at all (under
-   `GROUPING_MIN_COHESION`), or fewer than four of them, are one
-   group.
+   of two that hold as well, the one with fewer groups. A larger taste
+   then keeps a split with more groups instead, up to what a taste of
+   that many works reads as (`wanted_axes`: one per
+   `WORKS_PER_AXIS` works, two to [`MAX_TASTE_AXES`](#max_taste_axes)), the most
+   groups that still hold at least `AXIS_COHESION_SLACK` as well as
+   the best. A small taste with one clear leaning is two groups, not
+   three made up to fill a chart, and a library of a hundred books
+   shows more than three leanings when its works split that way. Works
+   that do not split at all (under `GROUPING_MIN_COHESION`), or fewer
+   than four of them, are one group.
 
 #### Arguments
 
@@ -5156,6 +5291,37 @@ Returns [`TitleMetaQueryProblem::TooManyStoreEditions`](#titlemetaqueryproblem) 
 names more than [`TITLE_META_MAX_STORE_EDITIONS`](#title_meta_max_store_editions) editions, and
 [`TitleMetaQueryProblem::NothingToLookUp`](#titlemetaqueryproblem) when its title, ASIN and ISBN
 are all blank.
+
+### plan_found_cover
+
+```rust
+pub fn plan_found_cover(
+    products: &[(String, String)],
+    cover_url: Option<&str>,
+    cover_ids: &[&str],
+) -> Option<FoundCoverPlan>
+```
+
+Decides where a cover a title-meta lookup found may be kept.
+
+The query's products come from the client and the answer's ids and
+cover from metadata providers, so a found cover is kept only when it is
+an `https://` URL, and only on a product whose id (ignoring ASCII case
+and surrounding space) is an id of the record the cover came from
+([`TitleMeta::cover_ids`](#titlemetacover_ids)). A query cannot pin one title's cover on
+another title's listing.
+
+#### Arguments
+
+* `products` - The query's products ([`title_meta_products`](#title_meta_products)).
+* `cover_url` - The cover the lookup found.
+* `cover_ids` - The ids of the book the cover shows
+  ([`TitleMeta::cover_ids`](#titlemetacover_ids)).
+
+#### Returns
+
+The cover and the products it may be kept on, or `None` when it may be
+kept nowhere.
 
 ### plan_title_meta_fill
 
@@ -5344,6 +5510,33 @@ other's choice.
 The sample's URL as the store gave it; the caller signs it into a
 same-origin path and never hands it to a client. `None` when no store
 offered a usable one.
+
+### title_meta_products
+
+```rust
+pub fn title_meta_products(
+    query: &TitleMetaQuery,
+    plugin_key: impl Fn(&str) -> Option<String>,
+) -> Vec<(String, String)>
+```
+
+The `(plugin key, product id)` pairs a title-meta query's store editions
+name, in edition order.
+
+Source and product id are trimmed and an edition missing either is
+skipped. Listings are stored under their storefront's plugin key, which
+a plugin installed from a path does not share with its id, so
+`plugin_key` maps a source id to its key; a source it does not know
+keeps its id.
+
+#### Arguments
+
+* `query` - The title-meta query, already checked.
+* `plugin_key` - The plugin key of a deployed storefront, by source id.
+
+#### Returns
+
+The products, one per usable edition.
 
 ### pool_wish_editions
 

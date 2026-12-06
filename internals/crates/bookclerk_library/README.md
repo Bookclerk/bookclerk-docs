@@ -402,6 +402,7 @@ the external guest RPC. This crate owns the greenfield schema
 | [`genre_labels`](#genre_labels) | function | Splits a store's genre / category text into its labels, trimmed, empty pieces dropped: the one splitter every reader of `categories` shares. |
 | [`reconcile_browse_revision`](#reconcile_browse_revision) | function | Reconciles the HTTP `since` token against the server's trusted context, current counter and retained changes. Each issued token ends with the canonical decimal encoding of a nonnegative revision. A missed or oversized interval requires a full page, even when some individual IDs are known. |
 | [`sort_title`](#sort_title) | function | The sort key of a title: lower case, with one leading English article dropped, so "The Hobbit" sorts under h. |
+| [`genre_concepts_of`](#genre_concepts_of) | function | The genre vocabulary concepts a record's genre texts resolve to, most specific only: what the library's work details show as a work's genres, so a store record that is not (yet) a library work shows the same. |
 | [`normalize_work_tags`](#normalize_work_tags) | function | Trims, drops empties and duplicates (by `facet_key`, first spelling kept) and checks the bounds. |
 | [`parse_work_tags_request`](#parse_work_tags_request) | function | Parses and validates a `PUT /api/library/works/{id}/tags` body from its raw bytes, sans IO, the way the route reads it: JSON into `WorkTagsBody`, then `WorkTagsBody::validate`. |
 | [`apply_user_states`](#apply_user_states) | function | Applies the state of `users` to `titles`, merged per work. |
@@ -8778,6 +8779,72 @@ How many of `texts` named a stored listing.
 Returns the database error of the listing read, of the first write
 batch that failed (after every batch was tried), or of the row
 refresh.
+
+#### LibraryStore::stored_cover_of_products
+
+```rust
+pub async fn stored_cover_of_products(
+    &self,
+    products: &[(String, String)],
+) -> Result<Option<String>>
+```
+
+The cover the library already stores for a title its stores list,
+by the first of `products` that has one: the cover of the edition a
+stored listing of that product sells, as a work's details choose it
+(the edition's own, its listings', then its work's).
+
+A cover the library holds comes before any metadata lookup, so a
+title's dialog and list row show the same image and a lookup is
+only made for a title the library has no cover of.
+
+##### Arguments
+
+* `products` - `(plugin key, store product id)` pairs, best first.
+
+##### Returns
+
+The cover URL, or `None` when no product names a stored listing
+whose edition has a cover.
+
+##### Errors
+
+Returns the database error.
+
+#### LibraryStore::keep_found_cover
+
+```rust
+pub async fn keep_found_cover(
+    &self,
+    products: &[(String, String)],
+    cover_url: &str,
+) -> Result<usize>
+```
+
+Keeps a cover a metadata lookup found for a title on the stored
+listings of its store products that have none, so the library's
+rows and later lookups use it without asking again.
+
+A listing that already has a cover keeps it, and nothing else on a
+listing changes. The cover also becomes the cover of the edition the
+listing sells when that edition has none, and the held works of
+covered editions have their page index rows refreshed, as
+[`Self::record_store_text`](#librarystorerecord_store_text) does. A cover longer than the database
+stores in one cell is not kept.
+
+##### Arguments
+
+* `products` - `(plugin key, store product id)` pairs of the title.
+* `cover_url` - The cover the lookup found.
+
+##### Returns
+
+How many listings gained the cover.
+
+##### Errors
+
+Returns the database error of the read, of the first write batch
+that failed, or of the row refresh.
 
 #### LibraryStore::catalog_listings
 
@@ -25226,6 +25293,25 @@ dropped, so "The Hobbit" sorts under h.
 #### Arguments
 
 * `title` - The display title.
+
+### genre_concepts_of
+
+```rust
+pub fn genre_concepts_of(texts: &[&str]) -> Vec<WorkGenre>
+```
+
+The genre vocabulary concepts a record's genre texts resolve to, most
+specific only: what the library's work details show as a work's genres,
+so a store record that is not (yet) a library work shows the same.
+
+#### Arguments
+
+* `texts` - Genre texts as stores and metadata sources give them (label
+  paths split on `,`, `;`, `|` or new lines, pieces joined with `>`).
+
+#### Returns
+
+The concepts, most specific only, in the vocabulary's order.
 
 ### normalize_work_tags
 

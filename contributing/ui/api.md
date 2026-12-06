@@ -671,6 +671,14 @@ language?: string | null;
 length_minutes?: number | null;
 ```
 
+##### library\_work\_id?
+
+```ts
+library_work_id?: string | null;
+```
+
+The library work this hit is a copy of, when the library holds that work.
+
 ##### narrators
 
 ```ts
@@ -2895,6 +2903,16 @@ product_id: string;
 ```
 
 The store's product id (ASIN, ISBN, …).
+
+##### store?
+
+```ts
+store?: string | null;
+```
+
+The id of the deployed storefront whose plugin this is, which store
+names and icons are looked up by (a plugin installed from a path has a
+key that is not its id); absent when none is deployed here.
 
 ##### url
 
@@ -7048,6 +7066,14 @@ plugin_key?: string | null;
 
 The storefront plugin of the listing; absent for the work's own metadata.
 
+##### store?
+
+```ts
+store?: string | null;
+```
+
+The id of the deployed storefront whose plugin this is, when one is deployed here.
+
 ***
 
 ### TasteRadar
@@ -7357,6 +7383,14 @@ cover_url?: string | null;
 ```ts
 description?: string | null;
 ```
+
+##### genre\_concepts?
+
+```ts
+genre_concepts?: WorkGenre[];
+```
+
+The genre vocabulary concepts `categories` resolve to, as a library work lists them.
 
 ##### is\_abridged?
 
@@ -13501,3 +13535,27 @@ Uses a mailed verification link. Needs no sign-in.
 \}\>
 
 Whether the address was verified.
+
+***
+
+### workAcquireStatus()
+
+```ts
+function workAcquireStatus(work): AcquireStatus;
+```
+
+The acquire state a work shows, from its held editions: acquired when one
+is, else the furthest state one of them is in (downloading, queued, an
+error), else not acquired.
+
+#### Parameters
+
+| Parameter | Type | Description |
+| ------ | ------ | ------ |
+| `work` | [`WorkDetail`](#workdetail) | The work from `/api/library/works/{id}`. |
+
+#### Returns
+
+[`AcquireStatus`](#acquirestatus)
+
+The work's acquire state.

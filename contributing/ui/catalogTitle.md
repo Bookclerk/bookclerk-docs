@@ -122,6 +122,14 @@ language?: string | null;
 length_minutes?: number | null;
 ```
 
+##### library\_work\_id?
+
+```ts
+library_work_id?: string | null;
+```
+
+The library work a held search hit is a copy of (search hits only).
+
 ##### narrators
 
 ```ts

@@ -25605,6 +25605,7 @@ Status `200`: The work.
   "store_genres": [
     {
       "plugin_key": "audible",
+      "store": "audible",
       "labels": [
         "Science Fiction & Fantasy > Fantasy > Epic"
       ]
@@ -25823,6 +25824,14 @@ Schema:
                   "description": "The storefront plugin that lists it.",
                   "example": "audible"
                 },
+                "store": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "The id of the deployed storefront whose plugin is `plugin_key`\n(what store names and icons are looked up by), when one is deployed\non this node; a plugin installed from a path has a key that is not\nits id.",
+                  "example": "audible"
+                },
                 "marketplace": {
                   "type": "string",
                   "description": "Store marketplace; empty when the store has one.",
@@ -26034,7 +26043,7 @@ Schema:
       "type": "array",
       "items": {
         "type": "object",
-        "description": "One genre vocabulary concept of a work.",
+        "description": "One genre vocabulary concept of a title.",
         "required": [
           "id",
           "label",
@@ -26080,6 +26089,14 @@ Schema:
               "null"
             ],
             "description": "The storefront plugin of the listing; absent for the work's own\nmetadata.",
+            "example": "audible"
+          },
+          "store": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The id of the deployed storefront whose plugin is `plugin_key`,\nwhen one is deployed on this node.",
             "example": "audible"
           },
           "labels": {

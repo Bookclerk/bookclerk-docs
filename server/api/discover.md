@@ -9276,7 +9276,8 @@ Status `200`: A page of catalog results.
           "product_id": "B002V0QK4C"
         }
       ],
-      "in_library": "this_edition"
+      "in_library": "this_edition",
+      "library_work_id": "0e9a4b2c-6d1f-4a8e-b3c5-7f2d1e0a9b84"
     }
   ],
   "page_size": 20,
@@ -9678,6 +9679,14 @@ Schema:
                 "type": "null"
               }
             ]
+          },
+          "library_work_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The library work this hit is a copy of, when the library holds that\nwork (whichever edition), so the hit's dialog can open the library's\nown record. Filled by the daemon after the search.",
+            "example": "0e9a4b2c-6d1f-4a8e-b3c5-7f2d1e0a9b84"
           }
         }
       },
@@ -9883,6 +9892,7 @@ Resolves Audnexus-style title metadata for one query.
   - `categories` *string or null* — Genre / subject tags as a single delimited string when known.
   - `language` *string or null* — BCP-47 / storefront language code (`en`, `de`, …) when known.
   - `is_abridged` *boolean or null* — `Some(true)` abridged / `Some(false)` unabridged when the storefront said so.
+  - `genre_concepts` *array of [`WorkGenreJson`](schemas.md#workgenrejson)* — The genre vocabulary concepts [`Self::categories`] resolve to, most specific only, as a library work's details list them, so a dialog shows the same normalized genres for a store record as for a work.
   - `rating_overall` *number (double) or null* — Audible community overall rating (0–5).
   - `rating_performance` *number (double) or null* — Narration / performance sub-score when the storefront splits ratings.
   - `rating_story` *number (double) or null* — Story / content sub-score when the storefront splits ratings.
@@ -9978,6 +9988,13 @@ Status `200`: The metadata, or null when nothing matched.
   "categories": "Science Fiction & Fantasy; Science Fiction",
   "language": "en",
   "is_abridged": false,
+  "genre_concepts": [
+    {
+      "id": "epic-fantasy",
+      "label": "Epic Fantasy",
+      "facet": "genre"
+    }
+  ],
   "rating_overall": 4.5,
   "rating_performance": 4.7,
   "rating_story": 4.3,
@@ -10143,6 +10160,41 @@ Schema:
           ],
           "description": "`Some(true)` abridged / `Some(false)` unabridged when the storefront said so.",
           "example": false
+        },
+        "genre_concepts": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "description": "One genre vocabulary concept of a title.",
+            "required": [
+              "id",
+              "label",
+              "facet"
+            ],
+            "properties": {
+              "id": {
+                "type": "string",
+                "description": "The concept's id, which `value` of `GET /api/library/works` takes\nfor the `genre` facet.",
+                "example": "epic-fantasy"
+              },
+              "label": {
+                "type": "string",
+                "description": "The concept's name.",
+                "example": "Epic Fantasy"
+              },
+              "facet": {
+                "type": "string",
+                "description": "The vocabulary facet the concept belongs to.",
+                "enum": [
+                  "genre",
+                  "audience",
+                  "form",
+                  "theme"
+                ]
+              }
+            }
+          },
+          "description": "The genre vocabulary concepts [`Self::categories`] resolve to, most\nspecific only, as a library work's details list them, so a dialog\nshows the same normalized genres for a store record as for a work."
         },
         "rating_overall": {
           "type": [
@@ -10556,6 +10608,13 @@ Status `200`: One result per query, in order.
       "categories": "Science Fiction & Fantasy; Science Fiction",
       "language": "en",
       "is_abridged": false,
+      "genre_concepts": [
+        {
+          "id": "epic-fantasy",
+          "label": "Epic Fantasy",
+          "facet": "genre"
+        }
+      ],
       "rating_overall": 4.5,
       "rating_performance": 4.7,
       "rating_story": 4.3,
@@ -10730,6 +10789,41 @@ Schema:
                 ],
                 "description": "`Some(true)` abridged / `Some(false)` unabridged when the storefront said so.",
                 "example": false
+              },
+              "genre_concepts": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "description": "One genre vocabulary concept of a title.",
+                  "required": [
+                    "id",
+                    "label",
+                    "facet"
+                  ],
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "description": "The concept's id, which `value` of `GET /api/library/works` takes\nfor the `genre` facet.",
+                      "example": "epic-fantasy"
+                    },
+                    "label": {
+                      "type": "string",
+                      "description": "The concept's name.",
+                      "example": "Epic Fantasy"
+                    },
+                    "facet": {
+                      "type": "string",
+                      "description": "The vocabulary facet the concept belongs to.",
+                      "enum": [
+                        "genre",
+                        "audience",
+                        "form",
+                        "theme"
+                      ]
+                    }
+                  }
+                },
+                "description": "The genre vocabulary concepts [`Self::categories`] resolve to, most\nspecific only, as a library work's details list them, so a dialog\nshows the same normalized genres for a store record as for a work."
               },
               "rating_overall": {
                 "type": [
