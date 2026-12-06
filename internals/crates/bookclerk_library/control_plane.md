@@ -620,6 +620,7 @@ See `docs/adr/control-plane.md`.
 | [`handed_sync_token`](#handed_sync_token) | function | The sync token the owner hands with a Host scan of one account: the stored token while the account's last complete pass is recent enough to build on, otherwise empty (a full pass), as a local pass would start. |
 | [`claim_remote_job`](#claim_remote_job) | function | Claims the best job `node_id` may run and unseals its secrets. |
 | [`finish_remote_job`](#finish_remote_job) | function | Completes or fails the job `node_id` holds at `generation`, then gives its semaphore permits back. |
+| [`handed_secret_refs`](#handed_secret_refs) | function | The secret rows handed to `node_id` with `job_id` under lease `generation`, read before the job's finish forgets them. |
 | [`job_secret_refs`](#job_secret_refs) | function | The store-account secrets `job` needs on a Host. |
 | [`live_remote_job`](#live_remote_job) | function | The job `node_id` holds at `generation`, while that fence is the job's live lease and the node is still trusted with the job; `None` when it is lost. |
 | [`release_remote_job`](#release_remote_job) | function | Gives back the job `node_id` holds at `generation` without running it: the job returns to `pending`, and its semaphore permits and handoff rows are released. |
@@ -15806,6 +15807,24 @@ acquired here (`titles_remaining`).
 #### Errors
 
 Returns an error when a read or write fails.
+
+### handed_secret_refs
+
+```rust
+pub async fn handed_secret_refs(
+    store: &LibraryStore,
+    node_id: &str,
+    job_id: &str,
+    generation: i64,
+) -> Result<Vec<JobSecretRef>>
+```
+
+The secret rows handed to `node_id` with `job_id` under lease
+`generation`, read before the job's finish forgets them.
+
+#### Errors
+
+Returns the read error.
 
 ### job_secret_refs
 

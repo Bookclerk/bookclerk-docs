@@ -667,6 +667,7 @@ pub trait RefreshedCredentialSink: Send + Sync {
         'life0: 'async_trait,
         'life1: 'async_trait,;
     fn latest(&self, account_id: &str) -> Option<Vec<u8>>;
+    fn kept_elsewhere_refused(&self, account_id: &str);
 }
 ```
 
@@ -704,6 +705,17 @@ fn latest(&self, account_id: &str) -> Option<Vec<u8>>
 
 The newest credentials handed to [`Self::refreshed`](#refreshedcredentialsinkrefreshed) for
 `account_id` during this job, if any; they replace the handed ones.
+
+#### RefreshedCredentialSink::kept_elsewhere_refused
+
+```rust
+fn kept_elsewhere_refused(&self, account_id: &str)
+```
+
+The guest refused `account_id`'s expired sign-in, which the owner
+said a branch keeps (`refreshKeptElsewhere`): the job fails, and its
+runner tells the owner so it asks that branch to refresh. The
+default ignores it.
 
 ### IngressHost
 
@@ -2691,6 +2703,7 @@ pub struct HostControlPlane {
     pub enrolled: Vec<EnrolledPlugin>,
     pub present: Vec<PresentDeployment>,
     pub default_instances: HashMap<String, String>,
+    /* private fields */
 }
 ```
 

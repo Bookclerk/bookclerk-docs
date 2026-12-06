@@ -327,6 +327,7 @@ bytes.
 | [`MAX_UPLOAD_FILES`](#max_upload_files) | constant | Most files one upload may declare. |
 | [`MAX_UPLOAD_FILE_BYTES`](#max_upload_file_bytes) | constant | Largest file one upload may declare (8 GiB). |
 | [`MAX_UPLOAD_KEY_BYTES`](#max_upload_key_bytes) | constant | Longest storage key an upload may declare. |
+| [`REFRESH_KEPT_ELSEWHERE`](#refresh_kept_elsewhere) | constant | `Body::Fail` error kind of a handed job whose guest refused an expired sign-in it was told not to refresh (`WorkJob::refresh_kept_elsewhere`). |
 | [`AUTHORIZE_PATH`](#authorize_path) | constant | The owner's authorization endpoint (path). |
 | [`BRANCH_CLIENT_ID`](#branch_client_id) | constant | The built-in public OAuth client a joining branch signs in through. It is never stored in the owner's clients table. |
 | [`BRANCH_CODE_TTL_SECS`](#branch_code_ttl_secs) | constant | Seconds an authorization code for `BRANCH_CLIENT_ID` lives. |
@@ -1499,6 +1500,7 @@ pub struct WorkJob {
     pub scan_import: Option<ScanImport>,
     pub for_node_owner: bool,
     pub scan_tokens: Vec<ScanToken>,
+    pub refresh_kept_elsewhere: Vec<String>,
 }
 ```
 
@@ -1521,6 +1523,12 @@ A job handed to a host.
   whose last complete pass is recent enough to build on. The host's
   guest runs a delta pass from it; an account without one runs a full
   pass. At most [`MAX_SCAN_TOKENS`](#max_scan_tokens) entries. Absent means none.
+- `refresh_kept_elsewhere`: Store accounts among the handed credentials whose sign-in a branch
+  other than this host keeps for the owner's library: the host's guest
+  is told not to refresh them (`refreshKeptElsewhere`), and a guest
+  that refuses an expired one fails the job with
+  [`REFRESH_KEPT_ELSEWHERE`](#refresh_kept_elsewhere) so the owner asks that branch to refresh
+  it. Absent means none.
 
 Implements: `Clone`, `Debug`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`
 
@@ -5235,6 +5243,15 @@ pub const MAX_UPLOAD_KEY_BYTES: usize = 1024;
 ```
 
 Longest storage key an upload may declare.
+
+### REFRESH_KEPT_ELSEWHERE
+
+```rust
+pub const REFRESH_KEPT_ELSEWHERE: &str = "refresh_kept_elsewhere";
+```
+
+[`Body::Fail`](#body) error kind of a handed job whose guest refused an expired
+sign-in it was told not to refresh ([`WorkJob::refresh_kept_elsewhere`](#workjob)).
 
 ### AUTHORIZE_PATH
 
