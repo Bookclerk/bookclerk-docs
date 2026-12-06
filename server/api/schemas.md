@@ -4508,9 +4508,11 @@ One of the works on an axis.
 ## RadarRequest
 
 Body of `POST /api/discover/taste/radar`: a library work by id, or a
-store title by what is known of it.
+store title by what is known of it, or both for a store title the
+caller wished for: its wish's work, and its text for while that work
+has no vector.
 
-- `work_id` *string or null* — The library work to place. When set, the other fields are not read.
+- `work_id` *string or null* — The library work to place. When set, the other fields are read only while the work has no vector yet, as the store title they describe, and only when its text fields take at most 16,384 bytes together; otherwise the work waits for its own vector.
 - `title` *string or null* — Display title of a store title; required without `work_id`.
 - `authors` *string or null* — Its authors, as one comma-separated line.
 - `series` *string or null* — Its series names, as one comma-separated line.

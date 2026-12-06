@@ -210,7 +210,7 @@ See `docs/` Discover / library product docs for operator-facing behavior.
 | [`MIN_TASTE_AXES`](#min_taste_axes) | constant | Fewest axes a taste has. A handful of books that all sit together are one axis: a ranking still measures against it, with the axis's own scale deciding what is close, though it takes `RADAR_MIN_AXES` to draw a shape. |
 | [`RADAR_MIN_AXES`](#radar_min_axes) | constant | Fewest axes that make a shape on a radar; a taste with fewer is shown as a row for each axis. |
 | [`WISH_SEED_WEIGHT`](#wish_seed_weight) | constant | What an open wish weighs as a seed. More than a book that is only in the library (0.5, less still when it is the household's), less than a book the person finished (3) or rated four stars or more (2): a wish says "I want this", a finish says "I read all of it". |
-| [`CALIBRATION_VERSION`](#calibration_version) | constant | Version of how an axis is calibrated: which statistics of the taste's works make its scale. Part of a profile's identity, so a release that calibrates another way builds profiles again instead of reading old scales as its own. 2: from the seed works alone, where 1 measured against a corpus of invented books. |
+| [`CALIBRATION_VERSION`](#calibration_version) | constant | Version of how an axis is calibrated: which statistics of the taste's works make its scale. Part of a profile's identity, so a release that calibrates another way builds profiles again instead of reading old scales as its own. 2: from the seed works alone, where 1 measured against a corpus of invented books. 3: the lower end at least `SEED_AXIS_BAND` below halfway between the axis's own works and where a further book of their kind is expected, where 2 measured it from the works alone. |
 | [`IMPORTANCE_LEAST`](#importance_least) | constant | The least a person's choice can make an axis count (`ProfileAxis::importance`). |
 | [`IMPORTANCE_MOST`](#importance_most) | constant | The most a person's choice can make an axis count: a ranking's score for similarity then reaches at most twice what the profile alone gives. |
 | [`SEMANTIC_PROFILE_FORMAT`](#semantic_profile_format) | constant | Format of the stored profile this release writes and reads. A profile of another format does not decode and the taste is built again. |
@@ -2405,8 +2405,10 @@ A profile of `drafts` in `space`.
 
 Each draft becomes an axis with its scale. Without a `reference`,
 as on every install, every draft is kept and its scale ends at the
-upper end of where the works of the taste's other interests sit,
-at most `SEED_AXIS_BAND` (0.20) below its own works. With one, an axis
+higher of two points: the upper end of where the works of the
+taste's other interests sit, and `SEED_AXIS_BAND` (0.20) below
+halfway between its own works and where a further book of its kind
+is expected. With one, an axis
 whose own works, held out, sit no closer to it than the books of
 the background that do not fit is no axis, and its works go to the
 unplaced works.
@@ -5683,14 +5685,17 @@ says "I want this", a finish says "I read all of it".
 ### CALIBRATION_VERSION
 
 ```rust
-pub const CALIBRATION_VERSION: u32 = 2;
+pub const CALIBRATION_VERSION: u32 = 3;
 ```
 
 Version of how an axis is calibrated: which statistics of the taste's
 works make its scale. Part of a profile's identity, so a release that
 calibrates another way builds profiles again instead of reading old
 scales as its own. 2: from the seed works alone, where 1 measured
-against a corpus of invented books.
+against a corpus of invented books. 3: the lower end at least
+`SEED_AXIS_BAND` below halfway between the axis's own works and where a
+further book of their kind is expected, where 2 measured it from the
+works alone.
 
 ### IMPORTANCE_LEAST
 

@@ -498,7 +498,7 @@ Send `work_id` for a library work, or what is known of a store title.
 
 `application/json`: [`RadarRequest`](schemas.md#radarrequest)
 
-- `work_id` *string or null* — The library work to place. When set, the other fields are not read.
+- `work_id` *string or null* — The library work to place. When set, the other fields are read only while the work has no vector yet, as the store title they describe, and only when its text fields take at most 16,384 bytes together; otherwise the work waits for its own vector.
 - `title` *string or null* — Display title of a store title; required without `work_id`.
 - `authors` *string or null* — Its authors, as one comma-separated line.
 - `series` *string or null* — Its series names, as one comma-separated line.

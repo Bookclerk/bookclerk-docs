@@ -7277,7 +7277,8 @@ Display title of a store title.
 work_id?: string | null;
 ```
 
-The library work; when set, the other fields are not read.
+The library work; when set, the other fields are read only while it has
+no vector yet (a wished store title sends its wish's work and its text).
 
 ***
 

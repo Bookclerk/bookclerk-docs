@@ -226,7 +226,7 @@ the external guest RPC. This crate owns the greenfield schema
 | [`UserBookFields`](#userbookfields) | struct | Partial update for user-defined book fields. |
 | [`WishWork`](#wishwork) | struct | The work a wish is for, read from a store listing in the shared pool. |
 | [`AxisChoiceBody`](#axischoicebody) | struct | Body of `PATCH /api/discover/taste/axes/{axis_id}`: each field left out stays as it is. |
-| [`RadarRequest`](#radarrequest) | struct | Body of `POST /api/discover/taste/radar`: a library work by id, or a store title by what is known of it. |
+| [`RadarRequest`](#radarrequest) | struct | Body of `POST /api/discover/taste/radar`: a library work by id, or a store title by what is known of it, or both for a store title the caller wished for: its wish's work, and its text for while that work has no vector. |
 | [`TasteSettingsBody`](#tastesettingsbody) | struct | Body of `PATCH /api/discover/taste`. |
 | [`CompletedRecovery`](#completedrecovery) | struct | What became of completing a recovery. |
 | [`OwedRecoveryNotice`](#owedrecoverynotice) | struct | A recovery-completed notice the library still owes a patron: the batch that completed the recovery recorded it, and it stays until the mail queue took the notice (`LibraryStore::finish_recovery_notice`). |
@@ -9070,6 +9070,35 @@ deleted yet.
 Returns the database error, including when a single row is larger
 than one request may carry. Batches written before it stay; the old
 rows are only deleted once every new row is stored.
+
+#### LibraryStore::forget_discover_candidates_of_genres
+
+```rust
+pub async fn forget_discover_candidates_of_genres(
+    &self,
+    subject: &DiscoverSubject,
+    store_key: &str,
+    genres: &[String],
+) -> Result<()>
+```
+
+Deletes one store's candidates of a subject that were browsed for one
+of `genres`, leaving every other row as stored (its seed scope and
+fetch time included).
+
+A fetch whose store did not answer keeps that store's rows, except
+those browsed for a genre the fetch no longer browses.
+
+##### Arguments
+
+* `subject` - Whose candidates these are.
+* `store_key` - The storefront instance whose rows are pruned.
+* `genres` - The `starter_genre` values to drop, exactly as stored.
+
+##### Errors
+
+Returns the database error; nothing is deleted then when the
+deletes fit in one request.
 
 #### LibraryStore::list_discover_candidates
 
@@ -20274,11 +20303,16 @@ pub struct RadarRequest {
 ```
 
 Body of `POST /api/discover/taste/radar`: a library work by id, or a
-store title by what is known of it.
+store title by what is known of it, or both for a store title the
+caller wished for: its wish's work, and its text for while that work
+has no vector.
 
 **Fields**
 
-- `work_id`: The library work to place. When set, the other fields are not read.
+- `work_id`: The library work to place. When set, the other fields are read
+  only while the work has no vector yet, as the store title they
+  describe, and only when its text fields take at most 16,384 bytes
+  together; otherwise the work waits for its own vector.
 - `title`: Display title of a store title; required without `work_id`.
 - `authors`: Its authors, as one comma-separated line.
 - `series`: Its series names, as one comma-separated line.
@@ -20293,8 +20327,9 @@ pub fn book(&self) -> Result<RadarBook<'_>>
 
 Which book the request asks about.
 
-A `work_id` that is not blank names a library work, and nothing
-else is read. Without one the request needs a `title` that is not
+A `work_id` that is not blank names a library work; the other
+fields are then only a fallback ([`Self::fallback_title`](#radarrequestfallback_title)). Without
+one the request needs a `title` that is not
 blank, and its text fields may take at most
 [`MAX_RADAR_TITLE_BYTES`](#max_radar_title_bytes) together.
 
@@ -20302,6 +20337,17 @@ blank, and its text fields may take at most
 
 Returns [`LibraryError::Invalid`](#libraryerror) for a request that names neither
 a work nor a title, or whose title fields are too long.
+
+#### RadarRequest::fallback_title
+
+```rust
+pub fn fallback_title(&self) -> Option<&str>
+```
+
+The store title a request that names a work also describes, to be
+read while that work has no vector: its display title with the
+white space around it removed, when it is not blank and the text
+fields fit in [`MAX_RADAR_TITLE_BYTES`](#max_radar_title_bytes) together.
 
 Implements: `Clone`, `ComposeSchema`, `Debug`, `Default`, `Deserialize<'de>`, `Eq`, `PartialEq`, `ToSchema`
 

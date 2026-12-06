@@ -210,6 +210,16 @@ wish_count?: number;
 
 Distinct wisher count (may exceed `wishers.length`).
 
+##### wish\_work\_id?
+
+```ts
+wish_work_id?: string | null;
+```
+
+The library work the viewer's open wish for this title names, when
+there is one: the work the taste radar measures it as, so a wish is
+never compared with itself.
+
 ##### wishers?
 
 ```ts
