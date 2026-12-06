@@ -23,9 +23,12 @@ import it as `from bookclerk_plugin_sdk.storefront import ...`.
 | [`normalize_language`](#normalize_language) | function | A language as a two- or three-letter code. |
 | [`sample_url`](#sample_url) | function | A sample link, kept only when it is a clean absolute `https://` URL. |
 | [`series_entries`](#series_entries) | function | The series a title belongs to, as a list of at most one entry. |
+| [`entity_page_window`](#entity_page_window) | function | The slice of a store's full entity list that one page names. |
 | [`split_display_names`](#split_display_names) | function | Split a store's display list of names into names, after decoding entities. |
-| [`DEFAULT_PREFERRED_LANGUAGE`](#default_preferred_language) | constant | The language a person is assumed to want when they set none. |
+| [`DEFAULT_PREFERRED_LANGUAGE`](#default_preferred_language) | constant |  |
 | [`NAME_SEPARATOR`](#name_separator) | constant | Joins a name and its suffix ("Martin King, Jr."). |
+| [`MAX_ENTITY_PAGE`](#max_entity_page) | constant | Most books one page of a `listSeries` / `listContributor` reply may carry. |
+| [`DEFAULT_ENTITY_PAGE`](#default_entity_page) | constant | Books per entity page when the host sends no page size. |
 
 ## Functions
 
@@ -214,7 +217,11 @@ control characters.
 ### series_entries
 
 ```python
-def series_entries(name: str | None, position: str | None=None) -> list[dict[str, Any]]
+def series_entries(
+    name: str | None,
+    position: str | None=None,
+    store_series_id: str | None=None,
+) -> list[dict[str, Any]]
 ```
 
 The series a title belongs to, as a list of at most one entry.
@@ -223,10 +230,32 @@ The series a title belongs to, as a list of at most one entry.
 
 - `name`: The series name, if any.
 - `position`: The title's place in it ("3", "1.5"), if any.
+- `store_series_id`: The store's own id for the series, if it has one; the host lists the series by it (`listSeries`).
 
 **Returns**
 
 One entry for a non-blank name, else none.
+
+### entity_page_window
+
+```python
+def entity_page_window(total: int, page: int, limit: int) -> tuple[int, int, int | None]
+```
+
+The slice of a store's full entity list that one page names.
+
+For a store that answers a whole series or author list at once.
+
+**Args**
+
+- `total`: How many books the store listed.
+- `page`: The page asked for (1-based; 0 is read as 1).
+- `limit`: The page size asked for; 0 is `DEFAULT_ENTITY_PAGE`, and it never exceeds `MAX_ENTITY_PAGE`.
+
+**Returns**
+
+`(start, end, next_page)`: the slice, and the next page when one
+follows (else `None`).
 
 ### split_display_names
 
@@ -255,8 +284,6 @@ The names, trimmed, in order; empty pieces are dropped.
 DEFAULT_PREFERRED_LANGUAGE = 'en'
 ```
 
-The language a person is assumed to want when they set none.
-
 ### NAME_SEPARATOR
 
 ```python
@@ -264,3 +291,19 @@ NAME_SEPARATOR = ', '
 ```
 
 Joins a name and its suffix ("Martin King, Jr.").
+
+### MAX_ENTITY_PAGE
+
+```python
+MAX_ENTITY_PAGE = 100
+```
+
+Most books one page of a `listSeries` / `listContributor` reply may carry.
+
+### DEFAULT_ENTITY_PAGE
+
+```python
+DEFAULT_ENTITY_PAGE = 20
+```
+
+Books per entity page when the host sends no page size.

@@ -5809,6 +5809,30 @@ Accounts the guest knows about.
 
 Account list.
 
+##### listContributor()
+
+```ts
+listContributor(_params): Promise<EntityListing>;
+```
+
+One page of the books of a contributor, by the store's own id for them
+(the `storeContributorId` its credits carry), with the store's
+biography and photo. The host asks only a store that declares
+`catalog.contributorListing` in `describe()`; the default rejects as
+unsupported.
+
+###### Parameters
+
+| Parameter | Type | Description |
+| ------ | ------ | ------ |
+| `_params` | [`ListContributorParams`](generated.md#listcontributorparams) | Store contributor id, name and role hints, region, page and page size. |
+
+###### Returns
+
+`Promise`\<[`EntityListing`](generated.md#entitylisting)\>
+
+The page's books, the person's profile and the next page.
+
 ##### listDeals()
 
 ```ts
@@ -5828,6 +5852,30 @@ Current storefront deals.
 `Promise`\<[`CatalogHit`](generated.md#cataloghit)[]\>
 
 Deal hits.
+
+##### listSeries()
+
+```ts
+listSeries(_params): Promise<EntityListing>;
+```
+
+One page of the books of a series, by the store's own series id (the
+`storeSeriesId` its series entries carry), with the store's text for
+the series. The host asks only a store that declares
+`catalog.seriesListing` in `describe()`; the default rejects as
+unsupported.
+
+###### Parameters
+
+| Parameter | Type | Description |
+| ------ | ------ | ------ |
+| `_params` | [`ListSeriesParams`](generated.md#listseriesparams) | Store series id, name hint, region, page and page size. |
+
+###### Returns
+
+`Promise`\<[`EntityListing`](generated.md#entitylisting)\>
+
+The page's books in series order, the series' profile and the next page.
 
 ##### login()
 

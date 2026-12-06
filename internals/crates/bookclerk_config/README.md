@@ -243,9 +243,12 @@ Product narrative: `docs/server/configuration.md`, `docs/server/diagnostics.md`.
 | [`MAX_SUBMIT_REPLY_BYTES`](#max_submit_reply_bytes) | constant | Longest collector reply, in bytes, that `parse_submit_reply` reads. The real reply is about 200 bytes. |
 | [`REPORT_HISTORY_FILE`](#report_history_file) | constant | File, relative to the files directory, that holds the report history. |
 | [`MAX_LOOKUP_REPLY_BYTES`](#max_lookup_reply_bytes) | constant | Longest collector answer, in bytes, that `parse_lookup_reply` and `parse_delete_reply` read. The collector accepts a report of up to 1 MiB and 1000 events; the answer caps every event but gives each one all of its keys, and adds the report's issues, so it can run somewhat past the report's own size. Twice that size leaves the margin. |
+| [`DEFAULT_CATALOG_FILL_DAILY_CALLS`](#default_catalog_fill_daily_calls) | constant | Default `discovery.catalog_fill_daily_calls`: listing calls the catalog fill job makes to one store in one UTC day. |
+| [`DEFAULT_POOL_MAX_LISTINGS`](#default_pool_max_listings) | constant | Default `discovery.pool_max_listings`: about 300 MB of listings with their full descriptions. |
 | [`DEFAULT_UPGRADE_DAILY_LIMIT`](#default_upgrade_daily_limit) | constant | Default for `LibraryConfig::upgrade_daily_limit`. |
 | [`LETS_ENCRYPT_DIRECTORY`](#lets_encrypt_directory) | constant | Let's Encrypt's production ACME directory. |
 | [`MAX_UPGRADE_DAILY_LIMIT`](#max_upgrade_daily_limit) | constant | Highest `LibraryConfig::upgrade_daily_limit` the settings accept. |
+| [`MIN_POOL_MAX_LISTINGS`](#min_pool_max_listings) | constant | Least `discovery.pool_max_listings`, so one Discover fetch never prunes what it just stored. |
 | [`NODE_API_ACME_DIR`](#node_api_acme_dir) | constant | Directory under `$BOOKCLERK_FILES_DIR` holding the ACME account and certificate cache (mode 0700 on Unix). |
 | [`NODE_API_SELF_SIGNED_DIR`](#node_api_self_signed_dir) | constant | Directory under `$BOOKCLERK_FILES_DIR` holding the self-signed node API certificate, its key, and its SPKI pin (mode 0700 on Unix). |
 | [`NODE_API_SPKI_PIN_FILE`](#node_api_spki_pin_file) | constant | File in `NODE_API_SELF_SIGNED_DIR` holding the SPKI pin (base64url SHA-256 of the certificate's SubjectPublicKeyInfo). |
@@ -3056,6 +3059,8 @@ pub struct DiscoveryConfig {
     pub exclude_graphicaudio_series_sets: bool,
     pub listen_sync_interval_minutes: u64,
     pub recommend_limit: usize,
+    pub pool_max_listings: u64,
+    pub catalog_fill_daily_calls: u32,
 }
 ```
 
@@ -3071,6 +3076,11 @@ Discovery / recommendations / embeddings settings.
   Default false — series sets are included.
 - `listen_sync_interval_minutes`: How often `bookclerkd` syncs ABS listening progress (0 = disabled).
 - `recommend_limit`: Default number of titles returned by a recommendations run (default 20).
+- `pool_max_listings`: How many store listings the shared listing pool keeps before the
+  longest-unseen ones nothing refers to are deleted (default 100,000;
+  at least 1,000).
+- `catalog_fill_daily_calls`: Listing calls the catalog fill job makes to one store in one UTC day
+  (default 500; 0 turns catalog fill off).
 
 Implements: `Clone`, `Debug`, `Default`, `Deserialize<'de>`, `PartialEq`, `Serialize`
 
@@ -6076,6 +6086,24 @@ Longest collector answer, in bytes, that [`parse_lookup_reply`](#parse_lookup_re
 of its keys, and adds the report's issues, so it can run somewhat past
 the report's own size. Twice that size leaves the margin.
 
+### DEFAULT_CATALOG_FILL_DAILY_CALLS
+
+```rust
+pub const DEFAULT_CATALOG_FILL_DAILY_CALLS: u32 = 500;
+```
+
+Default `discovery.catalog_fill_daily_calls`: listing calls the
+catalog fill job makes to one store in one UTC day.
+
+### DEFAULT_POOL_MAX_LISTINGS
+
+```rust
+pub const DEFAULT_POOL_MAX_LISTINGS: u64 = 100_000;
+```
+
+Default `discovery.pool_max_listings`: about 300 MB of listings with
+their full descriptions.
+
 ### DEFAULT_UPGRADE_DAILY_LIMIT
 
 ```rust
@@ -6099,6 +6127,15 @@ pub const MAX_UPGRADE_DAILY_LIMIT: u32 = 100;
 ```
 
 Highest [`LibraryConfig::upgrade_daily_limit`](#libraryconfig) the settings accept.
+
+### MIN_POOL_MAX_LISTINGS
+
+```rust
+pub const MIN_POOL_MAX_LISTINGS: u64 = 1_000;
+```
+
+Least `discovery.pool_max_listings`, so one Discover fetch never prunes
+what it just stored.
 
 ### NODE_API_ACME_DIR
 

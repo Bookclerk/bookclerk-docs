@@ -26,11 +26,13 @@ first, so the caller resolves again against the new rows.
 | [`LinkEvent`](#linkevent) | struct | A `core.events` row the link publishes when it commits. |
 | [`ListingLinkParams`](#listinglinkparams) | struct | Everything one listing's link writes, as one atomic batch. |
 | [`LinkHoldingRow`](#linkholdingrow) | struct | A `holdings` row a link batch inserts or refreshes. |
-| [`ContributorRow`](#contributorrow) | struct | A `contributors` row (id derived from the cleaned name). |
+| [`EntityStoreIdRow`](#entitystoreidrow) | struct | A store's own id for a series or contributor, keyed as `series_identifiers` and `contributor_identifiers` key it. |
+| [`ContributorRow`](#contributorrow) | struct | A contributor one listing credits, and how its row is found. |
 | [`CreditRow`](#creditrow) | struct | A `credits` row. |
-| [`SeriesRow`](#seriesrow) | struct | A `series` row (id derived from the cleaned name). |
+| [`SeriesRow`](#seriesrow) | struct | A series one listing names, and how its row is found: as for `ContributorRow`, by store id, then by an entry of `work_id` with the same `name_key`, else a new row with `id`. |
 | [`SeriesEntryRow`](#seriesentryrow) | struct | A `series_entries` row. |
 | [`CreditBatchParams`](#creditbatchparams) | struct | One batch of idempotent credit and series inserts. |
+| [`MERGE_STATEMENTS`](#merge_statements) | constant | Statements a merge of two series or contributors takes: the merge record, moving the loser's credits or entries (two), its store ids and earlier merges, and deleting the loser. |
 
 ## Structs
 
@@ -384,6 +386,27 @@ A `holdings` row a link batch inserts or refreshes.
 
 Implements: `Clone`, `Debug`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`
 
+### EntityStoreIdRow
+
+```rust
+pub struct EntityStoreIdRow {
+    pub scheme: String,
+    pub marketplace: String,
+    pub value: String,
+}
+```
+
+A store's own id for a series or contributor, keyed as
+`series_identifiers` and `contributor_identifiers` key it.
+
+**Fields**
+
+- `scheme`: The store's plugin key.
+- `marketplace`: Lower-cased marketplace the id was reported in.
+- `value`: The id, trimmed.
+
+Implements: `Clone`, `Debug`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`
+
 ### ContributorRow
 
 ```rust
@@ -392,17 +415,35 @@ pub struct ContributorRow {
     pub name: String,
     pub sort_name: String,
     pub name_key: String,
+    pub work_id: String,
+    pub store_id: Option<EntityStoreIdRow>,
+    pub merge_id: Option<String>,
+    pub attach: bool,
 }
 ```
 
-A `contributors` row (id derived from the cleaned name).
+A contributor one listing credits, and how its row is found.
+
+The row the credits use is, in order: the contributor `store_id`
+already names; the contributor of a credit on `work_id` (or any of its
+expressions or editions) with the same `name_key`; or a new row with
+`id`. A name alone never joins two works (see
+`docs/adr/entity-identity.md`).
 
 **Fields**
 
-- `id`: Contributor id.
+- `id`: Id of the row made when no stored contributor is found: derived from
+  the store id when there is one, else from the cleaned name and work.
 - `name`: Display name.
 - `sort_name`: Name for sorting.
-- `name_key`: Cleaned name; unique.
+- `name_key`: Cleaned name; the shared-work join compares it.
+- `work_id`: The work the listing's credits are on.
+- `store_id`: The store's own id for the contributor, when it reported one.
+- `merge_id`: When set, the batch merges the contributor the shared work names
+  into the one the store id names, if the two differ, under this
+  `entity_merges` id.
+- `attach`: When true, the batch attaches `store_id` to the contributor found
+  by the shared work (or the row made for the listing).
 
 Implements: `Clone`, `Debug`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`
 
@@ -437,16 +478,27 @@ pub struct SeriesRow {
     pub id: String,
     pub name: String,
     pub name_key: String,
+    pub work_id: String,
+    pub store_id: Option<EntityStoreIdRow>,
+    pub merge_id: Option<String>,
+    pub attach: bool,
 }
 ```
 
-A `series` row (id derived from the cleaned name).
+A series one listing names, and how its row is found: as for
+[`ContributorRow`](#contributorrow), by store id, then by an entry of `work_id` with the
+same `name_key`, else a new row with `id`.
 
 **Fields**
 
-- `id`: Series id.
+- `id`: Id of the row made when no stored series is found: derived from the
+  store id when there is one, else from the cleaned name and work.
 - `name`: Display name.
-- `name_key`: Cleaned name; unique.
+- `name_key`: Cleaned name; the shared-work join compares it.
+- `work_id`: The work the listing places in the series.
+- `store_id`: The store's own id for the series, when it reported one.
+- `merge_id`: As [`ContributorRow::merge_id`](#contributorrow).
+- `attach`: As [`ContributorRow::attach`](#contributorrow).
 
 Implements: `Clone`, `Debug`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`
 
@@ -508,6 +560,18 @@ batch or an earlier one.
 pub fn statement_count(&self) -> usize
 ```
 
-The number of insert statements the batch compiles to.
+The number of statements the batch compiles to.
 
 Implements: `Clone`, `Debug`, `Default`, `Deserialize<'de>`, `PartialEq`, `Serialize`
+
+## Constants
+
+### MERGE_STATEMENTS
+
+```rust
+pub const MERGE_STATEMENTS: usize = 6;
+```
+
+Statements a merge of two series or contributors takes: the merge
+record, moving the loser's credits or entries (two), its store ids and
+earlier merges, and deleting the loser.

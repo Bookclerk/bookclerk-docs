@@ -27,6 +27,8 @@ Product narrative: `docs/plugins/README.md`. Style: `docs/contributing/code-docu
 | [`CatalogHit`](#cataloghit) | struct | Neutral catalog / candidate hit (no store crate types). |
 | [`CatalogSearchOpts`](#catalogsearchopts) | struct | Options for the host's `ContentSource::search_catalog`. |
 | [`ConfigOptionValue`](#configoptionvalue) | struct | One allowed value for a `SourceConfigOption`. |
+| [`EntityPage`](#entitypage) | struct | A store's answer to an `EntityQuery`. |
+| [`EntityQuery`](#entityquery) | struct | One page of a store's books for a series or contributor. |
 | [`ExpandSeed`](#expandseed) | struct | Seed for related / series / author expansion. |
 | [`ImportCredentialsOptions`](#importcredentialsoptions) | struct | Options for the host's `ContentSource::import_credentials`. |
 | [`LoginOptions`](#loginoptions) | struct | Options for interactive / CLI login. |
@@ -49,6 +51,7 @@ Product narrative: `docs/plugins/README.md`. Style: `docs/contributing/code-docu
 | [`CatalogSearchField`](#catalogsearchfield) | enum | Optional role / facet for the host's `ContentSource::search_catalog`. |
 | [`CatalogSearchSort`](#catalogsearchsort) | enum | Sort mode for the host's `ContentSource::search_catalog`. |
 | [`CatalogSortDir`](#catalogsortdir) | enum | Ascending / descending for catalog search host re-rank. |
+| [`EntityKind`](#entitykind) | enum | Which store entity an entity listing asks about. |
 | [`OAuthProgress`](#oauthprogress) | enum | Progress events for interactive OAuth login (portal / CLI). |
 | [`is_throttle_reason`](#is_throttle_reason) | function | True when a store's refusal text says the account is being throttled (rate limited) rather than refused outright. |
 | [`default_preferred_language`](#default_preferred_language) | function | Preferred language for Discover when the client omits one. |
@@ -368,6 +371,58 @@ One allowed value for a [`SourceConfigOption`](#sourceconfigoption).
 - `label`: Operator-facing display name for this choice in Settings / CLI help.
 
 Implements: `Clone`, `Copy`, `Debug`, `Eq`, `PartialEq`
+
+### EntityPage
+
+```rust
+pub struct EntityPage {
+    pub found: bool,
+    pub profile: EntityProfile,
+    pub hits: Vec<CatalogHit>,
+    pub next_page: Option<u32>,
+    pub total: Option<u32>,
+}
+```
+
+A store's answer to an [`EntityQuery`](#entityquery).
+
+**Fields**
+
+- `found`: False when the store does not know the id.
+- `profile`: The store's text for the series or person.
+- `hits`: The page's books in the store's order.
+- `next_page`: The next page to ask for, when there is one.
+- `total`: How many books the store lists for the entity, when it says.
+
+Implements: `Clone`, `Debug`, `Default`, `From<EntityPage>`
+
+### EntityQuery
+
+```rust
+pub struct EntityQuery {
+    pub kind: EntityKind,
+    pub store_id: String,
+    pub name: Option<String>,
+    pub role: Option<CreditRole>,
+    pub region: String,
+    pub page: u32,
+    pub limit: u32,
+}
+```
+
+One page of a store's books for a series or contributor.
+
+**Fields**
+
+- `kind`: What is listed.
+- `store_id`: The store's own id for the series or contributor.
+- `name`: The name the library knows it by; a hint only.
+- `role`: For a contributor, the role being filled; a hint only.
+- `region`: Marketplace / catalog region (`us`, `uk`, …).
+- `page`: 1-based page.
+- `limit`: Books per page; 0 is the store's default.
+
+Implements: `Clone`, `Debug`
 
 ### ExpandSeed
 
@@ -1129,6 +1184,40 @@ pub fn default_for_sort(sort: CatalogSearchSort) -> Self
 Default direction when the client omits `sort_dir`.
 
 Implements: `Clone`, `Copy`, `Debug`, `Default`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`
+
+### EntityKind
+
+```rust
+pub enum EntityKind {
+    Series,
+    Contributor,
+}
+```
+
+Which store entity an entity listing asks about.
+
+**Variants**
+
+- `Series`: A series, by the store's series id (`listSeries`).
+- `Contributor`: A contributor, by the store's id for them (`listContributor`).
+
+#### EntityKind::as_str
+
+```rust
+pub fn as_str(self) -> &'static str
+```
+
+Stored spelling (`series`, `contributor`).
+
+#### EntityKind::parse
+
+```rust
+pub fn parse(raw: &str) -> Option<Self>
+```
+
+Reads the stored spelling back; `None` for any other text.
+
+Implements: `Clone`, `Copy`, `Debug`, `Eq`, `Hash`, `PartialEq`
 
 ### OAuthProgress
 

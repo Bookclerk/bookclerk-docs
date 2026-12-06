@@ -135,6 +135,8 @@ Schema:
           "discover_candidates",
           "discover_feed",
           "discover_request_queue",
+          "intake_drain",
+          "catalog_fill",
           "discover_embed",
           "cache_sweep",
           "search_index_rebuild",

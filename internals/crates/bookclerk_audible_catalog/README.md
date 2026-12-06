@@ -17,6 +17,7 @@ library stack.
 | [`CatalogReview`](#catalogreview) | struct | One customer review from Audible's public catalog reviews endpoint. |
 | [`CatalogReviewsPage`](#catalogreviewspage) | struct | One page of helpful Audible customer reviews (public; no account). |
 | [`GenreRung`](#genrerung) | struct | One rung of an Audible genre ladder. |
+| [`SeriesListing`](#serieslisting) | struct | A series as Audible's catalog lists it: its own text and its books. |
 | [`CatalogError`](#catalogerror) | enum | Failures talking to the public Audible catalog. |
 | [`CatalogList`](#cataloglist) | enum | Which product list of an Audible catalog answer to read. |
 | [`CatalogReviewsSort`](#catalogreviewssort) | enum | Audible catalog reviews sort (`MostHelpful` or `MostRecent`). |
@@ -26,11 +27,13 @@ library stack.
 | [`fetch_audible_catalog_reviews`](#fetch_audible_catalog_reviews) | function | Fetch a short list of helpful Audible customer reviews (public; no account). |
 | [`fetch_audible_catalog_reviews_page`](#fetch_audible_catalog_reviews_page) | function | Paginated Audible catalog reviews (`page` is 1-based). |
 | [`fetch_products_by_asins`](#fetch_products_by_asins) | function | Looks titles up by ASIN in the public catalog, with their genre ladders and audio sample. |
+| [`fetch_series_listing`](#fetch_series_listing) | function | The series `series_asin` names, with its books in series order. |
 | [`genre_ladders`](#genre_ladders) | function | Reads a product's or library item's `category_ladders` whole. |
 | [`is_audible_podcast_product`](#is_audible_podcast_product) | function | True for Audible podcast shows / episodes (`content_type` / delivery type). |
 | [`normalize_region`](#normalize_region) | function | Normalize a marketplace string to an Audible / Audnexus `region` value. |
 | [`normalize_review_body`](#normalize_review_body) | function | Normalize review text for clients: decode HTML entities and preserve Audible guided questionnaire JSON (`[{ type, question, id, answer }, …]`) so the UI can render Q&A sections. Unrelated JSON arrays are left unchanged. |
 | [`parse_catalog_products`](#parse_catalog_products) | function | Parses one Audible catalog answer into its titles, without any I/O. |
+| [`parse_series_listing`](#parse_series_listing) | function | Reads a series product reply (`product`) into its text and books. |
 | [`public_http_client`](#public_http_client) | function | Shared HTTP client for public metadata calls. |
 | [`region_tld`](#region_tld) | function | Map marketplace / region code to Audible API TLD (AudioBookshelf `regionMap`). |
 | [`resolve_genre_category_id`](#resolve_genre_category_id) | function | Map a genre display name to an Audible `category_id` under the Genres root. |
@@ -84,6 +87,7 @@ pub struct CatalogProduct {
     pub rating_count: Option<i64>,
     pub is_explicit: Option<bool>,
     pub sample_url: Option<String>,
+    pub author_asins: Vec<(String, String)>,
 }
 ```
 
@@ -133,6 +137,8 @@ One Audible catalog product (public search hit).
   only with the `sample` response group, which by-ASIN lookups ask
   for); `None` when the reply has none or it is not an absolute
   `https` URL.
+- `author_asins`: Each credited author's name with Audible's author ASIN, in billing
+  order, for the authors the reply gives one (`authors[].asin`).
 
 Implements: `Clone`, `Debug`, `PartialEq`
 
@@ -236,6 +242,28 @@ One rung of an Audible genre ladder.
 
 Implements: `Clone`, `Debug`, `Eq`, `PartialEq`
 
+### SeriesListing
+
+```rust
+pub struct SeriesListing {
+    pub title: Option<String>,
+    pub description: Option<String>,
+    pub image_url: Option<String>,
+    pub books: Vec<(String, Option<String>)>,
+}
+```
+
+A series as Audible's catalog lists it: its own text and its books.
+
+**Fields**
+
+- `title`: The series title.
+- `description`: The series' summary.
+- `image_url`: The series' artwork.
+- `books`: The series' books in series order: ASIN and the position label.
+
+Implements: `Clone`, `Debug`, `Default`, `PartialEq`
+
 ## Enums
 
 ### CatalogError
@@ -243,6 +271,7 @@ Implements: `Clone`, `Debug`, `Eq`, `PartialEq`
 ```rust
 pub enum CatalogError {
     Http(String),
+    RateLimited(Option<String>),
 }
 ```
 
@@ -252,6 +281,8 @@ Failures talking to the public Audible catalog.
 
 - `Http`: The HTTP client could not be built, the request failed, or the
   response did not decode; the message says which.
+- `RateLimited`: Audible answered 429: slow down, for the `Retry-After` it sent
+  (its raw header value) when it sent one.
 
 Implements: `Debug`, `Display`, `Error`
 
@@ -483,6 +514,32 @@ The titles the catalog knows, in its order; none when no value is an ASIN.
 
 Returns an error when the request fails or the answer is not JSON.
 
+### fetch_series_listing
+
+```rust
+pub async fn fetch_series_listing(
+    http: &Client,
+    origin: &str,
+    series_asin: &str,
+) -> Result<Option<SeriesListing>>
+```
+
+The series `series_asin` names, with its books in series order.
+
+#### Arguments
+
+* `http` - Public catalog client.
+* `origin` - Catalog origin for the marketplace ([`catalog_origin`](#catalog_origin)).
+* `series_asin` - Audible's ASIN for the series.
+
+#### Returns
+
+`None` when the ASIN is invalid or names no series with books.
+
+#### Errors
+
+Returns the request or parse error.
+
 ### genre_ladders
 
 ```rust
@@ -582,6 +639,26 @@ The titles of the list, in the store's order.
 #### Errors
 
 Returns [`CatalogError::Http`](#catalogerror) when the body is not JSON.
+
+### parse_series_listing
+
+```rust
+pub fn parse_series_listing(product: &Value) -> Option<SeriesListing>
+```
+
+Reads a series product reply (`product`) into its text and books.
+
+Children are the `relationships` whose `relationship_to_product` is
+`child` and `relationship_type` is `series`, ordered by their numeric
+`sort` (then as listed); a child without a valid ASIN is skipped.
+
+#### Arguments
+
+* `product` - The `product` object of the reply.
+
+#### Returns
+
+The series, or `None` when the product is not a series with books.
 
 ### public_http_client
 

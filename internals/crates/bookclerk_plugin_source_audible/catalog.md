@@ -13,6 +13,8 @@ Uses [`bookclerk_audible_catalog`](../bookclerk_audible_catalog/README.md) publi
 | [`purchase_hints`](#purchase_hints) | function | Resolves purchase hints for several titles, pricing them together. |
 | [`purchase_answers`](#purchase_answers) | function | Resolves several titles, pricing them together, with each title search's records. |
 | [`catalog_detail`](#catalog_detail) | function | The public catalog record for one ASIN (`catalogDetail` by product id): its bibliographic fields, cover and audio sample. |
+| [`list_series`](#list_series) | function | One page of a series' books, by Audible's series ASIN, in series order, each placed in the series at its position. |
+| [`list_author`](#list_author) | function | One page of an author's books, by Audible's author ASIN. |
 | [`TITLE_RECORDS`](#title_records) | constant | Most listings one title search answers as records. A page of cards stays within a couple of `PRICE_BATCH_ASINS` price requests. |
 | [`PRICE_BATCH_ASINS`](#price_batch_asins) | constant | Most ASINs the public catalog prices in one `products` request. |
 | [`RESOLVE_BUDGET`](#resolve_budget) | constant | How long `purchase_hints` keeps starting catalog searches for titles without an ASIN. Well under the host's 10 s batch deadline, so the price request for every resolved title still lands in time. |
@@ -150,6 +152,61 @@ within eight seconds and none lists it.
 Returns an error when no HTTP client can be built, or when no
 marketplace listed the product and one of them failed or the eight
 seconds ran out first, so the product's absence is not settled.
+
+### list_series
+
+```rust
+pub async fn list_series(
+    series_asin: &str,
+    region: &str,
+    page: u32,
+    limit: u32,
+) -> Result<EntityPage>
+```
+
+One page of a series' books, by Audible's series ASIN, in series order,
+each placed in the series at its position.
+
+#### Arguments
+
+* `series_asin` - Audible's ASIN for the series.
+* `region` - Marketplace (`us`, `uk`, ...).
+* `page` - 1-based page.
+* `limit` - Books per page; 0 is `ENTITY_PAGE`.
+
+#### Errors
+
+Returns `SourceError::Api` when a catalog request fails.
+
+### list_author
+
+```rust
+pub async fn list_author(
+    author_asin: &str,
+    name: Option<&str>,
+    region: &str,
+    page: u32,
+    limit: u32,
+) -> Result<EntityPage>
+```
+
+One page of an author's books, by Audible's author ASIN.
+
+Audible's public catalog searches authors by name, so this searches by
+the name the host knows and keeps only the books that credit the author
+with that ASIN; without a name nothing can be listed.
+
+#### Arguments
+
+* `author_asin` - Audible's ASIN for the author.
+* `name` - The author's name, as the host knows it.
+* `region` - Marketplace (`us`, `uk`, ...).
+* `page` - 1-based page.
+* `limit` - Books per page; 0 is `ENTITY_PAGE`.
+
+#### Errors
+
+Returns `SourceError::Api` when the catalog search fails.
 
 ## Constants
 

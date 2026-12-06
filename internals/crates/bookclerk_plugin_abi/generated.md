@@ -56,6 +56,10 @@ the capnpc builders and readers. `$optional` scalars are `Option<T>`
 | [`CatalogHit`](#cataloghit) | struct | One catalog / candidate hit returned by `searchCatalog`, `expandCandidates`, `listDeals`, and `catalogDetail`. |
 | [`CatalogHits`](#cataloghits) | struct | Success payload of the catalog list methods. |
 | [`CatalogDetail`](#catalogdetail) | struct | Success payload of `ContentSource.catalogDetail`. |
+| [`ListSeriesParams`](#listseriesparams) | struct | Params of `ContentSource.listSeries`. |
+| [`ListContributorParams`](#listcontributorparams) | struct | Params of `ContentSource.listContributor`. |
+| [`EntityProfile`](#entityprofile) | struct | What a store says about a series or contributor itself. |
+| [`EntityListing`](#entitylisting) | struct | Success payload of `listSeries` and `listContributor`. |
 | [`PurchaseHint`](#purchasehint) | struct | Purchase hint for SPA / CLI purchase deep-links. |
 | [`PurchaseHintResult`](#purchasehintresult) | struct | Success payload of `ContentSource.purchaseHint`. |
 | [`PricedRecord`](#pricedrecord) | struct | One priced listing returned by a title search. |
@@ -301,6 +305,16 @@ the capnpc builders and readers. `$optional` scalars are `Option<T>`
 | [`read_catalog_detail`](#read_catalog_detail) | function | Decode a `CatalogDetail` from a Cap'n Proto reader. |
 | [`write_catalog_detail_reply`](#write_catalog_detail_reply) | function | Encode a `CatalogDetailReply` union from a typed result. |
 | [`read_catalog_detail_reply`](#read_catalog_detail_reply) | function | Decode a `CatalogDetailReply` union into a typed result. |
+| [`write_list_series_params`](#write_list_series_params) | function | Encode a `ListSeriesParams` onto a Cap'n Proto builder. |
+| [`read_list_series_params`](#read_list_series_params) | function | Decode a `ListSeriesParams` from a Cap'n Proto reader. |
+| [`write_list_contributor_params`](#write_list_contributor_params) | function | Encode a `ListContributorParams` onto a Cap'n Proto builder. |
+| [`read_list_contributor_params`](#read_list_contributor_params) | function | Decode a `ListContributorParams` from a Cap'n Proto reader. |
+| [`write_entity_profile`](#write_entity_profile) | function | Encode a `EntityProfile` onto a Cap'n Proto builder. |
+| [`read_entity_profile`](#read_entity_profile) | function | Decode a `EntityProfile` from a Cap'n Proto reader. |
+| [`write_entity_listing`](#write_entity_listing) | function | Encode a `EntityListing` onto a Cap'n Proto builder. |
+| [`read_entity_listing`](#read_entity_listing) | function | Decode a `EntityListing` from a Cap'n Proto reader. |
+| [`write_entity_listing_reply`](#write_entity_listing_reply) | function | Encode a `EntityListingReply` union from a typed result. |
+| [`read_entity_listing_reply`](#read_entity_listing_reply) | function | Decode a `EntityListingReply` union into a typed result. |
 | [`write_purchase_hint`](#write_purchase_hint) | function | Encode a `PurchaseHint` onto a Cap'n Proto builder. |
 | [`read_purchase_hint`](#read_purchase_hint) | function | Decode a `PurchaseHint` from a Cap'n Proto reader. |
 | [`write_purchase_hint_result`](#write_purchase_hint_result) | function | Encode a `PurchaseHintResult` onto a Cap'n Proto builder. |
@@ -654,6 +668,8 @@ pub struct CatalogCapabilities {
     pub price_by_asin: bool,
     pub detail_by_product_id: bool,
     pub quality_offers: bool,
+    pub series_listing: bool,
+    pub contributor_listing: bool,
 }
 ```
 
@@ -681,6 +697,11 @@ false, so a guest that says nothing keeps the plain behaviour.
 - `quality_offers`: True when `qualityOffers` answers which audio quality an account would
   download for a title. The host's quality-upgrade check asks only stores
   that declare it.
+- `series_listing`: True when `listSeries` answers the books of a series by the store's own
+  series id. The host fills series from this store's ids only when set.
+- `contributor_listing`: True when `listContributor` answers the books of a contributor by the
+  store's own contributor id. The host fills people from this store's ids
+  only when set.
 
 Implements: `Clone`, `Debug`, `Default`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`
 
@@ -1281,6 +1302,7 @@ pub struct Credit {
     pub name: String,
     pub role: CreditRole,
     pub level: CreditLevel,
+    pub store_contributor_id: Option<String>,
 }
 ```
 
@@ -1291,6 +1313,10 @@ One credited contributor. Credits are listed in billing order.
 - `name`: Contributor display name as the source prints it, one person or body.
 - `role`: What the contributor did.
 - `level`: Level the credit attaches to.
+- `store_contributor_id`: The store's own id for this contributor (an Audible author ASIN) when
+  it has one. Two credits with one store id are one person to the host;
+  a name alone never joins two people (docs/adr/entity-identity.md).
+  `None` when absent (wire zero value).
 
 Implements: `Clone`, `Debug`, `Default`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`
 
@@ -1933,6 +1959,115 @@ Success payload of `ContentSource.catalogDetail`.
 
 - `found`: False when the product is unknown to the storefront (`hit` is empty).
 - `hit`: Full catalog record when `found`.
+
+Implements: `Clone`, `Debug`, `Default`, `Deserialize<'de>`, `PartialEq`, `Serialize`
+
+### ListSeriesParams
+
+```rust
+pub struct ListSeriesParams {
+    pub store_series_id: String,
+    pub name: Option<String>,
+    pub region: String,
+    pub page: u32,
+    pub limit: u32,
+}
+```
+
+Params of `ContentSource.listSeries`.
+
+**Fields**
+
+- `store_series_id`: The store's own id for the series, as its `SeriesEntry.storeSeriesId`
+  gave it; never empty.
+- `name`: The series name the host knows it by; a hint only.
+  `None` when absent (wire zero value).
+- `region`: Storefront region / marketplace code.
+- `page`: 1-based page; 0 means the first.
+- `limit`: Maximum books per page; 0 means the storefront default.
+
+Implements: `Clone`, `Debug`, `Default`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`
+
+### ListContributorParams
+
+```rust
+pub struct ListContributorParams {
+    pub store_contributor_id: String,
+    pub name: Option<String>,
+    pub role: CreditRole,
+    pub region: String,
+    pub page: u32,
+    pub limit: u32,
+}
+```
+
+Params of `ContentSource.listContributor`.
+
+**Fields**
+
+- `store_contributor_id`: The store's own id for the contributor, as its
+  `Credit.storeContributorId` gave it; never empty.
+- `name`: The name the host knows the contributor by; a hint only.
+  `None` when absent (wire zero value).
+- `role`: The role the host is filling (an author's or a narrator's books); a hint
+  for stores that list them apart.
+- `region`: Storefront region / marketplace code.
+- `page`: 1-based page; 0 means the first.
+- `limit`: Maximum books per page; 0 means the storefront default.
+
+Implements: `Clone`, `Debug`, `Default`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`
+
+### EntityProfile
+
+```rust
+pub struct EntityProfile {
+    pub name: Option<String>,
+    pub description: Option<String>,
+    pub image_url: Option<String>,
+    pub url: Option<String>,
+}
+```
+
+What a store says about a series or contributor itself.
+
+**Fields**
+
+- `name`: The name as the store prints it.
+  `None` when absent (wire zero value).
+- `description`: The store's description of a series, or biography of a person.
+  `None` when absent (wire zero value).
+- `image_url`: Absolute `https://` URL of the series' artwork or the person's photo.
+  `None` when absent (wire zero value).
+- `url`: The store's page for the series or person.
+  `None` when absent (wire zero value).
+
+Implements: `Clone`, `Debug`, `Default`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`
+
+### EntityListing
+
+```rust
+pub struct EntityListing {
+    pub found: bool,
+    pub profile: EntityProfile,
+    pub hits: Vec<CatalogHit>,
+    pub next_page: Option<u32>,
+    pub total: Option<u32>,
+}
+```
+
+Success payload of `listSeries` and `listContributor`.
+
+**Fields**
+
+- `found`: False when the store does not know the id (`hits` is empty).
+- `profile`: The store's text for the series or person.
+- `hits`: One page of the entity's books, in the store's order (series order for a
+  series). Each hit carries its credits and series entries, so the host
+  places it in the series or under the person.
+- `next_page`: The next page to ask for; 0 when this is the last.
+  `None` when absent (wire zero value).
+- `total`: How many books the store lists for the entity, when it says.
+  `None` when absent (wire zero value).
 
 Implements: `Clone`, `Debug`, `Default`, `Deserialize<'de>`, `PartialEq`, `Serialize`
 
@@ -6908,6 +7043,134 @@ Decode a `CatalogDetailReply` union into a typed result.
 
 Returns a Cap'n Proto error when the union is unset or a field is malformed.
 
+### write_list_series_params
+
+```rust
+pub fn write_list_series_params(b: Builder<'_>, v: &ListSeriesParams) -> Result<()>
+```
+
+Encode a [`ListSeriesParams`](#listseriesparams) onto a Cap'n Proto builder.
+
+#### Errors
+
+Returns a Cap'n Proto error when a list is too long or a nested field cannot be encoded.
+
+### read_list_series_params
+
+```rust
+pub fn read_list_series_params(r: Reader<'_>) -> Result<ListSeriesParams>
+```
+
+Decode a [`ListSeriesParams`](#listseriesparams) from a Cap'n Proto reader.
+
+#### Errors
+
+Returns a Cap'n Proto error when a text field is not UTF-8 or a pointer is malformed.
+
+### write_list_contributor_params
+
+```rust
+pub fn write_list_contributor_params(
+    b: Builder<'_>,
+    v: &ListContributorParams,
+) -> Result<()>
+```
+
+Encode a [`ListContributorParams`](#listcontributorparams) onto a Cap'n Proto builder.
+
+#### Errors
+
+Returns a Cap'n Proto error when a list is too long or a nested field cannot be encoded.
+
+### read_list_contributor_params
+
+```rust
+pub fn read_list_contributor_params(r: Reader<'_>) -> Result<ListContributorParams>
+```
+
+Decode a [`ListContributorParams`](#listcontributorparams) from a Cap'n Proto reader.
+
+#### Errors
+
+Returns a Cap'n Proto error when a text field is not UTF-8 or a pointer is malformed.
+
+### write_entity_profile
+
+```rust
+pub fn write_entity_profile(b: Builder<'_>, v: &EntityProfile) -> Result<()>
+```
+
+Encode a [`EntityProfile`](#entityprofile) onto a Cap'n Proto builder.
+
+#### Errors
+
+Returns a Cap'n Proto error when a list is too long or a nested field cannot be encoded.
+
+### read_entity_profile
+
+```rust
+pub fn read_entity_profile(r: Reader<'_>) -> Result<EntityProfile>
+```
+
+Decode a [`EntityProfile`](#entityprofile) from a Cap'n Proto reader.
+
+#### Errors
+
+Returns a Cap'n Proto error when a text field is not UTF-8 or a pointer is malformed.
+
+### write_entity_listing
+
+```rust
+pub fn write_entity_listing(b: Builder<'_>, v: &EntityListing) -> Result<()>
+```
+
+Encode a [`EntityListing`](#entitylisting) onto a Cap'n Proto builder.
+
+#### Errors
+
+Returns a Cap'n Proto error when a list is too long or a nested field cannot be encoded.
+
+### read_entity_listing
+
+```rust
+pub fn read_entity_listing(r: Reader<'_>) -> Result<EntityListing>
+```
+
+Decode a [`EntityListing`](#entitylisting) from a Cap'n Proto reader.
+
+#### Errors
+
+Returns a Cap'n Proto error when a text field is not UTF-8 or a pointer is malformed.
+
+### write_entity_listing_reply
+
+```rust
+pub fn write_entity_listing_reply(
+    b: Builder<'_>,
+    v: &Result<EntityListing, PluginError>,
+) -> Result<()>
+```
+
+Encode a `EntityListingReply` union from a typed result.
+
+#### Errors
+
+Returns a Cap'n Proto error when a nested field cannot be encoded.
+
+### read_entity_listing_reply
+
+```rust
+pub fn read_entity_listing_reply(
+    r: Reader<'_>,
+) -> Result<Result<EntityListing, PluginError>>
+```
+
+Decode a `EntityListingReply` union into a typed result.
+
+#### Errors
+
+Returns a Cap'n Proto error when the union is unset or a field is malformed.
+
 ### write_purchase_hint
 
 ```rust
@@ -10438,7 +10701,7 @@ when the decoded value does not survive `write_*` then `read_*` intact.
 ### READ_ANY_COUNT
 
 ```rust
-pub const READ_ANY_COUNT: u8 = 193;
+pub const READ_ANY_COUNT: u8 = 198;
 ```
 
 Number of root structs [`read_any_message`](#read_any_message) can decode; selectors are

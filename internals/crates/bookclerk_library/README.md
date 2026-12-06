@@ -118,6 +118,7 @@ the external guest RPC. This crate owns the greenfield schema
 | [`WorkTag`](#worktag) | struct | One library tag on a work. |
 | [`WorkTagsBody`](#worktagsbody) | struct | `PUT /api/library/works/{id}/tags` body: the tags an Administrator sets. |
 | [`WorkTagsRequest`](#worktagsrequest) | struct | A validated `WorkTagsBody`: at most `MAX_WORK_TAGS` distinct tags (by `facet_key`), trimmed, each 1 to `MAX_WORK_TAG_BYTES` bytes, in the order sent with the first spelling kept. |
+| [`IntakeItem`](#intakeitem) | struct | One waiting intake item. |
 | [`CatalogListing`](#cataloglisting) | struct | One title a store's catalog answer reported. |
 | [`CatalogListingRecord`](#cataloglistingrecord) | struct | A stored catalog listing, as Discover and the wishlist read it. |
 | [`ListedProduct`](#listedproduct) | struct | One store product as a marketplace lists it, the key `LibraryStore::listing_expressions` answers by. |
@@ -178,6 +179,9 @@ the external guest RPC. This crate owns the greenfield schema
 | [`PassStart`](#passstart) | struct | How the next pass of one account starts. |
 | [`QualityCheckState`](#qualitycheckstate) | struct | Where the quality-upgrade check of one account stands. |
 | [`ScanState`](#scanstate) | struct | Where one account's scan stands. |
+| [`FillTarget`](#filltarget) | struct | A store id due for listing, with the library's name for its entity. |
+| [`StoreEntityKey`](#storeentitykey) | struct | One store id of a series or person. |
+| [`StoreEntityProfile`](#storeentityprofile) | struct | What a store's listing said about one of its series or people. |
 | [`UserStateEdit`](#userstateedit) | struct | A change to one user's state for one work, applied by `LibraryStore::edit_user_title_state`. |
 | [`WorkSplitBody`](#worksplitbody) | struct | `POST /api/library/works/{id}/split` body: the expressions to move. |
 | [`WorkSplitRequest`](#worksplitrequest) | struct | A validated `WorkSplitBody`: 1 to `MAX_SPLIT_EXPRESSIONS` distinct expression ids, each 1 to `MAX_SPLIT_EXPRESSION_ID_BYTES` bytes, sorted. |
@@ -272,6 +276,8 @@ the external guest RPC. This crate owns the greenfield schema
 | [`HoldingHolder`](#holdingholder) | enum | Who holds a listing. |
 | [`WorkTagSource`](#worktagsource) | enum | Where a library tag came from (`work_tags.source`). |
 | [`RecoveryCodeIssue`](#recoverycodeissue) | enum | How a new set of codes meets the user's current one. |
+| [`IntakeKind`](#intakekind) | enum | What an intake item is waiting for. |
+| [`Repointed`](#repointed) | enum | What `LibraryStore::repoint_title_request` did with a wish. |
 | [`OfferAudience`](#offeraudience) | enum | Who a `ListingOffer` price is for. |
 | [`ChapterCheck`](#chaptercheck) | enum | How strictly `ChapterList::new` reads its input. |
 | [`ChapterSource`](#chaptersource) | enum | Who states a chapter claim, as a writer names it. |
@@ -288,6 +294,7 @@ the external guest RPC. This crate owns the greenfield schema
 | [`PlayerKindParam`](#playerkindparam) | enum | The kind of first-party player that opens a session. Outside player apps open theirs through the player API. |
 | [`KvPutOutcome`](#kvputoutcome) | enum | Why a write was refused, so the binding can map it onto a wire code. |
 | [`RecordPruneStep`](#recordprunestep) | enum | One delete of `LibraryStore::prune_record_step`, in run order. |
+| [`StoreEntityKindKey`](#storeentitykindkey) | enum | `EntityKind` in a form that orders, for `StoreEntityKey`. |
 | [`FieldEdit`](#fieldedit) | enum | One field of a `UserStateEdit`. |
 | [`SplitOutcome`](#splitoutcome) | enum | What `LibraryStore::split_work` did. |
 | [`CopyHolder`](#copyholder) | enum | What already holds a key a copy is about to write (`LibraryStore::key_held_by_another_copy`). |
@@ -3316,7 +3323,8 @@ JSON command envelope stored on a job row.
 - `force`: When true, an integration scan asks the remote to rescan, and an
   acquire re-downloads titles already acquired (run only by nodes that
   hold the library database).
-- `plugin_id`: Destination plugin id for [`JobKind::PluginCopy`](#jobkind).
+- `plugin_id`: Destination plugin id for [`JobKind::PluginCopy`](#jobkind); the storefront's
+  plugin key for [`JobKind::CatalogFill`](#jobkind), which keys its dedup.
 - `source_key`: Source object key for [`JobKind::PluginCopy`](#jobkind).
 - `dest_key`: Destination object key for [`JobKind::PluginCopy`](#jobkind).
 - `checkpoint`: Bounded checkpoint restored after `bookclerk_plugin_abi::JobOutcome::Suspended`.
@@ -5078,6 +5086,29 @@ The tags as written, trimmed and distinct.
 
 Implements: `Clone`, `Debug`, `Eq`, `PartialEq`
 
+### IntakeItem
+
+```rust
+pub struct IntakeItem {
+    pub id: String,
+    pub kind: Option<IntakeKind>,
+    pub subject: String,
+    pub payload: String,
+}
+```
+
+One waiting intake item.
+
+**Fields**
+
+- `id`: Intake id.
+- `kind`: What it waits for; `None` for a kind this build does not know, which
+  the drain removes.
+- `subject`: What it is for (a wish's uuid).
+- `payload`: The JSON the route wrote for the job.
+
+Implements: `Clone`, `Debug`, `Eq`, `PartialEq`
+
 ### CatalogListing
 
 ```rust
@@ -6744,6 +6775,73 @@ Where one account's scan stands.
 - `updated_at`: When the row was last written.
 
 Implements: `Clone`, `Debug`, `Eq`, `From<Model>`, `PartialEq`
+
+### FillTarget
+
+```rust
+pub struct FillTarget {
+    pub key: StoreEntityKey,
+    pub name: Option<String>,
+}
+```
+
+A store id due for listing, with the library's name for its entity.
+
+**Fields**
+
+- `key`: The store id.
+- `name`: The name of the series or person the id names in the library, a hint
+  for stores that list people by a name search.
+
+Implements: `Clone`, `Debug`, `Eq`, `PartialEq`
+
+### StoreEntityKey
+
+```rust
+pub struct StoreEntityKey {
+    pub kind: StoreEntityKindKey,
+    pub scheme: String,
+    pub marketplace: String,
+    pub value: String,
+}
+```
+
+One store id of a series or person.
+
+**Fields**
+
+- `kind`: Series or contributor.
+- `scheme`: The store's plugin key.
+- `marketplace`: Lower-cased marketplace; empty when the store's ids have none.
+- `value`: The store's id.
+
+Implements: `Clone`, `Debug`, `Eq`, `Hash`, `Ord`, `PartialEq`, `PartialOrd`
+
+### StoreEntityProfile
+
+```rust
+pub struct StoreEntityProfile {
+    pub found: bool,
+    pub name: Option<String>,
+    pub description: Option<String>,
+    pub image_url: Option<String>,
+    pub page_url: Option<String>,
+    pub book_count: Option<u32>,
+}
+```
+
+What a store's listing said about one of its series or people.
+
+**Fields**
+
+- `found`: False when the store did not know the id.
+- `name`: The store's name for it.
+- `description`: The store's series blurb or biography.
+- `image_url`: The store's image.
+- `page_url`: The store's page for it.
+- `book_count`: How many books the store lists for it.
+
+Implements: `Clone`, `Debug`, `Default`, `Eq`, `PartialEq`
 
 ### UserStateEdit
 
@@ -8429,6 +8527,130 @@ key; walk until `next` is `None`.
 
 Returns [`LibraryError::Orm`](#libraryerror) when a read fails.
 
+#### LibraryStore::intake_payload_room
+
+```rust
+pub fn intake_payload_room(&self) -> usize
+```
+
+The widest intake payload, in bytes, that reads back as one cell
+under the session's `maxCellBytes` (`usize::MAX` when unbounded).
+
+#### LibraryStore::append_catalog_intake
+
+```rust
+pub async fn append_catalog_intake(
+    &self,
+    kind: IntakeKind,
+    subject: &str,
+    payload: &str,
+) -> Result<String>
+```
+
+Appends an intake item for the `intake_drain` job.
+
+##### Arguments
+
+* `kind` - What it waits for.
+* `subject` - What it is for (a wish's uuid).
+* `payload` - The JSON the job reads.
+
+##### Returns
+
+The new item's id.
+
+##### Errors
+
+[`LibraryError::Invalid`](#libraryerror) when the payload is wider than the
+session's `maxCellBytes`: it could be written but never read back,
+and would stall every later drain. Otherwise the database error.
+
+#### LibraryStore::catalog_intake_page
+
+```rust
+pub async fn catalog_intake_page(&self, limit: u64) -> Result<Vec<IntakeItem>>
+```
+
+The oldest waiting intake items, at most `limit` of them, oldest
+first.
+
+##### Errors
+
+Returns the database error.
+
+#### LibraryStore::remove_catalog_intake
+
+```rust
+pub async fn remove_catalog_intake(&self, ids: &[String]) -> Result<u64>
+```
+
+Removes drained intake items.
+
+##### Returns
+
+How many were removed.
+
+##### Errors
+
+Returns the database error.
+
+#### LibraryStore::pooled_products
+
+```rust
+pub async fn pooled_products(
+    &self,
+    products: &[ListedProduct],
+) -> Result<HashMap<ListedProduct, CatalogListingRecord>>
+```
+
+The shared pool's listing of each of `products`, read from the pool
+alone (no store is asked): the listing in the product's own
+marketplace when the pool has one, else any marketplace's.
+
+##### Returns
+
+The listing of each product the pool knows; products it does not
+know are absent.
+
+##### Errors
+
+Returns the database error.
+
+#### LibraryStore::repoint_title_request
+
+```rust
+pub async fn repoint_title_request(
+    &self,
+    uuid: &str,
+    work: &WishWork,
+) -> Result<Repointed>
+```
+
+Points an open wish at the work (and edition) the stores placed it
+on, once its store lookups are done.
+
+When the wisher already has an open wish for that work, this wish
+is cancelled instead, since wishing twice for one work is one wish.
+A change publishes `wishlist_changed` for the wish.
+
+##### Errors
+
+Returns the database error.
+
+#### LibraryStore::announce_drained_wish
+
+```rust
+pub async fn announce_drained_wish(&self, uuid: &str) -> Result<()>
+```
+
+Publishes `wishlist_changed` for an open wish whose store lookups
+were just drained, so the wishlist and Discover read its new sources
+and prices. A wish that is gone or closed publishes nothing.
+
+##### Errors
+
+Returns the database error of the read.
+
 #### LibraryStore::record_catalog_listings
 
 ```rust
@@ -8622,10 +8844,29 @@ pub async fn prune_catalog_listings(&self, cutoff: DateTime<Utc>) -> Result<u64>
 Deletes catalog listings nothing refers to any more.
 
 A listing is deleted when no store reported it since `cutoff` and
-nobody holds it, no Discover subject has it as a candidate, no
-cached storefront call lists it, no wish names it and no resolution
-override names it. Its offers go with it. The edition, expression and work it
-made stay, since other rows (a wish, a later scan) may use them.
+nothing refers to it. Its offers go with
+it. The edition, expression and work it made stay, since other rows
+(a wish, a later scan) may use them.
+
+##### Returns
+
+How many listings were deleted.
+
+##### Errors
+
+Returns the database error.
+
+#### LibraryStore::prune_catalog_listings_over
+
+```rust
+pub async fn prune_catalog_listings_over(&self, max_listings: u64) -> Result<u64>
+```
+
+Keeps the shared listing pool within `max_listings`: when it holds
+more, the listings no store has reported for longest, among those
+nothing refers to, are deleted until it
+fits or none is left to delete. Their offers go with them; editions,
+expressions and works stay.
 
 ##### Returns
 
@@ -14886,6 +15127,233 @@ them. Pass the returned cursor back; `None` means the walk wrapped.
 
 Returns [`LibraryError::Orm`](#libraryerror) when a read or delete fails. A delete
 error leaves that generation for a later retry.
+
+#### LibraryStore::want_store_entities_for_works
+
+```rust
+pub async fn want_store_entities_for_works(
+    &self,
+    work_ids: &[String],
+    now: DateTime<Utc>,
+) -> Result<BTreeSet<String>>
+```
+
+Makes a `store_entities` row for each store id of the series and
+people (authors and narrators) of `work_ids`; a row that exists
+stays as it is.
+
+##### Arguments
+
+* `work_ids` - Works someone holds or wishes for.
+* `now` - When they were wanted.
+
+##### Returns
+
+The plugin keys of the stores whose ids the works carry.
+
+##### Errors
+
+Returns the database error.
+
+#### LibraryStore::held_works_page
+
+```rust
+pub async fn held_works_page(
+    &self,
+    after: Option<&str>,
+    limit: u64,
+) -> Result<(Vec<String>, Option<String>)>
+```
+
+A page of the works the library holds (through any holding), in
+holding id order, for the fill job's weekly pass.
+
+##### Arguments
+
+* `after` - The last holding id of the previous page, if any.
+* `limit` - Most holdings read.
+
+##### Returns
+
+The works of the page's holdings, and the holding id to read after
+(`None` once the holdings are read).
+
+##### Errors
+
+Returns the database error.
+
+#### LibraryStore::works_held_since
+
+```rust
+pub async fn works_held_since(
+    &self,
+    since: DateTime<Utc>,
+    after: Option<&(String, String)>,
+    limit: u64,
+) -> Result<(Vec<String>, Option<(String, String)>)>
+```
+
+The works of holdings added at or after `since`, a page at a time in
+`(created_at, id)` order, for the fill loop's pass over new holdings.
+
+##### Arguments
+
+* `since` - The earliest `created_at` read.
+* `after` - The last `(created_at, id)` of the previous page, if any.
+* `limit` - Most holdings read.
+
+##### Returns
+
+The works of the page's holdings, and the key to read after (`None`
+once the holdings are read).
+
+##### Errors
+
+Returns the database error.
+
+#### LibraryStore::works_of_listings
+
+```rust
+pub async fn works_of_listings(&self, listing_ids: &[String]) -> Result<Vec<String>>
+```
+
+The works of `listing_ids`, through their editions and expressions.
+
+##### Errors
+
+Returns the database error.
+
+#### LibraryStore::wished_works
+
+```rust
+pub async fn wished_works(&self, limit: u64) -> Result<Vec<String>>
+```
+
+The works of the library's open wishes, at most `limit` of them.
+
+##### Errors
+
+Returns the database error.
+
+#### LibraryStore::due_store_entities
+
+```rust
+pub async fn due_store_entities(
+    &self,
+    scheme: &str,
+    kinds: &[EntityKind],
+    stale_before: DateTime<Utc>,
+    limit: u64,
+) -> Result<Vec<FillTarget>>
+```
+
+The store ids of `scheme` due for listing: never listed, or last
+listed before `stale_before`; oldest wanted first.
+
+##### Arguments
+
+* `scheme` - The store's plugin key.
+* `kinds` - The kinds the store lists.
+* `stale_before` - Listings older than this are due again.
+* `limit` - Most targets returned.
+
+##### Errors
+
+Returns the database error.
+
+#### LibraryStore::defer_store_entity
+
+```rust
+pub async fn defer_store_entity(
+    &self,
+    key: &StoreEntityKey,
+    now: DateTime<Utc>,
+) -> Result<()>
+```
+
+Moves a store id to the back of the fill queue, as if wanted at
+`now`, after its listing failed, so ids behind it are not starved
+by one that keeps failing. A listed or unknown id is unchanged.
+
+##### Arguments
+
+* `key` - The store id.
+* `now` - The time it now counts as wanted.
+
+##### Errors
+
+Returns the database error.
+
+#### LibraryStore::record_store_entity_fill
+
+```rust
+pub async fn record_store_entity_fill(
+    &self,
+    key: &StoreEntityKey,
+    profile: &StoreEntityProfile,
+    now: DateTime<Utc>,
+) -> Result<()>
+```
+
+Records one listing of a store id: what the store said and when.
+
+##### Arguments
+
+* `key` - The store id.
+* `profile` - What the store's first page said.
+* `now` - When it was listed.
+
+##### Errors
+
+Returns the database error.
+
+#### LibraryStore::store_entity_profile
+
+```rust
+pub async fn store_entity_profile(
+    &self,
+    key: &StoreEntityKey,
+) -> Result<Option<StoreEntityProfile>>
+```
+
+The stored profile of one store id, if it was ever listed.
+
+##### Errors
+
+Returns the database error.
+
+#### LibraryStore::catalog_fill_calls_on
+
+```rust
+pub async fn catalog_fill_calls_on(&self, scheme: &str, day: &str) -> Result<u64>
+```
+
+Listing calls the fill job made to `scheme` on `day`.
+
+##### Errors
+
+Returns the database error.
+
+#### LibraryStore::add_catalog_fill_calls
+
+```rust
+pub async fn add_catalog_fill_calls(
+    &self,
+    scheme: &str,
+    day: &str,
+    calls: u64,
+) -> Result<()>
+```
+
+Adds `calls` to `scheme`'s count for `day`, and drops the counts of
+earlier days.
+
+One fill job runs per store at a time, so the count is read and
+written without a race between its own calls.
+
+##### Errors
+
+Returns the database error.
 
 #### LibraryStore::taste_choices
 
@@ -21312,6 +21780,8 @@ pub enum JobKind {
     DiscoverCandidates,
     DiscoverFeed,
     DiscoverRequestQueue,
+    IntakeDrain,
+    CatalogFill,
     DiscoverEmbed,
     CacheSweep,
     SearchIndexRebuild,
@@ -21344,6 +21814,14 @@ Kind of durable daemon work stored in the `jobs` table.
 - `DiscoverRequestQueue`: Rank the shared request queue against household taste and store the
   ranking (`discover_request_queue`); no network. One job serves
   everyone, since the queue is not personalized.
+- `IntakeDrain`: Drain the batched intake (`intake_drain`): the store lookups and
+  prices of wishes that were saved at once with their card's text.
+  One job serves the library; a burst of wishes folds into it.
+- `CatalogFill`: List the series and people of held and wished books through one
+  storefront instance (`catalog_fill`), pooling the books and storing
+  what the store says about each. Pinned by
+  [`JobPayload::plugin_instance_id`](#jobpayload) to that instance, so one runs per
+  store at a time: the store's slow lane.
 - `DiscoverEmbed`: Embed every work with the model one node serves for text embeddings
   (`discover_embed`), after the model lands there or changes; only
   the node named by [`JobPayload::node_id`](#jobpayload) claims it, since another
@@ -21387,7 +21865,7 @@ Kind of durable daemon work stored in the `jobs` table.
 #### JobKind::ALL
 
 ```rust
-pub const ALL: [Self; 19] = _
+pub const ALL: [Self; 21] = _
 ```
 
 Every kind, in declaration order; the SQL plans derive their kind
@@ -22040,6 +22518,61 @@ How a new set of codes meets the user's current one.
 
 Implements: `Clone`, `Copy`, `Debug`, `Eq`, `PartialEq`
 
+### IntakeKind
+
+```rust
+pub enum IntakeKind {
+    Wish,
+}
+```
+
+What an intake item is waiting for.
+
+**Variants**
+
+- `Wish`: A new wish's store lookups and prices; the subject is its uuid.
+
+#### IntakeKind::as_str
+
+```rust
+pub fn as_str(self) -> &'static str
+```
+
+The stored `catalog_intake.kind`.
+
+#### IntakeKind::parse
+
+```rust
+pub fn parse(text: &str) -> Option<Self>
+```
+
+Parses a stored kind; `None` for one this build does not know.
+
+Implements: `Clone`, `Copy`, `Debug`, `Eq`, `Hash`, `PartialEq`
+
+### Repointed
+
+```rust
+pub enum Repointed {
+    Unchanged,
+    Moved,
+    Folded(String),
+    Closed,
+}
+```
+
+What [`LibraryStore::repoint_title_request`](#librarystorerepoint_title_request) did with a wish.
+
+**Variants**
+
+- `Unchanged`: The wish already named that work and edition.
+- `Moved`: The wish now names the work (and edition) the stores placed it on.
+- `Folded`: The wisher already wished for that work, so this wish was cancelled
+  in favour of the earlier one, whose uuid this is.
+- `Closed`: The wish is gone or no longer open; nothing changed.
+
+Implements: `Clone`, `Debug`, `Eq`, `PartialEq`
+
 ### OfferAudience
 
 ```rust
@@ -22564,6 +23097,32 @@ pub const ALL: [Self; 14] = _
 Every step, in the order a maintenance pass runs them.
 
 Implements: `Clone`, `Copy`, `Debug`, `Eq`, `PartialEq`
+
+### StoreEntityKindKey
+
+```rust
+pub enum StoreEntityKindKey {
+    Series,
+    Contributor,
+}
+```
+
+[`EntityKind`](../bookclerk_storefront/README.md#entitykind) in a form that orders, for [`StoreEntityKey`](#storeentitykey).
+
+**Variants**
+
+- `Series`: A series.
+- `Contributor`: A contributor.
+
+#### StoreEntityKindKey::as_str
+
+```rust
+pub fn as_str(self) -> &'static str
+```
+
+Stored spelling (`series`, `contributor`).
+
+Implements: `Clone`, `Copy`, `Debug`, `Eq`, `From<EntityKind>`, `From<StoreEntityKindKey>`, `Hash`, `Ord`, `PartialEq`, `PartialOrd`
 
 ### FieldEdit
 

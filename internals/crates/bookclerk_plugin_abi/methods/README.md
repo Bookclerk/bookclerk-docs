@@ -60,6 +60,8 @@ drift tests. Flat `UPPER_SNAKE` aliases live under [`names`](names.md).
 - [`purchase_hint`](purchase_hint.md): Resolve a purchase URL / price hint for a catalog product.
 - [`purchase_hints`](purchase_hints.md): Resolve purchase URLs / price hints for several catalog products at once.
 - [`quality_offers`](quality_offers.md): Report the audio quality one account would download for several titles.
+- [`list_series`](list_series.md): List the books of one series by the store's own series id.
+- [`list_contributor`](list_contributor.md): List the books of one contributor by the store's own contributor id.
 - [`refresh_credentials`](refresh_credentials.md): Refresh one account's sign-in ahead of its expiry.
 - [`list_deals`](list_deals.md): List current storefront deals / promotions.
 - [`list_accounts`](list_accounts.md): List source accounts known to the guest (host usually prefers DB rows).

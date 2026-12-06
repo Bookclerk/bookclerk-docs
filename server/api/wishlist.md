@@ -971,7 +971,7 @@ Creates a wishlist / title-request row for the authenticated caller.
 
 ### Responses
 
-- `200` — The new request. Body: [`TitleRequestRecord`](schemas.md#titlerequestrecord) (`application/json`)
+- `202` — The wish is saved with the card's own text and identifiers; its store lookups and prices follow from a batched job, announced on the live socket. Body: [`TitleRequestRecord`](schemas.md#titlerequestrecord) (`application/json`)
   - `id` *integer (int64)*, **required** — Surrogate primary key assigned by the database.
   - `uuid` *string*, **required** — Stable UUID for this row (API / foreign-key identity).
   - `identity_id` *integer (int64) or null* — Foreign key to `portal_identities.id`.
@@ -1071,7 +1071,7 @@ println!("{} {}", response.status(), response.text().await?);
 
 ### Example response
 
-Status `200`: The new request.
+Status `202`: The wish is saved with the card's own text and identifiers; its store lookups and prices follow from a batched job, announced on the live socket.
 
 ```json
 {

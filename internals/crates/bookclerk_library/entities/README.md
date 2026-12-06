@@ -24,6 +24,8 @@ at the record boundary and uses these entities (`Entity::find`,
 - [`admin_controls`](admin_controls.md): SeaORM entity for the `admin_controls` table: one Administrator's overrides of the library's default Administrator switches, set by an Owner or the operator.
 - [`bookclerk_receipts`](bookclerk_receipts.md): SeaORM entity for durable atomic result receipts.
 - [`bookmarks`](bookmarks.md): SeaORM entity for `bookmarks`: places one person marked in one edition. Written by `crate::LibraryStore`'s playback methods (`store::playback`).
+- [`catalog_fill_calls`](catalog_fill_calls.md): SeaORM entity for the `catalog_fill_calls` table (composite primary key): listing calls the `catalog_fill` job made to one store on one day.
+- [`catalog_intake`](catalog_intake.md): SeaORM entity for the `catalog_intake` table (text primary key): store work the `intake_drain` job does in batches.
 - [`catalog_listing_optouts`](catalog_listing_optouts.md): SeaORM entity for `catalog_listing_optouts`: on a branch, the members whose books it does not list to the libraries it joined.
 - [`catalog_lookups`](catalog_lookups.md): SeaORM entity for `catalog_lookups`: on a library, the catalog questions waiting for (or answered by) each branch (`control_plane::catalog_lookup`).
 - [`chapter_list_entries`](chapter_list_entries.md): SeaORM entity for `chapter_list_entries`: one chapter of a stored chapter list (`chapter_lists`), in pre-order.
@@ -34,6 +36,7 @@ at the record boundary and uses these entities (`Entity::find`,
 - [`configuration_changes`](configuration_changes.md): SeaORM entity for the configuration change notice written with each commit.
 - [`configuration_document_parts`](configuration_document_parts.md): SeaORM entity for the `configuration_document_parts` table (composite primary key).
 - [`configuration_documents`](configuration_documents.md): SeaORM entity for one typed configuration document.
+- [`contributor_identifiers`](contributor_identifiers.md): SeaORM entity for the `contributor_identifiers` table (composite primary key): a store's own id for one of the `contributors` rows.
 - [`contributors`](contributors.md): SeaORM entity for the `contributors` table (text primary key).
 - [`copy_grants`](copy_grants.md): SeaORM entity for `copy_grants`: one reader's leave to download the copy this library holds of one edition. Written by `control_plane::copies`.
 - [`credits`](credits.md): SeaORM entity for the `credits` table (composite primary key).
@@ -65,6 +68,7 @@ at the record boundary and uses these entities (`Entity::find`,
 - [`email_verifications`](email_verifications.md): SeaORM entity for `email_verifications`: the live verification link of one user's email address, stored as a hash.
 - [`embeddings`](embeddings.md): SeaORM entity for the `embeddings` table.
 - [`encrypted_secrets`](encrypted_secrets.md): SeaORM entity for the `encrypted_secrets` table.
+- [`entity_merges`](entity_merges.md): SeaORM entity for the `entity_merges` table (text primary key): a series or contributor that turned out to be another one.
 - [`event_deliveries`](event_deliveries.md): SeaORM entity for per-subscriber `event_deliveries`.
 - [`event_outbox_stats`](event_outbox_stats.md): SeaORM entity for the singleton durable event-outbox counters.
 - [`event_subscriber_nodes`](event_subscriber_nodes.md): SeaORM entity for live per-node `event_subscriber_nodes` registrations.
@@ -145,8 +149,10 @@ at the record boundary and uses these entities (`Entity::find`,
 - [`security_audit_events`](security_audit_events.md): SeaORM entity for the `security_audit_events` table entity — elevate / impersonate / login audit.
 - [`series`](series.md): SeaORM entity for the `series` table (text primary key).
 - [`series_entries`](series_entries.md): SeaORM entity for the `series_entries` table (composite primary key).
+- [`series_identifiers`](series_identifiers.md): SeaORM entity for the `series_identifiers` table (composite primary key): a store's own id for one of the `series` rows.
 - [`storage_scan_generations`](storage_scan_generations.md): Ownership row for one durable storage-scan generation.
 - [`storage_scan_rows`](storage_scan_rows.md): SeaORM entity for paged storage-scan rows.
+- [`store_entities`](store_entities.md): SeaORM entity for the `store_entities` table (composite primary key): what a store says about one of its series or people, and when the `catalog_fill` job last listed it.
 - [`store_listings`](store_listings.md): SeaORM entity for the `store_listings` table (text primary key).
 - [`taste_row_marks`](taste_row_marks.md): SeaORM entity for `taste_row_marks`: held works whose taste row a write asked to refresh and no refresh has caught up with yet.
 - [`taste_work_row_parts`](taste_work_row_parts.md): SeaORM entity for `taste_work_row_parts`: the later pieces of a `taste_work_rows` title too wide for one piece the database plugin carries.

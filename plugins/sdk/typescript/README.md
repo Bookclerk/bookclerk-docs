@@ -144,7 +144,10 @@ it changes language. The record helpers (`creditsFromDisplay`,
 `splitDisplayNames`, `decodeHtmlEntities`, `identifier`,
 `normalizeIdentifier`, `seriesEntries`, `sampleUrl`, `normalizeLanguage`,
 `languageRank`, `abridgementFromFlag`) build listings the way the
-first-party storefronts do.
+first-party storefronts do; `seriesEntries(name, position, storeSeriesId)`
+also carries the store's series id, and `entityPageWindow(total, page,
+limit)` slices a whole series or author list into the page a
+`listSeries` / `listContributor` call asked for.
 A storefront that scrapes HTML reads the page with `parseHtml(text)`, which
 gives a tree of `HtmlElement`s (`attr`, `classes`, `text`, `elements`,
 `ancestors`) and never throws, and finds things in it with
@@ -1780,6 +1783,38 @@ syncToken: string;
 ```
 
 On the last page with the binding granted: the account's next sync token.
+
+***
+
+### EntityPageWindow
+
+The slice of a store's full entity list that one page names.
+
+#### Properties
+
+##### end
+
+```ts
+end: number;
+```
+
+One past the last index on the page.
+
+##### nextPage?
+
+```ts
+nextPage?: number;
+```
+
+The page to ask for next, when items follow this page.
+
+##### start
+
+```ts
+start: number;
+```
+
+First index on the page.
 
 ***
 
@@ -3496,6 +3531,16 @@ A write's precondition.
 
 ## Variables
 
+### DEFAULT\_ENTITY\_PAGE
+
+```ts
+const DEFAULT_ENTITY_PAGE: 20 = 20;
+```
+
+Books per entity page when the host sends no page size.
+
+***
+
 ### DEFAULT\_PREFERRED\_LANGUAGE
 
 ```ts
@@ -3589,6 +3634,16 @@ const HOST_MIN_STATEMENTS: 40 = 40;
 
 The `maxStatements` every adapter advertises at least (the host minimum).
 A migration that fits it applies on every adapter.
+
+***
+
+### MAX\_ENTITY\_PAGE
+
+```ts
+const MAX_ENTITY_PAGE: 100 = 100;
+```
+
+Most books one page of a `listSeries` / `listContributor` reply may carry.
 
 ***
 
@@ -4055,6 +4110,36 @@ The start-TLS frame.
 `Uint8Array`
 
 The three-byte frame.
+
+***
+
+### entityPageWindow()
+
+```ts
+function entityPageWindow(
+   total, 
+   page, 
+   limit
+): EntityPageWindow;
+```
+
+The slice of a list of `total` books that a `listSeries` /
+`listContributor` request names, for a store that answers the whole list
+at once.
+
+#### Parameters
+
+| Parameter | Type | Description |
+| ------ | ------ | ------ |
+| `total` | `number` | How many books the store listed. |
+| `page` | `number` | The page asked for (1-based; 0 is read as 1). |
+| `limit` | `number` | The page size asked for; 0 is [DEFAULT\_ENTITY\_PAGE](#default_entity_page), and it never exceeds [MAX\_ENTITY\_PAGE](#max_entity_page). |
+
+#### Returns
+
+[`EntityPageWindow`](#entitypagewindow)
+
+The slice, and the next page when one follows.
 
 ***
 
@@ -5059,7 +5144,11 @@ scan(params: ScanParams): Promise<ScanPage> {
 ### seriesEntries()
 
 ```ts
-function seriesEntries(name, position?): SeriesEntry[];
+function seriesEntries(
+   name, 
+   position?, 
+   storeSeriesId?
+): SeriesEntry[];
 ```
 
 The series a title belongs to, as a list of at most one entry.
@@ -5070,6 +5159,7 @@ The series a title belongs to, as a list of at most one entry.
 | ------ | ------ | ------ |
 | `name` | `string` \| `null` \| `undefined` | The series name, if any. |
 | `position?` | `string` \| `null` | The title's place in it ("3", "1.5"), if any. |
+| `storeSeriesId?` | `string` \| `null` | The store's own id for the series, if it has one; the host lists the series by it (`listSeries`). |
 
 #### Returns
 
@@ -6107,6 +6197,24 @@ Re-exports [encodeExecuteResultReply](db-execute.md#encodeexecuteresultreply)
 
 ***
 
+### EntityListing
+
+Re-exports [EntityListing](generated.md#entitylisting)
+
+***
+
+### EntityListingReply
+
+Re-exports [EntityListingReply](generated.md#entitylistingreply)
+
+***
+
+### EntityProfile
+
+Re-exports [EntityProfile](generated.md#entityprofile)
+
+***
+
 ### Entrypoint
 
 Re-exports [Entrypoint](abi.md#entrypoint)
@@ -6905,6 +7013,12 @@ Re-exports [KvValueWithMetadata](env.md#kvvaluewithmetadata)
 
 ***
 
+### ListContributorParams
+
+Re-exports [ListContributorParams](generated.md#listcontributorparams)
+
+***
+
 ### ListDealsParams
 
 Re-exports [ListDealsParams](generated.md#listdealsparams)
@@ -6932,6 +7046,12 @@ Re-exports [ListPage](plugin.md#listpage)
 ### ListReply
 
 Re-exports [ListReply](generated.md#listreply)
+
+***
+
+### ListSeriesParams
+
+Re-exports [ListSeriesParams](generated.md#listseriesparams)
 
 ***
 

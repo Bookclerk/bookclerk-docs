@@ -2475,6 +2475,32 @@ cannot say); it must not license or download anything. The host asks
 only a store that declares `catalog.qualityOffers`; the default
 raises unsupported (`QualityOffersParams` → `QualityOffersResult`).
 
+#### StorefrontEntrypoint.listSeries
+
+```python
+async def listSeries(self, _params: abi.ListSeriesParams) -> abi.EntityListing
+```
+
+One page of the books of a series, by the store's own series id.
+
+The id is the `storeSeriesId` the store's series entries carry; the
+answer carries the series' profile and the next page. The host asks
+only a store that declares `catalog.seriesListing`; the default
+raises unsupported (`ListSeriesParams` → `EntityListing`).
+
+#### StorefrontEntrypoint.listContributor
+
+```python
+async def listContributor(self, _params: abi.ListContributorParams) -> abi.EntityListing
+```
+
+One page of the books of a contributor, by the store's own id for them.
+
+The id is the `storeContributorId` the store's credits carry; the
+answer carries the person's biography and photo. The host asks only
+a store that declares `catalog.contributorListing`; the default
+raises unsupported (`ListContributorParams` → `EntityListing`).
+
 #### StorefrontEntrypoint.refreshCredentials
 
 ```python

@@ -45,6 +45,9 @@ Product narrative: `docs/plugins/README.md`. Style: `docs/contributing/code-docu
 - [`bookclerk_storefront::CatalogSortDir`](../bookclerk_storefront/README.md#catalogsortdir)
 - [`bookclerk_storefront::ChapterKind`](../bookclerk_plugin_abi/generated.md#chapterkind)
 - [`bookclerk_storefront::ConfigOptionValue`](../bookclerk_storefront/README.md#configoptionvalue)
+- [`bookclerk_storefront::EntityKind`](../bookclerk_storefront/README.md#entitykind)
+- [`bookclerk_storefront::EntityPage`](../bookclerk_storefront/README.md#entitypage)
+- [`bookclerk_storefront::EntityQuery`](../bookclerk_storefront/README.md#entityquery)
 - [`bookclerk_storefront::ExpandSeed`](../bookclerk_storefront/README.md#expandseed)
 - [`bookclerk_storefront::ImportCredentialsOptions`](../bookclerk_storefront/README.md#importcredentialsoptions)
 - [`bookclerk_storefront::LoginOptions`](../bookclerk_storefront/README.md#loginoptions)
@@ -242,6 +245,15 @@ pub trait ContentSource: Send + Sync {
         &'life0 self,
         opts: &'life1 [PurchaseHintOpts],
     ) -> Pin<Box<dyn Future<Output = Result<Vec<PricedAnswer>>> + Send + 'async_trait>>
+    where
+        Self: 'async_trait,
+        'life0: 'async_trait,
+        'life1: 'async_trait,;
+    fn answers_entity_listing(&self, kind: EntityKind) -> bool;
+    fn list_entity<'life0, 'life1, 'async_trait>(
+        &'life0 self,
+        query: &'life1 EntityQuery,
+    ) -> Pin<Box<dyn Future<Output = Result<Option<EntityPage>>> + Send + 'async_trait>>
     where
         Self: 'async_trait,
         'life0: 'async_trait,
@@ -772,6 +784,41 @@ the records a `PriceLookup::Title` query returned.
 ##### Errors
 
 As [`Self::purchase_hints`](#contentsourcepurchase_hints).
+
+#### ContentSource::answers_entity_listing
+
+```rust
+fn answers_entity_listing(&self, kind: EntityKind) -> bool
+```
+
+Whether [`Self::list_entity`](#contentsourcelist_entity) answers `kind` by this store's own ids
+(the guest's declared `CatalogCapabilities.seriesListing` /
+`contributorListing`).
+
+Default: `false`, so the catalog fill never asks the store.
+
+#### ContentSource::list_entity
+
+```rust
+fn list_entity<'life0, 'life1, 'async_trait>(
+    &'life0 self,
+    query: &'life1 EntityQuery,
+) -> Pin<Box<dyn Future<Output = Result<Option<EntityPage>>> + Send + 'async_trait>>
+where
+    Self: 'async_trait,
+    'life0: 'async_trait,
+    'life1: 'async_trait,
+```
+
+One page of the books the store lists for a series or contributor,
+by the store's own id (`listSeries` / `listContributor`).
+
+Default: `Ok(None)` (the store lists no entities).
+
+##### Errors
+
+Returns `SourceError::RateLimited` when the store asked to slow
+down, and another error when the call or its reply fails.
 
 #### ContentSource::answers_quality_offers
 

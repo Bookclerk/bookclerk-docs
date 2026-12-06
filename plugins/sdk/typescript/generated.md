@@ -1240,6 +1240,16 @@ false, so a guest that says nothing keeps the plain behaviour.
 
 #### Properties
 
+##### contributorListing
+
+```ts
+contributorListing: boolean;
+```
+
+True when `listContributor` answers the books of a contributor by the
+store's own contributor id. The host fills people from this store's ids
+only when set.
+
 ##### detailByIsbn
 
 ```ts
@@ -1292,6 +1302,15 @@ qualityOffers: boolean;
 True when `qualityOffers` answers which audio quality an account would
 download for a title. The host's quality-upgrade check asks only stores
 that declare it.
+
+##### seriesListing
+
+```ts
+seriesListing: boolean;
+```
+
+True when `listSeries` answers the books of a series by the store's own
+series id. The host fills series from this store's ids only when set.
 
 ***
 
@@ -2167,6 +2186,30 @@ Enumerate accounts the guest knows about.
 
 [SourceAccountsReply](#sourceaccountsreply)
 
+##### listContributor()
+
+```ts
+listContributor(params): Promise<EntityListingReply>;
+```
+
+The books the store lists for one contributor, by the store's own id for
+them (`Credit.storeContributorId`), with the store's biography and photo.
+Asked only of a store that declares
+`CatalogCapabilities.contributorListing`; the SDK default answers
+`unsupported`.
+
+###### Parameters
+
+| Parameter | Type | Description |
+| ------ | ------ | ------ |
+| `params` | [`ListContributorParams`](#listcontributorparams) | Store contributor id, hints, page. |
+
+###### Returns
+
+`Promise`\<[`EntityListingReply`](#entitylistingreply)\>
+
+[EntityListingReply](#entitylistingreply)
+
 ##### listDeals()
 
 ```ts
@@ -2186,6 +2229,29 @@ Current storefront deals.
 `Promise`\<[`CatalogHitsReply`](#cataloghitsreply)\>
 
 [CatalogHitsReply](#cataloghitsreply)
+
+##### listSeries()
+
+```ts
+listSeries(params): Promise<EntityListingReply>;
+```
+
+Every book of one series the store lists, by the store's own series id
+(`SeriesEntry.storeSeriesId`), with the series' own text. Asked only of a
+store that declares `CatalogCapabilities.seriesListing`; the SDK default
+answers `unsupported`.
+
+###### Parameters
+
+| Parameter | Type | Description |
+| ------ | ------ | ------ |
+| `params` | [`ListSeriesParams`](#listseriesparams) | Store series id, name hint, region, page. |
+
+###### Returns
+
+`Promise`\<[`EntityListingReply`](#entitylistingreply)\>
+
+[EntityListingReply](#entitylistingreply)
 
 ##### login()
 
@@ -2568,6 +2634,17 @@ role:
 ```
 
 What the contributor did.
+
+##### storeContributorId?
+
+```ts
+storeContributorId?: string;
+```
+
+The store's own id for this contributor (an Audible author ASIN) when
+it has one. Two credits with one store id are one person to the host;
+a name alone never joins two people (docs/adr/entity-identity.md).
+Omitted when absent (wire zero value).
 
 ***
 
@@ -3731,6 +3808,102 @@ downloads: DownloadResult[];
 ```
 
 One entry per requested URL, in request order.
+
+***
+
+### EntityListing
+
+Success payload of `listSeries` and `listContributor`.
+
+#### Properties
+
+##### found
+
+```ts
+found: boolean;
+```
+
+False when the store does not know the id (`hits` is empty).
+
+##### hits
+
+```ts
+hits: CatalogHit[];
+```
+
+One page of the entity's books, in the store's order (series order for a
+series). Each hit carries its credits and series entries, so the host
+places it in the series or under the person.
+
+##### nextPage?
+
+```ts
+nextPage?: number;
+```
+
+The next page to ask for; 0 when this is the last.
+Omitted when absent (wire zero value).
+
+##### profile
+
+```ts
+profile: EntityProfile;
+```
+
+The store's text for the series or person.
+
+##### total?
+
+```ts
+total?: number;
+```
+
+How many books the store lists for the entity, when it says.
+Omitted when absent (wire zero value).
+
+***
+
+### EntityProfile
+
+What a store says about a series or contributor itself.
+
+#### Properties
+
+##### description?
+
+```ts
+description?: string;
+```
+
+The store's description of a series, or biography of a person.
+Omitted when absent (wire zero value).
+
+##### imageUrl?
+
+```ts
+imageUrl?: string;
+```
+
+Absolute `https://` URL of the series' artwork or the person's photo.
+Omitted when absent (wire zero value).
+
+##### name?
+
+```ts
+name?: string;
+```
+
+The name as the store prints it.
+Omitted when absent (wire zero value).
+
+##### url?
+
+```ts
+url?: string;
+```
+
+The store's page for the series or person.
+Omitted when absent (wire zero value).
 
 ***
 
@@ -6041,6 +6214,74 @@ Opaque JSON metadata text, at most `maxKvMetadataBytes`; empty means none.
 
 ***
 
+### ListContributorParams
+
+Params of `ContentSource.listContributor`.
+
+#### Properties
+
+##### limit
+
+```ts
+limit: number;
+```
+
+Maximum books per page; 0 means the storefront default.
+
+##### name?
+
+```ts
+name?: string;
+```
+
+The name the host knows the contributor by; a hint only.
+Omitted when absent (wire zero value).
+
+##### page
+
+```ts
+page: number;
+```
+
+1-based page; 0 means the first.
+
+##### region
+
+```ts
+region: string;
+```
+
+Storefront region / marketplace code.
+
+##### role
+
+```ts
+role: 
+  | "author"
+  | "narrator"
+  | "translator"
+  | "editor"
+  | "illustrator"
+  | "publisher"
+  | "host"
+  | "cast"
+  | "adaptor";
+```
+
+The role the host is filling (an author's or a narrator's books); a hint
+for stores that list them apart.
+
+##### storeContributorId
+
+```ts
+storeContributorId: string;
+```
+
+The store's own id for the contributor, as its
+`Credit.storeContributorId` gave it; never empty.
+
+***
+
 ### ListDealsParams
 
 Params of `ContentSource.listDeals`.
@@ -6262,6 +6503,56 @@ signaturesIncluded: boolean;
 
 True when every entry carries the signature fields the backend has
 (`ListOptions.withSignatures` honoured).
+
+***
+
+### ListSeriesParams
+
+Params of `ContentSource.listSeries`.
+
+#### Properties
+
+##### limit
+
+```ts
+limit: number;
+```
+
+Maximum books per page; 0 means the storefront default.
+
+##### name?
+
+```ts
+name?: string;
+```
+
+The series name the host knows it by; a hint only.
+Omitted when absent (wire zero value).
+
+##### page
+
+```ts
+page: number;
+```
+
+1-based page; 0 means the first.
+
+##### region
+
+```ts
+region: string;
+```
+
+Storefront region / marketplace code.
+
+##### storeSeriesId
+
+```ts
+storeSeriesId: string;
+```
+
+The store's own id for the series, as its `SeriesEntry.storeSeriesId`
+gave it; never empty.
 
 ***
 
@@ -13228,6 +13519,24 @@ type EmptyReply =
 ```
 
 Result union of `methods without a success payload`.
+
+***
+
+### EntityListingReply
+
+```ts
+type EntityListingReply = 
+  | {
+  kind: "ok";
+  value: EntityListing;
+}
+  | {
+  kind: "err";
+  value: PluginError;
+};
+```
+
+Result union of `listSeries` / `listContributor`.
 
 ***
 

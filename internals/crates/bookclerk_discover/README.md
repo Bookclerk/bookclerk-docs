@@ -17,6 +17,7 @@ See `docs/` Discover / library product docs for operator-facing behavior.
 | [`CandidateFetchOptions`](#candidatefetchoptions) | struct | Options for storefront candidate expansion. |
 | [`SeedTitle`](#seedtitle) | struct | One taste seed for storefront expansion: a book the subject has, or a title on their wishlist. |
 | [`StorefrontCandidate`](#storefrontcandidate) | struct | A purchase candidate discovered from a storefront catalog (not owned locally). |
+| [`FillReport`](#fillreport) | struct | What filling one target did. |
 | [`CatalogSearchFilters`](#catalogsearchfilters) | struct | Include / exclude filters applied after identity merge. |
 | [`CatalogSearchHit`](#catalogsearchhit) | struct | One autocomplete / results-page hit (possibly spanning multiple storefronts). |
 | [`CatalogSearchPage`](#catalogsearchpage) | struct | Paged catalog-search response. |
@@ -74,6 +75,7 @@ See `docs/` Discover / library product docs for operator-facing behavior.
 | [`TitleReviewsPage`](#titlereviewspage) | struct | One page of title reviews for infinite scroll. |
 | [`TitleReviewsQuery`](#titlereviewsquery) | struct | Query for a page of Audible customer reviews. |
 | [`PooledEdition`](#poolededition) | struct | One store edition a wish names, as placed in the shared pool. |
+| [`FillEnd`](#fillend) | enum | How one target's listing ended. |
 | [`DiscoverError`](#discovererror) | enum | Errors from embeddings, catalog fan-out, and recommendation pipelines. |
 | [`LibraryCopy`](#librarycopy) | enum | How the library holds a catalog search hit. |
 | [`FeedStanding`](#feedstanding) | enum | How a stored feed stands against what it would be ranked by now. |
@@ -90,6 +92,7 @@ See `docs/` Discover / library product docs for operator-facing behavior.
 | [`join_search_branch_availability`](#join_search_branch_availability) | function | Sets `available_through` on every hit of a catalog search page. |
 | [`gather_storefront_candidates`](#gather_storefront_candidates) | function | Expand storefront catalogs from local taste seeds; drop already-owned ids. |
 | [`select_taste_seeds`](#select_taste_seeds) | function | Pick local seed books for storefront expansion (finished / high-rated first). |
+| [`fill_target`](#fill_target) | function | Lists `target` through `source`, at most `max_calls` pages, and pools each page's books under the store's plugin key. |
 | [`catalog_search`](#catalog_search) | function | Search every configured storefront catalog and merge by work identity. |
 | [`catalog_search_page`](#catalog_search_page) | function | Paged multi-store catalog browse (filters + sort + cursor). |
 | [`catalog_search_with_field`](#catalog_search_with_field) | function | Like `catalog_search`, optionally scoping storefront queries to a facet (author / narrator / series / genre). When `language` is set it is applied as a hard include filter (unknown/missing language still passes). |
@@ -172,6 +175,8 @@ See `docs/` Discover / library product docs for operator-facing behavior.
 | [`pool_wish_editions`](#pool_wish_editions) | function | Asks each store about the editions a wish names and records the answers in the shared pool. |
 | [`record_wish_member_offers`](#record_wish_member_offers) | function | Stores the member prices `hints` quote for editions already pooled. |
 | [`SharedEmbedder`](#sharedembedder) | type alias | An embedder several rankings share, one call at a time. |
+| [`FILL_PAGE_SIZE`](#fill_page_size) | constant | Books asked for per listing page. |
+| [`MAX_FILL_PAGES`](#max_fill_pages) | constant | Most pages one target is listed through in one fill: 500 books, more than any series and most authors. |
 | [`EMBED_PAGE_WORKS`](#embed_page_works) | constant | Works read per page by `embed_dirty_works`; also the most texts one embedder call receives. |
 | [`EMBED_TEXT_FORMAT`](#embed_text_format) | constant | Version of how a book's vector is made: which fields its text holds, in what order, how much of the description, and how the model's answers for the text and for the kind are put together. A vector is comparable only with vectors made the same way, so a taste profile records this beside its model and revision (`ProfileSpace`). Raise it with any change to `embed_text`, `KindPlan` or the kind's weight. |
 | [`LOCAL_HASH_DIMENSIONS`](#local_hash_dimensions) | constant | Numbers in one hash vector. |
@@ -488,6 +493,26 @@ A purchase candidate discovered from a storefront catalog (not owned locally).
   of them agree on (see `merge_candidate_metadata`). Never sent.
 
 Implements: `Clone`, `Debug`, `Deserialize<'de>`, `Serialize`
+
+### FillReport
+
+```rust
+pub struct FillReport {
+    pub calls: u64,
+    pub books: usize,
+    pub end: FillEnd,
+}
+```
+
+What filling one target did.
+
+**Fields**
+
+- `calls`: Listing calls made.
+- `books`: Books pooled.
+- `end`: How it ended.
+
+Implements: `Clone`, `Debug`, `Eq`, `PartialEq`
 
 ### CatalogSearchFilters
 
@@ -2917,6 +2942,37 @@ Implements: `Clone`, `Debug`, `Eq`, `PartialEq`
 
 ## Enums
 
+### FillEnd
+
+```rust
+pub enum FillEnd {
+    Listed(StoreEntityProfile),
+    RateLimited,
+    OutOfCalls,
+    Interrupted(StoreEntityProfile),
+    Unsupported,
+    Failed(String),
+}
+```
+
+How one target's listing ended.
+
+**Variants**
+
+- `Listed`: The store listed it (its last page, or [`MAX_FILL_PAGES`](#max_fill_pages)); the
+  profile is what its first page said.
+- `RateLimited`: The store asked to slow down; the target stays due.
+- `OutOfCalls`: The call budget ran out before the first page; the target stays due.
+- `Interrupted`: The call budget ran out before the last page: the pages listed are
+  pooled, the profile is what the first page said, and the target
+  stays due to be listed whole.
+- `Unsupported`: The store does not list this kind; nothing was asked.
+- `Failed`: The store (other than a rate limit) or the pool write failed; the
+  message says which, pages pooled before it stay pooled, and the
+  target stays due.
+
+Implements: `Clone`, `Debug`, `Eq`, `PartialEq`
+
 ### DiscoverError
 
 ```rust
@@ -3371,6 +3427,35 @@ Pick local seed books for storefront expansion (finished / high-rated first).
 #### Returns
 
 Collected results (may be empty).
+
+### fill_target
+
+```rust
+pub async fn fill_target(
+    source: &dyn ContentSource,
+    library: &LibraryStore,
+    target: &FillTarget,
+    max_calls: u64,
+) -> FillReport
+```
+
+Lists `target` through `source`, at most `max_calls` pages, and pools
+each page's books under the store's plugin key.
+
+#### Arguments
+
+* `source` - The storefront the target's store id belongs to.
+* `library` - Where the books are pooled.
+* `target` - The store id and the library's name for its entity.
+* `max_calls` - Listing calls this fill may make.
+
+#### Returns
+
+The calls made, the books pooled and how the listing ended.
+
+A store or pool failure ends the listing as [`FillEnd::Failed`](#fillend) with
+the calls made so far counted, so a caller keeps its call budget
+exact.
 
 ### catalog_search
 
@@ -5329,6 +5414,23 @@ pub type SharedEmbedder = Arc<Mutex<Box<dyn Embedder>>>;
 An embedder several rankings share, one call at a time.
 
 ## Constants
+
+### FILL_PAGE_SIZE
+
+```rust
+pub const FILL_PAGE_SIZE: u32 = 50;
+```
+
+Books asked for per listing page.
+
+### MAX_FILL_PAGES
+
+```rust
+pub const MAX_FILL_PAGES: u32 = 10;
+```
+
+Most pages one target is listed through in one fill: 500 books, more
+than any series and most authors.
 
 ### EMBED_PAGE_WORKS
 

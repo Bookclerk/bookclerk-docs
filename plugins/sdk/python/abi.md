@@ -223,6 +223,12 @@ is `bytes`. Interfaces are `Protocol` classes with `async` methods.
 | [`CatalogDetail`](#catalogdetail) | class | Success payload of `ContentSource.catalogDetail`. |
 | [`CatalogDetailReplyOk`](#catalogdetailreplyok) | class | `CatalogDetailReply` member `ok`. |
 | [`CatalogDetailReplyErr`](#catalogdetailreplyerr) | class | `CatalogDetailReply` member `err`. |
+| [`ListSeriesParams`](#listseriesparams) | class | Params of `ContentSource.listSeries`. |
+| [`ListContributorParams`](#listcontributorparams) | class | Params of `ContentSource.listContributor`. |
+| [`EntityProfile`](#entityprofile) | class | What a store says about a series or contributor itself. |
+| [`EntityListing`](#entitylisting) | class | Success payload of `listSeries` and `listContributor`. |
+| [`EntityListingReplyOk`](#entitylistingreplyok) | class | `EntityListingReply` member `ok`. |
+| [`EntityListingReplyErr`](#entitylistingreplyerr) | class | `EntityListingReply` member `err`. |
 | [`PurchaseHint`](#purchasehint) | class | Purchase hint for SPA / CLI purchase deep-links. |
 | [`PurchaseHintResult`](#purchasehintresult) | class | Success payload of `ContentSource.purchaseHint`. |
 | [`PricedRecord`](#pricedrecord) | class | One priced listing returned by a title search. |
@@ -553,6 +559,7 @@ is `bytes`. Interfaces are `Protocol` classes with `async` methods.
 | [`SourceAccountsReply`](#sourceaccountsreply) | constant | Result union of `ContentSource.listAccounts`. |
 | [`CatalogHitsReply`](#cataloghitsreply) | constant | Result union of `searchCatalog` / `expandCandidates` / `listDeals`. |
 | [`CatalogDetailReply`](#catalogdetailreply) | constant | Result union of `ContentSource.catalogDetail`. |
+| [`EntityListingReply`](#entitylistingreply) | constant | Result union of `listSeries` / `listContributor`. |
 | [`PurchaseHintReply`](#purchasehintreply) | constant | Result union of `ContentSource.purchaseHint`. |
 | [`PurchaseHintsReply`](#purchasehintsreply) | constant | Result union of `ContentSource.purchaseHints`. A whole-batch `err` (for example `rateLimited`) applies to every query in it. |
 | [`QualityOffersReply`](#qualityoffersreply) | constant | Result union of `ContentSource.qualityOffers`. A whole-batch `err` (for example `rateLimited`) applies to every title in it. |
@@ -3693,6 +3700,45 @@ default answers `unsupported`.
 
 `SignInResponseReply`
 
+#### ContentSource.list_series
+
+```python
+async def list_series(self, params: ListSeriesParams) -> EntityListingReply
+```
+
+Every book of one series the store lists, by the store's own series id
+(`SeriesEntry.storeSeriesId`), with the series' own text. Asked only of a
+store that declares `CatalogCapabilities.seriesListing`; the SDK default
+answers `unsupported`.
+
+**Args**
+
+- `params`: Store series id, name hint, region, page.
+
+**Returns**
+
+`EntityListingReply`
+
+#### ContentSource.list_contributor
+
+```python
+async def list_contributor(self, params: ListContributorParams) -> EntityListingReply
+```
+
+The books the store lists for one contributor, by the store's own id for
+them (`Credit.storeContributorId`), with the store's biography and photo.
+Asked only of a store that declares
+`CatalogCapabilities.contributorListing`; the SDK default answers
+`unsupported`.
+
+**Args**
+
+- `params`: Store contributor id, hints, page.
+
+**Returns**
+
+`EntityListingReply`
+
 ### RemoteLibrary
 
 ```python
@@ -4311,6 +4357,8 @@ false, so a guest that says nothing keeps the plain behaviour.
 - `priceByAsin`: True when `purchaseHint` / `purchaseHints` price a query by its exact ASIN (`lookup = asin`), as `priceByIsbn` does for ISBNs.
 - `detailByProductId`: True when `catalogDetail` resolves this store's own `productId` (an id its search, expand or deals hits gave) to a full bibliographic record. Catalog search then asks this store to fill lean result rows it listed itself, and title dialogs ask it for the editions it listed. A store that leaves it false is never woken for a detail lookup by product id.
 - `qualityOffers`: True when `qualityOffers` answers which audio quality an account would download for a title. The host's quality-upgrade check asks only stores that declare it.
+- `seriesListing`: True when `listSeries` answers the books of a series by the store's own series id. The host fills series from this store's ids only when set.
+- `contributorListing`: True when `listContributor` answers the books of a contributor by the store's own contributor id. The host fills people from this store's ids only when set.
 
 ### Brand
 
@@ -4876,6 +4924,7 @@ One credited contributor. Credits are listed in billing order.
 - `name`: Contributor display name as the source prints it, one person or body.
 - `role`: What the contributor did.
 - `level`: Level the credit attaches to.
+- `storeContributorId`: The store's own id for this contributor (an Audible author ASIN) when it has one. Two credits with one store id are one person to the host; a name alone never joins two people (docs/adr/entity-identity.md). Omitted when absent (wire zero value).
 
 ### GenreLabelPiece
 
@@ -5339,6 +5388,100 @@ class CatalogDetailReplyErr(TypedDict)
 ```
 
 `CatalogDetailReply` member `err`.
+
+Typed failure; `code` is a `PluginErrorCode` wire string.
+
+**Attributes**
+
+- `kind`: Always `"err"`.
+- `value`: Typed failure; `code` is a `PluginErrorCode` wire string.
+
+### ListSeriesParams
+
+```python
+class ListSeriesParams(TypedDict)
+```
+
+Params of `ContentSource.listSeries`.
+
+**Attributes**
+
+- `storeSeriesId`: The store's own id for the series, as its `SeriesEntry.storeSeriesId` gave it; never empty.
+- `name`: The series name the host knows it by; a hint only. Omitted when absent (wire zero value).
+- `region`: Storefront region / marketplace code.
+- `page`: 1-based page; 0 means the first.
+- `limit`: Maximum books per page; 0 means the storefront default.
+
+### ListContributorParams
+
+```python
+class ListContributorParams(TypedDict)
+```
+
+Params of `ContentSource.listContributor`.
+
+**Attributes**
+
+- `storeContributorId`: The store's own id for the contributor, as its `Credit.storeContributorId` gave it; never empty.
+- `name`: The name the host knows the contributor by; a hint only. Omitted when absent (wire zero value).
+- `role`: The role the host is filling (an author's or a narrator's books); a hint for stores that list them apart.
+- `region`: Storefront region / marketplace code.
+- `page`: 1-based page; 0 means the first.
+- `limit`: Maximum books per page; 0 means the storefront default.
+
+### EntityProfile
+
+```python
+class EntityProfile(TypedDict)
+```
+
+What a store says about a series or contributor itself.
+
+**Attributes**
+
+- `name`: The name as the store prints it. Omitted when absent (wire zero value).
+- `description`: The store's description of a series, or biography of a person. Omitted when absent (wire zero value).
+- `imageUrl`: Absolute `https://` URL of the series' artwork or the person's photo. Omitted when absent (wire zero value).
+- `url`: The store's page for the series or person. Omitted when absent (wire zero value).
+
+### EntityListing
+
+```python
+class EntityListing(TypedDict)
+```
+
+Success payload of `listSeries` and `listContributor`.
+
+**Attributes**
+
+- `found`: False when the store does not know the id (`hits` is empty).
+- `profile`: The store's text for the series or person.
+- `hits`: One page of the entity's books, in the store's order (series order for a series). Each hit carries its credits and series entries, so the host places it in the series or under the person.
+- `nextPage`: The next page to ask for; 0 when this is the last. Omitted when absent (wire zero value).
+- `total`: How many books the store lists for the entity, when it says. Omitted when absent (wire zero value).
+
+### EntityListingReplyOk
+
+```python
+class EntityListingReplyOk(TypedDict)
+```
+
+`EntityListingReply` member `ok`.
+
+Success: one page of the entity's books.
+
+**Attributes**
+
+- `kind`: Always `"ok"`.
+- `value`: Success: one page of the entity's books.
+
+### EntityListingReplyErr
+
+```python
+class EntityListingReplyErr(TypedDict)
+```
+
+`EntityListingReply` member `err`.
 
 Typed failure; `code` is a `PluginErrorCode` wire string.
 
@@ -10183,6 +10326,14 @@ CatalogDetailReply = Union[CatalogDetailReplyOk, CatalogDetailReplyErr]
 ```
 
 Result union of `ContentSource.catalogDetail`.
+
+### EntityListingReply
+
+```python
+EntityListingReply = Union[EntityListingReplyOk, EntityListingReplyErr]
+```
+
+Result union of `listSeries` / `listContributor`.
 
 ### PurchaseHintReply
 

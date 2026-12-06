@@ -42,6 +42,10 @@
 | [`RefreshCredentialsResults`](#refreshcredentialsresults) | type alias |  |
 | [`LoginRequestParams`](#loginrequestparams) | type alias |  |
 | [`LoginRequestResults`](#loginrequestresults) | type alias |  |
+| [`ListSeriesParams`](#listseriesparams) | type alias |  |
+| [`ListSeriesResults`](#listseriesresults) | type alias |  |
+| [`ListContributorParams`](#listcontributorparams) | type alias |  |
+| [`ListContributorResults`](#listcontributorresults) | type alias |  |
 
 ## Modules
 
@@ -81,6 +85,10 @@
 - [`refresh_credentials_results`](refresh_credentials_results.md)
 - [`login_request_params`](login_request_params.md)
 - [`login_request_results`](login_request_results.md)
+- [`list_series_params`](list_series_params.md)
+- [`list_series_results`](list_series_results.md)
+- [`list_contributor_params`](list_contributor_params.md)
+- [`list_contributor_results`](list_contributor_results.md)
 
 ## Traits
 
@@ -177,6 +185,16 @@ pub trait Server: 'static {
         self: Rc<Self>,
         _: LoginRequestParams,
         _: LoginRequestResults,
+    ) -> impl Future<Output = Result<(), Error>> + 'static;
+    fn list_series(
+        self: Rc<Self>,
+        _: ListSeriesParams,
+        _: ListSeriesResults,
+    ) -> impl Future<Output = Result<(), Error>> + 'static;
+    fn list_contributor(
+        self: Rc<Self>,
+        _: ListContributorParams,
+        _: ListContributorResults,
     ) -> impl Future<Output = Result<(), Error>> + 'static;
 }
 ```
@@ -361,6 +379,26 @@ fn login_request(
 ) -> impl Future<Output = Result<(), Error>> + 'static
 ```
 
+#### Server::list_series
+
+```rust
+fn list_series(
+    self: Rc<Self>,
+    _: ListSeriesParams,
+    _: ListSeriesResults,
+) -> impl Future<Output = Result<(), Error>> + 'static
+```
+
+#### Server::list_contributor
+
+```rust
+fn list_contributor(
+    self: Rc<Self>,
+    _: ListContributorParams,
+    _: ListContributorResults,
+) -> impl Future<Output = Result<(), Error>> + 'static
+```
+
 ## Structs
 
 ### Client
@@ -477,6 +515,18 @@ pub fn refresh_credentials_request(&self) -> Request<Owned, Owned>
 
 ```rust
 pub fn login_request_request(&self) -> Request<Owned, Owned>
+```
+
+#### Client::list_series_request
+
+```rust
+pub fn list_series_request(&self) -> Request<Owned, Owned>
+```
+
+#### Client::list_contributor_request
+
+```rust
+pub fn list_contributor_request(&self) -> Request<Owned, Owned>
 ```
 
 Implements: `Clone`, `FromClientHook`, `FromPointerBuilder<'a>`, `FromPointerReader<'a>`, `FromServer<_S>`, `HasTypeId`, `SetterInput<Owned>`
@@ -726,4 +776,28 @@ pub type LoginRequestParams = Params<Owned>;
 
 ```rust
 pub type LoginRequestResults = Results<Owned>;
+```
+
+### ListSeriesParams
+
+```rust
+pub type ListSeriesParams = Params<Owned>;
+```
+
+### ListSeriesResults
+
+```rust
+pub type ListSeriesResults = Results<Owned>;
+```
+
+### ListContributorParams
+
+```rust
+pub type ListContributorParams = Params<Owned>;
+```
+
+### ListContributorResults
+
+```rust
+pub type ListContributorResults = Results<Owned>;
 ```

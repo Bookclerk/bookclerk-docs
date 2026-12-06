@@ -9,12 +9,14 @@ that are empty or too large. The resolver only ever sees a [`Listing`](#listing)
 
 | Item | Kind | Summary |
 | --- | --- | --- |
+| [`DraftStoreId`](#draftstoreid) | struct | A store's own id for one of a draft's series or credited contributors, matched to it by cleaned name. |
 | [`ListingKey`](#listingkey) | struct | What a store sells, keyed the way `store_listings` is. |
 | [`Credit`](#credit) | struct | One credited contributor on a listing, with its resolved level. |
 | [`SeriesEntry`](#seriesentry) | struct | A work's place in one series, as a listing reports it. |
 | [`ListingDraft`](#listingdraft) | struct | An unchecked listing, field for field as a plugin reported it. |
 | [`Listing`](#listing) | struct | A validated, normalised listing: the resolver's only input record. |
 | [`HoldingDraft`](#holdingdraft) | struct | Ownership details a scan reports with a listing. |
+| [`StoreEntityKind`](#storeentitykind) | enum | Which kind of entity a store's own id names. |
 | [`Holder`](#holder) | enum | Who owns a listing (`holdings.holder`). |
 | [`ListingError`](#listingerror) | enum | Why a draft listing was refused. |
 | [`stored_marketplace`](#stored_marketplace) | function | The stored spelling of a marketplace a source reported: trimmed, lower-cased, and `DEFAULT_MARKETPLACE` when blank. |
@@ -26,8 +28,31 @@ that are empty or too large. The resolver only ever sees a [`Listing`](#listing)
 | [`MAX_IDENTIFIERS`](#max_identifiers) | constant | Most identifiers one listing may carry; keeps one listing's link batch within every database engine's statement cap. |
 | [`MAX_CREDITS`](#max_credits) | constant | Most credits one listing may carry. |
 | [`MAX_SERIES`](#max_series) | constant | Most series entries one listing may carry; small enough that a work's series and series entries are written in one credit batch, so they are never left part-written. |
+| [`MAX_STORE_IDS`](#max_store_ids) | constant | Most store ids one listing may carry for its credits and series. |
+| [`MAX_STORE_ID_BYTES`](#max_store_id_bytes) | constant | Longest store id for a series or contributor kept, in bytes; a longer one is dropped (the entity then joins by a shared work only). |
 
 ## Structs
+
+### DraftStoreId
+
+```rust
+pub struct DraftStoreId {
+    pub kind: Option<StoreEntityKind>,
+    pub name: String,
+    pub value: String,
+}
+```
+
+A store's own id for one of a draft's series or credited contributors,
+matched to it by cleaned name.
+
+**Fields**
+
+- `kind`: Which kind of entity it names; `None` is refused as missing.
+- `name`: The series or contributor name the id belongs to, as on the draft.
+- `value`: The id as the store reports it.
+
+Implements: `Clone`, `Debug`, `Default`, `Eq`, `PartialEq`
 
 ### ListingKey
 
@@ -56,6 +81,7 @@ pub struct Credit {
     pub name: String,
     pub role: CreditRole,
     pub level: Level,
+    pub store_id: Option<String>,
 }
 ```
 
@@ -66,6 +92,7 @@ One credited contributor on a listing, with its resolved level.
 - `name`: Display name, whitespace collapsed.
 - `role`: What the contributor did.
 - `level`: The level the credit attaches to.
+- `store_id`: The store's own id for the contributor, when it reported one.
 
 #### Credit::name_key
 
@@ -83,6 +110,7 @@ Implements: `Clone`, `Debug`, `Eq`, `Hash`, `Ord`, `PartialEq`, `PartialOrd`
 pub struct SeriesEntry {
     pub name: String,
     pub position: Option<String>,
+    pub store_id: Option<String>,
 }
 ```
 
@@ -92,6 +120,7 @@ A work's place in one series, as a listing reports it.
 
 - `name`: Series name, whitespace collapsed.
 - `position`: Position label (`1`, `2.5`, `1-3`) when known.
+- `store_id`: The store's own id for the series, when it reported one.
 
 #### SeriesEntry::name_key
 
@@ -134,6 +163,7 @@ pub struct ListingDraft {
     pub identifiers: Vec<(IdentifierScheme, String, Option<String>)>,
     pub credits: Vec<(String, CreditRole, Option<Level>)>,
     pub series: Vec<(String, Option<String>)>,
+    pub store_ids: Vec<DraftStoreId>,
     pub parent_product_id: Option<String>,
 }
 ```
@@ -159,6 +189,8 @@ An unchecked listing, field for field as a plugin reported it.
 - `credits`: Credits in billing order: name, role, and a level when the source
   departs from the role's usual one.
 - `series`: Series entries: name and position label.
+- `store_ids`: The store's own ids for the series and credited contributors above,
+  each matched to its entry by cleaned name.
 - `parent_product_id`: Parent show's product id, for a podcast episode (a podcast that names
   its show).
 
@@ -315,6 +347,24 @@ Ownership details a scan reports with a listing.
 Implements: `Clone`, `Debug`, `Eq`, `PartialEq`
 
 ## Enums
+
+### StoreEntityKind
+
+```rust
+pub enum StoreEntityKind {
+    Series,
+    Contributor,
+}
+```
+
+Which kind of entity a store's own id names.
+
+**Variants**
+
+- `Series`: A series (an Audible series ASIN).
+- `Contributor`: A contributor (an Audible author ASIN).
+
+Implements: `Clone`, `Copy`, `Debug`, `Eq`, `Hash`, `Ord`, `PartialEq`, `PartialOrd`
 
 ### Holder
 
@@ -484,3 +534,20 @@ pub const MAX_SERIES: usize = 12;
 Most series entries one listing may carry; small enough that a work's
 series and series entries are written in one credit batch, so they are
 never left part-written.
+
+### MAX_STORE_IDS
+
+```rust
+pub const MAX_STORE_IDS: usize = _;
+```
+
+Most store ids one listing may carry for its credits and series.
+
+### MAX_STORE_ID_BYTES
+
+```rust
+pub const MAX_STORE_ID_BYTES: usize = 128;
+```
+
+Longest store id for a series or contributor kept, in bytes; a longer
+one is dropped (the entity then joins by a shared work only).

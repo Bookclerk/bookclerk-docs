@@ -926,6 +926,12 @@ Re-exports [decodeHtmlEntities](README.md#decodehtmlentities)
 
 ***
 
+### DEFAULT\_ENTITY\_PAGE
+
+Re-exports [DEFAULT_ENTITY_PAGE](README.md#default_entity_page)
+
+***
+
 ### DEFAULT\_PREFERRED\_LANGUAGE
 
 Re-exports [DEFAULT_PREFERRED_LANGUAGE](README.md#default_preferred_language)
@@ -1007,6 +1013,30 @@ Re-exports [encodeExecuteStream](README.md#encodeexecutestream)
 ### encodeStartTlsFrame
 
 Re-exports [encodeStartTlsFrame](README.md#encodestarttlsframe)
+
+***
+
+### EntityListing
+
+Re-exports [EntityListing](generated.md#entitylisting)
+
+***
+
+### entityPageWindow
+
+Re-exports [entityPageWindow](README.md#entitypagewindow-1)
+
+***
+
+### EntityPageWindow
+
+Re-exports [EntityPageWindow](README.md#entitypagewindow)
+
+***
+
+### EntityProfile
+
+Re-exports [EntityProfile](generated.md#entityprofile)
 
 ***
 
@@ -1568,6 +1598,12 @@ Re-exports [LeasedMessage](README.md#leasedmessage)
 
 ***
 
+### ListContributorParams
+
+Re-exports [ListContributorParams](generated.md#listcontributorparams)
+
+***
+
 ### ListDealsParams
 
 Re-exports [ListDealsParams](generated.md#listdealsparams)
@@ -1589,6 +1625,12 @@ Re-exports [ListOptions](plugin.md#listoptions)
 ### ListPage
 
 Re-exports [ListPage](plugin.md#listpage)
+
+***
+
+### ListSeriesParams
+
+Re-exports [ListSeriesParams](generated.md#listseriesparams)
 
 ***
 
@@ -1637,6 +1679,12 @@ Re-exports [MAX_CHANGES_PAGE](abi.md#max_changes_page)
 ### MAX\_CHECKPOINT\_BYTES
 
 Re-exports [MAX_CHECKPOINT_BYTES](abi.md#max_checkpoint_bytes)
+
+***
+
+### MAX\_ENTITY\_PAGE
+
+Re-exports [MAX_ENTITY_PAGE](README.md#max_entity_page)
 
 ***
 

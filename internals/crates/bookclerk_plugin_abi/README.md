@@ -555,6 +555,15 @@ RPC). Product spawn requires `plugin.toml` `api_version = 3`. There is no
 - [`db_stream::ExecuteStreamFrame`](db_stream.md#executestreamframe)
 - [`db_stream::ExecuteStreamLimits`](db_stream.md#executestreamlimits)
 - [`db_stream::STREAM_FRAME_TARGET_BYTES`](db_stream.md#stream_frame_target_bytes)
+- [`entity_listing::decode_entity_listing_bytes`](entity_listing.md#decode_entity_listing_bytes)
+- [`entity_listing::encode_entity_listing_bytes`](entity_listing.md#encode_entity_listing_bytes)
+- [`entity_listing::validate_entity_listing`](entity_listing.md#validate_entity_listing)
+- [`entity_listing::EntityListingError`](entity_listing.md#entitylistingerror)
+- [`entity_listing::ProfileField`](entity_listing.md#profilefield)
+- [`entity_listing::MAX_ENTITY_DESCRIPTION_BYTES`](entity_listing.md#max_entity_description_bytes)
+- [`entity_listing::MAX_ENTITY_NAME_BYTES`](entity_listing.md#max_entity_name_bytes)
+- [`entity_listing::MAX_ENTITY_PAGE`](entity_listing.md#max_entity_page)
+- [`entity_listing::MAX_ENTITY_URL_BYTES`](entity_listing.md#max_entity_url_bytes)
 - [`host_values::bound_host_env`](host_values.md#bound_host_env)
 - [`host_values::bound_host_files`](host_values.md#bound_host_files)
 - [`host_values::HostValues`](host_values.md#hostvalues)
@@ -688,6 +697,10 @@ RPC). Product spawn requires `plugin.toml` `api_version = 3`. There is no
 - [`generated::CatalogHit`](generated.md#cataloghit)
 - [`generated::CatalogHits`](generated.md#cataloghits)
 - [`generated::CatalogDetail`](generated.md#catalogdetail)
+- [`generated::ListSeriesParams`](generated.md#listseriesparams)
+- [`generated::ListContributorParams`](generated.md#listcontributorparams)
+- [`generated::EntityProfile`](generated.md#entityprofile)
+- [`generated::EntityListing`](generated.md#entitylisting)
 - [`generated::PurchaseHint`](generated.md#purchasehint)
 - [`generated::PurchaseHintResult`](generated.md#purchasehintresult)
 - [`generated::PricedRecord`](generated.md#pricedrecord)
@@ -903,6 +916,16 @@ RPC). Product spawn requires `plugin.toml` `api_version = 3`. There is no
 - [`generated::read_catalog_detail`](generated.md#read_catalog_detail)
 - [`generated::write_catalog_detail_reply`](generated.md#write_catalog_detail_reply)
 - [`generated::read_catalog_detail_reply`](generated.md#read_catalog_detail_reply)
+- [`generated::write_list_series_params`](generated.md#write_list_series_params)
+- [`generated::read_list_series_params`](generated.md#read_list_series_params)
+- [`generated::write_list_contributor_params`](generated.md#write_list_contributor_params)
+- [`generated::read_list_contributor_params`](generated.md#read_list_contributor_params)
+- [`generated::write_entity_profile`](generated.md#write_entity_profile)
+- [`generated::read_entity_profile`](generated.md#read_entity_profile)
+- [`generated::write_entity_listing`](generated.md#write_entity_listing)
+- [`generated::read_entity_listing`](generated.md#read_entity_listing)
+- [`generated::write_entity_listing_reply`](generated.md#write_entity_listing_reply)
+- [`generated::read_entity_listing_reply`](generated.md#read_entity_listing_reply)
 - [`generated::write_purchase_hint`](generated.md#write_purchase_hint)
 - [`generated::read_purchase_hint`](generated.md#read_purchase_hint)
 - [`generated::write_purchase_hint_result`](generated.md#write_purchase_hint_result)
@@ -1191,6 +1214,7 @@ RPC). Product spawn requires `plugin.toml` `api_version = 3`. There is no
 - [`db_execute`](db_execute.md): Typed Cap'n database data-plane (`ExecuteRequest` / `ExecuteReply`) and control-plane (`DbCapabilities`) mirrors of `plugin.capnp`.
 - [`db_stream`](db_stream.md): Streamed execute replies (`executeStreamed`).
 - [`db_value`](db_value.md): Universal Cap'n database value domain (`DbValue`).
+- [`entity_listing`](entity_listing.md): Validation of one `ContentSource.listSeries` / `listContributor` reply before the host pools its books or stores the entity's profile.
 - [`error`](error.md): Plugin error model shared by host and guests.
 - [`event_read`](event_read.md): Validation of one `EventPublisher.read` request and its opaque cursor.
 - [`fetch_format`](fetch_format.md): The host's rules for naming a streamed file's format from what the guest sent.
@@ -2205,6 +2229,20 @@ pub trait ContentSource {
     where
         Self: 'async_trait,
         'life0: 'async_trait,;
+    fn list_series<'life0, 'async_trait>(
+        &'life0 self,
+        _params: ListSeriesParams,
+    ) -> Pin<Box<dyn Future<Output = Result<EntityListing>> + 'async_trait>>
+    where
+        Self: 'async_trait,
+        'life0: 'async_trait,;
+    fn list_contributor<'life0, 'async_trait>(
+        &'life0 self,
+        _params: ListContributorParams,
+    ) -> Pin<Box<dyn Future<Output = Result<EntityListing>> + 'async_trait>>
+    where
+        Self: 'async_trait,
+        'life0: 'async_trait,;
     fn quality_offers<'life0, 'async_trait>(
         &'life0 self,
         _params: QualityOffersParams,
@@ -2487,6 +2525,46 @@ where
 ```
 
 Full catalog record for one product; `Ok(None)` when unknown.
+
+#### ContentSource::list_series
+
+```rust
+fn list_series<'life0, 'async_trait>(
+    &'life0 self,
+    _params: ListSeriesParams,
+) -> Pin<Box<dyn Future<Output = Result<EntityListing>> + 'async_trait>>
+where
+    Self: 'async_trait,
+    'life0: 'async_trait,
+```
+
+One page of the books of a series, by the store's own series id, with
+the store's text for the series. The host asks only when the guest
+declares `CatalogCapabilities.series_listing`.
+
+##### Errors
+
+The default answers `unsupported`.
+
+#### ContentSource::list_contributor
+
+```rust
+fn list_contributor<'life0, 'async_trait>(
+    &'life0 self,
+    _params: ListContributorParams,
+) -> Pin<Box<dyn Future<Output = Result<EntityListing>> + 'async_trait>>
+where
+    Self: 'async_trait,
+    'life0: 'async_trait,
+```
+
+One page of the books of a contributor, by the store's own id for
+them, with the store's biography and photo. The host asks only when
+the guest declares `CatalogCapabilities.contributor_listing`.
+
+##### Errors
+
+The default answers `unsupported`.
 
 #### ContentSource::quality_offers
 
