@@ -52,6 +52,7 @@ drift tests. Flat `UPPER_SNAKE` aliases live under [`names`](names.md).
 - [`login`](login.md): Password-style source login; host seals returned credentials.
 - [`login_start`](login_start.md): Begin interactive OAuth (returns browser URL + session id).
 - [`login_complete`](login_complete.md): Finish interactive OAuth after the operator completes the browser flow.
+- [`login_request`](login_request.md): Answer one browser request of a sign-in the host serves on the library's origin.
 - [`scan`](scan.md): Scan a source storefront library; host upserts returned `crate::ScanBook` rows.
 - [`fetch_title`](fetch_title.md): Download/decrypt one title into the host cache directory.
 - [`search_catalog`](search_catalog.md): Search a storefront catalog for purchase / discovery UIs.

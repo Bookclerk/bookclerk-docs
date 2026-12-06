@@ -458,6 +458,10 @@ Store accounts a library user connects (the Accounts page).
 | [`GET /api/portal/connections`](accounts.md#get-apiportalconnections) | Lists store accounts linked to the signed-in identity, including disabled sources. |
 | [`POST /api/portal/sources/{source}/connections/{account_id}/revoke`](accounts.md#post-apiportalsourcessourceconnectionsaccount_idrevoke) | Marks a store account revoked, signs it out, deletes its stored credentials, then unlinks it. |
 | [`POST /api/portal/sources/{source}/connections/{account_id}/pace`](accounts.md#post-apiportalsourcessourceconnectionsaccount_idpace) | Changes how fast Bookclerk downloads from one of the caller's store accounts when it starts the downloads itself, and returns the result. |
+| [`GET /api/portal/sign-in/{token}`](accounts.md#get-apiportalsign-intoken) | Serves the sign-in page at the token's own path. |
+| [`POST /api/portal/sign-in/{token}`](accounts.md#post-apiportalsign-intoken) | Takes a form the sign-in page posted to the token's own path. |
+| [`GET /api/portal/sign-in/{token}/{rest}`](accounts.md#get-apiportalsign-intokenrest) | Serves a page under the token's path (`rest` may span several segments). |
+| [`POST /api/portal/sign-in/{token}/{rest}`](accounts.md#post-apiportalsign-intokenrest) | Takes a form a sign-in page posted under the token's path. |
 
 ### [Clerk sign-in](clerk-sign-in.md)
 

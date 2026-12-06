@@ -41,7 +41,6 @@ See `docs/plugins/README.md`, `docs/adr/plugin-workers-rpc-workerd.md`, and
 | [`IngressHost`](#ingresshost) | trait | What the daemon supplies to run the library's ingress. |
 | [`LibraryOrigin`](#libraryorigin) | trait | The library as the daemon serves it to a relay plugin: plain requests (`Origin::fetch`) and WebSocket upgrades (`LibraryOrigin::upgrade`). |
 | [`SocketSink`](#socketsink) | trait | Where a plugin instance's socket events go: its guest's `socketHandler`. |
-| [`CallbackProxy`](#callbackproxy) | struct | Active host callback proxy for one OAuth session. |
 | [`GrantedEventConsumer`](#grantedeventconsumer) | struct | One approved event-consumer subscription (structural authority). |
 | [`PendingStructural`](#pendingstructural) | struct | Newly requested capabilities awaiting operator consent: structural ones, and network destinations wider than the stored grant. |
 | [`PluginGrant`](#plugingrant) | struct | One approved grant snapshot for a provenance-qualified plugin. |
@@ -891,52 +890,6 @@ carries on: a socket is not closed because one delivery failed.
 Implemented by: `ExternalIntegration`, `OnDemandIntegration`
 
 ## Structs
-
-### CallbackProxy
-
-```rust
-pub struct CallbackProxy {
-    pub public_base: String,
-    pub ipc_endpoint: String,
-    /* private fields */
-}
-```
-
-Active host callback proxy for one OAuth session.
-
-**Fields**
-
-- `public_base`: Browser-facing origin (`http://127.0.0.1:<port>`) advertised to the guest.
-- `ipc_endpoint`: Unix socket path or Windows pipe name the guest LoginServer connects to.
-
-#### CallbackProxy::start
-
-```rust
-pub async fn start(
-    callback_bind: Option<&str>,
-    scratch: &Path,
-    package_sid: Option<&str>,
-) -> Result<Self>
-```
-
-Bind the browser TCP listener and the guest IPC endpoint, then spawn
-the accept/forward loop.
-
-##### Errors
-
-Returns when `callback_bind` is not a socket address, the TCP listener
-cannot bind, the scratch directory cannot be created, or the platform
-IPC endpoint cannot be created.
-
-#### CallbackProxy::bind_addr
-
-```rust
-pub fn bind_addr(&self) -> SocketAddr
-```
-
-Bound TCP address the browser (and guest) should use for the callback.
-
-Implements: `Drop`
 
 ### GrantedEventConsumer
 
@@ -4342,6 +4295,29 @@ One typed `storefront` method on the opened primary entrypoints.
 
 `call` runs on the vat thread; its output crosses back to the caller's
 runtime.
+
+##### Errors
+
+Returns a plugin error when the guest did not export `storefront` or
+the method fails.
+
+#### PluginSession::storefront_detached
+
+```rust
+pub async fn storefront_detached<T, F, Fut>(&self, call: F) -> Result<T>
+where
+    T: Send + 'static,
+    F: FnOnce(Box<dyn ContentSource>) -> Fut + Send + 'static,
+    Fut: Future<Output = Result<T, PluginError>> + 'static,
+```
+
+One typed `storefront` method that does not hold the session's queue
+while it runs.
+
+The session runs its calls one after another. A call that waits for
+other calls of the same plugin to finish, such as `loginComplete`
+waiting for the `loginRequest` calls of a browser sign-in, would
+deadlock there, so this one starts on the vat and the queue moves on.
 
 ##### Errors
 

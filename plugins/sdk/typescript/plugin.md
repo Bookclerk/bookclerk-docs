@@ -5869,6 +5869,32 @@ Finishes a login started by [StorefrontEntrypoint.loginStart](#loginstart).
 
 Account identity plus opaque credentials.
 
+##### loginRequest()
+
+```ts
+loginRequest(_params): Promise<SignInResponse>;
+```
+
+Answers one browser request of a sign-in started by
+[StorefrontEntrypoint.loginStart](#loginstart), like a Workers `fetch` handler.
+The host serves `params.signIn.path` (from `loginStart`'s
+[LoginParams](generated.md#loginparams)) on the library's own origin and hands every request
+under it here; answer with the page, a redirect under that path or to
+the provider's `https://` page, or the "you can close this tab" page.
+
+###### Parameters
+
+| Parameter | Type | Description |
+| ------ | ------ | ------ |
+| `_params` | [`SignInRequest`](generated.md#signinrequest) | Session id plus the browser request. |
+
+###### Returns
+
+`Promise`\<[`SignInResponse`](generated.md#signinresponse)\>
+
+The answer the host serves (it keeps only `content-type` and
+  `location` and adds its own sandbox headers).
+
 ##### loginStart()
 
 ```ts

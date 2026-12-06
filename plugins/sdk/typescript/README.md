@@ -8113,6 +8113,30 @@ Re-exports [SettledTransport](plugin.md#settledtransport)
 
 ***
 
+### SignInOffer
+
+Re-exports [SignInOffer](generated.md#signinoffer)
+
+***
+
+### SignInRequest
+
+Re-exports [SignInRequest](generated.md#signinrequest)
+
+***
+
+### SignInResponse
+
+Re-exports [SignInResponse](generated.md#signinresponse)
+
+***
+
+### SignInResponseReply
+
+Re-exports [SignInResponseReply](generated.md#signinresponsereply)
+
+***
+
 ### SocketAutoResponse
 
 Re-exports [SocketAutoResponse](generated.md#socketautoresponse)

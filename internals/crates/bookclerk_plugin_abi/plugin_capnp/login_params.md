@@ -181,6 +181,18 @@ pub fn get_extra(self) -> Result<Reader<'a>>
 pub fn has_extra(&self) -> bool
 ```
 
+#### Reader::get_sign_in
+
+```rust
+pub fn get_sign_in(self) -> Result<Reader<'a>>
+```
+
+#### Reader::has_sign_in
+
+```rust
+pub fn has_sign_in(&self) -> bool
+```
+
 Implements: `Clone`, `Copy`, `Debug`, `From<Reader<'a>>`, `From<StructReader<'a>>`, `FromPointerReader<'a>`, `HasTypeId`, `Imbue<'a>`, `IntoInternalStructReader<'a>`, `SetterInput<Owned>`
 
 ### Builder
@@ -503,6 +515,30 @@ pub fn init_extra(self) -> Builder<'a>
 pub fn has_extra(&self) -> bool
 ```
 
+#### Builder::get_sign_in
+
+```rust
+pub fn get_sign_in(self) -> Result<Builder<'a>>
+```
+
+#### Builder::set_sign_in
+
+```rust
+pub fn set_sign_in(&mut self, value: Reader<'_>) -> Result<()>
+```
+
+#### Builder::init_sign_in
+
+```rust
+pub fn init_sign_in(self) -> Builder<'a>
+```
+
+#### Builder::has_sign_in
+
+```rust
+pub fn has_sign_in(&self) -> bool
+```
+
 Implements: `From<Builder<'a>>`, `From<StructBuilder<'a>>`, `FromPointerBuilder<'a>`, `HasStructSize`, `HasTypeId`, `ImbueMut<'a>`
 
 ### Pipeline
@@ -517,6 +553,12 @@ pub struct Pipeline {
 
 ```rust
 pub fn get_extra(&self) -> Pipeline
+```
+
+#### Pipeline::get_sign_in
+
+```rust
+pub fn get_sign_in(&self) -> Pipeline
 ```
 
 Implements: `FromTypelessPipeline`

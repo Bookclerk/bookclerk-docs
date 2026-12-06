@@ -354,6 +354,12 @@ RPC). Product spawn requires `plugin.toml` `api_version = 3`. There is no
 | [`MAX_SCALAR_BYTES`](#max_scalar_bytes) | constant | Maximum decoded size of an ordinary RPC scalar value (not a stream window). |
 | [`MAX_SCAN_CURSOR_BYTES`](#max_scan_cursor_bytes) | constant | Longest scan cursor or sync token in bytes. |
 | [`MAX_SCAN_PAGE_BOOKS`](#max_scan_page_books) | constant | Most titles, and separately most removed product ids, in one `ContentSource.scan` page. |
+| [`MAX_SIGN_IN_HEADERS`](#max_sign_in_headers) | constant | Most header fields on one sign-in request, and separately its answer. |
+| [`MAX_SIGN_IN_HEADER_BYTES`](#max_sign_in_header_bytes) | constant | Largest total header bytes on one sign-in request, and separately its answer. |
+| [`MAX_SIGN_IN_PATH_BYTES`](#max_sign_in_path_bytes) | constant | Longest `SignInOffer.path`, in bytes. |
+| [`MAX_SIGN_IN_REQUEST_BODY_BYTES`](#max_sign_in_request_body_bytes) | constant | Largest `SignInRequest.body` the host forwards, in bytes (1 MiB). |
+| [`MAX_SIGN_IN_RESPONSE_BODY_BYTES`](#max_sign_in_response_body_bytes) | constant | Largest `SignInResponse.body` the host serves, in bytes (8 MiB). |
+| [`MAX_SIGN_IN_TARGET_BYTES`](#max_sign_in_target_bytes) | constant | Longest `SignInRequest.target` (path and query), in bytes. |
 | [`MAX_SOCKETS_PER_INSTANCE`](#max_sockets_per_instance) | constant | Most host-brokered sockets one plugin instance may hold open at once. |
 | [`MAX_SOCKET_ATTACHMENT_BYTES`](#max_socket_attachment_bytes) | constant | Largest per-socket attachment the host keeps, in bytes. |
 | [`MAX_SOCKET_AUTO_RESPONSES`](#max_socket_auto_responses) | constant | Most heartbeat pairs one `Sockets.connect` may declare. |
@@ -650,6 +656,9 @@ RPC). Product spawn requires `plugin.toml` `api_version = 3`. There is no
 - [`generated::DiagnoseResult`](generated.md#diagnoseresult)
 - [`generated::SourceAccount`](generated.md#sourceaccount)
 - [`generated::LoginParams`](generated.md#loginparams)
+- [`generated::SignInOffer`](generated.md#signinoffer)
+- [`generated::SignInRequest`](generated.md#signinrequest)
+- [`generated::SignInResponse`](generated.md#signinresponse)
 - [`generated::LoginResult`](generated.md#loginresult)
 - [`generated::LoginStartResult`](generated.md#loginstartresult)
 - [`generated::LoginCompleteParams`](generated.md#logincompleteparams)
@@ -818,6 +827,14 @@ RPC). Product spawn requires `plugin.toml` `api_version = 3`. There is no
 - [`generated::read_source_account`](generated.md#read_source_account)
 - [`generated::write_login_params`](generated.md#write_login_params)
 - [`generated::read_login_params`](generated.md#read_login_params)
+- [`generated::write_sign_in_offer`](generated.md#write_sign_in_offer)
+- [`generated::read_sign_in_offer`](generated.md#read_sign_in_offer)
+- [`generated::write_sign_in_request`](generated.md#write_sign_in_request)
+- [`generated::read_sign_in_request`](generated.md#read_sign_in_request)
+- [`generated::write_sign_in_response`](generated.md#write_sign_in_response)
+- [`generated::read_sign_in_response`](generated.md#read_sign_in_response)
+- [`generated::write_sign_in_response_reply`](generated.md#write_sign_in_response_reply)
+- [`generated::read_sign_in_response_reply`](generated.md#read_sign_in_response_reply)
 - [`generated::write_login_result`](generated.md#write_login_result)
 - [`generated::read_login_result`](generated.md#read_login_result)
 - [`generated::write_login_start_result`](generated.md#write_login_start_result)
@@ -1194,6 +1211,7 @@ RPC). Product spawn requires `plugin.toml` `api_version = 3`. There is no
 - [`quality_offers`](quality_offers.md): Validation of one `ContentSource.qualityOffers` reply before the host compares it with the files it holds.
 - [`scan_page`](scan_page.md): Validation of one `ContentSource.scan` page before the host writes it.
 - [`settings_schema`](settings_schema.md): Operator-facing plugin settings schema (`[[settings]]` in `plugin.toml`).
+- [`sign_in`](sign_in.md): Sans-IO rules for the browser sign-in the host serves on the library's own origin (`SignInOffer`, `ContentSource.loginRequest`).
 - [`sockets`](sockets.md): Sans-IO checks for host-brokered sockets (`Bindings.sockets`).
 - [`sql_desugar`](sql_desugar.md): Host semantic desugars for canonical Bookclerk SQL.
 - [`sql_types`](sql_types.md): Bookclerk SQL v1 types, CAST matrix, and fail-closed expression checking.
@@ -2122,6 +2140,13 @@ pub trait ContentSource {
     where
         Self: 'async_trait,
         'life0: 'async_trait,;
+    fn login_request<'life0, 'async_trait>(
+        &'life0 self,
+        _params: SignInRequest,
+    ) -> Pin<Box<dyn Future<Output = Result<SignInResponse>> + 'async_trait>>
+    where
+        Self: 'async_trait,
+        'life0: 'async_trait,;
     fn search_catalog<'life0, 'async_trait>(
         &'life0 self,
         _params: SearchCatalogParams,
@@ -2304,6 +2329,29 @@ where
 ```
 
 Finish an interactive OAuth login started by [`Self::login_start`](#contentsourcelogin_start).
+
+#### ContentSource::login_request
+
+```rust
+fn login_request<'life0, 'async_trait>(
+    &'life0 self,
+    _params: SignInRequest,
+) -> Pin<Box<dyn Future<Output = Result<SignInResponse>> + 'async_trait>>
+where
+    Self: 'async_trait,
+    'life0: 'async_trait,
+```
+
+Answers one browser request of a sign-in started by
+[`Self::login_start`](#contentsourcelogin_start). The host serves
+[`crate::SignInOffer::path`](generated.md#signinoffer) on the library's own origin and forwards
+every request under it here, in the manner of a Workers `fetch`
+handler.
+
+##### Errors
+
+The default answers `unsupported`; the host then answers the browser
+`502`.
 
 #### ContentSource::search_catalog
 
@@ -9815,6 +9863,54 @@ pub const MAX_SCAN_PAGE_BOOKS: u32 = crate::plugin_capnp::MAX_SCAN_PAGE_BOOKS;
 
 Most titles, and separately most removed product ids, in one
 `ContentSource.scan` page.
+
+### MAX_SIGN_IN_HEADERS
+
+```rust
+pub const MAX_SIGN_IN_HEADERS: u32 = crate::plugin_capnp::MAX_SIGN_IN_HEADERS;
+```
+
+Most header fields on one sign-in request, and separately its answer.
+
+### MAX_SIGN_IN_HEADER_BYTES
+
+```rust
+pub const MAX_SIGN_IN_HEADER_BYTES: u32 = crate::plugin_capnp::MAX_SIGN_IN_HEADER_BYTES;
+```
+
+Largest total header bytes on one sign-in request, and separately its answer.
+
+### MAX_SIGN_IN_PATH_BYTES
+
+```rust
+pub const MAX_SIGN_IN_PATH_BYTES: u32 = crate::plugin_capnp::MAX_SIGN_IN_PATH_BYTES;
+```
+
+Longest `SignInOffer.path`, in bytes.
+
+### MAX_SIGN_IN_REQUEST_BODY_BYTES
+
+```rust
+pub const MAX_SIGN_IN_REQUEST_BODY_BYTES: u32 = crate::plugin_capnp::MAX_SIGN_IN_REQUEST_BODY_BYTES;
+```
+
+Largest `SignInRequest.body` the host forwards, in bytes (1 MiB).
+
+### MAX_SIGN_IN_RESPONSE_BODY_BYTES
+
+```rust
+pub const MAX_SIGN_IN_RESPONSE_BODY_BYTES: u32 = crate::plugin_capnp::MAX_SIGN_IN_RESPONSE_BODY_BYTES;
+```
+
+Largest `SignInResponse.body` the host serves, in bytes (8 MiB).
+
+### MAX_SIGN_IN_TARGET_BYTES
+
+```rust
+pub const MAX_SIGN_IN_TARGET_BYTES: u32 = crate::plugin_capnp::MAX_SIGN_IN_TARGET_BYTES;
+```
+
+Longest `SignInRequest.target` (path and query), in bytes.
 
 ### MAX_SOCKETS_PER_INSTANCE
 

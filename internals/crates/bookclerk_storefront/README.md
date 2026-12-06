@@ -37,6 +37,9 @@ Product narrative: `docs/plugins/README.md`. Style: `docs/contributing/code-docu
 | [`PurchaseHintOpts`](#purchasehintopts) | struct | Options for the host's `ContentSource::purchase_hint`. |
 | [`ScanOptions`](#scanoptions) | struct | Options for a library scan. |
 | [`ScanSummary`](#scansummary) | struct | Summary of a scan run. |
+| [`SignInHttpRequest`](#signinhttprequest) | struct | One browser request under a `SignInRoute`, as the host forwards it. |
+| [`SignInHttpResponse`](#signinhttpresponse) | struct | The storefront's answer to one `SignInHttpRequest`, before the host filters its headers. |
+| [`SignInRoute`](#signinroute) | struct | Where the host serves one browser sign-in (`LoginOptions::sign_in`). |
 | [`SourceAccount`](#sourceaccount) | struct | Account discovered or created by a content source. |
 | [`SourceConfigOption`](#sourceconfigoption) | struct | One source-native setting a storefront declares for its plugin instance. |
 | [`SourcePurchaseHint`](#sourcepurchasehint) | struct | URL + optional live price for one storefront edition. |
@@ -431,7 +434,7 @@ pub struct LoginOptions {
     pub email: Option<String>,
     pub password: Option<String>,
     pub force: bool,
-    pub callback_bind: Option<String>,
+    pub sign_in: Option<SignInRoute>,
     pub external: bool,
     pub response_url: Option<String>,
     pub show_qr: bool,
@@ -449,7 +452,8 @@ Options for interactive / CLI login.
 - `email`: Email/password sources; ignored for OAuth.
 - `password`: Email/password sources; ignored for OAuth.
 - `force`: When true, overwrite an existing credential blob for the same account.
-- `callback_bind`: Optional OAuth callback bind (`host:port`) for portal / reverse-proxy use.
+- `sign_in`: Where the host serves a browser sign-in on the library's own origin;
+  `None` when it cannot serve one (the CLI, a password login).
 - `external`: External / paste-redirect OAuth instead of a local callback server.
 - `response_url`: Pre-supplied OAuth redirect URL (with [`Self::external`](#loginoptions)).
 - `show_qr`: Emit a terminal QR for the authorize URL when the source supports it.
@@ -689,6 +693,74 @@ pub fn merge(&mut self, other: &Self)
 Merge another source's summary into this one.
 
 Implements: `Clone`, `Debug`, `Default`
+
+### SignInHttpRequest
+
+```rust
+pub struct SignInHttpRequest {
+    pub method: String,
+    pub target: String,
+    pub headers: Vec<(String, String)>,
+    pub body: Vec<u8>,
+}
+```
+
+One browser request under a [`SignInRoute`](#signinroute), as the host forwards it.
+
+**Fields**
+
+- `method`: Request method (`GET`, `POST`, ...).
+- `target`: Path and query in origin form, starting with the route's path.
+- `headers`: Header fields left after the host removed credentials, `host`,
+  hop-by-hop and forwarding fields.
+- `body`: Request body; empty when none.
+
+Implements: `Clone`, `Debug`, `Default`, `Eq`, `PartialEq`
+
+### SignInHttpResponse
+
+```rust
+pub struct SignInHttpResponse {
+    pub status: u16,
+    pub headers: Vec<(String, String)>,
+    pub body: Vec<u8>,
+}
+```
+
+The storefront's answer to one [`SignInHttpRequest`](#signinhttprequest), before the host
+filters its headers.
+
+**Fields**
+
+- `status`: HTTP status code.
+- `headers`: Header fields as the storefront sent them.
+- `body`: Response body.
+
+Implements: `Clone`, `Debug`, `Default`, `Eq`, `PartialEq`
+
+### SignInRoute
+
+```rust
+pub struct SignInRoute {
+    pub path: String,
+    pub origin: Option<String>,
+}
+```
+
+Where the host serves one browser sign-in ([`LoginOptions::sign_in`](#loginoptions)).
+
+Every request under `path` on the library's own origin goes to the
+storefront's `loginRequest`, so the sign-in works wherever the browser
+reaches the library.
+
+**Fields**
+
+- `path`: Path prefix such as `/api/portal/sign-in/<token>`: starts with `/`,
+  no trailing slash, ends in a token of 128 random bits.
+- `origin`: The library's pinned public origin (`https://books.example.com`),
+  when the operator set one.
+
+Implements: `Clone`, `Debug`, `Default`, `Eq`, `PartialEq`
 
 ### SourceAccount
 
@@ -1062,9 +1134,7 @@ Implements: `Clone`, `Copy`, `Debug`, `Default`, `Deserialize<'de>`, `Eq`, `Part
 
 ```rust
 pub enum OAuthProgress {
-    LoginUrl { url: String, qr: Option<String> },
-    CallbackListening { addr: String },
-    WaitingForCallback,
+    LoginUrl { url: String, qr: Option<String>, session_id: Option<String> },
     Completed { account_id: String },
 }
 ```
@@ -1073,12 +1143,13 @@ Progress events for interactive OAuth login (portal / CLI).
 
 **Variants**
 
-- `LoginUrl`: Browser URL the operator should open (optional pre-rendered QR text).
-  - `url`: Absolute HTTPS URL for the browser / QR payload.
+- `LoginUrl`: Browser URL the person should open (optional pre-rendered QR text).
+  - `url`: A path under [`LoginOptions::sign_in`](#loginoptions) on the library's origin,
+    or an absolute `https://` URL of the provider's page.
   - `qr`: Optional pre-rendered QR text for terminal UIs.
-- `CallbackListening`: Local callback server is listening (SSH port-forward hint).
-  - `addr`: Listen address (host:port) of the local redirect receiver.
-- `WaitingForCallback`: Waiting for the OAuth redirect / callback.
+  - `session_id`: The storefront's sign-in session, which names the browser
+    requests the host forwards to it; `None` for a sign-in the host
+    does not serve.
 - `Completed`: Login finished; credentials are persisted for `account_id`.
   - `account_id`: Account id stored after a successful login.
 

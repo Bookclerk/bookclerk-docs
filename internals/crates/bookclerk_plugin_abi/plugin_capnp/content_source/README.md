@@ -40,6 +40,8 @@
 | [`QualityOffersResults`](#qualityoffersresults) | type alias |  |
 | [`RefreshCredentialsParams`](#refreshcredentialsparams) | type alias |  |
 | [`RefreshCredentialsResults`](#refreshcredentialsresults) | type alias |  |
+| [`LoginRequestParams`](#loginrequestparams) | type alias |  |
+| [`LoginRequestResults`](#loginrequestresults) | type alias |  |
 
 ## Modules
 
@@ -77,6 +79,8 @@
 - [`quality_offers_results`](quality_offers_results.md)
 - [`refresh_credentials_params`](refresh_credentials_params.md)
 - [`refresh_credentials_results`](refresh_credentials_results.md)
+- [`login_request_params`](login_request_params.md)
+- [`login_request_results`](login_request_results.md)
 
 ## Traits
 
@@ -168,6 +172,11 @@ pub trait Server: 'static {
         self: Rc<Self>,
         _: RefreshCredentialsParams,
         _: RefreshCredentialsResults,
+    ) -> impl Future<Output = Result<(), Error>> + 'static;
+    fn login_request(
+        self: Rc<Self>,
+        _: LoginRequestParams,
+        _: LoginRequestResults,
     ) -> impl Future<Output = Result<(), Error>> + 'static;
 }
 ```
@@ -342,6 +351,16 @@ fn refresh_credentials(
 ) -> impl Future<Output = Result<(), Error>> + 'static
 ```
 
+#### Server::login_request
+
+```rust
+fn login_request(
+    self: Rc<Self>,
+    _: LoginRequestParams,
+    _: LoginRequestResults,
+) -> impl Future<Output = Result<(), Error>> + 'static
+```
+
 ## Structs
 
 ### Client
@@ -452,6 +471,12 @@ pub fn quality_offers_request(&self) -> Request<Owned, Owned>
 
 ```rust
 pub fn refresh_credentials_request(&self) -> Request<Owned, Owned>
+```
+
+#### Client::login_request_request
+
+```rust
+pub fn login_request_request(&self) -> Request<Owned, Owned>
 ```
 
 Implements: `Clone`, `FromClientHook`, `FromPointerBuilder<'a>`, `FromPointerReader<'a>`, `FromServer<_S>`, `HasTypeId`, `SetterInput<Owned>`
@@ -689,4 +714,16 @@ pub type RefreshCredentialsParams = Params<Owned>;
 
 ```rust
 pub type RefreshCredentialsResults = Results<Owned>;
+```
+
+### LoginRequestParams
+
+```rust
+pub type LoginRequestParams = Params<Owned>;
+```
+
+### LoginRequestResults
+
+```rust
+pub type LoginRequestResults = Results<Owned>;
 ```

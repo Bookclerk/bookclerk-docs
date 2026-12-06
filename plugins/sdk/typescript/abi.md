@@ -1471,6 +1471,70 @@ Maximum titles, and separately removed product ids, in one `ScanPage`.
 
 ***
 
+### MAX\_SIGN\_IN\_HEADER\_BYTES
+
+```ts
+const MAX_SIGN_IN_HEADER_BYTES: 32768;
+```
+
+Largest total UTF-8 bytes of header names and values on one
+`SignInRequest`, and separately on its `SignInResponse`.
+
+***
+
+### MAX\_SIGN\_IN\_HEADERS
+
+```ts
+const MAX_SIGN_IN_HEADERS: 64;
+```
+
+Most header fields on one `SignInRequest`, and separately on its
+`SignInResponse`.
+
+***
+
+### MAX\_SIGN\_IN\_PATH\_BYTES
+
+```ts
+const MAX_SIGN_IN_PATH_BYTES: 256;
+```
+
+Longest `SignInOffer.path`, in bytes.
+
+***
+
+### MAX\_SIGN\_IN\_REQUEST\_BODY\_BYTES
+
+```ts
+const MAX_SIGN_IN_REQUEST_BODY_BYTES: 1048576;
+```
+
+Largest `SignInRequest.body` the host forwards, in bytes (1 MiB); a longer
+browser request is refused with `413` before the guest sees it.
+
+***
+
+### MAX\_SIGN\_IN\_RESPONSE\_BODY\_BYTES
+
+```ts
+const MAX_SIGN_IN_RESPONSE_BODY_BYTES: 8388608;
+```
+
+Largest `SignInResponse.body` the host serves, in bytes (8 MiB); a longer
+answer is refused with `502`.
+
+***
+
+### MAX\_SIGN\_IN\_TARGET\_BYTES
+
+```ts
+const MAX_SIGN_IN_TARGET_BYTES: 8192;
+```
+
+Longest `SignInRequest.target` (path and query), in bytes.
+
+***
+
 ### MAX\_SOCKET\_ATTACHMENT\_BYTES
 
 ```ts

@@ -26,8 +26,11 @@ the capnpc builders and readers. `$optional` scalars are `Option<T>`
 | [`DiagnoseResult`](#diagnoseresult) | struct | Operator-facing diagnostic lines printed by `bookclerk plugins diagnose`. |
 | [`SourceAccount`](#sourceaccount) | struct | Source account metadata returned from login and stored by the host. |
 | [`LoginParams`](#loginparams) | struct | Params of `ContentSource.login` and `ContentSource.loginStart`. Password sources fill email/password; OAuth sources use callback / external fields. There is no files-dir root or library DB path -- only `pluginDataDir`. |
+| [`SignInOffer`](#signinoffer) | struct | The host's offer for one browser sign-in (`LoginParams.signIn`). |
+| [`SignInRequest`](#signinrequest) | struct | One browser request under `SignInOffer.path`, for `ContentSource.loginRequest`. |
+| [`SignInResponse`](#signinresponse) | struct | The guest's answer to one `SignInRequest`. |
 | [`LoginResult`](#loginresult) | struct | Result of `ContentSource.login` / `loginComplete`: account metadata plus opaque credentials for the host to seal into `encrypted_secrets` (`provider = plugin id`). Guests never write secrets into the library DB. |
-| [`LoginStartResult`](#loginstartresult) | struct | Result of `ContentSource.loginStart` (interactive OAuth). The operator opens `url`; `loginComplete` later uses `sessionId`. |
+| [`LoginStartResult`](#loginstartresult) | struct | Result of `ContentSource.loginStart` (interactive OAuth). The person opens `url`; the host forwards each request under `LoginParams.signIn.path` to `loginRequest` with `sessionId`, and `loginComplete` later uses it too. |
 | [`LoginCompleteParams`](#logincompleteparams) | struct | Params of `ContentSource.loginComplete`. |
 | [`AccountCredential`](#accountcredential) | struct | Host-sealed credentials for one account, delivered on `scan`. |
 | [`ScanParams`](#scanparams) | struct | Params of `ContentSource.scan`: one page of one account's scan pass. The host injects that account's sealed credentials so the plugin does not need a private credential store under `pluginDataDir`, and drives the pass page by page: the first call of a pass sends an empty `cursor`, every later call echoes the previous page's `nextCursor`. |
@@ -224,6 +227,14 @@ the capnpc builders and readers. `$optional` scalars are `Option<T>`
 | [`read_source_account`](#read_source_account) | function | Decode a `SourceAccount` from a Cap'n Proto reader. |
 | [`write_login_params`](#write_login_params) | function | Encode a `LoginParams` onto a Cap'n Proto builder. |
 | [`read_login_params`](#read_login_params) | function | Decode a `LoginParams` from a Cap'n Proto reader. |
+| [`write_sign_in_offer`](#write_sign_in_offer) | function | Encode a `SignInOffer` onto a Cap'n Proto builder. |
+| [`read_sign_in_offer`](#read_sign_in_offer) | function | Decode a `SignInOffer` from a Cap'n Proto reader. |
+| [`write_sign_in_request`](#write_sign_in_request) | function | Encode a `SignInRequest` onto a Cap'n Proto builder. |
+| [`read_sign_in_request`](#read_sign_in_request) | function | Decode a `SignInRequest` from a Cap'n Proto reader. |
+| [`write_sign_in_response`](#write_sign_in_response) | function | Encode a `SignInResponse` onto a Cap'n Proto builder. |
+| [`read_sign_in_response`](#read_sign_in_response) | function | Decode a `SignInResponse` from a Cap'n Proto reader. |
+| [`write_sign_in_response_reply`](#write_sign_in_response_reply) | function | Encode a `SignInResponseReply` union from a typed result. |
+| [`read_sign_in_response_reply`](#read_sign_in_response_reply) | function | Decode a `SignInResponseReply` union into a typed result. |
 | [`write_login_result`](#write_login_result) | function | Encode a `LoginResult` onto a Cap'n Proto builder. |
 | [`read_login_result`](#read_login_result) | function | Decode a `LoginResult` from a Cap'n Proto reader. |
 | [`write_login_start_result`](#write_login_start_result) | function | Encode a `LoginStartResult` onto a Cap'n Proto builder. |
@@ -965,6 +976,7 @@ pub struct LoginParams {
     pub show_qr: bool,
     pub timeout_secs: Option<u64>,
     pub extra: ExtensibleConfig,
+    pub sign_in: SignInOffer,
 }
 ```
 
@@ -983,13 +995,14 @@ There is no files-dir root or library DB path -- only `pluginDataDir`.
 - `password`: Account password for password logins; never logged; empty for OAuth.
   `None` when absent (wire zero value).
 - `force`: When true, overwrite an existing sealed credential for this account.
-- `callback_bind`: Bind address for OAuth callback servers (`host:port`). Ignored when
-  `callbackIpc` is set (host owns the TCP listener).
+- `callback_bind`: Unused: hosts leave it empty since browser sign-in moved to `signIn`,
+  and guests ignore it. Kept so the ordinals stay append-only.
   `None` when absent (wire zero value).
-- `callback_ipc`: Host-owned callback IPC endpoint the guest must connect to. When set
-  (with `callbackPublicBase`), the guest must not bind a TCP listener.
+- `callback_ipc`: Unused: hosts leave it empty since browser sign-in moved to `signIn`,
+  and guests ignore it. Kept so the ordinals stay append-only.
   `None` when absent (wire zero value).
-- `callback_public_base`: Public base URL for the host TCP listener, e.g. `http://127.0.0.1:12345`.
+- `callback_public_base`: Unused: hosts leave it empty since browser sign-in moved to `signIn`,
+  and guests ignore it. Kept so the ordinals stay append-only.
   `None` when absent (wire zero value).
 - `external`: When true, use external / paste-redirect OAuth instead of a local
   callback server.
@@ -999,6 +1012,97 @@ There is no files-dir root or library DB path -- only `pluginDataDir`.
 - `timeout_secs`: Seconds to wait for OAuth callback capture; guest default when 0.
   `None` when absent (wire zero value).
 - `extra`: Store-specific knobs as `application/json`; guests may ignore unknowns.
+- `sign_in`: Where the host serves this browser sign-in, on `loginStart` only. Its
+  `path` is empty on `login`, and on a `loginStart` from a host that
+  cannot serve one: the guest then fails with `unsupported` or falls back
+  to `external`.
+
+Implements: `Clone`, `Debug`, `Default`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`
+
+### SignInOffer
+
+```rust
+pub struct SignInOffer {
+    pub path: String,
+    pub origin: Option<String>,
+}
+```
+
+The host's offer for one browser sign-in (`LoginParams.signIn`).
+
+The host serves `path` on the library's own origin, the one the person's
+browser already reaches it at (a domain name, a local address, a branch,
+the hosted demo), and forwards every request under it to the guest's
+`ContentSource.loginRequest`. The guest needs no listener of its own. It
+answers `loginStart` with a URL under `path` to serve its own pages (a
+sign-in proxy), or with the provider's page when the provider redirects
+back to `origin` + `path`.
+
+**Fields**
+
+- `path`: Path prefix on the library's origin, such as
+  `/api/portal/sign-in/3f9c...`: starts with `/`, no trailing slash, at
+  most `maxSignInPathBytes`. Its last segment is a host-chosen token of
+  128 random bits, the only thing that admits a request, so the guest
+  must not show it to anyone but the person signing in.
+- `origin`: The library's public origin (`https://books.example.com`), no path or
+  trailing slash, when the operator pinned one; empty otherwise. A guest
+  whose provider needs an absolute redirect URL refuses with
+  `unsupported` when it is empty.
+  `None` when absent (wire zero value).
+
+Implements: `Clone`, `Debug`, `Default`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`
+
+### SignInRequest
+
+```rust
+pub struct SignInRequest {
+    pub session_id: String,
+    pub method: String,
+    pub target: String,
+    pub headers: Vec<OriginHeader>,
+    pub body: Vec<u8>,
+}
+```
+
+One browser request under `SignInOffer.path`, for
+`ContentSource.loginRequest`.
+
+**Fields**
+
+- `session_id`: Session id `loginStart` returned.
+- `method`: Request method, an HTTP token (`GET`, `POST`, ...).
+- `target`: Path and query in origin form, starting with `SignInOffer.path`, at
+  most `maxSignInTargetBytes`.
+- `headers`: Request header fields in order, at most `maxSignInHeaders` and
+  `maxSignInHeaderBytes`. The host removes `cookie`, `authorization`,
+  `host`, hop-by-hop and forwarding fields: the library's own sign-in
+  never reaches the guest.
+- `body`: Request body, at most `maxSignInRequestBodyBytes`; empty when none.
+
+Implements: `Clone`, `Debug`, `Default`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`
+
+### SignInResponse
+
+```rust
+pub struct SignInResponse {
+    pub status: u16,
+    pub headers: Vec<OriginHeader>,
+    pub body: Vec<u8>,
+}
+```
+
+The guest's answer to one `SignInRequest`.
+
+**Fields**
+
+- `status`: HTTP status code, 200 to 599 and never `101`.
+- `headers`: Response header fields, at most `maxSignInHeaders` and
+  `maxSignInHeaderBytes`. The host keeps only `content-type`, `location`
+  (a path under `SignInOffer.path`, or an absolute `https://` URL) and
+  `cache-control`, and sets its own security headers: the page runs in a
+  sandbox with no access to the library's origin, and sets no cookies.
+- `body`: Response body, at most `maxSignInResponseBodyBytes`.
 
 Implements: `Clone`, `Debug`, `Default`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`
 
@@ -1033,13 +1137,16 @@ pub struct LoginStartResult {
 }
 ```
 
-Result of `ContentSource.loginStart` (interactive OAuth). The operator
-opens `url`; `loginComplete` later uses `sessionId`.
+Result of `ContentSource.loginStart` (interactive OAuth). The person
+opens `url`; the host forwards each request under `LoginParams.signIn.path`
+to `loginRequest` with `sessionId`, and `loginComplete` later uses it too.
 
 **Fields**
 
-- `session_id`: Opaque session id for `loginComplete`.
-- `url`: Browser URL the operator should open to complete OAuth.
+- `session_id`: Opaque session id for `loginRequest` and `loginComplete`.
+- `url`: Browser URL the person should open: a path under
+  `LoginParams.signIn.path` (the host serves it on the library's origin),
+  or an absolute `https://` URL of the provider's own page.
 
 Implements: `Clone`, `Debug`, `Default`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`
 
@@ -4212,7 +4319,8 @@ Portal Accounts connect mode for storefronts.
 
 - `Unspecified`: Guest did not declare a mode; the host assumes password login.
 - `Password`: Email / password login through the Accounts UI.
-- `Oauth`: Browser OAuth through `loginStart` / `loginComplete`.
+- `Oauth`: Browser sign-in through `loginStart`, `loginRequest` and
+  `loginComplete`, served on the library's own origin (`SignInOffer`).
 
 #### PortalAuthMode::wire_name
 
@@ -5871,6 +5979,107 @@ Decode a [`LoginParams`](#loginparams) from a Cap'n Proto reader.
 #### Errors
 
 Returns a Cap'n Proto error when a text field is not UTF-8 or a pointer is malformed.
+
+### write_sign_in_offer
+
+```rust
+pub fn write_sign_in_offer(b: Builder<'_>, v: &SignInOffer) -> Result<()>
+```
+
+Encode a [`SignInOffer`](#signinoffer) onto a Cap'n Proto builder.
+
+#### Errors
+
+Returns a Cap'n Proto error when a list is too long or a nested field cannot be encoded.
+
+### read_sign_in_offer
+
+```rust
+pub fn read_sign_in_offer(r: Reader<'_>) -> Result<SignInOffer>
+```
+
+Decode a [`SignInOffer`](#signinoffer) from a Cap'n Proto reader.
+
+#### Errors
+
+Returns a Cap'n Proto error when a text field is not UTF-8 or a pointer is malformed.
+
+### write_sign_in_request
+
+```rust
+pub fn write_sign_in_request(b: Builder<'_>, v: &SignInRequest) -> Result<()>
+```
+
+Encode a [`SignInRequest`](#signinrequest) onto a Cap'n Proto builder.
+
+#### Errors
+
+Returns a Cap'n Proto error when a list is too long or a nested field cannot be encoded.
+
+### read_sign_in_request
+
+```rust
+pub fn read_sign_in_request(r: Reader<'_>) -> Result<SignInRequest>
+```
+
+Decode a [`SignInRequest`](#signinrequest) from a Cap'n Proto reader.
+
+#### Errors
+
+Returns a Cap'n Proto error when a text field is not UTF-8 or a pointer is malformed.
+
+### write_sign_in_response
+
+```rust
+pub fn write_sign_in_response(b: Builder<'_>, v: &SignInResponse) -> Result<()>
+```
+
+Encode a [`SignInResponse`](#signinresponse) onto a Cap'n Proto builder.
+
+#### Errors
+
+Returns a Cap'n Proto error when a list is too long or a nested field cannot be encoded.
+
+### read_sign_in_response
+
+```rust
+pub fn read_sign_in_response(r: Reader<'_>) -> Result<SignInResponse>
+```
+
+Decode a [`SignInResponse`](#signinresponse) from a Cap'n Proto reader.
+
+#### Errors
+
+Returns a Cap'n Proto error when a text field is not UTF-8 or a pointer is malformed.
+
+### write_sign_in_response_reply
+
+```rust
+pub fn write_sign_in_response_reply(
+    b: Builder<'_>,
+    v: &Result<SignInResponse, PluginError>,
+) -> Result<()>
+```
+
+Encode a `SignInResponseReply` union from a typed result.
+
+#### Errors
+
+Returns a Cap'n Proto error when a nested field cannot be encoded.
+
+### read_sign_in_response_reply
+
+```rust
+pub fn read_sign_in_response_reply(
+    r: Reader<'_>,
+) -> Result<Result<SignInResponse, PluginError>>
+```
+
+Decode a `SignInResponseReply` union into a typed result.
+
+#### Errors
+
+Returns a Cap'n Proto error when the union is unset or a field is malformed.
 
 ### write_login_result
 
@@ -10218,7 +10427,7 @@ when the decoded value does not survive `write_*` then `read_*` intact.
 ### READ_ANY_COUNT
 
 ```rust
-pub const READ_ANY_COUNT: u8 = 189;
+pub const READ_ANY_COUNT: u8 = 193;
 ```
 
 Number of root structs [`read_any_message`](#read_any_message) can decode; selectors are

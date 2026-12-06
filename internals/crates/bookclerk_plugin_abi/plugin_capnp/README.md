@@ -114,6 +114,12 @@ Included at crate root because `capnpc` emits `crate::plugin_capnp` paths.
 | [`MAX_WEBHOOK_LEASE_ID_BYTES`](#max_webhook_lease_id_bytes) | constant |  |
 | [`MAX_WEBHOOK_VISIBILITY_MS`](#max_webhook_visibility_ms) | constant |  |
 | [`MAX_WEBHOOK_BODY_BYTES`](#max_webhook_body_bytes) | constant |  |
+| [`MAX_SIGN_IN_PATH_BYTES`](#max_sign_in_path_bytes) | constant |  |
+| [`MAX_SIGN_IN_TARGET_BYTES`](#max_sign_in_target_bytes) | constant |  |
+| [`MAX_SIGN_IN_HEADERS`](#max_sign_in_headers) | constant |  |
+| [`MAX_SIGN_IN_HEADER_BYTES`](#max_sign_in_header_bytes) | constant |  |
+| [`MAX_SIGN_IN_REQUEST_BODY_BYTES`](#max_sign_in_request_body_bytes) | constant |  |
+| [`MAX_SIGN_IN_RESPONSE_BODY_BYTES`](#max_sign_in_response_body_bytes) | constant |  |
 | [`MAX_WEBHOOK_HEADERS`](#max_webhook_headers) | constant |  |
 | [`MAX_WEBHOOK_NAME_BYTES`](#max_webhook_name_bytes) | constant |  |
 | [`MAX_WEBHOOK_HEADER_VALUE_BYTES`](#max_webhook_header_value_bytes) | constant |  |
@@ -282,6 +288,10 @@ Included at crate root because `capnpc` emits `crate::plugin_capnp` paths.
 - [`diagnose_reply`](diagnose_reply.md)
 - [`source_account`](source_account.md)
 - [`login_params`](login_params.md)
+- [`sign_in_offer`](sign_in_offer.md)
+- [`sign_in_request`](sign_in_request.md)
+- [`sign_in_response`](sign_in_response.md)
+- [`sign_in_response_reply`](sign_in_response_reply.md)
 - [`login_result`](login_result.md)
 - [`login_start_result`](login_start_result.md)
 - [`login_complete_params`](login_complete_params.md)
@@ -1457,6 +1467,42 @@ pub const MAX_WEBHOOK_VISIBILITY_MS: u32 = 43200000;
 
 ```rust
 pub const MAX_WEBHOOK_BODY_BYTES: u32 = 1048576;
+```
+
+### MAX_SIGN_IN_PATH_BYTES
+
+```rust
+pub const MAX_SIGN_IN_PATH_BYTES: u32 = 256;
+```
+
+### MAX_SIGN_IN_TARGET_BYTES
+
+```rust
+pub const MAX_SIGN_IN_TARGET_BYTES: u32 = 8192;
+```
+
+### MAX_SIGN_IN_HEADERS
+
+```rust
+pub const MAX_SIGN_IN_HEADERS: u32 = 64;
+```
+
+### MAX_SIGN_IN_HEADER_BYTES
+
+```rust
+pub const MAX_SIGN_IN_HEADER_BYTES: u32 = 32768;
+```
+
+### MAX_SIGN_IN_REQUEST_BODY_BYTES
+
+```rust
+pub const MAX_SIGN_IN_REQUEST_BODY_BYTES: u32 = 1048576;
+```
+
+### MAX_SIGN_IN_RESPONSE_BODY_BYTES
+
+```rust
+pub const MAX_SIGN_IN_RESPONSE_BODY_BYTES: u32 = 8388608;
 ```
 
 ### MAX_WEBHOOK_HEADERS

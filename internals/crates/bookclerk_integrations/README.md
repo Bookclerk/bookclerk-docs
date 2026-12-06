@@ -13,6 +13,8 @@ First-party adapters (e.g. Audiobookshelf) live in
 | [`RoutedModel`](#routedmodel) | struct | One model a deployed plugin serves, as the router lists it. |
 | [`Brand`](#brand) | struct | Visual identity for a store or integration in the portal UI. |
 | [`PortalState`](#portalstate) | struct | Shared state for portal handlers. |
+| [`RawSignInTarget`](#rawsignintarget) | struct | The request target as the browser sent it, before the daemon trims a trailing slash. The daemon puts it on requests under `SIGN_IN_MOUNT`; without it the handler uses the routed URI. |
+| [`SignInRoutes`](#signinroutes) | struct | The sign-ins the library serves now, by token. Cheap to clone. |
 | [`IntegrationRegistry`](#integrationregistry) | struct | Fan-out registry for configured integrations. |
 | [`MintedClaimTicket`](#mintedclaimticket) | struct | Freshly minted claim ticket (includes plaintext once). |
 | [`EventSubscription`](#eventsubscription) | struct | Declared durable `onEvent` subscription (mirrors `plugin.toml`). |
@@ -50,6 +52,7 @@ First-party adapters (e.g. Audiobookshelf) live in
 | [`OnExternalUser`](#onexternaluser) | type alias | Daemon hook for an observed external user (claim minting). |
 | [`AI_LIST_TIMEOUT`](#ai_list_timeout) | constant | Longest a model plugin may take to list its models. Listing loads no model, so this mostly covers waking a sleeping plugin. |
 | [`AI_RUN_TIMEOUT`](#ai_run_timeout) | constant | Longest one model run may take before the router gives up on it. A full batch on the largest first-party model on one slow core fits; a caller with a shorter deadline passes its own. |
+| [`SIGN_IN_MOUNT`](#sign_in_mount) | constant | Where browser sign-ins are served on the library's origin; each one is `{SIGN_IN_MOUNT}/{token}`. |
 | [`MAX_REGISTERED_INTEGRATIONS`](#max_registered_integrations) | constant | Hard ceiling on registered integrations (plugin discovery is user-influenced). |
 
 ## Re-exports
@@ -1018,6 +1021,7 @@ pub struct PortalState {
     pub integrations: Arc<RwLock<IntegrationRegistry>>,
     pub sources: Arc<RwLock<SourceRegistry>>,
     pub image_src: ImageSrc,
+    pub sign_ins: SignInRoutes,
 }
 ```
 
@@ -1032,8 +1036,33 @@ Shared state for portal handlers.
 - `image_src`: Turns a brand's remote logo URL into a source the web app may load
   from its own origin, or `None` when it cannot; the daemon signs it
   through its cover service.
+- `sign_ins`: Browser sign-ins served on the library's origin, by token.
 
 Implements: `Clone`
+
+### RawSignInTarget
+
+```rust
+pub struct RawSignInTarget(pub String);
+```
+
+The request target as the browser sent it, before the daemon trims a
+trailing slash. The daemon puts it on requests under [`SIGN_IN_MOUNT`](#sign_in_mount);
+without it the handler uses the routed URI.
+
+Implements: `Clone`, `Debug`
+
+### SignInRoutes
+
+```rust
+pub struct SignInRoutes {
+    /* private fields */
+}
+```
+
+The sign-ins the library serves now, by token. Cheap to clone.
+
+Implements: `Clone`, `Default`
 
 ### IntegrationRegistry
 
@@ -2052,6 +2081,15 @@ pub const AI_RUN_TIMEOUT: Duration = _;
 Longest one model run may take before the router gives up on it. A
 full batch on the largest first-party model on one slow core fits; a
 caller with a shorter deadline passes its own.
+
+### SIGN_IN_MOUNT
+
+```rust
+pub const SIGN_IN_MOUNT: &str = "/api/portal/sign-in";
+```
+
+Where browser sign-ins are served on the library's origin; each one is
+`{SIGN_IN_MOUNT}/{token}`.
 
 ### MAX_REGISTERED_INTEGRATIONS
 

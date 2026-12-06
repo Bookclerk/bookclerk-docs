@@ -2227,6 +2227,31 @@ Finish an interactive OAuth login started by `loginStart`.
 
 [LoginReply](#loginreply)
 
+##### loginRequest()
+
+```ts
+loginRequest(params): Promise<SignInResponseReply>;
+```
+
+Answer one browser request of a sign-in started by `loginStart`. The
+host serves `LoginParams.signIn.path` on the library's own origin and
+hands every request under it here, in the manner of a Workers `fetch`
+handler; the guest answers with the page, a redirect, or the "you can
+close this tab" page once it holds what `loginComplete` needs. The SDK
+default answers `unsupported`.
+
+###### Parameters
+
+| Parameter | Type | Description |
+| ------ | ------ | ------ |
+| `params` | [`SignInRequest`](#signinrequest) | Session id plus the browser request. |
+
+###### Returns
+
+`Promise`\<[`SignInResponseReply`](#signinresponsereply)\>
+
+[SignInResponseReply](#signinresponsereply)
+
 ##### loginStart()
 
 ```ts
@@ -6270,8 +6295,8 @@ There is no files-dir root or library DB path -- only `pluginDataDir`.
 callbackBind?: string;
 ```
 
-Bind address for OAuth callback servers (`host:port`). Ignored when
-`callbackIpc` is set (host owns the TCP listener).
+Unused: hosts leave it empty since browser sign-in moved to `signIn`,
+and guests ignore it. Kept so the ordinals stay append-only.
 Omitted when absent (wire zero value).
 
 ##### callbackIpc?
@@ -6280,8 +6305,8 @@ Omitted when absent (wire zero value).
 callbackIpc?: string;
 ```
 
-Host-owned callback IPC endpoint the guest must connect to. When set
-(with `callbackPublicBase`), the guest must not bind a TCP listener.
+Unused: hosts leave it empty since browser sign-in moved to `signIn`,
+and guests ignore it. Kept so the ordinals stay append-only.
 Omitted when absent (wire zero value).
 
 ##### callbackPublicBase?
@@ -6290,7 +6315,8 @@ Omitted when absent (wire zero value).
 callbackPublicBase?: string;
 ```
 
-Public base URL for the host TCP listener, e.g. `http://127.0.0.1:12345`.
+Unused: hosts leave it empty since browser sign-in moved to `signIn`,
+and guests ignore it. Kept so the ordinals stay append-only.
 Omitted when absent (wire zero value).
 
 ##### email?
@@ -6378,6 +6404,17 @@ showQr: boolean;
 
 Prefer QR output when the guest supports it.
 
+##### signIn
+
+```ts
+signIn: SignInOffer;
+```
+
+Where the host serves this browser sign-in, on `loginStart` only. Its
+`path` is empty on `login`, and on a `loginStart` from a host that
+cannot serve one: the guest then fails with `unsupported` or falls back
+to `external`.
+
 ##### timeoutSecs?
 
 ```ts
@@ -6419,8 +6456,9 @@ Omitted when absent (wire zero value).
 
 ### LoginStartResult
 
-Result of `ContentSource.loginStart` (interactive OAuth). The operator
-opens `url`; `loginComplete` later uses `sessionId`.
+Result of `ContentSource.loginStart` (interactive OAuth). The person
+opens `url`; the host forwards each request under `LoginParams.signIn.path`
+to `loginRequest` with `sessionId`, and `loginComplete` later uses it too.
 
 #### Properties
 
@@ -6430,7 +6468,7 @@ opens `url`; `loginComplete` later uses `sessionId`.
 sessionId: string;
 ```
 
-Opaque session id for `loginComplete`.
+Opaque session id for `loginRequest` and `loginComplete`.
 
 ##### url
 
@@ -6438,7 +6476,9 @@ Opaque session id for `loginComplete`.
 url: string;
 ```
 
-Browser URL the operator should open to complete OAuth.
+Browser URL the person should open: a path under
+`LoginParams.signIn.path` (the host serves it on the library's origin),
+or an absolute `https://` URL of the provider's own page.
 
 ***
 
@@ -11604,6 +11644,135 @@ Where the destination stands.
 
 ***
 
+### SignInOffer
+
+The host's offer for one browser sign-in (`LoginParams.signIn`).
+
+The host serves `path` on the library's own origin, the one the person's
+browser already reaches it at (a domain name, a local address, a branch,
+the hosted demo), and forwards every request under it to the guest's
+`ContentSource.loginRequest`. The guest needs no listener of its own. It
+answers `loginStart` with a URL under `path` to serve its own pages (a
+sign-in proxy), or with the provider's page when the provider redirects
+back to `origin` + `path`.
+
+#### Properties
+
+##### origin?
+
+```ts
+origin?: string;
+```
+
+The library's public origin (`https://books.example.com`), no path or
+trailing slash, when the operator pinned one; empty otherwise. A guest
+whose provider needs an absolute redirect URL refuses with
+`unsupported` when it is empty.
+Omitted when absent (wire zero value).
+
+##### path
+
+```ts
+path: string;
+```
+
+Path prefix on the library's origin, such as
+`/api/portal/sign-in/3f9c...`: starts with `/`, no trailing slash, at
+most `maxSignInPathBytes`. Its last segment is a host-chosen token of
+128 random bits, the only thing that admits a request, so the guest
+must not show it to anyone but the person signing in.
+
+***
+
+### SignInRequest
+
+One browser request under `SignInOffer.path`, for
+`ContentSource.loginRequest`.
+
+#### Properties
+
+##### body
+
+```ts
+body: Uint8Array;
+```
+
+Request body, at most `maxSignInRequestBodyBytes`; empty when none.
+
+##### headers
+
+```ts
+headers: OriginHeader[];
+```
+
+Request header fields in order, at most `maxSignInHeaders` and
+`maxSignInHeaderBytes`. The host removes `cookie`, `authorization`,
+`host`, hop-by-hop and forwarding fields: the library's own sign-in
+never reaches the guest.
+
+##### method
+
+```ts
+method: string;
+```
+
+Request method, an HTTP token (`GET`, `POST`, ...).
+
+##### sessionId
+
+```ts
+sessionId: string;
+```
+
+Session id `loginStart` returned.
+
+##### target
+
+```ts
+target: string;
+```
+
+Path and query in origin form, starting with `SignInOffer.path`, at
+most `maxSignInTargetBytes`.
+
+***
+
+### SignInResponse
+
+The guest's answer to one `SignInRequest`.
+
+#### Properties
+
+##### body
+
+```ts
+body: Uint8Array;
+```
+
+Response body, at most `maxSignInResponseBodyBytes`.
+
+##### headers
+
+```ts
+headers: OriginHeader[];
+```
+
+Response header fields, at most `maxSignInHeaders` and
+`maxSignInHeaderBytes`. The host keeps only `content-type`, `location`
+(a path under `SignInOffer.path`, or an absolute `https://` URL) and
+`cache-control`, and sets its own security headers: the page runs in a
+sandbox with no access to the library's origin, and sets no cookies.
+
+##### status
+
+```ts
+status: number;
+```
+
+HTTP status code, 200 to 599 and never `101`.
+
+***
+
 ### SocketAutoResponse
 
 A heartbeat the broker answers itself: when `request` arrives byte for byte,
@@ -14161,6 +14330,24 @@ type SchemaAction =
 ```
 
 CREATE/DROP action recorded on a proof.
+
+***
+
+### SignInResponseReply
+
+```ts
+type SignInResponseReply = 
+  | {
+  kind: "ok";
+  value: SignInResponse;
+}
+  | {
+  kind: "err";
+  value: PluginError;
+};
+```
+
+Result union of `ContentSource.loginRequest`.
 
 ***
 

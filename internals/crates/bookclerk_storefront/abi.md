@@ -25,7 +25,7 @@ Wire optionality follows the ABI convention: empty text / zero numbers mean
 | [`catalog_field_from_abi`](#catalog_field_from_abi) | function | Host search field for a wire facet (`any` → `None`). |
 | [`expand_candidates_params`](#expand_candidates_params) | function | Builds `expandCandidates` params from a seed plus the result cap. |
 | [`expand_seed_from_params`](#expand_seed_from_params) | function | Splits `expandCandidates` params into the host seed and result cap. |
-| [`login_params`](#login_params) | function | Builds guest login params. `plugin_data_dir` is the jail-granted data directory; the host fills `callback_ipc` / `callback_public_base` after it starts the OAuth callback proxy. |
+| [`login_params`](#login_params) | function | Builds guest login params. `plugin_data_dir` is the jail-granted data directory; `opts.sign_in` becomes the browser sign-in offer. The old callback fields stay empty. |
 | [`parse_rfc3339`](#parse_rfc3339) | function | RFC 3339 wire timestamp as UTC; `None` when it does not parse. |
 | [`rfc3339`](#rfc3339) | function | RFC 3339 wire form of a host timestamp, for `ScanBook` date fields. |
 | [`store_page_from_cursor`](#store_page_from_cursor) | function | Store page a numbered store cursor names: page 1 for the empty store cursor that starts a pass, otherwise the page `store_page_cursor` wrote. |
@@ -170,8 +170,8 @@ pub fn login_params(plugin_data_dir: String, opts: LoginOptions) -> LoginParams
 ```
 
 Builds guest login params. `plugin_data_dir` is the jail-granted data
-directory; the host fills `callback_ipc` / `callback_public_base` after it
-starts the OAuth callback proxy.
+directory; `opts.sign_in` becomes the browser sign-in offer. The old
+callback fields stay empty.
 
 ### parse_rfc3339
 

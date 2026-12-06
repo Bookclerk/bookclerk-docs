@@ -22,6 +22,7 @@ the library database.
 | [`deregister_device`](#deregister_device) | function | Deregister the device behind `client`, leaving the account's other devices registered. |
 | [`guest_fetch_title`](#guest_fetch_title) | function | Download + decrypt one title into the guest's scratch folder; return the clear files as streamed bodies (never encrypted on the wire). |
 | [`guest_login_complete`](#guest_login_complete) | function | Await a pending OAuth session and return account + opaque credential bytes. |
+| [`guest_login_request`](#guest_login_request) | function | Answers one browser request of a sign-in `guest_login_start` began. |
 | [`guest_login_start`](#guest_login_start) | function | Start LoginServer OAuth; return `(session_id, browser_url)`. |
 | [`guest_quality_offers`](#guest_quality_offers) | function | Answers `qualityOffers`: the stream the account would download for each title today, from Audible's content metadata (nothing is licensed). |
 | [`guest_refresh_credentials`](#guest_refresh_credentials) | function | Renews the account's access token when it expires within `refresh_within_ms` (`ContentSource.refreshCredentials`), as the install that keeps the sign-in does ahead of expiry, and hands back the renewed credentials with the token's expiry. |
@@ -432,6 +433,22 @@ Await a pending OAuth session and return account + opaque credential bytes.
 
 Returns an error when the operation fails.
 
+### guest_login_request
+
+```rust
+pub async fn guest_login_request(
+    request: SignInRequest,
+) -> Result<SignInResponse, PluginError>
+```
+
+Answers one browser request of a sign-in [`guest_login_start`](#guest_login_start) began.
+
+#### Errors
+
+Returns `not_found` when the session is unknown or already collected,
+and `invalid_params` when the host's request has a method, target or
+header the HTTP types refuse.
+
 ### guest_login_start
 
 ```rust
@@ -440,15 +457,15 @@ pub async fn guest_login_start(params: &LoginParams) -> Result<(String, String)>
 
 Start LoginServer OAuth; return `(session_id, browser_url)`.
 
-Completes later via [`guest_login_complete`](#guest_login_complete).
-
-When the host sets `callback_ipc` + `callback_public_base`, the guest does
-**not** bind TCP — it connects to the host IPC tunnel and serves LoginServer
-on forwarded streams (required under Windows AppContainer).
+The host serves the sign-in under `params.sign_in.path` on the library's
+own origin and forwards each browser request to [`guest_login_request`](#guest_login_request);
+the URL returned is the config page under that path. Completes later via
+[`guest_login_complete`](#guest_login_complete).
 
 #### Errors
 
-Returns an error when the operation fails.
+Returns [`AudibleError::Auth`](#audibleerror) when the host offered no sign-in path or
+the session map is poisoned.
 
 ### guest_quality_offers
 

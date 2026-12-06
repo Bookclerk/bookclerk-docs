@@ -58,6 +58,9 @@ Product narrative: `docs/plugins/README.md`. Style: `docs/contributing/code-docu
 - [`bookclerk_storefront::Result`](../bookclerk_storefront/README.md#result)
 - [`bookclerk_storefront::ScanOptions`](../bookclerk_storefront/README.md#scanoptions)
 - [`bookclerk_storefront::ScanSummary`](../bookclerk_storefront/README.md#scansummary)
+- [`bookclerk_storefront::SignInHttpRequest`](../bookclerk_storefront/README.md#signinhttprequest)
+- [`bookclerk_storefront::SignInHttpResponse`](../bookclerk_storefront/README.md#signinhttpresponse)
+- [`bookclerk_storefront::SignInRoute`](../bookclerk_storefront/README.md#signinroute)
 - [`bookclerk_storefront::SourceAccount`](../bookclerk_storefront/README.md#sourceaccount)
 - [`bookclerk_storefront::SourceBrand`](../bookclerk_storefront/README.md#sourcebrand)
 - [`bookclerk_storefront::SourceConfigOption`](../bookclerk_storefront/README.md#sourceconfigoption)
@@ -105,6 +108,15 @@ pub trait ContentSource: Send + Sync {
         'life0: 'async_trait,
         'life1: 'async_trait,
         'life2: 'async_trait,;
+    fn sign_in_request<'life0, 'life1, 'async_trait>(
+        &'life0 self,
+        session_id: &'life1 str,
+        request: SignInHttpRequest,
+    ) -> Pin<Box<dyn Future<Output = Result<SignInHttpResponse>> + Send + 'async_trait>>
+    where
+        Self: 'async_trait,
+        'life0: 'async_trait,
+        'life1: 'async_trait,;
     fn import_credentials<'life0, 'life1, 'life2, 'async_trait>(
         &'life0 self,
         scope: &'life1 SourceScope,
@@ -396,6 +408,28 @@ Interactive OAuth login with progress (URL / waiting).
 
 Default: ignores progress and calls [`Self::login`](#contentsourcelogin). OAuth sources
 (Audible, external guests with `login.start`) override this.
+
+#### ContentSource::sign_in_request
+
+```rust
+fn sign_in_request<'life0, 'life1, 'async_trait>(
+    &'life0 self,
+    session_id: &'life1 str,
+    request: SignInHttpRequest,
+) -> Pin<Box<dyn Future<Output = Result<SignInHttpResponse>> + Send + 'async_trait>>
+where
+    Self: 'async_trait,
+    'life0: 'async_trait,
+    'life1: 'async_trait,
+```
+
+Answers one browser request of a sign-in this source serves on the
+library's origin, for the `session_id` a
+`OAuthProgress::LoginUrl` named.
+
+##### Errors
+
+The default answers that the source serves no browser sign-in.
 
 #### ContentSource::import_credentials
 

@@ -18,7 +18,7 @@ bookclerk-plugin-sdk = { git = "https://github.com/Bookclerk/bookclerk", package
 
 | Feature | Purpose |
 | --- | --- |
-| *(default)* | The Cap'n Proto guest runner, fetch and upload path helpers, the callback tunnel, and the ABI re-exports |
+| *(default)* | The Cap'n Proto guest runner, fetch and upload path helpers, the browser sign-in checks (`sign_in`), and the ABI re-exports |
 | `db` | SeaORM to Workers RPC DTO helpers for database guests |
 | `http` | Native HTTPS through the workerd socket proxy |
 
@@ -258,7 +258,7 @@ points are:
 | Native HTTPS through the socket proxy | feature `http` → `http::Client` |
 | Reading a store's HTML pages | [`html::parse_html`](html.md#parse_html) and its selectors |
 | Resumable large downloads (store audio, archives) | feature `http` → `download::Download`; decisions in [`resume`](resume.md) |
-| OAuth callback without guest listen | [`callback_tunnel`](callback_tunnel.md) |
+| Browser sign-in the host serves on the library's origin | `ContentSource::login_request` (see [`protocol::SignInOffer`](../../../internals/crates/bookclerk_plugin_abi/generated.md#signinoffer)) |
 | Workerd / Wasm guests | [`workerd`](workerd.md) + npm `@bookclerk/plugin-sdk` |
 | ABI DTOs / method names | [`protocol`](protocol.md) (re-exports `bookclerk-plugin-abi`) |
 | Database guest session / atomic execution | feature `db` → [`database_adapter`](database_adapter/README.md) |
@@ -312,9 +312,6 @@ submodules unless you need module-level docs.
 - [`bookclerk_plugin_abi::genre_labels`](../../../internals/crates/bookclerk_plugin_abi/genre_labels.md)
 - [`bookclerk_plugin_abi::GenreLabel`](../../../internals/crates/bookclerk_plugin_abi/generated.md#genrelabel)
 - [`bookclerk_plugin_abi::GenreLabelPiece`](../../../internals/crates/bookclerk_plugin_abi/generated.md#genrelabelpiece)
-- [`callback_tunnel::TunnelGuest`](callback_tunnel.md#tunnelguest)
-- [`callback_tunnel::TunnelHost`](callback_tunnel.md#tunnelhost)
-- [`callback_tunnel::TunnelStream`](callback_tunnel.md#tunnelstream)
 - [`fetch::FetchScratch`](fetch.md#fetchscratch)
 - [`net::connect` as `connect_socket`](net.md#connect)
 - [`net::nested_native_jail_requested`](net.md#nested_native_jail_requested)
@@ -384,6 +381,7 @@ submodules unless you need module-level docs.
 - [`protocol::MediaSupport`](../../../internals/crates/bookclerk_plugin_abi/generated.md#mediasupport)
 - [`protocol::OfferedAacProfile`](../../../internals/crates/bookclerk_plugin_abi/generated.md#offeredaacprofile)
 - [`protocol::OfferedCodec`](../../../internals/crates/bookclerk_plugin_abi/generated.md#offeredcodec)
+- [`protocol::OriginHeader`](../../../internals/crates/bookclerk_plugin_abi/generated.md#originheader)
 - [`protocol::OutputLocalContextDto`](../../../internals/crates/bookclerk_plugin_abi/kind.md#outputlocalcontextdto)
 - [`protocol::PlainFetch`](../../../internals/crates/bookclerk_plugin_abi/fetch_stream.md#plainfetch)
 - [`protocol::PortalAuthMode`](../../../internals/crates/bookclerk_plugin_abi/generated.md#portalauthmode)
@@ -404,6 +402,9 @@ submodules unless you need module-level docs.
 - [`protocol::ScanParams`](../../../internals/crates/bookclerk_plugin_abi/generated.md#scanparams)
 - [`protocol::SearchCatalogParams`](../../../internals/crates/bookclerk_plugin_abi/generated.md#searchcatalogparams)
 - [`protocol::SeriesEntry`](../../../internals/crates/bookclerk_plugin_abi/generated.md#seriesentry)
+- [`protocol::SignInOffer`](../../../internals/crates/bookclerk_plugin_abi/generated.md#signinoffer)
+- [`protocol::SignInRequest`](../../../internals/crates/bookclerk_plugin_abi/generated.md#signinrequest)
+- [`protocol::SignInResponse`](../../../internals/crates/bookclerk_plugin_abi/generated.md#signinresponse)
 - [`protocol::SourceAccount`](../../../internals/crates/bookclerk_plugin_abi/generated.md#sourceaccount)
 - [`protocol::SourceAccounts`](../../../internals/crates/bookclerk_plugin_abi/generated.md#sourceaccounts)
 - [`protocol::SyncListeningResult`](../../../internals/crates/bookclerk_plugin_abi/generated.md#synclisteningresult)
@@ -423,6 +424,7 @@ submodules unless you need module-level docs.
 - [`sockets::Sockets`](../../../internals/crates/bookclerk_plugin_abi/README.md#sockets)
 - [`bookclerk_plugin_abi::ai`](../../../internals/crates/bookclerk_plugin_abi/ai.md)
 - [`bookclerk_plugin_abi::provision`](../../../internals/crates/bookclerk_plugin_abi/provision.md)
+- [`bookclerk_plugin_abi::sign_in`](../../../internals/crates/bookclerk_plugin_abi/sign_in.md)
 - [`bookclerk_plugin_abi::byte_source_from_async_read`](../../../internals/crates/bookclerk_plugin_abi/README.md#byte_source_from_async_read)
 - [`bookclerk_plugin_abi::canonical_execute_request_hash`](../../../internals/crates/bookclerk_plugin_abi/README.md#canonical_execute_request_hash)
 - [`bookclerk_plugin_abi::connect_plugin`](../../../internals/crates/bookclerk_plugin_abi/README.md#connect_plugin)
@@ -715,7 +717,6 @@ submodules unless you need module-level docs.
 
 ## Modules
 
-- [`callback_tunnel`](callback_tunnel.md): Multiplexed byte tunnel for host-owned OAuth callback listeners.
 - [`database_adapter`](database_adapter/README.md): Database adapter helpers for third-party database plugin authors.
 - [`download`](download.md): Resumable downloads to a file for native guests.
 - [`fetch`](fetch.md): Return `fetchTitle` files as streamed bodies from a guest scratch folder.
