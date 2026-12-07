@@ -6415,7 +6415,7 @@ Fences live sessions for `plugin_key` whose revision is not `current_revision`.
 
 Pass an empty `current_revision` to fence every session for the key.
 Each fenced session is cancelled **and** its shutdown hook is invoked
-immediately (vat `Work::Shutdown`, which kills the child and mediated
+immediately (the vat's stop signal, which kills the child and mediated
 sockets). Hooks run after the live-table lock is released.
 
 ### is_fenced
@@ -6498,7 +6498,7 @@ pub fn register_session_with_shutdown(
 Registers a live session whose shutdown hook runs the instant it is fenced.
 
 Call this **after** the vat work channel exists so `shutdown` can send
-`Work::Shutdown` without racing spawn.
+the vat's stop signal without racing spawn.
 
 ### spawn_grant_watcher
 
