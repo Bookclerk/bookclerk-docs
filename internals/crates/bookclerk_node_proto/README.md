@@ -1432,6 +1432,7 @@ pub struct WorkJob {
     pub for_node_owner: bool,
     pub scan_tokens: Vec<ScanToken>,
     pub refresh_kept_elsewhere: Vec<String>,
+    pub trace_parent: Option<String>,
 }
 ```
 
@@ -1460,6 +1461,10 @@ A job handed to a host.
   that refuses an expired one fails the job with
   [`REFRESH_KEPT_ELSEWHERE`](#refresh_kept_elsewhere) so the owner asks that branch to refresh
   it. Absent means none.
+- `trace_parent`: W3C `traceparent` of the code on the owner that queued the job, so
+  the host's run of it joins the same trace. Absent when the job was
+  queued outside any trace; the host starts a new trace for a missing
+  or malformed value.
 
 Implements: `Clone`, `Debug`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`
 

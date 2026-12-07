@@ -6503,6 +6503,12 @@ Re-exports [FEATURE_STORAGE_CONDITIONAL_WRITE](abi.md#feature_storage_conditiona
 
 ***
 
+### FEATURE\_STORAGE\_CONDITIONED\_MOVE
+
+Re-exports [FEATURE_STORAGE_CONDITIONED_MOVE](abi.md#feature_storage_conditioned_move)
+
+***
+
 ### FEATURE\_STORAGE\_COPY
 
 Re-exports [FEATURE_STORAGE_COPY](abi.md#feature_storage_copy)

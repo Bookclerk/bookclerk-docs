@@ -288,6 +288,7 @@ RPC). Product spawn requires `plugin.toml` `api_version = 3`. There is no
 | [`FEATURE_STORAGE_CHANGES`](#feature_storage_changes) | constant | Guest implements `super::Destination::changes`. |
 | [`FEATURE_STORAGE_CHECKED_WRITE`](#feature_storage_checked_write) | constant | Guest enforces `super::WriteOptions::if_match` and `super::WriteOptions::if_none_match` without an atomic primitive: it writes, then checks and withdraws its write when another got in first, so a reader may briefly see the losing write. The host reports such a write as not atomic. |
 | [`FEATURE_STORAGE_CONDITIONAL_WRITE`](#feature_storage_conditional_write) | constant | Guest enforces `super::WriteOptions::if_match` and `super::WriteOptions::if_none_match`. |
+| [`FEATURE_STORAGE_CONDITIONED_MOVE`](#feature_storage_conditioned_move) | constant | Guest enforces `super::MoveOptions::if_source_match` on `super::Destination::move_object` itself, so the host moves a listed object natively instead of copying it and calling `super::Destination::delete_if_match`. |
 | [`FEATURE_STORAGE_COPY`](#feature_storage_copy) | constant | Guest implements server-side `super::Destination::copy`. |
 | [`FEATURE_STORAGE_DELETE_IF_MATCH`](#feature_storage_delete_if_match) | constant | Guest deletes the specified object identity, with the precondition enforced by storage. |
 | [`FEATURE_STORAGE_DELETE_MANY`](#feature_storage_delete_many) | constant | Guest implements `super::Destination::delete_many`. |
@@ -9412,6 +9413,21 @@ pub const FEATURE_STORAGE_CONDITIONAL_WRITE: &str = crate::plugin_capnp::FEATURE
 
 Guest enforces [`super::WriteOptions::if_match`](#writeoptions) and
 [`super::WriteOptions::if_none_match`](#writeoptions).
+
+### FEATURE_STORAGE_CONDITIONED_MOVE
+
+```rust
+pub const FEATURE_STORAGE_CONDITIONED_MOVE: &str = crate::plugin_capnp::FEATURE_STORAGE_CONDITIONED_MOVE;
+```
+
+Guest enforces [`super::MoveOptions::if_source_match`](#moveoptions) on
+[`super::Destination::move_object`](#destinationmove_object) itself, so the host moves a listed
+object natively instead of copying it and calling
+[`super::Destination::delete_if_match`](#destinationdelete_if_match).
+
+Where the guest cannot rename atomically it may copy the listed bytes to
+the target, keep the source and still answer `conflict`, so a caller
+must expect a published target after a conflict.
 
 ### FEATURE_STORAGE_COPY
 

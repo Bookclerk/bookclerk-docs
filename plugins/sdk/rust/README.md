@@ -622,6 +622,7 @@ submodules unless you need module-level docs.
 - [`bookclerk_plugin_abi::FEATURE_STORAGE_CHANGES`](../../../internals/crates/bookclerk_plugin_abi/README.md#feature_storage_changes)
 - [`bookclerk_plugin_abi::FEATURE_STORAGE_CHECKED_WRITE`](../../../internals/crates/bookclerk_plugin_abi/README.md#feature_storage_checked_write)
 - [`bookclerk_plugin_abi::FEATURE_STORAGE_CONDITIONAL_WRITE`](../../../internals/crates/bookclerk_plugin_abi/README.md#feature_storage_conditional_write)
+- [`bookclerk_plugin_abi::FEATURE_STORAGE_CONDITIONED_MOVE`](../../../internals/crates/bookclerk_plugin_abi/README.md#feature_storage_conditioned_move)
 - [`bookclerk_plugin_abi::FEATURE_STORAGE_COPY`](../../../internals/crates/bookclerk_plugin_abi/README.md#feature_storage_copy)
 - [`bookclerk_plugin_abi::FEATURE_STORAGE_DELETE_IF_MATCH`](../../../internals/crates/bookclerk_plugin_abi/README.md#feature_storage_delete_if_match)
 - [`bookclerk_plugin_abi::FEATURE_STORAGE_DELETE_MANY`](../../../internals/crates/bookclerk_plugin_abi/README.md#feature_storage_delete_many)

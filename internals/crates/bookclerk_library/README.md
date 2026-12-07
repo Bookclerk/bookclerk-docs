@@ -2910,6 +2910,7 @@ pub struct EventDeliveryRecord {
     pub wake_filter_json: String,
     pub wake_grants_json: String,
     pub queue_name: String,
+    pub trace_parent: Option<TraceParent>,
 }
 ```
 
@@ -2943,6 +2944,9 @@ Per-subscriber delivery row.
 - `wake_filter_json`: Host-owned payload object filter JSON for event-wake; empty = type only.
 - `wake_grants_json`: Host-derived wake grants JSON; empty falls back to type + `wake_filter_json`.
 - `queue_name`: Queue of the parent event, copied at dispatch.
+- `trace_parent`: W3C trace parent of the publisher, copied at dispatch, so the
+  delivery continues its trace; `None` when it was published outside
+  any trace (or the stored value is malformed).
 
 #### EventDeliveryRecord::fence
 
@@ -3419,6 +3423,7 @@ pub struct JobRecord {
     pub started_at: Option<DateTime<Utc>>,
     pub finished_at: Option<DateTime<Utc>>,
     pub lease_generation: i64,
+    pub trace_parent: Option<TraceParent>,
 }
 ```
 
@@ -3447,6 +3452,9 @@ Durable job row returned to the daemon API and worker.
 - `started_at`: When a worker first claimed the row.
 - `finished_at`: When the row reached a terminal state.
 - `lease_generation`: Per-claim generation used to fence heartbeat and finalization.
+- `trace_parent`: W3C trace parent of the code that queued the job, so its run
+  continues that trace; `None` when it was queued outside any trace
+  (or the stored value is malformed).
 
 #### JobRecord::fence
 

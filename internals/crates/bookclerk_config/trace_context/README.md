@@ -30,6 +30,11 @@ fuzzed (`fuzz/fuzz_targets/traceparent.rs`).
 | [`ids_in_scope`](#ids_in_scope) | function | The `TraceIds` of the innermost span in `scope` that has them. |
 | [`set_remote_parent`](#set_remote_parent) | function | Makes `span` continue the trace `parent` started in another process. Call it before the span is first entered; afterwards it does nothing. |
 | [`traceparent_of`](#traceparent_of) | function | The `traceparent` to send on a request made inside `span`. |
+| [`current_traceparent`](#current_traceparent) | function | The `traceparent` of the span the caller is in, to store with work it queues (a job, an event) so the work continues the caller's trace. |
+
+## Modules
+
+- [`serde_opt`](serde_opt.md): Serde for an optional `TraceParent` carried as its header text.
 
 ## Structs
 
@@ -90,6 +95,41 @@ pub fn sampled(&self) -> bool
 ```
 
 Whether the caller sampled the trace.
+
+#### TraceParent::from_stored
+
+```rust
+pub fn from_stored(value: &str) -> Option<Self>
+```
+
+Reads a value stored with a job, event or delivery row.
+
+##### Arguments
+
+* `value` - The stored text; empty when the row was written outside
+  any trace.
+
+##### Returns
+
+The trace parent, or `None` for an empty or malformed value, so a
+bad row starts a fresh trace rather than failing the work.
+
+#### TraceParent::to_stored
+
+```rust
+pub fn to_stored(parent: Option<&Self>) -> String
+```
+
+The text to store for an optional trace parent: the header value, or
+empty for `None`.
+
+##### Arguments
+
+* `parent` - The trace parent to store, if any.
+
+##### Returns
+
+The value [`TraceParent::from_stored`](#traceparentfrom_stored) reads back.
 
 Implements: `Clone`, `Copy`, `Debug`, `Display`, `Eq`, `PartialEq`
 
@@ -255,3 +295,16 @@ The `traceparent` to send on a request made inside `span`.
 
 The header value, or `None` when the span has no trace (no subscriber,
 or a span the trace layer filters out).
+
+### current_traceparent
+
+```rust
+pub fn current_traceparent() -> Option<TraceParent>
+```
+
+The `traceparent` of the span the caller is in, to store with work it
+queues (a job, an event) so the work continues the caller's trace.
+
+#### Returns
+
+The trace parent, or `None` outside any traced span.

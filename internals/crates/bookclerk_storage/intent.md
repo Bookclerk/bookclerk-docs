@@ -46,6 +46,7 @@ primitives (`head`, `list_page`, `copy`, `get_stream`, `put_stream`,
 pub struct StorageCapabilities {
     pub move_object: bool,
     pub move_many: bool,
+    pub conditioned_move: bool,
     pub delete_if_match: bool,
     pub delete_many: bool,
     pub head_many: bool,
@@ -70,6 +71,11 @@ after the check).
 - `move_object`: Single moves ([`StorageBackend::move_object`](README.md#storagebackendmove_object)).
 - `move_many`: Batch and prefix moves ([`StorageBackend::move_many`](README.md#storagebackendmove_many),
   [`StorageBackend::move_prefix`](README.md#storagebackendmove_prefix)).
+- `conditioned_move`: [`StorageBackend::move_object`](README.md#storagebackendmove_object) itself honors
+  [`MoveOptions::if_source_match`]: it moves only the listed object
+  and refuses with a conflict when the source changed, so a caller
+  need not build the move from a copy and
+  [`StorageBackend::delete_if_match`](README.md#storagebackenddelete_if_match).
 - `delete_if_match`: A provider-enforced deletion of one listed identity.
 - `delete_many`: Batch deletes ([`StorageBackend::delete_many`](README.md#storagebackenddelete_many)).
 - `head_many`: Batch probes ([`StorageBackend::head_many`](README.md#storagebackendhead_many)).

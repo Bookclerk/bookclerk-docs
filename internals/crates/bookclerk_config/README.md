@@ -258,7 +258,7 @@ Product narrative: `docs/server/configuration.md`, `docs/server/diagnostics.md`.
 ## Modules
 
 - [`task`](task.md): Task and thread spawning that keeps log lines inside their trace.
-- [`trace_context`](trace_context.md): W3C trace context for every span: trace and span ids on log lines, and the `traceparent` header that carries a trace between processes.
+- [`trace_context`](trace_context/README.md): W3C trace context for every span: trace and span ids on log lines, and the `traceparent` header that carries a trace between processes.
 
 ## Structs
 

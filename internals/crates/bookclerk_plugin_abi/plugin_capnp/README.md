@@ -150,6 +150,7 @@ Included at crate root because `capnpc` emits `crate::plugin_capnp` paths.
 | [`FEATURE_STORAGE_CHECKED_WRITE`](#feature_storage_checked_write) | constant |  |
 | [`FEATURE_STORAGE_CHANGES`](#feature_storage_changes) | constant |  |
 | [`FEATURE_STORAGE_TRANSLATE_KEYS`](#feature_storage_translate_keys) | constant |  |
+| [`FEATURE_STORAGE_CONDITIONED_MOVE`](#feature_storage_conditioned_move) | constant |  |
 
 ## Modules
 
@@ -1688,4 +1689,10 @@ pub const FEATURE_STORAGE_CHANGES: &str = "storage.changes";
 
 ```rust
 pub const FEATURE_STORAGE_TRANSLATE_KEYS: &str = "storage.translateKeys";
+```
+
+### FEATURE_STORAGE_CONDITIONED_MOVE
+
+```rust
+pub const FEATURE_STORAGE_CONDITIONED_MOVE: &str = "storage.conditionedMove";
 ```
