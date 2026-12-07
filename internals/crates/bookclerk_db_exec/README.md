@@ -303,7 +303,6 @@ Implements: `Clone`, `Copy`, `Debug`, `Eq`, `PartialEq`
 pub enum PhysicalEngine {
     Sqlite,
     Postgres,
-    D1,
 }
 ```
 
@@ -317,7 +316,6 @@ Unknown SeaORM backends fail closed — never default to SQLite.
 
 - `Sqlite`: SQLite physical engine (rusqlite / files).
 - `Postgres`: PostgreSQL 16+ physical engine.
-- `D1`: Cloudflare D1 (sqlite-family SQL, HTTP batch).
 
 #### PhysicalEngine::sqlite
 
@@ -334,14 +332,6 @@ pub const fn postgres() -> Self
 ```
 
 PostgreSQL physical engine.
-
-#### PhysicalEngine::d1
-
-```rust
-pub const fn d1() -> Self
-```
-
-Cloudflare D1 physical engine.
 
 #### PhysicalEngine::from_adapter_backend
 

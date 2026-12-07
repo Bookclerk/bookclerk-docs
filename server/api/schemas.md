@@ -5155,7 +5155,7 @@ JSON body once this install joined a library as a shared branch.
 - `library_id` *string*, **required** — The library id.
 - `node_id` *string*, **required** — The node id the library minted for this install.
 - `library_name` *string*, **required** — The library's name.
-- `database` *string*, **required** — The database plugin this install now runs (`postgres` or `d1`).
+- `database` *string*, **required** — The database plugin this install now runs (`postgres`).
 - `master_key_wrapped` *boolean*, **required** — Whether the shared master key was wrapped with this install's password.
 - `restarting` *boolean*, **required** — Always `true`: the daemon restarts as a shared node right after answering.
 

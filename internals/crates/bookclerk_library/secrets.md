@@ -26,9 +26,8 @@ per-plugin caches. Upsert/delete invalidate the matching entries.
 
 ### Bootstrap secrets (NOT stored here)
 
-`BOOKCLERK_AUTH_PASSWORD`, `BOOKCLERK_DATABASE_POSTGRES_URL`, and
-`BOOKCLERK_D1_API_TOKEN` / `CLOUDFLARE_API_TOKEN` are **env-only bootstrap**
-credentials. They are needed to open the DB or bootstrap the master key and
+`BOOKCLERK_AUTH_PASSWORD` and `BOOKCLERK_DATABASE_POSTGRES_URL` are
+**env-only bootstrap** credentials. They are needed to open the DB or bootstrap the master key and
 cannot be stored here. `config.toml` also stays on disk.
 
 `BOOKCLERK_OPERATOR_TOKEN` is an optional **env override** for the durable
@@ -44,7 +43,7 @@ operator token row (`kind = operator_token`); see [`crate::operator_token`](oper
 | [`decrypt_secret`](#decrypt_secret) | function | Decrypt ciphertext using Argon2id + XChaCha20-Poly1305 (legacy `json-encrypted`). |
 | [`build_sealed_record`](#build_sealed_record) | function | Build a `EncryptedSecretRecord` skeleton sealed with the process DEK. |
 | [`unseal_secret`](#unseal_secret) | function | Unseal a `sealed-v1` record using the process DEK. |
-| [`bytes_to_b64_string`](#bytes_to_b64_string) | function | Seal arbitrary bytes as base64 string — used by D1 transport layer. |
+| [`bytes_to_b64_string`](#bytes_to_b64_string) | function | Encode arbitrary bytes as a `b64:`-prefixed string. |
 | [`b64_string_to_bytes`](#b64_string_to_bytes) | function | Decode a `b64:`-prefixed string to bytes. Returns `None` if not prefixed. |
 | [`upsert_secret`](#upsert_secret) | function | Insert or replace a secret in the DB using a single ON CONFLICT statement. |
 | [`upsert_secret_on`](#upsert_secret_on) | function | Insert or replace a secret using an open connection or transaction. |
@@ -348,7 +347,7 @@ Returns an error when the operation fails.
 pub fn bytes_to_b64_string(bytes: &[u8]) -> String
 ```
 
-Seal arbitrary bytes as base64 string — used by D1 transport layer.
+Encode arbitrary bytes as a `b64:`-prefixed string.
 
 ### b64_string_to_bytes
 

@@ -277,8 +277,6 @@ RPC). Product spawn requires `plugin.toml` `api_version = 3`. There is no
 | [`PLUGIN_MIGRATIONS_TABLE`](#plugin_migrations_table) | constant | Host-private plugin-binding migration journal (not a plugin-owned table). |
 | [`PLUGIN_MIGRATION_APPLY_OVERHEAD`](#plugin_migration_apply_overhead) | constant | Statements the host adds around a plugin migration's operations when it applies the migration: the two serialization-slot statements before them and the journal insert after them. |
 | [`PHYSICAL_STAR_COLUMN`](#physical_star_column) | constant | Column name recorded for `SELECT *` / `alias.*` / `RETURNING *` on a physical table. |
-| [`D1_PHYSICAL_LIKE_GLOB_PATTERN_BYTES`](#d1_physical_like_glob_pattern_bytes) | constant | Physical D1 LIKE/GLOB pattern cap in bytes. |
-| [`D1_PORTABLE_LIKE_PATTERN_BYTES`](#d1_portable_like_pattern_bytes) | constant | Conservative portable LIKE pattern cap for D1 while LIKE lowers to GLOB. |
 | [`LIKE_GLOB_PATTERN_WRAP_BYTES`](#like_glob_pattern_wrap_bytes) | constant | Bytes added around a LIKE pattern by `LIKE_GLOB_WRAP_PREFIX` / `LIKE_GLOB_WRAP_SUFFIX` (the pattern itself is unchanged). |
 | [`LIKE_GLOB_REWRITE_OVERHEAD`](#like_glob_rewrite_overhead) | constant | Worst-case extra bytes per `LIKE` / `NOT LIKE` after sqlite-family GLOB wrapping. |
 | [`LIKE_GLOB_WRAP_PREFIX`](#like_glob_wrap_prefix) | constant | Prefix of the sqlite-family LIKE→GLOB `replace(...)` wrap (before the pattern). |
@@ -403,9 +401,6 @@ RPC). Product spawn requires `plugin.toml` `api_version = 3`. There is no
 - [`db::connect_params_from_bindings`](db.md#connect_params_from_bindings)
 - [`db::DbConnectParams`](db.md#dbconnectparams)
 - [`db::SQLITE_PREVIEW_PATH_ENV`](db.md#sqlite_preview_path_env)
-- [`db_execute::lowered_statement_preflight_len_proven`](db_execute.md#lowered_statement_preflight_len_proven)
-- [`db_execute::lowered_statement_preflight_len`](db_execute.md#lowered_statement_preflight_len)
-- [`db_execute::lowered_statement_upper_bound_len`](db_execute.md#lowered_statement_upper_bound_len)
 - [`db_execute::sql_payload_bytes`](db_execute.md#sql_payload_bytes)
 - [`db_execute::sql_payload_exceeds`](db_execute.md#sql_payload_exceeds)
 - [`db_execute::DbBootstrap`](db_execute.md#dbbootstrap)
@@ -423,13 +418,8 @@ RPC). Product spawn requires `plugin.toml` `api_version = 3`. There is no
 - [`db_execute::StagedUnitCommit`](db_execute.md#stagedunitcommit)
 - [`db_execute::StatementResult`](db_execute.md#statementresult)
 - [`db_execute::TypedDbStatement`](db_execute.md#typeddbstatement)
-- [`db_execute::D1_MAX_BINDS`](db_execute.md#d1_max_binds)
-- [`db_execute::D1_MAX_FUNCTION_ARGS`](db_execute.md#d1_max_function_args)
-- [`db_execute::D1_MAX_PAYLOAD_BYTES`](db_execute.md#d1_max_payload_bytes)
-- [`db_execute::D1_MAX_SCHEMA_COLUMNS`](db_execute.md#d1_max_schema_columns)
-- [`db_execute::D1_MAX_SQL_STATEMENT_BYTES`](db_execute.md#d1_max_sql_statement_bytes)
-- [`db_execute::D1_MAX_STREAMED_RESULT_BYTES`](db_execute.md#d1_max_streamed_result_bytes)
-- [`db_execute::D1_MAX_STREAMED_RESULT_ROWS`](db_execute.md#d1_max_streamed_result_rows)
+- [`db_execute::FIRST_PARTY_MAX_CELL_BYTES`](db_execute.md#first_party_max_cell_bytes)
+- [`db_execute::FIRST_PARTY_MAX_PAYLOAD_BYTES`](db_execute.md#first_party_max_payload_bytes)
 - [`db_execute::FIRST_PARTY_MAX_RESULT_BYTES`](db_execute.md#first_party_max_result_bytes)
 - [`db_execute::FIRST_PARTY_MAX_RESULT_ROWS`](db_execute.md#first_party_max_result_rows)
 - [`db_execute::FIRST_PARTY_MAX_STATEMENTS`](db_execute.md#first_party_max_statements)
@@ -8284,7 +8274,7 @@ Grammar-aware BookclerkSQL samples for fuzz corpora and differential tests.
 
 Statements stay inside the SQL-v1 grammar (canonical `?`, `LIKE`,
 `INSERT OR IGNORE`). TEXT literals are portable UTF-8 without U+0000.
-LIKE patterns stay within [`D1_PORTABLE_LIKE_PATTERN_BYTES`](#d1_portable_like_pattern_bytes).
+LIKE patterns stay within 16 bytes.
 
 ### canonical_statements_checksum
 
@@ -8306,9 +8296,9 @@ pub fn glob_expanded_like_pattern_bytes(like_pattern: &str) -> usize
 UTF-8 byte length of a sqlite-family GLOB pattern after Bookclerk LIKE→GLOB
 metacharacter escaping (`[` `*` `?` become three bytes).
 
-D1's physical GLOB/LIKE pattern cap is 50 bytes. Adapters that perform this
-expansion must advertise [`super::DbCapabilities::max_pattern_bytes`](db_execute.md#dbcapabilities) small
-enough that the expanded pattern still fits.
+Adapters that perform this expansion must advertise
+[`super::DbCapabilities::max_pattern_bytes`](db_execute.md#dbcapabilities) small enough that the
+expanded pattern still fits their engine's own pattern cap.
 
 ### like_pattern_sources
 
@@ -8408,7 +8398,7 @@ Helpers adapters may nest so each physical call stays inside
 [`crate::DbCapabilities::max_function_args`](db_execute.md#dbcapabilities).
 
 `json_object` is not chunkable: portable SQL-v1 already caps it at
-[`crate::SQL_V1_JSON_OBJECT_MAX_ARGS`](sql_types.md#sql_v1_json_object_max_args) (D1's physical limit). Nesting via
+[`crate::SQL_V1_JSON_OBJECT_MAX_ARGS`](sql_types.md#sql_v1_json_object_max_args) (the portable maximum). Nesting via
 `json_patch` is not equivalent (JSON Merge Patch deletes nulls).
 
 ### sql_v1_pack_statements
@@ -9324,25 +9314,6 @@ pub const PHYSICAL_STAR_COLUMN: &str = "*";
 ```
 
 Column name recorded for `SELECT *` / `alias.*` / `RETURNING *` on a physical table.
-
-### D1_PHYSICAL_LIKE_GLOB_PATTERN_BYTES
-
-```rust
-pub const D1_PHYSICAL_LIKE_GLOB_PATTERN_BYTES: u32 = 50;
-```
-
-Physical D1 LIKE/GLOB pattern cap in bytes.
-
-### D1_PORTABLE_LIKE_PATTERN_BYTES
-
-```rust
-pub const D1_PORTABLE_LIKE_PATTERN_BYTES: u32 = 16;
-```
-
-Conservative portable LIKE pattern cap for D1 while LIKE lowers to GLOB.
-
-Cloudflare D1 allows 50 bytes in a LIKE/GLOB pattern. Worst-case expansion
-of `[` / `*` / `?` is 3×, so `floor(50/3) = 16`.
 
 ### LIKE_GLOB_PATTERN_WRAP_BYTES
 

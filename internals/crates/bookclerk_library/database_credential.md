@@ -6,11 +6,9 @@ the master key is.
 A database plugin needs its credential before the library can open, so
 it can't live in `encrypted_secrets` like a store login or a storage
 plugin's keys. Whatever the plugin, it is kept here instead of in an
-environment variable or a plaintext file: the API token
-`bookclerk config database setup d1` mints for Cloudflare D1, and the
-database credential a joining shared branch receives from its library
-(D1's token, or the connection URL of a PostgreSQL library). Each is
-tagged with the plugin it belongs to, so it is never handed to another:
+environment variable or a plaintext file: the database credential a
+joining shared branch receives from its library (the connection URL of a
+PostgreSQL library). Each is tagged with the plugin it belongs to, so it is never handed to another:
 
 1. The credential is sealed with the data-encryption key (XChaCha20-Poly1305),
    so its bytes are never stored in the clear anywhere.
@@ -48,12 +46,9 @@ boundary (see `docs/adr/untrusted-input-fuzzing.md`).
 | [`load_database_credential_for`](#load_database_credential_for) | function | `load_database_credential` for `plugin`: a stored credential that belongs to another database plugin is an error, never handed over. |
 | [`remove_database_credential`](#remove_database_credential) | function | Removes the stored credential and its item. |
 | [`rehome_database_credential`](#rehome_database_credential) | function | Moves a stored credential to the master key's current store, after the master key itself moved. Does nothing when none is stored or it is already there. |
-| [`resolve_d1_api_token`](#resolve_d1_api_token) | function | The Cloudflare D1 API token: `BOOKCLERK_D1_API_TOKEN` or `CLOUDFLARE_API_TOKEN` when set, else the credential `bookclerk config database setup d1` stored. A stored token is registered for log redaction. |
-| [`current_d1_credential`](#current_d1_credential) | function | The D1 credential this install uses, for a shared branch joining it: the environment's token (with no id) when one is set, else the stored credential, else `None`. |
-| [`d1_api_token_configured`](#d1_api_token_configured) | function | True when a D1 token is available: from the environment or stored. |
 | [`resolve_postgres_url`](#resolve_postgres_url) | function | The PostgreSQL connection URL: `[database.postgres].url_file` or `url` (or their environment overrides) when set, else, with `stored_credential = true`, the URL kept in `database.credential` (where a joined shared branch keeps its library's). A stored URL is registered for log redaction. |
 | [`DATABASE_CREDENTIAL_FILE_NAME`](#database_credential_file_name) | constant | The credential file beside `master.key`. |
-| [`MAX_SECRET_LEN`](#max_secret_len) | constant | The longest secret accepted, in bytes: a Cloudflare token is about 40, a PostgreSQL URL rarely past a few hundred. |
+| [`MAX_SECRET_LEN`](#max_secret_len) | constant | The longest secret accepted, in bytes: a PostgreSQL URL is rarely past a few hundred. |
 | [`MAX_SECRET_ID_LEN`](#max_secret_id_len) | constant | The longest secret id accepted, in bytes. |
 
 ## Structs
@@ -351,65 +346,6 @@ already there.
 Returns an error when the credential can't be read or stored; it then
 stays where it was.
 
-### resolve_d1_api_token
-
-```rust
-pub fn resolve_d1_api_token(files_dir: &Path) -> Result<Zeroizing<String>>
-```
-
-The Cloudflare D1 API token: `BOOKCLERK_D1_API_TOKEN` or
-`CLOUDFLARE_API_TOKEN` when set, else the credential
-`bookclerk config database setup d1` stored. A stored token is registered for
-log redaction.
-
-The master key is loaded only when a stored credential exists, so a
-host without one never mints a key here.
-
-#### Arguments
-
-* `files_dir` - the files directory holding `master.key` and
-  `database.credential`.
-
-#### Errors
-
-Returns an error when no token is configured, or the stored one can't
-be read.
-
-### current_d1_credential
-
-```rust
-pub fn current_d1_credential(
-    files_dir: &Path,
-    dek: &MasterKey,
-) -> Result<Option<DatabaseCredential>>
-```
-
-The D1 credential this install uses, for a shared branch joining it:
-the environment's token (with no id) when one is set, else the stored
-credential, else `None`.
-
-#### Arguments
-
-* `files_dir` - the files directory holding `database.credential`.
-* `dek` - the library's data-encryption key.
-
-#### Errors
-
-[`LibraryError`](README.md#libraryerror) when the environment's token is malformed or the stored
-credential can't be read.
-
-### d1_api_token_configured
-
-```rust
-pub fn d1_api_token_configured(files_dir: &Path) -> bool
-```
-
-True when a D1 token is available: from the environment or stored.
-
-#### Arguments
-
-* `files_dir` - the files directory holding `database.credential`.
-
 ### resolve_postgres_url
 
 ```rust
@@ -450,8 +386,8 @@ The credential file beside `master.key`.
 pub const MAX_SECRET_LEN: usize = 4096;
 ```
 
-The longest secret accepted, in bytes: a Cloudflare token is about 40,
-a PostgreSQL URL rarely past a few hundred.
+The longest secret accepted, in bytes: a PostgreSQL URL is rarely past
+a few hundred.
 
 ### MAX_SECRET_ID_LEN
 

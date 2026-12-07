@@ -3,8 +3,8 @@
 Well-known `kind` values for the `encrypted_secrets` table.
 
 Runtime credentials live here. Bootstrap credentials
-(`BOOKCLERK_AUTH_PASSWORD`, `BOOKCLERK_D1_API_TOKEN`,
-`BOOKCLERK_DATABASE_POSTGRES_URL`) are env-only and never stored in this
+(`BOOKCLERK_AUTH_PASSWORD`, `BOOKCLERK_DATABASE_POSTGRES_URL`) are
+env-only and never stored in this
 table. `BOOKCLERK_OPERATOR_TOKEN` may override the durable
 [`OPERATOR_TOKEN`](#operator_token) row without writing it.
 

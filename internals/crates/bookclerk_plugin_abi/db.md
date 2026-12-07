@@ -2,7 +2,7 @@
 
 Database-adapter binding payloads (host connect params + public adapter config).
 
-Guests such as `sqlite` / `d1` / `postgres` implement the SeaORM proxy
+Guests such as `sqlite` / `postgres` implement the SeaORM proxy
 boundary. The host never links SQL engines; it opens the library through
 `PluginWorker.open` bindings + typed adapter sessions after Cap'n Proto
 spawn.
@@ -12,7 +12,7 @@ one of two bootstraps:
 
 - `DbConnectParams` (feature `host`) — host-private serde type for
   first-party connect-param building; not public JSON RPC. Wire fields use
-  camelCase; its `backend` tag is lowercase (`sqlite`, `d1`, `postgres`).
+  camelCase; its `backend` tag is lowercase (`sqlite`, `postgres`).
 - [`crate::DatabaseAdapterConfig`](generated.md#databaseadapterconfig) (public) — generic bootstrap for
   third-party adapters: the operator's granted `[database.<id>]` table plus
   the scoped data dir. Travels typed in [`crate::BindingValues::adapter`](README.md#bindingvalues);
@@ -40,7 +40,6 @@ Semantic capability limits live in [`crate::DbCapabilities`](db_execute.md#dbcap
 ```rust
 pub enum DbConnectParams {
     Sqlite { plugin_data_dir: String, sqlite_path: Option<String>, binding: Option<String>, provision: bool },
-    D1 { plugin_data_dir: String, account_id: String, database_id: String, api_base: String, api_token: String, binding: Option<String>, database_name: Option<String>, provision: bool },
     Postgres { plugin_data_dir: String, url: String, binding: Option<String>, database: Option<String>, provision: bool },
 }
 ```
@@ -51,7 +50,7 @@ Travels only inside [`crate::BindingValues::config`](README.md#bindingvaluesconf
 host ([`binding_values_from_params`](#binding_values_from_params)); not part of the public plugin
 author ABI. Discriminant is wire field `backend` with lowercase tags.
 SQLite guests open `library.db` at [`Self::Sqlite::sqlite_path`](#dbconnectparams) (also
-injected as `BOOKCLERK_SQLITE_PATH`); D1 / Postgres receive host-injected
+injected as `BOOKCLERK_SQLITE_PATH`); Postgres receives host-injected
 credentials in the params. Third-party adapters receive the public
 [`crate::DatabaseAdapterConfig`](generated.md#databaseadapterconfig) payload instead.
 
@@ -66,16 +65,6 @@ credentials in the params. Third-party adapters receive the public
     opens use a dedicated connection at `sqlite_path` (the spawn env
     override never applies) so each binding is its own database file.
   - `provision`: When false, open an existing file and do not create a missing one.
-- `D1`: Cloudflare D1 HTTP API backend (`backend: "d1"`).
-  - `plugin_data_dir`: Scoped writable directory for this plugin (wire `pluginDataDir`).
-  - `account_id`: Cloudflare account id for the D1 API (wire `accountId`).
-  - `database_id`: D1 database UUID (wire `databaseId`). Empty for binding opens: the
-    adapter resolves (and creates) the database by `databaseName`.
-  - `api_base`: API base URL (for example `https://api.cloudflare.com/client/v4`).
-  - `api_token`: Bearer / API token the host injects; guests must not read env for this.
-  - `binding`: Named plugin database binding this open serves, if any.
-  - `database_name`: D1 database name to resolve/provision for a binding open.
-  - `provision`: When false, look up an existing D1 database and do not create it.
 - `Postgres`: PostgreSQL connection-string backend (`backend: "postgres"`).
   - `plugin_data_dir`: Scoped writable directory for this plugin (wire `pluginDataDir`).
   - `url`: Full Postgres connection URL (host-injected; may contain secrets).

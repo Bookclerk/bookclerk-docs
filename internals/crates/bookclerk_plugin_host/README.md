@@ -275,7 +275,6 @@ See `docs/plugins/README.md`, `docs/adr/plugin-workers-rpc-workerd.md`, and
 | [`storefront_activates_on_demand`](#storefront_activates_on_demand) | function | True when a storefront deployment of `manifest` may sleep while idle. |
 | [`storage_activates_on_demand`](#storage_activates_on_demand) | function | True when a storage deployment of `manifest` may sleep while idle. |
 | [`deprovision_instance`](#deprovision_instance) | function | Asks `plugin` to remove what its guided setup created for `instance_id`. |
-| [`provision_bootstrap`](#provision_bootstrap) | function | Runs the guided setup of a bootstrap plugin, one configured in `config.toml` rather than through a library instance (a hosted database such as Cloudflare D1, which must work before the library opens). |
 | [`provision_instance`](#provision_instance) | function | Runs `plugin`'s guided setup for `instance_id` with `token`. |
 | [`family_keyword`](#family_keyword) | function | Family-specific crates.io keyword (`bookclerk-source`, …). |
 | [`host_target_triple`](#host_target_triple) | function | Host target triple used when selecting release assets. |
@@ -1096,7 +1095,7 @@ One approved grant snapshot for a provenance-qualified plugin.
 - `operator_denied_tcp`: Operator-denied TCP grants (even if the current manifest still lists them).
   
   Same PluginKey upgrades must not silently restore a TCP host the operator
-  removed. Host spawn overlays (postgres URL, D1, ABS, S3) may still add
+  removed. Host spawn overlays (postgres URL, ABS, S3) may still add
   destinations from operator config after this set is applied.
 - `address_cidrs`: Effective CIDR grants beyond the public Internet. On a stored grant
   these are the approved ranges; a newer manifest can't add to them
@@ -2384,8 +2383,8 @@ plugin database bindings of `owner_plugin_id`.
 
 Backend-native units: SQLite gets a file per binding under
 `<files_dir>/plugin-databases/<plugin-key-fs-id>/<BINDING>.db`, PostgreSQL a
-dedicated database (`pb_` + 32 hex of the `(plugin, binding)` digest),
-and D1 its own database (`bookclerk-pb-` + the same 32 hex). Third-party
+dedicated database (`pb_` + 32 hex of the `(plugin, binding)` digest).
+Third-party
 adapters advertising `pluginDatabases` receive `binding` plus a
 collision-resistant `instanceId` on the public
 [`bookclerk_plugin_abi::DatabaseAdapterConfig`](../bookclerk_plugin_abi/generated.md#databaseadapterconfig). Each provisioned unit
@@ -2414,7 +2413,7 @@ pub async fn open_binding_seaorm(
 Opens one plugin binding as a SeaORM connection through the guest session.
 
 Physical provisioning is adapter-owned (`provision`). Logical identity is
-`(plugin_id, binding)`. Does not switch on sqlite/postgres/d1 beyond
+`(plugin_id, binding)`. Does not switch on sqlite/postgres beyond
 building the adapter's own connect context.
 
 ##### Errors
@@ -2436,7 +2435,7 @@ caller's to remove **after** this returns success.
 
 Spawns the **original** adapter PluginKey and calls `Database.dropUnit`.
 SQLite unlinks the file and journal sidecars. PostgreSQL issues
-`DROP DATABASE`. D1 deletes the Cloudflare database by name. Adapters
+`DROP DATABASE`. Adapters
 that do not implement `dropUnit` fail closed so a registry row cannot
 outlive a unit the host cannot prove is gone.
 
@@ -3885,7 +3884,7 @@ pub fn with_overlay_config(self, config: &Config) -> Self
 
 Folds overlay-relevant host config into [`Self::configuration_revision`](#executoridentity).
 
-Changing a Postgres URL / D1 API origin / S3 endpoint must not reuse a
+Changing a Postgres URL / S3 endpoint must not reuse a
 session that was spawned under the old overlay.
 
 #### ExecutorIdentity::with_grant_revision
@@ -6847,7 +6846,7 @@ pub fn host_overlay_config_digest(config: &Config) -> String
 
 SHA-256 of host config that participates in implied network overlays.
 
-Changing a Postgres URL or D1 API origin must mint a new executor
+Changing a Postgres URL must mint a new executor
 `configuration_revision` and fence live sessions. Plugin endpoints are
 network settings the operator approves, not host overlays.
 
@@ -6936,7 +6935,6 @@ the destination URL; spawn injects matching `EgressPolicy` so the nested
 native guest can `connect()` it. Covers:
 
 - active Postgres `[database.postgres].url`
-- active D1 `[database.d1].api_base`
 
 Occupancy is uniquified with [`crate::resolve_plugin_slot`]: a bare alias
 overlays only the unique occupant, and a PluginKey never overlays a twin.
@@ -7404,7 +7402,7 @@ pub fn first_party_database_kind(plugin: &DiscoveredPlugin) -> Option<DatabasePl
 First-party database adapter kind when provenance + PluginKey match.
 
 `PlatformBundled` (platform sqlite) and `VerifiedStaged` (crates.io /
-platform postgres and D1) both qualify. `LocalDevelopment` and `Modified`
+platform postgres) both qualify. `LocalDevelopment` and `Modified`
 never do. Alias text (`id = "sqlite"`) is not consulted.
 
 ### identity_matches_occupancy
@@ -8533,42 +8531,6 @@ Asks `plugin` to remove what its guided setup created for
 Returns [`ProvisionRunError::NotOffered`](#provisionrunerror) unless the manifest sets
 `[provisioning] deprovision = true`, and the other variants as
 [`provision_instance`](#provision_instance) does.
-
-### provision_bootstrap
-
-```rust
-pub async fn provision_bootstrap(
-    config: &Config,
-    plugin: &DiscoveredPlugin,
-    settings: &Map<String, Value>,
-    token: &ProvisionToken,
-    inputs: &BTreeMap<String, Value>,
-) -> Result<CheckedProvision, ProvisionRunError>
-```
-
-Runs the guided setup of a bootstrap plugin, one configured in
-`config.toml` rather than through a library instance (a hosted database
-such as Cloudflare D1, which must work before the library opens).
-
-The guest is opened with `settings` (what the caller's configuration
-already holds) with `inputs` laid over them, and no secrets.
-
-#### Arguments
-
-* `config` - Host configuration, for the spawn.
-* `plugin` - The installed plugin.
-* `settings` - The plugin's current settings, as a JSON object.
-* `token` - The operator's pasted token.
-* `inputs` - The operator's choices, keyed by `[provisioning] inputs`.
-
-#### Returns
-
-The checked settings, credentials and summary lines, for the caller to
-write into its configuration and credential store.
-
-#### Errors
-
-Returns a [`ProvisionRunError`](#provisionrunerror) for each way the run can fail.
 
 ### provision_instance
 

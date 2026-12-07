@@ -323,9 +323,9 @@ connection instead. `connect.dials` lists what the plugin opened.
 Node test suite the same binding a host grants, served by the
 `bookclerk-db-testkit` executable under one capability profile with the
 plugin's `databaseMigrations` applied. `bookclerk-plugin test .` runs the
-suite once per profile (`first-party`, `d1` and `minimum`), so code that
-passes on the shipped adapters is also proven against D1's caps and the
-smallest advertisement a host accepts:
+suite once per profile (`first-party` and `minimum`), so code that
+passes on the shipped adapters is also proven against the smallest
+advertisement a host accepts:
 
 ```ts
 import { createTestDatabase } from "@bookclerk/plugin-sdk/testkit";
@@ -3629,7 +3629,7 @@ Largest replay payload, in UTF-8 bytes, a receipt stores for a write batch.
 ### HOST\_MIN\_STATEMENTS
 
 ```ts
-const HOST_MIN_STATEMENTS: 40 = 40;
+const HOST_MIN_STATEMENTS: 100 = 100;
 ```
 
 The `maxStatements` every adapter advertises at least (the host minimum).

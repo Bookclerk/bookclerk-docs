@@ -9,16 +9,15 @@ the plugin's own tables, every batch is one transaction held to the
 adapter's advertised caps, and a result past a cap is a typed
 `limit_exceeded` error. [createTestDatabase](#createtestdatabase) gives a Vitest or
 `node:test` suite that same binding, backed by the `bookclerk-db-testkit`
-binary from the Bookclerk workspace under one of three capability
+binary from the Bookclerk workspace under one of two capability
 profiles:
 
 - `first-party`: the shipped sqlite and Postgres adapters (256 KiB
   results, streamed reads).
-- `d1`: the D1 adapter (smaller payload and statement limits).
-- `minimum`: the smallest advertisement a host connects to (4,096-byte
-  results, 1,024-byte cells, one row per statement, no streamed reads).
+- `minimum`: the smallest advertisement a host connects to (128 KiB
+  results, 64 KiB cells, 1,000 rows per statement, no streamed reads).
 
-Run plugin database code under all three ([TEST\_DATABASE\_PROFILES](#test_database_profiles)):
+Run plugin database code under both ([TEST\_DATABASE\_PROFILES](#test_database_profiles)):
 what works on the shipped adapters has to work when an adapter
 advertises only the minimums.
 
@@ -289,7 +288,7 @@ The D1-shaped binding, as `env.<BINDING>` on a host.
 ##### profile
 
 ```ts
-readonly profile: "first-party" | "d1" | "minimum";
+readonly profile: "first-party" | "minimum";
 ```
 
 The profile being enforced.
@@ -352,7 +351,7 @@ binding is handed out the way the host applies it at enrollment.
 ##### profile?
 
 ```ts
-profile?: "first-party" | "d1" | "minimum";
+profile?: "first-party" | "minimum";
 ```
 
 Capability profile to enforce. Defaults to `BOOKCLERK_DB_TESTKIT_PROFILE`
@@ -1064,7 +1063,7 @@ Operations a test can make fail once with [TestKv.failNext](#failnext).
 ### TEST\_DATABASE\_PROFILES
 
 ```ts
-const TEST_DATABASE_PROFILES: readonly ["first-party", "d1", "minimum"];
+const TEST_DATABASE_PROFILES: readonly ["first-party", "minimum"];
 ```
 
 The capability profiles the kit enforces, in the order conformance runs report them.
@@ -1171,7 +1170,7 @@ The binding.
 ### defaultProfile()
 
 ```ts
-function defaultProfile(option): "first-party" | "d1" | "minimum";
+function defaultProfile(option): "first-party" | "minimum";
 ```
 
 The profile a test runs under: the option, else the one
@@ -1182,11 +1181,11 @@ The profile a test runs under: the option, else the one
 
 | Parameter | Type | Description |
 | ------ | ------ | ------ |
-| `option` | `"first-party"` \| `"d1"` \| `"minimum"` \| `undefined` | The caller's `profile` option. |
+| `option` | `"first-party"` \| `"minimum"` \| `undefined` | The caller's `profile` option. |
 
 #### Returns
 
-`"first-party"` \| `"d1"` \| `"minimum"`
+`"first-party"` \| `"minimum"`
 
 The profile name, unchecked.
 

@@ -158,6 +158,28 @@ needs to render statements; the kit opens sqlite-shaped engines.
 
 Returns the engine or schema error when the database cannot be opened.
 
+#### ProfileStore::open_with_capabilities
+
+```rust
+pub async fn open_with_capabilities(
+    engine: impl ProxyDatabaseTrait + 'static,
+    backend: DbBackend,
+    profile: Profile,
+    caps: DbCapabilities,
+) -> Result<Self>
+```
+
+Opens `engine` as [`Self::open`](#profilestoreopen) does, but enforcing `caps` instead of
+`profile`'s advertisement; `profile` only names the store.
+
+`caps` may sit below the host minimums, which no adapter can
+advertise: tests use it to reach code that splits values into
+pieces narrower than any accepted cell.
+
+##### Errors
+
+Returns the engine or schema error when the database cannot be opened.
+
 #### ProfileStore::profile
 
 ```rust
@@ -287,7 +309,6 @@ Implements: `Debug`
 ```rust
 pub enum Profile {
     FirstParty,
-    D1,
     Minimum,
 }
 ```
@@ -302,16 +323,15 @@ advertises only the host minimums.
 
 - `FirstParty`: The shipped sqlite and Postgres adapters: 256 KiB inline results,
   streamed reads, the first-party statement and bind caps.
-- `D1`: The Cloudflare D1 adapter: D1's bind, payload and lowered-SQL caps,
-  no consistent backup read, 8 MiB streamed results.
 - `Minimum`: The smallest advertisement the host connects to
-  (`DbCapabilities::host_minimum`): 4,096-byte results, 1,024-byte
-  cells, one row per statement, no streamed reads.
+  (`DbCapabilities::host_minimum`, the BookclerkSQL v2 floor):
+  128 KiB results, 64 KiB cells, 1,000 rows per statement, no
+  streamed reads.
 
 #### Profile::ALL
 
 ```rust
-pub const ALL: [Profile; 3] = _
+pub const ALL: [Profile; 2] = _
 ```
 
 Every profile, in the order conformance runs report them.
@@ -323,7 +343,7 @@ pub fn name(self) -> &'static str
 ```
 
 Stable name used in test output and the plugin tooling
-(`first-party`, `d1`, `minimum`).
+(`first-party`, `minimum`).
 
 #### Profile::parse
 

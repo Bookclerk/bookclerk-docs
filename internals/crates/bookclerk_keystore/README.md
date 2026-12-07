@@ -49,7 +49,7 @@ See `docs/adr/master-key-store.md`.
 | [`CREDENTIAL_NAME`](#credential_name) | constant | The credential name the key is sealed under, and the name a service unit hands it in as (`LoadCredentialEncrypted=bookclerk-master-key`). |
 | [`DATABASE_CREDENTIAL_NAME`](#database_credential_name) | constant | The credential name a database credential is sealed under, and the name a service unit hands one in as (`LoadCredentialEncrypted=bookclerk-database-credential`). |
 | [`KEYCHAIN_SERVICE`](#keychain_service) | constant | Keychain service name every Bookclerk master-key item is stored under. |
-| [`DATABASE_CREDENTIAL_SERVICE`](#database_credential_service) | constant | Keychain service name a database credential item is stored under (the DEK-sealed API token of a hosted database such as Cloudflare D1). |
+| [`DATABASE_CREDENTIAL_SERVICE`](#database_credential_service) | constant | Keychain service name a database credential item is stored under (the DEK-sealed connection URL of a shared PostgreSQL library). |
 | [`POINTER_MAGIC`](#pointer_magic) | constant | Four-byte header of a `master.key` pointer record for an OS keychain item (`BCK3`). |
 | [`CREDS_POINTER_MAGIC`](#creds_pointer_magic) | constant | Four-byte header of a `master.key` pointer record for a key sealed with `systemd-creds` (`BCK4`): the same layout as `POINTER_MAGIC`'s. |
 | [`FINGERPRINT_LEN`](#fingerprint_len) | constant | Length in bytes of a key fingerprint (SHA-256 of the DEK). |
@@ -623,7 +623,7 @@ pub const DATABASE_CREDENTIAL_SERVICE: &str = "app.bookclerk.database-credential
 ```
 
 Keychain service name a database credential item is stored under (the
-DEK-sealed API token of a hosted database such as Cloudflare D1).
+DEK-sealed connection URL of a shared PostgreSQL library).
 
 ### POINTER_MAGIC
 

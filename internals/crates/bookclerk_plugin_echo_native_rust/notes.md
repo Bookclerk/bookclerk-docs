@@ -11,7 +11,7 @@ message.
 `tests/notes.rs` drives this module through
 `bookclerk_db_testkit::BindingDatabase` under the profile
 `bookclerk-plugin test` names, so the same code is proven on the shipped
-adapters, on D1 and on the smallest advertisement a host accepts.
+adapters and on the smallest advertisement a host accepts.
 
 See `docs/plugins/database-limits.md`.
 

@@ -23,42 +23,34 @@ Hosts call `AdapterDatabaseSession.capabilities` and
 | [`DbPlanStatementKind`](#dbplanstatementkind) | enum | How a guest should run one statement inside an atomic plan. |
 | [`DbResultSelection`](#dbresultselection) | enum | How the guest should return results for one statement. |
 | [`IsolationReq`](#isolationreq) | enum | Transaction isolation the adapter must realize. |
-| [`lowered_statement_upper_bound_len`](#lowered_statement_upper_bound_len) | function | Standardized Bookclerk sqlite-family lowering upper bound for a canonical statement of `canonical_len` bytes: mechanical LIKE / `NULLIF` / `INSERT OR IGNORE`, the query LIMIT wrap, and `unhex(?)` for every advertised sqlite-family bind slot. |
-| [`lowered_statement_preflight_len`](#lowered_statement_preflight_len) | function | Deterministic lowered-statement preflight without a typed proof. |
-| [`lowered_statement_preflight_len_proven`](#lowered_statement_preflight_len_proven) | function | `lowered_statement_preflight_len` after applying sqlite-family INTEGER overflow wraps from `proof` (innermost-first, then mechanical `/` `%` NULLIF / LIKE→GLOB / `INSERT OR IGNORE`). |
 | [`sql_payload_bytes`](#sql_payload_bytes) | function | UTF-8 bytes of SQL text plus JSON binds (ordinary query/execute payload). |
 | [`sql_payload_exceeds`](#sql_payload_exceeds) | function | True when ordinary-path SQL+binds exceed the negotiated payload cap. |
 | [`SQLITE_MAX_BINDS`](#sqlite_max_binds) | constant | SQLite family bind cap advertised by the platform sqlite guest. |
 | [`POSTGRES_MAX_BINDS`](#postgres_max_binds) | constant | PostgreSQL bind cap advertised by the optional postgres guest. |
-| [`D1_MAX_BINDS`](#d1_max_binds) | constant | Cloudflare D1 bound-parameter limit. |
-| [`D1_MAX_SQL_STATEMENT_BYTES`](#d1_max_sql_statement_bytes) | constant | Cloudflare D1 physical SQL statement length (bytes) after adapter lowering. |
-| [`D1_MAX_FUNCTION_ARGS`](#d1_max_function_args) | constant | Cloudflare D1 maximum arguments to one physical SQL function. |
 | [`SQLITE_MAX_FUNCTION_ARGS`](#sqlite_max_function_args) | constant | SQLite default `SQLITE_MAX_FUNCTION_ARG`. |
 | [`POSTGRES_MAX_FUNCTION_ARGS`](#postgres_max_function_args) | constant | PostgreSQL maximum function arguments. |
-| [`D1_MAX_SCHEMA_COLUMNS`](#d1_max_schema_columns) | constant | Cloudflare D1 maximum columns per table. |
 | [`SQLITE_MAX_SCHEMA_COLUMNS`](#sqlite_max_schema_columns) | constant | SQLite default `SQLITE_MAX_COLUMN`. |
 | [`POSTGRES_MAX_SCHEMA_COLUMNS`](#postgres_max_schema_columns) | constant | PostgreSQL maximum columns per table. |
 | [`SQLITE_MAX_PATTERN_BYTES`](#sqlite_max_pattern_bytes) | constant | SQLite default `SQLITE_MAX_LIKE_PATTERN_LENGTH`. |
-| [`HOST_MIN_FUNCTION_ARGS`](#host_min_function_args) | constant | Host refuses guests that cannot accept at least this many function args. |
-| [`HOST_MIN_SCHEMA_COLUMNS`](#host_min_schema_columns) | constant | Host refuses guests whose schema-column cap is below the library schema. |
-| [`HOST_MIN_PATTERN_BYTES`](#host_min_pattern_bytes) | constant | Host refuses guests that cannot prove a LIKE pattern of this many bytes. |
-| [`FIRST_PARTY_MAX_STATEMENTS`](#first_party_max_statements) | constant | D1 / first-party batch statement cap (D1 HTTP batch is 100 queries). |
+| [`HOST_MIN_FUNCTION_ARGS`](#host_min_function_args) | constant | Host refuses guests that cannot accept at least this many function args (BookclerkSQL v2; PostgreSQL's own limit). |
+| [`HOST_MIN_SCHEMA_COLUMNS`](#host_min_schema_columns) | constant | Host refuses guests whose schema-column cap is below this (BookclerkSQL v2). |
+| [`HOST_MIN_PATTERN_BYTES`](#host_min_pattern_bytes) | constant | Host refuses guests that cannot prove a LIKE pattern of this many bytes (BookclerkSQL v2). |
+| [`FIRST_PARTY_MAX_STATEMENTS`](#first_party_max_statements) | constant | First-party batch statement cap. |
 | [`FIRST_PARTY_MAX_RESULT_ROWS`](#first_party_max_result_rows) | constant | First-party row cap advertised for one query statement. |
-| [`HOST_MIN_BINDS`](#host_min_binds) | constant | Host refuses guests that cannot bind at least this many parameters. |
-| [`HOST_MIN_STATEMENTS`](#host_min_statements) | constant | Host refuses guests that cannot run at least this many statements per batch. |
-| [`HOST_MIN_RESULT_ROWS`](#host_min_result_rows) | constant | Host refuses guests that do not bound result rows (`0` is unspecified). |
-| [`HOST_MIN_PAYLOAD_BYTES`](#host_min_payload_bytes) | constant | Host refuses guests that bound encoded statement payload bytes below this, or not at all. |
-| [`D1_MAX_PAYLOAD_BYTES`](#d1_max_payload_bytes) | constant | Canonical SQL+binds cap advertised for D1. |
-| [`HOST_MIN_RESULT_BYTES`](#host_min_result_bytes) | constant | Host refuses guests that do not bound JSON bytes of one statement's rows. |
-| [`HOST_MIN_REQUEST_BYTES`](#host_min_request_bytes) | constant | Host refuses guests that bound one encoded request below this, or not at all. |
-| [`HOST_MIN_CELL_BYTES`](#host_min_cell_bytes) | constant | Host refuses guests that do not bound one result cell (`0` is unspecified). |
+| [`HOST_MIN_BINDS`](#host_min_binds) | constant | Host refuses guests that cannot bind at least this many parameters (BookclerkSQL v2; SQLite's historical default). |
+| [`HOST_MIN_STATEMENTS`](#host_min_statements) | constant | Host refuses guests that cannot run at least this many statements per batch (BookclerkSQL v2). |
+| [`HOST_MIN_RESULT_ROWS`](#host_min_result_rows) | constant | Host refuses guests that cannot return at least this many rows from one statement (BookclerkSQL v2). |
+| [`HOST_MIN_PAYLOAD_BYTES`](#host_min_payload_bytes) | constant | Host refuses guests that bound encoded statement payload bytes (SQL text plus binds) below this, or not at all (BookclerkSQL v2: 128 KiB). |
+| [`HOST_MIN_RESULT_BYTES`](#host_min_result_bytes) | constant | Host refuses guests that bound one statement's encoded rows, or a whole atomic reply, below this (BookclerkSQL v2: 128 KiB). |
+| [`HOST_MIN_REQUEST_BYTES`](#host_min_request_bytes) | constant | Host refuses guests that bound one encoded request below this, or not at all (BookclerkSQL v2): every request up to the scalar ceiling. |
+| [`HOST_MIN_CELL_BYTES`](#host_min_cell_bytes) | constant | Host refuses guests that bound one result cell below this (BookclerkSQL v2: 64 KiB). |
+| [`FIRST_PARTY_MAX_CELL_BYTES`](#first_party_max_cell_bytes) | constant | First-party cap on one cell: 192 KiB, so a largest-allowed cell fits in a `FIRST_PARTY_MAX_PAYLOAD_BYTES` statement with its SQL and other binds. |
+| [`FIRST_PARTY_MAX_PAYLOAD_BYTES`](#first_party_max_payload_bytes) | constant | First-party cap on one statement's SQL text plus binds: 224 KiB, so a largest-allowed statement fits in one `crate::MAX_SCALAR_BYTES` request with its proofs, receipt wrapping and framing. |
 | [`FIRST_PARTY_MAX_RESULT_BYTES`](#first_party_max_result_bytes) | constant | First-party JSON-byte budget for one statement's rows and for one atomic request/result scalar. Must stay at or below `crate::MAX_SCALAR_BYTES`. |
 | [`FIRST_PARTY_MAX_STREAMED_RESULT_BYTES`](#first_party_max_streamed_result_bytes) | constant | First-party budget for one `executeStreamed` reply (all statements' encoded results together): 64 MiB. The adapter holds up to this much before it commits, so a result above the inline scalar ceiling still arrives whole instead of failing closed. |
 | [`FIRST_PARTY_MAX_STREAMED_RESULT_ROWS`](#first_party_max_streamed_result_rows) | constant | First-party row budget for one statement answered through `executeStreamed`. |
 | [`HOST_MAX_STREAMED_RESULT_BYTES`](#host_max_streamed_result_bytes) | constant | Largest streamed result byte budget the host accepts from an adapter (the first-party budget): the host holds a streamed reply in memory while it reassembles it, so the ceiling is the host's, not the adapter's. |
 | [`HOST_MAX_STREAMED_RESULT_ROWS`](#host_max_streamed_result_rows) | constant | Largest streamed per-statement row budget the host accepts from an adapter. |
-| [`D1_MAX_STREAMED_RESULT_BYTES`](#d1_max_streamed_result_bytes) | constant | Cloudflare D1 budget for one `executeStreamed` reply: 8 MiB. D1 answers one HTTP request with the whole result, so the adapter stays well under what one REST reply carries. |
-| [`D1_MAX_STREAMED_RESULT_ROWS`](#d1_max_streamed_result_rows) | constant | Cloudflare D1 row budget for one statement answered through `executeStreamed`. |
 | [`SQL_CONTRACT_VERSION`](#sql_contract_version) | constant | Bookclerk SQL contract version advertised by first-party adapters. |
 
 ## Structs
@@ -413,8 +405,9 @@ not on this typed capability plane.
 - `max_schema_columns`: Maximum columns in one `CREATE TABLE`. `0` is unspecified.
 - `max_pattern_bytes`: Maximum UTF-8 bytes of a BookclerkSQL `LIKE` pattern value.
   `0` is unspecified.
-- `max_lowered_statement_bytes`: Maximum UTF-8 bytes of sqlite-family lowered SQL for one statement.
-  `0` is unspecified (host does not enforce a lowered-size ceiling).
+- `max_lowered_statement_bytes`: Retired in BookclerkSQL v2: the host no longer checks it. It bounded
+  lowered SQL for an engine with a physical statement-length cap;
+  adapters send `0`. The wire field keeps its ordinal.
 - `consistent_backup_read`: Adapter can expose one stable logical database state while the host
   reads schema, rows, and identity.
 - `atomic_unit_restore`: Adapter can destructively replace one logical database unit so an
@@ -498,23 +491,6 @@ pub fn advertised_sqlite() -> Self
 
 First-party SQLite capability advertisement (`bookclerk_schema_migrations` rows).
 
-#### DbCapabilities::advertised_d1
-
-```rust
-pub fn advertised_d1() -> Self
-```
-
-First-party Cloudflare D1 capability advertisement (`bookclerk_schema_migrations`).
-
-D1 HTTP has no interactive transaction and no complete per-unit
-replacement primitive on sequential REST statements, so it does **not**
-advertise consistent backup read or atomic unit restore.
-
-Numeric limits are the Cloudflare D1 table plus lowering headroom —
-not a copy of the SQLite advertisement. LIKE patterns use
-[`D1_PORTABLE_LIKE_PATTERN_BYTES`](README.md#d1_portable_like_pattern_bytes) so GLOB expansion stays inside the
-50-byte physical cap.
-
 #### DbCapabilities::advertised_postgres
 
 ```rust
@@ -550,15 +526,11 @@ Literal INTEGER arithmetic typechecks against an empty catalog so dense
 catalog must use [`Self::admit_statement_proven`](#dbcapabilitiesadmit_statement_proven) / [`Self::admit_proven_execute`](#dbcapabilitiesadmit_proven_execute)
 after the host has a [`ResolvedStatement`](README.md#resolvedstatement).
 
-Lowered-size admission compares the standardized Bookclerk lowering
-upper bound to [`Self::max_lowered_statement_bytes`](#dbcapabilities) (`0` skips that
-check). Canonical `maxPayloadBytes` is unchanged.
-
 ##### Errors
 
 Returns a typed `limit_exceeded` error (see [`crate::LimitExceeded`](error.md#limitexceeded))
 when a statement exceeds the `maxPatternBytes`, `maxFunctionArgs`,
-`maxSchemaColumns` or `maxLoweredStatementBytes` cap, and
+or `maxSchemaColumns` cap, and
 [`crate::PluginError::invalid_params`](error.md#pluginerrorinvalid_params) when it leaves the portable TEXT
 domain or a LIKE pattern length cannot be proven.
 
@@ -593,7 +565,8 @@ pub fn admit_proven_execute(
 ) -> Result<()>
 ```
 
-Rejects a resolved batch whose proven lowered size exceeds this advertisement.
+Rejects a resolved batch any of whose statements exceeds this
+advertisement.
 
 Call after the host has 1:1 [`ResolvedStatement`](README.md#resolvedstatement) proofs and before
 adapter dispatch. Does not inspect engine identity.
@@ -683,68 +656,13 @@ Transaction isolation the adapter must realize.
 
 **Variants**
 
-- `AtomicBatch`: One atomic batch (`BEGIN` / D1 HTTP batch).
+- `AtomicBatch`: One atomic batch (`BEGIN` … `COMMIT`).
 - `NestedSavepoint`: Nested savepoint inside an already-open transaction.
 - `ConsistentSnapshot`: Consistent snapshot for backup capture.
 
 Implements: `Clone`, `Copy`, `Debug`, `Default`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`
 
 ## Functions
-
-### lowered_statement_upper_bound_len
-
-```rust
-pub const fn lowered_statement_upper_bound_len(canonical_len: usize) -> usize
-```
-
-Standardized Bookclerk sqlite-family lowering upper bound for a canonical
-statement of `canonical_len` bytes: mechanical LIKE / `NULLIF` /
-`INSERT OR IGNORE`, the query LIMIT wrap, and `unhex(?)` for every
-advertised sqlite-family bind slot.
-
-This length-only formula does **not** include proof-directed INTEGER
-overflow CASE wraps: a worst-case `1+1+…` payload of the 1,024-byte
-search floor already exceeds [`D1_MAX_SQL_STATEMENT_BYTES`](#d1_max_sql_statement_bytes) after
-wrapping. Overflow is charged by proven preflight from
-`integer_arith_sites` (or a typecheck of literal-only SQL in
-[`DbCapabilities::admit_statement`](#dbcapabilitiesadmit_statement)). Hosts compare the proven bound to
-[`DbCapabilities::max_lowered_statement_bytes`](#dbcapabilities), not engine identity.
-
-### lowered_statement_preflight_len
-
-```rust
-pub fn lowered_statement_preflight_len(sql: &str, bind_count: usize) -> Result<usize>
-```
-
-Deterministic lowered-statement preflight without a typed proof.
-
-Mechanical sqlite-family lowering plus the query LIMIT wrap and `unhex(?)`
-for each bind. INTEGER overflow wraps are omitted unless the caller uses
-proven preflight with `integer_arith_sites`.
-
-#### Errors
-
-Returns [`crate::PluginError::invalid_params`](error.md#pluginerrorinvalid_params) when the pack lexer rejects
-`sql`.
-
-### lowered_statement_preflight_len_proven
-
-```rust
-pub fn lowered_statement_preflight_len_proven(
-    sql: &str,
-    bind_count: usize,
-    proof: Option<&ResolvedStatement>,
-) -> Result<usize>
-```
-
-[`lowered_statement_preflight_len`](#lowered_statement_preflight_len) after applying sqlite-family INTEGER
-overflow wraps from `proof` (innermost-first, then mechanical `/` `%`
-NULLIF / LIKE→GLOB / `INSERT OR IGNORE`).
-
-#### Errors
-
-Returns when `proof` does not validate against `sql`, overflow wrapping
-fails, or the pack lexer rejects the post-overflow SQL.
 
 ### sql_payload_bytes
 
@@ -783,34 +701,6 @@ pub const POSTGRES_MAX_BINDS: u32 = 65_535;
 
 PostgreSQL bind cap advertised by the optional postgres guest.
 
-### D1_MAX_BINDS
-
-```rust
-pub const D1_MAX_BINDS: u32 = 100;
-```
-
-Cloudflare D1 bound-parameter limit.
-
-<https://developers.cloudflare.com/d1/platform/limits/>
-
-### D1_MAX_SQL_STATEMENT_BYTES
-
-```rust
-pub const D1_MAX_SQL_STATEMENT_BYTES: u32 = 100_000;
-```
-
-Cloudflare D1 physical SQL statement length (bytes) after adapter lowering.
-
-### D1_MAX_FUNCTION_ARGS
-
-```rust
-pub const D1_MAX_FUNCTION_ARGS: u32 = 32;
-```
-
-Cloudflare D1 maximum arguments to one physical SQL function.
-
-Portable SQL-v1 `json_object` uses this same ceiling (16 key/value pairs).
-
 ### SQLITE_MAX_FUNCTION_ARGS
 
 ```rust
@@ -826,14 +716,6 @@ pub const POSTGRES_MAX_FUNCTION_ARGS: u32 = 100;
 ```
 
 PostgreSQL maximum function arguments.
-
-### D1_MAX_SCHEMA_COLUMNS
-
-```rust
-pub const D1_MAX_SCHEMA_COLUMNS: u32 = 100;
-```
-
-Cloudflare D1 maximum columns per table.
 
 ### SQLITE_MAX_SCHEMA_COLUMNS
 
@@ -862,33 +744,33 @@ SQLite default `SQLITE_MAX_LIKE_PATTERN_LENGTH`.
 ### HOST_MIN_FUNCTION_ARGS
 
 ```rust
-pub const HOST_MIN_FUNCTION_ARGS: u32 = _;
+pub const HOST_MIN_FUNCTION_ARGS: u32 = 100;
 ```
 
-Host refuses guests that cannot accept at least this many function args.
+Host refuses guests that cannot accept at least this many function args
+(BookclerkSQL v2; PostgreSQL's own limit).
 
-The host's own plans build result rows with `json_object` calls up to
-the SQL-v1 portable maximum
-([`crate::SQL_V1_JSON_OBJECT_MAX_ARGS`](sql_types.md#sql_v1_json_object_max_args), D1's physical ceiling), so a
-guest below it could not run a job claim or an outbox publish.
+The portable `json_object` maximum stays
+[`crate::SQL_V1_JSON_OBJECT_MAX_ARGS`]: raising this minimum does not
+raise it.
 
 ### HOST_MIN_SCHEMA_COLUMNS
 
 ```rust
-pub const HOST_MIN_SCHEMA_COLUMNS: u32 = 64;
+pub const HOST_MIN_SCHEMA_COLUMNS: u32 = 1_000;
 ```
 
-Host refuses guests whose schema-column cap is below the library schema.
-
-The widest host table (`books`) currently has 41 columns.
+Host refuses guests whose schema-column cap is below this (BookclerkSQL
+v2).
 
 ### HOST_MIN_PATTERN_BYTES
 
 ```rust
-pub const HOST_MIN_PATTERN_BYTES: u32 = 8;
+pub const HOST_MIN_PATTERN_BYTES: u32 = 4_096;
 ```
 
-Host refuses guests that cannot prove a LIKE pattern of this many bytes.
+Host refuses guests that cannot prove a LIKE pattern of this many bytes
+(BookclerkSQL v2).
 
 ### FIRST_PARTY_MAX_STATEMENTS
 
@@ -896,7 +778,7 @@ Host refuses guests that cannot prove a LIKE pattern of this many bytes.
 pub const FIRST_PARTY_MAX_STATEMENTS: u32 = 100;
 ```
 
-D1 / first-party batch statement cap (D1 HTTP batch is 100 queries).
+First-party batch statement cap.
 
 ### FIRST_PARTY_MAX_RESULT_ROWS
 
@@ -909,82 +791,85 @@ First-party row cap advertised for one query statement.
 ### HOST_MIN_BINDS
 
 ```rust
-pub const HOST_MIN_BINDS: u32 = 32;
+pub const HOST_MIN_BINDS: u32 = 999;
 ```
 
-Host refuses guests that cannot bind at least this many parameters.
+Host refuses guests that cannot bind at least this many parameters
+(BookclerkSQL v2; SQLite's historical default).
 
 ### HOST_MIN_STATEMENTS
 
 ```rust
-pub const HOST_MIN_STATEMENTS: u32 = 40;
+pub const HOST_MIN_STATEMENTS: u32 = 100;
 ```
 
-Host refuses guests that cannot run at least this many statements per batch.
+Host refuses guests that cannot run at least this many statements per
+batch (BookclerkSQL v2).
 
 ### HOST_MIN_RESULT_ROWS
 
 ```rust
-pub const HOST_MIN_RESULT_ROWS: u32 = 1;
+pub const HOST_MIN_RESULT_ROWS: u32 = 1_000;
 ```
 
-Host refuses guests that do not bound result rows (`0` is unspecified).
+Host refuses guests that cannot return at least this many rows from one
+statement (BookclerkSQL v2).
 
 ### HOST_MIN_PAYLOAD_BYTES
 
 ```rust
-pub const HOST_MIN_PAYLOAD_BYTES: u32 = D1_MAX_PAYLOAD_BYTES;
+pub const HOST_MIN_PAYLOAD_BYTES: u32 = _;
 ```
 
-Host refuses guests that bound encoded statement payload bytes below
-this, or not at all.
-
-The host's own named plans (job claims, outbox publish and dispatch,
-acquire status) are single statements sized for D1's proven cap, so a
-guest below it could not run them. The minimum is therefore D1's.
-
-### D1_MAX_PAYLOAD_BYTES
-
-```rust
-pub const D1_MAX_PAYLOAD_BYTES: u32 = _;
-```
-
-Canonical SQL+binds cap advertised for D1.
-
-Largest `n` at or above the 1,024-byte search floor such that
-[`lowered_statement_upper_bound_len`](#lowered_statement_upper_bound_len)`(n) <= `[`D1_MAX_SQL_STATEMENT_BYTES`](#d1_max_sql_statement_bytes).
-Host admission uses generic [`DbCapabilities::max_payload_bytes`](#dbcapabilities) plus
-[`DbCapabilities::max_lowered_statement_bytes`](#dbcapabilities); it does not name D1.
+Host refuses guests that bound encoded statement payload bytes (SQL text
+plus binds) below this, or not at all (BookclerkSQL v2: 128 KiB).
 
 ### HOST_MIN_RESULT_BYTES
 
 ```rust
-pub const HOST_MIN_RESULT_BYTES: u32 = 4_096;
+pub const HOST_MIN_RESULT_BYTES: u32 = _;
 ```
 
-Host refuses guests that do not bound JSON bytes of one statement's rows.
+Host refuses guests that bound one statement's encoded rows, or a whole
+atomic reply, below this (BookclerkSQL v2: 128 KiB).
 
 ### HOST_MIN_REQUEST_BYTES
 
 ```rust
-pub const HOST_MIN_REQUEST_BYTES: u32 = 65_536;
+pub const HOST_MIN_REQUEST_BYTES: u32 = MAX_SCALAR_BYTES;
 ```
 
 Host refuses guests that bound one encoded request below this, or not at
-all.
-
-The host's named plans are one request each: a job claim with its
-receipt encodes to about 5 KiB, and a dispatch page of `maxStatements`
-delivery inserts to tens of KiB. 64 KiB carries every one of them at the
-host-minimum statement and bind caps.
+all (BookclerkSQL v2): every request up to the scalar ceiling.
 
 ### HOST_MIN_CELL_BYTES
 
 ```rust
-pub const HOST_MIN_CELL_BYTES: u32 = 1_024;
+pub const HOST_MIN_CELL_BYTES: u32 = _;
 ```
 
-Host refuses guests that do not bound one result cell (`0` is unspecified).
+Host refuses guests that bound one result cell below this
+(BookclerkSQL v2: 64 KiB).
+
+### FIRST_PARTY_MAX_CELL_BYTES
+
+```rust
+pub const FIRST_PARTY_MAX_CELL_BYTES: u32 = _;
+```
+
+First-party cap on one cell: 192 KiB, so a largest-allowed cell fits in
+a [`FIRST_PARTY_MAX_PAYLOAD_BYTES`](#first_party_max_payload_bytes) statement with its SQL and other
+binds.
+
+### FIRST_PARTY_MAX_PAYLOAD_BYTES
+
+```rust
+pub const FIRST_PARTY_MAX_PAYLOAD_BYTES: u32 = _;
+```
+
+First-party cap on one statement's SQL text plus binds: 224 KiB, so a
+largest-allowed statement fits in one [`crate::MAX_SCALAR_BYTES`](README.md#max_scalar_bytes)
+request with its proofs, receipt wrapping and framing.
 
 ### FIRST_PARTY_MAX_RESULT_BYTES
 
@@ -1032,25 +917,6 @@ pub const HOST_MAX_STREAMED_RESULT_ROWS: u32 = FIRST_PARTY_MAX_STREAMED_RESULT_R
 ```
 
 Largest streamed per-statement row budget the host accepts from an adapter.
-
-### D1_MAX_STREAMED_RESULT_BYTES
-
-```rust
-pub const D1_MAX_STREAMED_RESULT_BYTES: u32 = _;
-```
-
-Cloudflare D1 budget for one `executeStreamed` reply: 8 MiB. D1 answers
-one HTTP request with the whole result, so the adapter stays well under
-what one REST reply carries.
-
-### D1_MAX_STREAMED_RESULT_ROWS
-
-```rust
-pub const D1_MAX_STREAMED_RESULT_ROWS: u32 = 50_000;
-```
-
-Cloudflare D1 row budget for one statement answered through
-`executeStreamed`.
 
 ### SQL_CONTRACT_VERSION
 

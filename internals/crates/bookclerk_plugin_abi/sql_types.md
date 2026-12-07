@@ -770,6 +770,6 @@ pub const SQL_V1_JSON_OBJECT_MAX_ARGS: usize = 32;
 
 Portable SQL-v1 `json_object` maximum argument count (16 key/value pairs).
 
-Matches Cloudflare D1's physical function-argument limit
-([`crate::D1_MAX_FUNCTION_ARGS`](db_execute.md#d1_max_function_args)). Larger objects are not admitted; adapters
+It stays 16 pairs in BookclerkSQL v2 even though the `maxFunctionArgs`
+minimum is higher. Larger objects are not admitted; adapters
 must not emulate them with `json_patch` (JSON Merge Patch deletes nulls).

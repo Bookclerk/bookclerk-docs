@@ -422,7 +422,7 @@ Environment variable the SDK wrappers read as their default profile.
 ### TEST_DATABASE_PROFILES
 
 ```rust
-pub const TEST_DATABASE_PROFILES: [&str; 3] = _;
+pub const TEST_DATABASE_PROFILES: [&str; 2] = _;
 ```
 
 The capability profiles the kit serves, in the order a run reports them.

@@ -4,7 +4,7 @@ Canonical Bookclerk library database.
 
 [`LibraryStore`](#librarystore) is SeaORM-backed: every backend is a
 [`sea_orm::DatabaseConnection`](https://docs.rs/sea_orm/latest/sea_orm/database/db_connection/struct.DatabaseConnection.html). Engine connect/migrate/proxy quirks live in
-the database plugin (`bookclerk-plugin-database-sqlite` (and optional d1/postgres guests)); hosts open the store via
+the database plugin (`bookclerk-plugin-database-sqlite` (and the optional postgres guest)); hosts open the store via
 the external guest RPC. This crate owns the greenfield schema
 ([`migrations`](migrations.md)), typed [`entities`](entities/README.md), and the store API. See
 `docs/server/database.md`.
@@ -6638,8 +6638,8 @@ One provisioned plugin database binding registry row.
 - `plugin_id`: Owning plugin PluginKey (canonical text).
 - `binding`: Binding name from `plugin.toml` `capabilities.bindings.databases`.
 - `adapter_plugin_key`: Adapter PluginKey that provisioned the physical unit.
-- `backend_kind`: Diagnostic adapter family (`sqlite`, `postgres`, `d1`, or custom).
-- `unit_ref`: Backend-native unit: file path, schema name, or D1 database name.
+- `backend_kind`: Diagnostic adapter family (`sqlite`, `postgres`, or custom).
+- `unit_ref`: Backend-native unit: file path or database name.
 - `created_at`: RFC 3339 provisioning time.
 
 Implements: `Clone`, `Debug`, `Eq`, `PartialEq`

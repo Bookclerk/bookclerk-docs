@@ -1998,7 +1998,7 @@ Which Bookclerk surface a plugin implements.
 - `Source`: Content-source storefront guest (Audible, Libro.fm, …).
 - `Integration`: Portal / library integration guest (not a content storefront).
 - `Output`: Destination / output guest (local disk, S3, …).
-- `Database`: Library database backend guest (`sqlite`, `d1`, `postgres`).
+- `Database`: Library database backend guest (`sqlite`, `postgres`).
 
 #### PluginKind::as_str
 
@@ -2823,7 +2823,7 @@ Host-controlled first-party database adapter identities.
 Secret injection, library-path grants, and host-private connect params
 require this exact package + manifest id **and** a ledger-backed
 provenance. A third-party tree that merely reuses the `sqlite` /
-`postgres` / `d1` alias never matches.
+`postgres` alias never matches.
 
 ### FIRST_PARTY_DESTINATIONS
 

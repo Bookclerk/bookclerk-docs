@@ -7814,7 +7814,7 @@ Status `503`: The database plugin is unavailable; retry.
 
 ```json
 {
-  "error": "unavailable: D1 ambiguous commit"
+  "error": "unavailable: database ambiguous commit"
 }
 ```
 

@@ -20,7 +20,6 @@ First-party plugins: databases, destinations, sources and integrations.
 | Crate | Description |
 | --- | --- |
 | [`bookclerk_plugin_ai_embedder`](bookclerk_plugin_ai_embedder/README.md) | Text-embedding model plugin: runs cut ONNX embedding models from language row packs inside the plugin jail |
-| [`bookclerk_plugin_database_d1`](bookclerk_plugin_database_d1/README.md) | Optional Cloudflare D1 library database plugin (Workers RPC guest) |
 | [`bookclerk_plugin_database_postgres`](bookclerk_plugin_database_postgres/README.md) | Optional PostgreSQL library database plugin (Workers RPC guest) |
 | [`bookclerk_plugin_database_sqlite`](bookclerk_plugin_database_sqlite/README.md) | Platform SQLite library database plugin (Workers RPC guest) |
 | [`bookclerk_plugin_destination_local`](bookclerk_plugin_destination_local/README.md) | Local filesystem output plugin: Workers RPC guest for Bookclerk |

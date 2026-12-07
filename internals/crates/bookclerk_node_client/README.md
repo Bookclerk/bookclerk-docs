@@ -117,7 +117,6 @@ job runs its guest are the daemon's.
 | [`refuse_loop`](#refuse_loop) | function | Refuses `ancestry` when it names this install's own library id or is malformed, without the depth check of `refuse_cycle`. |
 | [`apply_shared_branch_bootstrap`](#apply_shared_branch_bootstrap) | function | Writes `bootstrap` as this install's own bootstrap under `files_dir`: |
 | [`bootstrap_database_kind`](#bootstrap_database_kind) | function | The `[database].plugin` a shared branch's bootstrap configures. |
-| [`checked_d1_api_base`](#checked_d1_api_base) | function | Checks the D1 API origin a library's bootstrap names, and returns it normalized. Every D1 query carries the joining server's own API token to that origin, so a shared branch may only be pointed at Cloudflare's API over HTTPS. The library checks its own origin the same way before it offers a shared branch join, so a library on another D1 endpoint cannot take shared branches. |
 | [`database_guest_installed`](#database_guest_installed) | function | True when the database guest for `kind` is installed for `config`, so the daemon can open the library's database once the bootstrap is applied. A plugin directory that cannot be read counts as not installed. |
 | [`install_problem`](#install_problem) | function | Why this install may not join as a shared branch now, or `None`. |
 | [`interrupted_shared_branch_join`](#interrupted_shared_branch_join) | function | Names the copies an interrupted shared branch join left beside this install's bootstrap files, or `None` when there are none. The daemon refuses to start while any is there: a process that died while replacing the files leaves some new and some old, and starting on that mix would pair a database with the wrong node identity or key. The message says how to finish or undo the join by hand (see `apply_shared_branch_bootstrap`). |
@@ -1878,7 +1877,7 @@ Implements: `Debug`, `Drop`
 pub struct AppliedSharedBranch {
     pub database: DatabasePluginKind,
     pub wrapped: bool,
-    pub database_credential: Option<KeyStoreKind>,
+    pub database_credential: KeyStoreKind,
     pub config_file: PathBuf,
 }
 ```
@@ -1890,8 +1889,7 @@ What [`apply_shared_branch_bootstrap`](#apply_shared_branch_bootstrap) wrote.
 - `database`: The `[database].plugin` now configured.
 - `wrapped`: True when `master.key` is wrapped with this install's password.
 - `database_credential`: The store the database plugin's credential went to (this install's
-  master key store), or `None` when the library sent none (a D1
-  library whose token is only in its environment).
+  master key store).
 - `config_file`: The config file written.
 
 Implements: `Clone`, `Debug`, `Eq`, `PartialEq`
@@ -2609,14 +2607,12 @@ Writes `bootstrap` as this install's own bootstrap under `files_dir`:
 
 - `node-identity.json`: the node id the library recorded, bound to its
   library;
-- `database.credential` (when there is one): the database plugin's
-  credential (the Postgres URL, or the D1 token the library sent),
-  sealed with the DEK and put in the store the master key goes to;
+- `database.credential`: the database plugin's credential (the Postgres
+  URL), sealed with the DEK and put in the store the master key goes to;
 - `master.key`: the library's DEK, wrapped with `password` (this
   install's `BOOKCLERK_AUTH_PASSWORD` or `[auth].password`) when set;
 - `[database]` in `config_file` (other settings kept): `postgres` with
-  `stored_credential = true` (never the URL itself in the TOML), or `d1`
-  with its ids.
+  `stored_credential = true` (never the URL itself in the TOML).
 
 The files go in as one recoverable step. All the new contents are first
 written and synced beside their targets (hidden `.<name>.shared-branch-<hex>`
@@ -2651,23 +2647,6 @@ pub fn bootstrap_database_kind(database: &SharedBranchDatabase) -> DatabasePlugi
 ```
 
 The `[database].plugin` a shared branch's bootstrap configures.
-
-### checked_d1_api_base
-
-```rust
-pub fn checked_d1_api_base(api_base: &str) -> Result<String, JoinError>
-```
-
-Checks the D1 API origin a library's bootstrap names, and returns it
-normalized. Every D1 query carries the joining server's own API token
-to that origin, so a shared branch may only be pointed at Cloudflare's API over
-HTTPS. The library checks its own origin the same way before it offers
-a shared branch join, so a library on another D1 endpoint cannot take shared branches.
-
-#### Errors
-
-Returns [`JoinError::Record`](#joinerror) when `api_base` is not an `https` URL on
-`api.cloudflare.com` (no other port, user name or password).
 
 ### database_guest_installed
 

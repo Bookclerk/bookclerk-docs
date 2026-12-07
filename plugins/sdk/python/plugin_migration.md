@@ -70,7 +70,7 @@ The same list when within limits, or `[]` when `migrations` is not a list.
 ### HOST_MIN_STATEMENTS
 
 ```python
-HOST_MIN_STATEMENTS = 40
+HOST_MIN_STATEMENTS = 100
 ```
 
 The `maxStatements` every adapter advertises at least (the host minimum).

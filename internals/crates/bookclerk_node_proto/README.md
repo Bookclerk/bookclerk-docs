@@ -143,7 +143,6 @@ bytes.
 | [`SecretRef`](#secretref) | struct | Names one `encrypted_secrets` row of a store account. It carries no secret material. |
 | [`SecretValue`](#secretvalue) | struct | Secret bytes: zeroized on drop, redacted in `Debug`, and base64url on the wire. |
 | [`SharedBranchBootstrap`](#sharedbranchbootstrap) | struct | What a shared branch receives at redeem: the `[database]` bootstrap and the DEK, for the node id the library recorded (`kind = shared`). `Debug` prints no secret. |
-| [`SharedBranchCredential`](#sharedbranchcredential) | struct | The database plugin's own credential, for a plugin whose connection settings don't carry it (D1's API token; a Postgres URL carries its own). Whatever the plugin, the shared branch keeps it sealed with the DEK in its master key store (file, OS keychain or `systemd-creds`), tagged with the plugin it belongs to. `Debug` prints no secret. |
 | [`ArtifactRequest`](#artifactrequest) | struct | What a signed artifact request covers. |
 | [`AuthContext`](#authcontext) | struct | What a handshake signature covers. |
 | [`UploadPart`](#uploadpart) | struct | A part of a declared file: at least one byte, inside the file. |
@@ -354,8 +353,7 @@ bytes.
 | [`SECRET_UPDATE_AAD_DOMAIN`](#secret_update_aad_domain) | constant | Domain tag that starts the associated data of a token write-back. |
 | [`UPLOAD_TOKEN_AAD_DOMAIN`](#upload_token_aad_domain) | constant | Domain tag that starts the associated data of an upload token. |
 | [`DEK_LEN`](#dek_len) | constant | Length of the data-encryption key. |
-| [`MAX_BOOTSTRAP_CREDENTIAL_BYTES`](#max_bootstrap_credential_bytes) | constant | The longest database credential (a Postgres URL, a D1 API token) a bootstrap may carry, in bytes. |
-| [`MAX_BOOTSTRAP_CREDENTIAL_ID_BYTES`](#max_bootstrap_credential_id_bytes) | constant | The longest provider id for a database credential a bootstrap may carry, in bytes. |
+| [`MAX_BOOTSTRAP_CREDENTIAL_BYTES`](#max_bootstrap_credential_bytes) | constant | The longest database credential (a Postgres URL) a bootstrap may carry, in bytes. |
 | [`MAX_SHARED_BRANCH_BOOTSTRAP_BYTES`](#max_shared_branch_bootstrap_bytes) | constant | The longest opened bootstrap accepted, in bytes. |
 | [`SHARED_BRANCH_BOOTSTRAP_AAD_DOMAIN`](#shared_branch_bootstrap_aad_domain) | constant | Domain tag that starts the associated data of a shared branch bootstrap. |
 | [`SHARED_BRANCH_BOOTSTRAP_VERSION`](#shared_branch_bootstrap_version) | constant | Version of `SharedBranchBootstrap`. |
@@ -1869,7 +1867,6 @@ pub struct SharedBranchBootstrap {
     pub library_id: String,
     pub node_id: String,
     pub database: SharedBranchDatabase,
-    pub database_credential: Option<SharedBranchCredential>,
     pub dek: SecretValue,
 }
 ```
@@ -1884,37 +1881,7 @@ secret.
 - `library_id`: The library id.
 - `node_id`: The node id recorded for this shared branch.
 - `database`: How to reach the library's database.
-- `database_credential`: The database plugin's own credential, when `database` doesn't carry
-  it. Never sent with a Postgres `database`, whose URL is its
-  credential; left out when the library has none to give (a D1
-  library whose token is configured only where it runs).
 - `dek`: The library's 32-byte data-encryption key.
-
-Implements: `Clone`, `Debug`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`
-
-### SharedBranchCredential
-
-```rust
-pub struct SharedBranchCredential {
-    pub secret: SecretValue,
-    pub secret_id: Option<String>,
-}
-```
-
-The database plugin's own credential, for a plugin whose connection
-settings don't carry it (D1's API token; a Postgres URL carries its
-own). Whatever the plugin, the shared branch keeps it sealed with the DEK
-in its master key store (file, OS keychain or `systemd-creds`), tagged
-with the plugin it belongs to. `Debug` prints no secret.
-
-**Fields**
-
-- `secret`: The secret: 1 to [`MAX_BOOTSTRAP_CREDENTIAL_BYTES`](#max_bootstrap_credential_bytes) bytes of UTF-8
-  with no whitespace or control character.
-- `secret_id`: The provider's id for the secret, when the guided setup minted it
-  (so a later setup on the shared branch can replace it): 1 to
-  [`MAX_BOOTSTRAP_CREDENTIAL_ID_BYTES`](#max_bootstrap_credential_id_bytes) ASCII letters, digits, `-` and
-  `_`.
 
 Implements: `Clone`, `Debug`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`
 
@@ -3195,7 +3162,6 @@ Implements: `Clone`, `ComposeSchema`, `Copy`, `Debug`, `Default`, `Deserialize<'
 ```rust
 pub enum SharedBranchDatabase {
     Postgres { url: SecretValue },
-    D1 { account_id: String, database_id: String, api_base: String },
 }
 ```
 
@@ -3205,11 +3171,6 @@ The library's database, as a shared branch needs it to connect.
 
 - `Postgres`: PostgreSQL: the connection URL (it carries credentials).
   - `url`: `postgres://user:password@host/db`.
-- `D1`: Cloudflare D1: the database's ids. Its API token travels as the
-  bootstrap's [`SharedBranchCredential`](#sharedbranchcredential).
-  - `account_id`: Cloudflare account id.
-  - `database_id`: D1 database UUID.
-  - `api_base`: Cloudflare API base.
 
 #### SharedBranchDatabase::plugin
 
@@ -3217,7 +3178,7 @@ The library's database, as a shared branch needs it to connect.
 pub fn plugin(&self) -> &'static str
 ```
 
-The `[database].plugin` id (`postgres`, `d1`).
+The `[database].plugin` id (`postgres`).
 
 Implements: `Clone`, `Debug`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`
 
@@ -4476,13 +4437,11 @@ Reads an opened bootstrap for `library_id` and `node_id`.
 #### Errors
 
 [`SealError::Bundle`](#sealerror) for bytes over [`MAX_SHARED_BRANCH_BOOTSTRAP_BYTES`](#max_shared_branch_bootstrap_bytes),
-bytes that are not a bootstrap, another version, a DEK that is not 32
-bytes, other ids, a Postgres URL or credential secret that is empty,
+bytes that are not a bootstrap (including any database other than
+Postgres, and any field this version does not know), another version, a
+DEK that is not 32 bytes, other ids, or a Postgres URL that is empty,
 longer than [`MAX_BOOTSTRAP_CREDENTIAL_BYTES`](#max_bootstrap_credential_bytes) or holds anything but
-UTF-8 without whitespace or control characters, a credential id longer than
-[`MAX_BOOTSTRAP_CREDENTIAL_ID_BYTES`](#max_bootstrap_credential_id_bytes) or holding anything but ASCII
-letters, digits, `-` and `_`, or a credential sent with a Postgres
-database.
+UTF-8 without whitespace or control characters.
 
 ### seal_shared_branch_bootstrap
 
@@ -5419,16 +5378,7 @@ Length of the data-encryption key.
 pub const MAX_BOOTSTRAP_CREDENTIAL_BYTES: usize = 4096;
 ```
 
-The longest database credential (a Postgres URL, a D1 API token) a
-bootstrap may carry, in bytes.
-
-### MAX_BOOTSTRAP_CREDENTIAL_ID_BYTES
-
-```rust
-pub const MAX_BOOTSTRAP_CREDENTIAL_ID_BYTES: usize = 128;
-```
-
-The longest provider id for a database credential a bootstrap may carry,
+The longest database credential (a Postgres URL) a bootstrap may carry,
 in bytes.
 
 ### MAX_SHARED_BRANCH_BOOTSTRAP_BYTES

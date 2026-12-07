@@ -15,7 +15,6 @@ Product narrative: `docs/server/configuration.md`, `docs/server/diagnostics.md`.
 | --- | --- | --- |
 | [`ConnectedPostgresUrl`](#connectedpostgresurl) | struct | The PostgreSQL URL a verified running adapter was opened with. Its last in-memory copy is zeroized and its debug representation is redacted. |
 | [`DatabaseConfig`](#databaseconfig) | struct | Top-level `[database]` — selects the active backend plugin. |
-| [`DatabaseD1Config`](#databased1config) | struct | Cloudflare D1 backend (`[database.d1]`). |
 | [`DatabasePostgresConfig`](#databasepostgresconfig) | struct | PostgreSQL backend (`[database.postgres]`). |
 | [`DatabaseSqliteConfig`](#databasesqliteconfig) | struct | Local SQLite destination (`[database.sqlite]`). |
 | [`BufferedEvent`](#bufferedevent) | struct | Snapshot of a single redacted log event kept for crash / error uploads. |
@@ -121,7 +120,6 @@ Product narrative: `docs/server/configuration.md`, `docs/server/diagnostics.md`.
 | [`cookie_secure_suffix`](#cookie_secure_suffix) | function | Append `; Secure` when the configured public origin is HTTPS. |
 | [`oidc_transaction_cookie_flags`](#oidc_transaction_cookie_flags) | function | Cookie flags for the OIDC login transaction (`state` binding). |
 | [`session_cookie_flags`](#session_cookie_flags) | function | Build common session cookie attributes (`HttpOnly; SameSite=Lax` + optional Secure). |
-| [`resolve_d1_api_token`](#resolve_d1_api_token) | function | Resolve the D1 API token from the environment (host-mediated secret). |
 | [`resolve_postgres_url`](#resolve_postgres_url) | function | Resolve the Postgres connection URL from config (env already applied). |
 | [`graphical_session_available`](#graphical_session_available) | function | True when it is reasonable to start the in-process tray (windowing + session bus). |
 | [`diagnostics_global`](#diagnostics_global) | function | Accessor for the process-global diagnostics handle. |
@@ -297,7 +295,6 @@ Implements: `Clone`, `Debug`, `Eq`, `PartialEq`
 pub struct DatabaseConfig {
     pub plugin: String,
     pub sqlite: DatabaseSqliteConfig,
-    pub d1: DatabaseD1Config,
     pub postgres: DatabasePostgresConfig,
     pub plugins: Table,
 }
@@ -307,10 +304,9 @@ Top-level `[database]` — selects the active backend plugin.
 
 **Fields**
 
-- `plugin`: Active plugin id (first-party `sqlite` / `d1` / `postgres`, or any
+- `plugin`: Active plugin id (first-party `sqlite` / `postgres`, or any
   third-party database adapter plugin id).
 - `sqlite`: Local SQLite knobs (`[database.sqlite]`).
-- `d1`: Cloudflare D1 knobs (`[database.d1]`).
 - `postgres`: PostgreSQL knobs (`[database.postgres]`).
 - `plugins`: Opaque `[database.<id>]` tables for third-party database adapters.
   
@@ -359,31 +355,6 @@ Returns [`crate::ConfigError::Invalid`](#configerror) when the active plugin is 
 or missing required fields.
 
 Implements: `Clone`, `Debug`, `Default`, `Deserialize<'de>`, `PartialEq`, `Serialize`
-
-### DatabaseD1Config
-
-```rust
-pub struct DatabaseD1Config {
-    pub enabled: bool,
-    pub account_id: String,
-    pub database_id: String,
-    pub api_base: String,
-}
-```
-
-Cloudflare D1 backend (`[database.d1]`).
-
-The API token is supplied via the `BOOKCLERK_D1_API_TOKEN` or
-`CLOUDFLARE_API_TOKEN` environment variable (no credentials file).
-
-**Fields**
-
-- `enabled`: Kept for symmetry with other plugins; ignored when another plugin is active.
-- `account_id`: Cloudflare account id that owns the D1 database.
-- `database_id`: D1 database UUID from the Cloudflare dashboard / API.
-- `api_base`: Cloudflare API base (default `https://api.cloudflare.com/client/v4`).
-
-Implements: `Clone`, `Debug`, `Default`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`
 
 ### DatabasePostgresConfig
 
@@ -3355,7 +3326,6 @@ Implements: `Clone`, `Copy`, `Debug`, `Eq`, `PartialEq`
 ```rust
 pub enum DatabasePluginKind {
     Sqlite,
-    D1,
     Postgres,
 }
 ```
@@ -3365,7 +3335,6 @@ Which first-party database plugin is active.
 **Variants**
 
 - `Sqlite`: Local SQLite file under the files directory (default).
-- `D1`: Cloudflare D1 via the HTTP API.
 - `Postgres`: PostgreSQL via a connection URL.
 
 #### DatabasePluginKind::as_str
@@ -3374,7 +3343,7 @@ Which first-party database plugin is active.
 pub fn as_str(self) -> &'static str
 ```
 
-Stable TOML / CLI id (`sqlite`, `d1`, `postgres`).
+Stable TOML / CLI id (`sqlite`, `postgres`).
 
 #### DatabasePluginKind::parse
 
@@ -3382,7 +3351,7 @@ Stable TOML / CLI id (`sqlite`, `d1`, `postgres`).
 pub fn parse(s: &str) -> Option<Self>
 ```
 
-Parse a first-party backend id or kind token (`sqlite`, `postgres`, `pg`, `d1`).
+Parse a first-party backend id or kind token (`sqlite`, `postgres`, `pg`).
 
 Does **not** inspect PluginKey text. A provenance-qualified occupancy
 string such as `cargo:https://evil.example#postgres` is not a kind.
@@ -4657,20 +4626,6 @@ pub fn session_cookie_flags(public_origin: Option<&str>) -> String
 ```
 
 Build common session cookie attributes (`HttpOnly; SameSite=Lax` + optional Secure).
-
-### resolve_d1_api_token
-
-```rust
-pub fn resolve_d1_api_token() -> Result<String>
-```
-
-Resolve the D1 API token from the environment (host-mediated secret).
-
-Uses `BOOKCLERK_D1_API_TOKEN`, falling back to `CLOUDFLARE_API_TOKEN`.
-
-#### Errors
-
-Returns an error when the operation fails.
 
 ### resolve_postgres_url
 

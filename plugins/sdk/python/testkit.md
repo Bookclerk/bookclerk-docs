@@ -8,15 +8,14 @@ the plugin's own tables, every batch is one transaction held to the
 adapter's advertised caps, and a result past a cap is a typed
 `limit_exceeded` error. [`create_test_database`](#create_test_database) gives a pytest
 suite that same binding, backed by the `bookclerk-db-testkit` binary from
-the Bookclerk workspace under one of three capability profiles:
+the Bookclerk workspace under one of two capability profiles:
 
 - `first-party`: the shipped sqlite and Postgres adapters (256 KiB
   results, streamed reads).
-- `d1`: the D1 adapter (smaller payload and statement limits).
-- `minimum`: the smallest advertisement a host connects to (4,096-byte
-  results, 1,024-byte cells, one row per statement, no streamed reads).
+- `minimum`: the smallest advertisement a host connects to (128 KiB
+  results, 64 KiB cells, 1,000 rows per statement, no streamed reads).
 
-Run plugin database code under all three ([`TEST_DATABASE_PROFILES`](#test_database_profiles)):
+Run plugin database code under both ([`TEST_DATABASE_PROFILES`](#test_database_profiles)):
 what works on the shipped adapters has to work when an adapter advertises
 only the minimums.
 
@@ -162,7 +161,7 @@ The served binding and its process; close it when the test ends.
 ### TestDatabaseProfile
 
 ```python
-TestDatabaseProfile = Literal['first-party', 'd1', 'minimum']
+TestDatabaseProfile = Literal['first-party', 'minimum']
 ```
 
 One of [`TEST_DATABASE_PROFILES`](#test_database_profiles).
@@ -170,5 +169,5 @@ One of [`TEST_DATABASE_PROFILES`](#test_database_profiles).
 ### TEST_DATABASE_PROFILES
 
 ```python
-TEST_DATABASE_PROFILES: tuple[TestDatabaseProfile, ...] = ('first-party', 'd1', 'minimum')
+TEST_DATABASE_PROFILES: tuple[TestDatabaseProfile, ...] = ('first-party', 'minimum')
 ```

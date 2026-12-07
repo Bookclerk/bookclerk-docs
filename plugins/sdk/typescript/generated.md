@@ -2679,7 +2679,7 @@ Physically drop one provisioned binding unit (`unitRef` is adapter-owned).
 
 | Parameter | Type | Description |
 | ------ | ------ | ------ |
-| `unitRef` | `string` | Adapter-native unit (sqlite path, postgres database, D1 name). |
+| `unitRef` | `string` | Adapter-native unit (sqlite path or postgres database). |
 
 ###### Returns
 
@@ -2862,7 +2862,7 @@ maxFunctionArgs: number;
 
 Maximum arguments in one physical function call after adapter hiding
 (nested min / max / coalesce). Portable json_object is already ≤ 32
-arguments (16 pairs), matching D1. `0` is unspecified.
+arguments (16 pairs). `0` is unspecified.
 
 ##### maxLoweredStatementBytes
 
@@ -2870,12 +2870,9 @@ arguments (16 pairs), matching D1. `0` is unspecified.
 maxLoweredStatementBytes: number;
 ```
 
-Maximum UTF-8 bytes of sqlite-family lowered SQL the adapter can realize
-for one statement (INTEGER overflow wraps, LIKE→GLOB, NULLIF, INSERT OR
-IGNORE, query LIMIT wrap, bytes-placeholder expansion). `0` is
-unspecified: the host does not enforce a lowered-size ceiling. First-party
-D1 advertises 100000. Hosts compare a standardized Bookclerk lowering
-upper bound against this number and must not branch on engine identity.
+Retired in BookclerkSQL v2: hosts no longer read it, and adapters send
+`0`. It bounded the lowered SQL of an engine with a physical
+statement-length cap. The ordinal stays reserved.
 
 ##### maxPatternBytes
 
