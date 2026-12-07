@@ -4,6 +4,289 @@ Queued and running control-plane jobs.
 
 Back to the [web API reference](README.md).
 
+## `POST /api/local/wake`
+
+Wakes this daemon's workers for commits a local CLI command made.
+
+A hint only: the workers re-read the database, so a wake for work that
+is gone costs one pass, and a lost wake delays work until the next
+backstop pass (about a minute). Takes the operator token as a Bearer
+header from a direct loopback connection only. With operator
+authentication off, any direct loopback caller may wake the workers.
+
+### Errors
+
+Returns 403 when the request is not a direct loopback call, 401 when
+the Bearer token is missing or wrong, 429 when this client is locked
+out after failed attempts. The JSON extractor answers 400, 415 or 422
+for a body that is not a `WakeRequest`.
+
+**Access:** No auth layer. Routes that need a caller say so in `security`; the handler checks it.
+
+**Credentials:** `operatorToken`
+
+### Request body
+
+`application/json`: [`WakeRequest`](schemas.md#wakerequest)
+
+- `topics` *array of [`CommitTopic`](schemas.md#committopic)*, **required** — The topics to wake. Repeats fold into one; an empty list wakes nothing.
+
+### Responses
+
+- `204` — The workers of the named topics were woken. No body.
+- `400` — The body is not syntactically valid JSON. Body: string (`text/plain`)
+- `401` — The Bearer token is missing or wrong. Body: [`ApiError`](schemas.md#apierror) (`application/json`)
+  - `error` *string*, **required** — Stable machine slug.
+  - `message` *string* — Explanation for people.
+  - `status` *integer* — The HTTP status, repeated.
+- `403` — The request did not come straight from loopback. Body: [`ApiError`](schemas.md#apierror) (`application/json`)
+  - `error` *string*, **required** — Stable machine slug.
+  - `message` *string* — Explanation for people.
+  - `status` *integer* — The HTTP status, repeated.
+- `415` — The request did not declare a JSON body. Body: string (`text/plain`)
+- `422` — The JSON does not fit the body: a missing field, a wrong type or an unknown shape. Body: string (`text/plain`)
+- `429` — Too many failed attempts from this client; retry after `Retry-After` seconds. Body: [`LoginThrottled`](schemas.md#loginthrottled) (`application/json`)
+  - `error` *string*, **required** — Always `too_many_requests`.
+  - `message` *string*, **required** — Caller-facing explanation naming the wait.
+  - `status` *integer (int32)*, **required** — Always 429 (duplicates the response status for clients). At least 0.
+  - `retry_after_secs` *integer (int64)*, **required** — Seconds until this client may try again; the same value as `Retry-After`. At least 0.
+- `504` — The request ran past the API's time budget. Body: string (`text/plain`)
+
+### Example request
+
+```console
+$ curl 'http://127.0.0.1:8787/api/local/wake' \
+    -X POST \
+    -H 'Authorization: Bearer <operatorToken>' \
+    -H 'Content-Type: application/json' \
+    -d '{"topics": ["jobs"]}'
+```
+
+```powershell
+Invoke-RestMethod -Uri 'http://127.0.0.1:8787/api/local/wake' `
+    -Method Post `
+    -Headers @{ Authorization = 'Bearer <operatorToken>' } `
+    -ContentType 'application/json' `
+    -Body '{"topics": ["jobs"]}'
+```
+
+```python
+import requests
+
+response = requests.post(
+    "http://127.0.0.1:8787/api/local/wake",
+    headers={"Authorization": "Bearer <operatorToken>"},
+    json={"topics": ["jobs"]},
+)
+print(response.status_code, response.text)
+```
+
+```javascript
+const response = await fetch("http://127.0.0.1:8787/api/local/wake", {
+  method: "POST",
+  headers: { Authorization: "Bearer <operatorToken>", "Content-Type": "application/json" },
+  body: JSON.stringify({"topics": ["jobs"]}),
+});
+console.log(response.status, await response.text());
+```
+
+```rust
+let client = reqwest::Client::new();
+let response = client
+    .post("http://127.0.0.1:8787/api/local/wake")
+    .header("Authorization", "Bearer <operatorToken>")
+    .json(&serde_json::json!({"topics": ["jobs"]}))
+    .send()
+    .await?;
+println!("{} {}", response.status(), response.text().await?);
+```
+
+### Example response
+
+Status `204`: The workers of the named topics were woken. No body.
+
+Status `400`: The body is not syntactically valid JSON.
+
+```text
+Failed to parse the request body as JSON: expected value at line 1 column 1
+```
+
+Schema:
+
+A `text/plain` body: a string.
+
+Status `401`: The Bearer token is missing or wrong.
+
+```json
+{
+  "error": "unauthorized",
+  "message": "Operator authentication is required. Sign in with your operator token.",
+  "status": 401
+}
+```
+
+Schema:
+
+```json
+{
+  "type": "object",
+  "description": "An error. `error` is a stable slug; bodies the error middleware writes also carry `message` and `status`, and some routes add fields of their own.",
+  "required": [
+    "error"
+  ],
+  "properties": {
+    "error": {
+      "type": "string",
+      "description": "Stable machine slug.",
+      "examples": [
+        "not_found"
+      ]
+    },
+    "message": {
+      "type": "string",
+      "description": "Explanation for people.",
+      "examples": [
+        "That page or resource was not found."
+      ]
+    },
+    "status": {
+      "type": "integer",
+      "description": "The HTTP status, repeated.",
+      "examples": [
+        404
+      ]
+    }
+  }
+}
+```
+
+Status `403`: The request did not come straight from loopback.
+
+```json
+{
+  "error": "forbidden",
+  "message": "You do not have access to this resource.",
+  "status": 403
+}
+```
+
+Schema:
+
+```json
+{
+  "type": "object",
+  "description": "An error. `error` is a stable slug; bodies the error middleware writes also carry `message` and `status`, and some routes add fields of their own.",
+  "required": [
+    "error"
+  ],
+  "properties": {
+    "error": {
+      "type": "string",
+      "description": "Stable machine slug.",
+      "examples": [
+        "not_found"
+      ]
+    },
+    "message": {
+      "type": "string",
+      "description": "Explanation for people.",
+      "examples": [
+        "That page or resource was not found."
+      ]
+    },
+    "status": {
+      "type": "integer",
+      "description": "The HTTP status, repeated.",
+      "examples": [
+        404
+      ]
+    }
+  }
+}
+```
+
+Status `415`: The request did not declare a JSON body.
+
+```text
+Expected request with `Content-Type: application/json`
+```
+
+Schema:
+
+A `text/plain` body: a string.
+
+Status `422`: The JSON does not fit the body: a missing field, a wrong type or an unknown shape.
+
+```text
+Failed to deserialize the JSON body into the target type: missing field `topics` at line 1 column 2
+```
+
+Schema:
+
+A `text/plain` body: a string.
+
+Status `429`: Too many failed attempts from this client; retry after `Retry-After` seconds.
+
+```json
+{
+  "error": "too_many_requests",
+  "message": "Too many failed login attempts. Try again in 45 seconds.",
+  "retry_after_secs": 45,
+  "status": 429
+}
+```
+
+Schema:
+
+```json
+{
+  "type": "object",
+  "description": "JSON body of a 429 after too many failed sign-in attempts from one client.",
+  "required": [
+    "error",
+    "message",
+    "status",
+    "retry_after_secs"
+  ],
+  "properties": {
+    "error": {
+      "type": "string",
+      "description": "Always `too_many_requests`.",
+      "example": "too_many_requests"
+    },
+    "message": {
+      "type": "string",
+      "description": "Caller-facing explanation naming the wait.",
+      "example": "Too many failed login attempts. Try again in 45 seconds."
+    },
+    "status": {
+      "type": "integer",
+      "format": "int32",
+      "description": "Always 429 (duplicates the response status for clients).",
+      "example": 429,
+      "minimum": 0
+    },
+    "retry_after_secs": {
+      "type": "integer",
+      "format": "int64",
+      "description": "Seconds until this client may try again; the same value as `Retry-After`.",
+      "example": 45,
+      "minimum": 0
+    }
+  }
+}
+```
+
+Status `504`: The request ran past the API's time budget.
+
+```text
+request timed out
+```
+
+Schema:
+
+A `text/plain` body: a string.
+
 ## `GET /api/jobs`
 
 Returns durable scan/acquire/listen_sync jobs, newest first.

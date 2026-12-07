@@ -307,6 +307,7 @@ Queued and running control-plane jobs.
 
 | Route | Summary |
 | --- | --- |
+| [`POST /api/local/wake`](jobs.md#post-apilocalwake) | Wakes this daemon's workers for commits a local CLI command made. |
 | [`GET /api/jobs`](jobs.md#get-apijobs) | Returns durable scan/acquire/listen_sync jobs, newest first. |
 | [`POST /api/jobs/{id}/cancel`](jobs.md#post-apijobsidcancel) | Cancel a pending job or request cooperative stop of a running job. |
 

@@ -950,6 +950,13 @@ A person a page names with a count of shared books.
 - `name` *string*, **required** — Display name.
 - `works` *integer*, **required** — Books on the page they are credited on. At least 0.
 
+## CommitTopic
+
+What a background worker waits for: a family of tables whose committed
+writes may give it work.
+
+Type: one of `jobs`, `events`, `deliveries`, `control`, `links`
+
 ## ConfigOptionValueInfo
 
 One allowed value for a storefront config option.
@@ -6105,6 +6112,14 @@ status, never the password hash.
 The body of `POST /api/auth/verify-email`.
 
 - `token` *string*, **required** — The token from the link: 64 lowercase hex characters.
+
+## WakeRequest
+
+The body of the daemon's local wake route (`POST /api/local/wake`):
+the topics a local process committed, whose workers should look for
+work now.
+
+- `topics` *array of [`CommitTopic`](#committopic)*, **required** — The topics to wake. Repeats fold into one; an empty list wakes nothing.
 
 ## WindowBooks
 

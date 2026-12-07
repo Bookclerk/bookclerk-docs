@@ -33,6 +33,17 @@ Postgres `LISTEN`/`NOTIFY` feed) hands the table names it hears about
 to it, and every worker on this node wakes as it does for a local
 write. Nothing here depends on where the news came from.
 
+## Other processes on this node
+
+A `bookclerk` CLI command writes the same database from its own
+process, so its commits signal only its own (empty) watches. Every
+local commit, from [`signal_committed`](#signal_committed) or [`PendingCommit::committed`](#pendingcommitcommitted),
+is also recorded for [`take_local_commits`](#take_local_commits). The CLI drains that after
+a write and sends the topics to the node's `bookclerkd` over the
+operator-authenticated loopback wake route, whose handler hands them to
+[`signal`](#signal) like any other commit news. The daemon never forwards what
+it receives, so news cannot loop.
+
 ## Guarantees
 
 A signal is a hint, never a message: a worker that wakes re-reads the
@@ -45,6 +56,7 @@ workers; that costs only a pass.
 | --- | --- | --- |
 | [`CommitTopics`](#committopics) | struct | A set of `CommitTopic`s, as one bit per topic. |
 | [`CommitWatch`](#commitwatch) | struct | A worker's view of one topic's signals. |
+| [`WakeRequest`](#wakerequest) | struct | The body of the daemon's local wake route (`POST /api/local/wake`): the topics a local process committed, whose workers should look for work now. |
 | [`PendingCommit`](#pendingcommit) | struct | The topics an open transaction has written so far, signalled when it commits and dropped when it rolls back. |
 | [`CommitTopic`](#committopic) | enum | What a background worker waits for: a family of tables whose committed writes may give it work. |
 | [`subscribe`](#subscribe) | function | A watch on `topic`. It waits for signals sent after this call. |
@@ -56,6 +68,8 @@ workers; that costs only a pass.
 | [`statement_topics`](#statement_topics) | function | The topics a statement signals once it commits, given what it did. |
 | [`request_topics`](#request_topics) | function | The topics a committed request signals: those of each statement, read against its result in `reply`. |
 | [`signal_committed`](#signal_committed) | function | Signals the topics of a request that committed on its own (not inside an open transaction). Call it only once the database answered success. |
+| [`parse_wake_request`](#parse_wake_request) | function | Reads a local wake request body from its raw bytes, the way the daemon's route reads it: JSON into `WakeRequest` (the route uses the JSON extractor on the same type). For the `local_wake_request` fuzz target and its replay test. |
+| [`take_local_commits`](#take_local_commits) | function | The topics this process's own commits signalled since the last call, and forgets them. A short-lived writer (the `bookclerk` CLI) sends them to the node's daemon so its workers wake for the CLI's writes; see the module docs. Outside news handed to `signal`, `signal_topic` or `signal_tables` is never included. |
 
 ## Structs
 
@@ -149,6 +163,33 @@ for a new one. For a worker about to re-read the database anyway.
 
 Implements: `Clone`, `Debug`
 
+### WakeRequest
+
+```rust
+pub struct WakeRequest {
+    pub topics: Vec<CommitTopic>,
+}
+```
+
+The body of the daemon's local wake route (`POST /api/local/wake`):
+the topics a local process committed, whose workers should look for
+work now.
+
+**Fields**
+
+- `topics`: The topics to wake. Repeats fold into one; an empty list wakes
+  nothing.
+
+#### WakeRequest::topic_set
+
+```rust
+pub fn topic_set(&self) -> CommitTopics
+```
+
+The request's topics as one set.
+
+Implements: `Clone`, `ComposeSchema`, `Debug`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`, `ToSchema`
+
 ### PendingCommit
 
 ```rust
@@ -238,7 +279,25 @@ The topic a committed write to `table` signals, or `None` for a
 table no worker waits on. `table` is matched without regard to
 case.
 
-Implements: `Clone`, `Copy`, `Debug`, `Eq`, `Hash`, `Ord`, `PartialEq`, `PartialOrd`
+#### CommitTopic::as_str
+
+```rust
+pub fn as_str(self) -> &'static str
+```
+
+The topic's name on the wire (the daemon's local wake route):
+`jobs`, `events`, `deliveries`, `control` or `links`.
+
+#### CommitTopic::from_name
+
+```rust
+pub fn from_name(name: &str) -> Option<Self>
+```
+
+The topic [`Self::as_str`](#committopicas_str) names, or `None` for any other text
+(matched exactly).
+
+Implements: `Clone`, `ComposeSchema`, `Copy`, `Debug`, `Deserialize<'de>`, `Eq`, `Hash`, `Ord`, `PartialEq`, `PartialOrd`, `Serialize`, `ToSchema`
 
 ## Functions
 
@@ -341,3 +400,40 @@ pub fn signal_committed(request: &ExecuteRequest, reply: &ExecuteReply)
 
 Signals the topics of a request that committed on its own (not inside
 an open transaction). Call it only once the database answered success.
+
+### parse_wake_request
+
+```rust
+pub fn parse_wake_request(body: &[u8]) -> Result<CommitTopics>
+```
+
+Reads a local wake request body from its raw bytes, the way the
+daemon's route reads it: JSON into [`WakeRequest`](#wakerequest) (the route uses the
+JSON extractor on the same type). For the `local_wake_request` fuzz
+target and its replay test.
+
+#### Arguments
+
+* `body` - The request body.
+
+#### Returns
+
+The topics it names.
+
+#### Errors
+
+Returns [`crate::LibraryError::Invalid`](README.md#libraryerror) for a body that is not a JSON
+object whose only field, written once, is `topics`, an array of topic
+names ([`CommitTopic::as_str`](#committopicas_str)).
+
+### take_local_commits
+
+```rust
+pub fn take_local_commits() -> CommitTopics
+```
+
+The topics this process's own commits signalled since the last call,
+and forgets them. A short-lived writer (the `bookclerk` CLI) sends them
+to the node's daemon so its workers wake for the CLI's writes; see the
+module docs. Outside news handed to [`signal`](#signal), [`signal_topic`](#signal_topic) or
+[`signal_tables`](#signal_tables) is never included.
