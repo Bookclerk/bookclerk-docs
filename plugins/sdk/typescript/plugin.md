@@ -5720,6 +5720,11 @@ expandCandidates(_params): Promise<CatalogHit[]>;
 
 Related-title expansion from a seed title.
 
+A store that declares `catalog.relatedListing` answers a seed naming
+only one of its own product ids (no title, people or series) with that
+product's related list and nothing else; the host's catalog fill sends
+such seeds for the books the library holds or wishes for.
+
 ###### Parameters
 
 | Parameter | Type | Description |

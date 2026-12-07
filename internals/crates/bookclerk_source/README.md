@@ -222,6 +222,15 @@ pub trait ContentSource: Send + Sync {
         Self: 'async_trait,
         'life0: 'async_trait,
         'life1: 'async_trait,;
+    fn related_listing<'life0, 'life1, 'async_trait>(
+        &'life0 self,
+        seed: &'life1 ExpandSeed,
+        limit: usize,
+    ) -> Pin<Box<dyn Future<Output = Result<Vec<CatalogHit>>> + Send + 'async_trait>>
+    where
+        Self: 'async_trait,
+        'life0: 'async_trait,
+        'life1: 'async_trait,;
     fn purchase_hint<'life0, 'life1, 'async_trait>(
         &'life0 self,
         opts: &'life1 PurchaseHintOpts,
@@ -250,6 +259,7 @@ pub trait ContentSource: Send + Sync {
         'life0: 'async_trait,
         'life1: 'async_trait,;
     fn answers_entity_listing(&self, kind: EntityKind) -> bool;
+    fn answers_related_listing(&self) -> bool;
     fn list_entity<'life0, 'life1, 'async_trait>(
         &'life0 self,
         query: &'life1 EntityQuery,
@@ -683,6 +693,32 @@ Expand related / series / author candidates from a taste seed.
 
 Default: empty. `limit` caps returned hits (sources may also budget HTTP).
 
+#### ContentSource::related_listing
+
+```rust
+fn related_listing<'life0, 'life1, 'async_trait>(
+    &'life0 self,
+    seed: &'life1 ExpandSeed,
+    limit: usize,
+) -> Pin<Box<dyn Future<Output = Result<Vec<CatalogHit>>> + Send + 'async_trait>>
+where
+    Self: 'async_trait,
+    'life0: 'async_trait,
+    'life1: 'async_trait,
+```
+
+The related list of one of this store's own products: what
+[`Self::expand_candidates`](#contentsourceexpand_candidates) answers a seed that names only
+`seed.product_id`, with a failed call kept as an error (the store's
+"slow down" as `crate::SourceError::RateLimited`) instead of an
+empty answer, so a caller can tell a failure from an empty list.
+
+Default: [`Self::expand_candidates`](#contentsourceexpand_candidates).
+
+##### Errors
+
+Returns the call's failure.
+
 #### ContentSource::purchase_hint
 
 ```rust
@@ -796,6 +832,20 @@ Whether [`Self::list_entity`](#contentsourcelist_entity) answers `kind` by this 
 `contributorListing`).
 
 Default: `false`, so the catalog fill never asks the store.
+
+#### ContentSource::answers_related_listing
+
+```rust
+fn answers_related_listing(&self) -> bool
+```
+
+Whether [`Self::expand_candidates`](#contentsourceexpand_candidates), sent a seed that names only one
+of this store's own product ids, answers that product's related list
+and nothing else (the guest's declared
+`CatalogCapabilities.relatedListing`).
+
+Default: `false`, so the catalog fill never asks the store for a
+related list.
 
 #### ContentSource::list_entity
 

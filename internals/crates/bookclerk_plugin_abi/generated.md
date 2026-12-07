@@ -670,6 +670,7 @@ pub struct CatalogCapabilities {
     pub quality_offers: bool,
     pub series_listing: bool,
     pub contributor_listing: bool,
+    pub related_listing: bool,
 }
 ```
 
@@ -702,6 +703,12 @@ false, so a guest that says nothing keeps the plain behaviour.
 - `contributor_listing`: True when `listContributor` answers the books of a contributor by the
   store's own contributor id. The host fills people from this store's ids
   only when set.
+- `related_listing`: True when `expandCandidates`, sent a seed that names only one of this
+  store's own product ids (its `source` and `productId`, with no title,
+  people or series), answers that product's related list as the store
+  shows it ("listeners also enjoyed", "you might also like") and nothing
+  else. The host's catalog fill asks only stores that declare it for the
+  related lists of the books the library holds or wishes for.
 
 Implements: `Clone`, `Debug`, `Default`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`
 

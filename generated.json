@@ -251,6 +251,7 @@
     "internals/crates/bookclerk_library/entities/link_requests",
     "internals/crates/bookclerk_library/entities/listening_progress",
     "internals/crates/bookclerk_library/entities/listing_offers",
+    "internals/crates/bookclerk_library/entities/listing_relations",
     "internals/crates/bookclerk_library/entities/metadata_claims",
     "internals/crates/bookclerk_library/entities/node_credentials",
     "internals/crates/bookclerk_library/entities/node_enrollment_links",

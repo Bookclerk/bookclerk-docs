@@ -92,6 +92,7 @@ at the record boundary and uses these entities (`Entity::find`,
 - [`link_requests`](link_requests.md): SeaORM entity for `link_requests`: on a branch, the books a library it joined asked for through an interlibrary request (written by `control_plane::branch_requests`). The catalog sync sends that library a book recorded here for it, although the book is a member's.
 - [`listening_progress`](listening_progress.md): SeaORM entity for the `listening_progress` table.
 - [`listing_offers`](listing_offers.md): SeaORM entity for the `listing_offers` table (composite primary key).
+- [`listing_relations`](listing_relations.md): SeaORM entity for the `listing_relations` table (composite primary key): the titles a store relates to one of its listings ("listeners also enjoyed"), as the `catalog_fill` job last read them.
 - [`metadata_claims`](metadata_claims.md): SeaORM entity for `metadata_claims`: one source's value for one field of one subject (`docs/adr/metadata-claims-and-file-sync.md`). Chapters of an edition are the only field so far (`store::chapters`).
 - [`node_credentials`](node_credentials.md): SeaORM entity for `node_credentials`: the public keys an enrolled branch node proves itself with.
 - [`node_enrollment_links`](node_enrollment_links.md): SeaORM entity for `node_enrollment_links`: single-use links that enroll a branch node into this library. Only the hash of each link's secret is stored.

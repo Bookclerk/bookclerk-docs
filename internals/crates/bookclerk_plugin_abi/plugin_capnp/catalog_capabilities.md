@@ -79,6 +79,12 @@ pub fn get_series_listing(self) -> bool
 pub fn get_contributor_listing(self) -> bool
 ```
 
+#### Reader::get_related_listing
+
+```rust
+pub fn get_related_listing(self) -> bool
+```
+
 Implements: `Clone`, `Copy`, `Debug`, `From<Reader<'a>>`, `From<StructReader<'a>>`, `FromPointerReader<'a>`, `HasTypeId`, `Imbue<'a>`, `IntoInternalStructReader<'a>`, `SetterInput<Owned>`
 
 ### Builder
@@ -195,6 +201,18 @@ pub fn get_contributor_listing(self) -> bool
 
 ```rust
 pub fn set_contributor_listing(&mut self, value: bool)
+```
+
+#### Builder::get_related_listing
+
+```rust
+pub fn get_related_listing(self) -> bool
+```
+
+#### Builder::set_related_listing
+
+```rust
+pub fn set_related_listing(&mut self, value: bool)
 ```
 
 Implements: `From<Builder<'a>>`, `From<StructBuilder<'a>>`, `FromPointerBuilder<'a>`, `HasStructSize`, `HasTypeId`, `ImbueMut<'a>`

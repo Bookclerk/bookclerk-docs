@@ -180,7 +180,7 @@ the external guest RPC. This crate owns the greenfield schema
 | [`QualityCheckState`](#qualitycheckstate) | struct | Where the quality-upgrade check of one account stands. |
 | [`ScanState`](#scanstate) | struct | Where one account's scan stands. |
 | [`FillTarget`](#filltarget) | struct | A store id due for listing, with the library's name for its entity. |
-| [`StoreEntityKey`](#storeentitykey) | struct | One store id of a series or person. |
+| [`StoreEntityKey`](#storeentitykey) | struct | One store id of a series or person, or (for `StoreEntityKindKey::Related`) of a held or wished listing. |
 | [`StoreEntityProfile`](#storeentityprofile) | struct | What a store's listing said about one of its series or people. |
 | [`UserStateEdit`](#userstateedit) | struct | A change to one user's state for one work, applied by `LibraryStore::edit_user_title_state`. |
 | [`WorkSplitBody`](#worksplitbody) | struct | `POST /api/library/works/{id}/split` body: the expressions to move. |
@@ -294,7 +294,8 @@ the external guest RPC. This crate owns the greenfield schema
 | [`PlayerKindParam`](#playerkindparam) | enum | The kind of first-party player that opens a session. Outside player apps open theirs through the player API. |
 | [`KvPutOutcome`](#kvputoutcome) | enum | Why a write was refused, so the binding can map it onto a wire code. |
 | [`RecordPruneStep`](#recordprunestep) | enum | One delete of `LibraryStore::prune_record_step`, in run order. |
-| [`StoreEntityKindKey`](#storeentitykindkey) | enum | `EntityKind` in a form that orders, for `StoreEntityKey`. |
+| [`RelationKind`](#relationkind) | enum | The kind of a `listing_relations` row. |
+| [`StoreEntityKindKey`](#storeentitykindkey) | enum | What a `store_entities` row lists: an `EntityKind` (`listSeries`, `listContributor`) or a listing's related list (`expandCandidates` with a bare product id), in a form that orders, for `StoreEntityKey`. |
 | [`FieldEdit`](#fieldedit) | enum | One field of a `UserStateEdit`. |
 | [`SplitOutcome`](#splitoutcome) | enum | What `LibraryStore::split_work` did. |
 | [`CopyHolder`](#copyholder) | enum | What already holds a key a copy is about to write (`LibraryStore::key_held_by_another_copy`). |
@@ -6784,6 +6785,7 @@ Implements: `Clone`, `Debug`, `Eq`, `From<Model>`, `PartialEq`
 pub struct FillTarget {
     pub key: StoreEntityKey,
     pub name: Option<String>,
+    pub listing_id: Option<String>,
 }
 ```
 
@@ -6793,7 +6795,11 @@ A store id due for listing, with the library's name for its entity.
 
 - `key`: The store id.
 - `name`: The name of the series or person the id names in the library, a hint
-  for stores that list people by a name search.
+  for stores that list people by a name search; a related target's
+  listing title.
+- `listing_id`: For a related target, the pool listing whose related list it is
+  (`store_listings.id`); `None` for series and people, and for a
+  listing the pool no longer holds.
 
 Implements: `Clone`, `Debug`, `Eq`, `PartialEq`
 
@@ -6808,14 +6814,15 @@ pub struct StoreEntityKey {
 }
 ```
 
-One store id of a series or person.
+One store id of a series or person, or (for [`StoreEntityKindKey::Related`](#storeentitykindkey))
+of a held or wished listing.
 
 **Fields**
 
-- `kind`: Series or contributor.
+- `kind`: Series, contributor or a listing's related list.
 - `scheme`: The store's plugin key.
 - `marketplace`: Lower-cased marketplace; empty when the store's ids have none.
-- `value`: The store's id.
+- `value`: The store's id (its product id, for a related list).
 
 Implements: `Clone`, `Debug`, `Eq`, `Hash`, `Ord`, `PartialEq`, `PartialOrd`
 
@@ -9881,6 +9888,7 @@ pub async fn put_discover_feed_if_current(
     scope: SeedScope,
     candidates_fetched_at: Option<DateTime<Utc>>,
     guard: &FeedGuard,
+    announce: bool,
 ) -> Result<bool>
 ```
 
@@ -9902,6 +9910,9 @@ it; the pieces of a refused feed are dropped again.
 * `scope` - Seeds it was ranked from.
 * `candidates_fetched_at` - Newest candidate fetch it used, when any.
 * `guard` - What the ranking read before it started.
+* `announce` - Whether to bump the Discover live topic, so open
+  pages read the feed again; unset when its shelves are the ones
+  already stored and only the revisions it names moved.
 
 ##### Returns
 
@@ -12013,6 +12024,40 @@ still while rows are added.
 ##### Errors
 
 Returns [`LibraryError::Orm`](#libraryerror) when a read fails.
+
+#### LibraryStore::attach_catalog_contributor_ids
+
+```rust
+pub async fn attach_catalog_contributor_ids(
+    &self,
+    work_id: &str,
+    scheme: &str,
+    people: &[(String, String)],
+) -> Result<()>
+```
+
+Attaches a catalog's own author ids to the people `work_id` credits
+as authors, by cleaned name, the way a store listing's ids are
+attached. A narrator or other credit of the same name is never
+matched, and a person may receive more than one id.
+
+For each `(name, value)`: when another contributor already holds
+the id, the work's contributor of that name merges into it (so the
+person's works on both sides join); the id is then attached to the
+work's contributor. A name the work does not credit attaches
+nothing, and no credit or contributor is made. Each person is two
+atomic batches: the merge, then the attach.
+
+##### Arguments
+
+* `work_id` - The work whose credited people are named.
+* `scheme` - The catalog's scheme (its plugin key, such as
+  `openlibrary`); its ids are not scoped by marketplace.
+* `people` - Credited names with the catalog's id for each.
+
+##### Errors
+
+Returns an error when a batch fails.
 
 #### LibraryStore::owned_work_for
 
@@ -14988,6 +15033,38 @@ one invalid), so its next pass is full and starts at the beginning.
 
 Returns an error when the batch fails.
 
+#### LibraryStore::series_sibling_listings
+
+```rust
+pub async fn series_sibling_listings(
+    &self,
+    listing_ids: &[String],
+    plugin_key: &str,
+    limit: usize,
+) -> Result<BTreeMap<String, Vec<String>>>
+```
+
+For each of `listing_ids`, the listings of `plugin_key` in the same
+marketplace whose works share a series with its work, in the same
+track, in series order.
+
+##### Arguments
+
+* `listing_ids` - Pool listings (`store_listings.id`).
+* `plugin_key` - The store whose listings are wanted.
+* `limit` - Most siblings returned for one listing.
+
+##### Returns
+
+Each listing with siblings, mapped to their listing ids: by series
+position, then title order of the pool; the listing's own work is
+left out. A listing in no series, or with no sibling at the store,
+is absent.
+
+##### Errors
+
+Returns the database error.
+
 #### LibraryStore::storage_scan_put_object
 
 ```rust
@@ -15344,7 +15421,7 @@ Returns the database error.
 pub async fn due_store_entities(
     &self,
     scheme: &str,
-    kinds: &[EntityKind],
+    kinds: &[StoreEntityKindKey],
     stale_before: DateTime<Utc>,
     limit: u64,
 ) -> Result<Vec<FillTarget>>
@@ -15359,6 +15436,71 @@ listed before `stale_before`; oldest wanted first.
 * `kinds` - The kinds the store lists.
 * `stale_before` - Listings older than this are due again.
 * `limit` - Most targets returned.
+
+##### Errors
+
+Returns the database error.
+
+#### LibraryStore::forget_store_entity
+
+```rust
+pub async fn forget_store_entity(&self, key: &StoreEntityKey) -> Result<()>
+```
+
+Drops one store id from the fill queue: a related target whose
+listing no one holds or wishes for. A later holding or wish queues
+it again, due at once.
+
+##### Errors
+
+Returns the database error.
+
+#### LibraryStore::record_listing_relations
+
+```rust
+pub async fn record_listing_relations(
+    &self,
+    from_listing_id: &str,
+    kind: RelationKind,
+    to_listing_ids: &[String],
+    now: DateTime<Utc>,
+) -> Result<()>
+```
+
+Replaces the `kind` relations of one listing with `to_listing_ids`,
+in the store's order, in one atomic batch.
+
+##### Arguments
+
+* `from_listing_id` - The listing the store related titles to.
+* `kind` - The relation (`related`).
+* `to_listing_ids` - The related listings, best first; the listing
+  itself and repeats are skipped.
+* `now` - When the store was read.
+
+##### Errors
+
+Returns the database error.
+
+#### LibraryStore::listing_relations_from
+
+```rust
+pub async fn listing_relations_from(
+    &self,
+    from_listing_ids: &[String],
+    kind: RelationKind,
+    fresh_since: DateTime<Utc>,
+) -> Result<BTreeMap<String, Vec<String>>>
+```
+
+The `kind` relations of `from_listing_ids` read since `fresh_since`,
+each listing's in the store's order.
+
+##### Returns
+
+For each listing with relations, its related listing ids, best
+first. A listing whose relations are older than `fresh_since`, or
+that has none, is absent.
 
 ##### Errors
 
@@ -23234,21 +23376,50 @@ Every step, in the order a maintenance pass runs them.
 
 Implements: `Clone`, `Copy`, `Debug`, `Eq`, `PartialEq`
 
+### RelationKind
+
+```rust
+pub enum RelationKind {
+    Related,
+}
+```
+
+The kind of a `listing_relations` row.
+
+**Variants**
+
+- `Related`: The store's own related list for the listing ("listeners also
+  enjoyed").
+
+#### RelationKind::as_str
+
+```rust
+pub fn as_str(self) -> &'static str
+```
+
+Stored spelling (`related`).
+
+Implements: `Clone`, `Copy`, `Debug`, `Eq`, `Hash`, `Ord`, `PartialEq`, `PartialOrd`
+
 ### StoreEntityKindKey
 
 ```rust
 pub enum StoreEntityKindKey {
     Series,
     Contributor,
+    Related,
 }
 ```
 
-[`EntityKind`](../bookclerk_storefront/README.md#entitykind) in a form that orders, for [`StoreEntityKey`](#storeentitykey).
+What a `store_entities` row lists: an [`EntityKind`](../bookclerk_storefront/README.md#entitykind) (`listSeries`,
+`listContributor`) or a listing's related list (`expandCandidates` with a
+bare product id), in a form that orders, for [`StoreEntityKey`](#storeentitykey).
 
 **Variants**
 
 - `Series`: A series.
 - `Contributor`: A contributor.
+- `Related`: The related list of one of the store's listings.
 
 #### StoreEntityKindKey::as_str
 
@@ -23256,9 +23427,26 @@ pub enum StoreEntityKindKey {
 pub fn as_str(self) -> &'static str
 ```
 
-Stored spelling (`series`, `contributor`).
+Stored spelling (`series`, `contributor`, `related`).
 
-Implements: `Clone`, `Copy`, `Debug`, `Eq`, `From<EntityKind>`, `From<StoreEntityKindKey>`, `Hash`, `Ord`, `PartialEq`, `PartialOrd`
+#### StoreEntityKindKey::parse
+
+```rust
+pub fn parse(raw: &str) -> Option<Self>
+```
+
+Reads the stored spelling back; `None` for any other text.
+
+#### StoreEntityKindKey::entity_kind
+
+```rust
+pub fn entity_kind(self) -> Option<EntityKind>
+```
+
+The entity the store lists for this kind; `None` for a related list,
+which is not an entity listing.
+
+Implements: `Clone`, `Copy`, `Debug`, `Eq`, `From<EntityKind>`, `Hash`, `Ord`, `PartialEq`, `PartialOrd`
 
 ### FieldEdit
 

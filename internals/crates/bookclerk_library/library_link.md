@@ -419,6 +419,7 @@ pub struct ContributorRow {
     pub store_id: Option<EntityStoreIdRow>,
     pub merge_id: Option<String>,
     pub attach: bool,
+    pub authors_only: bool,
 }
 ```
 
@@ -444,6 +445,9 @@ expressions or editions) with the same `name_key`; or a new row with
   `entity_merges` id.
 - `attach`: When true, the batch attaches `store_id` to the contributor found
   by the shared work (or the row made for the listing).
+- `authors_only`: When true, the shared-work join only finds a contributor credited
+  on the work as an author, so an id a catalog gives an author never
+  lands on a narrator of the same name.
 
 Implements: `Clone`, `Debug`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`
 

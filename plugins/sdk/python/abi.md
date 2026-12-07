@@ -4359,6 +4359,7 @@ false, so a guest that says nothing keeps the plain behaviour.
 - `qualityOffers`: True when `qualityOffers` answers which audio quality an account would download for a title. The host's quality-upgrade check asks only stores that declare it.
 - `seriesListing`: True when `listSeries` answers the books of a series by the store's own series id. The host fills series from this store's ids only when set.
 - `contributorListing`: True when `listContributor` answers the books of a contributor by the store's own contributor id. The host fills people from this store's ids only when set.
+- `relatedListing`: True when `expandCandidates`, sent a seed that names only one of this store's own product ids (its `source` and `productId`, with no title, people or series), answers that product's related list as the store shows it ("listeners also enjoyed", "you might also like") and nothing else. The host's catalog fill asks only stores that declare it for the related lists of the books the library holds or wishes for.
 
 ### Brand
 

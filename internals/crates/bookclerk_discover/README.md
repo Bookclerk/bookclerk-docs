@@ -184,6 +184,8 @@ See `docs/` Discover / library product docs for operator-facing behavior.
 | [`SharedEmbedder`](#sharedembedder) | type alias | An embedder several rankings share, one call at a time. |
 | [`FILL_PAGE_SIZE`](#fill_page_size) | constant | Books asked for per listing page. |
 | [`MAX_FILL_PAGES`](#max_fill_pages) | constant | Most pages one target is listed through in one fill: 500 books, more than any series and most authors. |
+| [`RELATED_LIMIT`](#related_limit) | constant | Most related titles kept for one listing. |
+| [`RELATED_MAX_AGE`](#related_max_age) | constant | How long a related list read by the catalog fill stands in for asking the store: Discover's fetch answers a seed from the pool while its list is younger than this (the fill reads each list again once it is 30 days old). |
 | [`EMBED_PAGE_WORKS`](#embed_page_works) | constant | Works read per page by `embed_dirty_works`; also the most texts one embedder call receives. |
 | [`EMBED_TEXT_FORMAT`](#embed_text_format) | constant | Version of how a book's vector is made: which fields its text holds, in what order, how much of the description, and how the model's answers for the text and for the kind are put together. A vector is comparable only with vectors made the same way, so a taste profile records this beside its model and revision (`ProfileSpace`). Raise it with any change to `embed_text`, `KindPlan` or the kind's weight. |
 | [`LOCAL_HASH_DIMENSIONS`](#local_hash_dimensions) | constant | Numbers in one hash vector. |
@@ -1151,6 +1153,8 @@ pub struct RankReport {
     pub cards: usize,
     pub stored_bytes: usize,
     pub stored: bool,
+    pub skipped: bool,
+    pub changed: bool,
 }
 ```
 
@@ -1168,6 +1172,14 @@ What one ranking did.
   overtaken by a choice, a rating, a wish, a visibility change or a
   newer taste before it could be stored: the stored feed is as it
   was, and the next read or event ranks again.
+- `skipped`: Whether nothing was ranked because the stored feed was ranked from
+  exactly what a ranking would read now (the same taste input
+  revisions, taste, options, policy and candidate fetch): the stored
+  feed stands as it is, so `stored` is set and nothing was written.
+- `changed`: Whether the stored shelves differ from the ones stored before
+  (a digest of its shelves, cards and seeds). An unchanged feed is
+  still stored under its newer revisions, but open pages are not told
+  to read it again.
 
 Implements: `Clone`, `Debug`, `Eq`, `PartialEq`
 
@@ -1859,6 +1871,10 @@ pub struct ScoringContext {
     pub choices_revision: String,
     pub ranking_policy: u32,
     pub inputs: Option<TasteInputFence>,
+    pub ranked_with: Option<String>,
+    pub shown: Option<String>,
+    pub candidates: Option<String>,
+    pub queue: Option<String>,
 }
 ```
 
@@ -1882,6 +1898,20 @@ by an earlier taste, earlier choices or an earlier release's rules.
   else: the choices, the visibility rules and the evidence it ranked
   under are at least this new. `None` for a feed stored before feeds
   recorded it, which cannot be told current.
+- `ranked_with`: Digest of the ranking options the feed was ranked with
+  (`ranking_options_digest`). `None` for a feed stored before feeds
+  recorded it, which is always ranked again.
+- `shown`: A digest of what the candidate pool showed on the feed's cards
+  when it was ranked: their catalog metadata and the prices still
+  current then (`shown_digest`). `None` for a feed stored before
+  feeds recorded it, which is then ranked again.
+- `candidates`: A digest of every candidate the ranking read, as it read them
+  (`candidates_digest`): authors, series, prices still current and
+  all, for cards shown or not. `None` for a feed stored before feeds
+  recorded it, which is then ranked again.
+- `queue`: A digest of the wishlist queue the ranking read (`queue_digest`):
+  its wished works with their store editions and prices. `None` for a
+  feed stored before feeds recorded it, which is then ranked again.
 
 #### ScoringContext::of
 
@@ -1894,6 +1924,41 @@ by `choices`, under this release's ranking policy.
 
 An axis's name is not part of the digest, since it moves no score,
 and neither is an axis left at its usual importance.
+
+#### ScoringContext::queued
+
+```rust
+pub fn queued(self, queue: String) -> Self
+```
+
+This context, of a ranking that read the wishlist queue `queue`
+digests (`queue_digest`).
+
+#### ScoringContext::reading
+
+```rust
+pub fn reading(self, candidates: String) -> Self
+```
+
+This context, of a ranking that read the candidates `candidates`
+digests (`candidates_digest`).
+
+#### ScoringContext::showing
+
+```rust
+pub fn showing(self, shown: String) -> Self
+```
+
+This context, of a ranking whose cards the pool showed as `shown`
+(`shown_digest`).
+
+#### ScoringContext::ranked_with
+
+```rust
+pub fn ranked_with(self, opts: &RecommendOptions) -> Self
+```
+
+This context, of a ranking with `opts` (`ranking_options_digest`).
 
 #### ScoringContext::read_at
 
@@ -3027,6 +3092,7 @@ pub enum FillEnd {
     OutOfCalls,
     Interrupted(StoreEntityProfile),
     Unsupported,
+    Retired,
     Failed(String),
 }
 ```
@@ -3043,6 +3109,10 @@ How one target's listing ended.
   pooled, the profile is what the first page said, and the target
   stays due to be listed whole.
 - `Unsupported`: The store does not list this kind; nothing was asked.
+- `Retired`: A related target whose listing the pool no longer holds, or that no
+  one holds or wishes for any more: nothing was asked, and the target
+  leaves the queue so a later holding or wish queues it again, due at
+  once.
 - `Failed`: The store (other than a rate limit) or the pool write failed; the
   message says which, pages pooled before it stay pooled, and the
   target stays due.
@@ -5624,6 +5694,25 @@ pub const MAX_FILL_PAGES: u32 = 10;
 
 Most pages one target is listed through in one fill: 500 books, more
 than any series and most authors.
+
+### RELATED_LIMIT
+
+```rust
+pub const RELATED_LIMIT: usize = 24;
+```
+
+Most related titles kept for one listing.
+
+### RELATED_MAX_AGE
+
+```rust
+pub const RELATED_MAX_AGE: TimeDelta = _;
+```
+
+How long a related list read by the catalog fill stands in for asking
+the store: Discover's fetch answers a seed from the pool while its list
+is younger than this (the fill reads each list again once it is 30 days
+old).
 
 ### EMBED_PAGE_WORKS
 

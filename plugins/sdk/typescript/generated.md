@@ -1303,6 +1303,19 @@ True when `qualityOffers` answers which audio quality an account would
 download for a title. The host's quality-upgrade check asks only stores
 that declare it.
 
+##### relatedListing
+
+```ts
+relatedListing: boolean;
+```
+
+True when `expandCandidates`, sent a seed that names only one of this
+store's own product ids (its `source` and `productId`, with no title,
+people or series), answers that product's related list as the store
+shows it ("listeners also enjoyed", "you might also like") and nothing
+else. The host's catalog fill asks only stores that declare it for the
+related lists of the books the library holds or wishes for.
+
 ##### seriesListing
 
 ```ts
