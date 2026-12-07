@@ -28,6 +28,7 @@ See `docs/` Discover / library product docs for operator-facing behavior.
 | [`KindPlan`](#kindplan) | struct | What a model is asked for to embed a batch of book texts, and how its answers become the books' vectors. |
 | [`VectorSource`](#vectorsource) | struct | Where a ranking gets its vectors. |
 | [`WishText`](#wishtext) | struct | What a wish knows of the book it is for, from the store it was made at: what a work that only a wish names is embedded from, since the work itself then carries a title and an author and nothing else. |
+| [`MissingPrice`](#missingprice) | struct | What the books a patron is missing from a series cost together. |
 | [`GenreConcept`](#genreconcept) | struct | One genre vocabulary concept of a title. |
 | [`StoreEdition`](#storeedition) | struct | One storefront edition of a work (for multi-store purchase links). |
 | [`WorkIdentity`](#workidentity) | struct | Bibliographic identity slice used for merge decisions. |
@@ -113,6 +114,8 @@ See `docs/` Discover / library product docs for operator-facing behavior.
 | [`text_hash`](#text_hash) | function | SHA-256 hex of embedding input text. |
 | [`text_vectors`](#text_vectors) | function | The vectors of `texts` in `space`, keyed by the SHA-256 of each text. |
 | [`vector_to_bytes`](#vector_to_bytes) | function | Encode f32 slice as little-endian bytes. |
+| [`missing_price`](#missing_price) | function | The sum of the cheapest current price of each of `cards`. |
+| [`work_cards`](#work_cards) | function | The store cards of `work_ids`, one per work that has pool listings. |
 | [`genre_concepts_json`](#genre_concepts_json) | function | The wire form of `genres`, dropping any whose id the bundled vocabulary no longer knows. |
 | [`genre_concepts_of_text`](#genre_concepts_of_text) | function | The concepts a store record's genre text resolves to, as the library resolves a work's (most specific only); empty when it has none. |
 | [`candidate_map_key`](#candidate_map_key) | function | Stable HashMap key for a storefront candidate (hard id, soft title+author, or source:product). |
@@ -938,6 +941,33 @@ pub fn of(entry: &GlobalQueueEntry) -> Self
 What `entry` of the wishlist knows of its book.
 
 Implements: `Clone`, `Debug`, `Default`, `Eq`, `PartialEq`
+
+### MissingPrice
+
+```rust
+pub struct MissingPrice {
+    pub total_cents: i64,
+    pub currency: String,
+    pub source: Option<String>,
+    pub priced: usize,
+    pub unpriced: usize,
+}
+```
+
+What the books a patron is missing from a series cost together.
+
+**Fields**
+
+- `total_cents`: The sum of each priced book's cheapest price, in minor units of
+  `currency`.
+- `currency`: ISO 4217 currency of `total_cents`.
+- `source`: The store every priced book's cheapest price is from; absent when
+  they come from more than one.
+- `priced`: Books the sum covers.
+- `unpriced`: Missing books with no current price (or one in another currency),
+  left out of the sum.
+
+Implements: `Clone`, `ComposeSchema`, `Debug`, `Eq`, `PartialEq`, `Serialize`, `ToSchema`
 
 ### GenreConcept
 
@@ -4008,6 +4038,62 @@ Encode f32 slice as little-endian bytes.
 #### Returns
 
 Collected results (may be empty).
+
+### missing_price
+
+```rust
+pub fn missing_price<'a>(
+    cards: impl IntoIterator<Item = &'a Recommendation>,
+) -> Option<MissingPrice>
+```
+
+The sum of the cheapest current price of each of `cards`.
+
+The sum is in the currency the most cards have a price in; each card
+adds its lowest `price_cents` in that currency. A card priced only in
+another currency, or not at all, counts as unpriced.
+
+#### Returns
+
+`None` when no card has a price.
+
+### work_cards
+
+```rust
+pub async fn work_cards(
+    library: &LibraryStore,
+    work_ids: &[String],
+    storefront_of: &HashMap<String, String>,
+    now: DateTime<Utc>,
+) -> Result<BTreeMap<String, Recommendation>, DiscoverError>
+```
+
+The store cards of `work_ids`, one per work that has pool listings.
+
+Every listing of every recording of a work is read; listings of one
+recording add their prices and editions to one card, as Discover's
+shelves merge them, and a work's other recordings fold into that card.
+
+#### Arguments
+
+* `library` - The library holding the pool.
+* `work_ids` - The works to show; a work with no pool listing gets no
+  card.
+* `storefront_of` - The storefront id (`audible`) each listing's
+  PluginKey is registered under; links and trusted store URLs are built
+  from that id, as Discover's shelves do. A listing whose plugin is not
+  registered here keeps its PluginKey as its source and gets a plain
+  link.
+* `now` - The time prices are judged against: an offer older than a day
+  is left off, as on Discover.
+
+#### Returns
+
+Each work's card, by work id.
+
+#### Errors
+
+Returns the library read error.
 
 ### genre_concepts_json
 

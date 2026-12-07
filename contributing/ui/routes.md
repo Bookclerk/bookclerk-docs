@@ -1,5 +1,29 @@
 # routes
 
+## Interfaces
+
+### EntityRoute
+
+A series, author or narrator page and the view it was opened from.
+
+#### Properties
+
+##### id
+
+```ts
+id: string;
+```
+
+The library's id for the series or person.
+
+##### kind
+
+```ts
+kind: EntityKind;
+```
+
+Which kind of page.
+
 ## Type Aliases
 
 ### DiscoverSearchHandoff
@@ -261,6 +285,52 @@ path so `/discover?ticket=` cannot open the accept-invite form.
 
 ***
 
+### entityFromPath()
+
+```ts
+function entityFromPath(pathname): EntityRoute | null;
+```
+
+Which series, author or narrator page a document path is.
+
+#### Parameters
+
+| Parameter | Type | Description |
+| ------ | ------ | ------ |
+| `pathname` | `string` | Document pathname, such as `/series/ser_1`. |
+
+#### Returns
+
+[`EntityRoute`](#entityroute) \| `null`
+
+The page, or `null` for any other path (an id that is empty,
+  too long, or holds anything but letters, digits, `_` and `-`).
+
+***
+
+### entityHomeView()
+
+```ts
+function entityHomeView(search?): AppView;
+```
+
+The view an entity page shows as current in the navigation: the Library
+when it was opened from there (`?from=library`), else Discover.
+
+#### Parameters
+
+| Parameter | Type | Default value | Description |
+| ------ | ------ | ------ | ------ |
+| `search?` | `string` | `window.location.search` | Document query string. |
+
+#### Returns
+
+[`AppView`](api.md#appview)
+
+`library` or `discover`.
+
+***
+
 ### isAppPath()
 
 ```ts
@@ -457,6 +527,28 @@ Strips a trailing slash (except for `/`).
 `string`
 
 Normalized pathname.
+
+***
+
+### pathForEntity()
+
+```ts
+function pathForEntity(route): string;
+```
+
+The document path of a series, author or narrator page.
+
+#### Parameters
+
+| Parameter | Type | Description |
+| ------ | ------ | ------ |
+| `route` | [`EntityRoute`](#entityroute) | The page. |
+
+#### Returns
+
+`string`
+
+A path such as `/authors/ctb_1`.
 
 ***
 

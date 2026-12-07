@@ -62,6 +62,14 @@ available_through?: BranchAvailability[];
 
 Branches of this library that currently list this title.
 
+##### catalog\_work\_id?
+
+```ts
+catalog_work_id?: string | null;
+```
+
+The catalog work a Discover card names, held or not (name links only).
+
 ##### cover\_path
 
 ```ts

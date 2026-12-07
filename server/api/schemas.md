@@ -942,6 +942,14 @@ The person a clerk session signs in as.
 - `id` *integer (int64)*, **required** — The user's id on the library.
 - `display_name` *string or null* — The user's display name on the library, when set.
 
+## CollaboratorJson
+
+A person a page names with a count of shared books.
+
+- `id` *string*, **required** — The person's id.
+- `name` *string*, **required** — Display name.
+- `works` *integer*, **required** — Books on the page they are credited on. At least 0.
+
 ## ConfigOptionValueInfo
 
 One allowed value for a storefront config option.
@@ -1599,6 +1607,29 @@ On what terms a holder has a listing.
 
 Type: one of `purchase`, `plus`, `loan`, `free`, `own`
 
+## EntityBrowseJson
+
+One page of a Library browse list.
+
+- `items` *array of [`EntityTileJson`](#entitytilejson)*, **required** — The tiles, by name.
+- `next_cursor` *string or null* — Pass as `cursor` for the next page; absent on the last page.
+
+## EntityLinkJson
+
+A series or person, as a page links to it.
+
+- `id` *string*, **required** — The library's id for the series or person.
+- `name` *string*, **required** — Display name.
+
+## EntityTileJson
+
+One tile of a Library browse list.
+
+- `id` *string*, **required** — The series' or person's id.
+- `name` *string*, **required** — Display name.
+- `works` *integer (int64)*, **required** — Held works it names that the caller may see. At least 0.
+- `cover_path` *string or null* — Same-origin path of one of those works' covers.
+
 ## ErrorAnswer
 
 An error answer in one of several shapes: the standard body, `error` alone, or `error` with `detail`; the route's examples name each.
@@ -1800,6 +1831,13 @@ effect.
 A facet of the genre vocabulary.
 
 Type: one of `genre`, `audience`, `form`, `theme`
+
+## GenreRowJson
+
+One genre row of a narrator page.
+
+- `name` *string*, **required** — The genre label.
+- `work_ids` *array of string*, **required** — The works of `others` in it, in their order there.
 
 ## GuestReservation
 
@@ -2598,6 +2636,16 @@ What happens to a stored copy whose file disappears from its destination
 outside Bookclerk (noticed by the destination's change feed or listing).
 
 Type: one of `mark_missing`, `restore`
+
+## MissingPrice
+
+What the books a patron is missing from a series cost together.
+
+- `total_cents` *integer (int64)*, **required** — The sum of each priced book's cheapest price, in minor units of `currency`.
+- `currency` *string*, **required** — ISO 4217 currency of `total_cents`.
+- `source` *string or null* — The store every priced book's cheapest price is from; absent when they come from more than one.
+- `priced` *integer*, **required** — Books the sum covers. At least 0.
+- `unpriced` *integer*, **required** — Missing books with no current price (or one in another currency), left out of the sum. At least 0.
 
 ## ModelInstallState
 
@@ -3583,6 +3631,29 @@ What a patron may do, as apps read it.
 - `accessAllTags` *boolean*, **required** — Always true.
 - `accessExplicitContent` *boolean*, **required** — Always true: scope, not an explicit flag, decides visibility.
 - `selectedTagsNotAccessible` *boolean*, **required** — Always false.
+
+## PersonPageJson
+
+`GET /api/contributors/{id}`.
+
+- `id` *string*, **required** — The person's id: the one asked for, or the one it merged into.
+- `name` *string*, **required** — Display name.
+- `role` *[`RoleParam`](#roleparam)*, **required** — The role the page lists books in.
+- `store` *[`StoreTextJson`](#storetextjson)*, **required** — What a store says about the person.
+- `held` *array of [`WorkSummaryJson`](#worksummaryjson)*, **required** — Their books the library holds, by title.
+- `series` *array of [`PersonSeriesJson`](#personseriesjson)*, **required** — The series of their books, by name.
+- `others` *array of [`Recommendation`](#recommendation)*, **required** — Their other books the pool knows, newest first.
+- `collaborators` *array of [`CollaboratorJson`](#collaboratorjson)*, **required** — On an author page, the narrators of their books, most books first.
+- `genres` *array of [`GenreRowJson`](#genrerowjson)*, **required** — On a narrator page, the top genres of `others`.
+
+## PersonSeriesJson
+
+A series on a person page.
+
+- `id` *string*, **required** — The series' id.
+- `name` *string*, **required** — Display name.
+- `books` *integer*, **required** — The person's books in it that the page shows. At least 0.
+- `held` *integer*, **required** — How many of those the library holds. At least 0.
 
 ## PinBody
 
@@ -4854,6 +4925,12 @@ Form body for `POST /oidc/revoke` (RFC 7009-style refresh-token revoke).
 - `token` *string*, **required** — Token to revoke; treated as a refresh token (hashed before lookup).
 - `token_type_hint` *string or null* — Optional hint ignored; this server only stores refresh tokens.
 
+## RoleParam
+
+The role a person page lists.
+
+Type: one of `author`, `narrator`
+
 ## RouteJson
 
 One route: a channel, or the built-in "In app" target, and the least
@@ -4975,6 +5052,16 @@ A series.
 - `books` *array of [`LibraryItem`](#libraryitem) or null* — Its items in series order, on lists.
 - `progress` *[`SeriesProgress`](#seriesprogress) or null* — The patron's progress through it, when asked for.
 
+## SeriesEntryJson
+
+One entry of a series page, in reading order.
+
+- `work_id` *string*, **required** — The entry's work.
+- `position` *string or null* — Position in the series, as the store gave it.
+- `held` *[`WorkSummaryJson`](#worksummaryjson) or null* — The work as the Library lists it, when the library holds it.
+- `card` *[`Recommendation`](#recommendation) or null* — The store card, when the library does not hold it.
+- `wished` *boolean*, **required** — True when the caller has an open wish for the work (another patron's wish does not count).
+
 ## SeriesPage
 
 A page of series.
@@ -4988,6 +5075,18 @@ A page of series.
 - `filterBy` *string or null* — The filter, echoed.
 - `minified` *boolean*, **required** — Whether items are minified.
 - `include` *string*, **required** — The include list, echoed.
+
+## SeriesPageJson
+
+`GET /api/series/{id}`.
+
+- `id` *string*, **required** — The series' id: the one asked for, or the one it merged into.
+- `name` *string*, **required** — Display name.
+- `authors` *array of [`EntityLinkJson`](#entitylinkjson)*, **required** — The series' authors, most books first.
+- `store` *[`StoreTextJson`](#storetextjson)*, **required** — What a store says about the series.
+- `entries` *array of [`SeriesEntryJson`](#seriesentryjson)*, **required** — The entries the caller may see, in reading order.
+- `held` *integer*, **required** — How many of `entries` the library holds. At least 0.
+- `missing` *[`MissingPrice`](#missingprice) or null* — What the entries the library lacks cost together, from each one's cheapest store; absent when none has a price, or for a caller who may not see prices.
 
 ## SeriesProgress
 
@@ -5373,6 +5472,16 @@ The genre labels one source gave a work.
 - `plugin_key` *string or null* — The storefront plugin of the listing; absent for the work's own metadata.
 - `store` *string or null* — The id of the deployed storefront whose plugin is `plugin_key`, when one is deployed on this node.
 - `labels` *array of string*, **required** — Each label path, its pieces joined with `" > "`.
+
+## StoreTextJson
+
+What a store says about a series or person.
+
+- `description` *string or null* — The store's description or biography, whole.
+- `image_path` *string or null* — Same-origin path of the store's image (a series cover or a photo).
+- `page_url` *string or null* — The store's own page; absent for a caller who may not see store links.
+- `book_count` *integer (int32) or null* — How many books the store lists in the series (or by the person). At least 0.
+- `filling` *boolean*, **required** — True while a catalog fill queued for this page has not finished: read the page again when the caller's jobs change.
 
 ## SyncBody
 
@@ -6081,6 +6190,14 @@ Storefront edition key for wishlist / queue payloads.
 - `can_edit_state` *boolean*, **required** — Whether the caller can keep their own state for the work (`PUT /api/library/works/{id}/state`): false when the session has no library user, such as the operator token.
 - `genres` *array of [`WorkGenreJson`](#workgenrejson)*, **required** — The genre vocabulary concepts the work's labels resolve to, most specific only.
 - `store_genres` *array of [`StoreGenresJson`](#storegenresjson)*, **required** — The genre labels each source gave, as stored ("What the stores say"): the work's own metadata first, then each store listing.
+
+## WorkEntitiesJson
+
+`GET /api/works/{work_id}/entities`.
+
+- `series` *array of [`EntityLinkJson`](#entitylinkjson)*, **required** — The work's series.
+- `authors` *array of [`EntityLinkJson`](#entitylinkjson)*, **required** — Its authors (on the work, a recording or an edition).
+- `narrators` *array of [`EntityLinkJson`](#entitylinkjson)*, **required** — Its narrators.
 
 ## WorkGenreJson
 

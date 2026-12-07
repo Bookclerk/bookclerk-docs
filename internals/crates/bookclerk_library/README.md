@@ -137,6 +137,15 @@ the external guest RPC. This crate owns the greenfield schema
 | [`ChapterEditEntry`](#chaptereditentry) | struct | One chapter of an edit, as JSON carries it: an object, never an array. |
 | [`ChapterPinBody`](#chapterpinbody) | struct | `PUT /api/library/editions/{id}/chapters/pin` body: the claim to pin. |
 | [`ChapterPinRequest`](#chapterpinrequest) | struct | A checked pin request. |
+| [`EntityBrowseCursor`](#entitybrowsecursor) | struct | Where a browse list's next page starts: the last row's name key and id. |
+| [`EntityBrowsePage`](#entitybrowsepage) | struct | One page of a Library browse list. |
+| [`EntityBrowseRow`](#entitybrowserow) | struct | One tile of a Library browse list. |
+| [`EntityRef`](#entityref) | struct | A series or person by the library's id and name. |
+| [`EntityStoreText`](#entitystoretext) | struct | What the stores said about a series or person, through the store ids the library keeps for it. |
+| [`EntityWorks`](#entityworks) | struct | A series or person grouped with the works of a page that name it. |
+| [`PersonPageRows`](#personpagerows) | struct | What a person page reads. |
+| [`SeriesEntryRow`](#seriesentryrow) | struct | One entry of a series, in reading order. |
+| [`SeriesPageRows`](#seriespagerows) | struct | What a series page reads. |
 | [`TitleQuery`](#titlequery) | struct | A title someone asks about (a wish, a catalog card): what the resolver needs to say which work it belongs to. |
 | [`WorkEnrichment`](#workenrichment) | struct | Enrichment fields for `LibraryStore::set_work_enrichment`. |
 | [`ListeningIdentifiers`](#listeningidentifiers) | struct | The identifiers a listening item names its book by, as the provider reported them (any case and punctuation; normalised here). |
@@ -286,6 +295,8 @@ the external guest RPC. This crate owns the greenfield schema
 | [`ClaimQuality`](#claimquality) | enum | Where a machine source ranks within its kind (`quality`). |
 | [`MarkerKind`](#markerkind) | enum | What a store says its markers are. |
 | [`ProviderQuality`](#providerquality) | enum | How a provider found the edition, and how exact its offsets are. |
+| [`BrowseKind`](#browsekind) | enum | What a Library browse list lists. |
+| [`PersonRole`](#personrole) | enum | The role a person page lists a contributor in. |
 | [`EventPruneStep`](#eventprunestep) | enum | One delete of `LibraryStore::prune_event_deliveries`, in run order. |
 | [`PinOutcome`](#pinoutcome) | enum | What `LibraryStore::pin_listing` did. |
 | [`DownloadStarter`](#downloadstarter) | enum | Who started a download, for the ledger. |
@@ -491,6 +502,8 @@ the external guest RPC. This crate owns the greenfield schema
 | [`MAX_CHAPTER_EDIT_BYTES`](#max_chapter_edit_bytes) | constant | Largest chapter edit body the route reads, in bytes: room for `MAX_CHAPTERS` chapters with titles at `MAX_CHAPTER_TITLE_BYTES`, some of them escaped. |
 | [`MAX_CHAPTER_PIN_BYTES`](#max_chapter_pin_bytes) | constant | Largest pin body the route reads, in bytes. |
 | [`MAX_CHAPTER_SOURCE_ID_BYTES`](#max_chapter_source_id_bytes) | constant | Longest `source_id` a pin names, in bytes; a PluginKey is far shorter. |
+| [`MAX_BROWSE_CURSOR_BYTES`](#max_browse_cursor_bytes) | constant | Longest browse cursor token accepted, in bytes. |
+| [`MAX_BROWSE_CURSOR_FIELD_BYTES`](#max_browse_cursor_field_bytes) | constant | Longest field of a browse cursor accepted, in bytes. |
 | [`MAX_CONFLICT_PAGE`](#max_conflict_page) | constant | Largest conflicts page `LibraryStore::list_resolution_conflicts` reads. |
 | [`MAX_BOOKMARKS_PER_EDITION`](#max_bookmarks_per_edition) | constant | Most bookmarks one person keeps in one edition. |
 | [`MAX_BOOKMARK_TITLE_BYTES`](#max_bookmark_title_bytes) | constant | Longest bookmark title, in bytes (well inside the minimum database profile's cell size). |
@@ -4802,6 +4815,22 @@ pub fn sees_everything(&self) -> bool
 
 True when the scope hides nothing.
 
+#### WorkScope::hides_name
+
+```rust
+pub fn hides_name(&self, facet: WorkFacet, name: &str) -> bool
+```
+
+True when the scope hides a series or person by name: an exclude
+value of `facet` matches `name`. Their page is then not found for
+the patron, whatever else the scope admits.
+
+##### Arguments
+
+* `facet` - [`WorkFacet::Series`](#workfacet), [`WorkFacet::Author`](#workfacet) or
+  [`WorkFacet::Narrator`](#workfacet).
+* `name` - The series' or person's name.
+
 #### WorkScope::admits_unheld
 
 ```rust
@@ -5711,6 +5740,221 @@ A checked pin request.
 - `source_id`: The claim's source id.
 
 Implements: `Clone`, `Debug`, `Eq`, `PartialEq`
+
+### EntityBrowseCursor
+
+```rust
+pub struct EntityBrowseCursor {
+    pub name_key: Option<String>,
+    pub id: String,
+}
+```
+
+Where a browse list's next page starts: the last row's name key and id.
+
+**Fields**
+
+- `name_key`: `name_key` of the last row read; absent when it is too long for a
+  token, and then read again from the row `id` names.
+- `id`: Its id.
+
+#### EntityBrowseCursor::after
+
+```rust
+pub fn after(name_key: &str, id: &str) -> Self
+```
+
+The cursor after the row `id` whose name key is `name_key`.
+
+A name key longer than a cursor field may be, or one whose token
+would pass [`MAX_BROWSE_CURSOR_BYTES`](#max_browse_cursor_bytes), is left out, so every cursor
+a page hands out decodes again.
+
+#### EntityBrowseCursor::encode
+
+```rust
+pub fn encode(&self) -> String
+```
+
+The opaque token a browse page carries as `next_cursor`.
+
+#### EntityBrowseCursor::decode
+
+```rust
+pub fn decode(token: &str) -> Result<Self>
+```
+
+Reads a token made by [`Self::encode`](#entitybrowsecursorencode), as the `cursor` query
+parameter of a Library browse list sends it back.
+
+##### Errors
+
+[`LibraryError::Invalid`](#libraryerror) when the token is not one: longer than
+[`MAX_BROWSE_CURSOR_BYTES`](#max_browse_cursor_bytes), not unpadded base64url, not a JSON
+object with exactly `id` and at most `name_key` besides, or a field
+longer than
+[`MAX_BROWSE_CURSOR_FIELD_BYTES`](#max_browse_cursor_field_bytes) or holding U+0000.
+
+Implements: `Clone`, `Debug`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`
+
+### EntityBrowsePage
+
+```rust
+pub struct EntityBrowsePage {
+    pub rows: Vec<EntityBrowseRow>,
+    pub next: Option<EntityBrowseCursor>,
+}
+```
+
+One page of a Library browse list.
+
+**Fields**
+
+- `rows`: The tiles, by name.
+- `next`: Where the next page starts; `None` on the last page.
+
+Implements: `Clone`, `Debug`, `Eq`, `PartialEq`
+
+### EntityBrowseRow
+
+```rust
+pub struct EntityBrowseRow {
+    pub entity: EntityRef,
+    pub works: u64,
+    pub cover_work_id: Option<String>,
+}
+```
+
+One tile of a Library browse list.
+
+**Fields**
+
+- `entity`: The series or person.
+- `works`: Held works (inside the scope) it names.
+- `cover_work_id`: One of those works, whose cover the tile shows.
+
+Implements: `Clone`, `Debug`, `Eq`, `PartialEq`
+
+### EntityRef
+
+```rust
+pub struct EntityRef {
+    pub id: String,
+    pub name: String,
+}
+```
+
+A series or person by the library's id and name.
+
+**Fields**
+
+- `id`: `series.id` or `contributors.id`.
+- `name`: The name as the library keeps it.
+
+Implements: `Clone`, `Debug`, `Eq`, `Ord`, `PartialEq`, `PartialOrd`
+
+### EntityStoreText
+
+```rust
+pub struct EntityStoreText {
+    pub keys: Vec<StoreEntityKey>,
+    pub profile: Option<StoreEntityProfile>,
+    pub oldest_fill: Option<DateTime<Utc>>,
+}
+```
+
+What the stores said about a series or person, through the store ids
+the library keeps for it.
+
+**Fields**
+
+- `keys`: The store ids of the series or person.
+- `profile`: The fullest listed profile: the first (by store id) with a
+  description, else the first found at all; `None` when no store id
+  was listed yet or none was found.
+- `oldest_fill`: When the oldest of the ids was last listed; `None` when one never
+  was (or there are no ids).
+
+Implements: `Clone`, `Debug`, `Default`, `Eq`, `PartialEq`
+
+### EntityWorks
+
+```rust
+pub struct EntityWorks {
+    pub entity: EntityRef,
+    pub work_ids: Vec<String>,
+}
+```
+
+A series or person grouped with the works of a page that name it.
+
+**Fields**
+
+- `entity`: The series or person.
+- `work_ids`: The works, by id.
+
+Implements: `Clone`, `Debug`, `Eq`, `PartialEq`
+
+### PersonPageRows
+
+```rust
+pub struct PersonPageRows {
+    pub person: EntityRef,
+    pub work_ids: Vec<String>,
+    pub store: EntityStoreText,
+}
+```
+
+What a person page reads.
+
+**Fields**
+
+- `person`: The person (the survivor, when the id asked for was merged).
+- `work_ids`: The works credited to them in the role (on the work, one of its
+  recordings or one of its editions), by work id.
+- `store`: What the stores said about them.
+
+Implements: `Clone`, `Debug`, `Eq`, `PartialEq`
+
+### SeriesEntryRow
+
+```rust
+pub struct SeriesEntryRow {
+    pub work_id: String,
+    pub position: Option<String>,
+    pub sort_position: Option<f64>,
+}
+```
+
+One entry of a series, in reading order.
+
+**Fields**
+
+- `work_id`: The entry's work.
+- `position`: Its position as the stores give it (`1`, `2.5`, `Prequel`).
+- `sort_position`: That position as a number, when it reads as one.
+
+Implements: `Clone`, `Debug`, `PartialEq`
+
+### SeriesPageRows
+
+```rust
+pub struct SeriesPageRows {
+    pub series: EntityRef,
+    pub entries: Vec<SeriesEntryRow>,
+    pub store: EntityStoreText,
+}
+```
+
+What a series page reads.
+
+**Fields**
+
+- `series`: The series (the survivor, when the id asked for was merged).
+- `entries`: Its entries: by position, unnumbered ones last, then by work id.
+- `store`: What the stores said about it.
+
+Implements: `Clone`, `Debug`, `PartialEq`
 
 ### TitleQuery
 
@@ -10767,6 +11011,222 @@ keys over.
 ##### Errors
 
 Returns an error when the read fails.
+
+#### LibraryStore::resolve_series
+
+```rust
+pub async fn resolve_series(&self, id: &str) -> Result<Option<EntityRef>>
+```
+
+The series an id names: its own row, or the row it merged into.
+
+##### Errors
+
+Returns the database error.
+
+#### LibraryStore::resolve_contributor
+
+```rust
+pub async fn resolve_contributor(&self, id: &str) -> Result<Option<EntityRef>>
+```
+
+The person an id names: their own row, or the row it merged into.
+
+##### Errors
+
+Returns the database error.
+
+#### LibraryStore::series_page_rows
+
+```rust
+pub async fn series_page_rows(&self, id: &str) -> Result<Option<SeriesPageRows>>
+```
+
+What a series page reads, for the series `id` names.
+
+##### Returns
+
+`None` when no series (and no merge) has the id.
+
+##### Errors
+
+Returns the database error.
+
+#### LibraryStore::person_page_rows
+
+```rust
+pub async fn person_page_rows(
+    &self,
+    id: &str,
+    role: PersonRole,
+) -> Result<Option<PersonPageRows>>
+```
+
+What a person page reads, for the person `id` names, in `role`.
+
+##### Returns
+
+`None` when no contributor (and no merge) has the id.
+
+##### Errors
+
+Returns the database error.
+
+#### LibraryStore::refresh_store_entities
+
+```rust
+pub async fn refresh_store_entities(
+    &self,
+    keys: &[StoreEntityKey],
+    now: DateTime<Utc>,
+    stale_before: DateTime<Utc>,
+) -> Result<BTreeSet<String>>
+```
+
+Wants `keys` listed again when they never were or were last listed
+before `stale_before`: a missing row is made, and a stale one reads
+as never listed, so the store's next catalog fill lists it.
+
+##### Arguments
+
+* `keys` - Store ids of a series or person a page opened.
+* `now` - When they were wanted.
+* `stale_before` - Listings older than this are wanted again.
+
+##### Returns
+
+The plugin keys of the stores with ids now due.
+
+##### Errors
+
+Returns the database error.
+
+#### LibraryStore::pool_listings_of_works
+
+```rust
+pub async fn pool_listings_of_works(
+    &self,
+    work_ids: &[String],
+) -> Result<BTreeMap<String, Vec<String>>>
+```
+
+The pool listings of each of `work_ids`: the listings of every
+edition of every recording of the work.
+
+##### Returns
+
+Each work with listings, mapped to their ids (`store_listings.id`)
+in id order.
+
+##### Errors
+
+Returns the database error.
+
+#### LibraryStore::series_of_works
+
+```rust
+pub async fn series_of_works(&self, work_ids: &[String]) -> Result<Vec<EntityWorks>>
+```
+
+The series of `work_ids`, each with the works of the list it has.
+
+##### Returns
+
+The series by name, then id.
+
+##### Errors
+
+Returns the database error.
+
+#### LibraryStore::people_of_works
+
+```rust
+pub async fn people_of_works(
+    &self,
+    work_ids: &[String],
+    role: PersonRole,
+) -> Result<Vec<EntityWorks>>
+```
+
+The people credited in `role` on `work_ids` (on the work, a
+recording or an edition), each with the works of the list they are
+credited on.
+
+##### Returns
+
+The people by name, then id.
+
+##### Errors
+
+Returns the database error.
+
+#### LibraryStore::wished_among
+
+```rust
+pub async fn wished_among(
+    &self,
+    work_ids: &[String],
+    identity_id: Option<i64>,
+) -> Result<BTreeSet<String>>
+```
+
+Which of `work_ids` an open wish of one wisher names.
+
+##### Arguments
+
+* `work_ids` - The works to look for.
+* `identity_id` - The wisher, as the wishlist routes key them: a
+  patron's identity, or `None` for the operator's own wishes.
+
+##### Errors
+
+Returns the database error.
+
+#### LibraryStore::library_entities_page
+
+```rust
+pub async fn library_entities_page(
+    &self,
+    kind: BrowseKind,
+    after: Option<&EntityBrowseCursor>,
+    limit: u64,
+    scope: Option<&WorkScope>,
+) -> Result<EntityBrowsePage>
+```
+
+One page of a Library browse list: the series, or the people in a
+role, of the held works inside `scope`, by name.
+
+##### Arguments
+
+* `kind` - Series, authors or narrators.
+* `after` - The `next` of the previous page; `None` to start.
+* `limit` - Most tiles; at least 1, further capped at the database's
+  result-row limit.
+* `scope` - Count only the works inside this patron scope; `None`
+  for a caller who sees the whole library.
+
+##### Errors
+
+[`LibraryError::Invalid`](#libraryerror) when `after` left out its name key and
+names no row, or the database error.
+
+#### LibraryStore::held_works_among
+
+```rust
+pub async fn held_works_among(
+    &self,
+    work_ids: &[String],
+    scope: Option<&WorkScope>,
+) -> Result<Vec<LibraryWorkRow>>
+```
+
+The held works among `work_ids` inside `scope`, as the Library lists
+them, in the order given.
+
+##### Errors
+
+Returns the database error.
 
 #### LibraryStore::publish_domain_event
 
@@ -23119,6 +23579,60 @@ How a provider found the edition, and how exact its offsets are.
 
 Implements: `Clone`, `Copy`, `Debug`, `Eq`, `PartialEq`
 
+### BrowseKind
+
+```rust
+pub enum BrowseKind {
+    Series,
+    Person(PersonRole),
+}
+```
+
+What a Library browse list lists.
+
+**Variants**
+
+- `Series`: The series of held works.
+- `Person`: The people credited on held works in a role.
+
+Implements: `Clone`, `Copy`, `Debug`, `Eq`, `PartialEq`
+
+### PersonRole
+
+```rust
+pub enum PersonRole {
+    Author,
+    Narrator,
+}
+```
+
+The role a person page lists a contributor in.
+
+**Variants**
+
+- `Author`: Credited as an author (a host, for a podcast).
+- `Narrator`: Credited as a narrator.
+
+#### PersonRole::as_str
+
+```rust
+pub fn as_str(self) -> &'static str
+```
+
+The `credits.role` spelling.
+
+#### PersonRole::credit_roles
+
+```rust
+pub fn credit_roles(self) -> &'static [&'static str]
+```
+
+The `credits.role` values a person in this role is credited under:
+an author is also a podcast's host, as the Library lists hosts
+among a work's authors.
+
+Implements: `Clone`, `Copy`, `Debug`, `Eq`, `Hash`, `Ord`, `PartialEq`, `PartialOrd`
+
 ### EventPruneStep
 
 ```rust
@@ -26554,6 +27068,22 @@ pub const MAX_CHAPTER_SOURCE_ID_BYTES: usize = 256;
 ```
 
 Longest `source_id` a pin names, in bytes; a PluginKey is far shorter.
+
+### MAX_BROWSE_CURSOR_BYTES
+
+```rust
+pub const MAX_BROWSE_CURSOR_BYTES: usize = 2048;
+```
+
+Longest browse cursor token accepted, in bytes.
+
+### MAX_BROWSE_CURSOR_FIELD_BYTES
+
+```rust
+pub const MAX_BROWSE_CURSOR_FIELD_BYTES: usize = 1024;
+```
+
+Longest field of a browse cursor accepted, in bytes.
 
 ### MAX_CONFLICT_PAGE
 

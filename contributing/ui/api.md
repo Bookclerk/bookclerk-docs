@@ -825,6 +825,50 @@ The `chapter_align` job; an alignment already queued is returned.
 
 ***
 
+### Collaborator
+
+A person a page names with a count of shared books.
+
+#### Extends
+
+- [`EntityLink`](#entitylink)
+
+#### Properties
+
+##### id
+
+```ts
+id: string;
+```
+
+The library's id for the series or person.
+
+###### Inherited from
+
+[`EntityLink`](#entitylink).[`id`](#id-4)
+
+##### name
+
+```ts
+name: string;
+```
+
+Display name.
+
+###### Inherited from
+
+[`EntityLink`](#entitylink).[`name`](#name-1)
+
+##### works
+
+```ts
+works: number;
+```
+
+Books on the page they are credited on.
+
+***
+
 ### ConfigNodeView
 
 One library node as `GET /api/config/nodes` returns it.
@@ -1625,6 +1669,160 @@ work_id: string;
 ```
 
 The work it belongs to (an episode for a podcast's editions).
+
+***
+
+### EntityBrowsePage
+
+One page of a Library browse list.
+
+#### Properties
+
+##### items
+
+```ts
+items: EntityTile[];
+```
+
+The tiles, by name.
+
+##### next\_cursor?
+
+```ts
+next_cursor?: string;
+```
+
+Pass as `cursor` for the next page; absent on the last.
+
+***
+
+### EntityLink
+
+A series or person a page links to.
+
+#### Extended by
+
+- [`PersonSeries`](#personseries)
+- [`Collaborator`](#collaborator)
+- [`EntityTile`](#entitytile)
+
+#### Properties
+
+##### id
+
+```ts
+id: string;
+```
+
+The library's id for the series or person.
+
+##### name
+
+```ts
+name: string;
+```
+
+Display name.
+
+***
+
+### EntityStoreText
+
+What a store says about a series or person.
+
+#### Properties
+
+##### book\_count?
+
+```ts
+book_count?: number;
+```
+
+Books the store lists in the series (or by the person).
+
+##### description?
+
+```ts
+description?: string;
+```
+
+The store's description or biography, whole.
+
+##### filling
+
+```ts
+filling: boolean;
+```
+
+True while a catalog fill queued for this page runs: read it again when jobs change.
+
+##### image\_path?
+
+```ts
+image_path?: string;
+```
+
+Same-origin path of the store's image; see [coverSrc](#coversrc).
+
+##### page\_url?
+
+```ts
+page_url?: string;
+```
+
+The store's own page; absent for a patron who may not see store links.
+
+***
+
+### EntityTile
+
+One tile of a Library browse list.
+
+#### Extends
+
+- [`EntityLink`](#entitylink)
+
+#### Properties
+
+##### cover\_path?
+
+```ts
+cover_path?: string;
+```
+
+Same-origin path of one of those works' covers.
+
+##### id
+
+```ts
+id: string;
+```
+
+The library's id for the series or person.
+
+###### Inherited from
+
+[`EntityLink`](#entitylink).[`id`](#id-4)
+
+##### name
+
+```ts
+name: string;
+```
+
+Display name.
+
+###### Inherited from
+
+[`EntityLink`](#entitylink).[`name`](#name-1)
+
+##### works
+
+```ts
+works: number;
+```
+
+Held works it names that the caller may see.
 
 ***
 
@@ -2948,6 +3146,55 @@ Whether [fetchSimilarWorks](#fetchsimilarworks) lists works.
 
 ***
 
+### MissingPrice
+
+What the books missing from a series cost together.
+
+#### Properties
+
+##### currency
+
+```ts
+currency: string;
+```
+
+ISO 4217 currency of the sum.
+
+##### priced
+
+```ts
+priced: number;
+```
+
+Books the sum covers.
+
+##### source?
+
+```ts
+source?: string;
+```
+
+The one store every cheapest price is from, when it is one.
+
+##### total\_cents
+
+```ts
+total_cents: number;
+```
+
+The sum of each book's cheapest price, in minor units.
+
+##### unpriced
+
+```ts
+unpriced: number;
+```
+
+Missing books left out of the sum: those with no current price and
+those priced only in another currency than `currency`.
+
+***
+
 ### MyTaste
 
 What the My Taste routes answer.
@@ -4119,6 +4366,150 @@ user_id: number;
 ```
 
 The user recovering.
+
+***
+
+### PersonPage
+
+`GET /api/contributors/{id}`.
+
+#### Properties
+
+##### collaborators
+
+```ts
+collaborators: Collaborator[];
+```
+
+On an author page, the narrators of their books.
+
+##### genres
+
+```ts
+genres: object[];
+```
+
+On a narrator page, the top genres of `others`.
+
+###### name
+
+```ts
+name: string;
+```
+
+###### work\_ids
+
+```ts
+work_ids: string[];
+```
+
+##### held
+
+```ts
+held: WorkSummary[];
+```
+
+Their books the library holds, by title.
+
+##### id
+
+```ts
+id: string;
+```
+
+The person's id (the one it merged into, for a retired id).
+
+##### name
+
+```ts
+name: string;
+```
+
+Display name.
+
+##### others
+
+```ts
+others: Recommendation[];
+```
+
+Their other books the pool knows, newest first.
+
+##### role
+
+```ts
+role: "author" | "narrator";
+```
+
+The role the page lists books in.
+
+##### series
+
+```ts
+series: PersonSeries[];
+```
+
+The series of their books, by name.
+
+##### store
+
+```ts
+store: EntityStoreText;
+```
+
+What a store says about them.
+
+***
+
+### PersonSeries
+
+A series on a person page.
+
+#### Extends
+
+- [`EntityLink`](#entitylink)
+
+#### Properties
+
+##### books
+
+```ts
+books: number;
+```
+
+The person's books in it the page shows.
+
+##### held
+
+```ts
+held: number;
+```
+
+How many of those the library holds.
+
+##### id
+
+```ts
+id: string;
+```
+
+The library's id for the series or person.
+
+###### Inherited from
+
+[`EntityLink`](#entitylink).[`id`](#id-4)
+
+##### name
+
+```ts
+name: string;
+```
+
+Display name.
+
+###### Inherited from
+
+[`EntityLink`](#entitylink).[`name`](#name-1)
 
 ***
 
@@ -6771,6 +7162,118 @@ One value of the field, compared without case.
 
 ***
 
+### SeriesEntry
+
+One entry of a series page, in reading order.
+
+#### Properties
+
+##### card?
+
+```ts
+card?: Recommendation;
+```
+
+The store card, when the library does not hold it.
+
+##### held?
+
+```ts
+held?: WorkSummary;
+```
+
+The work as the Library lists it, when the library holds it.
+
+##### position?
+
+```ts
+position?: string;
+```
+
+Position in the series, as the store gave it.
+
+##### wished
+
+```ts
+wished: boolean;
+```
+
+True when the caller has an open wish for the work.
+
+##### work\_id
+
+```ts
+work_id: string;
+```
+
+The entry's work.
+
+***
+
+### SeriesPage
+
+`GET /api/series/{id}`.
+
+#### Properties
+
+##### authors
+
+```ts
+authors: EntityLink[];
+```
+
+The series' authors, most books first.
+
+##### entries
+
+```ts
+entries: SeriesEntry[];
+```
+
+The entries the caller may see, in reading order.
+
+##### held
+
+```ts
+held: number;
+```
+
+How many entries the library holds.
+
+##### id
+
+```ts
+id: string;
+```
+
+The series' id (the one it merged into, for a retired id).
+
+##### missing?
+
+```ts
+missing?: MissingPrice;
+```
+
+What the missing entries cost, when any has a price the caller may see.
+
+##### name
+
+```ts
+name: string;
+```
+
+Display name.
+
+##### store
+
+```ts
+store: EntityStoreText;
+```
+
+What a store says about it.
+
+***
+
 ### SettingsResponse
 
 Flat config map plus per-plugin setting groups.
@@ -8109,6 +8612,38 @@ Display title.
 
 ***
 
+### WorkEntities
+
+`GET /api/works/{work_id}/entities`: the names a title links.
+
+#### Properties
+
+##### authors
+
+```ts
+authors: EntityLink[];
+```
+
+Its authors.
+
+##### narrators
+
+```ts
+narrators: EntityLink[];
+```
+
+Its narrators.
+
+##### series
+
+```ts
+series: EntityLink[];
+```
+
+The work's series.
+
+***
+
 ### WorkGenre
 
 One genre vocabulary concept of a work.
@@ -8845,6 +9380,16 @@ type Entitlement = "purchase" | "plus" | "loan" | "free";
 ```
 
 How a holder came to hold a listing.
+
+***
+
+### EntityKind
+
+```ts
+type EntityKind = "series" | "authors" | "narrators";
+```
+
+Which pages exist for a series or a person: `/series/{id}`, `/authors/{id}`, `/narrators/{id}`.
 
 ***
 
@@ -10447,6 +10992,29 @@ Job rows from `/api/jobs` (newest first as returned by the daemon).
 
 ***
 
+### fetchLibraryEntities()
+
+```ts
+function fetchLibraryEntities(kind, cursor?): Promise<EntityBrowsePage>;
+```
+
+Reads one page of the Library's series, authors or narrators.
+
+#### Parameters
+
+| Parameter | Type | Description |
+| ------ | ------ | ------ |
+| `kind` | [`EntityKind`](#entitykind) | Which list. |
+| `cursor?` | `string` | The previous page's `next_cursor`. |
+
+#### Returns
+
+`Promise`\<[`EntityBrowsePage`](#entitybrowsepage)\>
+
+The page.
+
+***
+
 ### fetchLibraryStatus()
 
 ```ts
@@ -10530,6 +11098,29 @@ Owner/operator identity-broker configuration (secrets redacted).
 `Promise`\<[`OidcBrokerConfigView`](#oidcbrokerconfigview)\>
 
 Enabled flag, callback URL, and provider rows.
+
+***
+
+### fetchPersonPage()
+
+```ts
+function fetchPersonPage(id, role): Promise<PersonPage>;
+```
+
+Reads an author or narrator page.
+
+#### Parameters
+
+| Parameter | Type | Description |
+| ------ | ------ | ------ |
+| `id` | `string` | The person's id. |
+| `role` | `"author"` \| `"narrator"` | Which of their books the page lists. |
+
+#### Returns
+
+`Promise`\<[`PersonPage`](#personpage)\>
+
+The page.
 
 ***
 
@@ -10709,6 +11300,28 @@ repeat.
 `Promise`\<`Response`\>
 
 The first response that is not such a 503, or the last 503.
+
+***
+
+### fetchSeriesPage()
+
+```ts
+function fetchSeriesPage(id): Promise<SeriesPage>;
+```
+
+Reads a series page.
+
+#### Parameters
+
+| Parameter | Type | Description |
+| ------ | ------ | ------ |
+| `id` | `string` | The series' id. |
+
+#### Returns
+
+`Promise`\<[`SeriesPage`](#seriespage)\>
+
+The page.
 
 ***
 
@@ -10961,6 +11574,28 @@ Fetches one work with its editions, listings, holdings and own state.
 `Promise`\<[`WorkDetail`](#workdetail)\>
 
 The work.
+
+***
+
+### fetchWorkEntities()
+
+```ts
+function fetchWorkEntities(workId): Promise<WorkEntities>;
+```
+
+Reads the series, authors and narrators of a work, for name links.
+
+#### Parameters
+
+| Parameter | Type | Description |
+| ------ | ------ | ------ |
+| `workId` | `string` | The work. |
+
+#### Returns
+
+`Promise`\<[`WorkEntities`](#workentities)\>
+
+Its names with their page ids.
 
 ***
 

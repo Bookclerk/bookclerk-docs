@@ -221,6 +221,9 @@ Books in the library, scans and acquires.
 | [`GET /api/library/works/meaning`](library.md#get-apilibraryworksmeaning) | Says whether search by meaning and similar works are ready. |
 | [`GET /api/library/works/{id}/similar`](library.md#get-apilibraryworksidsimilar) | Lists the held works most like one work. |
 | [`GET /api/library/works/{id}`](library.md#get-apilibraryworksid) | Reads one work with its editions, listings, holdings and the caller's own state. |
+| [`GET /api/library/series`](library.md#get-apilibraryseries) | Lists the series of the works the library holds, by name, with how many of them the caller may see. |
+| [`GET /api/library/authors`](library.md#get-apilibraryauthors) | Lists the authors of the works the library holds, by name. |
+| [`GET /api/library/narrators`](library.md#get-apilibrarynarrators) | Lists the narrators of the works the library holds, by name. |
 | [`PUT /api/library/works/{id}/state`](library.md#put-apilibraryworksidstate) | Changes the caller's own state for a work: finished, ratings and tags. |
 | [`GET /api/library/works/facets/{facet}`](library.md#get-apilibraryworksfacetsfacet) | Lists the values a facet has across the library's held works, with how many works have each, for the library page's filter menus. `tag` lists the caller's own tags (none for an operator token). |
 | [`GET /api/library/editions/{id}/cover`](library.md#get-apilibraryeditionsidcover) | Serves the JPEG cover written beside an edition's acquired file on this node's local destination. |
@@ -266,6 +269,9 @@ Recommendations, catalog search and title metadata.
 | [`PUT /api/discover/taste/exclusions/{work_id}`](discover.md#put-apidiscovertasteexclusionswork_id) | Leaves one work out of the caller's taste. The work must be on their current profile and one they may see. The taste is built again without it. |
 | [`DELETE /api/discover/taste/exclusions/{work_id}`](discover.md#delete-apidiscovertasteexclusionswork_id) | Takes a work the caller left out back into their taste. Taking back a work that was not left out changes nothing. |
 | [`DELETE /api/discover/taste/choices`](discover.md#delete-apidiscovertastechoices) | Forgets every choice the caller made about their taste: names, weights, works left out and the library setting. The taste is built again when that changes what it is built from. |
+| [`GET /api/series/{id}`](discover.md#get-apiseriesid) | Reads a series page: every entry the caller may see in reading order, held ones from the Library and the rest as store cards. |
+| [`GET /api/contributors/{id}`](discover.md#get-apicontributorsid) | Reads an author or narrator page: their held books, their series, their other books the pool knows and, on an author page, the narrators they work with (on a narrator page, the top genres of their books). |
+| [`GET /api/works/{work_id}/entities`](discover.md#get-apiworkswork_identities) | Reads the series, authors and narrators of one work, so a card or a title can link its names to their pages. |
 | [`GET /api/covers/{token}/{size}`](discover.md#get-apicoverstokensize) | Serves one size of a cover the API linked to. |
 | [`GET /api/images/{token}`](discover.md#get-apiimagestoken) | Serves a signed image that is not a cover as a 128 px JPEG. |
 | [`GET /api/stores/{id}/icon`](discover.md#get-apistoresidicon) | Serves a storefront's or integration's icon as a 128 px JPEG through the cover service. |
