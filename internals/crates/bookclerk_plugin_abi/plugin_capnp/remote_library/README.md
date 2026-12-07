@@ -187,11 +187,37 @@ pub struct Client {
 pub fn health_request(&self) -> Request<Owned, Owned>
 ```
 
+#### Client::health_request_with_size_hint
+
+```rust
+pub fn health_request_with_size_hint(
+    &self,
+    size_hint: MessageSize,
+) -> Request<Owned, Owned>
+```
+
+Creates a request with an allocation hint for its first segment.
+Use the estimated size of the params struct and its contents (as returned by
+`total_size()`), excluding RPC overhead. The message can grow beyond the hint.
+
 #### Client::start_request
 
 ```rust
 pub fn start_request(&self) -> Request<Owned, Owned>
 ```
+
+#### Client::start_request_with_size_hint
+
+```rust
+pub fn start_request_with_size_hint(
+    &self,
+    size_hint: MessageSize,
+) -> Request<Owned, Owned>
+```
+
+Creates a request with an allocation hint for its first segment.
+Use the estimated size of the params struct and its contents (as returned by
+`total_size()`), excluding RPC overhead. The message can grow beyond the hint.
 
 #### Client::stop_request
 
@@ -199,11 +225,34 @@ pub fn start_request(&self) -> Request<Owned, Owned>
 pub fn stop_request(&self) -> Request<Owned, Owned>
 ```
 
+#### Client::stop_request_with_size_hint
+
+```rust
+pub fn stop_request_with_size_hint(&self, size_hint: MessageSize) -> Request<Owned, Owned>
+```
+
+Creates a request with an allocation hint for its first segment.
+Use the estimated size of the params struct and its contents (as returned by
+`total_size()`), excluding RPC overhead. The message can grow beyond the hint.
+
 #### Client::diagnose_request
 
 ```rust
 pub fn diagnose_request(&self) -> Request<Owned, Owned>
 ```
+
+#### Client::diagnose_request_with_size_hint
+
+```rust
+pub fn diagnose_request_with_size_hint(
+    &self,
+    size_hint: MessageSize,
+) -> Request<Owned, Owned>
+```
+
+Creates a request with an allocation hint for its first segment.
+Use the estimated size of the params struct and its contents (as returned by
+`total_size()`), excluding RPC overhead. The message can grow beyond the hint.
 
 #### Client::scan_library_request
 
@@ -211,11 +260,37 @@ pub fn diagnose_request(&self) -> Request<Owned, Owned>
 pub fn scan_library_request(&self) -> Request<Owned, Owned>
 ```
 
+#### Client::scan_library_request_with_size_hint
+
+```rust
+pub fn scan_library_request_with_size_hint(
+    &self,
+    size_hint: MessageSize,
+) -> Request<Owned, Owned>
+```
+
+Creates a request with an allocation hint for its first segment.
+Use the estimated size of the params struct and its contents (as returned by
+`total_size()`), excluding RPC overhead. The message can grow beyond the hint.
+
 #### Client::sync_listening_request
 
 ```rust
 pub fn sync_listening_request(&self) -> Request<Owned, Owned>
 ```
+
+#### Client::sync_listening_request_with_size_hint
+
+```rust
+pub fn sync_listening_request_with_size_hint(
+    &self,
+    size_hint: MessageSize,
+) -> Request<Owned, Owned>
+```
+
+Creates a request with an allocation hint for its first segment.
+Use the estimated size of the params struct and its contents (as returned by
+`total_size()`), excluding RPC overhead. The message can grow beyond the hint.
 
 #### Client::poll_events_request
 
@@ -223,11 +298,37 @@ pub fn sync_listening_request(&self) -> Request<Owned, Owned>
 pub fn poll_events_request(&self) -> Request<Owned, Owned>
 ```
 
+#### Client::poll_events_request_with_size_hint
+
+```rust
+pub fn poll_events_request_with_size_hint(
+    &self,
+    size_hint: MessageSize,
+) -> Request<Owned, Owned>
+```
+
+Creates a request with an allocation hint for its first segment.
+Use the estimated size of the params struct and its contents (as returned by
+`total_size()`), excluding RPC overhead. The message can grow beyond the hint.
+
 #### Client::ack_events_request
 
 ```rust
 pub fn ack_events_request(&self) -> Request<Owned, Owned>
 ```
+
+#### Client::ack_events_request_with_size_hint
+
+```rust
+pub fn ack_events_request_with_size_hint(
+    &self,
+    size_hint: MessageSize,
+) -> Request<Owned, Owned>
+```
+
+Creates a request with an allocation hint for its first segment.
+Use the estimated size of the params struct and its contents (as returned by
+`total_size()`), excluding RPC overhead. The message can grow beyond the hint.
 
 Implements: `Clone`, `FromClientHook`, `FromPointerBuilder<'a>`, `FromPointerReader<'a>`, `FromServer<_S>`, `HasTypeId`, `SetterInput<Owned>`
 

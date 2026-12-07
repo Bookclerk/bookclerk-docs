@@ -111,11 +111,34 @@ pub struct Client {
 pub fn health_request(&self) -> Request<Owned, Owned>
 ```
 
+#### Client::health_request_with_size_hint
+
+```rust
+pub fn health_request_with_size_hint(
+    &self,
+    size_hint: MessageSize,
+) -> Request<Owned, Owned>
+```
+
+Creates a request with an allocation hint for its first segment.
+Use the estimated size of the params struct and its contents (as returned by
+`total_size()`), excluding RPC overhead. The message can grow beyond the hint.
+
 #### Client::send_request
 
 ```rust
 pub fn send_request(&self) -> Request<Owned, Owned>
 ```
+
+#### Client::send_request_with_size_hint
+
+```rust
+pub fn send_request_with_size_hint(&self, size_hint: MessageSize) -> Request<Owned, Owned>
+```
+
+Creates a request with an allocation hint for its first segment.
+Use the estimated size of the params struct and its contents (as returned by
+`total_size()`), excluding RPC overhead. The message can grow beyond the hint.
 
 #### Client::validate_destination_request
 
@@ -123,11 +146,37 @@ pub fn send_request(&self) -> Request<Owned, Owned>
 pub fn validate_destination_request(&self) -> Request<Owned, Owned>
 ```
 
+#### Client::validate_destination_request_with_size_hint
+
+```rust
+pub fn validate_destination_request_with_size_hint(
+    &self,
+    size_hint: MessageSize,
+) -> Request<Owned, Owned>
+```
+
+Creates a request with an allocation hint for its first segment.
+Use the estimated size of the params struct and its contents (as returned by
+`total_size()`), excluding RPC overhead. The message can grow beyond the hint.
+
 #### Client::check_deliverability_request
 
 ```rust
 pub fn check_deliverability_request(&self) -> Request<Owned, Owned>
 ```
+
+#### Client::check_deliverability_request_with_size_hint
+
+```rust
+pub fn check_deliverability_request_with_size_hint(
+    &self,
+    size_hint: MessageSize,
+) -> Request<Owned, Owned>
+```
+
+Creates a request with an allocation hint for its first segment.
+Use the estimated size of the params struct and its contents (as returned by
+`total_size()`), excluding RPC overhead. The message can grow beyond the hint.
 
 Implements: `Clone`, `FromClientHook`, `FromPointerBuilder<'a>`, `FromPointerReader<'a>`, `FromServer<_S>`, `HasTypeId`, `SetterInput<Owned>`
 

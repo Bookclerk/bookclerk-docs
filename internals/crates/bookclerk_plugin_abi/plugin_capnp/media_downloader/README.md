@@ -73,11 +73,37 @@ pub struct Client {
 pub fn health_request(&self) -> Request<Owned, Owned>
 ```
 
+#### Client::health_request_with_size_hint
+
+```rust
+pub fn health_request_with_size_hint(
+    &self,
+    size_hint: MessageSize,
+) -> Request<Owned, Owned>
+```
+
+Creates a request with an allocation hint for its first segment.
+Use the estimated size of the params struct and its contents (as returned by
+`total_size()`), excluding RPC overhead. The message can grow beyond the hint.
+
 #### Client::download_media_request
 
 ```rust
 pub fn download_media_request(&self) -> Request<Owned, Owned>
 ```
+
+#### Client::download_media_request_with_size_hint
+
+```rust
+pub fn download_media_request_with_size_hint(
+    &self,
+    size_hint: MessageSize,
+) -> Request<Owned, Owned>
+```
+
+Creates a request with an allocation hint for its first segment.
+Use the estimated size of the params struct and its contents (as returned by
+`total_size()`), excluding RPC overhead. The message can grow beyond the hint.
 
 Implements: `Clone`, `FromClientHook`, `FromPointerBuilder<'a>`, `FromPointerReader<'a>`, `FromServer<_S>`, `HasTypeId`, `SetterInput<Owned>`
 

@@ -111,11 +111,37 @@ pub struct Client {
 pub fn health_request(&self) -> Request<Owned, Owned>
 ```
 
+#### Client::health_request_with_size_hint
+
+```rust
+pub fn health_request_with_size_hint(
+    &self,
+    size_hint: MessageSize,
+) -> Request<Owned, Owned>
+```
+
+Creates a request with an allocation hint for its first segment.
+Use the estimated size of the params struct and its contents (as returned by
+`total_size()`), excluding RPC overhead. The message can grow beyond the hint.
+
 #### Client::lookup_request
 
 ```rust
 pub fn lookup_request(&self) -> Request<Owned, Owned>
 ```
+
+#### Client::lookup_request_with_size_hint
+
+```rust
+pub fn lookup_request_with_size_hint(
+    &self,
+    size_hint: MessageSize,
+) -> Request<Owned, Owned>
+```
+
+Creates a request with an allocation hint for its first segment.
+Use the estimated size of the params struct and its contents (as returned by
+`total_size()`), excluding RPC overhead. The message can grow beyond the hint.
 
 #### Client::search_request
 
@@ -123,11 +149,37 @@ pub fn lookup_request(&self) -> Request<Owned, Owned>
 pub fn search_request(&self) -> Request<Owned, Owned>
 ```
 
+#### Client::search_request_with_size_hint
+
+```rust
+pub fn search_request_with_size_hint(
+    &self,
+    size_hint: MessageSize,
+) -> Request<Owned, Owned>
+```
+
+Creates a request with an allocation hint for its first segment.
+Use the estimated size of the params struct and its contents (as returned by
+`total_size()`), excluding RPC overhead. The message can grow beyond the hint.
+
 #### Client::chapters_request
 
 ```rust
 pub fn chapters_request(&self) -> Request<Owned, Owned>
 ```
+
+#### Client::chapters_request_with_size_hint
+
+```rust
+pub fn chapters_request_with_size_hint(
+    &self,
+    size_hint: MessageSize,
+) -> Request<Owned, Owned>
+```
+
+Creates a request with an allocation hint for its first segment.
+Use the estimated size of the params struct and its contents (as returned by
+`total_size()`), excluding RPC overhead. The message can grow beyond the hint.
 
 Implements: `Clone`, `FromClientHook`, `FromPointerBuilder<'a>`, `FromPointerReader<'a>`, `FromServer<_S>`, `HasTypeId`, `SetterInput<Owned>`
 

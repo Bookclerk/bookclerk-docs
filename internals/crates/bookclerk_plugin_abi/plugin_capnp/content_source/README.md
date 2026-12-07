@@ -415,11 +415,34 @@ pub struct Client {
 pub fn login_request(&self) -> Request<Owned, Owned>
 ```
 
+#### Client::login_request_with_size_hint
+
+```rust
+pub fn login_request_with_size_hint(
+    &self,
+    size_hint: MessageSize,
+) -> Request<Owned, Owned>
+```
+
+Creates a request with an allocation hint for its first segment.
+Use the estimated size of the params struct and its contents (as returned by
+`total_size()`), excluding RPC overhead. The message can grow beyond the hint.
+
 #### Client::scan_request
 
 ```rust
 pub fn scan_request(&self) -> Request<Owned, Owned>
 ```
+
+#### Client::scan_request_with_size_hint
+
+```rust
+pub fn scan_request_with_size_hint(&self, size_hint: MessageSize) -> Request<Owned, Owned>
+```
+
+Creates a request with an allocation hint for its first segment.
+Use the estimated size of the params struct and its contents (as returned by
+`total_size()`), excluding RPC overhead. The message can grow beyond the hint.
 
 #### Client::fetch_title_request
 
@@ -427,11 +450,37 @@ pub fn scan_request(&self) -> Request<Owned, Owned>
 pub fn fetch_title_request(&self) -> Request<Owned, Owned>
 ```
 
+#### Client::fetch_title_request_with_size_hint
+
+```rust
+pub fn fetch_title_request_with_size_hint(
+    &self,
+    size_hint: MessageSize,
+) -> Request<Owned, Owned>
+```
+
+Creates a request with an allocation hint for its first segment.
+Use the estimated size of the params struct and its contents (as returned by
+`total_size()`), excluding RPC overhead. The message can grow beyond the hint.
+
 #### Client::list_accounts_request
 
 ```rust
 pub fn list_accounts_request(&self) -> Request<Owned, Owned>
 ```
+
+#### Client::list_accounts_request_with_size_hint
+
+```rust
+pub fn list_accounts_request_with_size_hint(
+    &self,
+    size_hint: MessageSize,
+) -> Request<Owned, Owned>
+```
+
+Creates a request with an allocation hint for its first segment.
+Use the estimated size of the params struct and its contents (as returned by
+`total_size()`), excluding RPC overhead. The message can grow beyond the hint.
 
 #### Client::login_start_request
 
@@ -439,11 +488,37 @@ pub fn list_accounts_request(&self) -> Request<Owned, Owned>
 pub fn login_start_request(&self) -> Request<Owned, Owned>
 ```
 
+#### Client::login_start_request_with_size_hint
+
+```rust
+pub fn login_start_request_with_size_hint(
+    &self,
+    size_hint: MessageSize,
+) -> Request<Owned, Owned>
+```
+
+Creates a request with an allocation hint for its first segment.
+Use the estimated size of the params struct and its contents (as returned by
+`total_size()`), excluding RPC overhead. The message can grow beyond the hint.
+
 #### Client::login_complete_request
 
 ```rust
 pub fn login_complete_request(&self) -> Request<Owned, Owned>
 ```
+
+#### Client::login_complete_request_with_size_hint
+
+```rust
+pub fn login_complete_request_with_size_hint(
+    &self,
+    size_hint: MessageSize,
+) -> Request<Owned, Owned>
+```
+
+Creates a request with an allocation hint for its first segment.
+Use the estimated size of the params struct and its contents (as returned by
+`total_size()`), excluding RPC overhead. The message can grow beyond the hint.
 
 #### Client::search_catalog_request
 
@@ -451,11 +526,37 @@ pub fn login_complete_request(&self) -> Request<Owned, Owned>
 pub fn search_catalog_request(&self) -> Request<Owned, Owned>
 ```
 
+#### Client::search_catalog_request_with_size_hint
+
+```rust
+pub fn search_catalog_request_with_size_hint(
+    &self,
+    size_hint: MessageSize,
+) -> Request<Owned, Owned>
+```
+
+Creates a request with an allocation hint for its first segment.
+Use the estimated size of the params struct and its contents (as returned by
+`total_size()`), excluding RPC overhead. The message can grow beyond the hint.
+
 #### Client::expand_candidates_request
 
 ```rust
 pub fn expand_candidates_request(&self) -> Request<Owned, Owned>
 ```
+
+#### Client::expand_candidates_request_with_size_hint
+
+```rust
+pub fn expand_candidates_request_with_size_hint(
+    &self,
+    size_hint: MessageSize,
+) -> Request<Owned, Owned>
+```
+
+Creates a request with an allocation hint for its first segment.
+Use the estimated size of the params struct and its contents (as returned by
+`total_size()`), excluding RPC overhead. The message can grow beyond the hint.
 
 #### Client::purchase_hint_request
 
@@ -463,11 +564,37 @@ pub fn expand_candidates_request(&self) -> Request<Owned, Owned>
 pub fn purchase_hint_request(&self) -> Request<Owned, Owned>
 ```
 
+#### Client::purchase_hint_request_with_size_hint
+
+```rust
+pub fn purchase_hint_request_with_size_hint(
+    &self,
+    size_hint: MessageSize,
+) -> Request<Owned, Owned>
+```
+
+Creates a request with an allocation hint for its first segment.
+Use the estimated size of the params struct and its contents (as returned by
+`total_size()`), excluding RPC overhead. The message can grow beyond the hint.
+
 #### Client::list_deals_request
 
 ```rust
 pub fn list_deals_request(&self) -> Request<Owned, Owned>
 ```
+
+#### Client::list_deals_request_with_size_hint
+
+```rust
+pub fn list_deals_request_with_size_hint(
+    &self,
+    size_hint: MessageSize,
+) -> Request<Owned, Owned>
+```
+
+Creates a request with an allocation hint for its first segment.
+Use the estimated size of the params struct and its contents (as returned by
+`total_size()`), excluding RPC overhead. The message can grow beyond the hint.
 
 #### Client::health_request
 
@@ -475,11 +602,37 @@ pub fn list_deals_request(&self) -> Request<Owned, Owned>
 pub fn health_request(&self) -> Request<Owned, Owned>
 ```
 
+#### Client::health_request_with_size_hint
+
+```rust
+pub fn health_request_with_size_hint(
+    &self,
+    size_hint: MessageSize,
+) -> Request<Owned, Owned>
+```
+
+Creates a request with an allocation hint for its first segment.
+Use the estimated size of the params struct and its contents (as returned by
+`total_size()`), excluding RPC overhead. The message can grow beyond the hint.
+
 #### Client::diagnose_request
 
 ```rust
 pub fn diagnose_request(&self) -> Request<Owned, Owned>
 ```
+
+#### Client::diagnose_request_with_size_hint
+
+```rust
+pub fn diagnose_request_with_size_hint(
+    &self,
+    size_hint: MessageSize,
+) -> Request<Owned, Owned>
+```
+
+Creates a request with an allocation hint for its first segment.
+Use the estimated size of the params struct and its contents (as returned by
+`total_size()`), excluding RPC overhead. The message can grow beyond the hint.
 
 #### Client::catalog_detail_request
 
@@ -487,11 +640,37 @@ pub fn diagnose_request(&self) -> Request<Owned, Owned>
 pub fn catalog_detail_request(&self) -> Request<Owned, Owned>
 ```
 
+#### Client::catalog_detail_request_with_size_hint
+
+```rust
+pub fn catalog_detail_request_with_size_hint(
+    &self,
+    size_hint: MessageSize,
+) -> Request<Owned, Owned>
+```
+
+Creates a request with an allocation hint for its first segment.
+Use the estimated size of the params struct and its contents (as returned by
+`total_size()`), excluding RPC overhead. The message can grow beyond the hint.
+
 #### Client::revoke_account_request
 
 ```rust
 pub fn revoke_account_request(&self) -> Request<Owned, Owned>
 ```
+
+#### Client::revoke_account_request_with_size_hint
+
+```rust
+pub fn revoke_account_request_with_size_hint(
+    &self,
+    size_hint: MessageSize,
+) -> Request<Owned, Owned>
+```
+
+Creates a request with an allocation hint for its first segment.
+Use the estimated size of the params struct and its contents (as returned by
+`total_size()`), excluding RPC overhead. The message can grow beyond the hint.
 
 #### Client::purchase_hints_request
 
@@ -499,11 +678,37 @@ pub fn revoke_account_request(&self) -> Request<Owned, Owned>
 pub fn purchase_hints_request(&self) -> Request<Owned, Owned>
 ```
 
+#### Client::purchase_hints_request_with_size_hint
+
+```rust
+pub fn purchase_hints_request_with_size_hint(
+    &self,
+    size_hint: MessageSize,
+) -> Request<Owned, Owned>
+```
+
+Creates a request with an allocation hint for its first segment.
+Use the estimated size of the params struct and its contents (as returned by
+`total_size()`), excluding RPC overhead. The message can grow beyond the hint.
+
 #### Client::quality_offers_request
 
 ```rust
 pub fn quality_offers_request(&self) -> Request<Owned, Owned>
 ```
+
+#### Client::quality_offers_request_with_size_hint
+
+```rust
+pub fn quality_offers_request_with_size_hint(
+    &self,
+    size_hint: MessageSize,
+) -> Request<Owned, Owned>
+```
+
+Creates a request with an allocation hint for its first segment.
+Use the estimated size of the params struct and its contents (as returned by
+`total_size()`), excluding RPC overhead. The message can grow beyond the hint.
 
 #### Client::refresh_credentials_request
 
@@ -511,11 +716,37 @@ pub fn quality_offers_request(&self) -> Request<Owned, Owned>
 pub fn refresh_credentials_request(&self) -> Request<Owned, Owned>
 ```
 
+#### Client::refresh_credentials_request_with_size_hint
+
+```rust
+pub fn refresh_credentials_request_with_size_hint(
+    &self,
+    size_hint: MessageSize,
+) -> Request<Owned, Owned>
+```
+
+Creates a request with an allocation hint for its first segment.
+Use the estimated size of the params struct and its contents (as returned by
+`total_size()`), excluding RPC overhead. The message can grow beyond the hint.
+
 #### Client::login_request_request
 
 ```rust
 pub fn login_request_request(&self) -> Request<Owned, Owned>
 ```
+
+#### Client::login_request_request_with_size_hint
+
+```rust
+pub fn login_request_request_with_size_hint(
+    &self,
+    size_hint: MessageSize,
+) -> Request<Owned, Owned>
+```
+
+Creates a request with an allocation hint for its first segment.
+Use the estimated size of the params struct and its contents (as returned by
+`total_size()`), excluding RPC overhead. The message can grow beyond the hint.
 
 #### Client::list_series_request
 
@@ -523,11 +754,37 @@ pub fn login_request_request(&self) -> Request<Owned, Owned>
 pub fn list_series_request(&self) -> Request<Owned, Owned>
 ```
 
+#### Client::list_series_request_with_size_hint
+
+```rust
+pub fn list_series_request_with_size_hint(
+    &self,
+    size_hint: MessageSize,
+) -> Request<Owned, Owned>
+```
+
+Creates a request with an allocation hint for its first segment.
+Use the estimated size of the params struct and its contents (as returned by
+`total_size()`), excluding RPC overhead. The message can grow beyond the hint.
+
 #### Client::list_contributor_request
 
 ```rust
 pub fn list_contributor_request(&self) -> Request<Owned, Owned>
 ```
+
+#### Client::list_contributor_request_with_size_hint
+
+```rust
+pub fn list_contributor_request_with_size_hint(
+    &self,
+    size_hint: MessageSize,
+) -> Request<Owned, Owned>
+```
+
+Creates a request with an allocation hint for its first segment.
+Use the estimated size of the params struct and its contents (as returned by
+`total_size()`), excluding RPC overhead. The message can grow beyond the hint.
 
 Implements: `Clone`, `FromClientHook`, `FromPointerBuilder<'a>`, `FromPointerReader<'a>`, `FromServer<_S>`, `HasTypeId`, `SetterInput<Owned>`
 

@@ -73,11 +73,37 @@ pub struct Client {
 pub fn fetch_request(&self) -> Request<Owned, Owned>
 ```
 
+#### Client::fetch_request_with_size_hint
+
+```rust
+pub fn fetch_request_with_size_hint(
+    &self,
+    size_hint: MessageSize,
+) -> Request<Owned, Owned>
+```
+
+Creates a request with an allocation hint for its first segment.
+Use the estimated size of the params struct and its contents (as returned by
+`total_size()`), excluding RPC overhead. The message can grow beyond the hint.
+
 #### Client::connect_request
 
 ```rust
 pub fn connect_request(&self) -> Request<Owned, Owned>
 ```
+
+#### Client::connect_request_with_size_hint
+
+```rust
+pub fn connect_request_with_size_hint(
+    &self,
+    size_hint: MessageSize,
+) -> Request<Owned, Owned>
+```
+
+Creates a request with an allocation hint for its first segment.
+Use the estimated size of the params struct and its contents (as returned by
+`total_size()`), excluding RPC overhead. The message can grow beyond the hint.
 
 Implements: `Clone`, `FromClientHook`, `FromPointerBuilder<'a>`, `FromPointerReader<'a>`, `FromServer<_S>`, `HasTypeId`, `SetterInput<Owned>`
 

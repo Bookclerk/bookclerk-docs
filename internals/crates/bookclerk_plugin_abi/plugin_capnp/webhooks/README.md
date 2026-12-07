@@ -92,17 +92,47 @@ pub struct Client {
 pub fn url_request(&self) -> Request<Owned, Owned>
 ```
 
+#### Client::url_request_with_size_hint
+
+```rust
+pub fn url_request_with_size_hint(&self, size_hint: MessageSize) -> Request<Owned, Owned>
+```
+
+Creates a request with an allocation hint for its first segment.
+Use the estimated size of the params struct and its contents (as returned by
+`total_size()`), excluding RPC overhead. The message can grow beyond the hint.
+
 #### Client::pull_request
 
 ```rust
 pub fn pull_request(&self) -> Request<Owned, Owned>
 ```
 
+#### Client::pull_request_with_size_hint
+
+```rust
+pub fn pull_request_with_size_hint(&self, size_hint: MessageSize) -> Request<Owned, Owned>
+```
+
+Creates a request with an allocation hint for its first segment.
+Use the estimated size of the params struct and its contents (as returned by
+`total_size()`), excluding RPC overhead. The message can grow beyond the hint.
+
 #### Client::ack_request
 
 ```rust
 pub fn ack_request(&self) -> Request<Owned, Owned>
 ```
+
+#### Client::ack_request_with_size_hint
+
+```rust
+pub fn ack_request_with_size_hint(&self, size_hint: MessageSize) -> Request<Owned, Owned>
+```
+
+Creates a request with an allocation hint for its first segment.
+Use the estimated size of the params struct and its contents (as returned by
+`total_size()`), excluding RPC overhead. The message can grow beyond the hint.
 
 Implements: `Clone`, `FromClientHook`, `FromPointerBuilder<'a>`, `FromPointerReader<'a>`, `FromServer<_S>`, `HasTypeId`, `SetterInput<Owned>`
 
