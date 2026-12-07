@@ -11,8 +11,11 @@ D1 guests use this crate for host-mediated session and transaction workers.
 | [`StagedUnit`](#stagedunit) | trait | A fresh database an adapter created for a restore, beside the live unit. |
 | [`BoundGuestHostAdapterSession`](#boundguesthostadaptersession) | struct | Host-private envelope session bound to one dedicated connection (named bindings). |
 | [`GuestHostAdapterSession`](#guesthostadaptersession) | struct | In-process SeaORM transaction bridge for host `begin` RPC (shared library connection). |
+| [`ConnectionLanes`](#connectionlanes) | struct | Lanes of one dedicated PostgreSQL connection (a plugin database binding), shared by every session the adapter opens on it. |
+| [`LanePermit`](#lanepermit) | struct | A held lane of a `ConnectionLanes` (released on drop). Empty when the connection has no lanes. |
 | [`GuestStatement`](#gueststatement) | struct | SQL text, JSON-encoded binds, and optional txn id for the session worker. |
 | [`host_session`](#host_session) | function | Returns the default host adapter session on the shared guest connection. |
+| [`host_session_in_lanes`](#host_session_in_lanes) | function | `host_session_on` whose batches take `lanes`, the lanes the adapter's own sessions on `conn` share, so the binding's batches from both paths stay within its pool. |
 | [`host_session_on`](#host_session_on) | function | Host envelope session that persists guest receipts on `conn`. |
 | [`bootstrap_for`](#bootstrap_for) | function | Bootstrap metadata for an explicit connection's engine family. |
 | [`capabilities_for`](#capabilities_for) | function | Advertised capabilities for an explicit connection's engine family. |
@@ -65,7 +68,9 @@ D1 guests use this crate for host-mediated session and transaction workers.
 | [`guest_export_handle_identity`](#guest_export_handle_identity) | function | Identity high-water marks as the handle sees them. |
 | [`guest_import_handle_identity`](#guest_import_handle_identity) | function | Applies identity high-water marks to a staged unit. |
 | [`guest_open_read_view`](#guest_open_read_view) | function | Opens a consistent, read-only view: the shared library connection when `conn` is `None`, otherwise the given binding connection. |
+| [`guest_open_read_view_in_lanes`](#guest_open_read_view_in_lanes) | function | `guest_open_read_view` on a binding's dedicated connection, holding one of `lanes` while the view is open so the binding's batches and its views never need more connections than its pool has. |
 | [`guest_register_staged_unit`](#guest_register_staged_unit) | function | Registers a staged unit the adapter just created. |
+| [`VIEW_LANE_WAIT`](#view_lane_wait) | constant | Longest a backup read view waits for a lane before it fails with `unavailable`. |
 
 ## Traits
 
@@ -188,6 +193,80 @@ In-process SeaORM transaction bridge for host `begin` RPC (shared library connec
 
 Implements: `HostAdapterDatabaseSession`
 
+### ConnectionLanes
+
+```rust
+pub struct ConnectionLanes {
+    /* private fields */
+}
+```
+
+Lanes of one dedicated PostgreSQL connection (a plugin database
+binding), shared by every session the adapter opens on it.
+
+A binding's batches no longer queue behind each other in the host, so
+they take a lane here exactly as library batches do: half the binding
+pool's connections, so a batch that needs a second connection to
+describe an empty `SELECT` always finds one. Other engines get no lanes
+(their bindings keep their own rules).
+
+#### ConnectionLanes::for_connection
+
+```rust
+pub fn for_connection(conn: &DatabaseConnection) -> Self
+```
+
+Lanes sized to `conn`'s pool when it is PostgreSQL, none otherwise.
+
+#### ConnectionLanes::enter
+
+```rust
+pub async fn enter(&self, deadline_unix_ms: u64) -> Result<LanePermit, PluginError>
+```
+
+Takes a lane, waiting no longer than the request's deadline.
+
+##### Arguments
+
+* `deadline_unix_ms` - The request's deadline in Unix milliseconds
+  (`0` = none).
+
+##### Errors
+
+`deadline_exceeded` when the deadline passes before a lane frees up
+(the request never reaches the database).
+
+#### ConnectionLanes::enter_for_view
+
+```rust
+pub async fn enter_for_view(&self) -> Result<LanePermit, PluginError>
+```
+
+Takes a lane for a backup read view, waiting at most
+[`VIEW_LANE_WAIT`](#view_lane_wait).
+
+A view has no request deadline, and only another view's close frees
+a lane that views hold, so the wait is bounded rather than open-ended.
+
+##### Errors
+
+`unavailable` when no lane frees up in time.
+
+Implements: `Clone`, `Debug`, `Default`
+
+### LanePermit
+
+```rust
+pub struct LanePermit {
+    /* private fields */
+}
+```
+
+A held lane of a [`ConnectionLanes`](#connectionlanes) (released on drop). Empty when the
+connection has no lanes.
+
+Implements: `Debug`
+
 ### GuestStatement
 
 ```rust
@@ -217,6 +296,19 @@ pub fn host_session() -> GuestHostAdapterSession
 ```
 
 Returns the default host adapter session on the shared guest connection.
+
+### host_session_in_lanes
+
+```rust
+pub fn host_session_in_lanes(
+    conn: DatabaseConnection,
+    lanes: ConnectionLanes,
+) -> BoundGuestHostAdapterSession
+```
+
+[`host_session_on`](#host_session_on) whose batches take `lanes`, the lanes the adapter's
+own sessions on `conn` share, so the binding's batches from both paths
+stay within its pool.
 
 ### host_session_on
 
@@ -288,8 +380,9 @@ pub async fn guest_begin(parent_txn_id: Option<String>) -> Result<String, String
 
 Begins a top-level transaction or a nested savepoint.
 
-Top-level begins wait until no other transaction is open so SQLite
-never interleaves writers. Nested begins run on the parent worker task.
+A top-level begin holds the library permit for the transaction's whole
+life: on SQLite it waits until no other transaction is open, on
+PostgreSQL it takes one lane. Nested begins run on the parent worker task.
 
 #### Arguments
 
@@ -863,6 +956,9 @@ pub async fn set_connection(conn: DatabaseConnection)
 
 Store the opened engine connection for subsequent ping/query/execute calls.
 
+A PostgreSQL connection also sizes the library lanes to its pool (see the
+module docs).
+
 #### Arguments
 
 * `conn` - Opened SeaORM database connection for this guest process.
@@ -974,7 +1070,28 @@ Opens a consistent, read-only view: the shared library connection when
 
 #### Errors
 
-Returns the engine's error when the snapshot transaction cannot begin.
+`unavailable` when the library runs in lanes (PostgreSQL) and none frees
+up within [`VIEW_LANE_WAIT`](#view_lane_wait), and the engine's
+error when the snapshot transaction cannot begin.
+
+### guest_open_read_view_in_lanes
+
+```rust
+pub async fn guest_open_read_view_in_lanes(
+    conn: DatabaseConnection,
+    lanes: &ConnectionLanes,
+) -> Result<DbUnitHandle, PluginError>
+```
+
+[`guest_open_read_view`](#guest_open_read_view) on a binding's dedicated connection, holding
+one of `lanes` while the view is open so the binding's batches and its
+views never need more connections than its pool has.
+
+#### Errors
+
+`unavailable` when no lane frees up within
+[`VIEW_LANE_WAIT`](#view_lane_wait), and what
+[`guest_open_read_view`](#guest_open_read_view) returns otherwise.
 
 ### guest_register_staged_unit
 
@@ -986,3 +1103,14 @@ pub async fn guest_register_staged_unit(
 ```
 
 Registers a staged unit the adapter just created.
+
+## Constants
+
+### VIEW_LANE_WAIT
+
+```rust
+pub const VIEW_LANE_WAIT: Duration = _;
+```
+
+Longest a backup read view waits for a lane before it fails with
+`unavailable`.
