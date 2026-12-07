@@ -526,13 +526,13 @@ pub fn proxy_insert_returning_identity(sql: &str, catalog: &SqlTypeEnv) -> Optio
 Rewrites a SeaORM proxy single-row `INSERT` to return the table's identity
 key.
 
-The typed DB ABI carries no last-insert-id (D1 / Postgres portability), so
+The typed DB ABI carries no last-insert-id (Postgres portability), so
 a proxy write cannot report SeaORM's `last_insert_id` from `rowsAffected`.
 When `sql` is an `INSERT [OR …] INTO t (…) VALUES (…)` of exactly one tuple
 and `catalog` gives `t` an `INTEGER PRIMARY KEY AUTOINCREMENT` column, this
 returns `sql` with `RETURNING <identity>` appended. The result is proven
 single-row ([`bookclerk_plugin_abi::returning_single_row_proven`](../../bookclerk_plugin_abi/guest_sql.md#returning_single_row_proven)), so it
-may carry `maxRows = 1` on every adapter, including D1.
+may carry `maxRows = 1` on every adapter.
 
 Returns `None` for every other shape (already `RETURNING`, `INSERT …
 SELECT`, multi-tuple `VALUES`, `ON CONFLICT` upserts, tables without an

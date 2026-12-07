@@ -15,7 +15,7 @@ the external guest RPC. This crate owns the greenfield schema
 | [`TypedAtomicExec`](#typedatomicexec) | trait | Runs a host-authorized typed `bookclerk_plugin_abi::ExecuteRequest` as one guest `executeAtomic`. |
 | [`AdapterUnitHandles`](#adapterunithandles) | trait | Opens adapter-held unit handles for one logical database unit. |
 | [`UnitHandleControl`](#unithandlecontrol) | trait | Commits or releases one open handle. |
-| [`UnitRebind`](#unitrebind) | trait | Repoints one logical database at a new adapter unit after a staged restore committed into it (`replacesInPlace = false`), for example a new D1 database. The host implements it: config for the library unit, the plugin database registry for a binding. |
+| [`UnitRebind`](#unitrebind) | trait | Repoints one logical database at a new adapter unit after a staged restore committed into it (`replacesInPlace = false`), for example a new database. The host implements it: config for the library unit, the plugin database registry for a binding. |
 | [`NamedAtomicRunner`](#namedatomicrunner) | trait | Runs one compiled named plan as a single atomic batch. |
 | [`DbAtomicResult`](#dbatomicresult) | struct | Host-interpreted result of a named atomic operation. |
 | [`LosingCopy`](#losingcopy) | struct | The stored copy a release sets aside: the copy at `destination` as it was read, identified by its `write_id`. |
@@ -527,7 +527,7 @@ the external guest RPC. This crate owns the greenfield schema
 | [`UPLOAD_HISTORY_DAYS`](#upload_history_days) | constant | Days a committed or aborted host upload is kept past its token's expiry. |
 | [`FULL_PASS_INTERVAL`](#full_pass_interval) | constant | Longest time since the last complete pass before the host asks for a full pass again, so a store whose deltas miss edits or removals is corrected. |
 | [`RESUME_CURSOR_TTL`](#resume_cursor_ttl) | constant | Longest time a stopped pass's cursor is resumed; an older one restarts the pass (store cursors expire). |
-| [`MAX_SPLIT_EXPRESSIONS`](#max_split_expressions) | constant | Most expressions one split moves: the batch's widest statement binds each id twice, and the minimum database profile allows 32 binds. |
+| [`MAX_SPLIT_EXPRESSIONS`](#max_split_expressions) | constant | Most expressions one split moves: the batch's widest statement binds each id twice plus a few fixed binds, which stays inside the BookclerkSQL minimum of 999 binds, and 256 ids of at most `MAX_SPLIT_EXPRESSION_ID_BYTES` keep that statement far under the minimum payload. |
 | [`MAX_SPLIT_EXPRESSION_ID_BYTES`](#max_split_expression_id_bytes) | constant | Longest expression id a split body may name, in bytes; ids are UUIDs. |
 | [`ACQUIRED_KEYS_MAX_PAGE`](#acquired_keys_max_page) | constant | Upper clamp for the editions one `LibraryStore::acquired_title_keys_page` read covers. |
 | [`ACQUIRE_WRITER`](#acquire_writer) | constant | The `writer` of a key an acquire on this node wrote without a run of its own (a branch's import of its owner's title), and the prefix of every acquire run's own writer (`AcquireWriter`). |
@@ -1416,7 +1416,7 @@ pub trait UnitRebind: Send + Sync {
 
 Repoints one logical database at a new adapter unit after a staged
 restore committed into it (`replacesInPlace = false`), for example a new
-D1 database. The host implements it: config for the library unit, the
+database. The host implements it: config for the library unit, the
 plugin database registry for a binding.
 
 #### UnitRebind::rebind
@@ -9113,9 +9113,10 @@ pub async fn catalog_listings(&self, ids: &[String]) -> Result<Vec<CatalogListin
 
 Reads stored listings by id, with their work, identifiers and offers.
 
-Rows are read in chunks bounded by the backend's bind limit; a chunk
-whose result would pass the database plugin's `maxResultBytes`
-(long synopses) is split and read again.
+Rows are read in chunks sized to the backend's binds and statement
+size (`find_chunked`); a chunk whose result
+would pass the database plugin's `maxResultBytes` (long synopses) is
+split and read again.
 
 ##### Arguments
 
@@ -27291,11 +27292,14 @@ the pass (store cursors expire).
 ### MAX_SPLIT_EXPRESSIONS
 
 ```rust
-pub const MAX_SPLIT_EXPRESSIONS: usize = 12;
+pub const MAX_SPLIT_EXPRESSIONS: usize = 256;
 ```
 
 Most expressions one split moves: the batch's widest statement binds
-each id twice, and the minimum database profile allows 32 binds.
+each id twice plus a few fixed binds, which stays inside the
+BookclerkSQL minimum of 999 binds, and 256 ids of at most
+[`MAX_SPLIT_EXPRESSION_ID_BYTES`](#max_split_expression_id_bytes) keep that statement far under the
+minimum payload.
 
 ### MAX_SPLIT_EXPRESSION_ID_BYTES
 

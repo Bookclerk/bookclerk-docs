@@ -15973,7 +15973,7 @@ split.
 
 `application/json`: [`WorkSplitBody`](schemas.md#worksplitbody)
 
-- `expression_ids` *array of string*, **required** — The expressions to move to the new work (1 to 12 distinct ids, each at most 64 bytes), from the work detail's editions (`expression_id`).
+- `expression_ids` *array of string*, **required** — The expressions to move to the new work (1 to 256 distinct ids, each at most 64 bytes), from the work detail's editions (`expression_id`).
 
 ### Responses
 

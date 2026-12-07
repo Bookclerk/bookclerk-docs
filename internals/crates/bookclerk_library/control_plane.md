@@ -420,7 +420,7 @@ See `docs/adr/control-plane.md`.
 | [`record_ingest_acquired`](#record_ingest_acquired) | function | Marks an edition acquired by a patron holding after the ingest job wrote its files, and publishes `edition_acquire_changed` so the library's page index picks the book up. |
 | [`record_received`](#record_received) | function | Records that `received` bytes of a member are staged, and that the batch was active now. |
 | [`review_items`](#review_items) | function | Members stored for review, oldest batch first, after `after` (a `(batch id, member)` cursor), at most one result page. |
-| [`set_member_outcomes`](#set_member_outcomes) | function | Records outcomes the job decided, `MEMBERS_PER_WRITE` per host batch, while the batch is running. |
+| [`set_member_outcomes`](#set_member_outcomes) | function | Records outcomes the job decided, as many per host batch as the database plugin admits (see `write_member_rows`), while the batch is running. |
 | [`staged_bytes`](#staged_bytes) | function | Bytes `user_id` has in live upload batches (open, committed or running), which the staging quota counts. |
 | [`start_batch`](#start_batch) | function | Starts (or, after a crash, resumes) the job's run of a batch. |
 | [`user_batches`](#user_batches) | function | A person's batches, newest first, at most `limit`. |
@@ -11865,8 +11865,9 @@ pub async fn set_member_outcomes(
 ) -> Result<()>
 ```
 
-Records outcomes the job decided, `MEMBERS_PER_WRITE` per host batch,
-while the batch is running.
+Records outcomes the job decided, as many per host batch as the
+database plugin admits (see `write_member_rows`), while the batch is
+running.
 
 #### Errors
 
@@ -12350,7 +12351,7 @@ Returns the existing instance for `plugin_key`, or inserts one.
 GraphicAudio startup uses this so a second process start keeps the original id.
 Concurrent calls, including two connections to the same file, share one
 inserted row. The claim is one canonical host batch (no interactive
-`BEGIN`), so D1 and other non-interactive adapters can run it. A lock or
+`BEGIN`), so every adapter runs it in one round trip. A lock or
 uniqueness failure retries that batch. Explicit [`create_plugin_instance`](#create_plugin_instance)
 can still mint another row for the same key; that path does not claim the
 default enrollment.
