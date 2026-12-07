@@ -17,6 +17,7 @@ Product narrative: `docs/server/configuration.md`, `docs/server/diagnostics.md`.
 | [`DatabaseConfig`](#databaseconfig) | struct | Top-level `[database]` — selects the active backend plugin. |
 | [`DatabasePostgresConfig`](#databasepostgresconfig) | struct | PostgreSQL backend (`[database.postgres]`). |
 | [`DatabaseSqliteConfig`](#databasesqliteconfig) | struct | Local SQLite destination (`[database.sqlite]`). |
+| [`PostgresConnectionsConfig`](#postgresconnectionsconfig) | struct | PostgreSQL connection budget of one node (`[database.postgres.connections]`). |
 | [`BufferedEvent`](#bufferedevent) | struct | Snapshot of a single redacted log event kept for crash / error uploads. |
 | [`DiagnosticsHandle`](#diagnosticshandle) | struct | Process-global diagnostics handle installed by `crate::logging::init_tracing_with`. |
 | [`UploadPayload`](#uploadpayload) | struct | JSON body POSTed to the diagnostics collector `/submit` endpoint. |
@@ -364,6 +365,7 @@ pub struct DatabasePostgresConfig {
     pub url: Option<String>,
     pub url_file: Option<PathBuf>,
     pub stored_credential: bool,
+    pub connections: PostgresConnectionsConfig,
 }
 ```
 
@@ -387,6 +389,8 @@ URL in TOML.
   `master.key` (in the master key's store) rather than in `url` or
   `url_file`: how a joined shared branch keeps its library's URL.
   `url` and `url_file` still win when set.
+- `connections`: How many server connections this node's guest may open
+  (`[database.postgres.connections]`).
 
 Implements: `Clone`, `Debug`, `Default`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`
 
@@ -407,6 +411,69 @@ Local SQLite destination (`[database.sqlite]`).
 - `path`: DB file path (default `library.db` under the files dir).
 
 Implements: `Clone`, `Debug`, `Default`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`
+
+### PostgresConnectionsConfig
+
+```rust
+pub struct PostgresConnectionsConfig {
+    pub max: u32,
+    pub library: u32,
+    pub per_binding: u32,
+    pub maintenance: u32,
+    pub listener: u32,
+    pub idle_timeout_secs: u64,
+    pub acquire_timeout_secs: u64,
+}
+```
+
+PostgreSQL connection budget of one node (`[database.postgres.connections]`).
+
+Every connection the node's Postgres guest opens comes out of `max`: the
+library pool takes `library`, `maintenance` and `listener` are set aside,
+and plugin database bindings share the rest, each binding's pool holding
+at most `per_binding`. Every host that opens the library (each shared
+branch, and the CLI while it runs beside the daemon) has a budget of its
+own, so size the server for their sum. See `docs/server/database.md`.
+
+**Fields**
+
+- `max`: Most server connections the guest holds at once, every pool and
+  reserve included (default 20).
+- `library`: Size of the library pool, at least 2 (default 10).
+- `per_binding`: Most connections one plugin database binding's pool holds, at least 2
+  (default 2).
+- `maintenance`: Connections set aside for creating and dropping binding databases and
+  staging restores (default 2).
+- `listener`: Connections set aside for long-lived notification listeners
+  (default 0: none are opened yet).
+- `idle_timeout_secs`: Seconds an idle connection is kept before it is closed; `0` keeps idle
+  connections open (default 300).
+- `acquire_timeout_secs`: Seconds a caller waits for a connection or for room in the budget
+  before it fails, at least 1 (default 30).
+
+#### PostgresConnectionsConfig::is_default
+
+```rust
+pub fn is_default(&self) -> bool
+```
+
+True when every field holds its default (left out when serialized).
+
+#### PostgresConnectionsConfig::validate
+
+```rust
+pub fn validate(&self) -> Result<()>
+```
+
+Checks that the budget can be honoured.
+
+##### Errors
+
+Returns [`ConfigError::Invalid`](#configerror) when `library` or `per_binding` is
+below 2 (a batch can need two connections), `acquire_timeout_secs` is
+0, or `library + maintenance + listener` exceeds `max`.
+
+Implements: `Clone`, `Copy`, `Debug`, `Default`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`
 
 ### BufferedEvent
 

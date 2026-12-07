@@ -1109,6 +1109,7 @@
     "internals/crates/bookclerk_plugin_catalog/README",
     "internals/crates/bookclerk_plugin_catalog/model_fetch_testing",
     "internals/crates/bookclerk_plugin_database_postgres/README",
+    "internals/crates/bookclerk_plugin_database_postgres/budget",
     "internals/crates/bookclerk_plugin_database_postgres/postgres",
     "internals/crates/bookclerk_plugin_database_sqlite/README",
     "internals/crates/bookclerk_plugin_database_sqlite/plugin",

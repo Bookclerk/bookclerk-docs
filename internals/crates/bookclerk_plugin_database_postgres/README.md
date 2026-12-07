@@ -3,10 +3,18 @@
 Optional PostgreSQL library database plugin.
 
 Alternate `[database]` backend for a networked Postgres instance. Hosts call
-[`open`](postgres.md#open) with the configured connection URL; see `docs/server/database.md`.
+[`open`](postgres.md#open) with the configured connection URL; every connection the guest
+opens comes out of one [`ConnectionBudget`](budget.md#connectionbudget) (`[database.postgres.connections]`).
+See `docs/server/database.md`.
 
 ## Re-exports
 
+- [`budget::BindingLease`](budget.md#bindinglease)
+- [`budget::BindingPool`](budget.md#bindingpool)
+- [`budget::ConnectionBudget`](budget.md#connectionbudget)
+- [`budget::MaintenanceConnection`](budget.md#maintenanceconnection)
+- [`budget::OpenPool`](budget.md#openpool)
+- [`budget::DEFAULT_APPLICATION_NAME`](budget.md#default_application_name)
 - [`postgres::current_schema`](postgres.md#current_schema)
 - [`postgres::drop_binding`](postgres.md#drop_binding)
 - [`postgres::drop_staged_schema`](postgres.md#drop_staged_schema)
@@ -23,4 +31,5 @@ Alternate `[database]` backend for a networked Postgres instance. Hosts call
 
 ## Modules
 
+- [`budget`](budget.md): Connection budget of one node's PostgreSQL guest.
 - [`postgres`](postgres.md): PostgreSQL engine for the database plugin (SeaORM sqlx-postgres).
