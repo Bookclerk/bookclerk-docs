@@ -142,7 +142,7 @@ Typed atomic batch (`ExecuteRequest` → `ExecuteReply`).
 #### AdapterDatabaseSession.executeStreamed
 
 ```python
-async def executeStreamed(self, _request: abi.AdapterExecuteRequest) -> bytes
+async def executeStreamed(self, _request: abi.AdapterExecuteRequest) -> Any
 ```
 
 The same atomic batch as `execute`, answered as `ExecuteStreamFrame` bytes.
@@ -151,15 +151,21 @@ The frames are counted against the advertised `maxStreamedResultBytes`
 / `maxStreamedResultRows`; adapters that advertise `0` for both
 keep this default, which answers `unsupported`. The request carries
 the proven statements plus `isolation` and `receipt`, like the
-adapter-side `execute` envelope. An isolate adapter's frames travel
-inside one invoke reply, so they must fit `MAX_SCALAR_BYTES`;
-`db_value.execute_adapter_batch_streamed` runs the batch, stores the
-replay receipt and checks that bound and the advertised streamed
-budget before it commits.
+adapter-side `execute` envelope.
+
+Return the frames whole as `bytes`, or a function the SDK calls when
+the host reads the reply (returning `bytes` or an async iterable of
+`bytes`), so a read runs and leaves the isolate while the host
+drains it. Frames past one scalar (`MAX_SCALAR_BYTES`) travel as a
+stream either way. A batch that writes must commit before it answers,
+so no tentative row is ever sent.
+`db_value.execute_adapter_batch_streamed` does both: it answers a
+small read-only batch inline, streams a larger one, and commits any
+other batch, with its replay receipt, first.
 
 **Returns**
 
-Every frame of the committed reply, concatenated.
+The frames, or a function that makes them on the host's read.
 
 #### AdapterDatabaseSession.close
 
@@ -614,7 +620,11 @@ class DatabaseAdapterEntrypoint(NamedEntrypoint)
 The adapter isolate drives sessions through two dispatch verbs on
 `bookclerkInvoke`: `openSession` returns a fresh session id, and
 `session(id, method, *params)` calls `method` on the retained
-[`AdapterDatabaseSession`](#adapterdatabasesession); `close` releases the entry.
+[`AdapterDatabaseSession`](#adapterdatabasesession); `close` releases the entry. A streamed
+answer past one scalar, or made on the host's read, stays in this isolate
+behind a marker (`prepare_streamed_frames`), and `openFetchStream`,
+`releaseFetchStreams` and `fetchStreamFailure` serve it as they serve
+a storefront's files.
 
 #### DatabaseAdapterEntrypoint.openSession
 
@@ -655,7 +665,7 @@ Adapter dispatch: `openSession` → session id; `dropUnit`; `session` → call o
 **Args**
 
 - `context`: Granted bindings for this invocation.
-- `method`: `openSession`, `dropUnit`, or `session`.
+- `method`: `openSession`, `dropUnit`, `session`, or a stream body verb.
 - `*args`: For `session`: `(id, session_method, *params)`.
 
 **Returns**

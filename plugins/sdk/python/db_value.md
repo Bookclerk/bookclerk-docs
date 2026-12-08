@@ -32,6 +32,7 @@ always uses the domain types.
 | [`ExecuteStreamDecoder`](#executestreamdecoder) | class | Sans-IO decoder of a streamed execute reply. |
 | [`AdapterBatchRequest`](#adapterbatchrequest) | class | The parts of an `AdapterExecuteRequest` the batch runner reads. |
 | [`AdapterTransaction`](#adaptertransaction) | class | One open transaction on the adapter's engine. |
+| [`StreamedStatement`](#streamedstatement) | class | One statement's result as a cursor, from an optional `stream` method. |
 | [`parse_db_value`](#parse_db_value) | function | Parse a JSON `DbValue`. Unknown union members raise `ValueError`. |
 | [`encode_db_value`](#encode_db_value) | function | Encode a standalone unpacked Cap'n `DbValue` message. |
 | [`decode_db_value`](#decode_db_value) | function | Decode a standalone unpacked Cap'n `DbValue` message. |
@@ -50,7 +51,9 @@ always uses the domain types.
 | [`raw_stream_ceiling`](#raw_stream_ceiling) | function | Raw frame bytes a receiver accepts before failing closed. |
 | [`decode_execute_stream`](#decode_execute_stream) | function | Decode a whole frame sequence under `limits`. |
 | [`execute_adapter_batch`](#execute_adapter_batch) | function | Run one host batch in a transaction and commit it with its replay receipt. |
-| [`execute_adapter_batch_streamed`](#execute_adapter_batch_streamed) | function | Run one host batch for `executeStreamed`; commit only when the host can take it. |
+| [`streams_incrementally`](#streams_incrementally) | function | True when a batch can stream while it runs. |
+| [`execute_adapter_batch_streamed`](#execute_adapter_batch_streamed) | function | Run one host batch for `executeStreamed`. |
+| [`read_batch_frames`](#read_batch_frames) | function | Generate the frames of a read-only batch as it runs. |
 | [`run_adapter_batch`](#run_adapter_batch) | function | Run the wrapped statements and the receipt finalize without committing. |
 | [`guest_batch_is_read_only`](#guest_batch_is_read_only) | function | True when every guest statement inside the receipt wrap is a `SELECT`. |
 | [`guest_receipt_finalize_statements`](#guest_receipt_finalize_statements) | function | Statements that persist the guest reply on the claimed receipt. |
@@ -78,6 +81,7 @@ always uses the domain types.
 | [`GUEST_RECEIPT_RESULT_LOST`](#guest_receipt_result_lost) | constant | Error text when a receipt committed but the reply it should hold was lost. |
 | [`GUEST_RECEIPT_CLAIM_LOST`](#guest_receipt_claim_lost) | constant | Error text when a concurrent attempt committed the receipt between this attempt's prior-receipt `SELECT` and its stub `INSERT`. |
 | [`STREAM_FRAME_TARGET_BYTES`](#stream_frame_target_bytes) | constant | Encoded size an encoder aims for per `rows` frame (one wider row may exceed it). |
+| [`StreamedFrames`](#streamedframes) | constant | Frames an isolate adapter hands back lazily: a function the SDK calls in the request where the host first reads the reply, returning `bytes`, an async iterable of `bytes` chunks, or (inside the isolate) a JavaScript `ReadableStream`. workerd does not let one request use I/O another request opened, so the function opens its own connection or transaction. |
 
 ## Classes
 
@@ -751,6 +755,12 @@ finalize statements it adds (canonical SQL with `?` placeholders, lowered
 by the adapter like any other statement), then `commit`, or
 [`rollback`](#adaptertransactionrollback) when any step failed.
 
+A transaction may also offer ``async def stream(statement) ->
+StreamedStatement` (optional, so not part of this protocol): a `SELECT``
+as a cursor, for a read-only `executeStreamed` batch. Without it,
+`run` answers each statement whole and its rows go out once it
+returns.
+
 #### AdapterTransaction.run
 
 ```python
@@ -782,6 +792,19 @@ async def rollback(self) -> None
 ```
 
 Roll the transaction back.
+
+### StreamedStatement
+
+```python
+class StreamedStatement(TypedDict)
+```
+
+One statement's result as a cursor, from an optional `stream` method.
+
+**Attributes**
+
+- `columns`: Column metadata aligned with each row.
+- `rows`: The rows, a page (a list of rows) at a time, in order.
 
 ## Functions
 
@@ -1106,6 +1129,26 @@ The committed reply, wrap statements included (the host unwraps it).
 - `PluginError`: `unavailable` when a prior receipt committed without its reply, `internal` when the wrap shape is malformed or the payload is over [`GUEST_REPLAY_PAYLOAD_MAX_BYTES`](#guest_replay_payload_max_bytes).
 - `Exception`: Whatever a statement or `commit` raised, after the transaction was rolled back.
 
+### streams_incrementally
+
+```python
+def streams_incrementally(request: AdapterBatchRequest) -> bool
+```
+
+True when a batch can stream while it runs.
+
+It carries no guest receipt and every statement is a `SELECT` returning
+rows, so there is nothing to commit and no tentative result to hide.
+Everything else commits first.
+
+**Args**
+
+- `request`: The adapter request.
+
+**Returns**
+
+Whether [`execute_adapter_batch_streamed`](#execute_adapter_batch_streamed) streams it.
+
 ### execute_adapter_batch_streamed
 
 ```python
@@ -1114,19 +1157,28 @@ async def execute_adapter_batch_streamed(
     begin: Callable[[], Awaitable[AdapterTransaction]],
     timing_source: str,
     limits: ExecuteStreamLimits,
-) -> bytes
+) -> bytes | StreamedFrames
 ```
 
-Run one host batch for `executeStreamed`; commit only when the host can take it.
+Run one host batch for `executeStreamed`.
 
-An isolate adapter's frames cross the invoke reply as one scalar. The
-frames are encoded inside the transaction: encoding stops with
-`limit_exceeded` (`maxScalarBytes`) as soon as they pass
-`MAX_SCALAR_BYTES`, the finished frames are decoded under `limits` the
-way the host decodes them, and the reassembled reply's encoded size is
-held to `limits.max_bytes` the way the host validates it (the decoder
-alone allows framing slack past the budget). Any failure rolls the batch
-back, so nothing commits that the host would refuse.
+A read-only batch ([`streams_incrementally`](#streams_incrementally)) whose frames fit one
+scalar (`MAX_SCALAR_BYTES`) answers inline, read whole in this call.
+A larger one is stopped there and rolled back, and the result is a
+[`StreamedFrames`](#streamedframes) function that runs it again when the host reads
+the reply, sending each statement's rows in frames
+of about [`STREAM_FRAME_TARGET_BYTES`](#stream_frame_target_bytes) as they come (through the
+transaction's `stream` cursor when it has one). It stops with an
+`err` frame once the frames pass `limits` (bytes, or rows in one
+statement), and rolls back when the host stops reading.
+
+Any other batch commits first: the frames are encoded inside the
+transaction, decoded under `limits` the way the host decodes them, and
+the reassembled reply's encoded size is held to `limits.max_bytes` the
+way the host validates it (the decoder alone allows framing slack past
+the budget). Any failure rolls the batch back, so nothing commits that the
+host would refuse and no tentative row is ever sent. The SDK sends frames
+past one scalar as a stream.
 
 **Args**
 
@@ -1137,11 +1189,40 @@ back, so nothing commits that the host would refuse.
 
 **Returns**
 
-Every frame of the committed reply, concatenated.
+The lazy frames of a read, or every frame of the committed reply.
 
 **Raises**
 
-- `PluginError`: `limit_exceeded` when the frames do not fit one scalar or `limits`, or what [`execute_adapter_batch`](#execute_adapter_batch) raises.
+- `PluginError`: `limit_exceeded` when a write's frames do not fit `limits`, or what [`execute_adapter_batch`](#execute_adapter_batch) raises.
+
+### read_batch_frames
+
+```python
+async def read_batch_frames(
+    request: AdapterBatchRequest,
+    begin: Callable[[], Awaitable[AdapterTransaction]],
+    timing_source: str,
+    limits: ExecuteStreamLimits,
+) -> AsyncIterator[bytes]
+```
+
+Generate the frames of a read-only batch as it runs.
+
+`head`, each statement and its rows, then `end`; a failure ends the
+frames with an `err` frame instead of raising, so the host gets the
+typed error after the body started. The transaction opens after the
+`head` frame and is rolled back when the reader stops early.
+
+**Args**
+
+- `request`: A read-only adapter request.
+- `begin`: Opens a transaction on the adapter's engine.
+- `timing_source`: Observability source on the reply timing.
+- `limits`: The advertised streamed budget.
+
+**Yields**
+
+Encoded frames.
 
 ### run_adapter_batch
 
@@ -1476,3 +1557,15 @@ STREAM_FRAME_TARGET_BYTES = 64 * 1024
 ```
 
 Encoded size an encoder aims for per `rows` frame (one wider row may exceed it).
+
+### StreamedFrames
+
+```python
+StreamedFrames = Callable[[], Any]
+```
+
+Frames an isolate adapter hands back lazily: a function the SDK calls in
+the request where the host first reads the reply, returning `bytes`, an
+async iterable of `bytes` chunks, or (inside the isolate) a JavaScript
+`ReadableStream`. workerd does not let one request use I/O another request
+opened, so the function opens its own connection or transaction.

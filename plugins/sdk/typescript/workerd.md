@@ -2846,6 +2846,30 @@ Re-exports [StreamedFetch](README.md#streamedfetch)
 
 ***
 
+### StreamedFrames
+
+Re-exports [StreamedFrames](README.md#streamedframes)
+
+***
+
+### StreamedFramesSource
+
+Re-exports [StreamedFramesSource](README.md#streamedframessource)
+
+***
+
+### StreamedStatement
+
+Re-exports [StreamedStatement](README.md#streamedstatement)
+
+***
+
+### streamsIncrementally
+
+Re-exports [streamsIncrementally](README.md#streamsincrementally)
+
+***
+
 ### streamsResults
 
 Re-exports [streamsResults](README.md#streamsresults)

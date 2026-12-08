@@ -38,7 +38,7 @@ This matches the TypeScript SDK's `fetch-stream` module and the Rust SDK's
 ### register_fetch_reply
 
 ```python
-def register_fetch_reply(openers: list[Opener]) -> list[str]
+def register_fetch_reply(openers: list[Opener], *, pinned: bool=False) -> list[str]
 ```
 
 Register one reply's bodies together and return their ids, in order.
@@ -51,6 +51,7 @@ when that makes enough room: a refused reply drops nothing.
 **Args**
 
 - `openers`: The reply's bodies.
+- `pinned`: The reply answers work that already committed (a database write's frames): it is registered even past [`MAX_PENDING_FETCH_STREAMS`](#max_pending_fetch_streams) and never dropped to make room, so the host is not told a committed batch failed. It still expires unread after [`FETCH_STREAM_TTL_SECONDS`](#fetch_stream_ttl_seconds).
 
 **Returns**
 
@@ -58,7 +59,7 @@ One id per opener.
 
 **Raises**
 
-- `PluginError`: `unavailable` when replies the host is reading leave too little room.
+- `PluginError`: `unavailable` when replies the host is reading leave too little room (never for a pinned reply).
 
 ### register_fetch_stream
 

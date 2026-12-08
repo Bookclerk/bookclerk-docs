@@ -235,18 +235,25 @@ Run one atomic batch on a read view (reads only) or a staged unit.
 ##### executeStreamed()
 
 ```ts
-executeStreamed(_request): Promise<Uint8Array<ArrayBufferLike>>;
+executeStreamed(_request): Promise<
+  | Uint8Array<ArrayBufferLike>
+| StreamedFrames>;
 ```
 
 The same atomic batch as [AdapterDatabaseSession.execute](#execute), answered
-as concatenated `ExecuteStreamFrame` messages counted against the
-advertised `maxStreamedResultBytes` / `maxStreamedResultRows`; optional.
-Adapters that advertise `0` for both leave the default, which answers
-`unsupported`. An isolate adapter's frames travel inside one invoke
-reply, so its streamed budget is clamped to `MAX_SCALAR_BYTES` (256 KiB)
-and larger frames are a `limit_exceeded` (`maxScalarBytes`) error.
-`executeAdapterBatchStreamed` runs the batch, stores the replay receipt
-and checks that bound before it commits.
+as `ExecuteStreamFrame` messages counted against the advertised
+`maxStreamedResultBytes` / `maxStreamedResultRows`; optional. Adapters
+that advertise `0` for both leave the default, which answers
+`unsupported`.
+
+Return the frames whole as a `Uint8Array`, or a [StreamedFrames](README.md#streamedframes)
+function the SDK calls when the host reads the reply, so a read runs and
+leaves the isolate while the host drains it. Frames past one scalar
+(`MAX_SCALAR_BYTES`) travel as a stream either way. A batch that writes
+must commit before it answers, so no tentative row is ever sent.
+`executeAdapterBatchStreamed` does both: it answers a small read-only
+batch inline, streams a larger one, and commits any other batch, with
+its replay receipt, first.
 
 ###### Parameters
 
@@ -256,9 +263,11 @@ and checks that bound before it commits.
 
 ###### Returns
 
-`Promise`\<`Uint8Array`\<`ArrayBufferLike`\>\>
+`Promise`\<
+  \| `Uint8Array`\<`ArrayBufferLike`\>
+  \| [`StreamedFrames`](README.md#streamedframes)\>
 
-Every frame of the committed reply, concatenated.
+The frames, or a function that makes them on the host's read.
 
 ##### exportHandleIdentity()
 
@@ -1559,14 +1568,17 @@ bookclerkInvoke(
 **`Internal`**
 
 Adapter dispatch: `openSession` → session id; `dropUnit`; `session` → call
-on a retained session (`args` = `[id, method, ...params]`).
+on a retained session (`args` = `[id, method, ...params]`). A streamed
+answer past one scalar, or made on the host's read, stays in this isolate
+behind a marker, and `openFetchStream`, `releaseFetchStreams` and
+`fetchStreamFailure` serve it as they serve a storefront's files.
 
 ###### Parameters
 
 | Parameter | Type | Description |
 | ------ | ------ | ------ |
 | `context` | [`GrantedContext`](#grantedcontext) | Granted bindings for this invocation. |
-| `method` | `string` | `openSession`, `dropUnit`, or `session`. |
+| `method` | `string` | `openSession`, `dropUnit`, `session`, or a stream body verb. |
 | ...`args` | `unknown`[] | Method arguments. |
 
 ###### Returns

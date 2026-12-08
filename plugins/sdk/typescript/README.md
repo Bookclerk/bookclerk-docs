@@ -94,9 +94,12 @@ and similar fields.
 
 A database adapter runs each host batch through `executeAdapterBatch` or
 `executeAdapterBatchStreamed`, which stores the guest's replay receipt
-before `COMMIT` and, for a streamed reply, rolls back when the frames do
-not fit one scalar or the adapter's advertised streamed budget
-(`executeStreamLimits(caps)`) (see
+before `COMMIT`. For a streamed reply it answers a read-only batch within
+one scalar inline, streams a larger one while the host reads it, and
+commits any other batch first, rolling back when
+the frames do not fit the adapter's advertised streamed budget
+(`executeStreamLimits(caps)`). Frames past one scalar travel as a stream
+(see
 [Isolate adapter batches](../../sql-contract/v1.md#isolate-adapter-batches-and-replay-receipts)).
 
 ## Triggers
@@ -1715,6 +1718,28 @@ Runs one statement inside the transaction.
 
 The statement's result (rows only when `resultSelection` is `rows`).
 
+##### stream()?
+
+```ts
+stream?(statement): Promise<StreamedStatement>;
+```
+
+Runs one `SELECT` as a cursor, for a read-only `executeStreamed` batch;
+optional. Without it, [AdapterTransaction.run](#run) answers each
+statement whole and its rows go out once it returns.
+
+###### Parameters
+
+| Parameter | Type | Description |
+| ------ | ------ | ------ |
+| `statement` | [`AdapterBatchStatement`](#adapterbatchstatement) | Canonical `SELECT` to lower and execute. |
+
+###### Returns
+
+`Promise`\<[`StreamedStatement`](#streamedstatement)\>
+
+The columns, then the rows a page at a time.
+
 ***
 
 ### ChangeFeed
@@ -3073,6 +3098,30 @@ Omitted when absent (wire zero value).
 
 ***
 
+### StreamedStatement
+
+One statement's result as a cursor: its columns, then pages of rows.
+
+#### Properties
+
+##### columns
+
+```ts
+columns: DbColumn[];
+```
+
+Column metadata aligned with each row.
+
+##### rows
+
+```ts
+rows: AsyncIterable<DbRow[]>;
+```
+
+The rows, a page at a time, in order.
+
+***
+
 ### TcpSocket
 
 A TCP socket, as Workers `Socket`.
@@ -3466,6 +3515,44 @@ type SecureTransport = "off" | "on" | "starttls";
 ```
 
 How the socket uses TLS, as Workers `SocketOptions.secureTransport`.
+
+***
+
+### StreamedFrames
+
+```ts
+type StreamedFrames = () => 
+  | StreamedFramesSource
+| Promise<StreamedFramesSource>;
+```
+
+Frames an isolate adapter hands back lazily: a function the SDK calls in
+the request where the host first reads the reply, so the query runs and
+its rows leave the isolate while the host drains them. It returns the
+frame bytes as a byte-oriented `ReadableStream`, an async iterable of
+chunks, or one `Uint8Array`.
+
+workerd does not let one request use I/O another request opened, so the
+function must open its own connection or transaction; anything it captures
+from the `executeStreamed` call is only read, never awaited on.
+
+#### Returns
+
+  \| [`StreamedFramesSource`](#streamedframessource)
+  \| `Promise`\<[`StreamedFramesSource`](#streamedframessource)\>
+
+***
+
+### StreamedFramesSource
+
+```ts
+type StreamedFramesSource = 
+  | ReadableStream<Uint8Array>
+  | AsyncIterable<Uint8Array>
+  | Uint8Array;
+```
+
+What a [StreamedFrames](#streamedframes) function returns.
 
 ***
 
@@ -4194,19 +4281,28 @@ function executeAdapterBatchStreamed(
    request, 
    begin, 
    options
-): Promise<Uint8Array<ArrayBufferLike>>;
+): Promise<Uint8Array<ArrayBufferLike> | StreamedFrames>;
 ```
 
-Runs one host batch for `executeStreamed` and commits it only when the
-host can receive its frames.
+Runs one host batch for `executeStreamed`.
 
-The frames are encoded inside the transaction. Encoding stops with
-`limit_exceeded` (`maxScalarBytes`) as soon as they pass one invoke
-scalar, the finished frames are decoded under `options.limits` the way
-the host decodes them, and the reassembled reply's encoded size is held to
+A read-only batch ([streamsIncrementally](#streamsincrementally)) runs here first, and
+answers its frames whole when they fit one scalar. A larger read is
+rolled back and answered with a [StreamedFrames](#streamedframes) function instead,
+which runs it again when the host reads the reply and sends each
+statement's rows in frames of about [STREAM\_FRAME\_TARGET\_BYTES](#stream_frame_target_bytes) as
+they come, through [AdapterTransaction.stream](#stream) when the adapter
+offers a cursor. Either way the read ends with an `err` frame once the
+frames pass `options.limits` (bytes, or rows in one statement), and the
+streamed run rolls back when the host stops reading.
+
+Any other batch commits first: the frames are encoded inside the
+transaction, decoded under `options.limits` the way the host decodes them,
+and the reassembled reply's encoded size is held to
 `options.limits.maxBytes` the way the host validates it (the decoder alone
 allows framing slack past the budget). Any failure rolls the batch back,
-so nothing commits that the host would refuse.
+so nothing commits that the host would refuse, and no tentative row is
+ever sent. The SDK sends frames past one scalar as a stream.
 
 #### Parameters
 
@@ -4218,14 +4314,14 @@ so nothing commits that the host would refuse.
 
 #### Returns
 
-`Promise`\<`Uint8Array`\<`ArrayBufferLike`\>\>
+`Promise`\<`Uint8Array`\<`ArrayBufferLike`\> \| [`StreamedFrames`](#streamedframes)\>
 
-Every frame of the committed reply, concatenated.
+The lazy frames of a read, or every frame of the committed reply.
 
 #### Throws
 
-`PluginError` `limit_exceeded` when the frames do not fit one
-  scalar or the budget, or whatever [executeAdapterBatch](#executeadapterbatch) throws.
+`PluginError` `limit_exceeded` when a write's frames do not fit
+  the budget, or whatever [executeAdapterBatch](#executeadapterbatch) throws.
 
 ***
 
@@ -5350,6 +5446,30 @@ with a missing stage as committed.
 `Promise`\<`string`\>
 
 The token (path-safe: letters, digits and `-` only).
+
+***
+
+### streamsIncrementally()
+
+```ts
+function streamsIncrementally(request): boolean;
+```
+
+True when a batch can stream while it runs: it carries no guest receipt
+and every statement is a `SELECT` returning rows, so there is nothing to
+commit and no tentative result to hide. Everything else commits first.
+
+#### Parameters
+
+| Parameter | Type | Description |
+| ------ | ------ | ------ |
+| `request` | [`AdapterBatchRequest`](#adapterbatchrequest) | The adapter request. |
+
+#### Returns
+
+`boolean`
+
+Whether [executeAdapterBatchStreamed](#executeadapterbatchstreamed) streams it.
 
 ***
 
