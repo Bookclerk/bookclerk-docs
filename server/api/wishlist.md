@@ -25,7 +25,8 @@ Lists open wishlist rows for the caller (portal identity or operator-owned).
   - `notes` *string or null* — Free-form operator or requester notes.
   - `status` *[`RequestStatus`](schemas.md#requeststatus)*, **required** — Lifecycle status for the row (user, request, …).
   - `work_key` *string* — Bibliographic card key (`isbn:…` / `asin:…` / `soft:…`) clients use to match a wish to a catalog card. Derived from the work's title and authors and the sources' identifiers on every read, never stored.
-  - `work_id` *string*, **required** — The work the wish is for; wishes for one work are one queue entry.
+  - `work_id` *string*, **required** — The work the wish is for; wishes for one work in one kind of recording are one queue entry.
+  - `recording` *[`RecordingTrack`](schemas.md#recordingtrack) or null* — The kind of recording the wish is for: the track of the edition it names. Only a holding of that track satisfies it (owning the narrated book leaves a wish for the dramatised one open). Absent when the wish names no edition, so any recording satisfies it.
   - `edition_id` *string or null* — The edition the wish named, when the library knows it.
   - `resolved_edition_id` *string or null* — Edition (`editions.id`) the library holds once the wishlist item is fulfilled.
   - `cover_url` *string or null* — HTTPS URL for cover art when known.
@@ -117,6 +118,11 @@ Status `200`: The caller's open requests.
     "status": "open",
     "work_key": "isbn:9780441478125",
     "work_id": "7c1e9a2b-3d4f-4e5a-9b6c-8d7e0f1a2b3c",
+    "recording": {
+      "kind": "narration",
+      "abridged": false,
+      "language": "en"
+    },
     "edition_id": "0b8e3f2a-5c1d-5e7f-9a2b-4c6d8e0f1a3b",
     "resolved_edition_id": "3f2c0d7e-9d4b-4a62-8b1e-6d0f7c2a9b31",
     "cover_url": "https://images.example.com/covers/9780441478125.jpg",
@@ -282,8 +288,49 @@ Schema:
       },
       "work_id": {
         "type": "string",
-        "description": "The work the wish is for; wishes for one work are one queue entry.",
+        "description": "The work the wish is for; wishes for one work in one kind of\nrecording are one queue entry.",
         "example": "7c1e9a2b-3d4f-4e5a-9b6c-8d7e0f1a2b3c"
+      },
+      "recording": {
+        "oneOf": [
+          {
+            "type": "object",
+            "description": "The kind of recording the wish is for: the track of the edition it\nnames. Only a holding of that track satisfies it (owning the\nnarrated book leaves a wish for the dramatised one open). Absent\nwhen the wish names no edition, so any recording satisfies it.",
+            "required": [
+              "kind",
+              "abridged"
+            ],
+            "properties": {
+              "kind": {
+                "type": "string",
+                "description": "How the recording realises the work.",
+                "enum": [
+                  "narration",
+                  "dramatisation",
+                  "original_audio",
+                  "text",
+                  "graphic"
+                ]
+              },
+              "abridged": {
+                "type": "boolean",
+                "description": "True for an abridged recording.",
+                "example": false
+              },
+              "language": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "The recording's language, in the resolver's one spelling per\nlanguage (`en`); absent when no store said.",
+                "example": "en"
+              }
+            }
+          },
+          {
+            "type": "null"
+          }
+        ]
       },
       "edition_id": {
         "type": [
@@ -982,7 +1029,8 @@ Creates a wishlist / title-request row for the authenticated caller.
   - `notes` *string or null* — Free-form operator or requester notes.
   - `status` *[`RequestStatus`](schemas.md#requeststatus)*, **required** — Lifecycle status for the row (user, request, …).
   - `work_key` *string* — Bibliographic card key (`isbn:…` / `asin:…` / `soft:…`) clients use to match a wish to a catalog card. Derived from the work's title and authors and the sources' identifiers on every read, never stored.
-  - `work_id` *string*, **required** — The work the wish is for; wishes for one work are one queue entry.
+  - `work_id` *string*, **required** — The work the wish is for; wishes for one work in one kind of recording are one queue entry.
+  - `recording` *[`RecordingTrack`](schemas.md#recordingtrack) or null* — The kind of recording the wish is for: the track of the edition it names. Only a holding of that track satisfies it (owning the narrated book leaves a wish for the dramatised one open). Absent when the wish names no edition, so any recording satisfies it.
   - `edition_id` *string or null* — The edition the wish named, when the library knows it.
   - `resolved_edition_id` *string or null* — Edition (`editions.id`) the library holds once the wishlist item is fulfilled.
   - `cover_url` *string or null* — HTTPS URL for cover art when known.
@@ -1086,6 +1134,11 @@ Status `202`: The wish is saved with the card's own text and identifiers; its st
   "status": "open",
   "work_key": "isbn:9780441478125",
   "work_id": "7c1e9a2b-3d4f-4e5a-9b6c-8d7e0f1a2b3c",
+  "recording": {
+    "kind": "narration",
+    "abridged": false,
+    "language": "en"
+  },
   "edition_id": "0b8e3f2a-5c1d-5e7f-9a2b-4c6d8e0f1a3b",
   "resolved_edition_id": "3f2c0d7e-9d4b-4a62-8b1e-6d0f7c2a9b31",
   "cover_url": "https://images.example.com/covers/9780441478125.jpg",
@@ -1248,8 +1301,49 @@ Schema:
     },
     "work_id": {
       "type": "string",
-      "description": "The work the wish is for; wishes for one work are one queue entry.",
+      "description": "The work the wish is for; wishes for one work in one kind of\nrecording are one queue entry.",
       "example": "7c1e9a2b-3d4f-4e5a-9b6c-8d7e0f1a2b3c"
+    },
+    "recording": {
+      "oneOf": [
+        {
+          "type": "object",
+          "description": "The kind of recording the wish is for: the track of the edition it\nnames. Only a holding of that track satisfies it (owning the\nnarrated book leaves a wish for the dramatised one open). Absent\nwhen the wish names no edition, so any recording satisfies it.",
+          "required": [
+            "kind",
+            "abridged"
+          ],
+          "properties": {
+            "kind": {
+              "type": "string",
+              "description": "How the recording realises the work.",
+              "enum": [
+                "narration",
+                "dramatisation",
+                "original_audio",
+                "text",
+                "graphic"
+              ]
+            },
+            "abridged": {
+              "type": "boolean",
+              "description": "True for an abridged recording.",
+              "example": false
+            },
+            "language": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "description": "The recording's language, in the resolver's one spelling per\nlanguage (`en`); absent when no store said.",
+              "example": "en"
+            }
+          }
+        },
+        {
+          "type": "null"
+        }
+      ]
     },
     "edition_id": {
       "type": [
@@ -1958,7 +2052,8 @@ Cancels an open wishlist item the caller owns; others get 403.
   - `notes` *string or null* — Free-form operator or requester notes.
   - `status` *[`RequestStatus`](schemas.md#requeststatus)*, **required** — Lifecycle status for the row (user, request, …).
   - `work_key` *string* — Bibliographic card key (`isbn:…` / `asin:…` / `soft:…`) clients use to match a wish to a catalog card. Derived from the work's title and authors and the sources' identifiers on every read, never stored.
-  - `work_id` *string*, **required** — The work the wish is for; wishes for one work are one queue entry.
+  - `work_id` *string*, **required** — The work the wish is for; wishes for one work in one kind of recording are one queue entry.
+  - `recording` *[`RecordingTrack`](schemas.md#recordingtrack) or null* — The kind of recording the wish is for: the track of the edition it names. Only a holding of that track satisfies it (owning the narrated book leaves a wish for the dramatised one open). Absent when the wish names no edition, so any recording satisfies it.
   - `edition_id` *string or null* — The edition the wish named, when the library knows it.
   - `resolved_edition_id` *string or null* — Edition (`editions.id`) the library holds once the wishlist item is fulfilled.
   - `cover_url` *string or null* — HTTPS URL for cover art when known.
@@ -2054,6 +2149,11 @@ Status `200`: The cancelled request.
   "status": "open",
   "work_key": "isbn:9780441478125",
   "work_id": "7c1e9a2b-3d4f-4e5a-9b6c-8d7e0f1a2b3c",
+  "recording": {
+    "kind": "narration",
+    "abridged": false,
+    "language": "en"
+  },
   "edition_id": "0b8e3f2a-5c1d-5e7f-9a2b-4c6d8e0f1a3b",
   "resolved_edition_id": "3f2c0d7e-9d4b-4a62-8b1e-6d0f7c2a9b31",
   "cover_url": "https://images.example.com/covers/9780441478125.jpg",
@@ -2216,8 +2316,49 @@ Schema:
     },
     "work_id": {
       "type": "string",
-      "description": "The work the wish is for; wishes for one work are one queue entry.",
+      "description": "The work the wish is for; wishes for one work in one kind of\nrecording are one queue entry.",
       "example": "7c1e9a2b-3d4f-4e5a-9b6c-8d7e0f1a2b3c"
+    },
+    "recording": {
+      "oneOf": [
+        {
+          "type": "object",
+          "description": "The kind of recording the wish is for: the track of the edition it\nnames. Only a holding of that track satisfies it (owning the\nnarrated book leaves a wish for the dramatised one open). Absent\nwhen the wish names no edition, so any recording satisfies it.",
+          "required": [
+            "kind",
+            "abridged"
+          ],
+          "properties": {
+            "kind": {
+              "type": "string",
+              "description": "How the recording realises the work.",
+              "enum": [
+                "narration",
+                "dramatisation",
+                "original_audio",
+                "text",
+                "graphic"
+              ]
+            },
+            "abridged": {
+              "type": "boolean",
+              "description": "True for an abridged recording.",
+              "example": false
+            },
+            "language": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "description": "The recording's language, in the resolver's one spelling per\nlanguage (`en`); absent when no store said.",
+              "example": "en"
+            }
+          }
+        },
+        {
+          "type": "null"
+        }
+      ]
     },
     "edition_id": {
       "type": [
@@ -2910,7 +3051,10 @@ answers with what it has.
 
 - `200` — Open requests, ranked. Body: array of [`RankedQueueEntry`](schemas.md#rankedqueueentry) (`application/json`)
   - `work_key` *string*, **required** — Stable map key for this work (`isbn:…`, `asin:…`, or soft title+author).
-  - `work_id` *string*, **required** — The work every wish of this entry is for. Wishes for one work are one entry even when their `work_key`s differ, so a client matches its own wishes on this id first and on `work_key` otherwise.
+  - `work_id` *string*, **required** — The work every wish of this entry is for. Wishes for one work in one kind of recording are one entry even when their `work_key`s differ, so a client matches its own wishes on this id and `recording` first and on `work_key` otherwise.
+  - `recording` *[`RecordingTrack`](schemas.md#recordingtrack) or null* — The kind of recording the entry's wishes name; absent when they name no edition (any recording satisfies them). One work wished in two recordings is two entries.
+  - `own_track_only` *boolean* — True when only wishes naming `recording` belong to the entry, because the work is wished in several recordings and wishes for any recording of it are an entry of their own. A client matches its own wish for any recording to a tracked entry only while this is false.
+  - `entry_key` *string*, **required** — Identifies the entry: its work and, when its wishes name one, their kind of recording (`work#narration:full:en`). Compare it; never parse it.
   - `title` *string*, **required** — Display title as shown on the storefront or library card.
   - `authors` *string or null* — Comma-separated author names when the storefront provides them.
   - `asin` *string or null* — Audible / Amazon ASIN when this edition is sold on Audible.
@@ -2988,6 +3132,13 @@ Status `200`: Open requests, ranked.
   {
     "work_key": "isbn:9780441478125",
     "work_id": "0b7e2c1d-5f3a-4e6b-9c8d-1a2b3c4d5e6f",
+    "recording": {
+      "kind": "narration",
+      "abridged": false,
+      "language": "en"
+    },
+    "own_track_only": false,
+    "entry_key": "0b7e2c1d-5f3a-4e6b-9c8d-1a2b3c4d5e6f#dramatisation:full:en",
     "title": "The Left Hand of Darkness",
     "authors": "Ursula K. Le Guin",
     "asin": "B002V0QK4C",
@@ -3035,6 +3186,7 @@ Schema:
     "required": [
       "work_key",
       "work_id",
+      "entry_key",
       "title",
       "wish_count",
       "sample_uuids",
@@ -3052,8 +3204,59 @@ Schema:
       },
       "work_id": {
         "type": "string",
-        "description": "The work every wish of this entry is for. Wishes for one work are\none entry even when their `work_key`s differ, so a client matches\nits own wishes on this id first and on `work_key` otherwise.",
+        "description": "The work every wish of this entry is for. Wishes for one work in one\nkind of recording are one entry even when their `work_key`s differ,\nso a client matches its own wishes on this id and `recording` first\nand on `work_key` otherwise.",
         "example": "0b7e2c1d-5f3a-4e6b-9c8d-1a2b3c4d5e6f"
+      },
+      "recording": {
+        "oneOf": [
+          {
+            "type": "object",
+            "description": "The kind of recording the entry's wishes name; absent when they name\nno edition (any recording satisfies them). One work wished in two\nrecordings is two entries.",
+            "required": [
+              "kind",
+              "abridged"
+            ],
+            "properties": {
+              "kind": {
+                "type": "string",
+                "description": "How the recording realises the work.",
+                "enum": [
+                  "narration",
+                  "dramatisation",
+                  "original_audio",
+                  "text",
+                  "graphic"
+                ]
+              },
+              "abridged": {
+                "type": "boolean",
+                "description": "True for an abridged recording.",
+                "example": false
+              },
+              "language": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "The recording's language, in the resolver's one spelling per\nlanguage (`en`); absent when no store said.",
+                "example": "en"
+              }
+            }
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "own_track_only": {
+        "type": "boolean",
+        "description": "True when only wishes naming `recording` belong to the entry, because\nthe work is wished in several recordings and wishes for any recording\nof it are an entry of their own. A client matches its own wish for\nany recording to a tracked entry only while this is false.",
+        "example": false
+      },
+      "entry_key": {
+        "type": "string",
+        "description": "Identifies the entry: its work and, when its wishes name one, their\nkind of recording (`work#narration:full:en`). Compare it; never\nparse it.",
+        "example": "0b7e2c1d-5f3a-4e6b-9c8d-1a2b3c4d5e6f#dramatisation:full:en"
       },
       "title": {
         "type": "string",

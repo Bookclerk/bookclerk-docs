@@ -4618,7 +4618,10 @@ Global wishlist queue entry ranked by overall/operator recommend taste +
 heavy wish-count weight (shared order; not per-viewer personalized).
 
 - `work_key` *string*, **required** — Stable map key for this work (`isbn:…`, `asin:…`, or soft title+author).
-- `work_id` *string*, **required** — The work every wish of this entry is for. Wishes for one work are one entry even when their `work_key`s differ, so a client matches its own wishes on this id first and on `work_key` otherwise.
+- `work_id` *string*, **required** — The work every wish of this entry is for. Wishes for one work in one kind of recording are one entry even when their `work_key`s differ, so a client matches its own wishes on this id and `recording` first and on `work_key` otherwise.
+- `recording` *[`RecordingTrack`](#recordingtrack) or null* — The kind of recording the entry's wishes name; absent when they name no edition (any recording satisfies them). One work wished in two recordings is two entries.
+- `own_track_only` *boolean* — True when only wishes naming `recording` belong to the entry, because the work is wished in several recordings and wishes for any recording of it are an entry of their own. A client matches its own wish for any recording to a tracked entry only while this is false.
+- `entry_key` *string*, **required** — Identifies the entry: its work and, when its wishes name one, their kind of recording (`work#narration:full:en`). Compare it; never parse it.
 - `title` *string*, **required** — Display title as shown on the storefront or library card.
 - `authors` *string or null* — Comma-separated author names when the storefront provides them.
 - `asin` *string or null* — Audible / Amazon ASIN when this edition is sold on Audible.
@@ -4671,6 +4674,9 @@ One ranked recommendation (typically an unowned storefront title).
 - `purchase_hints` *array of [`PurchaseHint`](#purchasehint)*, **required** — Buy / open-in-store links with optional member vs list pricing.
 - `from_request` *boolean*, **required** — True when sourced from an open title request rather than storefront discovery.
 - `request_uuid` *string or null* — Wishlist / title-request UUID when this card came from a request.
+- `recording` *[`RecordingTrack`](#recordingtrack) or null* — For a card that came from a request-queue entry, the kind of recording the entry's wishes name; absent for a store card and for an entry of wishes for any recording.
+- `own_track_only` *boolean* — For a card that came from a request-queue entry, true when only wishes naming [`Self::recording`] belong to it (see [`RankedQueueEntry::own_track_only`]).
+- `folded_request_uuids` *array of string* — Wishes for other recordings of the card's work whose cards were folded into this one (their `request_uuid`s): their wishers and reasons count toward the card, so the stored feed is stale once one of them is satisfied.
 - `candidate_source` *string or null* — Storefront that proposed this title (`audible`, `libro`, …).
 - `candidate_product_id` *string or null* — Storefront product id of the edition that produced this card.
 - `store_editions` *array of [`StoreEdition`](#storeedition)* — All known storefront editions (for multi-store purchase links).
@@ -4692,6 +4698,27 @@ One ranked recommendation (typically an unowned storefront title).
 - `seed_title` *string or null* — Title of the book or wish the storefront was asked about to find this card, when it came from such an expansion.
 - `starter_genre` *string or null* — Starter genre this card was browsed from while the taste was thin.
 - `available_through` *array of [`BranchAvailability`](#branchavailability)* — Branches of this library that currently list this title (they answered a catalog lookup for its work). Filled when the feed is read, never stored with it.
+
+## RecordingKind
+
+How a recording realises its work, as a track names it
+(`expressions.kind`).
+
+Type: one of `narration`, `dramatisation`, `original_audio`, `text`, `graphic`
+
+## RecordingTrack
+
+One kind of recording of a work: its expression's kind, whether it is
+abridged and its language.
+
+An expression whose abridgement the store did not say counts as
+unabridged, so a missing value never splits a series into two tracks.
+A track with no language matches a track of any language
+([`RecordingTrack::accepts`]).
+
+- `kind` *[`RecordingKind`](#recordingkind)*, **required** — How the recording realises the work.
+- `abridged` *boolean*, **required** — True for an abridged recording.
+- `language` *string or null* — The recording's language, in the resolver's one spelling per language (`en`); absent when no store said.
 
 ## RecoveryApproved
 
@@ -5067,7 +5094,7 @@ One entry of a series page, in reading order.
 - `position` *string or null* — Position in the series, as the store gave it.
 - `held` *[`WorkSummaryJson`](#worksummaryjson) or null* — The work as the Library lists it, when the library holds it.
 - `card` *[`Recommendation`](#recommendation) or null* — The store card, when the library does not hold it.
-- `wished` *boolean*, **required** — True when the caller has an open wish for the work (another patron's wish does not count).
+- `wished` *boolean*, **required** — True when the caller has an open wish for the work that this track's recording answers (one for this kind of recording, or one naming no edition); another patron's wish does not count.
 
 ## SeriesPage
 
@@ -5091,8 +5118,10 @@ A page of series.
 - `name` *string*, **required** — Display name.
 - `authors` *array of [`EntityLinkJson`](#entitylinkjson)*, **required** — The series' authors, most books first.
 - `store` *[`StoreTextJson`](#storetextjson)*, **required** — What a store says about the series.
-- `entries` *array of [`SeriesEntryJson`](#seriesentryjson)*, **required** — The entries the caller may see, in reading order.
-- `held` *integer*, **required** — How many of `entries` the library holds. At least 0.
+- `tracks` *array of [`SeriesTrackJson`](#seriestrackjson)*, **required** — The kinds of recording the series exists in (narrated, dramatised, abridged, another language), by key; one per tab.
+- `track` *string or null* — The `key` of the track `entries` show; absent when the series has no recordings to split.
+- `entries` *array of [`SeriesEntryJson`](#seriesentryjson)*, **required** — The entries the caller may see in the shown track, in reading order. An entry with no recording of that kind is left out.
+- `held` *integer*, **required** — How many of `entries` the library holds (in the shown track). At least 0.
 - `missing` *[`MissingPrice`](#missingprice) or null* — What the entries the library lacks cost together, from each one's cheapest store; absent when none has a price, or for a caller who may not see prices.
 
 ## SeriesProgress
@@ -5110,6 +5139,15 @@ A series an item belongs to, with the item's place in it.
 - `id` *string*, **required** — The series id.
 - `name` *string*, **required** — The series name.
 - `sequence` *string or null* — The item's place in the series as the library writes it (`1`, `2.5`), if known.
+
+## SeriesTrackJson
+
+One kind of recording a series exists in, as a series page's tab.
+
+- `key` *string*, **required** — Pass as `track` to open the page on this recording.
+- `recording` *[`RecordingTrack`](#recordingtrack)*, **required** — The kind of recording.
+- `entries` *integer*, **required** — Entries with a recording of this kind, before the caller's scope. At least 0.
+- `held` *integer*, **required** — How many of those the library holds in this kind. At least 0.
 
 ## ServerSettings
 
@@ -5632,7 +5670,8 @@ Personal wishlist row (also contributes to the shared global queue while open).
 - `notes` *string or null* — Free-form operator or requester notes.
 - `status` *[`RequestStatus`](#requeststatus)*, **required** — Lifecycle status for the row (user, request, …).
 - `work_key` *string* — Bibliographic card key (`isbn:…` / `asin:…` / `soft:…`) clients use to match a wish to a catalog card. Derived from the work's title and authors and the sources' identifiers on every read, never stored.
-- `work_id` *string*, **required** — The work the wish is for; wishes for one work are one queue entry.
+- `work_id` *string*, **required** — The work the wish is for; wishes for one work in one kind of recording are one queue entry.
+- `recording` *[`RecordingTrack`](#recordingtrack) or null* — The kind of recording the wish is for: the track of the edition it names. Only a holding of that track satisfies it (owning the narrated book leaves a wish for the dramatised one open). Absent when the wish names no edition, so any recording satisfies it.
 - `edition_id` *string or null* — The edition the wish named, when the library knows it.
 - `resolved_edition_id` *string or null* — Edition (`editions.id`) the library holds once the wishlist item is fulfilled.
 - `cover_url` *string or null* — HTTPS URL for cover art when known.

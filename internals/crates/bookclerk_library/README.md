@@ -214,6 +214,7 @@ the external guest RPC. This crate owns the greenfield schema
 | [`FeedGuard`](#feedguard) | struct | What a ranking read before it started, which must still stand when its feed is stored (`LibraryStore::put_discover_feed_if_current`). |
 | [`FileProbe`](#fileprobe) | struct | What a probe found in one stored audio file, and where the copy came from (`edition_files`). |
 | [`HeldIdentifiers`](#heldidentifiers) | struct | Which of a set of store identifiers belong to titles the library holds. |
+| [`HeldTracks`](#heldtracks) | struct | The tracks the library holds of one work. |
 | [`LibraryStore`](#librarystore) | struct | Handle to the Bookclerk library database. |
 | [`LostCopies`](#lostcopies) | struct | What `LibraryStore::lose_copies` did with the stored copies whose file is gone. |
 | [`NewBook`](#newbook) | struct | One title as a library sync (or an import) reports it: the account that holds it, the store listing it describes and the store's text. |
@@ -222,6 +223,7 @@ the external guest RPC. This crate owns the greenfield schema
 | [`NewTitleRequestSource`](#newtitlerequestsource) | struct | Input for upserting a per-storefront wishlist snapshot. |
 | [`ProbedAudioFile`](#probedaudiofile) | struct | One audio file of an edition as `LibraryStore::edition_audio_files` reads it back. |
 | [`QueueRank`](#queuerank) | struct | The taste ranking of one queue entry, as the ranking job computed it. |
+| [`RecordingTrack`](#recordingtrack) | struct | One kind of recording of a work: its expression's kind, whether it is abridged and its language. |
 | [`SavedFilterRecord`](#savedfilterrecord) | struct | Saved Lucene-style quick filter. |
 | [`ScannedTitle`](#scannedtitle) | struct | One title a storefront scan reported. |
 | [`SeenObject`](#seenobject) | struct | One object as a listing or a change feed reports it. |
@@ -236,9 +238,12 @@ the external guest RPC. This crate owns the greenfield schema
 | [`TastePublication`](#tastepublication) | struct | One taste to publish (`LibraryStore::publish_discover_taste`). |
 | [`TasteRevision`](#tasterevision) | struct | How many activations a subject's taste has had, from 1; grows by one with each, so a later generation has a larger revision. |
 | [`TitleHolding`](#titleholding) | struct | The edition a library title sells and the account holding it is held by: the key its acquire writes are recorded under. |
+| [`TrackGroup`](#trackgroup) | struct | One track of a set of works (a series), with what each work has in it. |
+| [`TrackWork`](#trackwork) | struct | What one work has in one track. |
 | [`UnprobedFile`](#unprobedfile) | struct | An audio file that was never probed, from `LibraryStore::unprobed_audio_files`. |
 | [`UserBookFields`](#userbookfields) | struct | Partial update for user-defined book fields. |
 | [`WishWork`](#wishwork) | struct | The work a wish is for, read from a store listing in the shared pool. |
+| [`WorkRecording`](#workrecording) | struct | One recording (expression) of a work, with what the library has of it. |
 | [`AxisChoiceBody`](#axischoicebody) | struct | Body of `PATCH /api/discover/taste/axes/{axis_id}`: each field left out stays as it is. |
 | [`RadarRequest`](#radarrequest) | struct | Body of `POST /api/discover/taste/radar`: a library work by id, or a store title by what is known of it, or both for a store title the caller wished for: its wish's work, and its text for while that work has no vector. |
 | [`TasteSettingsBody`](#tastesettingsbody) | struct | Body of `PATCH /api/discover/taste`. |
@@ -319,6 +324,7 @@ the external guest RPC. This crate owns the greenfield schema
 | [`HoldingSelection`](#holdingselection) | enum | Which holdings of one account a removal takes. |
 | [`NodeHoldingSelection`](#nodeholdingselection) | enum | Which holdings of one branch (node) a removal takes. |
 | [`RecordedFile`](#recordedfile) | enum | What recording a key an acquire run is about to write did (`LibraryStore::record_run_edition_file`). |
+| [`RecordingKind`](#recordingkind) | enum | How a recording realises its work, as a track names it (`expressions.kind`). |
 | [`SeedScope`](#seedscope) | enum | Which seeds a subject's candidates and feed were built from. |
 | [`TasteBase`](#tastebase) | enum | The taste a builder read when it started, which its publication must still replace. |
 | [`TastePublished`](#tastepublished) | enum | What became of a publication. |
@@ -395,6 +401,7 @@ the external guest RPC. This crate owns the greenfield schema
 | [`plugin_scheduled_dedup_key`](#plugin_scheduled_dedup_key) | function | Dedup key of a `JobKind::PluginScheduled` fire: one active fire per `(instance, cron)`. |
 | [`portal_prefs_key`](#portal_prefs_key) | function | Subject key for a portal identity (legacy; prefer `user_prefs_key`). |
 | [`push_queue_wisher`](#push_queue_wisher) | function | Adds `wisher` when they are not already present (capped at `MAX_QUEUE_WISHERS`). |
+| [`queue_entry_key`](#queue_entry_key) | function | The key of the queue entry wishes for `work_id` in `recording` fall in: the work id alone for wishes naming no track, else the work id and the track's key (`work#narration:full:en`). Keys are compared, never parsed. |
 | [`queue_name_or_bus`](#queue_name_or_bus) | function | Resolves an optional queue name: empty means `CORE_EVENTS_QUEUE`. |
 | [`subscription_matches_event`](#subscription_matches_event) | function | True when one catalog subscription matches `event` type, schema, class, and filter. |
 | [`user_prefs_key`](#user_prefs_key) | function | Subject key for a first-party user. |
@@ -423,9 +430,11 @@ the external guest RPC. This crate owns the greenfield schema
 | [`parse_chapter_edit_request`](#parse_chapter_edit_request) | function | Parses and checks a chapter edit body from its raw bytes, sans IO, the way the route reads it. |
 | [`parse_chapter_pin_request`](#parse_chapter_pin_request) | function | Parses and checks a pin body from its raw bytes, sans IO. |
 | [`copy_retry_delay`](#copy_retry_delay) | function | The delay before the next background attempt of a copy that has now failed `attempts` times (1 for the first failure): `COPY_RETRY_BASE_DELAY` doubled per earlier failure, capped at `COPY_RETRY_MAX_DELAY`. |
+| [`default_track`](#default_track) | function | The track a series page opens on: the one the library holds most of, then the one with most works, then a narration before other kinds, then by key. |
 | [`deliver_after_for`](#deliver_after_for) | function | RFC 3339 earliest delivery time for `spec`; empty when it may deliver now. |
 | [`prepare_publish_domain_event`](#prepare_publish_domain_event) | function | Mint an event id when empty and reject oversized or blank publish fields. |
 | [`fallback_work_key`](#fallback_work_key) | function | Local fallback when callers do not supply a discover `work_map_key`. |
+| [`group_by_track`](#group_by_track) | function | Splits works' recordings into tracks. |
 | [`inject_dispatch_page_failures`](#inject_dispatch_page_failures) | function | Fail after the next `n` successful dispatch pages (tests only). |
 | [`call_number`](#call_number) | function | The `<call number>` of edition `edition_id`: its first 40 bits as 8 lower-case Crockford base32 characters (no `i`, `l`, `o` or `u`). An id that is not a UUID falls back to its first 8 ASCII letters and digits. Returns `None` when that leaves nothing. |
 | [`edition_id_for_listing`](#edition_id_for_listing) | function | The id of an edition first seen through the store listing `key`: a version 5 UUID over its plugin key, marketplace and product id. Two nodes (or one library rebuilt from a fresh scan) that resolve the same listing first give its edition the same id, and so the same `<call number>` in file names. |
@@ -442,6 +451,7 @@ the external guest RPC. This crate owns the greenfield schema
 | [`progress_cursor_token`](#progress_cursor_token) | function | The opaque token of a progress cursor: unpadded URL-safe Base64 of the row's change time, a `\|`, and its edition id. |
 | [`plan_pass`](#plan_pass) | function | Decides how the next pass of an account starts. |
 | [`set_dispatch_chunk_for_test`](#set_dispatch_chunk_for_test) | function | Override subscribers-per-plan for dispatch paging tests. |
+| [`wish_satisfied`](#wish_satisfied) | function | True when the tracks the library holds of a work satisfy a wish. |
 | [`parse_work_split_request`](#parse_work_split_request) | function | Parses and validates a `POST /api/library/works/{id}/split` body from its raw bytes, sans IO, the way the route reads it: JSON into `WorkSplitBody`, then `WorkSplitBody::validate`. |
 | [`parse_taste_axis_request`](#parse_taste_axis_request) | function | Parses and checks a `PATCH /api/discover/taste/axes/{axis_id}` body from its raw bytes, the way the route reads it: JSON into `AxisChoiceBody`, then `AxisChoiceBody::validate`. |
 | [`parse_taste_radar_request`](#parse_taste_radar_request) | function | Parses and checks a `POST /api/discover/taste/radar` body from its raw bytes, the way the route reads it: JSON into `RadarRequest`, then `RadarRequest::book`. |
@@ -3142,6 +3152,8 @@ Implements: `Clone`, `Debug`, `Deserialize<'de>`, `PartialEq`, `Serialize`
 pub struct GlobalQueueEntry {
     pub work_key: String,
     pub work_id: String,
+    pub recording: Option<RecordingTrack>,
+    pub own_track_only: bool,
     pub edition_id: Option<String>,
     pub expression_id: Option<String>,
     pub title: String,
@@ -3175,7 +3187,17 @@ Aggregated global request-queue entry (one work, many wishers).
 
 - `work_key`: Bibliographic card key of the newest wish (see
   [`TitleRequestRecord::work_key`](#titlerequestrecord)); clients match cards on it.
-- `work_id`: The work every wish of this entry is for: the queue groups by it.
+- `work_id`: The work every wish of this entry is for: the queue groups by it
+  and by [`GlobalQueueEntry::recording`](#globalqueueentry).
+- `recording`: The kind of recording every wish of this entry names (the track of
+  the edition each was made on); absent for wishes naming no edition,
+  which any recording of the work satisfies. Wishes for one work in
+  two tracks (narrated and dramatised) are two entries.
+- `own_track_only`: True when only wishes naming [`Self::recording`](#globalqueueentry) belong to this
+  entry: the work is wished in several recordings, so wishes for any
+  recording of it are an entry of their own. False for an entry with
+  no recording, and for a work's one tracked entry, which such wishes
+  join.
 - `edition_id`: The edition the newest wish naming one is for (`editions.id`); the
   entry's title, identifiers and cover describe that edition.
 - `expression_id`: That edition's expression (`expressions.id`), when the library
@@ -3203,6 +3225,14 @@ Aggregated global request-queue entry (one work, many wishers).
 - `sample_uuids`: Sample title-request UUIDs represented in this aggregate row.
 - `first_requested_at`: Earliest request timestamp in this aggregate group.
 - `last_requested_at`: Most recent request timestamp in this aggregate group.
+
+#### GlobalQueueEntry::entry_key
+
+```rust
+pub fn entry_key(&self) -> String
+```
+
+The key that identifies this entry (see [`queue_entry_key`](#queue_entry_key)).
 
 #### GlobalQueueEntry::push_wisher
 
@@ -3989,6 +4019,7 @@ pub struct TitleRequestRecord {
     pub status: RequestStatus,
     pub work_key: String,
     pub work_id: String,
+    pub recording: Option<RecordingTrack>,
     pub edition_id: Option<String>,
     pub resolved_edition_id: Option<String>,
     pub cover_url: Option<String>,
@@ -4027,7 +4058,12 @@ Personal wishlist row (also contributes to the shared global queue while open).
 - `work_key`: Bibliographic card key (`isbn:…` / `asin:…` / `soft:…`) clients use
   to match a wish to a catalog card. Derived from the work's title and
   authors and the sources' identifiers on every read, never stored.
-- `work_id`: The work the wish is for; wishes for one work are one queue entry.
+- `work_id`: The work the wish is for; wishes for one work in one kind of
+  recording are one queue entry.
+- `recording`: The kind of recording the wish is for: the track of the edition it
+  names. Only a holding of that track satisfies it (owning the
+  narrated book leaves a wish for the dramatised one open). Absent
+  when the wish names no edition, so any recording satisfies it.
 - `edition_id`: The edition the wish named, when the library knows it.
 - `resolved_edition_id`: Edition (`editions.id`) the library holds once the wishlist item is fulfilled.
 - `cover_url`: HTTPS URL for cover art when known.
@@ -7935,6 +7971,33 @@ Which of a set of store identifiers belong to titles the library holds.
 
 Implements: `Clone`, `Debug`, `Default`, `Eq`, `PartialEq`
 
+### HeldTracks
+
+```rust
+pub struct HeldTracks {
+    pub tracks: Vec<RecordingTrack>,
+}
+```
+
+The tracks the library holds of one work.
+
+**Fields**
+
+- `tracks`: The distinct tracks of its held recordings of a known kind.
+
+#### HeldTracks::satisfy
+
+```rust
+pub fn satisfy(&self, wanted: Option<&RecordingTrack>) -> bool
+```
+
+True when these holdings satisfy a wish for `wanted` (see
+[`wish_satisfied`](#wish_satisfied)); a work in the map is held, so a wish naming no
+track is satisfied even when every held recording is of an unknown
+kind.
+
+Implements: `Clone`, `Debug`, `Default`, `Eq`, `PartialEq`
+
 ### LibraryStore
 
 ```rust
@@ -8890,9 +8953,45 @@ pub async fn repoint_title_request(
 Points an open wish at the work (and edition) the stores placed it
 on, once its store lookups are done.
 
-When the wisher already has an open wish for that work, this wish
-is cancelled instead, since wishing twice for one work is one wish.
-A change publishes `wishlist_changed` for the wish.
+When the wisher already has another open wish for that work in the
+same kind of recording, or one for any recording (which then takes
+this wish's track), this wish is cancelled instead, since wishing
+twice for one work in one recording is one wish. That holds when
+only the edition changes, too.
+A change publishes `wishlist_changed` for the wish. When the person
+changed the wish while the lookups ran, their change stands and this
+returns [`Repointed::Unchanged`](#repointed).
+
+##### Errors
+
+Returns the database error.
+
+#### LibraryStore::repoint_title_request_as_read
+
+```rust
+pub async fn repoint_title_request_as_read(
+    &self,
+    uuid: &str,
+    read: &WishWork,
+    work: &WishWork,
+) -> Result<Repointed>
+```
+
+[`LibraryStore::repoint_title_request`](#librarystorerepoint_title_request) for a pass that read the
+wish before its store lookups: `read` is the work and edition it
+named then. When the wish names another now, the person changed it
+while the lookups ran, so it is left as they made it.
+
+##### Arguments
+
+* `uuid` - The wish.
+* `read` - Its work and edition as the pass read them.
+* `work` - The work (and edition) the stores placed it on.
+
+##### Returns
+
+The outcome; [`Repointed::Unchanged`](#repointed) when the wish changed since
+`read`.
 
 ##### Errors
 
@@ -11168,16 +11267,21 @@ pub async fn wished_among(
     &self,
     work_ids: &[String],
     identity_id: Option<i64>,
+    track: Option<&RecordingTrack>,
 ) -> Result<BTreeSet<String>>
 ```
 
-Which of `work_ids` an open wish of one wisher names.
+Which of `work_ids` an open wish of one wisher names, in one kind of
+recording.
 
 ##### Arguments
 
 * `work_ids` - The works to look for.
 * `identity_id` - The wisher, as the wishlist routes key them: a
   patron's identity, or `None` for the operator's own wishes.
+* `track` - Count only wishes this recording satisfies: a wish for
+  the same kind of recording, or one naming no edition (any
+  recording). `None` counts every wish.
 
 ##### Errors
 
@@ -14653,6 +14757,94 @@ Removes every row of one plugin (retire / uninstall).
 
 Returns an error when the delete fails.
 
+#### LibraryStore::work_recordings
+
+```rust
+pub async fn work_recordings(
+    &self,
+    work_ids: &[String],
+) -> Result<BTreeMap<String, Vec<WorkRecording>>>
+```
+
+Every recording of each of `work_ids`, with its track, whether the
+library holds it and its pool listings.
+
+##### Returns
+
+Each work that has an expression, mapped to its recordings in
+expression id order.
+
+##### Errors
+
+Returns the database error.
+
+#### LibraryStore::held_tracks
+
+```rust
+pub async fn held_tracks(
+    &self,
+    work_ids: &[String],
+) -> Result<BTreeMap<String, HeldTracks>>
+```
+
+The tracks the library holds of each of `work_ids`.
+
+##### Returns
+
+Each held work, mapped to the distinct tracks of its held
+recordings. A work held only in a recording of an unknown kind maps
+to an empty list, which satisfies only a wish naming no track.
+
+##### Errors
+
+Returns the database error.
+
+#### LibraryStore::wish_tracks
+
+```rust
+pub async fn wish_tracks(
+    &self,
+    edition_ids: &[String],
+) -> Result<BTreeMap<String, RecordingTrack>>
+```
+
+The track a wish naming each of `edition_ids` wants: its
+expression's, for an edition a store lists.
+
+A wish typed in by title and author names a catalog edition the
+wish itself wrote, whose expression is assumed to be a narration.
+Nobody picked that recording, so such an edition names no track and
+the wish keeps wanting any recording. Once a store lists the
+edition (a scan or a search found it), its kind is the store's word.
+
+##### Returns
+
+Each listed edition whose expression has a known kind, mapped to
+its track.
+
+##### Errors
+
+Returns the database error.
+
+#### LibraryStore::edition_tracks
+
+```rust
+pub async fn edition_tracks(
+    &self,
+    edition_ids: &[String],
+) -> Result<BTreeMap<String, RecordingTrack>>
+```
+
+The track of each of `edition_ids`: its expression's.
+
+##### Returns
+
+Each edition whose expression has a known kind, mapped to its track.
+
+##### Errors
+
+Returns the database error.
+
 #### LibraryStore::issue_recovery_codes
 
 ```rust
@@ -15336,7 +15528,7 @@ part of the new ranking next to old rows, which only shifts order.
 
 ##### Arguments
 
-* `ranks` - One ranking per queue entry; a repeated `work_id` keeps the last.
+* `ranks` - One ranking per queue entry; a repeated `entry_key` keeps the last.
 
 ##### Errors
 
@@ -15351,7 +15543,7 @@ pub async fn list_request_queue_ranks(&self) -> Result<Vec<StoredQueueRank>>
 
 Lists every stored queue ranking row.
 
-Rows are read in work id pages of a bounded size; a page whose result
+Rows are read in entry key pages of a bounded size; a page whose result
 would exceed the plugin's `maxResultBytes` is halved and read again.
 A row whose reasons do not parse keeps its score with no reasons.
 
@@ -20454,15 +20646,28 @@ pub async fn find_open_wishlist(
     &self,
     identity_id: Option<i64>,
     work_id: &str,
+    edition_id: Option<&str>,
 ) -> Result<Option<TitleRequestRecord>>
 ```
 
-Open wish of this identity for `work_id`, if any.
+Open wish of this identity for `work_id` in the kind of recording
+`edition_id` is, if any.
+
+Wishes for one work in one kind of recording are one wish; a wish
+for the dramatised recording is not the same wish as one for the
+narrated book. A wish for any recording (no edition, or one naming
+no track; see [`LibraryStore::wish_tracks`](#librarystorewish_tracks)) and the person's wish
+for one track are the same wish too, either way round: a new wish
+for any recording returns the person's newest wish for the work,
+whatever track it names, and a new wish for one track returns their
+wish for any recording when they have no wish for that track.
 
 ##### Arguments
 
 * `identity_id` - The wisher's portal identity; `None` for the operator.
 * `work_id` - The work wished for.
+* `edition_id` - The edition the new wish names, whose track the
+  existing wish must share.
 
 ##### Errors
 
@@ -20489,7 +20694,8 @@ Returns an error when the operation fails.
 pub async fn list_global_request_queue(&self) -> Result<Vec<GlobalQueueEntry>>
 ```
 
-Global request queue: open wishes grouped by their work.
+Global request queue: open wishes grouped by their work and the
+kind of recording they name ([`GlobalQueueEntry::recording`](#globalqueueentry)).
 
 Sorted by wish count as a simple default; Discover re-ranks with local
 taste plus a heavy per-wisher boost for the Wishlist sidebar.
@@ -20962,7 +21168,7 @@ Implements: `Clone`, `Debug`, `Eq`, `PartialEq`
 
 ```rust
 pub struct QueueRank {
-    pub work_id: String,
+    pub entry_key: String,
     pub owned: bool,
     pub taste_score: f64,
     pub reasons: Vec<String>,
@@ -20973,14 +21179,86 @@ The taste ranking of one queue entry, as the ranking job computed it.
 
 **Fields**
 
-- `work_id`: The work (`works.id`) the entry's wishes are for, which identifies
-  the entry.
-- `owned`: True when the library already holds the entry's work.
+- `entry_key`: The entry's key ([`crate::GlobalQueueEntry::entry_key`](#globalqueueentryentry_key)): its work
+  and, when its wishes name one, their kind of recording.
+- `owned`: True when the library already holds the entry's work in the kind of
+  recording its wishes name (any recording, when they name none).
 - `taste_score`: Household taste score before the wish-count boost. A non-finite
   value is stored as 0.
 - `reasons`: Taste reasons; at most [`MAX_QUEUE_REASONS`](#max_queue_reasons) are stored.
 
 Implements: `Clone`, `Debug`, `PartialEq`
+
+### RecordingTrack
+
+```rust
+pub struct RecordingTrack {
+    pub kind: RecordingKind,
+    pub abridged: bool,
+    pub language: Option<String>,
+}
+```
+
+One kind of recording of a work: its expression's kind, whether it is
+abridged and its language.
+
+An expression whose abridgement the store did not say counts as
+unabridged, so a missing value never splits a series into two tracks.
+A track with no language matches a track of any language
+([`RecordingTrack::accepts`](#recordingtrackaccepts)).
+
+**Fields**
+
+- `kind`: How the recording realises the work.
+- `abridged`: True for an abridged recording.
+- `language`: The recording's language, in the resolver's one spelling per
+  language (`en`); absent when no store said.
+
+#### RecordingTrack::of_expression
+
+```rust
+pub fn of_expression(
+    kind: &str,
+    abridgement: &str,
+    language: Option<&str>,
+) -> Option<Self>
+```
+
+The track of a stored expression row.
+
+##### Arguments
+
+* `kind` - `expressions.kind`.
+* `abridgement` - `expressions.abridgement`.
+* `language` - `expressions.language`; blank, or the `*` a
+  [`key`](#recordingtrackkey) spells no language with, counts as unknown, so
+  two different tracks never share a key.
+
+##### Returns
+
+`None` when `kind` names no expression kind (a row written by a
+newer version).
+
+#### RecordingTrack::key
+
+```rust
+pub fn key(&self) -> String
+```
+
+The key that names this track in a URL or a queue entry:
+`kind:full|abridged:language`, with `*` for no language
+(`narration:full:en`). Keys are compared, never parsed.
+
+#### RecordingTrack::accepts
+
+```rust
+pub fn accepts(&self, held: &Self) -> bool
+```
+
+True when a holding of `held` satisfies a wish for this track: the
+same kind and abridgement, and the same language where both say one.
+
+Implements: `Clone`, `ComposeSchema`, `Debug`, `Deserialize<'de>`, `Eq`, `Hash`, `Ord`, `PartialEq`, `PartialOrd`, `Serialize`, `ToSchema`
 
 ### SavedFilterRecord
 
@@ -21380,6 +21658,50 @@ by: the key its acquire writes are recorded under.
 
 Implements: `Clone`, `Debug`, `Eq`, `PartialEq`
 
+### TrackGroup
+
+```rust
+pub struct TrackGroup {
+    pub track: RecordingTrack,
+    pub works: BTreeMap<String, TrackWork>,
+}
+```
+
+One track of a set of works (a series), with what each work has in it.
+
+**Fields**
+
+- `track`: The track.
+- `works`: The works with a recording in this track, by work id.
+
+#### TrackGroup::held
+
+```rust
+pub fn held(&self) -> usize
+```
+
+How many of its works the library holds in this track.
+
+Implements: `Clone`, `Debug`, `Eq`, `PartialEq`
+
+### TrackWork
+
+```rust
+pub struct TrackWork {
+    pub held: bool,
+    pub listing_ids: Vec<String>,
+}
+```
+
+What one work has in one track.
+
+**Fields**
+
+- `held`: True when the library holds one of its recordings in the track.
+- `listing_ids`: The pool listings of its recordings in the track, in id order.
+
+Implements: `Clone`, `Debug`, `Default`, `Eq`, `PartialEq`
+
 ### UnprobedFile
 
 ```rust
@@ -21444,6 +21766,30 @@ The work a wish is for, read from a store listing in the shared pool.
 
 - `work_id`: `works.id` of the listing's resolution.
 - `edition_id`: `editions.id` the listing is an edition of.
+
+Implements: `Clone`, `Debug`, `Eq`, `PartialEq`
+
+### WorkRecording
+
+```rust
+pub struct WorkRecording {
+    pub expression_id: String,
+    pub track: Option<RecordingTrack>,
+    pub held: bool,
+    pub listing_ids: Vec<String>,
+}
+```
+
+One recording (expression) of a work, with what the library has of it.
+
+**Fields**
+
+- `expression_id`: The expression (`expressions.id`).
+- `track`: Its track; `None` for an expression kind this version does not know.
+- `held`: True when an account or a branch holds a listing of one of its
+  editions.
+- `listing_ids`: Its listings in the pool (`store_listings.id`), held or not, in id
+  order.
 
 Implements: `Clone`, `Debug`, `Eq`, `PartialEq`
 
@@ -24399,6 +24745,40 @@ What recording a key an acquire run is about to write did
 
 Implements: `Clone`, `Copy`, `Debug`, `Eq`, `PartialEq`
 
+### RecordingKind
+
+```rust
+pub enum RecordingKind {
+    Narration,
+    Dramatisation,
+    OriginalAudio,
+    Text,
+    Graphic,
+}
+```
+
+How a recording realises its work, as a track names it
+(`expressions.kind`).
+
+**Variants**
+
+- `Narration`: A reading of the text by one or more narrators.
+- `Dramatisation`: A full-cast dramatisation or performance.
+- `OriginalAudio`: Audio that is itself the first realisation (a podcast episode, an
+  original single-voice production).
+- `Text`: The written text, as sold in print and ebook editions.
+- `Graphic`: Sequential art: comics, graphic novels, manga.
+
+#### RecordingKind::as_str
+
+```rust
+pub fn as_str(self) -> &'static str
+```
+
+The stored spelling of this kind (`expressions.kind`).
+
+Implements: `Clone`, `ComposeSchema`, `Copy`, `Debug`, `Deserialize<'de>`, `Eq`, `From<ExpressionKind>`, `Hash`, `Ord`, `PartialEq`, `PartialOrd`, `Serialize`, `ToSchema`
+
 ### SeedScope
 
 ```rust
@@ -25655,6 +26035,17 @@ Duplicate people keep the richer picture and name fields.
 * `wishers` - Accumulated people for this work.
 * `wisher` - Person who has this title on an open wishlist.
 
+### queue_entry_key
+
+```rust
+pub fn queue_entry_key(work_id: &str, recording: Option<&RecordingTrack>) -> String
+```
+
+The key of the queue entry wishes for `work_id` in `recording` fall
+in: the work id alone for wishes naming no track, else the work id and
+the track's key (`work#narration:full:en`). Keys are compared, never
+parsed.
+
 ### queue_name_or_bus
 
 ```rust
@@ -26150,6 +26541,20 @@ failed `attempts` times (1 for the first failure):
 [`COPY_RETRY_BASE_DELAY`](#copy_retry_base_delay) doubled per earlier failure, capped at
 [`COPY_RETRY_MAX_DELAY`](#copy_retry_max_delay).
 
+### default_track
+
+```rust
+pub fn default_track(groups: &[TrackGroup]) -> Option<usize>
+```
+
+The track a series page opens on: the one the library holds most of,
+then the one with most works, then a narration before other kinds, then
+by key.
+
+#### Returns
+
+The index into `groups`, or `None` when it is empty.
+
 ### deliver_after_for
 
 ```rust
@@ -26191,6 +26596,31 @@ Local fallback when callers do not supply a discover `work_map_key`.
 Converts ISBN-10 → ISBN-13 when possible so 10/13 variants share a key.
 Soft keys here are a simple lowercase fallback — Discover re-merges with
 richer identity matching when ranking the global queue.
+
+### group_by_track
+
+```rust
+pub fn group_by_track(
+    recordings: &BTreeMap<String, Vec<WorkRecording>>,
+) -> Vec<TrackGroup>
+```
+
+Splits works' recordings into tracks.
+
+A track is a kind, abridgement and language some recording has. A
+recording with no language joins every track of its kind and
+abridgement that has one, and forms a track of its own only when there
+is none, so a store that leaves the language out does not split a
+series. A recording with neither a holding nor a pool listing, or of an
+unknown kind, is left out.
+
+#### Arguments
+
+* `recordings` - Each work's recordings ([`LibraryStore::work_recordings`](#librarystorework_recordings)).
+
+#### Returns
+
+The tracks in key order.
 
 ### inject_dispatch_page_failures
 
@@ -26424,6 +26854,20 @@ pub fn set_dispatch_chunk_for_test(chunk: Option<usize>)
 ```
 
 Override subscribers-per-plan for dispatch paging tests.
+
+### wish_satisfied
+
+```rust
+pub fn wish_satisfied(wanted: Option<&RecordingTrack>, held: &[RecordingTrack]) -> bool
+```
+
+True when the tracks the library holds of a work satisfy a wish.
+
+#### Arguments
+
+* `wanted` - The wish's track; `None` (a wish naming no edition) is
+  satisfied by any recording.
+* `held` - The tracks the library holds of the wish's work.
 
 ### parse_work_split_request
 

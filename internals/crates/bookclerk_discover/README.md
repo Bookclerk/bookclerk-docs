@@ -114,6 +114,7 @@ See `docs/` Discover / library product docs for operator-facing behavior.
 | [`text_hash`](#text_hash) | function | SHA-256 hex of embedding input text. |
 | [`text_vectors`](#text_vectors) | function | The vectors of `texts` in `space`, keyed by the SHA-256 of each text. |
 | [`vector_to_bytes`](#vector_to_bytes) | function | Encode f32 slice as little-endian bytes. |
+| [`listing_cards`](#listing_cards) | function | The store cards of works from chosen pool listings, one per work. |
 | [`missing_price`](#missing_price) | function | The sum of the cheapest current price of each of `cards`. |
 | [`work_cards`](#work_cards) | function | The store cards of `work_ids`, one per work that has pool listings. |
 | [`genre_concepts_json`](#genre_concepts_json) | function | The wire form of `genres`, dropping any whose id the bundled vocabulary no longer knows. |
@@ -1429,6 +1430,9 @@ Implements: `Clone`, `ComposeSchema`, `Debug`, `Default`, `Deserialize<'de>`, `S
 pub struct RankedQueueEntry {
     pub work_key: String,
     pub work_id: String,
+    pub recording: Option<RecordingTrack>,
+    pub own_track_only: bool,
+    pub entry_key: String,
     pub title: String,
     pub authors: Option<String>,
     pub asin: Option<String>,
@@ -1452,9 +1456,20 @@ heavy wish-count weight (shared order; not per-viewer personalized).
 **Fields**
 
 - `work_key`: Stable map key for this work (`isbn:…`, `asin:…`, or soft title+author).
-- `work_id`: The work every wish of this entry is for. Wishes for one work are
-  one entry even when their `work_key`s differ, so a client matches
-  its own wishes on this id first and on `work_key` otherwise.
+- `work_id`: The work every wish of this entry is for. Wishes for one work in one
+  kind of recording are one entry even when their `work_key`s differ,
+  so a client matches its own wishes on this id and `recording` first
+  and on `work_key` otherwise.
+- `recording`: The kind of recording the entry's wishes name; absent when they name
+  no edition (any recording satisfies them). One work wished in two
+  recordings is two entries.
+- `own_track_only`: True when only wishes naming `recording` belong to the entry, because
+  the work is wished in several recordings and wishes for any recording
+  of it are an entry of their own. A client matches its own wish for
+  any recording to a tracked entry only while this is false.
+- `entry_key`: Identifies the entry: its work and, when its wishes name one, their
+  kind of recording (`work#narration:full:en`). Compare it; never
+  parse it.
 - `title`: Display title as shown on the storefront or library card.
 - `authors`: Comma-separated author names when the storefront provides them.
 - `asin`: Audible / Amazon ASIN when this edition is sold on Audible.
@@ -1540,6 +1555,9 @@ pub struct Recommendation {
     pub purchase_hints: Vec<PurchaseHint>,
     pub from_request: bool,
     pub request_uuid: Option<String>,
+    pub recording: Option<RecordingTrack>,
+    pub own_track_only: bool,
+    pub folded_request_uuids: Vec<String>,
     pub candidate_source: Option<String>,
     pub candidate_product_id: Option<String>,
     pub store_editions: Vec<StoreEdition>,
@@ -1596,6 +1614,16 @@ One ranked recommendation (typically an unowned storefront title).
 - `purchase_hints`: Buy / open-in-store links with optional member vs list pricing.
 - `from_request`: True when sourced from an open title request rather than storefront discovery.
 - `request_uuid`: Wishlist / title-request UUID when this card came from a request.
+- `recording`: For a card that came from a request-queue entry, the kind of
+  recording the entry's wishes name; absent for a store card and for
+  an entry of wishes for any recording.
+- `own_track_only`: For a card that came from a request-queue entry, true when only
+  wishes naming [`Self::recording`](#recommendation) belong to it (see
+  [`RankedQueueEntry::own_track_only`](#rankedqueueentry)).
+- `folded_request_uuids`: Wishes for other recordings of the card's work whose cards were
+  folded into this one (their `request_uuid`s): their wishers and
+  reasons count toward the card, so the stored feed is stale once one
+  of them is satisfied.
 - `candidate_source`: Storefront that proposed this title (`audible`, `libro`, …).
 - `candidate_product_id`: Storefront product id of the edition that produced this card.
 - `store_editions`: All known storefront editions (for multi-store purchase links).
@@ -4038,6 +4066,36 @@ Encode f32 slice as little-endian bytes.
 #### Returns
 
 Collected results (may be empty).
+
+### listing_cards
+
+```rust
+pub async fn listing_cards(
+    library: &LibraryStore,
+    by_work: BTreeMap<String, Vec<String>>,
+    storefront_of: &HashMap<String, String>,
+    now: DateTime<Utc>,
+) -> Result<BTreeMap<String, Recommendation>, DiscoverError>
+```
+
+The store cards of works from chosen pool listings, one per work.
+
+As [`work_cards`](#work_cards), but the caller picks each work's listings: a series
+page showing one kind of recording passes only that recording's
+listings (`bookclerk_library::TrackWork::listing_ids`), so the card's
+prices and editions are that recording's.
+
+#### Arguments
+
+* `library` - The library holding the pool.
+* `by_work` - Each work's listing ids (`store_listings.id`); a work
+  whose listings are all gone gets no card.
+* `storefront_of` - As for [`work_cards`](#work_cards).
+* `now` - As for [`work_cards`](#work_cards).
+
+#### Errors
+
+Returns the library read error.
 
 ### missing_price
 

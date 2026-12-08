@@ -2150,6 +2150,18 @@ length_minutes?: number | null;
 narrators?: string | null;
 ```
 
+##### own\_track\_only?
+
+```ts
+own_track_only?: boolean;
+```
+
+True when only wishes naming `recording` belong to the entry: the work is
+wished in several recordings, so wishes for any recording of it are an
+entry of their own. The server sets it before it leaves out entries the
+library already holds, so a client never infers it from the rest of the
+queue.
+
 ##### published\_at?
 
 ```ts
@@ -2173,6 +2185,14 @@ purchase_hints?: PurchaseHint[];
 ```ts
 reasons?: string[];
 ```
+
+##### recording?
+
+```ts
+recording?: RecordingTrack | null;
+```
+
+The kind of recording the entry's wishes name; absent when none.
 
 ##### sample\_uuids
 
@@ -2244,8 +2264,9 @@ Distinct people who have this title on an open wishlist.
 work_id: string;
 ```
 
-Library work the entry's wishes are for. Wishes for one work share an
-entry even when their `work_key`s differ, so match on this first.
+Library work the entry's wishes are for. Wishes for one work in one kind
+of recording share an entry even when their `work_key`s differ, so match
+on this and `recording` first.
 
 ##### work\_key
 
@@ -6543,6 +6564,14 @@ length_minutes?: number | null;
 narrators: string | null;
 ```
 
+##### own\_track\_only?
+
+```ts
+own_track_only?: boolean;
+```
+
+For a card from a request-queue entry, as on [GlobalQueueEntry](#globalqueueentry).
+
 ##### published\_at?
 
 ```ts
@@ -6566,6 +6595,15 @@ purchase_hints: PurchaseHint[];
 ```ts
 reasons: string[];
 ```
+
+##### recording?
+
+```ts
+recording?: RecordingTrack | null;
+```
+
+For a card from a request-queue entry, the kind of recording the entry's
+wishes name; absent for a store card and for wishes for any recording.
 
 ##### request\_uuid
 
@@ -6660,6 +6698,39 @@ work_key?: string;
 ```
 
 Stable bibliographic key (`isbn:` / `asin:` / `soft:`…).
+
+***
+
+### RecordingTrack
+
+One kind of recording of a work: its expression kind, whether it is
+abridged and its language. Its key is `recordingKey` in `recording.ts`.
+
+#### Properties
+
+##### abridged
+
+```ts
+abridged: boolean;
+```
+
+True for an abridged recording.
+
+##### kind
+
+```ts
+kind: "text" | "narration" | "dramatisation" | "graphic" | "original_audio";
+```
+
+How the recording realises the work.
+
+##### language?
+
+```ts
+language?: string | null;
+```
+
+Language code (`en`); absent when no store said.
 
 ***
 
@@ -7230,7 +7301,7 @@ The series' authors, most books first.
 entries: SeriesEntry[];
 ```
 
-The entries the caller may see, in reading order.
+The entries the caller may see in the shown track, in reading order.
 
 ##### held
 
@@ -7238,7 +7309,7 @@ The entries the caller may see, in reading order.
 held: number;
 ```
 
-How many entries the library holds.
+How many of `entries` the library holds (in the shown track).
 
 ##### id
 
@@ -7271,6 +7342,62 @@ store: EntityStoreText;
 ```
 
 What a store says about it.
+
+##### track?
+
+```ts
+track?: string;
+```
+
+The `key` of the track `entries` show; absent when there is none.
+
+##### tracks
+
+```ts
+tracks: SeriesTrack[];
+```
+
+The kinds of recording the series exists in, one per tab.
+
+***
+
+### SeriesTrack
+
+One kind of recording a series exists in (a series page tab).
+
+#### Properties
+
+##### entries
+
+```ts
+entries: number;
+```
+
+Entries with a recording of this kind.
+
+##### held
+
+```ts
+held: number;
+```
+
+How many of those the library holds in this kind.
+
+##### key
+
+```ts
+key: string;
+```
+
+Pass to [fetchSeriesPage](#fetchseriespage) to open the page on this recording.
+
+##### recording
+
+```ts
+recording: RecordingTrack;
+```
+
+The kind of recording.
 
 ***
 
@@ -8127,6 +8254,15 @@ publisher?: string | null;
 ```ts
 purchase_hints?: PurchaseHint[];
 ```
+
+##### recording?
+
+```ts
+recording?: RecordingTrack | null;
+```
+
+The kind of recording the wish is for (the edition it named); only a
+holding of that kind satisfies it. Absent when it names no edition.
 
 ##### resolved\_edition\_id
 
@@ -11306,7 +11442,7 @@ The first response that is not such a 503, or the last 503.
 ### fetchSeriesPage()
 
 ```ts
-function fetchSeriesPage(id): Promise<SeriesPage>;
+function fetchSeriesPage(id, track?): Promise<SeriesPage>;
 ```
 
 Reads a series page.
@@ -11316,6 +11452,7 @@ Reads a series page.
 | Parameter | Type | Description |
 | ------ | ------ | ------ |
 | `id` | `string` | The series' id. |
+| `track?` | `string` | The `key` of the track to show; omit for the one the library holds most of. |
 
 #### Returns
 

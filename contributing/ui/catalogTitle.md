@@ -90,6 +90,15 @@ cover_url: string | null;
 description?: string | null;
 ```
 
+##### entry\_key?
+
+```ts
+entry_key?: string;
+```
+
+The request-queue entry this title shows (its work and recording), when
+it came from one; stable across metadata enrichment. Compare, never parse.
+
 ##### genres?
 
 ```ts
@@ -399,7 +408,11 @@ Merged title.
 ### attachWishersFromQueue()
 
 ```ts
-function attachWishersFromQueue(title, queue): CatalogTitle;
+function attachWishersFromQueue(
+   title, 
+   queue, 
+   wish?
+): CatalogTitle;
 ```
 
 Copies household queue identity onto a personal wishlist title.
@@ -414,6 +427,7 @@ so Wishlist must union the same editions or Where-to-buy diverges.
 | ------ | ------ | ------ |
 | `title` | [`CatalogTitle`](#catalogtitle) | Catalog title, typically from [catalogTitleFromRequest](#catalogtitlefromrequest). |
 | `queue` | readonly [`GlobalQueueEntry`](api.md#globalqueueentry)[] | Global request-queue entries. |
+| `wish?` | [`TitleRequest`](api.md#titlerequest) | The wish the title is for, when known: the entry is then the one that wish is behind (`myWishFor` in `myWish`), never an entry for another recording of its work. |
 
 #### Returns
 

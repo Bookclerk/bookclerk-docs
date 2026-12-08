@@ -4243,7 +4243,13 @@ A `text/plain` body: a string.
 ## `GET /api/series/{id}`
 
 Reads a series page: every entry the caller may see in reading order,
-held ones from the Library and the rest as store cards.
+held ones from the Library and the rest as store cards, in one kind of
+recording at a time.
+
+A series that exists narrated and dramatised (or abridged, or in
+another language) lists each as a track; the page shows the one
+`track` names, or the one the library holds most of. Held, cards,
+prices and wishes all count that kind of recording only.
 
 Reads stored data only. When the series' store text is missing or more
 than a week old, a catalog fill is queued and `store.filling` is true;
@@ -4256,6 +4262,7 @@ read the page again when the caller's jobs change.
 ### Parameters
 
 - `id` (path) *string*, **required** — The series' id, as a card, a title or a browse list gives it; an id a merge retired reads the series it merged into.
+- `track` (query) *string* — The `key` of one of the page's `tracks`; absent, unknown or blank opens the track the library holds most of.
 
 ### Responses
 
@@ -4264,8 +4271,10 @@ read the page again when the caller's jobs change.
   - `name` *string*, **required** — Display name.
   - `authors` *array of [`EntityLinkJson`](schemas.md#entitylinkjson)*, **required** — The series' authors, most books first.
   - `store` *[`StoreTextJson`](schemas.md#storetextjson)*, **required** — What a store says about the series.
-  - `entries` *array of [`SeriesEntryJson`](schemas.md#seriesentryjson)*, **required** — The entries the caller may see, in reading order.
-  - `held` *integer*, **required** — How many of `entries` the library holds. At least 0.
+  - `tracks` *array of [`SeriesTrackJson`](schemas.md#seriestrackjson)*, **required** — The kinds of recording the series exists in (narrated, dramatised, abridged, another language), by key; one per tab.
+  - `track` *string or null* — The `key` of the track `entries` show; absent when the series has no recordings to split.
+  - `entries` *array of [`SeriesEntryJson`](schemas.md#seriesentryjson)*, **required** — The entries the caller may see in the shown track, in reading order. An entry with no recording of that kind is left out.
+  - `held` *integer*, **required** — How many of `entries` the library holds (in the shown track). At least 0.
   - `missing` *[`MissingPrice`](schemas.md#missingprice) or null* — What the entries the library lacks cost together, from each one's cheapest store; absent when none has a price, or for a caller who may not see prices.
 - `401` — The session ended. Body: [`ErrorMessage`](schemas.md#errormessage) (`application/json`)
   - `error` *string*, **required** — What went wrong, as the handler describes it.
@@ -4343,6 +4352,19 @@ Status `200`: The series page.
     "book_count": 9,
     "filling": false
   },
+  "tracks": [
+    {
+      "key": "dramatisation:full:en",
+      "recording": {
+        "kind": "narration",
+        "abridged": false,
+        "language": "en"
+      },
+      "entries": 9,
+      "held": 4
+    }
+  ],
+  "track": "narration:full:en",
   "entries": [
     {
       "work_id": "0b8f6a52-3c1d-4e2f-9a7b-6c5d4e3f2a1b",
@@ -4382,6 +4404,14 @@ Status `200`: The series page.
         "purchase_hints": [],
         "from_request": true,
         "request_uuid": "7c1e5a2b-3d4f-4e6a-9b8c-0d1e2f3a4b5c",
+        "recording": {
+          "kind": "narration",
+          "abridged": false
+        },
+        "own_track_only": false,
+        "folded_request_uuids": [
+          "9c1d4e2a-7b3f-4a6e-8d5c-1f0e2b3a4c5d"
+        ],
         "candidate_source": "libro",
         "candidate_product_id": "9780441478125",
         "store_editions": [],
@@ -4432,6 +4462,7 @@ Schema:
     "name",
     "authors",
     "store",
+    "tracks",
     "entries",
     "held"
   ],
@@ -4517,6 +4548,81 @@ Schema:
           "example": false
         }
       }
+    },
+    "tracks": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "description": "One kind of recording a series exists in, as a series page's tab.",
+        "required": [
+          "key",
+          "recording",
+          "entries",
+          "held"
+        ],
+        "properties": {
+          "key": {
+            "type": "string",
+            "description": "Pass as `track` to open the page on this recording.",
+            "example": "dramatisation:full:en"
+          },
+          "recording": {
+            "type": "object",
+            "description": "The kind of recording.",
+            "required": [
+              "kind",
+              "abridged"
+            ],
+            "properties": {
+              "kind": {
+                "type": "string",
+                "description": "How the recording realises the work.",
+                "enum": [
+                  "narration",
+                  "dramatisation",
+                  "original_audio",
+                  "text",
+                  "graphic"
+                ]
+              },
+              "abridged": {
+                "type": "boolean",
+                "description": "True for an abridged recording.",
+                "example": false
+              },
+              "language": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "The recording's language, in the resolver's one spelling per\nlanguage (`en`); absent when no store said.",
+                "example": "en"
+              }
+            }
+          },
+          "entries": {
+            "type": "integer",
+            "description": "Entries with a recording of this kind, before the caller's scope.",
+            "example": 9,
+            "minimum": 0
+          },
+          "held": {
+            "type": "integer",
+            "description": "How many of those the library holds in this kind.",
+            "example": 4,
+            "minimum": 0
+          }
+        }
+      },
+      "description": "The kinds of recording the series exists in (narrated, dramatised,\nabridged, another language), by key; one per tab."
+    },
+    "track": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "The `key` of the track `entries` show; absent when the series has\nno recordings to split.",
+      "example": "narration:full:en"
     },
     "entries": {
       "type": "array",
@@ -4894,6 +5000,62 @@ Schema:
                     "description": "Wishlist / title-request UUID when this card came from a request.",
                     "example": "7c1e5a2b-3d4f-4e6a-9b8c-0d1e2f3a4b5c"
                   },
+                  "recording": {
+                    "oneOf": [
+                      {
+                        "type": "object",
+                        "description": "For a card that came from a request-queue entry, the kind of\nrecording the entry's wishes name; absent for a store card and for\nan entry of wishes for any recording.",
+                        "required": [
+                          "kind",
+                          "abridged"
+                        ],
+                        "properties": {
+                          "kind": {
+                            "type": "string",
+                            "description": "How the recording realises the work.",
+                            "enum": [
+                              "narration",
+                              "dramatisation",
+                              "original_audio",
+                              "text",
+                              "graphic"
+                            ]
+                          },
+                          "abridged": {
+                            "type": "boolean",
+                            "description": "True for an abridged recording.",
+                            "example": false
+                          },
+                          "language": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "description": "The recording's language, in the resolver's one spelling per\nlanguage (`en`); absent when no store said.",
+                            "example": "en"
+                          }
+                        }
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "own_track_only": {
+                    "type": "boolean",
+                    "description": "For a card that came from a request-queue entry, true when only\nwishes naming [`Self::recording`] belong to it (see\n[`RankedQueueEntry::own_track_only`]).",
+                    "example": false
+                  },
+                  "folded_request_uuids": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    },
+                    "description": "Wishes for other recordings of the card's work whose cards were\nfolded into this one (their `request_uuid`s): their wishers and\nreasons count toward the card, so the stored feed is stale once one\nof them is satisfied.",
+                    "example": [
+                      "9c1d4e2a-7b3f-4a6e-8d5c-1f0e2b3a4c5d"
+                    ]
+                  },
                   "candidate_source": {
                     "type": [
                       "string",
@@ -5200,16 +5362,16 @@ Schema:
           },
           "wished": {
             "type": "boolean",
-            "description": "True when the caller has an open wish for the work (another\npatron's wish does not count).",
+            "description": "True when the caller has an open wish for the work that this\ntrack's recording answers (one for this kind of recording, or one\nnaming no edition); another patron's wish does not count.",
             "example": false
           }
         }
       },
-      "description": "The entries the caller may see, in reading order."
+      "description": "The entries the caller may see in the shown track, in reading order.\nAn entry with no recording of that kind is left out."
     },
     "held": {
       "type": "integer",
-      "description": "How many of `entries` the library holds.",
+      "description": "How many of `entries` the library holds (in the shown track).",
       "example": 4,
       "minimum": 0
     },
@@ -5599,6 +5761,15 @@ Status `200`: The person page.
       ],
       "from_request": true,
       "request_uuid": "7c1e5a2b-3d4f-4e6a-9b8c-0d1e2f3a4b5c",
+      "recording": {
+        "kind": "narration",
+        "abridged": false,
+        "language": "en"
+      },
+      "own_track_only": false,
+      "folded_request_uuids": [
+        "9c1d4e2a-7b3f-4a6e-8d5c-1f0e2b3a4c5d"
+      ],
       "candidate_source": "libro",
       "candidate_product_id": "9780441478125",
       "store_editions": [
@@ -6128,6 +6299,62 @@ Schema:
             ],
             "description": "Wishlist / title-request UUID when this card came from a request.",
             "example": "7c1e5a2b-3d4f-4e6a-9b8c-0d1e2f3a4b5c"
+          },
+          "recording": {
+            "oneOf": [
+              {
+                "type": "object",
+                "description": "For a card that came from a request-queue entry, the kind of\nrecording the entry's wishes name; absent for a store card and for\nan entry of wishes for any recording.",
+                "required": [
+                  "kind",
+                  "abridged"
+                ],
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "description": "How the recording realises the work.",
+                    "enum": [
+                      "narration",
+                      "dramatisation",
+                      "original_audio",
+                      "text",
+                      "graphic"
+                    ]
+                  },
+                  "abridged": {
+                    "type": "boolean",
+                    "description": "True for an abridged recording.",
+                    "example": false
+                  },
+                  "language": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "description": "The recording's language, in the resolver's one spelling per\nlanguage (`en`); absent when no store said.",
+                    "example": "en"
+                  }
+                }
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "own_track_only": {
+            "type": "boolean",
+            "description": "For a card that came from a request-queue entry, true when only\nwishes naming [`Self::recording`] belong to it (see\n[`RankedQueueEntry::own_track_only`]).",
+            "example": false
+          },
+          "folded_request_uuids": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Wishes for other recordings of the card's work whose cards were\nfolded into this one (their `request_uuid`s): their wishers and\nreasons count toward the card, so the stored feed is stale once one\nof them is satisfied.",
+            "example": [
+              "9c1d4e2a-7b3f-4a6e-8d5c-1f0e2b3a4c5d"
+            ]
           },
           "candidate_source": {
             "type": [
@@ -9499,6 +9726,62 @@ Schema:
                   "description": "Wishlist / title-request UUID when this card came from a request.",
                   "example": "7c1e5a2b-3d4f-4e6a-9b8c-0d1e2f3a4b5c"
                 },
+                "recording": {
+                  "oneOf": [
+                    {
+                      "type": "object",
+                      "description": "For a card that came from a request-queue entry, the kind of\nrecording the entry's wishes name; absent for a store card and for\nan entry of wishes for any recording.",
+                      "required": [
+                        "kind",
+                        "abridged"
+                      ],
+                      "properties": {
+                        "kind": {
+                          "type": "string",
+                          "description": "How the recording realises the work.",
+                          "enum": [
+                            "narration",
+                            "dramatisation",
+                            "original_audio",
+                            "text",
+                            "graphic"
+                          ]
+                        },
+                        "abridged": {
+                          "type": "boolean",
+                          "description": "True for an abridged recording.",
+                          "example": false
+                        },
+                        "language": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "description": "The recording's language, in the resolver's one spelling per\nlanguage (`en`); absent when no store said.",
+                          "example": "en"
+                        }
+                      }
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "own_track_only": {
+                  "type": "boolean",
+                  "description": "For a card that came from a request-queue entry, true when only\nwishes naming [`Self::recording`] belong to it (see\n[`RankedQueueEntry::own_track_only`]).",
+                  "example": false
+                },
+                "folded_request_uuids": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "description": "Wishes for other recordings of the card's work whose cards were\nfolded into this one (their `request_uuid`s): their wishers and\nreasons count toward the card, so the stored feed is stale once one\nof them is satisfied.",
+                  "example": [
+                    "9c1d4e2a-7b3f-4a6e-8d5c-1f0e2b3a4c5d"
+                  ]
+                },
                 "candidate_source": {
                   "type": [
                     "string",
@@ -10087,6 +10370,14 @@ Status `200`: One page of the shelf.
         "purchase_hints": [],
         "from_request": true,
         "request_uuid": "7c1e5a2b-3d4f-4e6a-9b8c-0d1e2f3a4b5c",
+        "recording": {
+          "kind": "narration",
+          "abridged": false
+        },
+        "own_track_only": false,
+        "folded_request_uuids": [
+          "9c1d4e2a-7b3f-4a6e-8d5c-1f0e2b3a4c5d"
+        ],
         "candidate_source": "libro",
         "candidate_product_id": "9780441478125",
         "store_editions": [],
@@ -10361,6 +10652,62 @@ Schema:
                 ],
                 "description": "Wishlist / title-request UUID when this card came from a request.",
                 "example": "7c1e5a2b-3d4f-4e6a-9b8c-0d1e2f3a4b5c"
+              },
+              "recording": {
+                "oneOf": [
+                  {
+                    "type": "object",
+                    "description": "For a card that came from a request-queue entry, the kind of\nrecording the entry's wishes name; absent for a store card and for\nan entry of wishes for any recording.",
+                    "required": [
+                      "kind",
+                      "abridged"
+                    ],
+                    "properties": {
+                      "kind": {
+                        "type": "string",
+                        "description": "How the recording realises the work.",
+                        "enum": [
+                          "narration",
+                          "dramatisation",
+                          "original_audio",
+                          "text",
+                          "graphic"
+                        ]
+                      },
+                      "abridged": {
+                        "type": "boolean",
+                        "description": "True for an abridged recording.",
+                        "example": false
+                      },
+                      "language": {
+                        "type": [
+                          "string",
+                          "null"
+                        ],
+                        "description": "The recording's language, in the resolver's one spelling per\nlanguage (`en`); absent when no store said.",
+                        "example": "en"
+                      }
+                    }
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "own_track_only": {
+                "type": "boolean",
+                "description": "For a card that came from a request-queue entry, true when only\nwishes naming [`Self::recording`] belong to it (see\n[`RankedQueueEntry::own_track_only`]).",
+                "example": false
+              },
+              "folded_request_uuids": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "description": "Wishes for other recordings of the card's work whose cards were\nfolded into this one (their `request_uuid`s): their wishers and\nreasons count toward the card, so the stored feed is stale once one\nof them is satisfied.",
+                "example": [
+                  "9c1d4e2a-7b3f-4a6e-8d5c-1f0e2b3a4c5d"
+                ]
               },
               "candidate_source": {
                 "type": [
