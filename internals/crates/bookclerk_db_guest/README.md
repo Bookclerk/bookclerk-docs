@@ -205,9 +205,8 @@ Lanes of one dedicated PostgreSQL connection (a plugin database
 binding), shared by every session the adapter opens on it.
 
 A binding's batches no longer queue behind each other in the host, so
-they take a lane here exactly as library batches do: half the binding
-pool's connections, so a batch that needs a second connection to
-describe an empty `SELECT` always finds one. Other engines get no lanes
+they take a lane here exactly as library batches do: one per connection of
+the binding's pool, each batch needing only the connection it runs on. Other engines get no lanes
 (their bindings keep their own rules).
 
 #### ConnectionLanes::for_connection

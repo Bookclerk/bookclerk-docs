@@ -168,6 +168,7 @@ pub struct AtomicSession {
     pub cancel: Option<Arc<AtomicBool>>,
     pub deadline_unix_ms: Option<u64>,
     pub type_env: SqlTypeEnv,
+    pub bound_each_statement: bool,
 }
 ```
 
@@ -179,6 +180,10 @@ Session-level cancel / deadline for one atomic attempt (not hashed).
 - `deadline_unix_ms`: Guest-visible deadline (`deadlineUnixMs` on the wire).
 - `type_env`: Extra catalog snapshot merged before typing host-authored SQL
   (canonical host schema). Empty for plugin-binding execute.
+- `bound_each_statement`: On PostgreSQL inside an open transaction, set `statement_timeout`
+  to the time left before [`Self::deadline_unix_ms`](#atomicsession) ahead of every
+  statement, so the server cancels any one of them at the deadline
+  (a read view's end).
 
 #### AtomicSession::from_deadline
 
@@ -187,6 +192,16 @@ pub fn from_deadline(deadline_unix_ms: Option<u64>) -> Self
 ```
 
 Builds session control from a wire `deadlineUnixMs`.
+
+#### AtomicSession::bounding_each_statement
+
+```rust
+pub fn bounding_each_statement(self) -> Self
+```
+
+Bounds every PostgreSQL statement of a batch in an open transaction
+by the time left before the deadline (see
+[`Self::bound_each_statement`](#atomicsession)).
 
 #### AtomicSession::with_cancel
 
@@ -1214,7 +1229,6 @@ pub async fn execute_typed_on_open_connection<C>(
     envelope: &AdapterExecuteRequest,
     caps: impl Into<ExecCaps>,
     session: AtomicSession,
-    describe: Option<&DatabaseConnection>,
 ) -> Result<ExecuteReply, DbErr>
 where
     C: ConnectionTrait + StreamTrait,
@@ -1237,7 +1251,6 @@ pub async fn execute_typed_on_open_envelope<C>(
     timing_source: &str,
     caps: impl Into<ExecCaps>,
     session: AtomicSession,
-    describe: Option<&DatabaseConnection>,
 ) -> Result<ExecuteReply, DbErr>
 where
     C: ConnectionTrait + StreamTrait,
@@ -1319,7 +1332,6 @@ pub async fn execute_typed_on_txn(
     timing_source: &str,
     caps: impl Into<ExecCaps>,
     session: AtomicSession,
-    describe: Option<&DatabaseConnection>,
 ) -> Result<ExecuteReply, DbErr>
 ```
 
@@ -1345,7 +1357,6 @@ pub async fn execute_typed_on_txn_envelope(
     timing_source: &str,
     caps: impl Into<ExecCaps>,
     session: AtomicSession,
-    describe: Option<&DatabaseConnection>,
 ) -> Result<ExecuteReply, DbErr>
 ```
 

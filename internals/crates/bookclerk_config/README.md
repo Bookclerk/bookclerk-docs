@@ -439,8 +439,8 @@ own, so size the server for their sum. See `docs/server/database.md`.
 
 - `max`: Most server connections the guest holds at once, every pool and
   reserve included (default 20).
-- `library`: Size of the library pool, at least 2 (default 10).
-- `per_binding`: Most connections one plugin database binding's pool holds, at least 2
+- `library`: Size of the library pool, at least 1 (default 10).
+- `per_binding`: Most connections one plugin database binding's pool holds, at least 1
   (default 2).
 - `maintenance`: Connections set aside for creating and dropping binding databases and
   staging restores (default 2).
@@ -470,7 +470,7 @@ Checks that the budget can be honoured.
 ##### Errors
 
 Returns [`ConfigError::Invalid`](#configerror) when `library` or `per_binding` is
-below 2 (a batch can need two connections), `acquire_timeout_secs` is
+0 (every pool needs a connection to run batches on), `acquire_timeout_secs` is
 0, or `library + maintenance + listener` exceeds `max`.
 
 Implements: `Clone`, `Copy`, `Debug`, `Default`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`
