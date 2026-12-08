@@ -2070,6 +2070,63 @@ The page's values, by their lower-cased spelling.
 
 ***
 
+### Follow
+
+A series or person the caller follows (`GET /api/follows`).
+
+#### Properties
+
+##### created\_at
+
+```ts
+created_at: string;
+```
+
+When the follow began (RFC 3339).
+
+##### id
+
+```ts
+id: string;
+```
+
+The series' or person's id (the one it merged into, for a retired id).
+
+##### kind
+
+```ts
+kind: FollowKind;
+```
+
+What is followed.
+
+##### name
+
+```ts
+name: string;
+```
+
+Display name.
+
+##### notify
+
+```ts
+notify: boolean;
+```
+
+Whether the caller is told about new titles.
+
+##### wish\_track?
+
+```ts
+wish_track?: string;
+```
+
+The series track new entries are wished for in, as a [SeriesTrack](#seriestrack)
+`key`; absent when the follow wishes for nothing.
+
+***
+
 ### GlobalQueueEntry
 
 Aggregated global request-queue entry (shared wishlist demand).
@@ -4403,6 +4460,14 @@ collaborators: Collaborator[];
 ```
 
 On an author page, the narrators of their books.
+
+##### follow?
+
+```ts
+follow?: Follow;
+```
+
+The caller's follow of the person in this role; absent when none.
 
 ##### genres
 
@@ -7303,6 +7368,14 @@ entries: SeriesEntry[];
 
 The entries the caller may see in the shown track, in reading order.
 
+##### follow?
+
+```ts
+follow?: Follow;
+```
+
+The caller's follow of the series; absent when they don't follow it.
+
 ##### held
 
 ```ts
@@ -7398,6 +7471,30 @@ recording: RecordingTrack;
 ```
 
 The kind of recording.
+
+***
+
+### SeriesWishResult
+
+What `POST /api/series/{id}/wish` did.
+
+#### Properties
+
+##### follow
+
+```ts
+follow: Follow;
+```
+
+The follow that keeps wishing for new entries.
+
+##### wished
+
+```ts
+wished: number;
+```
+
+Wishes it made for entries the library lacks.
 
 ***
 
@@ -9549,6 +9646,16 @@ How an expression renders its work.
 
 ***
 
+### FollowKind
+
+```ts
+type FollowKind = "series" | "author" | "narrator";
+```
+
+What a patron can follow: a series, or a person as author or narrator.
+
+***
+
 ### GenreFacet
 
 ```ts
@@ -11085,6 +11192,22 @@ Fetches one page of a facet's values across the library's held works.
 `Promise`\<[`FacetValuesPage`](#facetvaluespage)\>
 
 The page and the next page's cursor.
+
+***
+
+### fetchFollows()
+
+```ts
+function fetchFollows(): Promise<Follow[]>;
+```
+
+Lists what the caller follows, by kind and then name.
+
+#### Returns
+
+`Promise`\<[`Follow`](#follow)[]\>
+
+The follows.
 
 ***
 
@@ -13448,6 +13571,29 @@ The new codes, shown this once.
 
 ***
 
+### removeFollow()
+
+```ts
+function removeFollow(kind, id): Promise<void>;
+```
+
+Stops following a series or person.
+
+#### Parameters
+
+| Parameter | Type | Description |
+| ------ | ------ | ------ |
+| `kind` | [`FollowKind`](#followkind-1) | What is followed. |
+| `id` | `string` | The series' or person's id. |
+
+#### Returns
+
+`Promise`\<`void`\>
+
+Resolves when the follow is gone.
+
+***
+
 ### removeWishlistItem()
 
 ```ts
@@ -13824,6 +13970,36 @@ server is a branch of (`PUT /api/auth/profile/catalog-listing`).
 `Promise`\<[`CatalogListingView`](#cataloglistingview)\>
 
 The stored choice.
+
+***
+
+### setFollow()
+
+```ts
+function setFollow(
+   kind, 
+   id, 
+   choice?
+): Promise<Follow>;
+```
+
+Follows a series or person, or changes an existing follow.
+
+#### Parameters
+
+| Parameter | Type | Description |
+| ------ | ------ | ------ |
+| `kind` | [`FollowKind`](#followkind-1) | What to follow. |
+| `id` | `string` | The series' or person's id. |
+| `choice?` | \{ `notify?`: `boolean`; `wish_track?`: `string`; \} | Whether to be told about new titles (default on) and, for a series, the track to keep wishing in. |
+| `choice.notify?` | `boolean` | - |
+| `choice.wish_track?` | `string` | - |
+
+#### Returns
+
+`Promise`\<[`Follow`](#follow)\>
+
+The follow as stored.
 
 ***
 
@@ -14307,6 +14483,30 @@ Uses a mailed verification link. Needs no sign-in.
 \}\>
 
 Whether the address was verified.
+
+***
+
+### wishForSeries()
+
+```ts
+function wishForSeries(id, track?): Promise<SeriesWishResult>;
+```
+
+Wishes for every entry of a series the library lacks in one track, and
+follows the series so new entries are wished for too.
+
+#### Parameters
+
+| Parameter | Type | Description |
+| ------ | ------ | ------ |
+| `id` | `string` | The series' id. |
+| `track?` | `string` | The track's `key`; omit for the series' default track. |
+
+#### Returns
+
+`Promise`\<[`SeriesWishResult`](#serieswishresult)\>
+
+The follow and how many wishes it made.
 
 ***
 

@@ -93,6 +93,7 @@ A paused destination is skipped.
 | [`MAX_ROUTES_PER_TYPE`](#max_routes_per_type) | constant | Most routes, offers or patron targets one notification type may have. |
 | [`IN_APP_DESTINATION`](#in_app_destination) | constant | The reserved destination id of the built-in "In app" target: an operational route to it puts the notification in the inbox of every active Owner and Administrator, where the web app's bell, browser notifications and the desktop window's system notifications show it. It is not a stored destination and runs no plugin. |
 | [`TEST_NOTIFICATION_TYPE`](#test_notification_type) | constant | The host's built-in `test` type: an administrator or a patron sends it to one destination to check that it works. |
+| [`FOLLOW_NEW_TITLE_NOTIFICATION_TYPE`](#follow_new_title_notification_type) | constant | The host's `follow_new_title` type: a series, author or narrator a patron follows has a title the library did not know before. |
 | [`ACCOUNT_MAIL_RETENTION_DAYS`](#account_mail_retention_days) | constant | How long a delivered or failed account-mail record is kept. |
 | [`EMAIL_VERIFICATION_HOURS`](#email_verification_hours) | constant | How long an email verification link works. |
 | [`INVITE_DAYS`](#invite_days) | constant | How long an emailed invite works, as for every claim ticket. |
@@ -1608,6 +1609,15 @@ pub const TEST_NOTIFICATION_TYPE: &str = "test";
 
 The host's built-in `test` type: an administrator or a patron sends it to
 one destination to check that it works.
+
+### FOLLOW_NEW_TITLE_NOTIFICATION_TYPE
+
+```rust
+pub const FOLLOW_NEW_TITLE_NOTIFICATION_TYPE: &str = "follow_new_title";
+```
+
+The host's `follow_new_title` type: a series, author or narrator a
+patron follows has a title the library did not know before.
 
 ### ACCOUNT_MAIL_RETENTION_DAYS
 

@@ -213,6 +213,11 @@ the external guest RPC. This crate owns the greenfield schema
 | [`EnrichCandidatePage`](#enrichcandidatepage) | struct | One page of `LibraryStore::enrich_candidates_page`. |
 | [`FeedGuard`](#feedguard) | struct | What a ranking read before it started, which must still stand when its feed is stored (`LibraryStore::put_discover_feed_if_current`). |
 | [`FileProbe`](#fileprobe) | struct | What a probe found in one stored audio file, and where the copy came from (`edition_files`). |
+| [`Follow`](#follow) | struct | One follow, as the person sees it. |
+| [`FollowChoice`](#followchoice) | struct | How a follow is set: what the person chose. |
+| [`FollowRow`](#followrow) | struct | A stored follow, for the job that checks every follow. |
+| [`FollowSet`](#followset) | struct | A follow as set, with what it was before. |
+| [`FollowedWorks`](#followedworks) | struct | The works of a followed series or person, with its store ids. |
 | [`HeldIdentifiers`](#heldidentifiers) | struct | Which of a set of store identifiers belong to titles the library holds. |
 | [`HeldTracks`](#heldtracks) | struct | The tracks the library holds of one work. |
 | [`LibraryStore`](#librarystore) | struct | Handle to the Bookclerk library database. |
@@ -244,6 +249,9 @@ the external guest RPC. This crate owns the greenfield schema
 | [`UserBookFields`](#userbookfields) | struct | Partial update for user-defined book fields. |
 | [`WishWork`](#wishwork) | struct | The work a wish is for, read from a store listing in the shared pool. |
 | [`WorkRecording`](#workrecording) | struct | One recording (expression) of a work, with what the library has of it. |
+| [`FollowEntityId`](#followentityid) | struct | A followed series' or person's id from a route path, as given. |
+| [`FollowRequest`](#followrequest) | struct | Body of `PUT /api/follows/{kind}/{id}`: how to follow. |
+| [`SeriesWishRequest`](#serieswishrequest) | struct | Body of `POST /api/series/{id}/wish`: which track to keep wishing in. |
 | [`AxisChoiceBody`](#axischoicebody) | struct | Body of `PATCH /api/discover/taste/axes/{axis_id}`: each field left out stays as it is. |
 | [`RadarRequest`](#radarrequest) | struct | Body of `POST /api/discover/taste/radar`: a library work by id, or a store title by what is known of it, or both for a store title the caller wished for: its wish's work, and its text for while that work has no vector. |
 | [`TasteSettingsBody`](#tastesettingsbody) | struct | Body of `PATCH /api/discover/taste`. |
@@ -321,6 +329,7 @@ the external guest RPC. This crate owns the greenfield schema
 | [`FeedState`](#feedstate) | enum | The state of a destination's change feed. |
 | [`FileOwner`](#fileowner) | enum | Who a recorded file key belongs to. |
 | [`FileRole`](#filerole) | enum | What a recorded file is. |
+| [`FollowKind`](#followkind) | enum | What a follow follows. |
 | [`HoldingSelection`](#holdingselection) | enum | Which holdings of one account a removal takes. |
 | [`NodeHoldingSelection`](#nodeholdingselection) | enum | Which holdings of one branch (node) a removal takes. |
 | [`RecordedFile`](#recordedfile) | enum | What recording a key an acquire run is about to write did (`LibraryStore::record_run_edition_file`). |
@@ -454,6 +463,8 @@ the external guest RPC. This crate owns the greenfield schema
 | [`set_dispatch_chunk_for_test`](#set_dispatch_chunk_for_test) | function | Override subscribers-per-plan for dispatch paging tests. |
 | [`wish_satisfied`](#wish_satisfied) | function | True when the tracks the library holds of a work satisfy a wish. |
 | [`parse_work_split_request`](#parse_work_split_request) | function | Parses and validates a `POST /api/library/works/{id}/split` body from its raw bytes, sans IO, the way the route reads it: JSON into `WorkSplitBody`, then `WorkSplitBody::validate`. |
+| [`parse_follow_request`](#parse_follow_request) | function | Reads the body of `PUT /api/follows/{kind}/{id}`, as the route does. |
+| [`parse_series_wish_request`](#parse_series_wish_request) | function | Reads the body of `POST /api/series/{id}/wish`, as the route does; an empty body is the default. |
 | [`parse_taste_axis_request`](#parse_taste_axis_request) | function | Parses and checks a `PATCH /api/discover/taste/axes/{axis_id}` body from its raw bytes, the way the route reads it: JSON into `AxisChoiceBody`, then `AxisChoiceBody::validate`. |
 | [`parse_taste_radar_request`](#parse_taste_radar_request) | function | Parses and checks a `POST /api/discover/taste/radar` body from its raw bytes, the way the route reads it: JSON into `RadarRequest`, then `RadarRequest::book`. |
 | [`parse_taste_settings_request`](#parse_taste_settings_request) | function | Parses a `PATCH /api/discover/taste` body from its raw bytes, the way the route reads it: JSON into `TasteSettingsBody`. |
@@ -484,6 +495,7 @@ the external guest RPC. This crate owns the greenfield schema
 | [`EVENT_DELIVERY_MAX_ATTEMPTS`](#event_delivery_max_attempts) | constant | Default max delivery attempts before dead-letter. |
 | [`EVENT_RESOURCE_CLASS_NETWORK`](#event_resource_class_network) | constant | Default delivery resource class (`network`). |
 | [`EVENT_SUBSCRIBER_HEARTBEAT_TTL_SECS`](#event_subscriber_heartbeat_ttl_secs) | constant | Live catalog rows quieter than this many seconds are ignored at dispatch. |
+| [`FOLLOW_CHANGED`](#follow_changed) | constant | Host event published when someone follows or stops following a series or person, or changes a follow. |
 | [`HOST_CONSUMER_PREFIX`](#host_consumer_prefix) | constant | Prefix of subscriber ids the daemon itself consumes under (`host:discover`, `host:search-index:<node>`). Their deliveries never expire. |
 | [`INGEST_BATCH_FINISHED`](#ingest_batch_finished) | constant | Host event type published when an ingest batch (an upload or a storage intake) reaches a final state (payload `batchId`, `state`, `source`, `intakeInstance`, `detail`). |
 | [`JOB_PAYLOAD_VERSION`](#job_payload_version) | constant | Current job command envelope version stored in `JobPayload::v`. |
@@ -548,8 +560,11 @@ the external guest RPC. This crate owns the greenfield schema
 | [`COPY_RETRY_MAX_DELAY`](#copy_retry_max_delay) | constant | The longest delay between two background retries of one copy. |
 | [`HOLDING_REMOVED`](#holding_removed) | constant | Event type published when a holding is removed. |
 | [`MAX_COPY_ATTEMPTS`](#max_copy_attempts) | constant | Failed attempts after which a pending copy turns `CopyState::Failed` and is no longer retried in the background. |
+| [`MAX_FOLLOWS`](#max_follows) | constant | Most follows one person keeps; a follow past it is refused. |
 | [`MAX_QUEUE_REASONS`](#max_queue_reasons) | constant | Most taste reasons one stored row keeps, so a row stays small whatever the ranking explains. |
 | [`OBJECT_TOMBSTONE_DAYS`](#object_tombstone_days) | constant | Days a removed object's tombstone is kept for readers that page changes. |
+| [`MAX_FOLLOW_ID_BYTES`](#max_follow_id_bytes) | constant | Most bytes a followed series' or person's id may take. |
+| [`MAX_TRACK_KEY_BYTES`](#max_track_key_bytes) | constant | Most bytes a recording track key may take (`narration:full:en`). |
 | [`MAX_RADAR_TITLE_BYTES`](#max_radar_title_bytes) | constant | Most bytes the text fields of a store title sent for a radar may take together: its title, authors, series, genres and description. |
 | [`RECOVERY_NOTICE_INTERVAL`](#recovery_notice_interval) | constant | How long a recovery notice waits before the next one. |
 | [`MAX_TASTE_AXIS_CHOICES`](#max_taste_axis_choices) | constant | Most axis choices one patron keeps. A choice for an axis that is gone waits in case the axis comes back; past this many, those are dropped to make room for a choice on a current axis. |
@@ -7954,6 +7969,128 @@ stores).
 
 Implements: `Clone`, `Debug`, `Eq`, `PartialEq`
 
+### Follow
+
+```rust
+pub struct Follow {
+    pub kind: FollowKind,
+    pub id: String,
+    pub name: String,
+    pub notify: bool,
+    pub wish_track: Option<String>,
+    pub created_at: String,
+}
+```
+
+One follow, as the person sees it.
+
+**Fields**
+
+- `kind`: What is followed.
+- `id`: The `series` or `contributors` id followed (the survivor, when the
+  id followed was merged since).
+- `name`: Its name as the library keeps it.
+- `notify`: Whether a new title sends the person a notification. Only a person
+  with a patron account receives them; the operator and a sign-in
+  with no patron behind it get none.
+- `wish_track`: For a series: the recording track key every entry is wished for in
+  (`narration:full:en`); absent when the follow wishes for nothing.
+- `created_at`: RFC 3339 time the follow was made.
+
+Implements: `Clone`, `ComposeSchema`, `Debug`, `Eq`, `PartialEq`, `Serialize`, `ToSchema`
+
+### FollowChoice
+
+```rust
+pub struct FollowChoice<'a> {
+    pub kind: FollowKind,
+    pub id: &'a str,
+    pub notify: Option<bool>,
+    pub wish_track: Option<&'a str>,
+}
+```
+
+How a follow is set: what the person chose.
+
+**Fields**
+
+- `kind`: What is followed.
+- `id`: The `series` or `contributors` id.
+- `notify`: Whether a new title notifies; `None` keeps an existing follow's
+  choice and notifies on a new one.
+- `wish_track`: For a series: the track key to keep wishing in; ignored otherwise.
+
+Implements: `Clone`, `Debug`, `Eq`, `PartialEq`
+
+### FollowRow
+
+```rust
+pub struct FollowRow {
+    pub subject_key: String,
+    pub identity_id: Option<i64>,
+    pub kind: FollowKind,
+    pub entity_id: String,
+    pub notify: bool,
+    pub wish_track: Option<String>,
+    pub seen_at: DateTime<Utc>,
+}
+```
+
+A stored follow, for the job that checks every follow.
+
+**Fields**
+
+- `subject_key`: The follower's Discover subject key.
+- `identity_id`: The portal identity a series follow wishes as.
+- `kind`: What is followed.
+- `entity_id`: The id as stored (before any merge is resolved).
+- `notify`: Whether a new title notifies.
+- `wish_track`: The track key a series follow keeps wishing in.
+- `seen_at`: Titles first known after this time are new.
+
+Implements: `Clone`, `Debug`, `Eq`, `PartialEq`
+
+### FollowSet
+
+```rust
+pub struct FollowSet {
+    pub follow: Follow,
+    pub existed: bool,
+    pub previous_wish_track: Option<String>,
+}
+```
+
+A follow as set, with what it was before.
+
+**Fields**
+
+- `follow`: The follow now.
+- `existed`: Whether the person followed it already.
+- `previous_wish_track`: The track the follow kept wishing in before; `None` when it was new
+  or wished for nothing.
+
+Implements: `Clone`, `Debug`, `Eq`, `PartialEq`
+
+### FollowedWorks
+
+```rust
+pub struct FollowedWorks {
+    pub entity: EntityRef,
+    pub work_ids: Vec<String>,
+    pub keys: Vec<StoreEntityKey>,
+}
+```
+
+The works of a followed series or person, with its store ids.
+
+**Fields**
+
+- `entity`: The series or person (the survivor of a merge).
+- `work_ids`: Its works: a series' entries in reading order, a person's by id.
+- `keys`: Its store ids, which a catalog fill lists for new titles.
+
+Implements: `Clone`, `Debug`, `Eq`, `PartialEq`
+
 ### HeldIdentifiers
 
 ```rust
@@ -12156,6 +12293,218 @@ The number of rows expired or removed.
 ##### Errors
 
 Returns [`LibraryError::Orm`](#libraryerror) when the delete fails.
+
+#### LibraryStore::set_follow
+
+```rust
+pub async fn set_follow(
+    &self,
+    subject: &DiscoverSubject,
+    identity_id: Option<i64>,
+    choice: &FollowChoice<'_>,
+) -> Result<Option<FollowSet>>
+```
+
+Follows a series or person for `subject`, or changes the follow.
+
+A follow stored under an id that has merged since is moved to the
+survivor, keeping its times; two follows a merge made one become
+one row.
+
+##### Arguments
+
+* `subject` - Who follows.
+* `identity_id` - The portal identity a series follow wishes as;
+  `None` keeps the one stored.
+* `choice` - What is followed and how.
+
+##### Returns
+
+The follow and what it was before, or `None` when no series or
+person has the id. A new follow counts titles from now on as new;
+a changed one keeps its time.
+
+##### Errors
+
+[`LibraryError::Invalid`](#libraryerror) past [`MAX_FOLLOWS`](#max_follows); the database
+error otherwise.
+
+#### LibraryStore::remove_follow
+
+```rust
+pub async fn remove_follow(
+    &self,
+    subject: &DiscoverSubject,
+    kind: FollowKind,
+    id: &str,
+) -> Result<bool>
+```
+
+Stops `subject` following a series or person.
+
+##### Returns
+
+True when a follow was removed: one under the id given, under the
+id it merged into, or under any id merged into that one.
+
+##### Errors
+
+Returns the database error.
+
+#### LibraryStore::list_follows
+
+```rust
+pub async fn list_follows(&self, subject: &DiscoverSubject) -> Result<Vec<Follow>>
+```
+
+Everything `subject` follows, by kind and then name.
+
+A follow whose series or person is gone is left out; two follows
+that a merge made one are listed once.
+
+##### Errors
+
+Returns the database error.
+
+#### LibraryStore::follow_of
+
+```rust
+pub async fn follow_of(
+    &self,
+    subject: &DiscoverSubject,
+    kind: FollowKind,
+    id: &str,
+) -> Result<Option<Follow>>
+```
+
+Whether `subject` follows the series or person `id` names, and how.
+
+##### Errors
+
+Returns the database error.
+
+#### LibraryStore::follows_page
+
+```rust
+pub async fn follows_page(
+    &self,
+    after: Option<&(String, String, String)>,
+    limit: u64,
+) -> Result<Vec<FollowRow>>
+```
+
+A page of every stored follow, in key order, after `after`.
+
+##### Errors
+
+Returns the database error.
+
+#### LibraryStore::effective_follow_row
+
+```rust
+pub async fn effective_follow_row(
+    &self,
+    subject_key: &str,
+    kind: FollowKind,
+    survivor: &str,
+) -> Result<Option<FollowRow>>
+```
+
+The follow `subject_key` has of the series or person `survivor`
+stands for, read now: of the rows a merge has not yet folded into
+one, the oldest, as [`Self::list_follows`](#librarystorelist_follows) shows it. `None` when
+the person no longer follows it.
+
+##### Errors
+
+Returns the database error.
+
+#### LibraryStore::mark_follow_seen
+
+```rust
+pub async fn mark_follow_seen(&self, row: &FollowRow, at: DateTime<Utc>) -> Result<()>
+```
+
+Moves a follow's seen time forward to `at`: titles known by then
+are no longer new to it. A seen time already past `at` (a later
+check finished first) stays.
+
+##### Errors
+
+Returns the database error.
+
+#### LibraryStore::followed_works
+
+```rust
+pub async fn followed_works(
+    &self,
+    kind: FollowKind,
+    id: &str,
+) -> Result<Option<FollowedWorks>>
+```
+
+The works of the series or person a follow names, with its store
+ids; `None` when it is gone.
+
+##### Errors
+
+Returns the database error.
+
+#### LibraryStore::works_known_after
+
+```rust
+pub async fn works_known_after(
+    &self,
+    work_ids: &[String],
+    after: DateTime<Utc>,
+    until: DateTime<Utc>,
+) -> Result<BTreeSet<String>>
+```
+
+Those of `work_ids` the library first knew after `after` and by
+`until`: a check that moves a follow's seen time to `until` leaves
+a later title to the next check rather than to both.
+
+##### Errors
+
+Returns the database error.
+
+#### LibraryStore::wish_followed_track
+
+```rust
+pub async fn wish_followed_track(
+    &self,
+    identity_id: Option<i64>,
+    work_ids: &[String],
+    track_key: &str,
+    only: Option<&BTreeSet<String>>,
+    limit: usize,
+) -> Result<usize>
+```
+
+Wishes, as `identity_id`, for the entries of a followed series in
+the track `track_key` that the library does not hold there.
+
+Each wish names an edition of that track, so only a holding of the
+track grants it ([`crate::RecordingTrack`](#recordingtrack)). An entry the person
+already wishes for in the track keeps that wish.
+
+##### Arguments
+
+* `identity_id` - Who wishes; `None` for the operator.
+* `work_ids` - The series' works.
+* `track_key` - The track to wish in.
+* `only` - When given, wish only for these works (the new ones).
+* `limit` - Most wishes to make in one call; entries wished for
+  already do not count.
+
+##### Returns
+
+How many entries the person now wishes for that they did not before.
+
+##### Errors
+
+Returns the database error.
 
 #### LibraryStore::mark_holdings_seen
 
@@ -21821,6 +22170,77 @@ One recording (expression) of a work, with what the library has of it.
 
 Implements: `Clone`, `Debug`, `Eq`, `PartialEq`
 
+### FollowEntityId
+
+```rust
+pub struct FollowEntityId(/* private */);
+```
+
+A followed series' or person's id from a route path, as given.
+
+#### FollowEntityId::parse
+
+```rust
+pub fn parse(raw: &str) -> Option<Self>
+```
+
+Reads an id: 1 to [`MAX_FOLLOW_ID_BYTES`](#max_follow_id_bytes) ASCII letters, digits,
+hyphens or underscores, kept unchanged.
+
+##### Returns
+
+The id, or `None` for any other text (which names nothing).
+
+#### FollowEntityId::as_str
+
+```rust
+pub fn as_str(&self) -> &str
+```
+
+The id as text.
+
+Implements: `Clone`, `Debug`, `Eq`, `PartialEq`
+
+### FollowRequest
+
+```rust
+pub struct FollowRequest {
+    pub notify: bool,
+    pub wish_track: Option<String>,
+}
+```
+
+Body of `PUT /api/follows/{kind}/{id}`: how to follow.
+
+**Fields**
+
+- `notify`: Whether a new title sends a notification (to the inbox, and to the
+  addresses the caller chose for new titles). On unless false. Only a
+  caller with a patron account receives them; the operator and a
+  sign-in with no patron behind it get none.
+- `wish_track`: For a series: keep wishing for every entry in this recording track
+  (a key from the series page's `tracks`). Ignored for a person; a
+  blank key wishes for nothing.
+
+Implements: `Clone`, `ComposeSchema`, `Debug`, `Default`, `Deserialize<'de>`, `Eq`, `PartialEq`, `ToSchema`
+
+### SeriesWishRequest
+
+```rust
+pub struct SeriesWishRequest {
+    pub track: Option<String>,
+}
+```
+
+Body of `POST /api/series/{id}/wish`: which track to keep wishing in.
+
+**Fields**
+
+- `track`: A key from the series page's `tracks`; the page's default track
+  when absent or blank.
+
+Implements: `Clone`, `ComposeSchema`, `Debug`, `Default`, `Deserialize<'de>`, `Eq`, `PartialEq`, `ToSchema`
+
 ### AxisChoiceBody
 
 ```rust
@@ -22912,6 +23332,7 @@ pub enum JobKind {
     DiscoverRequestQueue,
     IntakeDrain,
     CatalogFill,
+    FollowCheck,
     DiscoverEmbed,
     CacheSweep,
     SearchIndexRebuild,
@@ -22952,6 +23373,10 @@ Kind of durable daemon work stored in the `jobs` table.
   what the store says about each. Pinned by
   [`JobPayload::plugin_instance_id`](#jobpayload) to that instance, so one runs per
   store at a time: the store's slow lane.
+- `FollowCheck`: Check every follow (`follow_check`): notify followers of titles the
+  library first knew since their last check, and wish for the entries
+  of a followed series' track that nobody holds or wishes for yet. One
+  job serves the library; a burst of follows and fills folds into it.
 - `DiscoverEmbed`: Embed every work with the model one node serves for text embeddings
   (`discover_embed`), after the model lands there or changes; only
   the node named by [`JobPayload::node_id`](#jobpayload) claims it, since another
@@ -22995,7 +23420,7 @@ Kind of durable daemon work stored in the `jobs` table.
 #### JobKind::ALL
 
 ```rust
-pub const ALL: [Self; 21] = _
+pub const ALL: [Self; 22] = _
 ```
 
 Every kind, in declaration order; the SQL plans derive their kind
@@ -24698,6 +25123,58 @@ The role of the file at `key`, from its extension.
   is [`Self::Audio`](#filerole).
 
 Implements: `Clone`, `Copy`, `Debug`, `Eq`, `Ord`, `PartialEq`, `PartialOrd`
+
+### FollowKind
+
+```rust
+pub enum FollowKind {
+    Series,
+    Author,
+    Narrator,
+}
+```
+
+What a follow follows.
+
+**Variants**
+
+- `Series`: A series.
+- `Author`: A person, as an author (or a podcast's host).
+- `Narrator`: A person, as a narrator.
+
+#### FollowKind::ALL
+
+```rust
+pub const ALL: [Self; 3] = _
+```
+
+Every kind, in the order of the `entity_kind` CHECK list.
+
+#### FollowKind::as_str
+
+```rust
+pub fn as_str(self) -> &'static str
+```
+
+The stored spelling.
+
+#### FollowKind::parse
+
+```rust
+pub fn parse(s: &str) -> Option<Self>
+```
+
+Parses the stored spelling; `None` when unknown.
+
+#### FollowKind::person_role
+
+```rust
+pub fn person_role(self) -> Option<PersonRole>
+```
+
+The role a person is followed in; `None` for a series.
+
+Implements: `Clone`, `ComposeSchema`, `Copy`, `Debug`, `Deserialize<'de>`, `Eq`, `Hash`, `Ord`, `PartialEq`, `PartialOrd`, `Serialize`, `ToSchema`
 
 ### HoldingSelection
 
@@ -26938,6 +27415,35 @@ Returns [`LibraryError::Invalid`](#libraryerror) for bytes that are not the body
 shape (unknown or repeated fields, wrong types, a missing field, an
 array instead of an object) or ids outside the bounds.
 
+### parse_follow_request
+
+```rust
+pub fn parse_follow_request(body: &[u8]) -> Result<FollowRequest>
+```
+
+Reads the body of `PUT /api/follows/{kind}/{id}`, as the route does.
+
+#### Errors
+
+Returns [`LibraryError::Invalid`](#libraryerror) for bytes that are not one JSON
+object with only `notify` (`null` or a boolean) and `wish_track` (`null` or a
+track key), each written at most once.
+
+### parse_series_wish_request
+
+```rust
+pub fn parse_series_wish_request(body: &[u8]) -> Result<SeriesWishRequest>
+```
+
+Reads the body of `POST /api/series/{id}/wish`, as the route does; an
+empty body is the default.
+
+#### Errors
+
+Returns [`LibraryError::Invalid`](#libraryerror) for bytes that are neither empty nor
+one JSON object with only `track` (`null` or a track key), written at
+most once.
+
 ### parse_taste_axis_request
 
 ```rust
@@ -27286,6 +27792,19 @@ pub const EVENT_SUBSCRIBER_HEARTBEAT_TTL_SECS: i64 = 60;
 ```
 
 Live catalog rows quieter than this many seconds are ignored at dispatch.
+
+### FOLLOW_CHANGED
+
+```rust
+pub const FOLLOW_CHANGED: &str = "follow_changed";
+```
+
+Host event published when someone follows or stops following a series
+or person, or changes a follow.
+
+Payload: `subjectKey` (the follower's Discover subject: `operator`,
+`user:<id>` or `portal:<id>`), `entityKind` (`series`, `author` or
+`narrator`), `entityId` and `following` (false once the follow is gone).
 
 ### HOST_CONSUMER_PREFIX
 
@@ -27882,6 +28401,14 @@ pub const MAX_COPY_ATTEMPTS: u32 = 8;
 Failed attempts after which a pending copy turns [`CopyState::Failed`](#copystate)
 and is no longer retried in the background.
 
+### MAX_FOLLOWS
+
+```rust
+pub const MAX_FOLLOWS: usize = 500;
+```
+
+Most follows one person keeps; a follow past it is refused.
+
 ### MAX_QUEUE_REASONS
 
 ```rust
@@ -27898,6 +28425,22 @@ pub const OBJECT_TOMBSTONE_DAYS: i64 = 30;
 ```
 
 Days a removed object's tombstone is kept for readers that page changes.
+
+### MAX_FOLLOW_ID_BYTES
+
+```rust
+pub const MAX_FOLLOW_ID_BYTES: usize = 128;
+```
+
+Most bytes a followed series' or person's id may take.
+
+### MAX_TRACK_KEY_BYTES
+
+```rust
+pub const MAX_TRACK_KEY_BYTES: usize = 64;
+```
+
+Most bytes a recording track key may take (`narration:full:en`).
 
 ### MAX_RADAR_TITLE_BYTES
 

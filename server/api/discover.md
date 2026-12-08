@@ -4276,6 +4276,7 @@ read the page again when the caller's jobs change.
   - `entries` *array of [`SeriesEntryJson`](schemas.md#seriesentryjson)*, **required** — The entries the caller may see in the shown track, in reading order. An entry with no recording of that kind is left out.
   - `held` *integer*, **required** — How many of `entries` the library holds (in the shown track). At least 0.
   - `missing` *[`MissingPrice`](schemas.md#missingprice) or null* — What the entries the library lacks cost together, from each one's cheapest store; absent when none has a price, or for a caller who may not see prices.
+  - `follow` *[`Follow`](schemas.md#follow) or null* — The caller's follow of the series (and the track it keeps wishing in); absent when they do not follow it.
 - `401` — The session ended. Body: [`ErrorMessage`](schemas.md#errormessage) (`application/json`)
   - `error` *string*, **required** — What went wrong, as the handler describes it.
 - `403` — A signed-in user who must enroll a second factor first gets `mfa_enrollment_required`. A library card sent over plain HTTP from another machine gets `transport_insecure`. A library card sent where the node API is not mounted gets `clerk_sign_in_unavailable`. Body: [`ErrorJson`](schemas.md#errorjson) (`application/json`)
@@ -4447,6 +4448,14 @@ Status `200`: The series page.
     "source": "audible",
     "priced": 3,
     "unpriced": 1
+  },
+  "follow": {
+    "kind": "series",
+    "id": "8f3c2a1e-5b7d-4c9a-9e2f-1a0b3c4d5e6f",
+    "name": "The Murderbot Diaries",
+    "notify": true,
+    "wish_track": "narration:full:en",
+    "created_at": "2026-12-07T12:00:00Z"
   }
 }
 ```
@@ -5424,6 +5433,63 @@ Schema:
           "type": "null"
         }
       ]
+    },
+    "follow": {
+      "oneOf": [
+        {
+          "type": "object",
+          "description": "The caller's follow of the series (and the track it keeps wishing\nin); absent when they do not follow it.",
+          "required": [
+            "kind",
+            "id",
+            "name",
+            "notify",
+            "created_at"
+          ],
+          "properties": {
+            "kind": {
+              "type": "string",
+              "description": "What is followed.",
+              "enum": [
+                "series",
+                "author",
+                "narrator"
+              ]
+            },
+            "id": {
+              "type": "string",
+              "description": "The `series` or `contributors` id followed (the survivor, when the\nid followed was merged since).",
+              "example": "8f3c2a1e-5b7d-4c9a-9e2f-1a0b3c4d5e6f"
+            },
+            "name": {
+              "type": "string",
+              "description": "Its name as the library keeps it.",
+              "example": "The Murderbot Diaries"
+            },
+            "notify": {
+              "type": "boolean",
+              "description": "Whether a new title sends the person a notification. Only a person\nwith a patron account receives them; the operator and a sign-in\nwith no patron behind it get none.",
+              "example": true
+            },
+            "wish_track": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "description": "For a series: the recording track key every entry is wished for in\n(`narration:full:en`); absent when the follow wishes for nothing.",
+              "example": "narration:full:en"
+            },
+            "created_at": {
+              "type": "string",
+              "description": "RFC 3339 time the follow was made.",
+              "example": "2026-12-07T12:00:00Z"
+            }
+          }
+        },
+        {
+          "type": "null"
+        }
+      ]
     }
   }
 }
@@ -5606,6 +5672,1380 @@ Schema:
 
 A `text/plain` body: a string.
 
+## `GET /api/follows`
+
+Lists what the caller follows.
+
+A follow whose series or person the caller's scope now hides by name
+is left out, as its page is; it can still be removed.
+
+**Access:** The operator, or any library session, including a library card (refused with 403 `transport_insecure` off loopback without TLS, or `clerk_sign_in_unavailable` where remote installs are not served).
+
+**Credentials:** `operatorToken` or `operatorSession` or `portalSession` or `clerkToken`
+
+### Responses
+
+- `200` — The caller's follows. Body: [`FollowsJson`](schemas.md#followsjson) (`application/json`)
+  - `follows` *array of [`Follow`](schemas.md#follow)*, **required** — Everything the caller follows, series first, then authors, then narrators, each by name.
+- `401` — The session ended. Body: [`ErrorMessage`](schemas.md#errormessage) (`application/json`)
+  - `error` *string*, **required** — What went wrong, as the handler describes it.
+- `403` — A signed-in user who must enroll a second factor first gets `mfa_enrollment_required`. A library card sent over plain HTTP from another machine gets `transport_insecure`. A library card sent where the node API is not mounted gets `clerk_sign_in_unavailable`. Body: [`ErrorJson`](schemas.md#errorjson) (`application/json`)
+  - `error` *string*, **required** — Machine slug (same as [`ErrorBody::code`]).
+  - `message` *string*, **required** — Operator-facing explanation.
+  - `status` *integer (int32)*, **required** — Numeric HTTP status (duplicates the response status for clients). At least 0.
+- `500` — The library could not be read. Body: [`ErrorMessage`](schemas.md#errormessage) (`application/json`)
+  - `error` *string*, **required** — What went wrong, as the handler describes it.
+- `503` — The sign-in could not be checked because the library did not answer in time (`session_check_unavailable`). The response carries `Retry-After`; ask again rather than treating the caller as signed out. Body: [`ErrorJson`](schemas.md#errorjson) (`application/json`)
+  - `error` *string*, **required** — Machine slug (same as [`ErrorBody::code`]).
+  - `message` *string*, **required** — Operator-facing explanation.
+  - `status` *integer (int32)*, **required** — Numeric HTTP status (duplicates the response status for clients). At least 0.
+- `504` — The request ran past the API's time budget. Body: string (`text/plain`)
+
+### Example request
+
+```console
+$ curl 'http://127.0.0.1:8787/api/follows' \
+    -H 'Authorization: Bearer <operatorToken>'
+```
+
+```powershell
+Invoke-RestMethod -Uri 'http://127.0.0.1:8787/api/follows' `
+    -Headers @{ Authorization = 'Bearer <operatorToken>' }
+```
+
+```python
+import requests
+
+response = requests.get(
+    "http://127.0.0.1:8787/api/follows",
+    headers={"Authorization": "Bearer <operatorToken>"},
+)
+print(response.status_code, response.text)
+```
+
+```javascript
+const response = await fetch("http://127.0.0.1:8787/api/follows", {
+  headers: { Authorization: "Bearer <operatorToken>" },
+});
+console.log(response.status, await response.text());
+```
+
+```rust
+let client = reqwest::Client::new();
+let response = client
+    .get("http://127.0.0.1:8787/api/follows")
+    .header("Authorization", "Bearer <operatorToken>")
+    .send()
+    .await?;
+println!("{} {}", response.status(), response.text().await?);
+```
+
+### Example response
+
+Status `200`: The caller's follows.
+
+```json
+{
+  "follows": [
+    {
+      "kind": "series",
+      "id": "8f3c2a1e-5b7d-4c9a-9e2f-1a0b3c4d5e6f",
+      "name": "The Murderbot Diaries",
+      "notify": true,
+      "wish_track": "narration:full:en",
+      "created_at": "2026-12-07T12:00:00Z"
+    }
+  ]
+}
+```
+
+Schema:
+
+```json
+{
+  "type": "object",
+  "description": "The caller's follows.",
+  "required": [
+    "follows"
+  ],
+  "properties": {
+    "follows": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "description": "One follow, as the person sees it.",
+        "required": [
+          "kind",
+          "id",
+          "name",
+          "notify",
+          "created_at"
+        ],
+        "properties": {
+          "kind": {
+            "type": "string",
+            "description": "What is followed.",
+            "enum": [
+              "series",
+              "author",
+              "narrator"
+            ]
+          },
+          "id": {
+            "type": "string",
+            "description": "The `series` or `contributors` id followed (the survivor, when the\nid followed was merged since).",
+            "example": "8f3c2a1e-5b7d-4c9a-9e2f-1a0b3c4d5e6f"
+          },
+          "name": {
+            "type": "string",
+            "description": "Its name as the library keeps it.",
+            "example": "The Murderbot Diaries"
+          },
+          "notify": {
+            "type": "boolean",
+            "description": "Whether a new title sends the person a notification. Only a person\nwith a patron account receives them; the operator and a sign-in\nwith no patron behind it get none.",
+            "example": true
+          },
+          "wish_track": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "For a series: the recording track key every entry is wished for in\n(`narration:full:en`); absent when the follow wishes for nothing.",
+            "example": "narration:full:en"
+          },
+          "created_at": {
+            "type": "string",
+            "description": "RFC 3339 time the follow was made.",
+            "example": "2026-12-07T12:00:00Z"
+          }
+        }
+      },
+      "description": "Everything the caller follows, series first, then authors, then\nnarrators, each by name."
+    }
+  }
+}
+```
+
+Status `401`: The session ended.
+
+```json
+{
+  "error": "sign in again"
+}
+```
+
+Schema:
+
+```json
+{
+  "type": "object",
+  "description": "JSON error object with a single `error` message, written by handlers\nthat report a library or plugin error in their own words.",
+  "required": [
+    "error"
+  ],
+  "properties": {
+    "error": {
+      "type": "string",
+      "description": "What went wrong, as the handler describes it.",
+      "example": "plugin instance 3f9c2b7e-1d4a-4c8e-9b2f-6a7d8e9f0a1b not found"
+    }
+  }
+}
+```
+
+Status `403`: A signed-in user who must enroll a second factor first gets `mfa_enrollment_required`. A library card sent over plain HTTP from another machine gets `transport_insecure`. A library card sent where the node API is not mounted gets `clerk_sign_in_unavailable`.
+
+```json
+{
+  "error": "clerk_sign_in_unavailable",
+  "message": "This library does not accept clerks on this address.",
+  "status": 403
+}
+```
+
+Schema:
+
+```json
+{
+  "type": "object",
+  "description": "JSON error object (`error`, `message`, numeric `status`) for API clients.",
+  "required": [
+    "error",
+    "message",
+    "status"
+  ],
+  "properties": {
+    "error": {
+      "type": "string",
+      "description": "Machine slug (same as [`ErrorBody::code`]).",
+      "example": "not_found"
+    },
+    "message": {
+      "type": "string",
+      "description": "Operator-facing explanation.",
+      "example": "That page or resource was not found."
+    },
+    "status": {
+      "type": "integer",
+      "format": "int32",
+      "description": "Numeric HTTP status (duplicates the response status for clients).",
+      "example": 404,
+      "minimum": 0
+    }
+  }
+}
+```
+
+Status `500`: The library could not be read.
+
+```json
+{
+  "error": "the library could not be read"
+}
+```
+
+Schema:
+
+```json
+{
+  "type": "object",
+  "description": "JSON error object with a single `error` message, written by handlers\nthat report a library or plugin error in their own words.",
+  "required": [
+    "error"
+  ],
+  "properties": {
+    "error": {
+      "type": "string",
+      "description": "What went wrong, as the handler describes it.",
+      "example": "plugin instance 3f9c2b7e-1d4a-4c8e-9b2f-6a7d8e9f0a1b not found"
+    }
+  }
+}
+```
+
+Status `503`: The sign-in could not be checked because the library did not answer in time (`session_check_unavailable`). The response carries `Retry-After`; ask again rather than treating the caller as signed out.
+
+```json
+{
+  "error": "session_check_unavailable",
+  "message": "Your sign-in could not be checked yet. Try again in a moment.",
+  "status": 503
+}
+```
+
+Schema:
+
+```json
+{
+  "type": "object",
+  "description": "JSON error object (`error`, `message`, numeric `status`) for API clients.",
+  "required": [
+    "error",
+    "message",
+    "status"
+  ],
+  "properties": {
+    "error": {
+      "type": "string",
+      "description": "Machine slug (same as [`ErrorBody::code`]).",
+      "example": "not_found"
+    },
+    "message": {
+      "type": "string",
+      "description": "Operator-facing explanation.",
+      "example": "That page or resource was not found."
+    },
+    "status": {
+      "type": "integer",
+      "format": "int32",
+      "description": "Numeric HTTP status (duplicates the response status for clients).",
+      "example": 404,
+      "minimum": 0
+    }
+  }
+}
+```
+
+Status `504`: The request ran past the API's time budget.
+
+```text
+request timed out
+```
+
+Schema:
+
+A `text/plain` body: a string.
+
+## `PUT /api/follows/{kind}/{id}`
+
+Follows a series, author or narrator, or changes how.
+
+A new follow counts only titles the library learns from now on as
+new. With `wish_track`, a series follow also keeps wishing for every
+entry of that track: when the follow starts wishing in it (a new
+follow, or a changed track), up to 100 entries not held are wished for
+at once, and every new entry as the stores list it. Only entries the
+caller's scope admits are wished for.
+
+**Access:** The operator, or any library session, including a library card (refused with 403 `transport_insecure` off loopback without TLS, or `clerk_sign_in_unavailable` where remote installs are not served).
+
+**Credentials:** `operatorToken` or `operatorSession` or `portalSession` or `clerkToken`
+
+### Parameters
+
+- `kind` (path) *[`FollowKind`](schemas.md#followkind)*, **required** — What is followed.
+- `id` (path) *string*, **required** — The series' or person's id, as its page gives it.
+
+### Request body
+
+`application/json`: [`FollowRequest`](schemas.md#followrequest)
+
+- `notify` *boolean*, **required** — Whether a new title sends a notification (to the inbox, and to the addresses the caller chose for new titles). On unless false. Only a caller with a patron account receives them; the operator and a sign-in with no patron behind it get none.
+- `wish_track` *string or null* — For a series: keep wishing for every entry in this recording track (a key from the series page's `tracks`). Ignored for a person; a blank key wishes for nothing.
+
+### Responses
+
+- `200` — The follow. Body: [`Follow`](schemas.md#follow) (`application/json`)
+  - `kind` *[`FollowKind`](schemas.md#followkind)*, **required** — What is followed.
+  - `id` *string*, **required** — The `series` or `contributors` id followed (the survivor, when the id followed was merged since).
+  - `name` *string*, **required** — Its name as the library keeps it.
+  - `notify` *boolean*, **required** — Whether a new title sends the person a notification. Only a person with a patron account receives them; the operator and a sign-in with no patron behind it get none.
+  - `wish_track` *string or null* — For a series: the recording track key every entry is wished for in (`narration:full:en`); absent when the follow wishes for nothing.
+  - `created_at` *string*, **required** — RFC 3339 time the follow was made.
+- `400` — The caller follows too many already, or the series has no such recording track (JSON); a `kind` that is not `series`, `author` or `narrator`, or a body that is not the follow object, is refused as plain text. As `text/plain`, when the body is not syntactically valid JSON. Body: [`ErrorMessage`](schemas.md#errormessage) (`application/json`); string (`text/plain`)
+  - `error` *string*, **required** — What went wrong, as the handler describes it.
+- `401` — The session ended. Body: [`ErrorMessage`](schemas.md#errormessage) (`application/json`)
+  - `error` *string*, **required** — What went wrong, as the handler describes it.
+- `403` — A signed-in user who must enroll a second factor first gets `mfa_enrollment_required`. A library card sent over plain HTTP from another machine gets `transport_insecure`. A library card sent where the node API is not mounted gets `clerk_sign_in_unavailable`. A write sent with a session cookie but without a matching `Origin` or `Referer` is refused. Body: [`ErrorJson`](schemas.md#errorjson) (`application/json`)
+  - `error` *string*, **required** — Machine slug (same as [`ErrorBody::code`]).
+  - `message` *string*, **required** — Operator-facing explanation.
+  - `status` *integer (int32)*, **required** — Numeric HTTP status (duplicates the response status for clients). At least 0.
+- `404` — No such series or person, or the caller's scope hides it. Body: [`ErrorMessage`](schemas.md#errormessage) (`application/json`)
+  - `error` *string*, **required** — What went wrong, as the handler describes it.
+- `415` — The request did not declare a JSON body. Body: string (`text/plain`)
+- `422` — The JSON does not fit the body: a missing field, a wrong type or an unknown shape. Body: string (`text/plain`)
+- `500` — The library could not be written. Body: [`ErrorMessage`](schemas.md#errormessage) (`application/json`)
+  - `error` *string*, **required** — What went wrong, as the handler describes it.
+- `503` — The sign-in could not be checked because the library did not answer in time (`session_check_unavailable`). The response carries `Retry-After`; ask again rather than treating the caller as signed out. Body: [`ErrorJson`](schemas.md#errorjson) (`application/json`)
+  - `error` *string*, **required** — Machine slug (same as [`ErrorBody::code`]).
+  - `message` *string*, **required** — Operator-facing explanation.
+  - `status` *integer (int32)*, **required** — Numeric HTTP status (duplicates the response status for clients). At least 0.
+- `504` — The request ran past the API's time budget. Body: string (`text/plain`)
+
+### Example request
+
+```console
+$ curl 'http://127.0.0.1:8787/api/follows/<kind>/<id>' \
+    -X PUT \
+    -H 'Authorization: Bearer <operatorToken>' \
+    -H 'Content-Type: application/json' \
+    -d '{"notify": true}'
+```
+
+```powershell
+Invoke-RestMethod -Uri 'http://127.0.0.1:8787/api/follows/<kind>/<id>' `
+    -Method Put `
+    -Headers @{ Authorization = 'Bearer <operatorToken>' } `
+    -ContentType 'application/json' `
+    -Body '{"notify": true}'
+```
+
+```python
+import requests
+
+response = requests.put(
+    "http://127.0.0.1:8787/api/follows/<kind>/<id>",
+    headers={"Authorization": "Bearer <operatorToken>"},
+    json={"notify": True},
+)
+print(response.status_code, response.text)
+```
+
+```javascript
+const response = await fetch("http://127.0.0.1:8787/api/follows/<kind>/<id>", {
+  method: "PUT",
+  headers: { Authorization: "Bearer <operatorToken>", "Content-Type": "application/json" },
+  body: JSON.stringify({"notify": true}),
+});
+console.log(response.status, await response.text());
+```
+
+```rust
+let client = reqwest::Client::new();
+let response = client
+    .put("http://127.0.0.1:8787/api/follows/<kind>/<id>")
+    .header("Authorization", "Bearer <operatorToken>")
+    .json(&serde_json::json!({"notify": true}))
+    .send()
+    .await?;
+println!("{} {}", response.status(), response.text().await?);
+```
+
+### Example response
+
+Status `200`: The follow.
+
+```json
+{
+  "kind": "series",
+  "id": "8f3c2a1e-5b7d-4c9a-9e2f-1a0b3c4d5e6f",
+  "name": "The Murderbot Diaries",
+  "notify": true,
+  "wish_track": "narration:full:en",
+  "created_at": "2026-12-07T12:00:00Z"
+}
+```
+
+Schema:
+
+```json
+{
+  "type": "object",
+  "description": "One follow, as the person sees it.",
+  "required": [
+    "kind",
+    "id",
+    "name",
+    "notify",
+    "created_at"
+  ],
+  "properties": {
+    "kind": {
+      "type": "string",
+      "description": "What is followed.",
+      "enum": [
+        "series",
+        "author",
+        "narrator"
+      ]
+    },
+    "id": {
+      "type": "string",
+      "description": "The `series` or `contributors` id followed (the survivor, when the\nid followed was merged since).",
+      "example": "8f3c2a1e-5b7d-4c9a-9e2f-1a0b3c4d5e6f"
+    },
+    "name": {
+      "type": "string",
+      "description": "Its name as the library keeps it.",
+      "example": "The Murderbot Diaries"
+    },
+    "notify": {
+      "type": "boolean",
+      "description": "Whether a new title sends the person a notification. Only a person\nwith a patron account receives them; the operator and a sign-in\nwith no patron behind it get none.",
+      "example": true
+    },
+    "wish_track": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "For a series: the recording track key every entry is wished for in\n(`narration:full:en`); absent when the follow wishes for nothing.",
+      "example": "narration:full:en"
+    },
+    "created_at": {
+      "type": "string",
+      "description": "RFC 3339 time the follow was made.",
+      "example": "2026-12-07T12:00:00Z"
+    }
+  }
+}
+```
+
+Status `400`: The caller follows too many already, or the series has no such recording track (JSON); a `kind` that is not `series`, `author` or `narrator`, or a body that is not the follow object, is refused as plain text. As `text/plain`, when the body is not syntactically valid JSON.
+
+```json
+{
+  "error": "a person follows at most 500 series and people"
+}
+```
+
+Schema:
+
+```json
+{
+  "type": "object",
+  "description": "JSON error object with a single `error` message, written by handlers\nthat report a library or plugin error in their own words.",
+  "required": [
+    "error"
+  ],
+  "properties": {
+    "error": {
+      "type": "string",
+      "description": "What went wrong, as the handler describes it.",
+      "example": "plugin instance 3f9c2b7e-1d4a-4c8e-9b2f-6a7d8e9f0a1b not found"
+    }
+  }
+}
+```
+
+Status `401`: The session ended.
+
+```json
+{
+  "error": "sign in again"
+}
+```
+
+Schema:
+
+```json
+{
+  "type": "object",
+  "description": "JSON error object with a single `error` message, written by handlers\nthat report a library or plugin error in their own words.",
+  "required": [
+    "error"
+  ],
+  "properties": {
+    "error": {
+      "type": "string",
+      "description": "What went wrong, as the handler describes it.",
+      "example": "plugin instance 3f9c2b7e-1d4a-4c8e-9b2f-6a7d8e9f0a1b not found"
+    }
+  }
+}
+```
+
+Status `403`: A signed-in user who must enroll a second factor first gets `mfa_enrollment_required`. A library card sent over plain HTTP from another machine gets `transport_insecure`. A library card sent where the node API is not mounted gets `clerk_sign_in_unavailable`. A write sent with a session cookie but without a matching `Origin` or `Referer` is refused.
+
+```json
+{
+  "error": "clerk_sign_in_unavailable",
+  "message": "This library does not accept clerks on this address.",
+  "status": 403
+}
+```
+
+Schema:
+
+```json
+{
+  "type": "object",
+  "description": "JSON error object (`error`, `message`, numeric `status`) for API clients.",
+  "required": [
+    "error",
+    "message",
+    "status"
+  ],
+  "properties": {
+    "error": {
+      "type": "string",
+      "description": "Machine slug (same as [`ErrorBody::code`]).",
+      "example": "not_found"
+    },
+    "message": {
+      "type": "string",
+      "description": "Operator-facing explanation.",
+      "example": "That page or resource was not found."
+    },
+    "status": {
+      "type": "integer",
+      "format": "int32",
+      "description": "Numeric HTTP status (duplicates the response status for clients).",
+      "example": 404,
+      "minimum": 0
+    }
+  }
+}
+```
+
+Status `404`: No such series or person, or the caller's scope hides it.
+
+```json
+{
+  "error": "not found"
+}
+```
+
+Schema:
+
+```json
+{
+  "type": "object",
+  "description": "JSON error object with a single `error` message, written by handlers\nthat report a library or plugin error in their own words.",
+  "required": [
+    "error"
+  ],
+  "properties": {
+    "error": {
+      "type": "string",
+      "description": "What went wrong, as the handler describes it.",
+      "example": "plugin instance 3f9c2b7e-1d4a-4c8e-9b2f-6a7d8e9f0a1b not found"
+    }
+  }
+}
+```
+
+Status `415`: The request did not declare a JSON body.
+
+```text
+Expected request with `Content-Type: application/json`
+```
+
+Schema:
+
+A `text/plain` body: a string.
+
+Status `422`: The JSON does not fit the body: a missing field, a wrong type or an unknown shape.
+
+```text
+Failed to deserialize the JSON body into the target type: missing field `notify` at line 1 column 2
+```
+
+Schema:
+
+A `text/plain` body: a string.
+
+Status `500`: The library could not be written.
+
+```json
+{
+  "error": "the library could not be read"
+}
+```
+
+Schema:
+
+```json
+{
+  "type": "object",
+  "description": "JSON error object with a single `error` message, written by handlers\nthat report a library or plugin error in their own words.",
+  "required": [
+    "error"
+  ],
+  "properties": {
+    "error": {
+      "type": "string",
+      "description": "What went wrong, as the handler describes it.",
+      "example": "plugin instance 3f9c2b7e-1d4a-4c8e-9b2f-6a7d8e9f0a1b not found"
+    }
+  }
+}
+```
+
+Status `503`: The sign-in could not be checked because the library did not answer in time (`session_check_unavailable`). The response carries `Retry-After`; ask again rather than treating the caller as signed out.
+
+```json
+{
+  "error": "session_check_unavailable",
+  "message": "Your sign-in could not be checked yet. Try again in a moment.",
+  "status": 503
+}
+```
+
+Schema:
+
+```json
+{
+  "type": "object",
+  "description": "JSON error object (`error`, `message`, numeric `status`) for API clients.",
+  "required": [
+    "error",
+    "message",
+    "status"
+  ],
+  "properties": {
+    "error": {
+      "type": "string",
+      "description": "Machine slug (same as [`ErrorBody::code`]).",
+      "example": "not_found"
+    },
+    "message": {
+      "type": "string",
+      "description": "Operator-facing explanation.",
+      "example": "That page or resource was not found."
+    },
+    "status": {
+      "type": "integer",
+      "format": "int32",
+      "description": "Numeric HTTP status (duplicates the response status for clients).",
+      "example": 404,
+      "minimum": 0
+    }
+  }
+}
+```
+
+Status `504`: The request ran past the API's time budget.
+
+```text
+request timed out
+```
+
+Schema:
+
+A `text/plain` body: a string.
+
+## `DELETE /api/follows/{kind}/{id}`
+
+Stops following a series, author or narrator.
+
+**Access:** The operator, or any library session, including a library card (refused with 403 `transport_insecure` off loopback without TLS, or `clerk_sign_in_unavailable` where remote installs are not served).
+
+**Credentials:** `operatorToken` or `operatorSession` or `portalSession` or `clerkToken`
+
+### Parameters
+
+- `kind` (path) *[`FollowKind`](schemas.md#followkind)*, **required** — What is followed.
+- `id` (path) *string*, **required** — The series' or person's id.
+
+### Responses
+
+- `204` — The follow is gone. No body.
+- `400` — A `kind` that is not `series`, `author` or `narrator`, refused as plain text. Body: string (`text/plain`)
+- `401` — The session ended. Body: [`ErrorMessage`](schemas.md#errormessage) (`application/json`)
+  - `error` *string*, **required** — What went wrong, as the handler describes it.
+- `403` — A signed-in user who must enroll a second factor first gets `mfa_enrollment_required`. A library card sent over plain HTTP from another machine gets `transport_insecure`. A library card sent where the node API is not mounted gets `clerk_sign_in_unavailable`. A write sent with a session cookie but without a matching `Origin` or `Referer` is refused. Body: [`ErrorJson`](schemas.md#errorjson) (`application/json`)
+  - `error` *string*, **required** — Machine slug (same as [`ErrorBody::code`]).
+  - `message` *string*, **required** — Operator-facing explanation.
+  - `status` *integer (int32)*, **required** — Numeric HTTP status (duplicates the response status for clients). At least 0.
+- `404` — The caller does not follow it. Body: [`ErrorMessage`](schemas.md#errormessage) (`application/json`)
+  - `error` *string*, **required** — What went wrong, as the handler describes it.
+- `500` — The library could not be written. Body: [`ErrorMessage`](schemas.md#errormessage) (`application/json`)
+  - `error` *string*, **required** — What went wrong, as the handler describes it.
+- `503` — The sign-in could not be checked because the library did not answer in time (`session_check_unavailable`). The response carries `Retry-After`; ask again rather than treating the caller as signed out. Body: [`ErrorJson`](schemas.md#errorjson) (`application/json`)
+  - `error` *string*, **required** — Machine slug (same as [`ErrorBody::code`]).
+  - `message` *string*, **required** — Operator-facing explanation.
+  - `status` *integer (int32)*, **required** — Numeric HTTP status (duplicates the response status for clients). At least 0.
+- `504` — The request ran past the API's time budget. Body: string (`text/plain`)
+
+### Example request
+
+```console
+$ curl 'http://127.0.0.1:8787/api/follows/<kind>/<id>' \
+    -X DELETE \
+    -H 'Authorization: Bearer <operatorToken>'
+```
+
+```powershell
+Invoke-RestMethod -Uri 'http://127.0.0.1:8787/api/follows/<kind>/<id>' `
+    -Method Delete `
+    -Headers @{ Authorization = 'Bearer <operatorToken>' }
+```
+
+```python
+import requests
+
+response = requests.delete(
+    "http://127.0.0.1:8787/api/follows/<kind>/<id>",
+    headers={"Authorization": "Bearer <operatorToken>"},
+)
+print(response.status_code, response.text)
+```
+
+```javascript
+const response = await fetch("http://127.0.0.1:8787/api/follows/<kind>/<id>", {
+  method: "DELETE",
+  headers: { Authorization: "Bearer <operatorToken>" },
+});
+console.log(response.status, await response.text());
+```
+
+```rust
+let client = reqwest::Client::new();
+let response = client
+    .delete("http://127.0.0.1:8787/api/follows/<kind>/<id>")
+    .header("Authorization", "Bearer <operatorToken>")
+    .send()
+    .await?;
+println!("{} {}", response.status(), response.text().await?);
+```
+
+### Example response
+
+Status `204`: The follow is gone. No body.
+
+Status `400`: A `kind` that is not `series`, `author` or `narrator`, refused as plain text.
+
+```text
+Invalid URL: unknown variant `editor`, expected one of `series`, `author`, `narrator`
+```
+
+Schema:
+
+A `text/plain` body: a string.
+
+Status `401`: The session ended.
+
+```json
+{
+  "error": "sign in again"
+}
+```
+
+Schema:
+
+```json
+{
+  "type": "object",
+  "description": "JSON error object with a single `error` message, written by handlers\nthat report a library or plugin error in their own words.",
+  "required": [
+    "error"
+  ],
+  "properties": {
+    "error": {
+      "type": "string",
+      "description": "What went wrong, as the handler describes it.",
+      "example": "plugin instance 3f9c2b7e-1d4a-4c8e-9b2f-6a7d8e9f0a1b not found"
+    }
+  }
+}
+```
+
+Status `403`: A signed-in user who must enroll a second factor first gets `mfa_enrollment_required`. A library card sent over plain HTTP from another machine gets `transport_insecure`. A library card sent where the node API is not mounted gets `clerk_sign_in_unavailable`. A write sent with a session cookie but without a matching `Origin` or `Referer` is refused.
+
+```json
+{
+  "error": "clerk_sign_in_unavailable",
+  "message": "This library does not accept clerks on this address.",
+  "status": 403
+}
+```
+
+Schema:
+
+```json
+{
+  "type": "object",
+  "description": "JSON error object (`error`, `message`, numeric `status`) for API clients.",
+  "required": [
+    "error",
+    "message",
+    "status"
+  ],
+  "properties": {
+    "error": {
+      "type": "string",
+      "description": "Machine slug (same as [`ErrorBody::code`]).",
+      "example": "not_found"
+    },
+    "message": {
+      "type": "string",
+      "description": "Operator-facing explanation.",
+      "example": "That page or resource was not found."
+    },
+    "status": {
+      "type": "integer",
+      "format": "int32",
+      "description": "Numeric HTTP status (duplicates the response status for clients).",
+      "example": 404,
+      "minimum": 0
+    }
+  }
+}
+```
+
+Status `404`: The caller does not follow it.
+
+```json
+{
+  "error": "not following"
+}
+```
+
+Schema:
+
+```json
+{
+  "type": "object",
+  "description": "JSON error object with a single `error` message, written by handlers\nthat report a library or plugin error in their own words.",
+  "required": [
+    "error"
+  ],
+  "properties": {
+    "error": {
+      "type": "string",
+      "description": "What went wrong, as the handler describes it.",
+      "example": "plugin instance 3f9c2b7e-1d4a-4c8e-9b2f-6a7d8e9f0a1b not found"
+    }
+  }
+}
+```
+
+Status `500`: The library could not be written.
+
+```json
+{
+  "error": "the library could not be read"
+}
+```
+
+Schema:
+
+```json
+{
+  "type": "object",
+  "description": "JSON error object with a single `error` message, written by handlers\nthat report a library or plugin error in their own words.",
+  "required": [
+    "error"
+  ],
+  "properties": {
+    "error": {
+      "type": "string",
+      "description": "What went wrong, as the handler describes it.",
+      "example": "plugin instance 3f9c2b7e-1d4a-4c8e-9b2f-6a7d8e9f0a1b not found"
+    }
+  }
+}
+```
+
+Status `503`: The sign-in could not be checked because the library did not answer in time (`session_check_unavailable`). The response carries `Retry-After`; ask again rather than treating the caller as signed out.
+
+```json
+{
+  "error": "session_check_unavailable",
+  "message": "Your sign-in could not be checked yet. Try again in a moment.",
+  "status": 503
+}
+```
+
+Schema:
+
+```json
+{
+  "type": "object",
+  "description": "JSON error object (`error`, `message`, numeric `status`) for API clients.",
+  "required": [
+    "error",
+    "message",
+    "status"
+  ],
+  "properties": {
+    "error": {
+      "type": "string",
+      "description": "Machine slug (same as [`ErrorBody::code`]).",
+      "example": "not_found"
+    },
+    "message": {
+      "type": "string",
+      "description": "Operator-facing explanation.",
+      "example": "That page or resource was not found."
+    },
+    "status": {
+      "type": "integer",
+      "format": "int32",
+      "description": "Numeric HTTP status (duplicates the response status for clients).",
+      "example": 404,
+      "minimum": 0
+    }
+  }
+}
+```
+
+Status `504`: The request ran past the API's time budget.
+
+```text
+request timed out
+```
+
+Schema:
+
+A `text/plain` body: a string.
+
+## `POST /api/series/{id}/wish`
+
+Wishes for a whole series, and keeps wishing.
+
+Follows the series on one recording track (`track`, else the track the
+series page opens on), wishes at once for up to 100 of its entries in
+that track the library does not hold, and wishes for each new entry as
+the stores list it. Only entries the caller's scope admits are wished
+for, and wishes already open stay as they are, so asking again wishes
+for the next ones. An existing follow keeps its notification choice; a
+new one notifies.
+
+**Access:** The operator, or any library session, including a library card (refused with 403 `transport_insecure` off loopback without TLS, or `clerk_sign_in_unavailable` where remote installs are not served).
+
+**Credentials:** `operatorToken` or `operatorSession` or `portalSession` or `clerkToken`
+
+### Parameters
+
+- `id` (path) *string*, **required** — The series' id.
+
+### Request body
+
+The track to wish in; leave the body out for the track the series page opens on. Optional.
+
+`application/json`: [`SeriesWishRequest`](schemas.md#serieswishrequest) or null
+
+- `track` *string or null* — A key from the series page's `tracks`; the page's default track when absent or blank.
+
+### Responses
+
+- `200` — The follow, and how many entries were wished for now. Body: [`SeriesWishJson`](schemas.md#serieswishjson) (`application/json`)
+  - `follow` *[`Follow`](schemas.md#follow)*, **required** — The follow, which keeps wishing for new entries.
+  - `wished` *integer*, **required** — Entries wished for now that the caller did not wish for before. At least 0.
+- `400` — The series has no such track, or none at all; or the caller follows too many already (remove a follow first). As `text/plain`, when the body is not syntactically valid JSON. Body: [`ErrorMessage`](schemas.md#errormessage) (`application/json`); string (`text/plain`)
+  - `error` *string*, **required** — What went wrong, as the handler describes it.
+- `401` — The session ended. Body: [`ErrorMessage`](schemas.md#errormessage) (`application/json`)
+  - `error` *string*, **required** — What went wrong, as the handler describes it.
+- `403` — A signed-in user who must enroll a second factor first gets `mfa_enrollment_required`. A library card sent over plain HTTP from another machine gets `transport_insecure`. A library card sent where the node API is not mounted gets `clerk_sign_in_unavailable`. A write sent with a session cookie but without a matching `Origin` or `Referer` is refused. Body: [`ErrorJson`](schemas.md#errorjson) (`application/json`)
+  - `error` *string*, **required** — Machine slug (same as [`ErrorBody::code`]).
+  - `message` *string*, **required** — Operator-facing explanation.
+  - `status` *integer (int32)*, **required** — Numeric HTTP status (duplicates the response status for clients). At least 0.
+- `404` — No such series, or the caller's scope hides it. Body: [`ErrorMessage`](schemas.md#errormessage) (`application/json`)
+  - `error` *string*, **required** — What went wrong, as the handler describes it.
+- `422` — The JSON does not fit the body: a missing field, a wrong type or an unknown shape. Body: string (`text/plain`)
+- `500` — The library could not be written. Body: [`ErrorMessage`](schemas.md#errormessage) (`application/json`)
+  - `error` *string*, **required** — What went wrong, as the handler describes it.
+- `503` — The sign-in could not be checked because the library did not answer in time (`session_check_unavailable`). The response carries `Retry-After`; ask again rather than treating the caller as signed out. Body: [`ErrorJson`](schemas.md#errorjson) (`application/json`)
+  - `error` *string*, **required** — Machine slug (same as [`ErrorBody::code`]).
+  - `message` *string*, **required** — Operator-facing explanation.
+  - `status` *integer (int32)*, **required** — Numeric HTTP status (duplicates the response status for clients). At least 0.
+- `504` — The request ran past the API's time budget. Body: string (`text/plain`)
+
+### Example request
+
+```console
+$ curl 'http://127.0.0.1:8787/api/series/<id>/wish' \
+    -X POST \
+    -H 'Authorization: Bearer <operatorToken>' \
+    -H 'Content-Type: application/json' \
+    -d '{}'
+```
+
+```powershell
+Invoke-RestMethod -Uri 'http://127.0.0.1:8787/api/series/<id>/wish' `
+    -Method Post `
+    -Headers @{ Authorization = 'Bearer <operatorToken>' } `
+    -ContentType 'application/json' `
+    -Body '{}'
+```
+
+```python
+import requests
+
+response = requests.post(
+    "http://127.0.0.1:8787/api/series/<id>/wish",
+    headers={"Authorization": "Bearer <operatorToken>"},
+    json={},
+)
+print(response.status_code, response.text)
+```
+
+```javascript
+const response = await fetch("http://127.0.0.1:8787/api/series/<id>/wish", {
+  method: "POST",
+  headers: { Authorization: "Bearer <operatorToken>", "Content-Type": "application/json" },
+  body: JSON.stringify({}),
+});
+console.log(response.status, await response.text());
+```
+
+```rust
+let client = reqwest::Client::new();
+let response = client
+    .post("http://127.0.0.1:8787/api/series/<id>/wish")
+    .header("Authorization", "Bearer <operatorToken>")
+    .json(&serde_json::json!({}))
+    .send()
+    .await?;
+println!("{} {}", response.status(), response.text().await?);
+```
+
+### Example response
+
+Status `200`: The follow, and how many entries were wished for now.
+
+```json
+{
+  "follow": {
+    "kind": "series",
+    "id": "8f3c2a1e-5b7d-4c9a-9e2f-1a0b3c4d5e6f",
+    "name": "The Murderbot Diaries",
+    "notify": true,
+    "wish_track": "narration:full:en",
+    "created_at": "2026-12-07T12:00:00Z"
+  },
+  "wished": 3
+}
+```
+
+Schema:
+
+```json
+{
+  "type": "object",
+  "description": "A follow made, with what it wished for at once.",
+  "required": [
+    "follow",
+    "wished"
+  ],
+  "properties": {
+    "follow": {
+      "type": "object",
+      "description": "The follow, which keeps wishing for new entries.",
+      "required": [
+        "kind",
+        "id",
+        "name",
+        "notify",
+        "created_at"
+      ],
+      "properties": {
+        "kind": {
+          "type": "string",
+          "description": "What is followed.",
+          "enum": [
+            "series",
+            "author",
+            "narrator"
+          ]
+        },
+        "id": {
+          "type": "string",
+          "description": "The `series` or `contributors` id followed (the survivor, when the\nid followed was merged since).",
+          "example": "8f3c2a1e-5b7d-4c9a-9e2f-1a0b3c4d5e6f"
+        },
+        "name": {
+          "type": "string",
+          "description": "Its name as the library keeps it.",
+          "example": "The Murderbot Diaries"
+        },
+        "notify": {
+          "type": "boolean",
+          "description": "Whether a new title sends the person a notification. Only a person\nwith a patron account receives them; the operator and a sign-in\nwith no patron behind it get none.",
+          "example": true
+        },
+        "wish_track": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "For a series: the recording track key every entry is wished for in\n(`narration:full:en`); absent when the follow wishes for nothing.",
+          "example": "narration:full:en"
+        },
+        "created_at": {
+          "type": "string",
+          "description": "RFC 3339 time the follow was made.",
+          "example": "2026-12-07T12:00:00Z"
+        }
+      }
+    },
+    "wished": {
+      "type": "integer",
+      "description": "Entries wished for now that the caller did not wish for before.",
+      "example": 3,
+      "minimum": 0
+    }
+  }
+}
+```
+
+Status `400`: The series has no such track, or none at all; or the caller follows too many already (remove a follow first). As `text/plain`, when the body is not syntactically valid JSON.
+
+```json
+{
+  "error": "the series has no such recording track"
+}
+```
+
+Schema:
+
+```json
+{
+  "type": "object",
+  "description": "JSON error object with a single `error` message, written by handlers\nthat report a library or plugin error in their own words.",
+  "required": [
+    "error"
+  ],
+  "properties": {
+    "error": {
+      "type": "string",
+      "description": "What went wrong, as the handler describes it.",
+      "example": "plugin instance 3f9c2b7e-1d4a-4c8e-9b2f-6a7d8e9f0a1b not found"
+    }
+  }
+}
+```
+
+Status `401`: The session ended.
+
+```json
+{
+  "error": "sign in again"
+}
+```
+
+Schema:
+
+```json
+{
+  "type": "object",
+  "description": "JSON error object with a single `error` message, written by handlers\nthat report a library or plugin error in their own words.",
+  "required": [
+    "error"
+  ],
+  "properties": {
+    "error": {
+      "type": "string",
+      "description": "What went wrong, as the handler describes it.",
+      "example": "plugin instance 3f9c2b7e-1d4a-4c8e-9b2f-6a7d8e9f0a1b not found"
+    }
+  }
+}
+```
+
+Status `403`: A signed-in user who must enroll a second factor first gets `mfa_enrollment_required`. A library card sent over plain HTTP from another machine gets `transport_insecure`. A library card sent where the node API is not mounted gets `clerk_sign_in_unavailable`. A write sent with a session cookie but without a matching `Origin` or `Referer` is refused.
+
+```json
+{
+  "error": "clerk_sign_in_unavailable",
+  "message": "This library does not accept clerks on this address.",
+  "status": 403
+}
+```
+
+Schema:
+
+```json
+{
+  "type": "object",
+  "description": "JSON error object (`error`, `message`, numeric `status`) for API clients.",
+  "required": [
+    "error",
+    "message",
+    "status"
+  ],
+  "properties": {
+    "error": {
+      "type": "string",
+      "description": "Machine slug (same as [`ErrorBody::code`]).",
+      "example": "not_found"
+    },
+    "message": {
+      "type": "string",
+      "description": "Operator-facing explanation.",
+      "example": "That page or resource was not found."
+    },
+    "status": {
+      "type": "integer",
+      "format": "int32",
+      "description": "Numeric HTTP status (duplicates the response status for clients).",
+      "example": 404,
+      "minimum": 0
+    }
+  }
+}
+```
+
+Status `404`: No such series, or the caller's scope hides it.
+
+```json
+{
+  "error": "series not found"
+}
+```
+
+Schema:
+
+```json
+{
+  "type": "object",
+  "description": "JSON error object with a single `error` message, written by handlers\nthat report a library or plugin error in their own words.",
+  "required": [
+    "error"
+  ],
+  "properties": {
+    "error": {
+      "type": "string",
+      "description": "What went wrong, as the handler describes it.",
+      "example": "plugin instance 3f9c2b7e-1d4a-4c8e-9b2f-6a7d8e9f0a1b not found"
+    }
+  }
+}
+```
+
+Status `422`: The JSON does not fit the body: a missing field, a wrong type or an unknown shape.
+
+```text
+Failed to deserialize the JSON body into the target type: track: invalid type: integer `1`, expected a string at line 1 column 10
+```
+
+Schema:
+
+A `text/plain` body: a string.
+
+Status `500`: The library could not be written.
+
+```json
+{
+  "error": "the library could not be read"
+}
+```
+
+Schema:
+
+```json
+{
+  "type": "object",
+  "description": "JSON error object with a single `error` message, written by handlers\nthat report a library or plugin error in their own words.",
+  "required": [
+    "error"
+  ],
+  "properties": {
+    "error": {
+      "type": "string",
+      "description": "What went wrong, as the handler describes it.",
+      "example": "plugin instance 3f9c2b7e-1d4a-4c8e-9b2f-6a7d8e9f0a1b not found"
+    }
+  }
+}
+```
+
+Status `503`: The sign-in could not be checked because the library did not answer in time (`session_check_unavailable`). The response carries `Retry-After`; ask again rather than treating the caller as signed out.
+
+```json
+{
+  "error": "session_check_unavailable",
+  "message": "Your sign-in could not be checked yet. Try again in a moment.",
+  "status": 503
+}
+```
+
+Schema:
+
+```json
+{
+  "type": "object",
+  "description": "JSON error object (`error`, `message`, numeric `status`) for API clients.",
+  "required": [
+    "error",
+    "message",
+    "status"
+  ],
+  "properties": {
+    "error": {
+      "type": "string",
+      "description": "Machine slug (same as [`ErrorBody::code`]).",
+      "example": "not_found"
+    },
+    "message": {
+      "type": "string",
+      "description": "Operator-facing explanation.",
+      "example": "That page or resource was not found."
+    },
+    "status": {
+      "type": "integer",
+      "format": "int32",
+      "description": "Numeric HTTP status (duplicates the response status for clients).",
+      "example": 404,
+      "minimum": 0
+    }
+  }
+}
+```
+
+Status `504`: The request ran past the API's time budget.
+
+```text
+request timed out
+```
+
+Schema:
+
+A `text/plain` body: a string.
+
 ## `GET /api/contributors/{id}`
 
 Reads an author or narrator page: their held books, their series,
@@ -5636,6 +7076,7 @@ than a week old, a catalog fill is queued and `store.filling` is true.
   - `others` *array of [`Recommendation`](schemas.md#recommendation)*, **required** — Their other books the pool knows, newest first.
   - `collaborators` *array of [`CollaboratorJson`](schemas.md#collaboratorjson)*, **required** — On an author page, the narrators of their books, most books first.
   - `genres` *array of [`GenreRowJson`](schemas.md#genrerowjson)*, **required** — On a narrator page, the top genres of `others`.
+  - `follow` *[`Follow`](schemas.md#follow) or null* — The caller's follow of the person in this role; absent when they do not follow them.
 - `400` — `role` is neither `author` nor `narrator`. Body: string (`text/plain`)
 - `401` — The session ended. Body: [`ErrorMessage`](schemas.md#errormessage) (`application/json`)
   - `error` *string*, **required** — What went wrong, as the handler describes it.
@@ -5824,7 +7265,15 @@ Status `200`: The person page.
         "0b8f6a52-3c1d-4e2f-9a7b-6c5d4e3f2a1b"
       ]
     }
-  ]
+  ],
+  "follow": {
+    "kind": "series",
+    "id": "8f3c2a1e-5b7d-4c9a-9e2f-1a0b3c4d5e6f",
+    "name": "The Murderbot Diaries",
+    "notify": true,
+    "wish_track": "narration:full:en",
+    "created_at": "2026-12-07T12:00:00Z"
+  }
 }
 ```
 
@@ -6716,6 +8165,63 @@ Schema:
         }
       },
       "description": "On a narrator page, the top genres of `others`."
+    },
+    "follow": {
+      "oneOf": [
+        {
+          "type": "object",
+          "description": "The caller's follow of the person in this role; absent when they do\nnot follow them.",
+          "required": [
+            "kind",
+            "id",
+            "name",
+            "notify",
+            "created_at"
+          ],
+          "properties": {
+            "kind": {
+              "type": "string",
+              "description": "What is followed.",
+              "enum": [
+                "series",
+                "author",
+                "narrator"
+              ]
+            },
+            "id": {
+              "type": "string",
+              "description": "The `series` or `contributors` id followed (the survivor, when the\nid followed was merged since).",
+              "example": "8f3c2a1e-5b7d-4c9a-9e2f-1a0b3c4d5e6f"
+            },
+            "name": {
+              "type": "string",
+              "description": "Its name as the library keeps it.",
+              "example": "The Murderbot Diaries"
+            },
+            "notify": {
+              "type": "boolean",
+              "description": "Whether a new title sends the person a notification. Only a person\nwith a patron account receives them; the operator and a sign-in\nwith no patron behind it get none.",
+              "example": true
+            },
+            "wish_track": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "description": "For a series: the recording track key every entry is wished for in\n(`narration:full:en`); absent when the follow wishes for nothing.",
+              "example": "narration:full:en"
+            },
+            "created_at": {
+              "type": "string",
+              "description": "RFC 3339 time the follow was made.",
+              "example": "2026-12-07T12:00:00Z"
+            }
+          }
+        },
+        {
+          "type": "null"
+        }
+      ]
     }
   }
 }

@@ -1195,6 +1195,7 @@ Schema:
           "discover_request_queue",
           "intake_drain",
           "catalog_fill",
+          "follow_check",
           "discover_embed",
           "cache_sweep",
           "search_index_rebuild",

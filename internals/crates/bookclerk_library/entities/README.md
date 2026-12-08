@@ -116,6 +116,7 @@ at the record boundary and uses these entities (`Entity::find`,
 - [`operator_sessions`](operator_sessions.md): SeaORM entity for the `operator_sessions` table.
 - [`password_resets`](password_resets.md): SeaORM entity for `password_resets`: the live password-reset link of one user, stored as a hash.
 - [`patron_controls`](patron_controls.md): SeaORM entity for the `patron_controls` table: one Member's overrides of the library's default member controls, set by an Administrator.
+- [`patron_follows`](patron_follows.md): SeaORM entity for the `patron_follows` table: a series, author or narrator one person follows.
 - [`patron_scope_keys`](patron_scope_keys.md): SeaORM entity for the `patron_scope_keys` table: the include and exclude values of a patron scope as rows, so the Library filter joins them instead of binding one parameter per rule.
 - [`patron_scopes`](patron_scopes.md): SeaORM entity for the `patron_scopes` table: a Member's own patron scope, set by an Administrator.
 - [`pending_joins`](pending_joins.md): SeaORM entity for `pending_joins`: on a host joining a library, one sign-in in progress (written by `control_plane::create_pending_join`). The PKCE verifier and the node keys are sealed in `encrypted_secrets`, never stored here.

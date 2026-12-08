@@ -1833,6 +1833,36 @@ effect.
 - `value` *string*, **required** — The value: a user id for `patron`, `book` or `podcast` for `media_kind`, a copy format for `format`, a copy quality for `quality`, otherwise 1 to 128 bytes of text.
 - `effect` *[`FilterEffect`](#filtereffect)*, **required** — Include or exclude.
 
+## Follow
+
+One follow, as the person sees it.
+
+- `kind` *[`FollowKind`](#followkind)*, **required** — What is followed.
+- `id` *string*, **required** — The `series` or `contributors` id followed (the survivor, when the id followed was merged since).
+- `name` *string*, **required** — Its name as the library keeps it.
+- `notify` *boolean*, **required** — Whether a new title sends the person a notification. Only a person with a patron account receives them; the operator and a sign-in with no patron behind it get none.
+- `wish_track` *string or null* — For a series: the recording track key every entry is wished for in (`narration:full:en`); absent when the follow wishes for nothing.
+- `created_at` *string*, **required** — RFC 3339 time the follow was made.
+
+## FollowKind
+
+What a follow follows.
+
+Type: one of `series`, `author`, `narrator`
+
+## FollowRequest
+
+Body of `PUT /api/follows/{kind}/{id}`: how to follow.
+
+- `notify` *boolean*, **required** — Whether a new title sends a notification (to the inbox, and to the addresses the caller chose for new titles). On unless false. Only a caller with a patron account receives them; the operator and a sign-in with no patron behind it get none.
+- `wish_track` *string or null* — For a series: keep wishing for every entry in this recording track (a key from the series page's `tracks`). Ignored for a person; a blank key wishes for nothing.
+
+## FollowsJson
+
+The caller's follows.
+
+- `follows` *array of [`Follow`](#follow)*, **required** — Everything the caller follows, series first, then authors, then narrators, each by name.
+
 ## GenreFacetJson
 
 A facet of the genre vocabulary.
@@ -2113,7 +2143,7 @@ Snapshot of one queued or running control-plane job.
 
 Kind of durable daemon work stored in the `jobs` table.
 
-Type: one of `scan`, `acquire`, `listen_sync`, `integration_scan`, `plugin_copy`, `plugin_scheduled`, `discover_candidates`, `discover_feed`, `discover_request_queue`, `intake_drain`, `catalog_fill`, `discover_embed`, `cache_sweep`, `search_index_rebuild`, `library_index_rebuild`, `branch_request`, `ingest_batch`, `notify_send`, `chapter_align`, `file_probe`, `invalid`
+Type: one of `scan`, `acquire`, `listen_sync`, `integration_scan`, `plugin_copy`, `plugin_scheduled`, `discover_candidates`, `discover_feed`, `discover_request_queue`, `intake_drain`, `catalog_fill`, `follow_check`, `discover_embed`, `cache_sweep`, `search_index_rebuild`, `library_index_rebuild`, `branch_request`, `ingest_batch`, `notify_send`, `chapter_align`, `file_probe`, `invalid`
 
 ## JobState
 
@@ -3652,6 +3682,7 @@ What a patron may do, as apps read it.
 - `others` *array of [`Recommendation`](#recommendation)*, **required** — Their other books the pool knows, newest first.
 - `collaborators` *array of [`CollaboratorJson`](#collaboratorjson)*, **required** — On an author page, the narrators of their books, most books first.
 - `genres` *array of [`GenreRowJson`](#genrerowjson)*, **required** — On a narrator page, the top genres of `others`.
+- `follow` *[`Follow`](#follow) or null* — The caller's follow of the person in this role; absent when they do not follow them.
 
 ## PersonSeriesJson
 
@@ -5123,6 +5154,7 @@ A page of series.
 - `entries` *array of [`SeriesEntryJson`](#seriesentryjson)*, **required** — The entries the caller may see in the shown track, in reading order. An entry with no recording of that kind is left out.
 - `held` *integer*, **required** — How many of `entries` the library holds (in the shown track). At least 0.
 - `missing` *[`MissingPrice`](#missingprice) or null* — What the entries the library lacks cost together, from each one's cheapest store; absent when none has a price, or for a caller who may not see prices.
+- `follow` *[`Follow`](#follow) or null* — The caller's follow of the series (and the track it keeps wishing in); absent when they do not follow it.
 
 ## SeriesProgress
 
@@ -5148,6 +5180,19 @@ One kind of recording a series exists in, as a series page's tab.
 - `recording` *[`RecordingTrack`](#recordingtrack)*, **required** — The kind of recording.
 - `entries` *integer*, **required** — Entries with a recording of this kind, before the caller's scope. At least 0.
 - `held` *integer*, **required** — How many of those the library holds in this kind. At least 0.
+
+## SeriesWishJson
+
+A follow made, with what it wished for at once.
+
+- `follow` *[`Follow`](#follow)*, **required** — The follow, which keeps wishing for new entries.
+- `wished` *integer*, **required** — Entries wished for now that the caller did not wish for before. At least 0.
+
+## SeriesWishRequest
+
+Body of `POST /api/series/{id}/wish`: which track to keep wishing in.
+
+- `track` *string or null* — A key from the series page's `tracks`; the page's default track when absent or blank.
 
 ## ServerSettings
 

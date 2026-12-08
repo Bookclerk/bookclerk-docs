@@ -276,6 +276,7 @@
     "internals/crates/bookclerk_library/entities/operator_sessions",
     "internals/crates/bookclerk_library/entities/password_resets",
     "internals/crates/bookclerk_library/entities/patron_controls",
+    "internals/crates/bookclerk_library/entities/patron_follows",
     "internals/crates/bookclerk_library/entities/patron_scope_keys",
     "internals/crates/bookclerk_library/entities/patron_scopes",
     "internals/crates/bookclerk_library/entities/pending_joins",
