@@ -411,6 +411,7 @@ the external guest RPC. This crate owns the greenfield schema
 | [`classify_session_client`](#classify_session_client) | function | Classify a User-Agent (or missing UA for API/bearer clients). |
 | [`compile_claim_event_delivery`](#compile_claim_event_delivery) | function | Compiles a host-side CAS claim for one pending `event_deliveries` row. |
 | [`compile_named_request`](#compile_named_request) | function | Compiles a named atomic request into canonical Bookclerk SQL. |
+| [`expired_receipt_prune`](#expired_receipt_prune) | function | One bounded receipt-expiry statement: removes up to `limit` receipts whose replay window closed before `now`, oldest first. |
 | [`interpret_typed_exec`](#interpret_typed_exec) | function | Maps a typed `ExecuteReply` onto a host `DbAtomicResult`. |
 | [`validate_execute_reply`](#validate_execute_reply) | function | Rejects a guest `ExecuteReply` that does not echo the sent request or exceeds negotiated caps. |
 | [`validate_streamed_execute_reply`](#validate_streamed_execute_reply) | function | `validate_execute_reply` for a reply reassembled from `executeStreamed` frames. |
@@ -497,6 +498,8 @@ the external guest RPC. This crate owns the greenfield schema
 | [`WISHLIST_CHANGED`](#wishlist_changed) | constant | Host event published when a wishlist entry is added or changes status, or an open entry is deleted with its user. |
 | [`SCHEMA_STATE_FROZEN`](#schema_state_frozen) | constant | On-disk `bookclerk_schema_migrations.state` for a frozen plan version. |
 | [`SCHEMA_STATE_UNRELEASED`](#schema_state_unreleased) | constant | On-disk `bookclerk_schema_migrations.state` for an unreleased development pack. |
+| [`RECEIPT_PRUNE_BATCH`](#receipt_prune_batch) | constant | Most receipts one `expired_receipt_prune` statement removes. |
+| [`RECEIPT_REPLAY_HOURS`](#receipt_replay_hours) | constant | How long a receipt answers replays after it commits. |
 | [`EVENT_STREAM_SCAN_FACTOR`](#event_stream_scan_factor) | constant | Rows one `LibraryStore::read_event_stream` call may examine per event it may return. |
 | [`EVENT_STREAM_SETTLE_SECS`](#event_stream_settle_secs) | constant | Seconds an outbox row must age before `LibraryStore::read_event_stream` returns it. `created_at` is stamped before the insert commits, so a publication can commit after a newer one; a read that stops short of the last few seconds never moves its cursor past a row that has yet to appear. Newer events still reach subscribers through delivery. |
 | [`LIBRARY_INDEX_LAYOUT`](#library_index_layout) | constant | Layout of `library_work_rows` this binary writes. A library with no finished build of this layout is rebuilt; bump it when a change to how rows are derived needs every row rewritten. |
@@ -15551,6 +15554,31 @@ A row whose reasons do not parse keeps its score with no reasons.
 
 Returns the database error.
 
+#### LibraryStore::prune_expired_receipts
+
+```rust
+pub async fn prune_expired_receipts(&self, now: DateTime<Utc>, limit: u32) -> Result<u64>
+```
+
+Removes up to `limit` replay receipts whose window closed before
+`now`, oldest first, and answers how many it removed.
+
+Receipts are no longer pruned by the batches that write them: this
+is the library's only receipt expiry, run by scheduled maintenance
+in bounded steps. It removes what [`crate::expired_receipt_prune`](#expired_receipt_prune)
+removes on a plugin database binding, and like it keeps an
+unresolved claim (`claimed`, `applied`) past its expiry. A caller drains a
+backlog by calling again while a step removes a full `limit`.
+
+##### Arguments
+
+* `now` - The time the replay windows are measured against.
+* `limit` - Most receipts this step removes.
+
+##### Errors
+
+Returns a database error when the delete fails.
+
 #### LibraryStore::prune_record_step
 
 ```rust
@@ -26200,6 +26228,22 @@ Adapters lower placeholders and functions at execute time.
 
 Returns `DbErr::Custom` when the named operation is missing or invalid.
 
+### expired_receipt_prune
+
+```rust
+pub fn expired_receipt_prune(now: DateTime<Utc>, limit: u32) -> TypedDbStatement
+```
+
+One bounded receipt-expiry statement: removes up to `limit` receipts
+whose replay window closed before `now`, oldest first.
+
+An unresolved receipt (a `claimed` or `applied` guest claim that never
+stored its reply) is kept past expiry: it is the only record that the
+operation's writes may have committed, so it keeps answering retries
+until it is resolved. Maintenance runs this on the library and on each
+plugin database binding (both hold the same `bookclerk_receipts`
+table); ordinary batches never do.
+
 ### interpret_typed_exec
 
 ```rust
@@ -27359,6 +27403,25 @@ pub const SCHEMA_STATE_UNRELEASED: &str = "unreleased";
 ```
 
 On-disk `bookclerk_schema_migrations.state` for an unreleased development pack.
+
+### RECEIPT_PRUNE_BATCH
+
+```rust
+pub const RECEIPT_PRUNE_BATCH: u32 = 500;
+```
+
+Most receipts one [`expired_receipt_prune`](#expired_receipt_prune) statement removes.
+
+Maintenance runs the statement again while a pass still finds a full
+batch, so a backlog drains in bounded steps instead of one long write.
+
+### RECEIPT_REPLAY_HOURS
+
+```rust
+pub const RECEIPT_REPLAY_HOURS: i64 = 24;
+```
+
+How long a receipt answers replays after it commits.
 
 ### EVENT_STREAM_SCAN_FACTOR
 

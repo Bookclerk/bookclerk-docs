@@ -4982,7 +4982,7 @@ Host-stamped hint for adapters to persist guest replay payload before COMMIT.
 
 **Fields**
 
-- `guest_statement_len`: Guest statement count inside the receipt wrap (excluding prune/select).
+- `guest_statement_len`: Guest statement count inside the receipt wrap (excluding the prior-receipt select and claim stub).
 - `guest_request_hash`: Guest `requestHash` compared on replay.
 
 #### GuestReceiptPersist::is_absent

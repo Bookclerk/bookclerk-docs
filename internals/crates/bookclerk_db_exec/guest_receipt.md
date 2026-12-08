@@ -27,9 +27,10 @@ Host wrap lives in `bookclerk-library`; adapters run
 | [`GUEST_RECEIPT_CLAIM_LOST`](#guest_receipt_claim_lost) | constant | Error text when a concurrent attempt claimed the receipt between this attempt's prior-receipt `SELECT` and its stub `INSERT` (#826). |
 | [`GUEST_RECEIPT_STATUS_CLAIMED`](#guest_receipt_status_claimed) | constant | In-flight guest-receipt claim (D1 commits the stub INSERT before DDL). |
 | [`GUEST_RECEIPT_STATUS_OK`](#guest_receipt_status_ok) | constant | Finalized guest-receipt row; payload is the durable replay body. |
-| [`GUEST_RECEIPT_STATUS_APPLIED`](#guest_receipt_status_applied) | constant | Claimed-owner guest SQL finished on D1 (prune + ungated guest in one HTTP). |
+| [`GUEST_RECEIPT_STATUS_APPLIED`](#guest_receipt_status_applied) | constant | Claimed-owner guest SQL finished on D1 (ungated guest after the claim). |
 | [`GUEST_RECEIPT_WRITE_GATE`](#guest_receipt_write_gate) | constant | Write-predicate spliced onto guest DML by the host receipt wrap. |
-| [`GUEST_RECEIPT_WRAP_PREFIX`](#guest_receipt_wrap_prefix) | constant | Prune + prior-select prefix ahead of the guest statements. |
+| [`GUEST_RECEIPT_WRAP_PREFIX`](#guest_receipt_wrap_prefix) | constant | Prior-receipt `SELECT` prefix ahead of the guest statements. |
+| [`GUEST_RECEIPT_PRIOR_INDEX`](#guest_receipt_prior_index) | constant | Index of the prior-receipt `SELECT` inside a receipt wrap. |
 | [`GUEST_RECEIPT_STUB_SUFFIX`](#guest_receipt_stub_suffix) | constant | Same-batch receipt stub INSERT after gated guest statements. |
 
 ## Functions
@@ -265,7 +266,7 @@ Finalized guest-receipt row; payload is the durable replay body.
 pub const GUEST_RECEIPT_STATUS_APPLIED: &str = "applied";
 ```
 
-Claimed-owner guest SQL finished on D1 (prune + ungated guest in one HTTP).
+Claimed-owner guest SQL finished on D1 (ungated guest after the claim).
 
 Resume remaining guest work only for [`GUEST_RECEIPT_STATUS_CLAIMED`](#guest_receipt_status_claimed). An
 `applied` row means DML already ran; skip guest SQL and finalize (or
@@ -285,10 +286,21 @@ the claim row would otherwise make the predicate false on first execution.
 ### GUEST_RECEIPT_WRAP_PREFIX
 
 ```rust
-pub const GUEST_RECEIPT_WRAP_PREFIX: usize = 2;
+pub const GUEST_RECEIPT_WRAP_PREFIX: usize = 1;
 ```
 
-Prune + prior-select prefix ahead of the guest statements.
+Prior-receipt `SELECT` prefix ahead of the guest statements.
+
+The wrap carries no prune: expired receipts are removed by bounded
+scheduled maintenance, not by every guest batch.
+
+### GUEST_RECEIPT_PRIOR_INDEX
+
+```rust
+pub const GUEST_RECEIPT_PRIOR_INDEX: usize = 0;
+```
+
+Index of the prior-receipt `SELECT` inside a receipt wrap.
 
 ### GUEST_RECEIPT_STUB_SUFFIX
 

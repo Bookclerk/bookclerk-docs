@@ -1340,6 +1340,12 @@ Re-exports [GUEST_RECEIPT_CLAIM_LOST](README.md#guest_receipt_claim_lost)
 
 ***
 
+### GUEST\_RECEIPT\_PRIOR\_INDEX
+
+Re-exports [GUEST_RECEIPT_PRIOR_INDEX](README.md#guest_receipt_prior_index)
+
+***
+
 ### GUEST\_RECEIPT\_RESULT\_LOST
 
 Re-exports [GUEST_RECEIPT_RESULT_LOST](README.md#guest_receipt_result_lost)

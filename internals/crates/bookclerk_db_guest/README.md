@@ -589,7 +589,9 @@ Typed `execute` on an explicit connection (per-binding sessions).
 
 Unlike [`guest_execute_atomic`](#guest_execute_atomic), no process-wide writer gate applies:
 plugin database bindings are independent databases, so their transactions
-never interleave with the shared library connection.
+never interleave with the shared library connection. A batch that only
+reads (every statement a `SELECT` returning rows, no guest receipt)
+runs on the binding file's read connections, beside its writer.
 
 #### Errors
 

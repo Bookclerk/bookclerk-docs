@@ -70,7 +70,8 @@ always uses the domain types.
 | [`LimitsTransport`](#limitstransport) | constant |  |
 | [`StreamedTransport`](#streamedtransport) | constant | `GuestDatabase.executeStreamed` projection: frame bytes, whole or chunked. |
 | [`MAX_WRITE_KEY_BYTES`](#max_write_key_bytes) | constant | Longest `key` `DatabaseBinding.write_chunks` accepts, in UTF-8 bytes. |
-| [`GUEST_RECEIPT_WRAP_PREFIX`](#guest_receipt_wrap_prefix) | constant | Prune + prior-receipt `SELECT` statements ahead of the guest statements. |
+| [`GUEST_RECEIPT_WRAP_PREFIX`](#guest_receipt_wrap_prefix) | constant | Prior-receipt `SELECT` statements ahead of the guest statements. |
+| [`GUEST_RECEIPT_PRIOR_INDEX`](#guest_receipt_prior_index) | constant | Index of the prior-receipt `SELECT` inside a receipt wrap. |
 | [`GUEST_RECEIPT_STUB_SUFFIX`](#guest_receipt_stub_suffix) | constant | Receipt stub `INSERT` after the guest statements. |
 | [`GUEST_REPLAY_PAYLOAD_MAX_BYTES`](#guest_replay_payload_max_bytes) | constant | Largest replay payload, in UTF-8 bytes, a receipt stores for a write batch. |
 | [`GUEST_READ_ONLY_REPLAY_PAYLOAD`](#guest_read_only_replay_payload) | constant | Payload stored for a read-only guest batch instead of its rows (reads run again on replay). |
@@ -1414,10 +1415,18 @@ Longest `key` [`DatabaseBinding.write_chunks`](#databasebindingwrite_chunks) acc
 ### GUEST_RECEIPT_WRAP_PREFIX
 
 ```python
-GUEST_RECEIPT_WRAP_PREFIX = 2
+GUEST_RECEIPT_WRAP_PREFIX = 1
 ```
 
-Prune + prior-receipt `SELECT` statements ahead of the guest statements.
+Prior-receipt `SELECT` statements ahead of the guest statements.
+
+### GUEST_RECEIPT_PRIOR_INDEX
+
+```python
+GUEST_RECEIPT_PRIOR_INDEX = 0
+```
+
+Index of the prior-receipt `SELECT` inside a receipt wrap.
 
 ### GUEST_RECEIPT_STUB_SUFFIX
 

@@ -30,7 +30,7 @@ Host indexes into a typed atomic batch (not part of the plugin ABI).
 
 - `outcome_index`: Index of the application-status `SELECT` when receipts are not used.
 - `payload_index`: Index of a payload `SELECT` when the op returns a JSON record.
-- `prior_receipt_index`: Index of the receipt `SELECT` immediately after prune (replay detect).
+- `prior_receipt_index`: Index of the prior-receipt `SELECT` (replay detect).
 - `receipt_select_index`: Index of the final receipt `SELECT`.
 
 Implements: `Clone`, `Debug`, `Default`, `Eq`, `PartialEq`

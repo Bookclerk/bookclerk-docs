@@ -3586,6 +3586,16 @@ between this attempt's prior-receipt `SELECT` and its stub `INSERT`.
 
 ***
 
+### GUEST\_RECEIPT\_PRIOR\_INDEX
+
+```ts
+const GUEST_RECEIPT_PRIOR_INDEX: 0 = 0;
+```
+
+Index of the prior-receipt `SELECT` inside a receipt wrap.
+
+***
+
 ### GUEST\_RECEIPT\_RESULT\_LOST
 
 ```ts
@@ -3609,10 +3619,10 @@ Receipt stub `INSERT` after the guest statements.
 ### GUEST\_RECEIPT\_WRAP\_PREFIX
 
 ```ts
-const GUEST_RECEIPT_WRAP_PREFIX: 2 = 2;
+const GUEST_RECEIPT_WRAP_PREFIX: 1 = 1;
 ```
 
-Prune + prior-receipt `SELECT` statements ahead of the guest statements.
+Prior-receipt `SELECT` statements ahead of the guest statements.
 
 ***
 
