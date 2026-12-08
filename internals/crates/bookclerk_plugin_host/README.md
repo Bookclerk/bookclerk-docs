@@ -2204,6 +2204,21 @@ pub struct ExternalDatabase {
 
 External database backend spawned for `[database].plugin`.
 
+#### ExternalDatabase::start_commit_feed
+
+```rust
+pub fn start_commit_feed(&self)
+```
+
+Starts the commit feed on this library database: other nodes'
+commits, heard through the database's native subscriptions, wake
+this process's workers ([`bookclerk_library::commit_signal`](../bookclerk_library/commit_signal.md)). It
+does nothing when the database offers no subscriptions, and ends
+once this database's session is dropped (after the wait in
+progress answers, at most 30 s). A long-running host (the
+daemon) starts it once the library is open; short-lived commands
+have no workers to wake.
+
 #### ExternalDatabase::spawn
 
 ```rust
@@ -5176,6 +5191,52 @@ Releases a read view or discards a staged unit.
 ##### Errors
 
 Returns when the session is closed or the adapter cannot release it.
+
+#### PluginSession::db_subscribe
+
+```rust
+pub async fn db_subscribe(
+    &self,
+    channels: Vec<SubscriptionChannel>,
+) -> Result<DbSubscriptionId>
+```
+
+Subscribes the library session to commit hints on `channels`
+(`subscribe`); answers once the adapter listens.
+
+##### Errors
+
+Returns when the session is closed or the adapter refuses
+(`unsupported` without `nativeSubscriptions`).
+
+#### PluginSession::db_await_notifications
+
+```rust
+pub async fn db_await_notifications(
+    &self,
+    subscription: &DbSubscriptionId,
+    wait_ms: u32,
+) -> Result<DbNotifications>
+```
+
+Waits up to `wait_ms` for commit hints on a library subscription
+(`awaitNotifications`).
+
+##### Errors
+
+Returns when the session is closed or the adapter refuses.
+
+#### PluginSession::db_unsubscribe
+
+```rust
+pub async fn db_unsubscribe(&self, subscription: &DbSubscriptionId) -> Result<()>
+```
+
+Ends a library subscription (`unsubscribe`).
+
+##### Errors
+
+Returns when the session is closed or the adapter fails to release it.
 
 Implements: `Drop`
 

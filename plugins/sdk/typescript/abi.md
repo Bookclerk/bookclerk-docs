@@ -904,6 +904,16 @@ Maximum job / event checkpoint payload size (bytes).
 
 ***
 
+### MAX\_COMMIT\_NOTICES\_PER\_REQUEST
+
+```ts
+const MAX_COMMIT_NOTICES_PER_REQUEST: 16;
+```
+
+Most `commitNotices` on one `AdapterExecuteRequest`.
+
+***
+
 ### MAX\_CONFIG\_PAYLOAD\_BYTES
 
 ```ts
@@ -1288,6 +1298,17 @@ bytes.
 
 ***
 
+### MAX\_NOTIFICATION\_WAIT\_MS
+
+```ts
+const MAX_NOTIFICATION_WAIT_MS: 30000;
+```
+
+Longest wait one `AdapterDatabaseSession.awaitNotifications` may ask for,
+in milliseconds; a longer `waitMs` is shortened to this.
+
+***
+
 ### MAX\_NOTIFIER\_ADDRESS\_BYTES
 
 ```ts
@@ -1659,6 +1680,27 @@ const MAX_STREAM_WINDOW_BYTES: 1048576;
 ```
 
 Maximum bytes returned by one `ByteSource.pull` (flow-control window).
+
+***
+
+### MAX\_SUBSCRIPTION\_CHANNEL\_BYTES
+
+```ts
+const MAX_SUBSCRIPTION_CHANNEL_BYTES: 32;
+```
+
+Longest database subscription channel name (`DbCommitNotice.channel`,
+`subscribe` channels), in bytes.
+
+***
+
+### MAX\_SUBSCRIPTION\_CHANNELS
+
+```ts
+const MAX_SUBSCRIPTION_CHANNELS: 16;
+```
+
+Most channels one `AdapterDatabaseSession.subscribe` names.
 
 ***
 

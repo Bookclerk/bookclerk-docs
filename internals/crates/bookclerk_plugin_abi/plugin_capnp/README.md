@@ -135,6 +135,10 @@ Included at crate root because `capnpc` emits `crate::plugin_capnp` paths.
 | [`MAX_HOST_FILE_BYTES`](#max_host_file_bytes) | constant |  |
 | [`MAX_HOST_FILES_TOTAL_BYTES`](#max_host_files_total_bytes) | constant |  |
 | [`MAX_HOST_FILE_ENTRIES`](#max_host_file_entries) | constant |  |
+| [`MAX_SUBSCRIPTION_CHANNEL_BYTES`](#max_subscription_channel_bytes) | constant |  |
+| [`MAX_SUBSCRIPTION_CHANNELS`](#max_subscription_channels) | constant |  |
+| [`MAX_COMMIT_NOTICES_PER_REQUEST`](#max_commit_notices_per_request) | constant |  |
+| [`MAX_NOTIFICATION_WAIT_MS`](#max_notification_wait_ms) | constant |  |
 | [`MAX_PLUGIN_MIGRATION_OPS`](#max_plugin_migration_ops) | constant |  |
 | [`MAX_PLUGIN_MIGRATION_TOTAL_OPS`](#max_plugin_migration_total_ops) | constant |  |
 | [`MAX_PLUGIN_MIGRATION_REGISTRATION_BYTES`](#max_plugin_migration_registration_bytes) | constant |  |
@@ -493,6 +497,11 @@ Included at crate root because `capnpc` emits `crate::plugin_capnp` paths.
 - [`adapter_receipt`](adapter_receipt.md)
 - [`adapter_statement`](adapter_statement.md)
 - [`adapter_execute_request`](adapter_execute_request.md)
+- [`db_commit_notice`](db_commit_notice.md)
+- [`db_subscription`](db_subscription.md)
+- [`db_subscription_reply`](db_subscription_reply.md)
+- [`db_notifications`](db_notifications.md)
+- [`db_notifications_reply`](db_notifications_reply.md)
 - [`statement_result`](statement_result.md)
 - [`db_timing`](db_timing.md)
 - [`execute_reply`](execute_reply.md)
@@ -1599,6 +1608,30 @@ pub const MAX_HOST_FILES_TOTAL_BYTES: u32 = 32768;
 
 ```rust
 pub const MAX_HOST_FILE_ENTRIES: u32 = 64;
+```
+
+### MAX_SUBSCRIPTION_CHANNEL_BYTES
+
+```rust
+pub const MAX_SUBSCRIPTION_CHANNEL_BYTES: u32 = 32;
+```
+
+### MAX_SUBSCRIPTION_CHANNELS
+
+```rust
+pub const MAX_SUBSCRIPTION_CHANNELS: u32 = 16;
+```
+
+### MAX_COMMIT_NOTICES_PER_REQUEST
+
+```rust
+pub const MAX_COMMIT_NOTICES_PER_REQUEST: u32 = 16;
+```
+
+### MAX_NOTIFICATION_WAIT_MS
+
+```rust
+pub const MAX_NOTIFICATION_WAIT_MS: u32 = 30000;
 ```
 
 ### MAX_PLUGIN_MIGRATION_OPS

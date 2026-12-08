@@ -156,6 +156,7 @@ those lowerers.
 
 - [`begin_gate`](begin_gate.md): A SeaORM proxy wrapper that refuses interactive transactions the way an external database adapter does.
 - [`guest_receipt`](guest_receipt.md): Guest-typed durable receipt finalize (same-transaction payload capture).
+- [`notify`](notify.md): Publishing commit notices (`AdapterExecuteRequest.commitNotices`) on the engine: PostgreSQL `NOTIFY` inside the request's own transaction, so the server delivers it only if that transaction commits.
 - [`proxy_txn`](proxy_txn.md): Fail-closed acknowledgements for SeaORM's infallible proxy transaction hooks.
 - [`sql_v1`](sql_v1.md): Shared Bookclerk SQL v1 execution vectors (binding DDL + portable helpers).
 
@@ -1363,7 +1364,9 @@ pub async fn execute_typed_on_txn_envelope(
 [`execute_typed_on_txn`](#execute_typed_on_txn) with a host-only guest-receipt persist hint and proofs.
 
 Finalize SQL runs inside the nested savepoint before returning, so an outer
-`commit()` persists the caller-visible payload.
+`commit()` persists the caller-visible payload. The envelope's commit
+notices that fire are published there too, so they reach listeners only
+when the outer transaction commits.
 
 #### Errors
 

@@ -72,8 +72,8 @@ open up to the sum of their budgets.
 - `maintenance`: Connections set aside for maintenance: creating and dropping binding
   databases and staging restores. Maintenance may also borrow unused
   binding room.
-- `listener`: Connections set aside for long-lived notification listeners (none
-  are opened yet, so the default is 0).
+- `listener`: Connections set aside for long-lived notification listeners (one
+  serves every subscription of the guest; 0 turns subscriptions off).
 - `idle_timeout_secs`: Seconds an idle connection is kept before it is closed; `0` keeps
   idle connections open.
 - `acquire_timeout_secs`: Seconds a caller waits for a connection or for room in the budget

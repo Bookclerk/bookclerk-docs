@@ -420,7 +420,7 @@ pub struct PostgresConnectionsConfig {
     pub library: u32,
     pub per_binding: u32,
     pub maintenance: u32,
-    pub listener: u32,
+    pub listener: Option<u32>,
     pub idle_timeout_secs: u64,
     pub acquire_timeout_secs: u64,
 }
@@ -444,8 +444,12 @@ own, so size the server for their sum. See `docs/server/database.md`.
   (default 2).
 - `maintenance`: Connections set aside for creating and dropping binding databases and
   staging restores (default 2).
-- `listener`: Connections set aside for long-lived notification listeners
-  (default 0: none are opened yet).
+- `listener`: Connections set aside for the notification listener that wakes
+  this node's workers when another host commits; 0 turns cross-host
+  wake-ups off and leaves the one-minute safety sweep. Left out, it is
+  1 when that still leaves bindings at least `per_binding`
+  connections and 0 otherwise ([`Self::listener`](#postgresconnectionsconfiglistener)), so a budget sized
+  before the listener existed keeps its binding room.
 - `idle_timeout_secs`: Seconds an idle connection is kept before it is closed; `0` keeps idle
   connections open (default 300).
 - `acquire_timeout_secs`: Seconds a caller waits for a connection or for room in the budget
@@ -458,6 +462,16 @@ pub fn is_default(&self) -> bool
 ```
 
 True when every field holds its default (left out when serialized).
+
+#### PostgresConnectionsConfig::listener
+
+```rust
+pub fn listener(&self) -> u32
+```
+
+The listener reserve in effect: `listener` when set, otherwise 1
+when `max` still leaves bindings `per_binding` connections after
+the library, maintenance and that listener, and 0 when it does not.
 
 #### PostgresConnectionsConfig::validate
 

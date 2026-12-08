@@ -373,6 +373,7 @@ pub struct DbCapabilities {
     pub atomic_unit_restore: bool,
     pub max_streamed_result_bytes: u32,
     pub max_streamed_result_rows: u32,
+    pub native_subscriptions: bool,
 }
 ```
 
@@ -417,6 +418,9 @@ not on this typed capability plane.
   adapter does not stream; otherwise at least `max_atomic_result_bytes`.
 - `max_streamed_result_rows`: Maximum rows one statement may return through `executeStreamed`. `0`
   means the adapter does not stream; otherwise at least `max_result_rows`.
+- `native_subscriptions`: The session publishes commit notices when their transaction commits
+  and serves `subscribe` / `awaitNotifications` / `unsubscribe`
+  ([`crate::db_notify`](db_notify.md)). Hints only: subscribers still re-read.
 
 #### DbCapabilities::meets_host_minimums
 

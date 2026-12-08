@@ -89,6 +89,30 @@ Verify constraints hold after restore rows were written.
 
 [EmptyReply](#emptyreply)
 
+##### awaitNotifications()
+
+```ts
+awaitNotifications(subscription, waitMs): Promise<DbNotificationsReply>;
+```
+
+Wait up to `waitMs` (at most `maxNotificationWaitMs`) for hints on a
+subscription, answering at once when some are pending. Hints that arrive
+between two calls fold into the next answer. One call at a time per
+subscription.
+
+###### Parameters
+
+| Parameter | Type | Description |
+| ------ | ------ | ------ |
+| `subscription` | `string` | `DbSubscription.id` from this session. |
+| `waitMs` | `number` | Longest wait in milliseconds; `0` answers at once. |
+
+###### Returns
+
+`Promise`\<[`DbNotificationsReply`](#dbnotificationsreply)\>
+
+[DbNotificationsReply](#dbnotificationsreply)
+
 ##### bootstrap()
 
 ```ts
@@ -395,6 +419,49 @@ Enter restore mode for one logical unit (`atomicUnitRestore`).
 
 [EmptyReply](#emptyreply)
 
+##### subscribe()
+
+```ts
+subscribe(channels): Promise<DbSubscriptionReply>;
+```
+
+Start listening for commit hints on `channels` of this unit. Answers
+once the listener is active, so a subscriber that reads the database
+after this returns misses no commit that follows its read. `unsupported`
+unless the session advertises `nativeSubscriptions`.
+
+###### Parameters
+
+| Parameter | Type | Description |
+| ------ | ------ | ------ |
+| `channels` | `string`[] | 1 to `maxSubscriptionChannels` channel names. |
+
+###### Returns
+
+`Promise`\<[`DbSubscriptionReply`](#dbsubscriptionreply)\>
+
+[DbSubscriptionReply](#dbsubscriptionreply)
+
+##### unsubscribe()
+
+```ts
+unsubscribe(subscription): Promise<EmptyReply>;
+```
+
+Stop a subscription. Unknown or already-stopped ids are success.
+
+###### Parameters
+
+| Parameter | Type | Description |
+| ------ | ------ | ------ |
+| `subscription` | `string` | `DbSubscription.id` from this session. |
+
+###### Returns
+
+`Promise`\<[`EmptyReply`](#emptyreply)\>
+
+[EmptyReply](#emptyreply)
+
 ***
 
 ### AdapterExecuteRequest
@@ -402,6 +469,17 @@ Enter restore mode for one logical unit (`atomicUnitRestore`).
 Host -> adapter batch: proven statements plus isolation and receipt.
 
 #### Properties
+
+##### commitNotices
+
+```ts
+commitNotices: DbCommitNotice[];
+```
+
+Wake-up hints to publish when this request's transaction commits. Sent
+only to a session that advertises `nativeSubscriptions`; an adapter
+that does not advertise it ignores them. At most
+`maxCommitNoticesPerRequest` entries.
 
 ##### deadlineUnixMs
 
@@ -2954,6 +3032,18 @@ Maximum rows one statement may return through `executeStreamed`. `0`
 means the adapter does not stream. When set it is at least
 `maxResultRows`.
 
+##### nativeSubscriptions
+
+```ts
+nativeSubscriptions: boolean;
+```
+
+The session publishes `commitNotices` when their transaction commits and
+serves `subscribe` / `awaitNotifications` / `unsubscribe` (post-commit
+wake-up hints across processes, such as PostgreSQL `LISTEN`/`NOTIFY`).
+Hints never replace reading the database: a subscriber still re-reads on
+start, on `resynced` and on a slow safety sweep.
+
 ##### pluginDatabases
 
 ```ts
@@ -3021,6 +3111,66 @@ Column name as projected.
 
 ***
 
+### DbCommitNotice
+
+One post-commit wake-up hint carried by an `AdapterExecuteRequest`.
+
+The adapter publishes `channel` to every subscriber of this unit when the
+request's transaction commits, and only if at least one of `statements`
+changed a row. Nothing is published for a transaction that rolls back.
+Subscribers of one channel see one hint per commit at most, and hints
+from one commit may fold together; they are never a message log.
+
+#### Properties
+
+##### channel
+
+```ts
+channel: string;
+```
+
+Channel name: 1 to 32 bytes of `a`-`z`, `0`-`9` and `_`, starting with a
+letter. The adapter maps it to an engine channel of its own.
+
+##### statements
+
+```ts
+statements: number[];
+```
+
+Zero-based indexes into the request's `statements` whose changed rows
+fire the hint. Each index is below the statement count.
+
+***
+
+### DbNotifications
+
+Success payload of `AdapterDatabaseSession.awaitNotifications`.
+
+#### Properties
+
+##### channels
+
+```ts
+channels: string[];
+```
+
+Subscribed channels published by another process's commit since the
+previous answer, each at most once, in any order. Empty when the wait
+ended with nothing to report.
+
+##### resynced
+
+```ts
+resynced: boolean;
+```
+
+True when the adapter may have missed hints since the previous answer
+(its listener connection was lost and has been re-established). The
+subscriber then re-reads everything it waits on, as at start.
+
+***
+
 ### DbRow
 
 One result row.
@@ -3082,6 +3232,22 @@ sql: string;
 ```
 
 BookclerkSQL text; at most `maxScalarBytes`.
+
+***
+
+### DbSubscription
+
+Success payload of `AdapterDatabaseSession.subscribe`.
+
+#### Properties
+
+##### id
+
+```ts
+id: string;
+```
+
+Opaque adapter-chosen id, valid only on the session that opened it.
 
 ***
 
@@ -13388,6 +13554,42 @@ type DbCapabilitiesReply =
 ```
 
 Result union of `AdapterDatabaseSession.capabilities`.
+
+***
+
+### DbNotificationsReply
+
+```ts
+type DbNotificationsReply = 
+  | {
+  kind: "ok";
+  value: DbNotifications;
+}
+  | {
+  kind: "err";
+  value: PluginError;
+};
+```
+
+Result union of `AdapterDatabaseSession.awaitNotifications`.
+
+***
+
+### DbSubscriptionReply
+
+```ts
+type DbSubscriptionReply = 
+  | {
+  kind: "ok";
+  value: DbSubscription;
+}
+  | {
+  kind: "err";
+  value: PluginError;
+};
+```
+
+Result union of `AdapterDatabaseSession.subscribe`.
 
 ***
 

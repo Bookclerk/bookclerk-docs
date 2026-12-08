@@ -233,7 +233,9 @@ RPC). Product spawn requires `plugin.toml` `api_version = 3`. There is no
 | [`decode_execute_request_bytes`](#decode_execute_request_bytes) | function | Decodes a standalone Cap'n `ExecuteRequest` message. |
 | [`decode_execute_result_reply_bytes`](#decode_execute_result_reply_bytes) | function | Decodes a standalone Cap'n `ExecuteAtomicReply` message. |
 | [`decode_execute_stream_frame_bytes`](#decode_execute_stream_frame_bytes) | function | Decodes one standalone `ExecuteStreamFrame` message whose traversal is capped at `max_bytes` (at least the scalar ceiling). |
+| [`decode_notifications_reply_bytes`](#decode_notifications_reply_bytes) | function | Decodes a standalone Cap'n `DbNotificationsReply` message, as the host reads a guest's `awaitNotifications` answer. |
 | [`decode_staged_commit_reply_bytes`](#decode_staged_commit_reply_bytes) | function | Decodes a standalone Cap'n `StagedUnitCommitReply` message, as the host reads a guest's `commitStagedUnit` answer. |
+| [`decode_subscription_reply_bytes`](#decode_subscription_reply_bytes) | function | Decodes a standalone Cap'n `DbSubscriptionReply` message, as the host reads a guest's `subscribe` answer. |
 | [`decode_unit_handle_reply_bytes`](#decode_unit_handle_reply_bytes) | function | Decodes a standalone Cap'n `DbUnitHandleReply` message, as the host reads a guest's `openReadView` / `openStagedUnit` answer. |
 | [`encoded_db_capabilities_reply_bytes`](#encoded_db_capabilities_reply_bytes) | function | Encodes a standalone Cap'n `DbCapabilitiesReply` (`ok` or `err`). |
 | [`encoded_db_value_bytes`](#encoded_db_value_bytes) | function | Encodes a standalone Cap'n `DbValue` message (unpacked stream). |
@@ -242,8 +244,10 @@ RPC). Product spawn requires `plugin.toml` `api_version = 3`. There is no
 | [`encoded_execute_request_bytes`](#encoded_execute_request_bytes) | function | Encodes a standalone Cap'n `ExecuteRequest` message (unpacked stream). |
 | [`encoded_execute_result_reply_bytes`](#encoded_execute_result_reply_bytes) | function | Encodes a standalone Cap'n `ExecuteAtomicReply` (`ok` or `err`). |
 | [`encoded_execute_stream_frame_bytes`](#encoded_execute_stream_frame_bytes) | function | Encodes one standalone `ExecuteStreamFrame` message (unpacked stream, one segment). |
+| [`encoded_notifications_reply_bytes`](#encoded_notifications_reply_bytes) | function | Encodes a standalone Cap'n `DbNotificationsReply` message (fuzz seeds and tests). |
 | [`encoded_staged_commit_reply_bytes`](#encoded_staged_commit_reply_bytes) | function | Encodes a standalone Cap'n `StagedUnitCommitReply` message (fuzz seeds and tests). |
 | [`encoded_statement_result_bytes`](#encoded_statement_result_bytes) | function | Encodes a standalone Cap'n `StatementResult` message (unpacked stream). |
+| [`encoded_subscription_reply_bytes`](#encoded_subscription_reply_bytes) | function | Encodes a standalone Cap'n `DbSubscriptionReply` message (fuzz seeds and tests). |
 | [`encoded_unit_handle_reply_bytes`](#encoded_unit_handle_reply_bytes) | function | Encodes a standalone Cap'n `DbUnitHandleReply` message (fuzz seeds and tests). |
 | [`negotiate_rpc_features`](#negotiate_rpc_features) | function | Intersects host-offered and guest-accepted feature lists. |
 | [`read_all`](#read_all) | function | Reads a small transferred body, stopping at `crate::MAX_SCALAR_BYTES`. |
@@ -448,6 +452,10 @@ RPC). Product spawn requires `plugin.toml` `api_version = 3`. There is no
 - [`db_execute::SQLITE_MAX_PATTERN_BYTES`](db_execute.md#sqlite_max_pattern_bytes)
 - [`db_execute::SQLITE_MAX_SCHEMA_COLUMNS`](db_execute.md#sqlite_max_schema_columns)
 - [`db_execute::SQL_CONTRACT_VERSION`](db_execute.md#sql_contract_version)
+- [`db_notify::DbCommitNotice`](db_notify.md#dbcommitnotice)
+- [`db_notify::DbNotifications`](db_notify.md#dbnotifications)
+- [`db_notify::DbSubscriptionId`](db_notify.md#dbsubscriptionid)
+- [`db_notify::SubscriptionChannel`](db_notify.md#subscriptionchannel)
 - [`db_value::db_type_from_declared`](db_value.md#db_type_from_declared)
 - [`db_value::normalize_db_value_for_column`](db_value.md#normalize_db_value_for_column)
 - [`db_value::DbType`](db_value.md#dbtype)
@@ -1205,6 +1213,7 @@ RPC). Product spawn requires `plugin.toml` `api_version = 3`. There is no
 - [`backup_ops`](backup_ops.md): Host-facing backup/restore primitives (Send + Sync).
 - [`db`](db.md): Database-adapter binding payloads (host connect params + public adapter config).
 - [`db_execute`](db_execute.md): Typed Cap'n database data-plane (`ExecuteRequest` / `ExecuteReply`) and control-plane (`DbCapabilities`) mirrors of `plugin.capnp`.
+- [`db_notify`](db_notify.md): Post-commit wake-up hints between processes that share a database (`AdapterDatabaseSession.subscribe` / `awaitNotifications`, and `AdapterExecuteRequest.commitNotices`).
 - [`db_stream`](db_stream.md): Streamed execute replies (`executeStreamed`).
 - [`db_value`](db_value.md): Universal Cap'n database value domain (`DbValue`).
 - [`entity_listing`](entity_listing.md): Validation of one `ContentSource.listSeries` / `listContributor` reply before the host pools its books or stores the entity's profile.
@@ -1624,6 +1633,31 @@ pub trait AdapterDatabaseSession {
         Self: 'async_trait,
         'life0: 'async_trait,
         'life1: 'async_trait,;
+    fn subscribe<'life0, 'life1, 'async_trait>(
+        &'life0 self,
+        channels: &'life1 [SubscriptionChannel],
+    ) -> Pin<Box<dyn Future<Output = Result<DbSubscriptionId>> + 'async_trait>>
+    where
+        Self: 'async_trait,
+        'life0: 'async_trait,
+        'life1: 'async_trait,;
+    fn await_notifications<'life0, 'life1, 'async_trait>(
+        &'life0 self,
+        subscription: &'life1 DbSubscriptionId,
+        wait_ms: u32,
+    ) -> Pin<Box<dyn Future<Output = Result<DbNotifications>> + 'async_trait>>
+    where
+        Self: 'async_trait,
+        'life0: 'async_trait,
+        'life1: 'async_trait,;
+    fn unsubscribe<'life0, 'life1, 'async_trait>(
+        &'life0 self,
+        subscription: &'life1 DbSubscriptionId,
+    ) -> Pin<Box<dyn Future<Output = Result<()>> + 'async_trait>>
+    where
+        Self: 'async_trait,
+        'life0: 'async_trait,
+        'life1: 'async_trait,;
 }
 ```
 
@@ -1955,6 +1989,71 @@ Unknown or already-closed handles are success.
 ##### Errors
 
 Fails when the adapter cannot release the handle's resources.
+
+#### AdapterDatabaseSession::subscribe
+
+```rust
+fn subscribe<'life0, 'life1, 'async_trait>(
+    &'life0 self,
+    channels: &'life1 [SubscriptionChannel],
+) -> Pin<Box<dyn Future<Output = Result<DbSubscriptionId>> + 'async_trait>>
+where
+    Self: 'async_trait,
+    'life0: 'async_trait,
+    'life1: 'async_trait,
+```
+
+Starts listening for commit hints on `channels` of this unit.
+
+Answers once the listener is active, so a subscriber that reads the
+database afterwards misses no commit that follows its read
+([`crate::db_notify`](db_notify.md)).
+
+##### Errors
+
+The default fails with `unsupported`; adapters that advertise
+`nativeSubscriptions` implement it.
+
+#### AdapterDatabaseSession::await_notifications
+
+```rust
+fn await_notifications<'life0, 'life1, 'async_trait>(
+    &'life0 self,
+    subscription: &'life1 DbSubscriptionId,
+    wait_ms: u32,
+) -> Pin<Box<dyn Future<Output = Result<DbNotifications>> + 'async_trait>>
+where
+    Self: 'async_trait,
+    'life0: 'async_trait,
+    'life1: 'async_trait,
+```
+
+Waits up to `wait_ms` (at most `maxNotificationWaitMs`) for hints on
+`subscription`, answering at once when some are pending.
+
+##### Errors
+
+`not_found` for an unknown subscription; the default fails with
+`unsupported`.
+
+#### AdapterDatabaseSession::unsubscribe
+
+```rust
+fn unsubscribe<'life0, 'life1, 'async_trait>(
+    &'life0 self,
+    subscription: &'life1 DbSubscriptionId,
+) -> Pin<Box<dyn Future<Output = Result<()>> + 'async_trait>>
+where
+    Self: 'async_trait,
+    'life0: 'async_trait,
+    'life1: 'async_trait,
+```
+
+Stops a subscription. Unknown or already-stopped ids are success.
+
+##### Errors
+
+Fails when the adapter cannot release the subscription.
 
 ### AiModels
 
@@ -5003,6 +5102,7 @@ pub struct AdapterExecuteRequest {
     pub guest_receipt: GuestReceiptPersist,
     pub proofs: Vec<ResolvedStatement>,
     pub isolation: IsolationReq,
+    pub commit_notices: Vec<DbCommitNotice>,
 }
 ```
 
@@ -5018,6 +5118,9 @@ proofs.
 - `guest_receipt`: Host-stamped finalize hint for guest replay.
 - `proofs`: One resolved proof per statement, bound to that statement's SQL.
 - `isolation`: Isolation the adapter must realize.
+- `commit_notices`: Wake-up hints to publish when the transaction commits
+  ([`crate::db_notify`](db_notify.md)); empty unless the session advertises
+  `nativeSubscriptions`.
 
 #### AdapterExecuteRequest::new
 
@@ -5039,6 +5142,14 @@ pub fn with_proofs(self, proofs: Vec<ResolvedStatement>) -> Self
 ```
 
 Stamps 1:1 proofs (including receipt wrappers).
+
+#### AdapterExecuteRequest::with_commit_notices
+
+```rust
+pub fn with_commit_notices(self, notices: Vec<DbCommitNotice>) -> Self
+```
+
+Sets the commit notices ([`Self::commit_notices`](#adapterexecuterequest)).
 
 #### AdapterExecuteRequest::with_isolation
 
@@ -8551,6 +8662,19 @@ capped at `max_bytes` (at least the scalar ceiling).
 
 Returns when the buffer is not one valid unpacked frame.
 
+### decode_notifications_reply_bytes
+
+```rust
+pub fn decode_notifications_reply_bytes(bytes: &[u8]) -> Result<DbNotifications>
+```
+
+Decodes a standalone Cap'n `DbNotificationsReply` message, as the host
+reads a guest's `awaitNotifications` answer.
+
+#### Errors
+
+Returns the guest [`PluginError`](error.md#pluginerror) on `err`, or a decode failure on `ok`.
+
 ### decode_staged_commit_reply_bytes
 
 ```rust
@@ -8563,6 +8687,20 @@ reads a guest's `commitStagedUnit` answer.
 #### Errors
 
 Returns the guest [`PluginError`](error.md#pluginerror) on `err`, or a decode failure on `ok`.
+
+### decode_subscription_reply_bytes
+
+```rust
+pub fn decode_subscription_reply_bytes(bytes: &[u8]) -> Result<DbSubscriptionId>
+```
+
+Decodes a standalone Cap'n `DbSubscriptionReply` message, as the host
+reads a guest's `subscribe` answer.
+
+#### Errors
+
+Returns the guest [`PluginError`](error.md#pluginerror) on `err`, or a decode failure (an empty
+or oversized id included) on `ok`.
 
 ### decode_unit_handle_reply_bytes
 
@@ -8684,6 +8822,21 @@ segment).
 Returns [`PluginError::invalid_params`](error.md#pluginerrorinvalid_params) when a TEXT cell contains U+0000,
 or [`PluginError::internal`](error.md#pluginerrorinternal) when the message cannot be serialized.
 
+### encoded_notifications_reply_bytes
+
+```rust
+pub fn encoded_notifications_reply_bytes(
+    outcome: Result<DbNotifications>,
+) -> Result<Vec<u8>>
+```
+
+Encodes a standalone Cap'n `DbNotificationsReply` message (fuzz seeds and
+tests).
+
+#### Errors
+
+Returns [`PluginError::internal`](error.md#pluginerrorinternal) when the message cannot be serialized.
+
 ### encoded_staged_commit_reply_bytes
 
 ```rust
@@ -8714,6 +8867,21 @@ one statement before COMMIT.
 
 Returns [`PluginError::invalid_params`](error.md#pluginerrorinvalid_params) when a TEXT cell contains U+0000,
 or [`PluginError::internal`](error.md#pluginerrorinternal) when the message cannot be serialized.
+
+### encoded_subscription_reply_bytes
+
+```rust
+pub fn encoded_subscription_reply_bytes(
+    outcome: Result<DbSubscriptionId>,
+) -> Result<Vec<u8>>
+```
+
+Encodes a standalone Cap'n `DbSubscriptionReply` message (fuzz seeds and
+tests).
+
+#### Errors
+
+Returns [`PluginError::internal`](error.md#pluginerrorinternal) when the message cannot be serialized.
 
 ### encoded_unit_handle_reply_bytes
 

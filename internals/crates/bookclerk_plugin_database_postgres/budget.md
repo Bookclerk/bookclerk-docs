@@ -28,6 +28,7 @@ deadline when that comes first) and fail with
 | --- | --- | --- |
 | [`ConnectionBudget`](#connectionbudget) | struct | Connection budget shared by every pool one guest process opens. |
 | [`MaintenanceConnection`](#maintenanceconnection) | struct | A maintenance pool held out of the budget until it is dropped. |
+| [`ListenerConnection`](#listenerconnection) | struct | The listener's one-connection pool, held in the listener reserve until it is dropped. |
 | [`BindingPool`](#bindingpool) | struct | One binding database's pool, opened on first use and closed when the budget needs its room back. |
 | [`OpenPool`](#openpool) | struct | An open binding pool and the budget room it holds. |
 | [`BindingLease`](#bindinglease) | struct | Keeps a binding pool open while held. |
@@ -147,6 +148,22 @@ Takes a listener connection's place in the budget, if one is free.
 The permit stands for one long-lived connection outside every pool;
 hold it for as long as that connection is open.
 
+#### ConnectionBudget::listener
+
+```rust
+pub async fn listener(&self, url: &str) -> Result<ListenerConnection, DbErr>
+```
+
+Opens the long-lived listener connection: one server connection
+outside every pool, held in the budget's listener reserve until the
+returned value is dropped.
+
+##### Errors
+
+`DbErr::ConnectionAcquire` at once when the listener reserve is
+empty (`listener = 0`, or the one connection is already open), and
+connect errors.
+
 #### ConnectionBudget::binding
 
 ```rust
@@ -184,6 +201,26 @@ pub async fn close(self)
 ```
 
 Closes the connection and returns its room to the budget.
+
+### ListenerConnection
+
+```rust
+pub struct ListenerConnection {
+    /* private fields */
+}
+```
+
+The listener's one-connection pool, held in the listener reserve until
+it is dropped.
+
+#### ListenerConnection::connection
+
+```rust
+pub fn connection(&self) -> &DatabaseConnection
+```
+
+The one-connection pool the listener connects and reconnects
+through; the reserve permit stays held while this value lives.
 
 ### BindingPool
 

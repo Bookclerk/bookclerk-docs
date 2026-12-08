@@ -27,11 +27,14 @@ up to a backstop.
 
 ## Other sources
 
-[`signal_tables`](#signal_tables) is the entry point for any other source of commit
-news. A database that can tell the host about other nodes' commits (a
-Postgres `LISTEN`/`NOTIFY` feed) hands the table names it hears about
-to it, and every worker on this node wakes as it does for a local
-write. Nothing here depends on where the news came from.
+[`signal`](#signal), [`signal_tables`](#signal_tables) and [`signal_channels`](#signal_channels) are the entry
+points for any other source of commit news. A database with native
+subscriptions (PostgreSQL `LISTEN`/`NOTIFY`) carries other nodes'
+commits: the host attaches [`commit_notices`](#commit_notices) to each library write,
+so the adapter publishes the topics a commit changed, and the daemon's
+commit feed hands the channels it hears to [`signal_channels`](#signal_channels). Every
+worker on this node then wakes as it does for a local write. Nothing
+here depends on where the news came from.
 
 ## Other processes on this node
 
@@ -63,13 +66,16 @@ workers; that costs only a pass.
 | [`generation`](#generation) | function | The topic's current generation: a counter that every signal of it moves on. A cache keyed by it is stale once the value changed. Only equality between two reads is meaningful. |
 | [`signal`](#signal) | function | Wakes every watch on each topic in `topics`. |
 | [`signal_topic`](#signal_topic) | function | Wakes every watch on `topic`: for news of a commit that arrived some other way than a table write (a node message saying another node changed the control plane). |
-| [`signal_tables`](#signal_tables) | function | Wakes the watches of the topics `tables` belong to. The entry point for a source of commit news other than this process's own requests (a database's change feed); see the module docs. |
+| [`signal_tables`](#signal_tables) | function | Wakes the watches of the topics `tables` belong to. The entry point for a source of commit news other than this process's own requests (a database's change feed that reports tables); see the module docs. |
 | [`written_table`](#written_table) | function | The table a write statement names first after its verb: `INSERT [OR <action>] INTO <table>`, `REPLACE INTO <table>`, `UPDATE [OR <action>] <table>` or `DELETE FROM <table>`, matched without regard to case. |
 | [`statement_topics`](#statement_topics) | function | The topics a statement signals once it commits, given what it did. |
 | [`request_topics`](#request_topics) | function | The topics a committed request signals: those of each statement, read against its result in `reply`. |
 | [`signal_committed`](#signal_committed) | function | Signals the topics of a request that committed on its own (not inside an open transaction). Call it only once the database answered success. |
 | [`parse_wake_request`](#parse_wake_request) | function | Reads a local wake request body from its raw bytes, the way the daemon's route reads it: JSON into `WakeRequest` (the route uses the JSON extractor on the same type). For the `local_wake_request` fuzz target and its replay test. |
 | [`take_local_commits`](#take_local_commits) | function | The topics this process's own commits signalled since the last call, and forgets them. A short-lived writer (the `bookclerk` CLI) sends them to the node's daemon so its workers wake for the CLI's writes; see the module docs. Outside news handed to `signal`, `signal_topic` or `signal_tables` is never included. |
+| [`topic_channels`](#topic_channels) | function | Every topic's channel, in `CommitTopic::ALL` order: what a node subscribes to so it hears other nodes' commits. |
+| [`commit_notices`](#commit_notices) | function | The commit notices to attach to `request` for a database with native subscriptions: for each topic, the indexes of the statements that write its tables. The adapter publishes a topic's channel when the request's transaction commits and one of those statements changed a row, the same rule `statement_topics` applies to this node's own signals. |
+| [`signal_channels`](#signal_channels) | function | Wakes the watches of the topics other nodes' commits wrote, as a database subscription reported them: outside news, so it is not recorded for `take_local_commits`. Channels that name no topic are ignored. |
 
 ## Structs
 
@@ -297,6 +303,25 @@ pub fn from_name(name: &str) -> Option<Self>
 The topic [`Self::as_str`](#committopicas_str) names, or `None` for any other text
 (matched exactly).
 
+#### CommitTopic::channel
+
+```rust
+pub fn channel(self) -> SubscriptionChannel
+```
+
+The topic as a database subscription channel: the same name as
+[`Self::as_str`](#committopicas_str). A database with native subscriptions publishes it
+when a commit writes the topic's tables, and other nodes hear it.
+
+#### CommitTopic::from_channel
+
+```rust
+pub fn from_channel(channel: &SubscriptionChannel) -> Option<Self>
+```
+
+The topic a subscription channel names, or `None` for any other
+channel.
+
 Implements: `Clone`, `ComposeSchema`, `Copy`, `Debug`, `Deserialize<'de>`, `Eq`, `Hash`, `Ord`, `PartialEq`, `PartialOrd`, `Serialize`, `ToSchema`
 
 ## Functions
@@ -348,7 +373,7 @@ where
 
 Wakes the watches of the topics `tables` belong to. The entry point for
 a source of commit news other than this process's own requests (a
-database's change feed); see the module docs.
+database's change feed that reports tables); see the module docs.
 
 ### written_table
 
@@ -437,3 +462,38 @@ and forgets them. A short-lived writer (the `bookclerk` CLI) sends them
 to the node's daemon so its workers wake for the CLI's writes; see the
 module docs. Outside news handed to [`signal`](#signal), [`signal_topic`](#signal_topic) or
 [`signal_tables`](#signal_tables) is never included.
+
+### topic_channels
+
+```rust
+pub fn topic_channels() -> Vec<SubscriptionChannel>
+```
+
+Every topic's channel, in [`CommitTopic::ALL`](#committopicall) order: what a node
+subscribes to so it hears other nodes' commits.
+
+### commit_notices
+
+```rust
+pub fn commit_notices(request: &ExecuteRequest) -> Vec<DbCommitNotice>
+```
+
+The commit notices to attach to `request` for a database with native
+subscriptions: for each topic, the indexes of the statements that write
+its tables. The adapter publishes a topic's channel when the request's
+transaction commits and one of those statements changed a row, the same
+rule [`statement_topics`](#statement_topics) applies to this node's own signals.
+
+Reads and row locks are left out. A write whose table
+[`written_table`](#written_table) cannot read is listed under every topic.
+
+### signal_channels
+
+```rust
+pub fn signal_channels(channels: &[SubscriptionChannel])
+```
+
+Wakes the watches of the topics other nodes' commits wrote, as a
+database subscription reported them: outside news, so it is not
+recorded for [`take_local_commits`](#take_local_commits). Channels that name no topic are
+ignored.

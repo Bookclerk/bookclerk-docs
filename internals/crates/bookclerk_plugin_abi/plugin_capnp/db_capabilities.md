@@ -181,6 +181,12 @@ pub fn get_max_streamed_result_bytes(self) -> u32
 pub fn get_max_streamed_result_rows(self) -> u32
 ```
 
+#### Reader::get_native_subscriptions
+
+```rust
+pub fn get_native_subscriptions(self) -> bool
+```
+
 Implements: `Clone`, `Copy`, `Debug`, `From<Reader<'a>>`, `From<StructReader<'a>>`, `FromPointerReader<'a>`, `HasTypeId`, `Imbue<'a>`, `IntoInternalStructReader<'a>`, `SetterInput<Owned>`
 
 ### Builder
@@ -501,6 +507,18 @@ pub fn get_max_streamed_result_rows(self) -> u32
 
 ```rust
 pub fn set_max_streamed_result_rows(&mut self, value: u32)
+```
+
+#### Builder::get_native_subscriptions
+
+```rust
+pub fn get_native_subscriptions(self) -> bool
+```
+
+#### Builder::set_native_subscriptions
+
+```rust
+pub fn set_native_subscriptions(&mut self, value: bool)
 ```
 
 Implements: `From<Builder<'a>>`, `From<StructBuilder<'a>>`, `FromPointerBuilder<'a>`, `HasStructSize`, `HasTypeId`, `ImbueMut<'a>`

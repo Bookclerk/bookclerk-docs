@@ -6015,6 +6015,24 @@ Re-exports [DbColumn](db-execute.md#dbcolumn)
 
 ***
 
+### DbCommitNotice
+
+Re-exports [DbCommitNotice](generated.md#dbcommitnotice)
+
+***
+
+### DbNotifications
+
+Re-exports [DbNotifications](generated.md#dbnotifications)
+
+***
+
+### DbNotificationsReply
+
+Re-exports [DbNotificationsReply](generated.md#dbnotificationsreply)
+
+***
+
 ### DbResultSelection
 
 Re-exports [DbResultSelection](abi.md#dbresultselection)
@@ -6036,6 +6054,18 @@ Re-exports [DbStatement](generated.md#dbstatement)
 ### DbStatementKind
 
 Re-exports [DbStatementKind](abi.md#dbstatementkind)
+
+***
+
+### DbSubscription
+
+Re-exports [DbSubscription](generated.md#dbsubscription)
+
+***
+
+### DbSubscriptionReply
+
+Re-exports [DbSubscriptionReply](generated.md#dbsubscriptionreply)
 
 ***
 

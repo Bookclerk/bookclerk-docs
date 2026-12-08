@@ -12,9 +12,11 @@ See `docs/server/database.md`.
 - [`budget::BindingLease`](budget.md#bindinglease)
 - [`budget::BindingPool`](budget.md#bindingpool)
 - [`budget::ConnectionBudget`](budget.md#connectionbudget)
+- [`budget::ListenerConnection`](budget.md#listenerconnection)
 - [`budget::MaintenanceConnection`](budget.md#maintenanceconnection)
 - [`budget::OpenPool`](budget.md#openpool)
 - [`budget::DEFAULT_APPLICATION_NAME`](budget.md#default_application_name)
+- [`listener::Subscriptions`](listener.md#subscriptions)
 - [`postgres::current_schema`](postgres.md#current_schema)
 - [`postgres::drop_binding`](postgres.md#drop_binding)
 - [`postgres::drop_staged_schema`](postgres.md#drop_staged_schema)
@@ -32,4 +34,5 @@ See `docs/server/database.md`.
 ## Modules
 
 - [`budget`](budget.md): Connection budget of one node's PostgreSQL guest.
+- [`listener`](listener.md): Commit-hint subscriptions on the library database (`subscribe` / `awaitNotifications` / `unsubscribe`), served by one PostgreSQL `LISTEN` connection per guest process.
 - [`postgres`](postgres.md): PostgreSQL engine for the database plugin (SeaORM sqlx-postgres).

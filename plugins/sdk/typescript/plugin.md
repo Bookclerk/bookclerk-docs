@@ -62,6 +62,31 @@ Re-check constraints after a unit restore; optional.
 
 Resolves when every constraint holds.
 
+##### awaitNotifications()
+
+```ts
+awaitNotifications(_subscription, _waitMs): Promise<DbNotifications>;
+```
+
+Wait up to `waitMs` (at most `MAX_NOTIFICATION_WAIT_MS`) for hints on a
+subscription. Answers at once with what arrived since the last answer,
+each channel once, or with empty `channels` when the wait ends; sets
+`resynced` when hints may have been lost (a reconnected listener), so
+the host re-reads everything.
+
+###### Parameters
+
+| Parameter | Type | Description |
+| ------ | ------ | ------ |
+| `_subscription` | `string` | `DbSubscription.id` from this session. |
+| `_waitMs` | `number` | Longest wait, in milliseconds. |
+
+###### Returns
+
+`Promise`\<[`DbNotifications`](generated.md#dbnotifications)\>
+
+The channels heard, and whether the host must reconcile.
+
 ##### bootstrap()
 
 ```ts
@@ -372,6 +397,50 @@ Prepare the engine for a unit restore (disable constraints, …); optional.
 `Promise`\<`void`\>
 
 Resolves when the engine is ready for the restore.
+
+##### subscribe()
+
+```ts
+subscribe(_channels): Promise<DbSubscription>;
+```
+
+Start listening for commit hints on `channels`; optional. Adapters that
+advertise `nativeSubscriptions` implement it: the reply comes only once
+the subscription is listening, so a commit after it is never missed.
+Channels are 1 to 32 bytes of `a`-`z`, `0`-`9` and `_`, starting with a
+letter, at most `MAX_SUBSCRIPTION_CHANNELS` of them.
+
+###### Parameters
+
+| Parameter | Type | Description |
+| ------ | ------ | ------ |
+| `_channels` | `string`[] | The channels to hear, as the host names them. |
+
+###### Returns
+
+`Promise`\<[`DbSubscription`](generated.md#dbsubscription)\>
+
+The subscription, already listening.
+
+##### unsubscribe()
+
+```ts
+unsubscribe(_subscription): Promise<void>;
+```
+
+Stop a subscription. Unknown or already-closed ids are success.
+
+###### Parameters
+
+| Parameter | Type | Description |
+| ------ | ------ | ------ |
+| `_subscription` | `string` | `DbSubscription.id` from this session. |
+
+###### Returns
+
+`Promise`\<`void`\>
+
+Resolves when the subscription is gone.
 
 ***
 

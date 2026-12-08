@@ -44,6 +44,12 @@
 | [`CommitStagedUnitResults`](#commitstagedunitresults) | type alias |  |
 | [`CloseHandleParams`](#closehandleparams) | type alias |  |
 | [`CloseHandleResults`](#closehandleresults) | type alias |  |
+| [`SubscribeParams`](#subscribeparams) | type alias |  |
+| [`SubscribeResults`](#subscriberesults) | type alias |  |
+| [`AwaitNotificationsParams`](#awaitnotificationsparams) | type alias |  |
+| [`AwaitNotificationsResults`](#awaitnotificationsresults) | type alias |  |
+| [`UnsubscribeParams`](#unsubscribeparams) | type alias |  |
+| [`UnsubscribeResults`](#unsubscriberesults) | type alias |  |
 
 ## Modules
 
@@ -85,6 +91,12 @@
 - [`commit_staged_unit_results`](commit_staged_unit_results.md)
 - [`close_handle_params`](close_handle_params.md)
 - [`close_handle_results`](close_handle_results.md)
+- [`subscribe_params`](subscribe_params.md)
+- [`subscribe_results`](subscribe_results.md)
+- [`await_notifications_params`](await_notifications_params.md)
+- [`await_notifications_results`](await_notifications_results.md)
+- [`unsubscribe_params`](unsubscribe_params.md)
+- [`unsubscribe_results`](unsubscribe_results.md)
 
 ## Traits
 
@@ -186,6 +198,21 @@ pub trait Server: 'static {
         self: Rc<Self>,
         _: CloseHandleParams,
         _: CloseHandleResults,
+    ) -> impl Future<Output = Result<(), Error>> + 'static;
+    fn subscribe(
+        self: Rc<Self>,
+        _: SubscribeParams,
+        _: SubscribeResults,
+    ) -> impl Future<Output = Result<(), Error>> + 'static;
+    fn await_notifications(
+        self: Rc<Self>,
+        _: AwaitNotificationsParams,
+        _: AwaitNotificationsResults,
+    ) -> impl Future<Output = Result<(), Error>> + 'static;
+    fn unsubscribe(
+        self: Rc<Self>,
+        _: UnsubscribeParams,
+        _: UnsubscribeResults,
     ) -> impl Future<Output = Result<(), Error>> + 'static;
 }
 ```
@@ -377,6 +404,36 @@ fn close_handle(
     self: Rc<Self>,
     _: CloseHandleParams,
     _: CloseHandleResults,
+) -> impl Future<Output = Result<(), Error>> + 'static
+```
+
+#### Server::subscribe
+
+```rust
+fn subscribe(
+    self: Rc<Self>,
+    _: SubscribeParams,
+    _: SubscribeResults,
+) -> impl Future<Output = Result<(), Error>> + 'static
+```
+
+#### Server::await_notifications
+
+```rust
+fn await_notifications(
+    self: Rc<Self>,
+    _: AwaitNotificationsParams,
+    _: AwaitNotificationsResults,
+) -> impl Future<Output = Result<(), Error>> + 'static
+```
+
+#### Server::unsubscribe
+
+```rust
+fn unsubscribe(
+    self: Rc<Self>,
+    _: UnsubscribeParams,
+    _: UnsubscribeResults,
 ) -> impl Future<Output = Result<(), Error>> + 'static
 ```
 
@@ -751,6 +808,63 @@ Creates a request with an allocation hint for its first segment.
 Use the estimated size of the params struct and its contents (as returned by
 `total_size()`), excluding RPC overhead. The message can grow beyond the hint.
 
+#### Client::subscribe_request
+
+```rust
+pub fn subscribe_request(&self) -> Request<Owned, Owned>
+```
+
+#### Client::subscribe_request_with_size_hint
+
+```rust
+pub fn subscribe_request_with_size_hint(
+    &self,
+    size_hint: MessageSize,
+) -> Request<Owned, Owned>
+```
+
+Creates a request with an allocation hint for its first segment.
+Use the estimated size of the params struct and its contents (as returned by
+`total_size()`), excluding RPC overhead. The message can grow beyond the hint.
+
+#### Client::await_notifications_request
+
+```rust
+pub fn await_notifications_request(&self) -> Request<Owned, Owned>
+```
+
+#### Client::await_notifications_request_with_size_hint
+
+```rust
+pub fn await_notifications_request_with_size_hint(
+    &self,
+    size_hint: MessageSize,
+) -> Request<Owned, Owned>
+```
+
+Creates a request with an allocation hint for its first segment.
+Use the estimated size of the params struct and its contents (as returned by
+`total_size()`), excluding RPC overhead. The message can grow beyond the hint.
+
+#### Client::unsubscribe_request
+
+```rust
+pub fn unsubscribe_request(&self) -> Request<Owned, Owned>
+```
+
+#### Client::unsubscribe_request_with_size_hint
+
+```rust
+pub fn unsubscribe_request_with_size_hint(
+    &self,
+    size_hint: MessageSize,
+) -> Request<Owned, Owned>
+```
+
+Creates a request with an allocation hint for its first segment.
+Use the estimated size of the params struct and its contents (as returned by
+`total_size()`), excluding RPC overhead. The message can grow beyond the hint.
+
 Implements: `Clone`, `FromClientHook`, `FromPointerBuilder<'a>`, `FromPointerReader<'a>`, `FromServer<_S>`, `HasTypeId`, `SetterInput<Owned>`
 
 ### Owned
@@ -1010,4 +1124,40 @@ pub type CloseHandleParams = Params<Owned>;
 
 ```rust
 pub type CloseHandleResults = Results<Owned>;
+```
+
+### SubscribeParams
+
+```rust
+pub type SubscribeParams = Params<Owned>;
+```
+
+### SubscribeResults
+
+```rust
+pub type SubscribeResults = Results<Owned>;
+```
+
+### AwaitNotificationsParams
+
+```rust
+pub type AwaitNotificationsParams = Params<Owned>;
+```
+
+### AwaitNotificationsResults
+
+```rust
+pub type AwaitNotificationsResults = Results<Owned>;
+```
+
+### UnsubscribeParams
+
+```rust
+pub type UnsubscribeParams = Params<Owned>;
+```
+
+### UnsubscribeResults
+
+```rust
+pub type UnsubscribeResults = Results<Owned>;
 ```

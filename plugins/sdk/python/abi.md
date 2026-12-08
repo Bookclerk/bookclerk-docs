@@ -440,6 +440,13 @@ is `bytes`. Interfaces are `Protocol` classes with `async` methods.
 | [`AdapterReceipt`](#adapterreceipt) | class | Replay receipt the host asks the adapter to persist with the batch. |
 | [`AdapterStatement`](#adapterstatement) | class | One host-lowered statement with its proof. |
 | [`AdapterExecuteRequest`](#adapterexecuterequest) | class | Host -> adapter batch: proven statements plus isolation and receipt. |
+| [`DbCommitNotice`](#dbcommitnotice) | class | One post-commit wake-up hint carried by an `AdapterExecuteRequest`. |
+| [`DbSubscription`](#dbsubscription) | class | Success payload of `AdapterDatabaseSession.subscribe`. |
+| [`DbSubscriptionReplyOk`](#dbsubscriptionreplyok) | class | `DbSubscriptionReply` member `ok`. |
+| [`DbSubscriptionReplyErr`](#dbsubscriptionreplyerr) | class | `DbSubscriptionReply` member `err`. |
+| [`DbNotifications`](#dbnotifications) | class | Success payload of `AdapterDatabaseSession.awaitNotifications`. |
+| [`DbNotificationsReplyOk`](#dbnotificationsreplyok) | class | `DbNotificationsReply` member `ok`. |
+| [`DbNotificationsReplyErr`](#dbnotificationsreplyerr) | class | `DbNotificationsReply` member `err`. |
 | [`StatementResult`](#statementresult) | class | Outcome of one statement. |
 | [`DbTiming`](#dbtiming) | class | Engine timing on `ExecuteReply`. |
 | [`ExecuteReply`](#executereply) | class | Success payload of `execute`. |
@@ -602,6 +609,8 @@ is `bytes`. Interfaces are `Protocol` classes with `async` methods.
 | [`OptionalColumnReference`](#optionalcolumnreference) | constant | Per-column `REFERENCES` slot in `CreateTableSchema`. |
 | [`TableConstraint`](#tableconstraint) | constant | One table-level constraint. |
 | [`SchemaAction`](#schemaaction) | constant | CREATE/DROP action recorded on a proof. |
+| [`DbSubscriptionReply`](#dbsubscriptionreply) | constant | Result union of `AdapterDatabaseSession.subscribe`. |
+| [`DbNotificationsReply`](#dbnotificationsreply) | constant | Result union of `AdapterDatabaseSession.awaitNotifications`. |
 | [`ExecuteResultReply`](#executeresultreply) | constant | Result union of `execute`. |
 | [`ExecuteStreamFrame`](#executestreamframe) | constant | One frame of a streamed execute reply (`executeStreamed`). Frames are consecutive unpacked single-segment Cap'n Proto messages, each at most `maxScalarBytes` unless it carries one row that alone exceeds it. The sequence is `head`, then for each statement `statement` followed by its `rows` frames in order, then `end`; `err` ends the sequence early. |
 | [`ExecuteStreamReply`](#executestreamreply) | constant | Result union of `executeStreamed`. The frames (`ExecuteStreamFrame`) travel inline when they fit one scalar, otherwise as a transferred byte stream in `maxStreamWindowBytes` windows. The adapter counts the reply against `maxStreamedResultBytes` and `maxStreamedResultRows` before it commits, so results still fail closed and are never truncated. |
@@ -8623,6 +8632,111 @@ Host -> adapter batch: proven statements plus isolation and receipt.
 - `deadlineUnixMs`: Deadline hint; `0` means none.
 - `isolation`: Transaction isolation the adapter must realize.
 - `receipt`: Replay receipt to persist; zero/empty when not required.
+- `commitNotices`: Wake-up hints to publish when this request's transaction commits. Sent only to a session that advertises `nativeSubscriptions`; an adapter that does not advertise it ignores them. At most `maxCommitNoticesPerRequest` entries.
+
+### DbCommitNotice
+
+```python
+class DbCommitNotice(TypedDict)
+```
+
+One post-commit wake-up hint carried by an `AdapterExecuteRequest`.
+
+The adapter publishes `channel` to every subscriber of this unit when the
+request's transaction commits, and only if at least one of `statements`
+changed a row. Nothing is published for a transaction that rolls back.
+Subscribers of one channel see one hint per commit at most, and hints
+from one commit may fold together; they are never a message log.
+
+**Attributes**
+
+- `channel`: Channel name: 1 to 32 bytes of `a`-`z`, `0`-`9` and `_`, starting with a letter. The adapter maps it to an engine channel of its own.
+- `statements`: Zero-based indexes into the request's `statements` whose changed rows fire the hint. Each index is below the statement count.
+
+### DbSubscription
+
+```python
+class DbSubscription(TypedDict)
+```
+
+Success payload of `AdapterDatabaseSession.subscribe`.
+
+**Attributes**
+
+- `id`: Opaque adapter-chosen id, valid only on the session that opened it.
+
+### DbSubscriptionReplyOk
+
+```python
+class DbSubscriptionReplyOk(TypedDict)
+```
+
+`DbSubscriptionReply` member `ok`.
+
+Success: the subscription, already listening.
+
+**Attributes**
+
+- `kind`: Always `"ok"`.
+- `value`: Success: the subscription, already listening.
+
+### DbSubscriptionReplyErr
+
+```python
+class DbSubscriptionReplyErr(TypedDict)
+```
+
+`DbSubscriptionReply` member `err`.
+
+Typed failure; `code` is a `PluginErrorCode` wire string.
+
+**Attributes**
+
+- `kind`: Always `"err"`.
+- `value`: Typed failure; `code` is a `PluginErrorCode` wire string.
+
+### DbNotifications
+
+```python
+class DbNotifications(TypedDict)
+```
+
+Success payload of `AdapterDatabaseSession.awaitNotifications`.
+
+**Attributes**
+
+- `channels`: Subscribed channels published by another process's commit since the previous answer, each at most once, in any order. Empty when the wait ended with nothing to report.
+- `resynced`: True when the adapter may have missed hints since the previous answer (its listener connection was lost and has been re-established). The subscriber then re-reads everything it waits on, as at start.
+
+### DbNotificationsReplyOk
+
+```python
+class DbNotificationsReplyOk(TypedDict)
+```
+
+`DbNotificationsReply` member `ok`.
+
+Success: hints since the previous answer.
+
+**Attributes**
+
+- `kind`: Always `"ok"`.
+- `value`: Success: hints since the previous answer.
+
+### DbNotificationsReplyErr
+
+```python
+class DbNotificationsReplyErr(TypedDict)
+```
+
+`DbNotificationsReply` member `err`.
+
+Typed failure; `code` is a `PluginErrorCode` wire string.
+
+**Attributes**
+
+- `kind`: Always `"err"`.
+- `value`: Typed failure; `code` is a `PluginErrorCode` wire string.
 
 ### StatementResult
 
@@ -8879,6 +8993,7 @@ part of the capability plane — see `DbBootstrap`.
 - `atomicUnitRestore`: Adapter can destructively replace one logical database unit so an ordinary restore failure does not leave that unit partially replaced.
 - `maxStreamedResultBytes`: Maximum encoded bytes of one `ExecuteReply` answered through `executeStreamed` (the sum of its frames' statement results). `0` means the adapter does not stream and callers stay under the inline caps. When set it is at least `maxAtomicResultBytes`.
 - `maxStreamedResultRows`: Maximum rows one statement may return through `executeStreamed`. `0` means the adapter does not stream. When set it is at least `maxResultRows`.
+- `nativeSubscriptions`: The session publishes `commitNotices` when their transaction commits and serves `subscribe` / `awaitNotifications` / `unsubscribe` (post-commit wake-up hints across processes, such as PostgreSQL `LISTEN`/`NOTIFY`). Hints never replace reading the database: a subscriber still re-reads on start, on `resynced` and on a slow safety sweep.
 
 ### DbBootstrapReplyOk
 
@@ -9441,6 +9556,65 @@ already-closed handles are success.
 **Args**
 
 - `handle`: `DbUnitHandle.id` from this session.
+
+**Returns**
+
+`EmptyReply`
+
+#### AdapterDatabaseSession.subscribe
+
+```python
+async def subscribe(self, channels: list[str]) -> DbSubscriptionReply
+```
+
+Start listening for commit hints on `channels` of this unit. Answers
+once the listener is active, so a subscriber that reads the database
+after this returns misses no commit that follows its read. `unsupported`
+unless the session advertises `nativeSubscriptions`.
+
+**Args**
+
+- `channels`: 1 to `maxSubscriptionChannels` channel names.
+
+**Returns**
+
+`DbSubscriptionReply`
+
+#### AdapterDatabaseSession.await_notifications
+
+```python
+async def await_notifications(
+    self,
+    subscription: str,
+    wait_ms: int,
+) -> DbNotificationsReply
+```
+
+Wait up to `waitMs` (at most `maxNotificationWaitMs`) for hints on a
+subscription, answering at once when some are pending. Hints that arrive
+between two calls fold into the next answer. One call at a time per
+subscription.
+
+**Args**
+
+- `subscription`: `DbSubscription.id` from this session.
+- `wait_ms`: Longest wait in milliseconds; `0` answers at once.
+
+**Returns**
+
+`DbNotificationsReply`
+
+#### AdapterDatabaseSession.unsubscribe
+
+```python
+async def unsubscribe(self, subscription: str) -> EmptyReply
+```
+
+Stop a subscription. Unknown or already-stopped ids are success.
+
+**Args**
+
+- `subscription`: `DbSubscription.id` from this session.
 
 **Returns**
 
@@ -10678,6 +10852,22 @@ SchemaAction = Union[SchemaActionNone, SchemaActionCreate, SchemaActionDrop]
 ```
 
 CREATE/DROP action recorded on a proof.
+
+### DbSubscriptionReply
+
+```python
+DbSubscriptionReply = Union[DbSubscriptionReplyOk, DbSubscriptionReplyErr]
+```
+
+Result union of `AdapterDatabaseSession.subscribe`.
+
+### DbNotificationsReply
+
+```python
+DbNotificationsReply = Union[DbNotificationsReplyOk, DbNotificationsReplyErr]
+```
+
+Result union of `AdapterDatabaseSession.awaitNotifications`.
 
 ### ExecuteResultReply
 
