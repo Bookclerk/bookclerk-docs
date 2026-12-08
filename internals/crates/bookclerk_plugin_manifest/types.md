@@ -52,7 +52,7 @@ Semantic rules that cannot be expressed in serde alone live in
 | [`NotifierDestination`](#notifierdestination) | enum | Kind of destination a notifier sends to (`[notifier].destinations`). |
 | [`NotifierFormat`](#notifierformat) | enum | Body format a notifier renders (`[notifier].formats`). |
 | [`NetworkMode`](#networkmode) | enum | Network mode declared in `[capabilities.network]`. |
-| [`JailNetworkNeed`](#jailnetworkneed) | enum | OS jail network capability derived from manifest network + oauth binding. |
+| [`JailNetworkNeed`](#jailnetworkneed) | enum | OS jail network capability derived from the manifest's runtime and network mode. |
 | [`entrypoint_family`](#entrypoint_family) | function | Handler family an `Entrypoint` belongs to. |
 | [`reaches_notification_host`](#reaches_notification_host) | function | Whether a declared or granted network host (exact, `*.` wildcard, or `crate::ANY_PUBLIC_HOST`) reaches one of `KNOWN_NOTIFICATION_HOSTS`. |
 | [`is_valid_database_binding_name`](#is_valid_database_binding_name) | function | True when `name` is a valid Workers-style binding name (`A-Z*`). |
@@ -602,10 +602,12 @@ jail layout, consent, and env injection uniformly.
   key/value namespace per row, served from the library database. This
   is a different capability from [`Self::databases`](#bindingcapabilities).
 - `work_fs`: Guest may use host-mediated work filesystem (`[work_fs]`).
-- `oauth`: Guest needs an OAuth-style callback tunnel (`[oauth]`).
+- `oauth`: Guest signs in through the browser (`[oauth]`): the host serves the
+  sign-in page on the library's origin and forwards each request to the
+  guest's `loginRequest`.
   
-  With native outbound, this upgrades jail network need to
-  [`JailNetworkNeed::Listen`](#jailnetworkneed).
+  It grants no listener: the guest's jail network need is the same as
+  without it (see [`PluginManifest::jail_network_need`](#pluginmanifestjail_network_need)).
 - `sockets`: Guest may open host-brokered WebSockets (`[sockets]`): the
   `Sockets` binding plus the `SocketHandler` entrypoint that receives
   pushed messages while the process sleeps. Every target must also pass
@@ -1254,7 +1256,8 @@ rejected.
   the host outbox. The domain-event bus (`[events]`) is the host's own
   `core.events` queue; `[queues]` names plugin-owned queues.
 - `work_fs`: Host-mediated work filesystem binding (`[work_fs]`).
-- `oauth`: OAuth callback tunnel binding (`[oauth]`).
+- `oauth`: Browser sign-in binding (`[oauth]`): the host serves the sign-in and
+  forwards it to the guest's `loginRequest`; it grants no listener.
 - `sockets`: Host-brokered WebSocket binding (`[sockets]`, default `SOCKETS`).
   
   The host holds each socket the guest opens, answers declared
@@ -1729,15 +1732,17 @@ resolves the `bookclerk-workerd` helper beside itself).
 pub fn jail_network_need(&self) -> JailNetworkNeed
 ```
 
-Maps manifest network + oauth binding to OS jail network policy.
+Maps the manifest's runtime and network mode to an OS jail network need.
 
 Native-behind-workerd guests are nested under `NetPolicy::Deny`; they
 must use the SDK socket capability, not ambient `AF_INET`. Direct-native
 diagnostics still map `mode = "outbound"` to
 [`JailNetworkNeed::Outbound`](#jailnetworkneed). Fetch hostname allowlists (`domains`)
-remain workerd-only. With `[oauth]`, native guests also need loopback
-listen for the host callback tunnel ([`JailNetworkNeed::Listen`](#jailnetworkneed)).
-Workerd always needs loopback listen/connect to its Cloudflare child.
+remain workerd-only. `[oauth]` changes nothing here: browser sign-in is
+served by the host and handed to the guest's `loginRequest`, so no guest
+binds a listener. Only a workerd guest reports
+[`JailNetworkNeed::Listen`](#jailnetworkneed), for its loopback bridge to the Cloudflare
+child.
 
 ##### Returns
 
@@ -2062,7 +2067,7 @@ pub enum JailNetworkNeed {
 }
 ```
 
-OS jail network capability derived from manifest network + oauth binding.
+OS jail network capability derived from the manifest's runtime and network mode.
 
 Produced by [`PluginManifest::jail_network_need`](#pluginmanifestjail_network_need). Distinct from isolate
 hostname allowlists ([`crate::EgressPolicy`](egress.md#egresspolicy)), which apply only inside
@@ -2071,9 +2076,10 @@ workerd.
 **Variants**
 
 - `None`: No IP sockets (`mode = "deny"` on native).
-- `Outbound`: Native `outbound` without OAuth — coarse jail outbound (no hostname filter).
-- `Listen`: Native `outbound` + `bindings.oauth`, or any workerd guest (loopback
-  listen/connect to the Cloudflare child / OAuth callback tunnel).
+- `Outbound`: Native `outbound`, with or without `[oauth]`: coarse jail outbound (no
+  hostname filter) and no listener.
+- `Listen`: Any workerd guest: loopback listen/connect to its Cloudflare child.
+  Native guests never get it; browser sign-in needs no guest listener.
 
 Implements: `Clone`, `Copy`, `Debug`, `Eq`, `PartialEq`
 
