@@ -22453,6 +22453,15 @@ Named atomic library operation compiled by the host into a generic plan.
   strong identifier first.
 - `WriteCredits`: Write contributors, credits, series and series entries (idempotent).
 
+#### DbAtomicParams::op_name
+
+```rust
+pub fn op_name(&self) -> &'static str
+```
+
+The operation's name as its `op` tag spells it, for logs: a fixed
+word that carries none of the operation's values.
+
 Implements: `Clone`, `Debug`, `Deserialize<'de>`, `PartialEq`, `Serialize`
 
 ### CanonicalObject
