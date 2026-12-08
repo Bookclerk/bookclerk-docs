@@ -160,6 +160,9 @@ the capnpc builders and readers. `$optional` scalars are `Option<T>`
 | [`DeprovisionRequest`](#deprovisionrequest) | struct | Arguments of `Provisioning.deprovision`. |
 | [`EventPollParams`](#eventpollparams) | struct | Params of `RemoteLibrary.pollEvents`. |
 | [`EventAckParams`](#eventackparams) | struct | Params of `RemoteLibrary.ackEvents`. |
+| [`ObservabilityBatch`](#observabilitybatch) | struct | One batch of one signal, handed to an `ObservabilityDestination` handler. |
+| [`ObservabilityPartial`](#observabilitypartial) | struct | Some records of a batch were refused for good (OTLP partial success). |
+| [`ObservabilityRetry`](#observabilityretry) | struct | The platform asked for the batch again later. |
 | [`Entrypoint`](#entrypoint) | enum | Named entrypoint a plugin exports (Cloudflare Workers named-entrypoint analogue). Each value is a capability the host calls over RPC; triggers on the default entrypoint (`event`, `job`) are declared separately. |
 | [`PortalAuthMode`](#portalauthmode) | enum | Portal Accounts connect mode for storefronts. |
 | [`CliArgKind`](#cliargkind) | enum | Value kind for a `CliArgSpec`. |
@@ -189,9 +192,13 @@ the capnpc builders and readers. `$optional` scalars are `Option<T>`
 | [`AiTask`](#aitask) | enum | What a model does. A model has exactly one task, and the task fixes the shape of `AiRunParams.input` and of the reply. |
 | [`AiTextRole`](#aitextrole) | enum | What a text is to an embedding model. Some models embed a search query differently from the documents it is matched against. |
 | [`ProvisionGrantKind`](#provisiongrantkind) | enum | What kind of grant the operator gave a guided setup (`ProvisionGrant`). |
+| [`ObservabilitySignal`](#observabilitysignal) | enum | One of the three observability signals, as Cloudflare Workers Observability separates them. |
+| [`ObservabilityEncoding`](#observabilityencoding) | enum | How `ObservabilityBatch.body` is encoded. |
+| [`MetricsTemporality`](#metricstemporality) | enum | Aggregation temporality of the sums and histograms in a metrics batch. |
 | [`QueueResult`](#queueresult) | enum | Per-message outcome inside a `QueueConsumer.queue` batch reply. |
 | [`SocketFrame`](#socketframe) | enum | One WebSocket message, or one chunk of a `tls://` stream (always `binary`). |
 | [`OriginConnected`](#originconnected) | enum | Success payload of `Origin.connect`. |
+| [`ObservabilityOutcome`](#observabilityoutcome) | enum | What became of one batch. |
 | [`RoundTripFailure`](#roundtripfailure) | enum | Why `roundtrip_any_message` could not show `read(write(v)) == v`. |
 | [`write_event_consumer_spec`](#write_event_consumer_spec) | function | Encode a `EventConsumerSpec` onto a Cap'n Proto builder. |
 | [`read_event_consumer_spec`](#read_event_consumer_spec) | function | Decode a `EventConsumerSpec` from a Cap'n Proto reader. |
@@ -589,6 +596,16 @@ the capnpc builders and readers. `$optional` scalars are `Option<T>`
 | [`read_event_poll_params`](#read_event_poll_params) | function | Decode a `EventPollParams` from a Cap'n Proto reader. |
 | [`write_event_ack_params`](#write_event_ack_params) | function | Encode a `EventAckParams` onto a Cap'n Proto builder. |
 | [`read_event_ack_params`](#read_event_ack_params) | function | Decode a `EventAckParams` from a Cap'n Proto reader. |
+| [`write_observability_batch`](#write_observability_batch) | function | Encode a `ObservabilityBatch` onto a Cap'n Proto builder. |
+| [`read_observability_batch`](#read_observability_batch) | function | Decode a `ObservabilityBatch` from a Cap'n Proto reader. |
+| [`write_observability_partial`](#write_observability_partial) | function | Encode a `ObservabilityPartial` onto a Cap'n Proto builder. |
+| [`read_observability_partial`](#read_observability_partial) | function | Decode a `ObservabilityPartial` from a Cap'n Proto reader. |
+| [`write_observability_retry`](#write_observability_retry) | function | Encode a `ObservabilityRetry` onto a Cap'n Proto builder. |
+| [`read_observability_retry`](#read_observability_retry) | function | Decode a `ObservabilityRetry` from a Cap'n Proto reader. |
+| [`write_observability_outcome`](#write_observability_outcome) | function | Encode a `ObservabilityOutcome` union. |
+| [`read_observability_outcome`](#read_observability_outcome) | function | Decode a `ObservabilityOutcome` union. |
+| [`write_observability_reply`](#write_observability_reply) | function | Encode a `ObservabilityReply` union from a typed result. |
+| [`read_observability_reply`](#read_observability_reply) | function | Decode a `ObservabilityReply` union into a typed result. |
 | [`read_any_message`](#read_any_message) | function | Decodes `bytes` as an unpacked single-segment Cap'n Proto message whose root is the struct `selector` names, through that struct's `read_*` codec, and drops the result. |
 | [`roundtrip_any_message`](#roundtrip_any_message) | function | Decodes `bytes` as the struct `selector` names (as `read_any_message` does), writes the value back through that struct's `write_*` codec, decodes the result and requires it to equal the first value. |
 | [`READ_ANY_COUNT`](#read_any_count) | constant | Number of root structs `read_any_message` can decode; selectors are `0..READ_ANY_COUNT` in schema order. |
@@ -4394,6 +4411,87 @@ Params of `RemoteLibrary.ackEvents`.
 
 Implements: `Clone`, `Debug`, `Default`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`
 
+### ObservabilityBatch
+
+```rust
+pub struct ObservabilityBatch {
+    pub signal: ObservabilitySignal,
+    pub encoding: ObservabilityEncoding,
+    pub body: Vec<u8>,
+    pub record_count: u32,
+    pub attempt: u32,
+    pub dropped_records: Option<u64>,
+    pub temporality: MetricsTemporality,
+    pub first_time_unix_nano: u64,
+    pub last_time_unix_nano: u64,
+}
+```
+
+One batch of one signal, handed to an `ObservabilityDestination`
+handler.
+
+**Fields**
+
+- `signal`: Which signal the body carries; matches the handler called.
+- `encoding`: How the body is encoded: the plugin's `\[observability\] encoding`.
+- `body`: One OTLP export request (`ExportLogsServiceRequest`,
+  `ExportTraceServiceRequest` or `ExportMetricsServiceRequest`) in
+  `encoding`, already redacted. At most `maxObservabilityBatchBytes`.
+- `record_count`: Log records, spans or metric data points in `body`.
+- `attempt`: Which send of this batch this is: 1 for the first, higher on a retry.
+- `dropped_records`: Records of this signal the host dropped for this destination since its
+  previous batch (buffer full, record too large, batch given up); zero
+  when none.
+  `None` when absent (wire zero value).
+- `temporality`: Temporality of the sums and histograms in a metrics batch; `cumulative`
+  for logs and traces.
+- `first_time_unix_nano`: Time of the batch's oldest record (a log's time, a span's start, a
+  data point's time), in nanoseconds since the Unix epoch.
+- `last_time_unix_nano`: Time of the batch's newest record, in nanoseconds since the Unix epoch.
+
+Implements: `Clone`, `Debug`, `Default`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`
+
+### ObservabilityPartial
+
+```rust
+pub struct ObservabilityPartial {
+    pub rejected_records: u64,
+    pub message: Option<String>,
+}
+```
+
+Some records of a batch were refused for good (OTLP partial success).
+
+**Fields**
+
+- `rejected_records`: Records the platform refused.
+- `message`: The platform's reason, at most `maxObservabilityMessageBytes`.
+  `None` when absent (wire zero value).
+
+Implements: `Clone`, `Debug`, `Default`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`
+
+### ObservabilityRetry
+
+```rust
+pub struct ObservabilityRetry {
+    pub retry_after_ms: Option<u32>,
+    pub message: Option<String>,
+}
+```
+
+The platform asked for the batch again later.
+
+**Fields**
+
+- `retry_after_ms`: How long to wait first, in milliseconds (an HTTP `Retry-After`); zero
+  when the platform did not say, and the host backs off on its own. At
+  most `maxObservabilityRetryAfterMs`.
+  `None` when absent (wire zero value).
+- `message`: Why, at most `maxObservabilityMessageBytes`.
+  `None` when absent (wire zero value).
+
+Implements: `Clone`, `Debug`, `Default`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`
+
 ## Enums
 
 ### Entrypoint
@@ -4413,6 +4511,7 @@ pub enum Entrypoint {
     Ingress,
     Ai,
     Provisioning,
+    ObservabilityDestination,
 }
 ```
 
@@ -4437,6 +4536,8 @@ the default entrypoint (`event`, `job`) are declared separately.
 - `Ingress`: Public address provider: `start`, `health` and `stop` (`Ingress`).
 - `Ai`: Model serving: `models` and `run` (`AiModels`).
 - `Provisioning`: Guided setup: `provision` and `deprovision` (`Provisioning`).
+- `ObservabilityDestination`: Observability destination: `logs`, `traces` and `metrics`
+  (`ObservabilityDestination`).
 
 #### Entrypoint::wire_name
 
@@ -5584,6 +5685,111 @@ Parse a wire name; `None` for unknown strings.
 
 Implements: `Clone`, `Copy`, `Debug`, `Default`, `Deserialize<'de>`, `Eq`, `From<ProvisionGrantKind>`, `Hash`, `PartialEq`, `Serialize`
 
+### ObservabilitySignal
+
+```rust
+pub enum ObservabilitySignal {
+    Logs,
+    Traces,
+    Metrics,
+}
+```
+
+One of the three observability signals, as Cloudflare Workers
+Observability separates them.
+
+**Variants**
+
+- `Logs`: Log records: invocation logs, custom logs and errors.
+- `Traces`: Spans from automatic instrumentation.
+- `Metrics`: Metric data points: built-in metrics and custom metrics.
+
+#### ObservabilitySignal::wire_name
+
+```rust
+pub fn wire_name(self) -> &'static str
+```
+
+Wire name of this enumerant (matches the TypeScript / Python SDK literal).
+
+#### ObservabilitySignal::from_wire_name
+
+```rust
+pub fn from_wire_name(name: &str) -> Option<Self>
+```
+
+Parse a wire name; `None` for unknown strings.
+
+Implements: `Clone`, `Copy`, `Debug`, `Default`, `Deserialize<'de>`, `Eq`, `From<ObservabilitySignal>`, `Hash`, `PartialEq`, `Serialize`
+
+### ObservabilityEncoding
+
+```rust
+pub enum ObservabilityEncoding {
+    OtlpJson,
+    OtlpProtobuf,
+}
+```
+
+How `ObservabilityBatch.body` is encoded.
+
+**Variants**
+
+- `OtlpJson`: OTLP/HTTP JSON (`application/json`), as Cloudflare destinations send.
+- `OtlpProtobuf`: OTLP/HTTP binary protobuf (`application/x-protobuf`).
+
+#### ObservabilityEncoding::wire_name
+
+```rust
+pub fn wire_name(self) -> &'static str
+```
+
+Wire name of this enumerant (matches the TypeScript / Python SDK literal).
+
+#### ObservabilityEncoding::from_wire_name
+
+```rust
+pub fn from_wire_name(name: &str) -> Option<Self>
+```
+
+Parse a wire name; `None` for unknown strings.
+
+Implements: `Clone`, `Copy`, `Debug`, `Default`, `Deserialize<'de>`, `Eq`, `From<ObservabilityEncoding>`, `Hash`, `PartialEq`, `Serialize`
+
+### MetricsTemporality
+
+```rust
+pub enum MetricsTemporality {
+    Cumulative,
+    Delta,
+}
+```
+
+Aggregation temporality of the sums and histograms in a metrics batch.
+
+**Variants**
+
+- `Cumulative`: Totals since the process started.
+- `Delta`: Totals since the previous collection.
+
+#### MetricsTemporality::wire_name
+
+```rust
+pub fn wire_name(self) -> &'static str
+```
+
+Wire name of this enumerant (matches the TypeScript / Python SDK literal).
+
+#### MetricsTemporality::from_wire_name
+
+```rust
+pub fn from_wire_name(name: &str) -> Option<Self>
+```
+
+Parse a wire name; `None` for unknown strings.
+
+Implements: `Clone`, `Copy`, `Debug`, `Default`, `Deserialize<'de>`, `Eq`, `From<MetricsTemporality>`, `Hash`, `PartialEq`, `Serialize`
+
 ### QueueResult
 
 ```rust
@@ -5638,6 +5844,30 @@ Success payload of `Origin.connect`.
   `Bindings.sockets`. Its `protocol` is the subprotocol the library
   chose.
 - `Refused`: The library answered without upgrading.
+
+Implements: `Clone`, `Debug`, `Default`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`
+
+### ObservabilityOutcome
+
+```rust
+pub enum ObservabilityOutcome {
+    Ok,
+    Partial(ObservabilityPartial),
+    Retry(ObservabilityRetry),
+    Failed(String),
+}
+```
+
+What became of one batch.
+
+**Variants**
+
+- `Ok`: The platform took every record.
+- `Partial`: The platform took the batch but refused some records; never retried.
+- `Retry`: The batch was not taken and may succeed later (OTLP 408, 429, 502,
+  503, 504 or a network failure).
+- `Failed`: The batch was refused for good; the reason, at most
+  `maxObservabilityMessageBytes`.
 
 Implements: `Clone`, `Debug`, `Default`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`
 
@@ -10656,6 +10886,131 @@ Decode a [`EventAckParams`](#eventackparams) from a Cap'n Proto reader.
 
 Returns a Cap'n Proto error when a text field is not UTF-8 or a pointer is malformed.
 
+### write_observability_batch
+
+```rust
+pub fn write_observability_batch(b: Builder<'_>, v: &ObservabilityBatch) -> Result<()>
+```
+
+Encode a [`ObservabilityBatch`](#observabilitybatch) onto a Cap'n Proto builder.
+
+#### Errors
+
+Returns a Cap'n Proto error when a list is too long or a nested field cannot be encoded.
+
+### read_observability_batch
+
+```rust
+pub fn read_observability_batch(r: Reader<'_>) -> Result<ObservabilityBatch>
+```
+
+Decode a [`ObservabilityBatch`](#observabilitybatch) from a Cap'n Proto reader.
+
+#### Errors
+
+Returns a Cap'n Proto error when a text field is not UTF-8 or a pointer is malformed.
+
+### write_observability_partial
+
+```rust
+pub fn write_observability_partial(b: Builder<'_>, v: &ObservabilityPartial) -> Result<()>
+```
+
+Encode a [`ObservabilityPartial`](#observabilitypartial) onto a Cap'n Proto builder.
+
+#### Errors
+
+Returns a Cap'n Proto error when a list is too long or a nested field cannot be encoded.
+
+### read_observability_partial
+
+```rust
+pub fn read_observability_partial(r: Reader<'_>) -> Result<ObservabilityPartial>
+```
+
+Decode a [`ObservabilityPartial`](#observabilitypartial) from a Cap'n Proto reader.
+
+#### Errors
+
+Returns a Cap'n Proto error when a text field is not UTF-8 or a pointer is malformed.
+
+### write_observability_retry
+
+```rust
+pub fn write_observability_retry(b: Builder<'_>, v: &ObservabilityRetry) -> Result<()>
+```
+
+Encode a [`ObservabilityRetry`](#observabilityretry) onto a Cap'n Proto builder.
+
+#### Errors
+
+Returns a Cap'n Proto error when a list is too long or a nested field cannot be encoded.
+
+### read_observability_retry
+
+```rust
+pub fn read_observability_retry(r: Reader<'_>) -> Result<ObservabilityRetry>
+```
+
+Decode a [`ObservabilityRetry`](#observabilityretry) from a Cap'n Proto reader.
+
+#### Errors
+
+Returns a Cap'n Proto error when a text field is not UTF-8 or a pointer is malformed.
+
+### write_observability_outcome
+
+```rust
+pub fn write_observability_outcome(b: Builder<'_>, v: &ObservabilityOutcome) -> Result<()>
+```
+
+Encode a `ObservabilityOutcome` union.
+
+#### Errors
+
+Returns a Cap'n Proto error when a nested field cannot be encoded.
+
+### read_observability_outcome
+
+```rust
+pub fn read_observability_outcome(r: Reader<'_>) -> Result<ObservabilityOutcome>
+```
+
+Decode a `ObservabilityOutcome` union.
+
+#### Errors
+
+Returns a Cap'n Proto error when the union is unset or a field is malformed.
+
+### write_observability_reply
+
+```rust
+pub fn write_observability_reply(
+    b: Builder<'_>,
+    v: &Result<ObservabilityOutcome, PluginError>,
+) -> Result<()>
+```
+
+Encode a `ObservabilityReply` union from a typed result.
+
+#### Errors
+
+Returns a Cap'n Proto error when a nested field cannot be encoded.
+
+### read_observability_reply
+
+```rust
+pub fn read_observability_reply(
+    r: Reader<'_>,
+) -> Result<Result<ObservabilityOutcome, PluginError>>
+```
+
+Decode a `ObservabilityReply` union into a typed result.
+
+#### Errors
+
+Returns a Cap'n Proto error when the union is unset or a field is malformed.
+
 ### read_any_message
 
 ```rust
@@ -10708,7 +11063,7 @@ when the decoded value does not survive `write_*` then `read_*` intact.
 ### READ_ANY_COUNT
 
 ```rust
-pub const READ_ANY_COUNT: u8 = 198;
+pub const READ_ANY_COUNT: u8 = 203;
 ```
 
 Number of root structs [`read_any_message`](#read_any_message) can decode; selectors are

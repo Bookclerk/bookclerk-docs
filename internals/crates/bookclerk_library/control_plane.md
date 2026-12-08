@@ -231,6 +231,7 @@ See `docs/adr/control-plane.md`.
 | [`ControlChoice`](#controlchoice) | enum | What a change does to one control of one patron. |
 | [`MemberControl`](#membercontrol) | enum | One thing a patron may be allowed or refused. |
 | [`NodeMessage`](#nodemessage) | enum | One message on a `node.<node_id>` queue. The body is the JSON of this enum (`{"type": "deployment.changed", ...}`). |
+| [`ObservabilityReplace`](#observabilityreplace) | enum | Outcome of `replace_observability_settings`. |
 | [`OutputReplace`](#outputreplace) | enum | Outcome of `replace_output`. |
 | [`ExplicitContent`](#explicitcontent) | enum | Whether a patron sees books marked as explicit (adult) content. |
 | [`RuleEffect`](#ruleeffect) | enum | Whether a `ScopeRule` lets matching books in or keeps them out. |
@@ -556,6 +557,8 @@ See `docs/adr/control-plane.md`.
 | [`node_reservations`](#node_reservations) | function | Sum of the ceilings of the guests running on `node_id`, and how many run. A running guest with no recorded ceiling counts as the grant defaults. |
 | [`record_deployment_reservation`](#record_deployment_reservation) | function | Records the ceilings of the guest a node just started for a deployment. |
 | [`record_node_heartbeat`](#record_node_heartbeat) | function | Records this node's heartbeat: its measurements, its budget from `node.runtime`, the reservations of its running guests, and the updated availability. |
+| [`load_observability_settings`](#load_observability_settings) | function | Loads the library observability document. |
+| [`replace_observability_settings`](#replace_observability_settings) | function | Replaces the library observability document. |
 | [`import_output_if_absent`](#import_output_if_absent) | function | Inserts `[output]` when the library document is absent. |
 | [`is_output_setting_key`](#is_output_setting_key) | function | True when `key` is a `core.output` setting or alias. |
 | [`load_output`](#load_output) | function | Loads the library output document. |
@@ -8077,6 +8080,28 @@ enum (`{"type": "deployment.changed", ...}`).
 
 Implements: `Clone`, `Debug`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`
 
+### ObservabilityReplace
+
+```rust
+pub enum ObservabilityReplace {
+    Applied(Box<ConfigurationDocument<ObservabilitySettingsV1>>),
+    Conflict { current_revision: i64 },
+    Replayed { revision: i64 },
+}
+```
+
+Outcome of [`replace_observability_settings`](#replace_observability_settings).
+
+**Variants**
+
+- `Applied`: The new document is committed.
+- `Conflict`: `expected_revision` was not current. The stored document is unchanged.
+  - `current_revision`: Revision currently stored; 0 when there is no document.
+- `Replayed`: This operation id already committed at `revision`.
+  - `revision`: Revision of the original commit.
+
+Implements: `Clone`, `Debug`, `PartialEq`
+
 ### OutputReplace
 
 ```rust
@@ -14476,6 +14501,54 @@ availability.
 #### Errors
 
 Returns an error when a read or the upsert fails.
+
+### load_observability_settings
+
+```rust
+pub async fn load_observability_settings(
+    store: &LibraryStore,
+) -> Result<Option<ConfigurationDocument<ObservabilitySettingsV1>>>
+```
+
+Loads the library observability document.
+
+#### Returns
+
+The stored document, or `None` when nobody has written one yet: the
+defaults of `ObservabilitySettingsV1::default` then apply.
+
+#### Errors
+
+Returns an error when the database read fails or the stored document is
+unsupported or invalid.
+
+### replace_observability_settings
+
+```rust
+pub async fn replace_observability_settings(
+    store: &LibraryStore,
+    actor: &ConfigActor,
+    expected_revision: i64,
+    body: &ObservabilitySettingsV1,
+    operation_id: &str,
+) -> Result<ObservabilityReplace>
+```
+
+Replaces the library observability document.
+
+#### Arguments
+
+* `store` - The library database.
+* `actor` - Who is writing, for authorization and the audit log.
+* `expected_revision` - The revision the caller read; 0 when it read
+  the defaults of an absent document.
+* `body` - The replacement.
+* `operation_id` - Idempotency key of this write.
+
+#### Errors
+
+Returns an error when `body` is invalid, the actor may not write, or the
+database fails.
 
 ### import_output_if_absent
 

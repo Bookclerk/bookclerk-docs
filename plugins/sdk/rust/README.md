@@ -29,8 +29,8 @@ A native guest implements `PluginWorker` (`describe`, and
 stdin and stdout Cap'n Proto runner. The entrypoints it returns are the
 same named entrypoints the other SDKs export as classes: storefront,
 storage, remote library, database adapter, CLI, OIDC, metadata, covers,
-metadata files, notifier, guided setup (`provisioning`) and model plugin
-(`ai`). In a guided setup run, `invocation.purpose` is `Provision` and
+metadata files, notifier, guided setup (`provisioning`), observability
+destination and model plugin (`ai`). In a guided setup run, `invocation.purpose` is `Provision` and
 `open` returns only `provisioning`; see
 [Guided setup](../../abi.md#guided-setup-provisioning). The
 crate root re-exports the DTOs and helpers a guest needs; prefer
@@ -712,6 +712,19 @@ submodules unless you need module-level docs.
 - [`bookclerk_plugin_abi::MAX_HOST_FILES_TOTAL_BYTES`](../../../internals/crates/bookclerk_plugin_abi/host_values.md#max_host_files_total_bytes)
 - [`bookclerk_plugin_abi::MAX_HOST_FILE_BYTES`](../../../internals/crates/bookclerk_plugin_abi/host_values.md#max_host_file_bytes)
 - [`bookclerk_plugin_abi::MAX_HOST_FILE_ENTRIES`](../../../internals/crates/bookclerk_plugin_abi/host_values.md#max_host_file_entries)
+- [`bookclerk_plugin_abi::MetricsTemporality`](../../../internals/crates/bookclerk_plugin_abi/generated.md#metricstemporality)
+- [`bookclerk_plugin_abi::ObservabilityBatch`](../../../internals/crates/bookclerk_plugin_abi/generated.md#observabilitybatch)
+- [`bookclerk_plugin_abi::ObservabilityDestination`](../../../internals/crates/bookclerk_plugin_abi/README.md#observabilitydestination)
+- [`bookclerk_plugin_abi::ObservabilityDestinationClient`](../../../internals/crates/bookclerk_plugin_abi/README.md#observabilitydestinationclient)
+- [`bookclerk_plugin_abi::ObservabilityEncoding`](../../../internals/crates/bookclerk_plugin_abi/generated.md#observabilityencoding)
+- [`bookclerk_plugin_abi::ObservabilityOutcome`](../../../internals/crates/bookclerk_plugin_abi/generated.md#observabilityoutcome)
+- [`bookclerk_plugin_abi::ObservabilityPartial`](../../../internals/crates/bookclerk_plugin_abi/generated.md#observabilitypartial)
+- [`bookclerk_plugin_abi::ObservabilityRetry`](../../../internals/crates/bookclerk_plugin_abi/generated.md#observabilityretry)
+- [`bookclerk_plugin_abi::ObservabilitySignal`](../../../internals/crates/bookclerk_plugin_abi/generated.md#observabilitysignal)
+- [`bookclerk_plugin_abi::MAX_OBSERVABILITY_BATCH_BYTES`](../../../internals/crates/bookclerk_plugin_abi/README.md#max_observability_batch_bytes)
+- [`bookclerk_plugin_abi::MAX_OBSERVABILITY_MESSAGE_BYTES`](../../../internals/crates/bookclerk_plugin_abi/README.md#max_observability_message_bytes)
+- [`bookclerk_plugin_abi::MAX_OBSERVABILITY_RETRY_AFTER_MS`](../../../internals/crates/bookclerk_plugin_abi/README.md#max_observability_retry_after_ms)
+- [`bookclerk_plugin_abi::OBSERVABILITY_CALL_DEADLINE_MS`](../../../internals/crates/bookclerk_plugin_abi/README.md#observability_call_deadline_ms)
 - [`bookclerk_plugin_abi::NetworkGrant`](../../../internals/crates/bookclerk_plugin_abi/network_grant.md#networkgrant)
 - [`bookclerk_plugin_abi::SettingGrantState`](../../../internals/crates/bookclerk_plugin_abi/network_grant.md#settinggrantstate)
 - [`bookclerk_plugin_abi::SettingNetwork`](../../../internals/crates/bookclerk_plugin_abi/settings_schema.md#settingnetwork)
@@ -727,6 +740,11 @@ submodules unless you need module-level docs.
 - [`bookclerk_plugin_abi::Webhooks`](../../../internals/crates/bookclerk_plugin_abi/README.md#webhooks)
 - [`bookclerk_plugin_abi::MAX_WEBHOOK_PULL_BATCH`](../../../internals/crates/bookclerk_plugin_abi/README.md#max_webhook_pull_batch)
 - [`bookclerk_plugin_abi::MAX_WEBHOOK_VISIBILITY_MS`](../../../internals/crates/bookclerk_plugin_abi/README.md#max_webhook_visibility_ms)
+- [`otlp::otlp_outcome`](otlp.md#otlp_outcome)
+- [`otlp::outcome_from_network_error`](otlp.md#outcome_from_network_error)
+- [`otlp::parse_partial_success`](otlp.md#parse_partial_success)
+- [`otlp::parse_retry_after`](otlp.md#parse_retry_after)
+- [`otlp::OtlpPartialSuccess`](otlp.md#otlppartialsuccess)
 
 ## Modules
 
@@ -737,6 +755,7 @@ submodules unless you need module-level docs.
 - [`http`](http/README.md): Native guest HTTP through the workerd socket proxy.
 - [`mux`](mux.md): Bidirectional multiplexed byte streams with per-stream credit windows.
 - [`net`](net.md): Mediated TCP sockets for native guests (Workers `connect()` equivalent).
+- [`otlp`](otlp.md): Turns an OTLP/HTTP receiver's answer into an `ObservabilityOutcome`.
 - [`protocol`](protocol.md): Shared role method names and typed method payloads.
 - [`resume`](resume.md): Sans-IO decisions for resuming an interrupted HTTP download.
 - [`sockets`](sockets.md): Host-brokered WebSockets (`[sockets]`) for native guests.

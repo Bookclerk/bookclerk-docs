@@ -2654,6 +2654,1173 @@ Schema:
 
 A `text/plain` body: a string.
 
+## `GET /api/config/domains/core.observability`
+
+`GET /api/config/domains/core.observability`.
+
+**Access:** The operator (token or session) only.
+
+**Credentials:** `operatorToken` or `operatorSession`
+
+### Responses
+
+- `200` — The `core.observability` settings, or the defaults at revision 0 when none were saved. Body: [`ObservabilityDomainResponse`](schemas.md#observabilitydomainresponse) (`application/json`)
+  - `revision` *integer (int64)*, **required** — Compare-and-swap revision; send it back as `expected_revision`. 0 while nobody has written the document and the defaults apply.
+  - `updated_at` *string or null* — RFC 3339 time of the last write, when there was one.
+  - `updated_by` *string or null* — Audit identity of the last writer, when there was one.
+  - `settings` *[`ObservabilitySettingsV1`](schemas.md#observabilitysettingsv1)*, **required** — The settings at that revision.
+- `401` — The caller is not signed in, or the credential is wrong. Body: [`ApiError`](schemas.md#apierror) (`application/json`)
+  - `error` *string*, **required** — Stable machine slug.
+  - `message` *string* — Explanation for people.
+  - `status` *integer* — The HTTP status, repeated.
+- `403` — The caller's role does not allow this route. Body: [`ApiError`](schemas.md#apierror) (`application/json`)
+  - `error` *string*, **required** — Stable machine slug.
+  - `message` *string* — Explanation for people.
+  - `status` *integer* — The HTTP status, repeated.
+- `500` — The configuration could not be read. Body: [`ErrorMessage`](schemas.md#errormessage) (`application/json`)
+  - `error` *string*, **required** — What went wrong, as the handler describes it.
+- `504` — The request ran past the API's time budget. Body: string (`text/plain`)
+
+### Example request
+
+```console
+$ curl 'http://127.0.0.1:8787/api/config/domains/core.observability' \
+    -H 'Authorization: Bearer <operatorToken>'
+```
+
+```powershell
+Invoke-RestMethod -Uri 'http://127.0.0.1:8787/api/config/domains/core.observability' `
+    -Headers @{ Authorization = 'Bearer <operatorToken>' }
+```
+
+```python
+import requests
+
+response = requests.get(
+    "http://127.0.0.1:8787/api/config/domains/core.observability",
+    headers={"Authorization": "Bearer <operatorToken>"},
+)
+print(response.status_code, response.text)
+```
+
+```javascript
+const response = await fetch("http://127.0.0.1:8787/api/config/domains/core.observability", {
+  headers: { Authorization: "Bearer <operatorToken>" },
+});
+console.log(response.status, await response.text());
+```
+
+```rust
+let client = reqwest::Client::new();
+let response = client
+    .get("http://127.0.0.1:8787/api/config/domains/core.observability")
+    .header("Authorization", "Bearer <operatorToken>")
+    .send()
+    .await?;
+println!("{} {}", response.status(), response.text().await?);
+```
+
+### Example response
+
+Status `200`: The `core.observability` settings, or the defaults at revision 0 when none were saved.
+
+```json
+{
+  "revision": 3,
+  "updated_at": "2026-12-08T07:10:00Z",
+  "updated_by": "operator",
+  "settings": {
+    "enabled": true,
+    "head_sampling_rate": 1.0,
+    "logs": {
+      "enabled": true,
+      "head_sampling_rate": 1.0,
+      "invocation_logs": true,
+      "level": "trace",
+      "targets": [
+        "bookclerk_library::jobs=debug"
+      ],
+      "persist": true,
+      "destinations": [
+        "otlp"
+      ]
+    },
+    "traces": {
+      "enabled": true,
+      "head_sampling_rate": 0.1,
+      "persist": true,
+      "destinations": [
+        "otlp"
+      ]
+    },
+    "metrics": {
+      "enabled": true,
+      "interval": 60,
+      "built_in": true,
+      "persist": true,
+      "destinations": [
+        "string"
+      ]
+    },
+    "destinations": {
+      "otlp": {
+        "redaction": "secrets"
+      }
+    }
+  }
+}
+```
+
+Schema:
+
+```json
+{
+  "type": "object",
+  "description": "Body of `GET /api/config/domains/core.observability` and of an applied\n`PUT`.",
+  "required": [
+    "revision",
+    "settings"
+  ],
+  "properties": {
+    "revision": {
+      "type": "integer",
+      "format": "int64",
+      "description": "Compare-and-swap revision; send it back as `expected_revision`. 0\nwhile nobody has written the document and the defaults apply.",
+      "example": 3
+    },
+    "updated_at": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "RFC 3339 time of the last write, when there was one.",
+      "example": "2026-12-08T07:10:00Z"
+    },
+    "updated_by": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "Audit identity of the last writer, when there was one.",
+      "example": "operator"
+    },
+    "settings": {
+      "type": "object",
+      "description": "The settings at that revision.",
+      "properties": {
+        "enabled": {
+          "type": "boolean",
+          "description": "Master switch. While `false` nothing is recorded for any destination,\nwhatever the signal blocks say.",
+          "example": true
+        },
+        "head_sampling_rate": {
+          "type": "number",
+          "format": "double",
+          "description": "Share of units of work (0.0 to 1.0) whose logs and traces are kept,\nunless a signal sets its own rate.",
+          "example": 1.0
+        },
+        "logs": {
+          "type": "object",
+          "description": "The logs signal.",
+          "properties": {
+            "enabled": {
+              "type": "boolean",
+              "description": "Whether logs are recorded at all.",
+              "example": true
+            },
+            "head_sampling_rate": {
+              "type": [
+                "number",
+                "null"
+              ],
+              "format": "double",
+              "description": "Share of units of work whose logs are kept; the top-level rate when\nabsent. Decided once per unit of work, so a kept invocation keeps\nevery one of its logs.",
+              "example": 1.0
+            },
+            "invocation_logs": {
+              "type": "boolean",
+              "description": "Whether each finished unit of work (a web request, a job, an event\ndelivery, a scheduled pass, a plugin call) writes one invocation log\nwith its outcome and duration.",
+              "example": true
+            },
+            "level": {
+              "type": "string",
+              "description": "Least severe level sent.",
+              "enum": [
+                "trace",
+                "debug",
+                "info",
+                "warn",
+                "error"
+              ]
+            },
+            "targets": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "description": "Per-target overrides of `level`, each `target=level` (for example\n`bookclerk_library::jobs=debug`); the longest matching target prefix\nwins.",
+              "example": [
+                "bookclerk_library::jobs=debug"
+              ]
+            },
+            "persist": {
+              "type": "boolean",
+              "description": "Keep logs in the local store when one is deployed.",
+              "example": true
+            },
+            "destinations": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "description": "Destination names that receive logs.",
+              "example": [
+                "otlp"
+              ]
+            }
+          },
+          "additionalProperties": false
+        },
+        "traces": {
+          "type": "object",
+          "description": "The traces signal.",
+          "properties": {
+            "enabled": {
+              "type": "boolean",
+              "description": "Whether traces are recorded at all.",
+              "example": true
+            },
+            "head_sampling_rate": {
+              "type": [
+                "number",
+                "null"
+              ],
+              "format": "double",
+              "description": "Share of traces kept; the top-level rate when absent. Decided once\nper trace at its root span.",
+              "example": 0.1
+            },
+            "persist": {
+              "type": "boolean",
+              "description": "Keep traces in the local store when one is deployed.",
+              "example": true
+            },
+            "destinations": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "description": "Destination names that receive traces.",
+              "example": [
+                "otlp"
+              ]
+            }
+          },
+          "additionalProperties": false
+        },
+        "metrics": {
+          "type": "object",
+          "description": "The metrics signal.",
+          "properties": {
+            "enabled": {
+              "type": "boolean",
+              "description": "Whether metrics are recorded at all.",
+              "example": true
+            },
+            "interval": {
+              "type": "integer",
+              "format": "int32",
+              "description": "Seconds between two collections, 10 to 3600.",
+              "example": 60,
+              "minimum": 0
+            },
+            "built_in": {
+              "type": "boolean",
+              "description": "Whether the host's built-in metrics are recorded.",
+              "example": true
+            },
+            "persist": {
+              "type": "boolean",
+              "description": "Keep metrics in the local store when one is deployed.",
+              "example": true
+            },
+            "destinations": {
+              "type": "array",
+              "items": {
+                "oneOf": [
+                  {
+                    "type": "string",
+                    "description": "A destination name; its plugin's declared temporality applies."
+                  },
+                  {
+                    "type": "object",
+                    "description": "A destination name and the temporality it receives.",
+                    "required": [
+                      "name"
+                    ],
+                    "properties": {
+                      "name": {
+                        "type": "string",
+                        "description": "Destination name.",
+                        "example": "otlp"
+                      },
+                      "temporality": {
+                        "oneOf": [
+                          {
+                            "type": "string",
+                            "description": "`cumulative` (Prometheus, Mimir, Grafana Cloud) or `delta`\n(Datadog, New Relic); the plugin's declared temporality when\nabsent.",
+                            "enum": [
+                              "cumulative",
+                              "delta"
+                            ]
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      }
+                    }
+                  }
+                ],
+                "description": "One entry of `metrics.destinations`."
+              },
+              "description": "Destinations that receive metrics: a bare name (cumulative\ntemporality) or an object choosing the temporality."
+            }
+          },
+          "additionalProperties": false
+        },
+        "destinations": {
+          "type": "object",
+          "description": "Per-destination options, keyed by destination name. A destination\nwith no entry uses [`DestinationOptions::default`].",
+          "additionalProperties": {
+            "type": "object",
+            "description": "Options for one destination.",
+            "properties": {
+              "redaction": {
+                "type": "string",
+                "description": "How much is removed before records reach the destination.",
+                "enum": [
+                  "secrets",
+                  "reports"
+                ]
+              },
+              "service_name": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "`service.name` sent to this destination; `bookclerkd` when absent.",
+                "example": "bookclerkd"
+              },
+              "environment": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "`deployment.environment.name` sent to this destination, if any.",
+                "example": "home"
+              },
+              "host_name": {
+                "type": "boolean",
+                "description": "Whether `host.name` is sent. Off by default: it can name a person's\ncomputer.",
+                "example": false
+              }
+            },
+            "additionalProperties": false
+          },
+          "propertyNames": {
+            "type": "string"
+          },
+          "example": {
+            "otlp": {
+              "redaction": "secrets"
+            }
+          }
+        }
+      },
+      "additionalProperties": false
+    }
+  }
+}
+```
+
+Status `401`: The caller is not signed in, or the credential is wrong.
+
+```json
+{
+  "error": "unauthorized",
+  "message": "Operator authentication is required. Sign in with your operator token.",
+  "status": 401
+}
+```
+
+Schema:
+
+```json
+{
+  "type": "object",
+  "description": "An error. `error` is a stable slug; bodies the error middleware writes also carry `message` and `status`, and some routes add fields of their own.",
+  "required": [
+    "error"
+  ],
+  "properties": {
+    "error": {
+      "type": "string",
+      "description": "Stable machine slug.",
+      "examples": [
+        "not_found"
+      ]
+    },
+    "message": {
+      "type": "string",
+      "description": "Explanation for people.",
+      "examples": [
+        "That page or resource was not found."
+      ]
+    },
+    "status": {
+      "type": "integer",
+      "description": "The HTTP status, repeated.",
+      "examples": [
+        404
+      ]
+    }
+  }
+}
+```
+
+Status `403`: The caller's role does not allow this route.
+
+```json
+{
+  "error": "forbidden",
+  "message": "You do not have access to this resource.",
+  "status": 403
+}
+```
+
+Schema:
+
+```json
+{
+  "type": "object",
+  "description": "An error. `error` is a stable slug; bodies the error middleware writes also carry `message` and `status`, and some routes add fields of their own.",
+  "required": [
+    "error"
+  ],
+  "properties": {
+    "error": {
+      "type": "string",
+      "description": "Stable machine slug.",
+      "examples": [
+        "not_found"
+      ]
+    },
+    "message": {
+      "type": "string",
+      "description": "Explanation for people.",
+      "examples": [
+        "That page or resource was not found."
+      ]
+    },
+    "status": {
+      "type": "integer",
+      "description": "The HTTP status, repeated.",
+      "examples": [
+        404
+      ]
+    }
+  }
+}
+```
+
+Status `500`: The configuration could not be read.
+
+```json
+{
+  "error": "ORM / database plugin error: Connection Error: pool timed out while waiting for an open connection"
+}
+```
+
+Schema:
+
+```json
+{
+  "type": "object",
+  "description": "JSON error object with a single `error` message, written by handlers\nthat report a library or plugin error in their own words.",
+  "required": [
+    "error"
+  ],
+  "properties": {
+    "error": {
+      "type": "string",
+      "description": "What went wrong, as the handler describes it.",
+      "example": "plugin instance 3f9c2b7e-1d4a-4c8e-9b2f-6a7d8e9f0a1b not found"
+    }
+  }
+}
+```
+
+Status `504`: The request ran past the API's time budget.
+
+```text
+request timed out
+```
+
+Schema:
+
+A `text/plain` body: a string.
+
+## `PUT /api/config/domains/core.observability`
+
+`PUT /api/config/domains/core.observability`.
+
+**Access:** The operator (token or session) only.
+
+**Credentials:** `operatorToken` or `operatorSession`
+
+### Request body
+
+`application/json`: [`PutObservabilityDomainRequest`](schemas.md#putobservabilitydomainrequest)
+
+- `expected_revision` *integer (int64)*, **required** — Revision the caller read (0 for the defaults of an absent document). A mismatch is a conflict.
+- `settings` *[`ObservabilitySettingsV1`](schemas.md#observabilitysettingsv1)*, **required** — The replacement document.
+
+### Responses
+
+- `200` — The settings after the change. Body: [`ObservabilityDomainResponse`](schemas.md#observabilitydomainresponse) (`application/json`)
+  - `revision` *integer (int64)*, **required** — Compare-and-swap revision; send it back as `expected_revision`. 0 while nobody has written the document and the defaults apply.
+  - `updated_at` *string or null* — RFC 3339 time of the last write, when there was one.
+  - `updated_by` *string or null* — Audit identity of the last writer, when there was one.
+  - `settings` *[`ObservabilitySettingsV1`](schemas.md#observabilitysettingsv1)*, **required** — The settings at that revision.
+- `400` — A value is out of range, or a destination name matches no observability destination instance that carries the signal. As `text/plain`, when the body is not syntactically valid JSON. Body: [`ErrorMessage`](schemas.md#errormessage) (`application/json`); string (`text/plain`)
+  - `error` *string*, **required** — What went wrong, as the handler describes it.
+- `401` — The caller is not signed in, or the credential is wrong. Body: [`ApiError`](schemas.md#apierror) (`application/json`)
+  - `error` *string*, **required** — Stable machine slug.
+  - `message` *string* — Explanation for people.
+  - `status` *integer* — The HTTP status, repeated.
+- `403` — The caller's role does not allow this route. A write sent with a session cookie but without a matching `Origin` or `Referer` is refused. Body: [`ApiError`](schemas.md#apierror) (`application/json`)
+  - `error` *string*, **required** — Stable machine slug.
+  - `message` *string* — Explanation for people.
+  - `status` *integer* — The HTTP status, repeated.
+- `409` — `expected_revision` is stale; `current_revision` is the revision to retry against. Body: [`RevisionConflict`](schemas.md#revisionconflict) (`application/json`)
+  - `error` *string*, **required** — Always `revision_conflict`.
+  - `current_revision` *integer (int64)*, **required** — The revision to read and retry against.
+- `415` — The request did not declare a JSON body. Body: string (`text/plain`)
+- `422` — The JSON does not fit the body: a missing field, a wrong type or an unknown shape. Body: string (`text/plain`)
+- `500` — The configuration could not be read or written. Body: [`ErrorMessage`](schemas.md#errormessage) (`application/json`)
+  - `error` *string*, **required** — What went wrong, as the handler describes it.
+- `503` — The installed plugins could not be listed to check the destination names; nothing was written. Body: [`ErrorMessage`](schemas.md#errormessage) (`application/json`)
+  - `error` *string*, **required** — What went wrong, as the handler describes it.
+- `504` — The request ran past the API's time budget. Body: string (`text/plain`)
+
+### Example request
+
+```console
+$ curl 'http://127.0.0.1:8787/api/config/domains/core.observability' \
+    -X PUT \
+    -H 'Authorization: Bearer <operatorToken>' \
+    -H 'Content-Type: application/json' \
+    -d '{"expected_revision": 3, "settings": {}}'
+```
+
+```powershell
+Invoke-RestMethod -Uri 'http://127.0.0.1:8787/api/config/domains/core.observability' `
+    -Method Put `
+    -Headers @{ Authorization = 'Bearer <operatorToken>' } `
+    -ContentType 'application/json' `
+    -Body '{"expected_revision": 3, "settings": {}}'
+```
+
+```python
+import requests
+
+response = requests.put(
+    "http://127.0.0.1:8787/api/config/domains/core.observability",
+    headers={"Authorization": "Bearer <operatorToken>"},
+    json={"expected_revision": 3, "settings": {}},
+)
+print(response.status_code, response.text)
+```
+
+```javascript
+const response = await fetch("http://127.0.0.1:8787/api/config/domains/core.observability", {
+  method: "PUT",
+  headers: { Authorization: "Bearer <operatorToken>", "Content-Type": "application/json" },
+  body: JSON.stringify({"expected_revision": 3, "settings": {}}),
+});
+console.log(response.status, await response.text());
+```
+
+```rust
+let client = reqwest::Client::new();
+let response = client
+    .put("http://127.0.0.1:8787/api/config/domains/core.observability")
+    .header("Authorization", "Bearer <operatorToken>")
+    .json(&serde_json::json!({"expected_revision": 3, "settings": {}}))
+    .send()
+    .await?;
+println!("{} {}", response.status(), response.text().await?);
+```
+
+### Example response
+
+Status `200`: The settings after the change.
+
+```json
+{
+  "revision": 3,
+  "updated_at": "2026-12-08T07:10:00Z",
+  "updated_by": "operator",
+  "settings": {
+    "enabled": true,
+    "head_sampling_rate": 1.0,
+    "logs": {
+      "enabled": true,
+      "head_sampling_rate": 1.0,
+      "invocation_logs": true,
+      "level": "trace",
+      "targets": [
+        "bookclerk_library::jobs=debug"
+      ],
+      "persist": true,
+      "destinations": [
+        "otlp"
+      ]
+    },
+    "traces": {
+      "enabled": true,
+      "head_sampling_rate": 0.1,
+      "persist": true,
+      "destinations": [
+        "otlp"
+      ]
+    },
+    "metrics": {
+      "enabled": true,
+      "interval": 60,
+      "built_in": true,
+      "persist": true,
+      "destinations": [
+        "string"
+      ]
+    },
+    "destinations": {
+      "otlp": {
+        "redaction": "secrets"
+      }
+    }
+  }
+}
+```
+
+Schema:
+
+```json
+{
+  "type": "object",
+  "description": "Body of `GET /api/config/domains/core.observability` and of an applied\n`PUT`.",
+  "required": [
+    "revision",
+    "settings"
+  ],
+  "properties": {
+    "revision": {
+      "type": "integer",
+      "format": "int64",
+      "description": "Compare-and-swap revision; send it back as `expected_revision`. 0\nwhile nobody has written the document and the defaults apply.",
+      "example": 3
+    },
+    "updated_at": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "RFC 3339 time of the last write, when there was one.",
+      "example": "2026-12-08T07:10:00Z"
+    },
+    "updated_by": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "Audit identity of the last writer, when there was one.",
+      "example": "operator"
+    },
+    "settings": {
+      "type": "object",
+      "description": "The settings at that revision.",
+      "properties": {
+        "enabled": {
+          "type": "boolean",
+          "description": "Master switch. While `false` nothing is recorded for any destination,\nwhatever the signal blocks say.",
+          "example": true
+        },
+        "head_sampling_rate": {
+          "type": "number",
+          "format": "double",
+          "description": "Share of units of work (0.0 to 1.0) whose logs and traces are kept,\nunless a signal sets its own rate.",
+          "example": 1.0
+        },
+        "logs": {
+          "type": "object",
+          "description": "The logs signal.",
+          "properties": {
+            "enabled": {
+              "type": "boolean",
+              "description": "Whether logs are recorded at all.",
+              "example": true
+            },
+            "head_sampling_rate": {
+              "type": [
+                "number",
+                "null"
+              ],
+              "format": "double",
+              "description": "Share of units of work whose logs are kept; the top-level rate when\nabsent. Decided once per unit of work, so a kept invocation keeps\nevery one of its logs.",
+              "example": 1.0
+            },
+            "invocation_logs": {
+              "type": "boolean",
+              "description": "Whether each finished unit of work (a web request, a job, an event\ndelivery, a scheduled pass, a plugin call) writes one invocation log\nwith its outcome and duration.",
+              "example": true
+            },
+            "level": {
+              "type": "string",
+              "description": "Least severe level sent.",
+              "enum": [
+                "trace",
+                "debug",
+                "info",
+                "warn",
+                "error"
+              ]
+            },
+            "targets": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "description": "Per-target overrides of `level`, each `target=level` (for example\n`bookclerk_library::jobs=debug`); the longest matching target prefix\nwins.",
+              "example": [
+                "bookclerk_library::jobs=debug"
+              ]
+            },
+            "persist": {
+              "type": "boolean",
+              "description": "Keep logs in the local store when one is deployed.",
+              "example": true
+            },
+            "destinations": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "description": "Destination names that receive logs.",
+              "example": [
+                "otlp"
+              ]
+            }
+          },
+          "additionalProperties": false
+        },
+        "traces": {
+          "type": "object",
+          "description": "The traces signal.",
+          "properties": {
+            "enabled": {
+              "type": "boolean",
+              "description": "Whether traces are recorded at all.",
+              "example": true
+            },
+            "head_sampling_rate": {
+              "type": [
+                "number",
+                "null"
+              ],
+              "format": "double",
+              "description": "Share of traces kept; the top-level rate when absent. Decided once\nper trace at its root span.",
+              "example": 0.1
+            },
+            "persist": {
+              "type": "boolean",
+              "description": "Keep traces in the local store when one is deployed.",
+              "example": true
+            },
+            "destinations": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "description": "Destination names that receive traces.",
+              "example": [
+                "otlp"
+              ]
+            }
+          },
+          "additionalProperties": false
+        },
+        "metrics": {
+          "type": "object",
+          "description": "The metrics signal.",
+          "properties": {
+            "enabled": {
+              "type": "boolean",
+              "description": "Whether metrics are recorded at all.",
+              "example": true
+            },
+            "interval": {
+              "type": "integer",
+              "format": "int32",
+              "description": "Seconds between two collections, 10 to 3600.",
+              "example": 60,
+              "minimum": 0
+            },
+            "built_in": {
+              "type": "boolean",
+              "description": "Whether the host's built-in metrics are recorded.",
+              "example": true
+            },
+            "persist": {
+              "type": "boolean",
+              "description": "Keep metrics in the local store when one is deployed.",
+              "example": true
+            },
+            "destinations": {
+              "type": "array",
+              "items": {
+                "oneOf": [
+                  {
+                    "type": "string",
+                    "description": "A destination name; its plugin's declared temporality applies."
+                  },
+                  {
+                    "type": "object",
+                    "description": "A destination name and the temporality it receives.",
+                    "required": [
+                      "name"
+                    ],
+                    "properties": {
+                      "name": {
+                        "type": "string",
+                        "description": "Destination name.",
+                        "example": "otlp"
+                      },
+                      "temporality": {
+                        "oneOf": [
+                          {
+                            "type": "string",
+                            "description": "`cumulative` (Prometheus, Mimir, Grafana Cloud) or `delta`\n(Datadog, New Relic); the plugin's declared temporality when\nabsent.",
+                            "enum": [
+                              "cumulative",
+                              "delta"
+                            ]
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      }
+                    }
+                  }
+                ],
+                "description": "One entry of `metrics.destinations`."
+              },
+              "description": "Destinations that receive metrics: a bare name (cumulative\ntemporality) or an object choosing the temporality."
+            }
+          },
+          "additionalProperties": false
+        },
+        "destinations": {
+          "type": "object",
+          "description": "Per-destination options, keyed by destination name. A destination\nwith no entry uses [`DestinationOptions::default`].",
+          "additionalProperties": {
+            "type": "object",
+            "description": "Options for one destination.",
+            "properties": {
+              "redaction": {
+                "type": "string",
+                "description": "How much is removed before records reach the destination.",
+                "enum": [
+                  "secrets",
+                  "reports"
+                ]
+              },
+              "service_name": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "`service.name` sent to this destination; `bookclerkd` when absent.",
+                "example": "bookclerkd"
+              },
+              "environment": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "`deployment.environment.name` sent to this destination, if any.",
+                "example": "home"
+              },
+              "host_name": {
+                "type": "boolean",
+                "description": "Whether `host.name` is sent. Off by default: it can name a person's\ncomputer.",
+                "example": false
+              }
+            },
+            "additionalProperties": false
+          },
+          "propertyNames": {
+            "type": "string"
+          },
+          "example": {
+            "otlp": {
+              "redaction": "secrets"
+            }
+          }
+        }
+      },
+      "additionalProperties": false
+    }
+  }
+}
+```
+
+Status `400`: A value is out of range, or a destination name matches no observability destination instance that carries the signal. As `text/plain`, when the body is not syntactically valid JSON.
+
+```json
+{
+  "error": "destination `loki` does not carry traces"
+}
+```
+
+Schema:
+
+```json
+{
+  "type": "object",
+  "description": "JSON error object with a single `error` message, written by handlers\nthat report a library or plugin error in their own words.",
+  "required": [
+    "error"
+  ],
+  "properties": {
+    "error": {
+      "type": "string",
+      "description": "What went wrong, as the handler describes it.",
+      "example": "plugin instance 3f9c2b7e-1d4a-4c8e-9b2f-6a7d8e9f0a1b not found"
+    }
+  }
+}
+```
+
+Status `401`: The caller is not signed in, or the credential is wrong.
+
+```json
+{
+  "error": "unauthorized",
+  "message": "Operator authentication is required. Sign in with your operator token.",
+  "status": 401
+}
+```
+
+Schema:
+
+```json
+{
+  "type": "object",
+  "description": "An error. `error` is a stable slug; bodies the error middleware writes also carry `message` and `status`, and some routes add fields of their own.",
+  "required": [
+    "error"
+  ],
+  "properties": {
+    "error": {
+      "type": "string",
+      "description": "Stable machine slug.",
+      "examples": [
+        "not_found"
+      ]
+    },
+    "message": {
+      "type": "string",
+      "description": "Explanation for people.",
+      "examples": [
+        "That page or resource was not found."
+      ]
+    },
+    "status": {
+      "type": "integer",
+      "description": "The HTTP status, repeated.",
+      "examples": [
+        404
+      ]
+    }
+  }
+}
+```
+
+Status `403`: The caller's role does not allow this route. A write sent with a session cookie but without a matching `Origin` or `Referer` is refused.
+
+```json
+{
+  "error": "forbidden",
+  "message": "You do not have access to this resource.",
+  "status": 403
+}
+```
+
+Schema:
+
+```json
+{
+  "type": "object",
+  "description": "An error. `error` is a stable slug; bodies the error middleware writes also carry `message` and `status`, and some routes add fields of their own.",
+  "required": [
+    "error"
+  ],
+  "properties": {
+    "error": {
+      "type": "string",
+      "description": "Stable machine slug.",
+      "examples": [
+        "not_found"
+      ]
+    },
+    "message": {
+      "type": "string",
+      "description": "Explanation for people.",
+      "examples": [
+        "That page or resource was not found."
+      ]
+    },
+    "status": {
+      "type": "integer",
+      "description": "The HTTP status, repeated.",
+      "examples": [
+        404
+      ]
+    }
+  }
+}
+```
+
+Status `409`: `expected_revision` is stale; `current_revision` is the revision to retry against.
+
+```json
+{
+  "current_revision": 4,
+  "error": "revision_conflict"
+}
+```
+
+Schema:
+
+```json
+{
+  "type": "object",
+  "description": "Body of a `409 Conflict` from a compare-and-swap write whose\n`expected_revision` lost to a newer revision.",
+  "required": [
+    "error",
+    "current_revision"
+  ],
+  "properties": {
+    "error": {
+      "type": "string",
+      "description": "Always `revision_conflict`.",
+      "example": "revision_conflict"
+    },
+    "current_revision": {
+      "type": "integer",
+      "format": "int64",
+      "description": "The revision to read and retry against.",
+      "example": 13
+    }
+  }
+}
+```
+
+Status `415`: The request did not declare a JSON body.
+
+```text
+Expected request with `Content-Type: application/json`
+```
+
+Schema:
+
+A `text/plain` body: a string.
+
+Status `422`: The JSON does not fit the body: a missing field, a wrong type or an unknown shape.
+
+```text
+Failed to deserialize the JSON body into the target type: missing field `expected_revision` at line 1 column 2
+```
+
+Schema:
+
+A `text/plain` body: a string.
+
+Status `500`: The configuration could not be read or written.
+
+```json
+{
+  "error": "ORM / database plugin error: Connection Error: pool timed out while waiting for an open connection"
+}
+```
+
+Schema:
+
+```json
+{
+  "type": "object",
+  "description": "JSON error object with a single `error` message, written by handlers\nthat report a library or plugin error in their own words.",
+  "required": [
+    "error"
+  ],
+  "properties": {
+    "error": {
+      "type": "string",
+      "description": "What went wrong, as the handler describes it.",
+      "example": "plugin instance 3f9c2b7e-1d4a-4c8e-9b2f-6a7d8e9f0a1b not found"
+    }
+  }
+}
+```
+
+Status `503`: The installed plugins could not be listed to check the destination names; nothing was written.
+
+```json
+{
+  "error": "the installed plugins could not be listed; try again"
+}
+```
+
+Schema:
+
+```json
+{
+  "type": "object",
+  "description": "JSON error object with a single `error` message, written by handlers\nthat report a library or plugin error in their own words.",
+  "required": [
+    "error"
+  ],
+  "properties": {
+    "error": {
+      "type": "string",
+      "description": "What went wrong, as the handler describes it.",
+      "example": "plugin instance 3f9c2b7e-1d4a-4c8e-9b2f-6a7d8e9f0a1b not found"
+    }
+  }
+}
+```
+
+Status `504`: The request ran past the API's time budget.
+
+```text
+request timed out
+```
+
+Schema:
+
+A `text/plain` body: a string.
+
 ## `GET /api/config/ingress`
 
 `GET /api/config/ingress`: the library's public address settings.

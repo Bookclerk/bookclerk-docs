@@ -42,6 +42,7 @@ Outside the isolate (authoring / unit tests), lightweight stubs stand in for
 | [`AiBinding`](#aibinding) | class | `AI` binding, present when `plugin.toml` lists tasks under `[ai].calls`. |
 | [`AiEntrypoint`](#aientrypoint) | class | `ai` entrypoint: serves models to the host and to plugins with the grant. |
 | [`NotifierEntrypoint`](#notifierentrypoint) | class | `notifier` entrypoint: delivers messages the host already rendered. |
+| [`ObservabilityDestinationEntrypoint`](#observabilitydestinationentrypoint) | class | `observabilityDestination` entrypoint: sends logs, traces and metrics. |
 | [`NotifyBinding`](#notifybinding) | class | `NOTIFY` binding, present when `plugin.toml` declares `[[notifications.types]]`. |
 | [`OidcEntrypoint`](#oidcentrypoint) | class | `oidc` entrypoint: relying-party client templates and credential verification. |
 | [`PluginError`](#pluginerror) | class | SDK-thrown failure. Unknown wire codes stay on `wire_code`. |
@@ -57,6 +58,16 @@ Outside the isolate (authoring / unit tests), lightweight stubs stand in for
 | [`WebhookPullResult`](#webhookpullresult) | class | One pull's leased requests. |
 | [`WebhooksBinding`](#webhooksbinding) | class | `[[webhooks]]` binding (`env.WEBHOOKS`). |
 | [`provisioned`](#provisioned) | function | Build a `Provisioned` answer from plain values. |
+| [`gzip_body`](#gzip_body) | function | Compress a body with gzip, for `Content-Encoding: gzip`. |
+| [`observability_failed`](#observability_failed) | function | The batch was refused for good. |
+| [`observability_ok`](#observability_ok) | function | The platform took every record. |
+| [`observability_partial`](#observability_partial) | function | The platform took the batch but refused some records for good. |
+| [`observability_retry`](#observability_retry) | function | The batch was not taken and may succeed later. |
+| [`otlp_outcome`](#otlp_outcome) | function | Turn one OTLP/HTTP answer into an outcome. |
+| [`outcome_from_network_error`](#outcome_from_network_error) | function | Turn a failed `fetch` (no answer at all) into a `retry`. |
+| [`outcome_from_otlp_response`](#outcome_from_otlp_response) | function | Read a `fetch` answer from an OTLP/HTTP receiver; see `otlp_outcome`. |
+| [`parse_partial_success`](#parse_partial_success) | function | Read the `partial_success` of an OTLP export response. |
+| [`parse_retry_after`](#parse_retry_after) | function | Parse a `Retry-After` header: delay seconds or an HTTP date. |
 | [`pack_embedding_vectors`](#pack_embedding_vectors) | function | Pack embedding vectors into the wire form of `AiTextEmbeddingsOutput["vectors"]`. |
 | [`unpack_embedding_vectors`](#unpack_embedding_vectors) | function | Split the wire form of `AiTextEmbeddingsOutput["vectors"]` into vectors. |
 | [`cli_args`](#cli_args) | function | Turn `CliInvokeParams.args` (`[{name, value}]`) into a `{name: value}` dict. |
@@ -1639,6 +1650,53 @@ Check and normalise a personal address (`NotifyValidated`).
 Raise `invalid_params` for an address the service would refuse. The
 default accepts the address as given.
 
+### ObservabilityDestinationEntrypoint
+
+```python
+class ObservabilityDestinationEntrypoint(NamedEntrypoint)
+```
+
+`observabilityDestination` entrypoint: sends logs, traces and metrics.
+
+The host taps its own telemetry after redaction, batches it per signal
+and calls one handler per batch; each batch's `body` is one OTLP export
+request in the `[observability] encoding` the manifest chose. The host
+owns retries: return [`observability_retry`](#observability_retry) (or raise
+`unavailable` / `rate_limited`) for a failure worth retrying, and
+[`otlp_outcome`](#otlp_outcome) turns an OTLP/HTTP answer into the right outcome.
+
+#### ObservabilityDestinationEntrypoint.health
+
+```python
+async def health(self) -> abi.HealthOk
+```
+
+Report whether the platform can be reached (`HealthOk`).
+
+#### ObservabilityDestinationEntrypoint.logs
+
+```python
+async def logs(self, _batch: abi.ObservabilityBatch) -> abi.ObservabilityOutcome
+```
+
+Send one `ExportLogsServiceRequest` (`ObservabilityOutcome`).
+
+#### ObservabilityDestinationEntrypoint.traces
+
+```python
+async def traces(self, _batch: abi.ObservabilityBatch) -> abi.ObservabilityOutcome
+```
+
+Send one `ExportTraceServiceRequest` (`ObservabilityOutcome`).
+
+#### ObservabilityDestinationEntrypoint.metrics
+
+```python
+async def metrics(self, _batch: abi.ObservabilityBatch) -> abi.ObservabilityOutcome
+```
+
+Send one `ExportMetricsServiceRequest` (`ObservabilityOutcome`).
+
 ### NotifyBinding
 
 ```python
@@ -2743,6 +2801,192 @@ Build a `Provisioned` answer from plain values.
 **Returns**
 
 The wire shape [`ProvisioningEntrypoint.provision`](#provisioningentrypointprovision) returns.
+
+### gzip_body
+
+```python
+def gzip_body(body: bytes) -> bytes
+```
+
+Compress a body with gzip, for `Content-Encoding: gzip`.
+
+**Args**
+
+- `body`: The bytes to compress.
+
+**Returns**
+
+The gzip stream's bytes.
+
+### observability_failed
+
+```python
+def observability_failed(message: str) -> abi.ObservabilityOutcome
+```
+
+The batch was refused for good.
+
+**Args**
+
+- `message`: Why.
+
+**Returns**
+
+The `failed` outcome.
+
+### observability_ok
+
+```python
+def observability_ok() -> abi.ObservabilityOutcome
+```
+
+The platform took every record.
+
+**Returns**
+
+The `ok` outcome.
+
+### observability_partial
+
+```python
+def observability_partial(
+    rejected_records: int,
+    message: str | None=None,
+) -> abi.ObservabilityOutcome
+```
+
+The platform took the batch but refused some records for good.
+
+**Args**
+
+- `rejected_records`: Records the platform refused.
+- `message`: The platform's reason.
+
+**Returns**
+
+The `partial` outcome; never retried.
+
+### observability_retry
+
+```python
+def observability_retry(
+    retry_after_ms: int | None=None,
+    message: str | None=None,
+) -> abi.ObservabilityOutcome
+```
+
+The batch was not taken and may succeed later.
+
+**Args**
+
+- `retry_after_ms`: The platform's `Retry-After` in milliseconds; `None` lets the host back off on its own.
+- `message`: Why.
+
+**Returns**
+
+The `retry` outcome.
+
+### otlp_outcome
+
+```python
+def otlp_outcome(
+    status: int,
+    retry_after: str | None,
+    content_type: str | None,
+    body: bytes,
+    now: float | None=None,
+) -> abi.ObservabilityOutcome
+```
+
+Turn one OTLP/HTTP answer into an outcome.
+
+`2xx` is `ok`, or `partial` when its `partial_success` rejected
+records; `408`, `429`, `502`, `503` and `504` are `retry`
+with the receiver's `Retry-After`; anything else is `failed` with the
+receiver's message.
+
+**Args**
+
+- `status`: The HTTP status code.
+- `retry_after`: The `Retry-After` header, or `None`.
+- `content_type`: The `Content-Type` header, or `None`.
+- `body`: The response body.
+- `now`: The current Unix time in seconds, for an HTTP-date `Retry-After`; defaults to the clock.
+
+**Returns**
+
+What became of the batch.
+
+### outcome_from_network_error
+
+```python
+def outcome_from_network_error(error: BaseException) -> abi.ObservabilityOutcome
+```
+
+Turn a failed `fetch` (no answer at all) into a `retry`.
+
+**Args**
+
+- `error`: What `fetch` raised.
+
+**Returns**
+
+A `retry` outcome that lets the host back off.
+
+### outcome_from_otlp_response
+
+```python
+async def outcome_from_otlp_response(resp: Any) -> abi.ObservabilityOutcome
+```
+
+Read a `fetch` answer from an OTLP/HTTP receiver; see [`otlp_outcome`](#otlp_outcome).
+
+**Args**
+
+- `resp`: The receiver's response (a JS `Response` or anything with `status`, `headers.get` and `arrayBuffer()`). Its body is consumed.
+
+**Returns**
+
+What became of the batch.
+
+### parse_partial_success
+
+```python
+def parse_partial_success(content_type: str | None, body: bytes) -> tuple[int, str] | None
+```
+
+Read the `partial_success` of an OTLP export response.
+
+The three signals share its layout: field 1 holds the rejected count,
+field 2 the message.
+
+**Args**
+
+- `content_type`: The `Content-Type` header, or `None`.
+- `body`: The response body.
+
+**Returns**
+
+`(rejected, message)`, or `None` when the body has none or cannot
+be read (an unreadable `2xx` body still means the batch was taken).
+
+### parse_retry_after
+
+```python
+def parse_retry_after(value: str | None, now: float) -> int | None
+```
+
+Parse a `Retry-After` header: delay seconds or an HTTP date.
+
+**Args**
+
+- `value`: The header, or `None`.
+- `now`: The current Unix time in seconds.
+
+**Returns**
+
+The wait in milliseconds, capped at `MAX_OBSERVABILITY_RETRY_AFTER_MS`,
+or `None` when the header is absent or unreadable.
 
 ### pack_embedding_vectors
 

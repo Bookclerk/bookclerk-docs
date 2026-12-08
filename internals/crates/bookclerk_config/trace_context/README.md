@@ -279,6 +279,12 @@ Call it before the span is first entered; afterwards it does nothing.
 * `span` - A root span that has not been entered yet.
 * `parent` - The caller's trace parent.
 
+The caller's sampled flag is not followed: Bookclerk records every unit
+of work, so built-in metrics and invocation logs count it, and the
+observability settings' head sampling decides which traces leave the
+host. A caller that sent `00` would otherwise hide its requests from
+both.
+
 ### traceparent_of
 
 ```rust

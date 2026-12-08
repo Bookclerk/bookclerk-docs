@@ -13,6 +13,7 @@ Semantic rules that cannot be expressed in serde alone live in
 | [`AcquireManifest`](#acquiremanifest) | struct | `[acquire]`: how fast the host may download from one store account of this storefront when it starts the downloads itself. |
 | [`IngressManifest`](#ingressmanifest) | struct | `[ingress]`: how an `ingress` plugin gives the library its public address. Required for that entrypoint and forbidden without it. |
 | [`ProvisioningManifest`](#provisioningmanifest) | struct | `[provisioning]`: the guided setup a `provisioning` plugin offers. Required for that entrypoint and forbidden without it. |
+| [`ObservabilityManifest`](#observabilitymanifest) | struct | `[observability]`: what an `observabilityDestination` plugin carries and how it wants its batches. Required for that entrypoint and forbidden without it. |
 | [`MetadataFilesManifest`](#metadatafilesmanifest) | struct | `[metadata_files]`: the metadata file dialects a `metadataFiles` plugin implements. Required for that entrypoint and forbidden without it. |
 | [`MetadataFileDialectManifest`](#metadatafiledialectmanifest) | struct | One `[[metadata_files.dialects]]` row: a file format the plugin reads, and writes when `writes` is true. |
 | [`NotifierManifest`](#notifiermanifest) | struct | `[notifier]`: what a `notifier` plugin can carry. Required for that entrypoint and forbidden without it. |
@@ -49,6 +50,9 @@ Semantic rules that cannot be expressed in serde alone live in
 | [`CredentialSharing`](#credentialsharing) | enum | How a storefront's store credentials may be used from several Bookclerk instances at once (`credentials` key in `plugin.toml`). |
 | [`IngressKind`](#ingresskind) | enum | How public requests reach the library. |
 | [`ProvisionGrantType`](#provisiongranttype) | enum | A grant a guided setup accepts (`[provisioning].grants`). |
+| [`ObservabilitySignalKind`](#observabilitysignalkind) | enum | One of the three observability signals (`[observability].signals`). |
+| [`ObservabilityEncodingKind`](#observabilityencodingkind) | enum | How a destination wants its batches encoded (`[observability].encoding`). |
+| [`TemporalityKind`](#temporalitykind) | enum | Temporality a destination wants its metric sums and histograms in (`[observability].temporality`). |
 | [`NotifierDestination`](#notifierdestination) | enum | Kind of destination a notifier sends to (`[notifier].destinations`). |
 | [`NotifierFormat`](#notifierformat) | enum | Body format a notifier renders (`[notifier].formats`). |
 | [`NetworkMode`](#networkmode) | enum | Network mode declared in `[capabilities.network]`. |
@@ -70,6 +74,10 @@ Semantic rules that cannot be expressed in serde alone live in
 | [`MAX_PROVISIONING_TOKEN_URL_BYTES`](#max_provisioning_token_url_bytes) | constant | Longest `[provisioning].token_url`, in bytes. |
 | [`MAX_PROVISIONING_PERMISSIONS`](#max_provisioning_permissions) | constant | Most `[provisioning].token_permissions` lines. |
 | [`MAX_PROVISIONING_PERMISSION_CHARS`](#max_provisioning_permission_chars) | constant | Longest `[provisioning].token_permissions` line, in characters. |
+| [`MIN_OBSERVABILITY_BATCH_BYTES`](#min_observability_batch_bytes) | constant | Smallest `[observability].max_batch_bytes`, in bytes. |
+| [`MAX_OBSERVABILITY_BATCH_RECORDS`](#max_observability_batch_records) | constant | Most `[observability].max_batch_records`. |
+| [`MIN_OBSERVABILITY_RECORD_BYTES`](#min_observability_record_bytes) | constant | Smallest `[observability].max_record_bytes`, in bytes. |
+| [`MAX_OBSERVABILITY_FLUSH_SECONDS`](#max_observability_flush_seconds) | constant | Longest `[observability].flush_interval`, in seconds. |
 | [`MAX_NOTIFIER_ADDRESS_FIELDS`](#max_notifier_address_fields) | constant | Most `[[notifier.address_fields]]` rows; the same as the most keys an address document may carry. |
 | [`MAX_NOTIFICATION_TYPES`](#max_notification_types) | constant | Most `[[notifications.types]]` rows one plugin may declare. |
 | [`KNOWN_NOTIFICATION_HOSTS`](#known_notification_hosts) | constant | Hosts of chat, push and email services that notifier plugins talk to. A plugin that is not a notifier but asks for one of these is flagged: its consent screen says it can send messages outside Bookclerk. |
@@ -262,6 +270,53 @@ other key in the plugin's answer.
   the host offers before the instance is deleted.
 
 Implements: `Clone`, `Debug`, `Default`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`
+
+### ObservabilityManifest
+
+```rust
+pub struct ObservabilityManifest {
+    pub signals: Vec<ObservabilitySignalKind>,
+    pub encoding: ObservabilityEncodingKind,
+    pub temporality: TemporalityKind,
+    pub max_batch_bytes: u32,
+    pub max_batch_records: u32,
+    pub max_record_bytes: u32,
+    pub flush_interval: u32,
+}
+```
+
+`[observability]`: what an `observabilityDestination` plugin carries and
+how it wants its batches. Required for that entrypoint and forbidden
+without it.
+
+The host batches from this table alone, so a sleeping destination is
+started only when a batch is ready for it.
+
+**Fields**
+
+- `signals`: The signals the plugin sends; never empty, each once.
+- `encoding`: How batch bodies are encoded.
+- `temporality`: The temporality the plugin wants by default for metrics; the
+  settings document may choose another per destination.
+- `max_batch_bytes`: Largest batch body, in bytes: between
+  [`MIN_OBSERVABILITY_BATCH_BYTES`](#min_observability_batch_bytes) and the ABI's 480 KiB cap.
+- `max_batch_records`: Most records in one batch: 1 to
+  [`MAX_OBSERVABILITY_BATCH_RECORDS`](#max_observability_batch_records).
+- `max_record_bytes`: Largest single record, in bytes; a larger one is dropped and
+  counted. Between [`MIN_OBSERVABILITY_RECORD_BYTES`](#min_observability_record_bytes) and
+  `max_batch_bytes`.
+- `flush_interval`: Longest a record waits before its batch is sent, in seconds: 1 to
+  [`MAX_OBSERVABILITY_FLUSH_SECONDS`](#max_observability_flush_seconds).
+
+#### ObservabilityManifest::sends
+
+```rust
+pub fn sends(&self, signal: ObservabilitySignalKind) -> bool
+```
+
+Whether the plugin sends `signal`.
+
+Implements: `Clone`, `Debug`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`
 
 ### MetadataFilesManifest
 
@@ -1191,6 +1246,7 @@ pub struct PluginManifest {
     pub notifications: NotificationsManifest,
     pub ingress: Option<IngressManifest>,
     pub provisioning: Option<ProvisioningManifest>,
+    pub observability: Option<ObservabilityManifest>,
     pub ai: AiManifest,
     pub capabilities: CapabilitiesManifest,
     pub cli: Option<CliSchema>,
@@ -1292,6 +1348,10 @@ rejected.
 - `provisioning`: The guided setup the plugin offers (`[provisioning]`): required for
   plugins that export the `provisioning` entrypoint and forbidden for
   every other plugin; see [`ProvisioningManifest`](#provisioningmanifest).
+- `observability`: What an observability destination carries (`[observability]`):
+  required for plugins that export the `observabilityDestination`
+  entrypoint and forbidden for every other plugin; see
+  [`ObservabilityManifest`](#observabilitymanifest).
 - `ai`: Model tasks the plugin serves and calls (`[ai]`); see
   [`AiManifest`](#aimanifest).
 - `capabilities`: Declared network capability (consent has no Wrangler analogue).
@@ -1487,7 +1547,8 @@ Handler families this plugin belongs to, in
 A plugin joins the `Source` / `Output` / `Database` / `Ingress` families through
 the matching named entrypoint and the `Integration` family through
 event consumers, queue consumers, crons, `RemoteLibrary`, `Cli`,
-`Oidc`, `Metadata`, `Covers`, `MetadataFiles`, or `Notifier`.
+`Oidc`, `Metadata`, `Covers`, `MetadataFiles`, `Notifier`, `Ai` or
+`ObservabilityDestination`.
 
 Job triggers make a plugin an integration only when it has no
 `storefront`, `storage`, `databaseAdapter` or `ingress` entrypoint. Beside one of
@@ -1650,6 +1711,15 @@ even though the parser accepts its absence.
 ##### Errors
 
 Returns [`Error::Message`](error.md#error) when `version` is missing or not semver.
+
+#### PluginManifest::reaches_network
+
+```rust
+pub fn reaches_network(&self) -> bool
+```
+
+Whether the plugin can reach any network: an outbound mode, a fetch
+or TCP grant, or a setting whose value names a destination.
 
 #### PluginManifest::provision_outputs
 
@@ -1828,7 +1898,7 @@ are lowercase (`source`, `integration`, `output`, `database`, `ingress`).
 - `Source`: Storefront / library source (`Storefront` entrypoint).
 - `Integration`: Event consumer, job runner, remote library, CLI, OIDC bridge,
   metadata provider, media downloader, metadata file dialects,
-  notifier, or model plugin.
+  notifier, model plugin, or observability destination.
 - `Output`: Destination / output backend (`Storage` entrypoint).
 - `Database`: Library database backend (`DatabaseAdapter` entrypoint).
 - `Ingress`: Public address provider (`Ingress` entrypoint): a relay or a
@@ -1989,6 +2059,97 @@ pub fn as_str(self) -> &'static str
 The `plugin.toml` spelling.
 
 Implements: `Clone`, `Copy`, `Debug`, `Deserialize<'de>`, `Eq`, `Ord`, `PartialEq`, `PartialOrd`, `Serialize`
+
+### ObservabilitySignalKind
+
+```rust
+pub enum ObservabilitySignalKind {
+    Logs,
+    Traces,
+    Metrics,
+}
+```
+
+One of the three observability signals (`[observability].signals`).
+
+**Variants**
+
+- `Logs`: Log records: invocation logs, custom logs and errors.
+- `Traces`: Spans.
+- `Metrics`: Metric data points.
+
+#### ObservabilitySignalKind::ALL
+
+```rust
+pub const ALL: [Self; 3] = _
+```
+
+Every signal, in the order the settings document lists them.
+
+#### ObservabilitySignalKind::as_str
+
+```rust
+pub fn as_str(self) -> &'static str
+```
+
+The `plugin.toml` and settings spelling.
+
+Implements: `Clone`, `Copy`, `Debug`, `Deserialize<'de>`, `Eq`, `Hash`, `Ord`, `PartialEq`, `PartialOrd`, `Serialize`
+
+### ObservabilityEncodingKind
+
+```rust
+pub enum ObservabilityEncodingKind {
+    OtlpJson,
+    OtlpProtobuf,
+}
+```
+
+How a destination wants its batches encoded
+(`[observability].encoding`).
+
+**Variants**
+
+- `OtlpJson`: OTLP/HTTP JSON, as Cloudflare destinations send (the default).
+- `OtlpProtobuf`: OTLP/HTTP binary protobuf.
+
+#### ObservabilityEncodingKind::as_str
+
+```rust
+pub fn as_str(self) -> &'static str
+```
+
+The `plugin.toml` spelling.
+
+Implements: `Clone`, `Copy`, `Debug`, `Default`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`
+
+### TemporalityKind
+
+```rust
+pub enum TemporalityKind {
+    Cumulative,
+    Delta,
+}
+```
+
+Temporality a destination wants its metric sums and histograms in
+(`[observability].temporality`).
+
+**Variants**
+
+- `Cumulative`: Totals since the process started (the default, as most OTLP
+  backends expect).
+- `Delta`: Totals since the previous collection.
+
+#### TemporalityKind::as_str
+
+```rust
+pub fn as_str(self) -> &'static str
+```
+
+The `plugin.toml` and settings spelling.
+
+Implements: `Clone`, `Copy`, `Debug`, `Default`, `Deserialize<'de>`, `Eq`, `Hash`, `PartialEq`, `Serialize`
 
 ### NotifierDestination
 
@@ -2193,7 +2354,7 @@ True when `name` starts with a [`RESERVED_QUEUE_PREFIXES`](#reserved_queue_prefi
 ### ALL_ENTRYPOINTS
 
 ```rust
-pub const ALL_ENTRYPOINTS: [Entrypoint; 13] = _;
+pub const ALL_ENTRYPOINTS: [Entrypoint; 14] = _;
 ```
 
 Every entrypoint in declaration order (mirrors the Cap'n Proto enum).
@@ -2258,6 +2419,38 @@ pub const MAX_PROVISIONING_PERMISSION_CHARS: usize = 120;
 ```
 
 Longest `[provisioning].token_permissions` line, in characters.
+
+### MIN_OBSERVABILITY_BATCH_BYTES
+
+```rust
+pub const MIN_OBSERVABILITY_BATCH_BYTES: u32 = _;
+```
+
+Smallest `[observability].max_batch_bytes`, in bytes.
+
+### MAX_OBSERVABILITY_BATCH_RECORDS
+
+```rust
+pub const MAX_OBSERVABILITY_BATCH_RECORDS: u32 = 100_000;
+```
+
+Most `[observability].max_batch_records`.
+
+### MIN_OBSERVABILITY_RECORD_BYTES
+
+```rust
+pub const MIN_OBSERVABILITY_RECORD_BYTES: u32 = 1024;
+```
+
+Smallest `[observability].max_record_bytes`, in bytes.
+
+### MAX_OBSERVABILITY_FLUSH_SECONDS
+
+```rust
+pub const MAX_OBSERVABILITY_FLUSH_SECONDS: u32 = 60;
+```
+
+Longest `[observability].flush_interval`, in seconds.
 
 ### MAX_NOTIFIER_ADDRESS_FIELDS
 

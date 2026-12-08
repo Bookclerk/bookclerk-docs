@@ -265,6 +265,18 @@ pub fn get_provisioning(self) -> Result<Client>
 pub fn has_provisioning(&self) -> bool
 ```
 
+#### Reader::get_observability_destination
+
+```rust
+pub fn get_observability_destination(self) -> Result<Client>
+```
+
+#### Reader::has_observability_destination
+
+```rust
+pub fn has_observability_destination(&self) -> bool
+```
+
 Implements: `Clone`, `Copy`, `Debug`, `From<Reader<'a>>`, `From<StructReader<'a>>`, `FromPointerReader<'a>`, `HasTypeId`, `Imbue<'a>`, `IntoInternalStructReader<'a>`, `SetterInput<Owned>`
 
 ### Builder
@@ -641,6 +653,24 @@ pub fn set_provisioning(&mut self, value: Client)
 pub fn has_provisioning(&self) -> bool
 ```
 
+#### Builder::get_observability_destination
+
+```rust
+pub fn get_observability_destination(self) -> Result<Client>
+```
+
+#### Builder::set_observability_destination
+
+```rust
+pub fn set_observability_destination(&mut self, value: Client)
+```
+
+#### Builder::has_observability_destination
+
+```rust
+pub fn has_observability_destination(&self) -> bool
+```
+
 Implements: `From<Builder<'a>>`, `From<StructBuilder<'a>>`, `FromPointerBuilder<'a>`, `HasStructSize`, `HasTypeId`, `ImbueMut<'a>`
 
 ### Pipeline
@@ -763,6 +793,12 @@ pub fn get_webhook_handler(&self) -> Client
 
 ```rust
 pub fn get_provisioning(&self) -> Client
+```
+
+#### Pipeline::get_observability_destination
+
+```rust
+pub fn get_observability_destination(&self) -> Client
 ```
 
 Implements: `FromTypelessPipeline`

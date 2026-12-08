@@ -144,6 +144,7 @@ is `bytes`. Interfaces are `Protocol` classes with `async` methods.
 | [`Origin`](#origin) | class | The library, as a relay `ingress` plugin reaches it (`Bindings.origin`, `ORIGIN` in the Workers idiom). The plugin turns each request its provider delivers into a `fetch` and streams the response back. The host treats every request as the `tunnel` transport: public `https`, never loopback, with the client address the plugin reports. |
 | [`Ingress`](#ingress) | class | A public address provider (`Entrypoints.ingress`): the one `ingress` family instance the library runs. A relay provider carries traffic to `Bindings.origin`; a direct provider keeps a DNS name pointing at this install. |
 | [`Provisioning`](#provisioning) | class | Guided setup (`Entrypoints.provisioning`). The host collects a short-lived grant from the operator (a pasted API token, or an OAuth access token), opens the instance with `Invocation.purpose = provision` and hands the grant over. The plugin creates what it needs at the provider and returns settings and narrowly scoped credentials; the host checks them against `[provisioning] outputs` and the pinned settings schema, writes the settings, seals the credentials and drops the grant. |
+| [`ObservabilityDestination`](#observabilitydestination) | class | `observabilityDestination` entrypoint: sends one signal's batches to one observability platform, in the manner of a Cloudflare Workers observability destination. The host taps its own logs, traces and metrics after redaction, buffers them in memory per destination and signal, and calls one handler per batch; the plugin only sends. A batch is OTLP in the encoding the plugin's `[observability] encoding` asked for. The host owns retries: `ObservabilityOutcome.retry` is sent again after its wait (or the host's backoff), and every other outcome ends the batch. Each call may run `observabilityCallDeadlineMs`. |
 | [`Webhooks`](#webhooks) | class | Host-served inbound webhooks, granted through `Bindings.webhooks`. |
 | [`WebhookHandler`](#webhookhandler) | class | Guest handler for inbound webhooks (`Entrypoints.webhookHandler`). |
 | [`ContentSource`](#contentsource) | class | Storefront content source (not byte Source). Every method takes and returns typed structs from the "Typed method payloads" section. |
@@ -403,6 +404,15 @@ is `bytes`. Interfaces are `Protocol` classes with `async` methods.
 | [`DeprovisionRequest`](#deprovisionrequest) | class | Arguments of `Provisioning.deprovision`. |
 | [`EventPollParams`](#eventpollparams) | class | Params of `RemoteLibrary.pollEvents`. |
 | [`EventAckParams`](#eventackparams) | class | Params of `RemoteLibrary.ackEvents`. |
+| [`ObservabilityBatch`](#observabilitybatch) | class | One batch of one signal, handed to an `ObservabilityDestination` handler. |
+| [`ObservabilityPartial`](#observabilitypartial) | class | Some records of a batch were refused for good (OTLP partial success). |
+| [`ObservabilityRetry`](#observabilityretry) | class | The platform asked for the batch again later. |
+| [`ObservabilityOutcomeOk`](#observabilityoutcomeok) | class | `ObservabilityOutcome` member `ok`. |
+| [`ObservabilityOutcomePartial`](#observabilityoutcomepartial) | class | `ObservabilityOutcome` member `partial`. |
+| [`ObservabilityOutcomeRetry`](#observabilityoutcomeretry) | class | `ObservabilityOutcome` member `retry`. |
+| [`ObservabilityOutcomeFailed`](#observabilityoutcomefailed) | class | `ObservabilityOutcome` member `failed`. |
+| [`ObservabilityReplyOk`](#observabilityreplyok) | class | `ObservabilityReply` member `ok`. |
+| [`ObservabilityReplyErr`](#observabilityreplyerr) | class | `ObservabilityReply` member `err`. |
 | [`FetchedStream`](#fetchedstream) | class | One file of a fetched title, streamed to the host. The host drains the files one at a time in list order, each to `done`, so a guest holds at most one open transfer. |
 | [`PlainFetch`](#plainfetch) | class | Plain (DRM-free) fetch result. Sources always return decrypted media; DRM guests decrypt before responding. |
 | [`FetchTitleReplyOk`](#fetchtitlereplyok) | class | `FetchTitleReply` member `ok`. |
@@ -522,6 +532,9 @@ is `bytes`. Interfaces are `Protocol` classes with `async` methods.
 | [`AiTask`](#aitask) | constant | What a model does. A model has exactly one task, and the task fixes the shape of `AiRunParams.input` and of the reply. |
 | [`AiTextRole`](#aitextrole) | constant | What a text is to an embedding model. Some models embed a search query differently from the documents it is matched against. |
 | [`ProvisionGrantKind`](#provisiongrantkind) | constant | What kind of grant the operator gave a guided setup (`ProvisionGrant`). |
+| [`ObservabilitySignal`](#observabilitysignal) | constant | One of the three observability signals, as Cloudflare Workers Observability separates them. |
+| [`ObservabilityEncoding`](#observabilityencoding) | constant | How `ObservabilityBatch.body` is encoded. |
+| [`MetricsTemporality`](#metricstemporality) | constant | Aggregation temporality of the sums and histograms in a metrics batch. |
 | [`DbType`](#dbtype) | constant | Universal database cell/parameter domain. Engine-native arrays, enums, unsigned integers, and JSON text sentinels are not baseline ABI values. |
 | [`DbStatementKind`](#dbstatementkind) | constant | How the host classifies a statement for result handling. |
 | [`DbResultSelection`](#dbresultselection) | constant | Which part of a statement's outcome the caller wants back. |
@@ -604,6 +617,8 @@ is `bytes`. Interfaces are `Protocol` classes with `async` methods.
 | [`IngressHealthReply`](#ingresshealthreply) | constant | Result union of `Ingress.health`. |
 | [`ProvisionReply`](#provisionreply) | constant | Result union of `Provisioning.provision`. |
 | [`RefreshCredentialsReply`](#refreshcredentialsreply) | constant | Result union of `ContentSource.refreshCredentials`. |
+| [`ObservabilityOutcome`](#observabilityoutcome) | constant | What became of one batch. |
+| [`ObservabilityReply`](#observabilityreply) | constant | Result union of the `ObservabilityDestination` handlers. |
 | [`FetchTitleReply`](#fetchtitlereply) | constant | Result union of `ContentSource.fetchTitle`. |
 | [`DbValue`](#dbvalue) | constant | One typed SQL cell or bind parameter. |
 | [`OptionalColumnReference`](#optionalcolumnreference) | constant | Per-column `REFERENCES` slot in `CreateTableSchema`. |
@@ -1187,6 +1202,7 @@ refuses an entrypoint the manifest or operator grant did not allow.
 - `ai`: `ai` entrypoint. Null when the guest does not export this capability.
 - `webhookHandler`: `[[webhooks]]` handler: called after the host stores deliveries. Null when the guest does not export this capability.
 - `provisioning`: `provisioning` entrypoint: guided setup. Null when the guest does not export this capability.
+- `observabilityDestination`: `observabilityDestination` entrypoint: logs, traces and metrics out. Null when the guest does not export this capability.
 
 ### EntrypointsReplyOk
 
@@ -3316,6 +3332,82 @@ error.
 **Returns**
 
 `EmptyReply`
+
+### ObservabilityDestination
+
+```python
+class ObservabilityDestination(Protocol)
+```
+
+`observabilityDestination` entrypoint: sends one signal's batches to one
+observability platform, in the manner of a Cloudflare Workers
+observability destination. The host taps its own logs, traces and
+metrics after redaction, buffers them in memory per destination and
+signal, and calls one handler per batch; the plugin only sends. A batch
+is OTLP in the encoding the plugin's `[observability] encoding` asked
+for. The host owns retries: `ObservabilityOutcome.retry` is sent again
+after its wait (or the host's backoff), and every other outcome ends the
+batch. Each call may run `observabilityCallDeadlineMs`.
+
+#### ObservabilityDestination.health
+
+```python
+async def health(self) -> HealthReply
+```
+
+Liveness / readiness probe: credentials and reachability.
+
+**Returns**
+
+`HealthReply`
+
+#### ObservabilityDestination.logs
+
+```python
+async def logs(self, batch: ObservabilityBatch) -> ObservabilityReply
+```
+
+Send one batch of log records (`signal = logs`).
+
+**Args**
+
+- `batch`: OTLP logs and their attempt.
+
+**Returns**
+
+`ObservabilityReply`
+
+#### ObservabilityDestination.traces
+
+```python
+async def traces(self, batch: ObservabilityBatch) -> ObservabilityReply
+```
+
+Send one batch of spans (`signal = traces`).
+
+**Args**
+
+- `batch`: OTLP traces and their attempt.
+
+**Returns**
+
+`ObservabilityReply`
+
+#### ObservabilityDestination.metrics
+
+```python
+async def metrics(self, batch: ObservabilityBatch) -> ObservabilityReply
+```
+
+Send one batch of metric data points (`signal = metrics`).
+
+**Args**
+
+- `batch`: OTLP metrics and their attempt.
+
+**Returns**
+
+`ObservabilityReply`
 
 ### Webhooks
 
@@ -8075,6 +8167,146 @@ Params of `RemoteLibrary.ackEvents`.
 
 - `externalUserIds`: `ExternalUser.externalUserId` of each user the host passed on.
 
+### ObservabilityBatch
+
+```python
+class ObservabilityBatch(TypedDict)
+```
+
+One batch of one signal, handed to an `ObservabilityDestination`
+handler.
+
+**Attributes**
+
+- `signal`: Which signal the body carries; matches the handler called.
+- `encoding`: How the body is encoded: the plugin's `[observability] encoding`.
+- `body`: One OTLP export request (`ExportLogsServiceRequest`, `ExportTraceServiceRequest` or `ExportMetricsServiceRequest`) in `encoding`, already redacted. At most `maxObservabilityBatchBytes`.
+- `recordCount`: Log records, spans or metric data points in `body`.
+- `attempt`: Which send of this batch this is: 1 for the first, higher on a retry.
+- `droppedRecords`: Records of this signal the host dropped for this destination since its previous batch (buffer full, record too large, batch given up); zero when none. Omitted when absent (wire zero value).
+- `temporality`: Temporality of the sums and histograms in a metrics batch; `cumulative` for logs and traces.
+- `firstTimeUnixNano`: Time of the batch's oldest record (a log's time, a span's start, a data point's time), in nanoseconds since the Unix epoch.
+- `lastTimeUnixNano`: Time of the batch's newest record, in nanoseconds since the Unix epoch.
+
+### ObservabilityPartial
+
+```python
+class ObservabilityPartial(TypedDict)
+```
+
+Some records of a batch were refused for good (OTLP partial success).
+
+**Attributes**
+
+- `rejectedRecords`: Records the platform refused.
+- `message`: The platform's reason, at most `maxObservabilityMessageBytes`. Omitted when absent (wire zero value).
+
+### ObservabilityRetry
+
+```python
+class ObservabilityRetry(TypedDict)
+```
+
+The platform asked for the batch again later.
+
+**Attributes**
+
+- `retryAfterMs`: How long to wait first, in milliseconds (an HTTP `Retry-After`); zero when the platform did not say, and the host backs off on its own. At most `maxObservabilityRetryAfterMs`. Omitted when absent (wire zero value).
+- `message`: Why, at most `maxObservabilityMessageBytes`. Omitted when absent (wire zero value).
+
+### ObservabilityOutcomeOk
+
+```python
+class ObservabilityOutcomeOk(TypedDict)
+```
+
+`ObservabilityOutcome` member `ok`.
+
+The platform took every record.
+
+**Attributes**
+
+- `kind`: Always `"ok"`.
+
+### ObservabilityOutcomePartial
+
+```python
+class ObservabilityOutcomePartial(TypedDict)
+```
+
+`ObservabilityOutcome` member `partial`.
+
+The platform took the batch but refused some records; never retried.
+
+**Attributes**
+
+- `kind`: Always `"partial"`.
+- `value`: The platform took the batch but refused some records; never retried.
+
+### ObservabilityOutcomeRetry
+
+```python
+class ObservabilityOutcomeRetry(TypedDict)
+```
+
+`ObservabilityOutcome` member `retry`.
+
+The batch was not taken and may succeed later (OTLP 408, 429, 502,
+503, 504 or a network failure).
+
+**Attributes**
+
+- `kind`: Always `"retry"`.
+- `value`: The batch was not taken and may succeed later (OTLP 408, 429, 502, 503, 504 or a network failure).
+
+### ObservabilityOutcomeFailed
+
+```python
+class ObservabilityOutcomeFailed(TypedDict)
+```
+
+`ObservabilityOutcome` member `failed`.
+
+The batch was refused for good; the reason, at most
+`maxObservabilityMessageBytes`.
+
+**Attributes**
+
+- `kind`: Always `"failed"`.
+- `value`: The batch was refused for good; the reason, at most `maxObservabilityMessageBytes`.
+
+### ObservabilityReplyOk
+
+```python
+class ObservabilityReplyOk(TypedDict)
+```
+
+`ObservabilityReply` member `ok`.
+
+The batch's outcome.
+
+**Attributes**
+
+- `kind`: Always `"ok"`.
+- `value`: The batch's outcome.
+
+### ObservabilityReplyErr
+
+```python
+class ObservabilityReplyErr(TypedDict)
+```
+
+`ObservabilityReply` member `err`.
+
+Typed failure of the plugin itself (the host treats `unavailable`,
+`rate_limited`, `deadline_exceeded` and `cancelled` as a retry, any
+other code as `failed`).
+
+**Attributes**
+
+- `kind`: Always `"err"`.
+- `value`: Typed failure of the plugin itself (the host treats `unavailable`, `rate_limited`, `deadline_exceeded` and `cancelled` as a retry, any other code as `failed`).
+
 ### FetchedStream
 
 ```python
@@ -10142,6 +10374,31 @@ ProvisionGrantKind = Literal['none', 'apiToken', 'oauthAccessToken']
 
 What kind of grant the operator gave a guided setup (`ProvisionGrant`).
 
+### ObservabilitySignal
+
+```python
+ObservabilitySignal = Literal['logs', 'traces', 'metrics']
+```
+
+One of the three observability signals, as Cloudflare Workers
+Observability separates them.
+
+### ObservabilityEncoding
+
+```python
+ObservabilityEncoding = Literal['otlpJson', 'otlpProtobuf']
+```
+
+How `ObservabilityBatch.body` is encoded.
+
+### MetricsTemporality
+
+```python
+MetricsTemporality = Literal['cumulative', 'delta']
+```
+
+Aggregation temporality of the sums and histograms in a metrics batch.
+
 ### DbType
 
 ```python
@@ -10812,6 +11069,22 @@ RefreshCredentialsReply = Union[RefreshCredentialsReplyOk, RefreshCredentialsRep
 ```
 
 Result union of `ContentSource.refreshCredentials`.
+
+### ObservabilityOutcome
+
+```python
+ObservabilityOutcome = Union[ObservabilityOutcomeOk, ObservabilityOutcomePartial, ObservabilityOutco...
+```
+
+What became of one batch.
+
+### ObservabilityReply
+
+```python
+ObservabilityReply = Union[ObservabilityReplyOk, ObservabilityReplyErr]
+```
+
+Result union of the `ObservabilityDestination` handlers.
 
 ### FetchTitleReply
 

@@ -202,6 +202,15 @@ pub trait Integration: Send + Sync {
         Self: 'async_trait,
         'life0: 'async_trait,;
     fn supports_notifier(&self) -> bool;
+    fn observability_destination(&self) -> Option<ObservabilityManifest>;
+    fn is_asleep(&self) -> bool;
+    fn observability_send<'life0, 'async_trait>(
+        &'life0 self,
+        _batch: ObservabilityBatch,
+    ) -> Pin<Box<dyn Future<Output = Result<Result<ObservabilityOutcome, PluginError>>> + Send + 'async_trait>>
+    where
+        Self: 'async_trait,
+        'life0: 'async_trait,;
     fn notify_send<'life0, 'async_trait>(
         &'life0 self,
         _params: NotifySendParams,
@@ -696,6 +705,53 @@ Whether this integration exports the `notifier` entrypoint (delivers
 notifications to destinations).
 
 Default: `false`.
+
+#### Integration::observability_destination
+
+```rust
+fn observability_destination(&self) -> Option<ObservabilityManifest>
+```
+
+The `[observability]` table of an observability destination, cut to
+the signals its grant allows; `None` for any other integration.
+
+Default: `None`.
+
+#### Integration::is_asleep
+
+```rust
+fn is_asleep(&self) -> bool
+```
+
+Whether the guest is asleep behind the on-demand proxy, so a call
+would start it. The observability pipeline holds batches for a
+sleeping destination until they are full or a minute old.
+
+Default: `false` (a resident guest).
+
+#### Integration::observability_send
+
+```rust
+fn observability_send<'life0, 'async_trait>(
+    &'life0 self,
+    _batch: ObservabilityBatch,
+) -> Pin<Box<dyn Future<Output = Result<Result<ObservabilityOutcome, PluginError>>> + Send + 'async_trait>>
+where
+    Self: 'async_trait,
+    'life0: 'async_trait,
+```
+
+Hands one batch to the destination's handler for `batch.signal`
+(`ObservabilityDestination.logs`, `traces` or `metrics`).
+
+The guest's own error travels inside the successful result, as for
+[`Self::notify_send`](#integrationnotify_send), so the pipeline can classify it.
+
+##### Errors
+
+Returns an error when the call cannot be made (the guest did not
+start or its session ended). The default returns
+[`IntegrationError::Message`]: not a destination.
 
 #### Integration::notify_send
 

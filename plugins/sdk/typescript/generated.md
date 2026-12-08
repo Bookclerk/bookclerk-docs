@@ -4181,6 +4181,15 @@ notifier?: Notifier | null;
 `notifier` entrypoint.
 Null when the guest does not export this capability.
 
+##### observabilityDestination?
+
+```ts
+observabilityDestination?: ObservabilityDestination | null;
+```
+
+`observabilityDestination` entrypoint: logs, traces and metrics out.
+Null when the guest does not export this capability.
+
 ##### oidc?
 
 ```ts
@@ -9098,6 +9107,237 @@ Backend object version id (versioned buckets); empty when none.
 
 ***
 
+### ObservabilityBatch
+
+One batch of one signal, handed to an `ObservabilityDestination`
+handler.
+
+#### Properties
+
+##### attempt
+
+```ts
+attempt: number;
+```
+
+Which send of this batch this is: 1 for the first, higher on a retry.
+
+##### body
+
+```ts
+body: Uint8Array;
+```
+
+One OTLP export request (`ExportLogsServiceRequest`,
+`ExportTraceServiceRequest` or `ExportMetricsServiceRequest`) in
+`encoding`, already redacted. At most `maxObservabilityBatchBytes`.
+
+##### droppedRecords?
+
+```ts
+droppedRecords?: number;
+```
+
+Records of this signal the host dropped for this destination since its
+previous batch (buffer full, record too large, batch given up); zero
+when none.
+Omitted when absent (wire zero value).
+
+##### encoding
+
+```ts
+encoding: "otlpJson" | "otlpProtobuf";
+```
+
+How the body is encoded: the plugin's `[observability] encoding`.
+
+##### firstTimeUnixNano
+
+```ts
+firstTimeUnixNano: number;
+```
+
+Time of the batch's oldest record (a log's time, a span's start, a
+data point's time), in nanoseconds since the Unix epoch.
+
+##### lastTimeUnixNano
+
+```ts
+lastTimeUnixNano: number;
+```
+
+Time of the batch's newest record, in nanoseconds since the Unix epoch.
+
+##### recordCount
+
+```ts
+recordCount: number;
+```
+
+Log records, spans or metric data points in `body`.
+
+##### signal
+
+```ts
+signal: "logs" | "traces" | "metrics";
+```
+
+Which signal the body carries; matches the handler called.
+
+##### temporality
+
+```ts
+temporality: "cumulative" | "delta";
+```
+
+Temporality of the sums and histograms in a metrics batch; `cumulative`
+for logs and traces.
+
+***
+
+### ObservabilityDestination
+
+`observabilityDestination` entrypoint: sends one signal's batches to one
+observability platform, in the manner of a Cloudflare Workers
+observability destination. The host taps its own logs, traces and
+metrics after redaction, buffers them in memory per destination and
+signal, and calls one handler per batch; the plugin only sends. A batch
+is OTLP in the encoding the plugin's `[observability] encoding` asked
+for. The host owns retries: `ObservabilityOutcome.retry` is sent again
+after its wait (or the host's backoff), and every other outcome ends the
+batch. Each call may run `observabilityCallDeadlineMs`.
+
+#### Methods
+
+##### health()
+
+```ts
+health(): Promise<HealthReply>;
+```
+
+Liveness / readiness probe: credentials and reachability.
+
+###### Returns
+
+`Promise`\<[`HealthReply`](#healthreply)\>
+
+[HealthReply](#healthreply)
+
+##### logs()
+
+```ts
+logs(batch): Promise<ObservabilityReply>;
+```
+
+Send one batch of log records (`signal = logs`).
+
+###### Parameters
+
+| Parameter | Type | Description |
+| ------ | ------ | ------ |
+| `batch` | [`ObservabilityBatch`](#observabilitybatch) | OTLP logs and their attempt. |
+
+###### Returns
+
+`Promise`\<[`ObservabilityReply`](#observabilityreply)\>
+
+[ObservabilityReply](#observabilityreply)
+
+##### metrics()
+
+```ts
+metrics(batch): Promise<ObservabilityReply>;
+```
+
+Send one batch of metric data points (`signal = metrics`).
+
+###### Parameters
+
+| Parameter | Type | Description |
+| ------ | ------ | ------ |
+| `batch` | [`ObservabilityBatch`](#observabilitybatch) | OTLP metrics and their attempt. |
+
+###### Returns
+
+`Promise`\<[`ObservabilityReply`](#observabilityreply)\>
+
+[ObservabilityReply](#observabilityreply)
+
+##### traces()
+
+```ts
+traces(batch): Promise<ObservabilityReply>;
+```
+
+Send one batch of spans (`signal = traces`).
+
+###### Parameters
+
+| Parameter | Type | Description |
+| ------ | ------ | ------ |
+| `batch` | [`ObservabilityBatch`](#observabilitybatch) | OTLP traces and their attempt. |
+
+###### Returns
+
+`Promise`\<[`ObservabilityReply`](#observabilityreply)\>
+
+[ObservabilityReply](#observabilityreply)
+
+***
+
+### ObservabilityPartial
+
+Some records of a batch were refused for good (OTLP partial success).
+
+#### Properties
+
+##### message?
+
+```ts
+message?: string;
+```
+
+The platform's reason, at most `maxObservabilityMessageBytes`.
+Omitted when absent (wire zero value).
+
+##### rejectedRecords
+
+```ts
+rejectedRecords: number;
+```
+
+Records the platform refused.
+
+***
+
+### ObservabilityRetry
+
+The platform asked for the batch again later.
+
+#### Properties
+
+##### message?
+
+```ts
+message?: string;
+```
+
+Why, at most `maxObservabilityMessageBytes`.
+Omitted when absent (wire zero value).
+
+##### retryAfterMs?
+
+```ts
+retryAfterMs?: number;
+```
+
+How long to wait first, in milliseconds (an HTTP `Retry-After`); zero
+when the platform did not say, and the host backs off on its own. At
+most `maxObservabilityRetryAfterMs`.
+Omitted when absent (wire zero value).
+
+***
+
 ### Oidc
 
 `oidc` entrypoint: relying-party client templates and credential
@@ -9595,7 +9835,8 @@ entrypoints: (
   | "notifier"
   | "ingress"
   | "ai"
-  | "provisioning")[];
+  | "provisioning"
+  | "observabilityDestination")[];
 ```
 
 Named entrypoints the guest exports.
@@ -14488,6 +14729,49 @@ refuses is `invalid_params`.
 
 ***
 
+### ObservabilityOutcome
+
+```ts
+type ObservabilityOutcome = 
+  | {
+  kind: "ok";
+}
+  | {
+  kind: "partial";
+  value: ObservabilityPartial;
+}
+  | {
+  kind: "retry";
+  value: ObservabilityRetry;
+}
+  | {
+  kind: "failed";
+  value: string;
+};
+```
+
+What became of one batch.
+
+***
+
+### ObservabilityReply
+
+```ts
+type ObservabilityReply = 
+  | {
+  kind: "ok";
+  value: ObservabilityOutcome;
+}
+  | {
+  kind: "err";
+  value: PluginError;
+};
+```
+
+Result union of the `ObservabilityDestination` handlers.
+
+***
+
 ### OidcClientsReply
 
 ```ts
@@ -15246,6 +15530,12 @@ Re-exports [MetadataField](abi.md#metadatafield)
 
 ***
 
+### MetricsTemporality
+
+Re-exports [MetricsTemporality](abi.md#metricstemporality)
+
+***
+
 ### NotificationAlertAction
 
 Re-exports [NotificationAlertAction](abi.md#notificationalertaction)
@@ -15279,6 +15569,18 @@ Re-exports [NotifyDestinationKind](abi.md#notifydestinationkind)
 ### ObjectChangeKind
 
 Re-exports [ObjectChangeKind](abi.md#objectchangekind)
+
+***
+
+### ObservabilityEncoding
+
+Re-exports [ObservabilityEncoding](abi.md#observabilityencoding)
+
+***
+
+### ObservabilitySignal
+
+Re-exports [ObservabilitySignal](abi.md#observabilitysignal)
 
 ***
 

@@ -1388,6 +1388,12 @@ Re-exports [guestReplayPayload](README.md#guestreplaypayload)
 
 ***
 
+### gzip
+
+Re-exports [gzip](README.md#gzip)
+
+***
+
 ### HealthOk
 
 Re-exports [HealthOk](generated.md#healthok)
@@ -2132,6 +2138,42 @@ Re-exports [ObjectWrite](README.md#objectwrite)
 
 ***
 
+### ObservabilityBatch
+
+Re-exports [ObservabilityBatch](generated.md#observabilitybatch)
+
+***
+
+### ObservabilityDestinationEntrypoint
+
+Re-exports [ObservabilityDestinationEntrypoint](plugin.md#observabilitydestinationentrypoint)
+
+***
+
+### observabilityOutcome
+
+Re-exports [observabilityOutcome](plugin.md#observabilityoutcome)
+
+***
+
+### ObservabilityOutcome
+
+Re-exports [ObservabilityOutcome](generated.md#observabilityoutcome)
+
+***
+
+### ObservabilityPartial
+
+Re-exports [ObservabilityPartial](generated.md#observabilitypartial)
+
+***
+
+### ObservabilityRetry
+
+Re-exports [ObservabilityRetry](generated.md#observabilityretry)
+
+***
+
 ### OidcClientTemplate
 
 Re-exports [OidcClientTemplate](generated.md#oidcclienttemplate)
@@ -2198,6 +2240,42 @@ Re-exports [OriginTransportResponse](README.md#origintransportresponse)
 
 ***
 
+### OTLP\_JSON\_CONTENT\_TYPE
+
+Re-exports [OTLP_JSON_CONTENT_TYPE](README.md#otlp_json_content_type)
+
+***
+
+### OTLP\_PROTOBUF\_CONTENT\_TYPE
+
+Re-exports [OTLP_PROTOBUF_CONTENT_TYPE](README.md#otlp_protobuf_content_type)
+
+***
+
+### otlpOutcome
+
+Re-exports [otlpOutcome](README.md#otlpoutcome)
+
+***
+
+### OtlpPartialSuccess
+
+Re-exports [OtlpPartialSuccess](README.md#otlppartialsuccess)
+
+***
+
+### outcomeFromNetworkError
+
+Re-exports [outcomeFromNetworkError](README.md#outcomefromnetworkerror)
+
+***
+
+### outcomeFromOtlpResponse
+
+Re-exports [outcomeFromOtlpResponse](README.md#outcomefromotlpresponse)
+
+***
+
 ### packEmbeddingVectors
 
 Re-exports [packEmbeddingVectors](plugin.md#packembeddingvectors)
@@ -2228,9 +2306,21 @@ Re-exports [parseHtml](README.md#parsehtml)
 
 ***
 
+### parsePartialSuccess
+
+Re-exports [parsePartialSuccess](README.md#parsepartialsuccess)
+
+***
+
 ### parseQueueCursor
 
 Re-exports [parseQueueCursor](README.md#parsequeuecursor)
+
+***
+
+### parseRetryAfter
+
+Re-exports [parseRetryAfter](README.md#parseretryafter)
 
 ***
 

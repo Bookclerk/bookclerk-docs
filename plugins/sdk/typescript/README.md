@@ -51,6 +51,7 @@ extending its base:
 | `entrypoints = ["notifier"]` | `Notifier` | `NotifierEntrypoint` |
 | `entrypoints = ["ingress"]` | `Ingress` | `IngressEntrypoint` |
 | `entrypoints = ["provisioning"]` | `Provisioning` | `ProvisioningEntrypoint` |
+| `entrypoints = ["observabilityDestination"]` | `ObservabilityDestination` | `ObservabilityDestinationEntrypoint` |
 | `entrypoints = ["ai"]` | `Ai` | `AiEntrypoint` |
 
 ```ts
@@ -2723,6 +2724,30 @@ HTTP status code, 100 to 599.
 
 ***
 
+### OtlpPartialSuccess
+
+What an OTLP export response's `partial_success` says.
+
+#### Properties
+
+##### message
+
+```ts
+message: string;
+```
+
+The receiver's reason or warning; empty when it gave none.
+
+##### rejected
+
+```ts
+rejected: number;
+```
+
+Records (log records, spans or data points) the receiver refused.
+
+***
+
 ### ParsedChange
 
 One change read from a message, with what orders it.
@@ -3814,6 +3839,26 @@ Cursor a destination with no feed (or a feed that is off) hands out.
 
 ***
 
+### OTLP\_JSON\_CONTENT\_TYPE
+
+```ts
+const OTLP_JSON_CONTENT_TYPE: "application/json" = "application/json";
+```
+
+Content type of an OTLP/HTTP JSON body.
+
+***
+
+### OTLP\_PROTOBUF\_CONTENT\_TYPE
+
+```ts
+const OTLP_PROTOBUF_CONTENT_TYPE: "application/x-protobuf" = "application/x-protobuf";
+```
+
+Content type of an OTLP/HTTP protobuf body.
+
+***
+
 ### PLUGIN\_MIGRATION\_APPLY\_OVERHEAD
 
 ```ts
@@ -4466,6 +4511,29 @@ The payload text.
 
 ***
 
+### gzip()
+
+```ts
+function gzip(body): Promise<Uint8Array<ArrayBufferLike>>;
+```
+
+Compresses a body with gzip, for receivers that want
+`Content-Encoding: gzip`.
+
+#### Parameters
+
+| Parameter | Type | Description |
+| ------ | ------ | ------ |
+| `body` | `Uint8Array` | The bytes to compress. |
+
+#### Returns
+
+`Promise`\<`Uint8Array`\<`ArrayBufferLike`\>\>
+
+The gzip stream's bytes.
+
+***
+
 ### identifier()
 
 ```ts
@@ -4632,6 +4700,85 @@ by sequencer among the places that key already holds.
 
 ***
 
+### otlpOutcome()
+
+```ts
+function otlpOutcome(
+   status, 
+   retryAfter, 
+   contentType, 
+   body, 
+   nowMs?
+): ObservabilityOutcome;
+```
+
+Turns one OTLP/HTTP answer into an outcome.
+
+#### Parameters
+
+| Parameter | Type | Description |
+| ------ | ------ | ------ |
+| `status` | `number` | The HTTP status code. |
+| `retryAfter` | `string` \| `null` | The `Retry-After` header, or `null`. |
+| `contentType` | `string` \| `null` | The `Content-Type` header, or `null`. |
+| `body` | `Uint8Array` | The response body. |
+| `nowMs?` | `number` | The current time in Unix milliseconds, for an HTTP-date `Retry-After`. |
+
+#### Returns
+
+[`ObservabilityOutcome`](generated.md#observabilityoutcome)
+
+`ok`, `partial` (some records refused, never retried), `retry`
+  (with the receiver's wait, capped at `MAX_OBSERVABILITY_RETRY_AFTER_MS`)
+  or `failed`.
+
+***
+
+### outcomeFromNetworkError()
+
+```ts
+function outcomeFromNetworkError(error): ObservabilityOutcome;
+```
+
+Turns a failed `fetch` (no answer at all) into an outcome worth retrying.
+
+#### Parameters
+
+| Parameter | Type | Description |
+| ------ | ------ | ------ |
+| `error` | `unknown` | What `fetch` threw. |
+
+#### Returns
+
+[`ObservabilityOutcome`](generated.md#observabilityoutcome)
+
+A `retry` outcome that lets the host back off.
+
+***
+
+### outcomeFromOtlpResponse()
+
+```ts
+function outcomeFromOtlpResponse(res): Promise<ObservabilityOutcome>;
+```
+
+Reads a `fetch` answer from an OTLP/HTTP receiver and turns it into an
+outcome; see [otlpOutcome](#otlpoutcome).
+
+#### Parameters
+
+| Parameter | Type | Description |
+| ------ | ------ | ------ |
+| `res` | `Response` | The receiver's response. Its body is consumed. |
+
+#### Returns
+
+`Promise`\<[`ObservabilityOutcome`](generated.md#observabilityoutcome)\>
+
+What became of the batch.
+
+***
+
 ### parseHostKey()
 
 ```ts
@@ -4706,6 +4853,32 @@ The exceeded cap, or `undefined` when the text is not a limit error.
 
 ***
 
+### parsePartialSuccess()
+
+```ts
+function parsePartialSuccess(contentType, body): OtlpPartialSuccess | null;
+```
+
+Reads the `partial_success` of an OTLP export response, in either
+encoding. The three signals share its layout: field 1 holds the rejected
+count, field 2 the message.
+
+#### Parameters
+
+| Parameter | Type | Description |
+| ------ | ------ | ------ |
+| `contentType` | `string` \| `null` | The `Content-Type` header, or `null`. |
+| `body` | `Uint8Array` | The response body. |
+
+#### Returns
+
+[`OtlpPartialSuccess`](#otlppartialsuccess) \| `null`
+
+The partial success, or `null` when the body has none or cannot
+  be read (an unreadable `200` body still means the batch was taken).
+
+***
+
 ### parseQueueCursor()
 
 ```ts
@@ -4734,6 +4907,31 @@ The feed id and sequence.
 #### Throws
 
 `invalid_cursor` for any other text.
+
+***
+
+### parseRetryAfter()
+
+```ts
+function parseRetryAfter(value, nowMs): number | undefined;
+```
+
+Parses a `Retry-After` header: delay seconds or an HTTP date.
+
+#### Parameters
+
+| Parameter | Type | Description |
+| ------ | ------ | ------ |
+| `value` | `string` \| `null` | The header, or `null`. |
+| `nowMs` | `number` | The current time in Unix milliseconds. |
+
+#### Returns
+
+`number` \| `undefined`
+
+The wait in milliseconds, capped at
+  `MAX_OBSERVABILITY_RETRY_AFTER_MS`, or `undefined` when the header is
+  absent or unreadable (the host then backs off on its own).
 
 ***
 
@@ -7485,6 +7683,12 @@ Re-exports [MetadataSearchParams](generated.md#metadatasearchparams)
 
 ***
 
+### MetricsTemporality
+
+Re-exports [MetricsTemporality](abi.md#metricstemporality)
+
+***
+
 ### MoveManyPage
 
 Re-exports [MoveManyPage](plugin.md#movemanypage)
@@ -7752,6 +7956,66 @@ Re-exports [ObjectInfo](plugin.md#objectinfo)
 ### ObjectMetadata
 
 Re-exports [ObjectMetadata](plugin.md#objectmetadata)
+
+***
+
+### ObservabilityBatch
+
+Re-exports [ObservabilityBatch](generated.md#observabilitybatch)
+
+***
+
+### ObservabilityDestination
+
+Re-exports [ObservabilityDestination](generated.md#observabilitydestination-1)
+
+***
+
+### ObservabilityDestinationEntrypoint
+
+Re-exports [ObservabilityDestinationEntrypoint](plugin.md#observabilitydestinationentrypoint)
+
+***
+
+### ObservabilityEncoding
+
+Re-exports [ObservabilityEncoding](abi.md#observabilityencoding)
+
+***
+
+### observabilityOutcome
+
+Re-exports [observabilityOutcome](plugin.md#observabilityoutcome)
+
+***
+
+### ObservabilityOutcome
+
+Re-exports [ObservabilityOutcome](generated.md#observabilityoutcome)
+
+***
+
+### ObservabilityPartial
+
+Re-exports [ObservabilityPartial](generated.md#observabilitypartial)
+
+***
+
+### ObservabilityReply
+
+Re-exports [ObservabilityReply](generated.md#observabilityreply)
+
+***
+
+### ObservabilityRetry
+
+Re-exports [ObservabilityRetry](generated.md#observabilityretry)
+
+***
+
+### ObservabilitySignal
+
+Re-exports [ObservabilitySignal](abi.md#observabilitysignal)
 
 ***
 

@@ -39,6 +39,9 @@ Included at crate root because `capnpc` emits `crate::plugin_capnp` paths.
 | [`AiTask`](#aitask) | enum |  |
 | [`AiTextRole`](#aitextrole) | enum |  |
 | [`ProvisionGrantKind`](#provisiongrantkind) | enum |  |
+| [`ObservabilitySignal`](#observabilitysignal) | enum |  |
+| [`ObservabilityEncoding`](#observabilityencoding) | enum |  |
+| [`MetricsTemporality`](#metricstemporality) | enum |  |
 | [`DbType`](#dbtype) | enum |  |
 | [`DbStatementKind`](#dbstatementkind) | enum |  |
 | [`DbResultSelection`](#dbresultselection) | enum |  |
@@ -83,6 +86,10 @@ Included at crate root because `capnpc` emits `crate::plugin_capnp` paths.
 | [`MAX_DELIVERABILITY_CHECKS`](#max_deliverability_checks) | constant |  |
 | [`MAX_DELIVERABILITY_ADVICE`](#max_deliverability_advice) | constant |  |
 | [`DELIVERABILITY_CHECK_DEADLINE_MS`](#deliverability_check_deadline_ms) | constant |  |
+| [`MAX_OBSERVABILITY_BATCH_BYTES`](#max_observability_batch_bytes) | constant |  |
+| [`OBSERVABILITY_CALL_DEADLINE_MS`](#observability_call_deadline_ms) | constant |  |
+| [`MAX_OBSERVABILITY_MESSAGE_BYTES`](#max_observability_message_bytes) | constant |  |
+| [`MAX_OBSERVABILITY_RETRY_AFTER_MS`](#max_observability_retry_after_ms) | constant |  |
 | [`MAX_GENRE_LABELS`](#max_genre_labels) | constant |  |
 | [`MAX_GENRE_LABEL_PIECES`](#max_genre_label_pieces) | constant |  |
 | [`MAX_GENRE_LABEL_PIECE_BYTES`](#max_genre_label_piece_bytes) | constant |  |
@@ -260,6 +267,7 @@ Included at crate root because `capnpc` emits `crate::plugin_capnp` paths.
 - [`origin`](origin/README.md)
 - [`ingress`](ingress/README.md)
 - [`provisioning`](provisioning/README.md)
+- [`observability_destination`](observability_destination/README.md)
 - [`webhooks`](webhooks/README.md)
 - [`webhook_handler`](webhook_handler/README.md)
 - [`content_source`](content_source/README.md)
@@ -472,6 +480,11 @@ Included at crate root because `capnpc` emits `crate::plugin_capnp` paths.
 - [`deprovision_request`](deprovision_request.md)
 - [`event_poll_params`](event_poll_params.md)
 - [`event_ack_params`](event_ack_params.md)
+- [`observability_batch`](observability_batch.md)
+- [`observability_partial`](observability_partial.md)
+- [`observability_retry`](observability_retry.md)
+- [`observability_outcome`](observability_outcome.md)
+- [`observability_reply`](observability_reply.md)
 - [`fetched_stream`](fetched_stream.md)
 - [`plain_fetch`](plain_fetch.md)
 - [`fetch_title_reply`](fetch_title_reply.md)
@@ -609,6 +622,7 @@ pub enum Entrypoint {
     Ingress = 10,
     Ai = 11,
     Provisioning = 12,
+    ObservabilityDestination = 13,
 }
 ```
 
@@ -989,6 +1003,40 @@ pub enum ProvisionGrantKind {
 
 Implements: `Clone`, `Copy`, `Debug`, `Eq`, `From<ProvisionGrantKind>`, `HasTypeId`, `Introspect`, `PartialEq`, `TryFrom<u16>`
 
+### ObservabilitySignal
+
+```rust
+pub enum ObservabilitySignal {
+    Logs = 0,
+    Traces = 1,
+    Metrics = 2,
+}
+```
+
+Implements: `Clone`, `Copy`, `Debug`, `Eq`, `From<ObservabilitySignal>`, `HasTypeId`, `Introspect`, `PartialEq`, `TryFrom<u16>`
+
+### ObservabilityEncoding
+
+```rust
+pub enum ObservabilityEncoding {
+    OtlpJson = 0,
+    OtlpProtobuf = 1,
+}
+```
+
+Implements: `Clone`, `Copy`, `Debug`, `Eq`, `From<ObservabilityEncoding>`, `HasTypeId`, `Introspect`, `PartialEq`, `TryFrom<u16>`
+
+### MetricsTemporality
+
+```rust
+pub enum MetricsTemporality {
+    Cumulative = 0,
+    Delta = 1,
+}
+```
+
+Implements: `Clone`, `Copy`, `Debug`, `Eq`, `From<MetricsTemporality>`, `HasTypeId`, `Introspect`, `PartialEq`, `TryFrom<u16>`
+
 ### DbType
 
 ```rust
@@ -1296,6 +1344,30 @@ pub const MAX_DELIVERABILITY_ADVICE: u32 = 32;
 
 ```rust
 pub const DELIVERABILITY_CHECK_DEADLINE_MS: u32 = 120000;
+```
+
+### MAX_OBSERVABILITY_BATCH_BYTES
+
+```rust
+pub const MAX_OBSERVABILITY_BATCH_BYTES: u32 = 491520;
+```
+
+### OBSERVABILITY_CALL_DEADLINE_MS
+
+```rust
+pub const OBSERVABILITY_CALL_DEADLINE_MS: u32 = 30000;
+```
+
+### MAX_OBSERVABILITY_MESSAGE_BYTES
+
+```rust
+pub const MAX_OBSERVABILITY_MESSAGE_BYTES: u32 = 1024;
+```
+
+### MAX_OBSERVABILITY_RETRY_AFTER_MS
+
+```rust
+pub const MAX_OBSERVABILITY_RETRY_AFTER_MS: u32 = 300000;
 ```
 
 ### MAX_GENRE_LABELS

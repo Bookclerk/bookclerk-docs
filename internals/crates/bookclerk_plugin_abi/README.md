@@ -7,7 +7,7 @@ transferred byte streams). The guest root is [`PluginWorker`]:
 `describe()` advertises typed [`PluginCapabilities`](generated.md#plugincapabilities), then
 `open(invocation, bindings)` returns the exported [`Entrypoints`](#entrypoints)
 (`storefront`, `storage`, `databaseAdapter`, `remoteLibrary`, `cli`,
-`oidc`, `metadata`, `covers`, `metadataFiles`, `notifier`, `ai`, `provisioning`, plus the `eventConsumer` / `jobRunner` triggers). Host-granted
+`oidc`, `metadata`, `covers`, `metadataFiles`, `notifier`, `ai`, `provisioning`, `observabilityDestination`, plus the `eventConsumer` / `jobRunner` triggers). Host-granted
 [`Bindings`](#bindings) carry `CONFIG` / `SECRETS`, the `EVENTS` publisher, and named
 `[[databases]]` sessions — the Workers `env` idiom.
 
@@ -53,6 +53,7 @@ RPC). Product spawn requires `plugin.toml` `api_version = 3`. There is no
 | [`methods`](methods/README.md) | Capability / consent method name constants (`login`, `event`, …) |
 | [`notifications`](notifications.md) | Checks on notification messages, addresses, raises and notifier replies |
 | [`provision`](provision.md) | Checks on what a guided setup (`provisioning`) returns |
+| [`observability`](observability.md) | Checks on what an observability destination answers |
 | Crate-root DTOs | [`PluginDescribe`](#plugindescribe), health, CLI, destination objects |
 | [`kind`](kind.md) | Kind-specific DTOs (source / integration / output) |
 | [`settings_schema`](settings_schema.md) | `[[settings]]` operator settings schema shared by manifest and host |
@@ -85,6 +86,7 @@ RPC). Product spawn requires `plugin.toml` `api_version = 3`. There is no
 | [`MetadataProvider`](#metadataprovider) | trait | `metadata` entrypoint: bibliographic lookups against a public catalog. |
 | [`NotificationRaiser`](#notificationraiser) | trait | `NOTIFY` binding: raises the notification types the plugin declares in `[[notifications.types]]` (`Bindings::notify`). |
 | [`Notifier`](#notifier) | trait | `notifier` entrypoint: delivers one host-rendered notification to one destination. |
+| [`ObservabilityDestination`](#observabilitydestination) | trait | `observabilityDestination` entrypoint: sends one signal's batches to an observability platform. |
 | [`Oidc`](#oidc) | trait | `oidc` entrypoint: relying-party client templates and credential verification on behalf of the host authorization server. |
 | [`Origin`](#origin) | trait | The library as a relay `ingress` plugin reaches it, granted on `Bindings::origin` (`ORIGIN` in the Workers idiom). |
 | [`PluginCli`](#plugincli) | trait | `cli` entrypoint: guest commands under `bookclerk plugins <id> <command>`. |
@@ -146,6 +148,7 @@ RPC). Product spawn requires `plugin.toml` `api_version = 3`. There is no
 | [`NoOrigin`](#noorigin) | struct | Fails closed: an `Origin` that refuses everything, for hosts that grant no relay ingress. Kept for tests and in-process hosts. |
 | [`NotificationRaiserClient`](#notificationraiserclient) | struct | Guest-side client for the host `NOTIFY` binding (`NotificationRaiser`). Raises are checked before they leave, so a plugin learns of a malformed raise without a round trip; the host checks again. |
 | [`NotifierClient`](#notifierclient) | struct | Cap'n Proto client for `Notifier`. |
+| [`ObservabilityDestinationClient`](#observabilitydestinationclient) | struct | Host-side client for a plugin's `observabilityDestination` entrypoint. |
 | [`OidcClient`](#oidcclient) | struct | Cap'n Proto client for `Oidc`. |
 | [`OpenedEntrypoints`](#openedentrypoints) | struct | Typed clients for the entrypoints a guest exported from `open`. `None` means the guest did not export that entrypoint. |
 | [`OriginClient`](#originclient) | struct | Guest-side client for the `Origin` binding (what a native relay plugin calls). |
@@ -341,6 +344,9 @@ RPC). Product spawn requires `plugin.toml` `api_version = 3`. There is no
 | [`MAX_NOTIFICATION_TEXT_BYTES`](#max_notification_text_bytes) | constant | Longest notification plain-text or markdown body, in UTF-8 bytes. |
 | [`MAX_NOTIFICATION_TITLE_BYTES`](#max_notification_title_bytes) | constant | Longest notification title or field name, in UTF-8 bytes. |
 | [`MAX_NOTIFIER_ADDRESS_BYTES`](#max_notifier_address_bytes) | constant | Longest notifier destination address document, in UTF-8 bytes. |
+| [`MAX_OBSERVABILITY_BATCH_BYTES`](#max_observability_batch_bytes) | constant | Largest observability batch body the host sends, in bytes. |
+| [`MAX_OBSERVABILITY_MESSAGE_BYTES`](#max_observability_message_bytes) | constant | Longest message in an observability outcome, in UTF-8 bytes. |
+| [`MAX_OBSERVABILITY_RETRY_AFTER_MS`](#max_observability_retry_after_ms) | constant | Longest wait an observability retry may ask for, in milliseconds. |
 | [`MAX_ORIGIN_HEADERS`](#max_origin_headers) | constant | Most header fields on one `Origin.fetch` request, and separately on its response. |
 | [`MAX_ORIGIN_HEADER_BYTES`](#max_origin_header_bytes) | constant | Largest total UTF-8 bytes of header names and values on one `Origin.fetch` request, and separately on its response. |
 | [`MAX_ORIGIN_REFUSAL_BODY_BYTES`](#max_origin_refusal_body_bytes) | constant | Largest body of an `crate::OriginRefusal`: the library's answer to a WebSocket upgrade it did not accept. A longer body is cut to this. |
@@ -383,6 +389,7 @@ RPC). Product spawn requires `plugin.toml` `api_version = 3`. There is no
 | [`MAX_WEBHOOK_NAME_BYTES`](#max_webhook_name_bytes) | constant | Longest `[[webhooks]]` name, in bytes. |
 | [`MAX_WEBHOOK_PULL_BATCH`](#max_webhook_pull_batch) | constant | Most deliveries one `Webhooks.pull` returns. |
 | [`MAX_WEBHOOK_VISIBILITY_MS`](#max_webhook_visibility_ms) | constant | Longest `Webhooks.pull` visibility timeout, in milliseconds (12 hours). |
+| [`OBSERVABILITY_CALL_DEADLINE_MS`](#observability_call_deadline_ms) | constant | Longest one observability destination handler call may run, in milliseconds. |
 | [`PRODUCT_API_VERSION`](#product_api_version) | constant | Product ABI version (`apiVersion` / `plugin.toml` `api_version`). |
 | [`PURCHASE_HINTS_BUDGET`](#purchase_hints_budget) | constant | How long the default `ContentSource::purchase_hints` keeps starting one-title lookups before answering with what it has. Well under the host's 10 s batch deadline, so even a slow last lookup lands before it and a store without a bulk endpoint still returns the titles it priced. |
 | [`PURCHASE_HINTS_CONCURRENCY`](#purchase_hints_concurrency) | constant | How many one-title lookups the default `ContentSource::purchase_hints` keeps in flight at once. A store without a bulk endpoint answers a page of cards in about a quarter of the time one lookup after another takes, while staying a polite handful of requests rather than a burst. |
@@ -663,6 +670,9 @@ RPC). Product spawn requires `plugin.toml` `api_version = 3`. There is no
 - [`generated::AiTask`](generated.md#aitask)
 - [`generated::AiTextRole`](generated.md#aitextrole)
 - [`generated::ProvisionGrantKind`](generated.md#provisiongrantkind)
+- [`generated::ObservabilitySignal`](generated.md#observabilitysignal)
+- [`generated::ObservabilityEncoding`](generated.md#observabilityencoding)
+- [`generated::MetricsTemporality`](generated.md#metricstemporality)
 - [`generated::EventConsumerSpec`](generated.md#eventconsumerspec)
 - [`generated::PluginCapabilities`](generated.md#plugincapabilities)
 - [`generated::CatalogCapabilities`](generated.md#catalogcapabilities)
@@ -816,6 +826,10 @@ RPC). Product spawn requires `plugin.toml` `api_version = 3`. There is no
 - [`generated::DeprovisionRequest`](generated.md#deprovisionrequest)
 - [`generated::EventPollParams`](generated.md#eventpollparams)
 - [`generated::EventAckParams`](generated.md#eventackparams)
+- [`generated::ObservabilityBatch`](generated.md#observabilitybatch)
+- [`generated::ObservabilityPartial`](generated.md#observabilitypartial)
+- [`generated::ObservabilityRetry`](generated.md#observabilityretry)
+- [`generated::ObservabilityOutcome`](generated.md#observabilityoutcome)
 - [`generated::write_event_consumer_spec`](generated.md#write_event_consumer_spec)
 - [`generated::read_event_consumer_spec`](generated.md#read_event_consumer_spec)
 - [`generated::write_plugin_capabilities`](generated.md#write_plugin_capabilities)
@@ -1212,6 +1226,16 @@ RPC). Product spawn requires `plugin.toml` `api_version = 3`. There is no
 - [`generated::read_event_poll_params`](generated.md#read_event_poll_params)
 - [`generated::write_event_ack_params`](generated.md#write_event_ack_params)
 - [`generated::read_event_ack_params`](generated.md#read_event_ack_params)
+- [`generated::write_observability_batch`](generated.md#write_observability_batch)
+- [`generated::read_observability_batch`](generated.md#read_observability_batch)
+- [`generated::write_observability_partial`](generated.md#write_observability_partial)
+- [`generated::read_observability_partial`](generated.md#read_observability_partial)
+- [`generated::write_observability_retry`](generated.md#write_observability_retry)
+- [`generated::read_observability_retry`](generated.md#read_observability_retry)
+- [`generated::write_observability_outcome`](generated.md#write_observability_outcome)
+- [`generated::read_observability_outcome`](generated.md#read_observability_outcome)
+- [`generated::write_observability_reply`](generated.md#write_observability_reply)
+- [`generated::read_observability_reply`](generated.md#read_observability_reply)
 - [`generated::READ_ANY_COUNT`](generated.md#read_any_count)
 - [`generated::read_any_message`](generated.md#read_any_message)
 - [`generated::RoundTripFailure`](generated.md#roundtripfailure)
@@ -1245,6 +1269,7 @@ RPC). Product spawn requires `plugin.toml` `api_version = 3`. There is no
 - [`methods`](methods/README.md): Role capability method names (camelCase on the wire).
 - [`network_grant`](network_grant.md): The network grant a guest sees at `open` (`Bindings.network`).
 - [`notifications`](notifications.md): The checks the host runs on notification requests and replies.
+- [`observability`](observability.md): Checks on what an `observabilityDestination` handler answers.
 - [`origin`](origin.md): Sans-IO checks for the `ORIGIN` binding and the `ingress` entrypoint.
 - [`package_version`](package_version.md): `plugin.toml` `version` as a semantic version.
 - [`provision`](provision.md): The checks the host runs on what a plugin's guided setup returns.
@@ -4024,6 +4049,108 @@ merges their findings into advice. Only plugins that declare
 
 Implemented by: `NotifierClient`
 
+### ObservabilityDestination
+
+```rust
+pub trait ObservabilityDestination {
+    fn health<'life0, 'async_trait>(
+        &'life0 self,
+    ) -> Pin<Box<dyn Future<Output = Result<HealthOk>> + 'async_trait>>
+    where
+        Self: 'async_trait,
+        'life0: 'async_trait,;
+    fn logs<'life0, 'async_trait>(
+        &'life0 self,
+        _batch: ObservabilityBatch,
+    ) -> Pin<Box<dyn Future<Output = Result<ObservabilityOutcome>> + 'async_trait>>
+    where
+        Self: 'async_trait,
+        'life0: 'async_trait,;
+    fn traces<'life0, 'async_trait>(
+        &'life0 self,
+        _batch: ObservabilityBatch,
+    ) -> Pin<Box<dyn Future<Output = Result<ObservabilityOutcome>> + 'async_trait>>
+    where
+        Self: 'async_trait,
+        'life0: 'async_trait,;
+    fn metrics<'life0, 'async_trait>(
+        &'life0 self,
+        _batch: ObservabilityBatch,
+    ) -> Pin<Box<dyn Future<Output = Result<ObservabilityOutcome>> + 'async_trait>>
+    where
+        Self: 'async_trait,
+        'life0: 'async_trait,;
+}
+```
+
+`observabilityDestination` entrypoint: sends one signal's batches to an
+observability platform.
+
+The host taps its own logs, traces and metrics after redaction, buffers
+them in memory per destination and signal, and calls the handler for
+each batch's signal. Each batch is one OTLP export request in the
+encoding the manifest's `[observability] encoding` asked for. The host
+owns retries ([`crate::observability::outcome_after_reply`](observability.md#outcome_after_reply)); a handler
+the plugin does not implement answers `unsupported`, which the host
+treats as a permanent failure of the batch.
+
+#### ObservabilityDestination::health
+
+```rust
+fn health<'life0, 'async_trait>(
+    &'life0 self,
+) -> Pin<Box<dyn Future<Output = Result<HealthOk>> + 'async_trait>>
+where
+    Self: 'async_trait,
+    'life0: 'async_trait,
+```
+
+Liveness / readiness probe: credentials and reachability.
+
+#### ObservabilityDestination::logs
+
+```rust
+fn logs<'life0, 'async_trait>(
+    &'life0 self,
+    _batch: ObservabilityBatch,
+) -> Pin<Box<dyn Future<Output = Result<ObservabilityOutcome>> + 'async_trait>>
+where
+    Self: 'async_trait,
+    'life0: 'async_trait,
+```
+
+Sends one batch of log records.
+
+#### ObservabilityDestination::traces
+
+```rust
+fn traces<'life0, 'async_trait>(
+    &'life0 self,
+    _batch: ObservabilityBatch,
+) -> Pin<Box<dyn Future<Output = Result<ObservabilityOutcome>> + 'async_trait>>
+where
+    Self: 'async_trait,
+    'life0: 'async_trait,
+```
+
+Sends one batch of spans.
+
+#### ObservabilityDestination::metrics
+
+```rust
+fn metrics<'life0, 'async_trait>(
+    &'life0 self,
+    _batch: ObservabilityBatch,
+) -> Pin<Box<dyn Future<Output = Result<ObservabilityOutcome>> + 'async_trait>>
+where
+    Self: 'async_trait,
+    'life0: 'async_trait,
+```
+
+Sends one batch of metric data points.
+
+Implemented by: `ObservabilityDestinationClient`
+
 ### Oidc
 
 ```rust
@@ -5796,6 +5923,7 @@ pub struct Entrypoints {
     pub ingress: Option<Box<dyn Ingress>>,
     pub ai: Option<Box<dyn AiModels>>,
     pub provisioning: Option<Box<dyn Provisioning>>,
+    pub observability_destination: Option<Box<dyn ObservabilityDestination>>,
 }
 ```
 
@@ -5826,6 +5954,7 @@ allow, so a guest cannot widen its surface here.
 - `ingress`: `ingress` entrypoint.
 - `ai`: `ai` entrypoint.
 - `provisioning`: `provisioning` entrypoint.
+- `observability_destination`: `observabilityDestination` entrypoint.
 
 Implements: `Default`
 
@@ -6525,6 +6654,26 @@ The typed client.
 
 Implements: `Clone`, `Notifier`
 
+### ObservabilityDestinationClient
+
+```rust
+pub struct ObservabilityDestinationClient {
+    /* private fields */
+}
+```
+
+Host-side client for a plugin's `observabilityDestination` entrypoint.
+
+#### ObservabilityDestinationClient::new
+
+```rust
+pub fn new(client: Client) -> Self
+```
+
+Wraps the `Entrypoints.observabilityDestination` capability.
+
+Implements: `Clone`, `ObservabilityDestination`
+
 ### OidcClient
 
 ```rust
@@ -6569,6 +6718,7 @@ pub struct OpenedEntrypoints {
     pub ingress: Option<IngressClient>,
     pub ai: Option<AiModelsClient>,
     pub provisioning: Option<ProvisioningClient>,
+    pub observability_destination: Option<ObservabilityDestinationClient>,
 }
 ```
 
@@ -6596,6 +6746,7 @@ means the guest did not export that entrypoint.
 - `ingress`: `ingress` entrypoint.
 - `ai`: `ai` entrypoint.
 - `provisioning`: `provisioning` entrypoint.
+- `observability_destination`: `observabilityDestination` entrypoint.
 
 Implements: `Default`
 
@@ -10007,6 +10158,30 @@ pub const MAX_NOTIFIER_ADDRESS_BYTES: u32 = crate::plugin_capnp::MAX_NOTIFIER_AD
 
 Longest notifier destination address document, in UTF-8 bytes.
 
+### MAX_OBSERVABILITY_BATCH_BYTES
+
+```rust
+pub const MAX_OBSERVABILITY_BATCH_BYTES: u32 = crate::plugin_capnp::MAX_OBSERVABILITY_BATCH_BYTES;
+```
+
+Largest observability batch body the host sends, in bytes.
+
+### MAX_OBSERVABILITY_MESSAGE_BYTES
+
+```rust
+pub const MAX_OBSERVABILITY_MESSAGE_BYTES: u32 = crate::plugin_capnp::MAX_OBSERVABILITY_MESSAGE_BYTES;
+```
+
+Longest message in an observability outcome, in UTF-8 bytes.
+
+### MAX_OBSERVABILITY_RETRY_AFTER_MS
+
+```rust
+pub const MAX_OBSERVABILITY_RETRY_AFTER_MS: u32 = crate::plugin_capnp::MAX_OBSERVABILITY_RETRY_AFTER_MS;
+```
+
+Longest wait an observability retry may ask for, in milliseconds.
+
 ### MAX_ORIGIN_HEADERS
 
 ```rust
@@ -10354,6 +10529,15 @@ pub const MAX_WEBHOOK_VISIBILITY_MS: u32 = crate::plugin_capnp::MAX_WEBHOOK_VISI
 ```
 
 Longest `Webhooks.pull` visibility timeout, in milliseconds (12 hours).
+
+### OBSERVABILITY_CALL_DEADLINE_MS
+
+```rust
+pub const OBSERVABILITY_CALL_DEADLINE_MS: u32 = crate::plugin_capnp::OBSERVABILITY_CALL_DEADLINE_MS;
+```
+
+Longest one observability destination handler call may run, in
+milliseconds.
 
 ### PRODUCT_API_VERSION
 

@@ -1225,6 +1225,15 @@ pub fn allows_ai_task(&self, task: AiTask) -> bool
 True when this grant authorizes running models of `task` through
 the `AI` binding.
 
+#### PluginGrant::allows_observability
+
+```rust
+pub fn allows_observability(&self, signal: ObservabilitySignalKind) -> bool
+```
+
+True when this grant authorizes handing `signal` to the plugin's
+observability destination handlers.
+
 #### PluginGrant::allows_job
 
 ```rust
@@ -4506,6 +4515,27 @@ runtime.
 
 Returns a plugin error when the guest did not export `ai` or the
 method fails.
+
+#### PluginSession::observability_destination
+
+```rust
+pub async fn observability_destination<T, F, Fut>(&self, call: F) -> Result<T>
+where
+    T: Send + 'static,
+    F: FnOnce(Box<dyn ObservabilityDestination>) -> Fut + Send + 'static,
+    Fut: Future<Output = Result<T, PluginError>> + 'static,
+```
+
+One typed `observabilityDestination` method (`logs`, `traces` or
+`metrics`) on the opened primary entrypoints.
+
+`call` runs on the vat thread; its output crosses back to the caller's
+runtime.
+
+##### Errors
+
+Returns a plugin error when the guest did not export
+`observabilityDestination` or the method fails.
 
 #### PluginSession::provisioning
 

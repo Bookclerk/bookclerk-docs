@@ -222,6 +222,16 @@ Union of `METADATA_FIELDS` wire names.
 
 ***
 
+### MetricsTemporality
+
+```ts
+type MetricsTemporality = typeof METRICS_TEMPORALITYS[number];
+```
+
+Union of `METRICS_TEMPORALITYS` wire names.
+
+***
+
 ### NotificationAlertAction
 
 ```ts
@@ -279,6 +289,26 @@ type ObjectChangeKind = typeof OBJECT_CHANGE_KINDS[number];
 ```
 
 Union of `OBJECT_CHANGE_KINDS` wire names.
+
+***
+
+### ObservabilityEncoding
+
+```ts
+type ObservabilityEncoding = typeof OBSERVABILITY_ENCODINGS[number];
+```
+
+Union of `OBSERVABILITY_ENCODINGS` wire names.
+
+***
+
+### ObservabilitySignal
+
+```ts
+type ObservabilitySignal = typeof OBSERVABILITY_SIGNALS[number];
+```
+
+Union of `OBSERVABILITY_SIGNALS` wire names.
 
 ***
 
@@ -554,7 +584,7 @@ that read a delivered message need time for it to arrive.
 ### ENTRYPOINTS
 
 ```ts
-const ENTRYPOINTS: readonly ["storefront", "storage", "databaseAdapter", "remoteLibrary", "cli", "oidc", "metadata", "mediaDownload", "metadataFiles", "notifier", "ingress", "ai", "provisioning"];
+const ENTRYPOINTS: readonly ["storefront", "storage", "databaseAdapter", "remoteLibrary", "cli", "oidc", "metadata", "mediaDownload", "metadataFiles", "notifier", "ingress", "ai", "provisioning", "observabilityDestination"];
 ```
 
 Named entrypoint a plugin exports (Cloudflare Workers named-entrypoint
@@ -1319,6 +1349,41 @@ Longest destination address document (`addressJson`), in UTF-8 bytes.
 
 ***
 
+### MAX\_OBSERVABILITY\_BATCH\_BYTES
+
+```ts
+const MAX_OBSERVABILITY_BATCH_BYTES: 491520;
+```
+
+Largest `ObservabilityBatch.body` the host sends, in bytes (480 KiB); a
+destination may declare a smaller `[observability] max_batch_bytes`. The
+call that carries it, envelope included, stays under the 512 KiB a call to
+a workerd guest may hold.
+
+***
+
+### MAX\_OBSERVABILITY\_MESSAGE\_BYTES
+
+```ts
+const MAX_OBSERVABILITY_MESSAGE_BYTES: 1024;
+```
+
+Longest message in an `ObservabilityOutcome`, in UTF-8 bytes; the host
+keeps the first this many.
+
+***
+
+### MAX\_OBSERVABILITY\_RETRY\_AFTER\_MS
+
+```ts
+const MAX_OBSERVABILITY_RETRY_AFTER_MS: 300000;
+```
+
+Longest wait an `ObservabilityOutcome.retry` may ask for, in milliseconds;
+a longer `retryAfterMs` is cut to it.
+
+***
+
 ### MAX\_ORIGIN\_HEADER\_BYTES
 
 ```ts
@@ -1805,6 +1870,18 @@ Ordinal-ordered `MetadataField` wire names (index = Cap'n Proto ordinal).
 
 ***
 
+### METRICS\_TEMPORALITYS
+
+```ts
+const METRICS_TEMPORALITYS: readonly ["cumulative", "delta"];
+```
+
+Aggregation temporality of the sums and histograms in a metrics batch.
+
+Ordinal-ordered `MetricsTemporality` wire names (index = Cap'n Proto ordinal).
+
+***
+
 ### NOTIFICATION\_ALERT\_ACTIONS
 
 ```ts
@@ -1877,6 +1954,42 @@ What happened to an object in a change feed. Unknown codes are kept and
 treated as `changed`.
 
 Ordinal-ordered `ObjectChangeKind` wire names (index = Cap'n Proto ordinal).
+
+***
+
+### OBSERVABILITY\_CALL\_DEADLINE\_MS
+
+```ts
+const OBSERVABILITY_CALL_DEADLINE_MS: 30000;
+```
+
+Longest one `ObservabilityDestination` handler call may run, in
+milliseconds; a call past it is cancelled and its batch retried.
+
+***
+
+### OBSERVABILITY\_ENCODINGS
+
+```ts
+const OBSERVABILITY_ENCODINGS: readonly ["otlpJson", "otlpProtobuf"];
+```
+
+How `ObservabilityBatch.body` is encoded.
+
+Ordinal-ordered `ObservabilityEncoding` wire names (index = Cap'n Proto ordinal).
+
+***
+
+### OBSERVABILITY\_SIGNALS
+
+```ts
+const OBSERVABILITY_SIGNALS: readonly ["logs", "traces", "metrics"];
+```
+
+One of the three observability signals, as Cloudflare Workers
+Observability separates them.
+
+Ordinal-ordered `ObservabilitySignal` wire names (index = Cap'n Proto ordinal).
 
 ***
 

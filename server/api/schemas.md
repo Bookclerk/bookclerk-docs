@@ -1328,6 +1328,15 @@ Whether a destination is a library channel or one patron's address.
 
 Type: one of `channel`, `personal`
 
+## DestinationOptions
+
+Options for one destination.
+
+- `redaction` *[`Redaction`](#redaction)* — How much is removed before records reach the destination.
+- `service_name` *string or null* — `service.name` sent to this destination; `bookclerkd` when absent.
+- `environment` *string or null* — `deployment.environment.name` sent to this destination, if any.
+- `host_name` *boolean* — Whether `host.name` is sent. Off by default: it can name a person's computer.
+
 ## DeviceInfoBody
 
 The device an app plays on, as it describes itself.
@@ -2549,6 +2558,24 @@ TOTP code plus the challenge id from password login.
 - `challenge_id` *string*, **required** — Server-issued challenge id (5-minute TTL, single use).
 - `code` *string*, **required** — Six-digit authenticator code.
 
+## LogLevel
+
+A log severity, least to most severe.
+
+Type: one of `trace`, `debug`, `info`, `warn`, `error`
+
+## LogsSettings
+
+The logs signal: invocation logs, custom logs and errors.
+
+- `enabled` *boolean* — Whether logs are recorded at all.
+- `head_sampling_rate` *number (double) or null* — Share of units of work whose logs are kept; the top-level rate when absent. Decided once per unit of work, so a kept invocation keeps every one of its logs.
+- `invocation_logs` *boolean* — Whether each finished unit of work (a web request, a job, an event delivery, a scheduled pass, a plugin call) writes one invocation log with its outcome and duration.
+- `level` *[`LogLevel`](#loglevel)* — Least severe level sent.
+- `targets` *array of string* — Per-target overrides of `level`, each `target=level` (for example `bookclerk_library::jobs=debug`); the longest matching target prefix wins.
+- `persist` *boolean* — Keep logs in the local store when one is deployed.
+- `destinations` *array of string* — Destination names that receive logs.
+
 ## ManifestFile
 
 One file of a `POST /api/uploads` manifest, as sent.
@@ -2654,6 +2681,25 @@ The tags read from an audio file, as apps read them: always empty until
 the stored media probe reads tags, so it serializes as `{}`.
 
 Type: object
+
+## MetricsDestination
+
+One entry of `metrics.destinations`.
+
+Type: string or object
+
+## MetricsSettings
+
+The metrics signal: built-in metrics collected every interval.
+
+Metrics have no head sampling: an aggregate costs the same however busy
+the library is.
+
+- `enabled` *boolean* — Whether metrics are recorded at all.
+- `interval` *integer (int32)* — Seconds between two collections, 10 to 3600. At least 0.
+- `built_in` *boolean* — Whether the host's built-in metrics are recorded.
+- `persist` *boolean* — Keep metrics in the local store when one is deployed.
+- `destinations` *array of [`MetricsDestination`](#metricsdestination)* — Destinations that receive metrics: a bare name (cumulative temporality) or an object choosing the temporality.
 
 ## MfaPolicy
 
@@ -3019,6 +3065,30 @@ padding.
 JSON body of an OAuth start: the browser login URL to open.
 
 - `url` *string*, **required** — The store's login page, bound to this sign-in.
+
+## ObservabilityDomainResponse
+
+Body of `GET /api/config/domains/core.observability` and of an applied
+`PUT`.
+
+- `revision` *integer (int64)*, **required** — Compare-and-swap revision; send it back as `expected_revision`. 0 while nobody has written the document and the defaults apply.
+- `updated_at` *string or null* — RFC 3339 time of the last write, when there was one.
+- `updated_by` *string or null* — Audit identity of the last writer, when there was one.
+- `settings` *[`ObservabilitySettingsV1`](#observabilitysettingsv1)*, **required** — The settings at that revision.
+
+## ObservabilitySettingsV1
+
+Typed `core.observability` document, schema version 1.
+
+Every field has a default, so `{}` is a valid document: observability
+off, nothing sent anywhere.
+
+- `enabled` *boolean* — Master switch. While `false` nothing is recorded for any destination, whatever the signal blocks say.
+- `head_sampling_rate` *number (double)* — Share of units of work (0.0 to 1.0) whose logs and traces are kept, unless a signal sets its own rate.
+- `logs` *[`LogsSettings`](#logssettings)* — The logs signal.
+- `traces` *[`TracesSettings`](#tracessettings)* — The traces signal.
+- `metrics` *[`MetricsSettings`](#metricssettings)* — The metrics signal.
+- `destinations` *map of string to [`DestinationOptions`](#destinationoptions)* — Per-destination options, keyed by destination name. A destination with no entry uses [`DestinationOptions::default`].
 
 ## OfferedModelView
 
@@ -4526,6 +4596,13 @@ node's runtime document.
 - `schedulable` *boolean or null* — False drains the node.
 - `cache_budget_bytes` *integer (int64) or null* — This node's image cache budget in bytes (16 MiB to 1 TiB), overriding the library's `cache.budget_bytes`. `null` removes the override; leaving the field out keeps it as it is. At least 0.
 
+## PutObservabilityDomainRequest
+
+JSON body for `PUT /api/config/domains/core.observability`.
+
+- `expected_revision` *integer (int64)*, **required** — Revision the caller read (0 for the defaults of an absent document). A mismatch is a conflict.
+- `settings` *[`ObservabilitySettingsV1`](#observabilitysettingsv1)*, **required** — The replacement document.
+
 ## PutOutputDomainRequest
 
 JSON body for `PUT /api/config/domains/core.output`.
@@ -4819,6 +4896,12 @@ The library's delayed self-recovery policy.
 
 - `member_delay_days` *integer (int32)*, **required** — Days a Member's recovery waits before it completes on its own, 0 to 90; 0 turns delayed recovery off for Members, so only an administrator's approval completes theirs. At least 0; at most 90.
 - `administrator_delay_days` *integer (int32)*, **required** — Days an Administrator's or Owner's recovery waits, 0 to 90; 0 turns it off for them. At least 0; at most 90.
+
+## Redaction
+
+Redaction level of one destination.
+
+Type: one of `secrets`, `reports`
 
 ## RedeemBody
 
@@ -5639,6 +5722,12 @@ Operator-facing TCP grant (`host` + `ports`).
 - `host` *string*, **required** — Hostname or `*.` wildcard.
 - `ports` *array of integer (int32)*, **required** — Destination ports.
 
+## Temporality
+
+Metrics temporality a destination entry asks for.
+
+Type: one of `cumulative`, `delta`
+
 ## TestSent
 
 The answer to a test send.
@@ -5903,6 +5992,15 @@ Optional current password for enroll/disable step-up.
 JSON body for `GET /api/auth/totp`.
 
 - `enabled` *boolean*, **required** — Whether an authenticator app is confirmed for the caller.
+
+## TracesSettings
+
+The traces signal: spans of the host's units of work.
+
+- `enabled` *boolean* — Whether traces are recorded at all.
+- `head_sampling_rate` *number (double) or null* — Share of traces kept; the top-level rate when absent. Decided once per trace at its root span.
+- `persist` *boolean* — Keep traces in the local store when one is deployed.
+- `destinations` *array of string* — Destination names that receive traces.
 
 ## TrackJson
 

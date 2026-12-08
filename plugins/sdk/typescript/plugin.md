@@ -3608,6 +3608,7 @@ which installs the granted bindings on `env` before dispatching.
 - [`AiEntrypoint`](#aientrypoint)
 - [`ProvisioningEntrypoint`](#provisioningentrypoint)
 - [`NotifierEntrypoint`](#notifierentrypoint)
+- [`ObservabilityDestinationEntrypoint`](#observabilitydestinationentrypoint)
 - [`IngressEntrypoint`](#ingressentrypoint)
 
 #### Type Parameters
@@ -4014,6 +4015,260 @@ The address to save and an optional label that is never a secret.
 
 ***
 
+### ObservabilityDestinationEntrypoint
+
+`observabilityDestination` entrypoint (`ObservabilityDestination`): sends
+the library's logs, traces and metrics to one observability platform. The
+host taps its own telemetry after redaction, batches it per signal and
+calls one handler per batch; each batch's `body` is one OTLP export
+request in the `[observability] encoding` the manifest chose. The host
+owns retries: return [observabilityOutcome](#observabilityoutcome)`.retry` (or throw
+`unavailable` / `rate_limited`) for a failure worth retrying. Export it
+as `export class ObservabilityDestination extends
+ObservabilityDestinationEntrypoint`.
+
+#### Extends
+
+- [`NamedEntrypoint`](#namedentrypoint)\<`Env`\>
+
+#### Type Parameters
+
+| Type Parameter | Default type |
+| ------ | ------ |
+| <a id="type-parameter-env-10"></a> `Env` *extends* [`BookclerkEnv`](env.md#bookclerkenv) | [`BookclerkEnv`](env.md#bookclerkenv) |
+
+#### Constructors
+
+##### Constructor
+
+```ts
+new ObservabilityDestinationEntrypoint<Env>(ctx, env): ObservabilityDestinationEntrypoint<Env>;
+```
+
+###### Parameters
+
+| Parameter | Type |
+| ------ | ------ |
+| `ctx` | `ExecutionContext` |
+| `env` | `Env` |
+
+###### Returns
+
+[`ObservabilityDestinationEntrypoint`](#observabilitydestinationentrypoint)\<`Env`\>
+
+###### Inherited from
+
+[`NamedEntrypoint`](#namedentrypoint).[`constructor`](#constructor-13)
+
+#### Properties
+
+##### ctx
+
+```ts
+readonly ctx: ExecutionContext;
+```
+
+###### Inherited from
+
+[`NamedEntrypoint`](#namedentrypoint).[`ctx`](#ctx-8)
+
+##### env
+
+```ts
+readonly env: Env;
+```
+
+###### Inherited from
+
+[`NamedEntrypoint`](#namedentrypoint).[`env`](#env-8)
+
+##### invocation
+
+```ts
+invocation: Invocation;
+```
+
+Invocation identity of the current call (set by `bookclerkInvoke`).
+
+###### Inherited from
+
+[`NamedEntrypoint`](#namedentrypoint).[`invocation`](#invocation-9)
+
+##### bookclerkMethods
+
+```ts
+static bookclerkMethods: readonly string[];
+```
+
+Methods the adapter may dispatch on this entrypoint.
+
+###### Overrides
+
+[`NamedEntrypoint`](#namedentrypoint).[`bookclerkMethods`](#bookclerkmethods-7)
+
+#### Methods
+
+##### bookclerkInvoke()
+
+```ts
+bookclerkInvoke(
+   context, 
+   method, 
+   ...args
+): Promise<unknown>;
+```
+
+**`Internal`**
+
+Adapter dispatch: install granted bindings, then call `method`.
+
+###### Parameters
+
+| Parameter | Type | Description |
+| ------ | ------ | ------ |
+| `context` | [`GrantedContext`](#grantedcontext) | Granted bindings for this invocation. |
+| `method` | `string` | Method name from the static allowlist. |
+| ...`args` | `unknown`[] | Method arguments. |
+
+###### Returns
+
+`Promise`\<`unknown`\>
+
+Method result.
+
+###### Inherited from
+
+[`NamedEntrypoint`](#namedentrypoint).[`bookclerkInvoke`](#bookclerkinvoke-7)
+
+##### bookclerkSettle()
+
+```ts
+bookclerkSettle(method, args): Promise<GrantedReply>;
+```
+
+**`Internal`**
+
+Adapter entry for [NamedEntrypoint.bookclerkInvoke](#bookclerkinvoke-7): runs it and
+settles its outcome, so a typed failure keeps its code and `details`
+across the Workers RPC hop whatever the plugin's compatibility date.
+
+###### Parameters
+
+| Parameter | Type | Description |
+| ------ | ------ | ------ |
+| `method` | `string` | `bookclerkInvoke`. |
+| `args` | `unknown`[] | Its arguments (granted context, method name, arguments). |
+
+###### Returns
+
+`Promise`\<[`GrantedReply`](#grantedreply)\>
+
+`{ ok }` with the method's value, or `{ err }`; never throws.
+
+###### Inherited from
+
+[`NamedEntrypoint`](#namedentrypoint).[`bookclerkSettle`](#bookclerksettle-8)
+
+##### fetch()
+
+```ts
+fetch(_request?): Promise<Response>;
+```
+
+Rejects HTTP fetch — workerd guests are Workers-RPC only.
+
+###### Parameters
+
+| Parameter | Type | Description |
+| ------ | ------ | ------ |
+| `_request?` | `Request` | Incoming HTTP request when the entrypoint is fetch-facing. |
+
+###### Returns
+
+`Promise`\<`Response`\>
+
+Always a 404 empty response.
+
+###### Inherited from
+
+[`NamedEntrypoint`](#namedentrypoint).[`fetch`](#fetch-8)
+
+##### health()
+
+```ts
+health(): Promise<HealthOk>;
+```
+
+Reports whether the platform can be reached with the current settings.
+
+###### Returns
+
+`Promise`\<[`HealthOk`](generated.md#healthok)\>
+
+Health flag plus detail.
+
+##### logs()
+
+```ts
+logs(_batch): Promise<ObservabilityOutcome>;
+```
+
+Sends one batch of log records.
+
+###### Parameters
+
+| Parameter | Type | Description |
+| ------ | ------ | ------ |
+| `_batch` | [`ObservabilityBatch`](generated.md#observabilitybatch) | One OTLP `ExportLogsServiceRequest` and its attempt. |
+
+###### Returns
+
+`Promise`\<[`ObservabilityOutcome`](generated.md#observabilityoutcome)\>
+
+What became of the batch.
+
+##### metrics()
+
+```ts
+metrics(_batch): Promise<ObservabilityOutcome>;
+```
+
+Sends one batch of metric data points.
+
+###### Parameters
+
+| Parameter | Type | Description |
+| ------ | ------ | ------ |
+| `_batch` | [`ObservabilityBatch`](generated.md#observabilitybatch) | One OTLP `ExportMetricsServiceRequest` and its attempt. |
+
+###### Returns
+
+`Promise`\<[`ObservabilityOutcome`](generated.md#observabilityoutcome)\>
+
+What became of the batch.
+
+##### traces()
+
+```ts
+traces(_batch): Promise<ObservabilityOutcome>;
+```
+
+Sends one batch of spans.
+
+###### Parameters
+
+| Parameter | Type | Description |
+| ------ | ------ | ------ |
+| `_batch` | [`ObservabilityBatch`](generated.md#observabilitybatch) | One OTLP `ExportTraceServiceRequest` and its attempt. |
+
+###### Returns
+
+`Promise`\<[`ObservabilityOutcome`](generated.md#observabilityoutcome)\>
+
+What became of the batch.
+
+***
+
 ### OidcEntrypoint
 
 `oidc` entrypoint: relying-party client templates and credential
@@ -4027,7 +4282,7 @@ verification. Export it as `export class Oidc extends OidcEntrypoint`.
 
 | Type Parameter | Default type |
 | ------ | ------ |
-| <a id="type-parameter-env-10"></a> `Env` *extends* [`BookclerkEnv`](env.md#bookclerkenv) | [`BookclerkEnv`](env.md#bookclerkenv) |
+| <a id="type-parameter-env-11"></a> `Env` *extends* [`BookclerkEnv`](env.md#bookclerkenv) | [`BookclerkEnv`](env.md#bookclerkenv) |
 
 #### Constructors
 
@@ -4290,7 +4545,7 @@ rotate rather than create again. Export it as
 
 | Type Parameter | Default type |
 | ------ | ------ |
-| <a id="type-parameter-env-11"></a> `Env` *extends* [`BookclerkEnv`](env.md#bookclerkenv) | [`BookclerkEnv`](env.md#bookclerkenv) |
+| <a id="type-parameter-env-12"></a> `Env` *extends* [`BookclerkEnv`](env.md#bookclerkenv) | [`BookclerkEnv`](env.md#bookclerkenv) |
 
 #### Constructors
 
@@ -4765,7 +5020,7 @@ polling for a remote library server. Export it as
 
 | Type Parameter | Default type |
 | ------ | ------ |
-| <a id="type-parameter-env-12"></a> `Env` *extends* [`BookclerkEnv`](env.md#bookclerkenv) | [`BookclerkEnv`](env.md#bookclerkenv) |
+| <a id="type-parameter-env-13"></a> `Env` *extends* [`BookclerkEnv`](env.md#bookclerkenv) | [`BookclerkEnv`](env.md#bookclerkenv) |
 
 #### Constructors
 
@@ -5123,7 +5378,7 @@ writes acquired media into. Export it as
 
 | Type Parameter | Default type |
 | ------ | ------ |
-| <a id="type-parameter-env-13"></a> `Env` *extends* [`BookclerkEnv`](env.md#bookclerkenv) | [`BookclerkEnv`](env.md#bookclerkenv) |
+| <a id="type-parameter-env-14"></a> `Env` *extends* [`BookclerkEnv`](env.md#bookclerkenv) | [`BookclerkEnv`](env.md#bookclerkenv) |
 
 #### Constructors
 
@@ -5621,7 +5876,7 @@ and returns the typed ABI structs generated from `schema/plugin.capnp`.
 
 | Type Parameter | Default type |
 | ------ | ------ |
-| <a id="type-parameter-env-14"></a> `Env` *extends* [`BookclerkEnv`](env.md#bookclerkenv) | [`BookclerkEnv`](env.md#bookclerkenv) |
+| <a id="type-parameter-env-15"></a> `Env` *extends* [`BookclerkEnv`](env.md#bookclerkenv) | [`BookclerkEnv`](env.md#bookclerkenv) |
 
 #### Constructors
 
@@ -6423,7 +6678,7 @@ Invocation identity (`Invocation` struct).
 
 ###### Inherited from
 
-[`GrantedContext`](#grantedcontext).[`invocation`](#invocation-18)
+[`GrantedContext`](#grantedcontext).[`invocation`](#invocation-19)
 
 ##### kv?
 
@@ -7279,7 +7534,7 @@ Invocation identity (`Invocation` struct).
 
 ###### Inherited from
 
-[`GrantedContext`](#grantedcontext).[`invocation`](#invocation-18)
+[`GrantedContext`](#grantedcontext).[`invocation`](#invocation-19)
 
 ##### jobId?
 
@@ -8286,7 +8541,8 @@ type EntrypointName =
   | "notifier"
   | "ingress"
   | "ai"
-  | "provisioning";
+  | "provisioning"
+  | "observabilityDestination";
 ```
 
 Wire name of each named entrypoint (`plugin.toml` `entrypoints`).
@@ -8480,6 +8736,22 @@ const ENTRYPOINT_CLASSES: Readonly<Record<EntrypointName, string>>;
 ```
 
 Exported class name the launcher binds for each named entrypoint.
+
+***
+
+### observabilityOutcome
+
+```ts
+const observabilityOutcome: Readonly<{
+  failed(message): ObservabilityOutcome;
+  ok(): ObservabilityOutcome;
+  partial(rejectedRecords, message?): ObservabilityOutcome;
+  retry(retryAfterMs?, message?): ObservabilityOutcome;
+}>;
+```
+
+Builders for the [ObservabilityOutcome](generated.md#observabilityoutcome) a destination handler
+returns.
 
 ***
 
@@ -9412,6 +9684,18 @@ Re-exports [NotifyValidated](generated.md#notifyvalidated)
 ### NotifyValidateParams
 
 Re-exports [NotifyValidateParams](generated.md#notifyvalidateparams)
+
+***
+
+### ObservabilityBatch
+
+Re-exports [ObservabilityBatch](generated.md#observabilitybatch)
+
+***
+
+### ObservabilityOutcome
+
+Re-exports [ObservabilityOutcome](generated.md#observabilityoutcome)
 
 ***
 

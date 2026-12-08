@@ -259,6 +259,7 @@ Product narrative: `docs/server/configuration.md`, `docs/server/diagnostics.md`.
 ## Modules
 
 - [`task`](task.md): Task and thread spawning that keeps log lines inside their trace.
+- [`telemetry_tap`](telemetry_tap.md): The observability tap: a copy of the host's own logs and finished spans, after redaction, for the daemon's observability destinations.
 - [`trace_context`](trace_context/README.md): W3C trace context for every span: trace and span ids on log lines, and the `traceparent` header that carries a trace between processes.
 
 ## Structs
