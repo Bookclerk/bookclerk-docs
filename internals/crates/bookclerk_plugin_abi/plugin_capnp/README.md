@@ -600,6 +600,8 @@ pub enum PluginErrorCode {
     LimitExceeded = 12,
     RateLimited = 13,
     NetworkNotGranted = 14,
+    TransactionAborted = 15,
+    OutcomeUnknown = 16,
 }
 ```
 

@@ -50,6 +50,14 @@
 | [`AwaitNotificationsResults`](#awaitnotificationsresults) | type alias |  |
 | [`UnsubscribeParams`](#unsubscribeparams) | type alias |  |
 | [`UnsubscribeResults`](#unsubscriberesults) | type alias |  |
+| [`OpenSnapshotParams`](#opensnapshotparams) | type alias |  |
+| [`OpenSnapshotResults`](#opensnapshotresults) | type alias |  |
+| [`BeginTransactionParams`](#begintransactionparams) | type alias |  |
+| [`BeginTransactionResults`](#begintransactionresults) | type alias |  |
+| [`CommitTransactionParams`](#committransactionparams) | type alias |  |
+| [`CommitTransactionResults`](#committransactionresults) | type alias |  |
+| [`RollbackTransactionParams`](#rollbacktransactionparams) | type alias |  |
+| [`RollbackTransactionResults`](#rollbacktransactionresults) | type alias |  |
 
 ## Modules
 
@@ -97,6 +105,14 @@
 - [`await_notifications_results`](await_notifications_results.md)
 - [`unsubscribe_params`](unsubscribe_params.md)
 - [`unsubscribe_results`](unsubscribe_results.md)
+- [`open_snapshot_params`](open_snapshot_params.md)
+- [`open_snapshot_results`](open_snapshot_results.md)
+- [`begin_transaction_params`](begin_transaction_params.md)
+- [`begin_transaction_results`](begin_transaction_results.md)
+- [`commit_transaction_params`](commit_transaction_params.md)
+- [`commit_transaction_results`](commit_transaction_results.md)
+- [`rollback_transaction_params`](rollback_transaction_params.md)
+- [`rollback_transaction_results`](rollback_transaction_results.md)
 
 ## Traits
 
@@ -213,6 +229,26 @@ pub trait Server: 'static {
         self: Rc<Self>,
         _: UnsubscribeParams,
         _: UnsubscribeResults,
+    ) -> impl Future<Output = Result<(), Error>> + 'static;
+    fn open_snapshot(
+        self: Rc<Self>,
+        _: OpenSnapshotParams,
+        _: OpenSnapshotResults,
+    ) -> impl Future<Output = Result<(), Error>> + 'static;
+    fn begin_transaction(
+        self: Rc<Self>,
+        _: BeginTransactionParams,
+        _: BeginTransactionResults,
+    ) -> impl Future<Output = Result<(), Error>> + 'static;
+    fn commit_transaction(
+        self: Rc<Self>,
+        _: CommitTransactionParams,
+        _: CommitTransactionResults,
+    ) -> impl Future<Output = Result<(), Error>> + 'static;
+    fn rollback_transaction(
+        self: Rc<Self>,
+        _: RollbackTransactionParams,
+        _: RollbackTransactionResults,
     ) -> impl Future<Output = Result<(), Error>> + 'static;
 }
 ```
@@ -434,6 +470,46 @@ fn unsubscribe(
     self: Rc<Self>,
     _: UnsubscribeParams,
     _: UnsubscribeResults,
+) -> impl Future<Output = Result<(), Error>> + 'static
+```
+
+#### Server::open_snapshot
+
+```rust
+fn open_snapshot(
+    self: Rc<Self>,
+    _: OpenSnapshotParams,
+    _: OpenSnapshotResults,
+) -> impl Future<Output = Result<(), Error>> + 'static
+```
+
+#### Server::begin_transaction
+
+```rust
+fn begin_transaction(
+    self: Rc<Self>,
+    _: BeginTransactionParams,
+    _: BeginTransactionResults,
+) -> impl Future<Output = Result<(), Error>> + 'static
+```
+
+#### Server::commit_transaction
+
+```rust
+fn commit_transaction(
+    self: Rc<Self>,
+    _: CommitTransactionParams,
+    _: CommitTransactionResults,
+) -> impl Future<Output = Result<(), Error>> + 'static
+```
+
+#### Server::rollback_transaction
+
+```rust
+fn rollback_transaction(
+    self: Rc<Self>,
+    _: RollbackTransactionParams,
+    _: RollbackTransactionResults,
 ) -> impl Future<Output = Result<(), Error>> + 'static
 ```
 
@@ -865,6 +941,82 @@ Creates a request with an allocation hint for its first segment.
 Use the estimated size of the params struct and its contents (as returned by
 `total_size()`), excluding RPC overhead. The message can grow beyond the hint.
 
+#### Client::open_snapshot_request
+
+```rust
+pub fn open_snapshot_request(&self) -> Request<Owned, Owned>
+```
+
+#### Client::open_snapshot_request_with_size_hint
+
+```rust
+pub fn open_snapshot_request_with_size_hint(
+    &self,
+    size_hint: MessageSize,
+) -> Request<Owned, Owned>
+```
+
+Creates a request with an allocation hint for its first segment.
+Use the estimated size of the params struct and its contents (as returned by
+`total_size()`), excluding RPC overhead. The message can grow beyond the hint.
+
+#### Client::begin_transaction_request
+
+```rust
+pub fn begin_transaction_request(&self) -> Request<Owned, Owned>
+```
+
+#### Client::begin_transaction_request_with_size_hint
+
+```rust
+pub fn begin_transaction_request_with_size_hint(
+    &self,
+    size_hint: MessageSize,
+) -> Request<Owned, Owned>
+```
+
+Creates a request with an allocation hint for its first segment.
+Use the estimated size of the params struct and its contents (as returned by
+`total_size()`), excluding RPC overhead. The message can grow beyond the hint.
+
+#### Client::commit_transaction_request
+
+```rust
+pub fn commit_transaction_request(&self) -> Request<Owned, Owned>
+```
+
+#### Client::commit_transaction_request_with_size_hint
+
+```rust
+pub fn commit_transaction_request_with_size_hint(
+    &self,
+    size_hint: MessageSize,
+) -> Request<Owned, Owned>
+```
+
+Creates a request with an allocation hint for its first segment.
+Use the estimated size of the params struct and its contents (as returned by
+`total_size()`), excluding RPC overhead. The message can grow beyond the hint.
+
+#### Client::rollback_transaction_request
+
+```rust
+pub fn rollback_transaction_request(&self) -> Request<Owned, Owned>
+```
+
+#### Client::rollback_transaction_request_with_size_hint
+
+```rust
+pub fn rollback_transaction_request_with_size_hint(
+    &self,
+    size_hint: MessageSize,
+) -> Request<Owned, Owned>
+```
+
+Creates a request with an allocation hint for its first segment.
+Use the estimated size of the params struct and its contents (as returned by
+`total_size()`), excluding RPC overhead. The message can grow beyond the hint.
+
 Implements: `Clone`, `FromClientHook`, `FromPointerBuilder<'a>`, `FromPointerReader<'a>`, `FromServer<_S>`, `HasTypeId`, `SetterInput<Owned>`
 
 ### Owned
@@ -1160,4 +1312,52 @@ pub type UnsubscribeParams = Params<Owned>;
 
 ```rust
 pub type UnsubscribeResults = Results<Owned>;
+```
+
+### OpenSnapshotParams
+
+```rust
+pub type OpenSnapshotParams = Params<Owned>;
+```
+
+### OpenSnapshotResults
+
+```rust
+pub type OpenSnapshotResults = Results<Owned>;
+```
+
+### BeginTransactionParams
+
+```rust
+pub type BeginTransactionParams = Params<Owned>;
+```
+
+### BeginTransactionResults
+
+```rust
+pub type BeginTransactionResults = Results<Owned>;
+```
+
+### CommitTransactionParams
+
+```rust
+pub type CommitTransactionParams = Params<Owned>;
+```
+
+### CommitTransactionResults
+
+```rust
+pub type CommitTransactionResults = Results<Owned>;
+```
+
+### RollbackTransactionParams
+
+```rust
+pub type RollbackTransactionParams = Params<Owned>;
+```
+
+### RollbackTransactionResults
+
+```rust
+pub type RollbackTransactionResults = Results<Owned>;
 ```

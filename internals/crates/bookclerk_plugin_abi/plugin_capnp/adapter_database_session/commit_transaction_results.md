@@ -1,4 +1,4 @@
-# bookclerk_plugin_abi::plugin_host_capnp::adapter_transaction::assert_restore_constraints_results
+# bookclerk_plugin_abi::plugin_capnp::adapter_database_session::commit_transaction_results
 
 | Item | Kind | Summary |
 | --- | --- | --- |

@@ -1,4 +1,4 @@
-# bookclerk_plugin_abi::plugin_host_capnp::adapter_transaction::rollback_params
+# bookclerk_plugin_abi::plugin_capnp::adapter_database_session::rollback_transaction_params
 
 | Item | Kind | Summary |
 | --- | --- | --- |
@@ -37,6 +37,18 @@ pub fn reborrow(&self) -> Reader<'_>
 pub fn total_size(&self) -> Result<MessageSize>
 ```
 
+#### Reader::get_handle
+
+```rust
+pub fn get_handle(self) -> Result<Reader<'a>>
+```
+
+#### Reader::has_handle
+
+```rust
+pub fn has_handle(&self) -> bool
+```
+
 Implements: `Clone`, `Copy`, `Debug`, `From<Reader<'a>>`, `From<StructReader<'a>>`, `FromPointerReader<'a>`, `HasTypeId`, `Imbue<'a>`, `IntoInternalStructReader<'a>`, `SetterInput<Owned>`
 
 ### Builder
@@ -69,6 +81,30 @@ pub fn reborrow_as_reader(&self) -> Reader<'_>
 
 ```rust
 pub fn total_size(&self) -> Result<MessageSize>
+```
+
+#### Builder::get_handle
+
+```rust
+pub fn get_handle(self) -> Result<Builder<'a>>
+```
+
+#### Builder::set_handle
+
+```rust
+pub fn set_handle(&mut self, value: impl SetterInput<Owned>)
+```
+
+#### Builder::init_handle
+
+```rust
+pub fn init_handle(self, size: u32) -> Builder<'a>
+```
+
+#### Builder::has_handle
+
+```rust
+pub fn has_handle(&self) -> bool
 ```
 
 Implements: `From<Builder<'a>>`, `From<StructBuilder<'a>>`, `FromPointerBuilder<'a>`, `HasStructSize`, `HasTypeId`, `ImbueMut<'a>`

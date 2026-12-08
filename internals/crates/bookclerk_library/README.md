@@ -712,6 +712,7 @@ the external guest RPC. This crate owns the greenfield schema
 - [`scope`](scope.md): Plugin-scoped library access.
 - [`secrets`](secrets.md): Encrypted secrets store — DB-backed credential storage.
 - [`sql_plan`](sql_plan/README.md): Host-owned generic SQL atomic plans for database adapters. Host-owned SQL atomic plans for database plugins.
+- [`store_txn`](store_txn.md): Named, deadline-bound store transactions (BookclerkSQL v2).
 - [`test_support`](test_support/README.md): A library store that behaves like one opened on an external database plugin, for tests.
 - [`unsubscribe`](unsubscribe.md): One-click unsubscribe tokens: the link a patron notification carries so its recipient can stop that notification type at that address without signing in (RFC 8058).
 - [`atomic_status`](atomic_status.md): Application status strings produced by host plan interpretation.
@@ -21277,6 +21278,58 @@ Insert or replace preferences for a subject (operator or portal identity).
 
 Returns an error when the operation fails.
 
+#### LibraryStore::with_store_txn
+
+```rust
+pub fn with_store_txn(self, backend: Arc<dyn StoreTxnBackend>) -> Self
+```
+
+Attach the database plugin's store transaction backend.
+
+Hosts attach it for every database plugin. A store opened without
+one runs store transactions as native SeaORM transactions on its
+connection (local tools and tests).
+
+#### LibraryStore::run_store_transaction
+
+```rust
+pub async fn run_store_transaction<T, F>(
+    &self,
+    op: &StoreOperation,
+    body: F,
+) -> Result<StoreOutcome<T>>
+where
+    T: Serialize + DeserializeOwned + Send,
+    F: for<'t> FnMut(&'t StoreTransaction) -> StoreTxnFuture<'t, T> + Send,
+```
+
+Runs the named store operation `op` as one deadline-bound
+serializable transaction, with its receipt.
+
+Only store modules in this crate call it; daemon, route and plugin
+host code reach it through a named store operation.
+
+##### Arguments
+
+* `op` - The operation and its request id; pass the same value
+  again to resume after [`LibraryError::OutcomeUnknown`](#libraryerror).
+* `body` - The operation's statements, run on the transaction it is
+  given; it may run once per attempt.
+
+##### Returns
+
+The committed result, which a replay reads back from the receipt.
+
+##### Errors
+
+- [`LibraryError::OutcomeUnknown`](#libraryerror) when a commit was sent and its
+  outcome could not be confirmed;
+- [`LibraryError::Conflict`](#libraryerror) when the operation id was already used
+  for other inputs;
+- [`LibraryError::Unavailable`](#libraryerror) when the logical deadline passes;
+- the body's error, or the engine's for a confirmed abort that is
+  not retryable or still failing after [`STORE_TXN_MAX_ATTEMPTS`](store_txn.md#store_txn_max_attempts).
+
 Implements: `Clone`, `Debug`
 
 ### LostCopies
@@ -23159,6 +23212,7 @@ pub enum LibraryError {
     Forbidden(String),
     Invalid(String),
     LimitExceeded(LimitExceeded),
+    OutcomeUnknown { operation_id: String, message: String },
     Other(Error),
 }
 ```
@@ -23188,6 +23242,14 @@ Failures from library store, schema apply, secrets, or config.
   
   Not retryable as is: the caller narrows the request (fewer rows, fewer
   statements) or switches to a transport that fits.
+- `OutcomeUnknown`: A store transaction's commit was sent and its outcome could not be
+  confirmed (see [`crate::LibraryStore::run_store_transaction`](#librarystorerun_store_transaction)).
+  
+  Nothing is known to have committed or rolled back. Resume with the
+  same operation: its receipt answers if the commit landed, and its
+  claim keeps the body from running twice if it did not.
+  - `operation_id`: The operation id to resume with.
+  - `message`: What cut the commit off.
 - `Other`: Catch-all for otherwise unclassified failures.
 
 #### LibraryError::not_found

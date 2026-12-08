@@ -1,4 +1,4 @@
-# bookclerk_plugin_abi::plugin_host_capnp::adapter_transaction::import_identity_results
+# bookclerk_plugin_abi::plugin_capnp::adapter_database_session::commit_transaction_params
 
 | Item | Kind | Summary |
 | --- | --- | --- |
@@ -37,16 +37,16 @@ pub fn reborrow(&self) -> Reader<'_>
 pub fn total_size(&self) -> Result<MessageSize>
 ```
 
-#### Reader::get_result
+#### Reader::get_handle
 
 ```rust
-pub fn get_result(self) -> Result<Reader<'a>>
+pub fn get_handle(self) -> Result<Reader<'a>>
 ```
 
-#### Reader::has_result
+#### Reader::has_handle
 
 ```rust
-pub fn has_result(&self) -> bool
+pub fn has_handle(&self) -> bool
 ```
 
 Implements: `Clone`, `Copy`, `Debug`, `From<Reader<'a>>`, `From<StructReader<'a>>`, `FromPointerReader<'a>`, `HasTypeId`, `Imbue<'a>`, `IntoInternalStructReader<'a>`, `SetterInput<Owned>`
@@ -83,28 +83,28 @@ pub fn reborrow_as_reader(&self) -> Reader<'_>
 pub fn total_size(&self) -> Result<MessageSize>
 ```
 
-#### Builder::get_result
+#### Builder::get_handle
 
 ```rust
-pub fn get_result(self) -> Result<Builder<'a>>
+pub fn get_handle(self) -> Result<Builder<'a>>
 ```
 
-#### Builder::set_result
+#### Builder::set_handle
 
 ```rust
-pub fn set_result(&mut self, value: Reader<'_>) -> Result<()>
+pub fn set_handle(&mut self, value: impl SetterInput<Owned>)
 ```
 
-#### Builder::init_result
+#### Builder::init_handle
 
 ```rust
-pub fn init_result(self) -> Builder<'a>
+pub fn init_handle(self, size: u32) -> Builder<'a>
 ```
 
-#### Builder::has_result
+#### Builder::has_handle
 
 ```rust
-pub fn has_result(&self) -> bool
+pub fn has_handle(&self) -> bool
 ```
 
 Implements: `From<Builder<'a>>`, `From<StructBuilder<'a>>`, `FromPointerBuilder<'a>`, `HasStructSize`, `HasTypeId`, `ImbueMut<'a>`
@@ -115,12 +115,6 @@ Implements: `From<Builder<'a>>`, `From<StructBuilder<'a>>`, `FromPointerBuilder<
 pub struct Pipeline {
     /* private fields */
 }
-```
-
-#### Pipeline::get_result
-
-```rust
-pub fn get_result(&self) -> Pipeline
 ```
 
 Implements: `FromTypelessPipeline`

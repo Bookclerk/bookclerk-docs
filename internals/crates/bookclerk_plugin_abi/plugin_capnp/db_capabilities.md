@@ -187,6 +187,30 @@ pub fn get_max_streamed_result_rows(self) -> u32
 pub fn get_native_subscriptions(self) -> bool
 ```
 
+#### Reader::get_max_session_handles
+
+```rust
+pub fn get_max_session_handles(self) -> u32
+```
+
+#### Reader::get_max_transaction_millis
+
+```rust
+pub fn get_max_transaction_millis(self) -> u32
+```
+
+#### Reader::get_max_snapshot_millis
+
+```rust
+pub fn get_max_snapshot_millis(self) -> u32
+```
+
+#### Reader::get_max_adapter_handles
+
+```rust
+pub fn get_max_adapter_handles(self) -> u32
+```
+
 Implements: `Clone`, `Copy`, `Debug`, `From<Reader<'a>>`, `From<StructReader<'a>>`, `FromPointerReader<'a>`, `HasTypeId`, `Imbue<'a>`, `IntoInternalStructReader<'a>`, `SetterInput<Owned>`
 
 ### Builder
@@ -519,6 +543,54 @@ pub fn get_native_subscriptions(self) -> bool
 
 ```rust
 pub fn set_native_subscriptions(&mut self, value: bool)
+```
+
+#### Builder::get_max_session_handles
+
+```rust
+pub fn get_max_session_handles(self) -> u32
+```
+
+#### Builder::set_max_session_handles
+
+```rust
+pub fn set_max_session_handles(&mut self, value: u32)
+```
+
+#### Builder::get_max_transaction_millis
+
+```rust
+pub fn get_max_transaction_millis(self) -> u32
+```
+
+#### Builder::set_max_transaction_millis
+
+```rust
+pub fn set_max_transaction_millis(&mut self, value: u32)
+```
+
+#### Builder::get_max_snapshot_millis
+
+```rust
+pub fn get_max_snapshot_millis(self) -> u32
+```
+
+#### Builder::set_max_snapshot_millis
+
+```rust
+pub fn set_max_snapshot_millis(&mut self, value: u32)
+```
+
+#### Builder::get_max_adapter_handles
+
+```rust
+pub fn get_max_adapter_handles(self) -> u32
+```
+
+#### Builder::set_max_adapter_handles
+
+```rust
+pub fn set_max_adapter_handles(&mut self, value: u32)
 ```
 
 Implements: `From<Builder<'a>>`, `From<StructBuilder<'a>>`, `FromPointerBuilder<'a>`, `HasStructSize`, `HasTypeId`, `ImbueMut<'a>`

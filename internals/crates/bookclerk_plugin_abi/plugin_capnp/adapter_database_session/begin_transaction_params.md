@@ -1,4 +1,4 @@
-# bookclerk_plugin_abi::plugin_host_capnp::adapter_transaction::assert_restore_constraints_params
+# bookclerk_plugin_abi::plugin_capnp::adapter_database_session::begin_transaction_params
 
 | Item | Kind | Summary |
 | --- | --- | --- |
@@ -37,6 +37,24 @@ pub fn reborrow(&self) -> Reader<'_>
 pub fn total_size(&self) -> Result<MessageSize>
 ```
 
+#### Reader::get_lifetime_millis
+
+```rust
+pub fn get_lifetime_millis(self) -> u32
+```
+
+#### Reader::get_label
+
+```rust
+pub fn get_label(self) -> Result<Reader<'a>>
+```
+
+#### Reader::has_label
+
+```rust
+pub fn has_label(&self) -> bool
+```
+
 Implements: `Clone`, `Copy`, `Debug`, `From<Reader<'a>>`, `From<StructReader<'a>>`, `FromPointerReader<'a>`, `HasTypeId`, `Imbue<'a>`, `IntoInternalStructReader<'a>`, `SetterInput<Owned>`
 
 ### Builder
@@ -69,6 +87,42 @@ pub fn reborrow_as_reader(&self) -> Reader<'_>
 
 ```rust
 pub fn total_size(&self) -> Result<MessageSize>
+```
+
+#### Builder::get_lifetime_millis
+
+```rust
+pub fn get_lifetime_millis(self) -> u32
+```
+
+#### Builder::set_lifetime_millis
+
+```rust
+pub fn set_lifetime_millis(&mut self, value: u32)
+```
+
+#### Builder::get_label
+
+```rust
+pub fn get_label(self) -> Result<Builder<'a>>
+```
+
+#### Builder::set_label
+
+```rust
+pub fn set_label(&mut self, value: impl SetterInput<Owned>)
+```
+
+#### Builder::init_label
+
+```rust
+pub fn init_label(self, size: u32) -> Builder<'a>
+```
+
+#### Builder::has_label
+
+```rust
+pub fn has_label(&self) -> bool
 ```
 
 Implements: `From<Builder<'a>>`, `From<StructBuilder<'a>>`, `FromPointerBuilder<'a>`, `HasStructSize`, `HasTypeId`, `ImbueMut<'a>`

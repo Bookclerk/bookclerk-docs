@@ -66,8 +66,7 @@ RPC). Product spawn requires `plugin.toml` `api_version = 3`. There is no
 
 | Item | Kind | Summary |
 | --- | --- | --- |
-| [`AdapterTransaction`](#adaptertransaction) | trait | Host-only interactive transaction on an adapter connection (SeaORM proxy). |
-| [`HostAdapterDatabaseSession`](#hostadapterdatabasesession) | trait | Host-only view of an open adapter session (`begin` for interactive txn). |
+| [`HostAdapterDatabaseSession`](#hostadapterdatabasesession) | trait | Host-only view of an open adapter session. |
 | [`AdapterDatabaseSession`](#adapterdatabasesession) | trait | Host ↔ database adapter session (`capabilities` + typed `execute`). |
 | [`AiModels`](#aimodels) | trait | `ai` entrypoint: serves models to the host and, through the `AI` binding, to every plugin with the grant. |
 | [`AiRunner`](#airunner) | trait | `AI` binding: runs a model served by a deployed model plugin (`Bindings::ai`). |
@@ -114,7 +113,7 @@ RPC). Product spawn requires `plugin.toml` `api_version = 3`. There is no
 | [`SqlSpan`](#sqlspan) | struct | Byte span in the exact canonical SQL string a proof is bound to. |
 | [`TextCollateSite`](#textcollatesite) | struct | One TEXT expression that PostgreSQL must collate as `"C"`. |
 | [`SqlFnCall`](#sqlfncall) | struct | One helper call found in canonical SQL (code spans only). |
-| [`HostAdapterDatabaseSessionClient`](#hostadapterdatabasesessionclient) | struct | Host-side client for `begin` on an open adapter session capability. |
+| [`HostAdapterDatabaseSessionClient`](#hostadapterdatabasesessionclient) | struct | Host-side client for the host-private envelope `execute` on an open adapter session capability. |
 | [`RpcFeature`](#rpcfeature) | struct | Known RPC feature names. |
 | [`StreamCopyHandler`](#streamcopyhandler) | struct | Default `JobRunner` for the stream-copy vertical slice. |
 | [`StreamCopySpec`](#streamcopyspec) | struct | JSON body for a `stream_copy` `JobInvocation`. |
@@ -129,7 +128,7 @@ RPC). Product spawn requires `plugin.toml` `api_version = 3`. There is no
 | [`NeverCancel`](#nevercancel) | struct | Cancellation that never fires (tests / hosts without a fence). |
 | [`OriginReply`](#originreply) | struct | The library's answer to one `Origin::fetch`: its response head and streamed body. |
 | [`ReadResult`](#readresult) | struct | Streamed read result. `body` ownership is transferred to the caller. |
-| [`AdapterSessionHandle`](#adaptersessionhandle) | struct | Public adapter session plus host-private interactive transaction client. |
+| [`AdapterSessionHandle`](#adaptersessionhandle) | struct | Public adapter session plus its host-private envelope client. |
 | [`AiModelsClient`](#aimodelsclient) | struct | Cap'n Proto client for `AiModels`. |
 | [`AiRunnerClient`](#airunnerclient) | struct | Guest-side client for the host `AI` binding (`AiRunner`). Runs are checked before they leave, so a plugin learns of a malformed run without a round trip; the host checks again. |
 | [`ContentSourceClient`](#contentsourceclient) | struct | Cap'n Proto client for `ContentSource`. |
@@ -262,6 +261,7 @@ RPC). Product spawn requires `plugin.toml` `api_version = 3`. There is no
 | [`byte_source_from_async_read`](#byte_source_from_async_read) | function | Returns a `ByteSource` client that pulls from `reader`. |
 | [`connect_plugin`](#connect_plugin) | function | Connects as the client side of a two-party vat. |
 | [`connect_socket_broker`](#connect_socket_broker) | function | Connects the host's side of the host-to-broker link (see `serve_socket_broker`). |
+| [`decode_commit_reply_bytes`](#decode_commit_reply_bytes) | function | Decodes a standalone `commitTransaction` results message the way the host decodes an adapter's commit answer, for the `abi_decode` fuzz target and its corpus replay. |
 | [`decode_empty_reply_bytes`](#decode_empty_reply_bytes) | function | Decodes a standalone `EmptyReply` message the way the host decodes a guest's payload-free reply, for the `abi_decode` fuzz target and its corpus replay. |
 | [`decode_plugin_error_bytes`](#decode_plugin_error_bytes) | function | Decodes a standalone `PluginError` message the way the host decodes a guest's error, for the `abi_decode` fuzz target and its corpus replay. |
 | [`pull_byte_source_to_writer`](#pull_byte_source_to_writer) | function | Pulls `source` into `writer` using bounded windows. |
@@ -459,6 +459,17 @@ RPC). Product spawn requires `plugin.toml` `api_version = 3`. There is no
 - [`db_execute::SQLITE_MAX_PATTERN_BYTES`](db_execute.md#sqlite_max_pattern_bytes)
 - [`db_execute::SQLITE_MAX_SCHEMA_COLUMNS`](db_execute.md#sqlite_max_schema_columns)
 - [`db_execute::SQL_CONTRACT_VERSION`](db_execute.md#sql_contract_version)
+- [`db_handles::granted_lifetime`](db_handles.md#granted_lifetime)
+- [`db_handles::validate_handle_id`](db_handles.md#validate_handle_id)
+- [`db_handles::SnapshotOptions`](db_handles.md#snapshotoptions)
+- [`db_handles::TransactionOptions`](db_handles.md#transactionoptions)
+- [`db_handles::DEFAULT_SNAPSHOT_MILLIS`](db_handles.md#default_snapshot_millis)
+- [`db_handles::DEFAULT_TRANSACTION_MILLIS`](db_handles.md#default_transaction_millis)
+- [`db_handles::FIRST_PARTY_MAX_ADAPTER_HANDLES`](db_handles.md#first_party_max_adapter_handles)
+- [`db_handles::FIRST_PARTY_MAX_SESSION_HANDLES`](db_handles.md#first_party_max_session_handles)
+- [`db_handles::HOST_MAX_SNAPSHOT_MILLIS`](db_handles.md#host_max_snapshot_millis)
+- [`db_handles::HOST_MAX_TRANSACTION_MILLIS`](db_handles.md#host_max_transaction_millis)
+- [`db_handles::MAX_HANDLE_ID_BYTES`](db_handles.md#max_handle_id_bytes)
 - [`db_notify::DbCommitNotice`](db_notify.md#dbcommitnotice)
 - [`db_notify::DbNotifications`](db_notify.md#dbnotifications)
 - [`db_notify::DbSubscriptionId`](db_notify.md#dbsubscriptionid)
@@ -1248,6 +1259,7 @@ RPC). Product spawn requires `plugin.toml` `api_version = 3`. There is no
 - [`backup_ops`](backup_ops.md): Host-facing backup/restore primitives (Send + Sync).
 - [`db`](db.md): Database-adapter binding payloads (host connect params + public adapter config).
 - [`db_execute`](db_execute.md): Typed Cap'n database data-plane (`ExecuteRequest` / `ExecuteReply`) and control-plane (`DbCapabilities`) mirrors of `plugin.capnp`.
+- [`db_handles`](db_handles.md): Snapshot and read-write transaction handles on an adapter session (BookclerkSQL v2, `AdapterDatabaseSession.openSnapshot` / `beginTransaction` / `commitTransaction` / `rollbackTransaction`).
 - [`db_notify`](db_notify.md): Post-commit wake-up hints between processes that share a database (`AdapterDatabaseSession.subscribe` / `awaitNotifications`, and `AdapterExecuteRequest.commitNotices`).
 - [`db_stream`](db_stream.md): Streamed execute replies (`executeStreamed`).
 - [`db_stream_pipe`](db_stream_pipe.md): Incremental streamed execute replies.
@@ -1286,209 +1298,10 @@ RPC). Product spawn requires `plugin.toml` `api_version = 3`. There is no
 
 ## Traits
 
-### AdapterTransaction
-
-```rust
-pub trait AdapterTransaction {
-    fn execute<'life0, 'async_trait>(
-        &'life0 self,
-        request: AdapterExecuteRequest,
-    ) -> Pin<Box<dyn Future<Output = Result<ExecuteReply>> + 'async_trait>>
-    where
-        Self: 'async_trait,
-        'life0: 'async_trait,;
-    fn commit<'life0, 'async_trait>(
-        &'life0 self,
-    ) -> Pin<Box<dyn Future<Output = Result<()>> + 'async_trait>>
-    where
-        Self: 'async_trait,
-        'life0: 'async_trait,;
-    fn rollback<'life0, 'async_trait>(
-        &'life0 self,
-    ) -> Pin<Box<dyn Future<Output = Result<()>> + 'async_trait>>
-    where
-        Self: 'async_trait,
-        'life0: 'async_trait,;
-    fn export_identity<'life0, 'async_trait>(
-        &'life0 self,
-    ) -> Pin<Box<dyn Future<Output = Result<Vec<DbIdentityHighWater>>> + 'async_trait>>
-    where
-        Self: 'async_trait,
-        'life0: 'async_trait,;
-    fn import_identity<'life0, 'life1, 'async_trait>(
-        &'life0 self,
-        _rows: &'life1 [DbIdentityHighWater],
-    ) -> Pin<Box<dyn Future<Output = Result<()>> + 'async_trait>>
-    where
-        Self: 'async_trait,
-        'life0: 'async_trait,
-        'life1: 'async_trait,;
-    fn list_user_relations<'life0, 'async_trait>(
-        &'life0 self,
-    ) -> Pin<Box<dyn Future<Output = Result<Vec<String>>> + 'async_trait>>
-    where
-        Self: 'async_trait,
-        'life0: 'async_trait,;
-    fn prepare_unit_restore<'life0, 'async_trait>(
-        &'life0 self,
-    ) -> Pin<Box<dyn Future<Output = Result<()>> + 'async_trait>>
-    where
-        Self: 'async_trait,
-        'life0: 'async_trait,;
-    fn drop_user_relations<'life0, 'life1, 'async_trait>(
-        &'life0 self,
-        _names: &'life1 [String],
-    ) -> Pin<Box<dyn Future<Output = Result<()>> + 'async_trait>>
-    where
-        Self: 'async_trait,
-        'life0: 'async_trait,
-        'life1: 'async_trait,;
-    fn assert_restore_constraints<'life0, 'async_trait>(
-        &'life0 self,
-    ) -> Pin<Box<dyn Future<Output = Result<()>> + 'async_trait>>
-    where
-        Self: 'async_trait,
-        'life0: 'async_trait,;
-}
-```
-
-Host-only interactive transaction on an adapter connection (SeaORM proxy).
-
-#### AdapterTransaction::execute
-
-```rust
-fn execute<'life0, 'async_trait>(
-    &'life0 self,
-    request: AdapterExecuteRequest,
-) -> Pin<Box<dyn Future<Output = Result<ExecuteReply>> + 'async_trait>>
-where
-    Self: 'async_trait,
-    'life0: 'async_trait,
-```
-
-Typed statements on this open transaction (no second `BEGIN`).
-
-Proofs are required ([`crate::AdapterExecuteRequest::require_proofs`](#adapterexecuterequestrequire_proofs)).
-
-#### AdapterTransaction::commit
-
-```rust
-fn commit<'life0, 'async_trait>(
-    &'life0 self,
-) -> Pin<Box<dyn Future<Output = Result<()>> + 'async_trait>>
-where
-    Self: 'async_trait,
-    'life0: 'async_trait,
-```
-
-Commit.
-
-#### AdapterTransaction::rollback
-
-```rust
-fn rollback<'life0, 'async_trait>(
-    &'life0 self,
-) -> Pin<Box<dyn Future<Output = Result<()>> + 'async_trait>>
-where
-    Self: 'async_trait,
-    'life0: 'async_trait,
-```
-
-Rollback.
-
-#### AdapterTransaction::export_identity
-
-```rust
-fn export_identity<'life0, 'async_trait>(
-    &'life0 self,
-) -> Pin<Box<dyn Future<Output = Result<Vec<DbIdentityHighWater>>> + 'async_trait>>
-where
-    Self: 'async_trait,
-    'life0: 'async_trait,
-```
-
-Identity high-water from adapter catalogs on this transaction.
-
-#### AdapterTransaction::import_identity
-
-```rust
-fn import_identity<'life0, 'life1, 'async_trait>(
-    &'life0 self,
-    _rows: &'life1 [DbIdentityHighWater],
-) -> Pin<Box<dyn Future<Output = Result<()>> + 'async_trait>>
-where
-    Self: 'async_trait,
-    'life0: 'async_trait,
-    'life1: 'async_trait,
-```
-
-Restore identity high-water into adapter catalogs on this transaction.
-
-#### AdapterTransaction::list_user_relations
-
-```rust
-fn list_user_relations<'life0, 'async_trait>(
-    &'life0 self,
-) -> Pin<Box<dyn Future<Output = Result<Vec<String>>> + 'async_trait>>
-where
-    Self: 'async_trait,
-    'life0: 'async_trait,
-```
-
-User-visible relation names visible to this transaction.
-
-#### AdapterTransaction::prepare_unit_restore
-
-```rust
-fn prepare_unit_restore<'life0, 'async_trait>(
-    &'life0 self,
-) -> Pin<Box<dyn Future<Output = Result<()>> + 'async_trait>>
-where
-    Self: 'async_trait,
-    'life0: 'async_trait,
-```
-
-Prepare this restore transaction (deferred FK checks).
-
-#### AdapterTransaction::drop_user_relations
-
-```rust
-fn drop_user_relations<'life0, 'life1, 'async_trait>(
-    &'life0 self,
-    _names: &'life1 [String],
-) -> Pin<Box<dyn Future<Output = Result<()>> + 'async_trait>>
-where
-    Self: 'async_trait,
-    'life0: 'async_trait,
-    'life1: 'async_trait,
-```
-
-Drop named user relations on this transaction.
-
-#### AdapterTransaction::assert_restore_constraints
-
-```rust
-fn assert_restore_constraints<'life0, 'async_trait>(
-    &'life0 self,
-) -> Pin<Box<dyn Future<Output = Result<()>> + 'async_trait>>
-where
-    Self: 'async_trait,
-    'life0: 'async_trait,
-```
-
-Fail closed when this restore transaction still has FK violations.
-
 ### HostAdapterDatabaseSession
 
 ```rust
 pub trait HostAdapterDatabaseSession {
-    fn begin<'life0, 'async_trait>(
-        &'life0 self,
-        isolation: IsolationReq,
-    ) -> Pin<Box<dyn Future<Output = Result<Box<dyn AdapterTransaction>>> + 'async_trait>>
-    where
-        Self: 'async_trait,
-        'life0: 'async_trait,;
     fn execute<'life0, 'async_trait>(
         &'life0 self,
         request: AdapterExecuteRequest,
@@ -1499,21 +1312,7 @@ pub trait HostAdapterDatabaseSession {
 }
 ```
 
-Host-only view of an open adapter session (`begin` for interactive txn).
-
-#### HostAdapterDatabaseSession::begin
-
-```rust
-fn begin<'life0, 'async_trait>(
-    &'life0 self,
-    isolation: IsolationReq,
-) -> Pin<Box<dyn Future<Output = Result<Box<dyn AdapterTransaction>>> + 'async_trait>>
-where
-    Self: 'async_trait,
-    'life0: 'async_trait,
-```
-
-Opens a host-internal interactive transaction (SeaORM proxy).
+Host-only view of an open adapter session.
 
 #### HostAdapterDatabaseSession::execute
 
@@ -1690,6 +1489,36 @@ pub trait AdapterDatabaseSession {
     fn unsubscribe<'life0, 'life1, 'async_trait>(
         &'life0 self,
         subscription: &'life1 DbSubscriptionId,
+    ) -> Pin<Box<dyn Future<Output = Result<()>> + 'async_trait>>
+    where
+        Self: 'async_trait,
+        'life0: 'async_trait,
+        'life1: 'async_trait,;
+    fn open_snapshot<'life0, 'async_trait>(
+        &'life0 self,
+        options: SnapshotOptions,
+    ) -> Pin<Box<dyn Future<Output = Result<DbUnitHandle>> + 'async_trait>>
+    where
+        Self: 'async_trait,
+        'life0: 'async_trait,;
+    fn begin_transaction<'life0, 'async_trait>(
+        &'life0 self,
+        options: TransactionOptions,
+    ) -> Pin<Box<dyn Future<Output = Result<DbUnitHandle>> + 'async_trait>>
+    where
+        Self: 'async_trait,
+        'life0: 'async_trait,;
+    fn commit_transaction<'life0, 'life1, 'async_trait>(
+        &'life0 self,
+        handle: &'life1 str,
+    ) -> Pin<Box<dyn Future<Output = Result<()>> + 'async_trait>>
+    where
+        Self: 'async_trait,
+        'life0: 'async_trait,
+        'life1: 'async_trait,;
+    fn rollback_transaction<'life0, 'life1, 'async_trait>(
+        &'life0 self,
+        handle: &'life1 str,
     ) -> Pin<Box<dyn Future<Output = Result<()>> + 'async_trait>>
     where
         Self: 'async_trait,
@@ -2019,7 +1848,8 @@ where
     'life1: 'async_trait,
 ```
 
-Releases a read view, or discards an uncommitted staged unit.
+Releases a read view, a snapshot or a transaction (rolling it back),
+or discards an uncommitted staged unit.
 
 Unknown or already-closed handles are success.
 
@@ -2091,6 +1921,113 @@ Stops a subscription. Unknown or already-stopped ids are success.
 ##### Errors
 
 Fails when the adapter cannot release the subscription.
+
+#### AdapterDatabaseSession::open_snapshot
+
+```rust
+fn open_snapshot<'life0, 'async_trait>(
+    &'life0 self,
+    options: SnapshotOptions,
+) -> Pin<Box<dyn Future<Output = Result<DbUnitHandle>> + 'async_trait>>
+where
+    Self: 'async_trait,
+    'life0: 'async_trait,
+```
+
+Opens a read-only snapshot fixed at one point in time before this
+returns; batches on it through [`Self::execute_on_handle`](#adapterdatabasesessionexecute_on_handle) see that
+point, and anything but a `SELECT` is refused. The adapter closes it
+when its lifetime passes.
+
+##### Arguments
+
+* `options` - Requested lifetime (clamped to `maxSnapshotMillis`).
+
+##### Errors
+
+`unavailable` when the session or adapter handle budget stays full;
+the default fails with `unsupported` (adapters that advertise
+`maxSnapshotMillis` implement it).
+
+#### AdapterDatabaseSession::begin_transaction
+
+```rust
+fn begin_transaction<'life0, 'async_trait>(
+    &'life0 self,
+    options: TransactionOptions,
+) -> Pin<Box<dyn Future<Output = Result<DbUnitHandle>> + 'async_trait>>
+where
+    Self: 'async_trait,
+    'life0: 'async_trait,
+```
+
+Begins a serializable read-write transaction pinned to one
+connection. Batches through [`Self::execute_on_handle`](#adapterdatabasesessionexecute_on_handle) run in order
+inside it; nothing is visible to others until
+[`Self::commit_transaction`](#adapterdatabasesessioncommit_transaction). Past its lifetime, if commit was not
+yet sent, the adapter cancels running work, rolls back and refuses
+further calls; a commit sent before the lifetime ended may finish
+after it, so elapsed time alone does not prove a rollback.
+
+##### Arguments
+
+* `options` - Requested lifetime (clamped to `maxTransactionMillis`)
+  and a label for logs.
+
+##### Errors
+
+`unavailable` or `deadline_exceeded` when no connection or writer
+frees up within the lifetime; the default fails with `unsupported`
+(adapters that advertise `maxTransactionMillis` implement it).
+
+#### AdapterDatabaseSession::commit_transaction
+
+```rust
+fn commit_transaction<'life0, 'life1, 'async_trait>(
+    &'life0 self,
+    handle: &'life1 str,
+) -> Pin<Box<dyn Future<Output = Result<()>> + 'async_trait>>
+where
+    Self: 'async_trait,
+    'life0: 'async_trait,
+    'life1: 'async_trait,
+```
+
+Commits a transaction and closes its handle.
+
+##### Errors
+
+`outcome_unknown` when the commit was sent without a confirmation
+(also when the reply never arrives or its error carries no ABI error
+code); `transaction_aborted` for a retryable confirmed rollback
+(serialization failure, deadlock, busy); any other ABI error code is
+a confirmed rollback of this commit. A
+handle the adapter no longer holds answers `not_found`, which never
+resolves an earlier `outcome_unknown` for it: the caller reconciles
+that from its receipt. The default fails with `unsupported`.
+
+#### AdapterDatabaseSession::rollback_transaction
+
+```rust
+fn rollback_transaction<'life0, 'life1, 'async_trait>(
+    &'life0 self,
+    handle: &'life1 str,
+) -> Pin<Box<dyn Future<Output = Result<()>> + 'async_trait>>
+where
+    Self: 'async_trait,
+    'life0: 'async_trait,
+    'life1: 'async_trait,
+```
+
+Rolls a transaction back and closes its handle. An unknown, expired
+or already-closed transaction is success.
+
+##### Errors
+
+Fails when the adapter cannot confirm the rollback; it then never
+reuses the connection while the transaction may be open (it closes
+it, or keeps SQLite's single writer held). The default fails with
+`unsupported`.
 
 ### AiModels
 
@@ -2861,7 +2798,7 @@ unsupported: adapters that cannot prove deletion must fail closed.
 fn host_session(&self) -> Option<Box<dyn HostAdapterDatabaseSession>>
 ```
 
-Host-private interactive-transaction view of the adapter connection.
+Host-private view of the adapter connection (the envelope execute).
 
 First-party adapters override this. The default advertises no host
 machinery; hosts then fall back to the public typed `execute` plane.
@@ -5630,7 +5567,8 @@ pub struct HostAdapterDatabaseSessionClient {
 }
 ```
 
-Host-side client for `begin` on an open adapter session capability.
+Host-side client for the host-private envelope `execute` on an open
+adapter session capability.
 
 #### HostAdapterDatabaseSessionClient::from_session_client
 
@@ -6074,12 +6012,13 @@ pub struct AdapterSessionHandle {
 }
 ```
 
-Public adapter session plus host-private interactive transaction client.
+Public adapter session plus its host-private envelope client.
 
 **Fields**
 
 - `session`: Typed `capabilities` / `execute` / `close`.
-- `host`: Host-only `begin` (capability cast on the same session object).
+- `host`: Host-only typed atomic `execute` of a host envelope (capability cast
+  on the same session object).
 
 ### AiModelsClient
 
@@ -6193,7 +6132,7 @@ the bookclerk-workerd `/invoke` hook).
 pub async fn open_session_handle(&self) -> Result<AdapterSessionHandle>
 ```
 
-Opens a session and host-private transaction client on one capability.
+Opens a session and its host-private envelope client on one capability.
 
 ##### Errors
 
@@ -9247,6 +9186,23 @@ runs.
 #### Returns
 
 The broker's [`Sockets`](#sockets) and the link's RPC system.
+
+### decode_commit_reply_bytes
+
+```rust
+pub fn decode_commit_reply_bytes(bytes: &[u8]) -> Result<()>
+```
+
+Decodes a standalone `commitTransaction` results message the way the
+host decodes an adapter's commit answer, for the `abi_decode` fuzz
+target and its corpus replay.
+
+#### Errors
+
+The adapter's typed error, `outcome_unknown` for an answer that says
+nothing legible about the engine (see `read_commit_reply`), or
+`invalid_params` when the buffer is not a valid unpacked single-segment
+message (every framing failure, so none reads as an adapter's answer).
 
 ### decode_empty_reply_bytes
 

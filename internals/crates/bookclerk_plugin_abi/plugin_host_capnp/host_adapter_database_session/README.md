@@ -6,15 +6,15 @@
 | [`Client`](#client) | struct |  |
 | [`Owned`](#owned) | struct |  |
 | [`ServerDispatch`](#serverdispatch) | struct |  |
-| [`BeginParams`](#beginparams) | type alias |  |
-| [`BeginResults`](#beginresults) | type alias |  |
+| [`RetiredBeginParams`](#retiredbeginparams) | type alias |  |
+| [`RetiredBeginResults`](#retiredbeginresults) | type alias |  |
 | [`ExecuteParams`](#executeparams) | type alias |  |
 | [`ExecuteResults`](#executeresults) | type alias |  |
 
 ## Modules
 
-- [`begin_params`](begin_params.md)
-- [`begin_results`](begin_results.md)
+- [`retired_begin_params`](retired_begin_params.md)
+- [`retired_begin_results`](retired_begin_results.md)
 - [`execute_params`](execute_params.md)
 - [`execute_results`](execute_results.md)
 
@@ -24,10 +24,10 @@
 
 ```rust
 pub trait Server: 'static {
-    fn begin(
+    fn retired_begin(
         self: Rc<Self>,
-        _: BeginParams,
-        _: BeginResults,
+        _: RetiredBeginParams,
+        _: RetiredBeginResults,
     ) -> impl Future<Output = Result<(), Error>> + 'static;
     fn execute(
         self: Rc<Self>,
@@ -37,13 +37,13 @@ pub trait Server: 'static {
 }
 ```
 
-#### Server::begin
+#### Server::retired_begin
 
 ```rust
-fn begin(
+fn retired_begin(
     self: Rc<Self>,
-    _: BeginParams,
-    _: BeginResults,
+    _: RetiredBeginParams,
+    _: RetiredBeginResults,
 ) -> impl Future<Output = Result<(), Error>> + 'static
 ```
 
@@ -67,16 +67,16 @@ pub struct Client {
 }
 ```
 
-#### Client::begin_request
+#### Client::retired_begin_request
 
 ```rust
-pub fn begin_request(&self) -> Request<Owned, Owned>
+pub fn retired_begin_request(&self) -> Request<Owned, Owned>
 ```
 
-#### Client::begin_request_with_size_hint
+#### Client::retired_begin_request_with_size_hint
 
 ```rust
-pub fn begin_request_with_size_hint(
+pub fn retired_begin_request_with_size_hint(
     &self,
     size_hint: MessageSize,
 ) -> Request<Owned, Owned>
@@ -138,16 +138,16 @@ Implements: `Clone`, `Deref`, `Server`
 
 ## Type aliases
 
-### BeginParams
+### RetiredBeginParams
 
 ```rust
-pub type BeginParams = Params<Owned>;
+pub type RetiredBeginParams = Params<Owned>;
 ```
 
-### BeginResults
+### RetiredBeginResults
 
 ```rust
-pub type BeginResults = Results<Owned>;
+pub type RetiredBeginResults = Results<Owned>;
 ```
 
 ### ExecuteParams

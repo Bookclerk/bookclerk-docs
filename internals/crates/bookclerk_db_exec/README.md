@@ -19,11 +19,13 @@ those lowerers.
 | [`DbErrorClass`](#dberrorclass) | enum | Portable Bookclerk SQL error category. |
 | [`PhysicalEngine`](#physicalengine) | enum | Real engine the adapter opened. |
 | [`SqlExecTarget`](#sqlexectarget) | enum | How leftover host SQL reaches a SeaORM connection. |
+| [`StoreTransaction`](#storetransaction) | enum | The connection a store operation's body runs its statements on: a SeaORM connection bound to one adapter transaction. |
 | [`set_positional_result_columns`](#set_positional_result_columns) | function | Records engine column metadata for the in-flight query (SQLite rusqlite path). |
 | [`take_positional_result_columns`](#take_positional_result_columns) | function | Takes engine column metadata recorded by the SQLite adapter, if any. |
 | [`b64_string_to_bytes`](#b64_string_to_bytes) | function | Decode a `b64:`-prefixed string. Returns `None` if not prefixed. |
 | [`bytes_to_b64_string`](#bytes_to_b64_string) | function | Encode bytes as a `b64:`-prefixed JSON string. |
 | [`apply_begin_isolation`](#apply_begin_isolation) | function | Realizes `IsolationReq` on an already-open transaction. |
+| [`apply_serializable`](#apply_serializable) | function | Makes a freshly begun transaction serializable (a BookclerkSQL v2 read-write transaction handle). |
 | [`assert_restore_constraints`](#assert_restore_constraints) | function | SQLite: `PRAGMA foreign_key_check` must be empty before commit. |
 | [`begin_consistent_snapshot`](#begin_consistent_snapshot) | function | Begins a consistent capture transaction. |
 | [`drop_user_relations`](#drop_user_relations) | function | Drops named relations. PostgreSQL uses `CASCADE` plus identity functions. |
@@ -38,6 +40,10 @@ those lowerers.
 | [`query_canonical`](#query_canonical) | function | Queries already-canonical host SQL. Never desugars or physically lowers. |
 | [`classify_db_err`](#classify_db_err) | function | Classifies `err` from adapter-stamped codes, not English engine messages. |
 | [`classify_db_err_message`](#classify_db_err_message) | function | Classifies an already-formatted adapter/ORM error string. |
+| [`is_commit_rollback_code`](#is_commit_rollback_code) | function | Whether one engine code answering a failed `COMMIT` proves the transaction did not take effect: a retryable abort (`is_retryable_abort_code`), an integrity constraint violation (SQLSTATE class `23`), or SQLite's `SQLITE_CONSTRAINT` family. |
+| [`is_confirmed_commit_rollback`](#is_confirmed_commit_rollback) | function | Whether the engine answered a failed `COMMIT` with `err` in a way that proves the transaction rolled back. |
+| [`is_retryable_abort`](#is_retryable_abort) | function | True when `err` is a confirmed abort the engine marks retryable: a serialization failure (`40001`), a deadlock victim (`40P01`), or SQLite busy or locked. Reads the driver's typed code only, never message text, so a store transaction wrapper may retry the whole transaction on it. |
+| [`is_retryable_abort_code`](#is_retryable_abort_code) | function | Whether one driver code marks a confirmed, retryable abort: a serialization failure (`40001`), a deadlock victim (`40P01`), or SQLite busy or locked (by name, extended names included, or by numeric result code). |
 | [`is_schema_apply_retryable`](#is_schema_apply_retryable) | function | True when host schema apply may retry after re-reading durable schema state. |
 | [`cap_query_sql`](#cap_query_sql) | function | Wraps a host-tagged `bookclerk_plugin_abi::DbPlanStatementKind::Select` so the engine stops after `cap + 1` rows. Callers must not pass DML `RETURNING` SQL. |
 | [`encoded_proxy_row_len`](#encoded_proxy_row_len) | function | Encoded JSON length of a SeaORM proxy row (keys, numbers, punctuation). |
@@ -124,6 +130,7 @@ those lowerers.
 - [`guest_receipt::GUEST_TYPED_REPLAY_PAYLOAD_MAX_BYTES`](guest_receipt.md#guest_typed_replay_payload_max_bytes)
 - [`proxy_txn::arm_exec_budget`](proxy_txn.md#arm_exec_budget)
 - [`proxy_txn::clear_exec_budget`](proxy_txn.md#clear_exec_budget)
+- [`proxy_txn::commit_rolled_back_code`](proxy_txn.md#commit_rolled_back_code)
 - [`proxy_txn::consume_atomic_interrupt`](proxy_txn.md#consume_atomic_interrupt)
 - [`proxy_txn::consume_begin_injection`](proxy_txn.md#consume_begin_injection)
 - [`proxy_txn::consume_commit_injection`](proxy_txn.md#consume_commit_injection)
@@ -141,10 +148,13 @@ those lowerers.
 - [`proxy_txn::is_txn_broken`](proxy_txn.md#is_txn_broken)
 - [`proxy_txn::note_begin_failed`](proxy_txn.md#note_begin_failed)
 - [`proxy_txn::note_commit_failed`](proxy_txn.md#note_commit_failed)
+- [`proxy_txn::note_commit_rolled_back`](proxy_txn.md#note_commit_rolled_back)
 - [`proxy_txn::note_query_row`](proxy_txn.md#note_query_row)
+- [`proxy_txn::note_rollback_failed`](proxy_txn.md#note_rollback_failed)
 - [`proxy_txn::query_row_cap`](proxy_txn.md#query_row_cap)
 - [`proxy_txn::query_rows_seen`](proxy_txn.md#query_rows_seen)
 - [`proxy_txn::record_query_rows_seen`](proxy_txn.md#record_query_rows_seen)
+- [`proxy_txn::take_rollback_failure`](proxy_txn.md#take_rollback_failure)
 - [`proxy_txn::take_txn_fault`](proxy_txn.md#take_txn_fault)
 - [`proxy_txn::txn_broken_err`](proxy_txn.md#txn_broken_err)
 - [`proxy_txn::with_batch_scope`](proxy_txn.md#with_batch_scope)
@@ -416,6 +426,26 @@ True when leftover SQL is physically lowered by the adapter SDK.
 
 Implements: `Clone`, `Copy`, `Debug`, `Default`, `Eq`, `PartialEq`
 
+### StoreTransaction
+
+```rust
+pub enum StoreTransaction {
+    Adapter(DatabaseConnection),
+    Native(DatabaseTransaction),
+}
+```
+
+The connection a store operation's body runs its statements on: a
+SeaORM connection bound to one adapter transaction.
+
+**Variants**
+
+- `Adapter`: The host's proxy, pinned to an adapter transaction handle: every
+  statement runs inside that transaction, in order.
+- `Native`: A native SeaORM transaction (in-process engine and tests).
+
+Implements: `ConnectionTrait`, `Debug`
+
 ## Functions
 
 ### set_positional_result_columns
@@ -469,6 +499,27 @@ Realizes [`IsolationReq`](../bookclerk_plugin_abi/db_execute.md#isolationreq) on
 
 Returns when the engine rejects the isolation statement.
 
+### apply_serializable
+
+```rust
+pub async fn apply_serializable<C>(conn: &C) -> Result<(), DbErr>
+where
+    C: ConnectionTrait,
+```
+
+Makes a freshly begun transaction serializable (a BookclerkSQL v2
+read-write transaction handle).
+
+PostgreSQL gets `SET TRANSACTION ISOLATION LEVEL SERIALIZABLE`, which
+must be the transaction's first statement. SQLite needs no statement:
+its one writer makes every write transaction serializable, and a write
+that finds another connection's newer snapshot fails with `SQLITE_BUSY`
+rather than writing on a stale read.
+
+#### Errors
+
+The engine's error when the setting is refused.
+
 ### assert_restore_constraints
 
 ```rust
@@ -493,9 +544,10 @@ pub async fn begin_consistent_snapshot(
 
 Begins a consistent capture transaction.
 
-Sets `IsolationReq::ConsistentSnapshot` for RPC proxies, and applies
-`SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY` on a native Postgres
-connection (the host RPC proxy always reports the canonical sqlite backend).
+Sets `IsolationReq::ConsistentSnapshot` for RPC proxies, whose adapter
+opens a snapshot handle fixed at open (so nothing is applied on top), and
+applies `SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY` on a
+native Postgres connection (or a first read on native SQLite).
 
 #### Errors
 
@@ -654,6 +706,58 @@ pub fn classify_db_err_message(message: &str) -> DbErrorClass
 ```
 
 Classifies an already-formatted adapter/ORM error string.
+
+### is_commit_rollback_code
+
+```rust
+pub fn is_commit_rollback_code(token: &str) -> bool
+```
+
+Whether one engine code answering a failed `COMMIT` proves the
+transaction did not take effect: a retryable abort
+([`is_retryable_abort_code`](#is_retryable_abort_code)), an integrity constraint violation
+(SQLSTATE class `23`), or SQLite's `SQLITE_CONSTRAINT` family.
+
+### is_confirmed_commit_rollback
+
+```rust
+pub fn is_confirmed_commit_rollback(err: &DbErr) -> bool
+```
+
+Whether the engine answered a failed `COMMIT` with `err` in a way that
+proves the transaction rolled back.
+
+Only a driver `Database` error carrying a code that
+[`is_commit_rollback_code`](#is_commit_rollback_code) accepts qualifies. A transport, pool or
+protocol failure, or an engine code that does not settle the outcome
+(PostgreSQL's `08007` `transaction_resolution_unknown` or `40003`
+`statement_completion_unknown`, a connection-exception class `08` code),
+leaves the commit's outcome unknown.
+
+### is_retryable_abort
+
+```rust
+pub fn is_retryable_abort(err: &DbErr) -> bool
+```
+
+True when `err` is a confirmed abort the engine marks retryable: a
+serialization failure (`40001`), a deadlock victim (`40P01`), or SQLite
+busy or locked. Reads the driver's typed code only, never message text,
+so a store transaction wrapper may retry the whole transaction on it.
+
+### is_retryable_abort_code
+
+```rust
+pub fn is_retryable_abort_code(token: &str) -> bool
+```
+
+Whether one driver code marks a confirmed, retryable abort: a
+serialization failure (`40001`), a deadlock victim (`40P01`), or SQLite
+busy or locked (by name, extended names included, or by numeric result
+code).
+
+SQLite's numeric codes are at most four digits, so a five-character
+SQLSTATE such as `42501` is never read as one.
 
 ### is_schema_apply_retryable
 

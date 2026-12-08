@@ -87,6 +87,32 @@ the host re-reads everything.
 
 The channels heard, and whether the host must reconcile.
 
+##### beginTransaction()
+
+```ts
+beginTransaction(_lifetimeMillis, _label): Promise<DbUnitHandle>;
+```
+
+Begin a serializable read-write transaction pinned to one connection.
+Batches through [AdapterDatabaseSession.executeOnHandle](#executeonhandle) run in
+order inside it; when the lifetime passes before commit is sent, the
+adapter rolls back and refuses further calls. Optional: adapters that
+advertise `maxTransactionMillis` override it; the default answers
+`unsupported`.
+
+###### Parameters
+
+| Parameter | Type | Description |
+| ------ | ------ | ------ |
+| `_lifetimeMillis` | `number` | Requested lifetime (`0` = 2 s), clamped to `maxTransactionMillis`. |
+| `_label` | `string` | Host operation name, for the adapter's logs only. |
+
+###### Returns
+
+`Promise`\<[`DbUnitHandle`](generated.md#dbunithandle)\>
+
+The transaction handle, unguessable and scoped to this session.
+
 ##### bootstrap()
 
 ```ts
@@ -135,8 +161,9 @@ Resolves when the session is closed.
 closeHandle(_handle): Promise<void>;
 ```
 
-Release a read view, or discard an uncommitted staged unit. Unknown or
-already-closed handles are success.
+Release a read view, a snapshot or a transaction (rolling it back), or
+discard an uncommitted staged unit. Unknown or already-closed handles
+are success.
 
 ###### Parameters
 
@@ -170,6 +197,32 @@ afterwards either the whole restored unit is live or the old one still is.
 `Promise`\<[`StagedUnitCommit`](generated.md#stagedunitcommit)\>
 
 `unitRef` is empty for an in-place swap, else the new unit's identity.
+
+##### commitTransaction()
+
+```ts
+commitTransaction(_handle): Promise<void>;
+```
+
+Commit a transaction and close its handle. Resolving means committed;
+reject with `outcome_unknown` when commit was sent but its result never
+came back, `transaction_aborted` for a retryable confirmed rollback
+(serialization failure or deadlock), and any other error for a
+confirmed rollback of this commit. A handle the session no longer holds
+answers `not_found`, which never resolves an earlier `outcome_unknown`
+for it: the host reconciles that from its receipt.
+
+###### Parameters
+
+| Parameter | Type | Description |
+| ------ | ------ | ------ |
+| `_handle` | `string` | Transaction `DbUnitHandle.id` from this session. |
+
+###### Returns
+
+`Promise`\<`void`\>
+
+Resolves once the commit is confirmed.
 
 ##### dropUserRelations()
 
@@ -376,6 +429,30 @@ it their own way (a read transaction, an exported copy).
 
 The opened view; `replacesInPlace` is `false`.
 
+##### openSnapshot()
+
+```ts
+openSnapshot(_lifetimeMillis): Promise<DbUnitHandle>;
+```
+
+Open a read-only snapshot fixed at one point in time before this
+returns; batches through [AdapterDatabaseSession.executeOnHandle](#executeonhandle)
+may only `SELECT`, and the adapter ends the snapshot when its lifetime
+passes. Optional: adapters that advertise `maxSnapshotMillis` override
+it; the default answers `unsupported`.
+
+###### Parameters
+
+| Parameter | Type | Description |
+| ------ | ------ | ------ |
+| `_lifetimeMillis` | `number` | Requested lifetime (`0` = 30 s), clamped to `maxSnapshotMillis`. |
+
+###### Returns
+
+`Promise`\<[`DbUnitHandle`](generated.md#dbunithandle)\>
+
+The snapshot handle, unguessable and scoped to this session.
+
 ##### openStagedUnit()
 
 ```ts
@@ -406,6 +483,27 @@ Prepare the engine for a unit restore (disable constraints, …); optional.
 `Promise`\<`void`\>
 
 Resolves when the engine is ready for the restore.
+
+##### rollbackTransaction()
+
+```ts
+rollbackTransaction(_handle): Promise<void>;
+```
+
+Roll a transaction back and close its handle. Unknown, expired or
+already-closed transactions are success.
+
+###### Parameters
+
+| Parameter | Type | Description |
+| ------ | ------ | ------ |
+| `_handle` | `string` | Transaction `DbUnitHandle.id` from this session. |
+
+###### Returns
+
+`Promise`\<`void`\>
+
+Resolves when the transaction is rolled back.
 
 ##### subscribe()
 

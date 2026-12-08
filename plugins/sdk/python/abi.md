@@ -482,7 +482,7 @@ is `bytes`. Interfaces are `Protocol` classes with `async` methods.
 | [`IdentityHighWater`](#identityhighwater) | class | Adapter-private identity high-water (sqlite_sequence / bookclerk_identity). Column names live in the canonical backup schema, not this catalog. |
 | [`IdentityExportReplyOk`](#identityexportreplyok) | class | `IdentityExportReply` member `ok`. |
 | [`IdentityExportReplyErr`](#identityexportreplyerr) | class | `IdentityExportReply` member `err`. |
-| [`DbUnitHandle`](#dbunithandle) | class | Handle to an adapter-held consistent read view or staged unit, from `AdapterDatabaseSession.openReadView` / `openStagedUnit`. |
+| [`DbUnitHandle`](#dbunithandle) | class | Handle to an adapter-held read view, snapshot, transaction or staged unit, from `AdapterDatabaseSession.openReadView` / `openSnapshot` / `beginTransaction` / `openStagedUnit`. |
 | [`DbUnitHandleReplyOk`](#dbunithandlereplyok) | class | `DbUnitHandleReply` member `ok`. |
 | [`DbUnitHandleReplyErr`](#dbunithandlereplyerr) | class | `DbUnitHandleReply` member `err`. |
 | [`StagedUnitCommit`](#stagedunitcommit) | class | Outcome of `AdapterDatabaseSession.commitStagedUnit`. |
@@ -632,7 +632,7 @@ is `bytes`. Interfaces are `Protocol` classes with `async` methods.
 | [`DbBootstrapReply`](#dbbootstrapreply) | constant | Result union of `AdapterDatabaseSession.bootstrap`. |
 | [`DbCapabilitiesReply`](#dbcapabilitiesreply) | constant | Result union of `AdapterDatabaseSession.capabilities`. |
 | [`IdentityExportReply`](#identityexportreply) | constant | Result union of `AdapterDatabaseSession.exportIdentity`. |
-| [`DbUnitHandleReply`](#dbunithandlereply) | constant | Result union of `AdapterDatabaseSession.openReadView` / `openStagedUnit`. |
+| [`DbUnitHandleReply`](#dbunithandlereply) | constant | Result union of `AdapterDatabaseSession.openReadView` / `openSnapshot` / `beginTransaction` / `openStagedUnit`. |
 | [`StagedUnitCommitReply`](#stagedunitcommitreply) | constant | Result union of `AdapterDatabaseSession.commitStagedUnit`. |
 | [`UserRelationsReply`](#userrelationsreply) | constant | Result union of `AdapterDatabaseSession.listUserRelations`. |
 | [`PluginMigrationOp`](#pluginmigrationop) | constant | One already-separated BookclerkSQL operation in a plugin-owned migration. `schema` is admitted DDL; `data` is admitted DML. There is no native SQL escape hatch. |
@@ -9226,6 +9226,10 @@ part of the capability plane — see `DbBootstrap`.
 - `maxStreamedResultBytes`: Maximum encoded bytes of one `ExecuteReply` answered through `executeStreamed` (the sum of its frames' statement results). `0` means the adapter does not stream and callers stay under the inline caps. When set it is at least `maxAtomicResultBytes`.
 - `maxStreamedResultRows`: Maximum rows one statement may return through `executeStreamed`. `0` means the adapter does not stream. When set it is at least `maxResultRows`.
 - `nativeSubscriptions`: The session publishes `commitNotices` when their transaction commits and serves `subscribe` / `awaitNotifications` / `unsubscribe` (post-commit wake-up hints across processes, such as PostgreSQL `LISTEN`/`NOTIFY`). Hints never replace reading the database: a subscriber still re-reads on start, on `resynced` and on a slow safety sweep.
+- `maxSessionHandles`: Most snapshot and transaction handles one `AdapterDatabaseSession` may hold open at once (`openSnapshot`, `beginTransaction`). `0` means the adapter offers no handles; a BookclerkSQL v2 adapter offers at least 2.
+- `maxTransactionMillis`: Longest lifetime, in milliseconds, `beginTransaction` accepts. A request for more is clamped to it. `0` means the adapter offers no read-write transactions.
+- `maxSnapshotMillis`: Longest lifetime, in milliseconds, `openSnapshot` accepts. A request for more is clamped to it. `0` means the adapter offers no snapshots.
+- `maxAdapterHandles`: Most snapshot and transaction handles open at once across every session of this adapter process. A begin past it waits for one to close, within the begin's lifetime, then fails with `unavailable`. `0` means the adapter offers no handles.
 
 ### DbBootstrapReplyOk
 
@@ -9385,13 +9389,14 @@ Typed failure; `code` is a `PluginErrorCode` wire string.
 class DbUnitHandle(TypedDict)
 ```
 
-Handle to an adapter-held consistent read view or staged unit, from
-`AdapterDatabaseSession.openReadView` / `openStagedUnit`.
+Handle to an adapter-held read view, snapshot, transaction or staged unit,
+from `AdapterDatabaseSession.openReadView` / `openSnapshot` /
+`beginTransaction` / `openStagedUnit`.
 
 **Attributes**
 
-- `id`: Opaque adapter-chosen id, valid only on the session that opened it.
-- `replacesInPlace`: Staged units only: true when `commitStagedUnit` replaces the live unit under its existing identity; false when it answers a new `unitRef` the host must rebind to. Always false for read views.
+- `id`: Opaque, unguessable adapter-chosen id, valid only on the session that opened it and only while the handle is open. 1 to 128 bytes of ASCII letters, digits, `-`, `_`, `.` or `:`; the host refuses any other id.
+- `replacesInPlace`: Staged units only: true when `commitStagedUnit` replaces the live unit under its existing identity; false when it answers a new `unitRef` the host must rebind to. Always false for read views, snapshots and transactions.
 
 ### DbUnitHandleReplyOk
 
@@ -9695,7 +9700,8 @@ async def execute_on_handle(
 ) -> ExecuteResultReply
 ```
 
-Run one atomic batch on a read view (reads only) or a staged unit.
+Run one atomic batch on a read view or snapshot (reads only), inside an
+open transaction (no commit of its own), or on a staged unit.
 
 **Args**
 
@@ -9782,8 +9788,9 @@ whole restored unit is live or the old one still is. Closes the handle.
 async def close_handle(self, handle: str) -> EmptyReply
 ```
 
-Release a read view, or discard an uncommitted staged unit. Unknown or
-already-closed handles are success.
+Release a read view, a snapshot or a transaction (rolling it back), or
+discard an uncommitted staged unit. Unknown or already-closed handles
+are success.
 
 **Args**
 
@@ -9847,6 +9854,92 @@ Stop a subscription. Unknown or already-stopped ids are success.
 **Args**
 
 - `subscription`: `DbSubscription.id` from this session.
+
+**Returns**
+
+`EmptyReply`
+
+#### AdapterDatabaseSession.open_snapshot
+
+```python
+async def open_snapshot(self, lifetime_millis: int) -> DbUnitHandleReply
+```
+
+Open a read-only snapshot: every batch through `executeOnHandle` sees
+the one point in time fixed before this call returns, and anything but
+a `SELECT` is refused. The adapter ends the snapshot itself when its
+lifetime passes. `unsupported` when `maxSnapshotMillis` is `0`;
+`unavailable` when the session or adapter handle budget stays full.
+
+**Args**
+
+- `lifetime_millis`: Requested lifetime; `0` means 30 s; clamped to `maxSnapshotMillis`.
+
+**Returns**
+
+`DbUnitHandleReply`
+
+#### AdapterDatabaseSession.begin_transaction
+
+```python
+async def begin_transaction(self, lifetime_millis: int, label: str) -> DbUnitHandleReply
+```
+
+Begin a serializable read-write transaction pinned to one connection.
+Batches through `executeOnHandle` run in order inside it; nothing is
+visible to others until `commitTransaction`. When the lifetime passes
+before commit is sent, the adapter cancels running work, rolls back and
+refuses further calls (a commit already sent may still finish after the
+lifetime, so elapsed time alone does not prove a rollback).
+`unsupported` when `maxTransactionMillis` is `0`; `unavailable` or
+`deadline_exceeded` when no connection or writer frees up within the
+lifetime.
+
+**Args**
+
+- `lifetime_millis`: Requested lifetime; `0` means 2 s; clamped to `maxTransactionMillis`.
+- `label`: Host operation name, for the adapter's logs only.
+
+**Returns**
+
+`DbUnitHandleReply`
+
+#### AdapterDatabaseSession.commit_transaction
+
+```python
+async def commit_transaction(self, handle: str) -> EmptyReply
+```
+
+Commit a transaction and close its handle. `ok` means committed;
+`outcome_unknown` means commit was sent without confirmation (also an
+absent result or an error whose code is not an ABI error code);
+`transaction_aborted` means a retryable confirmed rollback; any other
+ABI error code means a confirmed rollback of this commit. A handle the adapter no longer holds answers
+`not_found`, which says nothing about an earlier commit of that handle
+(its reply may have been lost after the engine committed), so it never
+resolves an earlier `outcome_unknown`: the caller reconciles that from
+its own receipt.
+
+**Args**
+
+- `handle`: Transaction `DbUnitHandle.id` from this session.
+
+**Returns**
+
+`EmptyReply`
+
+#### AdapterDatabaseSession.rollback_transaction
+
+```python
+async def rollback_transaction(self, handle: str) -> EmptyReply
+```
+
+Roll a transaction back and close its handle. An unknown, expired or
+already-closed transaction is success.
+
+**Args**
+
+- `handle`: Transaction `DbUnitHandle.id` from this session.
 
 **Returns**
 
@@ -11204,7 +11297,8 @@ Result union of `AdapterDatabaseSession.exportIdentity`.
 DbUnitHandleReply = Union[DbUnitHandleReplyOk, DbUnitHandleReplyErr]
 ```
 
-Result union of `AdapterDatabaseSession.openReadView` / `openStagedUnit`.
+Result union of `AdapterDatabaseSession.openReadView` / `openSnapshot` /
+`beginTransaction` / `openStagedUnit`.
 
 ### StagedUnitCommitReply
 

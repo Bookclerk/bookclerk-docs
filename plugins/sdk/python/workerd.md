@@ -353,9 +353,10 @@ A `StagedUnitCommit`; `unitRef` is empty for an in-place swap.
 async def closeHandle(self, _handle: str) -> None
 ```
 
-Release a read view, or discard an uncommitted staged unit.
+Release a handle: a view, snapshot or transaction, or a staged unit.
 
-Unknown or already-closed handles are success.
+A transaction rolls back and an uncommitted staged unit is
+discarded. Unknown or already-closed handles are success.
 
 **Args**
 
@@ -416,6 +417,82 @@ Stop a subscription. Unknown or already-closed ids are success.
 **Args**
 
 - `_subscription`: `DbSubscription.id` from this session.
+
+#### AdapterDatabaseSession.openSnapshot
+
+```python
+async def openSnapshot(self, _lifetime_millis: int) -> Any
+```
+
+Open a read-only snapshot fixed at one point in time.
+
+Batches through `executeOnHandle` may only `SELECT`; the adapter
+ends the snapshot when its lifetime passes. Optional: adapters that
+advertise `maxSnapshotMillis` override it.
+
+**Args**
+
+- `_lifetime_millis`: Requested lifetime (`0` = 30 s), clamped to `maxSnapshotMillis`.
+
+**Returns**
+
+A `DbUnitHandle` with an unguessable id scoped to this session.
+
+#### AdapterDatabaseSession.beginTransaction
+
+```python
+async def beginTransaction(self, _lifetime_millis: int, _label: str) -> Any
+```
+
+Begin a serializable read-write transaction on one connection.
+
+Batches through `executeOnHandle` run in order inside it; when the
+lifetime passes before commit is sent, the adapter rolls back and
+refuses further calls. Optional: adapters that advertise
+`maxTransactionMillis` override it.
+
+**Args**
+
+- `_lifetime_millis`: Requested lifetime (`0` = 2 s), clamped to `maxTransactionMillis`.
+- `_label`: Host operation name, for the adapter's logs only.
+
+**Returns**
+
+A `DbUnitHandle` with an unguessable id scoped to this session.
+
+#### AdapterDatabaseSession.commitTransaction
+
+```python
+async def commitTransaction(self, _handle: str) -> None
+```
+
+Commit a transaction and close its handle.
+
+Returning means committed. Raise `outcome_unknown` when commit was
+sent but its result never came back, `transaction_aborted` for a
+retryable confirmed rollback, and any other error for a confirmed
+rollback of this commit. A handle the session no longer holds
+answers `not_found`, which never resolves an earlier
+`outcome_unknown` for it: the host reconciles that from its
+receipt.
+
+**Args**
+
+- `_handle`: Transaction `DbUnitHandle.id` from this session.
+
+#### AdapterDatabaseSession.rollbackTransaction
+
+```python
+async def rollbackTransaction(self, _handle: str) -> None
+```
+
+Roll a transaction back and close its handle.
+
+Unknown, expired or already-closed transactions are success.
+
+**Args**
+
+- `_handle`: Transaction `DbUnitHandle.id` from this session.
 
 ### BookclerkEntrypoint
 

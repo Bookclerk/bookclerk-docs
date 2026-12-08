@@ -5009,112 +5009,6 @@ Typed `HostAdapterDatabaseSession.execute`.
 
 Returns a plugin error when the guest rejects the call or `cancel` is set.
 
-#### PluginSession::db_txn_execute_request
-
-```rust
-pub async fn db_txn_execute_request(
-    &self,
-    request: AdapterExecuteRequest,
-    cancel: Arc<AtomicBool>,
-) -> Result<ExecuteReply>
-```
-
-Typed `AdapterTransaction.execute` on the vat-held open transaction.
-
-##### Errors
-
-Returns a plugin error when no transaction is open, the guest rejects
-the call, or `cancel` is set.
-
-#### PluginSession::db_begin
-
-```rust
-pub async fn db_begin(&self, isolation: IsolationReq) -> Result<()>
-```
-
-Begin a vat-held transaction.
-
-##### Errors
-
-Returns a plugin error when begin fails.
-
-#### PluginSession::db_commit
-
-```rust
-pub async fn db_commit(&self) -> Result<()>
-```
-
-Commit the vat-held transaction.
-
-##### Errors
-
-Returns a plugin error when commit fails.
-
-#### PluginSession::db_rollback
-
-```rust
-pub async fn db_rollback(&self) -> Result<()>
-```
-
-Roll back the vat-held transaction.
-
-##### Errors
-
-Returns a plugin error when rollback fails.
-
-#### PluginSession::db_begin_binding
-
-```rust
-pub async fn db_begin_binding(&self, name: &str, isolation: IsolationReq) -> Result<()>
-```
-
-Begin a transaction on a named plugin database binding.
-
-##### Errors
-
-Returns when the binding is not open or begin fails.
-
-#### PluginSession::db_commit_binding
-
-```rust
-pub async fn db_commit_binding(&self, name: &str) -> Result<()>
-```
-
-Commit a named plugin database binding transaction.
-
-##### Errors
-
-Returns when no binding transaction is open or commit fails.
-
-#### PluginSession::db_rollback_binding
-
-```rust
-pub async fn db_rollback_binding(&self, name: &str) -> Result<()>
-```
-
-Roll back a named plugin database binding transaction.
-
-##### Errors
-
-Returns when no binding transaction is open or rollback fails.
-
-#### PluginSession::db_txn_execute_binding_request
-
-```rust
-pub async fn db_txn_execute_binding_request(
-    &self,
-    name: &str,
-    request: AdapterExecuteRequest,
-    cancel: Arc<AtomicBool>,
-) -> Result<ExecuteReply>
-```
-
-Typed execute on the vat-held binding transaction.
-
-##### Errors
-
-Returns when no binding transaction is open or the guest rejects the call.
-
 #### PluginSession::db_export_identity
 
 ```rust
@@ -5364,6 +5258,85 @@ Ends a library subscription (`unsubscribe`).
 ##### Errors
 
 Returns when the session is closed or the adapter fails to release it.
+
+#### PluginSession::db_open_snapshot
+
+```rust
+pub async fn db_open_snapshot(
+    &self,
+    binding: Option<&str>,
+    options: SnapshotOptions,
+) -> Result<DbUnitHandle>
+```
+
+Opens an adapter-held snapshot (`openSnapshot`): one point in time,
+`SELECT` only, ended by the adapter when its lifetime passes.
+
+##### Errors
+
+Returns when the session is closed or the adapter refuses
+(`unsupported` without `maxSnapshotMillis`, `unavailable` when its
+handle budget stays full).
+
+#### PluginSession::db_begin_transaction
+
+```rust
+pub async fn db_begin_transaction(
+    &self,
+    binding: Option<&str>,
+    options: TransactionOptions,
+) -> Result<DbUnitHandle>
+```
+
+Begins an adapter-held serializable transaction
+(`beginTransaction`), rolled back by the adapter when its lifetime
+passes before commit is sent.
+
+##### Errors
+
+Returns when the session is closed or the adapter refuses
+(`unsupported` without `maxTransactionMillis`, `unavailable` or
+`deadline_exceeded` when no connection or writer frees up in time).
+
+#### PluginSession::db_commit_transaction
+
+```rust
+pub async fn db_commit_transaction(
+    &self,
+    binding: Option<&str>,
+    handle: &str,
+) -> Result<()>
+```
+
+Commits a transaction handle (`commitTransaction`).
+
+`Ok` means committed. A failure the adapter did not answer with a
+typed code (the guest exited, the call was cut off or refused) comes
+back as `outcome_unknown`, because the commit may already have been
+sent: only the caller's reconciliation can tell.
+
+##### Errors
+
+`transaction_aborted` for a retryable confirmed rollback,
+`outcome_unknown` when the outcome is unknown, and any other code
+for a confirmed rollback.
+
+#### PluginSession::db_rollback_transaction
+
+```rust
+pub async fn db_rollback_transaction(
+    &self,
+    binding: Option<&str>,
+    handle: &str,
+) -> Result<()>
+```
+
+Rolls a transaction handle back (`rollbackTransaction`); unknown or
+expired handles are success.
+
+##### Errors
+
+Returns when the session is closed or the adapter cannot roll back.
 
 Implements: `Drop`
 

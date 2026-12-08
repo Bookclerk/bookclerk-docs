@@ -374,6 +374,10 @@ pub struct DbCapabilities {
     pub max_streamed_result_bytes: u32,
     pub max_streamed_result_rows: u32,
     pub native_subscriptions: bool,
+    pub max_session_handles: u32,
+    pub max_transaction_millis: u32,
+    pub max_snapshot_millis: u32,
+    pub max_adapter_handles: u32,
 }
 ```
 
@@ -421,6 +425,14 @@ not on this typed capability plane.
 - `native_subscriptions`: The session publishes commit notices when their transaction commits
   and serves `subscribe` / `awaitNotifications` / `unsubscribe`
   ([`crate::db_notify`](db_notify.md)). Hints only: subscribers still re-read.
+- `max_session_handles`: Most snapshot and transaction handles one session may hold open at
+  once. `0` means the adapter offers no handles.
+- `max_transaction_millis`: Longest lifetime, in milliseconds, `beginTransaction` accepts (longer
+  requests are clamped). `0` means no read-write transactions.
+- `max_snapshot_millis`: Longest lifetime, in milliseconds, `openSnapshot` accepts (longer
+  requests are clamped). `0` means no snapshots.
+- `max_adapter_handles`: Most handles open at once across every session of the adapter
+  process. `0` means the adapter offers no handles.
 
 #### DbCapabilities::meets_host_minimums
 
@@ -445,6 +457,23 @@ pub fn capability_failure_reason_opt(&self) -> Option<String>
 ```
 
 Failure reason, or `None` when the guest meets host minima.
+
+#### DbCapabilities::supports_transactions
+
+```rust
+pub fn supports_transactions(&self) -> bool
+```
+
+True when the adapter offers read-write transaction handles
+(`beginTransaction`).
+
+#### DbCapabilities::supports_snapshots
+
+```rust
+pub fn supports_snapshots(&self) -> bool
+```
+
+True when the adapter offers snapshot handles (`openSnapshot`).
 
 #### DbCapabilities::supports_consistent_backup_read
 
@@ -511,7 +540,8 @@ pub fn host_minimum() -> Self
 
 The smallest advertisement the host connects to: every numeric cap at
 its `HOST_MIN_*` value, no streamed reads, no plugin databases, no
-consistent backup read or atomic unit restore.
+consistent backup read or atomic unit restore, and no handles (until
+BookclerkSQL v2 is switched on, handles are not a connect minimum).
 
 Test kits run host and plugin code under this profile so a write that
 works on the shipped adapters also works on a plugin that advertises

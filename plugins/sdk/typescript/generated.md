@@ -113,6 +113,35 @@ subscription.
 
 [DbNotificationsReply](#dbnotificationsreply)
 
+##### beginTransaction()
+
+```ts
+beginTransaction(lifetimeMillis, label): Promise<DbUnitHandleReply>;
+```
+
+Begin a serializable read-write transaction pinned to one connection.
+Batches through `executeOnHandle` run in order inside it; nothing is
+visible to others until `commitTransaction`. When the lifetime passes
+before commit is sent, the adapter cancels running work, rolls back and
+refuses further calls (a commit already sent may still finish after the
+lifetime, so elapsed time alone does not prove a rollback).
+`unsupported` when `maxTransactionMillis` is `0`; `unavailable` or
+`deadline_exceeded` when no connection or writer frees up within the
+lifetime.
+
+###### Parameters
+
+| Parameter | Type | Description |
+| ------ | ------ | ------ |
+| `lifetimeMillis` | `number` | Requested lifetime; `0` means 2 s; clamped to `maxTransactionMillis`. |
+| `label` | `string` | Host operation name, for the adapter's logs only. |
+
+###### Returns
+
+`Promise`\<[`DbUnitHandleReply`](#dbunithandlereply)\>
+
+[DbUnitHandleReply](#dbunithandlereply)
+
 ##### bootstrap()
 
 ```ts
@@ -161,8 +190,9 @@ Release the session; further calls fail.
 closeHandle(handle): Promise<EmptyReply>;
 ```
 
-Release a read view, or discard an uncommitted staged unit. Unknown or
-already-closed handles are success.
+Release a read view, a snapshot or a transaction (rolling it back), or
+discard an uncommitted staged unit. Unknown or already-closed handles
+are success.
 
 ###### Parameters
 
@@ -196,6 +226,34 @@ whole restored unit is live or the old one still is. Closes the handle.
 `Promise`\<[`StagedUnitCommitReply`](#stagedunitcommitreply)\>
 
 [StagedUnitCommitReply](#stagedunitcommitreply)
+
+##### commitTransaction()
+
+```ts
+commitTransaction(handle): Promise<EmptyReply>;
+```
+
+Commit a transaction and close its handle. `ok` means committed;
+`outcome_unknown` means commit was sent without confirmation (also an
+absent result or an error whose code is not an ABI error code);
+`transaction_aborted` means a retryable confirmed rollback; any other
+ABI error code means a confirmed rollback of this commit. A handle the adapter no longer holds answers
+`not_found`, which says nothing about an earlier commit of that handle
+(its reply may have been lost after the engine committed), so it never
+resolves an earlier `outcome_unknown`: the caller reconciles that from
+its own receipt.
+
+###### Parameters
+
+| Parameter | Type | Description |
+| ------ | ------ | ------ |
+| `handle` | `string` | Transaction `DbUnitHandle.id` from this session. |
+
+###### Returns
+
+`Promise`\<[`EmptyReply`](#emptyreply)\>
+
+[EmptyReply](#emptyreply)
 
 ##### dropUserRelations()
 
@@ -243,7 +301,8 @@ Canonical SQL + required structured proofs (not JSON).
 executeOnHandle(handle, request): Promise<ExecuteResultReply>;
 ```
 
-Run one atomic batch on a read view (reads only) or a staged unit.
+Run one atomic batch on a read view or snapshot (reads only), inside an
+open transaction (no commit of its own), or on a staged unit.
 
 ###### Parameters
 
@@ -388,6 +447,30 @@ advertises `consistentBackupRead`.
 
 [DbUnitHandleReply](#dbunithandlereply)
 
+##### openSnapshot()
+
+```ts
+openSnapshot(lifetimeMillis): Promise<DbUnitHandleReply>;
+```
+
+Open a read-only snapshot: every batch through `executeOnHandle` sees
+the one point in time fixed before this call returns, and anything but
+a `SELECT` is refused. The adapter ends the snapshot itself when its
+lifetime passes. `unsupported` when `maxSnapshotMillis` is `0`;
+`unavailable` when the session or adapter handle budget stays full.
+
+###### Parameters
+
+| Parameter | Type | Description |
+| ------ | ------ | ------ |
+| `lifetimeMillis` | `number` | Requested lifetime; `0` means 30 s; clamped to `maxSnapshotMillis`. |
+
+###### Returns
+
+`Promise`\<[`DbUnitHandleReply`](#dbunithandlereply)\>
+
+[DbUnitHandleReply](#dbunithandlereply)
+
 ##### openStagedUnit()
 
 ```ts
@@ -412,6 +495,27 @@ prepareUnitRestore(): Promise<EmptyReply>;
 ```
 
 Enter restore mode for one logical unit (`atomicUnitRestore`).
+
+###### Returns
+
+`Promise`\<[`EmptyReply`](#emptyreply)\>
+
+[EmptyReply](#emptyreply)
+
+##### rollbackTransaction()
+
+```ts
+rollbackTransaction(handle): Promise<EmptyReply>;
+```
+
+Roll a transaction back and close its handle. An unknown, expired or
+already-closed transaction is success.
+
+###### Parameters
+
+| Parameter | Type | Description |
+| ------ | ------ | ------ |
+| `handle` | `string` | Transaction `DbUnitHandle.id` from this session. |
 
 ###### Returns
 
@@ -2908,6 +3012,17 @@ consistentBackupRead: boolean;
 Adapter can expose one stable logical database state while the host
 reads schema, rows, and identity.
 
+##### maxAdapterHandles
+
+```ts
+maxAdapterHandles: number;
+```
+
+Most snapshot and transaction handles open at once across every session
+of this adapter process. A begin past it waits for one to close, within
+the begin's lifetime, then fails with `unavailable`. `0` means the
+adapter offers no handles.
+
 ##### maxAtomicResultBytes
 
 ```ts
@@ -3003,6 +3118,25 @@ maxSchemaColumns: number;
 
 Maximum columns in one CREATE TABLE / result row. `0` is unspecified.
 
+##### maxSessionHandles
+
+```ts
+maxSessionHandles: number;
+```
+
+Most snapshot and transaction handles one `AdapterDatabaseSession` may
+hold open at once (`openSnapshot`, `beginTransaction`). `0` means the
+adapter offers no handles; a BookclerkSQL v2 adapter offers at least 2.
+
+##### maxSnapshotMillis
+
+```ts
+maxSnapshotMillis: number;
+```
+
+Longest lifetime, in milliseconds, `openSnapshot` accepts. A request for
+more is clamped to it. `0` means the adapter offers no snapshots.
+
 ##### maxStatements
 
 ```ts
@@ -3031,6 +3165,16 @@ maxStreamedResultRows: number;
 Maximum rows one statement may return through `executeStreamed`. `0`
 means the adapter does not stream. When set it is at least
 `maxResultRows`.
+
+##### maxTransactionMillis
+
+```ts
+maxTransactionMillis: number;
+```
+
+Longest lifetime, in milliseconds, `beginTransaction` accepts. A request
+for more is clamped to it. `0` means the adapter offers no read-write
+transactions.
 
 ##### nativeSubscriptions
 
@@ -3285,8 +3429,9 @@ How `dbExecutionUs` was measured.
 
 ### DbUnitHandle
 
-Handle to an adapter-held consistent read view or staged unit, from
-`AdapterDatabaseSession.openReadView` / `openStagedUnit`.
+Handle to an adapter-held read view, snapshot, transaction or staged unit,
+from `AdapterDatabaseSession.openReadView` / `openSnapshot` /
+`beginTransaction` / `openStagedUnit`.
 
 #### Properties
 
@@ -3296,7 +3441,9 @@ Handle to an adapter-held consistent read view or staged unit, from
 id: string;
 ```
 
-Opaque adapter-chosen id, valid only on the session that opened it.
+Opaque, unguessable adapter-chosen id, valid only on the session that
+opened it and only while the handle is open. 1 to 128 bytes of ASCII
+letters, digits, `-`, `_`, `.` or `:`; the host refuses any other id.
 
 ##### replacesInPlace
 
@@ -3306,7 +3453,8 @@ replacesInPlace: boolean;
 
 Staged units only: true when `commitStagedUnit` replaces the live unit
 under its existing identity; false when it answers a new `unitRef` the
-host must rebind to. Always false for read views.
+host must rebind to. Always false for read views, snapshots and
+transactions.
 
 ***
 
@@ -13848,7 +13996,8 @@ type DbUnitHandleReply =
 };
 ```
 
-Result union of `AdapterDatabaseSession.openReadView` / `openStagedUnit`.
+Result union of `AdapterDatabaseSession.openReadView` / `openSnapshot` /
+`beginTransaction` / `openStagedUnit`.
 
 ***
 

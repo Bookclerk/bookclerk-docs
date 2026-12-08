@@ -1,4 +1,4 @@
-# bookclerk_plugin_abi::plugin_host_capnp::adapter_transaction::list_user_relations_params
+# bookclerk_plugin_abi::plugin_capnp::adapter_database_session::open_snapshot_params
 
 | Item | Kind | Summary |
 | --- | --- | --- |
@@ -37,6 +37,12 @@ pub fn reborrow(&self) -> Reader<'_>
 pub fn total_size(&self) -> Result<MessageSize>
 ```
 
+#### Reader::get_lifetime_millis
+
+```rust
+pub fn get_lifetime_millis(self) -> u32
+```
+
 Implements: `Clone`, `Copy`, `Debug`, `From<Reader<'a>>`, `From<StructReader<'a>>`, `FromPointerReader<'a>`, `HasTypeId`, `Imbue<'a>`, `IntoInternalStructReader<'a>`, `SetterInput<Owned>`
 
 ### Builder
@@ -69,6 +75,18 @@ pub fn reborrow_as_reader(&self) -> Reader<'_>
 
 ```rust
 pub fn total_size(&self) -> Result<MessageSize>
+```
+
+#### Builder::get_lifetime_millis
+
+```rust
+pub fn get_lifetime_millis(self) -> u32
+```
+
+#### Builder::set_lifetime_millis
+
+```rust
+pub fn set_lifetime_millis(&mut self, value: u32)
 ```
 
 Implements: `From<Builder<'a>>`, `From<StructBuilder<'a>>`, `FromPointerBuilder<'a>`, `HasStructSize`, `HasTypeId`, `ImbueMut<'a>`

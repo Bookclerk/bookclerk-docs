@@ -116,6 +116,24 @@ Convenience for [`PluginErrorCode::Unavailable`](#pluginerrorcode).
 Use for ambiguous transport failures (lost HTTP/RPC responses, timeouts)
 where the caller should retry the same idempotency key.
 
+#### PluginError::transaction_aborted
+
+```rust
+pub fn transaction_aborted(message: impl Into<String>) -> Self
+```
+
+Convenience for [`PluginErrorCode::TransactionAborted`]: a confirmed,
+retryable rollback of a read-write transaction.
+
+#### PluginError::outcome_unknown
+
+```rust
+pub fn outcome_unknown(message: impl Into<String>) -> Self
+```
+
+Convenience for [`PluginErrorCode::OutcomeUnknown`]: a commit that
+was sent without a confirmation.
+
 #### PluginError::network_not_granted
 
 ```rust
@@ -344,6 +362,8 @@ pub enum PluginErrorCode {
     LimitExceeded,
     RateLimited,
     NetworkNotGranted,
+    TransactionAborted,
+    OutcomeUnknown,
     Unknown,
 }
 ```
@@ -373,6 +393,13 @@ Serialized with `snake_case` wire names (`invalid_params`, `not_found`, …).
 - `NetworkNotGranted`: The network grant does not cover the destination; `details` names
   it (`destination`) and the network setting that names it
   (`setting`), when one does.
+- `TransactionAborted`: The database rolled a read-write transaction back for a reason a
+  fresh attempt can clear (serialization failure, deadlock victim,
+  busy writer after a confirmed rollback); run the whole transaction
+  again.
+- `OutcomeUnknown`: A commit was sent and no confirmation came back; whether it
+  committed is resolved through the operation's receipt, never by a
+  blind retry.
 - `Unknown`: Unrecognized wire code. See [`PluginError::wire_str`](#pluginerrorwire_str).
 
 #### PluginErrorCode::as_str

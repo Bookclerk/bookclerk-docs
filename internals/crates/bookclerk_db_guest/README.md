@@ -10,13 +10,16 @@ D1 guests use this crate for host-mediated session and transaction workers.
 | --- | --- | --- |
 | [`StagedUnit`](#stagedunit) | trait | A fresh database an adapter created for a restore, beside the live unit. |
 | [`BoundGuestHostAdapterSession`](#boundguesthostadaptersession) | struct | Host-private envelope session bound to one dedicated connection (named bindings). |
-| [`GuestHostAdapterSession`](#guesthostadaptersession) | struct | In-process SeaORM transaction bridge for host `begin` RPC (shared library connection). |
+| [`GuestHostAdapterSession`](#guesthostadaptersession) | struct | Host-private envelope session on the shared library connection. |
 | [`ConnectionLanes`](#connectionlanes) | struct | Lanes of one dedicated PostgreSQL connection (a plugin database binding), shared by every session the adapter opens on it. |
 | [`LanePermit`](#lanepermit) | struct | A held lane of a `ConnectionLanes` (released on drop). Empty when the connection has no lanes. |
 | [`GuestStatement`](#gueststatement) | struct | SQL text, JSON-encoded binds, and optional txn id for the session worker. |
+| [`SessionScope`](#sessionscope) | struct | The handles of one `AdapterDatabaseSession`: its identity and its share of the handle budget. |
+| [`HandleConnection`](#handleconnection) | enum | Where a snapshot or transaction handle runs. |
 | [`host_session`](#host_session) | function | Returns the default host adapter session on the shared guest connection. |
 | [`host_session_in_lanes`](#host_session_in_lanes) | function | `host_session_on` whose batches take `lanes`, the lanes the adapter's own sessions on `conn` share, so the binding's batches from both paths stay within its pool. |
 | [`host_session_on`](#host_session_on) | function | Host envelope session that persists guest receipts on `conn`. |
+| [`inject_commit_outcome_unknown`](#inject_commit_outcome_unknown) | function | Arms the next `count` transaction-handle commits to commit for real and then answer `outcome_unknown`, as if the reply were lost. Test support for receipt reconciliation; never armed in production. |
 | [`bootstrap_for`](#bootstrap_for) | function | Bootstrap metadata for an explicit connection's engine family. |
 | [`capabilities_for`](#capabilities_for) | function | Advertised capabilities for an explicit connection's engine family. |
 | [`guest_assert_restore_constraints`](#guest_assert_restore_constraints) | function | Assert restore constraints on the process-wide connection. |
@@ -63,14 +66,18 @@ D1 guests use this crate for host-mediated session and transaction workers.
 | [`set_connection`](#set_connection) | function | Store the opened engine connection for subsequent ping/query/execute calls. |
 | [`guest_sql`](#guest_sql) | function | Builds a `GuestStatement` for plain SQL without binds. |
 | [`guest_assert_handle_constraints`](#guest_assert_handle_constraints) | function | Fails unless every constraint of the staged unit holds. |
-| [`guest_close_handle`](#guest_close_handle) | function | Releases a read view, or discards an uncommitted staged unit. Unknown ids are success. |
+| [`guest_begin_transaction`](#guest_begin_transaction) | function | Opens a `beginTransaction` handle: a serializable read-write transaction on one connection, rolled back by the adapter when its lifetime passes before commit is sent. |
+| [`guest_close_handle`](#guest_close_handle) | function | Releases a read view or snapshot, rolls a transaction back, or discards an uncommitted staged unit. Unknown, expired, already-closed and other sessions' ids are success (and leave another session's handle alone). |
 | [`guest_commit_staged_unit`](#guest_commit_staged_unit) | function | Swaps a staged unit in and closes its handle. |
+| [`guest_commit_transaction`](#guest_commit_transaction) | function | Commits a transaction handle and closes it. |
 | [`guest_execute_on_handle`](#guest_execute_on_handle) | function | Runs one atomic batch on a handle. |
 | [`guest_export_handle_identity`](#guest_export_handle_identity) | function | Identity high-water marks as the handle sees them. |
 | [`guest_import_handle_identity`](#guest_import_handle_identity) | function | Applies identity high-water marks to a staged unit. |
-| [`guest_open_read_view`](#guest_open_read_view) | function | Opens a consistent, read-only view: the shared library connection when `conn` is `None`, otherwise the given binding connection. |
+| [`guest_open_read_view`](#guest_open_read_view) | function | Opens a consistent, read-only backup view: the shared library connection when `conn` is `None`, otherwise the given binding connection. |
 | [`guest_open_read_view_in_lanes`](#guest_open_read_view_in_lanes) | function | `guest_open_read_view` on a binding's dedicated connection, holding one of `lanes` while the view is open so the binding's batches and its views never need more connections than its pool has. |
+| [`guest_open_snapshot`](#guest_open_snapshot) | function | Opens an `openSnapshot` handle: one point in time fixed before this returns, `SELECT` only, ended by the adapter when its lifetime passes. |
 | [`guest_register_staged_unit`](#guest_register_staged_unit) | function | Registers a staged unit the adapter just created. |
+| [`guest_rollback_transaction`](#guest_rollback_transaction) | function | Rolls a transaction handle back and closes it. Unknown, expired or already-closed handles are success. |
 | [`VIEW_LANE_WAIT`](#view_lane_wait) | constant | Longest a backup read view waits for a lane before it fails with `unavailable`. |
 
 ## Traits
@@ -190,7 +197,7 @@ Implements: `HostAdapterDatabaseSession`
 pub struct GuestHostAdapterSession;
 ```
 
-In-process SeaORM transaction bridge for host `begin` RPC (shared library connection).
+Host-private envelope session on the shared library connection.
 
 Implements: `HostAdapterDatabaseSession`
 
@@ -287,6 +294,84 @@ SQL text, JSON-encoded binds, and optional txn id for the session worker.
 
 Implements: `Clone`, `Debug`
 
+### SessionScope
+
+```rust
+pub struct SessionScope {
+    /* private fields */
+}
+```
+
+The handles of one `AdapterDatabaseSession`: its identity and its share
+of the handle budget.
+
+Create one per session the adapter hands out and pass it to every handle
+call of that session. Dropping it (the session's capability was released)
+rolls back and closes every handle the session still holds.
+
+#### SessionScope::new
+
+```rust
+pub fn new() -> Self
+```
+
+A new, empty scope with a fresh random key.
+
+#### SessionScope::close
+
+```rust
+pub async fn close(&self)
+```
+
+Closes the session explicitly (`AdapterDatabaseSession.close`): no
+new snapshot or transaction opens, calls on its handles answer
+`not_found`, and every handle it still holds is rolled back or
+discarded now rather than when the capability is released.
+Closing twice is a no-op.
+
+#### SessionScope::is_closed
+
+```rust
+pub fn is_closed(&self) -> bool
+```
+
+Whether [`Self::close`](#sessionscopeclose) ran.
+
+#### SessionScope::ensure_open
+
+```rust
+pub fn ensure_open(&self) -> Result<(), PluginError>
+```
+
+Refuses a call on a session that [`Self::close`](#sessionscopeclose) released, as the
+ABI's `close` requires ("further calls fail").
+
+##### Errors
+
+`invalid_params` once the session is closed.
+
+Implements: `Debug`, `Default`, `Drop`
+
+## Enums
+
+### HandleConnection
+
+```rust
+pub enum HandleConnection<'a> {
+    Library,
+    Binding(&'a DatabaseConnection, &'a ConnectionLanes),
+}
+```
+
+Where a snapshot or transaction handle runs.
+
+**Variants**
+
+- `Library`: The shared library connection.
+- `Binding`: A binding's dedicated connection and its lanes.
+
+Implements: `Clone`, `Copy`
+
 ## Functions
 
 ### host_session
@@ -317,6 +402,16 @@ pub fn host_session_on(conn: DatabaseConnection) -> BoundGuestHostAdapterSession
 ```
 
 Host envelope session that persists guest receipts on `conn`.
+
+### inject_commit_outcome_unknown
+
+```rust
+pub fn inject_commit_outcome_unknown(count: u32)
+```
+
+Arms the next `count` transaction-handle commits to commit for real and
+then answer `outcome_unknown`, as if the reply were lost. Test support
+for receipt reconciliation; never armed in production.
 
 ### bootstrap_for
 
@@ -1003,47 +1098,100 @@ Builds a [`GuestStatement`](#gueststatement) for plain SQL without binds.
 ### guest_assert_handle_constraints
 
 ```rust
-pub async fn guest_assert_handle_constraints(id: &str) -> Result<(), PluginError>
+pub async fn guest_assert_handle_constraints(
+    scope: &SessionScope,
+    id: &str,
+) -> Result<(), PluginError>
 ```
 
 Fails unless every constraint of the staged unit holds.
 
 #### Errors
 
-`not_found` for an unknown handle, `invalid_params` for a read view, or
-the adapter's constraint failure.
+`not_found` for a handle this session cannot use, `invalid_params` for
+another kind, or the adapter's constraint failure.
+
+### guest_begin_transaction
+
+```rust
+pub async fn guest_begin_transaction(
+    scope: &SessionScope,
+    on: HandleConnection<'_>,
+    options: TransactionOptions,
+) -> Result<DbUnitHandle, PluginError>
+```
+
+Opens a `beginTransaction` handle: a serializable read-write transaction
+on one connection, rolled back by the adapter when its lifetime passes
+before commit is sent.
+
+#### Arguments
+
+* `scope` - The session's handles.
+* `on` - The library or a binding.
+* `options` - The requested lifetime (`0` = 2 s, at most 10 s); the
+  label goes to the adapter's logs only.
+
+#### Errors
+
+`unavailable` when the handle budget stays full, `deadline_exceeded`
+when no connection or writer frees up within the lifetime, and the
+engine's error when the transaction cannot begin.
 
 ### guest_close_handle
 
 ```rust
-pub async fn guest_close_handle(id: &str) -> Result<(), PluginError>
+pub async fn guest_close_handle(scope: &SessionScope, id: &str) -> Result<(), PluginError>
 ```
 
-Releases a read view, or discards an uncommitted staged unit. Unknown ids
-are success.
+Releases a read view or snapshot, rolls a transaction back, or discards
+an uncommitted staged unit. Unknown, expired, already-closed and other
+sessions' ids are success (and leave another session's handle alone).
 
 #### Errors
 
-Fails when the snapshot cannot be rolled back or the staged unit cannot
-be dropped.
+Fails when the transaction cannot be rolled back or the staged unit
+cannot be dropped.
 
 ### guest_commit_staged_unit
 
 ```rust
-pub async fn guest_commit_staged_unit(id: &str) -> Result<StagedUnitCommit, PluginError>
+pub async fn guest_commit_staged_unit(
+    scope: &SessionScope,
+    id: &str,
+) -> Result<StagedUnitCommit, PluginError>
 ```
 
 Swaps a staged unit in and closes its handle.
 
 #### Errors
 
-`not_found` for an unknown handle, `invalid_params` for a read view (which
-stays open), or the adapter's swap failure.
+`not_found` for a handle this session cannot use, `invalid_params` for
+another kind (which stays open), or the adapter's swap failure.
+
+### guest_commit_transaction
+
+```rust
+pub async fn guest_commit_transaction(
+    scope: &SessionScope,
+    id: &str,
+) -> Result<(), PluginError>
+```
+
+Commits a transaction handle and closes it.
+
+#### Errors
+
+`not_found` for a handle this session cannot use, `invalid_params` for a
+handle that is not a transaction, `deadline_exceeded` when its lifetime
+passed before commit was sent (rolled back), and the commit outcome
+otherwise: `outcome_unknown`, `transaction_aborted`, `conflict`.
 
 ### guest_execute_on_handle
 
 ```rust
 pub async fn guest_execute_on_handle(
+    scope: &SessionScope,
     id: &str,
     request: AdapterExecuteRequest,
 ) -> Result<ExecuteReply, PluginError>
@@ -1051,15 +1199,25 @@ pub async fn guest_execute_on_handle(
 
 Runs one atomic batch on a handle.
 
+On a transaction the batch runs inside it without a commit of its own;
+a batch that fails for a retryable reason (serialization failure,
+deadlock, busy writer) rolls the whole transaction back and closes the
+handle before `transaction_aborted` is answered; when that rollback
+fails the answer is `internal` instead.
+
 #### Errors
 
-`not_found` for an unknown handle, `invalid_params` for a statement that
-is not a `SELECT` on a read view, and the engine's error otherwise.
+`not_found` for a handle this session cannot use, `invalid_params` for a
+statement that is not a `SELECT` on a view or snapshot,
+`deadline_exceeded` on a transaction whose lifetime passed,
+`transaction_aborted` or `internal` as above, and the engine's error
+otherwise.
 
 ### guest_export_handle_identity
 
 ```rust
 pub async fn guest_export_handle_identity(
+    scope: &SessionScope,
     id: &str,
 ) -> Result<Vec<DbIdentityHighWater>, PluginError>
 ```
@@ -1068,12 +1226,14 @@ Identity high-water marks as the handle sees them.
 
 #### Errors
 
-`not_found` for an unknown handle, or the engine's error.
+`not_found` for a handle this session cannot use, `invalid_params` for a
+transaction, or the engine's error.
 
 ### guest_import_handle_identity
 
 ```rust
 pub async fn guest_import_handle_identity(
+    scope: &SessionScope,
     id: &str,
     rows: &[DbIdentityHighWater],
 ) -> Result<(), PluginError>
@@ -1083,19 +1243,20 @@ Applies identity high-water marks to a staged unit.
 
 #### Errors
 
-`not_found` for an unknown handle, `invalid_params` for a read view, or
-the engine's error.
+`not_found` for a handle this session cannot use, `invalid_params` for a
+view, snapshot or transaction, or the engine's error.
 
 ### guest_open_read_view
 
 ```rust
 pub async fn guest_open_read_view(
+    scope: &SessionScope,
     conn: Option<DatabaseConnection>,
 ) -> Result<DbUnitHandle, PluginError>
 ```
 
-Opens a consistent, read-only view: the shared library connection when
-`conn` is `None`, otherwise the given binding connection.
+Opens a consistent, read-only backup view: the shared library connection
+when `conn` is `None`, otherwise the given binding connection.
 
 #### Errors
 
@@ -1107,6 +1268,7 @@ error when the snapshot transaction cannot begin.
 
 ```rust
 pub async fn guest_open_read_view_in_lanes(
+    scope: &SessionScope,
     conn: DatabaseConnection,
     lanes: &ConnectionLanes,
 ) -> Result<DbUnitHandle, PluginError>
@@ -1122,16 +1284,64 @@ views never need more connections than its pool has.
 [`VIEW_LANE_WAIT`](#view_lane_wait), and what
 [`guest_open_read_view`](#guest_open_read_view) returns otherwise.
 
+### guest_open_snapshot
+
+```rust
+pub async fn guest_open_snapshot(
+    scope: &SessionScope,
+    on: HandleConnection<'_>,
+    options: SnapshotOptions,
+) -> Result<DbUnitHandle, PluginError>
+```
+
+Opens an `openSnapshot` handle: one point in time fixed before this
+returns, `SELECT` only, ended by the adapter when its lifetime passes.
+
+#### Arguments
+
+* `scope` - The session's handles.
+* `on` - The library or a binding.
+* `options` - The requested lifetime (`0` = 30 s, at most 5 minutes).
+
+#### Errors
+
+`unavailable` when the handle budget or the connections stay busy for
+the whole lifetime, and the engine's error when the snapshot cannot
+begin.
+
 ### guest_register_staged_unit
 
 ```rust
 pub async fn guest_register_staged_unit(
+    scope: &SessionScope,
     unit: Box<dyn StagedUnit>,
     replaces_in_place: bool,
-) -> DbUnitHandle
+) -> Result<DbUnitHandle, PluginError>
 ```
 
 Registers a staged unit the adapter just created.
+
+#### Errors
+
+`invalid_params` when the session closed while the unit was being
+created; the unit is discarded first.
+
+### guest_rollback_transaction
+
+```rust
+pub async fn guest_rollback_transaction(
+    scope: &SessionScope,
+    id: &str,
+) -> Result<(), PluginError>
+```
+
+Rolls a transaction handle back and closes it. Unknown, expired or
+already-closed handles are success.
+
+#### Errors
+
+`invalid_params` for a handle that is not a transaction, and the
+engine's error when the rollback fails.
 
 ## Constants
 

@@ -15,6 +15,10 @@ Proxies record a per-task fault instead and refuse subsequent statements.
 | [`AtomicInterruptKind`](#atomicinterruptkind) | enum | Kind of injected atomic interrupt. |
 | [`note_begin_failed`](#note_begin_failed) | function | Record that `BEGIN` failed so later statements cannot autocommit. |
 | [`note_commit_failed`](#note_commit_failed) | function | Record that `COMMIT` failed so the caller cannot treat the txn as durable. |
+| [`note_rollback_failed`](#note_rollback_failed) | function | Record that an explicit `ROLLBACK` failed and the transaction is still open: the caller must not report the rollback as done. |
+| [`take_rollback_failure`](#take_rollback_failure) | function | Takes this task's fault when it is one `note_rollback_failed` recorded; any other fault stays in place. |
+| [`note_commit_rolled_back`](#note_commit_rolled_back) | function | Record that `COMMIT` failed with the engine error `err` and the transaction was then rolled back: a confirmed abort, not an unknown outcome. `err` starts with the engine code (`SQLITE_BUSY (5): ...`). |
+| [`commit_rolled_back_code`](#commit_rolled_back_code) | function | The engine code of a fault `note_commit_rolled_back` recorded, or `None` for any other fault (whose commit outcome is not established). |
 | [`is_txn_broken`](#is_txn_broken) | function | Whether this task has a sticky begin/commit fault. |
 | [`txn_broken_err`](#txn_broken_err) | function | `DbErr` for refusing statements after a failed begin/commit. |
 | [`take_txn_fault`](#take_txn_fault) | function | Take and clear this task's sticky fault (after SeaORM commit/rollback). |
@@ -314,6 +318,43 @@ pub fn note_commit_failed(err: impl Display)
 ```
 
 Record that `COMMIT` failed so the caller cannot treat the txn as durable.
+
+### note_rollback_failed
+
+```rust
+pub fn note_rollback_failed(err: impl Display)
+```
+
+Record that an explicit `ROLLBACK` failed and the transaction is still
+open: the caller must not report the rollback as done.
+
+### take_rollback_failure
+
+```rust
+pub fn take_rollback_failure() -> Option<String>
+```
+
+Takes this task's fault when it is one [`note_rollback_failed`](#note_rollback_failed)
+recorded; any other fault stays in place.
+
+### note_commit_rolled_back
+
+```rust
+pub fn note_commit_rolled_back(err: impl Display)
+```
+
+Record that `COMMIT` failed with the engine error `err` and the
+transaction was then rolled back: a confirmed abort, not an unknown
+outcome. `err` starts with the engine code (`SQLITE_BUSY (5): ...`).
+
+### commit_rolled_back_code
+
+```rust
+pub fn commit_rolled_back_code(fault: &str) -> Option<&str>
+```
+
+The engine code of a fault [`note_commit_rolled_back`](#note_commit_rolled_back) recorded, or
+`None` for any other fault (whose commit outcome is not established).
 
 ### is_txn_broken
 

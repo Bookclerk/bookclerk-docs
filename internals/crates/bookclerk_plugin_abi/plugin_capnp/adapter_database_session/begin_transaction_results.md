@@ -1,4 +1,4 @@
-# bookclerk_plugin_abi::plugin_host_capnp::adapter_transaction::export_identity_results
+# bookclerk_plugin_abi::plugin_capnp::adapter_database_session::begin_transaction_results
 
 | Item | Kind | Summary |
 | --- | --- | --- |
