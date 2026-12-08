@@ -550,12 +550,23 @@ RPC). Product spawn requires `plugin.toml` `api_version = 3`. There is no
 - [`db_stream::decode_execute_stream`](db_stream.md#decode_execute_stream)
 - [`db_stream::encode_execute_stream`](db_stream.md#encode_execute_stream)
 - [`db_stream::encode_execute_stream_error`](db_stream.md#encode_execute_stream_error)
+- [`db_stream::encode_rows_frames`](db_stream.md#encode_rows_frames)
 - [`db_stream::ExecuteStream`](db_stream.md#executestream)
 - [`db_stream::ExecuteStreamBody`](db_stream.md#executestreambody)
 - [`db_stream::ExecuteStreamDecoder`](db_stream.md#executestreamdecoder)
 - [`db_stream::ExecuteStreamFrame`](db_stream.md#executestreamframe)
 - [`db_stream::ExecuteStreamLimits`](db_stream.md#executestreamlimits)
+- [`db_stream::FINAL_ERR_ALLOWANCE_BYTES`](db_stream.md#final_err_allowance_bytes)
 - [`db_stream::STREAM_FRAME_TARGET_BYTES`](db_stream.md#stream_frame_target_bytes)
+- [`db_stream_pipe::execute_stream_channel`](db_stream_pipe.md#execute_stream_channel)
+- [`db_stream_pipe::stream_deadline_unix_ms`](db_stream_pipe.md#stream_deadline_unix_ms)
+- [`db_stream_pipe::EncodedRows`](db_stream_pipe.md#encodedrows)
+- [`db_stream_pipe::ExecuteFrames`](db_stream_pipe.md#executeframes)
+- [`db_stream_pipe::ExecuteStreamRelay`](db_stream_pipe.md#executestreamrelay)
+- [`db_stream_pipe::ExecuteStreamWriter`](db_stream_pipe.md#executestreamwriter)
+- [`db_stream_pipe::DB_STREAM_BUFFERED_FRAMES`](db_stream_pipe.md#db_stream_buffered_frames)
+- [`db_stream_pipe::DB_STREAM_MAX_LIFE`](db_stream_pipe.md#db_stream_max_life)
+- [`db_stream_pipe::DB_STREAM_WINDOW_BYTES`](db_stream_pipe.md#db_stream_window_bytes)
 - [`entity_listing::decode_entity_listing_bytes`](entity_listing.md#decode_entity_listing_bytes)
 - [`entity_listing::encode_entity_listing_bytes`](entity_listing.md#encode_entity_listing_bytes)
 - [`entity_listing::validate_entity_listing`](entity_listing.md#validate_entity_listing)
@@ -1215,6 +1226,7 @@ RPC). Product spawn requires `plugin.toml` `api_version = 3`. There is no
 - [`db_execute`](db_execute.md): Typed Cap'n database data-plane (`ExecuteRequest` / `ExecuteReply`) and control-plane (`DbCapabilities`) mirrors of `plugin.capnp`.
 - [`db_notify`](db_notify.md): Post-commit wake-up hints between processes that share a database (`AdapterDatabaseSession.subscribe` / `awaitNotifications`, and `AdapterExecuteRequest.commitNotices`).
 - [`db_stream`](db_stream.md): Streamed execute replies (`executeStreamed`).
+- [`db_stream_pipe`](db_stream_pipe.md): Incremental streamed execute replies.
 - [`db_value`](db_value.md): Universal Cap'n database value domain (`DbValue`).
 - [`entity_listing`](entity_listing.md): Validation of one `ContentSource.listSeries` / `listContributor` reply before the host pools its books or stores the entity's profile.
 - [`error`](error.md): Plugin error model shared by host and guests.

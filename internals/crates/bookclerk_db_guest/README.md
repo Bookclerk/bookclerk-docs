@@ -40,8 +40,9 @@ D1 guests use this crate for host-mediated session and transaction workers.
 | [`guest_execute_atomic_on_txn`](#guest_execute_atomic_on_txn) | function | Typed `Transaction.executeAtomic` on an already-open guest transaction. |
 | [`guest_execute_request`](#guest_execute_request) | function | First-party adapter execute: proofs required (`require_stamped=true`). |
 | [`guest_execute_request_on`](#guest_execute_request_on) | function | First-party adapter execute on an explicit connection. |
-| [`guest_execute_streamed_request`](#guest_execute_streamed_request) | function | `guest_execute_atomic` answered as a streamed reply: the batch runs under the advertised streamed budget and its reply is framed. |
-| [`guest_execute_streamed_request_on`](#guest_execute_streamed_request_on) | function | `guest_execute_atomic_on` answered as a streamed reply (per-binding sessions). |
+| [`guest_execute_streamed_request`](#guest_execute_streamed_request) | function | `guest_execute_atomic` answered as a streamed reply. |
+| [`guest_execute_streamed_request_holding`](#guest_execute_streamed_request_holding) | function | `guest_execute_streamed_request_on` that keeps `hold` (such as the lease that keeps `conn`'s pool open, and its lane) until a streamed read's transaction has ended, rather than only until the stream opens. |
+| [`guest_execute_streamed_request_on`](#guest_execute_streamed_request_on) | function | `guest_execute_atomic_on` answered as a streamed reply (per-binding sessions); reads stream and other batches are framed after their commit, as in `guest_execute_streamed_request`. |
 | [`guest_export_identity`](#guest_export_identity) | function | Identity high-water on the process-wide connection. |
 | [`guest_export_identity_on`](#guest_export_identity_on) | function | Identity high-water on `conn`. |
 | [`guest_export_identity_on_txn`](#guest_export_identity_on_txn) | function | Identity high-water on an open guest transaction. |
@@ -669,13 +670,39 @@ pub async fn guest_execute_streamed_request(
 ) -> Result<ExecuteStream, PluginError>
 ```
 
-[`guest_execute_atomic`](#guest_execute_atomic) answered as a streamed reply: the batch runs
-under the advertised streamed budget and its reply is framed.
+[`guest_execute_atomic`](#guest_execute_atomic) answered as a streamed reply.
+
+A batch that only reads ([`bookclerk_db_exec::streams_incrementally`](../bookclerk_db_exec/README.md#streams_incrementally))
+streams: its rows go out as the engine produces them, a page at a time,
+through a channel of a few frames, so the guest holds about one page
+whatever the result's size. Any other
+batch runs to its commit first and is then framed whole, under the
+process-wide buffered budget (`GUEST_BUFFERED_STREAM_BYTES`), so a
+write never reports a result before it committed.
 
 #### Errors
 
 Returns `unsupported` when this engine advertises no streamed budget, and
-otherwise what [`guest_execute_atomic`](#guest_execute_atomic) returns.
+otherwise what [`guest_execute_atomic`](#guest_execute_atomic) returns before any frame. Once
+streaming, a failure is the stream's `Err` frame.
+
+### guest_execute_streamed_request_holding
+
+```rust
+pub async fn guest_execute_streamed_request_holding<H: Send + 'static>(
+    conn: &DatabaseConnection,
+    envelope: AdapterExecuteRequest,
+    hold: H,
+) -> Result<ExecuteStream, PluginError>
+```
+
+[`guest_execute_streamed_request_on`](#guest_execute_streamed_request_on) that keeps `hold` (such as the
+lease that keeps `conn`'s pool open, and its lane) until a streamed
+read's transaction has ended, rather than only until the stream opens.
+
+#### Errors
+
+As [`guest_execute_streamed_request_on`](#guest_execute_streamed_request_on).
 
 ### guest_execute_streamed_request_on
 
@@ -687,12 +714,13 @@ pub async fn guest_execute_streamed_request_on(
 ```
 
 [`guest_execute_atomic_on`](#guest_execute_atomic_on) answered as a streamed reply (per-binding
-sessions).
+sessions); reads stream and other batches are framed after their commit,
+as in [`guest_execute_streamed_request`](#guest_execute_streamed_request).
 
 #### Errors
 
 Returns `unsupported` when this engine advertises no streamed budget, and
-otherwise what [`guest_execute_atomic_on`](#guest_execute_atomic_on) returns.
+otherwise what [`guest_execute_atomic_on`](#guest_execute_atomic_on) returns before any frame.
 
 ### guest_export_identity
 

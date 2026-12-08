@@ -46,6 +46,7 @@ See `docs/plugins/README.md`, `docs/adr/plugin-workers-rpc-workerd.md`, and
 | [`PluginGrant`](#plugingrant) | struct | One approved grant snapshot for a provenance-qualified plugin. |
 | [`PluginGrantStore`](#plugingrantstore) | struct | On-disk grant store. |
 | [`SettingNetworkOverlay`](#settingnetworkoverlay) | struct | Network destinations one spawn adds from approved network settings. |
+| [`DbStream`](#dbstream) | struct | One open streamed reply from a database adapter. |
 | [`AuthorizedLocalPackages`](#authorizedlocalpackages) | struct | Operator-placed archives keyed by canonical plugin key. |
 | [`DeploymentCatalogSnapshot`](#deploymentcatalogsnapshot) | struct | Membership inputs observed while reconciling this node. Comparing two snapshots requires no second database or filesystem discovery pass. |
 | [`DeploymentSpawn`](#deploymentspawn) | struct | Spawn request after config resolution. |
@@ -1426,6 +1427,60 @@ Network destinations one spawn adds from approved network settings.
   (`EgressPolicy::pending_settings`).
 
 Implements: `Clone`, `Debug`, `Default`, `Eq`, `PartialEq`
+
+### DbStream
+
+```rust
+pub struct DbStream {
+    /* private fields */
+}
+```
+
+One open streamed reply from a database adapter.
+
+#### DbStream::limits
+
+```rust
+pub fn limits(&self) -> ExecuteStreamLimits
+```
+
+The budget the frames are held to.
+
+#### DbStream::frames
+
+```rust
+pub fn frames(self) -> ExecuteFrames
+```
+
+Reads the reply frame by frame (see [`ExecuteFrames`](../bookclerk_plugin_abi/db_stream_pipe.md#executeframes)), rows handed
+out once as they arrive, until the deadline.
+
+#### DbStream::validated
+
+```rust
+pub fn validated(self) -> ExecuteStream
+```
+
+The reply as validated frames to relay onward (to a plugin's
+`GuestDatabase.executeStreamed`): only whole frames the decoder
+accepted, and an `Err` frame in place of whatever breaks, a passed
+deadline included (the source is dropped then, as by [`Self::frames`](#dbstreamframes)).
+
+#### DbStream::collect
+
+```rust
+pub async fn collect(self) -> Result<ExecuteReply>
+```
+
+Reads the whole reply into memory, for a caller that needs every
+row at once.
+
+##### Errors
+
+The adapter's error, a budget overrun, a decode failure, a broken or
+truncated stream, cancellation, the fence, or a passed deadline.
+
+Implements: `Debug`
 
 ### AuthorizedLocalPackages
 
@@ -4782,6 +4837,26 @@ Returns a plugin error when the binding is not open, the adapter rejects
 the call or does not implement streaming, the frames break the budget,
 or `cancel` is set.
 
+#### PluginSession::db_open_streamed_binding_request
+
+```rust
+pub async fn db_open_streamed_binding_request(
+    &self,
+    name: &str,
+    request: AdapterExecuteRequest,
+    limits: ExecuteStreamLimits,
+    cancel: Arc<AtomicBool>,
+) -> Result<DbStream>
+```
+
+Typed `AdapterDatabaseSession.executeStreamed` on a named plugin
+database binding, handed back unread (see [`crate::DbStream`](#dbstream)).
+
+##### Errors
+
+Returns a plugin error when the binding is not open, the adapter
+refuses the call, admission refuses it, or `cancel` is set.
+
 #### PluginSession::db_execute_binding_envelope_request
 
 ```rust
@@ -4857,14 +4932,36 @@ pub async fn db_execute_streamed_request(
 Typed `AdapterDatabaseSession.executeStreamed`, collected into one
 reply.
 
-The vat thread decodes the adapter's frames as they arrive and stops
-with `limit_exceeded` as soon as the collected rows or bytes pass
-`limits`, so a runaway result never fully lands in host memory.
+The frames are decoded as they arrive, on the caller's task, and the
+read stops with `limit_exceeded` as soon as the collected rows or
+bytes pass `limits`, so a runaway result never fully lands in host
+memory. A caller that can use rows one at a time opens the stream
+instead ([`Self::db_open_streamed_request`](#pluginsessiondb_open_streamed_request)).
 
 ##### Errors
 
 Returns a plugin error when the adapter rejects the call or does not
 implement streaming, the frames break the budget, or `cancel` is set.
+
+#### PluginSession::db_open_streamed_request
+
+```rust
+pub async fn db_open_streamed_request(
+    &self,
+    request: AdapterExecuteRequest,
+    limits: ExecuteStreamLimits,
+    cancel: Arc<AtomicBool>,
+) -> Result<DbStream>
+```
+
+Typed `AdapterDatabaseSession.executeStreamed` on the library
+session, handed back unread: the caller reads the rows as they
+arrive (see [`crate::DbStream`](#dbstream)).
+
+##### Errors
+
+Returns a plugin error when the adapter refuses the call, admission
+refuses it, or `cancel` is set.
 
 #### PluginSession::db_execute_envelope_request
 

@@ -21,10 +21,12 @@ state machine over the same bytes.
 | [`ExecuteStream`](#executestream) | struct | A streamed execute reply in flight: the frames, either inline or behind a reader, before the receiver reassembles them. |
 | [`ExecuteStreamFrame`](#executestreamframe) | enum | One frame of a streamed execute reply, in Rust terms. |
 | [`ExecuteStreamBody`](#executestreambody) | enum | How the frames of an `ExecuteStream` are held. |
+| [`encode_rows_frames`](#encode_rows_frames) | function | Encodes `rows` of one statement as `Rows` frames of about `STREAM_FRAME_TARGET_BYTES` each, in order; a frame is larger only when one row alone is. |
 | [`encode_execute_stream`](#encode_execute_stream) | function | Frames `reply` as the byte sequence `executeStreamed` carries. |
 | [`encode_execute_stream_error`](#encode_execute_stream_error) | function | Frames a failure as the one `Err` frame a receiver accepts in place of a reply (the granted HTTP channel answers every outcome as frames). |
 | [`decode_execute_stream`](#decode_execute_stream) | function | Decodes a whole streamed reply held in memory. |
 | [`STREAM_FRAME_TARGET_BYTES`](#stream_frame_target_bytes) | constant | Encoded size an encoder aims for per `rows` frame. A frame may exceed it only when one row alone does. |
+| [`FINAL_ERR_ALLOWANCE_BYTES`](#final_err_allowance_bytes) | constant | Bytes past `ExecuteStreamLimits::raw_ceiling` a final `Err` frame may end at (an error frame is a code and a short message). |
 
 ## Structs
 
@@ -109,6 +111,17 @@ A decoder that holds the stream to `limits` but keeps no rows: each
 row is handed out once by [`Self::push_frames`](#executestreamdecoderpush_frames) and counted against
 the row cap, and the reply [`Self::finish`](#executestreamdecoderfinish) returns carries every
 statement's columns and `rows_affected` with no rows.
+
+#### ExecuteStreamDecoder::consumed
+
+```rust
+pub fn consumed(&self) -> u64
+```
+
+Bytes of the stream that complete frames the decoder has accepted:
+everything pushed so far except a frame still being assembled. A
+relay forwards exactly these bytes (see
+[`crate::db_stream_pipe::ExecuteStreamRelay`](db_stream_pipe.md#executestreamrelay)).
 
 #### ExecuteStreamDecoder::is_finished
 
@@ -255,6 +268,28 @@ Reads every frame into memory without decoding, refusing more than
 Returns a typed `limit_exceeded` error past the raw ceiling and
 [`PluginError::unavailable`](error.md#pluginerrorunavailable) when the reader fails.
 
+#### ExecuteStream::validated
+
+```rust
+pub fn validated(self, limits: ExecuteStreamLimits) -> Self
+```
+
+This stream relayed through an [`ExecuteStreamRelay`](db_stream_pipe.md#executestreamrelay) under `limits`:
+the bytes read from the result are only whole frames the decoder
+accepted, and a stream that breaks (a malformed frame, a budget
+overrun, a failed read, an early end) ends with one `Err` frame.
+
+Inline frames are checked at once; a reader is checked as it is
+read, holding at most one frame.
+
+#### ExecuteStream::frames
+
+```rust
+pub fn frames(self, limits: ExecuteStreamLimits) -> ExecuteFrames
+```
+
+Reads this stream frame by frame (see [`ExecuteFrames`](db_stream_pipe.md#executeframes)).
+
 Implements: `Debug`
 
 ## Enums
@@ -309,6 +344,21 @@ Implements: `Debug`
 
 ## Functions
 
+### encode_rows_frames
+
+```rust
+pub fn encode_rows_frames(rows: &[DbRow]) -> Result<Vec<Vec<u8>>>
+```
+
+Encodes `rows` of one statement as `Rows` frames of about
+[`STREAM_FRAME_TARGET_BYTES`](#stream_frame_target_bytes) each, in order; a frame is larger only when
+one row alone is.
+
+#### Errors
+
+Returns [`PluginError::invalid_params`](error.md#pluginerrorinvalid_params) when a TEXT cell contains U+0000,
+or [`PluginError::internal`](error.md#pluginerrorinternal) when a frame cannot be serialized.
+
 ### encode_execute_stream
 
 ```rust
@@ -360,3 +410,12 @@ pub const STREAM_FRAME_TARGET_BYTES: u32 = _;
 
 Encoded size an encoder aims for per `rows` frame. A frame may exceed it
 only when one row alone does.
+
+### FINAL_ERR_ALLOWANCE_BYTES
+
+```rust
+pub const FINAL_ERR_ALLOWANCE_BYTES: u64 = _;
+```
+
+Bytes past [`ExecuteStreamLimits::raw_ceiling`](#executestreamlimitsraw_ceiling) a final `Err` frame may
+end at (an error frame is a code and a short message).

@@ -44,6 +44,7 @@ Proxies record a per-task fault instead and refuse subsequent statements.
 | [`query_row_cap`](#query_row_cap) | function | Advertised query row cap for the current task (`None` if unlimited). |
 | [`note_query_row`](#note_query_row) | function | Records one materialized query row against the current task budget. |
 | [`query_rows_seen`](#query_rows_seen) | function | Rows materialized by the last completed capped query (tests). |
+| [`RowPageSender`](#rowpagesender) | type alias | The sending half an engine proxy hands a streamed read's row pages to (`ExecBudget::take_row_pages`). Its capacity is the backpressure: a proxy blocks on a full channel while the reader is behind. |
 
 ## Structs
 
@@ -221,6 +222,25 @@ pub fn take_positional_columns(&self) -> Option<Vec<DbColumn>>
 ```
 
 Takes engine column metadata recorded for this request, if any.
+
+#### ExecBudget::set_row_pages
+
+```rust
+pub fn set_row_pages(&self, pages: RowPageSender)
+```
+
+Asks the next query of this request to send its rows to `pages`, a
+page at a time, and to return none itself. A proxy that cannot
+leaves it unset and returns its rows as usual.
+
+#### ExecBudget::take_row_pages
+
+```rust
+pub fn take_row_pages(&self) -> Option<RowPageSender>
+```
+
+Takes the page sink [`Self::set_row_pages`](#execbudgetset_row_pages) left, if any: an engine
+proxy that streams rows calls this once per query.
 
 Implements: `Debug`
 
@@ -565,3 +585,15 @@ pub fn query_rows_seen() -> usize
 ```
 
 Rows materialized by the last completed capped query (tests).
+
+## Type aliases
+
+### RowPageSender
+
+```rust
+pub type RowPageSender = Sender<Vec<ProxyRow>>;
+```
+
+The sending half an engine proxy hands a streamed read's row pages to
+([`ExecBudget::take_row_pages`](#execbudgettake_row_pages)). Its capacity is the backpressure: a
+proxy blocks on a full channel while the reader is behind.

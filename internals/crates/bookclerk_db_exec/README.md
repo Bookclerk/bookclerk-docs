@@ -74,6 +74,7 @@ those lowerers.
 | [`execute_canonical_stamped`](#execute_canonical_stamped) | function | Stamp leftover canonical SQL, then execute it with sqlite-shaped transport. |
 | [`execute_typed_envelope`](#execute_typed_envelope) | function | `execute_typed_on_session` using host-private proofs already stamped on `envelope`. |
 | [`execute_typed_envelope_on_connection`](#execute_typed_envelope_on_connection) | function | `execute_typed_envelope` selecting the physical engine from `db`. |
+| [`execute_typed_envelope_streamed`](#execute_typed_envelope_streamed) | function | `execute_typed_envelope` for a read-only batch (`streams_incrementally`) that sends its frames to `sink` as the engine produces rows: the head, then each statement and its rows a page at a time. The caller sends the final frame: `End` with the returned reply's timing, or `Err`. |
 | [`execute_typed_on_open_connection`](#execute_typed_on_open_connection) | function | `execute_typed_on_open_envelope` selecting the physical engine from `conn`. |
 | [`execute_typed_on_open_envelope`](#execute_typed_on_open_envelope) | function | Run a stamped envelope on an already-open connection (no BEGIN/COMMIT). |
 | [`execute_typed_on_session`](#execute_typed_on_session) | function | Run a typed atomic batch on an existing SeaORM connection. |
@@ -89,6 +90,7 @@ those lowerers.
 | [`stamp_adapter_execute_with`](#stamp_adapter_execute_with) | function | `stamp_adapter_execute` against an already prepared `StampCatalog`. |
 | [`stamp_host_proofs`](#stamp_host_proofs) | function | Stamps 1:1 proofs for host-authored canonical SQL (planner / SeaORM). |
 | [`stamp_host_proofs_with`](#stamp_host_proofs_with) | function | `stamp_host_proofs` against an already prepared `StampCatalog`. |
+| [`streams_incrementally`](#streams_incrementally) | function | True when `envelope` may stream its rows as the engine produces them: every statement is a `SELECT` returning rows and no guest receipt is written, so nothing the batch reports can depend on a commit that has not happened yet. Any other batch is answered only once it committed. |
 
 ## Re-exports
 
@@ -151,6 +153,7 @@ those lowerers.
 - [`proxy_txn::AtomicInterruptKind`](proxy_txn.md#atomicinterruptkind)
 - [`proxy_txn::AtomicInterruptPhase`](proxy_txn.md#atomicinterruptphase)
 - [`proxy_txn::ExecBudget`](proxy_txn.md#execbudget)
+- [`proxy_txn::RowPageSender`](proxy_txn.md#rowpagesender)
 
 ## Modules
 
@@ -1222,6 +1225,37 @@ Returns [`DbErr`](https://docs.rs/sea_orm/latest/sea_orm/error/enum.DbErr.html) 
 the encoded reply exceeds `max_atomic_result_bytes`, or the session is
 interrupted.
 
+### execute_typed_envelope_streamed
+
+```rust
+pub async fn execute_typed_envelope_streamed(
+    engine: PhysicalEngine,
+    db: &DatabaseConnection,
+    envelope: &AdapterExecuteRequest,
+    timing_source: &str,
+    caps: impl Into<ExecCaps>,
+    session: AtomicSession,
+    sink: &ExecuteStreamWriter,
+) -> Result<ExecuteReply, DbErr>
+```
+
+[`execute_typed_envelope`](#execute_typed_envelope) for a read-only batch
+([`streams_incrementally`](#streams_incrementally)) that sends its frames to `sink` as the engine
+produces rows: the head, then each statement and its rows a page at a
+time. The caller sends the final frame: `End` with the returned reply's
+timing, or `Err`.
+
+#### Returns
+
+The batch's reply with every statement's columns and no rows (they went
+to `sink`).
+
+#### Errors
+
+Returns [`DbErr`](https://docs.rs/sea_orm/latest/sea_orm/error/enum.DbErr.html) when the batch writes or writes a receipt, when proofs
+are missing, a statement fails, a result passes the caps, or `sink`'s
+reader has gone away.
+
 ### execute_typed_on_open_connection
 
 ```rust
@@ -1533,3 +1567,14 @@ pub fn stamp_host_proofs_with(
 #### Errors
 
 Returns `DbErr::Custom` when typecheck fails.
+
+### streams_incrementally
+
+```rust
+pub fn streams_incrementally(envelope: &AdapterExecuteRequest) -> bool
+```
+
+True when `envelope` may stream its rows as the engine produces them:
+every statement is a `SELECT` returning rows and no guest receipt is
+written, so nothing the batch reports can depend on a commit that has
+not happened yet. Any other batch is answered only once it committed.

@@ -99,6 +99,7 @@ the external guest RPC. This crate owns the greenfield schema
 | [`NamedAtomicBackend`](#namedatomicbackend) | struct | An `AtomicTxnBackend` that compiles every named operation and hands the plan to a `NamedAtomicRunner`. |
 | [`SchemaWalk`](#schemawalk) | struct | Result of walking a host migration plan from one version to another. |
 | [`SessionClientInfo`](#sessionclientinfo) | struct | Parsed client presentation for a session row. |
+| [`GuestReadRelay`](#guestreadrelay) | struct | Checks a read-only wrapped batch's frames and turns them into the guest's frames (sans-IO: fed one decoded frame at a time). |
 | [`BrowseOwnerAccounts`](#browseowneraccounts) | struct | A scoped patron’s effective ownership at the time of a conditional read. Constructed by `LibraryStore::pin_browse_accounts` from the same store. |
 | [`FacetValue`](#facetvalue) | struct | One value of a facet value list. |
 | [`FacetValuesPage`](#facetvaluespage) | struct | One page of a facet value list. |
@@ -290,6 +291,7 @@ the external guest RPC. This crate owns the greenfield schema
 | [`UserRole`](#userrole) | enum | First-party user role (`owner` \| `administrator` \| `member`). |
 | [`UserStatus`](#userstatus) | enum | First-party user status. |
 | [`SchemaState`](#schemastate) | enum | Durable Bookclerk library schema state. |
+| [`RelayedFrame`](#relayedframe) | enum | One frame for the guest, after `GuestReadRelay::push` checked it. |
 | [`BrowseRevisionDecision`](#browserevisiondecision) | enum | How to answer a conditional Library read for the caller's current query and scope. |
 | [`FacetValuesOf`](#facetvaluesof) | enum | Whose values a facet value list reads. |
 | [`WorkFacet`](#workfacet) | enum | A filter value list of the page index (`library_work_facets`). |
@@ -418,8 +420,10 @@ the external guest RPC. This crate owns the greenfield schema
 | [`plan_schema_walk`](#plan_schema_walk) | function | Plans ups or downs from `from` toward `to` using `plan`. |
 | [`plan_schema_walk_from_state`](#plan_schema_walk_from_state) | function | Plans a frozen walk from an explicit `SchemaState`. |
 | [`classify_session_client`](#classify_session_client) | function | Classify a User-Agent (or missing UA for API/bearer clients). |
+| [`check_guest_read_reply`](#check_guest_read_reply) | function | What the inline path makes of a whole `reply` to `wrapped`, the receipt-wrapped form of the read `guest`: validated against the wrapped request and `caps`, then unwrapped to the guest's statements. A `GuestReadRelay` fed the same reply's frames agrees with it. |
 | [`compile_claim_event_delivery`](#compile_claim_event_delivery) | function | Compiles a host-side CAS claim for one pending `event_deliveries` row. |
 | [`compile_named_request`](#compile_named_request) | function | Compiles a named atomic request into canonical Bookclerk SQL. |
+| [`execute_guest_streamed_with`](#execute_guest_streamed_with) | function | Answers a guest's `executeStreamed`: authorizes and wraps `req` as `super::execute_guest_atomic_with` does, opens the adapter's stream with `open`, and relays a read as it arrives. |
 | [`expired_receipt_prune`](#expired_receipt_prune) | function | One bounded receipt-expiry statement: removes up to `limit` receipts whose replay window closed before `now`, oldest first. |
 | [`interpret_typed_exec`](#interpret_typed_exec) | function | Maps a typed `ExecuteReply` onto a host `DbAtomicResult`. |
 | [`validate_execute_reply`](#validate_execute_reply) | function | Rejects a guest `ExecuteReply` that does not echo the sent request or exceeds negotiated caps. |
@@ -4610,6 +4614,55 @@ Parsed client presentation for a session row.
 - `client_label`: Human label such as `Windows`, `macOS`, `Android`, `iPhone`, or `API`.
 
 Implements: `Clone`, `Debug`, `Eq`, `PartialEq`
+
+### GuestReadRelay
+
+```rust
+pub struct GuestReadRelay {
+    /* private fields */
+}
+```
+
+Checks a read-only wrapped batch's frames and turns them into the
+guest's frames (sans-IO: fed one decoded frame at a time).
+
+#### GuestReadRelay::new
+
+```rust
+pub fn new(wrapped: ExecuteRequest, guest_hash: String, caps: DbCapabilities) -> Self
+```
+
+Starts checking the frames of `wrapped`, sent for a guest request
+whose hash is `guest_hash`, against `caps`.
+
+#### GuestReadRelay::is_finished
+
+```rust
+pub fn is_finished(&self) -> bool
+```
+
+True once the end frame went through.
+
+#### GuestReadRelay::push
+
+```rust
+pub fn push(
+    &mut self,
+    frame: ExecuteStreamFrame,
+) -> Result<Vec<RelayedFrame>, PluginError>
+```
+
+Checks one frame and returns what the guest receives for it
+(nothing for a frame of the prior-receipt select).
+
+##### Errors
+
+The adapter's own error for an `Err` frame; `unavailable` for a
+frame out of order, a missing echo, a wrong statement count or a
+shape the request's selection forbids; `limit_exceeded` for a row or
+cell cap; `conflict` for a prior receipt under another hash.
+
+Implements: `Debug`
 
 ### BrowseOwnerAccounts
 
@@ -23848,6 +23901,33 @@ Checksum when the database has applied Bookclerk schema.
 
 Implements: `Clone`, `Debug`, `Display`, `Eq`, `PartialEq`
 
+### RelayedFrame
+
+```rust
+pub enum RelayedFrame {
+    Head { operation_id: String, statement_count: u32 },
+    Statement { index: u32, columns: Vec<DbColumn>, rows_affected: u64 },
+    Rows(Vec<DbRow>),
+    End(DbTiming),
+}
+```
+
+One frame for the guest, after [`GuestReadRelay::push`](#guestreadrelaypush) checked it.
+
+**Variants**
+
+- `Head`: The head, with the guest's own statement count.
+  - `operation_id`: Echo of the guest's `operationId`.
+  - `statement_count`: Guest statements that follow.
+- `Statement`: A guest statement opens.
+  - `index`: Guest statement index (the wrapper's index less its prefix).
+  - `columns`: Result columns.
+  - `rows_affected`: Rows changed (always `0` for a read).
+- `Rows`: Rows of the open guest statement.
+- `End`: The read ended.
+
+Implements: `Clone`, `Debug`, `PartialEq`
+
 ### BrowseRevisionDecision
 
 ```rust
@@ -26675,6 +26755,26 @@ Classify a User-Agent (or missing UA for API/bearer clients).
 
 Panics when an internal invariant does not hold.
 
+### check_guest_read_reply
+
+```rust
+pub fn check_guest_read_reply(
+    wrapped: &ExecuteRequest,
+    guest: &ExecuteRequest,
+    reply: ExecuteReply,
+    caps: &DbCapabilities,
+) -> Result<ExecuteReply, PluginError>
+```
+
+What the inline path makes of a whole `reply` to `wrapped`, the
+receipt-wrapped form of the read `guest`: validated against the wrapped
+request and `caps`, then unwrapped to the guest's statements. A
+[`GuestReadRelay`](#guestreadrelay) fed the same reply's frames agrees with it.
+
+#### Errors
+
+As [`super::execute_guest_atomic_with`](sql_plan/README.md#execute_guest_atomic_with) after its executor returns.
+
 ### compile_claim_event_delivery
 
 ```rust
@@ -26713,6 +26813,35 @@ Adapters lower placeholders and functions at execute time.
 #### Errors
 
 Returns `DbErr::Custom` when the named operation is missing or invalid.
+
+### execute_guest_streamed_with
+
+```rust
+pub async fn execute_guest_streamed_with<F, Fut>(
+    req: ExecuteRequest,
+    caps: &DbCapabilities,
+    policy: &GuestSqlPolicy,
+    open: F,
+) -> Result<ExecuteStream, PluginError>
+where
+    F: FnOnce(AdapterExecuteRequest) -> Fut,
+    Fut: Future<Output = Result<ExecuteFrames, PluginError>>,
+```
+
+Answers a guest's `executeStreamed`: authorizes and wraps `req` as
+[`super::execute_guest_atomic_with`](sql_plan/README.md#execute_guest_atomic_with) does, opens the adapter's stream
+with `open`, and relays a read as it arrives.
+
+`caps` are the streamed caps (`DbCapabilities::streamed`). A
+read-only batch is answered at once with a stream fed by a task that
+checks each frame ([`GuestReadRelay`](#guestreadrelay)); the guest reading it slowly
+slows the adapter, and dropping it drops the adapter's stream. A batch
+that writes is read whole, validated and unwrapped first.
+
+#### Errors
+
+As [`super::execute_guest_atomic_with`](sql_plan/README.md#execute_guest_atomic_with) before the stream opens; a read's
+later failures arrive as the stream's `Err` frame.
 
 ### expired_receipt_prune
 

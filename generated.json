@@ -366,6 +366,7 @@
     "internals/crates/bookclerk_plugin_abi/db_execute",
     "internals/crates/bookclerk_plugin_abi/db_notify",
     "internals/crates/bookclerk_plugin_abi/db_stream",
+    "internals/crates/bookclerk_plugin_abi/db_stream_pipe",
     "internals/crates/bookclerk_plugin_abi/db_value",
     "internals/crates/bookclerk_plugin_abi/entity_listing",
     "internals/crates/bookclerk_plugin_abi/error",
