@@ -1231,15 +1231,38 @@ pub fn has_unspecified(&self) -> bool
 
 Whether any configured bind is unspecified (`0.0.0.0` / `::`).
 
+#### ListenAddrs::loopback_addr
+
+```rust
+pub fn loopback_addr(&self) -> Option<SocketAddr>
+```
+
+The loopback address a client on this machine reaches the daemon on.
+
+A bind on `127.0.0.1` or `::1` is used as written, with its own port.
+Failing that, a wildcard bind (`0.0.0.0` / `::`) is reached on the
+loopback address of its family. Other loopback binds (`127.0.0.2`) do
+not count: the daemon's loopback-only routes accept only `localhost`,
+`127.0.0.1` and `::1` as their `Host`.
+
+##### Returns
+
+The address, or `None` when the daemon has no such bind (or the set
+does not parse). Callers that send the operator token use this and
+send nothing when it is `None`, so the token never leaves the machine.
+
 #### ListenAddrs::tray_base_url
 
 ```rust
 pub fn tray_base_url(&self) -> String
 ```
 
-Prefer `http://localhost:<port>` when any loopback or unspecified bind is
-configured (wildcard listeners still accept loopback); else the first
-concrete bind (bracket IPv6 as needed).
+The URL the tray opens in a browser: `http://localhost:<port>` on the
+port of [`Self::loopback_addr`](#listenaddrsloopback_addr) when there is one; else the first
+concrete bind (bracketed IPv6 as needed).
+
+The tray also calls the daemon here, and sends the operator token
+only when this is a `localhost` URL.
 
 Implements: `Clone`, `Debug`, `Default`, `Deserialize<'de>`, `Display`, `Eq`, `From<&str>`, `FromStr`, `PartialEq`, `Serialize`
 
