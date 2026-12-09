@@ -30,6 +30,9 @@ Product narrative: `docs/plugins/README.md`. Style: `docs/contributing/code-docu
 | [`EntityPage`](#entitypage) | struct | A store's answer to an `EntityQuery`. |
 | [`EntityQuery`](#entityquery) | struct | One page of a store's books for a series or contributor. |
 | [`ExpandSeed`](#expandseed) | struct | Seed for related / series / author expansion. |
+| [`FeedHit`](#feedhit) | struct | One ranked book on a store feed. |
+| [`FeedHits`](#feedhits) | struct | A store's answer to a `FeedQuery`, already validated. |
+| [`FeedQuery`](#feedquery) | struct | One page of a store feed to read (`readFeed`). |
 | [`ImportCredentialsOptions`](#importcredentialsoptions) | struct | Options for the host's `ContentSource::import_credentials`. |
 | [`LoginOptions`](#loginoptions) | struct | Options for interactive / CLI login. |
 | [`PlainAudioPart`](#plainaudiopart) | struct | One DRM-free audio part (chapter file or single book). |
@@ -455,6 +458,73 @@ Seed for related / series / author expansion.
 - `asin`: Amazon ASIN when known for Audible-related expansion.
 - `isbn`: ISBN when known for cross-store matching.
 - `region`: Marketplace / catalog region (`us`, `uk`, …).
+
+Implements: `Clone`, `Debug`
+
+### FeedHit
+
+```rust
+pub struct FeedHit {
+    pub rank: u32,
+    pub previous_rank: Option<u32>,
+    pub weeks_on_list: Option<u32>,
+    pub hit: CatalogHit,
+}
+```
+
+One ranked book on a store feed.
+
+**Fields**
+
+- `rank`: 1-based position on the list; ties share a rank.
+- `previous_rank`: The position on the previous edition of the list, when the feed
+  says.
+- `weeks_on_list`: How many editions of the list the book has been on, when the feed
+  says.
+- `hit`: The book, with whatever ids the feed carries.
+
+Implements: `Clone`, `Debug`
+
+### FeedHits
+
+```rust
+pub struct FeedHits {
+    pub list_date: Option<String>,
+    pub entries: Vec<FeedHit>,
+    pub next_cursor: Option<String>,
+}
+```
+
+A store's answer to a [`FeedQuery`](#feedquery), already validated.
+
+**Fields**
+
+- `list_date`: The list's own date (`YYYY-MM-DD`), when the feed has one.
+- `entries`: The page's entries in rank order.
+- `next_cursor`: The cursor for the next page; `None` on the last page.
+
+Implements: `Clone`, `Debug`, `Default`
+
+### FeedQuery
+
+```rust
+pub struct FeedQuery {
+    pub feed_id: String,
+    pub region: String,
+    pub cursor: String,
+    pub limit: u32,
+}
+```
+
+One page of a store feed to read (`readFeed`).
+
+**Fields**
+
+- `feed_id`: The feed's id, as the store's `listFeeds` declared it.
+- `region`: Marketplace / catalog region (`us`, `uk`, …); empty for the
+  store's default.
+- `cursor`: The cursor the previous page handed back; empty for the first page.
+- `limit`: Entries per page; 0 is the store's default.
 
 Implements: `Clone`, `Debug`
 

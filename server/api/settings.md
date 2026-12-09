@@ -3863,7 +3863,7 @@ Status `200`: The caller's preferences.
 {
   "default_view": "library",
   "disabled_shelves": [
-    "chirp_deals",
+    "feed",
     "from_store"
   ],
   "discover_sort": "relevance",
@@ -3903,7 +3903,7 @@ Schema:
       },
       "description": "Lowercased Discover shelf ids the user has hidden.",
       "example": [
-        "chirp_deals",
+        "feed",
         "from_store"
       ]
     },
@@ -4162,7 +4162,7 @@ Status `200`: The preferences after the change.
 {
   "default_view": "library",
   "disabled_shelves": [
-    "chirp_deals",
+    "feed",
     "from_store"
   ],
   "discover_sort": "relevance",
@@ -4202,7 +4202,7 @@ Schema:
       },
       "description": "Lowercased Discover shelf ids the user has hidden.",
       "example": [
-        "chirp_deals",
+        "feed",
         "from_store"
       ]
     },

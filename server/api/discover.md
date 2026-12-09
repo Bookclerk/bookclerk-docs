@@ -5118,7 +5118,7 @@ Schema:
                     "items": {
                       "type": "string"
                     },
-                    "description": "Stable shelf-kind tags for prefs (`finish_series`, `author`, `chirp_deals`, …).\nDynamic shelf titles stay in `build_discover_feed`; membership uses these.",
+                    "description": "Stable shelf-kind tags for prefs (`finish_series`, `author`, …).\nDynamic shelf titles stay in `build_discover_feed`; membership uses these.\nStore feed shelves are the exception: a card sits on one by the\nfeed's ranks of its store editions, and carries no `feed` tag.",
                     "example": [
                       "finish_series",
                       "author"
@@ -7858,7 +7858,7 @@ Schema:
             "items": {
               "type": "string"
             },
-            "description": "Stable shelf-kind tags for prefs (`finish_series`, `author`, `chirp_deals`, …).\nDynamic shelf titles stay in `build_discover_feed`; membership uses these.",
+            "description": "Stable shelf-kind tags for prefs (`finish_series`, `author`, …).\nDynamic shelf titles stay in `build_discover_feed`; membership uses these.\nStore feed shelves are the exception: a card sits on one by the\nfeed's ranks of its store editions, and carries no `feed` tag.",
             "example": [
               "finish_series",
               "author"
@@ -11341,7 +11341,7 @@ Schema:
                   "items": {
                     "type": "string"
                   },
-                  "description": "Stable shelf-kind tags for prefs (`finish_series`, `author`, `chirp_deals`, …).\nDynamic shelf titles stay in `build_discover_feed`; membership uses these.",
+                  "description": "Stable shelf-kind tags for prefs (`finish_series`, `author`, …).\nDynamic shelf titles stay in `build_discover_feed`; membership uses these.\nStore feed shelves are the exception: a card sits on one by the\nfeed's ranks of its store editions, and carries no `feed` tag.",
                   "example": [
                     "finish_series",
                     "author"
@@ -11782,7 +11782,7 @@ then ordered by `sort` and cut to `offset..offset + limit`.
 
 ### Parameters
 
-- `shelf_id` (path) *string*, **required** — The shelf's id, as the feed gives it: 1 to 200 lowercase letters, digits, `:`, `_` or `-`.
+- `shelf_id` (path) *string*, **required** — The shelf's id, as the feed gives it: 1 to 200 lowercase letters, digits, `:`, `_`, `-` or `.`.
 - `offset` (query) *integer* — Titles to skip (default 0, at most 10000).
 - `limit` (query) *integer* — Most titles to return (default 48; 0 reads as 1, more than 96 as 96).
 - `sort` (query) *one of `best`, `newest`, `price`, `shortest`, `longest`* — How the titles are ordered (default `best`; `price` reads as `best` for a caller who may not see prices).
@@ -12268,7 +12268,7 @@ Schema:
                 "items": {
                   "type": "string"
                 },
-                "description": "Stable shelf-kind tags for prefs (`finish_series`, `author`, `chirp_deals`, …).\nDynamic shelf titles stay in `build_discover_feed`; membership uses these.",
+                "description": "Stable shelf-kind tags for prefs (`finish_series`, `author`, …).\nDynamic shelf titles stay in `build_discover_feed`; membership uses these.\nStore feed shelves are the exception: a card sits on one by the\nfeed's ranks of its store editions, and carries no `feed` tag.",
                 "example": [
                   "finish_series",
                   "author"

@@ -1256,6 +1256,42 @@ Re-exports [FEATURE_STREAMS](abi.md#feature_streams)
 
 ***
 
+### FeedAttribution
+
+Re-exports [FeedAttribution](generated.md#feedattribution)
+
+***
+
+### FeedDescriptor
+
+Re-exports [FeedDescriptor](generated.md#feeddescriptor)
+
+***
+
+### FeedEntry
+
+Re-exports [FeedEntry](generated.md#feedentry)
+
+***
+
+### FeedKind
+
+Re-exports [FeedKind](abi.md#feedkind)
+
+***
+
+### FeedList
+
+Re-exports [FeedList](generated.md#feedlist)
+
+***
+
+### FeedPage
+
+Re-exports [FeedPage](generated.md#feedpage)
+
+***
+
 ### FETCH\_STREAM\_TTL\_MS
 
 Re-exports [FETCH_STREAM_TTL_MS](README.md#fetch_stream_ttl_ms)
@@ -2561,6 +2597,12 @@ Re-exports [QueueSendOptions](env.md#queuesendoptions)
 ### rawStreamCeiling
 
 Re-exports [rawStreamCeiling](README.md#rawstreamceiling)
+
+***
+
+### ReadFeedParams
+
+Re-exports [ReadFeedParams](generated.md#readfeedparams)
 
 ***
 

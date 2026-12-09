@@ -155,6 +155,8 @@ at the record boundary and uses these entities (`Entity::find`,
 - [`storage_scan_generations`](storage_scan_generations.md): Ownership row for one durable storage-scan generation.
 - [`storage_scan_rows`](storage_scan_rows.md): SeaORM entity for paged storage-scan rows.
 - [`store_entities`](store_entities.md): SeaORM entity for the `store_entities` table (composite primary key): what a store says about one of its series or people, and when the `catalog_fill` job last listed it.
+- [`store_feed_lists`](store_feed_lists.md): SeaORM entity for the `store_feed_lists` table (composite primary key).
+- [`store_feeds`](store_feeds.md): SeaORM entity for the `store_feeds` table (composite primary key).
 - [`store_listings`](store_listings.md): SeaORM entity for the `store_listings` table (text primary key).
 - [`taste_row_marks`](taste_row_marks.md): SeaORM entity for `taste_row_marks`: held works whose taste row a write asked to refresh and no refresh has caught up with yet.
 - [`taste_work_row_parts`](taste_work_row_parts.md): SeaORM entity for `taste_work_row_parts`: the later pieces of a `taste_work_rows` title too wide for one piece the database plugin carries.

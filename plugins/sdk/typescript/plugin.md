@@ -6292,6 +6292,23 @@ Current storefront deals.
 
 Deal hits.
 
+##### listFeeds()
+
+```ts
+listFeeds(): Promise<FeedList>;
+```
+
+The feeds this install offers, given its settings: ranked lists of books
+(bestsellers, deals, editors' picks) the host shows as Discover shelves.
+The host asks only a store that declares `catalog.feeds` in `describe()`;
+the default rejects as unsupported.
+
+###### Returns
+
+`Promise`\<[`FeedList`](generated.md#feedlist)\>
+
+The feeds, in the order the store suggests showing them.
+
 ##### listSeries()
 
 ```ts
@@ -6493,6 +6510,32 @@ default rejects as unsupported.
 `Promise`\<[`QualityOffersResult`](generated.md#qualityoffersresult)\>
 
 One answer per title, plus any refreshed credentials.
+
+##### readFeed()
+
+```ts
+readFeed(_params): Promise<FeedPage>;
+```
+
+One page of one feed `listFeeds` named, in list order. The host
+resolves an audio entry by its identifiers first and, when none
+matches, by a unique title and credited-author match; a print or
+ebook entry would be matched to other formats by identifiers only (not
+done yet, so such entries make no shelf today). The host asks only a
+store that declares `catalog.feeds` in `describe()`; the default
+rejects as unsupported.
+
+###### Parameters
+
+| Parameter | Type | Description |
+| ------ | ------ | ------ |
+| `_params` | [`ReadFeedParams`](generated.md#readfeedparams) | Feed id, region, cursor and page size. |
+
+###### Returns
+
+`Promise`\<[`FeedPage`](generated.md#feedpage)\>
+
+The list date, the page's entries and the next cursor.
 
 ##### refreshCredentials()
 

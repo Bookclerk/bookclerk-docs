@@ -66,6 +66,8 @@ drift tests. Flat `UPPER_SNAKE` aliases live under [`names`](names.md).
 - [`quality_offers`](quality_offers.md): Report the audio quality one account would download for several titles.
 - [`list_series`](list_series.md): List the books of one series by the store's own series id.
 - [`list_contributor`](list_contributor.md): List the books of one contributor by the store's own contributor id.
+- [`list_feeds`](list_feeds.md): List the feeds (ranked book lists) a storefront offers.
+- [`read_feed`](read_feed.md): Read one page of one storefront feed, in list order.
 - [`refresh_credentials`](refresh_credentials.md): Refresh one account's sign-in ahead of its expiry.
 - [`list_deals`](list_deals.md): List current storefront deals / promotions.
 - [`list_accounts`](list_accounts.md): List source accounts known to the guest (host usually prefers DB rows).

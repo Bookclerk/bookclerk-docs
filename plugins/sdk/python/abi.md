@@ -231,6 +231,16 @@ is `bytes`. Interfaces are `Protocol` classes with `async` methods.
 | [`EntityListing`](#entitylisting) | class | Success payload of `listSeries` and `listContributor`. |
 | [`EntityListingReplyOk`](#entitylistingreplyok) | class | `EntityListingReply` member `ok`. |
 | [`EntityListingReplyErr`](#entitylistingreplyerr) | class | `EntityListingReply` member `err`. |
+| [`FeedAttribution`](#feedattribution) | class | Who publishes a feed's list, as its shelf credits it. |
+| [`FeedDescriptor`](#feeddescriptor) | class | One feed a storefront offers. |
+| [`FeedList`](#feedlist) | class | Success payload of `listFeeds`. |
+| [`FeedListReplyOk`](#feedlistreplyok) | class | `FeedListReply` member `ok`. |
+| [`FeedListReplyErr`](#feedlistreplyerr) | class | `FeedListReply` member `err`. |
+| [`ReadFeedParams`](#readfeedparams) | class | Params of `ContentSource.readFeed`. |
+| [`FeedEntry`](#feedentry) | class | One book on a feed. |
+| [`FeedPage`](#feedpage) | class | Success payload of `readFeed`. |
+| [`FeedPageReplyOk`](#feedpagereplyok) | class | `FeedPageReply` member `ok`. |
+| [`FeedPageReplyErr`](#feedpagereplyerr) | class | `FeedPageReply` member `err`. |
 | [`PurchaseHint`](#purchasehint) | class | Purchase hint for SPA / CLI purchase deep-links. |
 | [`PurchaseHintResult`](#purchasehintresult) | class | Success payload of `ContentSource.purchaseHint`. |
 | [`PricedRecord`](#pricedrecord) | class | One priced listing returned by a title search. |
@@ -521,6 +531,7 @@ is `bytes`. Interfaces are `Protocol` classes with `async` methods.
 | [`PriceLookup`](#pricelookup) | constant | How a purchase-hint query names the title to price. |
 | [`Abridgement`](#abridgement) | constant | Whether an edition is abridged. |
 | [`Explicitness`](#explicitness) | constant | Whether an edition is marked as explicit (adult) content. A patron scope can hide explicit editions; `unknown` and `clean` editions stay visible. |
+| [`FeedKind`](#feedkind) | constant | What kind of list a feed is, so the host can word and place its shelf. |
 | [`OfferedCodec`](#offeredcodec) | constant | Audio codec of a stream a store offers (`QualityOffer.codec`). Spelled as the host's probed codecs are, so an offer compares with a held file. |
 | [`OfferedAacProfile`](#offeredaacprofile) | constant | AAC profile of an offered AAC stream (`QualityOffer.aacProfile`). |
 | [`InvocationPurpose`](#invocationpurpose) | constant | Why the host opens a plugin's entrypoints (`Invocation.purpose`). |
@@ -582,6 +593,8 @@ is `bytes`. Interfaces are `Protocol` classes with `async` methods.
 | [`CatalogHitsReply`](#cataloghitsreply) | constant | Result union of `searchCatalog` / `expandCandidates` / `listDeals`. |
 | [`CatalogDetailReply`](#catalogdetailreply) | constant | Result union of `ContentSource.catalogDetail`. |
 | [`EntityListingReply`](#entitylistingreply) | constant | Result union of `listSeries` / `listContributor`. |
+| [`FeedListReply`](#feedlistreply) | constant | Result union of `listFeeds`. |
+| [`FeedPageReply`](#feedpagereply) | constant | Result union of `readFeed`. |
 | [`PurchaseHintReply`](#purchasehintreply) | constant | Result union of `ContentSource.purchaseHint`. |
 | [`PurchaseHintsReply`](#purchasehintsreply) | constant | Result union of `ContentSource.purchaseHints`. A whole-batch `err` (for example `rateLimited`) applies to every query in it. |
 | [`QualityOffersReply`](#qualityoffersreply) | constant | Result union of `ContentSource.qualityOffers`. A whole-batch `err` (for example `rateLimited`) applies to every title in it. |
@@ -3856,6 +3869,39 @@ Asked only of a store that declares
 
 `EntityListingReply`
 
+#### ContentSource.list_feeds
+
+```python
+async def list_feeds(self) -> FeedListReply
+```
+
+The feeds this install offers, given its settings: each one a ranked
+list of books the host shows as a Discover shelf. Asked only of a store
+that declares `CatalogCapabilities.feeds`; the SDK default answers
+`unsupported`.
+
+**Returns**
+
+`FeedListReply`
+
+#### ContentSource.read_feed
+
+```python
+async def read_feed(self, params: ReadFeedParams) -> FeedPageReply
+```
+
+One page of one feed, in list order. Asked only of a store that
+declares `CatalogCapabilities.feeds`, for a `feedId` its `listFeeds`
+named; the SDK default answers `unsupported`.
+
+**Args**
+
+- `params`: Feed id, region, cursor and page size.
+
+**Returns**
+
+`FeedPageReply`
+
 ### RemoteLibrary
 
 ```python
@@ -4477,6 +4523,7 @@ false, so a guest that says nothing keeps the plain behaviour.
 - `seriesListing`: True when `listSeries` answers the books of a series by the store's own series id. The host fills series from this store's ids only when set.
 - `contributorListing`: True when `listContributor` answers the books of a contributor by the store's own contributor id. The host fills people from this store's ids only when set.
 - `relatedListing`: True when `expandCandidates`, sent a seed that names only one of this store's own product ids (its `source` and `productId`, with no title, people or series), answers that product's related list as the store shows it ("listeners also enjoyed", "you might also like") and nothing else. The host's catalog fill asks only stores that declare it for the related lists of the books the library holds or wishes for.
+- `feeds`: True when `listFeeds` and `readFeed` answer: the store offers ranked lists of books (bestsellers, deals, editors' picks) that the host shows as Discover shelves. The host asks only stores that declare it.
 
 ### Brand
 
@@ -5600,6 +5647,155 @@ class EntityListingReplyErr(TypedDict)
 ```
 
 `EntityListingReply` member `err`.
+
+Typed failure; `code` is a `PluginErrorCode` wire string.
+
+**Attributes**
+
+- `kind`: Always `"err"`.
+- `value`: Typed failure; `code` is a `PluginErrorCode` wire string.
+
+### FeedAttribution
+
+```python
+class FeedAttribution(TypedDict)
+```
+
+Who publishes a feed's list, as its shelf credits it.
+
+**Attributes**
+
+- `label`: The credit line shown under the shelf heading ("Data from ...") as its subtitle.
+- `url`: Absolute `https://` URL of the list's own page: a host name (no IP address, so the last label is not a number), an optional port up to 65535, no user info. The host stores it with the feed; Discover does not link it yet. Omitted when absent (wire zero value).
+
+### FeedDescriptor
+
+```python
+class FeedDescriptor(TypedDict)
+```
+
+One feed a storefront offers.
+
+**Attributes**
+
+- `feedId`: The store's stable id for the feed, unique within the plugin (for example `hardcover-fiction`); the host keys the shelf by it. Never empty.
+- `title`: Shelf heading, as readers know the list.
+- `subtitle`: One-line description of the list. The host stores it; a feed shelf's subtitle is the attribution label for now. Omitted when absent (wire zero value).
+- `kind`: What kind of list it is.
+- `regions`: Region / marketplace codes the feed is published for (`us`, `de`, ...); empty when it is not regional.
+- `languages`: Content language codes the list's books are mostly in; empty when mixed or unknown.
+- `refreshEveryHours`: How often the list changes, in hours: the host reuses its last answer for this long before reading the list again. The host honours 24 to 720 hours: shorter is read as 24 (never more often than daily), longer as 720 (30 days). Absent or 0 means 24. Omitted when absent (wire zero value).
+- `attribution`: The credit the shelf shows.
+- `mediaKinds`: Carriers the list's entries are (print, ebook, audio). For now the host shows only audio entries and skips print and ebook ones; matching them to works across formats comes later.
+
+### FeedList
+
+```python
+class FeedList(TypedDict)
+```
+
+Success payload of `listFeeds`.
+
+**Attributes**
+
+- `feeds`: Feeds in the order the store suggests showing them.
+
+### FeedListReplyOk
+
+```python
+class FeedListReplyOk(TypedDict)
+```
+
+`FeedListReply` member `ok`.
+
+Success: the feeds this install offers.
+
+**Attributes**
+
+- `kind`: Always `"ok"`.
+- `value`: Success: the feeds this install offers.
+
+### FeedListReplyErr
+
+```python
+class FeedListReplyErr(TypedDict)
+```
+
+`FeedListReply` member `err`.
+
+Typed failure; `code` is a `PluginErrorCode` wire string.
+
+**Attributes**
+
+- `kind`: Always `"err"`.
+- `value`: Typed failure; `code` is a `PluginErrorCode` wire string.
+
+### ReadFeedParams
+
+```python
+class ReadFeedParams(TypedDict)
+```
+
+Params of `ContentSource.readFeed`.
+
+**Attributes**
+
+- `feedId`: A `FeedDescriptor.feedId` from `listFeeds`; never empty.
+- `region`: Region / marketplace code to answer for; empty for the feed's default.
+- `cursor`: Opaque cursor from the previous page's `nextCursor`; empty for the first.
+- `limit`: Maximum entries per page; 0 means the store default.
+
+### FeedEntry
+
+```python
+class FeedEntry(TypedDict)
+```
+
+One book on a feed.
+
+**Attributes**
+
+- `rank`: 1-based position on the list as published. Entries with the same rank are tied.
+- `previousRank`: The book's rank on the previous edition of the list; 0 when it is new or the list does not say. Omitted when absent (wire zero value).
+- `weeksOnList`: Weeks (or editions) the book has been on the list; 0 when unknown. Omitted when absent (wire zero value).
+- `hit`: The book as the list describes it. The shelf places it by its store edition (this storefront and `productId`). An audio entry is recorded as a catalog listing like any search hit, so the catalog resolver joins it to a work by its identifiers (ISBN, ASIN, Open Library ids) or, with none that match, by a unique title and author match. Matching print or ebook entries to audio editions goes by identifiers only and is not done yet.
+
+### FeedPage
+
+```python
+class FeedPage(TypedDict)
+```
+
+Success payload of `readFeed`.
+
+**Attributes**
+
+- `listDate`: Publication date of this edition of the list (`YYYY-MM-DD`); empty when the list is not dated. Omitted when absent (wire zero value).
+- `entries`: Entries in list order.
+- `nextCursor`: Cursor for the next page; empty when this is the last. Omitted when absent (wire zero value).
+
+### FeedPageReplyOk
+
+```python
+class FeedPageReplyOk(TypedDict)
+```
+
+`FeedPageReply` member `ok`.
+
+Success: one page of the feed.
+
+**Attributes**
+
+- `kind`: Always `"ok"`.
+- `value`: Success: one page of the feed.
+
+### FeedPageReplyErr
+
+```python
+class FeedPageReplyErr(TypedDict)
+```
+
+`FeedPageReply` member `err`.
 
 Typed failure; `code` is a `PluginErrorCode` wire string.
 
@@ -10263,7 +10459,7 @@ the default entrypoint (`event`, `job`) are declared separately.
 ### PortalAuthMode
 
 ```python
-PortalAuthMode = Literal['unspecified', 'password', 'oauth']
+PortalAuthMode = Literal['unspecified', 'password', 'oauth', 'none']
 ```
 
 Portal Accounts connect mode for storefronts.
@@ -10391,6 +10587,14 @@ Explicitness = Literal['unknown', 'clean', 'explicit']
 
 Whether an edition is marked as explicit (adult) content. A patron scope
 can hide explicit editions; `unknown` and `clean` editions stay visible.
+
+### FeedKind
+
+```python
+FeedKind = Literal['unspecified', 'bestseller', 'deals', 'editorial', 'award']
+```
+
+What kind of list a feed is, so the host can word and place its shelf.
 
 ### OfferedCodec
 
@@ -10895,6 +11099,22 @@ EntityListingReply = Union[EntityListingReplyOk, EntityListingReplyErr]
 ```
 
 Result union of `listSeries` / `listContributor`.
+
+### FeedListReply
+
+```python
+FeedListReply = Union[FeedListReplyOk, FeedListReplyErr]
+```
+
+Result union of `listFeeds`.
+
+### FeedPageReply
+
+```python
+FeedPageReply = Union[FeedPageReplyOk, FeedPageReplyErr]
+```
+
+Result union of `readFeed`.
 
 ### PurchaseHintReply
 

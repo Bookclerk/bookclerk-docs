@@ -2095,7 +2095,7 @@ Omitted when absent (wire zero value).
 
 ###### Inherited from
 
-[`FetchedStream`](generated.md#fetchedstream).[`title`](generated.md#title-3)
+[`FetchedStream`](generated.md#fetchedstream).[`title`](generated.md#title-4)
 
 ##### validator?
 
@@ -7028,6 +7028,54 @@ Re-exports [FEATURE_STREAMS](abi.md#feature_streams)
 
 ***
 
+### FeedAttribution
+
+Re-exports [FeedAttribution](generated.md#feedattribution)
+
+***
+
+### FeedDescriptor
+
+Re-exports [FeedDescriptor](generated.md#feeddescriptor)
+
+***
+
+### FeedEntry
+
+Re-exports [FeedEntry](generated.md#feedentry)
+
+***
+
+### FeedKind
+
+Re-exports [FeedKind](abi.md#feedkind)
+
+***
+
+### FeedList
+
+Re-exports [FeedList](generated.md#feedlist)
+
+***
+
+### FeedListReply
+
+Re-exports [FeedListReply](generated.md#feedlistreply)
+
+***
+
+### FeedPage
+
+Re-exports [FeedPage](generated.md#feedpage)
+
+***
+
+### FeedPageReply
+
+Re-exports [FeedPageReply](generated.md#feedpagereply)
+
+***
+
 ### FetchedFileRole
 
 Re-exports [FetchedFileRole](abi.md#fetchedfilerole)
@@ -8639,6 +8687,12 @@ Re-exports [QueueSendOptions](env.md#queuesendoptions)
 ### QueueSendReply
 
 Re-exports [QueueSendReply](generated.md#queuesendreply)
+
+***
+
+### ReadFeedParams
+
+Re-exports [ReadFeedParams](generated.md#readfeedparams)
 
 ***
 

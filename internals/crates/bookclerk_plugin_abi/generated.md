@@ -60,6 +60,12 @@ the capnpc builders and readers. `$optional` scalars are `Option<T>`
 | [`ListContributorParams`](#listcontributorparams) | struct | Params of `ContentSource.listContributor`. |
 | [`EntityProfile`](#entityprofile) | struct | What a store says about a series or contributor itself. |
 | [`EntityListing`](#entitylisting) | struct | Success payload of `listSeries` and `listContributor`. |
+| [`FeedAttribution`](#feedattribution) | struct | Who publishes a feed's list, as its shelf credits it. |
+| [`FeedDescriptor`](#feeddescriptor) | struct | One feed a storefront offers. |
+| [`FeedList`](#feedlist) | struct | Success payload of `listFeeds`. |
+| [`ReadFeedParams`](#readfeedparams) | struct | Params of `ContentSource.readFeed`. |
+| [`FeedEntry`](#feedentry) | struct | One book on a feed. |
+| [`FeedPage`](#feedpage) | struct | Success payload of `readFeed`. |
 | [`PurchaseHint`](#purchasehint) | struct | Purchase hint for SPA / CLI purchase deep-links. |
 | [`PurchaseHintResult`](#purchasehintresult) | struct | Success payload of `ContentSource.purchaseHint`. |
 | [`PricedRecord`](#pricedrecord) | struct | One priced listing returned by a title search. |
@@ -179,6 +185,7 @@ the capnpc builders and readers. `$optional` scalars are `Option<T>`
 | [`PriceLookup`](#pricelookup) | enum | How a purchase-hint query names the title to price. |
 | [`Abridgement`](#abridgement) | enum | Whether an edition is abridged. |
 | [`Explicitness`](#explicitness) | enum | Whether an edition is marked as explicit (adult) content. A patron scope can hide explicit editions; `unknown` and `clean` editions stay visible. |
+| [`FeedKind`](#feedkind) | enum | What kind of list a feed is, so the host can word and place its shelf. |
 | [`OfferedCodec`](#offeredcodec) | enum | Audio codec of a stream a store offers (`QualityOffer.codec`). Spelled as the host's probed codecs are, so an offer compares with a held file. |
 | [`OfferedAacProfile`](#offeredaacprofile) | enum | AAC profile of an offered AAC stream (`QualityOffer.aacProfile`). |
 | [`InvocationPurpose`](#invocationpurpose) | enum | Why the host opens a plugin's entrypoints (`Invocation.purpose`). |
@@ -322,6 +329,22 @@ the capnpc builders and readers. `$optional` scalars are `Option<T>`
 | [`read_entity_listing`](#read_entity_listing) | function | Decode a `EntityListing` from a Cap'n Proto reader. |
 | [`write_entity_listing_reply`](#write_entity_listing_reply) | function | Encode a `EntityListingReply` union from a typed result. |
 | [`read_entity_listing_reply`](#read_entity_listing_reply) | function | Decode a `EntityListingReply` union into a typed result. |
+| [`write_feed_attribution`](#write_feed_attribution) | function | Encode a `FeedAttribution` onto a Cap'n Proto builder. |
+| [`read_feed_attribution`](#read_feed_attribution) | function | Decode a `FeedAttribution` from a Cap'n Proto reader. |
+| [`write_feed_descriptor`](#write_feed_descriptor) | function | Encode a `FeedDescriptor` onto a Cap'n Proto builder. |
+| [`read_feed_descriptor`](#read_feed_descriptor) | function | Decode a `FeedDescriptor` from a Cap'n Proto reader. |
+| [`write_feed_list`](#write_feed_list) | function | Encode a `FeedList` onto a Cap'n Proto builder. |
+| [`read_feed_list`](#read_feed_list) | function | Decode a `FeedList` from a Cap'n Proto reader. |
+| [`write_feed_list_reply`](#write_feed_list_reply) | function | Encode a `FeedListReply` union from a typed result. |
+| [`read_feed_list_reply`](#read_feed_list_reply) | function | Decode a `FeedListReply` union into a typed result. |
+| [`write_read_feed_params`](#write_read_feed_params) | function | Encode a `ReadFeedParams` onto a Cap'n Proto builder. |
+| [`read_read_feed_params`](#read_read_feed_params) | function | Decode a `ReadFeedParams` from a Cap'n Proto reader. |
+| [`write_feed_entry`](#write_feed_entry) | function | Encode a `FeedEntry` onto a Cap'n Proto builder. |
+| [`read_feed_entry`](#read_feed_entry) | function | Decode a `FeedEntry` from a Cap'n Proto reader. |
+| [`write_feed_page`](#write_feed_page) | function | Encode a `FeedPage` onto a Cap'n Proto builder. |
+| [`read_feed_page`](#read_feed_page) | function | Decode a `FeedPage` from a Cap'n Proto reader. |
+| [`write_feed_page_reply`](#write_feed_page_reply) | function | Encode a `FeedPageReply` union from a typed result. |
+| [`read_feed_page_reply`](#read_feed_page_reply) | function | Decode a `FeedPageReply` union into a typed result. |
 | [`write_purchase_hint`](#write_purchase_hint) | function | Encode a `PurchaseHint` onto a Cap'n Proto builder. |
 | [`read_purchase_hint`](#read_purchase_hint) | function | Decode a `PurchaseHint` from a Cap'n Proto reader. |
 | [`write_purchase_hint_result`](#write_purchase_hint_result) | function | Encode a `PurchaseHintResult` onto a Cap'n Proto builder. |
@@ -688,6 +711,7 @@ pub struct CatalogCapabilities {
     pub series_listing: bool,
     pub contributor_listing: bool,
     pub related_listing: bool,
+    pub feeds: bool,
 }
 ```
 
@@ -726,6 +750,9 @@ false, so a guest that says nothing keeps the plain behaviour.
   shows it ("listeners also enjoyed", "you might also like") and nothing
   else. The host's catalog fill asks only stores that declare it for the
   related lists of the books the library holds or wishes for.
+- `feeds`: True when `listFeeds` and `readFeed` answer: the store offers ranked
+  lists of books (bestsellers, deals, editors' picks) that the host shows
+  as Discover shelves. The host asks only stores that declare it.
 
 Implements: `Clone`, `Debug`, `Default`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`
 
@@ -2091,6 +2118,165 @@ Success payload of `listSeries` and `listContributor`.
 - `next_page`: The next page to ask for; 0 when this is the last.
   `None` when absent (wire zero value).
 - `total`: How many books the store lists for the entity, when it says.
+  `None` when absent (wire zero value).
+
+Implements: `Clone`, `Debug`, `Default`, `Deserialize<'de>`, `PartialEq`, `Serialize`
+
+### FeedAttribution
+
+```rust
+pub struct FeedAttribution {
+    pub label: String,
+    pub url: Option<String>,
+}
+```
+
+Who publishes a feed's list, as its shelf credits it.
+
+**Fields**
+
+- `label`: The credit line shown under the shelf heading ("Data from ...") as its
+  subtitle.
+- `url`: Absolute `https://` URL of the list's own page: a host name (no IP
+  address, so the last label is not a number), an optional port up to
+  65535, no user info. The host stores it with the feed; Discover does
+  not link it yet.
+  `None` when absent (wire zero value).
+
+Implements: `Clone`, `Debug`, `Default`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`
+
+### FeedDescriptor
+
+```rust
+pub struct FeedDescriptor {
+    pub feed_id: String,
+    pub title: String,
+    pub subtitle: Option<String>,
+    pub kind: FeedKind,
+    pub regions: Vec<String>,
+    pub languages: Vec<String>,
+    pub refresh_every_hours: Option<u32>,
+    pub attribution: FeedAttribution,
+    pub media_kinds: Vec<MediaKind>,
+}
+```
+
+One feed a storefront offers.
+
+**Fields**
+
+- `feed_id`: The store's stable id for the feed, unique within the plugin (for
+  example `hardcover-fiction`); the host keys the shelf by it. Never empty.
+- `title`: Shelf heading, as readers know the list.
+- `subtitle`: One-line description of the list. The host stores it; a feed shelf's
+  subtitle is the attribution label for now.
+  `None` when absent (wire zero value).
+- `kind`: What kind of list it is.
+- `regions`: Region / marketplace codes the feed is published for (`us`, `de`, ...);
+  empty when it is not regional.
+- `languages`: Content language codes the list's books are mostly in; empty when mixed
+  or unknown.
+- `refresh_every_hours`: How often the list changes, in hours: the host reuses its last answer
+  for this long before reading the list again. The host honours 24 to
+  720 hours: shorter is read as 24 (never more often than daily), longer
+  as 720 (30 days). Absent or 0 means 24.
+  `None` when absent (wire zero value).
+- `attribution`: The credit the shelf shows.
+- `media_kinds`: Carriers the list's entries are (print, ebook, audio). For now the host
+  shows only audio entries and skips print and ebook ones; matching them
+  to works across formats comes later.
+
+Implements: `Clone`, `Debug`, `Default`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`
+
+### FeedList
+
+```rust
+pub struct FeedList {
+    pub feeds: Vec<FeedDescriptor>,
+}
+```
+
+Success payload of `listFeeds`.
+
+**Fields**
+
+- `feeds`: Feeds in the order the store suggests showing them.
+
+Implements: `Clone`, `Debug`, `Default`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`
+
+### ReadFeedParams
+
+```rust
+pub struct ReadFeedParams {
+    pub feed_id: String,
+    pub region: String,
+    pub cursor: String,
+    pub limit: u32,
+}
+```
+
+Params of `ContentSource.readFeed`.
+
+**Fields**
+
+- `feed_id`: A `FeedDescriptor.feedId` from `listFeeds`; never empty.
+- `region`: Region / marketplace code to answer for; empty for the feed's default.
+- `cursor`: Opaque cursor from the previous page's `nextCursor`; empty for the first.
+- `limit`: Maximum entries per page; 0 means the store default.
+
+Implements: `Clone`, `Debug`, `Default`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`
+
+### FeedEntry
+
+```rust
+pub struct FeedEntry {
+    pub rank: u32,
+    pub previous_rank: Option<u32>,
+    pub weeks_on_list: Option<u32>,
+    pub hit: CatalogHit,
+}
+```
+
+One book on a feed.
+
+**Fields**
+
+- `rank`: 1-based position on the list as published. Entries with the same rank
+  are tied.
+- `previous_rank`: The book's rank on the previous edition of the list; 0 when it is new
+  or the list does not say.
+  `None` when absent (wire zero value).
+- `weeks_on_list`: Weeks (or editions) the book has been on the list; 0 when unknown.
+  `None` when absent (wire zero value).
+- `hit`: The book as the list describes it. The shelf places it by its store
+  edition (this storefront and `productId`). An audio entry is recorded
+  as a catalog listing like any search hit, so the catalog resolver
+  joins it to a work by its identifiers (ISBN, ASIN, Open Library ids)
+  or, with none that match, by a unique title and author match. Matching
+  print or ebook entries to audio editions goes by identifiers only and
+  is not done yet.
+
+Implements: `Clone`, `Debug`, `Default`, `Deserialize<'de>`, `PartialEq`, `Serialize`
+
+### FeedPage
+
+```rust
+pub struct FeedPage {
+    pub list_date: Option<String>,
+    pub entries: Vec<FeedEntry>,
+    pub next_cursor: Option<String>,
+}
+```
+
+Success payload of `readFeed`.
+
+**Fields**
+
+- `list_date`: Publication date of this edition of the list (`YYYY-MM-DD`); empty when
+  the list is not dated.
+  `None` when absent (wire zero value).
+- `entries`: Entries in list order.
+- `next_cursor`: Cursor for the next page; empty when this is the last.
   `None` when absent (wire zero value).
 
 Implements: `Clone`, `Debug`, `Default`, `Deserialize<'de>`, `PartialEq`, `Serialize`
@@ -4564,6 +4750,7 @@ pub enum PortalAuthMode {
     Unspecified,
     Password,
     Oauth,
+    None,
 }
 ```
 
@@ -4575,6 +4762,10 @@ Portal Accounts connect mode for storefronts.
 - `Password`: Email / password login through the Accounts UI.
 - `Oauth`: Browser sign-in through `loginStart`, `loginRequest` and
   `loginComplete`, served on the library's own origin (`SignInOffer`).
+- `None`: No sign-in at all: a catalog-only storefront, such as one that only
+  serves feeds. The Accounts page offers it no card and the portal
+  sign-in routes refuse it. An account stored before the plugin turned
+  to `none` is still revoked when it is removed.
 
 #### PortalAuthMode::wire_name
 
@@ -5176,6 +5367,46 @@ pub fn from_wire_name(name: &str) -> Option<Self>
 Parse a wire name; `None` for unknown strings.
 
 Implements: `Clone`, `Copy`, `Debug`, `Default`, `Deserialize<'de>`, `Eq`, `From<Explicitness>`, `Hash`, `PartialEq`, `Serialize`
+
+### FeedKind
+
+```rust
+pub enum FeedKind {
+    Unspecified,
+    Bestseller,
+    Deals,
+    Editorial,
+    Award,
+}
+```
+
+What kind of list a feed is, so the host can word and place its shelf.
+
+**Variants**
+
+- `Unspecified`: Not set; the host treats the feed as `editorial`.
+- `Bestseller`: A sales chart: a bestseller list or a store's top sellers.
+- `Deals`: Discounted or free books for a while.
+- `Editorial`: Books picked by editors, staff or critics.
+- `Award`: Books that won or were shortlisted for an award.
+
+#### FeedKind::wire_name
+
+```rust
+pub fn wire_name(self) -> &'static str
+```
+
+Wire name of this enumerant (matches the TypeScript / Python SDK literal).
+
+#### FeedKind::from_wire_name
+
+```rust
+pub fn from_wire_name(name: &str) -> Option<Self>
+```
+
+Parse a wire name; `None` for unknown strings.
+
+Implements: `Clone`, `Copy`, `Debug`, `Default`, `Deserialize<'de>`, `Eq`, `From<FeedKind>`, `Hash`, `PartialEq`, `Serialize`
 
 ### OfferedCodec
 
@@ -7403,6 +7634,204 @@ pub fn read_entity_listing_reply(
 ```
 
 Decode a `EntityListingReply` union into a typed result.
+
+#### Errors
+
+Returns a Cap'n Proto error when the union is unset or a field is malformed.
+
+### write_feed_attribution
+
+```rust
+pub fn write_feed_attribution(b: Builder<'_>, v: &FeedAttribution) -> Result<()>
+```
+
+Encode a [`FeedAttribution`](#feedattribution) onto a Cap'n Proto builder.
+
+#### Errors
+
+Returns a Cap'n Proto error when a list is too long or a nested field cannot be encoded.
+
+### read_feed_attribution
+
+```rust
+pub fn read_feed_attribution(r: Reader<'_>) -> Result<FeedAttribution>
+```
+
+Decode a [`FeedAttribution`](#feedattribution) from a Cap'n Proto reader.
+
+#### Errors
+
+Returns a Cap'n Proto error when a text field is not UTF-8 or a pointer is malformed.
+
+### write_feed_descriptor
+
+```rust
+pub fn write_feed_descriptor(b: Builder<'_>, v: &FeedDescriptor) -> Result<()>
+```
+
+Encode a [`FeedDescriptor`](#feeddescriptor) onto a Cap'n Proto builder.
+
+#### Errors
+
+Returns a Cap'n Proto error when a list is too long or a nested field cannot be encoded.
+
+### read_feed_descriptor
+
+```rust
+pub fn read_feed_descriptor(r: Reader<'_>) -> Result<FeedDescriptor>
+```
+
+Decode a [`FeedDescriptor`](#feeddescriptor) from a Cap'n Proto reader.
+
+#### Errors
+
+Returns a Cap'n Proto error when a text field is not UTF-8 or a pointer is malformed.
+
+### write_feed_list
+
+```rust
+pub fn write_feed_list(b: Builder<'_>, v: &FeedList) -> Result<()>
+```
+
+Encode a [`FeedList`](#feedlist) onto a Cap'n Proto builder.
+
+#### Errors
+
+Returns a Cap'n Proto error when a list is too long or a nested field cannot be encoded.
+
+### read_feed_list
+
+```rust
+pub fn read_feed_list(r: Reader<'_>) -> Result<FeedList>
+```
+
+Decode a [`FeedList`](#feedlist) from a Cap'n Proto reader.
+
+#### Errors
+
+Returns a Cap'n Proto error when a text field is not UTF-8 or a pointer is malformed.
+
+### write_feed_list_reply
+
+```rust
+pub fn write_feed_list_reply(
+    b: Builder<'_>,
+    v: &Result<FeedList, PluginError>,
+) -> Result<()>
+```
+
+Encode a `FeedListReply` union from a typed result.
+
+#### Errors
+
+Returns a Cap'n Proto error when a nested field cannot be encoded.
+
+### read_feed_list_reply
+
+```rust
+pub fn read_feed_list_reply(r: Reader<'_>) -> Result<Result<FeedList, PluginError>>
+```
+
+Decode a `FeedListReply` union into a typed result.
+
+#### Errors
+
+Returns a Cap'n Proto error when the union is unset or a field is malformed.
+
+### write_read_feed_params
+
+```rust
+pub fn write_read_feed_params(b: Builder<'_>, v: &ReadFeedParams) -> Result<()>
+```
+
+Encode a [`ReadFeedParams`](#readfeedparams) onto a Cap'n Proto builder.
+
+#### Errors
+
+Returns a Cap'n Proto error when a list is too long or a nested field cannot be encoded.
+
+### read_read_feed_params
+
+```rust
+pub fn read_read_feed_params(r: Reader<'_>) -> Result<ReadFeedParams>
+```
+
+Decode a [`ReadFeedParams`](#readfeedparams) from a Cap'n Proto reader.
+
+#### Errors
+
+Returns a Cap'n Proto error when a text field is not UTF-8 or a pointer is malformed.
+
+### write_feed_entry
+
+```rust
+pub fn write_feed_entry(b: Builder<'_>, v: &FeedEntry) -> Result<()>
+```
+
+Encode a [`FeedEntry`](#feedentry) onto a Cap'n Proto builder.
+
+#### Errors
+
+Returns a Cap'n Proto error when a list is too long or a nested field cannot be encoded.
+
+### read_feed_entry
+
+```rust
+pub fn read_feed_entry(r: Reader<'_>) -> Result<FeedEntry>
+```
+
+Decode a [`FeedEntry`](#feedentry) from a Cap'n Proto reader.
+
+#### Errors
+
+Returns a Cap'n Proto error when a text field is not UTF-8 or a pointer is malformed.
+
+### write_feed_page
+
+```rust
+pub fn write_feed_page(b: Builder<'_>, v: &FeedPage) -> Result<()>
+```
+
+Encode a [`FeedPage`](#feedpage) onto a Cap'n Proto builder.
+
+#### Errors
+
+Returns a Cap'n Proto error when a list is too long or a nested field cannot be encoded.
+
+### read_feed_page
+
+```rust
+pub fn read_feed_page(r: Reader<'_>) -> Result<FeedPage>
+```
+
+Decode a [`FeedPage`](#feedpage) from a Cap'n Proto reader.
+
+#### Errors
+
+Returns a Cap'n Proto error when a text field is not UTF-8 or a pointer is malformed.
+
+### write_feed_page_reply
+
+```rust
+pub fn write_feed_page_reply(
+    b: Builder<'_>,
+    v: &Result<FeedPage, PluginError>,
+) -> Result<()>
+```
+
+Encode a `FeedPageReply` union from a typed result.
+
+#### Errors
+
+Returns a Cap'n Proto error when a nested field cannot be encoded.
+
+### read_feed_page_reply
+
+```rust
+pub fn read_feed_page_reply(r: Reader<'_>) -> Result<Result<FeedPage, PluginError>>
+```
+
+Decode a `FeedPageReply` union into a typed result.
 
 #### Errors
 
@@ -11063,7 +11492,7 @@ when the decoded value does not survive `write_*` then `read_*` intact.
 ### READ_ANY_COUNT
 
 ```rust
-pub const READ_ANY_COUNT: u8 = 203;
+pub const READ_ANY_COUNT: u8 = 211;
 ```
 
 Number of root structs [`read_any_message`](#read_any_message) can decode; selectors are

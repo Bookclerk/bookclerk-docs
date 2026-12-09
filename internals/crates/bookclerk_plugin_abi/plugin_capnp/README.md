@@ -26,6 +26,7 @@ Included at crate root because `capnpc` emits `crate::plugin_capnp` paths.
 | [`PriceLookup`](#pricelookup) | enum |  |
 | [`Abridgement`](#abridgement) | enum |  |
 | [`Explicitness`](#explicitness) | enum |  |
+| [`FeedKind`](#feedkind) | enum |  |
 | [`OfferedCodec`](#offeredcodec) | enum |  |
 | [`OfferedAacProfile`](#offeredaacprofile) | enum |  |
 | [`InvocationPurpose`](#invocationpurpose) | enum |  |
@@ -346,6 +347,14 @@ Included at crate root because `capnpc` emits `crate::plugin_capnp` paths.
 - [`entity_profile`](entity_profile.md)
 - [`entity_listing`](entity_listing.md)
 - [`entity_listing_reply`](entity_listing_reply.md)
+- [`feed_attribution`](feed_attribution.md)
+- [`feed_descriptor`](feed_descriptor.md)
+- [`feed_list`](feed_list.md)
+- [`feed_list_reply`](feed_list_reply.md)
+- [`read_feed_params`](read_feed_params.md)
+- [`feed_entry`](feed_entry.md)
+- [`feed_page`](feed_page.md)
+- [`feed_page_reply`](feed_page_reply.md)
 - [`purchase_hint`](purchase_hint.md)
 - [`purchase_hint_result`](purchase_hint_result.md)
 - [`priced_record`](priced_record.md)
@@ -641,6 +650,7 @@ pub enum PortalAuthMode {
     Unspecified = 0,
     Password = 1,
     Oauth = 2,
+    None = 3,
 }
 ```
 
@@ -836,6 +846,20 @@ pub enum Explicitness {
 ```
 
 Implements: `Clone`, `Copy`, `Debug`, `Eq`, `From<Explicitness>`, `HasTypeId`, `Introspect`, `PartialEq`, `TryFrom<u16>`
+
+### FeedKind
+
+```rust
+pub enum FeedKind {
+    Unspecified = 0,
+    Bestseller = 1,
+    Deals = 2,
+    Editorial = 3,
+    Award = 4,
+}
+```
+
+Implements: `Clone`, `Copy`, `Debug`, `Eq`, `From<FeedKind>`, `HasTypeId`, `Introspect`, `PartialEq`, `TryFrom<u16>`
 
 ### OfferedCodec
 

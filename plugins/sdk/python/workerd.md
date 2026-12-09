@@ -2827,6 +2827,35 @@ answer carries the person's biography and photo. The host asks only
 a store that declares `catalog.contributorListing`; the default
 raises unsupported (`ListContributorParams` → `EntityListing`).
 
+#### StorefrontEntrypoint.listFeeds
+
+```python
+async def listFeeds(self) -> abi.FeedList
+```
+
+The feeds this install offers, given its settings.
+
+Each feed is a ranked list of books (bestsellers, deals, editors'
+picks) the host shows as a Discover shelf. The host asks only a store
+that declares `catalog.feeds`; the default raises unsupported
+(→ `FeedList`).
+
+#### StorefrontEntrypoint.readFeed
+
+```python
+async def readFeed(self, _params: abi.ReadFeedParams) -> abi.FeedPage
+```
+
+One page of one feed `listFeeds` named, in list order.
+
+The host resolves an audio entry by its identifiers first and, when
+none matches, by a unique title and credited-author match; a print
+or ebook entry would be matched to other formats by identifiers only
+(not done yet, so such entries make no shelf today). The host asks
+only a store that declares `catalog.feeds`; the default raises
+unsupported
+(`ReadFeedParams` → `FeedPage`).
+
 #### StorefrontEntrypoint.refreshCredentials
 
 ```python

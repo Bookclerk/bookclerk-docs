@@ -606,6 +606,24 @@ RPC). Product spawn requires `plugin.toml` `api_version = 3`. There is no
 - [`entity_listing::MAX_ENTITY_NAME_BYTES`](entity_listing.md#max_entity_name_bytes)
 - [`entity_listing::MAX_ENTITY_PAGE`](entity_listing.md#max_entity_page)
 - [`entity_listing::MAX_ENTITY_URL_BYTES`](entity_listing.md#max_entity_url_bytes)
+- [`feed::decode_feed_list_bytes`](feed.md#decode_feed_list_bytes)
+- [`feed::decode_feed_page_bytes`](feed.md#decode_feed_page_bytes)
+- [`feed::encode_feed_list_bytes`](feed.md#encode_feed_list_bytes)
+- [`feed::encode_feed_page_bytes`](feed.md#encode_feed_page_bytes)
+- [`feed::is_valid_feed_id`](feed.md#is_valid_feed_id)
+- [`feed::validate_feed_list`](feed.md#validate_feed_list)
+- [`feed::validate_feed_page`](feed.md#validate_feed_page)
+- [`feed::FeedField`](feed.md#feedfield)
+- [`feed::FeedReplyError`](feed.md#feedreplyerror)
+- [`feed::MAX_FEEDS`](feed.md#max_feeds)
+- [`feed::MAX_FEED_CODES`](feed.md#max_feed_codes)
+- [`feed::MAX_FEED_CODE_BYTES`](feed.md#max_feed_code_bytes)
+- [`feed::MAX_FEED_CURSOR_BYTES`](feed.md#max_feed_cursor_bytes)
+- [`feed::MAX_FEED_ID_BYTES`](feed.md#max_feed_id_bytes)
+- [`feed::MAX_FEED_PAGE`](feed.md#max_feed_page)
+- [`feed::MAX_FEED_TEXT_BYTES`](feed.md#max_feed_text_bytes)
+- [`feed::MAX_FEED_TITLE_BYTES`](feed.md#max_feed_title_bytes)
+- [`feed::MAX_FEED_URL_BYTES`](feed.md#max_feed_url_bytes)
 - [`host_values::bound_host_env`](host_values.md#bound_host_env)
 - [`host_values::bound_host_files`](host_values.md#bound_host_files)
 - [`host_values::HostValues`](host_values.md#hostvalues)
@@ -680,6 +698,7 @@ RPC). Product spawn requires `plugin.toml` `api_version = 3`. There is no
 - [`generated::PriceLookup`](generated.md#pricelookup)
 - [`generated::Abridgement`](generated.md#abridgement)
 - [`generated::Explicitness`](generated.md#explicitness)
+- [`generated::FeedKind`](generated.md#feedkind)
 - [`generated::OfferedCodec`](generated.md#offeredcodec)
 - [`generated::OfferedAacProfile`](generated.md#offeredaacprofile)
 - [`generated::InvocationPurpose`](generated.md#invocationpurpose)
@@ -746,6 +765,12 @@ RPC). Product spawn requires `plugin.toml` `api_version = 3`. There is no
 - [`generated::ListContributorParams`](generated.md#listcontributorparams)
 - [`generated::EntityProfile`](generated.md#entityprofile)
 - [`generated::EntityListing`](generated.md#entitylisting)
+- [`generated::FeedAttribution`](generated.md#feedattribution)
+- [`generated::FeedDescriptor`](generated.md#feeddescriptor)
+- [`generated::FeedList`](generated.md#feedlist)
+- [`generated::ReadFeedParams`](generated.md#readfeedparams)
+- [`generated::FeedEntry`](generated.md#feedentry)
+- [`generated::FeedPage`](generated.md#feedpage)
 - [`generated::PurchaseHint`](generated.md#purchasehint)
 - [`generated::PurchaseHintResult`](generated.md#purchasehintresult)
 - [`generated::PricedRecord`](generated.md#pricedrecord)
@@ -975,6 +1000,22 @@ RPC). Product spawn requires `plugin.toml` `api_version = 3`. There is no
 - [`generated::read_entity_listing`](generated.md#read_entity_listing)
 - [`generated::write_entity_listing_reply`](generated.md#write_entity_listing_reply)
 - [`generated::read_entity_listing_reply`](generated.md#read_entity_listing_reply)
+- [`generated::write_feed_attribution`](generated.md#write_feed_attribution)
+- [`generated::read_feed_attribution`](generated.md#read_feed_attribution)
+- [`generated::write_feed_descriptor`](generated.md#write_feed_descriptor)
+- [`generated::read_feed_descriptor`](generated.md#read_feed_descriptor)
+- [`generated::write_feed_list`](generated.md#write_feed_list)
+- [`generated::read_feed_list`](generated.md#read_feed_list)
+- [`generated::write_feed_list_reply`](generated.md#write_feed_list_reply)
+- [`generated::read_feed_list_reply`](generated.md#read_feed_list_reply)
+- [`generated::write_read_feed_params`](generated.md#write_read_feed_params)
+- [`generated::read_read_feed_params`](generated.md#read_read_feed_params)
+- [`generated::write_feed_entry`](generated.md#write_feed_entry)
+- [`generated::read_feed_entry`](generated.md#read_feed_entry)
+- [`generated::write_feed_page`](generated.md#write_feed_page)
+- [`generated::read_feed_page`](generated.md#read_feed_page)
+- [`generated::write_feed_page_reply`](generated.md#write_feed_page_reply)
+- [`generated::read_feed_page_reply`](generated.md#read_feed_page_reply)
 - [`generated::write_purchase_hint`](generated.md#write_purchase_hint)
 - [`generated::read_purchase_hint`](generated.md#read_purchase_hint)
 - [`generated::write_purchase_hint_result`](generated.md#write_purchase_hint_result)
@@ -1282,6 +1323,7 @@ RPC). Product spawn requires `plugin.toml` `api_version = 3`. There is no
 - [`entity_listing`](entity_listing.md): Validation of one `ContentSource.listSeries` / `listContributor` reply before the host pools its books or stores the entity's profile.
 - [`error`](error.md): Plugin error model shared by host and guests.
 - [`event_read`](event_read.md): Validation of one `EventPublisher.read` request and its opaque cursor.
+- [`feed`](feed.md): Validation of `ContentSource.listFeeds` and `readFeed` replies before the host stores a storefront's feeds or their entries.
 - [`fetch_format`](fetch_format.md): The host's rules for naming a streamed file's format from what the guest sent.
 - [`fetch_resume`](fetch_resume.md): The host's rules for appending a guest's streamed bytes to a file it kept from an earlier attempt.
 - [`fetch_stream`](fetch_stream.md): Streamed `fetchTitle` results: each fetched file travels as metadata plus a lazy `ByteSource` body, which the host drains into its own work folder.
@@ -2324,6 +2366,19 @@ pub trait ContentSource {
     where
         Self: 'async_trait,
         'life0: 'async_trait,;
+    fn list_feeds<'life0, 'async_trait>(
+        &'life0 self,
+    ) -> Pin<Box<dyn Future<Output = Result<FeedList>> + 'async_trait>>
+    where
+        Self: 'async_trait,
+        'life0: 'async_trait,;
+    fn read_feed<'life0, 'async_trait>(
+        &'life0 self,
+        _params: ReadFeedParams,
+    ) -> Pin<Box<dyn Future<Output = Result<FeedPage>> + 'async_trait>>
+    where
+        Self: 'async_trait,
+        'life0: 'async_trait,;
     fn quality_offers<'life0, 'async_trait>(
         &'life0 self,
         _params: QualityOffersParams,
@@ -2652,6 +2707,45 @@ the guest declares `CatalogCapabilities.contributor_listing`.
 ##### Errors
 
 The default answers `unsupported`.
+
+#### ContentSource::list_feeds
+
+```rust
+fn list_feeds<'life0, 'async_trait>(
+    &'life0 self,
+) -> Pin<Box<dyn Future<Output = Result<FeedList>> + 'async_trait>>
+where
+    Self: 'async_trait,
+    'life0: 'async_trait,
+```
+
+The feeds this install offers, given its settings: ranked lists of
+books the host shows as Discover shelves. The host asks only when the
+guest declares `CatalogCapabilities.feeds`.
+
+##### Errors
+
+The default answers `unsupported`.
+
+#### ContentSource::read_feed
+
+```rust
+fn read_feed<'life0, 'async_trait>(
+    &'life0 self,
+    _params: ReadFeedParams,
+) -> Pin<Box<dyn Future<Output = Result<FeedPage>> + 'async_trait>>
+where
+    Self: 'async_trait,
+    'life0: 'async_trait,
+```
+
+One page of one feed named by [`Self::list_feeds`](#contentsourcelist_feeds), in list order.
+The host asks only when the guest declares `CatalogCapabilities.feeds`.
+
+##### Errors
+
+The default answers `unsupported`; an unknown `feed_id` answers
+`not_found`.
 
 #### ContentSource::quality_offers
 

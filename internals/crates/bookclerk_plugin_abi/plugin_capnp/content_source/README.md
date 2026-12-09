@@ -46,6 +46,10 @@
 | [`ListSeriesResults`](#listseriesresults) | type alias |  |
 | [`ListContributorParams`](#listcontributorparams) | type alias |  |
 | [`ListContributorResults`](#listcontributorresults) | type alias |  |
+| [`ListFeedsParams`](#listfeedsparams) | type alias |  |
+| [`ListFeedsResults`](#listfeedsresults) | type alias |  |
+| [`ReadFeedParams`](#readfeedparams) | type alias |  |
+| [`ReadFeedResults`](#readfeedresults) | type alias |  |
 
 ## Modules
 
@@ -89,6 +93,10 @@
 - [`list_series_results`](list_series_results.md)
 - [`list_contributor_params`](list_contributor_params.md)
 - [`list_contributor_results`](list_contributor_results.md)
+- [`list_feeds_params`](list_feeds_params.md)
+- [`list_feeds_results`](list_feeds_results.md)
+- [`read_feed_params`](read_feed_params.md)
+- [`read_feed_results`](read_feed_results.md)
 
 ## Traits
 
@@ -195,6 +203,16 @@ pub trait Server: 'static {
         self: Rc<Self>,
         _: ListContributorParams,
         _: ListContributorResults,
+    ) -> impl Future<Output = Result<(), Error>> + 'static;
+    fn list_feeds(
+        self: Rc<Self>,
+        _: ListFeedsParams,
+        _: ListFeedsResults,
+    ) -> impl Future<Output = Result<(), Error>> + 'static;
+    fn read_feed(
+        self: Rc<Self>,
+        _: ReadFeedParams,
+        _: ReadFeedResults,
     ) -> impl Future<Output = Result<(), Error>> + 'static;
 }
 ```
@@ -396,6 +414,26 @@ fn list_contributor(
     self: Rc<Self>,
     _: ListContributorParams,
     _: ListContributorResults,
+) -> impl Future<Output = Result<(), Error>> + 'static
+```
+
+#### Server::list_feeds
+
+```rust
+fn list_feeds(
+    self: Rc<Self>,
+    _: ListFeedsParams,
+    _: ListFeedsResults,
+) -> impl Future<Output = Result<(), Error>> + 'static
+```
+
+#### Server::read_feed
+
+```rust
+fn read_feed(
+    self: Rc<Self>,
+    _: ReadFeedParams,
+    _: ReadFeedResults,
 ) -> impl Future<Output = Result<(), Error>> + 'static
 ```
 
@@ -786,6 +824,44 @@ Creates a request with an allocation hint for its first segment.
 Use the estimated size of the params struct and its contents (as returned by
 `total_size()`), excluding RPC overhead. The message can grow beyond the hint.
 
+#### Client::list_feeds_request
+
+```rust
+pub fn list_feeds_request(&self) -> Request<Owned, Owned>
+```
+
+#### Client::list_feeds_request_with_size_hint
+
+```rust
+pub fn list_feeds_request_with_size_hint(
+    &self,
+    size_hint: MessageSize,
+) -> Request<Owned, Owned>
+```
+
+Creates a request with an allocation hint for its first segment.
+Use the estimated size of the params struct and its contents (as returned by
+`total_size()`), excluding RPC overhead. The message can grow beyond the hint.
+
+#### Client::read_feed_request
+
+```rust
+pub fn read_feed_request(&self) -> Request<Owned, Owned>
+```
+
+#### Client::read_feed_request_with_size_hint
+
+```rust
+pub fn read_feed_request_with_size_hint(
+    &self,
+    size_hint: MessageSize,
+) -> Request<Owned, Owned>
+```
+
+Creates a request with an allocation hint for its first segment.
+Use the estimated size of the params struct and its contents (as returned by
+`total_size()`), excluding RPC overhead. The message can grow beyond the hint.
+
 Implements: `Clone`, `FromClientHook`, `FromPointerBuilder<'a>`, `FromPointerReader<'a>`, `FromServer<_S>`, `HasTypeId`, `SetterInput<Owned>`
 
 ### Owned
@@ -1057,4 +1133,28 @@ pub type ListContributorParams = Params<Owned>;
 
 ```rust
 pub type ListContributorResults = Results<Owned>;
+```
+
+### ListFeedsParams
+
+```rust
+pub type ListFeedsParams = Params<Owned>;
+```
+
+### ListFeedsResults
+
+```rust
+pub type ListFeedsResults = Results<Owned>;
+```
+
+### ReadFeedParams
+
+```rust
+pub type ReadFeedParams = Params<Owned>;
+```
+
+### ReadFeedResults
+
+```rust
+pub type ReadFeedResults = Results<Owned>;
 ```

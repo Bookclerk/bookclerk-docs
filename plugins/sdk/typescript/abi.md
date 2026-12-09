@@ -152,6 +152,16 @@ Union of `EXPRESSION_KINDS` wire names.
 
 ***
 
+### FeedKind
+
+```ts
+type FeedKind = typeof FEED_KINDS[number];
+```
+
+Union of `FEED_KINDS` wire names.
+
+***
+
 ### FetchedFileRole
 
 ```ts
@@ -757,6 +767,18 @@ const FEATURE_STREAMS: "rpc.streams";
 ```
 
 Media moves through transferred `ByteRange` / `ByteSource` streams (`rpc.streams`).
+
+***
+
+### FEED\_KINDS
+
+```ts
+const FEED_KINDS: readonly ["unspecified", "bestseller", "deals", "editorial", "award"];
+```
+
+What kind of list a feed is, so the host can word and place its shelf.
+
+Ordinal-ordered `FeedKind` wire names (index = Cap'n Proto ordinal).
 
 ***
 
@@ -2056,7 +2078,7 @@ Wire strings of `PluginErrorCode` in ordinal order (snake_case `Text` codes).
 ### PORTAL\_AUTH\_MODES
 
 ```ts
-const PORTAL_AUTH_MODES: readonly ["unspecified", "password", "oauth"];
+const PORTAL_AUTH_MODES: readonly ["unspecified", "password", "oauth", "none"];
 ```
 
 Portal Accounts connect mode for storefronts.

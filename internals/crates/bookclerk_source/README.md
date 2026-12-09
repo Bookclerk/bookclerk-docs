@@ -49,6 +49,9 @@ Product narrative: `docs/plugins/README.md`. Style: `docs/contributing/code-docu
 - [`bookclerk_storefront::EntityPage`](../bookclerk_storefront/README.md#entitypage)
 - [`bookclerk_storefront::EntityQuery`](../bookclerk_storefront/README.md#entityquery)
 - [`bookclerk_storefront::ExpandSeed`](../bookclerk_storefront/README.md#expandseed)
+- [`bookclerk_storefront::FeedHit`](../bookclerk_storefront/README.md#feedhit)
+- [`bookclerk_storefront::FeedHits`](../bookclerk_storefront/README.md#feedhits)
+- [`bookclerk_storefront::FeedQuery`](../bookclerk_storefront/README.md#feedquery)
 - [`bookclerk_storefront::ImportCredentialsOptions`](../bookclerk_storefront/README.md#importcredentialsoptions)
 - [`bookclerk_storefront::LoginOptions`](../bookclerk_storefront/README.md#loginoptions)
 - [`bookclerk_storefront::OAuthProgress`](../bookclerk_storefront/README.md#oauthprogress)
@@ -294,6 +297,21 @@ pub trait ContentSource: Send + Sync {
         'life0: 'async_trait,
         'life1: 'async_trait,
         'life2: 'async_trait,;
+    fn answers_feeds(&self) -> bool;
+    fn list_feeds<'life0, 'async_trait>(
+        &'life0 self,
+    ) -> Pin<Box<dyn Future<Output = Result<Vec<FeedDescriptor>>> + Send + 'async_trait>>
+    where
+        Self: 'async_trait,
+        'life0: 'async_trait,;
+    fn read_feed<'life0, 'life1, 'async_trait>(
+        &'life0 self,
+        query: &'life1 FeedQuery,
+    ) -> Pin<Box<dyn Future<Output = Result<Option<FeedHits>>> + Send + 'async_trait>>
+    where
+        Self: 'async_trait,
+        'life0: 'async_trait,
+        'life1: 'async_trait,;
     fn list_deals<'life0, 'async_trait>(
         &'life0 self,
         limit: usize,
@@ -948,6 +966,62 @@ Returns `SourceError::Auth` when the store refused the sign-in, or
 another error when the credentials cannot be read or stored or the
 call fails.
 
+#### ContentSource::answers_feeds
+
+```rust
+fn answers_feeds(&self) -> bool
+```
+
+Whether the storefront publishes ranked feeds (the guest's declared
+`CatalogCapabilities.feeds`).
+
+Default: `false`, so the feed refresh never asks the store.
+
+#### ContentSource::list_feeds
+
+```rust
+fn list_feeds<'life0, 'async_trait>(
+    &'life0 self,
+) -> Pin<Box<dyn Future<Output = Result<Vec<FeedDescriptor>>> + Send + 'async_trait>>
+where
+    Self: 'async_trait,
+    'life0: 'async_trait,
+```
+
+The feeds the storefront publishes (`listFeeds`), validated.
+
+Default: no feeds.
+
+##### Errors
+
+Returns `SourceError::RateLimited` when the store asked to slow
+down, and another error when the call fails or its reply breaks the
+feed limits.
+
+#### ContentSource::read_feed
+
+```rust
+fn read_feed<'life0, 'life1, 'async_trait>(
+    &'life0 self,
+    query: &'life1 FeedQuery,
+) -> Pin<Box<dyn Future<Output = Result<Option<FeedHits>>> + Send + 'async_trait>>
+where
+    Self: 'async_trait,
+    'life0: 'async_trait,
+    'life1: 'async_trait,
+```
+
+One page of a feed (`readFeed`), validated: ranks never go down,
+the cursor moves, and every hit is inside the declared media.
+
+Default: `Ok(None)` (the store publishes no feeds).
+
+##### Errors
+
+Returns `SourceError::RateLimited` when the store asked to slow
+down, and another error when the call fails or its reply breaks the
+feed limits.
+
 #### ContentSource::list_deals
 
 ```rust
@@ -1476,6 +1550,7 @@ Implements: `Clone`, `Default`
 pub enum PortalAuthMode {
     Oauth,
     Password,
+    None,
 }
 ```
 
@@ -1485,6 +1560,8 @@ How the connect portal authenticates this source.
 
 - `Oauth`: Browser / QR OAuth (Audible).
 - `Password`: Username + password form.
+- `None`: No sign-in at all: a catalog-only storefront (feeds, search) that
+  patrons never connect an account to.
 
 #### PortalAuthMode::as_str
 
@@ -1492,7 +1569,15 @@ How the connect portal authenticates this source.
 pub fn as_str(self) -> &'static str
 ```
 
-Wire / portal id (`oauth` or `password`).
+Wire / portal id (`oauth`, `password` or `none`).
+
+#### PortalAuthMode::connects_accounts
+
+```rust
+pub fn connects_accounts(self) -> bool
+```
+
+Whether patrons can connect an account to the storefront at all.
 
 Implements: `Clone`, `Copy`, `Debug`, `Eq`, `PartialEq`
 

@@ -234,6 +234,7 @@ the external guest RPC. This crate owns the greenfield schema
 | [`ScannedTitle`](#scannedtitle) | struct | One title a storefront scan reported. |
 | [`SeenObject`](#seenobject) | struct | One object as a listing or a change feed reports it. |
 | [`StoreCallHit`](#storecallhit) | struct | One listing a cached storefront call answered. |
+| [`StoreFeed`](#storefeed) | struct | One feed a storefront publishes in one marketplace. |
 | [`StoredCandidate`](#storedcandidate) | struct | One stored storefront candidate of a subject: the shared listing joined with what is personal to the subject. |
 | [`StoredDiscoverTaste`](#storeddiscovertaste) | struct | One subject's stored Discover taste: the generation its pointer names. |
 | [`StoredFeed`](#storedfeed) | struct | One subject's stored, ranked Discover feed. |
@@ -4293,7 +4294,7 @@ Per-user GUI / Discover preferences (operator or portal identity).
 - `subject_key`: Preference subject key (`operator`, `user:<id>`, portal key).
 - `identity_id`: Foreign key to `portal_identities.id`.
 - `default_view`: Preferred library SPA view identifier (for example `grid` or `list`).
-- `disabled_shelves`: Shelf kind ids to hide (`author`, `chirp_deals`, …). Empty = all on.
+- `disabled_shelves`: Shelf kind ids to hide (`author`, `feed`, …). Empty = all on.
 - `discover_sort`: Preferred Discover sort column (for example `title` or `added`).
 - `discover_sort_dir`: Discover sort direction (`asc` / `desc`).
 - `discover_language`: Preferred content language (`en`, `__all__`, …). `None` = browser default.
@@ -10375,13 +10376,47 @@ nothing after it.
 
 Returns the database error.
 
+#### LibraryStore::backdate_discover_store_call_for_test
+
+```rust
+pub async fn backdate_discover_store_call_for_test(
+    &self,
+    call_key: &str,
+    at: DateTime<Utc>,
+)
+```
+
+Moves the fetch time of the cached storefront answer `call_key` to
+`at`, as if it had been fetched then. Test support only.
+
+##### Panics
+
+When the write fails.
+
 #### LibraryStore::prune_discover_store_calls
 
 ```rust
-pub async fn prune_discover_store_calls(&self, cutoff: DateTime<Utc>) -> Result<u64>
+pub async fn prune_discover_store_calls(
+    &self,
+    cutoff: DateTime<Utc>,
+    feed_cutoff: DateTime<Utc>,
+) -> Result<u64>
 ```
 
-Deletes cached storefront answers fetched before `cutoff`.
+Deletes cached storefront answers fetched before `cutoff`, except a
+store feed's answer, kept until `feed_cutoff`.
+
+A feed may declare a refresh interval longer than the daily
+`cutoff` (up to a month), and Discover reuses its answer for that
+long; an answer whose call key a stored feed descriptor
+(`store_feeds`) names therefore goes only once it is older than
+`feed_cutoff`, the longest interval honoured. The answer of a feed
+the store no longer lists goes at `cutoff` like any other.
+
+##### Arguments
+
+* `cutoff` - Answers fetched before this go.
+* `feed_cutoff` - A store feed's answers fetched before this go.
 
 ##### Returns
 
@@ -16692,6 +16727,89 @@ written without a race between its own calls.
 
 Returns the database error.
 
+#### LibraryStore::replace_store_feeds
+
+```rust
+pub async fn replace_store_feeds(
+    &self,
+    store_key: &str,
+    marketplace: &str,
+    feeds: &[StoreFeed],
+    listed_at: DateTime<Utc>,
+) -> Result<()>
+```
+
+Replaces the feeds the storefront instance `store_key` publishes in
+`marketplace` with `feeds`, in one atomic batch, keeping their order.
+
+##### Arguments
+
+* `store_key` - The storefront instance (plugin instance id, or
+  PluginKey when it has none).
+* `marketplace` - The marketplace it was asked about.
+* `feeds` - Its current feeds, in its order; each must name the
+  same `store_key` and `marketplace`. Empty removes them all.
+* `listed_at` - When the storefront answered, kept even when it
+  named no feeds ([`Self::store_feeds_listed_at`](#librarystorestore_feeds_listed_at)).
+
+##### Errors
+
+Returns [`LibraryError::Invalid`](#libraryerror) when a feed names another
+storefront or marketplace, or the database error.
+
+#### LibraryStore::store_feeds
+
+```rust
+pub async fn store_feeds(&self, marketplace: &str) -> Result<Vec<StoreFeed>>
+```
+
+The feeds every storefront instance publishes in `marketplace`, by
+storefront and instance, then in each instance's own order.
+
+Read in keyset pages within the database plugin's result limits, so
+many feeds with long attribution URLs still read on the smallest
+profile; a short list takes one page.
+
+##### Errors
+
+Returns the database error.
+
+#### LibraryStore::store_feeds_of
+
+```rust
+pub async fn store_feeds_of(
+    &self,
+    store_key: &str,
+    marketplace: &str,
+) -> Result<Vec<StoreFeed>>
+```
+
+The feeds the storefront instance `store_key` publishes in
+`marketplace`, in its order, read in keyset pages as
+[`LibraryStore::store_feeds`](#librarystorestore_feeds) reads them.
+
+##### Errors
+
+Returns the database error.
+
+#### LibraryStore::store_feeds_listed_at
+
+```rust
+pub async fn store_feeds_listed_at(
+    &self,
+    store_key: &str,
+    marketplace: &str,
+) -> Result<Option<DateTime<Utc>>>
+```
+
+When the storefront instance `store_key` last answered `listFeeds`
+in `marketplace`, whether or not it named any feeds; `None` when it
+never has.
+
+##### Errors
+
+Returns the database error.
+
 #### LibraryStore::taste_choices
 
 ```rust
@@ -21832,6 +21950,48 @@ One listing a cached storefront call answered.
 - `listing_id`: The `store_listings` row the hit resolved to.
 - `origin`: How the store found it for this call.
 - `rank_hint`: The store's own 1-based rank for the hit, when it gave one.
+
+Implements: `Clone`, `Debug`, `Eq`, `PartialEq`
+
+### StoreFeed
+
+```rust
+pub struct StoreFeed {
+    pub store_key: String,
+    pub source: String,
+    pub plugin_key: String,
+    pub marketplace: String,
+    pub feed_id: String,
+    pub title: String,
+    pub subtitle: Option<String>,
+    pub kind: String,
+    pub attribution_label: String,
+    pub attribution_url: Option<String>,
+    pub refresh_hours: Option<u32>,
+    pub call_key: String,
+    pub listed_at: DateTime<Utc>,
+}
+```
+
+One feed a storefront publishes in one marketplace.
+
+**Fields**
+
+- `store_key`: The storefront instance that publishes it: its plugin instance id,
+  or its PluginKey when it has none.
+- `source`: Storefront plugin id (`chirp`), the candidates' `source`.
+- `plugin_key`: PluginKey of the storefront that publishes it.
+- `marketplace`: Marketplace the storefront was asked about (`us`, `uk`, …).
+- `feed_id`: The storefront's id for the feed.
+- `title`: The feed's display title.
+- `subtitle`: A line under the title, when the feed has one.
+- `kind`: `bestseller`, `deals`, `editorial`, `award` or `unspecified`.
+- `attribution_label`: Who publishes the list.
+- `attribution_url`: The publisher's page for the list (`https://` only), when given.
+- `refresh_hours`: How often the list changes, in hours, as the storefront declared it;
+  `None` means daily.
+- `call_key`: Key of the cached store call that holds the feed's entries.
+- `listed_at`: When the storefront named the feed.
 
 Implements: `Clone`, `Debug`, `Eq`, `PartialEq`
 

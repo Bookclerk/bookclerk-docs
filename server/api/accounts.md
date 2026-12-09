@@ -666,7 +666,7 @@ instance) with portal auth mode, config options, and brand colors.
 ### Responses
 
 - `200` — Deployed content sources. Body: [`SourcesResponse`](schemas.md#sourcesresponse) (`application/json`)
-  - `sources` *array of [`SourceInfo`](schemas.md#sourceinfo)*, **required** — Enabled storefronts the SPA may offer for connect / login.
+  - `sources` *array of [`SourceInfo`](schemas.md#sourceinfo)*, **required** — Enabled storefronts the SPA may offer for connect / login; a catalog-only storefront (no sign-in) is left out.
 - `504` — The request ran past the API's time budget. Body: string (`text/plain`)
 
 ### Example request
@@ -759,7 +759,7 @@ Schema:
           },
           "auth": {
             "type": "string",
-            "description": "Portal auth mode (`password` or `oauth`).",
+            "description": "Portal auth mode (`password` or `oauth`; catalog-only `none` stores\nare not listed).",
             "example": "password"
           },
           "config_options": {
@@ -845,7 +845,7 @@ Schema:
           }
         }
       },
-      "description": "Enabled storefronts the SPA may offer for connect / login."
+      "description": "Enabled storefronts the SPA may offer for connect / login; a\ncatalog-only storefront (no sign-in) is left out."
     }
   }
 }
@@ -887,7 +887,7 @@ Connects a password storefront, upserts the account, and links it to the signed-
   - `account_id` *string*, **required** — The store's id for the account.
   - `source` *string*, **required** — The source's id, as listed by `GET /api/portal/sources`.
   - `plugin_key` *string*, **required** — The plugin that owns the account.
-- `400` — No deployed source has that id, the source signs in through OAuth, or the store or the library database refused the step (the body carries its message). As `text/plain`, when the body is not syntactically valid JSON. Body: [`PortalErrorBody`](schemas.md#portalerrorbody) (`application/json`); string (`text/plain`)
+- `400` — No deployed source has that id, the source signs in through OAuth or has no sign-in, or the store or the library database refused the step (the body carries its message). As `text/plain`, when the body is not syntactically valid JSON. Body: [`PortalErrorBody`](schemas.md#portalerrorbody) (`application/json`); string (`text/plain`)
   - `error` *string*, **required** — Operator-facing error text (no structured code).
 - `401` — The caller is not signed in, or the portal session expired. Body: [`PortalErrorBody`](schemas.md#portalerrorbody) (`application/json`)
   - `error` *string*, **required** — Operator-facing error text (no structured code).
@@ -1003,7 +1003,7 @@ Schema:
 }
 ```
 
-Status `400`: No deployed source has that id, the source signs in through OAuth, or the store or the library database refused the step (the body carries its message). As `text/plain`, when the body is not syntactically valid JSON.
+Status `400`: No deployed source has that id, the source signs in through OAuth or has no sign-in, or the store or the library database refused the step (the body carries its message). As `text/plain`, when the body is not syntactically valid JSON.
 
 ```json
 {
@@ -1157,7 +1157,7 @@ Starts interactive OAuth for an OAuth storefront and returns the browser login U
 
 - `200` — The browser login URL. Body: [`OAuthStartUrl`](schemas.md#oauthstarturl) (`application/json`)
   - `url` *string*, **required** — The store's login page, bound to this sign-in.
-- `400` — No deployed source has that id, the source signs in with a password, the store produced no login URL in time, the login stopped before it produced one, or the library database refused the step. Body: [`PortalErrorBody`](schemas.md#portalerrorbody) (`application/json`)
+- `400` — No deployed source has that id, the source signs in with a password or has no sign-in, the store produced no login URL in time, the login stopped before it produced one, or the library database refused the step. Body: [`PortalErrorBody`](schemas.md#portalerrorbody) (`application/json`)
   - `error` *string*, **required** — Operator-facing error text (no structured code).
 - `401` — The caller is not signed in, or the portal session expired. Body: [`PortalErrorBody`](schemas.md#portalerrorbody) (`application/json`)
   - `error` *string*, **required** — Operator-facing error text (no structured code).
@@ -1241,7 +1241,7 @@ Schema:
 }
 ```
 
-Status `400`: No deployed source has that id, the source signs in with a password, the store produced no login URL in time, the login stopped before it produced one, or the library database refused the step.
+Status `400`: No deployed source has that id, the source signs in with a password or has no sign-in, the store produced no login URL in time, the login stopped before it produced one, or the library database refused the step.
 
 ```json
 {

@@ -45,7 +45,7 @@ See `docs/` Discover / library product docs for operator-facing behavior.
 | [`RecommendOptions`](#recommendoptions) | struct | Tunables for `recommend`. |
 | [`Recommendation`](#recommendation) | struct | One ranked recommendation (typically an unowned storefront title). |
 | [`StoredRequestQueue`](#storedrequestqueue) | struct | The shared request queue as a read builds it. |
-| [`ShelfId`](#shelfid) | struct | A Discover shelf id as the feed gives it: 1 to `SHELF_ID_MAX_BYTES` bytes of ASCII lowercase letters, digits, `:`, `_` and `-`. |
+| [`ShelfId`](#shelfid) | struct | A Discover shelf id as the feed gives it: 1 to `SHELF_ID_MAX_BYTES` bytes of ASCII lowercase letters, digits, `:`, `_`, `-` and `.` (a feed id may hold a `.`, as in `feed:chirp:top.deals`). |
 | [`ShelfPageRequest`](#shelfpagerequest) | struct | One See all page, read from a request. |
 | [`DiscoverFeed`](#discoverfeed) | struct | Full Discover page payload: ordered shelves of personalized candidates. |
 | [`DiscoverShelf`](#discovershelf) | struct | One horizontal Discover row (series to finish, more by author, …). |
@@ -198,6 +198,7 @@ See `docs/` Discover / library product docs for operator-facing behavior.
 | [`TEXT_VECTOR_MAX_AGE`](#text_vector_max_age) | constant | How long a text vector may go unused before it is pruned. |
 | [`DEFAULT_MAX_REQUESTS_PER_RUN`](#default_max_requests_per_run) | constant | Default cap on provider asks in one run. |
 | [`METADATA_ENRICH_SOURCE_PREFIX`](#metadata_enrich_source_prefix) | constant | `enrich_source` prefix marking a title filled by a metadata provider; the provider's plugin key follows it. |
+| [`FEED_CALL_MAX_AGE`](#feed_call_max_age) | constant | How long a store feed's cached answer is kept: the longest refresh interval honoured (30 days) plus the shelf grace (48 hours), so pruning never drops an answer Discover may still reuse or show. The sum is checked in a test. |
 | [`HOUSEHOLD_BLEND_WEIGHT`](#household_blend_weight-1) | constant | The most a household book counts in a member's taste while it blends in, relative to one of their own (`household_blend_weight`). |
 | [`OWN_TASTE_THRESHOLD`](#own_taste_threshold) | constant | Books and listens of their own a subject needs before the household's books stop blending into their taste. |
 | [`RANKING_POLICY_VERSION`](#ranking_policy_version) | constant | Version of the rules a ranking scores by beside the profile: how evidence becomes seed weights, the library's share and what a low rating does. Part of a taste's input digest, so a release that weighs evidence another way builds every taste again. |
@@ -1632,8 +1633,10 @@ One ranked recommendation (typically an unowned storefront title).
 - `candidate_product_id`: Storefront product id of the edition that produced this card.
 - `store_editions`: All known storefront editions (for multi-store purchase links).
 - `seed_categories`: Categories/subjects copied from the taste seed that produced this hit.
-- `categories`: Stable shelf-kind tags for prefs (`finish_series`, `author`, `chirp_deals`, …).
+- `categories`: Stable shelf-kind tags for prefs (`finish_series`, `author`, …).
   Dynamic shelf titles stay in `build_discover_feed`; membership uses these.
+  Store feed shelves are the exception: a card sits on one by the
+  feed's ranks of its store editions, and carries no `feed` tag.
 - `work_key`: Stable bibliographic key for wishlist / merge (`isbn:` / `asin:` / `soft:`…).
 - `cover_url`: Cover art URL when known from a storefront catalog hit or wishlist row.
 - `cover_path`: Same-origin path of this cover's processed images, set by the daemon
@@ -1702,7 +1705,8 @@ pub struct ShelfId(/* private */);
 ```
 
 A Discover shelf id as the feed gives it: 1 to [`SHELF_ID_MAX_BYTES`](#shelf_id_max_bytes)
-bytes of ASCII lowercase letters, digits, `:`, `_` and `-`.
+bytes of ASCII lowercase letters, digits, `:`, `_`, `-` and `.` (a feed
+id may hold a `.`, as in `feed:chirp:top.deals`).
 
 #### ShelfId::parse
 
@@ -1937,6 +1941,7 @@ pub struct ScoringContext {
     pub shown: Option<String>,
     pub candidates: Option<String>,
     pub queue: Option<String>,
+    pub feeds: Option<String>,
 }
 ```
 
@@ -1974,6 +1979,11 @@ by an earlier taste, earlier choices or an earlier release's rules.
 - `queue`: A digest of the wishlist queue the ranking read (`queue_digest`):
   its wished works with their store editions and prices. `None` for a
   feed stored before feeds recorded it, which is then ranked again.
+- `feeds`: A digest of the store feed shelves the ranking read
+  (`feed_shelves_digest`): each feed's heading and the ranks of the
+  store editions it lists. A feed another patron's fetch refreshed
+  with new ranks moves it. `None` for a feed stored before feeds
+  recorded it, which is then ranked again.
 
 #### ScoringContext::of
 
@@ -1986,6 +1996,15 @@ by `choices`, under this release's ranking policy.
 
 An axis's name is not part of the digest, since it moves no score,
 and neither is an axis left at its usual importance.
+
+#### ScoringContext::listing
+
+```rust
+pub fn listing(self, feeds: String) -> Self
+```
+
+This context, of a ranking that read the store feed shelves
+`feeds` digests (`feed_shelves_digest`).
 
 #### ScoringContext::queued
 
@@ -3608,13 +3627,13 @@ Returns the library read error.
 
 ```rust
 pub async fn gather_storefront_candidates(
-    _library: &LibraryStore,
     registry: &SourceRegistry,
     seeds: &[TasteTitle],
     owned_asins: &HashSet<String>,
     owned_isbns: &HashSet<String>,
     owned_product_keys: &HashSet<String>,
     opts: &CandidateFetchOptions,
+    feeds: &mut Vec<FeedShelf>,
 ) -> Result<Vec<StorefrontCandidate>, DiscoverError>
 ```
 
@@ -3622,13 +3641,14 @@ Expand storefront catalogs from local taste seeds; drop already-owned ids.
 
 #### Arguments
 
-* `library` - Open library store used for reads/writes.
 * `registry` - Configured content-source or integration registry.
 * `seeds` - `seeds` input for this call.
 * `owned_asins` - String `owned_asins` for this call.
 * `owned_isbns` - String `owned_isbns` for this call.
 * `owned_product_keys` - String `owned_product_keys` for this call.
 * `opts` - Options struct for this operation.
+* `feeds` - Receives one shelf per feed a store publishes; such a store
+  gives its feeds' audio entries as candidates instead of `list_deals`.
 
 #### Returns
 
@@ -5240,6 +5260,7 @@ pub fn build_discover_feed_with(
     layout: ShelfLayout,
     previous: &[String],
     disabled_shelves: &[String],
+    feeds: &[FeedShelf],
 ) -> DiscoverFeed
 ```
 
@@ -5247,15 +5268,18 @@ Groups scored recommendations into Discover shelves.
 
 Shelves come in a fixed order: the wishlist, the two series shelves,
 the subject's wishes, similar taste, authors, narrators, genres, the
-genres the stores were browsed by, one shelf per store, and deals. Each
-shelf takes, by its own test, the best titles up to `layout.depth`; the
-first `layout.first_screen` places of a row skip titles an earlier row
-opens with, so the top of the page never repeats a title, while further
-places may. A shelf with fewer than `layout.min_items` titles is left
-out, except the wishlist and the series shelves. A wished title shows
-on the wishlist shelf alone. Shelves other than the series shelves and
-the wishlist keep at most [`SERIES_CAP`](#series_cap) titles of one series; those
-rotate between series instead. Every title not wished appears on the
+genres the stores were browsed by, the store feeds (`feeds`), one shelf
+per store, and deals. Each shelf takes, by its own test, the best
+titles up to `layout.depth`; the first `layout.first_screen` places of
+a row skip titles an earlier row opens with, so the top of the page
+never repeats a title, while further places may. A shelf with fewer
+than `layout.min_items` titles is left out, except the wishlist and the
+series shelves. A wished title shows on the wishlist shelf alone.
+Shelves other than the series shelves and the wishlist keep at most
+[`SERIES_CAP`](#series_cap) titles of one series; those rotate between series
+instead. A feed shelf follows its list instead: in rank order, its
+first places may repeat an earlier row's, it keeps titles earlier
+shelves took, and no series is capped. Every title not wished appears on the
 shelf of the store where it costs the subject least (member price on
 stores they have an account with, list price elsewhere, its own store
 when no price is known).
@@ -5313,7 +5337,8 @@ Gives the first [`FIRST_SCREEN`](#first_screen) places of each shelf of `feed` b
 titles no earlier shelf opens with, after cards were dropped from the
 stored shelves (a patron's scope).
 
-Follows the rule the ranking applied: the wishlist keeps its order,
+Follows the rule the ranking applied: the wishlist and the store feed
+shelves (`feed:…`, in their list's rank order) keep their order,
 another shelf opens with its fresh titles and keeps the rest after
 them, or keeps only its fresh titles when it has fewer than a first
 screen of them. Shelves left empty are dropped.
@@ -5946,6 +5971,17 @@ pub const METADATA_ENRICH_SOURCE_PREFIX: &str = "metadata:";
 
 `enrich_source` prefix marking a title filled by a metadata provider; the
 provider's plugin key follows it.
+
+### FEED_CALL_MAX_AGE
+
+```rust
+pub const FEED_CALL_MAX_AGE: Duration = _;
+```
+
+How long a store feed's cached answer is kept: the longest refresh
+interval honoured (30 days) plus the shelf grace (48 hours), so
+pruning never drops an answer Discover may still reuse or show. The sum
+is checked in a test.
 
 ### HOUSEHOLD_BLEND_WEIGHT
 

@@ -1518,6 +1518,16 @@ Catalog search then asks this store to fill lean result rows it listed
 itself, and title dialogs ask it for the editions it listed. A store
 that leaves it false is never woken for a detail lookup by product id.
 
+##### feeds
+
+```ts
+feeds: boolean;
+```
+
+True when `listFeeds` and `readFeed` answer: the store offers ranked
+lists of books (bestsellers, deals, editors' picks) that the host shows
+as Discover shelves. The host asks only stores that declare it.
+
 ##### priceByAsin
 
 ```ts
@@ -2488,6 +2498,23 @@ Current storefront deals.
 
 [CatalogHitsReply](#cataloghitsreply)
 
+##### listFeeds()
+
+```ts
+listFeeds(): Promise<FeedListReply>;
+```
+
+The feeds this install offers, given its settings: each one a ranked
+list of books the host shows as a Discover shelf. Asked only of a store
+that declares `CatalogCapabilities.feeds`; the SDK default answers
+`unsupported`.
+
+###### Returns
+
+`Promise`\<[`FeedListReply`](#feedlistreply)\>
+
+[FeedListReply](#feedlistreply)
+
 ##### listSeries()
 
 ```ts
@@ -2661,6 +2688,28 @@ holds is on offer. Asked only of guests that declare
 `Promise`\<[`QualityOffersReply`](#qualityoffersreply)\>
 
 [QualityOffersReply](#qualityoffersreply)
+
+##### readFeed()
+
+```ts
+readFeed(params): Promise<FeedPageReply>;
+```
+
+One page of one feed, in list order. Asked only of a store that
+declares `CatalogCapabilities.feeds`, for a `feedId` its `listFeeds`
+named; the SDK default answers `unsupported`.
+
+###### Parameters
+
+| Parameter | Type | Description |
+| ------ | ------ | ------ |
+| `params` | [`ReadFeedParams`](#readfeedparams) | Feed id, region, cursor and page size. |
+
+###### Returns
+
+`Promise`\<[`FeedPageReply`](#feedpagereply)\>
+
+[FeedPageReply](#feedpagereply)
 
 ##### refreshCredentials()
 
@@ -5267,6 +5316,227 @@ provider: string;
 ```
 
 Integration provider id (often the plugin id).
+
+***
+
+### FeedAttribution
+
+Who publishes a feed's list, as its shelf credits it.
+
+#### Properties
+
+##### label
+
+```ts
+label: string;
+```
+
+The credit line shown under the shelf heading ("Data from ...") as its
+subtitle.
+
+##### url?
+
+```ts
+url?: string;
+```
+
+Absolute `https://` URL of the list's own page: a host name (no IP
+address, so the last label is not a number), an optional port up to
+65535, no user info. The host stores it with the feed; Discover does
+not link it yet.
+Omitted when absent (wire zero value).
+
+***
+
+### FeedDescriptor
+
+One feed a storefront offers.
+
+#### Properties
+
+##### attribution
+
+```ts
+attribution: FeedAttribution;
+```
+
+The credit the shelf shows.
+
+##### feedId
+
+```ts
+feedId: string;
+```
+
+The store's stable id for the feed, unique within the plugin (for
+example `hardcover-fiction`); the host keys the shelf by it. Never empty.
+
+##### kind
+
+```ts
+kind: "unspecified" | "bestseller" | "deals" | "editorial" | "award";
+```
+
+What kind of list it is.
+
+##### languages
+
+```ts
+languages: string[];
+```
+
+Content language codes the list's books are mostly in; empty when mixed
+or unknown.
+
+##### mediaKinds
+
+```ts
+mediaKinds: ("unspecified" | "audio" | "ebook" | "print")[];
+```
+
+Carriers the list's entries are (print, ebook, audio). For now the host
+shows only audio entries and skips print and ebook ones; matching them
+to works across formats comes later.
+
+##### refreshEveryHours?
+
+```ts
+refreshEveryHours?: number;
+```
+
+How often the list changes, in hours: the host reuses its last answer
+for this long before reading the list again. The host honours 24 to
+720 hours: shorter is read as 24 (never more often than daily), longer
+as 720 (30 days). Absent or 0 means 24.
+Omitted when absent (wire zero value).
+
+##### regions
+
+```ts
+regions: string[];
+```
+
+Region / marketplace codes the feed is published for (`us`, `de`, ...);
+empty when it is not regional.
+
+##### subtitle?
+
+```ts
+subtitle?: string;
+```
+
+One-line description of the list. The host stores it; a feed shelf's
+subtitle is the attribution label for now.
+Omitted when absent (wire zero value).
+
+##### title
+
+```ts
+title: string;
+```
+
+Shelf heading, as readers know the list.
+
+***
+
+### FeedEntry
+
+One book on a feed.
+
+#### Properties
+
+##### hit
+
+```ts
+hit: CatalogHit;
+```
+
+The book as the list describes it. The shelf places it by its store
+edition (this storefront and `productId`). An audio entry is recorded
+as a catalog listing like any search hit, so the catalog resolver
+joins it to a work by its identifiers (ISBN, ASIN, Open Library ids)
+or, with none that match, by a unique title and author match. Matching
+print or ebook entries to audio editions goes by identifiers only and
+is not done yet.
+
+##### previousRank?
+
+```ts
+previousRank?: number;
+```
+
+The book's rank on the previous edition of the list; 0 when it is new
+or the list does not say.
+Omitted when absent (wire zero value).
+
+##### rank
+
+```ts
+rank: number;
+```
+
+1-based position on the list as published. Entries with the same rank
+are tied.
+
+##### weeksOnList?
+
+```ts
+weeksOnList?: number;
+```
+
+Weeks (or editions) the book has been on the list; 0 when unknown.
+Omitted when absent (wire zero value).
+
+***
+
+### FeedList
+
+Success payload of `listFeeds`.
+
+#### Properties
+
+##### feeds
+
+```ts
+feeds: FeedDescriptor[];
+```
+
+Feeds in the order the store suggests showing them.
+
+***
+
+### FeedPage
+
+Success payload of `readFeed`.
+
+#### Properties
+
+##### entries
+
+```ts
+entries: FeedEntry[];
+```
+
+Entries in list order.
+
+##### listDate?
+
+```ts
+listDate?: string;
+```
+
+Publication date of this edition of the list (`YYYY-MM-DD`); empty when
+the list is not dated.
+Omitted when absent (wire zero value).
+
+##### nextCursor?
+
+```ts
+nextCursor?: string;
+```
+
+Cursor for the next page; empty when this is the last.
+Omitted when absent (wire zero value).
 
 ***
 
@@ -10350,7 +10620,7 @@ Omitted when absent (wire zero value).
 ##### portalAuthMode
 
 ```ts
-portalAuthMode: "unspecified" | "password" | "oauth";
+portalAuthMode: "unspecified" | "password" | "oauth" | "none";
 ```
 
 Portal Accounts connect mode for storefronts.
@@ -11611,6 +11881,46 @@ messageIds: string[];
 ```
 
 Outbox row ids in send order.
+
+***
+
+### ReadFeedParams
+
+Params of `ContentSource.readFeed`.
+
+#### Properties
+
+##### cursor
+
+```ts
+cursor: string;
+```
+
+Opaque cursor from the previous page's `nextCursor`; empty for the first.
+
+##### feedId
+
+```ts
+feedId: string;
+```
+
+A `FeedDescriptor.feedId` from `listFeeds`; never empty.
+
+##### limit
+
+```ts
+limit: number;
+```
+
+Maximum entries per page; 0 means the store default.
+
+##### region
+
+```ts
+region: string;
+```
+
+Region / marketplace code to answer for; empty for the feed's default.
 
 ***
 
@@ -14504,6 +14814,42 @@ Result union of `Oidc.authenticateUser`.
 
 ***
 
+### FeedListReply
+
+```ts
+type FeedListReply = 
+  | {
+  kind: "ok";
+  value: FeedList;
+}
+  | {
+  kind: "err";
+  value: PluginError;
+};
+```
+
+Result union of `listFeeds`.
+
+***
+
+### FeedPageReply
+
+```ts
+type FeedPageReply = 
+  | {
+  kind: "ok";
+  value: FeedPage;
+}
+  | {
+  kind: "err";
+  value: PluginError;
+};
+```
+
+Result union of `readFeed`.
+
+***
+
 ### FetchTitleReply
 
 ```ts
@@ -15796,6 +16142,12 @@ Re-exports [Explicitness](abi.md#explicitness)
 ### ExpressionKind
 
 Re-exports [ExpressionKind](abi.md#expressionkind)
+
+***
+
+### FeedKind
+
+Re-exports [FeedKind](abi.md#feedkind)
 
 ***
 

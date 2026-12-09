@@ -4808,7 +4808,7 @@ One ranked recommendation (typically an unowned storefront title).
 - `candidate_product_id` *string or null* — Storefront product id of the edition that produced this card.
 - `store_editions` *array of [`StoreEdition`](#storeedition)* — All known storefront editions (for multi-store purchase links).
 - `seed_categories` *string or null* — Categories/subjects copied from the taste seed that produced this hit.
-- `categories` *array of string* — Stable shelf-kind tags for prefs (`finish_series`, `author`, `chirp_deals`, …). Dynamic shelf titles stay in `build_discover_feed`; membership uses these.
+- `categories` *array of string* — Stable shelf-kind tags for prefs (`finish_series`, `author`, …). Dynamic shelf titles stay in `build_discover_feed`; membership uses these. Store feed shelves are the exception: a card sits on one by the feed's ranks of its store editions, and carries no `feed` tag.
 - `work_key` *string* — Stable bibliographic key for wishlist / merge (`isbn:` / `asin:` / `soft:`…).
 - `cover_url` *string or null* — Cover art URL when known from a storefront catalog hit or wishlist row.
 - `cover_path` *string or null* — Same-origin path of this cover's processed images, set by the daemon when `cover_url` is an `https` URL. Append `/128` (thumbnail), `/360` (card) or `/full`, so a client can show covers without loading `cover_url` from another site.
@@ -5560,7 +5560,7 @@ One enabled storefront as shown on the portal Accounts page.
 
 - `id` *string*, **required** — Source plugin id (`audible`, `libro`, …).
 - `name` *string*, **required** — Operator-facing storefront name.
-- `auth` *string*, **required** — Portal auth mode (`password` or `oauth`).
+- `auth` *string*, **required** — Portal auth mode (`password` or `oauth`; catalog-only `none` stores are not listed).
 - `config_options` *array of [`SourceConfigOptionInfo`](#sourceconfigoptioninfo)* — Store-specific knobs the SPA can present (omitted when empty).
 - `brand` *[`BrandInfo`](#brandinfo)*, **required** — Storefront colors and logo href for the Accounts UI.
 
@@ -5568,7 +5568,7 @@ One enabled storefront as shown on the portal Accounts page.
 
 JSON body for `GET /sources`.
 
-- `sources` *array of [`SourceInfo`](#sourceinfo)*, **required** — Enabled storefronts the SPA may offer for connect / login.
+- `sources` *array of [`SourceInfo`](#sourceinfo)*, **required** — Enabled storefronts the SPA may offer for connect / login; a catalog-only storefront (no sign-in) is left out.
 
 ## SplitJson
 
