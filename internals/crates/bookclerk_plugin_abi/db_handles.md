@@ -26,6 +26,8 @@ covers that reader).
 | [`HOST_MAX_TRANSACTION_MILLIS`](#host_max_transaction_millis) | constant | Longest transaction lifetime the host ever asks for, 10 seconds. A transaction holds a connection (and on SQLite the one writer) for its whole life, so it is kept short. |
 | [`DEFAULT_SNAPSHOT_MILLIS`](#default_snapshot_millis) | constant | Lifetime an ordinary snapshot gets when the caller asks for none (`0`), 30 seconds. |
 | [`HOST_MAX_SNAPSHOT_MILLIS`](#host_max_snapshot_millis) | constant | Longest ordinary snapshot lifetime the host asks for, 5 minutes. A long snapshot holds back SQLite WAL checkpoints and PostgreSQL old row versions. (Backup capture uses the separate maintenance read view.) |
+| [`HOST_MIN_TRANSACTION_MILLIS`](#host_min_transaction_millis) | constant | Shortest transaction lifetime a BookclerkSQL v2 adapter may advertise (`maxTransactionMillis`): the host's default lifetime, so a default request is never clamped. |
+| [`HOST_MIN_SNAPSHOT_MILLIS`](#host_min_snapshot_millis) | constant | Shortest snapshot lifetime a BookclerkSQL v2 adapter may advertise (`maxSnapshotMillis`): the host's default snapshot lifetime. |
 | [`FIRST_PARTY_MAX_SESSION_HANDLES`](#first_party_max_session_handles) | constant | Handles one session of a first-party adapter may hold at once. |
 | [`FIRST_PARTY_MAX_ADAPTER_HANDLES`](#first_party_max_adapter_handles) | constant | Handles open at once across every session of one first-party adapter process. |
 | [`MAX_HANDLE_ID_BYTES`](#max_handle_id_bytes) | constant | Longest handle id, in bytes, the host accepts from an adapter. |
@@ -152,6 +154,25 @@ pub const HOST_MAX_SNAPSHOT_MILLIS: u32 = 300_000;
 Longest ordinary snapshot lifetime the host asks for, 5 minutes. A long
 snapshot holds back SQLite WAL checkpoints and PostgreSQL old row
 versions. (Backup capture uses the separate maintenance read view.)
+
+### HOST_MIN_TRANSACTION_MILLIS
+
+```rust
+pub const HOST_MIN_TRANSACTION_MILLIS: u32 = DEFAULT_TRANSACTION_MILLIS;
+```
+
+Shortest transaction lifetime a BookclerkSQL v2 adapter may advertise
+(`maxTransactionMillis`): the host's default lifetime, so a default
+request is never clamped.
+
+### HOST_MIN_SNAPSHOT_MILLIS
+
+```rust
+pub const HOST_MIN_SNAPSHOT_MILLIS: u32 = DEFAULT_SNAPSHOT_MILLIS;
+```
+
+Shortest snapshot lifetime a BookclerkSQL v2 adapter may advertise
+(`maxSnapshotMillis`): the host's default snapshot lifetime.
 
 ### FIRST_PARTY_MAX_SESSION_HANDLES
 

@@ -6,7 +6,8 @@ The rest of this kit serves code that *uses* a database. This module
 checks the adapter itself: it drives one empty logical unit through the
 public [`Database`](../bookclerk_plugin_abi/README.md#database) / [`AdapterDatabaseSession`](../bookclerk_plugin_abi/README.md#adapterdatabasesession) surface every adapter
 exports, the way the host drives a plugin's `[[databases]]` binding, and
-reports which parts of the SQL-v1 contract the adapter keeps.
+reports which parts of the SQL contract (v1 and the v2 handles) the
+adapter keeps.
 
 The same suite runs against an adapter value in process and against the
 RPC client of a spawned guest ([`bookclerk_plugin_abi::DatabaseClient`](../bookclerk_plugin_abi/README.md#databaseclient)
@@ -43,6 +44,17 @@ meet one bar. It checks:
   same operation id replays its first reply without applying again (the
   retry after a lost reply), and the same id with a different request is
   refused with `conflict`.
+- **transaction** (BookclerkSQL v2): a read-write transaction handle sees
+  its own writes and publishes them only on commit; rollback and
+  `closeHandle` discard them; rolling back an ended id is success.
+- **snapshot** (v2): a snapshot handle reads, refuses writes with
+  `invalid_params`, and keeps reading the point in time it opened at
+  while another batch commits (skipped when the adapter serializes that
+  batch behind the snapshot, as one SQLite connection does, and it
+  cannot commit within its deadline).
+- **handle_security** (v2): an ended, forged or other-session handle id
+  is refused with a typed `not_found`, on `executeOnHandle` and on
+  commit.
 - **close**: the session closes cleanly.
 
 Open the adapter on an empty unit and call [`assert_adapter_conforms`](#assert_adapter_conforms)
@@ -172,6 +184,9 @@ pub enum Case {
     Streamed,
     ReceiptReplay,
     ReceiptConflict,
+    Transaction,
+    Snapshot,
+    HandleSecurity,
     Close,
 }
 ```
@@ -192,12 +207,15 @@ One check of the suite, in the order the suite runs them.
 - `Streamed`: `executeStreamed` matches the advertised streamed budget.
 - `ReceiptReplay`: A retry with the same operation id replays without reapplying.
 - `ReceiptConflict`: The same operation id with another request is a conflict.
+- `Transaction`: A transaction handle commits, rolls back and closes as v2 specifies.
+- `Snapshot`: A snapshot handle reads one point in time and refuses writes.
+- `HandleSecurity`: Ended, forged and other-session handle ids are typed refusals.
 - `Close`: The session closes cleanly.
 
 #### Case::ALL
 
 ```rust
-pub const ALL: [Self; 13] = _
+pub const ALL: [Self; 16] = _
 ```
 
 Every case, in run order.

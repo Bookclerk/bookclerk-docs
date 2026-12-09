@@ -22,7 +22,7 @@ a qualifying `INSERT` to fewer physical statements (it advertises
 | [`validate_execute_many_shape`](#validate_execute_many_shape) | function | Checks the shape of an execute-many statement: no `parameters` beside the sets, a statement kind that writes, every set the same width, and the same bind type at each position across sets (NULL fits any). |
 | [`bind_type_template`](#bind_type_template) | function | The binds a type checker sees for a statement: its `parameters`, or for an execute-many statement one representative per position (the first non-NULL value in that column of sets, else the first value). |
 | [`merge_bind_template`](#merge_bind_template) | function | Folds one more bind row into a running type template (see `bind_type_template`) when it is compatible: the same width, and at each position the same type or a NULL on either side. |
-| [`HOST_MIN_PARAMETER_SETS`](#host_min_parameter_sets) | constant | Fewest parameter sets a BookclerkSQL v2 adapter accepts in one execute-many statement. Enforced once v2 is switched on; until then an adapter may advertise `0` (no execute-many). |
+| [`HOST_MIN_PARAMETER_SETS`](#host_min_parameter_sets) | constant | Fewest parameter sets a BookclerkSQL v2 adapter accepts in one execute-many statement. An adapter advertising fewer is refused at capability negotiation. |
 | [`FIRST_PARTY_MAX_PARAMETER_SETS`](#first_party_max_parameter_sets) | constant | Parameter sets the first-party SQLite and PostgreSQL adapters accept in one execute-many statement. `maxRequestBytes` usually binds first. |
 
 ## Functions
@@ -98,8 +98,8 @@ pub const HOST_MIN_PARAMETER_SETS: u32 = 1_000;
 ```
 
 Fewest parameter sets a BookclerkSQL v2 adapter accepts in one
-execute-many statement. Enforced once v2 is switched on; until then an
-adapter may advertise `0` (no execute-many).
+execute-many statement. An adapter advertising fewer is refused at
+capability negotiation.
 
 ### FIRST_PARTY_MAX_PARAMETER_SETS
 

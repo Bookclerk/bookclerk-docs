@@ -49,6 +49,8 @@ Hosts call `AdapterDatabaseSession.capabilities` and
 | [`FIRST_PARTY_MAX_RESULT_BYTES`](#first_party_max_result_bytes) | constant | First-party JSON-byte budget for one statement's rows and for one atomic request/result scalar. Must stay at or below `crate::MAX_SCALAR_BYTES`. |
 | [`FIRST_PARTY_MAX_STREAMED_RESULT_BYTES`](#first_party_max_streamed_result_bytes) | constant | First-party budget for one `executeStreamed` reply (all statements' encoded results together): 64 MiB. The adapter holds up to this much before it commits, so a result above the inline scalar ceiling still arrives whole instead of failing closed. |
 | [`FIRST_PARTY_MAX_STREAMED_RESULT_ROWS`](#first_party_max_streamed_result_rows) | constant | First-party row budget for one statement answered through `executeStreamed`. |
+| [`HOST_MIN_STREAMED_RESULT_BYTES`](#host_min_streamed_result_bytes) | constant | Host refuses guests whose streamed reply budget (`maxStreamedResultBytes`) is below this (BookclerkSQL v2: 16 MiB). Streamed results are a required v2 guarantee. |
+| [`HOST_MIN_STREAMED_RESULT_ROWS`](#host_min_streamed_result_rows) | constant | Host refuses guests whose streamed per-statement row budget (`maxStreamedResultRows`) is below this (BookclerkSQL v2). |
 | [`HOST_MAX_STREAMED_RESULT_BYTES`](#host_max_streamed_result_bytes) | constant | Largest streamed result byte budget the host accepts from an adapter (the first-party budget): the host holds a streamed reply in memory while it reassembles it, so the ceiling is the host's, not the adapter's. |
 | [`HOST_MAX_STREAMED_RESULT_ROWS`](#host_max_streamed_result_rows) | constant | Largest streamed per-statement row budget the host accepts from an adapter. |
 | [`SQL_CONTRACT_VERSION`](#sql_contract_version) | constant | Bookclerk SQL contract version advertised by first-party adapters. |
@@ -590,10 +592,11 @@ pub fn host_minimum() -> Self
 ```
 
 The smallest advertisement the host connects to: every numeric cap at
-its `HOST_MIN_*` value, no streamed reads, no plugin databases, no
-consistent backup read or atomic unit restore, no handles and no
-execute-many (until BookclerkSQL v2 is switched on, neither is a
-connect minimum).
+its `HOST_MIN_*` value, streamed reads at the streamed minimums, one
+handle per session and per adapter with the host's default
+transaction and snapshot lifetimes, execute-many at its minimum set
+count without bulk acceleration, and no plugin databases, consistent
+backup read or atomic unit restore.
 
 Test kits run host and plugin code under this profile so a write that
 works on the shipped adapters also works on a plugin that advertises
@@ -1029,6 +1032,25 @@ pub const FIRST_PARTY_MAX_STREAMED_RESULT_ROWS: u32 = 250_000;
 First-party row budget for one statement answered through
 `executeStreamed`.
 
+### HOST_MIN_STREAMED_RESULT_BYTES
+
+```rust
+pub const HOST_MIN_STREAMED_RESULT_BYTES: u32 = _;
+```
+
+Host refuses guests whose streamed reply budget
+(`maxStreamedResultBytes`) is below this (BookclerkSQL v2: 16 MiB).
+Streamed results are a required v2 guarantee.
+
+### HOST_MIN_STREAMED_RESULT_ROWS
+
+```rust
+pub const HOST_MIN_STREAMED_RESULT_ROWS: u32 = 100_000;
+```
+
+Host refuses guests whose streamed per-statement row budget
+(`maxStreamedResultRows`) is below this (BookclerkSQL v2).
+
 ### HOST_MAX_STREAMED_RESULT_BYTES
 
 ```rust
@@ -1050,7 +1072,7 @@ Largest streamed per-statement row budget the host accepts from an adapter.
 ### SQL_CONTRACT_VERSION
 
 ```rust
-pub const SQL_CONTRACT_VERSION: u32 = 1;
+pub const SQL_CONTRACT_VERSION: u32 = 2;
 ```
 
 Bookclerk SQL contract version advertised by first-party adapters.
