@@ -3333,7 +3333,7 @@ What the My Taste routes answer.
 axes: MyTasteAxis[];
 ```
 
-The axes, the one that weighs most first.
+The axes, the one that weighs most first: the viewer's fine interests.
 
 ##### built\_at
 
@@ -3350,6 +3350,14 @@ excluded: TasteWork[];
 ```
 
 The works the viewer left out.
+
+##### groups
+
+```ts
+groups: MyTasteGroup[];
+```
+
+The broad groups the axes are joined into, as the taste radar draws them.
 
 ##### library\_prior
 
@@ -3503,6 +3511,38 @@ works: TasteWork[];
 ```
 
 Up to 24 of its works the viewer may see, heaviest first.
+
+***
+
+### MyTasteGroup
+
+A broad group of the viewer's interests: one axis of the taste radar.
+
+#### Properties
+
+##### axes
+
+```ts
+axes: string[];
+```
+
+The ids of its interests in [MyTaste.axes](#axes), heaviest first.
+
+##### id
+
+```ts
+id: string;
+```
+
+The radar's axis id for the group.
+
+##### name
+
+```ts
+name: string;
+```
+
+What the profile calls the group.
 
 ***
 
@@ -7916,7 +7956,9 @@ profile that is being built again and cannot place a book yet.
 
 ### TasteRadarAxis
 
-One axis of a taste radar, with the book placed on it.
+One axis of a taste radar, with the book placed on it: a broad group of
+the viewer's interests, or one interest when the taste has six or fewer.
+Its numbers are those of the group's interest the book adds most to.
 
 #### Properties
 
@@ -7926,7 +7968,7 @@ One axis of a taste radar, with the book placed on it.
 books: number;
 ```
 
-How many books and wishes make the axis.
+How many books and wishes make the axis, over all of its interests.
 
 ##### confidence
 
@@ -7952,7 +7994,7 @@ What the axis adds to the book's place on the viewer's shelves:
 examples: TasteRadarExample[];
 ```
 
-The works of the axis nearest the book that the viewer may see, nearest first.
+The works of `interest` nearest the book that the viewer may see, nearest first.
 
 ##### id
 
@@ -7969,6 +8011,30 @@ importance_factor: number;
 ```
 
 What the viewer asked of the axis, as the factor a ranking applies (0.5, 1 or 1.5).
+
+##### interest
+
+```ts
+interest: string;
+```
+
+The id of the interest the book adds most to, as My Taste lists it.
+
+##### interest\_name
+
+```ts
+interest_name: string;
+```
+
+What that interest is called.
+
+##### interests
+
+```ts
+interests: number;
+```
+
+How many interests the axis joins, 1 or more.
 
 ##### name
 

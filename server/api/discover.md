@@ -510,7 +510,7 @@ Send `work_id` for a library work, or what is known of a store title.
 - `200` — The radar, or why it has no axes. Body: [`TasteRadar`](schemas.md#tasteradar) (`application/json`)
   - `state` *[`RadarState`](schemas.md#radarstate)*, **required** — `ready` when `axes` places the book; otherwise why it is empty.
   - `profile_revision` *string or null* — The revision of the caller's taste profile the book was measured against. A book's scores are the same wherever they are shown while this stays; absent unless `state` is `ready`.
-  - `axes` *array of [`RadarAxis`](schemas.md#radaraxis)*, **required** — One to six axes, the one that weighs most in the caller's taste first. Empty unless `state` is `ready`.
+  - `axes` *array of [`RadarAxis`](schemas.md#radaraxis)*, **required** — One to six axes, the one that weighs most in the caller's taste first: the broad groups of a taste of more than six interests. Empty unless `state` is `ready`.
   - `ranked_by` *string or null* — The id of the axis the book ranks by on the caller's shelves: the one of the largest `contribution`, which need not be the one of the largest `score`. Absent when the book fits no axis.
 - `400` — Neither a work nor a title was sent, or the title's fields are too long. As `text/plain`, when the body is not syntactically valid JSON. Body: [`ErrorMessage`](schemas.md#errormessage) (`application/json`); string (`text/plain`)
   - `error` *string*, **required** — What went wrong, as the handler describes it.
@@ -588,6 +588,9 @@ Status `200`: The radar, or why it has no axes.
   "axes": [
     {
       "id": "ax_3f9c1d2e4a",
+      "interest": "ax_3f9c1d2e4a",
+      "interest_name": "Cosy mysteries",
+      "interests": 3,
       "name": "Science Fiction",
       "score": 0.72,
       "importance_factor": 1.0,
@@ -643,9 +646,12 @@ Schema:
       "type": "array",
       "items": {
         "type": "object",
-        "description": "One axis of a radar, with the book placed on it.",
+        "description": "One axis of a radar, with the book placed on it: a broad group of the\ncaller's fine interests ([`bookclerk_discover::ProfileGroup`]), or one\ninterest when the taste has no more than a radar draws. The numbers\nare those of the group's interest the book adds most to (`interest`).",
         "required": [
           "id",
+          "interest",
+          "interest_name",
+          "interests",
           "name",
           "score",
           "importance_factor",
@@ -659,8 +665,24 @@ Schema:
         "properties": {
           "id": {
             "type": "string",
-            "description": "What identifies the axis in the caller's profile, and across\nrevisions of it while the work at its middle stays.",
+            "description": "What identifies the axis in the caller's profile, and across\nrevisions of it while the interest it is made of (for a broad\ngroup, its heaviest interest) keeps its id: `gr_` and ten hex\ndigits for a broad group (any taste of more than six interests,\neven a group of one), an interest's `ax_` id otherwise.",
             "example": "ax_3f9c1d2e4a"
+          },
+          "interest": {
+            "type": "string",
+            "description": "The id of the fine interest of the axis the book adds most to, as\nMy Taste lists it: the one whose numbers are given.",
+            "example": "ax_3f9c1d2e4a"
+          },
+          "interest_name": {
+            "type": "string",
+            "description": "What that interest is called, as My Taste names it.",
+            "example": "Cosy mysteries"
+          },
+          "interests": {
+            "type": "integer",
+            "description": "How many fine interests the axis joins, 1 or more.",
+            "example": 3,
+            "minimum": 0
           },
           "name": {
             "type": "string",
@@ -699,7 +721,7 @@ Schema:
           },
           "books": {
             "type": "integer",
-            "description": "How many books and wishes make the axis.",
+            "description": "How many books and wishes make the axis, over all of its\ninterests.",
             "example": 9,
             "minimum": 0
           },
@@ -751,11 +773,11 @@ Schema:
                 }
               }
             },
-            "description": "The works of the axis nearest the book asked about that the\ncaller may see, nearest first, without that book itself."
+            "description": "The works of `interest` nearest the book asked about that the\ncaller may see, nearest first, without that book itself."
           }
         }
       },
-      "description": "One to six axes, the one that weighs most in the caller's taste\nfirst. Empty unless `state` is `ready`."
+      "description": "One to six axes, the one that weighs most in the caller's taste\nfirst: the broad groups of a taste of more than six interests.\nEmpty unless `state` is `ready`."
     },
     "ranked_by": {
       "type": [
@@ -1011,7 +1033,8 @@ it.
   - `up_to_date` *boolean*, **required** — `false` while a change to what the taste is built from (a work left out or taken back, the library setting, a reset) is newer than the taste shown: the next fetch builds it again.
   - `library_prior` *[`LibraryPrior`](schemas.md#libraryprior)*, **required** — Whether the library's shelves may stand in while the caller has few books of their own.
   - `uses_library` *boolean*, **required** — Whether any of the taste shown comes from the library's shelves rather than the caller's own books and wishes.
-  - `axes` *array of [`MyTasteAxis`](schemas.md#mytasteaxis)*, **required** — The axes, the one that weighs most first.
+  - `axes` *array of [`MyTasteAxis`](schemas.md#mytasteaxis)*, **required** — The axes, the one that weighs most first: the caller's fine interests, each of which a ranking reads.
+  - `groups` *array of [`MyTasteGroup`](schemas.md#mytastegroup)*, **required** — The broad groups the axes are joined into, the heaviest first, as the taste radar draws them. A taste of no more axes than a radar draws has each axis a group of its own.
   - `unplaced` *integer*, **required** — How many of the caller's works are on no axis yet: they show no leaning so far. At least 0.
   - `excluded` *array of [`TasteWork`](schemas.md#tastework)*, **required** — The works the caller left out, by title.
 - `401` — The caller has no portal identity, or their session ended. Body: string (`text/plain`)
@@ -1100,6 +1123,16 @@ Status `200`: The caller's taste, or why there is none to show.
       ]
     }
   ],
+  "groups": [
+    {
+      "id": "gr_8a1f0c2d3e",
+      "name": "Fantasy",
+      "axes": [
+        "ax_3f9c1d2e4a",
+        "ax_7b2e9f0c1d"
+      ]
+    }
+  ],
   "unplaced": 2,
   "excluded": [
     {
@@ -1125,6 +1158,7 @@ Schema:
     "library_prior",
     "uses_library",
     "axes",
+    "groups",
     "unplaced",
     "excluded"
   ],
@@ -1305,7 +1339,43 @@ Schema:
           }
         }
       },
-      "description": "The axes, the one that weighs most first."
+      "description": "The axes, the one that weighs most first: the caller's fine\ninterests, each of which a ranking reads."
+    },
+    "groups": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "description": "One broad group of the caller's interests: what the taste radar draws\nas one axis.",
+        "required": [
+          "id",
+          "name",
+          "axes"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "What identifies the group: the radar's axis id for it.",
+            "example": "gr_8a1f0c2d3e"
+          },
+          "name": {
+            "type": "string",
+            "description": "What the profile calls the group. A caller who may not see the\nwork it is named after gets a name that does not carry its title.",
+            "example": "Fantasy"
+          },
+          "axes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The ids of its interests in [`MyTaste::axes`], heaviest first.",
+            "example": [
+              "ax_3f9c1d2e4a",
+              "ax_7b2e9f0c1d"
+            ]
+          }
+        }
+      },
+      "description": "The broad groups the axes are joined into, the heaviest first, as\nthe taste radar draws them. A taste of no more axes than a radar\ndraws has each axis a group of its own."
     },
     "unplaced": {
       "type": "integer",
@@ -1516,7 +1586,8 @@ again.
   - `up_to_date` *boolean*, **required** — `false` while a change to what the taste is built from (a work left out or taken back, the library setting, a reset) is newer than the taste shown: the next fetch builds it again.
   - `library_prior` *[`LibraryPrior`](schemas.md#libraryprior)*, **required** — Whether the library's shelves may stand in while the caller has few books of their own.
   - `uses_library` *boolean*, **required** — Whether any of the taste shown comes from the library's shelves rather than the caller's own books and wishes.
-  - `axes` *array of [`MyTasteAxis`](schemas.md#mytasteaxis)*, **required** — The axes, the one that weighs most first.
+  - `axes` *array of [`MyTasteAxis`](schemas.md#mytasteaxis)*, **required** — The axes, the one that weighs most first: the caller's fine interests, each of which a ranking reads.
+  - `groups` *array of [`MyTasteGroup`](schemas.md#mytastegroup)*, **required** — The broad groups the axes are joined into, the heaviest first, as the taste radar draws them. A taste of no more axes than a radar draws has each axis a group of its own.
   - `unplaced` *integer*, **required** — How many of the caller's works are on no axis yet: they show no leaning so far. At least 0.
   - `excluded` *array of [`TasteWork`](schemas.md#tastework)*, **required** — The works the caller left out, by title.
 - `400` — The body is not syntactically valid JSON. Body: string (`text/plain`)
@@ -1618,6 +1689,16 @@ Status `200`: The caller's taste after the change.
       ]
     }
   ],
+  "groups": [
+    {
+      "id": "gr_8a1f0c2d3e",
+      "name": "Fantasy",
+      "axes": [
+        "ax_3f9c1d2e4a",
+        "ax_7b2e9f0c1d"
+      ]
+    }
+  ],
   "unplaced": 2,
   "excluded": [
     {
@@ -1643,6 +1724,7 @@ Schema:
     "library_prior",
     "uses_library",
     "axes",
+    "groups",
     "unplaced",
     "excluded"
   ],
@@ -1823,7 +1905,43 @@ Schema:
           }
         }
       },
-      "description": "The axes, the one that weighs most first."
+      "description": "The axes, the one that weighs most first: the caller's fine\ninterests, each of which a ranking reads."
+    },
+    "groups": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "description": "One broad group of the caller's interests: what the taste radar draws\nas one axis.",
+        "required": [
+          "id",
+          "name",
+          "axes"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "What identifies the group: the radar's axis id for it.",
+            "example": "gr_8a1f0c2d3e"
+          },
+          "name": {
+            "type": "string",
+            "description": "What the profile calls the group. A caller who may not see the\nwork it is named after gets a name that does not carry its title.",
+            "example": "Fantasy"
+          },
+          "axes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The ids of its interests in [`MyTaste::axes`], heaviest first.",
+            "example": [
+              "ax_3f9c1d2e4a",
+              "ax_7b2e9f0c1d"
+            ]
+          }
+        }
+      },
+      "description": "The broad groups the axes are joined into, the heaviest first, as\nthe taste radar draws them. A taste of no more axes than a radar\ndraws has each axis a group of its own."
     },
     "unplaced": {
       "type": "integer",
@@ -2070,7 +2188,8 @@ next ranking.
   - `up_to_date` *boolean*, **required** — `false` while a change to what the taste is built from (a work left out or taken back, the library setting, a reset) is newer than the taste shown: the next fetch builds it again.
   - `library_prior` *[`LibraryPrior`](schemas.md#libraryprior)*, **required** — Whether the library's shelves may stand in while the caller has few books of their own.
   - `uses_library` *boolean*, **required** — Whether any of the taste shown comes from the library's shelves rather than the caller's own books and wishes.
-  - `axes` *array of [`MyTasteAxis`](schemas.md#mytasteaxis)*, **required** — The axes, the one that weighs most first.
+  - `axes` *array of [`MyTasteAxis`](schemas.md#mytasteaxis)*, **required** — The axes, the one that weighs most first: the caller's fine interests, each of which a ranking reads.
+  - `groups` *array of [`MyTasteGroup`](schemas.md#mytastegroup)*, **required** — The broad groups the axes are joined into, the heaviest first, as the taste radar draws them. A taste of no more axes than a radar draws has each axis a group of its own.
   - `unplaced` *integer*, **required** — How many of the caller's works are on no axis yet: they show no leaning so far. At least 0.
   - `excluded` *array of [`TasteWork`](schemas.md#tastework)*, **required** — The works the caller left out, by title.
 - `400` — The name is empty, too long or holds control characters. As `text/plain`, when the body is not syntactically valid JSON. Body: [`ErrorMessage`](schemas.md#errormessage) (`application/json`); string (`text/plain`)
@@ -2175,6 +2294,16 @@ Status `200`: The caller's taste after the change.
       ]
     }
   ],
+  "groups": [
+    {
+      "id": "gr_8a1f0c2d3e",
+      "name": "Fantasy",
+      "axes": [
+        "ax_3f9c1d2e4a",
+        "ax_7b2e9f0c1d"
+      ]
+    }
+  ],
   "unplaced": 2,
   "excluded": [
     {
@@ -2200,6 +2329,7 @@ Schema:
     "library_prior",
     "uses_library",
     "axes",
+    "groups",
     "unplaced",
     "excluded"
   ],
@@ -2380,7 +2510,43 @@ Schema:
           }
         }
       },
-      "description": "The axes, the one that weighs most first."
+      "description": "The axes, the one that weighs most first: the caller's fine\ninterests, each of which a ranking reads."
+    },
+    "groups": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "description": "One broad group of the caller's interests: what the taste radar draws\nas one axis.",
+        "required": [
+          "id",
+          "name",
+          "axes"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "What identifies the group: the radar's axis id for it.",
+            "example": "gr_8a1f0c2d3e"
+          },
+          "name": {
+            "type": "string",
+            "description": "What the profile calls the group. A caller who may not see the\nwork it is named after gets a name that does not carry its title.",
+            "example": "Fantasy"
+          },
+          "axes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The ids of its interests in [`MyTaste::axes`], heaviest first.",
+            "example": [
+              "ax_3f9c1d2e4a",
+              "ax_7b2e9f0c1d"
+            ]
+          }
+        }
+      },
+      "description": "The broad groups the axes are joined into, the heaviest first, as\nthe taste radar draws them. A taste of no more axes than a radar\ndraws has each axis a group of its own."
     },
     "unplaced": {
       "type": "integer",
@@ -2663,7 +2829,8 @@ without it.
   - `up_to_date` *boolean*, **required** — `false` while a change to what the taste is built from (a work left out or taken back, the library setting, a reset) is newer than the taste shown: the next fetch builds it again.
   - `library_prior` *[`LibraryPrior`](schemas.md#libraryprior)*, **required** — Whether the library's shelves may stand in while the caller has few books of their own.
   - `uses_library` *boolean*, **required** — Whether any of the taste shown comes from the library's shelves rather than the caller's own books and wishes.
-  - `axes` *array of [`MyTasteAxis`](schemas.md#mytasteaxis)*, **required** — The axes, the one that weighs most first.
+  - `axes` *array of [`MyTasteAxis`](schemas.md#mytasteaxis)*, **required** — The axes, the one that weighs most first: the caller's fine interests, each of which a ranking reads.
+  - `groups` *array of [`MyTasteGroup`](schemas.md#mytastegroup)*, **required** — The broad groups the axes are joined into, the heaviest first, as the taste radar draws them. A taste of no more axes than a radar draws has each axis a group of its own.
   - `unplaced` *integer*, **required** — How many of the caller's works are on no axis yet: they show no leaning so far. At least 0.
   - `excluded` *array of [`TasteWork`](schemas.md#tastework)*, **required** — The works the caller left out, by title.
 - `400` — The caller already leaves out as many works as a taste may. Body: [`ErrorMessage`](schemas.md#errormessage) (`application/json`)
@@ -2759,6 +2926,16 @@ Status `200`: The caller's taste after the change.
       ]
     }
   ],
+  "groups": [
+    {
+      "id": "gr_8a1f0c2d3e",
+      "name": "Fantasy",
+      "axes": [
+        "ax_3f9c1d2e4a",
+        "ax_7b2e9f0c1d"
+      ]
+    }
+  ],
   "unplaced": 2,
   "excluded": [
     {
@@ -2784,6 +2961,7 @@ Schema:
     "library_prior",
     "uses_library",
     "axes",
+    "groups",
     "unplaced",
     "excluded"
   ],
@@ -2964,7 +3142,43 @@ Schema:
           }
         }
       },
-      "description": "The axes, the one that weighs most first."
+      "description": "The axes, the one that weighs most first: the caller's fine\ninterests, each of which a ranking reads."
+    },
+    "groups": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "description": "One broad group of the caller's interests: what the taste radar draws\nas one axis.",
+        "required": [
+          "id",
+          "name",
+          "axes"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "What identifies the group: the radar's axis id for it.",
+            "example": "gr_8a1f0c2d3e"
+          },
+          "name": {
+            "type": "string",
+            "description": "What the profile calls the group. A caller who may not see the\nwork it is named after gets a name that does not carry its title.",
+            "example": "Fantasy"
+          },
+          "axes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The ids of its interests in [`MyTaste::axes`], heaviest first.",
+            "example": [
+              "ax_3f9c1d2e4a",
+              "ax_7b2e9f0c1d"
+            ]
+          }
+        }
+      },
+      "description": "The broad groups the axes are joined into, the heaviest first, as\nthe taste radar draws them. A taste of no more axes than a radar\ndraws has each axis a group of its own."
     },
     "unplaced": {
       "type": "integer",
@@ -3226,7 +3440,8 @@ work that was not left out changes nothing.
   - `up_to_date` *boolean*, **required** — `false` while a change to what the taste is built from (a work left out or taken back, the library setting, a reset) is newer than the taste shown: the next fetch builds it again.
   - `library_prior` *[`LibraryPrior`](schemas.md#libraryprior)*, **required** — Whether the library's shelves may stand in while the caller has few books of their own.
   - `uses_library` *boolean*, **required** — Whether any of the taste shown comes from the library's shelves rather than the caller's own books and wishes.
-  - `axes` *array of [`MyTasteAxis`](schemas.md#mytasteaxis)*, **required** — The axes, the one that weighs most first.
+  - `axes` *array of [`MyTasteAxis`](schemas.md#mytasteaxis)*, **required** — The axes, the one that weighs most first: the caller's fine interests, each of which a ranking reads.
+  - `groups` *array of [`MyTasteGroup`](schemas.md#mytastegroup)*, **required** — The broad groups the axes are joined into, the heaviest first, as the taste radar draws them. A taste of no more axes than a radar draws has each axis a group of its own.
   - `unplaced` *integer*, **required** — How many of the caller's works are on no axis yet: they show no leaning so far. At least 0.
   - `excluded` *array of [`TasteWork`](schemas.md#tastework)*, **required** — The works the caller left out, by title.
 - `401` — The caller has no portal identity, or their session ended. Body: string (`text/plain`)
@@ -3320,6 +3535,16 @@ Status `200`: The caller's taste after the change.
       ]
     }
   ],
+  "groups": [
+    {
+      "id": "gr_8a1f0c2d3e",
+      "name": "Fantasy",
+      "axes": [
+        "ax_3f9c1d2e4a",
+        "ax_7b2e9f0c1d"
+      ]
+    }
+  ],
   "unplaced": 2,
   "excluded": [
     {
@@ -3345,6 +3570,7 @@ Schema:
     "library_prior",
     "uses_library",
     "axes",
+    "groups",
     "unplaced",
     "excluded"
   ],
@@ -3525,7 +3751,43 @@ Schema:
           }
         }
       },
-      "description": "The axes, the one that weighs most first."
+      "description": "The axes, the one that weighs most first: the caller's fine\ninterests, each of which a ranking reads."
+    },
+    "groups": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "description": "One broad group of the caller's interests: what the taste radar draws\nas one axis.",
+        "required": [
+          "id",
+          "name",
+          "axes"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "What identifies the group: the radar's axis id for it.",
+            "example": "gr_8a1f0c2d3e"
+          },
+          "name": {
+            "type": "string",
+            "description": "What the profile calls the group. A caller who may not see the\nwork it is named after gets a name that does not carry its title.",
+            "example": "Fantasy"
+          },
+          "axes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The ids of its interests in [`MyTaste::axes`], heaviest first.",
+            "example": [
+              "ax_3f9c1d2e4a",
+              "ax_7b2e9f0c1d"
+            ]
+          }
+        }
+      },
+      "description": "The broad groups the axes are joined into, the heaviest first, as\nthe taste radar draws them. A taste of no more axes than a radar\ndraws has each axis a group of its own."
     },
     "unplaced": {
       "type": "integer",
@@ -3757,7 +4019,8 @@ again when that changes what it is built from.
   - `up_to_date` *boolean*, **required** — `false` while a change to what the taste is built from (a work left out or taken back, the library setting, a reset) is newer than the taste shown: the next fetch builds it again.
   - `library_prior` *[`LibraryPrior`](schemas.md#libraryprior)*, **required** — Whether the library's shelves may stand in while the caller has few books of their own.
   - `uses_library` *boolean*, **required** — Whether any of the taste shown comes from the library's shelves rather than the caller's own books and wishes.
-  - `axes` *array of [`MyTasteAxis`](schemas.md#mytasteaxis)*, **required** — The axes, the one that weighs most first.
+  - `axes` *array of [`MyTasteAxis`](schemas.md#mytasteaxis)*, **required** — The axes, the one that weighs most first: the caller's fine interests, each of which a ranking reads.
+  - `groups` *array of [`MyTasteGroup`](schemas.md#mytastegroup)*, **required** — The broad groups the axes are joined into, the heaviest first, as the taste radar draws them. A taste of no more axes than a radar draws has each axis a group of its own.
   - `unplaced` *integer*, **required** — How many of the caller's works are on no axis yet: they show no leaning so far. At least 0.
   - `excluded` *array of [`TasteWork`](schemas.md#tastework)*, **required** — The works the caller left out, by title.
 - `401` — The caller has no portal identity, or their session ended. Body: string (`text/plain`)
@@ -3849,6 +4112,16 @@ Status `200`: The caller's taste after the reset.
       ]
     }
   ],
+  "groups": [
+    {
+      "id": "gr_8a1f0c2d3e",
+      "name": "Fantasy",
+      "axes": [
+        "ax_3f9c1d2e4a",
+        "ax_7b2e9f0c1d"
+      ]
+    }
+  ],
   "unplaced": 2,
   "excluded": [
     {
@@ -3874,6 +4147,7 @@ Schema:
     "library_prior",
     "uses_library",
     "axes",
+    "groups",
     "unplaced",
     "excluded"
   ],
@@ -4054,7 +4328,43 @@ Schema:
           }
         }
       },
-      "description": "The axes, the one that weighs most first."
+      "description": "The axes, the one that weighs most first: the caller's fine\ninterests, each of which a ranking reads."
+    },
+    "groups": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "description": "One broad group of the caller's interests: what the taste radar draws\nas one axis.",
+        "required": [
+          "id",
+          "name",
+          "axes"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "What identifies the group: the radar's axis id for it.",
+            "example": "gr_8a1f0c2d3e"
+          },
+          "name": {
+            "type": "string",
+            "description": "What the profile calls the group. A caller who may not see the\nwork it is named after gets a name that does not carry its title.",
+            "example": "Fantasy"
+          },
+          "axes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The ids of its interests in [`MyTaste::axes`], heaviest first.",
+            "example": [
+              "ax_3f9c1d2e4a",
+              "ax_7b2e9f0c1d"
+            ]
+          }
+        }
+      },
+      "description": "The broad groups the axes are joined into, the heaviest first, as\nthe taste radar draws them. A taste of no more axes than a radar\ndraws has each axis a group of its own."
     },
     "unplaced": {
       "type": "integer",

@@ -2768,7 +2768,8 @@ Answer of the My Taste routes.
 - `up_to_date` *boolean*, **required** — `false` while a change to what the taste is built from (a work left out or taken back, the library setting, a reset) is newer than the taste shown: the next fetch builds it again.
 - `library_prior` *[`LibraryPrior`](#libraryprior)*, **required** — Whether the library's shelves may stand in while the caller has few books of their own.
 - `uses_library` *boolean*, **required** — Whether any of the taste shown comes from the library's shelves rather than the caller's own books and wishes.
-- `axes` *array of [`MyTasteAxis`](#mytasteaxis)*, **required** — The axes, the one that weighs most first.
+- `axes` *array of [`MyTasteAxis`](#mytasteaxis)*, **required** — The axes, the one that weighs most first: the caller's fine interests, each of which a ranking reads.
+- `groups` *array of [`MyTasteGroup`](#mytastegroup)*, **required** — The broad groups the axes are joined into, the heaviest first, as the taste radar draws them. A taste of no more axes than a radar draws has each axis a group of its own.
 - `unplaced` *integer*, **required** — How many of the caller's works are on no axis yet: they show no leaning so far. At least 0.
 - `excluded` *array of [`TasteWork`](#tastework)*, **required** — The works the caller left out, by title.
 
@@ -2788,6 +2789,15 @@ One axis of the caller's taste, with their choices for it.
 - `books` *integer*, **required** — How many books and wishes make the axis. At least 0.
 - `provenance` *[`AxisProvenance`](#axisprovenance)*, **required** — Whose works make the axis.
 - `works` *array of [`TasteWork`](#tastework)*, **required** — Up to 24 of its works the caller may see, heaviest first.
+
+## MyTasteGroup
+
+One broad group of the caller's interests: what the taste radar draws
+as one axis.
+
+- `id` *string*, **required** — What identifies the group: the radar's axis id for it.
+- `name` *string*, **required** — What the profile calls the group. A caller who may not see the work it is named after gets a name that does not carry its title.
+- `axes` *array of string*, **required** — The ids of its interests in [`MyTaste::axes`], heaviest first.
 
 ## NamedRef
 
@@ -4698,18 +4708,24 @@ Compact wisher shown on the global queue (avatar + label).
 
 ## RadarAxis
 
-One axis of a radar, with the book placed on it.
+One axis of a radar, with the book placed on it: a broad group of the
+caller's fine interests ([`bookclerk_discover::ProfileGroup`]), or one
+interest when the taste has no more than a radar draws. The numbers
+are those of the group's interest the book adds most to (`interest`).
 
-- `id` *string*, **required** — What identifies the axis in the caller's profile, and across revisions of it while the work at its middle stays.
+- `id` *string*, **required** — What identifies the axis in the caller's profile, and across revisions of it while the interest it is made of (for a broad group, its heaviest interest) keeps its id: `gr_` and ten hex digits for a broad group (any taste of more than six interests, even a group of one), an interest's `ax_` id otherwise.
+- `interest` *string*, **required** — The id of the fine interest of the axis the book adds most to, as My Taste lists it: the one whose numbers are given.
+- `interest_name` *string*, **required** — What that interest is called, as My Taste names it.
+- `interests` *integer*, **required** — How many fine interests the axis joins, 1 or more. At least 0.
 - `name` *string*, **required** — What the axis's works have in common and the caller's other works lack: a genre, a series, a phrase their descriptions share, or "Like" and the title of the work at its middle, or the name the caller gave the axis on their My Taste page. A caller who may not see the work it is named after gets a name that does not carry its title.
 - `score` *number (float)*, **required** — How well the book fits the axis, 0 to 1: 0 is no closer than books that have nothing to do with it, 1 as close as the axis's own works sit to each other. A low score says little similarity was found, not that the caller would dislike the book.
 - `importance_factor` *number (float)*, **required** — What the caller asked of the axis, as the factor a ranking applies: 0.5 for less, 1 for usual, 1.5 for more.
 - `contribution` *number (float)*, **required** — What the axis adds to the book's place on the caller's shelves: `score` times the axis's pull (half, and half of its strength) times `importance_factor`, so from 0 to 1.5. A ranking takes the largest over the axes (`ranked_by`); `score` alone is the raw fit.
 - `strength` *number (float)*, **required** — How much the axis weighs in the caller's taste when shelves are ranked, 0 to 1: 1 for the axis whose works weigh most. A property of the caller's taste, not of the book: a book that fits an axis in full need not reach its strength, and the two together are no measure of a match.
 - `confidence` *number (float)*, **required** — How far the axis can be trusted as a lasting interest, 0 to below 1: two equally weighted works give 0.5 and eight give 0.8. Told to the reader; it does not change the score.
-- `books` *integer*, **required** — How many books and wishes make the axis. At least 0.
+- `books` *integer*, **required** — How many books and wishes make the axis, over all of its interests. At least 0.
 - `provenance` *[`AxisProvenance`](#axisprovenance)*, **required** — Whose works make the axis.
-- `examples` *array of [`RadarExample`](#radarexample)*, **required** — The works of the axis nearest the book asked about that the caller may see, nearest first, without that book itself.
+- `examples` *array of [`RadarExample`](#radarexample)*, **required** — The works of `interest` nearest the book asked about that the caller may see, nearest first, without that book itself.
 
 ## RadarExample
 
@@ -5717,7 +5733,7 @@ Answer of `POST /api/discover/taste/radar`.
 
 - `state` *[`RadarState`](#radarstate)*, **required** — `ready` when `axes` places the book; otherwise why it is empty.
 - `profile_revision` *string or null* — The revision of the caller's taste profile the book was measured against. A book's scores are the same wherever they are shown while this stays; absent unless `state` is `ready`.
-- `axes` *array of [`RadarAxis`](#radaraxis)*, **required** — One to six axes, the one that weighs most in the caller's taste first. Empty unless `state` is `ready`.
+- `axes` *array of [`RadarAxis`](#radaraxis)*, **required** — One to six axes, the one that weighs most in the caller's taste first: the broad groups of a taste of more than six interests. Empty unless `state` is `ready`.
 - `ranked_by` *string or null* — The id of the axis the book ranks by on the caller's shelves: the one of the largest `contribution`, which need not be the one of the largest `score`. Absent when the book fits no axis.
 
 ## TasteSettingsBody

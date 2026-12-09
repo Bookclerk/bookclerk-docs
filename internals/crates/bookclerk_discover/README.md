@@ -61,6 +61,7 @@ See `docs/` Discover / library product docs for operator-facing behavior.
 | [`AxisFit`](#axisfit) | struct | A book placed on one axis. |
 | [`BookFit`](#bookfit) | struct | A book's semantic fit to a profile. |
 | [`ProfileAxis`](#profileaxis) | struct | One axis of a profile. |
+| [`ProfileGroup`](#profilegroup) | struct | A broad group of a profile's axes: what the taste radar draws as one spoke. |
 | [`ProfileMember`](#profilemember) | struct | One work on a profile. |
 | [`ProfileSeed`](#profileseed) | struct | One seed work of a taste as a profile is built from it. |
 | [`ProfileSpace`](#profilespace) | struct | Everything that decides what a vector means: two vectors are compared only when all of it is the same. |
@@ -172,6 +173,8 @@ See `docs/` Discover / library product docs for operator-facing behavior.
 | [`cluster`](#cluster) | function | Splits the seed works of a taste into groups that sit together in the embedding space. |
 | [`name_axes`](#name_axes) | function | Names each group of a taste by what its works share and the person's other works lack. |
 | [`taste_fit`](#taste_fit) | function | How well a book fits a whole taste, from its fit on each axis: its best one. |
+| [`broad_split`](#broad_split) | function | Joins fine interests into broad groups: the merge step on where they point, the split of `BROAD_LEAST` (3) to `MAX_TASTE_AXES` groups that holds together best (the silhouette, an interest alone counting 0). Three interests or fewer are each a group. |
+| [`interests`](#interests) | function | Splits the seed works of a taste into fine interests. |
 | [`stored_profile`](#stored_profile) | function | The profile stored with `subject`'s taste. |
 | [`vector_stamp`](#vector_stamp) | function | A short stamp of one vector: 12 hex characters of the SHA-256 of its components' bytes. Two vectors with the same stamp are the same vector; a work embedded again from changed text has another. |
 | [`check_title_meta_query`](#check_title_meta_query) | function | Checks a title-meta query from a client before it is resolved. |
@@ -229,9 +232,11 @@ See `docs/` Discover / library product docs for operator-facing behavior.
 | [`MIN_TASTE_AXES`](#min_taste_axes) | constant | Fewest axes a taste has. A handful of books that all sit together are one axis: a ranking still measures against it, with the axis's own scale deciding what is close, though it takes `RADAR_MIN_AXES` to draw a shape. |
 | [`RADAR_MIN_AXES`](#radar_min_axes) | constant | Fewest axes that make a shape on a radar; a taste with fewer is shown as a row for each axis. |
 | [`WISH_SEED_WEIGHT`](#wish_seed_weight) | constant | What an open wish weighs as a seed. More than a book that is only in the library (0.5, less still when it is the household's), less than a book the person finished (3) or rated four stars or more (2): a wish says "I want this", a finish says "I read all of it". |
-| [`CALIBRATION_VERSION`](#calibration_version) | constant | Version of how an axis is calibrated: which statistics of the taste's works make its scale. Part of a profile's identity, so a release that calibrates another way builds profiles again instead of reading old scales as its own. 2: from the seed works alone, where 1 measured against a corpus of invented books. 3: the lower end at least `SEED_AXIS_BAND` below halfway between the axis's own works and where a further book of their kind is expected, where 2 measured it from the works alone. |
+| [`MAX_FINE_INTERESTS`](#max_fine_interests) | constant | Most fine interests a taste has. A ranking scores a book against each; past this, interests are split finer than a person's books tell apart. |
+| [`CALIBRATION_VERSION`](#calibration_version) | constant | Version of how an axis is calibrated: which statistics of the taste's works make its scale. Part of a profile's identity, so a release that calibrates another way builds profiles again instead of reading old scales as its own. 2: from the seed works alone, where 1 measured against a corpus of invented books. 3: the lower end at least `SEED_AXIS_BAND` below halfway between the axis's own works and where a further book of their kind is expected, where 2 measured it from the works alone. 4: the works of sibling interests (whose centre reads as a further book of the axis's kind) no longer set the lower end (`ScaleFloor::NotSiblings`). |
 | [`IMPORTANCE_LEAST`](#importance_least) | constant | The least a person's choice can make an axis count (`ProfileAxis::importance`). |
 | [`IMPORTANCE_MOST`](#importance_most) | constant | The most a person's choice can make an axis count: a ranking's score for similarity then reaches at most twice what the profile alone gives. |
+| [`MAX_PROFILE_SEEDS`](#max_profile_seeds) | constant | The most seed works a profile is built from: the heaviest. Every work of a taste counts up to it; past it, the lightest are left out. Measured (`taste_eval_grouping`): a profile of 5,000 works builds in 0.7 to 1.2 seconds and ranks as well as one of 400. |
 | [`SEMANTIC_PROFILE_FORMAT`](#semantic_profile_format) | constant | Format of the stored profile this release writes and reads. A profile of another format does not decode and the taste is built again. |
 | [`TITLE_META_BATCH_DEADLINE`](#title_meta_batch_deadline) | constant | Longest a title-meta batch waits before answering with what resolved. |
 | [`TITLE_META_MAX_STORE_EDITIONS`](#title_meta_max_store_editions) | constant | Most store editions one title-meta query may name; the API rejects more (keep `TitleMetaQuery::store_editions`'s doc in step). |
@@ -2426,6 +2431,33 @@ axes with few works was measured and ranked no better.
 
 Implements: `Clone`, `Debug`, `Deserialize<'de>`, `PartialEq`, `Serialize`
 
+### ProfileGroup
+
+```rust
+pub struct ProfileGroup {
+    pub id: String,
+    pub name: String,
+    pub named_after: Option<String>,
+    pub axes: Vec<usize>,
+}
+```
+
+A broad group of a profile's axes: what the taste radar draws as one
+spoke.
+
+**Fields**
+
+- `id`: What identifies the group while its heaviest axis keeps its id:
+  `gr_` and ten hex digits, made from that axis's id. A group of one
+  axis has the axis's id ([`SemanticProfile::broad_groups`](#semanticprofilebroad_groups)).
+- `name`: What the group's works have in common, for display.
+- `named_after`: The work whose title `name` carries, when the group is named after
+  one work ([`ProfileAxis::named_after`](#profileaxis)).
+- `axes`: The group's axes, as positions in [`SemanticProfile::axes`](#semanticprofile),
+  heaviest first; never empty.
+
+Implements: `Clone`, `Debug`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`
+
 ### ProfileMember
 
 ```rust
@@ -2552,7 +2584,7 @@ How many of a taste's seed works a profile could use.
 
 **Fields**
 
-- `wanted`: Seed works the taste offered, at most [`MAX_AXIS_SEEDS`](#max_axis_seeds).
+- `wanted`: Seed works the taste offered, at most [`MAX_PROFILE_SEEDS`](#max_profile_seeds).
 - `with_vector`: Those with a vector in the profile's space.
 
 Implements: `Clone`, `Copy`, `Debug`, `Default`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`
@@ -2566,6 +2598,7 @@ pub struct SemanticProfile {
     pub calibration_version: u32,
     pub reference: Option<String>,
     pub axes: Vec<ProfileAxis>,
+    pub groups: Vec<ProfileGroup>,
     pub unplaced: Vec<ProfileMember>,
     pub seeds: SeedCoverage,
     /* private fields */
@@ -2585,7 +2618,12 @@ A subject's taste profile in one embedding space.
   ([`Reference::id`](#reference)); `None` when the scales come from the taste's
   own works alone, as every install's do.
 - `axes`: The axes, the one with the most weight first; empty when fewer
-  than two seed works sit together.
+  than two seed works sit together. They are the taste's fine
+  interests: what a ranking, search and My Taste read.
+- `groups`: The broad groups the axes are joined into, the one with the most
+  weight first: what the taste radar draws. Empty when the profile
+  has no more axes than a radar draws; each axis is then a group of
+  its own ([`SemanticProfile::broad_groups`](#semanticprofilebroad_groups)).
 - `unplaced`: Seed works with a vector that are on no axis: nothing is known of
   what they are about, they sat alone, or the works they were
   grouped with do not sit closer to each other than unrelated books
@@ -2611,7 +2649,11 @@ as on every install, every draft is kept and its scale ends at the
 higher of two points: the upper end of where the works of the
 taste's other interests sit, and `SEED_AXIS_BAND` (0.20) below
 halfway between its own works and where a further book of its kind
-is expected. With one, an axis
+is expected. A sibling interest, one whose centre sits as close to
+the axis as a further book of its kind is expected to, does not
+count among the other interests (`ScaleFloor::NotSiblings`): two
+interests split out of one kind of book must not make each other's
+books read as unrelated. With one, an axis
 whose own works, held out, sit no closer to it than the books of
 the background that do not fit is no axis, and its works go to the
 unplaced works.
@@ -2623,6 +2665,16 @@ unplaced works.
 * `unplaced` - Seed works with a vector that are in no group.
 * `reference` - A background to measure against; `None` on an install.
 * `seeds` - How many seed works had a vector.
+
+#### SemanticProfile::broad_groups
+
+```rust
+pub fn broad_groups(&self) -> Vec<ProfileGroup>
+```
+
+The broad groups a radar draws: [`Self::groups`](#semanticprofile), or each axis a
+group of its own (with the axis's id and name) when the profile
+has no more axes than a radar draws.
 
 #### SemanticProfile::empty
 
@@ -5494,6 +5546,47 @@ book that fully fits the small one.
 
 0 to 1.
 
+### broad_split
+
+```rust
+pub fn broad_split(centres: &[Vec<f32>]) -> Vec<usize>
+```
+
+Joins fine interests into broad groups: the merge step on where they
+point, the split of `BROAD_LEAST` (3) to [`MAX_TASTE_AXES`](#max_taste_axes) groups that
+holds together best (the silhouette, an interest alone counting 0). Three interests or fewer are each a group.
+
+#### Arguments
+
+* `centres` - Where each fine interest points, any length.
+
+#### Returns
+
+A group number per interest, consecutive from 0 in the order of the
+interests: the group of the first interest is 0.
+
+### interests
+
+```rust
+pub fn interests(seeds: &[AxisSeed], previous: Option<&[Vec<f32>]>) -> Vec<Vec<usize>>
+```
+
+Splits the seed works of a taste into fine interests.
+
+#### Arguments
+
+* `seeds` - The seed works; a work without a direction, or whose vector
+  differs in length from the heaviest work's, is left out.
+* `previous` - Where the stored interests point (in the seeds' space,
+  any length), which the build starts from; `None` for a first build.
+
+#### Returns
+
+The groups as positions in `seeds`, as [`crate::taste_axes::cluster`](#cluster)
+gives them: the group with the most weight first, each group's
+heaviest work first, every group of at least [`AXIS_MIN_WORKS`](#axis_min_works) works.
+Empty when fewer than [`AXIS_MIN_WORKS`](#axis_min_works) works have a vector.
+
 ### stored_profile
 
 ```rust
@@ -6258,10 +6351,19 @@ the library (0.5, less still when it is the household's), less than a
 book the person finished (3) or rated four stars or more (2): a wish
 says "I want this", a finish says "I read all of it".
 
+### MAX_FINE_INTERESTS
+
+```rust
+pub const MAX_FINE_INTERESTS: usize = 30;
+```
+
+Most fine interests a taste has. A ranking scores a book against each;
+past this, interests are split finer than a person's books tell apart.
+
 ### CALIBRATION_VERSION
 
 ```rust
-pub const CALIBRATION_VERSION: u32 = 3;
+pub const CALIBRATION_VERSION: u32 = 4;
 ```
 
 Version of how an axis is calibrated: which statistics of the taste's
@@ -6271,7 +6373,9 @@ scales as its own. 2: from the seed works alone, where 1 measured
 against a corpus of invented books. 3: the lower end at least
 `SEED_AXIS_BAND` below halfway between the axis's own works and where a
 further book of their kind is expected, where 2 measured it from the
-works alone.
+works alone. 4: the works of sibling interests (whose centre reads as
+a further book of the axis's kind) no longer set the lower end
+(`ScaleFloor::NotSiblings`).
 
 ### IMPORTANCE_LEAST
 
@@ -6290,6 +6394,17 @@ pub const IMPORTANCE_MOST: f32 = 2.0;
 
 The most a person's choice can make an axis count: a ranking's score
 for similarity then reaches at most twice what the profile alone gives.
+
+### MAX_PROFILE_SEEDS
+
+```rust
+pub const MAX_PROFILE_SEEDS: usize = 10_000;
+```
+
+The most seed works a profile is built from: the heaviest. Every work
+of a taste counts up to it; past it, the lightest are left out.
+Measured (`taste_eval_grouping`): a profile of 5,000 works builds in
+0.7 to 1.2 seconds and ranks as well as one of 400.
 
 ### SEMANTIC_PROFILE_FORMAT
 
