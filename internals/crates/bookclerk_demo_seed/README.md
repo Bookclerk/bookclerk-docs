@@ -49,6 +49,7 @@ credential keys are placeholders that never verify a signature.
 | [`with_details`](#with_details) | function | Replaces a search hit with its storefront's full catalog record (the details call Discover makes for title dialogs), so a store whose search rows are lean, such as Libro.fm, still seeds a description, publisher, genres and price. |
 | [`parse_mode`](#parse_mode) | function | Parses the seed binary's arguments into a `Mode`. |
 | [`clear_install_files`](#clear_install_files) | function | Deletes the files a seeded files dir holds that every demo container must make for itself, so the dir can be baked into the image. |
+| [`finish_install_files`](#finish_install_files) | function | Stops every plugin guest this process started, then clears the per-install files (`clear_install_files`). |
 | [`deploy_on_node`](#deploy_on_node) | function | Deploys a plugin's default instance on `node_id` as the operator, as `plugins deploy` does; an instance already present is left alone. |
 | [`StoreRecords`](#storerecords) | type alias | Storefront records found for the sample titles, by `Lookup::key`. |
 | [`SAMPLE_LOGIN`](#sample_login) | constant | Login name of the sample library user; its presence marks a seeded library. |
@@ -388,7 +389,8 @@ Removes `master.key` (the first daemon of each container mints and wraps
 its own), the URL-signing keys of the covers and samples caches
 (`covers/token.key` and `samples/token.key` under the cache dir), `logs/`, each plugin's `session-*` dirs under
 `plugin-state/`, any joined library's plugin state
-(`plugin-state/link-*`), and empty SQLite side files. Anything already absent
+(`plugin-state/link-*`), empty SQLite side files, and the WAL index
+(`library.db-shm`, which is meaningless without a WAL). Anything already absent
 counts as removed.
 
 #### Arguments
@@ -398,9 +400,36 @@ counts as removed.
 
 #### Errors
 
-Returns an error when a file cannot be removed, or when a SQLite side
-file still holds data: it would carry writes the copied `library.db`
-cannot see, so bookclerkd must stop first.
+Returns an error when a file cannot be removed, or when the rollback
+journal or the WAL still holds data: it would carry writes the copied
+`library.db` cannot see, so bookclerkd must stop first.
+
+### finish_install_files
+
+```rust
+pub async fn finish_install_files(
+    files_dir: &Path,
+    cache_dir: &Path,
+    grace: Duration,
+) -> Result<()>
+```
+
+Stops every plugin guest this process started, then clears the
+per-install files ([`clear_install_files`](#clear_install_files)).
+
+The database guest checkpoints its WAL and closes the library only when
+it is stopped, so the SQLite side files are checked after that.
+
+#### Arguments
+
+* `files_dir` - The seeded `$BOOKCLERK_FILES_DIR`.
+* `cache_dir` - Its cache dir (`paths.cache_dir`).
+* `grace` - Longest to wait for the guests to stop.
+
+#### Errors
+
+Returns an error when a guest is still running once `grace` has passed,
+or when [`clear_install_files`](#clear_install_files) fails.
 
 ### deploy_on_node
 
