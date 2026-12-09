@@ -109,6 +109,30 @@ pub fn get_commit_notices(self) -> Result<Reader<'a, Owned>>
 pub fn has_commit_notices(&self) -> bool
 ```
 
+#### Reader::get_locks
+
+```rust
+pub fn get_locks(self) -> Result<Reader<'a>>
+```
+
+#### Reader::has_locks
+
+```rust
+pub fn has_locks(&self) -> bool
+```
+
+#### Reader::get_skip_locked_statements
+
+```rust
+pub fn get_skip_locked_statements(self) -> Result<Reader<'a, u32>>
+```
+
+#### Reader::has_skip_locked_statements
+
+```rust
+pub fn has_skip_locked_statements(&self) -> bool
+```
+
 Implements: `Clone`, `Copy`, `Debug`, `From<Reader<'a>>`, `From<StructReader<'a>>`, `FromPointerReader<'a>`, `HasTypeId`, `Imbue<'a>`, `IntoInternalStructReader<'a>`, `SetterInput<Owned>`
 
 ### Builder
@@ -285,6 +309,57 @@ pub fn init_commit_notices(self, size: u32) -> Builder<'a, Owned>
 
 ```rust
 pub fn has_commit_notices(&self) -> bool
+```
+
+#### Builder::get_locks
+
+```rust
+pub fn get_locks(self) -> Result<Builder<'a>>
+```
+
+#### Builder::set_locks
+
+```rust
+pub fn set_locks(&mut self, value: impl SetterInput<Owned>) -> Result<()>
+```
+
+#### Builder::init_locks
+
+```rust
+pub fn init_locks(self, size: u32) -> Builder<'a>
+```
+
+#### Builder::has_locks
+
+```rust
+pub fn has_locks(&self) -> bool
+```
+
+#### Builder::get_skip_locked_statements
+
+```rust
+pub fn get_skip_locked_statements(self) -> Result<Builder<'a, u32>>
+```
+
+#### Builder::set_skip_locked_statements
+
+```rust
+pub fn set_skip_locked_statements(
+    &mut self,
+    value: impl SetterInput<Owned<u32>>,
+) -> Result<()>
+```
+
+#### Builder::init_skip_locked_statements
+
+```rust
+pub fn init_skip_locked_statements(self, size: u32) -> Builder<'a, u32>
+```
+
+#### Builder::has_skip_locked_statements
+
+```rust
+pub fn has_skip_locked_statements(&self) -> bool
 ```
 
 Implements: `From<Builder<'a>>`, `From<StructBuilder<'a>>`, `FromPointerBuilder<'a>`, `HasStructSize`, `HasTypeId`, `ImbueMut<'a>`

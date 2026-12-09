@@ -128,6 +128,8 @@ those lowerers.
 - [`guest_receipt::GUEST_RECEIPT_WRAP_PREFIX`](guest_receipt.md#guest_receipt_wrap_prefix)
 - [`guest_receipt::GUEST_RECEIPT_WRITE_GATE`](guest_receipt.md#guest_receipt_write_gate)
 - [`guest_receipt::GUEST_TYPED_REPLAY_PAYLOAD_MAX_BYTES`](guest_receipt.md#guest_typed_replay_payload_max_bytes)
+- [`locks::acquire_txn_locks`](locks.md#acquire_txn_locks)
+- [`locks::begin_for_locks`](locks.md#begin_for_locks)
 - [`proxy_txn::arm_exec_budget`](proxy_txn.md#arm_exec_budget)
 - [`proxy_txn::clear_exec_budget`](proxy_txn.md#clear_exec_budget)
 - [`proxy_txn::commit_rolled_back_code`](proxy_txn.md#commit_rolled_back_code)
@@ -169,6 +171,7 @@ those lowerers.
 
 - [`begin_gate`](begin_gate.md): A SeaORM proxy wrapper that refuses interactive transactions the way an external database adapter does.
 - [`guest_receipt`](guest_receipt.md): Guest-typed durable receipt finalize (same-transaction payload capture).
+- [`locks`](locks.md): Adapter side of named transaction locks and skip-locked claims (`AdapterExecuteRequest.locks` / `skipLockedStatements`, see `bookclerk_plugin_abi::db_locks`).
 - [`notify`](notify.md): Publishing commit notices (`AdapterExecuteRequest.commitNotices`) on the engine: PostgreSQL `NOTIFY` inside the request's own transaction, so the server delivers it only if that transaction commits.
 - [`proxy_txn`](proxy_txn.md): Fail-closed acknowledgements for SeaORM's infallible proxy transaction hooks.
 - [`sql_v1`](sql_v1.md): Shared Bookclerk SQL v1 execution vectors (binding DDL + portable helpers).

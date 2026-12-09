@@ -477,6 +477,7 @@ RPC). Product spawn requires `plugin.toml` `api_version = 3`. There is no
 - [`db_handles::HOST_MAX_SNAPSHOT_MILLIS`](db_handles.md#host_max_snapshot_millis)
 - [`db_handles::HOST_MAX_TRANSACTION_MILLIS`](db_handles.md#host_max_transaction_millis)
 - [`db_handles::MAX_HANDLE_ID_BYTES`](db_handles.md#max_handle_id_bytes)
+- [`db_locks::TxnLockName`](db_locks.md#txnlockname)
 - [`db_notify::DbCommitNotice`](db_notify.md#dbcommitnotice)
 - [`db_notify::DbNotifications`](db_notify.md#dbnotifications)
 - [`db_notify::DbSubscriptionId`](db_notify.md#dbsubscriptionid)
@@ -1269,6 +1270,7 @@ RPC). Product spawn requires `plugin.toml` `api_version = 3`. There is no
 - [`db_execute`](db_execute.md): Typed Cap'n database data-plane (`ExecuteRequest` / `ExecuteReply`) and control-plane (`DbCapabilities`) mirrors of `plugin.capnp`.
 - [`db_execute_many`](db_execute_many.md): Execute-many statements (BookclerkSQL v2, `DbStatement.parameterSets`).
 - [`db_handles`](db_handles.md): Snapshot and read-write transaction handles on an adapter session (BookclerkSQL v2, `AdapterDatabaseSession.openSnapshot` / `beginTransaction` / `commitTransaction` / `rollbackTransaction`).
+- [`db_locks`](db_locks.md): Named transaction-scoped locks and skip-locked claims (`AdapterExecuteRequest.locks` and `skipLockedStatements`).
 - [`db_notify`](db_notify.md): Post-commit wake-up hints between processes that share a database (`AdapterDatabaseSession.subscribe` / `awaitNotifications`, and `AdapterExecuteRequest.commitNotices`).
 - [`db_stream`](db_stream.md): Streamed execute replies (`executeStreamed`).
 - [`db_stream_pipe`](db_stream_pipe.md): Incremental streamed execute replies.
@@ -5188,6 +5190,8 @@ pub struct AdapterExecuteRequest {
     pub proofs: Vec<ResolvedStatement>,
     pub isolation: IsolationReq,
     pub commit_notices: Vec<DbCommitNotice>,
+    pub locks: Vec<TxnLockName>,
+    pub skip_locked_statements: Vec<u32>,
 }
 ```
 
@@ -5206,6 +5210,11 @@ proofs.
 - `commit_notices`: Wake-up hints to publish when the transaction commits
   ([`crate::db_notify`](db_notify.md)); empty unless the session advertises
   `nativeSubscriptions`.
+- `locks`: Named transaction-scoped locks taken before the first statement
+  ([`crate::db_locks`](db_locks.md)), at most
+  [`crate::db_locks::MAX_TXN_LOCKS_PER_REQUEST`](db_locks.md#max_txn_locks_per_request), none repeated.
+- `skip_locked_statements`: Indexes of the statements that are skip-locked claims
+  ([`crate::db_locks::claim_subquery_end`](db_locks.md#claim_subquery_end)).
 
 #### AdapterExecuteRequest::new
 
@@ -5235,6 +5244,36 @@ pub fn with_commit_notices(self, notices: Vec<DbCommitNotice>) -> Self
 ```
 
 Sets the commit notices ([`Self::commit_notices`](#adapterexecuterequest)).
+
+#### AdapterExecuteRequest::with_locks
+
+```rust
+pub fn with_locks(self, locks: Vec<TxnLockName>) -> Self
+```
+
+Sets the named transaction locks ([`Self::locks`](#adapterexecuterequest)).
+
+#### AdapterExecuteRequest::with_skip_locked_statements
+
+```rust
+pub fn with_skip_locked_statements(self, indexes: Vec<u32>) -> Self
+```
+
+Sets the skip-locked claim statements ([`Self::skip_locked_statements`](#adapterexecuterequest)).
+
+#### AdapterExecuteRequest::validate_concurrency
+
+```rust
+pub fn validate_concurrency(&self) -> Result<()>
+```
+
+Checks [`Self::locks`](#adapterexecuterequest) and [`Self::skip_locked_statements`](#adapterexecuterequest)
+([`crate::db_locks::validate_txn_locks`](db_locks.md#validate_txn_locks),
+[`crate::db_locks::validate_skip_locked_statements`](db_locks.md#validate_skip_locked_statements)).
+
+##### Errors
+
+`invalid_params` when either list is malformed.
 
 #### AdapterExecuteRequest::with_isolation
 

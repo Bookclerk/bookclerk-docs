@@ -223,6 +223,18 @@ pub fn get_max_parameter_sets(self) -> u32
 pub fn get_bulk_insert(self) -> bool
 ```
 
+#### Reader::get_native_transaction_locks
+
+```rust
+pub fn get_native_transaction_locks(self) -> bool
+```
+
+#### Reader::get_skip_locked_claims
+
+```rust
+pub fn get_skip_locked_claims(self) -> bool
+```
+
 Implements: `Clone`, `Copy`, `Debug`, `From<Reader<'a>>`, `From<StructReader<'a>>`, `FromPointerReader<'a>`, `HasTypeId`, `Imbue<'a>`, `IntoInternalStructReader<'a>`, `SetterInput<Owned>`
 
 ### Builder
@@ -627,6 +639,30 @@ pub fn get_bulk_insert(self) -> bool
 
 ```rust
 pub fn set_bulk_insert(&mut self, value: bool)
+```
+
+#### Builder::get_native_transaction_locks
+
+```rust
+pub fn get_native_transaction_locks(self) -> bool
+```
+
+#### Builder::set_native_transaction_locks
+
+```rust
+pub fn set_native_transaction_locks(&mut self, value: bool)
+```
+
+#### Builder::get_skip_locked_claims
+
+```rust
+pub fn get_skip_locked_claims(self) -> bool
+```
+
+#### Builder::set_skip_locked_claims
+
+```rust
+pub fn set_skip_locked_claims(&mut self, value: bool)
 ```
 
 Implements: `From<Builder<'a>>`, `From<StructBuilder<'a>>`, `FromPointerBuilder<'a>`, `HasStructSize`, `HasTypeId`, `ImbueMut<'a>`

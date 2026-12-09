@@ -145,6 +145,8 @@ Included at crate root because `capnpc` emits `crate::plugin_capnp` paths.
 | [`MAX_SUBSCRIPTION_CHANNEL_BYTES`](#max_subscription_channel_bytes) | constant |  |
 | [`MAX_SUBSCRIPTION_CHANNELS`](#max_subscription_channels) | constant |  |
 | [`MAX_COMMIT_NOTICES_PER_REQUEST`](#max_commit_notices_per_request) | constant |  |
+| [`MAX_TXN_LOCKS_PER_REQUEST`](#max_txn_locks_per_request) | constant |  |
+| [`MAX_TXN_LOCK_NAME_BYTES`](#max_txn_lock_name_bytes) | constant |  |
 | [`MAX_NOTIFICATION_WAIT_MS`](#max_notification_wait_ms) | constant |  |
 | [`MAX_PLUGIN_MIGRATION_OPS`](#max_plugin_migration_ops) | constant |  |
 | [`MAX_PLUGIN_MIGRATION_TOTAL_OPS`](#max_plugin_migration_total_ops) | constant |  |
@@ -1702,6 +1704,18 @@ pub const MAX_SUBSCRIPTION_CHANNELS: u32 = 16;
 
 ```rust
 pub const MAX_COMMIT_NOTICES_PER_REQUEST: u32 = 16;
+```
+
+### MAX_TXN_LOCKS_PER_REQUEST
+
+```rust
+pub const MAX_TXN_LOCKS_PER_REQUEST: u32 = 16;
+```
+
+### MAX_TXN_LOCK_NAME_BYTES
+
+```rust
+pub const MAX_TXN_LOCK_NAME_BYTES: u32 = 64;
 ```
 
 ### MAX_NOTIFICATION_WAIT_MS

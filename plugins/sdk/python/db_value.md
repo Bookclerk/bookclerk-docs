@@ -777,6 +777,8 @@ The parts of an `AdapterExecuteRequest` the batch runner reads.
 - `operationId`: Host-chosen idempotency key, echoed on the reply and keyed on the receipt.
 - `statements`: Wrapped statements in execution order (proofs are not read).
 - `receipt`: `{"guestLen", "guestHash"}`; `guestLen` `0` means the batch carries no guest receipt.
+- `locks`: Named transaction locks to take before the first statement (`AdapterExecuteRequest.locks`); absent or empty when none.
+- `skipLockedStatements`: Indexes of `statements` that are skip-locked claims (`AdapterExecuteRequest.skipLockedStatements`).
 
 ### AdapterTransaction
 
@@ -804,6 +806,19 @@ meaning exactly what running it once per set in order means (summed
 `INSERT` to fewer engine statements and advertise `bulkInsert`.
 Without it the runner calls `run` once per set, so `run`
 never sees a statement with sets.
+Two more optional methods serve transaction locks and skip-locked claims:
+
+* `async def lock(names: list[str]) -> None` takes the request's named
+  locks, held until the transaction ends; the runner calls it once,
+  before the first statement. An adapter whose engine lets two
+  transactions write at once implements it (one engine lock per name, in
+  a fixed order); one whose transactions already exclude every other
+  writer (SQLite) implements it as a no-op. Without it a request that
+  names locks is refused with `unsupported` rather than run unlocked.
+* `async def run_skip_locked(statement) -> StatementResult` runs one
+  skip-locked claim, letting its candidate subquery pass over rows
+  another transaction holds (PostgreSQL `FOR UPDATE SKIP LOCKED`).
+  Without it the runner calls `run`, which is also correct.
 
 #### AdapterTransaction.run
 
@@ -1181,8 +1196,8 @@ def streams_incrementally(request: AdapterBatchRequest) -> bool
 
 True when a batch can stream while it runs.
 
-It carries no guest receipt and every statement is a `SELECT` returning
-rows, so there is nothing to commit and no tentative result to hide.
+It carries no guest receipt and no transaction locks, and every statement
+is a `SELECT` returning rows, so there is nothing to commit and no tentative result to hide.
 Everything else commits first.
 
 **Args**
@@ -1282,12 +1297,16 @@ Run the wrapped statements and the receipt finalize without committing.
 
 After the prior-receipt `SELECT`, a completed receipt for this operation
 skips the remaining guest work (its results are padded so the wrap shape
-stays intact) and the host replays the stored reply.
+stays intact) and the host replays the stored reply. The request's
+transaction locks are taken first, through the transaction's optional
+`lock` (a request with locks is refused with `unsupported` without
+it), and each skip-locked claim runs through its optional
+`run_skip_locked` (see [`AdapterTransaction`](#adaptertransaction)).
 
 **Args**
 
 - `request`: The adapter request.
-- `txn`: The open transaction (only [`AdapterTransaction.run`](#adaptertransactionrun) is used).
+- `txn`: The open transaction ([`AdapterTransaction.run`](#adaptertransactionrun), and `lock` / `run_skip_locked` when offered).
 - `timing_source`: Observability source on the reply timing.
 
 **Returns**

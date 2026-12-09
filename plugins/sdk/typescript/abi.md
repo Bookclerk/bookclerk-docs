@@ -1769,6 +1769,27 @@ Most channels one `AdapterDatabaseSession.subscribe` names.
 
 ***
 
+### MAX\_TXN\_LOCK\_NAME\_BYTES
+
+```ts
+const MAX_TXN_LOCK_NAME_BYTES: 64;
+```
+
+Longest transaction lock name (`AdapterExecuteRequest.locks`), in bytes.
+
+***
+
+### MAX\_TXN\_LOCKS\_PER\_REQUEST
+
+```ts
+const MAX_TXN_LOCKS_PER_REQUEST: 16;
+```
+
+Most `locks` (and most `skipLockedStatements`) on one
+`AdapterExecuteRequest`.
+
+***
+
 ### MAX\_WEBHOOK\_BODY\_BYTES
 
 ```ts

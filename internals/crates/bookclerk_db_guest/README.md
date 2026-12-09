@@ -1208,7 +1208,8 @@ fails the answer is `internal` instead.
 #### Errors
 
 `not_found` for a handle this session cannot use, `invalid_params` for a
-statement that is not a `SELECT` on a view or snapshot,
+statement that is not a `SELECT` on a view or snapshot, or for locks or
+claims on one,
 `deadline_exceeded` on a transaction whose lifetime passed,
 `transaction_aborted` or `internal` as above, and the engine's error
 otherwise.

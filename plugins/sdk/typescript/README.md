@@ -1601,6 +1601,15 @@ The parts of an `AdapterExecuteRequest` the batch runner reads.
 
 #### Properties
 
+##### locks?
+
+```ts
+locks?: readonly string[];
+```
+
+Named transaction locks to take before the first statement
+(`AdapterExecuteRequest.locks`); absent or empty when none.
+
 ##### operationId
 
 ```ts
@@ -1616,6 +1625,15 @@ receipt: AdapterReceipt;
 ```
 
 Receipt hint; `guestLen` `0` means the batch carries no guest receipt.
+
+##### skipLockedStatements?
+
+```ts
+skipLockedStatements?: readonly number[];
+```
+
+Indexes of [AdapterBatchRequest.statements](#statements) that are skip-locked
+claims (`AdapterExecuteRequest.skipLockedStatements`).
 
 ##### statements
 
@@ -1685,6 +1703,33 @@ Commits the transaction.
 
 Resolves once the batch is durable.
 
+##### lock()?
+
+```ts
+lock?(names): Promise<void>;
+```
+
+Takes named transaction locks, held until the transaction ends; called
+once, before the first statement, when the request names any. An
+adapter whose engine lets two transactions write at once implements it
+(one engine lock per name, taken in a fixed order); an adapter whose
+transactions already exclude every other writer (one writer, as on
+SQLite) implements it as a no-op, since its writer lock meets every
+name. Without it a request that names locks is refused with
+`unsupported` rather than run unlocked.
+
+###### Parameters
+
+| Parameter | Type | Description |
+| ------ | ------ | ------ |
+| `names` | readonly `string`[] | The lock names, as the host sent them. |
+
+###### Returns
+
+`Promise`\<`void`\>
+
+Resolves once every lock is held.
+
 ##### rollback()
 
 ```ts
@@ -1744,6 +1789,31 @@ advertise `bulkInsert`). Without it the runner calls
 `Promise`\<[`StatementResult`](db-execute.md#statementresult)\>
 
 The folded result.
+
+##### runSkipLocked()?
+
+```ts
+runSkipLocked?(statement): Promise<StatementResult>;
+```
+
+Runs one skip-locked claim (`AdapterExecuteRequest.skipLockedStatements`);
+optional. An engine with row locks lets the claim's candidate subquery
+pass over rows another transaction holds (PostgreSQL `FOR UPDATE SKIP
+LOCKED` before the subquery's closing parenthesis). Without it the runner
+calls [AdapterTransaction.run](#run), which is also correct: the claim is
+one statement either way.
+
+###### Parameters
+
+| Parameter | Type | Description |
+| ------ | ------ | ------ |
+| `statement` | [`AdapterBatchStatement`](#adapterbatchstatement) | Canonical claim statement to lower and execute. |
+
+###### Returns
+
+`Promise`\<[`StatementResult`](db-execute.md#statementresult)\>
+
+The statement's result.
 
 ##### stream()?
 
@@ -5273,6 +5343,12 @@ function runAdapterBatch(
 Runs the wrapped statements and the receipt finalize on an open
 transaction, without committing.
 
+The request's transaction locks are taken first, through
+[AdapterTransaction.lock](#lock) (a request with locks is refused with
+`unsupported` when the adapter does not offer it), and each
+skip-locked claim runs through [AdapterTransaction.runSkipLocked](#runskiplocked)
+when the adapter offers it.
+
 After the prior-receipt `SELECT`, a completed receipt for this operation
 skips the remaining guest work (its results are padded so the wrap shape
 stays intact) and the host replays the stored reply.
@@ -5282,7 +5358,7 @@ stays intact) and the host replays the stored reply.
 | Parameter | Type | Description |
 | ------ | ------ | ------ |
 | `request` | [`AdapterBatchRequest`](#adapterbatchrequest) | The adapter request. |
-| `txn` | `Pick`\<[`AdapterTransaction`](#adaptertransaction), `"run"` \| `"runMany"`\> | The open transaction. |
+| `txn` | `Pick`\<[`AdapterTransaction`](#adaptertransaction), `"run"` \| `"runMany"` \| `"lock"` \| `"runSkipLocked"`\> | The open transaction. |
 | `options` | [`AdapterBatchOptions`](#adapterbatchoptions) | Timing source. |
 
 #### Returns
@@ -5691,7 +5767,7 @@ function streamsIncrementally(request): boolean;
 ```
 
 True when a batch can stream while it runs: it carries no guest receipt
-and every statement is a `SELECT` returning rows, so there is nothing to
+and no transaction locks, and every statement is a `SELECT` returning rows, so there is nothing to
 commit and no tentative result to hide. Everything else commits first.
 
 #### Parameters

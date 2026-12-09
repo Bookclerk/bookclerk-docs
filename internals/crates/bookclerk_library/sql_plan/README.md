@@ -11,6 +11,7 @@ execute the statements as one transaction and return a typed
 
 | Item | Kind | Summary |
 | --- | --- | --- |
+| [`TxnConcurrency`](#txnconcurrency) | struct | Named locks and skip-locked claims for one host batch (`AdapterExecuteRequest.locks` / `skipLockedStatements`). |
 | [`PlanStmtResult`](#planstmtresult) | struct | Rows produced by one plan statement. |
 | [`CompiledAtomic`](#compiledatomic) | struct | Compiled typed request plus host result-selection indexes. |
 | [`execute_compiled_on`](#execute_compiled_on) | function | Executes a compiled named atomic as one transaction and interprets the reply. |
@@ -19,8 +20,10 @@ execute the statements as one transaction and return a typed
 | [`execute_typed_on`](#execute_typed_on) | function | Executes a typed request as one transaction on the opened adapter connection against the host library. |
 | [`execute_typed_on_binding`](#execute_typed_on_binding) | function | Typed execute against an isolated plugin binding. |
 | [`execute_typed_on_session`](#execute_typed_on_session) | function | `execute_typed_on` with session cancel / deadline checks. |
-| [`event_inflight_slot`](#event_inflight_slot) | function | Slot key that serializes in-flight event deliveries for one plugin class. |
-| [`lock_serialization_slot`](#lock_serialization_slot) | function | Inserts the slot row if missing, then bumps it (transaction-scoped write lock). |
+| [`execute_typed_on_session_with`](#execute_typed_on_session_with) | function | `execute_typed_on_session` with named locks and skip-locked claims. |
+| [`event_inflight_lock`](#event_inflight_lock) | function | The lock that serializes in-flight event claims for one plugin and resource class (`COUNT` of running deliveries then the claim `UPDATE`). |
+| [`job_queue_lock`](#job_queue_lock) | function | The lock that serializes job admission (`COUNT` of active jobs then `INSERT`) and scratch-quota reservation (`SUM` then `UPDATE`). |
+| [`lock_in_process`](#lock_in_process) | function | Takes `locks` on the caller's open transaction, for the in-process fallbacks local tools and tests run without a database plugin. |
 | [`run_typed_conn_vectors`](#run_typed_conn_vectors) | function | Runs the shared contract suite through the host stamp + adapter execute path. |
 | [`run_typed_contract_vectors`](#run_typed_contract_vectors) | function | Native typed contract suite (`ExecuteRequest` → `ExecuteReply`). |
 | [`run_typed_request_vectors`](#run_typed_request_vectors) | function | Runs the shared contract suite through a typed `ExecuteRequest` callback. |
@@ -38,7 +41,7 @@ execute the statements as one transaction and return a typed
 | [`unquote_sea_identifiers`](#unquote_sea_identifiers) | function | Drops SeaORM double-quoted identifiers so typed execute sees SQL v1 names. |
 | [`proxy_write_kind`](#proxy_write_kind) | function | Kind for a SeaORM proxy **write**. `RETURNING` is preserved; other DML is `Execute`. |
 | [`proxy_insert_returning_identity`](#proxy_insert_returning_identity) | function | Rewrites a SeaORM proxy single-row `INSERT` to return the table's identity key. |
-| [`JOB_QUEUE_SLOT`](#job_queue_slot) | constant | Slot key for job admit / claim / scratch-quota serialization. |
+| [`JOB_QUEUE_LOCK`](#job_queue_lock-1) | constant | Lock name for job admission and scratch-quota reservation. |
 
 ## Re-exports
 
@@ -51,6 +54,25 @@ execute the statements as one transaction and return a typed
 - [`host_ir`](host_ir.md): Domain result-selection metadata kept beside a typed `bookclerk_plugin_abi::ExecuteRequest`.
 
 ## Structs
+
+### TxnConcurrency
+
+```rust
+pub struct TxnConcurrency {
+    pub locks: Vec<TxnLockName>,
+    pub skip_locked_statements: Vec<u32>,
+}
+```
+
+Named locks and skip-locked claims for one host batch
+(`AdapterExecuteRequest.locks` / `skipLockedStatements`).
+
+**Fields**
+
+- `locks`: Locks the adapter takes before the first statement.
+- `skip_locked_statements`: Statement indexes that run as skip-locked claims.
+
+Implements: `Clone`, `Debug`, `Default`
 
 ### PlanStmtResult
 
@@ -77,6 +99,7 @@ pub struct CompiledAtomic {
     pub request: ExecuteRequest,
     pub selection: AtomicSelection,
     pub expected_hash: String,
+    pub locks: Vec<TxnLockName>,
 }
 ```
 
@@ -89,6 +112,8 @@ Compiled typed request plus host result-selection indexes.
 - `selection`: Host indexes used to interpret the typed reply.
 - `expected_hash`: Domain receipt hash (SHA-256 hex) bound into the receipt SQL and
   compared on receipt replay. Never sent as the wire `request_hash`.
+- `locks`: Named transaction locks the adapter takes before the first statement
+  (`AdapterExecuteRequest.locks`); empty when the plan needs none.
 
 #### CompiledAtomic::into_typed_request
 
@@ -219,37 +244,73 @@ must call [`execute_typed_on_binding`](#execute_typed_on_binding) instead.
 
 Returns [`LibraryError::Orm`](../README.md#libraryerror) when a statement fails or the session is interrupted.
 
-### event_inflight_slot
+### execute_typed_on_session_with
 
 ```rust
-pub fn event_inflight_slot(plugin_id: &str, resource_class: &str) -> String
+pub async fn execute_typed_on_session_with(
+    db: &DatabaseConnection,
+    req: &ExecuteRequest,
+    concurrency: TxnConcurrency,
+    max_result_rows: u32,
+    session: AtomicSession,
+) -> Result<ExecuteReply>
 ```
 
-Slot key that serializes in-flight event deliveries for one plugin class.
+[`execute_typed_on_session`](#execute_typed_on_session) with named locks and skip-locked claims.
 
-### lock_serialization_slot
+#### Errors
+
+Returns [`LibraryError::Orm`](../README.md#libraryerror) when a statement fails, the session is
+interrupted, or `concurrency` is malformed.
+
+### event_inflight_lock
 
 ```rust
-pub async fn lock_serialization_slot<C>(
+pub fn event_inflight_lock(plugin_id: &str, resource_class: &str) -> TxnLockName
+```
+
+The lock that serializes in-flight event claims for one plugin and
+resource class (`COUNT` of running deliveries then the claim `UPDATE`).
+
+Plugin ids and class names are free text, so the name carries a digest
+of both rather than the text: it always fits the lock-name grammar and
+two different pairs never share a lock in practice.
+
+### job_queue_lock
+
+```rust
+pub fn job_queue_lock() -> TxnLockName
+```
+
+The lock that serializes job admission (`COUNT` of active jobs then
+`INSERT`) and scratch-quota reservation (`SUM` then `UPDATE`).
+
+### lock_in_process
+
+```rust
+pub async fn lock_in_process<C>(
     db: &C,
     in_process: bool,
-    slot_key: &str,
+    locks: &[TxnLockName],
 ) -> Result<()>
 where
     C: ConnectionTrait + StreamTrait,
 ```
 
-Inserts the slot row if missing, then bumps it (transaction-scoped write lock).
+Takes `locks` on the caller's open transaction, for the in-process
+fallbacks local tools and tests run without a database plugin.
 
-Canonical SQL uses `?` placeholders. Host transport never lowers; adapters
-realize `INSERT OR IGNORE` at the execute edge. This helper must run on the
-caller's transaction, not a nested `BEGIN`. `in_process` of `false` is
-canonical leftover SQL (production proxy). `true` physically lowers once
-on the opened adapter connection.
+First one canonical statement that writes nothing (a zero-row `UPDATE`):
+on SQLite, whose deferred `BEGIN` does not claim the single writer, it
+claims the writer lock as the adapter's `BEGIN IMMEDIATE` does, so reads
+after it cannot race another writer; elsewhere it touches no row. Then
+the engine locks the adapter would take
+([`bookclerk_db_exec::acquire_txn_locks`](../../bookclerk_db_exec/locks.md#acquire_txn_locks), advisory locks on
+PostgreSQL, nothing on SQLite).
 
 #### Errors
 
-Returns [`crate::LibraryError::Orm`](../README.md#libraryerror) when either statement fails.
+Returns [`LibraryError::Orm`](../README.md#libraryerror) when a lock statement fails.
 
 ### run_typed_conn_vectors
 
@@ -540,10 +601,10 @@ identity column); those keep the plain execute shape.
 
 ## Constants
 
-### JOB_QUEUE_SLOT
+### JOB_QUEUE_LOCK
 
 ```rust
-pub const JOB_QUEUE_SLOT: &str = "job-queue";
+pub const JOB_QUEUE_LOCK: &str = "job-queue";
 ```
 
-Slot key for job admit / claim / scratch-quota serialization.
+Lock name for job admission and scratch-quota reservation.

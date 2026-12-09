@@ -417,6 +417,8 @@ pub struct DbCapabilities {
     pub max_adapter_handles: u32,
     pub max_parameter_sets: u32,
     pub bulk_insert: bool,
+    pub native_transaction_locks: bool,
+    pub skip_locked_claims: bool,
 }
 ```
 
@@ -476,6 +478,12 @@ not on this typed capability plane.
   ([`crate::db_execute_many`](db_execute_many.md)). `0` means no execute-many statements.
 - `bulk_insert`: The adapter lowers a qualifying execute-many `INSERT` to multi-row
   statements instead of one per set. Results are the same either way.
+- `native_transaction_locks`: Transaction locks map to engine locks (PostgreSQL advisory locks), so
+  transactions naming different locks write at the same time. Locks
+  are honoured either way ([`crate::db_locks`](db_locks.md)).
+- `skip_locked_claims`: Skip-locked claims pass over candidates another transaction holds
+  (PostgreSQL `FOR UPDATE SKIP LOCKED`). Claims are correct either way
+  ([`crate::db_locks::claim_subquery_end`](db_locks.md#claim_subquery_end)).
 
 #### DbCapabilities::meets_host_minimums
 
