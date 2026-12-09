@@ -767,8 +767,8 @@ candidate is compared with works on equal terms.
 - `authors`: Authors, as one comma-separated line.
 - `series`: Series names, as one comma-separated line.
 - `genres`: Genres, categories or subjects, as one line.
-- `description`: Synopsis; only its first 1,200 characters are
-  used.
+- `description`: Synopsis, embedded whole in pieces of at most 1,600 characters
+  (up to 16 of them).
 
 Implements: `Clone`, `Copy`, `Debug`, `Default`
 
@@ -844,6 +844,10 @@ is also embedded alone, and the book's vector is the two together,
 each at length 1. The same thirty books then sit
 29 nearest their own genre, and a search still finds a book by what
 its synopsis says.
+
+A text in pieces (`CHUNK_MARK`) has each piece embedded, and its
+text vector is the pieces' vectors at length 1 each, added and made
+length 1, before the kind is added.
 
 #### KindPlan::of
 
@@ -3869,6 +3873,13 @@ pub fn embed_text(fields: &EmbedFields<'_>) -> String
 
 The text embedded for a book: each known field on its own line.
 
+A description longer than a model reads is cut at sentence ends into
+pieces (`description_chunks`), and each piece is embedded after the
+title and genre line, parted by `CHUNK_MARK`; the book's text vector
+is the pieces' mean ([`KindPlan`](#kindplan)). So the end of a long synopsis
+counts as much as its start, where a model would otherwise stop at its
+token limit.
+
 A book's vector says what kind of book it is, not who made it: names
 are scored on their own (liked authors and narrators, series
 completion), so they are left out of the text and do not count twice.
@@ -5870,7 +5881,7 @@ embedder call receives.
 ### EMBED_TEXT_FORMAT
 
 ```rust
-pub const EMBED_TEXT_FORMAT: u32 = 3;
+pub const EMBED_TEXT_FORMAT: u32 = 4;
 ```
 
 Version of how a book's vector is made: which fields its text holds,
@@ -5881,8 +5892,9 @@ records this beside its model and revision
 (`ProfileSpace`). Raise it with any change to
 [`embed_text`](#embed_text), [`KindPlan`](#kindplan) or the kind's weight.
 
-Format 3 leaves authors and series out of a book that has genres or a
-description.
+Format 3 left authors and series out of a book that has genres or a
+description. Format 4 embeds the whole description, in pieces
+(`CHUNK_MARK`), where format 3 kept its first 1,200 characters.
 
 ### LOCAL_HASH_DIMENSIONS
 

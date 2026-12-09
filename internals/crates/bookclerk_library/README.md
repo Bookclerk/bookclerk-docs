@@ -22410,7 +22410,9 @@ has no vector.
 - `authors`: Its authors, as one comma-separated line.
 - `series`: Its series names, as one comma-separated line.
 - `genres`: Its genres or categories, as one line.
-- `description`: Its synopsis; only the first 1,200 characters are read.
+- `description`: Its synopsis, embedded in pieces of whole sentences of up to 1,600
+  characters, at most 16 pieces; the text fields take at most 16,384
+  bytes together.
 
 #### RadarRequest::book
 

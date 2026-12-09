@@ -8064,7 +8064,7 @@ Its authors, as one comma-separated line.
 description?: string | null;
 ```
 
-Its synopsis; the daemon reads the first 1,200 characters.
+Its synopsis, embedded in pieces of whole sentences of up to 1,600 characters, at most 16 pieces; the text fields take at most 16,384 bytes together.
 
 ##### genres?
 

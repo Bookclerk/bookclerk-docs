@@ -4731,7 +4731,7 @@ has no vector.
 - `authors` *string or null* — Its authors, as one comma-separated line.
 - `series` *string or null* — Its series names, as one comma-separated line.
 - `genres` *string or null* — Its genres or categories, as one line.
-- `description` *string or null* — Its synopsis; only the first 1,200 characters are read.
+- `description` *string or null* — Its synopsis, embedded in pieces of whole sentences of up to 1,600 characters, at most 16 pieces; the text fields take at most 16,384 bytes together.
 
 ## RadarState
 
