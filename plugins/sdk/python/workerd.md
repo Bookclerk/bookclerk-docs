@@ -32,6 +32,7 @@ Outside the isolate (authoring / unit tests), lightweight stubs stand in for
 | [`GuestDatabase`](#guestdatabase) | class | Host-granted SQL transport behind a named `[[databases]]` binding. |
 | [`HostWebSocket`](#hostwebsocket) | class | One host-held WebSocket, shaped like a hibernatable Workers `WebSocket`. |
 | [`JobController`](#jobcontroller) | class | Everything one job invocation may touch. |
+| [`Bucket`](#bucket) | class | `[[buckets]]` binding (`env.<BINDING>`): R2-bucket-shaped object storage. |
 | [`KvNamespace`](#kvnamespace) | class | `[[kv_namespaces]]` binding (`env.<BINDING>`): Workers `KVNamespace`-shaped storage. |
 | [`MediaDownloadEntrypoint`](#mediadownloadentrypoint) | class | `covers` entrypoint: downloads cover images for the host. |
 | [`MetadataFilesEntrypoint`](#metadatafilesentrypoint) | class | `metadataFiles` entrypoint: reads and writes metadata files for the host. |
@@ -84,6 +85,7 @@ Outside the isolate (authoring / unit tests), lightweight stubs stand in for
 | [`socket_message_data`](#socket_message_data) | function | The message a handler receives for one wire frame. |
 | [`transport_database`](#transport_database) | function | Wrap an adapter `GrantedDatabaseTransport` stub as a `DatabaseBinding`. |
 | [`transport_events`](#transport_events) | function | Wrap the adapter's granted events stub as an `EventsBinding`. |
+| [`transport_bucket`](#transport_bucket) | function | Wrap the adapter's granted bucket stub as a `Bucket`. |
 | [`transport_kv`](#transport_kv) | function | Wrap the adapter's granted KV stub as a `KvNamespace`. |
 | [`transport_queue`](#transport_queue) | function | Wrap the adapter's granted queue stub as a `QueueBinding`. |
 | [`transport_sockets`](#transport_sockets) | function | Wrap the adapter's granted sockets stub as a `SocketsBinding`. |
@@ -1216,6 +1218,123 @@ def cancel(self) -> None
 ```
 
 Host-side cancellation observed (adapter-internal).
+
+### Bucket
+
+```python
+class Bucket
+```
+
+`[[buckets]]` binding (`env.<BINDING>`): R2-bucket-shaped object storage.
+
+The operator maps the binding to a folder of one storage destination on
+the consent form; keys are relative to that folder and can never reach
+outside it. Every call goes through the host's storage backend. The
+adapter isolate owns the bucket grant; this wrapper converts Python
+values into the JS values the adapter stub expects.
+
+#### Bucket.__init__
+
+```python
+def __init__(self, stub: Any) -> None
+```
+
+#### Bucket.head
+
+```python
+async def head(self, key: str) -> dict[str, Any] | None
+```
+
+Metadata for one key.
+
+**Args**
+
+- `key`: Key inside the bucket (`/`-separated segments).
+
+**Returns**
+
+`{"key", "size", "contentType"?, "etag"?, "modifiedAtMs"?}`, or
+`None` when the key does not exist.
+
+#### Bucket.list
+
+```python
+async def list(self, *, prefix: str='', cursor: str='', limit: int=0) -> dict[str, Any]
+```
+
+List keys in lexical order, one page at a time.
+
+**Args**
+
+- `prefix`: Only keys starting with this prefix (may end mid-segment).
+- `cursor`: `nextCursor` from the previous page.
+- `limit`: Most keys to return (host default when 0).
+
+**Returns**
+
+`{"objects": [{"key", "size", ...}], "nextCursor"?: str}`.
+
+#### Bucket.get
+
+```python
+async def get(
+    self,
+    key: str,
+    *,
+    offset: int | None=None,
+    length: int | None=None,
+) -> dict[str, Any]
+```
+
+Stream one object, or a byte range of it.
+
+**Args**
+
+- `key`: Key inside the bucket.
+- `offset`: First byte to read.
+- `length`: Most bytes to read from `offset`.
+
+**Returns**
+
+`{"meta": {"key", "size", ...}, "body": AsyncIterator[bytes]}`.
+
+**Raises**
+
+- `PluginError`: `not_found` when the key does not exist.
+
+#### Bucket.put
+
+```python
+async def put(
+    self,
+    key: str,
+    body: bytes | str | AsyncIterator[bytes],
+    *,
+    content_type: str | None=None,
+    content_length: int | None=None,
+) -> dict[str, Any]
+```
+
+Write one object, replacing any previous one.
+
+**Args**
+
+- `key`: Key inside the bucket.
+- `body`: `bytes`, `str` (UTF-8) or an async iterator of `bytes`, which streams without being held whole in memory.
+- `content_type`: MIME type to store with the object.
+- `content_length`: Exact length, when known ahead of a stream.
+
+**Returns**
+
+`{"key", "bytesWritten", "etag"?}`.
+
+#### Bucket.delete
+
+```python
+async def delete(self, key: str) -> None
+```
+
+Delete one key; a missing key is not an error.
 
 ### KvNamespace
 
@@ -3364,6 +3483,22 @@ def transport_events(stub: Any) -> EventsBinding
 ```
 
 Wrap the adapter's granted events stub as an [`EventsBinding`](#eventsbinding).
+
+**Args**
+
+- `stub`: `SettledTransport` JS stub from the granted context.
+
+**Returns**
+
+The author-facing binding.
+
+### transport_bucket
+
+```python
+def transport_bucket(stub: Any) -> Bucket
+```
+
+Wrap the adapter's granted bucket stub as a [`Bucket`](#bucket).
 
 **Args**
 

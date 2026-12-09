@@ -1916,6 +1916,12 @@ Re-exports [NAME_SEPARATOR](README.md#name_separator)
 
 ***
 
+### NamedBucket
+
+Re-exports [NamedBucket](plugin.md#namedbucket)
+
+***
+
 ### NamedDatabase
 
 Re-exports [NamedDatabase](plugin.md#nameddatabase)

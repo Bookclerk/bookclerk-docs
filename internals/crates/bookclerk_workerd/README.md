@@ -49,6 +49,7 @@ See `docs/plugins/README.md` for jail / workerd isolation requirements.
 - [`ensure`](ensure.md): Download / refresh the pinned Cloudflare `workerd` binary.
 - [`grant`](grant.md): Operator consent grant overrides delivered to `bookclerk-workerd` via env.
 - [`granted`](granted.md): Host-granted HTTP reverse channel for workerd isolates: `JobRunner.job` streams (`Source` / `Destination` / `ProgressSink`), the job's `Cancellation` long poll (`/cancel`), named database sessions (`/db/execute`, `/db/execute-streamed`), and the `EVENTS` outbox binding (`/events/publish`, `/events/read`), the `NOTIFY` binding (`/notify/raise`), the `AI` binding (`/ai/run`), and the `SOCKETS` broker binding (`/sockets/*`, parsed in `crate::granted_sockets`).
+- [`granted_bucket`](granted_bucket.md): `/bucket/<op>` on the granted reverse channel: a workerd isolate's `env.<BUCKET>` calls (`[[buckets]]`), parsed over plain byte slices.
 - [`granted_http`](granted_http.md): Sans-IO HTTP/1.1 parsing for the granted reverse channel.
 - [`granted_sockets`](granted_sockets.md): `POST /sockets/<op>` on the granted reverse channel: a workerd isolate's `env.SOCKETS` calls, parsed and answered over plain byte slices.
 - [`granted_webhooks`](granted_webhooks.md): `POST /webhooks/<op>` on the granted reverse channel: a workerd isolate's `env.WEBHOOKS` calls, parsed and answered over plain byte slices.

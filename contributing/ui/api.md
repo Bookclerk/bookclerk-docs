@@ -555,6 +555,54 @@ The branch the request went to.
 
 ***
 
+### BucketDestinationOption
+
+A storage destination a bucket binding can be mapped to.
+
+#### Properties
+
+##### id
+
+```ts
+id: string;
+```
+
+Plugin instance id.
+
+##### label
+
+```ts
+label: string;
+```
+
+Display name, or the plugin when the instance has none.
+
+***
+
+### BucketTarget
+
+Where one bucket binding points: a storage destination and a prefix in it.
+
+#### Properties
+
+##### destination
+
+```ts
+destination: string;
+```
+
+Plugin instance id of the storage destination.
+
+##### prefix
+
+```ts
+prefix: string;
+```
+
+Prefix inside the destination; never empty, stored with a trailing `/`.
+
+***
+
 ### CatalogListingView
 
 The signed-in user's catalog listing choice.
@@ -845,7 +893,7 @@ The library's id for the series or person.
 
 ###### Inherited from
 
-[`EntityLink`](#entitylink).[`id`](#id-4)
+[`EntityLink`](#entitylink).[`id`](#id-5)
 
 ##### name
 
@@ -1802,7 +1850,7 @@ The library's id for the series or person.
 
 ###### Inherited from
 
-[`EntityLink`](#entitylink).[`id`](#id-4)
+[`EntityLink`](#entitylink).[`id`](#id-5)
 
 ##### name
 
@@ -4583,7 +4631,7 @@ The library's id for the series or person.
 
 ###### Inherited from
 
-[`EntityLink`](#entitylink).[`id`](#id-4)
+[`EntityLink`](#entitylink).[`id`](#id-5)
 
 ##### name
 
@@ -4813,6 +4861,15 @@ Network/capability consent status for a plugin.
 brand?: PluginConsentBrand;
 ```
 
+##### bucket\_destinations?
+
+```ts
+bucket_destinations?: BucketDestinationOption[];
+```
+
+Storage destinations deployed on this node, for mapping the request's
+`bucket:<BINDING>` bindings; absent when the plugin declares no buckets.
+
 ##### covered
 
 ```ts
@@ -4996,6 +5053,15 @@ authorityRevision?: string;
 ```ts
 bindings: string[];
 ```
+
+##### bucketTargets?
+
+```ts
+bucketTargets?: Record<string, BucketTarget>;
+```
+
+Where the operator mapped each approved `bucket:<BINDING>` binding: a
+storage destination and the prefix inside it the plugin is confined to.
 
 ##### compatibilityFlags
 
@@ -10316,10 +10382,11 @@ Approves network consent for a plugin.
 | Parameter | Type | Description |
 | ------ | ------ | ------ |
 | `id` | `string` | Display alias from Settings. |
-| `grant?` | \{ `addressCidrs?`: `string`[]; `allowUndeclaredPublicRedirects?`: `boolean`; `bindings`: `string`[]; `compatibilityFlags`: `string`[]; `cpuCores?`: `number`; `cpuMs?`: `number`; `diskMib?`: `number`; `domains`: `string`[]; `extraProcesses?`: `number`; `hostFileTargets?`: `Record`\<`string`, `string`\>; `memoryMib?`: `number`; `networkMode`: `string`; `ownUserAgentHosts?`: `string`[]; `subrequests?`: `number`; `tcp?`: `object`[]; \} | Operator-approved grant overlay; omitted fields keep defaults. |
+| `grant?` | \{ `addressCidrs?`: `string`[]; `allowUndeclaredPublicRedirects?`: `boolean`; `bindings`: `string`[]; `bucketTargets?`: `Record`\<`string`, [`BucketTarget`](#buckettarget)\>; `compatibilityFlags`: `string`[]; `cpuCores?`: `number`; `cpuMs?`: `number`; `diskMib?`: `number`; `domains`: `string`[]; `extraProcesses?`: `number`; `hostFileTargets?`: `Record`\<`string`, `string`\>; `memoryMib?`: `number`; `networkMode`: `string`; `ownUserAgentHosts?`: `string`[]; `subrequests?`: `number`; `tcp?`: `object`[]; \} | Operator-approved grant overlay; omitted fields keep defaults. |
 | `grant.addressCidrs?` | `string`[] | - |
 | `grant.allowUndeclaredPublicRedirects?` | `boolean` | - |
 | `grant.bindings` | `string`[] | - |
+| `grant.bucketTargets?` | `Record`\<`string`, [`BucketTarget`](#buckettarget)\> | Bucket binding to the destination and prefix it maps to. |
 | `grant.compatibilityFlags` | `string`[] | - |
 | `grant.cpuCores?` | `number` | - |
 | `grant.cpuMs?` | `number` | - |

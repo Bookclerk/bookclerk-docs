@@ -36,11 +36,15 @@ See `docs/plugins/README.md`, `docs/adr/plugin-workers-rpc-workerd.md`, and
 | Item | Kind | Summary |
 | --- | --- | --- |
 | [`OnDemandStatus`](#ondemandstatus) | trait | What the deployment reconciler reads from, and does to, any on-demand proxy. |
+| [`BucketBackends`](#bucketbackends) | trait | Finds the storage backend of a destination deployed on this node. |
 | [`DeploymentRuntime`](#deploymentruntime) | trait | Install health and spawn for one deployment row. |
 | [`RefreshedCredentialSink`](#refreshedcredentialsink) | trait | Receives the credentials a guest refreshed while it used credentials an library handed with a job (`ScanPage.refreshedCredentials`, `PlainFetch.refreshedCredentials`), already checked against the ABI bounds. The daemon writes them back to the owner under the job's fence. |
 | [`IngressHost`](#ingresshost) | trait | What the daemon supplies to run the library's ingress. |
 | [`LibraryOrigin`](#libraryorigin) | trait | The library as the daemon serves it to a relay plugin: plain requests (`Origin::fetch`) and WebSocket upgrades (`LibraryOrigin::upgrade`). |
 | [`SocketSink`](#socketsink) | trait | Where a plugin instance's socket events go: its guest's `socketHandler`. |
+| [`BucketDestination`](#bucketdestination) | struct | One granted and mapped bucket binding. |
+| [`HostBuckets`](#hostbuckets) | struct | The bucket bindings one session hands its guest. |
+| [`BucketTarget`](#buckettarget) | struct | Where the operator mapped one `[[buckets]]` binding: a storage destination and the prefix inside it the guest is confined to. |
 | [`GrantedEventConsumer`](#grantedeventconsumer) | struct | One approved event-consumer subscription (structural authority). |
 | [`PendingStructural`](#pendingstructural) | struct | Newly requested capabilities awaiting operator consent: structural ones, and network destinations wider than the stored grant. |
 | [`PluginGrant`](#plugingrant) | struct | One approved grant snapshot for a provenance-qualified plugin. |
@@ -149,6 +153,7 @@ See `docs/plugins/README.md`, `docs/adr/plugin-workers-rpc-workerd.md`, and
 | [`install_bundled_platform_plugins`](#install_bundled_platform_plugins) | function | Installs bundled platform plugins from beside the running executable into `files_dir`. |
 | [`active_processes_for`](#active_processes_for) | function | Absolute Spec `active_processes` from runtime overhead + extra budget. |
 | [`ai_task_grant`](#ai_task_grant) | function | Grant token for running models of `task` through the `AI` binding. |
+| [`bucket_grant`](#bucket_grant) | function | Grant token for the `[[buckets]]` binding `binding`. |
 | [`canonical_event_filter`](#canonical_event_filter) | function | Minified JSON for an event filter; `null` / missing → `None`. |
 | [`consent_request`](#consent_request) | function | Build the consent request surface from a manifest and its PluginKey. |
 | [`consent_request_alias`](#consent_request_alias) | function | Build the consent request surface from a manifest (alias only; tests). |
@@ -169,6 +174,7 @@ See `docs/plugins/README.md`, `docs/adr/plugin-workers-rpc-workerd.md`, and
 | [`grant_has_binding`](#grant_has_binding) | function | True when `grant.bindings` contains `name` (case-insensitive). |
 | [`grant_revision`](#grant_revision) | function | Canonical SHA-256 of a grant's security-relevant fields (not presentation). |
 | [`grant_within_ceiling`](#grant_within_ceiling) | function | True when an existing grant stays within the manifest request surface. |
+| [`granted_buckets`](#granted_buckets) | function | Approved `[[buckets]]` bindings on a grant, in name order. |
 | [`granted_consumers_from_manifest`](#granted_consumers_from_manifest) | function | Consumers declared by `plugin.toml` as structural grant entries. |
 | [`granted_database_bindings`](#granted_database_bindings) | function | Consented database binding names on a grant, in manifest-set order. |
 | [`granted_host_env`](#granted_host_env) | function | Approved `[capabilities.host_env]` names on a grant, in name order. |
@@ -200,6 +206,7 @@ See `docs/plugins/README.md`, `docs/adr/plugin-workers-rpc-workerd.md`, and
 | [`validate_described_capabilities`](#validate_described_capabilities) | function | Reject `describe()` capability claims that exceed the manifest and the covering grant. |
 | [`validate_described_config_options`](#validate_described_config_options) | function | Validates `describe().configOptions` against the manifest `[[settings]]`. |
 | [`validate_described_media`](#validate_described_media) | function | Checks the `media` a guest's `describe()` returns against its manifest. |
+| [`validated_bucket_targets`](#validated_bucket_targets) | function | Checks the operator's bucket targets against the approved bindings. |
 | [`validated_host_file_targets`](#validated_host_file_targets) | function | Checks the operator's host file targets against the approved bindings. |
 | [`windows_session_active_processes`](#windows_session_active_processes) | function | Windows outer session Job active-process cap: baseline 5 plus `extra`. |
 | [`search_crates_io`](#search_crates_io) | function | Search crates.io for Bookclerk plugins. |
@@ -314,6 +321,7 @@ See `docs/plugins/README.md`, `docs/adr/plugin-workers-rpc-workerd.md`, and
 | [`AI_ITEMS_PER_MINUTE`](#ai_items_per_minute) | constant | Input items (texts, for text embeddings) one plugin session may send through `AI` per minute. The budget refills continuously and allows a burst of the whole minute. Work over many items belongs in a job that the host runs against the model plugin itself. |
 | [`GRANT_WATCH_INTERVAL`](#grant_watch_interval) | constant | How often the daemon re-reads `plugin-grants.json` when no in-process notify fires. |
 | [`AI_TASK_BINDING_PREFIX`](#ai_task_binding_prefix) | constant | Grant `bindings` entry prefix for one `[ai].calls` task (`ai:<task>`, such as `ai:textEmbeddings`): the plugin may run models of that task through its `AI` binding. |
+| [`BUCKET_BINDING_PREFIX`](#bucket_binding_prefix) | constant | Grant `bindings` entry prefix for one `[[buckets]]` binding (`bucket:<BINDING>`): the guest may read and write the objects under the prefix of the storage destination the operator mapped the binding to (`PluginGrant::bucket_targets`). |
 | [`GRANTS_FILE`](#grants_file) | constant | Filename under `$BOOKCLERK_FILES_DIR` for persisted grants. |
 | [`GRANT_SCHEMA_VERSION`](#grant_schema_version) | constant | Current persisted `PluginGrant` document version. |
 | [`HOST_ENV_BINDING_PREFIX`](#host_env_binding_prefix) | constant | Grant `bindings` entry prefix for one `[capabilities.host_env]` name (`host_env:<NAME>`): the guest may read the host variable `BOOKCLERK_PLUGIN_<ID>_<NAME>` as `HOST_ENV.<NAME>`. |
@@ -517,6 +525,42 @@ fn idle_timeout(&self) -> Duration
 Idle time after which the guest is stopped.
 
 Implemented by: `OnDemandIntegration`, `OnDemandSource`, `OnDemandStorage`
+
+### BucketBackends
+
+```rust
+pub trait BucketBackends: Send + Sync {
+    fn backend<'life0, 'life1, 'async_trait>(
+        &'life0 self,
+        destination: &'life1 str,
+    ) -> Pin<Box<dyn Future<Output = Option<Arc<dyn StorageBackend>>> + Send + 'async_trait>>
+    where
+        Self: 'async_trait,
+        'life0: 'async_trait,
+        'life1: 'async_trait,;
+}
+```
+
+Finds the storage backend of a destination deployed on this node.
+
+#### BucketBackends::backend
+
+```rust
+fn backend<'life0, 'life1, 'async_trait>(
+    &'life0 self,
+    destination: &'life1 str,
+) -> Pin<Box<dyn Future<Output = Option<Arc<dyn StorageBackend>>> + Send + 'async_trait>>
+where
+    Self: 'async_trait,
+    'life0: 'async_trait,
+    'life1: 'async_trait,
+```
+
+The backend of the storage destination `destination` (a plugin
+instance id), or `None` when it is not deployed here as a
+destination.
+
+Implemented by: `Weak<RwLock<DestinationRegistry>>`
 
 ### DeploymentRuntime
 
@@ -904,6 +948,89 @@ Implemented by: `ExternalIntegration`, `OnDemandIntegration`
 
 ## Structs
 
+### BucketDestination
+
+```rust
+pub struct BucketDestination {
+    /* private fields */
+}
+```
+
+One granted and mapped bucket binding.
+
+#### BucketDestination::new
+
+```rust
+pub fn new(
+    backends: Arc<dyn BucketBackends>,
+    destination: String,
+    prefix: BucketPrefix,
+) -> Self
+```
+
+A bucket over `destination`, confined to `prefix`.
+
+Implements: `Clone`, `Destination`
+
+### HostBuckets
+
+```rust
+pub struct HostBuckets {
+    /* private fields */
+}
+```
+
+The bucket bindings one session hands its guest.
+
+#### HostBuckets::granted
+
+```rust
+pub fn granted(
+    backends: Option<Arc<dyn BucketBackends>>,
+    manifest: &PluginManifest,
+    grant: &PluginGrant,
+    own_instance: Option<&str>,
+) -> Option<Self>
+```
+
+The bindings `manifest` declares that `grant` approves and maps, or
+`None` when there are none or the node offers no backends.
+
+A binding approved without a target is left out (and logged): the
+host never picks a destination for the operator. So is one mapped to
+`own_instance`, the session's own plugin instance: a storage guest
+calling its own bucket would wait on the session that is running it.
+
+#### HostBuckets::bindings
+
+```rust
+pub fn bindings(&self) -> Vec<(String, Arc<dyn Destination>)>
+```
+
+The bindings as `open` carries them.
+
+Implements: `Clone`
+
+### BucketTarget
+
+```rust
+pub struct BucketTarget {
+    pub destination: String,
+    pub prefix: String,
+}
+```
+
+Where the operator mapped one `[[buckets]]` binding: a storage
+destination and the prefix inside it the guest is confined to.
+
+**Fields**
+
+- `destination`: Plugin instance id of the storage destination (a hyphenated UUID).
+- `prefix`: Prefix inside the destination, stored with one trailing `/`
+  ([`bookclerk_plugin_abi::bucket::BucketPrefix`](../bookclerk_plugin_abi/bucket.md#bucketprefix)); never empty.
+
+Implements: `Clone`, `Debug`, `Deserialize<'de>`, `Eq`, `Ord`, `PartialEq`, `PartialOrd`, `Serialize`
+
 ### GrantedEventConsumer
 
 ```rust
@@ -1044,6 +1171,7 @@ pub struct PluginGrant {
     pub host_env_reason: Option<String>,
     pub host_files_reason: Option<String>,
     pub host_file_targets: BTreeMap<String, String>,
+    pub bucket_targets: BTreeMap<String, BucketTarget>,
     pub own_user_agent_refused_hosts: BTreeSet<String>,
     pub declared_own_user_agent_hosts: Option<BTreeSet<String>>,
     pub bindings: BTreeSet<String>,
@@ -1133,6 +1261,13 @@ One approved grant snapshot for a provenance-qualified plugin.
   checked against the protected folders when it is approved and again
   on every read, and a path without one is read where the manifest
   says. Part of both revisions, so a new target reopens the plugin.
+- `bucket_targets`: Where the operator mapped each approved `[[buckets]]` binding: binding
+  name (as `bucket:<BINDING>` names it) to a storage destination and a
+  prefix inside it.
+  
+  A binding with no target is approved but not handed to the guest:
+  the host never guesses a destination. Only approved bindings keep a
+  target. Part of both revisions, so a new target reopens the plugin.
 - `own_user_agent_refused_hosts`: Declared own-agent hosts the operator reviewed and left unticked.
   
   They are not pending (the operator answered), and they grant nothing.
@@ -2122,6 +2257,16 @@ pub struct DestinationRegistry {
 ```
 
 Long-lived external output plugins loaded at host startup.
+
+#### DestinationRegistry::destination_backend
+
+```rust
+pub fn destination_backend(&self, id: &str) -> Option<Arc<dyn StorageBackend>>
+```
+
+The storage backend of the destination deployed under plugin
+instance id `id`, or `None` when no destination (a drop folder is
+not one) is deployed under it.
 
 #### DestinationRegistry::destinations
 
@@ -5409,6 +5554,7 @@ pub struct SessionServices {
     pub ai: Option<Arc<AiRouter>>,
     pub origin: Option<Arc<dyn LibraryOrigin>>,
     pub webhooks: Option<PluginInstanceId>,
+    pub buckets: Option<Arc<dyn BucketBackends>>,
 }
 ```
 
@@ -5456,6 +5602,11 @@ binding on the manifest declaration plus the covering consent grant.
   binding. The session hands the binding out only when the manifest
   declares `[[webhooks]]`, the covering grant has the `webhooks` token
   and the library store is attached; `None` never exposes `WEBHOOKS`.
+- `buckets`: The node's storage destinations, behind `[[buckets]]` bindings.
+  
+  The session hands a binding out only when the manifest declares it,
+  the covering grant has its `bucket:<BINDING>` token and the operator
+  mapped it to a destination and prefix; `None` never exposes a bucket.
 
 #### SessionServices::with_event_outbox
 
@@ -6739,6 +6890,14 @@ pub fn ai_task_grant(task: AiTask) -> String
 
 Grant token for running models of `task` through the `AI` binding.
 
+### bucket_grant
+
+```rust
+pub fn bucket_grant(binding: &str) -> String
+```
+
+Grant token for the `[[buckets]]` binding `binding`.
+
 ### canonical_event_filter
 
 ```rust
@@ -6916,6 +7075,14 @@ True when an existing grant stays within the manifest request surface.
 
 Used for **platform auto-grants** (installer envelope). Operator approvals
 are not limited to this subset — see [`validate_approved_grant`](#validate_approved_grant).
+
+### granted_buckets
+
+```rust
+pub fn granted_buckets(grant: &PluginGrant) -> Vec<String>
+```
+
+Approved `[[buckets]]` bindings on a grant, in name order.
 
 ### granted_consumers_from_manifest
 
@@ -7376,6 +7543,36 @@ manifest does.
 Returns an error when the declaration differs from `[media]` or breaks a
 declaration rule (empty for a storefront or metadata provider, names
 `unspecified`, fetches a carrier it does not list).
+
+### validated_bucket_targets
+
+```rust
+pub fn validated_bucket_targets(
+    targets: &BTreeMap<String, BucketTarget>,
+    bindings: &BTreeSet<String>,
+) -> Result<BTreeMap<String, BucketTarget>>
+```
+
+Checks the operator's bucket targets against the approved bindings.
+
+#### Arguments
+
+* `targets` - Binding name to the operator's destination and prefix, as
+  submitted.
+* `bindings` - The approved bindings.
+
+#### Returns
+
+The targets with the destination id normalized and the prefix stored
+with one trailing `/`.
+
+#### Errors
+
+Returns an error for a target whose binding is not an approved
+`bucket:` binding, whose destination is not a plugin instance id, or
+whose prefix `bookclerk_plugin_abi::bucket::BucketPrefix::parse`
+refuses (an empty prefix included). Whether the destination is a
+storage destination deployed on this node is checked on every call.
 
 ### validated_host_file_targets
 
@@ -9318,6 +9515,17 @@ pub const AI_TASK_BINDING_PREFIX: &str = "ai:";
 Grant `bindings` entry prefix for one `[ai].calls` task
 (`ai:<task>`, such as `ai:textEmbeddings`): the plugin may run models of
 that task through its `AI` binding.
+
+### BUCKET_BINDING_PREFIX
+
+```rust
+pub const BUCKET_BINDING_PREFIX: &str = "bucket:";
+```
+
+Grant `bindings` entry prefix for one `[[buckets]]` binding
+(`bucket:<BINDING>`): the guest may read and write the objects under the
+prefix of the storage destination the operator mapped the binding to
+([`PluginGrant::bucket_targets`](#plugingrant)).
 
 ### GRANTS_FILE
 

@@ -9468,6 +9468,7 @@ Loads the consent dialog for one plugin, including coverage against the stored g
   - `limits` *[`PluginConsentLimits`](schemas.md#pluginconsentlimits)*, **required** — Host-capped resource defaults (workerd budgets + shared disk). Always set.
   - `host_user_agent` *string*, **required** — The `User-Agent` this host sends for the plugin's requests, except to the request's `ownUserAgentHosts`.
   - `setting_destinations` *array of [`PluginSettingDestinationView`](schemas.md#pluginsettingdestinationview)*, **required** — The destination each network setting (`network = "fetch"` or `"tcp"`) names on each instance, and whether it is approved. Empty when the plugin declares no network setting. A `pending` row is not reachable until it is approved; `covered` is false while one is.
+  - `bucket_destinations` *array of [`BucketDestinationOption`](schemas.md#bucketdestinationoption)* — The storage destinations deployed on this node, for mapping the request's `bucket:<BINDING>` bindings. Empty when the plugin declares no `[[buckets]]`.
 - `401` — The caller is not signed in, or the credential is wrong. Body: [`ApiError`](schemas.md#apierror) (`application/json`)
   - `error` *string*, **required** — Stable machine slug.
   - `message` *string* — Explanation for people.
@@ -9609,6 +9610,12 @@ Status `200`: What the plugin asks for and what is granted.
     "hostFileTargets": {
       "~/.aws": "/mnt/secrets/aws"
     },
+    "bucketTargets": {
+      "FILES": {
+        "destination": "3f9c2b7e-1d4a-4c8e-9b2f-6a7d8e9f0a1b",
+        "prefix": "observability/"
+      }
+    },
     "grantRevision": "9b74c9897bac770ffc029102a200c5de3a9c4a1d6c2f1e0b5a7d8c9e0f1a2b3c",
     "authorityRevision": "1f3870be274f6c49b3e31a0c6728957f4e1d5b2c7a8d9e0f1a2b3c4d5e6f7a8b",
     "bindings": [
@@ -9707,6 +9714,12 @@ Status `200`: What the plugin asks for and what is granted.
     "hostFileTargets": {
       "~/.aws": "/mnt/secrets/aws"
     },
+    "bucketTargets": {
+      "FILES": {
+        "destination": "3f9c2b7e-1d4a-4c8e-9b2f-6a7d8e9f0a1b",
+        "prefix": "observability/"
+      }
+    },
     "grantRevision": "9b74c9897bac770ffc029102a200c5de3a9c4a1d6c2f1e0b5a7d8c9e0f1a2b3c",
     "authorityRevision": "1f3870be274f6c49b3e31a0c6728957f4e1d5b2c7a8d9e0f1a2b3c4d5e6f7a8b",
     "bindings": [
@@ -9788,6 +9801,12 @@ Status `200`: What the plugin asks for and what is granted.
       "tls": false,
       "state": "pending",
       "error": "the URL must start with http:// or https://"
+    }
+  ],
+  "bucket_destinations": [
+    {
+      "id": "3f9c2b7e-1d4a-4c8e-9b2f-6a7d8e9f0a1b",
+      "label": "Local library folder"
     }
   ]
 }
@@ -10135,6 +10154,42 @@ Schema:
           },
           "example": {
             "~/.aws": "/mnt/secrets/aws"
+          }
+        },
+        "bucketTargets": {
+          "type": "object",
+          "description": "Where the operator mapped each approved `bucket:<BINDING>` binding:\nbinding name to a storage destination (plugin instance id) and the\nprefix inside it the plugin is confined to.",
+          "additionalProperties": {
+            "type": "object",
+            "description": "Where one `[[buckets]]` binding points: a storage destination and a\nprefix inside it.",
+            "required": [
+              "destination",
+              "prefix"
+            ],
+            "properties": {
+              "destination": {
+                "type": "string",
+                "description": "Plugin instance id of the storage destination.",
+                "example": "3f9c2b7e-1d4a-4c8e-9b2f-6a7d8e9f0a1b"
+              },
+              "prefix": {
+                "type": "string",
+                "description": "Prefix inside the destination; the plugin sees only the objects\nunder it. Never empty; stored with a trailing `/`.",
+                "example": "observability/",
+                "maxLength": 512,
+                "minLength": 1
+              }
+            },
+            "additionalProperties": false
+          },
+          "propertyNames": {
+            "type": "string"
+          },
+          "example": {
+            "FILES": {
+              "destination": "3f9c2b7e-1d4a-4c8e-9b2f-6a7d8e9f0a1b",
+              "prefix": "observability/"
+            }
           }
         },
         "grantRevision": {
@@ -10557,6 +10612,42 @@ Schema:
               },
               "example": {
                 "~/.aws": "/mnt/secrets/aws"
+              }
+            },
+            "bucketTargets": {
+              "type": "object",
+              "description": "Where the operator mapped each approved `bucket:<BINDING>` binding:\nbinding name to a storage destination (plugin instance id) and the\nprefix inside it the plugin is confined to.",
+              "additionalProperties": {
+                "type": "object",
+                "description": "Where one `[[buckets]]` binding points: a storage destination and a\nprefix inside it.",
+                "required": [
+                  "destination",
+                  "prefix"
+                ],
+                "properties": {
+                  "destination": {
+                    "type": "string",
+                    "description": "Plugin instance id of the storage destination.",
+                    "example": "3f9c2b7e-1d4a-4c8e-9b2f-6a7d8e9f0a1b"
+                  },
+                  "prefix": {
+                    "type": "string",
+                    "description": "Prefix inside the destination; the plugin sees only the objects\nunder it. Never empty; stored with a trailing `/`.",
+                    "example": "observability/",
+                    "maxLength": 512,
+                    "minLength": 1
+                  }
+                },
+                "additionalProperties": false
+              },
+              "propertyNames": {
+                "type": "string"
+              },
+              "example": {
+                "FILES": {
+                  "destination": "3f9c2b7e-1d4a-4c8e-9b2f-6a7d8e9f0a1b",
+                  "prefix": "observability/"
+                }
               }
             },
             "grantRevision": {
@@ -11009,6 +11100,30 @@ Schema:
         }
       },
       "description": "The destination each network setting (`network = \"fetch\"` or\n`\"tcp\"`) names on each instance, and whether it is approved. Empty\nwhen the plugin declares no network setting. A `pending` row is not\nreachable until it is approved; `covered` is false while one is."
+    },
+    "bucket_destinations": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "description": "A storage destination deployed on this node that a bucket binding can\nbe mapped to.",
+        "required": [
+          "id",
+          "label"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Plugin instance id of the destination.",
+            "example": "3f9c2b7e-1d4a-4c8e-9b2f-6a7d8e9f0a1b"
+          },
+          "label": {
+            "type": "string",
+            "description": "The instance's display name, or its plugin when it has none.",
+            "example": "Local library folder"
+          }
+        }
+      },
+      "description": "The storage destinations deployed on this node, for mapping the\nrequest's `bucket:<BINDING>` bindings. Empty when the plugin declares\nno `[[buckets]]`."
     }
   }
 }
@@ -11237,6 +11352,7 @@ Persists an approved plugin grant after validating operator overrides.
   - `limits` *[`PluginConsentLimits`](schemas.md#pluginconsentlimits)*, **required** — Host-capped resource defaults (workerd budgets + shared disk). Always set.
   - `host_user_agent` *string*, **required** — The `User-Agent` this host sends for the plugin's requests, except to the request's `ownUserAgentHosts`.
   - `setting_destinations` *array of [`PluginSettingDestinationView`](schemas.md#pluginsettingdestinationview)*, **required** — The destination each network setting (`network = "fetch"` or `"tcp"`) names on each instance, and whether it is approved. Empty when the plugin declares no network setting. A `pending` row is not reachable until it is approved; `covered` is false while one is.
+  - `bucket_destinations` *array of [`BucketDestinationOption`](schemas.md#bucketdestinationoption)* — The storage destinations deployed on this node, for mapping the request's `bucket:<BINDING>` bindings. Empty when the plugin declares no `[[buckets]]`.
 - `400` — An override is not allowed. As `text/plain`, when the body is not syntactically valid JSON. Body: [`ErrorJson`](schemas.md#errorjson) (`application/json`); string (`text/plain`)
   - `error` *string*, **required** — Machine slug (same as [`ErrorBody::code`]).
   - `message` *string*, **required** — Operator-facing explanation.
@@ -11394,6 +11510,12 @@ Status `200`: The grant was stored.
     "hostFileTargets": {
       "~/.aws": "/mnt/secrets/aws"
     },
+    "bucketTargets": {
+      "FILES": {
+        "destination": "3f9c2b7e-1d4a-4c8e-9b2f-6a7d8e9f0a1b",
+        "prefix": "observability/"
+      }
+    },
     "grantRevision": "9b74c9897bac770ffc029102a200c5de3a9c4a1d6c2f1e0b5a7d8c9e0f1a2b3c",
     "authorityRevision": "1f3870be274f6c49b3e31a0c6728957f4e1d5b2c7a8d9e0f1a2b3c4d5e6f7a8b",
     "bindings": [
@@ -11492,6 +11614,12 @@ Status `200`: The grant was stored.
     "hostFileTargets": {
       "~/.aws": "/mnt/secrets/aws"
     },
+    "bucketTargets": {
+      "FILES": {
+        "destination": "3f9c2b7e-1d4a-4c8e-9b2f-6a7d8e9f0a1b",
+        "prefix": "observability/"
+      }
+    },
     "grantRevision": "9b74c9897bac770ffc029102a200c5de3a9c4a1d6c2f1e0b5a7d8c9e0f1a2b3c",
     "authorityRevision": "1f3870be274f6c49b3e31a0c6728957f4e1d5b2c7a8d9e0f1a2b3c4d5e6f7a8b",
     "bindings": [
@@ -11573,6 +11701,12 @@ Status `200`: The grant was stored.
       "tls": false,
       "state": "pending",
       "error": "the URL must start with http:// or https://"
+    }
+  ],
+  "bucket_destinations": [
+    {
+      "id": "3f9c2b7e-1d4a-4c8e-9b2f-6a7d8e9f0a1b",
+      "label": "Local library folder"
     }
   ]
 }
@@ -11920,6 +12054,42 @@ Schema:
           },
           "example": {
             "~/.aws": "/mnt/secrets/aws"
+          }
+        },
+        "bucketTargets": {
+          "type": "object",
+          "description": "Where the operator mapped each approved `bucket:<BINDING>` binding:\nbinding name to a storage destination (plugin instance id) and the\nprefix inside it the plugin is confined to.",
+          "additionalProperties": {
+            "type": "object",
+            "description": "Where one `[[buckets]]` binding points: a storage destination and a\nprefix inside it.",
+            "required": [
+              "destination",
+              "prefix"
+            ],
+            "properties": {
+              "destination": {
+                "type": "string",
+                "description": "Plugin instance id of the storage destination.",
+                "example": "3f9c2b7e-1d4a-4c8e-9b2f-6a7d8e9f0a1b"
+              },
+              "prefix": {
+                "type": "string",
+                "description": "Prefix inside the destination; the plugin sees only the objects\nunder it. Never empty; stored with a trailing `/`.",
+                "example": "observability/",
+                "maxLength": 512,
+                "minLength": 1
+              }
+            },
+            "additionalProperties": false
+          },
+          "propertyNames": {
+            "type": "string"
+          },
+          "example": {
+            "FILES": {
+              "destination": "3f9c2b7e-1d4a-4c8e-9b2f-6a7d8e9f0a1b",
+              "prefix": "observability/"
+            }
           }
         },
         "grantRevision": {
@@ -12342,6 +12512,42 @@ Schema:
               },
               "example": {
                 "~/.aws": "/mnt/secrets/aws"
+              }
+            },
+            "bucketTargets": {
+              "type": "object",
+              "description": "Where the operator mapped each approved `bucket:<BINDING>` binding:\nbinding name to a storage destination (plugin instance id) and the\nprefix inside it the plugin is confined to.",
+              "additionalProperties": {
+                "type": "object",
+                "description": "Where one `[[buckets]]` binding points: a storage destination and a\nprefix inside it.",
+                "required": [
+                  "destination",
+                  "prefix"
+                ],
+                "properties": {
+                  "destination": {
+                    "type": "string",
+                    "description": "Plugin instance id of the storage destination.",
+                    "example": "3f9c2b7e-1d4a-4c8e-9b2f-6a7d8e9f0a1b"
+                  },
+                  "prefix": {
+                    "type": "string",
+                    "description": "Prefix inside the destination; the plugin sees only the objects\nunder it. Never empty; stored with a trailing `/`.",
+                    "example": "observability/",
+                    "maxLength": 512,
+                    "minLength": 1
+                  }
+                },
+                "additionalProperties": false
+              },
+              "propertyNames": {
+                "type": "string"
+              },
+              "example": {
+                "FILES": {
+                  "destination": "3f9c2b7e-1d4a-4c8e-9b2f-6a7d8e9f0a1b",
+                  "prefix": "observability/"
+                }
               }
             },
             "grantRevision": {
@@ -12794,6 +13000,30 @@ Schema:
         }
       },
       "description": "The destination each network setting (`network = \"fetch\"` or\n`\"tcp\"`) names on each instance, and whether it is approved. Empty\nwhen the plugin declares no network setting. A `pending` row is not\nreachable until it is approved; `covered` is false while one is."
+    },
+    "bucket_destinations": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "description": "A storage destination deployed on this node that a bucket binding can\nbe mapped to.",
+        "required": [
+          "id",
+          "label"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Plugin instance id of the destination.",
+            "example": "3f9c2b7e-1d4a-4c8e-9b2f-6a7d8e9f0a1b"
+          },
+          "label": {
+            "type": "string",
+            "description": "The instance's display name, or its plugin when it has none.",
+            "example": "Local library folder"
+          }
+        }
+      },
+      "description": "The storage destinations deployed on this node, for mapping the\nrequest's `bucket:<BINDING>` bindings. Empty when the plugin declares\nno `[[buckets]]`."
     }
   }
 }

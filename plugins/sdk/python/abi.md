@@ -138,6 +138,7 @@ is `bytes`. Interfaces are `Protocol` classes with `async` methods.
 | [`QueueProducer`](#queueproducer) | class | Queue producer binding: host-served send into the queue a `[[queues.producers]]` row names, granted through `Bindings.queues`. |
 | [`NamedQueue`](#namedqueue) | class | One named queue producer delivered on `Bindings.queues`. |
 | [`KvNamespace`](#kvnamespace) | class | Durable key/value namespace: a Workers `KVNamespace`-shaped binding the host serves from the library database, scoped to the plugin and the namespace a `[[kv_namespaces]]` row names, granted through `Bindings.kv`. Values live in the library, so an instance moved to another host reads its own keys. |
+| [`NamedBucket`](#namedbucket) | class | One bucket binding delivered on `Bindings.buckets`. |
 | [`NamedKv`](#namedkv) | class | One named durable namespace delivered on `Bindings.kv`. |
 | [`Sockets`](#sockets) | class | Host-brokered outbound WebSockets, granted through `Bindings.sockets`. |
 | [`SocketHandler`](#sockethandler) | class | Guest handler for host-brokered sockets (`Entrypoints.socketHandler`). |
@@ -1125,6 +1126,7 @@ the binding.
 - `webhooks`: `WEBHOOKS`: the instance's inbound webhooks, their URLs and the deliveries the host stored; null unless `[[webhooks]]` is declared and granted. Null when the guest does not export this capability.
 - `hostEnv`: `HOST_ENV`: the `[capabilities.host_env]` names the operator approved, each with the value of the host variable `BOOKCLERK_PLUGIN_<ID>_<NAME>`; a name whose variable is unset (or longer than `maxHostEnvValueBytes`) is left out. Sorted by `key`; empty when none is declared or approved.
 - `hostFiles`: `HOST_FILES`: the contents of the `[capabilities.host_files]` files the operator approved, read by the host at open. `key` is the path as the manifest writes it (a granted folder contributes the regular UTF-8 files directly inside it, as `<folder>/<file>`). Unreadable, non-UTF-8 or oversized files are left out; see `maxHostFileBytes`, `maxHostFilesTotalBytes` and `maxHostFileEntries`. Sorted by `key`; empty when none is declared or approved.
+- `buckets`: Named `[[buckets]]` bindings: each is the part of one storage destination under the prefix the operator chose for it. Keys are relative to that prefix; the host refuses keys that would leave it, and serves only `head`, `list`, `get`, `put` (not staged) and `delete` (every other `Destination` method answers `unsupported`). Empty when the manifest declares none or the operator has not mapped a binding.
 
 ### HostValue
 
@@ -2639,7 +2641,7 @@ async def translate_keys(self, keys: list[str]) -> TranslateKeysReply
 
 Translate up to `maxBatchKeys` host keys into the keys the guest stores
 them under (requires `storage.translateKeys`). A host key is `/`-joined
-segments, none empty, `.`, `..` or holding `\` or a control character.
+segments, none empty, `.`, `..` or holding a backslash or a control character.
 The same host key must always translate to the same key. Without the
 feature the host stores each host key as written.
 
@@ -3038,6 +3040,19 @@ List keys in lexical order, one page at a time.
 **Returns**
 
 `KvListReply`
+
+### NamedBucket
+
+```python
+class NamedBucket(TypedDict)
+```
+
+One bucket binding delivered on `Bindings.buckets`.
+
+**Attributes**
+
+- `name`: Binding name from `plugin.toml` `[[buckets]]`.
+- `bucket`: The destination's objects under the operator's prefix. Null when the guest does not export this capability.
 
 ### NamedKv
 

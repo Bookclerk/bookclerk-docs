@@ -26,6 +26,7 @@ Semantic rules that cannot be expressed in serde alone live in
 | [`OwnUserAgent`](#ownuseragent) | struct | `[capabilities.network.own_user_agent]`: where a plugin keeps its own `User-Agent`. |
 | [`BindingCapabilities`](#bindingcapabilities) | struct | Host bindings a plugin declared, resolved from the v3 manifest tables. |
 | [`DatabaseBindingManifest`](#databasebindingmanifest) | struct | One `[[databases]]` row — an isolated plugin-owned database binding. |
+| [`BucketManifest`](#bucketmanifest) | struct | One `[[buckets]]` row — a bucket binding, shaped after Workers' R2 binding. |
 | [`NamedBinding`](#namedbinding) | struct | A named host binding (`[secrets]`, `[work_fs]`, `[oauth]`, `[[kv_namespaces]]`). |
 | [`KvNamespaceManifest`](#kvnamespacemanifest) | struct | One `[[kv_namespaces]]` row — a durable key/value namespace the host serves from the library database, scoped to this plugin. |
 | [`TriggersManifest`](#triggersmanifest) | struct | `[triggers]` — handlers on the default entrypoint the host invokes. |
@@ -86,6 +87,7 @@ Semantic rules that cannot be expressed in serde alone live in
 | [`MAX_OWN_USER_AGENT_HOSTS`](#max_own_user_agent_hosts) | constant | Most hosts one `OwnUserAgent` table may list. |
 | [`MAX_DATABASE_BINDINGS`](#max_database_bindings) | constant | Maximum named database bindings one plugin may declare. |
 | [`MAX_DATABASE_BINDING_NAME_LEN`](#max_database_binding_name_len) | constant | Maximum length of one database binding name. |
+| [`MAX_BUCKET_BINDINGS`](#max_bucket_bindings) | constant | Most `[[buckets]]` rows a plugin may declare. |
 | [`DEFAULT_KV_MAX_VALUE_BYTES`](#default_kv_max_value_bytes) | constant | Default `max_value_bytes` for `[[kv_namespaces]]`: 64 KiB. |
 | [`MAX_KV_VALUE_BYTES`](#max_kv_value_bytes) | constant | Largest `max_value_bytes` a namespace may declare: 1 MiB (the ABI cap). |
 | [`DEFAULT_KV_MAX_KEYS`](#default_kv_max_keys) | constant | Default `max_keys` for `[[kv_namespaces]]`. |
@@ -637,6 +639,7 @@ pub struct BindingCapabilities {
     pub sockets: bool,
     pub webhooks: bool,
     pub databases: Vec<String>,
+    pub buckets: Vec<String>,
     pub host_env: Vec<String>,
     pub host_files: Vec<String>,
 }
@@ -671,6 +674,9 @@ jail layout, consent, and env injection uniformly.
   `WEBHOOKS` binding that pulls stored deliveries, plus the optional
   `webhookHandler` entrypoint the host wakes after storing one.
 - `databases`: Named plugin-owned database bindings (`[[databases]] binding = "DB"`).
+- `buckets`: Named bucket bindings (`[[buckets]] binding = "FILES"`), in
+  declaration order: each is a prefix of a storage destination the
+  operator chooses on the consent form.
 - `host_env`: Host environment variables requested by `[capabilities.host_env]`,
   in declaration order.
 - `host_files`: Host file paths requested by `[capabilities.host_files]`, in
@@ -697,6 +703,30 @@ binding before enable.
 **Fields**
 
 - `binding`: Binding name exposed on `env` (Workers-style, e.g. `"DB"`).
+
+Implements: `Clone`, `Debug`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`
+
+### BucketManifest
+
+```rust
+pub struct BucketManifest {
+    pub binding: String,
+}
+```
+
+One `[[buckets]]` row — a bucket binding, shaped after Workers' R2
+binding.
+
+The guest sees `env.<binding>` with `put`, `get`, `head`, `list` and
+`delete` over the keys under one prefix of one storage destination. The
+manifest only names the binding: the operator picks the destination and
+the prefix when approving `bucket:<binding>`, and every call goes
+through the host's storage backend for that destination. Names must be
+`[A-Z][A-Z0-9_]*` and unique among the plugin's bindings.
+
+**Fields**
+
+- `binding`: Binding name exposed on `env` (Workers-style, e.g. `"FILES"`).
 
 Implements: `Clone`, `Debug`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`
 
@@ -1233,6 +1263,7 @@ pub struct PluginManifest {
     pub settings: Vec<SettingSpec>,
     pub secrets: Option<NamedBinding>,
     pub kv_namespaces: Vec<KvNamespaceManifest>,
+    pub buckets: Vec<BucketManifest>,
     pub queues: QueuesManifest,
     pub work_fs: Option<NamedBinding>,
     pub oauth: Option<NamedBinding>,
@@ -1307,6 +1338,9 @@ rejected.
   database, distinct from [`Self::databases`]: a Workers `KVNamespace`
   surface (`get` / `put` / `delete` / `list`, expiration, metadata) that
   follows the instance across hosts.
+- `buckets`: Bucket bindings (`[[buckets]]`): `env.<BINDING>` reads and writes
+  the objects under one prefix of a storage destination the operator
+  chooses, the way a Worker uses an R2 bucket.
 - `queues`: Workers Queues (`[queues]` with `[[queues.producers]]` /
   `[[queues.consumers]]`): send bindings and `queue(batch)` triggers on
   the host outbox. The domain-event bus (`[events]`) is the host's own
@@ -1616,7 +1650,7 @@ Names of the non-database bindings this manifest exposes on `env`.
 
 `CONFIG` (when `[vars]` is present), the resolved `[secrets]`,
 `[work_fs]`, `[oauth]`, `[sockets]` names, `WEBHOOKS` (with `[[webhooks]]`),
-every `[[kv_namespaces]]` binding,
+every `[[kv_namespaces]]` binding, every `[[buckets]]` binding,
 every distinct `[[events.producers]]` binding, and every
 `[[queues.producers]]` binding, in that order.
 
@@ -2519,6 +2553,14 @@ pub const MAX_DATABASE_BINDING_NAME_LEN: usize = 32;
 ```
 
 Maximum length of one database binding name.
+
+### MAX_BUCKET_BINDINGS
+
+```rust
+pub const MAX_BUCKET_BINDINGS: usize = 8;
+```
+
+Most `[[buckets]]` rows a plugin may declare.
 
 ### DEFAULT_KV_MAX_VALUE_BYTES
 

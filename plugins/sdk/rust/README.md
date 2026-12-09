@@ -550,6 +550,7 @@ submodules unless you need module-level docs.
 - [`bookclerk_plugin_abi::MoveManyTarget`](../../../internals/crates/bookclerk_plugin_abi/README.md#movemanytarget)
 - [`bookclerk_plugin_abi::MoveOptions`](../../../internals/crates/bookclerk_plugin_abi/README.md#moveoptions)
 - [`bookclerk_plugin_abi::MoveResult`](../../../internals/crates/bookclerk_plugin_abi/README.md#moveresult)
+- [`bookclerk_plugin_abi::NamedBucketBinding`](../../../internals/crates/bookclerk_plugin_abi/README.md#namedbucketbinding)
 - [`bookclerk_plugin_abi::NamedKvBinding`](../../../internals/crates/bookclerk_plugin_abi/README.md#namedkvbinding)
 - [`bookclerk_plugin_abi::NamedQueueBinding`](../../../internals/crates/bookclerk_plugin_abi/README.md#namedqueuebinding)
 - [`bookclerk_plugin_abi::NeverCancel`](../../../internals/crates/bookclerk_plugin_abi/README.md#nevercancel)

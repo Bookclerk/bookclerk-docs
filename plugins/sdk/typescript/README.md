@@ -7774,6 +7774,12 @@ Re-exports [MoveResult](plugin.md#moveresult)
 
 ***
 
+### NamedBucket
+
+Re-exports [NamedBucket](plugin.md#namedbucket)
+
+***
+
 ### NamedDatabase
 
 Re-exports [NamedDatabase](plugin.md#nameddatabase)

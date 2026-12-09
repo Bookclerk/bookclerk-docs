@@ -603,6 +603,22 @@ kept them.
 - `failed` *integer*, **required** — How many could not be kept: no secret came with them, or their write failed. At least 0.
 - `not_kept` *string or null* — Why none were kept, when none were: `not_allowed` (this install's operator does not let the person connect store accounts), `no_owner` (no single Owner here to keep them for) or `failed`.
 
+## BucketDestinationOption
+
+A storage destination deployed on this node that a bucket binding can
+be mapped to.
+
+- `id` *string*, **required** — Plugin instance id of the destination.
+- `label` *string*, **required** — The instance's display name, or its plugin when it has none.
+
+## BucketTargetView
+
+Where one `[[buckets]]` binding points: a storage destination and a
+prefix inside it.
+
+- `destination` *string*, **required** — Plugin instance id of the storage destination.
+- `prefix` *string*, **required** — Prefix inside the destination; the plugin sees only the objects under it. Never empty; stored with a trailing `/`. At least 1 characters; at most 512 characters.
+
 ## CallbackBody
 
 `POST /api/config/join/callback` body.
@@ -4013,6 +4029,7 @@ Consent dialog payload for one plugin.
 - `limits` *[`PluginConsentLimits`](#pluginconsentlimits)*, **required** — Host-capped resource defaults (workerd budgets + shared disk). Always set.
 - `host_user_agent` *string*, **required** — The `User-Agent` this host sends for the plugin's requests, except to the request's `ownUserAgentHosts`.
 - `setting_destinations` *array of [`PluginSettingDestinationView`](#pluginsettingdestinationview)*, **required** — The destination each network setting (`network = "fetch"` or `"tcp"`) names on each instance, and whether it is approved. Empty when the plugin declares no network setting. A `pending` row is not reachable until it is approved; `covered` is false while one is.
+- `bucket_destinations` *array of [`BucketDestinationOption`](#bucketdestinationoption)* — The storage destinations deployed on this node, for mapping the request's `bucket:<BINDING>` bindings. Empty when the plugin declares no `[[buckets]]`.
 
 ## PluginDeploymentChanged
 
@@ -4050,6 +4067,7 @@ Operator-supplied grant fields that replace matching request values.
 - `ownUserAgentHosts` *array of string or null* — Override the hosts that keep the plugin's own `User-Agent` when set. Each entry must be one the request lists; leaving one out sends the host's agent there instead.
 - `bindings` *array of string or null* — Override approved bindings when set. Entries are host binding names (`config`, `secrets`, `plugin_kv`, `work_fs`, `oauth`) and the manifest tokens the consent request lists (`database:<NAME>`, `queue:<BINDING>`, `queue_consumer:<queue>`, `cron:<schedule>`). A manifest token must match one in the request exactly; leaving one out narrows the grant.
 - `hostFileTargets` *map of string to string or null* — Point approved `host_file:<path>` paths elsewhere when set: manifest path to an absolute path on the computer that runs the plugin, read in its place without the plugin knowing. An empty value reads the manifest path again. A target inside a protected folder is refused. Left out, the stored targets stay.
+- `bucketTargets` *map of string to [`BucketTargetView`](#buckettargetview) or null* — Map approved `bucket:<BINDING>` bindings when set: binding name to a storage destination (plugin instance id) and a non-empty prefix inside it. A binding left out is approved but not handed to the plugin. Left out, the stored targets stay for the bindings still approved.
 - `compatibilityFlags` *array of string or null* — Override compatibility flags when set.
 - `cpuMs` *integer (int32) or null* — Override workerd CPU milliseconds when set. At least 0.
 - `subrequests` *integer (int32) or null* — Override workerd subrequest budget when set. At least 0.
@@ -4085,6 +4103,7 @@ Operator-facing grant JSON: CPU as cores (not Spec percent).
 - `hostEnvReason` *string or null* — The plugin's `[capabilities.host_env]` reason, from `plugin.toml`: why it reads the `host_env:<NAME>` values in [`Self::bindings`].
 - `hostFilesReason` *string or null* — The plugin's `[capabilities.host_files]` reason, from `plugin.toml`: why it reads the `host_file:<path>` files in [`Self::bindings`].
 - `hostFileTargets` *map of string to string* — Where the operator points approved `host_file:<path>` paths instead: manifest path to an absolute path on the computer that runs the plugin. The plugin never sees these.
+- `bucketTargets` *map of string to [`BucketTargetView`](#buckettargetview)* — Where the operator mapped each approved `bucket:<BINDING>` binding: binding name to a storage destination (plugin instance id) and the prefix inside it the plugin is confined to.
 - `grantRevision` *string*, **required** — SHA-256 of persisted operator consent (no host overlays).
 - `authorityRevision` *string*, **required** — SHA-256 of the canonical effective authority.
 - `bindings` *array of string*, **required** — Host bindings the operator approved.

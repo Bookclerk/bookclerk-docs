@@ -261,6 +261,7 @@ Included at crate root because `capnpc` emits `crate::plugin_capnp` paths.
 - [`queue_producer`](queue_producer/README.md)
 - [`named_queue`](named_queue.md)
 - [`kv_namespace`](kv_namespace/README.md)
+- [`named_bucket`](named_bucket.md)
 - [`named_kv`](named_kv.md)
 - [`sockets`](sockets/README.md)
 - [`socket_handler`](socket_handler/README.md)

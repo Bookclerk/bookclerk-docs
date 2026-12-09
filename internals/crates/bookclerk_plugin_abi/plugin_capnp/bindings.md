@@ -241,6 +241,18 @@ pub fn get_host_files(self) -> Result<Reader<'a, Owned>>
 pub fn has_host_files(&self) -> bool
 ```
 
+#### Reader::get_buckets
+
+```rust
+pub fn get_buckets(self) -> Result<Reader<'a, Owned>>
+```
+
+#### Reader::has_buckets
+
+```rust
+pub fn has_buckets(&self) -> bool
+```
+
 Implements: `Clone`, `Copy`, `Debug`, `From<Reader<'a>>`, `From<StructReader<'a>>`, `FromPointerReader<'a>`, `HasTypeId`, `Imbue<'a>`, `IntoInternalStructReader<'a>`, `SetterInput<Owned>`
 
 ### Builder
@@ -633,6 +645,30 @@ pub fn init_host_files(self, size: u32) -> Builder<'a, Owned>
 
 ```rust
 pub fn has_host_files(&self) -> bool
+```
+
+#### Builder::get_buckets
+
+```rust
+pub fn get_buckets(self) -> Result<Builder<'a, Owned>>
+```
+
+#### Builder::set_buckets
+
+```rust
+pub fn set_buckets(&mut self, value: Reader<'_, Owned>) -> Result<()>
+```
+
+#### Builder::init_buckets
+
+```rust
+pub fn init_buckets(self, size: u32) -> Builder<'a, Owned>
+```
+
+#### Builder::has_buckets
+
+```rust
+pub fn has_buckets(&self) -> bool
 ```
 
 Implements: `From<Builder<'a>>`, `From<StructBuilder<'a>>`, `FromPointerBuilder<'a>`, `HasStructSize`, `HasTypeId`, `ImbueMut<'a>`

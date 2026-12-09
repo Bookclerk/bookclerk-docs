@@ -6678,7 +6678,7 @@ plus the grant tokens the adapter exchanges for the author's `EVENTS` and
 
 #### Extends
 
-- `Omit`\<[`GrantedContext`](#grantedcontext), `"databases"` \| `"queues"` \| `"kv"` \| `"sockets"` \| `"origin"`\>
+- `Omit`\<[`GrantedContext`](#grantedcontext), `"databases"` \| `"queues"` \| `"kv"` \| `"buckets"` \| `"sockets"` \| `"origin"`\>
 
 #### Properties
 
@@ -6701,6 +6701,14 @@ aiToken?: string;
 ```
 
 Granted-channel bearer for `env.AI.run`; stripped before dispatch.
+
+##### buckets?
+
+```ts
+buckets?: Record<string, string>;
+```
+
+`[[buckets]]` binding → bucket-only bearer for `/bucket/*`.
 
 ##### config?
 
@@ -7107,6 +7115,14 @@ ai?: SettledTransport;
 ```
 
 `AI` binding, when `[ai].calls` is declared and granted.
+
+##### buckets?
+
+```ts
+buckets?: NamedBucket[];
+```
+
+`[[buckets]]` bindings, when the operator mapped them to a folder.
 
 ##### config?
 
@@ -7561,6 +7577,18 @@ ai?: SettledTransport;
 ###### Inherited from
 
 [`GrantedContext`](#grantedcontext).[`ai`](#ai-1)
+
+##### buckets?
+
+```ts
+buckets?: NamedBucket[];
+```
+
+`[[buckets]]` bindings, when the operator mapped them to a folder.
+
+###### Inherited from
+
+[`GrantedContext`](#grantedcontext).[`buckets`](#buckets-1)
 
 ##### config?
 
@@ -8022,6 +8050,30 @@ atomic: boolean;
 ```
 
 True when the move was atomic (a rename).
+
+***
+
+### NamedBucket
+
+One granted `[[buckets]]` binding on the granted context.
+
+#### Properties
+
+##### bucket
+
+```ts
+bucket: SettledTransport;
+```
+
+The adapter's bucket grant (crosses the adapter → author RPC boundary).
+
+##### name
+
+```ts
+name: string;
+```
+
+Binding name (`env.<name>`).
 
 ***
 

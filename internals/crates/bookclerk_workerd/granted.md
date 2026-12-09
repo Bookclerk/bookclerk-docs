@@ -78,6 +78,7 @@ pub struct GrantedSlot {
     pub events: Option<Rc<dyn EventPublisher>>,
     pub queue: Option<Rc<dyn QueueProducer>>,
     pub kv: Option<Rc<dyn KvNamespace>>,
+    pub bucket: Option<Rc<dyn Destination>>,
     pub sockets: Option<Rc<dyn Sockets>>,
     pub webhooks: Option<Rc<dyn Webhooks>>,
     pub notify: Option<Rc<dyn NotificationRaiser>>,
@@ -111,6 +112,8 @@ or an `EVENTS` publisher.
 - `queue`: Host queue producer, when this grant is one `[[queues.producers]]`
   binding.
 - `kv`: Host KV namespace, when this grant is one `[[kv_namespaces]]` binding.
+- `bucket`: Host bucket, when this grant is one `[[buckets]]` binding. The host
+  already confines it to the operator's prefix.
 - `sockets`: Host socket broker, when this grant is the `SOCKETS` binding.
 - `webhooks`: Host webhook store, when this grant is the `WEBHOOKS` binding.
 - `notify`: Host notification router entry, when this grant is the `NOTIFY`
@@ -154,6 +157,15 @@ pub fn kv_only(kv: Rc<dyn KvNamespace>, expires: Instant) -> Self
 
 A grant that only reaches one KV namespace over `/kv/*` (no streams,
 no database, no events).
+
+#### GrantedSlot::bucket_only
+
+```rust
+pub fn bucket_only(bucket: Rc<dyn Destination>, expires: Instant) -> Self
+```
+
+A grant that only reaches one bucket over `/bucket/*` (no source,
+progress, database, events or KV).
 
 #### GrantedSlot::output_only
 

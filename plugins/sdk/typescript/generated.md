@@ -1118,6 +1118,19 @@ ai?: AiRunner | null;
 tasks the plugin calls and the operator granted them.
 Null when the guest does not export this capability.
 
+##### buckets
+
+```ts
+buckets: NamedBucket[];
+```
+
+Named `[[buckets]]` bindings: each is the part of one storage destination
+under the prefix the operator chose for it. Keys are relative to that
+prefix; the host refuses keys that would leave it, and serves only
+`head`, `list`, `get`, `put` (not staged) and `delete` (every other
+`Destination` method answers `unsupported`). Empty when the manifest
+declares none or the operator has not mapped a binding.
+
 ##### cancel?
 
 ```ts
@@ -3867,7 +3880,7 @@ translateKeys(keys): Promise<TranslateKeysReply>;
 
 Translate up to `maxBatchKeys` host keys into the keys the guest stores
 them under (requires `storage.translateKeys`). A host key is `/`-joined
-segments, none empty, `.`, `..` or holding `` or a control character.
+segments, none empty, `.`, `..` or holding a backslash or a control character.
 The same host key must always translate to the same key. Without the
 feature the host stores each host key as written.
 
@@ -8357,6 +8370,31 @@ atomic: boolean;
 
 True when the backend moved atomically (a rename): no reader saw the
 object at both keys or at neither.
+
+***
+
+### NamedBucket
+
+One bucket binding delivered on `Bindings.buckets`.
+
+#### Properties
+
+##### bucket?
+
+```ts
+bucket?: Destination | null;
+```
+
+The destination's objects under the operator's prefix.
+Null when the guest does not export this capability.
+
+##### name
+
+```ts
+name: string;
+```
+
+Binding name from `plugin.toml` `[[buckets]]`.
 
 ***
 
