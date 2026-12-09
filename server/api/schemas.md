@@ -2788,6 +2788,7 @@ One axis of the caller's taste, with their choices for it.
 - `confidence` *number (float)*, **required** — How far the axis can be trusted as a lasting interest, 0 to below 1: two equally weighted works give 0.5 and eight give 0.8.
 - `books` *integer*, **required** — How many books and wishes make the axis. At least 0.
 - `provenance` *[`AxisProvenance`](#axisprovenance)*, **required** — Whose works make the axis.
+- `new` *boolean*, **required** — Whether the axis is a new interest: all of its works are among the caller's newest signals. The page marks it "new" until newer signals push it back.
 - `works` *array of [`TasteWork`](#tastework)*, **required** — Up to 24 of its works the caller may see, heaviest first.
 
 ## MyTasteGroup
@@ -3644,15 +3645,18 @@ JSON body after a password was set.
 
 ## PatchPreferencesBody
 
-Partial preferences update; omitted fields keep their stored values.
+A partial preferences update: each field left out (or, but for
+`discover_language`, given as `null`) keeps its stored value. Keys the
+body names besides these are ignored.
 
 - `default_view` *string or null* — Replacement landing view when set.
 - `disabled_shelves` *array of string or null* — Replacement hidden-shelf list when set.
 - `discover_sort` *string or null* — Replacement Discover sort key when set.
 - `discover_sort_dir` *string or null* — Replacement Discover sort direction when set.
-- `discover_language` *string or null* — Present + value sets language; present + `null` clears to browser default; omitted leaves unchanged.
+- `discover_language` *string or null* — Present with a value sets the language; present as `null` clears it to the browser's; left out leaves it unchanged.
 - `discover_excluded_sources` *array of string or null* — Replacement excluded-store list when set.
 - `theme` *string or null* — Replacement appearance preference when set (`system`, `light`, `dark`).
+- `taste_chart` *[`TasteChart`](#tastechart) or null* — Replacement chart for My Taste when set.
 
 ## PatchProfileRequest
 
@@ -4436,6 +4440,7 @@ Normalized Discover/library preferences for the authenticated subject.
 - `discover_language` *string or null* — `null` = use browser language on the client.
 - `discover_excluded_sources` *array of string*, **required** — Lowercased store ids hidden from Discover results.
 - `theme` *string*, **required** — Appearance preference (`system`, `light`, or `dark`).
+- `taste_chart` *[`TasteChart`](#tastechart)*, **required** — The chart My Taste draws the taste as.
 
 ## ProfileChanged
 
@@ -5720,6 +5725,14 @@ One entry's outcome in a batch sync.
 `POST /api/session/local-all`.
 
 - `results` *array of [`SyncResult`](#syncresult)*, **required** — One outcome per entry, in the order sent.
+
+## TasteChart
+
+The chart a patron's My Taste page draws their taste as: each draws
+the broad groups and the fine interests inside them, sized by how much
+each weighs.
+
+Type: one of `treemap`, `sunburst`, `bubbles`
 
 ## TasteImportance
 

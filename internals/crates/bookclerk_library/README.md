@@ -254,6 +254,7 @@ the external guest RPC. This crate owns the greenfield schema
 | [`FollowEntityId`](#followentityid) | struct | A followed series' or person's id from a route path, as given. |
 | [`FollowRequest`](#followrequest) | struct | Body of `PUT /api/follows/{kind}/{id}`: how to follow. |
 | [`SeriesWishRequest`](#serieswishrequest) | struct | Body of `POST /api/series/{id}/wish`: which track to keep wishing in. |
+| [`PatchPreferencesBody`](#patchpreferencesbody) | struct | A partial preferences update: each field left out (or, but for `discover_language`, given as `null`) keeps its stored value. Keys the body names besides these are ignored. |
 | [`AxisChoiceBody`](#axischoicebody) | struct | Body of `PATCH /api/discover/taste/axes/{axis_id}`: each field left out stays as it is. |
 | [`RadarRequest`](#radarrequest) | struct | Body of `POST /api/discover/taste/radar`: a library work by id, or a store title by what is known of it, or both for a store title the caller wished for: its wish's work, and its text for while that work has no vector. |
 | [`TasteSettingsBody`](#tastesettingsbody) | struct | Body of `PATCH /api/discover/taste`. |
@@ -289,6 +290,7 @@ the external guest RPC. This crate owns the greenfield schema
 | [`PortalSessionKind`](#portalsessionkind) | enum | Where a user's session token is presented. |
 | [`PublishDomainEventOutcome`](#publishdomaineventoutcome) | enum | Result of `crate::LibraryStore::publish_domain_event`. |
 | [`RequestStatus`](#requeststatus) | enum | Wishlist row status (`open` while wishlisted; `cancelled` after un-wishlist). |
+| [`TasteChart`](#tastechart) | enum | The chart a patron's My Taste page draws their taste as: each draws the broad groups and the fine interests inside them, sized by how much each weighs. |
 | [`UserRole`](#userrole) | enum | First-party user role (`owner` \| `administrator` \| `member`). |
 | [`UserStatus`](#userstatus) | enum | First-party user status. |
 | [`SchemaState`](#schemastate) | enum | Durable Bookclerk library schema state. |
@@ -470,6 +472,7 @@ the external guest RPC. This crate owns the greenfield schema
 | [`parse_work_split_request`](#parse_work_split_request) | function | Parses and validates a `POST /api/library/works/{id}/split` body from its raw bytes, sans IO, the way the route reads it: JSON into `WorkSplitBody`, then `WorkSplitBody::validate`. |
 | [`parse_follow_request`](#parse_follow_request) | function | Reads the body of `PUT /api/follows/{kind}/{id}`, as the route does. |
 | [`parse_series_wish_request`](#parse_series_wish_request) | function | Reads the body of `POST /api/series/{id}/wish`, as the route does; an empty body is the default. |
+| [`parse_preferences_patch`](#parse_preferences_patch) | function | Reads the body of `PATCH /api/preferences`, as the route does. |
 | [`parse_taste_axis_request`](#parse_taste_axis_request) | function | Parses and checks a `PATCH /api/discover/taste/axes/{axis_id}` body from its raw bytes, the way the route reads it: JSON into `AxisChoiceBody`, then `AxisChoiceBody::validate`. |
 | [`parse_taste_radar_request`](#parse_taste_radar_request) | function | Parses and checks a `POST /api/discover/taste/radar` body from its raw bytes, the way the route reads it: JSON into `RadarRequest`, then `RadarRequest::book`. |
 | [`parse_taste_settings_request`](#parse_taste_settings_request) | function | Parses a `PATCH /api/discover/taste` body from its raw bytes, the way the route reads it: JSON into `TasteSettingsBody`. |
@@ -3925,6 +3928,7 @@ pub struct TasteHolder {
     pub plugin_key: String,
     pub account_id: String,
     pub source: String,
+    pub purchased_at: Option<DateTime<Utc>>,
 }
 ```
 
@@ -3935,6 +3939,9 @@ A storefront account that holds a work, as a [`TasteTitle`](#tastetitle) lists i
 - `plugin_key`: The account's plugin key.
 - `account_id`: The account id at that plugin.
 - `source`: The account's storefront id (`accounts.source`), lowercase.
+- `purchased_at`: The newest purchase date of any listing of the work on this
+  account, so a patron's taste dates a work by their own purchase
+  rather than another patron's.
 
 Implements: `Clone`, `Debug`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`
 
@@ -4017,7 +4024,8 @@ fields (`is_finished`, ratings, `tags`) start empty and are filled from
 - `published_at`: The edition's publication date as given, when known.
 - `is_abridged`: Whether the expression is abridged.
 - `is_podcast`: Whether the work is a podcast show or episode.
-- `purchased_at`: The newest purchase date of the representative listing's holders.
+- `purchased_at`: The newest purchase date of any listing of the work, whichever
+  listing represents it.
 - `acquired`: Whether the representative edition has files at a destination.
 - `holders`: The accounts that hold any edition of the work, by plugin and id.
 - `is_finished`: Whether the people asked about finished the work.
@@ -4282,6 +4290,7 @@ pub struct UserPreferences {
     pub discover_language: Option<String>,
     pub discover_excluded_sources: Vec<String>,
     pub theme: String,
+    pub taste_chart: TasteChart,
     pub updated_at: DateTime<Utc>,
 }
 ```
@@ -4300,6 +4309,7 @@ Per-user GUI / Discover preferences (operator or portal identity).
 - `discover_language`: Preferred content language (`en`, `__all__`, …). `None` = browser default.
 - `discover_excluded_sources`: Store ids to hide in Discover. Empty = all sources (including future).
 - `theme`: Appearance preference (`system`, `light`, or `dark`).
+- `taste_chart`: The chart My Taste draws the taste as.
 - `updated_at`: RFC 3339 timestamp when the row was last modified.
 
 #### UserPreferences::defaults_for
@@ -21387,6 +21397,7 @@ pub async fn upsert_user_preferences(
     discover_language: Option<&str>,
     discover_excluded_sources: &[String],
     theme: &str,
+    taste_chart: TasteChart,
 ) -> Result<UserPreferences>
 ```
 
@@ -22504,6 +22515,40 @@ Body of `POST /api/series/{id}/wish`: which track to keep wishing in.
 
 - `track`: A key from the series page's `tracks`; the page's default track
   when absent or blank.
+
+Implements: `Clone`, `ComposeSchema`, `Debug`, `Default`, `Deserialize<'de>`, `Eq`, `PartialEq`, `ToSchema`
+
+### PatchPreferencesBody
+
+```rust
+pub struct PatchPreferencesBody {
+    pub default_view: Option<String>,
+    pub disabled_shelves: Option<Vec<String>>,
+    pub discover_sort: Option<String>,
+    pub discover_sort_dir: Option<String>,
+    pub discover_language: Option<Option<String>>,
+    pub discover_excluded_sources: Option<Vec<String>>,
+    pub theme: Option<String>,
+    pub taste_chart: Option<TasteChart>,
+}
+```
+
+A partial preferences update: each field left out (or, but for
+`discover_language`, given as `null`) keeps its stored value. Keys the
+body names besides these are ignored.
+
+**Fields**
+
+- `default_view`: Replacement landing view when set.
+- `disabled_shelves`: Replacement hidden-shelf list when set.
+- `discover_sort`: Replacement Discover sort key when set.
+- `discover_sort_dir`: Replacement Discover sort direction when set.
+- `discover_language`: Present with a value sets the language; present as `null` clears
+  it to the browser's; left out leaves it unchanged.
+- `discover_excluded_sources`: Replacement excluded-store list when set.
+- `theme`: Replacement appearance preference when set (`system`, `light`,
+  `dark`).
+- `taste_chart`: Replacement chart for My Taste when set.
 
 Implements: `Clone`, `ComposeSchema`, `Debug`, `Default`, `Deserialize<'de>`, `Eq`, `PartialEq`, `ToSchema`
 
@@ -23967,6 +24012,45 @@ pub fn parse(s: &str) -> Option<Self>
 ```
 
 Parses the canonical wire string; returns `None` when unknown.
+
+Implements: `Clone`, `ComposeSchema`, `Copy`, `Debug`, `Default`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`, `ToSchema`
+
+### TasteChart
+
+```rust
+pub enum TasteChart {
+    Treemap,
+    Sunburst,
+    Bubbles,
+}
+```
+
+The chart a patron's My Taste page draws their taste as: each draws
+the broad groups and the fine interests inside them, sized by how much
+each weighs.
+
+**Variants**
+
+- `Treemap`: Nested rectangles: a group's interests tile its rectangle.
+- `Sunburst`: Rings: the groups on the inner ring, their interests outside them.
+- `Bubbles`: Circles packed inside circles: a group's interests inside its own.
+
+#### TasteChart::as_str
+
+```rust
+pub const fn as_str(self) -> &'static str
+```
+
+The stored and wire name.
+
+#### TasteChart::from_stored
+
+```rust
+pub fn from_stored(raw: &str) -> Self
+```
+
+The chart a stored name names; an unknown name is the default
+treemap.
 
 Implements: `Clone`, `ComposeSchema`, `Copy`, `Debug`, `Default`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`, `ToSchema`
 
@@ -27797,6 +27881,23 @@ Returns [`LibraryError::Invalid`](#libraryerror) for bytes that are neither empt
 one JSON object with only `track` (`null` or a track key), written at
 most once.
 
+### parse_preferences_patch
+
+```rust
+pub fn parse_preferences_patch(body: &[u8]) -> Result<PatchPreferencesBody>
+```
+
+Reads the body of `PATCH /api/preferences`, as the route does.
+
+#### Errors
+
+Returns [`LibraryError::Invalid`](#libraryerror) for bytes that are not one JSON
+object, that write one of the body's keys twice, or that give one of
+them a value of another type: a string (or `null`) for the views,
+sorts, language and theme, a list of strings (or `null`) for the shelf
+and store lists, and `treemap`, `sunburst`, `bubbles` (or `null`) for
+the chart.
+
 ### parse_taste_axis_request
 
 ```rust
@@ -28349,7 +28450,7 @@ rows are derived needs every row rewritten.
 ### TASTE_ROWS_LAYOUT
 
 ```rust
-pub const TASTE_ROWS_LAYOUT: i64 = 1;
+pub const TASTE_ROWS_LAYOUT: i64 = 2;
 ```
 
 Layout of `taste_work_rows` this binary writes. A library whose rows

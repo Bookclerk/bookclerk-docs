@@ -1267,6 +1267,7 @@ pub struct SubjectTaste {
     pub wish_titles: Vec<String>,
     pub wish_title_works: Vec<String>,
     pub wish_work_ids: Vec<String>,
+    pub wished_at: HashMap<String, DateTime<Utc>>,
     pub linked_sources: HashSet<String>,
     pub owned: OwnedIdentities,
 }
@@ -1294,6 +1295,9 @@ One subject's taste: whose seeds Discover uses and what they read.
   seed works beside `books` and count at
   [`crate::taste_axes::WISH_SEED_WEIGHT`](#wish_seed_weight) when the taste's axes are
   found.
+- `wished_at`: When each work of `wish_work_ids` was last wished for: the newest
+  open wish naming it. How new a seed's signal is weighs it
+  (`profile_seeds`).
 - `linked_sources`: Lowercase storefront ids the subject has an account with.
 - `owned`: Identifiers of every title the library holds, read with the taste so
   a subject job reads the library once.
@@ -2180,6 +2184,7 @@ pub struct AxisSeed {
     pub work_id: String,
     pub weight: f64,
     pub vector: Vec<f32>,
+    pub age: usize,
 }
 ```
 
@@ -2190,6 +2195,10 @@ One seed work as it is grouped.
 - `work_id`: The work.
 - `weight`: How much the work counts in the taste.
 - `vector`: The work's vector, any length above zero.
+- `age`: How many seed works have a newer signal: 0 for the newest. New
+  interests are looked for among the newest works
+  ([`crate::taste_interests::interests`](#interests)); the merge step reads no
+  age.
 
 Implements: `Clone`, `Debug`
 
@@ -2337,6 +2346,7 @@ pub struct ProfileAxis {
     pub strength: f32,
     pub calibration: AxisCalibration,
     pub importance: f32,
+    pub new: bool,
 }
 ```
 
@@ -2371,6 +2381,12 @@ One axis of a profile.
   is set for another axis does not change it. Never stored: it is
   the person's choice, not part of the derived profile or of its
   revision.
+- `new`: Whether the axis is a new interest: every one of its works is
+  among the taste's newest `NEW_SIGNALS` (20) signals, in a taste with
+  at least as many works again older than those. A taste with fewer
+  dated works than that has none. My Taste marks it "new" until enough newer
+  signals arrive. Left out of the stored text when false, so a
+  profile without new interests reads and digests as before.
 
 #### ProfileAxis::scale
 
@@ -2493,6 +2509,7 @@ Implements: `Clone`, `Debug`, `Deserialize<'de>`, `PartialEq`, `Serialize`
 pub struct ProfileSeed {
     pub weight: f64,
     pub evidence: Vec<Evidence>,
+    pub age: usize,
 }
 ```
 
@@ -2502,6 +2519,10 @@ One seed work of a taste as a profile is built from it.
 
 - `weight`: How much the work counts in the taste.
 - `evidence`: What it is evidence of, each kind once, in [`Evidence`](#evidence)'s order.
+- `age`: How many seed works have a newer signal: 0 for the work bought,
+  listened to or wished for last. Works with no date share the
+  oldest place. The profile weighs a work by
+  `taste_interests::recency` of this beside `weight`.
 
 Implements: `Clone`, `Debug`, `Default`, `PartialEq`
 

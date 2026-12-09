@@ -1114,6 +1114,7 @@ Status `200`: The caller's taste, or why there is none to show.
       "confidence": 0.8,
       "books": 9,
       "provenance": "own",
+      "new": false,
       "works": [
         {
           "work_id": "7c1d2e3f-4a5b-4c6d-8e7f-9a0b1c2d3e4f",
@@ -1225,6 +1226,7 @@ Schema:
           "confidence",
           "books",
           "provenance",
+          "new",
           "works"
         ],
         "properties": {
@@ -1295,6 +1297,11 @@ Schema:
               "library",
               "mixed"
             ]
+          },
+          "new": {
+            "type": "boolean",
+            "description": "Whether the axis is a new interest: all of its works are among the\ncaller's newest signals. The page marks it \"new\" until newer\nsignals push it back.",
+            "example": false
           },
           "works": {
             "type": "array",
@@ -1680,6 +1687,7 @@ Status `200`: The caller's taste after the change.
       "confidence": 0.8,
       "books": 9,
       "provenance": "own",
+      "new": false,
       "works": [
         {
           "work_id": "7c1d2e3f-4a5b-4c6d-8e7f-9a0b1c2d3e4f",
@@ -1791,6 +1799,7 @@ Schema:
           "confidence",
           "books",
           "provenance",
+          "new",
           "works"
         ],
         "properties": {
@@ -1861,6 +1870,11 @@ Schema:
               "library",
               "mixed"
             ]
+          },
+          "new": {
+            "type": "boolean",
+            "description": "Whether the axis is a new interest: all of its works are among the\ncaller's newest signals. The page marks it \"new\" until newer\nsignals push it back.",
+            "example": false
           },
           "works": {
             "type": "array",
@@ -2285,6 +2299,7 @@ Status `200`: The caller's taste after the change.
       "confidence": 0.8,
       "books": 9,
       "provenance": "own",
+      "new": false,
       "works": [
         {
           "work_id": "7c1d2e3f-4a5b-4c6d-8e7f-9a0b1c2d3e4f",
@@ -2396,6 +2411,7 @@ Schema:
           "confidence",
           "books",
           "provenance",
+          "new",
           "works"
         ],
         "properties": {
@@ -2466,6 +2482,11 @@ Schema:
               "library",
               "mixed"
             ]
+          },
+          "new": {
+            "type": "boolean",
+            "description": "Whether the axis is a new interest: all of its works are among the\ncaller's newest signals. The page marks it \"new\" until newer\nsignals push it back.",
+            "example": false
           },
           "works": {
             "type": "array",
@@ -2917,6 +2938,7 @@ Status `200`: The caller's taste after the change.
       "confidence": 0.8,
       "books": 9,
       "provenance": "own",
+      "new": false,
       "works": [
         {
           "work_id": "7c1d2e3f-4a5b-4c6d-8e7f-9a0b1c2d3e4f",
@@ -3028,6 +3050,7 @@ Schema:
           "confidence",
           "books",
           "provenance",
+          "new",
           "works"
         ],
         "properties": {
@@ -3098,6 +3121,11 @@ Schema:
               "library",
               "mixed"
             ]
+          },
+          "new": {
+            "type": "boolean",
+            "description": "Whether the axis is a new interest: all of its works are among the\ncaller's newest signals. The page marks it \"new\" until newer\nsignals push it back.",
+            "example": false
           },
           "works": {
             "type": "array",
@@ -3526,6 +3554,7 @@ Status `200`: The caller's taste after the change.
       "confidence": 0.8,
       "books": 9,
       "provenance": "own",
+      "new": false,
       "works": [
         {
           "work_id": "7c1d2e3f-4a5b-4c6d-8e7f-9a0b1c2d3e4f",
@@ -3637,6 +3666,7 @@ Schema:
           "confidence",
           "books",
           "provenance",
+          "new",
           "works"
         ],
         "properties": {
@@ -3707,6 +3737,11 @@ Schema:
               "library",
               "mixed"
             ]
+          },
+          "new": {
+            "type": "boolean",
+            "description": "Whether the axis is a new interest: all of its works are among the\ncaller's newest signals. The page marks it \"new\" until newer\nsignals push it back.",
+            "example": false
           },
           "works": {
             "type": "array",
@@ -4103,6 +4138,7 @@ Status `200`: The caller's taste after the reset.
       "confidence": 0.8,
       "books": 9,
       "provenance": "own",
+      "new": false,
       "works": [
         {
           "work_id": "7c1d2e3f-4a5b-4c6d-8e7f-9a0b1c2d3e4f",
@@ -4214,6 +4250,7 @@ Schema:
           "confidence",
           "books",
           "provenance",
+          "new",
           "works"
         ],
         "properties": {
@@ -4284,6 +4321,11 @@ Schema:
               "library",
               "mixed"
             ]
+          },
+          "new": {
+            "type": "boolean",
+            "description": "Whether the axis is a new interest: all of its works are among the\ncaller's newest signals. The page marks it \"new\" until newer\nsignals push it back.",
+            "example": false
           },
           "works": {
             "type": "array",

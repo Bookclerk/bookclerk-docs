@@ -3464,6 +3464,14 @@ name: string;
 
 What the axis is called: the viewer's name when they gave one.
 
+##### new
+
+```ts
+new: boolean;
+```
+
+Whether the axis is a new interest: all of its works are among the viewer's newest signals.
+
 ##### profile\_name
 
 ```ts
@@ -8814,6 +8822,14 @@ discover_sort: CatalogSearchSort;
 discover_sort_dir: "desc" | "asc";
 ```
 
+##### taste\_chart
+
+```ts
+taste_chart: TasteChart;
+```
+
+The chart My Taste draws the taste as.
+
 ##### theme
 
 ```ts
@@ -10023,6 +10039,16 @@ in while the viewer has few books of their own), or some of each.
 
 ***
 
+### TasteChart
+
+```ts
+type TasteChart = "treemap" | "sunburst" | "bubbles";
+```
+
+A chart My Taste can draw a taste as.
+
+***
+
 ### TasteEvidence
 
 ```ts
@@ -10355,6 +10381,16 @@ Ends an elevated operator window on a user session.
 `Promise`\<`void`\>
 
 Resolves when elevation is cleared.
+
+***
+
+### TASTE\_CHARTS
+
+```ts
+const TASTE_CHARTS: readonly TasteChart[];
+```
+
+The charts My Taste offers, in the order its switcher lists them.
 
 ## Functions
 
@@ -12540,6 +12576,28 @@ One-time claim ticket.
 
 ***
 
+### normalizeTasteChart()
+
+```ts
+function normalizeTasteChart(raw): TasteChart;
+```
+
+The chart a stored or sent value names.
+
+#### Parameters
+
+| Parameter | Type | Description |
+| ------ | ------ | ------ |
+| `raw` | `unknown` | The value as the server sent it. |
+
+#### Returns
+
+[`TasteChart`](#tastechart)
+
+The chart, the treemap for anything unknown.
+
+***
+
 ### passkeyElevateBegin()
 
 ```ts
@@ -12832,13 +12890,14 @@ Partially updates the signed-in user's preferences.
 
 | Parameter | Type | Description |
 | ------ | ------ | ------ |
-| `body` | \{ `default_view?`: [`AppView`](#appview); `disabled_shelves?`: `string`[]; `discover_excluded_sources?`: `string`[]; `discover_language?`: `string` \| `null`; `discover_sort?`: [`CatalogSearchSort`](#catalogsearchsort); `discover_sort_dir?`: `"desc"` \| `"asc"`; `theme?`: `ThemePreference`; \} | Fields to patch (`discover_language: null` clears to browser default). |
+| `body` | \{ `default_view?`: [`AppView`](#appview); `disabled_shelves?`: `string`[]; `discover_excluded_sources?`: `string`[]; `discover_language?`: `string` \| `null`; `discover_sort?`: [`CatalogSearchSort`](#catalogsearchsort); `discover_sort_dir?`: `"desc"` \| `"asc"`; `taste_chart?`: [`TasteChart`](#tastechart); `theme?`: `ThemePreference`; \} | Fields to patch (`discover_language: null` clears to browser default). |
 | `body.default_view?` | [`AppView`](#appview) | - |
 | `body.disabled_shelves?` | `string`[] | - |
 | `body.discover_excluded_sources?` | `string`[] | - |
 | `body.discover_language?` | `string` \| `null` | Pass `null` to clear to browser default. |
 | `body.discover_sort?` | [`CatalogSearchSort`](#catalogsearchsort) | - |
 | `body.discover_sort_dir?` | `"desc"` \| `"asc"` | - |
+| `body.taste_chart?` | [`TasteChart`](#tastechart) | - |
 | `body.theme?` | `ThemePreference` | - |
 
 #### Returns
