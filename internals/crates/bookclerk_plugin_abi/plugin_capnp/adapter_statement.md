@@ -91,6 +91,18 @@ pub fn get_proof(self) -> Result<Reader<'a>>
 pub fn has_proof(&self) -> bool
 ```
 
+#### Reader::get_parameter_sets
+
+```rust
+pub fn get_parameter_sets(self) -> Result<Reader<'a, Owned>>
+```
+
+#### Reader::has_parameter_sets
+
+```rust
+pub fn has_parameter_sets(&self) -> bool
+```
+
 Implements: `Clone`, `Copy`, `Debug`, `From<Reader<'a>>`, `From<StructReader<'a>>`, `FromPointerReader<'a>`, `HasTypeId`, `Imbue<'a>`, `IntoInternalStructReader<'a>`, `SetterInput<Owned>`
 
 ### Builder
@@ -231,6 +243,30 @@ pub fn init_proof(self) -> Builder<'a>
 
 ```rust
 pub fn has_proof(&self) -> bool
+```
+
+#### Builder::get_parameter_sets
+
+```rust
+pub fn get_parameter_sets(self) -> Result<Builder<'a, Owned>>
+```
+
+#### Builder::set_parameter_sets
+
+```rust
+pub fn set_parameter_sets(&mut self, value: Reader<'_, Owned>) -> Result<()>
+```
+
+#### Builder::init_parameter_sets
+
+```rust
+pub fn init_parameter_sets(self, size: u32) -> Builder<'a, Owned>
+```
+
+#### Builder::has_parameter_sets
+
+```rust
+pub fn has_parameter_sets(&self) -> bool
 ```
 
 Implements: `From<Builder<'a>>`, `From<StructBuilder<'a>>`, `FromPointerBuilder<'a>`, `HasStructSize`, `HasTypeId`, `ImbueMut<'a>`

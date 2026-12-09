@@ -142,6 +142,7 @@ pub struct TypedDbStatement {
     pub kind: DbPlanStatementKind,
     pub max_rows: u32,
     pub result_selection: DbResultSelection,
+    pub parameter_sets: Vec<Vec<DbValue>>,
 }
 ```
 
@@ -154,6 +155,42 @@ One statement in a typed [`ExecuteRequest`](#executerequest).
 - `kind`: Host-authored kind (adapters must not reparse SQL).
 - `max_rows`: Proven row upper bound (`0` = unproven).
 - `result_selection`: Which result fields the caller needs.
+- `parameter_sets`: Execute-many bind rows ([`crate::db_execute_many`](db_execute_many.md)): when non-empty
+  the statement runs once per set, in order, and `parameters` is empty.
+
+#### TypedDbStatement::is_execute_many
+
+```rust
+pub fn is_execute_many(&self) -> bool
+```
+
+True when the statement carries parameter sets (execute-many).
+
+#### TypedDbStatement::bind_sets
+
+```rust
+pub fn bind_sets(&self) -> Vec<&[DbValue]>
+```
+
+Bind rows the statement runs with: each parameter set of an
+execute-many statement, or its one `parameters` list otherwise.
+
+#### TypedDbStatement::run_count
+
+```rust
+pub fn run_count(&self) -> usize
+```
+
+Number of times the statement runs: its set count, or 1.
+
+#### TypedDbStatement::expand_sets
+
+```rust
+pub fn expand_sets(&self) -> Vec<TypedDbStatement>
+```
+
+One ordinary statement per bind set, in order: what an execute-many
+statement means. An ordinary statement expands to itself.
 
 Implements: `Clone`, `Debug`, `Deserialize<'de>`, `PartialEq`, `Serialize`
 
@@ -378,6 +415,8 @@ pub struct DbCapabilities {
     pub max_transaction_millis: u32,
     pub max_snapshot_millis: u32,
     pub max_adapter_handles: u32,
+    pub max_parameter_sets: u32,
+    pub bulk_insert: bool,
 }
 ```
 
@@ -433,6 +472,10 @@ not on this typed capability plane.
   requests are clamped). `0` means no snapshots.
 - `max_adapter_handles`: Most handles open at once across every session of the adapter
   process. `0` means the adapter offers no handles.
+- `max_parameter_sets`: Most parameter sets one execute-many statement may carry
+  ([`crate::db_execute_many`](db_execute_many.md)). `0` means no execute-many statements.
+- `bulk_insert`: The adapter lowers a qualifying execute-many `INSERT` to multi-row
+  statements instead of one per set. Results are the same either way.
 
 #### DbCapabilities::meets_host_minimums
 
@@ -540,8 +583,9 @@ pub fn host_minimum() -> Self
 
 The smallest advertisement the host connects to: every numeric cap at
 its `HOST_MIN_*` value, no streamed reads, no plugin databases, no
-consistent backup read or atomic unit restore, and no handles (until
-BookclerkSQL v2 is switched on, handles are not a connect minimum).
+consistent backup read or atomic unit restore, no handles and no
+execute-many (until BookclerkSQL v2 is switched on, neither is a
+connect minimum).
 
 Test kits run host and plugin code under this profile so a write that
 works on the shipped adapters also works on a plugin that advertises
@@ -589,6 +633,27 @@ when a statement exceeds a negotiated cap,
 domain or a LIKE pattern length cannot be proven, or
 [`crate::PluginError::internal`](error.md#pluginerrorinternal) when overflow wrapping fails.
 
+#### DbCapabilities::admit_statement_sets
+
+```rust
+pub fn admit_statement_sets(
+    &self,
+    sql: &str,
+    sets: &[&[DbValue]],
+    proof: Option<&ResolvedStatement>,
+) -> Result<()>
+```
+
+[`Self::admit_statement_proven`](#dbcapabilitiesadmit_statement_proven) for a statement that runs once per
+bind set (execute-many). Everything that depends only on the SQL (its
+text, LIKE literals, function arguments, schema width and the proof)
+is checked once; each set's binds are checked against it, so the cost
+grows with the bind bytes, not with sets times SQL work.
+
+##### Errors
+
+As [`Self::admit_statement_proven`](#dbcapabilitiesadmit_statement_proven), for the first set that fails.
+
 #### DbCapabilities::admit_proven_execute
 
 ```rust
@@ -609,6 +674,28 @@ adapter dispatch. Does not inspect engine identity.
 
 Returns when `proofs` is the wrong length, a proof does not bind, or a
 statement fails [`Self::admit_statement_proven`](#dbcapabilitiesadmit_statement_proven).
+
+#### DbCapabilities::supports_execute_many
+
+```rust
+pub fn supports_execute_many(&self) -> bool
+```
+
+True when the adapter takes execute-many statements.
+
+#### DbCapabilities::admit_parameter_sets
+
+```rust
+pub fn admit_parameter_sets(&self, stmt: &TypedDbStatement) -> Result<()>
+```
+
+Holds an execute-many statement to `maxParameterSets`.
+
+##### Errors
+
+Returns a typed `limit_exceeded` error (`maxParameterSets`) when the
+statement carries more sets than the adapter accepts, or any sets at
+all when it advertises none.
 
 Implements: `Clone`, `Debug`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`
 

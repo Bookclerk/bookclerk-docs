@@ -426,6 +426,7 @@ is `bytes`. Interfaces are `Protocol` classes with `async` methods.
 | [`DbColumn`](#dbcolumn) | class | Result column descriptor. |
 | [`DbRow`](#dbrow) | class | One result row. |
 | [`DbStatement`](#dbstatement) | class | One guest statement in an `ExecuteRequest`. |
+| [`DbParameterSet`](#dbparameterset) | class | One row of binds for an execute-many statement (`parameterSets`). |
 | [`ExecuteRequest`](#executerequest) | class | Guest statement batch for `GuestDatabase.execute`; runs atomically. |
 | [`SqlSpan`](#sqlspan) | class | Byte span in the exact canonical SQL string a proof is bound to. |
 | [`TextCollateSite`](#textcollatesite) | class | One TEXT expression the adapter must collate bytewise (`COLLATE "C"`). |
@@ -8507,6 +8508,19 @@ One guest statement in an `ExecuteRequest`.
 - `kind`: Statement classification.
 - `maxRows`: Row cap for queries; `0` means adapter default.
 - `resultSelection`: Which outcome parts to return.
+- `parameterSets`: Execute-many: when non-empty the statement runs once per set, in order, inside the batch's transaction, and `parameters` must be empty. Each set binds the statement's placeholders the way `parameters` would. Only `execute` and `returning` statements take sets. The result sums `rowsAffected` and concatenates returned rows in set order. At most `maxParameterSets` sets.
+
+### DbParameterSet
+
+```python
+class DbParameterSet(TypedDict)
+```
+
+One row of binds for an execute-many statement (`parameterSets`).
+
+**Attributes**
+
+- `values`: Positional bind values, one per placeholder.
 
 ### ExecuteRequest
 
@@ -8847,6 +8861,7 @@ One host-lowered statement with its proof.
 - `maxRows`: Row cap for queries; `0` means adapter default.
 - `resultSelection`: Which outcome parts to return.
 - `proof`: Typed proof bound to `sql`.
+- `parameterSets`: Execute-many bind sets, as `DbStatement.parameterSets`. The proof covers every set: each set binds the same type at each position, or NULL.
 
 ### AdapterExecuteRequest
 
@@ -9230,6 +9245,8 @@ part of the capability plane — see `DbBootstrap`.
 - `maxTransactionMillis`: Longest lifetime, in milliseconds, `beginTransaction` accepts. A request for more is clamped to it. `0` means the adapter offers no read-write transactions.
 - `maxSnapshotMillis`: Longest lifetime, in milliseconds, `openSnapshot` accepts. A request for more is clamped to it. `0` means the adapter offers no snapshots.
 - `maxAdapterHandles`: Most snapshot and transaction handles open at once across every session of this adapter process. A begin past it waits for one to close, within the begin's lifetime, then fails with `unavailable`. `0` means the adapter offers no handles.
+- `maxParameterSets`: Most parameter sets one execute-many statement may carry (`DbStatement.parameterSets`). `0` means the adapter takes no execute-many statements. Each set is still held to `maxBinds` and `maxPayloadBytes`, and the whole request to `maxRequestBytes`.
+- `bulkInsert`: The adapter lowers a qualifying execute-many `INSERT` to fewer physical statements (multi-row `INSERT`) instead of one per set. Results are the same either way; this only advertises the acceleration.
 
 ### DbBootstrapReplyOk
 

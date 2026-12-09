@@ -221,6 +221,7 @@ RPC). Product spawn requires `plugin.toml` `api_version = 3`. There is no
 | [`like_pattern_sources`](#like_pattern_sources) | function | Collects LIKE / NOT LIKE pattern sources with proven lengths when possible. |
 | [`require_function_args_within`](#require_function_args_within) | function | Enforces `crate::DbCapabilities::max_function_args` on non-chunkable helpers. |
 | [`require_like_patterns_within`](#require_like_patterns_within) | function | Enforces `crate::DbCapabilities::max_pattern_bytes` on LIKE patterns. |
+| [`require_like_patterns_within_sets`](#require_like_patterns_within_sets) | function | `require_like_patterns_within` for a statement that runs once per bind set (execute-many): the SQL is parsed and its literal patterns checked once, then every set's bound patterns are checked against that parse. |
 | [`require_portable_text`](#require_portable_text) | function | Rejects BookclerkSQL `TEXT` that contains U+0000. |
 | [`require_portable_text_binds`](#require_portable_text_binds) | function | Rejects U+0000 in every BookclerkSQL `TEXT` bind. |
 | [`sql_v1_function_calls`](#sql_v1_function_calls) | function | Collects helper calls in code spans (strings/comments are skipped). |
@@ -459,6 +460,11 @@ RPC). Product spawn requires `plugin.toml` `api_version = 3`. There is no
 - [`db_execute::SQLITE_MAX_PATTERN_BYTES`](db_execute.md#sqlite_max_pattern_bytes)
 - [`db_execute::SQLITE_MAX_SCHEMA_COLUMNS`](db_execute.md#sqlite_max_schema_columns)
 - [`db_execute::SQL_CONTRACT_VERSION`](db_execute.md#sql_contract_version)
+- [`db_execute_many::bind_type_template`](db_execute_many.md#bind_type_template)
+- [`db_execute_many::merge_bind_template`](db_execute_many.md#merge_bind_template)
+- [`db_execute_many::validate_execute_many_shape`](db_execute_many.md#validate_execute_many_shape)
+- [`db_execute_many::FIRST_PARTY_MAX_PARAMETER_SETS`](db_execute_many.md#first_party_max_parameter_sets)
+- [`db_execute_many::HOST_MIN_PARAMETER_SETS`](db_execute_many.md#host_min_parameter_sets)
 - [`db_handles::granted_lifetime`](db_handles.md#granted_lifetime)
 - [`db_handles::validate_handle_id`](db_handles.md#validate_handle_id)
 - [`db_handles::SnapshotOptions`](db_handles.md#snapshotoptions)
@@ -1259,6 +1265,7 @@ RPC). Product spawn requires `plugin.toml` `api_version = 3`. There is no
 - [`backup_ops`](backup_ops.md): Host-facing backup/restore primitives (Send + Sync).
 - [`db`](db.md): Database-adapter binding payloads (host connect params + public adapter config).
 - [`db_execute`](db_execute.md): Typed Cap'n database data-plane (`ExecuteRequest` / `ExecuteReply`) and control-plane (`DbCapabilities`) mirrors of `plugin.capnp`.
+- [`db_execute_many`](db_execute_many.md): Execute-many statements (BookclerkSQL v2, `DbStatement.parameterSets`).
 - [`db_handles`](db_handles.md): Snapshot and read-write transaction handles on an adapter session (BookclerkSQL v2, `AdapterDatabaseSession.openSnapshot` / `beginTransaction` / `commitTransaction` / `rollbackTransaction`).
 - [`db_notify`](db_notify.md): Post-commit wake-up hints between processes that share a database (`AdapterDatabaseSession.subscribe` / `awaitNotifications`, and `AdapterExecuteRequest.commitNotices`).
 - [`db_stream`](db_stream.md): Streamed execute replies (`executeStreamed`).
@@ -8565,6 +8572,24 @@ Returns a typed `limit_exceeded` error (see [`crate::LimitExceeded`](error.md#li
 a literal or TEXT-bound pattern exceeds the cap, and
 [`PluginError::invalid_params`](error.md#pluginerrorinvalid_params) when the cap is unspecified, a LIKE bind
 is not TEXT or missing, or a pattern length cannot be proven.
+
+### require_like_patterns_within_sets
+
+```rust
+pub fn require_like_patterns_within_sets(
+    sql: &str,
+    sets: &[&[DbValue]],
+    max_pattern_bytes: u32,
+) -> Result<()>
+```
+
+[`require_like_patterns_within`](#require_like_patterns_within) for a statement that runs once per bind
+set (execute-many): the SQL is parsed and its literal patterns checked
+once, then every set's bound patterns are checked against that parse.
+
+#### Errors
+
+As [`require_like_patterns_within`](#require_like_patterns_within), for the first set that fails.
 
 ### require_portable_text
 

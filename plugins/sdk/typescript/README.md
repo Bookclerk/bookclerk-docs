@@ -1719,6 +1719,32 @@ Runs one statement inside the transaction.
 
 The statement's result (rows only when `resultSelection` is `rows`).
 
+##### runMany()?
+
+```ts
+runMany?(statement): Promise<StatementResult>;
+```
+
+Runs one execute-many statement (non-empty `parameterSets`, empty
+`parameters`) inside the transaction; optional. It must mean exactly
+what running the statement once per set, in order, means: the result
+sums `rowsAffected` and concatenates returned rows in set order. Offer
+it to lower a qualifying `INSERT` to fewer engine statements (and
+advertise `bulkInsert`). Without it the runner calls
+[AdapterTransaction.run](#run) once per set.
+
+###### Parameters
+
+| Parameter | Type | Description |
+| ------ | ------ | ------ |
+| `statement` | [`AdapterBatchStatement`](#adapterbatchstatement) | Canonical execute-many statement. |
+
+###### Returns
+
+`Promise`\<[`StatementResult`](db-execute.md#statementresult)\>
+
+The folded result.
+
 ##### stream()?
 
 ```ts
@@ -3338,10 +3364,21 @@ SHA-256 of the stored body.
 ### AdapterBatchStatement
 
 ```ts
-type AdapterBatchStatement = Pick<AdapterStatement, "sql" | "parameters" | "kind" | "maxRows" | "resultSelection">;
+type AdapterBatchStatement = Pick<AdapterStatement, "sql" | "parameters" | "kind" | "maxRows" | "resultSelection"> & object;
 ```
 
 The parts of an [AdapterStatement](generated.md#adapterstatement) an adapter executes.
+
+`parameterSets` marks an execute-many statement. The batch runner hands
+[AdapterTransaction.run](#run) one ordinary statement per set unless the
+transaction offers [AdapterTransaction.runMany](#runmany), so `run` never sees
+a statement with sets.
+
+#### Type Declaration
+
+| Name | Type |
+| ------ | ------ |
+| `parameterSets?` | [`AdapterStatement`](generated.md#adapterstatement)\[`"parameterSets"`\] |
 
 ***
 
@@ -5245,7 +5282,7 @@ stays intact) and the host replays the stored reply.
 | Parameter | Type | Description |
 | ------ | ------ | ------ |
 | `request` | [`AdapterBatchRequest`](#adapterbatchrequest) | The adapter request. |
-| `txn` | `Pick`\<[`AdapterTransaction`](#adaptertransaction), `"run"`\> | The open transaction. |
+| `txn` | `Pick`\<[`AdapterTransaction`](#adaptertransaction), `"run"` \| `"runMany"`\> | The open transaction. |
 | `options` | [`AdapterBatchOptions`](#adapterbatchoptions) | Timing source. |
 
 #### Returns
@@ -6348,6 +6385,12 @@ Re-exports [DbNotifications](generated.md#dbnotifications)
 ### DbNotificationsReply
 
 Re-exports [DbNotificationsReply](generated.md#dbnotificationsreply)
+
+***
+
+### DbParameterSet
+
+Re-exports [DbParameterSet](generated.md#dbparameterset)
 
 ***
 

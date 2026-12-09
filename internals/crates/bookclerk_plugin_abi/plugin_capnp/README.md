@@ -492,6 +492,7 @@ Included at crate root because `capnpc` emits `crate::plugin_capnp` paths.
 - [`db_column`](db_column.md)
 - [`db_row`](db_row.md)
 - [`db_statement`](db_statement.md)
+- [`db_parameter_set`](db_parameter_set.md)
 - [`execute_request`](execute_request.md)
 - [`sql_span`](sql_span.md)
 - [`text_collate_site`](text_collate_site.md)

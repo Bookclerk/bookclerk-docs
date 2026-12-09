@@ -79,6 +79,18 @@ pub fn get_max_rows(self) -> u32
 pub fn get_result_selection(self) -> Result<DbResultSelection, NotInSchema>
 ```
 
+#### Reader::get_parameter_sets
+
+```rust
+pub fn get_parameter_sets(self) -> Result<Reader<'a, Owned>>
+```
+
+#### Reader::has_parameter_sets
+
+```rust
+pub fn has_parameter_sets(&self) -> bool
+```
+
 Implements: `Clone`, `Copy`, `Debug`, `From<Reader<'a>>`, `From<StructReader<'a>>`, `FromPointerReader<'a>`, `HasTypeId`, `Imbue<'a>`, `IntoInternalStructReader<'a>`, `SetterInput<Owned>`
 
 ### Builder
@@ -195,6 +207,30 @@ pub fn get_result_selection(self) -> Result<DbResultSelection, NotInSchema>
 
 ```rust
 pub fn set_result_selection(&mut self, value: DbResultSelection)
+```
+
+#### Builder::get_parameter_sets
+
+```rust
+pub fn get_parameter_sets(self) -> Result<Builder<'a, Owned>>
+```
+
+#### Builder::set_parameter_sets
+
+```rust
+pub fn set_parameter_sets(&mut self, value: Reader<'_, Owned>) -> Result<()>
+```
+
+#### Builder::init_parameter_sets
+
+```rust
+pub fn init_parameter_sets(self, size: u32) -> Builder<'a, Owned>
+```
+
+#### Builder::has_parameter_sets
+
+```rust
+pub fn has_parameter_sets(&self) -> bool
 ```
 
 Implements: `From<Builder<'a>>`, `From<StructBuilder<'a>>`, `FromPointerBuilder<'a>`, `HasStructSize`, `HasTypeId`, `ImbueMut<'a>`

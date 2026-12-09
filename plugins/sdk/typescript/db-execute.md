@@ -839,6 +839,35 @@ Replace bound parameters.
 
 [`PreparedStatement`](#preparedstatement)
 
+##### bindEach()
+
+```ts
+bindEach(rows): PreparedStatement;
+```
+
+Bind many rows at once (execute-many): the statement runs once per row,
+in order, as one statement of its batch, so thousands of `INSERT` rows
+take one request instead of one statement each. `run()` reports the
+summed `changes`; with `RETURNING`, `all()` returns every row's rows in
+order. Every row binds the same type at each position (or NULL). The
+session's `limits().maxParameterSets` caps the rows (`0` means the
+database takes none); `chunk()` and `writeChunks()` size by bytes as
+usual.
+
+###### Parameters
+
+| Parameter | Type | Description |
+| ------ | ------ | ------ |
+| `rows` | [`DbValue`](db-value.md#dbvalue)[][] | One list of universal `DbValue`s per run; at least one. |
+
+###### Returns
+
+[`PreparedStatement`](#preparedstatement)
+
+###### Throws
+
+`PluginError` `invalid_params` when `rows` is empty.
+
 ##### first()
 
 ```ts
@@ -1013,6 +1042,17 @@ parameters: DbValue[];
 ```
 
 Ordered typed binds.
+
+##### parameterSets?
+
+```ts
+parameterSets?: DbValue[][];
+```
+
+Execute-many bind rows: when present and non-empty the statement runs
+once per row, in order, and `parameters` is empty. The result sums
+`rowsAffected` and concatenates returned rows. Each row binds the same
+type at each position (or NULL); at most `maxParameterSets` rows.
 
 ##### resultSelection
 
@@ -1391,6 +1431,28 @@ Maps a typed execute reply to Cloudflare [D1Result](#d1result) per statement.
 [`D1Result`](#d1result)\<`Record`\<`string`, [`DbValue`](db-value.md#dbvalue)\>\>[]
 
 One `D1Result` per statement, in plan order.
+
+***
+
+### isExecuteMany()
+
+```ts
+function isExecuteMany(stmt): boolean;
+```
+
+True when a statement carries execute-many rows.
+
+#### Parameters
+
+| Parameter | Type | Description |
+| ------ | ------ | ------ |
+| `stmt` | `Pick`\<[`TypedDbStatement`](#typeddbstatement), `"parameterSets"`\> | The statement. |
+
+#### Returns
+
+`boolean`
+
+Whether `parameterSets` is non-empty.
 
 ***
 

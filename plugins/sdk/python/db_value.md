@@ -55,6 +55,7 @@ always uses the domain types.
 | [`execute_adapter_batch_streamed`](#execute_adapter_batch_streamed) | function | Run one host batch for `executeStreamed`. |
 | [`read_batch_frames`](#read_batch_frames) | function | Generate the frames of a read-only batch as it runs. |
 | [`run_adapter_batch`](#run_adapter_batch) | function | Run the wrapped statements and the receipt finalize without committing. |
+| [`run_statement`](#run_statement) | function | Run one statement, an execute-many one included. |
 | [`guest_batch_is_read_only`](#guest_batch_is_read_only) | function | True when every guest statement inside the receipt wrap is a `SELECT`. |
 | [`guest_receipt_finalize_statements`](#guest_receipt_finalize_statements) | function | Statements that persist the guest reply on the claimed receipt. |
 | [`should_skip_remaining_guest_work`](#should_skip_remaining_guest_work) | function | True when the prefix results show a completed prior receipt. |
@@ -171,6 +172,11 @@ class TypedDbStatement(TypedDict)
 
 One statement in a typed atomic batch.
 
+`parameterSets` (optional) marks an execute-many statement: it runs once
+per row, in order, and `parameters` is empty. The result sums
+`rowsAffected` and concatenates returned rows. Each row binds the same
+type at each position (or NULL); at most `maxParameterSets` rows.
+
 **Fields**
 
 - `sql: str`
@@ -178,6 +184,7 @@ One statement in a typed atomic batch.
 - `kind: DbStatementKind`
 - `maxRows: int`
 - `resultSelection: DbResultSelection`
+- `parameterSets: NotRequired[list[list[DbValue]]]`
 
 ### ExecuteRequest
 
@@ -530,6 +537,7 @@ def __init__(
     *,
     max_result_rows: int=0,
     intent: tuple[DbResultSelection, int] | None=None,
+    parameter_sets: list[list[DbValue]] | None=None,
 ) -> None
 ```
 
@@ -540,6 +548,34 @@ def bind(self, *values: DbValue) -> PreparedStatement
 ```
 
 Replace bound parameters with `values` (universal `DbValue` only).
+
+#### PreparedStatement.bind_each
+
+```python
+def bind_each(self, rows: list[list[DbValue]]) -> PreparedStatement
+```
+
+Bind many rows at once (execute-many).
+
+The statement runs once per row, in order, as one statement of its
+batch, so thousands of `INSERT` rows take one request instead of one
+statement each. `run()` reports the summed `changes`; with
+`RETURNING`, `all()` returns every row's rows in order. Every row
+binds the same type at each position (or NULL). The session's
+`limits()["maxParameterSets"]` caps the rows (`0` means the
+database takes none).
+
+**Args**
+
+- `rows`: One list of universal `DbValue` per run; at least one.
+
+**Returns**
+
+A statement that runs once per row.
+
+**Raises**
+
+- `PluginError`: `invalid_params` when `rows` is empty.
 
 #### PreparedStatement.as_run
 
@@ -760,6 +796,14 @@ StreamedStatement` (optional, so not part of this protocol): a `SELECT``
 as a cursor, for a read-only `executeStreamed` batch. Without it,
 `run` answers each statement whole and its rows go out once it
 returns.
+
+It may also offer `async def run_many(statement) -> StatementResult`
+(optional): one execute-many statement (non-empty `parameterSets`),
+meaning exactly what running it once per set in order means (summed
+`rowsAffected`, rows concatenated). Offer it to lower a qualifying
+`INSERT` to fewer engine statements and advertise `bulkInsert`.
+Without it the runner calls `run` once per set, so `run`
+never sees a statement with sets.
 
 #### AdapterTransaction.run
 
@@ -1253,6 +1297,37 @@ The reply to deliver once the transaction commits.
 **Raises**
 
 - `PluginError`: See [`execute_adapter_batch`](#execute_adapter_batch); `invalid_params` when a result cell is not a valid `DbValue`.
+
+### run_statement
+
+```python
+async def run_statement(
+    txn: AdapterTransaction,
+    statement: TypedDbStatement,
+) -> StatementResult
+```
+
+Run one statement, an execute-many one included.
+
+Uses the transaction's optional `run_many` when it offers one; otherwise
+runs the statement once per set and folds the results the way the
+contract defines (summed `rowsAffected`, rows concatenated in order).
+A statement's `maxRows` bounds the rows of all its sets together, so an
+execute-many result past it fails inside the transaction, which the batch
+runner then rolls back.
+
+**Args**
+
+- `txn`: The open transaction.
+- `statement`: The statement to run.
+
+**Returns**
+
+The statement's result.
+
+**Raises**
+
+- `PluginError`: `limit_exceeded` (`maxResultRows`) when an execute-many statement returns more rows than its `maxRows`.
 
 ### guest_batch_is_read_only
 

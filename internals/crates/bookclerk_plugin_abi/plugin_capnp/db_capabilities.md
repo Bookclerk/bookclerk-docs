@@ -211,6 +211,18 @@ pub fn get_max_snapshot_millis(self) -> u32
 pub fn get_max_adapter_handles(self) -> u32
 ```
 
+#### Reader::get_max_parameter_sets
+
+```rust
+pub fn get_max_parameter_sets(self) -> u32
+```
+
+#### Reader::get_bulk_insert
+
+```rust
+pub fn get_bulk_insert(self) -> bool
+```
+
 Implements: `Clone`, `Copy`, `Debug`, `From<Reader<'a>>`, `From<StructReader<'a>>`, `FromPointerReader<'a>`, `HasTypeId`, `Imbue<'a>`, `IntoInternalStructReader<'a>`, `SetterInput<Owned>`
 
 ### Builder
@@ -591,6 +603,30 @@ pub fn get_max_adapter_handles(self) -> u32
 
 ```rust
 pub fn set_max_adapter_handles(&mut self, value: u32)
+```
+
+#### Builder::get_max_parameter_sets
+
+```rust
+pub fn get_max_parameter_sets(self) -> u32
+```
+
+#### Builder::set_max_parameter_sets
+
+```rust
+pub fn set_max_parameter_sets(&mut self, value: u32)
+```
+
+#### Builder::get_bulk_insert
+
+```rust
+pub fn get_bulk_insert(self) -> bool
+```
+
+#### Builder::set_bulk_insert
+
+```rust
+pub fn set_bulk_insert(&mut self, value: bool)
 ```
 
 Implements: `From<Builder<'a>>`, `From<StructBuilder<'a>>`, `FromPointerBuilder<'a>`, `HasStructSize`, `HasTypeId`, `ImbueMut<'a>`

@@ -689,6 +689,15 @@ parameters: DbValue[];
 
 Positional bind values.
 
+##### parameterSets
+
+```ts
+parameterSets: DbParameterSet[];
+```
+
+Execute-many bind sets, as `DbStatement.parameterSets`. The proof covers
+every set: each set binds the same type at each position, or NULL.
+
 ##### proof
 
 ```ts
@@ -2995,6 +3004,16 @@ atomicUnitRestore: boolean;
 Adapter can destructively replace one logical database unit so an
 ordinary restore failure does not leave that unit partially replaced.
 
+##### bulkInsert
+
+```ts
+bulkInsert: boolean;
+```
+
+The adapter lowers a qualifying execute-many `INSERT` to fewer physical
+statements (multi-row `INSERT`) instead of one per set. Results are the
+same either way; this only advertises the acceleration.
+
 ##### cancellation
 
 ```ts
@@ -3066,6 +3085,17 @@ maxLoweredStatementBytes: number;
 Retired in BookclerkSQL v2: hosts no longer read it, and adapters send
 `0`. It bounded the lowered SQL of an engine with a physical
 statement-length cap. The ordinal stays reserved.
+
+##### maxParameterSets
+
+```ts
+maxParameterSets: number;
+```
+
+Most parameter sets one execute-many statement may carry
+(`DbStatement.parameterSets`). `0` means the adapter takes no
+execute-many statements. Each set is still held to `maxBinds` and
+`maxPayloadBytes`, and the whole request to `maxRequestBytes`.
 
 ##### maxPatternBytes
 
@@ -3315,6 +3345,22 @@ subscriber then re-reads everything it waits on, as at start.
 
 ***
 
+### DbParameterSet
+
+One row of binds for an execute-many statement (`parameterSets`).
+
+#### Properties
+
+##### values
+
+```ts
+values: DbValue[];
+```
+
+Positional bind values, one per placeholder.
+
+***
+
 ### DbRow
 
 One result row.
@@ -3360,6 +3406,19 @@ parameters: DbValue[];
 ```
 
 Positional bind values.
+
+##### parameterSets
+
+```ts
+parameterSets: DbParameterSet[];
+```
+
+Execute-many: when non-empty the statement runs once per set, in order,
+inside the batch's transaction, and `parameters` must be empty. Each set
+binds the statement's placeholders the way `parameters` would. Only
+`execute` and `returning` statements take sets. The result sums
+`rowsAffected` and concatenates returned rows in set order. At most
+`maxParameterSets` sets.
 
 ##### resultSelection
 

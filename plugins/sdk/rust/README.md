@@ -1091,6 +1091,22 @@ pub fn bind(self, values: Vec<DbValue>) -> Self
 
 Replace bound parameters.
 
+#### PreparedStatement::bind_each
+
+```rust
+pub fn bind_each(self, rows: Vec<Vec<DbValue>>) -> Self
+```
+
+Bind many rows at once (execute-many): the statement runs once per
+row, in order, as one statement of its batch, so thousands of
+`INSERT` rows take one request instead of one statement each.
+
+`run()` reports the summed `changes`; with `RETURNING`, `all()`
+returns every row's rows in order. Every row binds the same type at
+each position (or NULL). [`DatabaseBinding::limits`](#databasebindinglimits)'s
+`max_parameter_sets` caps the rows (`0` means the database takes
+none). An empty `rows` is refused when the statement runs.
+
 #### PreparedStatement::as_run
 
 ```rust
