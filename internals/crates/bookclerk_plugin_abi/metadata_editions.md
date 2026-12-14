@@ -32,6 +32,7 @@ pub enum EditionsField {
     EditionCount,
     EditionMediaKind,
     EditionIdentifiers,
+    EditionRating,
     OtherIdentifiers,
 }
 ```
@@ -47,6 +48,9 @@ The part of a group that broke a rule.
 - `EditionMediaKind`: An edition's `mediaKind` was `unspecified` or a carrier the host did
   not ask for.
 - `EditionIdentifiers`: An edition carried no identifier, or an invalid one.
+- `EditionRating`: An edition's `ratingOverall` was not a finite number (NaN or an
+  infinity), which no rating scale holds and which never compares
+  equal to itself.
 - `OtherIdentifiers`: `otherIdentifiers` held too many entries or an invalid identifier.
 
 #### EditionsField::as_str
@@ -105,8 +109,9 @@ Checks one `editions` reply against the request it answers.
 Returns the first rule the reply breaks: more groups than identifiers
 asked about, a group naming an identifier the host did not ask about or
 one an earlier group already answered, too many editions or
-identifiers, an invalid identifier, or an edition with no identifier or
-in a carrier the host did not ask for.
+identifiers, an invalid identifier, an edition with no identifier or in
+a carrier the host did not ask for, or an edition whose rating is not a
+finite number.
 
 ### decode_metadata_editions_bytes
 

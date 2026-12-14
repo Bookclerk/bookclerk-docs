@@ -8570,7 +8570,8 @@ Omitted when absent (wire zero value).
 ratingOverall?: number;
 ```
 
-Aggregate rating when the provider publishes one.
+Aggregate rating when the provider publishes one; a finite number
+(the host refuses an `editions` reply carrying NaN or an infinity).
 Omitted when absent (wire zero value).
 
 ##### seriesEntries

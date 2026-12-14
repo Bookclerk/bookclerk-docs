@@ -3155,7 +3155,8 @@ fields as `CatalogHit`, without store pricing.
 - `identifiers`: External identifiers (ISBN, ASIN, OpenLibrary ids).
 - `credits`: Credited contributors in billing order.
 - `series_entries`: Series the work belongs to.
-- `rating_overall`: Aggregate rating when the provider publishes one.
+- `rating_overall`: Aggregate rating when the provider publishes one; a finite number
+  (the host refuses an `editions` reply carrying NaN or an infinity).
   `None` when absent (wire zero value).
 - `rating_count`: Number of ratings behind `ratingOverall` when known.
   `None` when absent (wire zero value).
