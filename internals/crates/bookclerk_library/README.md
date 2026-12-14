@@ -14668,6 +14668,51 @@ The global catalog id of the local work `work_id`, when it has one.
 
 Returns the database error.
 
+#### LibraryStore::notified_works
+
+```rust
+pub async fn notified_works(
+    &self,
+    user_id: i64,
+    work_ids: &[String],
+) -> Result<BTreeSet<String>>
+```
+
+Of `work_ids`, those a follow notice already named for `user_id`,
+here or in another of their libraries.
+
+##### Errors
+
+Returns the database error.
+
+#### LibraryStore::record_follow_notices
+
+```rust
+pub async fn record_follow_notices(&self, user_id: i64, work_ids: &[String]) -> Result<()>
+```
+
+Records that a follow notice named `work_ids` for `user_id`, each
+with its change marker, so the person's other libraries skip the
+same notice. A work recorded already is left as it was.
+
+##### Errors
+
+Returns the database error; the works of batches before it stay
+recorded.
+
+#### LibraryStore::person_has_links
+
+```rust
+pub async fn person_has_links(&self, user_id: i64) -> Result<bool>
+```
+
+Whether `user_id` exchanges state over any link, so another of their
+libraries may send the same follow notice.
+
+##### Errors
+
+Returns the database error.
+
 #### LibraryStore::person_link
 
 ```rust
@@ -18429,6 +18474,31 @@ How many jobs were woken.
 ##### Errors
 
 Returns [`LibraryError::Orm`](#libraryerror) when a read or write fails.
+
+#### LibraryStore::advance_pending_job
+
+```rust
+pub async fn advance_pending_job(
+    &self,
+    id: &str,
+    run_after: DateTime<Utc>,
+) -> Result<bool>
+```
+
+Brings a pending job's `run_after` forward to `run_after` when it
+is due later than that; a job due sooner, or one no longer pending,
+is left alone.
+
+A compare-and-swap on `state = 'pending'` and the generation it read,
+which it bumps, so a job claimed meanwhile is never rescheduled.
+
+##### Returns
+
+`true` when this write moved the job forward.
+
+##### Errors
+
+Returns [`LibraryError::Orm`](#libraryerror) when the read or the write fails.
 
 #### LibraryStore::rewrite_pending_job_payload
 

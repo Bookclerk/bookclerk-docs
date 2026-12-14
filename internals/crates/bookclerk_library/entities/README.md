@@ -125,6 +125,7 @@ at the record boundary and uses these entities (`Entity::find`,
 - [`person_changes`](person_changes.md): SeaORM entity for `person_changes`: local writes to a linked person's state not yet turned into records (`store::person_records`).
 - [`person_held_works`](person_held_works.md): SeaORM entity for the `person_held_works` table (composite primary key).
 - [`person_links`](person_links.md): SeaORM entity for `person_links`: the links a person's own state goes over, each bound to one local user (`store::person_records`).
+- [`person_notified_works`](person_notified_works.md): SeaORM entity for the `person_notified_works` table (composite primary key).
 - [`person_outbox`](person_outbox.md): SeaORM entity for `person_outbox`: records of a person's own state waiting to go out on one link (`store::person_records`).
 - [`person_records`](person_records.md): SeaORM entity for `person_records`: the newest version of each record of a person's own state this install holds (`store::person_records`).
 - [`playback_progress`](playback_progress.md): SeaORM entity for `playback_progress`: how far one person has listened to one edition. Written by `crate::LibraryStore`'s playback methods (`store::playback`).

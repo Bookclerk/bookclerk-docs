@@ -290,6 +290,7 @@
     "internals/crates/bookclerk_library/entities/person_changes",
     "internals/crates/bookclerk_library/entities/person_held_works",
     "internals/crates/bookclerk_library/entities/person_links",
+    "internals/crates/bookclerk_library/entities/person_notified_works",
     "internals/crates/bookclerk_library/entities/person_outbox",
     "internals/crates/bookclerk_library/entities/person_records",
     "internals/crates/bookclerk_library/entities/playback_progress",

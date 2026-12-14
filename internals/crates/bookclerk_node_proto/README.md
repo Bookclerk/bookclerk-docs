@@ -3649,6 +3649,7 @@ pub enum PersonKind {
     Exclusion,
     Wish,
     Held,
+    Notified,
 }
 ```
 
@@ -3663,11 +3664,12 @@ The kind of a record, as `person_records.kind` stores it.
 - `Exclusion`: [`PersonState::Exclusion`](#personstate).
 - `Wish`: [`PersonState::Wish`](#personstate).
 - `Held`: [`PersonState::Held`](#personstate).
+- `Notified`: [`PersonState::Notified`](#personstate).
 
 #### PersonKind::ALL
 
 ```rust
-pub const ALL: [Self; 7] = _
+pub const ALL: [Self; 8] = _
 ```
 
 Every kind.
@@ -3700,6 +3702,7 @@ pub enum PersonState {
     Follow { entity: EntityRef, state: Option<FollowState> },
     Exclusion { work: ItemRef, state: Option<Present> },
     Held { work: ItemRef, state: Option<Present> },
+    Notified { work: ItemRef, state: Option<Present> },
     Wish { work: ItemRef, state: Option<WishState> },
 }
 ```
@@ -3730,6 +3733,10 @@ What one record is about and its state, tagged by `kind`. A `state` of
   taste evidence for the receiver, never a holding.
   - `work`: The work.
   - `state`: Present, or `None` once no linked account holds it.
+- `Notified`: A new-title notice from a follow named this work: the person's other
+  libraries skip the same notice (`person_notified_works`).
+  - `work`: The work.
+  - `state`: Present, or `None` once taken back.
 - `Wish`: An open wish for a work (`title_requests`). A wish fulfilled stays
   open as a record; only a cancel is a tombstone.
   - `work`: The work.
