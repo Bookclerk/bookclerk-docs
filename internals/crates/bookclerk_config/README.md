@@ -258,6 +258,8 @@ Product narrative: `docs/server/configuration.md`, `docs/server/diagnostics.md`.
 
 ## Modules
 
+- [`invocation`](invocation.md): The units of work a host finishes: what kind each is and how it ended.
+- [`report_telemetry`](report_telemetry.md): The telemetry section of a diagnostics report: per-minute totals of the units of work this process finished, and the failed and slowest ones.
 - [`task`](task.md): Task and thread spawning that keeps log lines inside their trace.
 - [`telemetry_tap`](telemetry_tap.md): The observability tap: a copy of the host's own logs and finished spans, after redaction, for the daemon's observability destinations.
 - [`trace_context`](trace_context/README.md): W3C trace context for every span: trace and span ids on log lines, and the `traceparent` header that carries a trace between processes.
@@ -701,6 +703,7 @@ pub struct UploadPayload {
     pub rustc_channel: String,
     pub archived_at_unix_ms: u64,
     pub events: Vec<BufferedEvent>,
+    pub telemetry: Option<ReportTelemetry>,
 }
 ```
 
@@ -726,6 +729,9 @@ JSON body POSTed to the diagnostics collector `/submit` endpoint.
 - `rustc_channel`: `rustc` channel baked in at build time (or `"unknown"`).
 - `archived_at_unix_ms`: Upload assembly time as Unix milliseconds.
 - `events`: Redacted ring-buffer snapshot (oldest first).
+- `telemetry`: Per-minute totals of the units of work of the last 15 minutes and
+  the failed and slowest ones, when any ended (see
+  [`crate::report_telemetry`](report_telemetry.md)).
 
 Implements: `Clone`, `Debug`, `Serialize`
 

@@ -28,7 +28,8 @@ Two kinds of spawn:
 | [`spawn_detached`](#spawn_detached) | function | Spawns long-lived `future` on the current Tokio runtime outside every span, whatever span the caller is in. |
 | [`spawn_local`](#spawn_local) | function | Spawns `!Send` `future` on the current `LocalSet` inside the caller's current span. |
 | [`spawn_service`](#spawn_service) | function | Starts a background service: long-lived work, detached from the caller's span (see `spawn_detached`), that runs inside a `service` root span of its own so every line it writes carries ids even between units of work. Each unit (a pass, a job, a delivery) should still open a root span of its own, such as `pass_span`, so units are told apart. |
-| [`pass_span`](#pass_span) | function | The root span of one pass of a background service: a new trace whose lines name the service. |
+| [`pass_span`](#pass_span) | function | The root span of one pass of a background service: a new trace whose lines name the service. A pass that fails calls `fail_pass` inside it; one that records nothing ended ok. |
+| [`fail_pass`](#fail_pass) | function | Marks the current `pass_span` as failed: its unit of work ends with `outcome = "exception"` (see `crate::invocation::Outcome`) in reports and metrics. Outside a pass span it records nothing. |
 | [`spawn_blocking`](#spawn_blocking) | function | Runs blocking `work` on Tokio's blocking pool inside the caller's current span. |
 | [`spawn_thread`](#spawn_thread) | function | Starts an OS thread from `builder` that runs `work` inside the caller's current span. |
 | [`thread`](#thread) | function | Starts an unnamed OS thread that runs `work` inside the caller's current span, as `std::thread::spawn` does. |
@@ -225,7 +226,8 @@ pub fn pass_span(service: &'static str) -> Span
 ```
 
 The root span of one pass of a background service: a new trace whose
-lines name the service.
+lines name the service. A pass that fails calls [`fail_pass`](#fail_pass) inside
+it; one that records nothing ended ok.
 
 #### Arguments
 
@@ -234,6 +236,16 @@ lines name the service.
 #### Returns
 
 The span, not yet entered.
+
+### fail_pass
+
+```rust
+pub fn fail_pass()
+```
+
+Marks the current [`pass_span`](#pass_span) as failed: its unit of work ends with
+`outcome = "exception"` (see [`crate::invocation::Outcome`](invocation.md#outcome)) in reports
+and metrics. Outside a pass span it records nothing.
 
 ### spawn_blocking
 
