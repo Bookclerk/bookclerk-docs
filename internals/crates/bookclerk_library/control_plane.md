@@ -530,7 +530,7 @@ See `docs/adr/control-plane.md`.
 | [`import_link_title`](#import_link_title) | function | Imports a title the library committed into this install's own library (see the module docs). |
 | [`record_copy_taken_from_link`](#record_copy_taken_from_link) | function | Records that this install took its copy of `book` from the library `library_id`, so the catalog sync never sends that library a book it provided itself (`books_imported_from_link`). A book already recorded for that library is left as it is; one taken from several libraries is recorded once for each. |
 | [`changed_topics`](#changed_topics) | function | The topics whose revision differs between `before` and `after`. |
-| [`live_revisions`](#live_revisions) | function | Reads every topic's revision: one batch of one-row reads of `live_topic_revisions`, one per topic, so it fits an adapter that returns a single row per statement. |
+| [`live_revisions`](#live_revisions) | function | Reads every topic's revision in one statement over `live_topic_revisions`. |
 | [`assigned_member_controls`](#assigned_member_controls) | function | The controls of `user`: the library's default, their overrides, and what applies to them. |
 | [`change_default_member_controls`](#change_default_member_controls) | function | Changes only the named default controls under compare-and-swap: each attempt applies `changes` to the stored default it read, so a concurrent edit of another control is kept rather than overwritten. |
 | [`change_member_control_overrides`](#change_member_control_overrides) | function | Changes only the named overrides of `user_id`, keeping every other override as stored (`change_member_control_overrides_for`). |
@@ -14086,16 +14086,21 @@ The topics whose revision differs between `before` and `after`.
 pub async fn live_revisions(store: &LibraryStore) -> Result<LiveRevisions>
 ```
 
-Reads every topic's revision: one batch of one-row reads of
-`live_topic_revisions`, one per topic, so it fits an adapter that
-returns a single row per statement.
+Reads every topic's revision in one statement over
+`live_topic_revisions`.
+
+The live socket reads this every two seconds while anyone has the app
+open; one statement instead of one per topic keeps that poll from
+taking eleven trips through the database plugin each time.
 
 A topic without a counter row (a database the seed has not reached yet)
-reads as revision 0.
+reads as revision 0, and a row naming a topic this build does not know
+is ignored.
 
 #### Errors
 
-Returns the read error.
+Returns the read error, or [`LibraryError::Other`](README.md#libraryerror) when a known topic's
+revision is not an integer.
 
 ### assigned_member_controls
 
