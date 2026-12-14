@@ -78,7 +78,7 @@ search found.
 
 - A known ASIN (the query's `asin`, else an ASIN-shaped `product_id`) is
   priced as it is, with no search. This is the exact ASIN lookup the
-  store declares (`bookclerk_storefront::PriceLookup::Asin`).
+  store declares ([`bookclerk_storefront::PriceLookup::Asin`](../bookclerk_plugin_abi/generated.md#pricelookup)).
 - Otherwise the title and author are searched (the ISBN as keywords
   when that misses or there is no title), and up to [`TITLE_RECORDS`](#title_records)
   listings are returned as priced records, each with its own ASIN,
@@ -87,7 +87,7 @@ search found.
 
 #### Errors
 
-Returns `SourceError::RateLimited` when Audible asks to slow down
+Returns [`SourceError::RateLimited`](../bookclerk_storefront/README.md#sourceerror) when Audible asks to slow down
 while pricing; a failed search answers nothing.
 
 ### purchase_hints
@@ -126,7 +126,7 @@ card.
 
 #### Errors
 
-Returns `SourceError::RateLimited` when Audible asks to slow down;
+Returns [`SourceError::RateLimited`](../bookclerk_storefront/README.md#sourceerror) when Audible asks to slow down;
 a search that fails otherwise answers nothing for that title.
 
 ### catalog_detail
@@ -176,7 +176,7 @@ each placed in the series at its position.
 
 #### Errors
 
-Returns `SourceError::Api` when a catalog request fails.
+Returns [`SourceError::Api`](../bookclerk_storefront/README.md#sourceerror) when a catalog request fails.
 
 ### list_author
 
@@ -206,7 +206,7 @@ with that ASIN; without a name nothing can be listed.
 
 #### Errors
 
-Returns `SourceError::Api` when the catalog search fails.
+Returns [`SourceError::Api`](../bookclerk_storefront/README.md#sourceerror) when the catalog search fails.
 
 ## Constants
 

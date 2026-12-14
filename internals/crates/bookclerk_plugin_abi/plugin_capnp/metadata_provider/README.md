@@ -14,6 +14,8 @@
 | [`SearchResults`](#searchresults) | type alias |  |
 | [`ChaptersParams`](#chaptersparams) | type alias |  |
 | [`ChaptersResults`](#chaptersresults) | type alias |  |
+| [`EditionsParams`](#editionsparams) | type alias |  |
+| [`EditionsResults`](#editionsresults) | type alias |  |
 
 ## Modules
 
@@ -25,6 +27,8 @@
 - [`search_results`](search_results.md)
 - [`chapters_params`](chapters_params.md)
 - [`chapters_results`](chapters_results.md)
+- [`editions_params`](editions_params.md)
+- [`editions_results`](editions_results.md)
 
 ## Traits
 
@@ -51,6 +55,11 @@ pub trait Server: 'static {
         self: Rc<Self>,
         _: ChaptersParams,
         _: ChaptersResults,
+    ) -> impl Future<Output = Result<(), Error>> + 'static;
+    fn editions(
+        self: Rc<Self>,
+        _: EditionsParams,
+        _: EditionsResults,
     ) -> impl Future<Output = Result<(), Error>> + 'static;
 }
 ```
@@ -92,6 +101,16 @@ fn chapters(
     self: Rc<Self>,
     _: ChaptersParams,
     _: ChaptersResults,
+) -> impl Future<Output = Result<(), Error>> + 'static
+```
+
+#### Server::editions
+
+```rust
+fn editions(
+    self: Rc<Self>,
+    _: EditionsParams,
+    _: EditionsResults,
 ) -> impl Future<Output = Result<(), Error>> + 'static
 ```
 
@@ -181,6 +200,25 @@ Creates a request with an allocation hint for its first segment.
 Use the estimated size of the params struct and its contents (as returned by
 `total_size()`), excluding RPC overhead. The message can grow beyond the hint.
 
+#### Client::editions_request
+
+```rust
+pub fn editions_request(&self) -> Request<Owned, Owned>
+```
+
+#### Client::editions_request_with_size_hint
+
+```rust
+pub fn editions_request_with_size_hint(
+    &self,
+    size_hint: MessageSize,
+) -> Request<Owned, Owned>
+```
+
+Creates a request with an allocation hint for its first segment.
+Use the estimated size of the params struct and its contents (as returned by
+`total_size()`), excluding RPC overhead. The message can grow beyond the hint.
+
 Implements: `Clone`, `FromClientHook`, `FromPointerBuilder<'a>`, `FromPointerReader<'a>`, `FromServer<_S>`, `HasTypeId`, `SetterInput<Owned>`
 
 ### Owned
@@ -260,4 +298,16 @@ pub type ChaptersParams = Params<Owned>;
 
 ```rust
 pub type ChaptersResults = Results<Owned>;
+```
+
+### EditionsParams
+
+```rust
+pub type EditionsParams = Params<Owned>;
+```
+
+### EditionsResults
+
+```rust
+pub type EditionsResults = Results<Owned>;
 ```

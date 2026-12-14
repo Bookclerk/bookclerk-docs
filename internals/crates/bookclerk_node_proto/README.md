@@ -61,6 +61,12 @@ A library asks its branches whether they can supply works it knows
 questions and wakes the branch, which pulls them with
 [`Body::CatalogQuestions`](#body) and answers with [`Body::CatalogFound`](#body).
 
+A branch Owner's own state (listening progress, bookmarks, finished
+marks, ratings, tags, follows, taste exclusions) follows them to the
+library: the branch pushes [`PersonRecord`](#personrecord)s with [`Body::PersonPush`](#body)
+and pulls the library's with [`Body::PersonPull`](#body), versioned so that
+links of any shape converge.
+
 A member's request for a book a branch listed is a job on the library
 pinned to that branch ([`BranchRequest`](#branchrequest)): the branch claims it with
 [`Body::RequestsClaim`](#body) and reports with [`Body::RequestFinish`](#body); the
@@ -133,11 +139,25 @@ bytes.
 | [`OAuthEnrollAnswer`](#oauthenrollanswer) | struct | `POST /api/node/v1/enroll/oauth` answer. |
 | [`OAuthEnrollRequest`](#oauthenrollrequest) | struct | `POST /api/node/v1/enroll/oauth` body. Keys are base64url without padding. |
 | [`OwnerInfo`](#ownerinfo) | struct | `GET /api/node/v1/info` answer. |
+| [`LinkedCard`](#linkedcard) | struct | One card of a person's feed, as one install recommends it to another. |
+| [`LinkedEdition`](#linkededition) | struct | One storefront edition of a `LinkedCard`. |
+| [`LinkedPrice`](#linkedprice) | struct | A store's non-member price. |
 | [`LookupAnswer`](#lookupanswer) | struct | A branch's answer to one `LookupWork`. |
 | [`LookupEdition`](#lookupedition) | struct | One edition a branch can supply. |
 | [`LookupIdentifier`](#lookupidentifier) | struct | One identifier of the work a question is about. |
 | [`LookupWork`](#lookupwork) | struct | One question: "can you supply this work?". |
 | [`BranchOrigin`](#branchorigin) | struct | A branch's public origin: `http` or `https`, a host, an optional port and nothing else (no user, path, query or fragment), at most `MAX_BRANCH_ORIGIN_BYTES` bytes, in the form `Url` serializes it (lowercase scheme and host, default port dropped). |
+| [`BookmarkState`](#bookmarkstate) | struct | A place the person marked in an edition. |
+| [`EntityIdentifier`](#entityidentifier) | struct | A store's or Open Library's own id for a series or a person (`series_identifiers`, `contributor_identifiers`). |
+| [`EntityRef`](#entityref) | struct | Names a series, author or narrator: by its global catalog id when the sender has one, and by store and Open Library ids. |
+| [`FollowState`](#followstate) | struct | A follow's settings. |
+| [`Hlc`](#hlc) | struct | The version of a record: a hybrid logical clock. |
+| [`ItemRef`](#itemref) | struct | Names a work or an edition: by its global catalog id when the sender has one, and by its strong identifiers (ASINs with their marketplace, OpenLibrary ids, ISBNs) for a receiver that has no catalog id for it. |
+| [`PersonRecord`](#personrecord) | struct | One record of a person's state and its version. |
+| [`Present`](#present) | struct | A record that is present without settings (a taste exclusion). |
+| [`ProgressState`](#progressstate) | struct | How far the person has listened to an edition. |
+| [`TitleState`](#titlestate) | struct | The person's own state for a work. |
+| [`WishState`](#wishstate) | struct | An open wish for a work: its title and people, so a library that does not know the book yet can still place the wish. |
 | [`BranchRequest`](#branchrequest) | struct | One request a branch claimed: "send this library that book". |
 | [`SecretEntry`](#secretentry) | struct | One secret in a bundle. |
 | [`SecretRef`](#secretref) | struct | Names one `encrypted_secrets` row of a store account. It carries no secret material. |
@@ -162,9 +182,14 @@ bytes.
 | [`FrameError`](#frameerror) | enum | Why a frame was not accepted. |
 | [`KeeperOutcome`](#keeperoutcome) | enum | What a library did with a keeper's `Body::AccountsUpdate`. |
 | [`KeyError`](#keyerror) | enum | Why a public key was refused. |
+| [`LinkedFeedError`](#linkedfeederror) | enum | Why a card list arrives broken. |
 | [`Availability`](#availability) | enum | How a branch can supply an edition. |
 | [`LookupFormat`](#lookupformat) | enum | A file format a branch has for an edition. |
 | [`LookupScheme`](#lookupscheme) | enum | Which kind of identifier a `LookupIdentifier` is. Only identifiers that name one edition or one work are asked about; anything else does not parse. |
+| [`EntityKind`](#entitykind) | enum | What a person follows. |
+| [`PersonBatchError`](#personbatcherror) | enum | Why a batch arrives broken. |
+| [`PersonKind`](#personkind) | enum | The kind of a record, as `person_records.kind` stores it. |
+| [`PersonState`](#personstate) | enum | What one record is about and its state, tagged by `kind`. A `state` of `None` is a tombstone. |
 | [`RequestOutcome`](#requestoutcome) | enum | What a branch did with a claimed request. |
 | [`SealError`](#sealerror) | enum | Why a sealed box could not be made or opened. |
 | [`ConnectionType`](#connectiontype) | enum | How a joining install connects to a library. |
@@ -199,6 +224,7 @@ bytes.
 | [`parse_clerk_query`](#parse_clerk_query) | function | Parses an authorize query string (the raw query `/oidc/authorize` received), sans-IO so the fuzz target drives the same code. |
 | [`parse_clerk_token_answer`](#parse_clerk_token_answer) | function | Reads the library's `POST /api/clerk/v1/token` answer on the clerk. |
 | [`parse_clerk_token_request`](#parse_clerk_token_request) | function | Reads a `POST /api/clerk/v1/token` body. |
+| [`is_clerk_id`](#is_clerk_id) | function | True when `id` could name a clerk install: 1 to `MAX_CLERK_ID_BYTES` bytes of ASCII letters, digits, `-` and `_`. |
 | [`is_topic_name`](#is_topic_name) | function | True when `name` could be a topic name: 1 to `MAX_CLERK_TOPIC_BYTES` bytes of lowercase ASCII letters, digits, `_` and `.`. |
 | [`parse_clerk_frame`](#parse_clerk_frame) | function | Reads a frame a clerk sent: at most `MAX_CLERK_FRAME_BYTES`, one JSON object with `v` (1), a known `type`, and exactly that type's fields, each once (a field written as `null` counts as absent). |
 | [`parse_library_frame`](#parse_library_frame) | function | Reads a frame a library sent: at most `crate::MAX_FRAME_BYTES`, one JSON object with `v` (1), a known `type`, and exactly that type's fields, each once. |
@@ -225,9 +251,18 @@ bytes.
 | [`sign_public_key`](#sign_public_key) | function | The Ed25519 public key of a 32-byte signing seed. |
 | [`validate_box_public_key`](#validate_box_public_key) | function | Validates an X25519 public box key (a Montgomery u-coordinate). |
 | [`validate_sign_public_key`](#validate_sign_public_key) | function | Validates an Ed25519 public signing key. |
+| [`fit_linked_feed`](#fit_linked_feed) | function | The longest prefix of `cards` (at most `MAX_LINKED_CARDS`) whose serialized list fits `MAX_LINKED_FEED_BYTES`: what a sender sends, so a feed of long titles loses its last cards rather than the frame. |
+| [`is_linked_url`](#is_linked_url) | function | True for a link a receiver may show: `https://`, at most `MAX_LINKED_URL_BYTES`, no whitespace or control characters. |
+| [`linked_cards_problem`](#linked_cards_problem) | function | Why a card list a frame carried is refused, or `None`: what `parse_linked_feed` checks, on a list already decoded with its frame. |
+| [`linked_feed_problem`](#linked_feed_problem) | function | Why a card list is refused, or `None`: at most `MAX_LINKED_CARDS` cards, each well formed (`LinkedCard::problem`), and no storefront edition named by two cards. |
+| [`parse_linked_feed`](#parse_linked_feed) | function | Parses a serialized card list (the `cards` of a `crate::Body::DiscoverFeed` or `crate::Body::DiscoverCards`) and checks it with `linked_feed_problem`. Sans-IO: the receiver of a frame and the `linked_feed` fuzz target run the same code. |
 | [`found_problem`](#found_problem) | function | Why a `crate::Body::CatalogFound` is malformed, or `None`: at most `MAX_LOOKUP_WORKS` works named in all, each once, every answer well-formed and every missing work a correlation key. |
 | [`is_work_ref`](#is_work_ref) | function | True for a correlation key: 1 to `MAX_WORK_REF_BYTES` ASCII letters, digits and `-`. |
 | [`questions_problem`](#questions_problem) | function | Why a list of questions is malformed, or `None`: at most `MAX_LOOKUP_WORKS` well-formed questions, each about a different work. |
+| [`is_catalog_id`](#is_catalog_id) | function | True for a global catalog id of the given type letter in its canonical spelling: the letter, then 26 upper-case Crockford base32 characters whose value fits 128 bits (the first character is `0` to `7`). |
+| [`is_hlc_origin`](#is_hlc_origin) | function | True for an origin: 1 to `MAX_HLC_ORIGIN_BYTES` ASCII letters, digits, `-` and `_`. |
+| [`parse_person_records`](#parse_person_records) | function | Parses a serialized record list (the `records` of a `crate::Body::PersonPush` or `crate::Body::PersonRecords`) and checks it with `person_records_problem`. Sans-IO: the receiver of a frame and the `person_records` fuzz target run the same code. |
+| [`person_records_problem`](#person_records_problem) | function | Why a batch of records is refused, or `None` when it holds: at most `MAX_PERSON_RECORDS` records, each well formed with a version whose origin is well formed and whose time leads `now_ms` by at most `MAX_HLC_LEAD_MS`, and no person, kind and key named twice. |
 | [`claimed_problem`](#claimed_problem) | function | Why a list of claimed requests is malformed, or `None`: at most `MAX_CLAIMED_REQUESTS` well-formed requests, each for a different job. |
 | [`finish_problem`](#finish_problem) | function | The problem with a `requests.finish {job, generation}` a library received, or `None` when both are ones it could have handed out. |
 | [`is_request_job`](#is_request_job) | function | True for a request's job id: 1 to `MAX_REQUEST_JOB_BYTES` ASCII letters, digits, `-` and `_`. |
@@ -302,7 +337,9 @@ bytes.
 | [`CLERK_CONNECT_PATH`](#clerk_connect_path) | constant | Path of the clerk socket. |
 | [`CLERK_SOCKET_VERSION`](#clerk_socket_version) | constant | The `v` every frame carries. |
 | [`CLERK_SUBPROTOCOL`](#clerk_subprotocol) | constant | The WebSocket subprotocol a clerk must offer. |
-| [`MAX_CLERK_FRAME_BYTES`](#max_clerk_frame_bytes) | constant | Largest frame a library accepts from a clerk, in bytes; a `books` frame is under 120. |
+| [`MAX_CLERK_FRAME_BYTES`](#max_clerk_frame_bytes) | constant | Largest frame a library accepts from a clerk, in bytes; a `books` frame is under 120, a `person.push` at most `MAX_CLERK_PERSON_BYTES` of records and its envelope. |
+| [`MAX_CLERK_ID_BYTES`](#max_clerk_id_bytes) | constant | Longest clerk id, in bytes. |
+| [`MAX_CLERK_PERSON_BYTES`](#max_clerk_person_bytes) | constant | Most bytes of records (their JSON) a clerk puts in one `person.push`. |
 | [`MAX_CLERK_TOPICS`](#max_clerk_topics) | constant | Most topic names one `hello` or `changed` frame may carry, known or not. |
 | [`MAX_CLERK_TOPIC_BYTES`](#max_clerk_topic_bytes) | constant | Longest topic name, in bytes. |
 | [`COPIES_PATH`](#copies_path) | constant | Path prefix of the download endpoint: the files of copy `<copy_id>` are at `COPIES_PATH<copy_id>/files/<n>`. |
@@ -337,11 +374,36 @@ bytes.
 | [`MAX_BRANCH_NAME_BYTES`](#max_branch_name_bytes) | constant | Longest branch name sent. |
 | [`MAX_LIBRARY_NAME_BYTES`](#max_library_name_bytes) | constant | Longest library name accepted: a library is named by its public host, and a DNS name runs to 253 bytes. |
 | [`PUBLIC_KEY_LEN`](#public_key_len) | constant | Length of either public key. |
+| [`MAX_LINKED_CARDS`](#max_linked_cards) | constant | Most cards one feed carries. |
+| [`MAX_LINKED_EDITIONS`](#max_linked_editions) | constant | Most storefront editions one card names. |
+| [`MAX_LINKED_FEED_BYTES`](#max_linked_feed_bytes) | constant | Largest serialized card list, in bytes: well under a clerk socket frame, so one list and its frame's other fields always fit. |
+| [`MAX_LINKED_HOPS`](#max_linked_hops) | constant | Most links a card may have crossed: from the library that ranked it to its neighbour, and on from there once. |
+| [`MAX_LINKED_LABEL_BYTES`](#max_linked_label_bytes) | constant | Longest `LinkedCard::origin_label`, in bytes. |
+| [`MAX_LINKED_PRICE_CENTS`](#max_linked_price_cents) | constant | Highest price carried, in minor units. |
+| [`MAX_LINKED_PRICE_LABEL_BYTES`](#max_linked_price_label_bytes) | constant | Longest price label, in bytes. |
+| [`MAX_LINKED_TEXT_BYTES`](#max_linked_text_bytes) | constant | Longest text field of a card's metadata, in bytes. |
+| [`MAX_LINKED_URL_BYTES`](#max_linked_url_bytes) | constant | Longest cover or store link, in bytes. |
 | [`MAX_LOOKUP_EDITIONS`](#max_lookup_editions) | constant | Most editions one `LookupAnswer` may list. |
 | [`MAX_LOOKUP_IDENTIFIERS`](#max_lookup_identifiers) | constant | Most identifiers one `LookupWork` may carry. |
 | [`MAX_LOOKUP_WORKS`](#max_lookup_works) | constant | Most works one `crate::Body::CatalogAsk` or `crate::Body::CatalogFound` may name. |
 | [`MAX_WORK_REF_BYTES`](#max_work_ref_bytes) | constant | Longest correlation key (`LookupWork::work`). |
 | [`MAX_BRANCH_ORIGIN_BYTES`](#max_branch_origin_bytes) | constant | Longest origin a branch may report, in bytes. |
+| [`CATALOG_ID_LEN`](#catalog_id_len) | constant | Length of a global catalog id: a type letter and 26 Crockford base32 characters (`docs/adr/global-catalog.md#catalog-ids`). |
+| [`MAX_BOOKMARK_ID_BYTES`](#max_bookmark_id_bytes) | constant | Longest bookmark id, in bytes. |
+| [`MAX_BOOKMARK_TITLE_BYTES`](#max_bookmark_title_bytes) | constant | Longest bookmark title, in bytes. |
+| [`MAX_ENTITY_ID_BYTES`](#max_entity_id_bytes) | constant | Longest entity identifier scheme or value, in bytes. |
+| [`MAX_HLC_LEAD_MS`](#max_hlc_lead_ms) | constant | Most milliseconds a version may lead the receiver's clock before it is refused, so one install with a clock far ahead cannot win every record for years. |
+| [`MAX_HLC_ORIGIN_BYTES`](#max_hlc_origin_bytes) | constant | Longest `Hlc::origin`, in bytes. |
+| [`MAX_PERSON_BATCH_BYTES`](#max_person_batch_bytes) | constant | Largest serialized batch, in bytes (well under a frame). |
+| [`MAX_PERSON_MS`](#max_person_ms) | constant | Largest position or runtime carried, in milliseconds (1,000 hours). |
+| [`MAX_PERSON_RECORDS`](#max_person_records) | constant | Most records one `crate::Body::PersonPush` or `crate::Body::PersonRecords` carries. |
+| [`MAX_PERSON_TAGS`](#max_person_tags) | constant | Most tags one title state carries. |
+| [`MAX_PERSON_TAG_BYTES`](#max_person_tag_bytes) | constant | Longest tag, in bytes. |
+| [`MAX_RATING_TENTHS`](#max_rating_tenths) | constant | Highest rating, in tenths of a star (five stars). |
+| [`MAX_REF_IDENTIFIERS`](#max_ref_identifiers) | constant | Most identifiers one `ItemRef` or `EntityRef` carries. |
+| [`MAX_WISH_AUTHORS`](#max_wish_authors) | constant | Most people a wish names. |
+| [`MAX_WISH_AUTHOR_BYTES`](#max_wish_author_bytes) | constant | Most bytes of one person a wish names. |
+| [`MAX_WISH_TITLE_BYTES`](#max_wish_title_bytes) | constant | Most bytes of a wished title. |
 | [`ITEM_REQUEST`](#item_request) | constant | The work item name of a request in a `crate::Body::Lost` answer. |
 | [`MAX_CLAIMED_REQUESTS`](#max_claimed_requests) | constant | Most requests one `crate::Body::RequestsClaimed` may carry. |
 | [`MAX_REQUEST_JOB_BYTES`](#max_request_job_bytes) | constant | Longest job id a request may carry. |
@@ -1566,6 +1628,104 @@ pub struct OwnerInfo {
 
 Implements: `Clone`, `ComposeSchema`, `Debug`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`, `ToSchema`
 
+### LinkedCard
+
+```rust
+pub struct LinkedCard {
+    pub origin: String,
+    pub origin_label: Option<String>,
+    pub hops: u8,
+    pub position: u32,
+    pub catalog: Option<String>,
+    pub metadata: CatalogMetadata,
+    pub cover_url: Option<String>,
+    pub editions: Vec<LinkedEdition>,
+}
+```
+
+One card of a person's feed, as one install recommends it to another.
+
+**Fields**
+
+- `origin`: The library id of the install whose stores ranked the card.
+- `origin_label`: What the sender calls the origin, for a card it forwards (hop 2);
+  the receiver of a hop-1 card names its sender itself. Shown as
+  text only.
+- `hops`: Links crossed: 1 from the ranking library to its neighbour, 2 for a
+  card that neighbour passes on.
+- `position`: The card's place in the sender's feed, from 0: a receiver that
+  cannot rank the book yet keeps this order.
+- `catalog`: Global catalog work id (`W…`), when the sender has one.
+- `metadata`: Display metadata, as the sender's pool has it.
+- `cover_url`: Cover image link (`https`), when the sender has one.
+- `editions`: The storefront editions the card sells, 1 to
+  [`MAX_LINKED_EDITIONS`](#max_linked_editions), none twice.
+
+#### LinkedCard::problem
+
+```rust
+pub fn problem(&self) -> Option<&'static str>
+```
+
+Why the card is refused, or `None`: an origin, 1 to
+[`MAX_LINKED_HOPS`](#max_linked_hops) hops, a label only on a forwarded card, a
+catalog work id when one is named, a non-empty title, bounded
+metadata, an `https` cover and 1 to [`MAX_LINKED_EDITIONS`](#max_linked_editions)
+well-formed editions, none twice.
+
+Implements: `Clone`, `Debug`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`
+
+### LinkedEdition
+
+```rust
+pub struct LinkedEdition {
+    pub store: String,
+    pub marketplace: String,
+    pub product_id: String,
+    pub asin: Option<String>,
+    pub isbn: Option<String>,
+    pub url: Option<String>,
+    pub price: Option<LinkedPrice>,
+}
+```
+
+One storefront edition of a [`LinkedCard`](#linkedcard).
+
+**Fields**
+
+- `store`: The store's plain id (`audible`, `libro`, ...).
+- `marketplace`: Lower-cased marketplace of the listing; empty when the store has
+  none.
+- `product_id`: The store's product id.
+- `asin`: The edition's ASIN, when it has one.
+- `isbn`: An ISBN of the edition, when it has one.
+- `url`: The store's page for it (`https`), when the sender has one.
+- `price`: What someone without a store account pays, as the sender last saw
+  it. A member price never crosses.
+
+Implements: `Clone`, `Debug`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`
+
+### LinkedPrice
+
+```rust
+pub struct LinkedPrice {
+    pub cents: i64,
+    pub currency: String,
+    pub label: Option<String>,
+}
+```
+
+A store's non-member price.
+
+**Fields**
+
+- `cents`: The price in minor units of [`Self::currency`](#linkedprice), 0 to
+  [`MAX_LINKED_PRICE_CENTS`](#max_linked_price_cents).
+- `currency`: ISO 4217 code: three upper-case letters.
+- `label`: The store's own text (`$14.95`), when it gave one.
+
+Implements: `Clone`, `Debug`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`
+
 ### LookupAnswer
 
 ```rust
@@ -1740,6 +1900,279 @@ pub fn into_string(self) -> String
 The origin as owned text.
 
 Implements: `Clone`, `Debug`, `Eq`, `PartialEq`
+
+### BookmarkState
+
+```rust
+pub struct BookmarkState {
+    pub position_ms: u64,
+    pub title: String,
+    pub runtime_ms: Option<u64>,
+}
+```
+
+A place the person marked in an edition.
+
+**Fields**
+
+- `position_ms`: Position on the edition's timeline, in milliseconds.
+- `title`: The person's note, at most [`MAX_BOOKMARK_TITLE_BYTES`](#max_bookmark_title_bytes).
+- `runtime_ms`: The runtime of the recording the position is on, in milliseconds,
+  when the sender knows it. A receiver whose edition runs longer or
+  shorter (beyond the progress tolerance) does not carry the bookmark.
+
+Implements: `Clone`, `Debug`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`
+
+### EntityIdentifier
+
+```rust
+pub struct EntityIdentifier {
+    pub scheme: String,
+    pub value: String,
+    pub marketplace: String,
+}
+```
+
+A store's or Open Library's own id for a series or a person
+(`series_identifiers`, `contributor_identifiers`).
+
+**Fields**
+
+- `scheme`: The scheme, as the identifier tables store it.
+- `value`: The value.
+- `marketplace`: Lower-cased marketplace, or empty.
+
+#### EntityIdentifier::is_well_formed
+
+```rust
+pub fn is_well_formed(&self) -> bool
+```
+
+True when scheme and value are 1 to [`MAX_ENTITY_ID_BYTES`](#max_entity_id_bytes) ASCII
+letters, digits, `-`, `_` or `.`, and the marketplace is empty or a
+marketplace code.
+
+Implements: `Clone`, `Debug`, `Deserialize<'de>`, `Eq`, `Hash`, `Ord`, `PartialEq`, `PartialOrd`, `Serialize`
+
+### EntityRef
+
+```rust
+pub struct EntityRef {
+    pub kind: EntityKind,
+    pub catalog: Option<String>,
+    pub ids: Vec<EntityIdentifier>,
+}
+```
+
+Names a series, author or narrator: by its global catalog id when the
+sender has one, and by store and Open Library ids.
+
+**Fields**
+
+- `kind`: What it is.
+- `catalog`: Global catalog id (`S…` for a series, `P…` for a person).
+- `ids`: Identifiers, at most [`MAX_REF_IDENTIFIERS`](#max_ref_identifiers), none repeated.
+
+#### EntityRef::key
+
+```rust
+pub fn key(&self) -> Option<String>
+```
+
+The text that keys this entity's records: its kind, then the
+catalog id or the smallest identifier. `None` for an empty
+reference.
+
+Implements: `Clone`, `Debug`, `Deserialize<'de>`, `Eq`, `Hash`, `Ord`, `PartialEq`, `PartialOrd`, `Serialize`
+
+### FollowState
+
+```rust
+pub struct FollowState {
+    pub notify: bool,
+}
+```
+
+A follow's settings.
+
+**Fields**
+
+- `notify`: Whether a new title sends the person a notification.
+
+Implements: `Clone`, `Copy`, `Debug`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`
+
+### Hlc
+
+```rust
+pub struct Hlc {
+    pub ms: u64,
+    pub counter: u32,
+    pub origin: String,
+}
+```
+
+The version of a record: a hybrid logical clock.
+
+Versions order by `ms`, then `counter`, then `origin`, so two installs
+that write in the same millisecond still order the same way everywhere.
+
+**Fields**
+
+- `ms`: Wall-clock milliseconds since the Unix epoch at the writer, never
+  behind a version the writer had seen.
+- `counter`: Orders writes within one millisecond.
+- `origin`: The library id of the install that wrote the record.
+
+#### Hlc::encode
+
+```rust
+pub fn encode(&self) -> String
+```
+
+The version as sortable text: `ms` and `counter` as fixed-width
+hexadecimal, then the origin, so text order is version order.
+
+#### Hlc::decode
+
+```rust
+pub fn decode(text: &str) -> Option<Self>
+```
+
+Parses [`Hlc::encode`](#hlcencode) text; `None` for anything else.
+
+#### Hlc::next
+
+```rust
+pub fn next(seen: Option<&Self>, now_ms: u64, origin: &str) -> Self
+```
+
+The next version a writer mints after `seen` (the newest version it
+holds or has received), at wall-clock `now_ms`: later than both. A
+counter that would overflow moves to the next millisecond instead.
+
+Implements: `Clone`, `Debug`, `Deserialize<'de>`, `Eq`, `Hash`, `Ord`, `PartialEq`, `PartialOrd`, `Serialize`
+
+### ItemRef
+
+```rust
+pub struct ItemRef {
+    pub catalog: Option<String>,
+    pub ids: Vec<LookupIdentifier>,
+}
+```
+
+Names a work or an edition: by its global catalog id when the sender
+has one, and by its strong identifiers (ASINs with their marketplace,
+OpenLibrary ids, ISBNs) for a receiver that has no catalog id for it.
+
+**Fields**
+
+- `catalog`: Global catalog id (`W…` for a work, `E…` for an edition).
+- `ids`: Identifiers, at most [`MAX_REF_IDENTIFIERS`](#max_ref_identifiers), none repeated.
+
+#### ItemRef::key
+
+```rust
+pub fn key(&self) -> Option<String>
+```
+
+The text that keys this item's records: the catalog id when there is
+one, else the strongest identifier (an ASIN, then an OpenLibrary
+edition id, then an OpenLibrary work id, then the smallest ISBN),
+written `scheme:marketplace:value`. `None` for an empty reference.
+
+Implements: `Clone`, `Debug`, `Deserialize<'de>`, `Eq`, `Hash`, `Ord`, `PartialEq`, `PartialOrd`, `Serialize`
+
+### PersonRecord
+
+```rust
+pub struct PersonRecord {
+    pub hlc: Hlc,
+    pub record: PersonState,
+}
+```
+
+One record of a person's state and its version.
+
+**Fields**
+
+- `hlc`: The version.
+- `record`: What the record is about, and its state.
+
+Implements: `Clone`, `Debug`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`
+
+### Present
+
+```rust
+pub struct Present {}
+```
+
+A record that is present without settings (a taste exclusion).
+
+Implements: `Clone`, `Copy`, `Debug`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`
+
+### ProgressState
+
+```rust
+pub struct ProgressState {
+    pub position_ms: u64,
+    pub duration_ms: Option<u64>,
+    pub finished: bool,
+}
+```
+
+How far the person has listened to an edition.
+
+**Fields**
+
+- `position_ms`: Position on the edition's timeline, in milliseconds.
+- `duration_ms`: The runtime the last player reported, in milliseconds.
+- `finished`: Whether they reached its end.
+
+Implements: `Clone`, `Copy`, `Debug`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`
+
+### TitleState
+
+```rust
+pub struct TitleState {
+    pub finished: bool,
+    pub rating_overall: Option<u16>,
+    pub rating_performance: Option<u16>,
+    pub rating_story: Option<u16>,
+    pub tags: Vec<String>,
+}
+```
+
+The person's own state for a work.
+
+**Fields**
+
+- `finished`: Whether they finished it.
+- `rating_overall`: Overall rating, in tenths of a star (0 to [`MAX_RATING_TENTHS`](#max_rating_tenths)).
+- `rating_performance`: Performance rating, in tenths of a star.
+- `rating_story`: Story rating, in tenths of a star.
+- `tags`: The person's tags, at most [`MAX_PERSON_TAGS`](#max_person_tags).
+
+Implements: `Clone`, `Debug`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`
+
+### WishState
+
+```rust
+pub struct WishState {
+    pub title: String,
+    pub authors: Vec<String>,
+}
+```
+
+An open wish for a work: its title and people, so a library that does
+not know the book yet can still place the wish.
+
+**Fields**
+
+- `title`: The work's title, at most [`MAX_WISH_TITLE_BYTES`](#max_wish_title_bytes).
+- `authors`: Its authors, at most [`MAX_WISH_AUTHORS`](#max_wish_authors).
+
+Implements: `Clone`, `Debug`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`
 
 ### BranchRequest
 
@@ -2150,6 +2583,9 @@ Implements: `Clone`, `Debug`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`
 pub enum ClerkFrame {
     Books { after: WindowCursor },
     CopyGrant { store: String, marketplace: String, product_id: String },
+    PersonPush { clerk: String, records: Vec<PersonRecord> },
+    PersonPull { clerk: String, cursor: u64 },
+    DiscoverFeed { clerk: String, cards: Vec<LinkedCard> },
 }
 ```
 
@@ -2166,6 +2602,18 @@ A frame from a clerk to a library.
   - `marketplace`: The listing's marketplace; empty for a store without
     marketplaces.
   - `product_id`: The listing's product id.
+- `PersonPush`: `person.push`: records of the card's person's own state.
+  - `clerk`: The clerk install ([`is_clerk_id`](#is_clerk_id)).
+  - `records`: At most [`MAX_PERSON_RECORDS`](#max_person_records) records.
+- `PersonPull`: `person.pull`: the person's records the library has for this
+  clerk.
+  - `clerk`: The clerk install ([`is_clerk_id`](#is_clerk_id)).
+  - `cursor`: The `cursor` of the last `person.records` the clerk stored; the
+    library drops what it sent up to it. Zero for none.
+- `DiscoverFeed`: `discover.feed`: the clerk's own Discover feed for the card's
+  person, and a request for the library's.
+  - `clerk`: The clerk install ([`is_clerk_id`](#is_clerk_id)).
+  - `cards`: At most [`crate::MAX_LINKED_CARDS`](#max_linked_cards) cards, best first.
 
 #### ClerkFrame::encode
 
@@ -2184,6 +2632,7 @@ pub enum ClerkSocketError {
     Invalid,
     Unavailable,
     NotFound,
+    Refused,
 }
 ```
 
@@ -2195,6 +2644,8 @@ Why the library did not answer a `books` or `copy.grant` frame.
 - `Unavailable`: The library could not read the books just now; ask again later.
 - `NotFound`: `copy.grant` only: the person may not take that edition, or the
   library holds no copy of it. One code for both.
+- `Refused`: `person.push` only: a record breaks a rule of
+  [`crate::person_records_problem`](#person_records_problem).
 
 Implements: `Clone`, `Copy`, `Debug`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`
 
@@ -2204,6 +2655,7 @@ Implements: `Clone`, `Copy`, `Debug`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Se
 pub enum ClerkTopic {
     Library,
     Discover,
+    Person,
 }
 ```
 
@@ -2214,11 +2666,12 @@ read again; the socket itself carries no row data.
 
 - `Library`: The library's books changed: read them again.
 - `Discover`: The person's stored Discover shelves may have changed.
+- `Person`: The person's own state changed on the library: pull it.
 
 #### ClerkTopic::ALL
 
 ```rust
-pub const ALL: [Self; 2] = _
+pub const ALL: [Self; 3] = _
 ```
 
 Every topic.
@@ -2250,6 +2703,9 @@ pub enum LibraryFrame {
     Changed { topics: BTreeSet<ClerkTopic> },
     BooksPage { after: WindowCursor, works: Vec<WindowWork>, next: Option<WindowCursor> },
     CopyGranted(Box<ClerkCopy>),
+    PersonApplied { applied: u32, stale: u32 },
+    PersonRecords { records: Vec<PersonRecord>, cursor: u64, more: bool },
+    DiscoverCards { cards: Vec<LinkedCard>, refreshing: bool },
     Error { code: ClerkSocketError },
 }
 ```
@@ -2268,7 +2724,18 @@ A frame from a library to a clerk.
   - `works`: At most [`crate::MAX_WINDOW_WORKS`](#max_window_works) works.
   - `next`: The cursor of the next page; `None` on the last page.
 - `CopyGranted`: `copy.granted`: the copy may be downloaded.
-- `Error`: `error`: a `books` or `copy.grant` frame was not answered.
+- `PersonApplied`: `person.applied`: the pushed records are stored.
+  - `applied`: Records newer than what the library held, now applied.
+  - `stale`: Records the library already held at that version or newer.
+- `PersonRecords`: `person.records`: the person's records waiting for this clerk.
+  - `records`: At most [`MAX_PERSON_RECORDS`](#max_person_records) records.
+  - `cursor`: What to send as the next pull's `cursor` once these are stored.
+  - `more`: True when more records wait after these.
+- `DiscoverCards`: `discover.cards`: the person's stored feed on the library.
+  - `cards`: At most [`crate::MAX_LINKED_CARDS`](#max_linked_cards) cards, best first.
+  - `refreshing`: True when the library is ranking its feed again.
+- `Error`: `error`: a `books`, `copy.grant`, person or feed frame was not
+  answered.
   - `code`: Why.
 
 #### LibraryFrame::encode
@@ -2423,6 +2890,12 @@ pub enum Body {
     WindowPage { works: Vec<WindowWork>, next: Option<WindowCursor> },
     CopyGrant { store: String, marketplace: String, product_id: String },
     CopyGranted { copy_id: String, sealed_token: String, expires_in_secs: u64, copy: WindowCopy, files: Vec<CopyFile> },
+    PersonPush { records: Vec<PersonRecord> },
+    PersonApplied { applied: u32, stale: u32 },
+    PersonPull { after: u64 },
+    PersonRecords { records: Vec<PersonRecord>, next: u64, more: bool },
+    DiscoverFeed { cards: Vec<LinkedCard> },
+    DiscoverCards { cards: Vec<LinkedCard>, refreshing: bool },
     Accepted {  },
     Unknown,
 }
@@ -2866,6 +3339,38 @@ What a frame says, tagged by `type`.
   - `expires_in_secs`: Seconds the token stays valid.
   - `copy`: What the copy is, as the library's page states it.
   - `files`: The copy's files; a file's index here is its `<n>`.
+- `PersonPush`: Branch → library: records of the branch Owner's own state that
+  changed since the library last took them (`crate::PersonRecord`),
+  for the user who owns the node. Answered with
+  [`Body::PersonApplied`](#body), `error {code: "invalid"}` for a batch that
+  breaks `crate::person_records_problem`, or `error {code:
+  "refused"}` when the node is not a branch this library trusts.
+  - `records`: The records, at most [`crate::MAX_PERSON_RECORDS`](#max_person_records).
+- `PersonApplied`: Library → branch: the pushed batch is stored.
+  - `applied`: Records newer than what the library held, now applied.
+  - `stale`: Records the library already held at that version or newer.
+- `PersonPull`: Branch → library: send the person's records the library has for
+  this branch. Answered with [`Body::PersonRecords`](#body) or `error`.
+  - `after`: The `next` of the last [`Body::PersonRecords`](#body) the branch
+    stored; the library drops what it sent up to it. Zero for none.
+- `PersonRecords`: Library → branch: records of the person's state that changed on the
+  library (or arrived there from another of the person's links) since
+  the branch last took them.
+  - `records`: The records, at most [`crate::MAX_PERSON_RECORDS`](#max_person_records).
+  - `next`: What to send as the next pull's `after` once these are stored.
+  - `more`: True when more records wait after these.
+- `DiscoverFeed`: Branch → library: the branch's own Discover feed for the person the
+  link is bound to (`crate::LinkedCard`, at most
+  [`crate::MAX_LINKED_CARDS`](#max_linked_cards)), and a request for the library's.
+  Answered with [`Body::DiscoverCards`](#body), `error {code: "invalid"}` for
+  a list that breaks `crate::linked_cards_problem`, or `error {code:
+  "refused"}` when the node is not a branch this library trusts.
+  - `cards`: The branch's cards, best first; empty when it has none to share.
+- `DiscoverCards`: Library → branch: the person's stored feed on the library, as it
+  stands.
+  - `cards`: The library's cards, best first.
+  - `refreshing`: True when the feed was older than its inputs and the library
+    queued its own refresh; asking again later gets the new one.
 - `Accepted`: Owner → host: the request with this frame id was applied.
 - `Unknown`: A frame type this side does not know.
 
@@ -2972,6 +3477,26 @@ Why a public key was refused.
 
 Implements: `Debug`, `Display`, `Eq`, `Error`, `PartialEq`
 
+### LinkedFeedError
+
+```rust
+pub enum LinkedFeedError {
+    TooLarge,
+    Malformed,
+    Refused(&'static str),
+}
+```
+
+Why a card list arrives broken.
+
+**Variants**
+
+- `TooLarge`: Over [`MAX_LINKED_FEED_BYTES`](#max_linked_feed_bytes).
+- `Malformed`: Not JSON of a card list.
+- `Refused`: A card list that breaks a rule of [`linked_feed_problem`](#linked_feed_problem).
+
+Implements: `Clone`, `Copy`, `Debug`, `Eq`, `PartialEq`
+
 ### Availability
 
 ```rust
@@ -3056,6 +3581,196 @@ pub fn is_scoped(self) -> bool
 True for the one scheme scoped to a marketplace (ASIN).
 
 Implements: `Clone`, `Copy`, `Debug`, `Deserialize<'de>`, `Eq`, `Hash`, `Ord`, `PartialEq`, `PartialOrd`, `Serialize`
+
+### EntityKind
+
+```rust
+pub enum EntityKind {
+    Series,
+    Author,
+    Narrator,
+}
+```
+
+What a person follows.
+
+**Variants**
+
+- `Series`: A series.
+- `Author`: An author.
+- `Narrator`: A narrator.
+
+#### EntityKind::as_str
+
+```rust
+pub fn as_str(self) -> &'static str
+```
+
+The kind as `patron_follows.entity_kind` stores it.
+
+#### EntityKind::parse
+
+```rust
+pub fn parse(text: &str) -> Option<Self>
+```
+
+Parses stored kind text; `None` for any other.
+
+Implements: `Clone`, `Copy`, `Debug`, `Deserialize<'de>`, `Eq`, `Hash`, `Ord`, `PartialEq`, `PartialOrd`, `Serialize`
+
+### PersonBatchError
+
+```rust
+pub enum PersonBatchError {
+    TooLarge,
+    Malformed,
+    Refused(&'static str),
+}
+```
+
+Why a batch arrives broken.
+
+**Variants**
+
+- `TooLarge`: Over [`MAX_PERSON_BATCH_BYTES`](#max_person_batch_bytes).
+- `Malformed`: Not JSON of a record list.
+- `Refused`: A record list that breaks a rule of [`person_records_problem`](#person_records_problem).
+
+Implements: `Clone`, `Copy`, `Debug`, `Eq`, `PartialEq`
+
+### PersonKind
+
+```rust
+pub enum PersonKind {
+    Progress,
+    Bookmark,
+    TitleState,
+    Follow,
+    Exclusion,
+    Wish,
+    Held,
+}
+```
+
+The kind of a record, as `person_records.kind` stores it.
+
+**Variants**
+
+- `Progress`: [`PersonState::Progress`](#personstate).
+- `Bookmark`: [`PersonState::Bookmark`](#personstate).
+- `TitleState`: [`PersonState::TitleState`](#personstate).
+- `Follow`: [`PersonState::Follow`](#personstate).
+- `Exclusion`: [`PersonState::Exclusion`](#personstate).
+- `Wish`: [`PersonState::Wish`](#personstate).
+- `Held`: [`PersonState::Held`](#personstate).
+
+#### PersonKind::ALL
+
+```rust
+pub const ALL: [Self; 7] = _
+```
+
+Every kind.
+
+#### PersonKind::as_str
+
+```rust
+pub fn as_str(self) -> &'static str
+```
+
+The stored spelling.
+
+#### PersonKind::parse
+
+```rust
+pub fn parse(text: &str) -> Option<Self>
+```
+
+Parses the stored spelling; `None` for any other.
+
+Implements: `Clone`, `Copy`, `Debug`, `Eq`, `Hash`, `Ord`, `PartialEq`, `PartialOrd`
+
+### PersonState
+
+```rust
+pub enum PersonState {
+    Progress { edition: ItemRef, state: Option<ProgressState> },
+    Bookmark { edition: ItemRef, bookmark: String, state: Option<BookmarkState> },
+    TitleState { work: ItemRef, state: Option<TitleState> },
+    Follow { entity: EntityRef, state: Option<FollowState> },
+    Exclusion { work: ItemRef, state: Option<Present> },
+    Held { work: ItemRef, state: Option<Present> },
+    Wish { work: ItemRef, state: Option<WishState> },
+}
+```
+
+What one record is about and its state, tagged by `kind`. A `state` of
+`None` is a tombstone.
+
+**Variants**
+
+- `Progress`: Listening progress in one edition (`playback_progress`).
+  - `edition`: The edition.
+  - `state`: The progress, or `None` once forgotten.
+- `Bookmark`: One bookmark in one edition (`bookmarks`).
+  - `edition`: The edition.
+  - `bookmark`: The bookmark's own id, the same on every install.
+  - `state`: The bookmark, or `None` once deleted.
+- `TitleState`: Finished flag, ratings and tags for a work (`user_title_state`).
+  - `work`: The work.
+  - `state`: The state, or `None` once cleared.
+- `Follow`: A series, author or narrator followed (`patron_follows`).
+  - `entity`: What is followed.
+  - `state`: The follow, or `None` once unfollowed.
+- `Exclusion`: A work left out of the person's taste
+  (`discover_taste_exclusions`).
+  - `work`: The work.
+  - `state`: Present, or `None` once taken back.
+- `Held`: A work the person holds on a store account linked to them there:
+  taste evidence for the receiver, never a holding.
+  - `work`: The work.
+  - `state`: Present, or `None` once no linked account holds it.
+- `Wish`: An open wish for a work (`title_requests`). A wish fulfilled stays
+  open as a record; only a cancel is a tombstone.
+  - `work`: The work.
+  - `state`: The wish, or `None` once cancelled.
+
+#### PersonState::kind
+
+```rust
+pub fn kind(&self) -> PersonKind
+```
+
+This record's kind.
+
+#### PersonState::is_tombstone
+
+```rust
+pub fn is_tombstone(&self) -> bool
+```
+
+True for a tombstone.
+
+#### PersonState::key
+
+```rust
+pub fn key(&self) -> Option<String>
+```
+
+The text that keys this record within its person and kind; `None`
+for a reference with nothing to key it by.
+
+#### PersonState::problem
+
+```rust
+pub fn problem(&self) -> Option<&'static str>
+```
+
+Why a receiver would refuse the record (a reference, position,
+title, rating or tag past its limits), or `None`. A sender checks
+its own records with it, so one bad row cannot stall a link.
+
+Implements: `Clone`, `Debug`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`
 
 ### RequestOutcome
 
@@ -3668,6 +4383,15 @@ The request when the body is one JSON object with exactly `code`,
 `code_verifier` and `redirect_uri`, each a string written once, or
 `None`.
 
+### is_clerk_id
+
+```rust
+pub fn is_clerk_id(id: &str) -> bool
+```
+
+True when `id` could name a clerk install: 1 to [`MAX_CLERK_ID_BYTES`](#max_clerk_id_bytes)
+bytes of ASCII letters, digits, `-` and `_`.
+
 ### is_topic_name
 
 ```rust
@@ -3690,6 +4414,13 @@ each once (a field written as `null` counts as absent).
 - `books`: `after`, a string [`WindowCursor`](#windowcursor).
 - `copy.grant`: `store`, `product_id` and, for a store with
   marketplaces, `marketplace`, passing [`copy_grant_problem`](#copy_grant_problem).
+- `person.push`: `clerk` ([`is_clerk_id`](#is_clerk_id)) and `records`, at most
+  [`MAX_PERSON_RECORDS`](#max_person_records); the library checks each record with
+  [`crate::person_records_problem`](#person_records_problem) against its clock.
+- `person.pull`: `clerk` and `cursor`.
+- `discover.feed`: `clerk` and `cards`, at most
+  [`crate::MAX_LINKED_CARDS`](#max_linked_cards); the library checks the list with
+  [`crate::linked_cards_problem`](#linked_cards_problem).
 
 #### Arguments
 
@@ -3716,6 +4447,13 @@ each once.
 - `copy.granted`: `store`, `product_id`, `copy_id`, `token`,
   `expires_in_secs`, `copy`, `files` and, for a store with
   marketplaces, `marketplace`, passing [`ClerkCopy::problem`](#clerkcopyproblem).
+- `person.applied`: `applied` and `stale`.
+- `person.records`: `records` (at most [`MAX_PERSON_RECORDS`](#max_person_records)),
+  `cursor` and `more`; the clerk checks each record with
+  [`crate::person_records_problem`](#person_records_problem) against its clock.
+- `discover.cards`: `cards` (at most [`crate::MAX_LINKED_CARDS`](#max_linked_cards)) and
+  `refreshing`; the clerk checks the list with
+  [`crate::linked_cards_problem`](#linked_cards_problem).
 - `error`: a [`ClerkSocketError`](#clerksocketerror) `code`.
 
 #### Arguments
@@ -4047,6 +4785,59 @@ Validates an Ed25519 public signing key.
 Returns [`KeyError`](#keyerror) when the key is the wrong length, not a canonical
 curve point, or not in the prime-order subgroup.
 
+### fit_linked_feed
+
+```rust
+pub fn fit_linked_feed(cards: Vec<LinkedCard>) -> Vec<LinkedCard>
+```
+
+The longest prefix of `cards` (at most [`MAX_LINKED_CARDS`](#max_linked_cards)) whose
+serialized list fits [`MAX_LINKED_FEED_BYTES`]: what a sender sends, so
+a feed of long titles loses its last cards rather than the frame.
+
+### is_linked_url
+
+```rust
+pub fn is_linked_url(url: &str) -> bool
+```
+
+True for a link a receiver may show: `https://`, at most
+[`MAX_LINKED_URL_BYTES`](#max_linked_url_bytes), no whitespace or control characters.
+
+### linked_cards_problem
+
+```rust
+pub fn linked_cards_problem(cards: &[LinkedCard]) -> Option<&'static str>
+```
+
+Why a card list a frame carried is refused, or `None`: what
+[`parse_linked_feed`](#parse_linked_feed) checks, on a list already decoded with its frame.
+
+### linked_feed_problem
+
+```rust
+pub fn linked_feed_problem(cards: &[LinkedCard]) -> Option<&'static str>
+```
+
+Why a card list is refused, or `None`: at most [`MAX_LINKED_CARDS`](#max_linked_cards)
+cards, each well formed ([`LinkedCard::problem`](#linkedcardproblem)), and no storefront
+edition named by two cards.
+
+### parse_linked_feed
+
+```rust
+pub fn parse_linked_feed(bytes: &[u8]) -> Result<Vec<LinkedCard>, LinkedFeedError>
+```
+
+Parses a serialized card list (the `cards` of a
+[`crate::Body::DiscoverFeed`](#body) or [`crate::Body::DiscoverCards`](#body)) and
+checks it with [`linked_feed_problem`](#linked_feed_problem). Sans-IO: the receiver of a frame
+and the `linked_feed` fuzz target run the same code.
+
+#### Errors
+
+Returns [`LinkedFeedError`](#linkedfeederror).
+
 ### found_problem
 
 ```rust
@@ -4074,6 +4865,57 @@ pub fn questions_problem(works: &[LookupWork]) -> Option<&'static str>
 
 Why a list of questions is malformed, or `None`: at most
 [`MAX_LOOKUP_WORKS`](#max_lookup_works) well-formed questions, each about a different work.
+
+### is_catalog_id
+
+```rust
+pub fn is_catalog_id(id: &str, letter: u8) -> bool
+```
+
+True for a global catalog id of the given type letter in its canonical
+spelling: the letter, then 26 upper-case Crockford base32 characters
+whose value fits 128 bits (the first character is `0` to `7`).
+
+### is_hlc_origin
+
+```rust
+pub fn is_hlc_origin(origin: &str) -> bool
+```
+
+True for an origin: 1 to [`MAX_HLC_ORIGIN_BYTES`](#max_hlc_origin_bytes) ASCII letters, digits,
+`-` and `_`.
+
+### parse_person_records
+
+```rust
+pub fn parse_person_records(
+    bytes: &[u8],
+    now_ms: u64,
+) -> Result<Vec<PersonRecord>, PersonBatchError>
+```
+
+Parses a serialized record list (the `records` of a
+[`crate::Body::PersonPush`](#body) or [`crate::Body::PersonRecords`](#body)) and
+checks it with [`person_records_problem`](#person_records_problem). Sans-IO: the receiver of a
+frame and the `person_records` fuzz target run the same code.
+
+#### Errors
+
+Returns [`PersonBatchError`](#personbatcherror).
+
+### person_records_problem
+
+```rust
+pub fn person_records_problem(
+    records: &[PersonRecord],
+    now_ms: u64,
+) -> Option<&'static str>
+```
+
+Why a batch of records is refused, or `None` when it holds: at most
+[`MAX_PERSON_RECORDS`](#max_person_records) records, each well formed with a version whose
+origin is well formed and whose time leads `now_ms` by at most
+[`MAX_HLC_LEAD_MS`](#max_hlc_lead_ms), and no person, kind and key named twice.
 
 ### claimed_problem
 
@@ -4965,7 +5807,24 @@ pub const MAX_CLERK_FRAME_BYTES: usize = _;
 ```
 
 Largest frame a library accepts from a clerk, in bytes; a `books` frame
-is under 120.
+is under 120, a `person.push` at most [`MAX_CLERK_PERSON_BYTES`](#max_clerk_person_bytes) of
+records and its envelope.
+
+### MAX_CLERK_ID_BYTES
+
+```rust
+pub const MAX_CLERK_ID_BYTES: usize = 64;
+```
+
+Longest clerk id, in bytes.
+
+### MAX_CLERK_PERSON_BYTES
+
+```rust
+pub const MAX_CLERK_PERSON_BYTES: usize = _;
+```
+
+Most bytes of records (their JSON) a clerk puts in one `person.push`.
 
 ### MAX_CLERK_TOPICS
 
@@ -5248,6 +6107,80 @@ pub const PUBLIC_KEY_LEN: usize = 32;
 
 Length of either public key.
 
+### MAX_LINKED_CARDS
+
+```rust
+pub const MAX_LINKED_CARDS: usize = 60;
+```
+
+Most cards one feed carries.
+
+### MAX_LINKED_EDITIONS
+
+```rust
+pub const MAX_LINKED_EDITIONS: usize = 4;
+```
+
+Most storefront editions one card names.
+
+### MAX_LINKED_FEED_BYTES
+
+```rust
+pub const MAX_LINKED_FEED_BYTES: usize = _;
+```
+
+Largest serialized card list, in bytes: well under a clerk socket frame,
+so one list and its frame's other fields always fit.
+
+### MAX_LINKED_HOPS
+
+```rust
+pub const MAX_LINKED_HOPS: u8 = 2;
+```
+
+Most links a card may have crossed: from the library that ranked it to
+its neighbour, and on from there once.
+
+### MAX_LINKED_LABEL_BYTES
+
+```rust
+pub const MAX_LINKED_LABEL_BYTES: usize = 80;
+```
+
+Longest [`LinkedCard::origin_label`](#linkedcard), in bytes.
+
+### MAX_LINKED_PRICE_CENTS
+
+```rust
+pub const MAX_LINKED_PRICE_CENTS: i64 = 1_000_000;
+```
+
+Highest price carried, in minor units.
+
+### MAX_LINKED_PRICE_LABEL_BYTES
+
+```rust
+pub const MAX_LINKED_PRICE_LABEL_BYTES: usize = 32;
+```
+
+Longest price label, in bytes.
+
+### MAX_LINKED_TEXT_BYTES
+
+```rust
+pub const MAX_LINKED_TEXT_BYTES: usize = 1024;
+```
+
+Longest text field of a card's metadata, in bytes.
+
+### MAX_LINKED_URL_BYTES
+
+```rust
+pub const MAX_LINKED_URL_BYTES: usize = 2048;
+```
+
+Longest cover or store link, in bytes.
+
 ### MAX_LOOKUP_EDITIONS
 
 ```rust
@@ -5288,6 +6221,138 @@ pub const MAX_BRANCH_ORIGIN_BYTES: usize = 255;
 ```
 
 Longest origin a branch may report, in bytes.
+
+### CATALOG_ID_LEN
+
+```rust
+pub const CATALOG_ID_LEN: usize = 27;
+```
+
+Length of a global catalog id: a type letter and 26 Crockford base32
+characters (`docs/adr/global-catalog.md#catalog-ids`).
+
+### MAX_BOOKMARK_ID_BYTES
+
+```rust
+pub const MAX_BOOKMARK_ID_BYTES: usize = 64;
+```
+
+Longest bookmark id, in bytes.
+
+### MAX_BOOKMARK_TITLE_BYTES
+
+```rust
+pub const MAX_BOOKMARK_TITLE_BYTES: usize = 512;
+```
+
+Longest bookmark title, in bytes.
+
+### MAX_ENTITY_ID_BYTES
+
+```rust
+pub const MAX_ENTITY_ID_BYTES: usize = 64;
+```
+
+Longest entity identifier scheme or value, in bytes.
+
+### MAX_HLC_LEAD_MS
+
+```rust
+pub const MAX_HLC_LEAD_MS: u64 = _;
+```
+
+Most milliseconds a version may lead the receiver's clock before it is
+refused, so one install with a clock far ahead cannot win every record
+for years.
+
+### MAX_HLC_ORIGIN_BYTES
+
+```rust
+pub const MAX_HLC_ORIGIN_BYTES: usize = 128;
+```
+
+Longest [`Hlc::origin`](#hlc), in bytes.
+
+### MAX_PERSON_BATCH_BYTES
+
+```rust
+pub const MAX_PERSON_BATCH_BYTES: usize = _;
+```
+
+Largest serialized batch, in bytes (well under a frame).
+
+### MAX_PERSON_MS
+
+```rust
+pub const MAX_PERSON_MS: u64 = _;
+```
+
+Largest position or runtime carried, in milliseconds (1,000 hours).
+
+### MAX_PERSON_RECORDS
+
+```rust
+pub const MAX_PERSON_RECORDS: usize = 500;
+```
+
+Most records one [`crate::Body::PersonPush`](#body) or
+[`crate::Body::PersonRecords`](#body) carries.
+
+### MAX_PERSON_TAGS
+
+```rust
+pub const MAX_PERSON_TAGS: usize = 32;
+```
+
+Most tags one title state carries.
+
+### MAX_PERSON_TAG_BYTES
+
+```rust
+pub const MAX_PERSON_TAG_BYTES: usize = 64;
+```
+
+Longest tag, in bytes.
+
+### MAX_RATING_TENTHS
+
+```rust
+pub const MAX_RATING_TENTHS: u16 = 50;
+```
+
+Highest rating, in tenths of a star (five stars).
+
+### MAX_REF_IDENTIFIERS
+
+```rust
+pub const MAX_REF_IDENTIFIERS: usize = 8;
+```
+
+Most identifiers one [`ItemRef`](#itemref) or [`EntityRef`](#entityref) carries.
+
+### MAX_WISH_AUTHORS
+
+```rust
+pub const MAX_WISH_AUTHORS: usize = 8;
+```
+
+Most people a wish names.
+
+### MAX_WISH_AUTHOR_BYTES
+
+```rust
+pub const MAX_WISH_AUTHOR_BYTES: usize = 256;
+```
+
+Most bytes of one person a wish names.
+
+### MAX_WISH_TITLE_BYTES
+
+```rust
+pub const MAX_WISH_TITLE_BYTES: usize = 512;
+```
+
+Most bytes of a wished title.
 
 ### ITEM_REQUEST
 

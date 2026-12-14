@@ -284,6 +284,7 @@ pub struct ObservabilityManifest {
     pub max_batch_records: u32,
     pub max_record_bytes: u32,
     pub flush_interval: u32,
+    pub store: bool,
 }
 ```
 
@@ -309,6 +310,10 @@ started only when a batch is ready for it.
   `max_batch_bytes`.
 - `flush_interval`: Longest a record waits before its batch is sent, in seconds: 1 to
   [`MAX_OBSERVABILITY_FLUSH_SECONDS`](#max_observability_flush_seconds).
+- `store`: Whether the plugin is a local store: the host routes every signal
+  whose `persist` setting is on to it (without naming it in the
+  settings document) and sends it observability queries. A store
+  binds at least one bucket and reaches no network.
 
 #### ObservabilityManifest::sends
 

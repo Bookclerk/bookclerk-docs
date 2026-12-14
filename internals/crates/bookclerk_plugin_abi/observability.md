@@ -10,10 +10,51 @@ success, as the OTLP specification asks.
 
 | Item | Kind | Summary |
 | --- | --- | --- |
+| [`CheckedQueryRows`](#checkedqueryrows) | struct | A query answer after the host's checks: every row has one scalar cell per column. |
 | [`BatchDecision`](#batchdecision) | enum | What the host does with a batch after one handler call. |
+| [`QueryCell`](#querycell) | enum | One scalar cell of a checked query answer. |
+| [`QueryReplyError`](#queryreplyerror) | enum | Why a store's query answer was refused. |
+| [`CheckedHotRows`](#checkedhotrows) | enum | A `hotRows` answer after the host's checks. |
+| [`HotRowsError`](#hotrowserror) | enum | Why a `hotRows` answer was refused. |
 | [`outcome_after_reply`](#outcome_after_reply) | function | Decides what to do with a batch from one handler's reply. |
 | [`decode_observability_reply_bytes`](#decode_observability_reply_bytes) | function | Decodes an `ObservabilityReply` from an unpacked Cap'n Proto message, the form a destination's answer crosses the plugin boundary in. |
 | [`encode_observability_reply_bytes`](#encode_observability_reply_bytes) | function | Encodes an `ObservabilityReply`, the inverse of `decode_observability_reply_bytes`. |
+| [`checked_query_rows`](#checked_query_rows) | function | Checks what a store answered to a query before the host shows it. |
+| [`checked_hot_rows`](#checked_hot_rows) | function | Checks what a store answered to `hotRows`, both as its host reads the plugin's reply and as the asking node reads it off the link. |
+| [`parse_hot_rows_json`](#parse_hot_rows_json) | function | Reads a `hotRows` answer as one node sends it to another (its JSON form) and checks it: the `observability_hot_rows` fuzz target. |
+| [`decode_observability_query_reply_bytes`](#decode_observability_query_reply_bytes) | function | Decodes an `ObservabilityQueryReply` message, as the host reads what a store answered: the decoding half of the `observability_query_reply` fuzz target. |
+| [`encode_observability_query_reply_bytes`](#encode_observability_query_reply_bytes) | function | Encodes an `ObservabilityQueryReply`, the inverse of `decode_observability_query_reply_bytes`. |
+| [`MAX_OBSERVABILITY_QUERY_COLUMN_BYTES`](#max_observability_query_column_bytes) | constant | Longest column name a query answer may carry, in UTF-8 bytes. |
+| [`OBSERVABILITY_STORE_TABLES`](#observability_store_tables) | constant | The tables a local store keeps, as `hotRows` names them. |
+| [`EXTRA_ROWS_REFUSED`](#extra_rows_refused) | constant | How a store's `invalid_params` message starts when it cannot read the `extraRows` another replica handed over. The host then asks again without them and names the replicas that sent them partial. |
+| [`HOT_ROWS_AFTER_PREFIX`](#hot_rows_after_prefix) | constant | The skip-key prefix that names files a replica writes after it answered `hotRows`: `after:<writer as 16 hex digits>-<sequence>` asks the reader to skip that writer's unmerged files with this sequence or a later one, which hold rows the answer already carries. |
+| [`MAX_OBSERVABILITY_HOT_SKIP_KEY_BYTES`](#max_observability_hot_skip_key_bytes) | constant | Longest key one `hotRows` answer may ask a query to skip, in bytes. |
+
+## Structs
+
+### CheckedQueryRows
+
+```rust
+pub struct CheckedQueryRows {
+    pub columns: Vec<String>,
+    pub rows: Vec<Vec<QueryCell>>,
+    pub truncated: bool,
+}
+```
+
+A query answer after the host's checks: every row has one scalar cell
+per column.
+
+**Fields**
+
+- `columns`: Column names in result order, each 1 to
+  [`MAX_OBSERVABILITY_QUERY_COLUMN_BYTES`](#max_observability_query_column_bytes) bytes without control
+  characters.
+- `rows`: The rows, at most the requested `max_rows`.
+- `truncated`: Whether the store left rows out, or the host cut the answer to
+  `max_rows`.
+
+Implements: `Clone`, `Debug`, `PartialEq`
 
 ## Enums
 
@@ -45,6 +86,102 @@ What the host does with a batch after one handler call.
   - `message`: Why, cut to the message cap.
 
 Implements: `Clone`, `Debug`, `Eq`, `PartialEq`
+
+### QueryCell
+
+```rust
+pub enum QueryCell {
+    Null,
+    Bool(bool),
+    Number(Number),
+    Text(String),
+}
+```
+
+One scalar cell of a checked query answer.
+
+**Variants**
+
+- `Null`: SQL `NULL`.
+- `Bool`: A boolean.
+- `Number`: A finite number.
+- `Text`: Text, with control characters other than tab and newline replaced.
+
+Implements: `Clone`, `Debug`, `PartialEq`
+
+### QueryReplyError
+
+```rust
+pub enum QueryReplyError {
+    Columns(usize),
+    ColumnName(usize),
+    TooLarge(usize),
+    Shape,
+    Width(usize),
+}
+```
+
+Why a store's query answer was refused.
+
+**Variants**
+
+- `Columns`: More columns than the ABI allows, or none.
+- `ColumnName`: A column name is empty, too long or holds a control character.
+- `TooLarge`: The rows body is larger than the ABI allows.
+- `Shape`: The rows body is not a JSON array of arrays of scalars.
+- `Width`: A row has a different number of cells than there are columns.
+
+Implements: `Clone`, `Debug`, `Display`, `Eq`, `Error`, `PartialEq`
+
+### CheckedHotRows
+
+```rust
+pub enum CheckedHotRows {
+    Rows { tables: Vec<ObservabilityHotTable>, skip_keys: Vec<String> },
+    PagedOut,
+}
+```
+
+A `hotRows` answer after the host's checks.
+
+**Variants**
+
+- `Rows`: The store's rows in memory, at most one entry per kept table.
+  - `tables`: One Parquet file per table, each beginning and ending with the
+    Parquet magic `PAR1`.
+  - `skip_keys`: File keys the asking store skips: visible ASCII (no space,
+    quote or backslash), 1 to [`MAX_OBSERVABILITY_HOT_SKIP_KEY_BYTES`](#max_observability_hot_skip_key_bytes)
+    bytes each.
+- `PagedOut`: The store wrote its rows to its files instead.
+
+Implements: `Clone`, `Debug`, `Eq`, `PartialEq`
+
+### HotRowsError
+
+```rust
+pub enum HotRowsError {
+    Store(String),
+    Table(String),
+    NotParquet(String),
+    TooLarge(usize),
+    SkipKeys(usize),
+    SkipKey(usize),
+}
+```
+
+Why a `hotRows` answer was refused.
+
+**Variants**
+
+- `Store`: The store answered with an error.
+- `Table`: A table the store does not keep, or one named twice.
+- `NotParquet`: A table's bytes are not a Parquet file.
+- `TooLarge`: More Parquet and skip-key bytes than were asked for.
+- `SkipKeys`: Too many keys to skip.
+- `SkipKey`: A key to skip that is empty, too long, not visible ASCII (a space
+  counts as not), or holds a quote or backslash.
+
+Implements: `Clone`, `Debug`, `Display`, `Eq`, `Error`, `PartialEq`
 
 ## Functions
 
@@ -118,3 +255,164 @@ The unpacked message bytes.
 #### Errors
 
 Returns the Cap'n Proto error the builder reports.
+
+### checked_query_rows
+
+```rust
+pub fn checked_query_rows(
+    rows: &ObservabilityRows,
+    max_rows: u32,
+) -> Result<CheckedQueryRows, QueryReplyError>
+```
+
+Checks what a store answered to a query before the host shows it.
+
+#### Arguments
+
+* `rows` - The plugin's answer.
+* `max_rows` - The `maxRows` the host asked for; rows past it are
+  dropped and the answer marked truncated.
+
+#### Returns
+
+The columns and rows as scalars, with text cleaned of control
+characters so a stored log line cannot forge terminal output.
+
+#### Errors
+
+Returns [`QueryReplyError`](#queryreplyerror) when the answer breaks the ABI's shape or
+size limits.
+
+### checked_hot_rows
+
+```rust
+pub fn checked_hot_rows(
+    reply: ObservabilityHotReply,
+    max_bytes: u32,
+) -> Result<CheckedHotRows, HotRowsError>
+```
+
+Checks what a store answered to `hotRows`, both as its host reads the
+plugin's reply and as the asking node reads it off the link.
+
+#### Arguments
+
+* `reply` - The answer.
+* `max_bytes` - The `maxBytes` that was asked for; capped at
+  [`MAX_OBSERVABILITY_HOT_ROWS_BYTES`](README.md#max_observability_hot_rows_bytes).
+
+#### Errors
+
+Returns [`HotRowsError`](#hotrowserror) when the answer is an error or breaks the
+ABI's shape or size limits.
+
+### parse_hot_rows_json
+
+```rust
+pub fn parse_hot_rows_json(
+    bytes: &[u8],
+    max_bytes: u32,
+) -> Result<CheckedHotRows, HotRowsError>
+```
+
+Reads a `hotRows` answer as one node sends it to another (its JSON
+form) and checks it: the `observability_hot_rows` fuzz target.
+
+#### Errors
+
+Returns [`HotRowsError::Store`](#hotrowserror) for bytes that are not an answer, and
+what [`checked_hot_rows`](#checked_hot_rows) refuses.
+
+### decode_observability_query_reply_bytes
+
+```rust
+pub fn decode_observability_query_reply_bytes(
+    bytes: &[u8],
+) -> Result<Result<ObservabilityRows, PluginError>>
+```
+
+Decodes an `ObservabilityQueryReply` message, as the host reads what a
+store answered: the decoding half of the `observability_query_reply`
+fuzz target.
+
+#### Arguments
+
+* `bytes` - The message bytes.
+
+#### Returns
+
+The store's rows, or its typed error.
+
+#### Errors
+
+Returns the Cap'n Proto error the reader reports.
+
+### encode_observability_query_reply_bytes
+
+```rust
+pub fn encode_observability_query_reply_bytes(
+    reply: &Result<ObservabilityRows, PluginError>,
+) -> Result<Vec<u8>>
+```
+
+Encodes an `ObservabilityQueryReply`, the inverse of
+[`decode_observability_query_reply_bytes`](#decode_observability_query_reply_bytes).
+
+#### Arguments
+
+* `reply` - The rows or error to encode.
+
+#### Returns
+
+The unpacked message bytes.
+
+#### Errors
+
+Returns the Cap'n Proto error the builder reports.
+
+## Constants
+
+### MAX_OBSERVABILITY_QUERY_COLUMN_BYTES
+
+```rust
+pub const MAX_OBSERVABILITY_QUERY_COLUMN_BYTES: usize = 256;
+```
+
+Longest column name a query answer may carry, in UTF-8 bytes.
+
+### OBSERVABILITY_STORE_TABLES
+
+```rust
+pub const OBSERVABILITY_STORE_TABLES: [&str; 3] = _;
+```
+
+The tables a local store keeps, as `hotRows` names them.
+
+### EXTRA_ROWS_REFUSED
+
+```rust
+pub const EXTRA_ROWS_REFUSED: &str = crate::plugin_capnp::OBSERVABILITY_EXTRA_ROWS_REFUSED;
+```
+
+How a store's `invalid_params` message starts when it cannot read the
+`extraRows` another replica handed over. The host then asks again
+without them and names the replicas that sent them partial.
+
+### HOT_ROWS_AFTER_PREFIX
+
+```rust
+pub const HOT_ROWS_AFTER_PREFIX: &str = crate::plugin_capnp::OBSERVABILITY_HOT_ROWS_AFTER;
+```
+
+The skip-key prefix that names files a replica writes after it
+answered `hotRows`: `after:<writer as 16 hex digits>-<sequence>` asks
+the reader to skip that writer's unmerged files with this sequence or
+a later one, which hold rows the answer already carries.
+
+### MAX_OBSERVABILITY_HOT_SKIP_KEY_BYTES
+
+```rust
+pub const MAX_OBSERVABILITY_HOT_SKIP_KEY_BYTES: usize = 1024;
+```
+
+Longest key one `hotRows` answer may ask a query to skip, in bytes.

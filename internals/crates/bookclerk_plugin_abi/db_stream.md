@@ -240,6 +240,34 @@ pub fn into_body(self) -> ExecuteStreamBody
 
 The frames as the transport holds them.
 
+#### ExecuteStream::settle_inline
+
+```rust
+pub async fn settle_inline(self, limit: usize) -> Self
+```
+
+Reads a reader-backed stream ahead until it ends or passes `limit`
+bytes, so a reply that fits travels as `inline`.
+
+Most reads are small. Answered behind a reader, each costs the call,
+one `ByteSource.pull` round trip per frame and a last pull for the
+end, and every one of those crosses each hop between the adapter
+and the host. Answered inline, it costs the call alone. A stream
+that passes `limit` is handed on behind a reader that first replays
+what was read ahead, so the receiver sees the same bytes in the same
+order and the producer still waits on a slow receiver; at most
+`limit` bytes are held here. A read error is replayed the same way,
+after the bytes read before it.
+
+##### Arguments
+
+* `limit` - Most bytes to answer inline; the schema caps the
+  `inline` member at `maxScalarBytes`, which callers pass.
+
+##### Returns
+
+The stream, inline when its reader ended within `limit` bytes.
+
 #### ExecuteStream::collect
 
 ```rust

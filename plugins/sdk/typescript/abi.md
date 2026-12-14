@@ -1234,6 +1234,16 @@ Most entries in `MetadataFileRenderParams.audioFiles`.
 
 ***
 
+### MAX\_METADATA\_EDITION\_IDS
+
+```ts
+const MAX_METADATA_EDITION_IDS: 50;
+```
+
+Most identifiers one `MetadataProvider.editions` call asks about.
+
+***
+
 ### MAX\_METADATA\_FILE\_BYTES
 
 ```ts
@@ -1284,6 +1294,27 @@ const MAX_METADATA_FILE_TEXT_BYTES: 1024;
 
 Longest other text value in a `MetadataFileRecord` (a title, a name, a
 genre, a chapter title), in UTF-8 bytes.
+
+***
+
+### MAX\_METADATA\_GROUP\_EDITIONS
+
+```ts
+const MAX_METADATA_GROUP_EDITIONS: 64;
+```
+
+Most editions one `MetadataEditionGroup` lists.
+
+***
+
+### MAX\_METADATA\_GROUP\_IDENTIFIERS
+
+```ts
+const MAX_METADATA_GROUP_IDENTIFIERS: 512;
+```
+
+Most identifiers in one `MetadataEditionGroup.workIdentifiers` or
+`otherIdentifiers`.
 
 ***
 
@@ -1384,6 +1415,30 @@ a workerd guest may hold.
 
 ***
 
+### MAX\_OBSERVABILITY\_HOT\_ROWS\_BYTES
+
+```ts
+const MAX_OBSERVABILITY_HOT_ROWS_BYTES: 40960;
+```
+
+Largest `ObservabilityHotRows` answer: its tables' Parquet bytes and its
+`skipKeys` together (40 KiB), so one answer fits a 64 KiB node queue
+message once base64-encoded. A store whose recent rows are larger pages
+them out instead and answers `pagedOut`.
+
+***
+
+### MAX\_OBSERVABILITY\_HOT\_SKIP\_KEYS
+
+```ts
+const MAX_OBSERVABILITY_HOT_SKIP_KEYS: 16;
+```
+
+Most keys in one `ObservabilityHotRows.skipKeys`; a store with more files
+in flight pages out instead.
+
+***
+
 ### MAX\_OBSERVABILITY\_MESSAGE\_BYTES
 
 ```ts
@@ -1392,6 +1447,69 @@ const MAX_OBSERVABILITY_MESSAGE_BYTES: 1024;
 
 Longest message in an `ObservabilityOutcome`, in UTF-8 bytes; the host
 keeps the first this many.
+
+***
+
+### MAX\_OBSERVABILITY\_QUERY\_COLUMNS
+
+```ts
+const MAX_OBSERVABILITY_QUERY_COLUMNS: 256;
+```
+
+Most columns one `ObservabilityDestination.query` answer carries.
+
+***
+
+### MAX\_OBSERVABILITY\_QUERY\_EXTRA\_TABLES
+
+```ts
+const MAX_OBSERVABILITY_QUERY_EXTRA_TABLES: 96;
+```
+
+Most `ObservabilityQuery.extraRows` entries (32 stores, three tables
+each).
+
+***
+
+### MAX\_OBSERVABILITY\_QUERY\_REPLY\_BYTES
+
+```ts
+const MAX_OBSERVABILITY_QUERY_REPLY_BYTES: 491520;
+```
+
+Largest `ObservabilityRows.rows`, in bytes (480 KiB), so the answer
+fits the 512 KiB a call to a workerd guest may hold; a store cuts the
+rows to fit and sets `truncated`.
+
+***
+
+### MAX\_OBSERVABILITY\_QUERY\_ROWS
+
+```ts
+const MAX_OBSERVABILITY_QUERY_ROWS: 10000;
+```
+
+Most rows one `ObservabilityDestination.query` answer carries.
+
+***
+
+### MAX\_OBSERVABILITY\_QUERY\_SKIP\_KEYS
+
+```ts
+const MAX_OBSERVABILITY_QUERY_SKIP_KEYS: 512;
+```
+
+Most `ObservabilityQuery.skipKeys` (32 stores' `skipKeys`).
+
+***
+
+### MAX\_OBSERVABILITY\_QUERY\_SQL\_BYTES
+
+```ts
+const MAX_OBSERVABILITY_QUERY_SQL_BYTES: 16384;
+```
+
+Largest `ObservabilityQuery.sql`, in UTF-8 bytes.
 
 ***
 
@@ -2020,6 +2138,30 @@ const OBSERVABILITY_ENCODINGS: readonly ["otlpJson", "otlpProtobuf"];
 How `ObservabilityBatch.body` is encoded.
 
 Ordinal-ordered `ObservabilityEncoding` wire names (index = Cap'n Proto ordinal).
+
+***
+
+### OBSERVABILITY\_EXTRA\_ROWS\_REFUSED
+
+```ts
+const OBSERVABILITY_EXTRA_ROWS_REFUSED: "extraRows";
+```
+
+How a store's `invalid_params` message starts when it cannot read the
+`ObservabilityQuery.extraRows` another replica handed over; the host
+then asks again without them and names those replicas partial.
+
+***
+
+### OBSERVABILITY\_HOT\_ROWS\_AFTER
+
+```ts
+const OBSERVABILITY_HOT_ROWS_AFTER: "after:";
+```
+
+The `ObservabilityHotRows.skipKeys` prefix that names files a replica
+writes after it answered: `after:<writer as 16 hex digits>-<sequence>`
+skips that writer's unmerged files with this sequence or a later one.
 
 ***
 

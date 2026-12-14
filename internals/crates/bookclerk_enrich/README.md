@@ -19,9 +19,11 @@ plain audio that lacks Audible brand intro/outro.
 | [`MatchQuery`](#matchquery) | struct | Owned-title (e.g. Libro) metadata used as the match query. |
 | [`ScoreInput`](#scoreinput) | struct | Candidate metadata used for confidence scoring. |
 | [`ChaptersAnswer`](#chaptersanswer) | struct | The first chapter layout any deployed provider had for one edition. |
+| [`EditionsAnswer`](#editionsanswer) | struct | What every deployed provider answered for one `editions` call. |
 | [`MetadataAnswer`](#metadataanswer) | struct | What every deployed provider answered for one lookup or search. |
 | [`NoMetadataProviders`](#nometadataproviders) | struct | No providers: every answer is empty. For callers with no plugin host. |
 | [`ProvidedChapters`](#providedchapters) | struct | A chapter layout and the provider plugin that returned it. |
+| [`ProvidedEditionGroup`](#providededitiongroup) | struct | One work placement and the provider plugin that returned it. |
 | [`ProvidedRecord`](#providedrecord) | struct | One record and the provider plugin that returned it. |
 | [`ProviderFailure`](#providerfailure) | struct | A provider call that failed, so its records are missing from the answer. |
 | [`EnrichError`](#enricherror) | enum | Errors from public-catalog enrichment and match scoring. |
@@ -115,6 +117,14 @@ pub trait MetadataProviders: Send + Sync {
         Self: 'async_trait,
         'life0: 'async_trait,
         'life1: 'async_trait,;
+    fn editions<'life0, 'life1, 'async_trait>(
+        &'life0 self,
+        _params: &'life1 MetadataEditionsParams,
+    ) -> Pin<Box<dyn Future<Output = EditionsAnswer> + Send + 'async_trait>>
+    where
+        Self: 'async_trait,
+        'life0: 'async_trait,
+        'life1: 'async_trait,;
 }
 ```
 
@@ -204,6 +214,31 @@ The chapter layout of one edition.
 
 The first layout a provider found, plus the providers that failed
 before it.
+
+#### MetadataProviders::editions
+
+```rust
+fn editions<'life0, 'life1, 'async_trait>(
+    &'life0 self,
+    _params: &'life1 MetadataEditionsParams,
+) -> Pin<Box<dyn Future<Output = EditionsAnswer> + Send + 'async_trait>>
+where
+    Self: 'async_trait,
+    'life0: 'async_trait,
+    'life1: 'async_trait,
+```
+
+The work each identifier belongs to and that work's other editions.
+
+##### Arguments
+
+* `params` - Up to `maxMetadataEditionIds` identifiers and the wanted
+  carriers.
+
+##### Returns
+
+Every answering provider's groups plus the providers that failed.
+The default answers nothing, for host views with no providers.
 
 Implemented by: `NoMetadataProviders`
 
@@ -345,6 +380,27 @@ The first chapter layout any deployed provider had for one edition.
 
 Implements: `Clone`, `Debug`, `Default`, `Eq`, `PartialEq`
 
+### EditionsAnswer
+
+```rust
+pub struct EditionsAnswer {
+    pub groups: Vec<ProvidedEditionGroup>,
+    pub failures: Vec<ProviderFailure>,
+}
+```
+
+What every deployed provider answered for one `editions` call.
+
+**Fields**
+
+- `groups`: Groups in provider order; one identifier may have a group from
+  several providers.
+- `failures`: Providers whose call failed; their groups are missing, so a caller
+  should not remember "not found" for the identifiers while this is
+  non-empty. A provider that does not answer the method is not here.
+
+Implements: `Clone`, `Debug`, `Default`, `PartialEq`
+
 ### MetadataAnswer
 
 ```rust
@@ -408,6 +464,25 @@ A chapter layout and the provider plugin that returned it.
 - `chapters`: The layout; always `found`.
 
 Implements: `Clone`, `Debug`, `Eq`, `PartialEq`
+
+### ProvidedEditionGroup
+
+```rust
+pub struct ProvidedEditionGroup {
+    pub provider: String,
+    pub group: MetadataEditionGroup,
+}
+```
+
+One work placement and the provider plugin that returned it.
+
+**Fields**
+
+- `provider`: PluginKey of the provider that answered.
+- `group`: The group as the provider described it, already checked against the
+  request.
+
+Implements: `Clone`, `Debug`, `PartialEq`
 
 ### ProvidedRecord
 

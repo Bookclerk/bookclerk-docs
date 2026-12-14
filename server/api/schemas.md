@@ -971,7 +971,7 @@ A person a page names with a count of shared books.
 What a background worker waits for: a family of tables whose committed
 writes may give it work.
 
-Type: one of `jobs`, `events`, `deliveries`, `control`, `links`
+Type: one of `jobs`, `events`, `deliveries`, `control`, `links`, `person`
 
 ## ConfigOptionValueInfo
 
@@ -2168,7 +2168,7 @@ Snapshot of one queued or running control-plane job.
 
 Kind of durable daemon work stored in the `jobs` table.
 
-Type: one of `scan`, `acquire`, `listen_sync`, `integration_scan`, `plugin_copy`, `plugin_scheduled`, `discover_candidates`, `discover_feed`, `discover_request_queue`, `intake_drain`, `catalog_fill`, `follow_check`, `discover_embed`, `cache_sweep`, `search_index_rebuild`, `library_index_rebuild`, `branch_request`, `ingest_batch`, `notify_send`, `chapter_align`, `file_probe`, `invalid`
+Type: one of `scan`, `acquire`, `listen_sync`, `integration_scan`, `plugin_copy`, `plugin_scheduled`, `discover_candidates`, `discover_feed`, `discover_request_queue`, `intake_drain`, `catalog_fill`, `follow_check`, `discover_embed`, `cache_sweep`, `search_index_rebuild`, `library_index_rebuild`, `branch_request`, `ingest_batch`, `notify_send`, `chapter_align`, `file_probe`, `edition_lookup`, `invalid`
 
 ## JobState
 
@@ -2788,7 +2788,7 @@ One axis of the caller's taste, with their choices for it.
 - `confidence` *number (float)*, **required** — How far the axis can be trusted as a lasting interest, 0 to below 1: two equally weighted works give 0.5 and eight give 0.8.
 - `books` *integer*, **required** — How many books and wishes make the axis. At least 0.
 - `provenance` *[`AxisProvenance`](#axisprovenance)*, **required** — Whose works make the axis.
-- `new` *boolean*, **required** — Whether the axis is a new interest: all of its works are among the caller's newest signals. The page marks it "new" until newer signals push it back.
+- `new` *boolean*, **required** — Whether the axis is a new interest: all of its works first showed up among the caller's newest, and the profile built before did not already hold most of them. The page marks it "new" until newer works push it back.
 - `works` *array of [`TasteWork`](#tastework)*, **required** — Up to 24 of its works the caller may see, heaviest first.
 
 ## MyTasteGroup
@@ -3102,6 +3102,25 @@ Body of `GET /api/config/domains/core.observability` and of an applied
 - `updated_at` *string or null* — RFC 3339 time of the last write, when there was one.
 - `updated_by` *string or null* — Audit identity of the last writer, when there was one.
 - `settings` *[`ObservabilitySettingsV1`](#observabilitysettingsv1)*, **required** — The settings at that revision.
+
+## ObservabilityQueryRequest
+
+JSON body for `POST /api/observability/query`.
+
+- `sql` *string*, **required** — One SQL `SELECT` over the `logs`, `spans` and `metrics` tables.
+- `start` *string or null* — RFC 3339 time of the oldest record to read; an hour ago by default.
+- `end` *string or null* — RFC 3339 time to read up to (exclusive); no limit by default.
+- `max_rows` *integer (int32) or null* — Most rows to answer, 1 to 10000; 1000 by default. At least 0.
+- `store` *string or null* — The store's destination name, when more than one runs here; the first by name otherwise.
+
+## ObservabilityQueryResponse
+
+Body of `POST /api/observability/query`.
+
+Includes every field of [`QueryAnswer`](#queryanswer).
+
+- `store` *string*, **required** — The store that answered, by destination name.
+- `partial` *array of [`PartialNode`](#partialnode)*, **required** — Other nodes whose last minutes (the rows their stores had not yet written to files) the answer lacks: they did not answer in time, could not, or run another Bookclerk version. Node `*` means the other replicas could not be listed, so none was asked. Empty when every eligible node's contribution was available.
 
 ## ObservabilitySettingsV1
 
@@ -3489,6 +3508,13 @@ downloads itself, for the Accounts page.
 - `downloads_last_day` *integer*, **required** — Downloads from this account in the last 24 hours, by hand or not. At least 0.
 - `cooldown_until` *string or null* — End of the cool-down the store asked for (RFC 3339), when one is running.
 - `next_automatic_at` *string or null* — When the next automatic download may start (RFC 3339); `null` when one may start now.
+
+## PartialNode
+
+A node whose rows the answer lacks, and why.
+
+- `node` *string*, **required** — The node's id.
+- `reason` *string*, **required** — Why its last minutes are missing.
 
 ## PasskeyCreationOptions
 
@@ -4674,6 +4700,14 @@ JSON body for `PUT /api/config/domains/core.output`.
 
 - `scope` *[`PatronScope`](#patronscope) or null* — The patron's own scope, or `null` to return them to the library's default.
 - `expected_version` *string*, **required** — The `version` the caller read the patron's scope at; the write is refused with a conflict when the scope has changed since.
+
+## QueryAnswer
+
+The rows one query answered.
+
+- `columns` *array of string*, **required** — Column names in result order.
+- `rows` *array of array of any JSON*, **required** — The rows, one string, number, boolean or null per column. Timestamps are RFC 3339 text in UTC.
+- `truncated` *boolean*, **required** — Whether rows were left out (more matched than `max_rows`, or the answer did not fit the store's reply).
 
 ## QueueDetail
 
@@ -6040,6 +6074,15 @@ Optional current password for enroll/disable step-up.
 JSON body for `GET /api/auth/totp`.
 
 - `enabled` *boolean*, **required** — Whether an authenticator app is confirmed for the caller.
+
+## TraceResponse
+
+Body of `GET /api/observability/traces/{trace_id}`.
+
+- `store` *string*, **required** — The store that answered, by destination name.
+- `spans` *[`QueryAnswer`](#queryanswer)*, **required** — The trace's spans, oldest first.
+- `logs` *[`QueryAnswer`](#queryanswer)*, **required** — The log records written inside the trace, oldest first.
+- `partial` *array of [`PartialNode`](#partialnode)*, **required** — Other nodes whose last minutes the answer lacks, as in a query.
 
 ## TracesSettings
 

@@ -759,11 +759,11 @@ Pushes the newest sign-in of one single-keeper store account this
 branch keeps up to the library (`accounts.update`), sealed like
 [`Self::offer_accounts`](#hostclienthandleoffer_accounts), at the keeper's `revision`. `keeps_own`
 says the branch keeps this sign-in over the library's after a
-`KeeperOutcome::Reconcile`.
+[`KeeperOutcome::Reconcile`](../bookclerk_node_proto/README.md#keeperoutcome).
 
 ##### Returns
 
-What the library did, and with `KeeperOutcome::Reconcile` the
+What the library did, and with [`KeeperOutcome::Reconcile`](../bookclerk_node_proto/README.md#keeperoutcome) the
 library's own sign-in of the same account, opened with this node's
 box key.
 
@@ -955,6 +955,83 @@ move past `after`, is refused as [`OwnerCallError::Unavailable`](#ownercallerror
 Returns [`OwnerCallError`](#ownercallerror); `Refused` when the library does not
 count this node as a branch.
 
+#### HostClientHandle::person_push
+
+```rust
+pub async fn person_push(
+    &self,
+    records: Vec<PersonRecord>,
+) -> Result<(u32, u32), OwnerCallError>
+```
+
+`person.push`: sends records of this branch Owner's own state to the
+library, for the user who owns this node there
+(`bookclerk_node_proto::PersonRecord`).
+
+##### Returns
+
+How many records the library applied and how many it already held
+at that version or newer.
+
+##### Errors
+
+Returns [`OwnerCallError`](#ownercallerror); `Refused` when the library does not
+count this node as a branch, `Unavailable` when it refuses the batch
+or cannot be reached.
+
+#### HostClientHandle::person_pull
+
+```rust
+pub async fn person_pull(
+    &self,
+    after: u64,
+    now_ms: u64,
+) -> Result<(Vec<PersonRecord>, u64, bool), OwnerCallError>
+```
+
+`person.pull`: the records of the person's state the library has
+for this branch, after dropping those up to `after` (the `next` of
+the last page this branch stored). A page that breaks
+`bookclerk_node_proto::person_records_problem`, or whose cursor goes
+back, is refused as [`OwnerCallError::Unavailable`](#ownercallerror).
+
+##### Returns
+
+The records, the cursor to confirm once they are stored, and
+whether more wait.
+
+##### Errors
+
+Returns [`OwnerCallError`](#ownercallerror); `Refused` when the library does not
+count this node as a branch, `Unavailable` for an answer that moves
+the cursor back, or says more wait without moving it.
+
+#### HostClientHandle::discover_feed
+
+```rust
+pub async fn discover_feed(
+    &self,
+    cards: Vec<LinkedCard>,
+) -> Result<(Vec<LinkedCard>, bool), OwnerCallError>
+```
+
+`discover.feed`: sends this branch's own Discover feed for its
+Owner (`bookclerk_node_proto::LinkedCard`) and takes the person's
+feed on the library in return. An answer that breaks
+`bookclerk_node_proto::linked_cards_problem` is refused as
+[`OwnerCallError::Unavailable`](#ownercallerror).
+
+##### Returns
+
+The library's cards, best first, and whether the library is
+ranking its feed again.
+
+##### Errors
+
+Returns [`OwnerCallError`](#ownercallerror); `Refused` when the library does not
+count this node as a branch, `Unavailable` when it refuses the list
+or cannot be reached.
+
 #### HostClientHandle::copy_grant
 
 ```rust
@@ -1104,7 +1181,7 @@ The library's answer to a pushed sign-in ([`HostClientHandle::push_sign_in`](#ho
 **Fields**
 
 - `outcome`: What the library did with the sign-in.
-- `library_sign_in`: With `KeeperOutcome::Reconcile` only: the library's own sign-in
+- `library_sign_in`: With [`KeeperOutcome::Reconcile`](../bookclerk_node_proto/README.md#keeperoutcome) only: the library's own sign-in
   of the same account.
 
 Implements: `Debug`
@@ -1332,7 +1409,7 @@ consecutive parts of at most `part_bytes`, each its own request with
 passes it.
 
 A file sent in parts resumes: it first asks where the owner is
-(`bytes */<size>`, `UploadRange::Status`) and sends from that
+(`bytes */<size>`, [`UploadRange::Status`](../bookclerk_node_proto/README.md#uploadrange)) and sends from that
 offset, and after a broken part or a `resume` answer it asks again
 and sends only the rest, at most [`MAX_UPLOAD_RESUMES`](#max_upload_resumes) times.
 Answers the status and body of the request that settled the file:

@@ -577,8 +577,17 @@ fetch that finished while it ranked had its follow-up ranking folded into the
 running job, so the job ranks again, up to three passes in all.
 
 Ratings have no event. Discover weighs a book's own rating, but ratings
-change only when a Libation library is imported, and the next daily refresh
-picks that import up.
+change only when a Libation library is imported or arrive from a linked
+library (below), and the next daily refresh picks them up.
+
+A person's state from a linked library or branch
+([State that follows the person](../adr/person-state.md)) needs nothing
+of its own here. A received record is written through the same store
+writes the web app uses (progress, bookmarks, title state, follows and
+taste exclusions), so a follow still publishes `follow_changed` and an
+exclusion still moves the taste choices. Discover on each library reads
+the person's state from that library's own tables, and no vector or
+event crosses a link.
 
 ## Metadata gap-fill (Open Library compliance)
 
@@ -901,7 +910,7 @@ with a weight:
 | --- | --- |
 | Finished | 3 |
 | Rated four stars or more (three) | 2 (1) |
-| In the library (an account or a branch holds it, with its audio or not) | 0.5 |
+| In the library (an account or a branch holds it, with its audio or not), or held on the patron's linked accounts in another of their libraries ([person records](../adr/person-state.md)) | 0.5 |
 | Listening | The listen's engagement, up to 6 |
 | Open wish | 1.5, or the book's own weight when that is more |
 
@@ -920,6 +929,12 @@ works with no date share the oldest. The newest work counts in full,
 the third newest half, and one a thousand signals back about a tenth.
 There is no fixed window of "recent": a person who reads a book a year
 and one who reads a book a day both have their newest books count most.
+
+**New is when a work first showed up.** Each seed also has a first age:
+the number of seed works whose oldest purchase, listen or wish is newer
+than its own. New interests and the **New** mark read the first age, so
+listening to an old book again makes it count more without making it
+new.
 
 A work's listening counts once. When several listening rows are about
 the same work (the same listen reported by two integrations, or two
@@ -999,7 +1014,8 @@ six.
    beside it, and replaces it only when it holds together 1.2 times as
    well.
 5. **New interests** are looked for among the newest works: those that
-   weigh at least 1.5 times the median by recency. One that no interest
+   weigh at least 1.5 times the median by the recency of when they first
+   showed up. One that no interest
    holds is loose. A work is held when it is at least as alike to some
    interest's centre (taken without the newest works) as the interests'
    own works are to theirs, but for the least alike 1 in 20. Starting
@@ -1045,8 +1061,8 @@ the taste's one centroid.
 | Works an interest needs | 2; a smaller group is dissolved into the others |
 | A later build | Starts from the stored interests; a fresh split replaces them only when it holds 1.2 times as well |
 | Recency weight | `1 / log2(2 + n)`, `n` the seed works with a newer signal |
-| New interests | Among works weighing 1.5 times the median by recency; held at the 1-in-20 bar; at least 2 works, 0.8 times the median tightness; at 30, the two most alike interests join |
-| New badge | Every work of the interest is among the newest 20 signals, and at least 20 other works are older than those |
+| New interests | Among works weighing 1.5 times the median by the recency of when they first showed up; held at the 1-in-20 bar; at least 2 works, 0.8 times the median tightness; at 30, the two most alike interests join |
+| New badge | Every work of the interest first showed up among the newest 20, at least 20 other works arrived before them, and fewer than half of its works were already in the profile before, outside its new interests |
 | Broad groups | 3 to 6 over more than 6 interests; otherwise each interest is its own |
 | Fewer than 2 seed works with a vector | No axes; a model's ranking gives no similarity points |
 | Order | The interest (and the broad group) with the most weight first |
@@ -1791,13 +1807,20 @@ The tables:
 | `PATCH /api/discover/taste` | Sets `library_prior` (`on`, `off`) |
 | `DELETE /api/discover/taste/choices` | Forgets every choice |
 
-**New interests.** An interest all of whose works are among the
-taste's newest 20 signals is marked
+**New interests.** An interest all of whose works first showed up
+among the taste's newest 20 is marked
 **New** (`new` on the axis; `ProfileAxis::new`), when at least 20 other
-works are older than those signals. A work with no date counts as older
+works arrived before them. A work is among the newest 20 only while
+fewer than 20 others are at least as new, so books bought the same day
+an account was linked count as old. A work with no date counts as older
 than every dated one, so a taste with fewer than 20 dated works, or
-none, marks nothing new. The mark is set when
-the profile is built and goes once about ten newer signals have come
+none, marks nothing new. An interest at least half of whose works the
+profile built before already had, in an interest that was not marked
+or in none, loses the mark (`SemanticProfile::continuing`): an old
+interest whose books were listened to again or that split in two, or
+one new book paired with an old one, is not new. The first
+profile a taste has marks nothing. The mark is set when
+the profile is built and goes once about ten newer works have come
 in. It is stored only when set, so a profile without one is stored as
 before.
 
@@ -2740,6 +2763,30 @@ identifiers, for display matching only. The global queue ranks with
 **overall / operator** taste plus `wish_count × 40`. Every viewer sees the same
 queue order; Discover personalizes the feed (including wishlist items).
 
+### Picks from linked installs
+
+A person bound on linked installs (a branch and its library, or a
+library card's clerk and its library) gets the other side's Discover
+picks too ([ADR](../adr/person-state.md#linked-recommendations)). The
+dialing side trades stored feeds at most once every 30 minutes per link
+(`person_links.feed_at`), and `bookclerk_discover::linked_feed_for`
+builds what it sends: the person's stored feed as it stands, flattened
+best first, with up to four storefront editions per card of the same
+class as the card's first row, never a request card, and never a card
+back to the install that ranked it.
+
+The receiver (`LibraryStore::store_linked_cards`) resolves each card into
+the shared listing pool as a listing of `library:<origin>` with product id
+`<store>:<product>`, keeping the card's identifiers, store link and
+non-member price, and stores it as the person's candidate under the key
+`linked:<link>|<hops>|<origin>`. Linked candidates count in every seed
+scope, carry the reason "Picked from the stores of …", and resolve their
+purchase hint and store editions to the real store's listing, never the
+`library:` pair. A candidate the sender stops naming is dropped on the
+next exchange and skipped two days after its last one; leaving or
+rebinding the link deletes its candidates. Only hop-1 candidates go on,
+as hop 2 with the receiver's name for their origin.
+
 ### Store feed shelves
 
 A storefront that declares `catalog.feeds` publishes ranked lists (see
@@ -2769,7 +2816,8 @@ A storefront that declares `catalog.feeds` publishes ranked lists (see
    Descriptors are read in keyset pages within the database plugin's
    result limits.
 2. It reads each feed through the store-call cache like any other store
-   call (one call key per feed and region), up to 100 entries. A feed's
+   call (one call key per feed and region), up to 100 entries (audio
+   entries and work recommendations together). A feed's
    answer is reused for as long as its `refreshEveryHours` says (never
    under a day, at most 30 days); a feed that declares none is read
    daily. Each page is a call: a feed reads no more pages than the
@@ -2792,9 +2840,50 @@ A storefront that declares `catalog.feeds` publishes ranked lists (see
    also leaves the fetch incomplete. A feed the store answers to its last
    page with no audio entries is stored as an empty answer, so its old
    entries leave the shelf at once. A store answer whose cache write fails
-   leaves the fetch incomplete too, so the saved candidates stay. Each audio entry becomes a candidate whose origin is
-   `on {feed title}` and whose `rank_hint` is its list rank. Print and
-   ebook entries are skipped until feed entries are matched as works.
+   leaves the fetch incomplete too, so the saved candidates stay. Each audio entry of a store that sells becomes a candidate whose origin is
+   `on {feed title}` and whose `rank_hint` is its list rank. A print or
+   ebook entry, and every entry of a catalog-only storefront (one whose
+   `portalAuthMode` is `none`, so nothing on it can be bought, such as an
+   audiobook chart from the `bestsellers` plugin), recommends its work
+   instead: a finished read writes each
+   entry that carries a valid ISBN to `store_feed_works` (position, rank,
+   ISBN-13, title and authors), and an entry without one is no
+   recommendation. The ISBN also joins the
+   [edition lookup queue](#edition-lookups).
+3. For a feed work whose lookup has found audio editions, a store that
+   declares ISBN lookup is asked `catalog_detail_by_isbn` for each audio
+   ISBN (at most 200 ISBNs read per fetch, at most 12 new calls per
+   fetch, each reserved against the allowance like any store call, and
+   keyed by store and ISBN so the store-call cache answers repeats). A
+   hit becomes a candidate with origin `on {feed title}` and the work's
+   list rank as its `rank_hint`. An empty complete answer is cached too,
+   so a store that does not sell the edition is not asked again until
+   the cache entry expires.
+
+#### Edition lookups
+
+A print bestseller names a print ISBN; Discover shows audio. The
+`edition_lookup` job (see [Jobs](jobs.md)) turns each queued ISBN into
+a work of the book model and its audio editions:
+
+1. `edition_lookups` holds one row per ISBN, written as `queued` when a
+   feed first names it. A sweep every 10 minutes queues the job when a
+   row is due, so a new feed entry is looked up within about 10 minutes.
+2. Each batch asks the metadata providers' `editions` method (see
+   [Metadata providers](../plugins/abi.md#metadata-providers)) for 50
+   due ISBNs with the audio media kind, at most 20 batches per job with
+   a 2-second pause between them. The job stops early when a whole batch
+   fails, such as when every provider is rate limited.
+3. An answer that places the ISBN in an edition group with work
+   identifiers creates or finds the catalog work the same way a wished
+   listing does (by strong identifiers, never by title), records the
+   provider's work ids in `work_identifiers`, and stores up to 16 audio
+   ISBNs of the group. The row becomes `placed` and is looked up again
+   after 30 days.
+4. A clean answer without a group is a miss, and a failed answer is
+   retried. Both back off from one minute, doubling per attempt, up to
+   one hour. A failed refresh of a placed row keeps its work and audio
+   ISBNs.
 
 The `discover recommend` CLI path, which ranks without the stored pool,
 reads the same feeds straight from each store that answers them and
@@ -2810,7 +2899,9 @@ The rank job then builds one shelf per stored feed,
 `from_<store>`, such as `feed:chirp:top-deals`), titled with the feed's
 title and subtitled with its publisher. A recommendation sits on the
 shelf when its card's edition, or any of the store editions merged into
-the card, is an entry of the feed's last answer, as long as that answer
+the card, is an entry of the feed's last answer, when the card's work is
+a feed work's placed work, or when its edition's ISBN is one of a feed
+work's audio ISBNs, as long as that answer
 is no older than the feed's refresh interval plus two days; its place is the lowest rank among them. The shelf
 keeps the list's order: no series cap and no reordering for the first
 screen (the first six titles may repeat a title an earlier shelf opened

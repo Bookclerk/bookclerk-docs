@@ -324,14 +324,17 @@ See `docs/adr/control-plane.md`.
 | [`record_answers`](#record_answers) | function | Records branch `node_id`'s answers to the questions it was sent. |
 | [`set_catalog_listing_opt_out`](#set_catalog_listing_opt_out) | function | Records whether member `user_id`'s books are kept out of what this branch lists to the libraries it joined. |
 | [`title_for_request`](#title_for_request) | function | The title of this library that fulfils an interlibrary request: a title this branch would list for the request's work (`answer_questions`'s rules: the owner's always, members' only with `list_members_books` on and when they did not opt out) whose store, marketplace and product id are the request's. The first such holding wins. `None` when this branch no longer lists that edition to the library. |
+| [`trusted_branch_owner`](#trusted_branch_owner) | function | The person a trusted branch acts for: the user who owns its node row, or `None` when `node_id` is not a branch this library trusts (`is_trusted_branch`). |
 | [`trusted_branches`](#trusted_branches) | function | The branches this library trusts, by node id. |
 | [`works_of_interest`](#works_of_interest) | function | The works this library wants its branches asked about: those of open wishes (most recently changed first), then those of Discover candidates (most recently fetched first), at most `limit`. |
 | [`works_of_listings`](#works_of_listings) | function | The work of each store listing in `listings`, by `(plugin key, product id)`, for listings the shared pool already holds. |
+| [`clerk_card_person_link`](#clerk_card_person_link) | function | The person link a library card's own state goes over on this install (`docs/adr/person-state.md`). |
 | [`forget_clerk_link`](#forget_clerk_link) | function | Deletes a signed-out link's row, so it leaves the list. Answers false when there was no such link. |
 | [`list_clerk_links`](#list_clerk_links) | function | Every clerk link, oldest sign-in first. |
 | [`load_clerk_card`](#load_clerk_card) | function | Unseals the card of an active `link`. |
 | [`load_clerk_link`](#load_clerk_link) | function | One clerk link. |
 | [`record_clerk_link`](#record_clerk_link) | function | Seals `card` and records the link as active, replacing an earlier sign-in to the same library. |
+| [`set_clerk_link_person`](#set_clerk_link_person) | function | Binds the card to the local user whose own state it keeps in step: the Owner who signed in, or the only active Owner (`super::branch_person`). |
 | [`sign_out_clerk_link`](#sign_out_clerk_link) | function | Marks a link signed out, deletes its card and drops the books read through it. Answers the link as it now stands, or `None` when there is no such link. |
 | [`collections_revision`](#collections_revision) | function | The collections document's revision, 0 when it was never written. The page index rebuild compares it before and after its walk. |
 | [`library_collections`](#library_collections) | function | The library's collections; none when the document was never written. |
@@ -1594,6 +1597,7 @@ pub struct ClerkLink {
     pub state: ClerkLinkState,
     pub created_at: String,
     pub updated_at: String,
+    pub person_user_id: Option<i64>,
 }
 ```
 
@@ -1613,6 +1617,8 @@ One library this install holds (or held) a library card for.
 - `state`: Whether the card is still held.
 - `created_at`: RFC 3339 sign-in time.
 - `updated_at`: RFC 3339 time of the last change.
+- `person_user_id`: The local user whose own state the card keeps in step with the
+  library's person ([`set_clerk_link_person`](#set_clerk_link_person)); `None` until bound.
 
 #### ClerkLink::is_active
 
@@ -3349,7 +3355,7 @@ One item's stored record.
   Only failed cleanup records carry a second signature.
 - `batch_id`: The ingest batch the item was handed to, once queued.
 - `error`: Why the last ingest, or the last cleanup attempt, failed.
-- `cleanup`: The cleanup plan of a `TrackedState::Cleanup` record.
+- `cleanup`: The cleanup plan of a [`TrackedState::Cleanup`](../bookclerk_intake/README.md#trackedstate) record.
 
 Implements: `Clone`, `Debug`, `Eq`, `PartialEq`
 
@@ -5840,7 +5846,7 @@ One `plugin_schemas` row.
 - `package_version`: Semver package version that produced the pinned schema.
 - `schema`: Declared settings.
 - `families`: Families the pinned version provides (storage is
-  `PluginFamily::Output`), so a write that only makes sense for one
+  [`PluginFamily::Output`](../bookclerk_plugin_manifest/types.md#pluginfamily)), so a write that only makes sense for one
   family can refuse an instance of another.
 - `recorded_at`: RFC 3339 time of the last pin.
 - `recorded_by_node`: Node that recorded the last pin.
@@ -8037,6 +8043,9 @@ pub enum NodeMessage {
     NodeRevoked { node_id: String },
     CatalogAsked {  },
     RequestsQueued {  },
+    ObservabilityHotAsk { request_id: String, reply_node: String, instance_id: String, request: ObservabilityHotRequest, deadline_unix_ms: i64 },
+    ObservabilityHotAnswer { request_id: String, node_id: String, reply: ObservabilityHotReply },
+    PersonChanged {  },
 }
 ```
 
@@ -8077,6 +8086,29 @@ enum (`{"type": "deployment.changed", ...}`).
 - `RequestsQueued`: Interlibrary requests wait for this branch
   (`control_plane::branch_requests`). The branch claims them with
   `requests.claim`; the message itself carries none.
+- `ObservabilityHotAsk`: Another shared node runs a query over its observability store and
+  asks this node's replica of the store for the rows it holds in
+  memory. The node answers with [`NodeMessage::ObservabilityHotAnswer`](#nodemessage)
+  on `reply_node`'s queue. The asker stops waiting at its deadline;
+  the answering node still takes an ask until a minute past it by its
+  own clock (clocks disagree), so it may run the store, and page rows
+  out, for an asker that is no longer waiting.
+  - `request_id`: Matches the answer to the query waiting for it.
+  - `reply_node`: The node whose queue takes the answer.
+  - `instance_id`: The store's plugin instance.
+  - `request`: The ask itself: tables, range and byte cap.
+  - `deadline_unix_ms`: When the asking query stops waiting, in milliseconds since the
+    Unix epoch.
+- `ObservabilityHotAnswer`: The answer to an [`NodeMessage::ObservabilityHotAsk`]: the rows the
+  store held, `pagedOut` (it wrote them to its files instead) or why
+  it could not answer. The asking node checks it again
+  (`bookclerk_plugin_abi::observability::checked_hot_rows`).
+  - `request_id`: The ask's `request_id`.
+  - `node_id`: The node that answers.
+  - `reply`: The store's answer.
+- `PersonChanged`: Records of the branch owner's own state wait for this branch
+  (`store::person_records`). The branch pulls them with
+  `person.pull`; the message itself carries none.
 
 Implements: `Clone`, `Debug`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`
 
@@ -10087,6 +10119,23 @@ library.
 
 Returns the read error.
 
+### trusted_branch_owner
+
+```rust
+pub async fn trusted_branch_owner(
+    store: &LibraryStore,
+    node_id: &str,
+) -> Result<Option<i64>>
+```
+
+The person a trusted branch acts for: the user who owns its node row,
+or `None` when `node_id` is not a branch this library trusts
+(`is_trusted_branch`).
+
+#### Errors
+
+Returns the read error.
+
 ### trusted_branches
 
 ```rust
@@ -10140,6 +10189,15 @@ does not hold, or whose edition has no work, is left out.
 #### Errors
 
 Returns the read error.
+
+### clerk_card_person_link
+
+```rust
+pub fn clerk_card_person_link(library_id: &str) -> String
+```
+
+The person link a library card's own state goes over on this install
+(`docs/adr/person-state.md`).
 
 ### forget_clerk_link
 
@@ -10225,6 +10283,36 @@ pin, name or user id, [`LibraryError::Conflict`](README.md#libraryerror) when th
 already an active branch of that library (it reads that
 library's books through the link instead), an error when no master key
 is configured, and the write error.
+
+### set_clerk_link_person
+
+```rust
+pub async fn set_clerk_link_person(
+    store: &LibraryStore,
+    library_id: &str,
+    created_at: &str,
+    person_user_id: Option<i64>,
+) -> Result<bool>
+```
+
+Binds the card to the local user whose own state it keeps in step: the
+Owner who signed in, or the only active Owner
+([`super::branch_person`](#branch_person)).
+
+#### Arguments
+
+* `library_id` - The card's library.
+* `created_at` - The sign-in the binding is for: a sign-in that
+  replaced it since binds nothing.
+* `person_user_id` - The local user.
+
+#### Returns
+
+Whether the card exists as that sign-in.
+
+#### Errors
+
+Returns the write error.
 
 ### sign_out_clerk_link
 
@@ -10970,7 +11058,7 @@ document when absent and retrying a few times on a concurrent edit.
 #### Errors
 
 Returns [`LibraryError::Invalid`](README.md#libraryerror) for a filter that fails
-`DestinationFilter::validate`, an error when the actor may not write,
+[`DestinationFilter::validate`](../bookclerk_config/README.md#destinationfiltervalidate), an error when the actor may not write,
 or [`LibraryError::Conflict`](README.md#libraryerror) when the document keeps changing
 underneath.
 
@@ -12536,7 +12624,7 @@ compare-and-swap.
 
 Returns [`LibraryError::Invalid`](README.md#libraryerror) for settings on an instance whose
 plugin provides no storage (or is not enrolled yet), settings that fail
-`IntakeSettings::validate`, or settings that name a patron who is not
+[`IntakeSettings::validate`](../bookclerk_config/README.md#intakesettingsvalidate), or settings that name a patron who is not
 an active user,
 [`LibraryError::Conflict`](README.md#libraryerror) when the role would change while the instance
 is deployed on some node or when the document keeps changing underneath,
@@ -16065,7 +16153,7 @@ pub async fn require_storage_instance(
 
 Refuses a write that only makes sense for storage (drop folder
 settings) on an instance whose pinned plugin does
-not provide storage (`PluginFamily::Output`).
+not provide storage ([`PluginFamily::Output`](../bookclerk_plugin_manifest/types.md#pluginfamily)).
 
 #### Errors
 
@@ -16648,7 +16736,7 @@ pub async fn node_trust_in_scope(
 
 What `node_id` is trusted with for a claim of `scope`.
 
-`ClaimScope::Own` narrows a Host trusted with every job
+[`ClaimScope::Own`](../bookclerk_node_proto/README.md#claimscope) narrows a Host trusted with every job
 ([`NodeTrust::All`](#nodetrust), an Owner's or Administrator's) to the work of the
 user who owns it ([`NodeTrust::AllOfOwner`](#nodetrust), which still admits that
 user's pinned jobs and jobs with requirements), as a branch takes only
@@ -17464,7 +17552,7 @@ rather than a branch node's owner.
 
 After the books on its store accounts, a clerk's pages go on with the
 books only the library's branches hold, each edition
-`Availability::Reachable`, for the person to ask the library for with
+[`Availability::Reachable`](../bookclerk_node_proto/README.md#availability), for the person to ask the library for with
 its member request route (`POST /api/branch-requests`).
 
 Both parts follow the person's patron scope: only books it shows them

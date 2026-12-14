@@ -626,7 +626,9 @@ function syncUrlToView(view, mode?): void;
 Updates the URL bar without a full reload.
 
 Drops `ticket` and `sso_error` so a claimed invite URL is not kept on
-`/discover?ticket=…` (a refresh of that path would skip the 410 invite page).
+`/discover?ticket=…` (a refresh of that path would skip the 410 invite page),
+and `trace` on any page but Observability, so an opened trace stays with its
+own history entry instead of reopening from the next Observability link.
 
 #### Parameters
 

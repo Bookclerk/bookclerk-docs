@@ -23,6 +23,7 @@ First-party plugins: databases, destinations, sources and integrations.
 | [`bookclerk_plugin_database_postgres`](bookclerk_plugin_database_postgres/README.md) | Optional PostgreSQL library database plugin (Workers RPC guest) |
 | [`bookclerk_plugin_database_sqlite`](bookclerk_plugin_database_sqlite/README.md) | Platform SQLite library database plugin (Workers RPC guest) |
 | [`bookclerk_plugin_destination_local`](bookclerk_plugin_destination_local/README.md) | Local filesystem output plugin: Workers RPC guest for Bookclerk |
+| [`bookclerk_plugin_observability_store`](bookclerk_plugin_observability_store/README.md) | Local observability store: keeps logs, traces and metrics as Parquet and answers SQL over them |
 | [`bookclerk_plugin_source_audible`](bookclerk_plugin_source_audible/README.md) | Audible storefront plugin guest (jailed native binary) |
 
 ## Host internals

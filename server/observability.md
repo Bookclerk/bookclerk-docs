@@ -136,6 +136,254 @@ ingest documentation. A preset that does not take a signal fails that
 signal's batches, so leave the destination out of that signal's list.
 For a receiver missing from the table, use `custom`.
 
+## The local store
+
+The optional `store` plugin keeps this node's logs, spans and metrics in
+a folder of one of your storage destinations, as Parquet files, and
+answers read-only SQL over them. It needs no platform and sends nothing
+anywhere: it has no network grant, and its files stay wherever that
+storage destination writes.
+
+1. Install and deploy the `store` plugin (see [Managing plugins](plugins.md)).
+2. Approve its grant in Settings. The `FILES` bucket asks for a folder of
+   a storage destination deployed on this node: pick the local folder to
+   keep the files on this machine, and a folder nothing else writes to,
+   such as `observability` (see [Buckets](../plugins/capabilities.md#buckets)).
+3. Turn observability on. Every signal whose `persist` setting is on (the
+   default) goes to the store; it need not be listed in that signal's
+   `destinations`:
+
+   ```sh
+   bookclerk observability set enabled true
+   bookclerk observability set traces.enabled true
+   ```
+
+New records wait in memory, where queries already see them, and are
+written as zstd-compressed Parquet files under
+`<table>/<yyyy>/<mm>/<dd>/<hh>/` in the folder. A query reads records
+only within their table's retention (and no more than a day ahead of
+now), whether they are in memory, in files or on another node. Once an
+hour the store tidies the folder:
+
+1. Files older than their table's retention are deleted.
+2. When a table's live files (those no merged file replaces yet) hold
+   more than its size cap, its oldest hours are deleted until they fit.
+3. An hour's small files that are at least 15 minutes old are merged into
+   one file per writer (a node's store gets a new writer each time it
+   starts), and metric data points older than 7 days are rolled up to one
+   point per series, writer and hour: a gauge keeps its average, least
+   and greatest value and its number of points, a counter its total, and
+   a cumulative series its last value. A pass merges at most 8 groups per
+   table. When more are waiting, each pass starts at a different place in
+   the list, so a backlog clears over several hours even when some groups
+   can't be merged. A group over 16 MiB of files, or whose rows decode to
+   more than 128 MiB, is never merged: its files stay as written until
+   retention or the size cap deletes them. A merged file is first written
+   under a pending name (its level followed by `p`), which no store reads
+   and which replaces nothing. The store then lists the hour again: if a
+   file landed that the merge didn't read, it gives up and a later pass
+   merges the hour again; otherwise it writes the file under its final
+   name and deletes the pending one. A pending file left by a store that
+   failed or stopped in between is deleted like a partial file (below).
+   The files a merge replaces stay until a pass at least 10
+   minutes after the one whose listing first showed them replaced, so a
+   query running meanwhile still finds them; until then they take space
+   beside the merged file, on top of the size cap. Retention and the size cap don't wait a pass, so a query that
+   began just before they ran can fail to read a file they deleted; run
+   it again.
+
+A table that fails its pass (a file it can't read, say) doesn't stop the
+others; the store's health names the failure until a pass succeeds.
+
+Each file's name records its length. If a write stops short and leaves a
+partial file in the folder, every store sees that the file is the wrong
+size. That includes other nodes and this one after a restart. No store
+reads the partial file, and it never replaces the files it was merging.
+The store that wrote it tries to delete it at once. If that fails, a
+pass that finds the file partial notes it, and a pass at least 10
+minutes later deletes it if it is still partial (a store that restarts
+in between starts noting again). Retention deletes a partial file on its own schedule.
+
+The store keeps a copy of the files it writes and reads in a cache on
+this node's disk (`cache_mib`), so repeated queries over recent hours
+don't read them from the storage destination again. A copy is kept once
+it decodes, or when it is refused only because it would decode past the
+query's memory budget (the same query refuses it again from the cache). A
+file that doesn't decode isn't kept, and a cached copy that doesn't
+decode is dropped and read from the destination again.
+
+> [!IMPORTANT]
+> The cache lives in the plugin's own state folder, which counts toward
+> the plugin's disk grant (512 MiB by default; you may have approved
+> more or less). The daemon refuses to start a plugin whose folder is
+> already past its grant, so keep `cache_mib` well below the grant: check
+> the grant you approved before keeping the default of 256, which leaves
+> room only in a grant of 512 MiB or more.
+> If the store won't start for that reason, delete the `cache` folder in
+> its state folder.
+
+A store stays running rather than sleep, so what it holds in memory is
+not lost. When the daemon stops it on Linux or macOS, the store spends up
+to 4 seconds writing what it holds before it exits. On Windows the daemon
+stops a guest by closing its connection, so records not yet written are
+lost there.
+
+| Setting | Default | Meaning |
+| --- | --- | --- |
+| `page_out_seconds` | `300` | Longest new records wait in memory before they are written, 10 to 3600 |
+| `memory_mib` | `32` | Memory logs, spans and metrics may each hold, 1 to 1024. Past it, records are written early; if the folder can't be written, the oldest are dropped |
+| `logs_retention_days` | `7` | Days log records are kept |
+| `traces_retention_days` | `7` | Days spans are kept |
+| `metrics_retention_days` | `90` | Days metric data points are kept |
+| `logs_max_mib` | `1024` | Most MiB of live log files kept; `0` for no cap |
+| `traces_max_mib` | `1024` | Most MiB of live span files kept; `0` for no cap |
+| `metrics_max_mib` | `1024` | Most MiB of live metric files kept; `0` for no cap |
+| `cache_mib` | `256` | MiB of files cached on this node's disk, 0 to 3072; keep it below the plugin's disk grant. `0` turns the cache off |
+
+The store's health says when its folder can't be written, and counts the
+records it dropped.
+
+### Querying the store
+
+A query is one SQL `SELECT` (or `WITH … SELECT`) over three tables, in
+the [DataFusion SQL dialect](https://datafusion.apache.org/user-guide/sql/index.html).
+Times are UTC timestamps; ids are lower-case hex; `attributes` is the
+record's other attributes as one JSON object.
+
+| Table | Columns |
+| --- | --- |
+| `logs` | `time`, `severity_number`, `level`, `body`, `trace_id`, `span_id` |
+| `spans` | `start_time`, `end_time`, `duration_ns`, `trace_id`, `span_id`, `parent_span_id`, `name`, `kind`, `status_code`, `status_message` |
+| `metrics` | `time`, `start_time`, `name`, `unit`, `kind`, `value`, `count`, `min`, `max`, `monotonic`, `temporality` |
+
+Every table also has `scope`, `service`, `node` (the node's id),
+`plugin` (the plugin a record came from) and `attributes`. In `metrics`,
+`value` is a gauge's or sum's value and a histogram's or summary's sum.
+`attribute(attributes, 'key')` reads one attribute as text (a number or
+boolean as its JSON spelling), or `NULL` when the record has none, so a
+query can filter or group by it:
+
+```sql
+SELECT attribute(attributes, 'route') AS route, count(*) AS n
+FROM spans GROUP BY route ORDER BY n DESC
+```
+
+```sh
+bookclerk observability query "SELECT time, level, body FROM logs WHERE level = 'ERROR' ORDER BY time DESC"
+bookclerk observability query --start 2026-12-09T00:00:00Z \
+  "SELECT name, count(*) AS n, avg(duration_ns) / 1e6 AS avg_ms FROM spans GROUP BY name ORDER BY n DESC"
+bookclerk observability trace 4bf92f3577b34da6a3ce929d0e0e4736
+```
+
+A query reads from `--start` (default: an hour ago; a day ago for
+`trace`) up to `--end` (default: now and later), and prints at most
+`--max-rows` rows (default 1000, at most 10000). Over HTTP,
+`POST /api/observability/query` takes `{sql, start?, end?, max_rows?, store?}`
+with RFC 3339 times and returns `{store, columns, rows, truncated, partial}`, and
+`GET /api/observability/traces/{trace_id}` returns the trace's `spans`
+and `logs` the same way. Both need the operator or an Administrator,
+since stored records can name people, books and paths.
+
+Queries can only read: a write, `CREATE`, `DROP` or `SET` is refused. A
+query reads at most 64 MiB of files, holding at most 256 MiB of their
+rows in range, and uses at most 128 MiB of memory for sorts and joins; a
+range that holds more is refused, so narrow it. The store checks a file's
+page headers before it decodes the file, and refuses one whose pages
+declare more than that. An answer is at most 480 KiB, and `truncated` says when rows were
+left out.
+
+### The Observability page
+
+The **Observability** page in the web app runs the same queries. The
+operator, the Owner and Administrators see it in the navigation; nobody
+else can open it. A picker at the top chooses how far back it reads: 15
+minutes, an hour (the default), 6 hours, a day or 7 days.
+
+- **Explore** is the Query Builder. Pick logs, spans or metrics, what to
+  measure (a count of records, or the average, highest or sum of a number
+  such as a span's duration), what splits the chart into lines (a column
+  or any attribute) and filters, then choose **Run**. The chart shows one
+  point per bucket of the range (a minute in an hour, say) and up to six
+  lines; smaller ones are added up as "Other", or left out of averages.
+  When the answer hits its row or size limit, the chart says so and
+  leaves the latest buckets it did not reach empty. Below it are the
+  newest 200 matching records. **Write your own SQL** runs any query of
+  your own over the range.
+- **Dashboards** charts the [built-in metrics](#what-is-sent): units of
+  work by outcome, how long they took by kind, web requests by status
+  class, how long jobs took, and records destinations dropped. The
+  metrics are cumulative, so each point is how much a series grew in
+  that bucket. A series that began before the range counts from its
+  second point; its first bucket is left empty, not drawn as 0.
+- **Trace** shows one trace as a waterfall: each span under the span
+  that started it, drawn where it ran, with failed spans marked. Spans
+  whose parents loop back to them start at their earliest span, marked
+  "parent loop", under a warning that the hierarchy may be incomplete. Open a
+  span to see its status and attributes; the log lines written inside the
+  trace are listed below. A trace id in any table opens it, and so does
+  `/observability?trace=<trace id>`.
+
+Each chart names its lines in a legend, shows every value at a time
+when you point at it or use the arrow keys, and offers its numbers as a
+table. A line whose name has a meaning keeps the same colour in every
+chart, from the same palette as the rest: errors (`ERROR`, `exception`,
+`5xx`) are burnt orange and dashed, warnings (`WARN`, `4xx`,
+`exceededDeadline`) amber and dotted, successes (`ok`, `2xx`) teal,
+`INFO` blue, `DEBUG` and `canceled` lavender, and `TRACE` slate. Other names, such as
+plugins or job kinds, take colours none of those use (pink, green, plum,
+lime, cyan and raspberry), so they never read as an error or a level. When other
+nodes didn't hand over their last minutes, the page says which, as
+`partial` does.
+
+### More than one node
+
+When the library's [shared branches](branches.md#shared-branches) deploy the store too,
+each node runs its own replica, and every replica writes to the same
+`FILES` folder. Map that bucket to a storage destination every node
+reaches, such as an S3 bucket: a folder on one machine's disk only holds
+that machine's history.
+
+A query still sees the last minutes every node holds in memory. Before it
+runs, the node that takes it asks each other live replica for its unwritten
+records over the queue the nodes already share:
+
+- A replica whose records fit its share sends them with its answer. The
+  share is 40 KiB, less when more than six replicas are asked (the share
+  is set before the asks go out), since all the answers together go to the store in one query (at most 256 KiB).
+- A replica holding more writes them to the folder first and says so, and
+  the asking store reads them from there.
+- Each replica's part is what it held when it answered. Records it
+  receives after that, even ones timed inside the query's range, are not
+  part of this query (the asking store skips the files they are written
+  to, which repeat the records already sent); the next query sees them.
+- A replica that does not answer within 8 seconds, or fails (a page-out
+  that fails answers so), is listed in the answer's `partial` field
+  (`{node, reason}`), and the CLI prints a note for it. The query still
+  answers with everything else.
+- A node running another Bookclerk version is not asked, and is listed in
+  `partial` too, so a rolling upgrade doesn't make every query wait.
+- At most 32 other replicas are asked. Any beyond that are listed in
+  `partial` with the reason that they were not asked, so they don't read
+  as timeouts.
+- When the other replicas cannot be listed, none is asked and `partial`
+  names node `*` with the reason.
+
+A replica takes an ask it receives up to a minute past the ask's deadline
+by its own clock, so nodes whose clocks disagree by less still answer.
+That only decides whether it starts: the asking node still stops waiting
+at its own deadline, and an answer that arrives later is not used. Once a node
+has handled an ask or an answer, it clears the message's records from the
+database's queue rather than keeping them until the queue's retention
+removes the message. The hourly event retention pass looks at asks and
+answers older than 10 minutes (one whose node stopped before reading it,
+or stopped before clearing it). It expires a delivery still waiting to
+run. It clears the records of a message once it has been dispatched and
+no delivery of it is waiting or running; a delivery that is running keeps
+its records until a later pass.
+
+A [branch](branches.md) of another library keeps its own store, so its
+records are not part of the library's queries.
+
 ## Settings
 
 The settings are one library-wide document, `core.observability`, in the
@@ -185,7 +433,7 @@ key has a default, so `{}` is valid: observability off.
 | `metrics.interval` | `60` | Seconds between collections, 10 to 3600 |
 | `metrics.built_in` | `true` | Record the built-in metrics |
 | `<signal>.destinations` | none | Destination names, at most 16. A metrics entry may be `{ "name", "temporality" }` with `cumulative` (Prometheus, Mimir, Grafana Cloud) or `delta` (Datadog, New Relic); the plugin's declared temporality applies otherwise |
-| `<signal>.persist` | `true` | Reserved for the local store |
+| `<signal>.persist` | `true` | Also keep the signal in the [local store](#the-local-store) running on the node, when there is one |
 | `destinations.<name>.redaction` | `secrets` | See [Redaction](#redaction) |
 | `destinations.<name>.service_name` | `bookclerkd` | `service.name` sent |
 | `destinations.<name>.environment` | none | `deployment.environment.name` sent |

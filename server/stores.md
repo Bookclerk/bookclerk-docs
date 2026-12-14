@@ -349,6 +349,49 @@ searches are sent once and kept as they come.
 Full Magento and device notes:
 [Store candidates](../contributing/research/source-candidates.md).
 
+## Bestseller lists
+
+The `bestsellers` plugin sells nothing and has no account. It publishes
+bestseller lists and store charts as Discover shelves, one shelf per list
+in rank order. Each source is off until you turn it on:
+
+```sh
+bookclerk plugins config set bestsellers aba_enabled true
+bookclerk plugins config set bestsellers apple_enabled true
+bookclerk plugins config set bestsellers apple_country gb       # optional; us by default
+```
+
+- **Indie Bestsellers** (`aba_enabled`): the American Booksellers
+  Association's nine national lists, weekly.
+- **Apple Books charts** (`apple_enabled`): the top 100 audiobooks, paid
+  ebooks and free ebooks of one Apple Books country (`apple_country`:
+  `us`, `gb`, `ca`, `au`, `nz`, `ie`, `de`, `fr`, `es` or `it`), daily,
+  from Apple's published chart feeds. The charts name Apple's own ids, so
+  the plugin reads each book's ISBN from its cover's file name. An ebook
+  keeps that ISBN only when Apple's lookup of the ISBN answers the same
+  book. An audiobook keeps it as named, and Open Library decides which
+  work it belongs to. A book with no ISBN in its cover's name is left
+  out.
+
+> [!NOTE]
+> The plugin reads only sources whose terms allow it. The New York Times
+> lists are not offered: the Times closed its public APIs to new keys in
+> December 2026 and retires existing keys from January 4, 2027. The
+> Publishers Weekly, USA Today and Der Spiegel lists are not offered
+> either, because their sites' terms forbid automated reading. Feeds
+> are part of the plugin ABI, so an operator or another developer can
+> still publish any list through a plugin of their own (see
+> [Storefront feeds](../adr/storefront-feeds.md)).
+
+Approve the plugin's network hosts before you enable it. The lists name
+print and ebook editions, and the plugin sells none of the audiobooks a
+chart names, so Discover looks each ISBN up in Open Library (the
+`openlibrary` metadata plugin must be deployed) to find the work and its
+audiobooks, then asks the stores that look ISBNs up about those
+audiobooks. A new list fills its shelf over the following hours as the
+lookups finish. See
+[Store feed shelves](../internals/discovery.md#store-feed-shelves).
+
 ## Turning a store off
 
 ```sh

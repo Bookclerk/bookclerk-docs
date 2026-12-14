@@ -14,6 +14,11 @@ add a second library user, Sam, who:
 - owns a branch, "sams-nas", that shared part of its catalog and then
   went offline (its last heartbeat is days old).
 
+It also adds the visitor's own Owner account ([`seed_visitor`](#seed_visitor)); the
+bake then queues the visitor's Discover fetch ([`queue_visitor_fetch`](#queue_visitor_fetch)),
+so a baked image already holds the visitor's shelves and a container
+only has to sign the visitor in.
+
 The titles are real audiobooks. Before seeding, the binary looks each one
 up in its storefront's public catalog through the storefront plugin, the
 search Discover uses, then fetches the matched title's full record (the
@@ -27,16 +32,21 @@ prefixed `demo-`, so the demo still starts without the stores.
 Everything is written through the library store and the branch catalog
 code the daemon uses, never raw SQL, so the seed follows the schema of
 the commit it is built from. Nothing here signs in: Sam has no password
-and no claim ticket, the store accounts hold no tokens, and the branch's
-credential keys are placeholders that never verify a signature.
+and no claim ticket, the visitor's only password is the public one the
+bake passes in [`VISITOR_PASSWORD_ENV`](#visitor_password_env) and it gets no ticket or
+session, the store accounts
+hold no tokens, and the branch's credential keys are placeholders that
+never verify a signature.
 
 | Item | Kind | Summary |
 | --- | --- | --- |
 | [`Storefront`](#storefront) | struct | A storefront the demo image ships, by its plugin id (`plugin.toml` `id`). |
 | [`Lookup`](#lookup) | struct | One title to look up in a storefront's public catalog. |
 | [`SeedReport`](#seedreport) | struct | What `seed` wrote, for the log and for tests. |
+| [`JobLimits`](#joblimits) | struct | How many jobs the library's queue admits, from the `[jobs]` settings bookclerkd will run with. |
 | [`Seeded`](#seeded) | enum | Outcome of `seed`. |
 | [`Mode`](#mode) | enum | What one run of the seed binary does, from its command line. |
+| [`VisitorSeeded`](#visitorseeded) | enum | What `seed_visitor` did. |
 | [`committed_records`](#committed_records) | function | The committed storefront records (`records.json`) for the current sample titles; entries for titles no longer sampled are dropped. |
 | [`parse_records`](#parse_records) | function | Parses a records file: a JSON object from `Lookup::key` to a catalog record, keeping only keys of current sample titles. |
 | [`merge_records`](#merge_records) | function | Live lookups over the committed records: a title the live lookup found keeps that record, and one it missed falls back to `committed` unless a live record already holds that product id, so a stale committed record never pushes out a fresh one. No two titles share a product id. |
@@ -47,12 +57,17 @@ credential keys are placeholders that never verify a signature.
 | [`distinct_records`](#distinct_records) | function | `records` without entries whose product id another title already took, so two sample titles never become one book (the first, in `lookups` order, keeps it). |
 | [`seed`](#seed) | function | Adds the sample library user, their books, wishlist and offline branch. |
 | [`with_details`](#with_details) | function | Replaces a search hit with its storefront's full catalog record (the details call Discover makes for title dialogs), so a store whose search rows are lean, such as Libro.fm, still seeds a description, publisher, genres and price. |
+| [`seed_visitor`](#seed_visitor) | function | Adds the demo visitor's Owner account, so a bake can prepare the visitor's shelves before the image ships (`queue_visitor_fetch`). |
+| [`queue_visitor_fetch`](#queue_visitor_fetch) | function | Queues the visitor's Discover candidate fetch (`--queue-visitor-fetch`). |
 | [`parse_mode`](#parse_mode) | function | Parses the seed binary's arguments into a `Mode`. |
 | [`clear_install_files`](#clear_install_files) | function | Deletes the files a seeded files dir holds that every demo container must make for itself, so the dir can be baked into the image. |
 | [`finish_install_files`](#finish_install_files) | function | Stops every plugin guest this process started, then clears the per-install files (`clear_install_files`). |
 | [`deploy_on_node`](#deploy_on_node) | function | Deploys a plugin's default instance on `node_id` as the operator, as `plugins deploy` does; an instance already present is left alone. |
 | [`StoreRecords`](#storerecords) | type alias | Storefront records found for the sample titles, by `Lookup::key`. |
 | [`SAMPLE_LOGIN`](#sample_login) | constant | Login name of the sample library user; its presence marks a seeded library. |
+| [`VISITOR_LOGIN`](#visitor_login) | constant | Login name of the demo visitor, the library's Owner. The Worker signs each visitor in as this user (`tools/demo/src/lifecycle.ts`). |
+| [`VISITOR_NAME`](#visitor_name) | constant | Display name of the demo visitor. |
+| [`VISITOR_PASSWORD_ENV`](#visitor_password_env) | constant | The environment variable that carries the demo visitor's password to the seed. The bake (`packaging/demo/bake-seed.sh`) sets it for the seed run only; without it the seed adds no visitor and the Worker bootstraps the Owner at boot instead. |
 | [`STOREFRONTS`](#storefronts) | constant | Every storefront Sam has an account at, in the order the accounts are added. |
 | [`EXTRA_PLUGINS`](#extra_plugins) | constant | Plugins the demo runs besides the storefronts, by manifest id: what the demo Worker enables as optional (`OPTIONAL_PLUGINS` in `tools/demo/src/lifecycle.ts`). The seed enables them too, so a baked image already has them, and one missing from the image is skipped. |
 | [`SAMPLE_BRANCH`](#sample_branch) | constant | Node id of Sam's offline branch. |
@@ -125,6 +140,25 @@ What [`seed`](#seed) wrote, for the log and for tests.
 
 Implements: `Clone`, `Copy`, `Debug`, `Eq`, `PartialEq`
 
+### JobLimits
+
+```rust
+pub struct JobLimits {
+    pub max_pending: i64,
+    pub max_attempts: i64,
+}
+```
+
+How many jobs the library's queue admits, from the `[jobs]` settings
+bookclerkd will run with.
+
+**Fields**
+
+- `max_pending`: Cap on pending plus running jobs.
+- `max_attempts`: Claims a job gets before a failure is final.
+
+Implements: `Clone`, `Copy`, `Debug`, `Eq`, `PartialEq`
+
 ## Enums
 
 ### Seeded
@@ -153,6 +187,7 @@ pub enum Mode {
     WriteRecords(PathBuf),
     BakeFinish,
     ListCovers(PathBuf),
+    QueueVisitorFetch,
     BakeCovers { list: PathBuf, base: String },
 }
 ```
@@ -170,11 +205,33 @@ What one run of the seed binary does, from its command line.
 - `ListCovers`: `--list-covers <path>`: write the cover URLs a new session's first
   pages can show to the path, one per line ([`covers::cover_urls`](covers.md#cover_urls)).
   Run with bookclerkd stopped.
+- `QueueVisitorFetch`: `--queue-visitor-fetch`: queue the visitor's Discover candidate fetch
+  ([`queue_visitor_fetch`](#queue_visitor_fetch)) and print its subject key. Run with
+  bookclerkd stopped, after Sam's fetch has finished.
 - `BakeCovers`: `--bake-covers <path> <base-url>`: request each cover listed in the
   path from the bookclerkd at the base URL, so the bake's cover cache
   holds them ([`covers::warm`](covers.md#warm)).
   - `list`: The list `--list-covers` wrote.
   - `base`: bookclerkd's address, such as `http://127.0.0.1:8787`.
+
+Implements: `Clone`, `Debug`, `Eq`, `PartialEq`
+
+### VisitorSeeded
+
+```rust
+pub enum VisitorSeeded {
+    Wrote { user_id: i64 },
+    HasOwner,
+}
+```
+
+What [`seed_visitor`](#seed_visitor) did.
+
+**Variants**
+
+- `Wrote`: The visitor's Owner account was added.
+  - `user_id`: Library user id of the visitor.
+- `HasOwner`: The library already has an Owner; nothing was written.
 
 Implements: `Clone`, `Debug`, `Eq`, `PartialEq`
 
@@ -355,6 +412,70 @@ details call fails, times out, finds nothing, or returns a different
 product than the search matched (neither the same product id nor the
 same ISBN).
 
+### seed_visitor
+
+```rust
+pub async fn seed_visitor(store: &LibraryStore, password: &str) -> Result<VisitorSeeded>
+```
+
+Adds the demo visitor's Owner account, so a bake can prepare the
+visitor's shelves before the image ships ([`queue_visitor_fetch`](#queue_visitor_fetch)).
+
+Every demo session signs its visitor in as this Owner. Without it in
+the template, each container made the account at boot, which changed
+the library's membership (so Sam's baked feed was ranked again), and
+then fetched, embedded and ranked the visitor's whole Discover pool
+while the visitor waited. The account carries no secret: its password
+is the public one the banner shows ([`VISITOR_PASSWORD_ENV`](#visitor_password_env)), and no
+ticket or session is minted here (a template must hold none).
+
+#### Arguments
+
+* `store` - The open library.
+* `password` - The visitor's public password.
+
+#### Returns
+
+[`VisitorSeeded::Wrote`](#visitorseeded), or [`VisitorSeeded::HasOwner`](#visitorseeded) when an Owner
+already exists.
+
+#### Errors
+
+Returns an error when a write fails.
+
+### queue_visitor_fetch
+
+```rust
+pub async fn queue_visitor_fetch(
+    store: &LibraryStore,
+    limits: JobLimits,
+) -> Result<String>
+```
+
+Queues the visitor's Discover candidate fetch (`--queue-visitor-fetch`).
+
+The bake runs it after Sam's fetch has finished, so the visitor's fetch
+reads Sam's store answers from the day's call cache, where a cached
+answer costs none of the fetch's call budget, and spends its budget on
+calls Sam did not make. That is the pool a container used to fetch at
+boot; fetched together with Sam's, both share one cold cache and the
+visitor's pool came out about half the size.
+
+#### Arguments
+
+* `store` - The open library.
+* `limits` - The job queue's limits.
+
+#### Returns
+
+The visitor's Discover subject key (`user:<id>`), which the bake looks
+for in the job list.
+
+#### Errors
+
+Returns an error when the library has no visitor, a read or write
+fails, or the queue refuses the fetch.
+
 ### parse_mode
 
 ```rust
@@ -470,6 +591,39 @@ pub const SAMPLE_LOGIN: &str = "sam";
 ```
 
 Login name of the sample library user; its presence marks a seeded library.
+
+### VISITOR_LOGIN
+
+```rust
+pub const VISITOR_LOGIN: &str = "demo";
+```
+
+Login name of the demo visitor, the library's Owner. The Worker signs
+each visitor in as this user (`tools/demo/src/lifecycle.ts`).
+
+### VISITOR_NAME
+
+```rust
+pub const VISITOR_NAME: &str = "Demo visitor";
+```
+
+Display name of the demo visitor.
+
+### VISITOR_PASSWORD_ENV
+
+```rust
+pub const VISITOR_PASSWORD_ENV: &str = "BOOKCLERK_DEMO_VISITOR_PASSWORD";
+```
+
+The environment variable that carries the demo visitor's password to the
+seed. The bake (`packaging/demo/bake-seed.sh`) sets it for the seed run
+only; without it the seed adds no visitor and the Worker bootstraps the
+Owner at boot instead.
+
+The password is public: the demo banner shows it so the visitor can
+elevate in Settings, and the Worker refuses every password sign-in
+route. The bake's value must match `VISITOR_PASSWORD` in
+`tools/demo/src/lifecycle.ts` (a test reads both files).
 
 ### STOREFRONTS
 

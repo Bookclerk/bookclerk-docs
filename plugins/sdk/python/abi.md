@@ -312,6 +312,11 @@ is `bytes`. Interfaces are `Protocol` classes with `async` methods.
 | [`MetadataChapters`](#metadatachapters) | class | Success payload of `MetadataProvider.chapters`. |
 | [`MetadataChaptersReplyOk`](#metadatachaptersreplyok) | class | `MetadataChaptersReply` member `ok`. |
 | [`MetadataChaptersReplyErr`](#metadatachaptersreplyerr) | class | `MetadataChaptersReply` member `err`. |
+| [`MetadataEditionsParams`](#metadataeditionsparams) | class | Params of `MetadataProvider.editions`. |
+| [`MetadataEditionGroup`](#metadataeditiongroup) | class | What a provider knows about the work one asked identifier belongs to. |
+| [`MetadataEditions`](#metadataeditions) | class | Success payload of `MetadataProvider.editions`. |
+| [`MetadataEditionsReplyOk`](#metadataeditionsreplyok) | class | `MetadataEditionsReply` member `ok`. |
+| [`MetadataEditionsReplyErr`](#metadataeditionsreplyerr) | class | `MetadataEditionsReply` member `err`. |
 | [`MediaDownloadParams`](#mediadownloadparams) | class | Params of `MediaDownloader.downloadMedia`. |
 | [`DownloadCondition`](#downloadcondition) | class | Validators the host already holds for one URL, sent as conditional request headers so an unchanged image costs a `304` instead of its body. |
 | [`DownloadResult`](#downloadresult) | class | What happened to one requested URL. |
@@ -424,6 +429,16 @@ is `bytes`. Interfaces are `Protocol` classes with `async` methods.
 | [`ObservabilityOutcomeFailed`](#observabilityoutcomefailed) | class | `ObservabilityOutcome` member `failed`. |
 | [`ObservabilityReplyOk`](#observabilityreplyok) | class | `ObservabilityReply` member `ok`. |
 | [`ObservabilityReplyErr`](#observabilityreplyerr) | class | `ObservabilityReply` member `err`. |
+| [`ObservabilityQuery`](#observabilityquery) | class | One read-only query of a local store's logs, spans and metrics. |
+| [`ObservabilityHotRequest`](#observabilityhotrequest) | class | What `ObservabilityDestination.hotRows` asks a local store for. |
+| [`ObservabilityHotTable`](#observabilityhottable) | class | One table's rows, as one zstd-compressed Parquet file in the table's columns. |
+| [`ObservabilityHotRows`](#observabilityhotrows) | class | The rows a store held in memory. |
+| [`ObservabilityHotReplyRows`](#observabilityhotreplyrows) | class | `ObservabilityHotReply` member `rows`. |
+| [`ObservabilityHotReplyPagedOut`](#observabilityhotreplypagedout) | class | `ObservabilityHotReply` member `pagedOut`. |
+| [`ObservabilityHotReplyErr`](#observabilityhotreplyerr) | class | `ObservabilityHotReply` member `err`. |
+| [`ObservabilityRows`](#observabilityrows) | class | The rows a query answered. |
+| [`ObservabilityQueryReplyOk`](#observabilityqueryreplyok) | class | `ObservabilityQueryReply` member `ok`. |
+| [`ObservabilityQueryReplyErr`](#observabilityqueryreplyerr) | class | `ObservabilityQueryReply` member `err`. |
 | [`FetchedStream`](#fetchedstream) | class | One file of a fetched title, streamed to the host. The host drains the files one at a time in list order, each to `done`, so a guest holds at most one open transfer. |
 | [`PlainFetch`](#plainfetch) | class | Plain (DRM-free) fetch result. Sources always return decrypted media; DRM guests decrypt before responding. |
 | [`FetchTitleReplyOk`](#fetchtitlereplyok) | class | `FetchTitleReply` member `ok`. |
@@ -611,6 +626,7 @@ is `bytes`. Interfaces are `Protocol` classes with `async` methods.
 | [`KvListReply`](#kvlistreply) | constant | Result union of `KvNamespace.list`. |
 | [`MetadataRecordsReply`](#metadatarecordsreply) | constant | Result union of `MetadataProvider.lookup` / `search`. |
 | [`MetadataChaptersReply`](#metadatachaptersreply) | constant | Result union of `MetadataProvider.chapters`. |
+| [`MetadataEditionsReply`](#metadataeditionsreply) | constant | Result union of `MetadataProvider.editions`. |
 | [`DownloadResultsReply`](#downloadresultsreply) | constant | Result union of `MediaDownloader.downloadMedia`. |
 | [`MetadataFileParseReply`](#metadatafileparsereply) | constant | Result union of `MetadataFiles.parse`. A file the dialect cannot read is `invalid_params`, so the host records it as unreadable and moves on. |
 | [`MetadataFileRenderReply`](#metadatafilerenderreply) | constant | Result union of `MetadataFiles.render`. |
@@ -634,6 +650,8 @@ is `bytes`. Interfaces are `Protocol` classes with `async` methods.
 | [`RefreshCredentialsReply`](#refreshcredentialsreply) | constant | Result union of `ContentSource.refreshCredentials`. |
 | [`ObservabilityOutcome`](#observabilityoutcome) | constant | What became of one batch. |
 | [`ObservabilityReply`](#observabilityreply) | constant | Result union of the `ObservabilityDestination` handlers. |
+| [`ObservabilityHotReply`](#observabilityhotreply) | constant | What `ObservabilityDestination.hotRows` answered. |
+| [`ObservabilityQueryReply`](#observabilityqueryreply) | constant | What a query answered. |
 | [`FetchTitleReply`](#fetchtitlereply) | constant | Result union of `ContentSource.fetchTitle`. |
 | [`DbValue`](#dbvalue) | constant | One typed SQL cell or bind parameter. |
 | [`OptionalColumnReference`](#optionalcolumnreference) | constant | Per-column `REFERENCES` slot in `CreateTableSchema`. |
@@ -3438,6 +3456,44 @@ Send one batch of metric data points (`signal = metrics`).
 
 `ObservabilityReply`
 
+#### ObservabilityDestination.query
+
+```python
+async def query(self, request: ObservabilityQuery) -> ObservabilityQueryReply
+```
+
+Answer a read-only SQL query over what a local store keeps
+(`[observability] store = true`); other destinations answer
+`unsupported`.
+
+**Args**
+
+- `request`: The SQL and the time range it reads.
+
+**Returns**
+
+`ObservabilityQueryReply`
+
+#### ObservabilityDestination.hot_rows
+
+```python
+async def hot_rows(self, request: ObservabilityHotRequest) -> ObservabilityHotReply
+```
+
+Hand over the rows a local store holds in memory, for a query another
+node's store runs: the host asks every other live replica of the
+store, so the last minutes from every node show at once. A store
+whose rows do not fit `maxBytes` writes them to its files instead and
+answers `pagedOut`; other destinations answer `unsupported`.
+
+**Args**
+
+- `request`: The tables and the time range.
+
+**Returns**
+
+`ObservabilityHotReply`
+
 ### Webhooks
 
 ```python
@@ -4167,6 +4223,25 @@ Chapter layout of the edition the given identifiers name.
 **Returns**
 
 `MetadataChaptersReply`
+
+#### MetadataProvider.editions
+
+```python
+async def editions(self, params: MetadataEditionsParams) -> MetadataEditionsReply
+```
+
+For each asked identifier, the work it belongs to and that work's other
+editions: the host uses it to place a print or ebook ISBN from a
+bestseller list under a work and find the work's audio editions. A
+provider that does not answer it keeps the default `unsupported`.
+
+**Args**
+
+- `params`: Identifiers to place and carriers wanted.
+
+**Returns**
+
+`MetadataEditionsReply`
 
 ### MediaDownloader
 
@@ -5686,7 +5761,7 @@ One feed a storefront offers.
 - `languages`: Content language codes the list's books are mostly in; empty when mixed or unknown.
 - `refreshEveryHours`: How often the list changes, in hours: the host reuses its last answer for this long before reading the list again. The host honours 24 to 720 hours: shorter is read as 24 (never more often than daily), longer as 720 (30 days). Absent or 0 means 24. Omitted when absent (wire zero value).
 - `attribution`: The credit the shelf shows.
-- `mediaKinds`: Carriers the list's entries are (print, ebook, audio). For now the host shows only audio entries and skips print and ebook ones; matching them to works across formats comes later.
+- `mediaKinds`: Carriers the list's entries are (print, ebook, audio). The host places print and ebook entries, and every entry of a catalog-only storefront, under their works by ISBN and shows the audio editions found there.
 
 ### FeedList
 
@@ -6861,6 +6936,76 @@ class MetadataChaptersReplyErr(TypedDict)
 ```
 
 `MetadataChaptersReply` member `err`.
+
+Typed failure; `code` is a `PluginErrorCode` wire string.
+
+**Attributes**
+
+- `kind`: Always `"err"`.
+- `value`: Typed failure; `code` is a `PluginErrorCode` wire string.
+
+### MetadataEditionsParams
+
+```python
+class MetadataEditionsParams(TypedDict)
+```
+
+Params of `MetadataProvider.editions`.
+
+**Attributes**
+
+- `identifiers`: Identifiers to place, at most `maxMetadataEditionIds`; never empty. A provider answers the schemes it serves (ISBN for Open Library) and leaves the rest out of its reply.
+- `mediaKinds`: Carriers the host wants listed in `MetadataEditionGroup.editions`; empty means every carrier.
+
+### MetadataEditionGroup
+
+```python
+class MetadataEditionGroup(TypedDict)
+```
+
+What a provider knows about the work one asked identifier belongs to.
+
+**Attributes**
+
+- `identifier`: The asked identifier this group answers, as the host sent it.
+- `workIdentifiers`: Identifiers naming the work (an Open Library work id); empty when the provider knows the identifier but not its work. At most `maxMetadataGroupIdentifiers`.
+- `editions`: Editions of that work in a wanted carrier, each with its `mediaKind` set and its own identifiers; at most `maxMetadataGroupEditions`. The asked edition itself may be among them.
+- `otherIdentifiers`: Identifiers of the work's other editions whose carrier the provider does not know; the host may ask storefronts about them. At most `maxMetadataGroupIdentifiers`.
+
+### MetadataEditions
+
+```python
+class MetadataEditions(TypedDict)
+```
+
+Success payload of `MetadataProvider.editions`.
+
+**Attributes**
+
+- `groups`: One group per asked identifier the provider could place, in any order; an identifier it knows nothing about has no group.
+
+### MetadataEditionsReplyOk
+
+```python
+class MetadataEditionsReplyOk(TypedDict)
+```
+
+`MetadataEditionsReply` member `ok`.
+
+Success: the groups the provider could place.
+
+**Attributes**
+
+- `kind`: Always `"ok"`.
+- `value`: Success: the groups the provider could place.
+
+### MetadataEditionsReplyErr
+
+```python
+class MetadataEditionsReplyErr(TypedDict)
+```
+
+`MetadataEditionsReply` member `err`.
 
 Typed failure; `code` is a `PluginErrorCode` wire string.
 
@@ -8518,6 +8663,157 @@ other code as `failed`).
 
 - `kind`: Always `"err"`.
 - `value`: Typed failure of the plugin itself (the host treats `unavailable`, `rate_limited`, `deadline_exceeded` and `cancelled` as a retry, any other code as `failed`).
+
+### ObservabilityQuery
+
+```python
+class ObservabilityQuery(TypedDict)
+```
+
+One read-only query of a local store's logs, spans and metrics.
+
+**Attributes**
+
+- `sql`: One SQL `SELECT` (or `WITH ... SELECT`) over the `logs`, `spans` and `metrics` tables, at most `maxObservabilityQuerySqlBytes`.
+- `startTimeUnixNano`: Oldest record time the query reads, in nanoseconds since the Unix epoch; the store skips files wholly older.
+- `endTimeUnixNano`: Record time the query reads up to (exclusive), in nanoseconds since the Unix epoch; the store skips files wholly newer.
+- `maxRows`: Most rows to answer, 1 to `maxObservabilityQueryRows`.
+- `extraRows`: Rows other nodes' stores hold in memory (`hotRows` answers), read as part of their tables; at most `maxObservabilityQueryExtraTables`.
+- `skipKeys`: Files the store skips because `extraRows` already holds their rows (other stores' page-outs in flight); at most `maxObservabilityQuerySkipKeys`.
+
+### ObservabilityHotRequest
+
+```python
+class ObservabilityHotRequest(TypedDict)
+```
+
+What `ObservabilityDestination.hotRows` asks a local store for.
+
+**Attributes**
+
+- `tables`: Table names (`logs`, `spans`, `metrics`) whose rows to hand over.
+- `startTimeUnixNano`: Oldest record time wanted, in nanoseconds since the Unix epoch.
+- `endTimeUnixNano`: Record time wanted up to (exclusive), in nanoseconds since the Unix epoch; 0 for no end.
+- `maxBytes`: Most bytes the answer may carry, Parquet and `skipKeys` together, at most `maxObservabilityHotRowsBytes`.
+
+### ObservabilityHotTable
+
+```python
+class ObservabilityHotTable(TypedDict)
+```
+
+One table's rows, as one zstd-compressed Parquet file in the table's
+columns.
+
+**Attributes**
+
+- `table`: The table (`logs`, `spans` or `metrics`).
+- `parquet`: The Parquet bytes.
+
+### ObservabilityHotRows
+
+```python
+class ObservabilityHotRows(TypedDict)
+```
+
+The rows a store held in memory.
+
+**Attributes**
+
+- `tables`: One entry per table that held rows in range.
+- `skipKeys`: Keys of the store's files being written now, whose rows `tables` already holds; at most `maxObservabilityHotSkipKeys`, each 1 to 1,024 visible ASCII bytes (no space, quote or backslash), and counted in `maxBytes`.
+
+### ObservabilityHotReplyRows
+
+```python
+class ObservabilityHotReplyRows(TypedDict)
+```
+
+`ObservabilityHotReply` member `rows`.
+
+The rows in memory.
+
+**Attributes**
+
+- `kind`: Always `"rows"`.
+- `value`: The rows in memory.
+
+### ObservabilityHotReplyPagedOut
+
+```python
+class ObservabilityHotReplyPagedOut(TypedDict)
+```
+
+`ObservabilityHotReply` member `pagedOut`.
+
+The rows did not fit `maxBytes`, so the store wrote them to its
+files, where the asking store reads them.
+
+**Attributes**
+
+- `kind`: Always `"pagedOut"`.
+
+### ObservabilityHotReplyErr
+
+```python
+class ObservabilityHotReplyErr(TypedDict)
+```
+
+`ObservabilityHotReply` member `err`.
+
+Why the store could not answer (`unsupported` for a destination that
+is not a store).
+
+**Attributes**
+
+- `kind`: Always `"err"`.
+- `value`: Why the store could not answer (`unsupported` for a destination that is not a store).
+
+### ObservabilityRows
+
+```python
+class ObservabilityRows(TypedDict)
+```
+
+The rows a query answered.
+
+**Attributes**
+
+- `columns`: Column names in result order, at most `maxObservabilityQueryColumns`.
+- `rows`: The rows as one UTF-8 JSON array of arrays, one value per column (a string, number, boolean or null), at most `maxObservabilityQueryReplyBytes`.
+- `truncated`: Whether rows were left out (more matched than `maxRows`, or the rows did not fit `maxObservabilityQueryReplyBytes`).
+
+### ObservabilityQueryReplyOk
+
+```python
+class ObservabilityQueryReplyOk(TypedDict)
+```
+
+`ObservabilityQueryReply` member `ok`.
+
+The rows.
+
+**Attributes**
+
+- `kind`: Always `"ok"`.
+- `value`: The rows.
+
+### ObservabilityQueryReplyErr
+
+```python
+class ObservabilityQueryReplyErr(TypedDict)
+```
+
+`ObservabilityQueryReply` member `err`.
+
+Why the query was refused or failed (`invalid_params` for SQL the
+store does not run, `unsupported` for a destination that is not a
+store).
+
+**Attributes**
+
+- `kind`: Always `"err"`.
+- `value`: Why the query was refused or failed (`invalid_params` for SQL the store does not run, `unsupported` for a destination that is not a store).
 
 ### FetchedStream
 
@@ -11246,6 +11542,14 @@ MetadataChaptersReply = Union[MetadataChaptersReplyOk, MetadataChaptersReplyErr]
 
 Result union of `MetadataProvider.chapters`.
 
+### MetadataEditionsReply
+
+```python
+MetadataEditionsReply = Union[MetadataEditionsReplyOk, MetadataEditionsReplyErr]
+```
+
+Result union of `MetadataProvider.editions`.
+
 ### DownloadResultsReply
 
 ```python
@@ -11434,6 +11738,22 @@ ObservabilityReply = Union[ObservabilityReplyOk, ObservabilityReplyErr]
 ```
 
 Result union of the `ObservabilityDestination` handlers.
+
+### ObservabilityHotReply
+
+```python
+ObservabilityHotReply = Union[ObservabilityHotReplyRows, ObservabilityHotReplyPagedOut, Observability...
+```
+
+What `ObservabilityDestination.hotRows` answered.
+
+### ObservabilityQueryReply
+
+```python
+ObservabilityQueryReply = Union[ObservabilityQueryReplyOk, ObservabilityQueryReplyErr]
+```
+
+What a query answered.
 
 ### FetchTitleReply
 

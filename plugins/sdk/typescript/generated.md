@@ -5394,9 +5394,9 @@ or unknown.
 mediaKinds: ("unspecified" | "audio" | "ebook" | "print")[];
 ```
 
-Carriers the list's entries are (print, ebook, audio). For now the host
-shows only audio entries and skips print and ebook ones; matching them
-to works across formats comes later.
+Carriers the list's entries are (print, ebook, audio). The host places
+print and ebook entries, and every entry of a catalog-only storefront,
+under their works by ISBN and shows the audio editions found there.
 
 ##### refreshEveryHours?
 
@@ -7801,6 +7801,96 @@ Omitted when absent (wire zero value).
 
 ***
 
+### MetadataEditionGroup
+
+What a provider knows about the work one asked identifier belongs to.
+
+#### Properties
+
+##### editions
+
+```ts
+editions: MetadataRecord[];
+```
+
+Editions of that work in a wanted carrier, each with its `mediaKind`
+set and its own identifiers; at most `maxMetadataGroupEditions`. The
+asked edition itself may be among them.
+
+##### identifier
+
+```ts
+identifier: Identifier;
+```
+
+The asked identifier this group answers, as the host sent it.
+
+##### otherIdentifiers
+
+```ts
+otherIdentifiers: Identifier[];
+```
+
+Identifiers of the work's other editions whose carrier the provider does
+not know; the host may ask storefronts about them. At most
+`maxMetadataGroupIdentifiers`.
+
+##### workIdentifiers
+
+```ts
+workIdentifiers: Identifier[];
+```
+
+Identifiers naming the work (an Open Library work id); empty when the
+provider knows the identifier but not its work. At most
+`maxMetadataGroupIdentifiers`.
+
+***
+
+### MetadataEditions
+
+Success payload of `MetadataProvider.editions`.
+
+#### Properties
+
+##### groups
+
+```ts
+groups: MetadataEditionGroup[];
+```
+
+One group per asked identifier the provider could place, in any order;
+an identifier it knows nothing about has no group.
+
+***
+
+### MetadataEditionsParams
+
+Params of `MetadataProvider.editions`.
+
+#### Properties
+
+##### identifiers
+
+```ts
+identifiers: Identifier[];
+```
+
+Identifiers to place, at most `maxMetadataEditionIds`; never empty. A
+provider answers the schemes it serves (ISBN for Open Library) and
+leaves the rest out of its reply.
+
+##### mediaKinds
+
+```ts
+mediaKinds: ("unspecified" | "audio" | "ebook" | "print")[];
+```
+
+Carriers the host wants listed in `MetadataEditionGroup.editions`; empty
+means every carrier.
+
+***
+
 ### MetadataFileParsed
 
 Success payload of `MetadataFiles.parse`.
@@ -8270,6 +8360,29 @@ Chapter layout of the edition the given identifiers name.
 `Promise`\<[`MetadataChaptersReply`](#metadatachaptersreply)\>
 
 [MetadataChaptersReply](#metadatachaptersreply)
+
+##### editions()
+
+```ts
+editions(params): Promise<MetadataEditionsReply>;
+```
+
+For each asked identifier, the work it belongs to and that work's other
+editions: the host uses it to place a print or ebook ISBN from a
+bestseller list under a work and find the work's audio editions. A
+provider that does not answer it keeps the default `unsupported`.
+
+###### Parameters
+
+| Parameter | Type | Description |
+| ------ | ------ | ------ |
+| `params` | [`MetadataEditionsParams`](#metadataeditionsparams) | Identifiers to place and carriers wanted. |
+
+###### Returns
+
+`Promise`\<[`MetadataEditionsReply`](#metadataeditionsreply)\>
+
+[MetadataEditionsReply](#metadataeditionsreply)
 
 ##### health()
 
@@ -9803,6 +9916,30 @@ Liveness / readiness probe: credentials and reachability.
 
 [HealthReply](#healthreply)
 
+##### hotRows()
+
+```ts
+hotRows(request): Promise<ObservabilityHotReply>;
+```
+
+Hand over the rows a local store holds in memory, for a query another
+node's store runs: the host asks every other live replica of the
+store, so the last minutes from every node show at once. A store
+whose rows do not fit `maxBytes` writes them to its files instead and
+answers `pagedOut`; other destinations answer `unsupported`.
+
+###### Parameters
+
+| Parameter | Type | Description |
+| ------ | ------ | ------ |
+| `request` | [`ObservabilityHotRequest`](#observabilityhotrequest) | The tables and the time range. |
+
+###### Returns
+
+`Promise`\<[`ObservabilityHotReply`](#observabilityhotreply)\>
+
+[ObservabilityHotReply](#observabilityhotreply)
+
 ##### logs()
 
 ```ts
@@ -9843,6 +9980,28 @@ Send one batch of metric data points (`signal = metrics`).
 
 [ObservabilityReply](#observabilityreply)
 
+##### query()
+
+```ts
+query(request): Promise<ObservabilityQueryReply>;
+```
+
+Answer a read-only SQL query over what a local store keeps
+(`[observability] store = true`); other destinations answer
+`unsupported`.
+
+###### Parameters
+
+| Parameter | Type | Description |
+| ------ | ------ | ------ |
+| `request` | [`ObservabilityQuery`](#observabilityquery) | The SQL and the time range it reads. |
+
+###### Returns
+
+`Promise`\<[`ObservabilityQueryReply`](#observabilityqueryreply)\>
+
+[ObservabilityQueryReply](#observabilityqueryreply)
+
 ##### traces()
 
 ```ts
@@ -9862,6 +10021,100 @@ Send one batch of spans (`signal = traces`).
 `Promise`\<[`ObservabilityReply`](#observabilityreply)\>
 
 [ObservabilityReply](#observabilityreply)
+
+***
+
+### ObservabilityHotRequest
+
+What `ObservabilityDestination.hotRows` asks a local store for.
+
+#### Properties
+
+##### endTimeUnixNano
+
+```ts
+endTimeUnixNano: number;
+```
+
+Record time wanted up to (exclusive), in nanoseconds since the Unix
+epoch; 0 for no end.
+
+##### maxBytes
+
+```ts
+maxBytes: number;
+```
+
+Most bytes the answer may carry, Parquet and `skipKeys` together, at
+most `maxObservabilityHotRowsBytes`.
+
+##### startTimeUnixNano
+
+```ts
+startTimeUnixNano: number;
+```
+
+Oldest record time wanted, in nanoseconds since the Unix epoch.
+
+##### tables
+
+```ts
+tables: string[];
+```
+
+Table names (`logs`, `spans`, `metrics`) whose rows to hand over.
+
+***
+
+### ObservabilityHotRows
+
+The rows a store held in memory.
+
+#### Properties
+
+##### skipKeys
+
+```ts
+skipKeys: string[];
+```
+
+Keys of the store's files being written now, whose rows `tables`
+already holds; at most `maxObservabilityHotSkipKeys`, each 1 to 1,024
+visible ASCII bytes (no space, quote or backslash), and counted in
+`maxBytes`.
+
+##### tables
+
+```ts
+tables: ObservabilityHotTable[];
+```
+
+One entry per table that held rows in range.
+
+***
+
+### ObservabilityHotTable
+
+One table's rows, as one zstd-compressed Parquet file in the table's
+columns.
+
+#### Properties
+
+##### parquet
+
+```ts
+parquet: Uint8Array;
+```
+
+The Parquet bytes.
+
+##### table
+
+```ts
+table: string;
+```
+
+The table (`logs`, `spans` or `metrics`).
 
 ***
 
@@ -9890,6 +10143,68 @@ Records the platform refused.
 
 ***
 
+### ObservabilityQuery
+
+One read-only query of a local store's logs, spans and metrics.
+
+#### Properties
+
+##### endTimeUnixNano
+
+```ts
+endTimeUnixNano: number;
+```
+
+Record time the query reads up to (exclusive), in nanoseconds since the
+Unix epoch; the store skips files wholly newer.
+
+##### extraRows
+
+```ts
+extraRows: ObservabilityHotTable[];
+```
+
+Rows other nodes' stores hold in memory (`hotRows` answers), read as
+part of their tables; at most `maxObservabilityQueryExtraTables`.
+
+##### maxRows
+
+```ts
+maxRows: number;
+```
+
+Most rows to answer, 1 to `maxObservabilityQueryRows`.
+
+##### skipKeys
+
+```ts
+skipKeys: string[];
+```
+
+Files the store skips because `extraRows` already holds their rows
+(other stores' page-outs in flight); at most
+`maxObservabilityQuerySkipKeys`.
+
+##### sql
+
+```ts
+sql: string;
+```
+
+One SQL `SELECT` (or `WITH ... SELECT`) over the `logs`, `spans` and
+`metrics` tables, at most `maxObservabilityQuerySqlBytes`.
+
+##### startTimeUnixNano
+
+```ts
+startTimeUnixNano: number;
+```
+
+Oldest record time the query reads, in nanoseconds since the Unix
+epoch; the store skips files wholly older.
+
+***
+
 ### ObservabilityRetry
 
 The platform asked for the batch again later.
@@ -9915,6 +10230,41 @@ How long to wait first, in milliseconds (an HTTP `Retry-After`); zero
 when the platform did not say, and the host backs off on its own. At
 most `maxObservabilityRetryAfterMs`.
 Omitted when absent (wire zero value).
+
+***
+
+### ObservabilityRows
+
+The rows a query answered.
+
+#### Properties
+
+##### columns
+
+```ts
+columns: string[];
+```
+
+Column names in result order, at most `maxObservabilityQueryColumns`.
+
+##### rows
+
+```ts
+rows: Uint8Array;
+```
+
+The rows as one UTF-8 JSON array of arrays, one value per column (a
+string, number, boolean or null), at most
+`maxObservabilityQueryReplyBytes`.
+
+##### truncated
+
+```ts
+truncated: boolean;
+```
+
+Whether rows were left out (more matched than `maxRows`, or the rows
+did not fit `maxObservabilityQueryReplyBytes`).
 
 ***
 
@@ -15204,6 +15554,24 @@ Result union of `MetadataProvider.chapters`.
 
 ***
 
+### MetadataEditionsReply
+
+```ts
+type MetadataEditionsReply = 
+  | {
+  kind: "ok";
+  value: MetadataEditions;
+}
+  | {
+  kind: "err";
+  value: PluginError;
+};
+```
+
+Result union of `MetadataProvider.editions`.
+
+***
+
 ### MetadataFileParseReply
 
 ```ts
@@ -15386,6 +15754,27 @@ refuses is `invalid_params`.
 
 ***
 
+### ObservabilityHotReply
+
+```ts
+type ObservabilityHotReply = 
+  | {
+  kind: "rows";
+  value: ObservabilityHotRows;
+}
+  | {
+  kind: "pagedOut";
+}
+  | {
+  kind: "err";
+  value: PluginError;
+};
+```
+
+What `ObservabilityDestination.hotRows` answered.
+
+***
+
 ### ObservabilityOutcome
 
 ```ts
@@ -15408,6 +15797,24 @@ type ObservabilityOutcome =
 ```
 
 What became of one batch.
+
+***
+
+### ObservabilityQueryReply
+
+```ts
+type ObservabilityQueryReply = 
+  | {
+  kind: "ok";
+  value: ObservabilityRows;
+}
+  | {
+  kind: "err";
+  value: PluginError;
+};
+```
+
+What a query answered.
 
 ***
 

@@ -348,7 +348,7 @@ Encode as a single JSON line (no trailing newline; the caller writes `\n`).
 
 ##### Errors
 
-Returns [`std::io::Error`](https://doc.rust-lang.org/stable/std/io/error/struct.Error.html) when serde cannot encode the handoff.
+Returns [`std::io::Error`](https://doc.rust-lang.org/stable/core/io/error/struct.Error.html) when serde cannot encode the handoff.
 
 #### JailHandoff::from_line
 
@@ -360,7 +360,7 @@ Parse one JSON line. Rejects `v != 1` and oversize input.
 
 ##### Errors
 
-Returns [`std::io::Error`](https://doc.rust-lang.org/stable/std/io/error/struct.Error.html) when the line is too long, not JSON, or
+Returns [`std::io::Error`](https://doc.rust-lang.org/stable/core/io/error/struct.Error.html) when the line is too long, not JSON, or
 the version is not [`Self::VERSION`](#jailhandoffversion).
 
 Implements: `Clone`, `Debug`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`
@@ -1309,7 +1309,7 @@ other platforms.
 pub fn logical_cpu_count() -> Option<i64>
 ```
 
-Logical CPUs from [`std::thread::available_parallelism`](https://doc.rust-lang.org/stable/std/thread/fn.available_parallelism.html), or empty on failure.
+Logical CPUs from [`std::thread::available_parallelism`](https://doc.rust-lang.org/stable/std/thread/functions/fn.available_parallelism.html), or empty on failure.
 
 ### macos_cpu_ticks
 

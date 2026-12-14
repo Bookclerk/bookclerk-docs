@@ -91,6 +91,16 @@ Included at crate root because `capnpc` emits `crate::plugin_capnp` paths.
 | [`OBSERVABILITY_CALL_DEADLINE_MS`](#observability_call_deadline_ms) | constant |  |
 | [`MAX_OBSERVABILITY_MESSAGE_BYTES`](#max_observability_message_bytes) | constant |  |
 | [`MAX_OBSERVABILITY_RETRY_AFTER_MS`](#max_observability_retry_after_ms) | constant |  |
+| [`MAX_OBSERVABILITY_QUERY_SQL_BYTES`](#max_observability_query_sql_bytes) | constant |  |
+| [`MAX_OBSERVABILITY_QUERY_ROWS`](#max_observability_query_rows) | constant |  |
+| [`MAX_OBSERVABILITY_QUERY_REPLY_BYTES`](#max_observability_query_reply_bytes) | constant |  |
+| [`MAX_OBSERVABILITY_QUERY_COLUMNS`](#max_observability_query_columns) | constant |  |
+| [`MAX_OBSERVABILITY_HOT_ROWS_BYTES`](#max_observability_hot_rows_bytes) | constant |  |
+| [`MAX_OBSERVABILITY_HOT_SKIP_KEYS`](#max_observability_hot_skip_keys) | constant |  |
+| [`MAX_OBSERVABILITY_QUERY_EXTRA_TABLES`](#max_observability_query_extra_tables) | constant |  |
+| [`MAX_OBSERVABILITY_QUERY_SKIP_KEYS`](#max_observability_query_skip_keys) | constant |  |
+| [`OBSERVABILITY_EXTRA_ROWS_REFUSED`](#observability_extra_rows_refused) | constant |  |
+| [`OBSERVABILITY_HOT_ROWS_AFTER`](#observability_hot_rows_after) | constant |  |
 | [`MAX_GENRE_LABELS`](#max_genre_labels) | constant |  |
 | [`MAX_GENRE_LABEL_PIECES`](#max_genre_label_pieces) | constant |  |
 | [`MAX_GENRE_LABEL_PIECE_BYTES`](#max_genre_label_piece_bytes) | constant |  |
@@ -149,6 +159,9 @@ Included at crate root because `capnpc` emits `crate::plugin_capnp` paths.
 | [`MAX_TXN_LOCKS_PER_REQUEST`](#max_txn_locks_per_request) | constant |  |
 | [`MAX_TXN_LOCK_NAME_BYTES`](#max_txn_lock_name_bytes) | constant |  |
 | [`MAX_NOTIFICATION_WAIT_MS`](#max_notification_wait_ms) | constant |  |
+| [`MAX_METADATA_EDITION_IDS`](#max_metadata_edition_ids) | constant |  |
+| [`MAX_METADATA_GROUP_EDITIONS`](#max_metadata_group_editions) | constant |  |
+| [`MAX_METADATA_GROUP_IDENTIFIERS`](#max_metadata_group_identifiers) | constant |  |
 | [`MAX_PLUGIN_MIGRATION_OPS`](#max_plugin_migration_ops) | constant |  |
 | [`MAX_PLUGIN_MIGRATION_TOTAL_OPS`](#max_plugin_migration_total_ops) | constant |  |
 | [`MAX_PLUGIN_MIGRATION_REGISTRATION_BYTES`](#max_plugin_migration_registration_bytes) | constant |  |
@@ -410,6 +423,10 @@ Included at crate root because `capnpc` emits `crate::plugin_capnp` paths.
 - [`metadata_chapter`](metadata_chapter.md)
 - [`metadata_chapters`](metadata_chapters.md)
 - [`metadata_chapters_reply`](metadata_chapters_reply.md)
+- [`metadata_editions_params`](metadata_editions_params.md)
+- [`metadata_edition_group`](metadata_edition_group.md)
+- [`metadata_editions`](metadata_editions.md)
+- [`metadata_editions_reply`](metadata_editions_reply.md)
 - [`media_download_params`](media_download_params.md)
 - [`download_condition`](download_condition.md)
 - [`download_result`](download_result.md)
@@ -497,6 +514,13 @@ Included at crate root because `capnpc` emits `crate::plugin_capnp` paths.
 - [`observability_retry`](observability_retry.md)
 - [`observability_outcome`](observability_outcome.md)
 - [`observability_reply`](observability_reply.md)
+- [`observability_query`](observability_query.md)
+- [`observability_hot_request`](observability_hot_request.md)
+- [`observability_hot_table`](observability_hot_table.md)
+- [`observability_hot_rows`](observability_hot_rows.md)
+- [`observability_hot_reply`](observability_hot_reply.md)
+- [`observability_rows`](observability_rows.md)
+- [`observability_query_reply`](observability_query_reply.md)
 - [`fetched_stream`](fetched_stream.md)
 - [`plain_fetch`](plain_fetch.md)
 - [`fetch_title_reply`](fetch_title_reply.md)
@@ -1400,6 +1424,66 @@ pub const MAX_OBSERVABILITY_MESSAGE_BYTES: u32 = 1024;
 pub const MAX_OBSERVABILITY_RETRY_AFTER_MS: u32 = 300000;
 ```
 
+### MAX_OBSERVABILITY_QUERY_SQL_BYTES
+
+```rust
+pub const MAX_OBSERVABILITY_QUERY_SQL_BYTES: u32 = 16384;
+```
+
+### MAX_OBSERVABILITY_QUERY_ROWS
+
+```rust
+pub const MAX_OBSERVABILITY_QUERY_ROWS: u32 = 10000;
+```
+
+### MAX_OBSERVABILITY_QUERY_REPLY_BYTES
+
+```rust
+pub const MAX_OBSERVABILITY_QUERY_REPLY_BYTES: u32 = 491520;
+```
+
+### MAX_OBSERVABILITY_QUERY_COLUMNS
+
+```rust
+pub const MAX_OBSERVABILITY_QUERY_COLUMNS: u32 = 256;
+```
+
+### MAX_OBSERVABILITY_HOT_ROWS_BYTES
+
+```rust
+pub const MAX_OBSERVABILITY_HOT_ROWS_BYTES: u32 = 40960;
+```
+
+### MAX_OBSERVABILITY_HOT_SKIP_KEYS
+
+```rust
+pub const MAX_OBSERVABILITY_HOT_SKIP_KEYS: u32 = 16;
+```
+
+### MAX_OBSERVABILITY_QUERY_EXTRA_TABLES
+
+```rust
+pub const MAX_OBSERVABILITY_QUERY_EXTRA_TABLES: u32 = 96;
+```
+
+### MAX_OBSERVABILITY_QUERY_SKIP_KEYS
+
+```rust
+pub const MAX_OBSERVABILITY_QUERY_SKIP_KEYS: u32 = 512;
+```
+
+### OBSERVABILITY_EXTRA_ROWS_REFUSED
+
+```rust
+pub const OBSERVABILITY_EXTRA_ROWS_REFUSED: &str = "extraRows";
+```
+
+### OBSERVABILITY_HOT_ROWS_AFTER
+
+```rust
+pub const OBSERVABILITY_HOT_ROWS_AFTER: &str = "after:";
+```
+
 ### MAX_GENRE_LABELS
 
 ```rust
@@ -1746,6 +1830,24 @@ pub const MAX_TXN_LOCK_NAME_BYTES: u32 = 64;
 
 ```rust
 pub const MAX_NOTIFICATION_WAIT_MS: u32 = 30000;
+```
+
+### MAX_METADATA_EDITION_IDS
+
+```rust
+pub const MAX_METADATA_EDITION_IDS: u32 = 50;
+```
+
+### MAX_METADATA_GROUP_EDITIONS
+
+```rust
+pub const MAX_METADATA_GROUP_EDITIONS: u32 = 64;
+```
+
+### MAX_METADATA_GROUP_IDENTIFIERS
+
+```rust
+pub const MAX_METADATA_GROUP_IDENTIFIERS: u32 = 512;
 ```
 
 ### MAX_PLUGIN_MIGRATION_OPS

@@ -138,10 +138,10 @@ Which grants decide whether a tunnel may be dialed.
 **Variants**
 
 - `TcpGrants`: A native guest's socket: only a TCP grant for `host:port`
-  (`EgressPolicy::allows_tcp`).
+  ([`EgressPolicy::allows_tcp`](../bookclerk_plugin_manifest/egress.md#egresspolicyallows_tcp)).
 - `IsolateEgress`: A workerd isolate's egress, which carries both `fetch()` and
   `connect()` traffic: the union the isolate may reach
-  (`EgressPolicy::allows_isolate_tunnel`).
+  ([`EgressPolicy::allows_isolate_tunnel`](../bookclerk_plugin_manifest/egress.md#egresspolicyallows_isolate_tunnel)).
 
 Implements: `Clone`, `Copy`, `Debug`, `Eq`, `PartialEq`
 

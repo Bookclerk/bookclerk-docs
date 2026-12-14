@@ -371,6 +371,15 @@ The web interface's live-updates socket.
 | --- | --- |
 | [`GET /api/live`](live.md#get-apilive) | `GET /api/live`. |
 
+### [Observability](observability.md)
+
+Read-only SQL over the logs, spans and metrics the local observability store keeps.
+
+| Route | Summary |
+| --- | --- |
+| [`POST /api/observability/query`](observability.md#post-apiobservabilityquery) | `POST /api/observability/query`. |
+| [`GET /api/observability/traces/{trace_id}`](observability.md#get-apiobservabilitytracestrace_id) | `GET /api/observability/traces/{trace_id}`. |
+
 ### [Status](status.md)
 
 Library and daemon snapshot.

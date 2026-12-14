@@ -22,6 +22,7 @@ See `docs/` Discover / library product docs for operator-facing behavior.
 | [`CatalogSearchHit`](#catalogsearchhit) | struct | One autocomplete / results-page hit (possibly spanning multiple storefronts). |
 | [`CatalogSearchPage`](#catalogsearchpage) | struct | Paged catalog-search response. |
 | [`CatalogSearchPageOpts`](#catalogsearchpageopts) | struct | Options for `catalog_search_page`. |
+| [`LookupBatch`](#lookupbatch) | struct | What one lookup batch did. |
 | [`EmbedFields`](#embedfields) | struct | What is known of a book when its text is embedded. Works and storefront candidates are embedded from the same fields in the same order, so a candidate is compared with works on equal terms. |
 | [`EmbedPass`](#embedpass) | struct | What one `embed_dirty_works` call did. |
 | [`HashEmbedder`](#hashembedder) | struct | Deterministic offline embedder for discovery similarity. |
@@ -32,6 +33,7 @@ See `docs/` Discover / library product docs for operator-facing behavior.
 | [`GenreConcept`](#genreconcept) | struct | One genre vocabulary concept of a title. |
 | [`StoreEdition`](#storeedition) | struct | One storefront edition of a work (for multi-store purchase links). |
 | [`WorkIdentity`](#workidentity) | struct | Bibliographic identity slice used for merge decisions. |
+| [`LinkedFeed`](#linkedfeed) | struct | A person's feed as shared over one link. |
 | [`MetadataEnrichOptions`](#metadataenrichoptions) | struct | Pacing for one enrichment run. |
 | [`FetchReport`](#fetchreport) | struct | What one candidate fetch did. |
 | [`OwnedIdentities`](#ownedidentities) | struct | Identifiers of every title the library holds, used to keep titles the library already has out of a subject's candidates and feed. |
@@ -101,6 +103,8 @@ See `docs/` Discover / library product docs for operator-facing behavior.
 | [`catalog_search`](#catalog_search) | function | Search every configured storefront catalog and merge by work identity. |
 | [`catalog_search_page`](#catalog_search_page) | function | Paged multi-store catalog browse (filters + sort + cursor). |
 | [`catalog_search_with_field`](#catalog_search_with_field) | function | Like `catalog_search`, optionally scoping storefront queries to a facet (author / narrator / series / genre). When `language` is set it is applied as a hard include filter (unknown/missing language still passes). |
+| [`isbn13`](#isbn13) | function | An ISBN as the lookup queue keys it: ISBN-13 without separators. |
+| [`look_up_due_editions`](#look_up_due_editions) | function | Looks up one batch of due ISBNs (at most `MAX_METADATA_EDITION_IDS`). |
 | [`bytes_to_vector`](#bytes_to_vector) | function | Decode little-endian f32 blob. |
 | [`embed_dirty_works`](#embed_dirty_works) | function | Embed works whose text hash changed (or are missing) in the embedder's space, and drop the vectors of works that no longer exist. |
 | [`embed_dirty_works_from`](#embed_dirty_works_from) | function | `embed_dirty_works`, going on after the work a pass that met its deadline stopped at. |
@@ -133,6 +137,7 @@ See `docs/` Discover / library product docs for operator-facing behavior.
 | [`work_map_key`](#work_map_key) | function | Best stable map key for a recommendation / candidate. |
 | [`works_match`](#works_match) | function | Whether two titles should be treated as the same work. |
 | [`join_search_library_copies`](#join_search_library_copies) | function | Sets `in_library` and `library_work_id` on every hit of a catalog search page. |
+| [`linked_feed_for`](#linked_feed_for) | function | The person's stored feed on this install, as the cards it shares with the install `receiver` over a link. |
 | [`enrich_books_from_metadata`](#enrich_books_from_metadata) | function | Fills missing description, subjects, cover and language from the deployed metadata providers. |
 | [`drop_hidden_seed_shelves`](#drop_hidden_seed_shelves) | function | Drops each shelf of `feed` whose heading is named only from works `scope` now hides. |
 | [`feed_standing`](#feed_standing) | function | How `feed` stands now (`FeedStanding`): two small reads, made on each read of a feed, so a feed ranked before a change is seen as such whether or not the event that should have ranked it again arrived. |
@@ -371,10 +376,10 @@ Options for storefront candidate expansion.
 - `region`: Marketplace / region code (`us`, `uk`, …) for catalog lookups.
 - `seed_limit`: Max local seed titles to expand from (finished / rated first).
 - `max_remote_calls`: Cap remote HTTP calls across all storefronts.
-- `include_audible`: Call `bookclerk_source::ContentSource::expand_candidates` on registered Audible.
-- `include_libro`: Call `bookclerk_source::ContentSource::expand_candidates` on registered Libro.fm.
-- `include_chirp`: Call `bookclerk_source::ContentSource::expand_candidates` on registered Chirp.
-- `include_graphicaudio`: Call `bookclerk_source::ContentSource::expand_candidates` on registered GraphicAudio.
+- `include_audible`: Call [`bookclerk_source::ContentSource::expand_candidates`](../bookclerk_source/README.md#contentsourceexpand_candidates) on registered Audible.
+- `include_libro`: Call [`bookclerk_source::ContentSource::expand_candidates`](../bookclerk_source/README.md#contentsourceexpand_candidates) on registered Libro.fm.
+- `include_chirp`: Call [`bookclerk_source::ContentSource::expand_candidates`](../bookclerk_source/README.md#contentsourceexpand_candidates) on registered Chirp.
+- `include_graphicaudio`: Call [`bookclerk_source::ContentSource::expand_candidates`](../bookclerk_source/README.md#contentsourceexpand_candidates) on registered GraphicAudio.
 - `include_deals`: Fetch deals via `bookclerk_source::ContentSource::list_deals` on all registered sources.
 - `exclude_graphicaudio_series_sets`: When true, drop GraphicAudio Magento series-set SKUs from candidates.
   Default is false (sets are kept).
@@ -458,6 +463,7 @@ pub struct StorefrontCandidate {
     pub store_rank: Option<u32>,
     pub work_id: Option<String>,
     pub expression_id: Option<String>,
+    pub store_url: Option<String>,
     pub publisher_votes: Vec<String>,
 }
 ```
@@ -506,6 +512,9 @@ A purchase candidate discovered from a storefront catalog (not owned locally).
 - `expression_id`: The expression (`expressions.id`) the pool resolved this listing
   into: two candidates with the same expression are the same recording
   sold by different stores, so one card carries both prices.
+- `store_url`: The store's own page for the edition, when the pool has one. A
+  card recommended by a linked library (`library:<id>` source) links
+  to it, since this install may run no plugin for that store.
 - `publisher_votes`: The publisher each store listing merged into this row named, one
   entry per listing that named one, in arrival order. Empty until a
   second listing merges in; [`Self::publisher`](#storefrontcandidate) is then the name most
@@ -750,6 +759,28 @@ Options for [`catalog_search_page`](#catalog_search_page).
 - `filters`: Server-side include/exclude filters applied after identity merge.
 
 Implements: `Clone`, `Debug`
+
+### LookupBatch
+
+```rust
+pub struct LookupBatch {
+    pub asked: usize,
+    pub placed: usize,
+    pub missed: usize,
+    pub failed: usize,
+}
+```
+
+What one lookup batch did.
+
+**Fields**
+
+- `asked`: ISBNs asked about.
+- `placed`: ISBNs placed under a work.
+- `missed`: ISBNs no provider knew.
+- `failed`: ISBNs no provider could answer for; asked again after a backoff.
+
+Implements: `Clone`, `Copy`, `Debug`, `Default`, `Eq`, `PartialEq`
 
 ### EmbedFields
 
@@ -1034,6 +1065,17 @@ Creates a store edition from a storefront id and native product id.
 
 Newly constructed `new` value.
 
+#### StoreEdition::of_candidate
+
+```rust
+pub fn of_candidate(source: &str, product_id: &str) -> Self
+```
+
+The store edition a candidate's `(source, product id)` sells: the
+pair itself, or for a linked library's listing (`library:<id>`,
+`<store>:<product id>`) the store's own pair, so a card never names
+a linked library as a store.
+
 Implements: `Clone`, `ComposeSchema`, `Debug`, `Deserialize<'de>`, `Eq`, `Hash`, `PartialEq`, `Serialize`, `ToSchema`
 
 ### WorkIdentity
@@ -1117,6 +1159,25 @@ Sets the optional series position used to avoid merging distinct volumes.
 Updated `Self` for chaining.
 
 Implements: `Clone`, `Copy`, `Debug`
+
+### LinkedFeed
+
+```rust
+pub struct LinkedFeed {
+    pub cards: Vec<LinkedCard>,
+    pub refreshing: bool,
+}
+```
+
+A person's feed as shared over one link.
+
+**Fields**
+
+- `cards`: The cards, best first.
+- `refreshing`: True when the stored feed is missing or older than its inputs: the
+  caller queues its ranking, and the other side asks again later.
+
+Implements: `Clone`, `Debug`, `Default`
 
 ### MetadataEnrichOptions
 
@@ -2185,6 +2246,7 @@ pub struct AxisSeed {
     pub weight: f64,
     pub vector: Vec<f32>,
     pub age: usize,
+    pub first_age: usize,
 }
 ```
 
@@ -2199,6 +2261,11 @@ One seed work as it is grouped.
   interests are looked for among the newest works
   ([`crate::taste_interests::interests`](#interests)); the merge step reads no
   age.
+- `first_age`: How many seed works first showed up after this one (were first
+  bought, wished for or listened to later): 0 for the work that
+  arrived last. New interests are looked for among the works that
+  arrived last, so listening to an old book again makes it count
+  more ([`age`](#axisseed)) without making it new.
 
 Implements: `Clone`, `Debug`
 
@@ -2383,10 +2450,16 @@ One axis of a profile.
   revision.
 - `new`: Whether the axis is a new interest: every one of its works is
   among the taste's newest `NEW_SIGNALS` (20) signals, in a taste with
-  at least as many works again older than those. A taste with fewer
-  dated works than that has none. My Taste marks it "new" until enough newer
-  signals arrive. Left out of the stored text when false, so a
-  profile without new interests reads and digests as before.
+  at least as many works again older than those, and fewer than half
+  of its works were already in the profile built before, outside its
+  new interests ([`SemanticProfile::continuing`](#semanticprofilecontinuing)). A work is among the
+  newest signals when fewer than `NEW_SIGNALS` other works are at
+  least as new, so a day many books were bought at once (an account
+  linked) counts as old, not new. A taste with fewer dated works than
+  that has none, and so does a profile built with none before it.
+  My Taste marks it "new" until enough newer signals arrive. Left out
+  of the stored text when false, so a profile without new interests
+  reads and digests as before.
 
 #### ProfileAxis::scale
 
@@ -2510,6 +2583,7 @@ pub struct ProfileSeed {
     pub weight: f64,
     pub evidence: Vec<Evidence>,
     pub age: usize,
+    pub first_age: usize,
 }
 ```
 
@@ -2523,6 +2597,10 @@ One seed work of a taste as a profile is built from it.
   listened to or wished for last. Works with no date share the
   oldest place. The profile weighs a work by
   `taste_interests::recency` of this beside `weight`.
+- `first_age`: How many seed works first showed up after this one: their oldest
+  purchase, listen or wish is newer than this work's. Works with no
+  date share the oldest place. New interests and the new mark read
+  this, so a book listened to again counts more without being new.
 
 Implements: `Clone`, `Debug`, `Default`, `PartialEq`
 
@@ -2745,7 +2823,9 @@ personalized ranking reads, on shelves and in search alike.
 pub fn continuing(self, previous: &Self) -> Self
 ```
 
-Gives each axis the id of the axis of `previous` it continues, so
+Gives each axis the id of the axis of `previous` it continues, and
+unmarks as new an axis at least half of whose works `previous`
+already had outside its new axes, so
 what a person set for an axis (a name, how much it counts) and
 what a reader remembers of it stay with it when the profile is
 built again.
@@ -3870,6 +3950,46 @@ On success, the inner `Vec<CatalogSearchHit>` value.
 
 Returns an error when the underlying I/O, parse, network, or store operation fails.
 
+### isbn13
+
+```rust
+pub fn isbn13(raw: &str) -> Option<String>
+```
+
+An ISBN as the lookup queue keys it: ISBN-13 without separators.
+
+#### Returns
+
+`None` when `raw` is blank or is not 13 digits once normalized.
+
+### look_up_due_editions
+
+```rust
+pub async fn look_up_due_editions(
+    library: &LibraryStore,
+    providers: &dyn MetadataProviders,
+    now: DateTime<Utc>,
+) -> Result<Option<LookupBatch>, DiscoverError>
+```
+
+Looks up one batch of due ISBNs (at most [`MAX_METADATA_EDITION_IDS`](../bookclerk_plugin_abi/metadata_editions.md#max_metadata_edition_ids)).
+
+#### Arguments
+
+* `library` - The library whose lookup queue is read and written.
+* `providers` - The deployed metadata providers.
+* `now` - The time due rows are judged against and answers recorded at.
+
+#### Returns
+
+`None` when no ISBN is due or no provider is deployed (the rows stay
+due, so deploying a provider places them); otherwise what the batch did.
+
+#### Errors
+
+Returns the library error of reading or recording the queue; a provider
+that fails only marks its ISBNs failed.
+
 ### bytes_to_vector
 
 ```rust
@@ -4530,6 +4650,41 @@ so its dialog shows the library's own record of the book.
 
 Returns the library read error.
 
+### linked_feed_for
+
+```rust
+pub async fn linked_feed_for(
+    library: &LibraryStore,
+    user_id: i64,
+    own_origin: &str,
+    receiver: Option<&str>,
+    labels: &HashMap<String, String>,
+) -> Result<LinkedFeed, DiscoverError>
+```
+
+The person's stored feed on this install, as the cards it shares with
+the install `receiver` over a link.
+
+The feed is read as the person's page would read it, their scope
+applied; cards are shared best first, at most [`MAX_LINKED_CARDS`](../bookclerk_node_proto/README.md#max_linked_cards) and
+within the list size limit. A card of this install's own stores goes as
+hop 1; a card that came straight from the install that ranked it goes
+on as hop 2, named `labels[link]`, unless that install is `receiver`;
+any other card stays here.
+
+#### Arguments
+
+* `library` - This install's library.
+* `user_id` - The person, as a local user.
+* `own_origin` - This install's library id.
+* `receiver` - The other side's library id, when known.
+* `labels` - What this install calls each of its person links' other
+  side, by link id.
+
+#### Errors
+
+Returns the library read error.
+
 ### enrich_books_from_metadata
 
 ```rust
@@ -4942,7 +5097,7 @@ pub async fn purchase_hints_for(
 ```
 
 Look up purchase links via registered
-`bookclerk_source::ContentSource::purchase_hint` (no prices).
+[`bookclerk_source::ContentSource::purchase_hint`](../bookclerk_source/README.md#contentsourcepurchase_hint) (no prices).
 
 Call [`resolve_purchase_hints`](#resolve_purchase_hints) for multi-store + live pricing.
 
@@ -5008,7 +5163,7 @@ pub async fn resolve_purchase_hints_batch(
 Resolve many purchase-hint queries at once (order preserved).
 
 Queries answered from the cache are done at once. For the rest, every
-store is asked **once**, through `bookclerk_source::ContentSource::purchase_hints`,
+store is asked **once**, through [`bookclerk_source::ContentSource::purchase_hints`](../bookclerk_source/README.md#contentsourcepurchase_hints),
 for all of them together, so a store whose catalog prices many products
 per request makes one request for a page of cards. The whole batch
 answers within [`BATCH_DEADLINE`]: a store still working then counts as
@@ -5017,7 +5172,7 @@ never tried within a guest's own budget) carries its trusted seeds alone
 (no prices) and `incomplete` set: it is not cached, so the page shows a
 link rather than nothing, keeps no copy, and asks again later. A store
 that asks to slow down
-(`bookclerk_source::SourceError::RateLimited`) is left alone for the
+([`bookclerk_source::SourceError::RateLimited`](../bookclerk_storefront/README.md#sourceerror)) is left alone for the
 time it said (see [`RATE_LIMIT_FIRST_PAUSE`](#rate_limit_first_pause)).
 
 Each store is asked the strongest way it supports: by the product it

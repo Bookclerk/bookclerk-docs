@@ -114,6 +114,7 @@ pub fn resolve(
     settings: &ObservabilitySettingsV1,
     resource: ResourceBase,
     find: impl Fn(&str) -> Option<RunningDestination>,
+    stores: &[(String, RunningDestination)],
 ) -> (Self, Vec<String>)
 ```
 
@@ -127,6 +128,10 @@ another node), as is a signal the instance's plugin does not carry.
 * `settings` - The validated settings document.
 * `resource` - OTel resource facts about this node.
 * `find` - The running destination instance a name refers to.
+* `stores` - The local stores (`[observability] store = true`)
+  running here, each by its destination name. Every signal whose
+  `persist` setting is on goes to each of them, named in the
+  document or not.
 
 ##### Returns
 

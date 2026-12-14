@@ -219,7 +219,7 @@ I/O fails, or fewer than `n` bytes are available.
 pub fn read_array<const N: usize>(r: &mut impl Read) -> Result<[u8; N]>
 ```
 
-Reads exactly `N` bytes into a stack array via `Read::read_exact`.
+Reads exactly `N` bytes into a stack array via [`Read::read_exact`](https://doc.rust-lang.org/stable/alloc/io/read/Read/fn.read_exact.html).
 
 #### Arguments
 
@@ -675,7 +675,7 @@ pub const MAX_MP4_TABLE_ENTRIES: usize = 10_000_000;
 Absolute ceiling on sample / entry table lengths read from untrusted boxes.
 
 Larger than any legitimate audiobook sample table, small enough to reject
-`u32::MAX`-sized allocation bombs before `Vec::with_capacity`.
+`u32::MAX`-sized allocation bombs before [`Vec::with_capacity`](https://doc.rust-lang.org/stable/alloc/vec/Vec/fn.with_capacity.html).
 
 ### MAX_READ_EXACT_VEC_BYTES
 

@@ -1300,7 +1300,7 @@ Schema:
           },
           "new": {
             "type": "boolean",
-            "description": "Whether the axis is a new interest: all of its works are among the\ncaller's newest signals. The page marks it \"new\" until newer\nsignals push it back.",
+            "description": "Whether the axis is a new interest: all of its works first showed\nup among the caller's newest, and the profile built before did not\nalready hold most of them. The page marks it \"new\" until newer\nworks push it back.",
             "example": false
           },
           "works": {
@@ -1873,7 +1873,7 @@ Schema:
           },
           "new": {
             "type": "boolean",
-            "description": "Whether the axis is a new interest: all of its works are among the\ncaller's newest signals. The page marks it \"new\" until newer\nsignals push it back.",
+            "description": "Whether the axis is a new interest: all of its works first showed\nup among the caller's newest, and the profile built before did not\nalready hold most of them. The page marks it \"new\" until newer\nworks push it back.",
             "example": false
           },
           "works": {
@@ -2485,7 +2485,7 @@ Schema:
           },
           "new": {
             "type": "boolean",
-            "description": "Whether the axis is a new interest: all of its works are among the\ncaller's newest signals. The page marks it \"new\" until newer\nsignals push it back.",
+            "description": "Whether the axis is a new interest: all of its works first showed\nup among the caller's newest, and the profile built before did not\nalready hold most of them. The page marks it \"new\" until newer\nworks push it back.",
             "example": false
           },
           "works": {
@@ -3124,7 +3124,7 @@ Schema:
           },
           "new": {
             "type": "boolean",
-            "description": "Whether the axis is a new interest: all of its works are among the\ncaller's newest signals. The page marks it \"new\" until newer\nsignals push it back.",
+            "description": "Whether the axis is a new interest: all of its works first showed\nup among the caller's newest, and the profile built before did not\nalready hold most of them. The page marks it \"new\" until newer\nworks push it back.",
             "example": false
           },
           "works": {
@@ -3740,7 +3740,7 @@ Schema:
           },
           "new": {
             "type": "boolean",
-            "description": "Whether the axis is a new interest: all of its works are among the\ncaller's newest signals. The page marks it \"new\" until newer\nsignals push it back.",
+            "description": "Whether the axis is a new interest: all of its works first showed\nup among the caller's newest, and the profile built before did not\nalready hold most of them. The page marks it \"new\" until newer\nworks push it back.",
             "example": false
           },
           "works": {
@@ -4324,7 +4324,7 @@ Schema:
           },
           "new": {
             "type": "boolean",
-            "description": "Whether the axis is a new interest: all of its works are among the\ncaller's newest signals. The page marks it \"new\" until newer\nsignals push it back.",
+            "description": "Whether the axis is a new interest: all of its works first showed\nup among the caller's newest, and the profile built before did not\nalready hold most of them. The page marks it \"new\" until newer\nworks push it back.",
             "example": false
           },
           "works": {

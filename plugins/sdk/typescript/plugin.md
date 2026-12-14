@@ -3366,6 +3366,30 @@ Chapter layout of one edition.
 
 The layout, or `{ found: false }` when the provider has none.
 
+##### editions()
+
+```ts
+editions(_params): Promise<MetadataEditions>;
+```
+
+For each identifier, the work it belongs to and that work's other
+editions. The host uses it to place a print or ebook ISBN from a
+bestseller list under a work and find the work's audio editions. Answer
+a group only for identifiers you could place, echoing the identifier as
+sent; list only editions in `params.mediaKinds` (any when empty).
+
+###### Parameters
+
+| Parameter | Type | Description |
+| ------ | ------ | ------ |
+| `_params` | [`MetadataEditionsParams`](generated.md#metadataeditionsparams) | Up to `MAX_METADATA_EDITION_IDS` identifiers and the wanted carriers. |
+
+###### Returns
+
+`Promise`\<[`MetadataEditions`](generated.md#metadataeditions)\>
+
+One group per placed identifier (`{ groups: [] }` when none).
+
 ##### fetch()
 
 ```ts
@@ -4305,6 +4329,30 @@ Reports whether the platform can be reached with the current settings.
 
 Health flag plus detail.
 
+##### hotRows()
+
+```ts
+hotRows(_request): Promise<ObservabilityHotReply>;
+```
+
+Hands over the rows a local store holds in memory, for a query another
+node's store runs (`{ kind: "rows", value }`), or writes them to the
+store's files and answers `{ kind: "pagedOut" }` when they do not fit
+`request.maxBytes`. Other destinations keep this default, which
+answers `unsupported`.
+
+###### Parameters
+
+| Parameter | Type | Description |
+| ------ | ------ | ------ |
+| `_request` | [`ObservabilityHotRequest`](generated.md#observabilityhotrequest) | The tables, the time range and the byte cap. |
+
+###### Returns
+
+`Promise`\<[`ObservabilityHotReply`](generated.md#observabilityhotreply)\>
+
+The rows as one Parquet file per table, or `pagedOut`.
+
 ##### logs()
 
 ```ts
@@ -4344,6 +4392,29 @@ Sends one batch of metric data points.
 `Promise`\<[`ObservabilityOutcome`](generated.md#observabilityoutcome)\>
 
 What became of the batch.
+
+##### query()
+
+```ts
+query(_request): Promise<ObservabilityRows>;
+```
+
+Answers a read-only SQL query over what a local store keeps
+(`[observability] store = true`). Other destinations keep this default,
+which answers `unsupported`.
+
+###### Parameters
+
+| Parameter | Type | Description |
+| ------ | ------ | ------ |
+| `_request` | [`ObservabilityQuery`](generated.md#observabilityquery) | The SQL, the time range it reads and the row cap. |
+
+###### Returns
+
+`Promise`\<[`ObservabilityRows`](generated.md#observabilityrows)\>
+
+The column names, the rows as a JSON array of arrays, and
+  whether rows were left out.
 
 ##### traces()
 
@@ -9730,6 +9801,24 @@ Re-exports [MetadataChaptersParams](generated.md#metadatachaptersparams)
 
 ***
 
+### MetadataEditionGroup
+
+Re-exports [MetadataEditionGroup](generated.md#metadataeditiongroup)
+
+***
+
+### MetadataEditions
+
+Re-exports [MetadataEditions](generated.md#metadataeditions)
+
+***
+
+### MetadataEditionsParams
+
+Re-exports [MetadataEditionsParams](generated.md#metadataeditionsparams)
+
+***
+
 ### MetadataField
 
 Re-exports [MetadataField](abi.md#metadatafield)
@@ -9886,9 +9975,33 @@ Re-exports [ObservabilityBatch](generated.md#observabilitybatch)
 
 ***
 
+### ObservabilityHotReply
+
+Re-exports [ObservabilityHotReply](generated.md#observabilityhotreply)
+
+***
+
+### ObservabilityHotRequest
+
+Re-exports [ObservabilityHotRequest](generated.md#observabilityhotrequest)
+
+***
+
 ### ObservabilityOutcome
 
 Re-exports [ObservabilityOutcome](generated.md#observabilityoutcome)
+
+***
+
+### ObservabilityQuery
+
+Re-exports [ObservabilityQuery](generated.md#observabilityquery)
+
+***
+
+### ObservabilityRows
+
+Re-exports [ObservabilityRows](generated.md#observabilityrows)
 
 ***
 

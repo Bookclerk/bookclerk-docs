@@ -1140,7 +1140,7 @@ pub async fn extract_archive(
 Expands `input` into the empty folder `output_dir` in a confined media
 worker, then checks the result.
 
-The report is validated against `limits` (`ExtractReport::validate`),
+The report is validated against `limits` ([`ExtractReport::validate`](../bookclerk_archive/README.md#extractreportvalidate)),
 and every file it lists must be a regular file (not a link) at its path
 under `output_dir`, with the size the report states. A stopped walk is
 returned as is: the caller discards the folder.

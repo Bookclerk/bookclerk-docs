@@ -1641,6 +1641,20 @@ async def chapters(self, _params: abi.MetadataChaptersParams) -> abi.MetadataCha
 
 Chapter layout of one edition (`MetadataChapters`).
 
+#### MetadataEntrypoint.editions
+
+```python
+async def editions(self, _params: abi.MetadataEditionsParams) -> abi.MetadataEditions
+```
+
+The work each identifier belongs to and that work's other editions.
+
+The host uses it to place a print or ebook ISBN from a bestseller
+list under a work and find the work's audio editions. Answer a group
+only for identifiers you could place, echoing the identifier as
+sent, and list only editions in `mediaKinds` (any when empty)
+(`MetadataEditionsParams` → `MetadataEditions`).
+
 ### NamedEntrypoint
 
 ```python
@@ -1892,6 +1906,35 @@ async def metrics(self, _batch: abi.ObservabilityBatch) -> abi.ObservabilityOutc
 ```
 
 Send one `ExportMetricsServiceRequest` (`ObservabilityOutcome`).
+
+#### ObservabilityDestinationEntrypoint.query
+
+```python
+async def query(self, _request: abi.ObservabilityQuery) -> abi.ObservabilityRows
+```
+
+Answer a read-only SQL query over what a local store keeps.
+
+Only a store (`[observability] store = true`) overrides this; the
+default answers `unsupported`. `rows` is one UTF-8 JSON array of
+arrays, one scalar per column.
+
+#### ObservabilityDestinationEntrypoint.hotRows
+
+```python
+async def hotRows(
+    self,
+    _request: abi.ObservabilityHotRequest,
+) -> abi.ObservabilityHotReply
+```
+
+Hand over the rows a local store holds in memory.
+
+Only a store overrides this: it answers ``{"kind": "rows", "value":
+{"tables": [...], "skipKeys": [...]}}`` with one Parquet file per
+table, or writes the rows to its files and answers ``{"kind":
+"pagedOut"}` when they do not fit `maxBytes``. The default answers
+`unsupported`.
 
 ### NotifyBinding
 

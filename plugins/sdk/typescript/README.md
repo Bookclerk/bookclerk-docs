@@ -7748,6 +7748,30 @@ Re-exports [MetadataChaptersReply](generated.md#metadatachaptersreply)
 
 ***
 
+### MetadataEditionGroup
+
+Re-exports [MetadataEditionGroup](generated.md#metadataeditiongroup)
+
+***
+
+### MetadataEditions
+
+Re-exports [MetadataEditions](generated.md#metadataeditions)
+
+***
+
+### MetadataEditionsParams
+
+Re-exports [MetadataEditionsParams](generated.md#metadataeditionsparams)
+
+***
+
+### MetadataEditionsReply
+
+Re-exports [MetadataEditionsReply](generated.md#metadataeditionsreply)
+
+***
+
 ### MetadataEntrypoint
 
 Re-exports [MetadataEntrypoint](plugin.md#metadataentrypoint)
@@ -8156,6 +8180,30 @@ Re-exports [ObservabilityEncoding](abi.md#observabilityencoding)
 
 ***
 
+### ObservabilityHotReply
+
+Re-exports [ObservabilityHotReply](generated.md#observabilityhotreply)
+
+***
+
+### ObservabilityHotRequest
+
+Re-exports [ObservabilityHotRequest](generated.md#observabilityhotrequest)
+
+***
+
+### ObservabilityHotRows
+
+Re-exports [ObservabilityHotRows](generated.md#observabilityhotrows)
+
+***
+
+### ObservabilityHotTable
+
+Re-exports [ObservabilityHotTable](generated.md#observabilityhottable)
+
+***
+
 ### observabilityOutcome
 
 Re-exports [observabilityOutcome](plugin.md#observabilityoutcome)
@@ -8174,6 +8222,18 @@ Re-exports [ObservabilityPartial](generated.md#observabilitypartial)
 
 ***
 
+### ObservabilityQuery
+
+Re-exports [ObservabilityQuery](generated.md#observabilityquery)
+
+***
+
+### ObservabilityQueryReply
+
+Re-exports [ObservabilityQueryReply](generated.md#observabilityqueryreply)
+
+***
+
 ### ObservabilityReply
 
 Re-exports [ObservabilityReply](generated.md#observabilityreply)
@@ -8183,6 +8243,12 @@ Re-exports [ObservabilityReply](generated.md#observabilityreply)
 ### ObservabilityRetry
 
 Re-exports [ObservabilityRetry](generated.md#observabilityretry)
+
+***
+
+### ObservabilityRows
+
+Re-exports [ObservabilityRows](generated.md#observabilityrows)
 
 ***
 

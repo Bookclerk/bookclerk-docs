@@ -1704,11 +1704,19 @@ Each entry is `{ rank, previousRank?, weeksOnList?, hit }`. `rank` is
 identifiers the list carries (ISBN, ASIN, Open Library ids) and its
 `mediaKind` (a print list's entries are `print`). Leave `rankHint` at 0:
 the feed's own rank is the order. The shelf places an entry by its store
-edition (your storefront and `productId`). An audio entry is recorded as
-a catalog listing like any search hit, so the catalog resolver joins it
-to a work by its identifiers or, with none that match, by a unique title
-and author match. Matching print and ebook entries to audio editions goes
-by identifiers only and is not done yet.
+edition (your storefront and `productId`). An audio entry from a
+storefront that sells is recorded as a catalog listing like any search
+hit, so the catalog resolver joins it to a work by its identifiers or,
+with none that match, by a unique title and author match. A print or
+ebook entry with an ISBN, and any entry with an ISBN from a catalog-only
+storefront (an audiobook chart included, since nothing on it can be
+bought), is a work recommendation: the host records it, asks the metadata providers'
+[`editions`](#metadata-providers) which work the ISBN's edition belongs
+to and which audio editions that work has, and asks the storefronts that
+look ISBNs up (`detailByIsbn`) about those audio editions. Entries reach
+audiobooks by identifiers only, never by title. A storefront that sells
+nothing and only publishes lists declares `portalAuthMode` `none` (see
+the `bestsellers` plugin).
 
 The host refuses the whole reply when a list names more than
 `MAX_FEEDS` (32) feeds, repeats a `feedId`, or has a descriptor field
@@ -1737,9 +1745,10 @@ one from its first page, up to 100 entries over at most five pages, again
 once its `refreshEveryHours` have passed. A page that fails fails the
 whole read; the last answer stays. A
 store that declares `catalog.feeds` is not asked `listDeals`. Each feed
-becomes its own shelf in rank order. For now only `audio` entries reach a
-shelf; print and ebook entries are skipped until feed entries are matched
-as works (see the [storefront feeds ADR](../adr/storefront-feeds.md)).
+becomes its own shelf in rank order. Discover shows audiobooks: audio
+entries a store sells reach the shelf as they are, and work
+recommendations reach it through the audio editions their lookups find
+(see the [storefront feeds ADR](../adr/storefront-feeds.md)).
 
 #### Declaring media
 
@@ -1902,12 +1911,25 @@ The typed methods on `MetadataProvider` and `MetadataEntrypoint` are:
 | `lookup` | `{ identifiers, marketplace?, limit? }` → `MetadataRecord[]`. Look up the editions the identifiers name. Ignore schemes you don't serve, and return `[]` when nothing matches |
 | `search` | `{ title, author?, language?, marketplace?, limit? }` → `MetadataRecord[]`, most relevant first |
 | `chapters` | `{ identifiers, marketplace? }` → `MetadataChapters`: `found`, chapters in pre-order with `startMs`, `lengthMs?` and `depth` (0 for top level), `brandIntroMs?`, `brandOutroMs?`, `runtimeMs?`, and `accurate` when the offsets are exact |
+| `editions` | `{ identifiers, mediaKinds }` → `MetadataEditions`: for each identifier you place, one group `{ identifier, workIdentifiers, editions, otherIdentifiers }`, naming the work its edition belongs to (an Open Library work id), the work's other editions of the asked media kinds (empty asks for any) and the identifiers of its other editions. Leave out identifiers you do not know |
 
 A `MetadataRecord` carries the same [book record](#book-records) fields as
 a `CatalogHit` (kinds, identifiers, credits, series, language,
 abridgement; not `explicitness`, which comes from stores and files), plus `description`, `coverUrl`, `url`, `publisher`,
 `lengthMinutes`, `publishedAt`, `genres` and an optional rating. It has
 no store product id or price, because nothing is sold.
+
+The host refuses an `editions` reply that has more groups than it asked
+identifiers, a group for an identifier it did not ask or for one asked
+twice, an invalid identifier (1 to 64 bytes once trimmed, no control
+characters), more than `MAX_METADATA_GROUP_EDITIONS` (64) editions or
+`MAX_METADATA_GROUP_IDENTIFIERS` (512) identifiers in a group, or an
+edition with no identifiers or of a media kind it did not ask for. It asks
+at most `MAX_METADATA_EDITION_IDS` (50) identifiers per call. There is no
+manifest flag for the method: the host calls it and reads `unsupported`
+as no answer. The host's `edition_lookup` job calls it for the ISBNs of
+store feed entries (see
+[Store feed shelves](../internals/discovery.md#store-feed-shelves)).
 
 A provider that serves only some methods leaves the others to the base
 class, which answers typed `unsupported`. Declare the catalog hosts you
@@ -2546,6 +2568,8 @@ The typed methods on `ObservabilityDestination` and
 | `logs` | `(batch)` → outcome. One OTLP `ExportLogsServiceRequest` |
 | `traces` | `(batch)` → outcome. One OTLP `ExportTraceServiceRequest` |
 | `metrics` | `(batch)` → outcome. One OTLP `ExportMetricsServiceRequest` |
+| `query` | `(request)` → rows. Local stores only (`store = true`); see [Local stores](#local-stores) |
+| `hotRows` | `(request)` → rows not yet written, or paged out. Local stores only; see [Local stores](#local-stores) |
 
 A handler for a signal the manifest does not list is never called; the
 defaults answer `unsupported`.
@@ -2615,6 +2639,73 @@ fuzz target (`observability_reply`), and the SDKs' reading of a
 receiver's answer has one too (`otlp_response`). For a complete destination, see the
 first-party `otlp` plugin under
 `crates/bookclerk-plugins/optional/observability-otlp`.
+
+#### Local stores
+
+A destination with `store = true` in its
+[`[observability]`](manifest.md#observability-observability-destinations)
+table keeps what it receives and answers queries over it, like the
+first-party `store` plugin. The host sends it every signal the settings
+mark `persist`, and the web API and CLI hand it read-only queries
+through `query`:
+
+- An `ObservabilityQuery` carries `sql` (one `SELECT` over the `logs`,
+  `spans` and `metrics` tables, at most
+  `MAX_OBSERVABILITY_QUERY_SQL_BYTES`, 16 KiB), `startTimeUnixNano` and
+  `endTimeUnixNano` (the range to read; an end of 0 has no limit) and
+  `maxRows` (1 to `MAX_OBSERVABILITY_QUERY_ROWS`, 10,000). On a library
+  with more than one node, it also carries `extraRows` (the other
+  replicas' unwritten records, as `ObservabilityHotTable` entries of
+  `table` and one Parquet file in `parquet`, at most
+  `MAX_OBSERVABILITY_QUERY_EXTRA_TABLES`, 96) and `skipKeys` (file keys
+  those rows already cover, at most `MAX_OBSERVABILITY_QUERY_SKIP_KEYS`,
+  512): read the extra rows as if they were files in range, and skip
+  those files. A skip key `after:<writer>-<sequence>`
+  (`OBSERVABILITY_HOT_ROWS_AFTER`) skips that writer's unmerged files with
+  that sequence or a later one. Refuse extra rows you cannot read, or
+  that would take the query past what it may hold, with
+  `invalid_params` and a message starting `extraRows`
+  (`OBSERVABILITY_EXTRA_ROWS_REFUSED`): the host then asks again without
+  them and names the replicas that sent them partial. Read your own
+  files first, so only the extra rows can be what passes that limit.
+- The answer is `ObservabilityRows`: `columns` (1 to
+  `MAX_OBSERVABILITY_QUERY_COLUMNS`, 256, names of 1 to 256 bytes with no
+  control character), `rows` (one UTF-8 JSON array of arrays, one string,
+  number, boolean or null per column, at most
+  `MAX_OBSERVABILITY_QUERY_REPLY_BYTES`, 480 KiB) and `truncated` (rows
+  were left out).
+- Refuse a query that does not parse, writes, or names an unknown table
+  or column with `invalid_params`, and one your storage can't serve now
+  with `unavailable`. The web API answers them as 400 and 503.
+
+The host checks every answer before it shows it, with a fuzz target
+(`observability_query_reply`): an answer with the wrong shape is refused,
+rows past `maxRows` are dropped and marked truncated, and control
+characters other than tab and newline in text become U+FFFD. A store is
+never put to sleep, since it holds records in memory.
+
+Before a query runs, the node that takes it asks each other node's
+replica of the same store for what it holds in memory, through
+`hotRows`:
+
+- An `ObservabilityHotRequest` carries `tables` (the tables the query
+  names), the same time range and `maxBytes` (at most
+  `MAX_OBSERVABILITY_HOT_ROWS_BYTES`, 40 KiB, so the answer fits one
+  message between nodes; less when many replicas are asked, since all
+  their answers go to one query).
+- Answer `rows` with an `ObservabilityHotRows`: one Parquet file per
+  table in `tables` and, in `skipKeys`, the keys of files being written
+  that hold the same rows, plus an `after:` key naming the first sequence
+  you will write next, so rows you page out after answering are not read
+  twice (at most `MAX_OBSERVABILITY_HOT_SKIP_KEYS`, 16, in all, each 1 to
+  1,024 visible ASCII bytes, with no space, quote or backslash). The Parquet
+  files and the keys together stay within `maxBytes`.
+- When the rows don't fit, write them to your files first and answer
+  `pagedOut`; the asking replica then reads them from the shared folder.
+  Answer `err` when neither works.
+
+The asking node checks the answer before its store reads it, with a fuzz
+target (`observability_hot_rows`). For a complete store, see `crates/bookclerk-plugins/optional/observability-store`.
 
 ### Storage entrypoints
 
@@ -2946,7 +3037,11 @@ A read-only `executeStreamed` batch (every statement a row-returning
 transaction; any other batch commits before its first frame. An isolate
 (workerd) adapter's frames past one scalar, or made by a function on the
 host's read, travel as a `ByteSource` (the TypeScript and Python batch
-runners do both). An adapter that
+runners do both). A Rust session server reads a streamed reply ahead and
+answers `inline` when the whole reply fits one scalar (`maxScalarBytes`),
+as those runners do, so a small read costs one call rather than a call
+and a pull per frame; a larger reply stays a `ByteSource` with the bytes
+read ahead in front. An adapter that
 does not stream advertises `0` for both streamed caps and answers
 `unsupported`, and since [contract v2](sql-contract/v2.md#activation) the
 host refuses it at negotiation (see

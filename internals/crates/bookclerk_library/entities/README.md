@@ -64,10 +64,12 @@ at the record boundary and uses these entities (`Entity::find`,
 - [`edition_enrich_attempts`](edition_enrich_attempts.md): SeaORM entity for the `edition_enrich_attempts` table (composite primary key).
 - [`edition_files`](edition_files.md): SeaORM entity for `edition_files`: every file key an acquire or a host upload wrote, per output destination, and the edition it belongs to (library data model ADR, `docs/adr/library-data-model.md`, section 3). Written by the acquire pipeline (`crate::LibraryStore::record_edition_file`) and by `control_plane::uploads`, which refuses an upload a key another edition holds and deletes an aborted upload's copy only while the key is still its own.
 - [`edition_identifiers`](edition_identifiers.md): SeaORM entity for the `edition_identifiers` table (composite primary key).
+- [`edition_lookups`](edition_lookups.md): SeaORM entity for the `edition_lookups` table.
 - [`editions`](editions.md): SeaORM entity for the `editions` table (text primary key).
 - [`email_verifications`](email_verifications.md): SeaORM entity for `email_verifications`: the live verification link of one user's email address, stored as a hash.
 - [`embeddings`](embeddings.md): SeaORM entity for the `embeddings` table.
 - [`encrypted_secrets`](encrypted_secrets.md): SeaORM entity for the `encrypted_secrets` table.
+- [`entity_catalog_ids`](entity_catalog_ids.md): SeaORM entity for `entity_catalog_ids`: the global catalog id of a local work, edition, series or contributor (`docs/adr/global-catalog.md`).
 - [`entity_merges`](entity_merges.md): SeaORM entity for the `entity_merges` table (text primary key): a series or contributor that turned out to be another one.
 - [`event_deliveries`](event_deliveries.md): SeaORM entity for per-subscriber `event_deliveries`.
 - [`event_outbox_stats`](event_outbox_stats.md): SeaORM entity for the singleton durable event-outbox counters.
@@ -120,6 +122,11 @@ at the record boundary and uses these entities (`Entity::find`,
 - [`patron_scope_keys`](patron_scope_keys.md): SeaORM entity for the `patron_scope_keys` table: the include and exclude values of a patron scope as rows, so the Library filter joins them instead of binding one parameter per rule.
 - [`patron_scopes`](patron_scopes.md): SeaORM entity for the `patron_scopes` table: a Member's own patron scope, set by an Administrator.
 - [`pending_joins`](pending_joins.md): SeaORM entity for `pending_joins`: on a host joining a library, one sign-in in progress (written by `control_plane::create_pending_join`). The PKCE verifier and the node keys are sealed in `encrypted_secrets`, never stored here.
+- [`person_changes`](person_changes.md): SeaORM entity for `person_changes`: local writes to a linked person's state not yet turned into records (`store::person_records`).
+- [`person_held_works`](person_held_works.md): SeaORM entity for the `person_held_works` table (composite primary key).
+- [`person_links`](person_links.md): SeaORM entity for `person_links`: the links a person's own state goes over, each bound to one local user (`store::person_records`).
+- [`person_outbox`](person_outbox.md): SeaORM entity for `person_outbox`: records of a person's own state waiting to go out on one link (`store::person_records`).
+- [`person_records`](person_records.md): SeaORM entity for `person_records`: the newest version of each record of a person's own state this install holds (`store::person_records`).
 - [`playback_progress`](playback_progress.md): SeaORM entity for `playback_progress`: how far one person has listened to one edition. Written by `crate::LibraryStore`'s playback methods (`store::playback`).
 - [`playback_sessions`](playback_sessions.md): SeaORM entity for `playback_sessions`: one stretch of listening by one person on one player. A session is also the leave to stream the edition's files from one destination, checked afresh on every request (`control_plane::copies::authorize_playback`).
 - [`player_card_tokens`](player_card_tokens.md): SeaORM entity for `player_card_tokens`: the access and refresh tokens of player library cards, by SHA-256 (`store::player_cards`).
@@ -156,6 +163,7 @@ at the record boundary and uses these entities (`Entity::find`,
 - [`storage_scan_rows`](storage_scan_rows.md): SeaORM entity for paged storage-scan rows.
 - [`store_entities`](store_entities.md): SeaORM entity for the `store_entities` table (composite primary key): what a store says about one of its series or people, and when the `catalog_fill` job last listed it.
 - [`store_feed_lists`](store_feed_lists.md): SeaORM entity for the `store_feed_lists` table (composite primary key).
+- [`store_feed_works`](store_feed_works.md): SeaORM entity for the `store_feed_works` table (composite primary key).
 - [`store_feeds`](store_feeds.md): SeaORM entity for the `store_feeds` table (composite primary key).
 - [`store_listings`](store_listings.md): SeaORM entity for the `store_listings` table (text primary key).
 - [`taste_row_marks`](taste_row_marks.md): SeaORM entity for `taste_row_marks`: held works whose taste row a write asked to refresh and no refresh has caught up with yet.

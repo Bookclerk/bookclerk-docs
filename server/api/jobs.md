@@ -430,6 +430,7 @@ Schema:
           "notify_send",
           "chapter_align",
           "file_probe",
+          "edition_lookup",
           "invalid"
         ]
       },

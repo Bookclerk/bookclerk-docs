@@ -347,7 +347,15 @@ RPC). Product spawn requires `plugin.toml` `api_version = 3`. There is no
 | [`MAX_NOTIFICATION_TITLE_BYTES`](#max_notification_title_bytes) | constant | Longest notification title or field name, in UTF-8 bytes. |
 | [`MAX_NOTIFIER_ADDRESS_BYTES`](#max_notifier_address_bytes) | constant | Longest notifier destination address document, in UTF-8 bytes. |
 | [`MAX_OBSERVABILITY_BATCH_BYTES`](#max_observability_batch_bytes) | constant | Largest observability batch body the host sends, in bytes. |
+| [`MAX_OBSERVABILITY_HOT_ROWS_BYTES`](#max_observability_hot_rows_bytes) | constant | Largest Parquet payload of one `hotRows` answer, in bytes. |
+| [`MAX_OBSERVABILITY_HOT_SKIP_KEYS`](#max_observability_hot_skip_keys) | constant | Most in-flight file keys one `hotRows` answer names. |
 | [`MAX_OBSERVABILITY_MESSAGE_BYTES`](#max_observability_message_bytes) | constant | Longest message in an observability outcome, in UTF-8 bytes. |
+| [`MAX_OBSERVABILITY_QUERY_COLUMNS`](#max_observability_query_columns) | constant | Most columns one observability query answer carries. |
+| [`MAX_OBSERVABILITY_QUERY_EXTRA_TABLES`](#max_observability_query_extra_tables) | constant | Most `extraRows` entries one observability query carries. |
+| [`MAX_OBSERVABILITY_QUERY_REPLY_BYTES`](#max_observability_query_reply_bytes) | constant | Largest JSON rows body of one observability query answer, in bytes. |
+| [`MAX_OBSERVABILITY_QUERY_ROWS`](#max_observability_query_rows) | constant | Most rows one observability query answer carries. |
+| [`MAX_OBSERVABILITY_QUERY_SKIP_KEYS`](#max_observability_query_skip_keys) | constant | Most `skipKeys` one observability query carries. |
+| [`MAX_OBSERVABILITY_QUERY_SQL_BYTES`](#max_observability_query_sql_bytes) | constant | Largest observability query SQL text, in UTF-8 bytes. |
 | [`MAX_OBSERVABILITY_RETRY_AFTER_MS`](#max_observability_retry_after_ms) | constant | Longest wait an observability retry may ask for, in milliseconds. |
 | [`MAX_ORIGIN_HEADERS`](#max_origin_headers) | constant | Most header fields on one `Origin.fetch` request, and separately on its response. |
 | [`MAX_ORIGIN_HEADER_BYTES`](#max_origin_header_bytes) | constant | Largest total UTF-8 bytes of header names and values on one `Origin.fetch` request, and separately on its response. |
@@ -642,6 +650,14 @@ RPC). Product spawn requires `plugin.toml` `api_version = 3`. There is no
 - [`media::validate_plain_fetch`](media.md#validate_plain_fetch)
 - [`media::FetchError`](media.md#fetcherror)
 - [`media::MediaError`](media.md#mediaerror)
+- [`metadata_editions::decode_metadata_editions_bytes`](metadata_editions.md#decode_metadata_editions_bytes)
+- [`metadata_editions::encode_metadata_editions_bytes`](metadata_editions.md#encode_metadata_editions_bytes)
+- [`metadata_editions::validate_metadata_editions`](metadata_editions.md#validate_metadata_editions)
+- [`metadata_editions::EditionsField`](metadata_editions.md#editionsfield)
+- [`metadata_editions::EditionsReplyError`](metadata_editions.md#editionsreplyerror)
+- [`metadata_editions::MAX_METADATA_EDITION_IDS`](metadata_editions.md#max_metadata_edition_ids)
+- [`metadata_editions::MAX_METADATA_GROUP_EDITIONS`](metadata_editions.md#max_metadata_group_editions)
+- [`metadata_editions::MAX_METADATA_GROUP_IDENTIFIERS`](metadata_editions.md#max_metadata_group_identifiers)
 - [`metadata_files::check_parse_params`](metadata_files.md#check_parse_params)
 - [`metadata_files::check_record_against_dialect`](metadata_files.md#check_record_against_dialect)
 - [`metadata_files::check_render_against_dialect`](metadata_files.md#check_render_against_dialect)
@@ -811,6 +827,9 @@ RPC). Product spawn requires `plugin.toml` `api_version = 3`. There is no
 - [`generated::MetadataRecords`](generated.md#metadatarecords)
 - [`generated::MetadataChapter`](generated.md#metadatachapter)
 - [`generated::MetadataChapters`](generated.md#metadatachapters)
+- [`generated::MetadataEditionsParams`](generated.md#metadataeditionsparams)
+- [`generated::MetadataEditionGroup`](generated.md#metadataeditiongroup)
+- [`generated::MetadataEditions`](generated.md#metadataeditions)
 - [`generated::MediaDownloadParams`](generated.md#mediadownloadparams)
 - [`generated::DownloadCondition`](generated.md#downloadcondition)
 - [`generated::DownloadResult`](generated.md#downloadresult)
@@ -878,6 +897,12 @@ RPC). Product spawn requires `plugin.toml` `api_version = 3`. There is no
 - [`generated::ObservabilityPartial`](generated.md#observabilitypartial)
 - [`generated::ObservabilityRetry`](generated.md#observabilityretry)
 - [`generated::ObservabilityOutcome`](generated.md#observabilityoutcome)
+- [`generated::ObservabilityQuery`](generated.md#observabilityquery)
+- [`generated::ObservabilityHotRequest`](generated.md#observabilityhotrequest)
+- [`generated::ObservabilityHotTable`](generated.md#observabilityhottable)
+- [`generated::ObservabilityHotRows`](generated.md#observabilityhotrows)
+- [`generated::ObservabilityHotReply`](generated.md#observabilityhotreply)
+- [`generated::ObservabilityRows`](generated.md#observabilityrows)
 - [`generated::write_event_consumer_spec`](generated.md#write_event_consumer_spec)
 - [`generated::read_event_consumer_spec`](generated.md#read_event_consumer_spec)
 - [`generated::write_plugin_capabilities`](generated.md#write_plugin_capabilities)
@@ -1126,6 +1151,14 @@ RPC). Product spawn requires `plugin.toml` `api_version = 3`. There is no
 - [`generated::read_metadata_chapters`](generated.md#read_metadata_chapters)
 - [`generated::write_metadata_chapters_reply`](generated.md#write_metadata_chapters_reply)
 - [`generated::read_metadata_chapters_reply`](generated.md#read_metadata_chapters_reply)
+- [`generated::write_metadata_editions_params`](generated.md#write_metadata_editions_params)
+- [`generated::read_metadata_editions_params`](generated.md#read_metadata_editions_params)
+- [`generated::write_metadata_edition_group`](generated.md#write_metadata_edition_group)
+- [`generated::read_metadata_edition_group`](generated.md#read_metadata_edition_group)
+- [`generated::write_metadata_editions`](generated.md#write_metadata_editions)
+- [`generated::read_metadata_editions`](generated.md#read_metadata_editions)
+- [`generated::write_metadata_editions_reply`](generated.md#write_metadata_editions_reply)
+- [`generated::read_metadata_editions_reply`](generated.md#read_metadata_editions_reply)
 - [`generated::write_media_download_params`](generated.md#write_media_download_params)
 - [`generated::read_media_download_params`](generated.md#read_media_download_params)
 - [`generated::write_download_condition`](generated.md#write_download_condition)
@@ -1300,6 +1333,20 @@ RPC). Product spawn requires `plugin.toml` `api_version = 3`. There is no
 - [`generated::read_observability_outcome`](generated.md#read_observability_outcome)
 - [`generated::write_observability_reply`](generated.md#write_observability_reply)
 - [`generated::read_observability_reply`](generated.md#read_observability_reply)
+- [`generated::write_observability_query`](generated.md#write_observability_query)
+- [`generated::read_observability_query`](generated.md#read_observability_query)
+- [`generated::write_observability_hot_request`](generated.md#write_observability_hot_request)
+- [`generated::read_observability_hot_request`](generated.md#read_observability_hot_request)
+- [`generated::write_observability_hot_table`](generated.md#write_observability_hot_table)
+- [`generated::read_observability_hot_table`](generated.md#read_observability_hot_table)
+- [`generated::write_observability_hot_rows`](generated.md#write_observability_hot_rows)
+- [`generated::read_observability_hot_rows`](generated.md#read_observability_hot_rows)
+- [`generated::write_observability_hot_reply`](generated.md#write_observability_hot_reply)
+- [`generated::read_observability_hot_reply`](generated.md#read_observability_hot_reply)
+- [`generated::write_observability_rows`](generated.md#write_observability_rows)
+- [`generated::read_observability_rows`](generated.md#read_observability_rows)
+- [`generated::write_observability_query_reply`](generated.md#write_observability_query_reply)
+- [`generated::read_observability_query_reply`](generated.md#read_observability_query_reply)
 - [`generated::READ_ANY_COUNT`](generated.md#read_any_count)
 - [`generated::read_any_message`](generated.md#read_any_message)
 - [`generated::RoundTripFailure`](generated.md#roundtripfailure)
@@ -1334,6 +1381,7 @@ RPC). Product spawn requires `plugin.toml` `api_version = 3`. There is no
 - [`json_bytes`](json_bytes/README.md): Serde helpers projecting Cap'n Proto `Data` fields as base64 text in JSON.
 - [`kind`](kind.md): Output-plugin configuration DTOs carried as `application/json` inside `crate::ExtensibleConfig` (`Bindings.config` for the `storage` entrypoint).
 - [`media`](media.md): The media a plugin declares it works with, and the checks the host runs against that declaration.
+- [`metadata_editions`](metadata_editions.md): Validation of `MetadataProvider.editions` replies before the host records a work or its editions from them.
 - [`metadata_files`](metadata_files.md): The checks the host runs on what a `metadataFiles` plugin returns and on what it sends one.
 - [`methods`](methods/README.md): Role capability method names (camelCase on the wire).
 - [`network_grant`](network_grant.md): The network grant a guest sees at `open` (`Bindings.network`).
@@ -3880,6 +3928,13 @@ pub trait MetadataProvider {
     where
         Self: 'async_trait,
         'life0: 'async_trait,;
+    fn editions<'life0, 'async_trait>(
+        &'life0 self,
+        _params: MetadataEditionsParams,
+    ) -> Pin<Box<dyn Future<Output = Result<MetadataEditions>> + 'async_trait>>
+    where
+        Self: 'async_trait,
+        'life0: 'async_trait,;
 }
 ```
 
@@ -3945,6 +4000,27 @@ where
 
 Chapter layout of the edition `params.identifiers` name; `found` is
 false when the provider has none.
+
+#### MetadataProvider::editions
+
+```rust
+fn editions<'life0, 'async_trait>(
+    &'life0 self,
+    _params: MetadataEditionsParams,
+) -> Pin<Box<dyn Future<Output = Result<MetadataEditions>> + 'async_trait>>
+where
+    Self: 'async_trait,
+    'life0: 'async_trait,
+```
+
+For each identifier in `params`, the work it belongs to and that
+work's other editions, so the host can place a print or ebook ISBN
+under a work and find the work's audio editions.
+
+##### Errors
+
+The default answers `unsupported`; the host then treats the provider
+as knowing no editions.
 
 Implemented by: `MetadataProviderClient`
 
@@ -4126,6 +4202,20 @@ pub trait ObservabilityDestination {
     where
         Self: 'async_trait,
         'life0: 'async_trait,;
+    fn query<'life0, 'async_trait>(
+        &'life0 self,
+        _request: ObservabilityQuery,
+    ) -> Pin<Box<dyn Future<Output = Result<ObservabilityRows>> + 'async_trait>>
+    where
+        Self: 'async_trait,
+        'life0: 'async_trait,;
+    fn hot_rows<'life0, 'async_trait>(
+        &'life0 self,
+        _request: ObservabilityHotRequest,
+    ) -> Pin<Box<dyn Future<Output = Result<ObservabilityHotReply>> + 'async_trait>>
+    where
+        Self: 'async_trait,
+        'life0: 'async_trait,;
 }
 ```
 
@@ -4194,6 +4284,39 @@ where
 ```
 
 Sends one batch of metric data points.
+
+#### ObservabilityDestination::query
+
+```rust
+fn query<'life0, 'async_trait>(
+    &'life0 self,
+    _request: ObservabilityQuery,
+) -> Pin<Box<dyn Future<Output = Result<ObservabilityRows>> + 'async_trait>>
+where
+    Self: 'async_trait,
+    'life0: 'async_trait,
+```
+
+Answers a read-only query over what a local store keeps; a
+destination that is not a store keeps this default.
+
+#### ObservabilityDestination::hot_rows
+
+```rust
+fn hot_rows<'life0, 'async_trait>(
+    &'life0 self,
+    _request: ObservabilityHotRequest,
+) -> Pin<Box<dyn Future<Output = Result<ObservabilityHotReply>> + 'async_trait>>
+where
+    Self: 'async_trait,
+    'life0: 'async_trait,
+```
+
+Hands over the rows a local store holds in memory, or writes them to
+its files and answers [`ObservabilityHotReply::PagedOut`](generated.md#observabilityhotreply) when they
+do not fit `request.max_bytes`; a destination that is not a store
+keeps this default. An `Err` travels as
+[`ObservabilityHotReply::Err`](generated.md#observabilityhotreply).
 
 Implemented by: `ObservabilityDestinationClient`
 
@@ -10320,6 +10443,22 @@ pub const MAX_OBSERVABILITY_BATCH_BYTES: u32 = crate::plugin_capnp::MAX_OBSERVAB
 
 Largest observability batch body the host sends, in bytes.
 
+### MAX_OBSERVABILITY_HOT_ROWS_BYTES
+
+```rust
+pub const MAX_OBSERVABILITY_HOT_ROWS_BYTES: u32 = crate::plugin_capnp::MAX_OBSERVABILITY_HOT_ROWS_BYTES;
+```
+
+Largest Parquet payload of one `hotRows` answer, in bytes.
+
+### MAX_OBSERVABILITY_HOT_SKIP_KEYS
+
+```rust
+pub const MAX_OBSERVABILITY_HOT_SKIP_KEYS: u32 = crate::plugin_capnp::MAX_OBSERVABILITY_HOT_SKIP_KEYS;
+```
+
+Most in-flight file keys one `hotRows` answer names.
+
 ### MAX_OBSERVABILITY_MESSAGE_BYTES
 
 ```rust
@@ -10327,6 +10466,54 @@ pub const MAX_OBSERVABILITY_MESSAGE_BYTES: u32 = crate::plugin_capnp::MAX_OBSERV
 ```
 
 Longest message in an observability outcome, in UTF-8 bytes.
+
+### MAX_OBSERVABILITY_QUERY_COLUMNS
+
+```rust
+pub const MAX_OBSERVABILITY_QUERY_COLUMNS: u32 = crate::plugin_capnp::MAX_OBSERVABILITY_QUERY_COLUMNS;
+```
+
+Most columns one observability query answer carries.
+
+### MAX_OBSERVABILITY_QUERY_EXTRA_TABLES
+
+```rust
+pub const MAX_OBSERVABILITY_QUERY_EXTRA_TABLES: u32 = crate::plugin_capnp::MAX_OBSERVABILITY_QUERY_EXTRA_TABLES;
+```
+
+Most `extraRows` entries one observability query carries.
+
+### MAX_OBSERVABILITY_QUERY_REPLY_BYTES
+
+```rust
+pub const MAX_OBSERVABILITY_QUERY_REPLY_BYTES: u32 = crate::plugin_capnp::MAX_OBSERVABILITY_QUERY_REPLY_BYTES;
+```
+
+Largest JSON rows body of one observability query answer, in bytes.
+
+### MAX_OBSERVABILITY_QUERY_ROWS
+
+```rust
+pub const MAX_OBSERVABILITY_QUERY_ROWS: u32 = crate::plugin_capnp::MAX_OBSERVABILITY_QUERY_ROWS;
+```
+
+Most rows one observability query answer carries.
+
+### MAX_OBSERVABILITY_QUERY_SKIP_KEYS
+
+```rust
+pub const MAX_OBSERVABILITY_QUERY_SKIP_KEYS: u32 = crate::plugin_capnp::MAX_OBSERVABILITY_QUERY_SKIP_KEYS;
+```
+
+Most `skipKeys` one observability query carries.
+
+### MAX_OBSERVABILITY_QUERY_SQL_BYTES
+
+```rust
+pub const MAX_OBSERVABILITY_QUERY_SQL_BYTES: u32 = crate::plugin_capnp::MAX_OBSERVABILITY_QUERY_SQL_BYTES;
+```
+
+Largest observability query SQL text, in UTF-8 bytes.
 
 ### MAX_OBSERVABILITY_RETRY_AFTER_MS
 

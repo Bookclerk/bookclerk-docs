@@ -501,9 +501,9 @@ database (which needs its own `bookclerk_receipts` table — see
 
 #### Errors
 
-Returns `bookclerk_plugin_abi::PluginError::invalid_params` when the SQL
+Returns [`bookclerk_plugin_abi::PluginError::invalid_params`](../../bookclerk_plugin_abi/error.md#pluginerrorinvalid_params) when the SQL
 is outside the guest grammar or `policy`,
-`bookclerk_plugin_abi::PluginError::limit_exceeded` when the request or
+[`bookclerk_plugin_abi::PluginError::limit_exceeded`](../../bookclerk_plugin_abi/error.md#pluginerrorlimit_exceeded) when the request or
 its result exceeds a negotiated cap, and the executor's error or a
 validation error when the batch fails.
 

@@ -210,9 +210,11 @@ the external guest RPC. This crate owns the greenfield schema
 | [`EditionCopy`](#editioncopy) | struct | One edition's copy at one destination. |
 | [`EditionEnrichment`](#editionenrichment) | struct | What an enricher fills on one edition; `None` fields are left alone. |
 | [`EditionFile`](#editionfile) | struct | Who holds a recorded file key, and what the file is. |
+| [`EditionLookup`](#editionlookup) | struct | One ISBN due for a lookup. |
 | [`EnrichCandidate`](#enrichcandidate) | struct | One held edition, with what an enricher needs to look it up and the fields it may fill. |
 | [`EnrichCandidatePage`](#enrichcandidatepage) | struct | One page of `LibraryStore::enrich_candidates_page`. |
 | [`FeedGuard`](#feedguard) | struct | What a ranking read before it started, which must still stand when its feed is stored (`LibraryStore::put_discover_feed_if_current`). |
+| [`FeedWork`](#feedwork) | struct | One print or ebook entry of a feed, as Discover records it. |
 | [`FileProbe`](#fileprobe) | struct | What a probe found in one stored audio file, and where the copy came from (`edition_files`). |
 | [`Follow`](#follow) | struct | One follow, as the person sees it. |
 | [`FollowChoice`](#followchoice) | struct | How a follow is set: what the person chose. |
@@ -227,6 +229,10 @@ the external guest RPC. This crate owns the greenfield schema
 | [`NewListeningProgress`](#newlisteningprogress) | struct | Input for upserting listening progress. |
 | [`NewTitleRequest`](#newtitlerequest) | struct | Input for creating a title request / wishlist row. |
 | [`NewTitleRequestSource`](#newtitlerequestsource) | struct | Input for upserting a per-storefront wishlist snapshot. |
+| [`PersonLink`](#personlink) | struct | One link a person's state goes over. |
+| [`PersonOutboxPage`](#personoutboxpage) | struct | One page of a link's outbox. |
+| [`PersonReceipt`](#personreceipt) | struct | What `LibraryStore::receive_person_records` took. |
+| [`PlacedFeedWork`](#placedfeedwork) | struct | A recorded feed entry with what the edition lookup found for it. |
 | [`ProbedAudioFile`](#probedaudiofile) | struct | One audio file of an edition as `LibraryStore::edition_audio_files` reads it back. |
 | [`QueueRank`](#queuerank) | struct | The taste ranking of one queue entry, as the ranking job computed it. |
 | [`RecordingTrack`](#recordingtrack) | struct | One kind of recording of a work: its expression's kind, whether it is abridged and its language. |
@@ -251,6 +257,7 @@ the external guest RPC. This crate owns the greenfield schema
 | [`UserBookFields`](#userbookfields) | struct | Partial update for user-defined book fields. |
 | [`WishWork`](#wishwork) | struct | The work a wish is for, read from a store listing in the shared pool. |
 | [`WorkRecording`](#workrecording) | struct | One recording (expression) of a work, with what the library has of it. |
+| [`LinkedRow`](#linkedrow) | struct | Where a person's candidate came from, read back from its store key. |
 | [`FollowEntityId`](#followentityid) | struct | A followed series' or person's id from a route path, as given. |
 | [`FollowRequest`](#followrequest) | struct | Body of `PUT /api/follows/{kind}/{id}`: how to follow. |
 | [`SeriesWishRequest`](#serieswishrequest) | struct | Body of `POST /api/series/{id}/wish`: which track to keep wishing in. |
@@ -330,6 +337,7 @@ the external guest RPC. This crate owns the greenfield schema
 | [`CopyHolder`](#copyholder) | enum | What already holds a key a copy is about to write (`LibraryStore::key_held_by_another_copy`). |
 | [`CopyState`](#copystate) | enum | Where an edition's copy at one destination stands. |
 | [`DiscoverSubject`](#discoversubject) | enum | Whose Discover shelves a stored row belongs to. |
+| [`EditionLookupOutcome`](#editionlookupoutcome) | enum | What one lookup found. |
 | [`EnrichAttemptOutcome`](#enrichattemptoutcome) | enum | How a gap-fill attempt that left an edition's gaps open ended (`edition_enrich_attempts.outcome`). |
 | [`FeedState`](#feedstate) | enum | The state of a destination's change feed. |
 | [`FileOwner`](#fileowner) | enum | Who a recorded file key belongs to. |
@@ -448,6 +456,7 @@ the external guest RPC. This crate owns the greenfield schema
 | [`parse_chapter_pin_request`](#parse_chapter_pin_request) | function | Parses and checks a pin body from its raw bytes, sans IO. |
 | [`copy_retry_delay`](#copy_retry_delay) | function | The delay before the next background attempt of a copy that has now failed `attempts` times (1 for the first failure): `COPY_RETRY_BASE_DELAY` doubled per earlier failure, capped at `COPY_RETRY_MAX_DELAY`. |
 | [`default_track`](#default_track) | function | The track a series page opens on: the one the library holds most of, then the one with most works, then a narration before other kinds, then by key. |
+| [`edition_lookup_backoff`](#edition_lookup_backoff) | function | The wait before the next lookup of an ISBN that has now failed `attempts` times in a row. |
 | [`deliver_after_for`](#deliver_after_for) | function | RFC 3339 earliest delivery time for `spec`; empty when it may deliver now. |
 | [`prepare_publish_domain_event`](#prepare_publish_domain_event) | function | Mint an event id when empty and reject oversized or blank publish fields. |
 | [`fallback_work_key`](#fallback_work_key) | function | Local fallback when callers do not supply a discover `work_map_key`. |
@@ -470,6 +479,9 @@ the external guest RPC. This crate owns the greenfield schema
 | [`set_dispatch_chunk_for_test`](#set_dispatch_chunk_for_test) | function | Override subscribers-per-plan for dispatch paging tests. |
 | [`wish_satisfied`](#wish_satisfied) | function | True when the tracks the library holds of a work satisfy a wish. |
 | [`parse_work_split_request`](#parse_work_split_request) | function | Parses and validates a `POST /api/library/works/{id}/split` body from its raw bytes, sans IO, the way the route reads it: JSON into `WorkSplitBody`, then `WorkSplitBody::validate`. |
+| [`linked_source`](#linked_source) | function | The source of `origin`'s listings. |
+| [`linked_store_key`](#linked_store_key) | function | The store key of the cards ranked by `origin` that arrived on `link_id` after `hops` links. |
+| [`parse_linked_store_key`](#parse_linked_store_key) | function | Parses `linked_store_key` text; `None` for any other store key. |
 | [`parse_follow_request`](#parse_follow_request) | function | Reads the body of `PUT /api/follows/{kind}/{id}`, as the route does. |
 | [`parse_series_wish_request`](#parse_series_wish_request) | function | Reads the body of `POST /api/series/{id}/wish`, as the route does; an empty body is the default. |
 | [`parse_preferences_patch`](#parse_preferences_patch) | function | Reads the body of `PATCH /api/preferences`, as the route does. |
@@ -566,11 +578,17 @@ the external guest RPC. This crate owns the greenfield schema
 | [`ACQUIRE_WRITER`](#acquire_writer) | constant | The `writer` of a key an acquire on this node wrote without a run of its own (a branch's import of its owner's title), and the prefix of every acquire run's own writer (`AcquireWriter`). |
 | [`COPY_RETRY_BASE_DELAY`](#copy_retry_base_delay) | constant | Delay before the first background retry of a failed copy; each later failure doubles it, up to `COPY_RETRY_MAX_DELAY`. |
 | [`COPY_RETRY_MAX_DELAY`](#copy_retry_max_delay) | constant | The longest delay between two background retries of one copy. |
+| [`EDITION_LOOKUP_REFRESH`](#edition_lookup_refresh) | constant | How long a placed or not-found ISBN stays answered before it is asked again, so new audio editions of a listed work are found. |
 | [`HOLDING_REMOVED`](#holding_removed) | constant | Event type published when a holding is removed. |
 | [`MAX_COPY_ATTEMPTS`](#max_copy_attempts) | constant | Failed attempts after which a pending copy turns `CopyState::Failed` and is no longer retried in the background. |
 | [`MAX_FOLLOWS`](#max_follows) | constant | Most follows one person keeps; a follow past it is refused. |
+| [`MAX_LOOKUP_AUDIO_ISBNS`](#max_lookup_audio_isbns) | constant | The most audio ISBNs kept for one placed ISBN. |
 | [`MAX_QUEUE_REASONS`](#max_queue_reasons) | constant | Most taste reasons one stored row keeps, so a row stays small whatever the ranking explains. |
 | [`OBJECT_TOMBSTONE_DAYS`](#object_tombstone_days) | constant | Days a removed object's tombstone is kept for readers that page changes. |
+| [`LINKED_CARD_TTL`](#linked_card_ttl) | constant | How long a linked card counts after its sender last named it. |
+| [`LINKED_FEED_EVERY`](#linked_feed_every) | constant | Least time between two feed exchanges on one link. |
+| [`LINKED_SOURCE_PREFIX`](#linked_source_prefix) | constant | Source (and plugin key) prefix of a linked install's listings. |
+| [`LINKED_STORE_PREFIX`](#linked_store_prefix) | constant | Store key prefix of a person's candidates that came from a linked install. |
 | [`MAX_FOLLOW_ID_BYTES`](#max_follow_id_bytes) | constant | Most bytes a followed series' or person's id may take. |
 | [`MAX_TRACK_KEY_BYTES`](#max_track_key_bytes) | constant | Most bytes a recording track key may take (`narration:full:en`). |
 | [`MAX_RADAR_TITLE_BYTES`](#max_radar_title_bytes) | constant | Most bytes the text fields of a store title sent for a radar may take together: its title, authors, series, genres and description. |
@@ -3404,7 +3422,7 @@ JSON command envelope stored on a job row.
   plugin key for [`JobKind::CatalogFill`](#jobkind), which keys its dedup.
 - `source_key`: Source object key for [`JobKind::PluginCopy`](#jobkind).
 - `dest_key`: Destination object key for [`JobKind::PluginCopy`](#jobkind).
-- `checkpoint`: Bounded checkpoint restored after `bookclerk_plugin_abi::JobOutcome::Suspended`.
+- `checkpoint`: Bounded checkpoint restored after [`bookclerk_plugin_abi::JobOutcome::Suspended`](../bookclerk_plugin_abi/README.md#joboutcome).
 - `invocation_sequence`: Resume ordinal; distinct from failure [`Self`](#jobpayload) attempt_count on the job row.
 - `resume_pending`: One-shot: the next claim is a suspend-resume and must not consume a failure attempt.
   
@@ -7879,6 +7897,28 @@ Who holds a recorded file key, and what the file is.
 
 Implements: `Clone`, `Debug`, `Eq`, `PartialEq`
 
+### EditionLookup
+
+```rust
+pub struct EditionLookup {
+    pub isbn: String,
+    pub title: String,
+    pub authors: Option<String>,
+    pub attempts: u32,
+}
+```
+
+One ISBN due for a lookup.
+
+**Fields**
+
+- `isbn`: The ISBN-13 to place.
+- `title`: The title the feed entry gave.
+- `authors`: The authors the feed entry gave, comma-separated, when given.
+- `attempts`: Failed attempts since the last answer.
+
+Implements: `Clone`, `Debug`, `Eq`, `PartialEq`
+
 ### EnrichCandidate
 
 ```rust
@@ -7965,6 +8005,30 @@ its feed is stored ([`LibraryStore::put_discover_feed_if_current`](#librarystore
 - `profile`: The revision of the taste the feed was ranked by.
 
 Implements: `Clone`, `Copy`, `Debug`, `Eq`, `PartialEq`
+
+### FeedWork
+
+```rust
+pub struct FeedWork {
+    pub position: u32,
+    pub rank: u32,
+    pub isbn: String,
+    pub title: String,
+    pub authors: Option<String>,
+}
+```
+
+One print or ebook entry of a feed, as Discover records it.
+
+**Fields**
+
+- `position`: Position of the entry in the feed's answer, from 0.
+- `rank`: Rank on the list, from 1.
+- `isbn`: The entry's ISBN-13.
+- `title`: The entry's title as the feed gave it.
+- `authors`: The entry's authors, comma-separated, when given.
+
+Implements: `Clone`, `Debug`, `Eq`, `PartialEq`
 
 ### FileProbe
 
@@ -10095,7 +10159,44 @@ Candidate rows are read in id pages, then their listings in chunks
 that stay under the database plugin's result limit
 ([`LibraryStore::catalog_listings`](#librarystorecatalog_listings)), then the rows are ordered by
 fetch time (ties keep id order). Rows whose scope text is unknown
-(written by a newer release), or whose listing is gone, are skipped.
+(written by a newer release), or whose listing is gone, are skipped,
+and so are a linked install's cards its sender has not named for
+[`super::person_records::LINKED_CARD_TTL`](#linked_card_ttl).
+
+##### Errors
+
+Returns the database error.
+
+#### LibraryStore::list_discover_candidates_for_products
+
+```rust
+pub async fn list_discover_candidates_for_products(
+    &self,
+    subject: &DiscoverSubject,
+    product_ids: &[String],
+) -> Result<Vec<StoredCandidate>>
+```
+
+Lists the stored candidates of one subject whose listing sells one of
+`product_ids`, joined with their listings as
+[`LibraryStore::list_discover_candidates`](#librarystorelist_discover_candidates) joins them.
+
+A feed read that returns only some of a feed's cards needs only those
+cards' pool rows, so it reads these instead of the subject's whole
+pool. Candidate rows are chosen in the database, through their
+listing (`listing_id IN (SELECT id FROM store_listings WHERE
+product_id IN (...))`), with the product ids in chunks that fit the
+database plugin's limits. A product id sold by two storefronts
+returns both stores' rows; the caller matches on the store too.
+
+##### Arguments
+
+* `subject` - Whose pool to read.
+* `product_ids` - The store product ids of the cards being returned.
+
+##### Returns
+
+The matching rows, oldest store fetch first.
 
 ##### Errors
 
@@ -11779,6 +11880,31 @@ Mark a fenced delivery `acked`.
 
 Returns [`LibraryError::Orm`](#libraryerror) when the update fails.
 
+#### LibraryStore::clear_event_payload
+
+```rust
+pub async fn clear_event_payload(&self, event_id: &str, queue_name: &str) -> Result<bool>
+```
+
+Replaces the payload of event `event_id` on queue `queue_name` with
+`{}`, once it has been handled, so a message whose payload is only
+useful while in flight does not stay in the outbox until retention
+prunes it. The row, its deliveries and their outcome are kept.
+
+##### Arguments
+
+* `event_id` - The event's id.
+* `queue_name` - The queue it was published on; an event on any
+  other queue is left alone.
+
+##### Returns
+
+Whether a payload was replaced.
+
+##### Errors
+
+Returns [`LibraryError::Orm`](#libraryerror) when the update fails.
+
 #### LibraryStore::reject_event_delivery
 
 ```rust
@@ -13178,6 +13304,39 @@ Returns [`LibraryError::Invalid`](#libraryerror) when the query cannot form a va
 listing (a blank title, or a field over the listing limits), and
 [`LibraryError`](#libraryerror) when a read or write fails.
 
+#### LibraryStore::catalog_work_for_listing
+
+```rust
+pub async fn catalog_work_for_listing(
+    &self,
+    listing: &Listing,
+) -> Result<(String, Option<String>)>
+```
+
+The work `listing` belongs to, made as a catalog work when the
+library has none: what [`Self::work_for_wish`](#librarystorework_for_wish) does for a wish's
+query, for any listing (a metadata provider's edition placed by the
+edition lookup, for one).
+
+No store listing or holding is written. A new work also carries the
+listing's work-level identifiers (an Open Library work id), so a
+later listing naming the same work id joins it.
+
+##### Arguments
+
+* `listing` - The validated listing. Its plugin key and product id
+  only derive the catalog edition's id.
+
+##### Returns
+
+The work, and the existing edition the listing's identifiers reached
+(`None` when they reached none).
+
+##### Errors
+
+Returns [`LibraryError`](#libraryerror) when a read or write fails, or when the
+resolver reached no work.
+
 #### LibraryStore::record_listing
 
 ```rust
@@ -14381,6 +14540,427 @@ answer was lost may be retried.
 ##### Errors
 
 Returns an error when the batch fails.
+
+#### LibraryStore::works_held_elsewhere
+
+```rust
+pub async fn works_held_elsewhere(&self, user_ids: &[i64]) -> Result<HashSet<String>>
+```
+
+The local works that `user_ids` hold on store accounts linked to
+them in their other libraries, as those libraries' held records
+said: taste evidence for Discover, never holdings here.
+
+##### Arguments
+
+* `user_ids` - The local users; empty gives nothing.
+
+##### Errors
+
+Returns the database error.
+
+#### LibraryStore::store_linked_cards
+
+```rust
+pub async fn store_linked_cards(
+    &self,
+    link_id: &str,
+    user_id: i64,
+    own_origin: &str,
+    sender: &str,
+    cards: &[LinkedCard],
+    now: DateTime<Utc>,
+) -> Result<usize>
+```
+
+Stores the cards the other side of `link_id` sent for the person
+bound to it as that person's Discover candidates, replacing what the
+link sent before.
+
+Cards ranked by this install (`own_origin`), and cards that crossed
+more links than allowed, are dropped. Each remaining card's editions
+become `library:<origin>` listings in the catalog pool; the cards of
+one origin become one candidate set (`linked:<link>|<hops>|<origin>`).
+Nothing is stored when the link is not bound to `user_id`.
+
+##### Arguments
+
+* `link_id` - The person link the cards arrived on.
+* `user_id` - The person the link is bound to.
+* `own_origin` - This install's library id.
+* `sender` - What this install calls the other side, for the cards'
+  reason ("Picked from the stores of …").
+* `cards` - The cards, already checked
+  ([`bookclerk_node_proto::linked_cards_problem`](../bookclerk_node_proto/README.md#linked_cards_problem)).
+* `now` - The current time.
+
+##### Returns
+
+How many cards were stored.
+
+##### Errors
+
+Returns the database error.
+
+#### LibraryStore::linked_feed_due
+
+```rust
+pub async fn linked_feed_due(&self, link_id: &str, now: DateTime<Utc>) -> Result<bool>
+```
+
+Whether `link_id` is due a feed exchange: it is bound and its last
+exchange was [`LINKED_FEED_EVERY`](#linked_feed_every) ago or more (or never).
+
+##### Errors
+
+Returns the database error.
+
+#### LibraryStore::mark_linked_feed
+
+```rust
+pub async fn mark_linked_feed(&self, link_id: &str, now: DateTime<Utc>) -> Result<()>
+```
+
+Notes a feed exchange on `link_id` at `now`.
+
+##### Errors
+
+Returns the database error.
+
+#### LibraryStore::linked_listing
+
+```rust
+pub async fn linked_listing(
+    &self,
+    source: &str,
+    product: &str,
+) -> Result<Option<CatalogListingRecord>>
+```
+
+The listing a linked install named as `product` (`<store>:<product
+id>`) under `source` (`library:<id>`), when the pool holds it.
+
+##### Errors
+
+Returns the database error.
+
+#### LibraryStore::person_link_ids
+
+```rust
+pub async fn person_link_ids(&self, user_id: i64) -> Result<Vec<String>>
+```
+
+The person links bound to `user_id`, by id.
+
+##### Errors
+
+Returns the database error.
+
+#### LibraryStore::work_catalog_id
+
+```rust
+pub async fn work_catalog_id(&self, work_id: &str) -> Result<Option<String>>
+```
+
+The global catalog id of the local work `work_id`, when it has one.
+
+##### Errors
+
+Returns the database error.
+
+#### LibraryStore::person_link
+
+```rust
+pub async fn person_link(&self, link_id: &str) -> Result<Option<PersonLink>>
+```
+
+The link `link_id`, when this install exchanges state over it.
+
+##### Errors
+
+Returns the database error.
+
+#### LibraryStore::bind_person_link
+
+```rust
+pub async fn bind_person_link(&self, link_id: &str, user_id: i64) -> Result<bool>
+```
+
+Binds `link_id` to `user_id` for the exchange.
+
+A new link (or one bound to another user before) starts with every
+record this install holds for the person queued on it, so the other
+side catches up on what changed before the link existed. A link
+already bound to the user is left as it is.
+
+##### Returns
+
+True when the link was new or rebound.
+
+##### Errors
+
+Returns the database error.
+
+#### LibraryStore::touch_person_link
+
+```rust
+pub async fn touch_person_link(&self, link_id: &str, now: DateTime<Utc>) -> Result<()>
+```
+
+Notes that the clerk on `link_id` exchanged records now, at most
+once an hour, so [`Self::retire_idle_person_links`](#librarystoreretire_idle_person_links) keeps it.
+
+##### Errors
+
+Returns the database error.
+
+#### LibraryStore::retire_idle_person_links
+
+```rust
+pub async fn retire_idle_person_links(
+    &self,
+    prefix: &str,
+    now: DateTime<Utc>,
+) -> Result<usize>
+```
+
+Lets go of the links whose ids start with `prefix` and whose clerk
+exchanged nothing for `PERSON_IDLE_LINK_DAYS`: their queues and
+bindings are dropped, and what came over them stays, as the
+person's own writes here. A clerk that comes back is bound again,
+and everything is queued for it once more.
+
+##### Arguments
+
+* `prefix` - The links' common start, such as `clerk:`.
+* `now` - The current time.
+
+##### Returns
+
+How many links were let go.
+
+##### Errors
+
+Returns the database error.
+
+#### LibraryStore::set_person_pulled
+
+```rust
+pub async fn set_person_pulled(&self, link_id: &str, after: u64) -> Result<()>
+```
+
+Stores how far this side has pulled the other side's records.
+
+##### Errors
+
+Returns the database error.
+
+#### LibraryStore::set_entity_catalog_id
+
+```rust
+pub async fn set_entity_catalog_id(
+    &self,
+    target_kind: &str,
+    target_id: &str,
+    catalog_id: &str,
+) -> Result<()>
+```
+
+Records the global catalog id of a local work, edition, series or
+contributor (`target_kind` `work`, `edition`, `series` or
+`contributor`), replacing any it had. An id already recorded for
+another row is refused.
+
+##### Errors
+
+[`LibraryError::Invalid`](#libraryerror) for an unknown kind or a malformed id; the
+database error otherwise.
+
+#### LibraryStore::materialize_person_changes
+
+```rust
+pub async fn materialize_person_changes(&self, origin: &str, now_ms: u64) -> Result<usize>
+```
+
+Turns local writes into records: for each change marker, reads the
+person's row as it stands, and when it differs from the newest
+record held for that row, stores a record versioned by the write's
+time (and later than the record the row was last written from) and
+queues it on every link of the person. A received record that is
+newer still and waits to be written keeps its place. Markers of a
+person with no link are dropped.
+
+##### Arguments
+
+* `origin` - This install's library id, written into new versions.
+* `now_ms` - Wall-clock milliseconds.
+
+##### Returns
+
+How many records were stored.
+
+##### Errors
+
+Returns the database error.
+
+#### LibraryStore::receive_person_records
+
+```rust
+pub async fn receive_person_records(
+    &self,
+    link_id: &str,
+    user_id: i64,
+    records: &[PersonRecord],
+) -> Result<PersonReceipt>
+```
+
+Stores the records that came over `link_id` for the person bound to
+it: each record newer than the one held for its kind and key replaces
+it, waits to be written into its table, and is queued on the
+person's other links; the rest are dropped. Each record is one atomic
+batch guarded by its version, so a batch sent again after a lost
+answer is counted stale and changes nothing.
+
+##### Arguments
+
+* `link_id` - The link the frame came over.
+* `user_id` - The person bound to it.
+* `records` - Records already checked by
+  [`bookclerk_node_proto::person_records_problem`](../bookclerk_node_proto/README.md#person_records_problem).
+
+##### Errors
+
+[`LibraryError::Invalid`](#libraryerror) for more than [`MAX_PERSON_RECORDS`](../bookclerk_node_proto/README.md#max_person_records); the
+store transaction's errors otherwise.
+
+#### LibraryStore::apply_pending_person_records
+
+```rust
+pub async fn apply_pending_person_records(&self, user_id: Option<i64>) -> Result<usize>
+```
+
+Writes waiting records into their tables: resolves each to a local
+row (by catalog id, then strong identifiers), and writes it through
+the same store writes the web app uses, unless a newer record for
+the same row is already there. A record whose book, series or
+person is not known here stays waiting and is tried again on the
+next pass.
+
+##### Arguments
+
+* `user_id` - Only this person's records, or every person's.
+
+##### Returns
+
+How many records were written.
+
+##### Errors
+
+Returns the database error.
+
+#### LibraryStore::person_outbox_page
+
+```rust
+pub async fn person_outbox_page(
+    &self,
+    link_id: &str,
+    after: u64,
+) -> Result<PersonOutboxPage>
+```
+
+One page of the records waiting to go out on `link_id`, after
+dropping the rows up to `after` (the cursor the other side last
+confirmed).
+
+##### Errors
+
+Returns the database error.
+
+#### LibraryStore::person_outbox_page_within
+
+```rust
+pub async fn person_outbox_page_within(
+    &self,
+    link_id: &str,
+    after: u64,
+    max_bytes: usize,
+) -> Result<PersonOutboxPage>
+```
+
+[`Self::person_outbox_page`](#librarystoreperson_outbox_page) with the page's records held to
+`max_bytes` of JSON (a page always carries at least one record when
+one waits), for a socket whose frames are smaller than a node's.
+
+##### Errors
+
+Returns the database error.
+
+#### LibraryStore::forget_person_link
+
+```rust
+pub async fn forget_person_link(&self, link_id: &str) -> Result<usize>
+```
+
+Ends the exchange over `link_id`: drops its outbox and binding, and
+the records that came over it together with what only they put
+into the person's tables (a row whose state is still the one that
+record wrote).
+
+##### Returns
+
+How many records were dropped.
+
+##### Errors
+
+Returns the database error.
+
+#### LibraryStore::sweep_person_tombstones
+
+```rust
+pub async fn sweep_person_tombstones(&self, now: DateTime<Utc>) -> Result<usize>
+```
+
+Drops removal records (tombstones) last written more than
+`PERSON_TOMBSTONE_DAYS` ago, a page of `PERSON_SWEEP_PAGE` at a
+time: by then every install the person is bound on has had them.
+
+##### Arguments
+
+* `now` - The current time.
+
+##### Returns
+
+How many were dropped; fewer than a page means none are left.
+
+##### Errors
+
+Returns the database error.
+
+#### LibraryStore::reconcile_person_links
+
+```rust
+pub async fn reconcile_person_links(&self, now: DateTime<Utc>) -> Result<usize>
+```
+
+Queues every record of each link's person on the link again, once
+a day per link (`PERSON_RECONCILE_INTERVAL_HOURS`): a record the
+other side lost reaches it on the next exchange, and one it already
+holds is dropped there as not newer. Records that came over the
+link itself, and ones already queued on it, are left out.
+The same pass marks the works the person's linked accounts here
+gained or lost, for their held records.
+
+##### Arguments
+
+* `now` - The current time.
+
+##### Returns
+
+How many links were reconciled.
+
+##### Errors
+
+Returns the database error.
 
 #### LibraryStore::playback_edition
 
@@ -18395,6 +18975,114 @@ while an event-queued fetch or ranking has not finished.
 
 Returns [`LibraryError::Orm`](#libraryerror) when the read fails.
 
+#### LibraryStore::replace_store_feed_works
+
+```rust
+pub async fn replace_store_feed_works(
+    &self,
+    call_key: &str,
+    works: &[FeedWork],
+    now: DateTime<Utc>,
+) -> Result<()>
+```
+
+Replaces the work-recommendation entries recorded for the feed
+answer `call_key` with `works`, and queues every ISBN the edition
+lookup has not seen, in one atomic batch.
+
+##### Arguments
+
+* `call_key` - Key of the cached store call that holds the feed's
+  answer.
+* `works` - The answer's print and ebook entries. Empty removes them
+  all.
+* `now` - When the answer was read; a new ISBN is due from then.
+
+##### Errors
+
+Returns [`LibraryError::Invalid`](#libraryerror) when two entries share a position,
+or the database error.
+
+#### LibraryStore::store_feed_works
+
+```rust
+pub async fn store_feed_works(&self, call_keys: &[String]) -> Result<Vec<PlacedFeedWork>>
+```
+
+The work-recommendation entries recorded for the feed answers
+`call_keys`, each with what the edition lookup found for its ISBN,
+by call key and then position.
+
+##### Errors
+
+Returns the database error.
+
+#### LibraryStore::edition_lookups_are_due
+
+```rust
+pub async fn edition_lookups_are_due(&self, now: DateTime<Utc>) -> Result<bool>
+```
+
+Whether any ISBN is due for a lookup at `now`.
+
+##### Errors
+
+Returns the database error.
+
+#### LibraryStore::edition_lookups_due
+
+```rust
+pub async fn edition_lookups_due(
+    &self,
+    now: DateTime<Utc>,
+    limit: u64,
+) -> Result<Vec<EditionLookup>>
+```
+
+Up to `limit` ISBNs due for a lookup at `now`, longest due first.
+
+A placed or not-found ISBN is due again [`EDITION_LOOKUP_REFRESH`](#edition_lookup_refresh)
+after its answer; a failed one after its backoff.
+
+##### Errors
+
+Returns the database error.
+
+#### LibraryStore::finish_edition_lookups
+
+```rust
+pub async fn finish_edition_lookups(
+    &self,
+    outcomes: &[(EditionLookup, EditionLookupOutcome)],
+    now: DateTime<Utc>,
+) -> Result<()>
+```
+
+Records what the lookups of `outcomes` found, in one atomic batch.
+
+##### Arguments
+
+* `outcomes` - Each looked-up ISBN with its outcome and the failed
+  attempts it had before this one ([`EditionLookup::attempts`](#editionlookup)).
+* `now` - When the lookups finished; the next lookup is due from it.
+
+##### Errors
+
+Returns the database error.
+
+#### LibraryStore::edition_lookup_states
+
+```rust
+pub async fn edition_lookup_states(&self) -> Result<Vec<(String, String)>>
+```
+
+Every ISBN in the lookup queue, by ISBN, read in keyset pages (for
+tests and diagnostics).
+
+##### Errors
+
+Returns the database error.
+
 #### LibraryStore::from_connection
 
 ```rust
@@ -18504,7 +19192,7 @@ Job sessions pass a host-issued [`GuestSqlPolicy`](../bookclerk_plugin_abi/guest
 
 ##### Errors
 
-Returns `bookclerk_plugin_abi::PluginError::invalid_params` when the
+Returns [`bookclerk_plugin_abi::PluginError::invalid_params`](../bookclerk_plugin_abi/error.md#pluginerrorinvalid_params) when the
 SQL is outside the guest grammar or allowlist, and an engine/transport
 error when the batch fails.
 
@@ -21302,6 +21990,19 @@ Loads a wishlist title-request row by UUID, if present.
 
 Returns a crate error when the database operation fails or inputs are invalid.
 
+#### LibraryStore::has_title_requests
+
+```rust
+pub async fn has_title_requests(&self, status: RequestStatus) -> Result<bool>
+```
+
+Whether any title request has `status`, read as one `LIMIT 1` row
+rather than the whole list.
+
+##### Errors
+
+Returns the database error.
+
 #### LibraryStore::list_title_requests
 
 ```rust
@@ -21745,6 +22446,88 @@ pub fn decode_html_entities(&mut self)
 Decode HTML entities in human-readable metadata fields.
 
 Implements: `Clone`, `Debug`, `Default`
+
+### PersonLink
+
+```rust
+pub struct PersonLink {
+    pub link_id: String,
+    pub user_id: i64,
+    pub pulled_after: u64,
+}
+```
+
+One link a person's state goes over.
+
+**Fields**
+
+- `link_id`: `library:<library id>` on a branch, `node:<node id>` on a library.
+- `user_id`: The local user bound to it.
+- `pulled_after`: The other side's `next` this side last stored (a branch's pull
+  cursor on the library).
+
+Implements: `Clone`, `Debug`, `Eq`, `PartialEq`
+
+### PersonOutboxPage
+
+```rust
+pub struct PersonOutboxPage {
+    pub records: Vec<PersonRecord>,
+    pub next: u64,
+    pub more: bool,
+}
+```
+
+One page of a link's outbox.
+
+**Fields**
+
+- `records`: The records, at most [`MAX_PERSON_RECORDS`](../bookclerk_node_proto/README.md#max_person_records), each named once.
+- `next`: The cursor to acknowledge once these are stored on the other side.
+- `more`: True when more rows wait after these.
+
+Implements: `Clone`, `Debug`, `Eq`, `PartialEq`
+
+### PersonReceipt
+
+```rust
+pub struct PersonReceipt {
+    pub applied: u32,
+    pub stale: u32,
+}
+```
+
+What [`LibraryStore::receive_person_records`](#librarystorereceive_person_records) took.
+
+**Fields**
+
+- `applied`: Records newer than what was held, now stored.
+- `stale`: Records at or behind what was held, dropped.
+
+Implements: `Clone`, `Copy`, `Debug`, `Default`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`
+
+### PlacedFeedWork
+
+```rust
+pub struct PlacedFeedWork {
+    pub call_key: String,
+    pub entry: FeedWork,
+    pub work_id: Option<String>,
+    pub audio_isbns: Vec<String>,
+}
+```
+
+A recorded feed entry with what the edition lookup found for it.
+
+**Fields**
+
+- `call_key`: Key of the cached store call that holds the feed's answer.
+- `entry`: The entry as recorded.
+- `work_id`: The catalog work the lookup placed it under; `None` until placed.
+- `audio_isbns`: ISBN-13s of that work's audio editions; empty until placed or when
+  it has none.
+
+Implements: `Clone`, `Debug`, `Eq`, `PartialEq`
 
 ### ProbedAudioFile
 
@@ -22444,6 +23227,26 @@ One recording (expression) of a work, with what the library has of it.
   editions.
 - `listing_ids`: Its listings in the pool (`store_listings.id`), held or not, in id
   order.
+
+Implements: `Clone`, `Debug`, `Eq`, `PartialEq`
+
+### LinkedRow
+
+```rust
+pub struct LinkedRow {
+    pub link_id: String,
+    pub hops: u8,
+    pub origin: String,
+}
+```
+
+Where a person's candidate came from, read back from its store key.
+
+**Fields**
+
+- `link_id`: The person link it arrived on.
+- `hops`: Links it had crossed when it arrived.
+- `origin`: The library id of the install whose stores ranked it.
 
 Implements: `Clone`, `Debug`, `Eq`, `PartialEq`
 
@@ -23664,6 +24467,7 @@ pub enum JobKind {
     NotifySend,
     ChapterAlign,
     FileProbe,
+    EditionLookup,
     Invalid,
 }
 ```
@@ -23737,12 +24541,16 @@ Kind of durable daemon work stored in the `jobs` table.
   whose probe failed. Pinned by [`JobPayload::node_id`](#jobpayload) to the node
   whose destinations it reads; it runs only on a node that holds the
   library database.
+- `EditionLookup`: Place the ISBNs of store feed entries under their works
+  (`edition_lookup`): asks the metadata providers'
+  `MetadataProvider.editions` about the due rows of the lookup queue,
+  a batch at a time. One job serves the library.
 - `Invalid`: Terminal placeholder after an unreadable persisted command is rejected.
 
 #### JobKind::ALL
 
 ```rust
-pub const ALL: [Self; 22] = _
+pub const ALL: [Self; 23] = _
 ```
 
 Every kind, in declaration order; the SQL plans derive their kind
@@ -24834,6 +25642,7 @@ Implements: `Clone`, `Copy`, `Debug`, `Eq`, `Hash`, `Ord`, `PartialEq`, `Partial
 
 ```rust
 pub enum EventPruneStep {
+    StaleNodeObservability,
     ExpireUnleased,
     TerminalDeliveries,
     DeadLetters,
@@ -24846,6 +25655,12 @@ One delete of [`LibraryStore::prune_event_deliveries`](#librarystoreprune_event_
 
 **Variants**
 
+- `StaleNodeObservability`: Observability asks and answers on node queues older than ten
+  minutes (`NODE_OBSERVABILITY_MESSAGE_TTL_SECS`): deliveries still pending
+  become `expired` (a node that stopped never consumes them) and the
+  payloads, records included, are cleared (a node that stopped after
+  its ack never cleared them). The rows themselves keep the usual
+  retention.
 - `ExpireUnleased`: Pending deliveries never leased within their retention period become
   `expired` (see [`LibraryStore::expire_unleased_event_deliveries`](#librarystoreexpire_unleased_event_deliveries)).
 - `TerminalDeliveries`: Acked, rejected and expired deliveries past `retention_days`.
@@ -24856,7 +25671,7 @@ One delete of [`LibraryStore::prune_event_deliveries`](#librarystoreprune_event_
 #### EventPruneStep::ALL
 
 ```rust
-pub const ALL: [Self; 5] = _
+pub const ALL: [Self; 6] = _
 ```
 
 Every step, in the order the deletes must run (deliveries before the
@@ -25324,6 +26139,30 @@ pub fn key(&self) -> String
 The subject's stored key, the inverse of [`Self::parse`](#discoversubjectparse).
 
 Implements: `Clone`, `Debug`, `Eq`, `Hash`, `Ord`, `PartialEq`, `PartialOrd`
+
+### EditionLookupOutcome
+
+```rust
+pub enum EditionLookupOutcome {
+    Placed { work_id: String, audio_isbns: Vec<String> },
+    Missed,
+    Failed,
+}
+```
+
+What one lookup found.
+
+**Variants**
+
+- `Placed`: A provider placed the ISBN under the catalog work `work_id`.
+  - `work_id`: The catalog work the ISBN's edition belongs to.
+  - `audio_isbns`: ISBN-13s of the work's audio editions (at most
+    [`MAX_LOOKUP_AUDIO_ISBNS`](#max_lookup_audio_isbns) are kept).
+- `Missed`: Every provider answered and none knew the ISBN.
+- `Failed`: No provider could answer (unavailable, rate limited); asked again
+  after a backoff.
+
+Implements: `Clone`, `Debug`, `Eq`, `PartialEq`
 
 ### EnrichAttemptOutcome
 
@@ -27522,6 +28361,24 @@ by key.
 
 The index into `groups`, or `None` when it is empty.
 
+### edition_lookup_backoff
+
+```rust
+pub fn edition_lookup_backoff(attempts: u32) -> Duration
+```
+
+The wait before the next lookup of an ISBN that has now failed
+`attempts` times in a row.
+
+#### Arguments
+
+* `attempts` - Failed attempts so far, this one included.
+
+#### Returns
+
+`EDITION_LOOKUP_BASE_BACKOFF` (one minute) doubled per earlier failure, at most
+`EDITION_LOOKUP_MAX_BACKOFF` (one hour).
+
 ### deliver_after_for
 
 ```rust
@@ -27851,6 +28708,31 @@ its raw bytes, sans IO, the way the route reads it: JSON into
 Returns [`LibraryError::Invalid`](#libraryerror) for bytes that are not the body's JSON
 shape (unknown or repeated fields, wrong types, a missing field, an
 array instead of an object) or ids outside the bounds.
+
+### linked_source
+
+```rust
+pub fn linked_source(origin: &str) -> String
+```
+
+The source of `origin`'s listings.
+
+### linked_store_key
+
+```rust
+pub fn linked_store_key(link_id: &str, hops: u8, origin: &str) -> String
+```
+
+The store key of the cards ranked by `origin` that arrived on
+`link_id` after `hops` links.
+
+### parse_linked_store_key
+
+```rust
+pub fn parse_linked_store_key(key: &str) -> Option<LinkedRow>
+```
+
+Parses [`linked_store_key`](#linked_store_key) text; `None` for any other store key.
 
 ### parse_follow_request
 
@@ -28838,6 +29720,15 @@ pub const COPY_RETRY_MAX_DELAY: Duration = _;
 
 The longest delay between two background retries of one copy.
 
+### EDITION_LOOKUP_REFRESH
+
+```rust
+pub const EDITION_LOOKUP_REFRESH: Duration = _;
+```
+
+How long a placed or not-found ISBN stays answered before it is asked
+again, so new audio editions of a listed work are found.
+
 ### HOLDING_REMOVED
 
 ```rust
@@ -28863,6 +29754,14 @@ pub const MAX_FOLLOWS: usize = 500;
 
 Most follows one person keeps; a follow past it is refused.
 
+### MAX_LOOKUP_AUDIO_ISBNS
+
+```rust
+pub const MAX_LOOKUP_AUDIO_ISBNS: usize = 16;
+```
+
+The most audio ISBNs kept for one placed ISBN.
+
 ### MAX_QUEUE_REASONS
 
 ```rust
@@ -28879,6 +29778,39 @@ pub const OBJECT_TOMBSTONE_DAYS: i64 = 30;
 ```
 
 Days a removed object's tombstone is kept for readers that page changes.
+
+### LINKED_CARD_TTL
+
+```rust
+pub const LINKED_CARD_TTL: Duration = _;
+```
+
+How long a linked card counts after its sender last named it.
+
+### LINKED_FEED_EVERY
+
+```rust
+pub const LINKED_FEED_EVERY: Duration = _;
+```
+
+Least time between two feed exchanges on one link.
+
+### LINKED_SOURCE_PREFIX
+
+```rust
+pub const LINKED_SOURCE_PREFIX: &str = "library:";
+```
+
+Source (and plugin key) prefix of a linked install's listings.
+
+### LINKED_STORE_PREFIX
+
+```rust
+pub const LINKED_STORE_PREFIX: &str = "linked:";
+```
+
+Store key prefix of a person's candidates that came from a linked
+install.
 
 ### MAX_FOLLOW_ID_BYTES
 

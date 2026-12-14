@@ -157,7 +157,7 @@ fn probe(&self) -> FileProbe
 What the library's probe found in the copy's primary audio: its
 media type, average bitrate and whether it is lossless. The acquire
 compares it with its own store download when the copy came from
-another store (`bookclerk_library::FileProbe::is_better_than`),
+another store ([`bookclerk_library::FileProbe::is_better_than`](../bookclerk_library/README.md#fileprobeis_better_than)),
 and probes the copy itself before it believes the answer.
 
 #### LibraryCopy::files
@@ -427,7 +427,7 @@ receives a copy when its filter's copy rules take it
 is left out.
 
 Each destination's options package the copy
-(`bookclerk_source::DownloadOptions::for_copy`). The main
+([`bookclerk_source::DownloadOptions::for_copy`](../bookclerk_source/README.md#downloadoptionsfor_copy)). The main
 output's copy keeps the plain names; every other copy goes under a
 folder of its own at the top, named after the copy's label, then the
 destination's usual folder template (`mp3 64k-mono/Title [ID]`). Two
@@ -839,7 +839,7 @@ Request to acquire a single title.
 - `record_as`: The writer the files this acquire writes are recorded under
   (`edition_files.writer`) instead of one of the run's own: the take
   of a branch's catalog offer records them under the offer
-  (`bookclerk_library::AcquireWriter::for_offer`), so they stay
+  ([`bookclerk_library::AcquireWriter::for_offer`](../bookclerk_library/README.md#acquirewriterfor_offer)), so they stay
   known as that branch's delivery. `None` for every other acquire.
 
 Implements: `Clone`, `Debug`
@@ -1143,7 +1143,7 @@ Versioned scan progress stored in the job payload checkpoint.
 
 - `v`: Schema version. Unknown versions fail closed.
 - `op`: Always `storage_scan`.
-- `instance_id`: `StorageBackend::instance_id` this cursor belongs to.
+- `instance_id`: [`StorageBackend::instance_id`](../bookclerk_storage/README.md#storagebackendinstance_id) this cursor belongs to.
 - `namespace`: List prefix (empty scans the namespace).
 - `generation`: `storage_scan_rows.scan_id`.
 - `phase`: `list` while paging, `apply` after the scan committed.
@@ -1482,7 +1482,7 @@ Acquire with an optional pre-built [`StorageIndex`](#storageindex) (avoids re-li
 when liberating many titles). On success, newly written keys are inserted into
 the index so later books in the same batch can match them.
 
-Fetch always goes through `ContentSource::fetch_title` (Plain only;
+Fetch always goes through [`ContentSource::fetch_title`](../bookclerk_source/README.md#contentsourcefetch_title) (Plain only;
 Audible decrypts Adrm/CENC inside the plugin before returning).
 
 Every key the run writes on a destination (audio, chapter or part
@@ -1511,7 +1511,7 @@ pub async fn acquire_pdf_only(
 
 Download and store companion PDF only (classic `acquire --pdf`).
 
-Fetches via `ContentSource::fetch_title`; requires `PlainFetch.pdf_url`, then HTTP GETs that URL.
+Fetches via [`ContentSource::fetch_title`](../bookclerk_source/README.md#contentsourcefetch_title); requires `PlainFetch.pdf_url`, then HTTP GETs that URL.
 Each PDF key written is recorded for the book's edition in `edition_files`.
 
 #### Errors

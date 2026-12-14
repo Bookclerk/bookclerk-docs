@@ -198,7 +198,7 @@ podcast without one is the show (`podcast`).
 
 #### Returns
 
-`None` for `WorkKind::Unspecified`, which the host refuses.
+`None` for [`WorkKind::Unspecified`](../bookclerk_plugin_abi/generated.md#workkind), which the host refuses.
 
 ### work_kind_from_label
 
@@ -210,7 +210,7 @@ The work kind for a store's own item-kind label (`episode`, `podcast`).
 
 Labels a storefront uses for podcast episodes and shows (`episode`,
 `podcast`, `parent`, `podcastparent`, `season`) read as
-`WorkKind::Podcast`; anything else is a book. Whether a podcast is the
+[`WorkKind::Podcast`](../bookclerk_plugin_abi/generated.md#workkind); anything else is a book. Whether a podcast is the
 show or an episode is then carried by `parent_product_id`.
 
 ### audio_kinds
@@ -225,7 +225,7 @@ come as downloadable audio.
 
 #### Returns
 
-`ExpressionKind::Unspecified` and `MediaKind::Unspecified` for an
+[`ExpressionKind::Unspecified`](../bookclerk_plugin_abi/generated.md#expressionkind) and [`MediaKind::Unspecified`](../bookclerk_plugin_abi/generated.md#mediakind) for an
 unspecified work kind, so the host refuses the record.
 
 ### fill_credits

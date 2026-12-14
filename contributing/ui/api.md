@@ -3838,6 +3838,210 @@ Plugin instance id.
 
 ***
 
+### ObservabilityAnswer
+
+The rows one observability query answered.
+
+#### Extended by
+
+- [`ObservabilityQueryResponse`](#observabilityqueryresponse)
+
+#### Properties
+
+##### columns
+
+```ts
+columns: string[];
+```
+
+Column names in result order.
+
+##### rows
+
+```ts
+rows: ObservabilityCell[][];
+```
+
+The rows, one cell per column.
+
+##### truncated
+
+```ts
+truncated: boolean;
+```
+
+Whether rows were left out: more matched than asked for, or the answer did not fit.
+
+***
+
+### ObservabilityPartialNode
+
+Another node whose last minutes (rows not yet in files) an answer lacks, and why.
+
+#### Properties
+
+##### node
+
+```ts
+node: string;
+```
+
+The node's id; `*` when the other nodes could not be listed.
+
+##### reason
+
+```ts
+reason: string;
+```
+
+Why its rows are missing.
+
+***
+
+### ObservabilityQueryRequest
+
+What `POST /api/observability/query` reads.
+
+#### Properties
+
+##### end?
+
+```ts
+end?: string;
+```
+
+RFC 3339 time to read up to (exclusive); no limit when left out.
+
+##### max\_rows?
+
+```ts
+max_rows?: number;
+```
+
+Most rows to answer, 1 to 10000; 1000 when left out.
+
+##### sql
+
+```ts
+sql: string;
+```
+
+One SQL `SELECT` over `logs`, `spans` and `metrics`.
+
+##### start?
+
+```ts
+start?: string;
+```
+
+RFC 3339 time of the oldest record to read; an hour ago when left out.
+
+***
+
+### ObservabilityQueryResponse
+
+`POST /api/observability/query`: the store's answer.
+
+#### Extends
+
+- [`ObservabilityAnswer`](#observabilityanswer)
+
+#### Properties
+
+##### columns
+
+```ts
+columns: string[];
+```
+
+Column names in result order.
+
+###### Inherited from
+
+[`ObservabilityAnswer`](#observabilityanswer).[`columns`](#columns)
+
+##### partial
+
+```ts
+partial: ObservabilityPartialNode[];
+```
+
+Other nodes whose last minutes the answer lacks.
+
+##### rows
+
+```ts
+rows: ObservabilityCell[][];
+```
+
+The rows, one cell per column.
+
+###### Inherited from
+
+[`ObservabilityAnswer`](#observabilityanswer).[`rows`](#rows)
+
+##### store
+
+```ts
+store: string;
+```
+
+The store that answered, by destination name.
+
+##### truncated
+
+```ts
+truncated: boolean;
+```
+
+Whether rows were left out: more matched than asked for, or the answer did not fit.
+
+###### Inherited from
+
+[`ObservabilityAnswer`](#observabilityanswer).[`truncated`](#truncated)
+
+***
+
+### ObservabilityTraceResponse
+
+`GET /api/observability/traces/{trace_id}`: one trace's spans and logs.
+
+#### Properties
+
+##### logs
+
+```ts
+logs: ObservabilityAnswer;
+```
+
+The log records written inside the trace (every column), oldest first.
+
+##### partial
+
+```ts
+partial: ObservabilityPartialNode[];
+```
+
+Other nodes whose last minutes the answer lacks.
+
+##### spans
+
+```ts
+spans: ObservabilityAnswer;
+```
+
+The trace's spans (every column), oldest first.
+
+##### store
+
+```ts
+store: string;
+```
+
+The store that answered, by destination name.
+
+***
+
 ### OfferedModelView
 
 One model a model plugin offers.
@@ -9571,6 +9775,7 @@ type AppView =
   | "wishlist"
   | "taste"
   | "status"
+  | "observability"
   | "settings";
 ```
 
@@ -9911,6 +10116,16 @@ Where one offered model stands on the answering node: `not_installed`
 (another model is chosen), `checking`, `downloading`, `waiting` (the last
 download failed and is tried again), `downloads_off` (chosen, but this
 node does not download models) or `installed`.
+
+***
+
+### ObservabilityCell
+
+```ts
+type ObservabilityCell = string | number | boolean | null;
+```
+
+One cell of an observability answer: text (times are RFC 3339 UTC), a number, a boolean or null.
 
 ***
 
@@ -11510,6 +11725,34 @@ Fetches the viewer's taste: its axes, their works and the viewer's choices.
 `Promise`\<[`MyTaste`](#mytaste)\>
 
 The taste, or the reason there is none to show.
+
+***
+
+### fetchObservabilityTrace()
+
+```ts
+function fetchObservabilityTrace(
+   traceId, 
+   start?, 
+   signal?
+): Promise<ObservabilityTraceResponse>;
+```
+
+Reads one trace's spans and the log records written inside it.
+
+#### Parameters
+
+| Parameter | Type | Description |
+| ------ | ------ | ------ |
+| `traceId` | `string` | 32 hex digits. |
+| `start?` | `string` | RFC 3339 time of the oldest record to read; a day ago when left out. |
+| `signal?` | `AbortSignal` | Aborts the request. |
+
+#### Returns
+
+`Promise`\<[`ObservabilityTraceResponse`](#observabilitytraceresponse)\>
+
+The trace's spans and logs.
 
 ***
 
@@ -13690,6 +13933,30 @@ Replaces the tags set in Bookclerk on a work; sidecar tags stay.
 `Promise`\<[`WorkTags`](#worktags)\>
 
 The tags afterwards.
+
+***
+
+### queryObservability()
+
+```ts
+function queryObservability(request, signal?): Promise<ObservabilityQueryResponse>;
+```
+
+Runs one read-only SQL query on this library's observability store.
+Only the operator, the Owner and Administrators may.
+
+#### Parameters
+
+| Parameter | Type | Description |
+| ------ | ------ | ------ |
+| `request` | [`ObservabilityQueryRequest`](#observabilityqueryrequest) | The SQL and the range it reads. |
+| `signal?` | `AbortSignal` | Aborts the request. |
+
+#### Returns
+
+`Promise`\<[`ObservabilityQueryResponse`](#observabilityqueryresponse)\>
+
+The columns and rows, and which nodes' last minutes are missing.
 
 ***
 

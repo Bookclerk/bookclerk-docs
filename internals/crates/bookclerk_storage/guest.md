@@ -68,7 +68,7 @@ The write precondition in `options`, if any.
 
 #### Errors
 
-Returns `PluginError::invalid_params` when both `ifMatch` and
+Returns [`PluginError::invalid_params`](../bookclerk_plugin_abi/error.md#pluginerrorinvalid_params) when both `ifMatch` and
 `ifNoneMatch` are set, or when a precondition is combined with
 `stageOnly` (a staged object is published by `commit`, which carries no
 precondition).
@@ -122,7 +122,7 @@ the host's fallback does.
 
 #### Errors
 
-Returns `PluginError::invalid_params` for more than
+Returns [`PluginError::invalid_params`](../bookclerk_plugin_abi/error.md#pluginerrorinvalid_params) for more than
 [`MAX_BATCH_KEYS`](../bookclerk_plugin_abi/README.md#max_batch_keys) pairs, and prefix errors (overlapping prefixes, a
 stale cursor, listing failures) as plugin errors. Per-object failures
 are in the page.
@@ -140,7 +140,7 @@ Deletes up to [`MAX_BATCH_KEYS`](../bookclerk_plugin_abi/README.md#max_batch_key
 
 #### Errors
 
-Returns `PluginError::invalid_params` for too many keys, and a backend
+Returns [`PluginError::invalid_params`](../bookclerk_plugin_abi/error.md#pluginerrorinvalid_params) for too many keys, and a backend
 error that failed the whole batch.
 
 ### head_many
@@ -156,7 +156,7 @@ Probes up to [`MAX_BATCH_KEYS`](../bookclerk_plugin_abi/README.md#max_batch_keys
 
 #### Errors
 
-Returns `PluginError::invalid_params` for too many keys, and the first
+Returns [`PluginError::invalid_params`](../bookclerk_plugin_abi/error.md#pluginerrorinvalid_params) for too many keys, and the first
 probe failure other than absence.
 
 ### translate_keys
@@ -173,7 +173,7 @@ stores them under, one per key in order.
 
 #### Errors
 
-Returns `PluginError::invalid_params` for too many keys or a key that
+Returns [`PluginError::invalid_params`](../bookclerk_plugin_abi/error.md#pluginerrorinvalid_params) for too many keys or a key that
 breaks the host key syntax ([`crate::key_syntax::HostKey`](key_syntax.md#hostkey)), and the
 backend's failure.
 

@@ -177,7 +177,7 @@ Decides whether the window may show `url`.
 ##### Returns
 
 What the window should do (see [`Navigation`](../../bookclerk_window_policy/README.md#navigation)). A
-`Navigation::SignInReturn` also closes the sign-in window.
+[`Navigation::SignInReturn`](../../bookclerk_window_policy/README.md#navigation) also closes the sign-in window.
 
 #### EmbeddedHost::live
 

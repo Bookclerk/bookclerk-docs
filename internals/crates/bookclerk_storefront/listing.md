@@ -31,7 +31,7 @@ The resolver's work kind for a wire work kind.
 
 #### Returns
 
-`None` for `unspecified`, so `bookclerk_resolve::Listing::from_draft`
+`None` for `unspecified`, so [`bookclerk_resolve::Listing::from_draft`](../bookclerk_resolve/listing.md#listingfrom_draft)
 refuses the record.
 
 ### expression_kind
@@ -109,7 +109,7 @@ flat row is.
 
 #### Returns
 
-The unchecked draft; `bookclerk_resolve::Listing::from_draft` validates it.
+The unchecked draft; [`bookclerk_resolve::Listing::from_draft`](../bookclerk_resolve/listing.md#listingfrom_draft) validates it.
 
 ### catalog_hit_draft
 
@@ -134,4 +134,4 @@ title.
 
 #### Returns
 
-The unchecked draft; `bookclerk_resolve::Listing::from_draft` validates it.
+The unchecked draft; [`bookclerk_resolve::Listing::from_draft`](../bookclerk_resolve/listing.md#listingfrom_draft) validates it.

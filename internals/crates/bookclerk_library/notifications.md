@@ -703,7 +703,7 @@ one is refused before anything is stored.
 ##### Errors
 
 The first [`NotificationError`](../bookclerk_plugin_abi/notifications.md#notificationerror) the rendered message or its link path
-breaks; `NotificationError::BadId` for a patron that does not match
+breaks; [`NotificationError::BadId`](../bookclerk_plugin_abi/notifications.md#notificationerror) for a patron that does not match
 the audience.
 
 #### NewNotification::message

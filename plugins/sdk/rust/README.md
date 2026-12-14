@@ -434,6 +434,9 @@ submodules unless you need module-level docs.
 - [`sockets::SocketMessage`](../../../internals/crates/bookclerk_plugin_abi/generated.md#socketmessage)
 - [`sockets::Sockets`](../../../internals/crates/bookclerk_plugin_abi/README.md#sockets)
 - [`bookclerk_plugin_abi::ai`](../../../internals/crates/bookclerk_plugin_abi/ai.md)
+- [`bookclerk_plugin_abi::observability::EXTRA_ROWS_REFUSED`](../../../internals/crates/bookclerk_plugin_abi/observability.md#extra_rows_refused)
+- [`bookclerk_plugin_abi::observability::HOT_ROWS_AFTER_PREFIX`](../../../internals/crates/bookclerk_plugin_abi/observability.md#hot_rows_after_prefix)
+- [`bookclerk_plugin_abi::observability::MAX_OBSERVABILITY_QUERY_COLUMN_BYTES`](../../../internals/crates/bookclerk_plugin_abi/observability.md#max_observability_query_column_bytes)
 - [`bookclerk_plugin_abi::provision`](../../../internals/crates/bookclerk_plugin_abi/provision.md)
 - [`bookclerk_plugin_abi::sign_in`](../../../internals/crates/bookclerk_plugin_abi/sign_in.md)
 - [`bookclerk_plugin_abi::byte_source_from_async_read`](../../../internals/crates/bookclerk_plugin_abi/README.md#byte_source_from_async_read)
@@ -539,6 +542,9 @@ submodules unless you need module-level docs.
 - [`bookclerk_plugin_abi::MetadataChapter`](../../../internals/crates/bookclerk_plugin_abi/generated.md#metadatachapter)
 - [`bookclerk_plugin_abi::MetadataChapters`](../../../internals/crates/bookclerk_plugin_abi/generated.md#metadatachapters)
 - [`bookclerk_plugin_abi::MetadataChaptersParams`](../../../internals/crates/bookclerk_plugin_abi/generated.md#metadatachaptersparams)
+- [`bookclerk_plugin_abi::MetadataEditionGroup`](../../../internals/crates/bookclerk_plugin_abi/generated.md#metadataeditiongroup)
+- [`bookclerk_plugin_abi::MetadataEditions`](../../../internals/crates/bookclerk_plugin_abi/generated.md#metadataeditions)
+- [`bookclerk_plugin_abi::MetadataEditionsParams`](../../../internals/crates/bookclerk_plugin_abi/generated.md#metadataeditionsparams)
 - [`bookclerk_plugin_abi::MetadataField`](../../../internals/crates/bookclerk_plugin_abi/generated.md#metadatafield)
 - [`bookclerk_plugin_abi::MetadataFileParseParams`](../../../internals/crates/bookclerk_plugin_abi/generated.md#metadatafileparseparams)
 - [`bookclerk_plugin_abi::MetadataFileParsed`](../../../internals/crates/bookclerk_plugin_abi/generated.md#metadatafileparsed)
@@ -725,12 +731,26 @@ submodules unless you need module-level docs.
 - [`bookclerk_plugin_abi::ObservabilityDestination`](../../../internals/crates/bookclerk_plugin_abi/README.md#observabilitydestination)
 - [`bookclerk_plugin_abi::ObservabilityDestinationClient`](../../../internals/crates/bookclerk_plugin_abi/README.md#observabilitydestinationclient)
 - [`bookclerk_plugin_abi::ObservabilityEncoding`](../../../internals/crates/bookclerk_plugin_abi/generated.md#observabilityencoding)
+- [`bookclerk_plugin_abi::ObservabilityHotReply`](../../../internals/crates/bookclerk_plugin_abi/generated.md#observabilityhotreply)
+- [`bookclerk_plugin_abi::ObservabilityHotRequest`](../../../internals/crates/bookclerk_plugin_abi/generated.md#observabilityhotrequest)
+- [`bookclerk_plugin_abi::ObservabilityHotRows`](../../../internals/crates/bookclerk_plugin_abi/generated.md#observabilityhotrows)
+- [`bookclerk_plugin_abi::ObservabilityHotTable`](../../../internals/crates/bookclerk_plugin_abi/generated.md#observabilityhottable)
 - [`bookclerk_plugin_abi::ObservabilityOutcome`](../../../internals/crates/bookclerk_plugin_abi/generated.md#observabilityoutcome)
 - [`bookclerk_plugin_abi::ObservabilityPartial`](../../../internals/crates/bookclerk_plugin_abi/generated.md#observabilitypartial)
+- [`bookclerk_plugin_abi::ObservabilityQuery`](../../../internals/crates/bookclerk_plugin_abi/generated.md#observabilityquery)
 - [`bookclerk_plugin_abi::ObservabilityRetry`](../../../internals/crates/bookclerk_plugin_abi/generated.md#observabilityretry)
+- [`bookclerk_plugin_abi::ObservabilityRows`](../../../internals/crates/bookclerk_plugin_abi/generated.md#observabilityrows)
 - [`bookclerk_plugin_abi::ObservabilitySignal`](../../../internals/crates/bookclerk_plugin_abi/generated.md#observabilitysignal)
 - [`bookclerk_plugin_abi::MAX_OBSERVABILITY_BATCH_BYTES`](../../../internals/crates/bookclerk_plugin_abi/README.md#max_observability_batch_bytes)
+- [`bookclerk_plugin_abi::MAX_OBSERVABILITY_HOT_ROWS_BYTES`](../../../internals/crates/bookclerk_plugin_abi/README.md#max_observability_hot_rows_bytes)
+- [`bookclerk_plugin_abi::MAX_OBSERVABILITY_HOT_SKIP_KEYS`](../../../internals/crates/bookclerk_plugin_abi/README.md#max_observability_hot_skip_keys)
 - [`bookclerk_plugin_abi::MAX_OBSERVABILITY_MESSAGE_BYTES`](../../../internals/crates/bookclerk_plugin_abi/README.md#max_observability_message_bytes)
+- [`bookclerk_plugin_abi::MAX_OBSERVABILITY_QUERY_COLUMNS`](../../../internals/crates/bookclerk_plugin_abi/README.md#max_observability_query_columns)
+- [`bookclerk_plugin_abi::MAX_OBSERVABILITY_QUERY_EXTRA_TABLES`](../../../internals/crates/bookclerk_plugin_abi/README.md#max_observability_query_extra_tables)
+- [`bookclerk_plugin_abi::MAX_OBSERVABILITY_QUERY_REPLY_BYTES`](../../../internals/crates/bookclerk_plugin_abi/README.md#max_observability_query_reply_bytes)
+- [`bookclerk_plugin_abi::MAX_OBSERVABILITY_QUERY_ROWS`](../../../internals/crates/bookclerk_plugin_abi/README.md#max_observability_query_rows)
+- [`bookclerk_plugin_abi::MAX_OBSERVABILITY_QUERY_SKIP_KEYS`](../../../internals/crates/bookclerk_plugin_abi/README.md#max_observability_query_skip_keys)
+- [`bookclerk_plugin_abi::MAX_OBSERVABILITY_QUERY_SQL_BYTES`](../../../internals/crates/bookclerk_plugin_abi/README.md#max_observability_query_sql_bytes)
 - [`bookclerk_plugin_abi::MAX_OBSERVABILITY_RETRY_AFTER_MS`](../../../internals/crates/bookclerk_plugin_abi/README.md#max_observability_retry_after_ms)
 - [`bookclerk_plugin_abi::OBSERVABILITY_CALL_DEADLINE_MS`](../../../internals/crates/bookclerk_plugin_abi/README.md#observability_call_deadline_ms)
 - [`bookclerk_plugin_abi::NetworkGrant`](../../../internals/crates/bookclerk_plugin_abi/network_grant.md#networkgrant)
@@ -945,7 +965,7 @@ much less room.
 ##### Errors
 
 Returns `unsupported` when neither the session's limits nor `caps`
-are available, and `PluginError::invalid_params` when a statement
+are available, and [`PluginError::invalid_params`](../../../internals/crates/bookclerk_plugin_abi/error.md#pluginerrorinvalid_params) when a statement
 is missing terminal intent.
 
 #### DatabaseBinding::write_chunks
@@ -1576,7 +1596,7 @@ Empty input is treated as `{}`.
 
 #### Errors
 
-Returns `PluginError::invalid_params` when the payload is not valid JSON for `T`.
+Returns [`PluginError::invalid_params`](../../../internals/crates/bookclerk_plugin_abi/error.md#pluginerrorinvalid_params) when the payload is not valid JSON for `T`.
 
 ### encode_json
 
@@ -1588,8 +1608,8 @@ Serialize a role-method JSON result.
 
 #### Errors
 
-Returns `PluginError::invalid_params` when serialization fails, or
-`PluginError::payload_too_large` when the encoded size exceeds
+Returns [`PluginError::invalid_params`](../../../internals/crates/bookclerk_plugin_abi/error.md#pluginerrorinvalid_params) when serialization fails, or
+[`PluginError::payload_too_large`](../../../internals/crates/bookclerk_plugin_abi/error.md#pluginerrorpayload_too_large) when the encoded size exceeds
 [`MAX_SCALAR_BYTES`](../../../internals/crates/bookclerk_plugin_abi/README.md#max_scalar_bytes).
 
 ### encode_atomic_result
@@ -1602,8 +1622,8 @@ Encodes an atomic result; an oversized scalar after commit is `unavailable`.
 
 #### Errors
 
-Returns `PluginError::payload_too_large` mapped to
-`PluginError::unavailable` so the host retries the same `operationId`.
+Returns [`PluginError::payload_too_large`](../../../internals/crates/bookclerk_plugin_abi/error.md#pluginerrorpayload_too_large) mapped to
+[`PluginError::unavailable`](../../../internals/crates/bookclerk_plugin_abi/error.md#pluginerrorunavailable) so the host retries the same `operationId`.
 
 ### page_rows
 
@@ -1620,7 +1640,7 @@ Page a JSON array of rows. `limit == 0` means [`MAX_LIST_PAGE`](../../../interna
 #### Errors
 
 Returns `PluginError::invalid_cursor` for a non-numeric cursor, or
-`PluginError::payload_too_large` when the page exceeds [`MAX_SCALAR_BYTES`](../../../internals/crates/bookclerk_plugin_abi/README.md#max_scalar_bytes).
+[`PluginError::payload_too_large`](../../../internals/crates/bookclerk_plugin_abi/error.md#pluginerrorpayload_too_large) when the page exceeds [`MAX_SCALAR_BYTES`](../../../internals/crates/bookclerk_plugin_abi/README.md#max_scalar_bytes).
 
 ### manifest_capabilities
 
@@ -1648,7 +1668,7 @@ The typed capability declaration in manifest order.
 
 #### Errors
 
-Returns `PluginErrorCode::Internal` when the manifest does not parse or
+Returns [`PluginErrorCode::Internal`](../../../internals/crates/bookclerk_plugin_abi/error.md#pluginerrorcode) when the manifest does not parse or
 fails validation — a build defect, not a runtime condition.
 
 #### Examples
@@ -1694,7 +1714,7 @@ without the table.
 
 #### Errors
 
-Returns `PluginErrorCode::Internal` when the manifest does not parse or
+Returns [`PluginErrorCode::Internal`](../../../internals/crates/bookclerk_plugin_abi/error.md#pluginerrorcode) when the manifest does not parse or
 fails validation (including a storefront without `[media]`).
 
 ### fd_proc_path

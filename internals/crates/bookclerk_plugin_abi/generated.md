@@ -105,6 +105,9 @@ the capnpc builders and readers. `$optional` scalars are `Option<T>`
 | [`MetadataRecords`](#metadatarecords) | struct | Success payload of `MetadataProvider.lookup` / `search`. |
 | [`MetadataChapter`](#metadatachapter) | struct | One chapter in a provider's chapter layout. Chapters are listed in pre-order: a chapter with `depth` n + 1 is nested under the nearest earlier chapter with `depth` n. |
 | [`MetadataChapters`](#metadatachapters) | struct | Success payload of `MetadataProvider.chapters`. |
+| [`MetadataEditionsParams`](#metadataeditionsparams) | struct | Params of `MetadataProvider.editions`. |
+| [`MetadataEditionGroup`](#metadataeditiongroup) | struct | What a provider knows about the work one asked identifier belongs to. |
+| [`MetadataEditions`](#metadataeditions) | struct | Success payload of `MetadataProvider.editions`. |
 | [`MediaDownloadParams`](#mediadownloadparams) | struct | Params of `MediaDownloader.downloadMedia`. |
 | [`DownloadCondition`](#downloadcondition) | struct | Validators the host already holds for one URL, sent as conditional request headers so an unchanged image costs a `304` instead of its body. |
 | [`DownloadResult`](#downloadresult) | struct | What happened to one requested URL. |
@@ -169,6 +172,11 @@ the capnpc builders and readers. `$optional` scalars are `Option<T>`
 | [`ObservabilityBatch`](#observabilitybatch) | struct | One batch of one signal, handed to an `ObservabilityDestination` handler. |
 | [`ObservabilityPartial`](#observabilitypartial) | struct | Some records of a batch were refused for good (OTLP partial success). |
 | [`ObservabilityRetry`](#observabilityretry) | struct | The platform asked for the batch again later. |
+| [`ObservabilityQuery`](#observabilityquery) | struct | One read-only query of a local store's logs, spans and metrics. |
+| [`ObservabilityHotRequest`](#observabilityhotrequest) | struct | What `ObservabilityDestination.hotRows` asks a local store for. |
+| [`ObservabilityHotTable`](#observabilityhottable) | struct | One table's rows, as one zstd-compressed Parquet file in the table's columns. |
+| [`ObservabilityHotRows`](#observabilityhotrows) | struct | The rows a store held in memory. |
+| [`ObservabilityRows`](#observabilityrows) | struct | The rows a query answered. |
 | [`Entrypoint`](#entrypoint) | enum | Named entrypoint a plugin exports (Cloudflare Workers named-entrypoint analogue). Each value is a capability the host calls over RPC; triggers on the default entrypoint (`event`, `job`) are declared separately. |
 | [`PortalAuthMode`](#portalauthmode) | enum | Portal Accounts connect mode for storefronts. |
 | [`CliArgKind`](#cliargkind) | enum | Value kind for a `CliArgSpec`. |
@@ -206,6 +214,7 @@ the capnpc builders and readers. `$optional` scalars are `Option<T>`
 | [`SocketFrame`](#socketframe) | enum | One WebSocket message, or one chunk of a `tls://` stream (always `binary`). |
 | [`OriginConnected`](#originconnected) | enum | Success payload of `Origin.connect`. |
 | [`ObservabilityOutcome`](#observabilityoutcome) | enum | What became of one batch. |
+| [`ObservabilityHotReply`](#observabilityhotreply) | enum | What `ObservabilityDestination.hotRows` answered. |
 | [`RoundTripFailure`](#roundtripfailure) | enum | Why `roundtrip_any_message` could not show `read(write(v)) == v`. |
 | [`write_event_consumer_spec`](#write_event_consumer_spec) | function | Encode a `EventConsumerSpec` onto a Cap'n Proto builder. |
 | [`read_event_consumer_spec`](#read_event_consumer_spec) | function | Decode a `EventConsumerSpec` from a Cap'n Proto reader. |
@@ -455,6 +464,14 @@ the capnpc builders and readers. `$optional` scalars are `Option<T>`
 | [`read_metadata_chapters`](#read_metadata_chapters) | function | Decode a `MetadataChapters` from a Cap'n Proto reader. |
 | [`write_metadata_chapters_reply`](#write_metadata_chapters_reply) | function | Encode a `MetadataChaptersReply` union from a typed result. |
 | [`read_metadata_chapters_reply`](#read_metadata_chapters_reply) | function | Decode a `MetadataChaptersReply` union into a typed result. |
+| [`write_metadata_editions_params`](#write_metadata_editions_params) | function | Encode a `MetadataEditionsParams` onto a Cap'n Proto builder. |
+| [`read_metadata_editions_params`](#read_metadata_editions_params) | function | Decode a `MetadataEditionsParams` from a Cap'n Proto reader. |
+| [`write_metadata_edition_group`](#write_metadata_edition_group) | function | Encode a `MetadataEditionGroup` onto a Cap'n Proto builder. |
+| [`read_metadata_edition_group`](#read_metadata_edition_group) | function | Decode a `MetadataEditionGroup` from a Cap'n Proto reader. |
+| [`write_metadata_editions`](#write_metadata_editions) | function | Encode a `MetadataEditions` onto a Cap'n Proto builder. |
+| [`read_metadata_editions`](#read_metadata_editions) | function | Decode a `MetadataEditions` from a Cap'n Proto reader. |
+| [`write_metadata_editions_reply`](#write_metadata_editions_reply) | function | Encode a `MetadataEditionsReply` union from a typed result. |
+| [`read_metadata_editions_reply`](#read_metadata_editions_reply) | function | Decode a `MetadataEditionsReply` union into a typed result. |
 | [`write_media_download_params`](#write_media_download_params) | function | Encode a `MediaDownloadParams` onto a Cap'n Proto builder. |
 | [`read_media_download_params`](#read_media_download_params) | function | Decode a `MediaDownloadParams` from a Cap'n Proto reader. |
 | [`write_download_condition`](#write_download_condition) | function | Encode a `DownloadCondition` onto a Cap'n Proto builder. |
@@ -629,6 +646,20 @@ the capnpc builders and readers. `$optional` scalars are `Option<T>`
 | [`read_observability_outcome`](#read_observability_outcome) | function | Decode a `ObservabilityOutcome` union. |
 | [`write_observability_reply`](#write_observability_reply) | function | Encode a `ObservabilityReply` union from a typed result. |
 | [`read_observability_reply`](#read_observability_reply) | function | Decode a `ObservabilityReply` union into a typed result. |
+| [`write_observability_query`](#write_observability_query) | function | Encode a `ObservabilityQuery` onto a Cap'n Proto builder. |
+| [`read_observability_query`](#read_observability_query) | function | Decode a `ObservabilityQuery` from a Cap'n Proto reader. |
+| [`write_observability_hot_request`](#write_observability_hot_request) | function | Encode a `ObservabilityHotRequest` onto a Cap'n Proto builder. |
+| [`read_observability_hot_request`](#read_observability_hot_request) | function | Decode a `ObservabilityHotRequest` from a Cap'n Proto reader. |
+| [`write_observability_hot_table`](#write_observability_hot_table) | function | Encode a `ObservabilityHotTable` onto a Cap'n Proto builder. |
+| [`read_observability_hot_table`](#read_observability_hot_table) | function | Decode a `ObservabilityHotTable` from a Cap'n Proto reader. |
+| [`write_observability_hot_rows`](#write_observability_hot_rows) | function | Encode a `ObservabilityHotRows` onto a Cap'n Proto builder. |
+| [`read_observability_hot_rows`](#read_observability_hot_rows) | function | Decode a `ObservabilityHotRows` from a Cap'n Proto reader. |
+| [`write_observability_hot_reply`](#write_observability_hot_reply) | function | Encode a `ObservabilityHotReply` union. |
+| [`read_observability_hot_reply`](#read_observability_hot_reply) | function | Decode a `ObservabilityHotReply` union. |
+| [`write_observability_rows`](#write_observability_rows) | function | Encode a `ObservabilityRows` onto a Cap'n Proto builder. |
+| [`read_observability_rows`](#read_observability_rows) | function | Decode a `ObservabilityRows` from a Cap'n Proto reader. |
+| [`write_observability_query_reply`](#write_observability_query_reply) | function | Encode a `ObservabilityQueryReply` union from a typed result. |
+| [`read_observability_query_reply`](#read_observability_query_reply) | function | Decode a `ObservabilityQueryReply` union into a typed result. |
 | [`read_any_message`](#read_any_message) | function | Decodes `bytes` as an unpacked single-segment Cap'n Proto message whose root is the struct `selector` names, through that struct's `read_*` codec, and drops the result. |
 | [`roundtrip_any_message`](#roundtrip_any_message) | function | Decodes `bytes` as the struct `selector` names (as `read_any_message` does), writes the value back through that struct's `write_*` codec, decodes the result and requires it to equal the first value. |
 | [`READ_ANY_COUNT`](#read_any_count) | constant | Number of root structs `read_any_message` can decode; selectors are `0..READ_ANY_COUNT` in schema order. |
@@ -2182,9 +2213,9 @@ One feed a storefront offers.
   as 720 (30 days). Absent or 0 means 24.
   `None` when absent (wire zero value).
 - `attribution`: The credit the shelf shows.
-- `media_kinds`: Carriers the list's entries are (print, ebook, audio). For now the host
-  shows only audio entries and skips print and ebook ones; matching them
-  to works across formats comes later.
+- `media_kinds`: Carriers the list's entries are (print, ebook, audio). The host places
+  print and ebook entries, and every entry of a catalog-only storefront,
+  under their works by ISBN and shows the audio editions found there.
 
 Implements: `Clone`, `Debug`, `Default`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`
 
@@ -3200,6 +3231,72 @@ Success payload of `MetadataProvider.chapters`.
 - `accurate`: Whether the provider marks the offsets as exact rather than estimated.
 
 Implements: `Clone`, `Debug`, `Default`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`
+
+### MetadataEditionsParams
+
+```rust
+pub struct MetadataEditionsParams {
+    pub identifiers: Vec<Identifier>,
+    pub media_kinds: Vec<MediaKind>,
+}
+```
+
+Params of `MetadataProvider.editions`.
+
+**Fields**
+
+- `identifiers`: Identifiers to place, at most `maxMetadataEditionIds`; never empty. A
+  provider answers the schemes it serves (ISBN for Open Library) and
+  leaves the rest out of its reply.
+- `media_kinds`: Carriers the host wants listed in `MetadataEditionGroup.editions`; empty
+  means every carrier.
+
+Implements: `Clone`, `Debug`, `Default`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`
+
+### MetadataEditionGroup
+
+```rust
+pub struct MetadataEditionGroup {
+    pub identifier: Identifier,
+    pub work_identifiers: Vec<Identifier>,
+    pub editions: Vec<MetadataRecord>,
+    pub other_identifiers: Vec<Identifier>,
+}
+```
+
+What a provider knows about the work one asked identifier belongs to.
+
+**Fields**
+
+- `identifier`: The asked identifier this group answers, as the host sent it.
+- `work_identifiers`: Identifiers naming the work (an Open Library work id); empty when the
+  provider knows the identifier but not its work. At most
+  `maxMetadataGroupIdentifiers`.
+- `editions`: Editions of that work in a wanted carrier, each with its `mediaKind`
+  set and its own identifiers; at most `maxMetadataGroupEditions`. The
+  asked edition itself may be among them.
+- `other_identifiers`: Identifiers of the work's other editions whose carrier the provider does
+  not know; the host may ask storefronts about them. At most
+  `maxMetadataGroupIdentifiers`.
+
+Implements: `Clone`, `Debug`, `Default`, `Deserialize<'de>`, `PartialEq`, `Serialize`
+
+### MetadataEditions
+
+```rust
+pub struct MetadataEditions {
+    pub groups: Vec<MetadataEditionGroup>,
+}
+```
+
+Success payload of `MetadataProvider.editions`.
+
+**Fields**
+
+- `groups`: One group per asked identifier the provider could place, in any order;
+  an identifier it knows nothing about has no group.
+
+Implements: `Clone`, `Debug`, `Default`, `Deserialize<'de>`, `PartialEq`, `Serialize`
 
 ### MediaDownloadParams
 
@@ -4678,6 +4775,125 @@ The platform asked for the batch again later.
 
 Implements: `Clone`, `Debug`, `Default`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`
 
+### ObservabilityQuery
+
+```rust
+pub struct ObservabilityQuery {
+    pub sql: String,
+    pub start_time_unix_nano: u64,
+    pub end_time_unix_nano: u64,
+    pub max_rows: u32,
+    pub extra_rows: Vec<ObservabilityHotTable>,
+    pub skip_keys: Vec<String>,
+}
+```
+
+One read-only query of a local store's logs, spans and metrics.
+
+**Fields**
+
+- `sql`: One SQL `SELECT` (or `WITH ... SELECT`) over the `logs`, `spans` and
+  `metrics` tables, at most `maxObservabilityQuerySqlBytes`.
+- `start_time_unix_nano`: Oldest record time the query reads, in nanoseconds since the Unix
+  epoch; the store skips files wholly older.
+- `end_time_unix_nano`: Record time the query reads up to (exclusive), in nanoseconds since the
+  Unix epoch; the store skips files wholly newer.
+- `max_rows`: Most rows to answer, 1 to `maxObservabilityQueryRows`.
+- `extra_rows`: Rows other nodes' stores hold in memory (`hotRows` answers), read as
+  part of their tables; at most `maxObservabilityQueryExtraTables`.
+- `skip_keys`: Files the store skips because `extraRows` already holds their rows
+  (other stores' page-outs in flight); at most
+  `maxObservabilityQuerySkipKeys`.
+
+Implements: `Clone`, `Debug`, `Default`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`
+
+### ObservabilityHotRequest
+
+```rust
+pub struct ObservabilityHotRequest {
+    pub tables: Vec<String>,
+    pub start_time_unix_nano: u64,
+    pub end_time_unix_nano: u64,
+    pub max_bytes: u32,
+}
+```
+
+What `ObservabilityDestination.hotRows` asks a local store for.
+
+**Fields**
+
+- `tables`: Table names (`logs`, `spans`, `metrics`) whose rows to hand over.
+- `start_time_unix_nano`: Oldest record time wanted, in nanoseconds since the Unix epoch.
+- `end_time_unix_nano`: Record time wanted up to (exclusive), in nanoseconds since the Unix
+  epoch; 0 for no end.
+- `max_bytes`: Most bytes the answer may carry, Parquet and `skipKeys` together, at
+  most `maxObservabilityHotRowsBytes`.
+
+Implements: `Clone`, `Debug`, `Default`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`
+
+### ObservabilityHotTable
+
+```rust
+pub struct ObservabilityHotTable {
+    pub table: String,
+    pub parquet: Vec<u8>,
+}
+```
+
+One table's rows, as one zstd-compressed Parquet file in the table's
+columns.
+
+**Fields**
+
+- `table`: The table (`logs`, `spans` or `metrics`).
+- `parquet`: The Parquet bytes.
+
+Implements: `Clone`, `Debug`, `Default`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`
+
+### ObservabilityHotRows
+
+```rust
+pub struct ObservabilityHotRows {
+    pub tables: Vec<ObservabilityHotTable>,
+    pub skip_keys: Vec<String>,
+}
+```
+
+The rows a store held in memory.
+
+**Fields**
+
+- `tables`: One entry per table that held rows in range.
+- `skip_keys`: Keys of the store's files being written now, whose rows `tables`
+  already holds; at most `maxObservabilityHotSkipKeys`, each 1 to 1,024
+  visible ASCII bytes (no space, quote or backslash), and counted in
+  `maxBytes`.
+
+Implements: `Clone`, `Debug`, `Default`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`
+
+### ObservabilityRows
+
+```rust
+pub struct ObservabilityRows {
+    pub columns: Vec<String>,
+    pub rows: Vec<u8>,
+    pub truncated: bool,
+}
+```
+
+The rows a query answered.
+
+**Fields**
+
+- `columns`: Column names in result order, at most `maxObservabilityQueryColumns`.
+- `rows`: The rows as one UTF-8 JSON array of arrays, one value per column (a
+  string, number, boolean or null), at most
+  `maxObservabilityQueryReplyBytes`.
+- `truncated`: Whether rows were left out (more matched than `maxRows`, or the rows
+  did not fit `maxObservabilityQueryReplyBytes`).
+
+Implements: `Clone`, `Debug`, `Default`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`
+
 ## Enums
 
 ### Entrypoint
@@ -6099,6 +6315,28 @@ What became of one batch.
   503, 504 or a network failure).
 - `Failed`: The batch was refused for good; the reason, at most
   `maxObservabilityMessageBytes`.
+
+Implements: `Clone`, `Debug`, `Default`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`
+
+### ObservabilityHotReply
+
+```rust
+pub enum ObservabilityHotReply {
+    Rows(ObservabilityHotRows),
+    PagedOut,
+    Err(PluginError),
+}
+```
+
+What `ObservabilityDestination.hotRows` answered.
+
+**Variants**
+
+- `Rows`: The rows in memory.
+- `PagedOut`: The rows did not fit `maxBytes`, so the store wrote them to its
+  files, where the asking store reads them.
+- `Err`: Why the store could not answer (`unsupported` for a destination that
+  is not a store).
 
 Implements: `Clone`, `Debug`, `Default`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`
 
@@ -9224,6 +9462,113 @@ Decode a `MetadataChaptersReply` union into a typed result.
 
 Returns a Cap'n Proto error when the union is unset or a field is malformed.
 
+### write_metadata_editions_params
+
+```rust
+pub fn write_metadata_editions_params(
+    b: Builder<'_>,
+    v: &MetadataEditionsParams,
+) -> Result<()>
+```
+
+Encode a [`MetadataEditionsParams`](#metadataeditionsparams) onto a Cap'n Proto builder.
+
+#### Errors
+
+Returns a Cap'n Proto error when a list is too long or a nested field cannot be encoded.
+
+### read_metadata_editions_params
+
+```rust
+pub fn read_metadata_editions_params(r: Reader<'_>) -> Result<MetadataEditionsParams>
+```
+
+Decode a [`MetadataEditionsParams`](#metadataeditionsparams) from a Cap'n Proto reader.
+
+#### Errors
+
+Returns a Cap'n Proto error when a text field is not UTF-8 or a pointer is malformed.
+
+### write_metadata_edition_group
+
+```rust
+pub fn write_metadata_edition_group(
+    b: Builder<'_>,
+    v: &MetadataEditionGroup,
+) -> Result<()>
+```
+
+Encode a [`MetadataEditionGroup`](#metadataeditiongroup) onto a Cap'n Proto builder.
+
+#### Errors
+
+Returns a Cap'n Proto error when a list is too long or a nested field cannot be encoded.
+
+### read_metadata_edition_group
+
+```rust
+pub fn read_metadata_edition_group(r: Reader<'_>) -> Result<MetadataEditionGroup>
+```
+
+Decode a [`MetadataEditionGroup`](#metadataeditiongroup) from a Cap'n Proto reader.
+
+#### Errors
+
+Returns a Cap'n Proto error when a text field is not UTF-8 or a pointer is malformed.
+
+### write_metadata_editions
+
+```rust
+pub fn write_metadata_editions(b: Builder<'_>, v: &MetadataEditions) -> Result<()>
+```
+
+Encode a [`MetadataEditions`](#metadataeditions) onto a Cap'n Proto builder.
+
+#### Errors
+
+Returns a Cap'n Proto error when a list is too long or a nested field cannot be encoded.
+
+### read_metadata_editions
+
+```rust
+pub fn read_metadata_editions(r: Reader<'_>) -> Result<MetadataEditions>
+```
+
+Decode a [`MetadataEditions`](#metadataeditions) from a Cap'n Proto reader.
+
+#### Errors
+
+Returns a Cap'n Proto error when a text field is not UTF-8 or a pointer is malformed.
+
+### write_metadata_editions_reply
+
+```rust
+pub fn write_metadata_editions_reply(
+    b: Builder<'_>,
+    v: &Result<MetadataEditions, PluginError>,
+) -> Result<()>
+```
+
+Encode a `MetadataEditionsReply` union from a typed result.
+
+#### Errors
+
+Returns a Cap'n Proto error when a nested field cannot be encoded.
+
+### read_metadata_editions_reply
+
+```rust
+pub fn read_metadata_editions_reply(
+    r: Reader<'_>,
+) -> Result<Result<MetadataEditions, PluginError>>
+```
+
+Decode a `MetadataEditionsReply` union into a typed result.
+
+#### Errors
+
+Returns a Cap'n Proto error when the union is unset or a field is malformed.
+
 ### write_media_download_params
 
 ```rust
@@ -11440,6 +11785,191 @@ Decode a `ObservabilityReply` union into a typed result.
 
 Returns a Cap'n Proto error when the union is unset or a field is malformed.
 
+### write_observability_query
+
+```rust
+pub fn write_observability_query(b: Builder<'_>, v: &ObservabilityQuery) -> Result<()>
+```
+
+Encode a [`ObservabilityQuery`](#observabilityquery) onto a Cap'n Proto builder.
+
+#### Errors
+
+Returns a Cap'n Proto error when a list is too long or a nested field cannot be encoded.
+
+### read_observability_query
+
+```rust
+pub fn read_observability_query(r: Reader<'_>) -> Result<ObservabilityQuery>
+```
+
+Decode a [`ObservabilityQuery`](#observabilityquery) from a Cap'n Proto reader.
+
+#### Errors
+
+Returns a Cap'n Proto error when a text field is not UTF-8 or a pointer is malformed.
+
+### write_observability_hot_request
+
+```rust
+pub fn write_observability_hot_request(
+    b: Builder<'_>,
+    v: &ObservabilityHotRequest,
+) -> Result<()>
+```
+
+Encode a [`ObservabilityHotRequest`](#observabilityhotrequest) onto a Cap'n Proto builder.
+
+#### Errors
+
+Returns a Cap'n Proto error when a list is too long or a nested field cannot be encoded.
+
+### read_observability_hot_request
+
+```rust
+pub fn read_observability_hot_request(r: Reader<'_>) -> Result<ObservabilityHotRequest>
+```
+
+Decode a [`ObservabilityHotRequest`](#observabilityhotrequest) from a Cap'n Proto reader.
+
+#### Errors
+
+Returns a Cap'n Proto error when a text field is not UTF-8 or a pointer is malformed.
+
+### write_observability_hot_table
+
+```rust
+pub fn write_observability_hot_table(
+    b: Builder<'_>,
+    v: &ObservabilityHotTable,
+) -> Result<()>
+```
+
+Encode a [`ObservabilityHotTable`](#observabilityhottable) onto a Cap'n Proto builder.
+
+#### Errors
+
+Returns a Cap'n Proto error when a list is too long or a nested field cannot be encoded.
+
+### read_observability_hot_table
+
+```rust
+pub fn read_observability_hot_table(r: Reader<'_>) -> Result<ObservabilityHotTable>
+```
+
+Decode a [`ObservabilityHotTable`](#observabilityhottable) from a Cap'n Proto reader.
+
+#### Errors
+
+Returns a Cap'n Proto error when a text field is not UTF-8 or a pointer is malformed.
+
+### write_observability_hot_rows
+
+```rust
+pub fn write_observability_hot_rows(
+    b: Builder<'_>,
+    v: &ObservabilityHotRows,
+) -> Result<()>
+```
+
+Encode a [`ObservabilityHotRows`](#observabilityhotrows) onto a Cap'n Proto builder.
+
+#### Errors
+
+Returns a Cap'n Proto error when a list is too long or a nested field cannot be encoded.
+
+### read_observability_hot_rows
+
+```rust
+pub fn read_observability_hot_rows(r: Reader<'_>) -> Result<ObservabilityHotRows>
+```
+
+Decode a [`ObservabilityHotRows`](#observabilityhotrows) from a Cap'n Proto reader.
+
+#### Errors
+
+Returns a Cap'n Proto error when a text field is not UTF-8 or a pointer is malformed.
+
+### write_observability_hot_reply
+
+```rust
+pub fn write_observability_hot_reply(
+    b: Builder<'_>,
+    v: &ObservabilityHotReply,
+) -> Result<()>
+```
+
+Encode a `ObservabilityHotReply` union.
+
+#### Errors
+
+Returns a Cap'n Proto error when a nested field cannot be encoded.
+
+### read_observability_hot_reply
+
+```rust
+pub fn read_observability_hot_reply(r: Reader<'_>) -> Result<ObservabilityHotReply>
+```
+
+Decode a `ObservabilityHotReply` union.
+
+#### Errors
+
+Returns a Cap'n Proto error when the union is unset or a field is malformed.
+
+### write_observability_rows
+
+```rust
+pub fn write_observability_rows(b: Builder<'_>, v: &ObservabilityRows) -> Result<()>
+```
+
+Encode a [`ObservabilityRows`](#observabilityrows) onto a Cap'n Proto builder.
+
+#### Errors
+
+Returns a Cap'n Proto error when a list is too long or a nested field cannot be encoded.
+
+### read_observability_rows
+
+```rust
+pub fn read_observability_rows(r: Reader<'_>) -> Result<ObservabilityRows>
+```
+
+Decode a [`ObservabilityRows`](#observabilityrows) from a Cap'n Proto reader.
+
+#### Errors
+
+Returns a Cap'n Proto error when a text field is not UTF-8 or a pointer is malformed.
+
+### write_observability_query_reply
+
+```rust
+pub fn write_observability_query_reply(
+    b: Builder<'_>,
+    v: &Result<ObservabilityRows, PluginError>,
+) -> Result<()>
+```
+
+Encode a `ObservabilityQueryReply` union from a typed result.
+
+#### Errors
+
+Returns a Cap'n Proto error when a nested field cannot be encoded.
+
+### read_observability_query_reply
+
+```rust
+pub fn read_observability_query_reply(
+    r: Reader<'_>,
+) -> Result<Result<ObservabilityRows, PluginError>>
+```
+
+Decode a `ObservabilityQueryReply` union into a typed result.
+
+#### Errors
+
+Returns a Cap'n Proto error when the union is unset or a field is malformed.
+
 ### read_any_message
 
 ```rust
@@ -11492,7 +12022,7 @@ when the decoded value does not survive `write_*` then `read_*` intact.
 ### READ_ANY_COUNT
 
 ```rust
-pub const READ_ANY_COUNT: u8 = 211;
+pub const READ_ANY_COUNT: u8 = 222;
 ```
 
 Number of root structs [`read_any_message`](#read_any_message) can decode; selectors are

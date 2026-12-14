@@ -178,6 +178,13 @@ pub trait Integration: Send + Sync {
     where
         Self: 'async_trait,
         'life0: 'async_trait,;
+    fn metadata_editions<'life0, 'async_trait>(
+        &'life0 self,
+        _params: MetadataEditionsParams,
+    ) -> Pin<Box<dyn Future<Output = Result<Option<MetadataEditions>>> + Send + 'async_trait>>
+    where
+        Self: 'async_trait,
+        'life0: 'async_trait,;
     fn metadata_unsupported(&self) -> IntegrationError;
     fn supports_media_download(&self) -> bool;
     fn download_media<'life0, 'async_trait>(
@@ -208,6 +215,20 @@ pub trait Integration: Send + Sync {
         &'life0 self,
         _batch: ObservabilityBatch,
     ) -> Pin<Box<dyn Future<Output = Result<Result<ObservabilityOutcome, PluginError>>> + Send + 'async_trait>>
+    where
+        Self: 'async_trait,
+        'life0: 'async_trait,;
+    fn observability_query<'life0, 'async_trait>(
+        &'life0 self,
+        _request: ObservabilityQuery,
+    ) -> Pin<Box<dyn Future<Output = Result<Result<CheckedQueryRows, PluginError>>> + Send + 'async_trait>>
+    where
+        Self: 'async_trait,
+        'life0: 'async_trait,;
+    fn observability_hot_rows<'life0, 'async_trait>(
+        &'life0 self,
+        _request: ObservabilityHotRequest,
+    ) -> Pin<Box<dyn Future<Output = Result<Result<CheckedHotRows, PluginError>>> + Send + 'async_trait>>
     where
         Self: 'async_trait,
         'life0: 'async_trait,;
@@ -336,7 +357,7 @@ Deliver one versioned outbox [`DomainEvent`](../bookclerk_plugin_abi/README.md#d
 [`EventResult`](../bookclerk_plugin_abi/README.md#eventresult).
 
 Delivery is at-least-once: consume idempotently on
-`DomainEvent::deduplication_key`. Return `Reject` for event types or
+[`DomainEvent::deduplication_key`](../bookclerk_plugin_abi/README.md#domainevent). Return `Reject` for event types or
 schema versions this integration does not understand, `Retry` for
 transient downstream failures, and `Ack` once the effect is durable.
 Returning `Err` is treated like a retryable transport failure.
@@ -428,7 +449,7 @@ return exactly one [`QueueResult`](../bookclerk_plugin_abi/generated.md#queueres
 is set (fence loss).
 
 Delivery is at-least-once: consume idempotently on
-`bookclerk_plugin_abi::QueueMessage::id`. Returning `Err` is treated
+[`bookclerk_plugin_abi::QueueMessage::id`](../bookclerk_plugin_abi/generated.md#queuemessage). Returning `Err` is treated
 like a retryable transport failure.
 
 ##### Errors
@@ -606,6 +627,28 @@ Chapter layout of one edition (`MetadataProvider.chapters`).
 
 Default: unsupported.
 
+#### Integration::metadata_editions
+
+```rust
+fn metadata_editions<'life0, 'async_trait>(
+    &'life0 self,
+    _params: MetadataEditionsParams,
+) -> Pin<Box<dyn Future<Output = Result<Option<MetadataEditions>>> + Send + 'async_trait>>
+where
+    Self: 'async_trait,
+    'life0: 'async_trait,
+```
+
+The work each identifier belongs to and that work's other editions
+(`MetadataProvider.editions`), already checked against `params`.
+
+##### Returns
+
+`None` when the provider does not answer the method (its plugin
+keeps the SDK's `unsupported` default), which is not a failure.
+
+Default: `None`.
+
 #### Integration::metadata_unsupported
 
 ```rust
@@ -752,6 +795,58 @@ The guest's own error travels inside the successful result, as for
 Returns an error when the call cannot be made (the guest did not
 start or its session ended). The default returns
 [`IntegrationError::Message`]: not a destination.
+
+#### Integration::observability_query
+
+```rust
+fn observability_query<'life0, 'async_trait>(
+    &'life0 self,
+    _request: ObservabilityQuery,
+) -> Pin<Box<dyn Future<Output = Result<Result<CheckedQueryRows, PluginError>>> + Send + 'async_trait>>
+where
+    Self: 'async_trait,
+    'life0: 'async_trait,
+```
+
+Runs one read-only query on a local observability store
+(`[observability] store = true`) through
+`ObservabilityDestination.query`.
+
+The outer result is whether the call could be made; the inner one
+is the store's answer, already checked against the ABI's shape and
+size limits ([`bookclerk_plugin_abi::observability::checked_query_rows`](../bookclerk_plugin_abi/observability.md#checked_query_rows)).
+
+##### Errors
+
+Returns an error when the call cannot be made (the guest did not
+start or its session ended). The default returns
+[`IntegrationError::Message`]: not a store.
+
+#### Integration::observability_hot_rows
+
+```rust
+fn observability_hot_rows<'life0, 'async_trait>(
+    &'life0 self,
+    _request: ObservabilityHotRequest,
+) -> Pin<Box<dyn Future<Output = Result<Result<CheckedHotRows, PluginError>>> + Send + 'async_trait>>
+where
+    Self: 'async_trait,
+    'life0: 'async_trait,
+```
+
+Asks a local observability store for the rows it holds in memory
+through `ObservabilityDestination.hotRows`, for a query another
+node's store runs.
+
+The outer result is whether the call could be made; the inner one
+is the store's answer, already checked
+([`bookclerk_plugin_abi::observability::checked_hot_rows`](../bookclerk_plugin_abi/observability.md#checked_hot_rows)), or its
+error.
+
+##### Errors
+
+Returns an error when the call cannot be made. The default returns
+[`IntegrationError::Message`]: not a store.
 
 #### Integration::notify_send
 

@@ -333,26 +333,29 @@ tested that exact commit. So the push run resolves with `--build-only`
   uses, and Cargo can't only compile them. Without them in the `lint`
   cache, the `check` job compiled about 1,500 dependencies for them on every
   queue run (about 10 of its 18 minutes).
+- The Rust reference render that `api_docs` adds when a pull request
+  changes `rust-toolchain.toml` or the docs build is dropped. It builds in
+  its own target folder, which no `ci.yml` cache keeps (see
+  [Docs publishing](automation.md#build-the-tree-locally)).
 
 Caches are saved only on `main`, because merge-group refs can't share
 theirs. So this run is what keeps pull-request and queue runs warm.
 
-A dependency cache key covers `Cargo.lock`, the manifests' dependencies,
-the toolchain and the CI environment, not the repository's own sources.
-It doesn't cover the manifests' `[profile]` tables, so the CI environment
-carries their digest (see [Caches](#caches)). An existing key
-is never saved again, so most merges leave every key unchanged and their
-build would save nothing.
+A dependency cache key covers the lockfiles, the manifests, the toolchain
+and the CI environment, not the repository's own sources (see
+[Caches](#caches)). An existing key is never saved again, so most merges
+leave every key unchanged and their build would save nothing.
 
-To skip that wasted build, each build-only job first looks up its own key
-(`lookup-only`, run only when `CI_BUILD_ONLY` is true):
+To skip that wasted build, each build-only job's cache step first looks up
+its own key (only in the job that saves it):
 
 - On a hit it sets `CI_SAVED_CACHE_CURRENT=true`, skips restoring the
   cache, and `ci-exec.py run` issues no commands.
 - The Linux `native-gateway` child always skips, because the `test` job
   saves the Linux `debug` cache.
-- A changed lockfile or toolchain, or an evicted cache, misses the lookup
-  and builds as before.
+- A changed manifest, lockfile or toolchain, or an evicted cache, misses
+  the lookup, restores the newest cache of the same toolchain and
+  environment, and builds what Cargo finds out of date.
 
 A miss on Windows compiles the gateway smoke and the cluster tests from
 scratch, which takes about 45 minutes, so on a `main` push the
@@ -458,28 +461,78 @@ above the included 10 GB (Settings > Actions > General > Cache settings),
 billed for the storage above it; the limit is about 25 GB since
 20 November 2026, so the `debug-tests` caches fit beside the others.
 
-rust-cache also hashes every installed Rust toolchain into the key, and
-runner images preinstall their own (a Windows image update in November 2026
-dropped one). So every job that caches runs `tool_versions.py prune-rust`
-right after installing the pinned toolchain. It uninstalls every other
-toolchain, so a job saves and looks up the same key whichever image version
-it lands on.
+#### Restoring and saving
 
-rust-cache hashes the manifests' dependencies but not their `[profile]`
-tables. A profile change would otherwise keep the old key: every job would
-restore dependencies built under the old profile, rebuild all of them, and
-never save the result, because the key already exists. The workflow's
-`CI_CARGO_PROFILES` variable holds a digest of the workspace `Cargo.toml`
-profile tables, and every cache step lists it in `env-vars`, so a profile
-change starts a new key that the next `main` push saves. The workflow
-contract test fails until the digest matches `Cargo.toml` and prints the new
-value.
+The `cargo-cache` action (`.github/actions/cargo-cache`) restores a cache
+and `cargo-cache-save` saves it, with `scripts/cargo_cache.py` doing the
+work. A restore deletes nothing. Whether a restored build unit is still
+valid is Cargo's decision, through its fingerprints, never the unit's age.
+A cache saved weeks ago is as good as one saved today for every dependency
+that hasn't changed.
 
-The same gap opens when a change makes a build-only job compile something
-new without touching `Cargo.lock` or a manifest: a new command, a new
-feature set, or a profile override on one command. The build-only push would
-find its key saved and skip the build, so queue runs would compile the new
-dependencies from scratch until the next lockfile change. So each cache
+The key is `cargo-v1-<cache>-<OS>-<arch>-<environment>-<contents>`:
+
+- The environment digest covers the toolchain this checkout resolves
+  (`rustc -vV` and `cargo -V`) and every `CARGO*`, `RUST*`, `CC*`,
+  `CFLAGS*`, `CXX*` and `CMAKE*` variable. A change there makes every
+  cached unit useless.
+- The contents digest covers every tracked `Cargo.toml` (its `[profile]`
+  tables included), `Cargo.lock`, `rust-toolchain.toml` and
+  `.cargo/config.toml`, and the variables the step lists in `env-vars`
+  (the build plan digests below). A change there leaves most units valid.
+
+When the exact key isn't saved, the newest key with the same environment
+digest is restored instead, and Cargo rebuilds only what the change made
+out of date. So a pull request that adds a dependency compiles that
+dependency and the crates that use it, not every dependency. Other
+installed toolchains don't change the key, so images that preinstall
+different ones share it.
+
+A job that saves (the build-only `main` push) records what its builds use.
+The cache step sets `CI_CARGO_UNITS_DIR`, and every command `ci-exec.py`
+runs then reports its units: cargo commands get
+`--message-format=json-render-diagnostics` (diagnostics stay readable on
+stderr), cargo aliases are expanded first, and `bookclerk-dev` and
+`generate-api-docs.sh` pass `$CI_CARGO_MESSAGE_FORMAT` to the builds they
+run. Each `compiler-artifact` and `build-script-executed` message names a
+unit's directory, `<profile>/build/<package>/<hash>/`, whether the unit was
+rebuilt or found fresh.
+
+Before saving, the job prunes the cache to what is still in use:
+
+- In each profile directory, only the unit directories the job's builds
+  reported, minus the workspace's own packages (they change on every
+  commit). An older version, feature set or profile of a dependency is
+  never reported, so it goes.
+- Everything else under `target/`: uplifted binaries, `incremental/`,
+  `doc/` and other output.
+- Registry crate files and sparse index entries of crates that no tracked
+  `Cargo.lock` lists.
+
+When no build in the job reported a dependency (its builds were all gated
+off, or it failed first), nothing is saved. Each recording command leaves an
+`incomplete-*` marker beside its report until the report is fully written;
+when one stays (a full disk, a failed close), the build still runs to the
+end, but the job saves nothing, since the prune would delete the units it
+built. When the reported files are in
+no unit directory (a Cargo layout the script doesn't know), the prune fails
+the job instead of saving an empty cache.
+
+Until a cache has any key of this kind for its OS and architecture, the
+action restores the newest cache the previous action
+(`Swatinem/rust-cache`) saved for it. That action deleted every cached unit
+older than a week whenever its key didn't match exactly, so once `main`'s
+units were a week old, any change to a manifest rebuilt every dependency
+and the Windows and macOS queue legs ran out of time. Its caches expire on
+their own once nothing restores them.
+
+#### Build plan digests
+
+A change can make a build-only job compile something new without touching
+a manifest: a new command, a new feature set, or a profile override on one
+command. The build-only push would find its key saved and skip the build,
+so the saved cache would never hold those dependencies, and queue runs
+would compile them every time until the next manifest change. So each cache
 also carries a digest of its build-only builds: `CI_BUILD_PLAN_LINT`,
 `CI_BUILD_PLAN_DEBUG` and `CI_BUILD_PLAN_RELEASE`
 (`build_plan_digests` in `scripts/ci_plan/execute.py`). Each covers every
@@ -487,8 +540,8 @@ OS's build-only commands, with their Cargo and Rust environment, in the jobs
 that save that cache, plus the contents of `generate-api-docs.sh`. Each cache
 step lists only its own, so a change re-keys only the caches whose builds
 changed. The contract test fails until the values match and prints the new
-ones. Until the next `main` push saves the new key, runs build that cache
-cold.
+ones. Until the next `main` push saves the new key, runs restore the
+previous one and compile what it lacks.
 
 The digest doesn't see inside a cargo alias (`cargo build-app` and
 `cargo install-platform` run `bookclerk-dev`). A change to what those
@@ -510,8 +563,8 @@ libfdk-aac's forced inlines at `-O1`, so it stays at `opt-level = 0`. Measured o
 (4 cores), the suite ran in 432 s instead of 573 s, for a cold dependency
 build 67 s longer; `opt-level = 2` gained only 8 s more for another 100 s of
 cold build. The cost is paid once per cache key, since the caches hold the
-built dependencies; changing a profile updates `CI_CARGO_PROFILES` (see
-[Caches](#caches)).
+built dependencies; a profile change is in `Cargo.toml`, so it starts a new
+key (see [Caches](#caches)).
 
 CI builds the dev and test profiles with
 `CARGO_PROFILE_DEV_DEBUG=line-tables-only`. That keeps file and line in
@@ -780,11 +833,14 @@ scripts:
 | `cargo-nextest` | The `unit + integration tests` job (through `scripts/tool_versions.py github-output`); `scripts/dev-env/provision.sh` | `tool-versions-bump.yml` |
 | `rust` | `rust-toolchain.toml` (`channel`, which repeats the pin because rustup can't read `.tool-versions`); every `dtolnay/rust-toolchain` step (through a `Read tool pins` step before it, installing the toolchain file's rustfmt and clippy so rustup doesn't add them mid-job); `scripts/dev-env/provision.sh` | `tool-versions-bump.yml` |
 | `playwright` | `@playwright/test` and the `playwright-core` override in `ui/package.json` (and `ui/package-lock.json`); the `mcr.microsoft.com/playwright:v<version>-noble` image of the UI visual jobs in `ci.yml` and `visual-recheck.yml` | `tool-versions-bump.yml` |
+| `typescript` | The exact `typescript` pin in every `package.json` that type-checks (`TYPESCRIPT_DIRS` in `scripts/tool_versions.py`: the workerd guests, the Workers and their tools, the plugin SDK, the web UI and the examples) and their lockfiles | `tool-versions-bump.yml` |
 
 `scripts/tests/test_dev_env.py` (in the `plan` job) fails when a workflow
 sets one of these versions itself, when a Dockerfile's `node` or uv image
 or a workflow's Playwright image disagrees with the file, when
-`ui/package.json` or its lockfile pins another Playwright, or when
+`ui/package.json` or its lockfile pins another Playwright, when a
+`package.json` or lockfile pins another TypeScript or a `package.json`
+outside `TYPESCRIPT_DIRS` declares one, or when
 `rust-toolchain.toml` names another Rust release. A change to `.tool-versions` runs the full suite and
 rebuilds the Dev Container image.
 
@@ -794,8 +850,8 @@ in that order, one `<tool> <version>` per line, no comments.
 `nodejs` stays first.
 
 The daily `tool-versions-bump.yml` workflow takes the newest release of uv,
-cargo-nextest, Rust (the `rust-lang/rust` GitHub releases) and Playwright
-that is at least 7 days old (the same cooldown as Dependabot and the workerd
+cargo-nextest, Rust (the `rust-lang/rust` GitHub releases), Playwright and
+TypeScript that is at least 7 days old (the same cooldown as Dependabot and the workerd
 pin). For uv and Playwright it also resolves the image digest and rewrites
 every Dockerfile that builds from the image and every workflow job that runs
 in it. For Playwright it also rewrites the two pins in `ui/package.json` and
@@ -803,12 +859,30 @@ regenerates `ui/package-lock.json` (`npm install --package-lock-only
 --ignore-scripts`): the image only ships its own release's browsers, so all
 three move in one pull request. A new Chromium can render some screenshots
 differently; approve them in the visual comment, and the pull request lands.
+For TypeScript it rewrites the pin in every `TYPESCRIPT_DIRS` `package.json`
+and regenerates each lockfile the same way, so the whole repository moves to
+a new TypeScript in one pull request. It takes only releases in the pinned
+major: a TypeScript major, like a Node.js major, moves by hand, because it
+can break peer ranges and compiler options, and one directory's failed
+`npm install` would hold back every tool's bump that day.
 For Rust it also rewrites `rust-toolchain.toml`. It
 opens one pull request for every tool due that day, on the
 `deps/tool-versions` branch, with the
 [automation App](automation.md#automation-app), and turns on auto-merge. Dependabot ignores the uv image, Node.js majors, and
-`@playwright/test` and `playwright-core` in `ui/`, so the two never race. Its ignore names the uv image `astral-sh/uv`, without the
+`@playwright/test` and `playwright-core` in `ui/`, and `typescript` in every
+`TYPESCRIPT_DIRS` directory, so the two never race. Its ignore names the uv image `astral-sh/uv`, without the
 `ghcr.io` host, because that is the name Dependabot matches ignores against.
+
+> [!NOTE]
+> TypeDoc, which builds the plugin SDK's and the web UI's API references,
+> drives the TypeScript compiler API and accepts TypeScript 6.0 at most. It
+> lives in packages of its own, `packages/plugin-sdk/typedoc/` and
+> `ui/typedoc/` (`TYPEDOC_DIRS`), on TypeScript 6, and loads the TypeScript
+> beside it, so the references build on TypeScript 6 from sources the
+> projects type-check on the pinned TypeScript. `npm run docs:install`
+> installs that package and `npm run docs` runs TypeDoc from it. Dependabot keeps those two packages below
+> TypeScript 7. Once a TypeDoc release accepts the pinned major, fold them
+> back into their projects and drop the ignore.
 
 A new Rust release can bring new Clippy lints and Cargo behavior, so it
 arrives as that pull request, and CI shows anything it breaks there, instead

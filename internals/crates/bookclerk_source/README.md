@@ -465,7 +465,7 @@ where
 
 Answers one browser request of a sign-in this source serves on the
 library's origin, for the `session_id` a
-`OAuthProgress::LoginUrl` named.
+[`OAuthProgress::LoginUrl`](../bookclerk_storefront/README.md#oauthprogress) named.
 
 ##### Errors
 
@@ -728,7 +728,7 @@ where
 The related list of one of this store's own products: what
 [`Self::expand_candidates`](#contentsourceexpand_candidates) answers a seed that names only
 `seed.product_id`, with a failed call kept as an error (the store's
-"slow down" as `crate::SourceError::RateLimited`) instead of an
+"slow down" as [`crate::SourceError::RateLimited`](../bookclerk_storefront/README.md#sourceerror)) instead of an
 empty answer, so a caller can tell a failure from an empty list.
 
 Default: [`Self::expand_candidates`](#contentsourceexpand_candidates).
@@ -772,7 +772,7 @@ per query in order.
 
 Default: [`Self::purchase_hint`](#contentsourcepurchase_hint) for each query, stopping at the
 first error. A store whose catalog prices many products per request
-overrides this to make one request. A `SourceError::RateLimited`
+overrides this to make one request. A [`SourceError::RateLimited`](../bookclerk_storefront/README.md#sourceerror)
 error applies to the whole batch.
 
 ##### Errors
@@ -885,7 +885,7 @@ Default: `Ok(None)` (the store lists no entities).
 
 ##### Errors
 
-Returns `SourceError::RateLimited` when the store asked to slow
+Returns [`SourceError::RateLimited`](../bookclerk_storefront/README.md#sourceerror) when the store asked to slow
 down, and another error when the call or its reply fails.
 
 #### ContentSource::answers_quality_offers
@@ -928,7 +928,7 @@ Default: no answers.
 
 ##### Errors
 
-Returns `SourceError::RateLimited` when the store asked to slow
+Returns [`SourceError::RateLimited`](../bookclerk_storefront/README.md#sourceerror) when the store asked to slow
 down, and another error when the credentials cannot be read or the
 call or its reply fails; either applies to the whole batch.
 
@@ -962,7 +962,7 @@ credentials are stored; otherwise what the refresh did.
 
 ##### Errors
 
-Returns `SourceError::Auth` when the store refused the sign-in, or
+Returns [`SourceError::Auth`](../bookclerk_storefront/README.md#sourceerror) when the store refused the sign-in, or
 another error when the credentials cannot be read or stored or the
 call fails.
 
@@ -994,7 +994,7 @@ Default: no feeds.
 
 ##### Errors
 
-Returns `SourceError::RateLimited` when the store asked to slow
+Returns [`SourceError::RateLimited`](../bookclerk_storefront/README.md#sourceerror) when the store asked to slow
 down, and another error when the call fails or its reply breaks the
 feed limits.
 
@@ -1018,7 +1018,7 @@ Default: `Ok(None)` (the store publishes no feeds).
 
 ##### Errors
 
-Returns `SourceError::RateLimited` when the store asked to slow
+Returns [`SourceError::RateLimited`](../bookclerk_storefront/README.md#sourceerror) when the store asked to slow
 down, and another error when the call fails or its reply breaks the
 feed limits.
 
@@ -1082,7 +1082,7 @@ Fails when cancel is set or `cache_dir` exceeds [`Self::max_cache_bytes`](#fetch
 
 ##### Errors
 
-Returns `SourceError::Other` when the fetch was cancelled or the
+Returns [`SourceError::Other`](../bookclerk_storefront/README.md#sourceerror) when the fetch was cancelled or the
 cache directory is over the remaining scratch quota.
 
 Implements: `Clone`, `Debug`
@@ -1449,7 +1449,7 @@ pub fn route(
 pub fn require(&self, id_or_alias: &str) -> Result<Arc<dyn ContentSource>>
 ```
 
-Look up a source or return `crate::SourceError::Api` when missing.
+Look up a source or return [`crate::SourceError::Api`](../bookclerk_storefront/README.md#sourceerror) when missing.
 
 ##### Errors
 

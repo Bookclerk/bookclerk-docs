@@ -13,7 +13,7 @@ starts at the host's resume offset when the file still matches, and
 removes the file once the host has read it to the end.
 
 A guest that streams straight from the network instead returns
-`FetchBody::lazy` bodies of its own.
+[`FetchBody::lazy`](../../../internals/crates/bookclerk_plugin_abi/fetch_stream.md#fetchbodylazy) bodies of its own.
 
 See `docs/plugins/abi.md` (fetchTitle) for the host side.
 

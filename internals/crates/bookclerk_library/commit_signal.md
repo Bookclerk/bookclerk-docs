@@ -245,6 +245,7 @@ pub enum CommitTopic {
     Deliveries,
     Control,
     Links,
+    Person,
 }
 ```
 
@@ -265,11 +266,14 @@ writes may give it work.
 - `Links`: `library_links` and `remote_plugin_consents`: a link to another
   library or a consent for its plugins changed. The link supervisors
   wait for it.
+- `Person`: `person_changes` and `person_outbox`: a person's own state changed
+  or a record waits to go out on a link. The person exchanges wait
+  for it (`docs/adr/person-state.md`).
 
 #### CommitTopic::ALL
 
 ```rust
-pub const ALL: [Self; 5] = _
+pub const ALL: [Self; 6] = _
 ```
 
 Every topic, in a fixed order (the index of each in the signal
@@ -292,7 +296,7 @@ pub fn as_str(self) -> &'static str
 ```
 
 The topic's name on the wire (the daemon's local wake route):
-`jobs`, `events`, `deliveries`, `control` or `links`.
+`jobs`, `events`, `deliveries`, `control`, `links` or `person`.
 
 #### CommitTopic::from_name
 

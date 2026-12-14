@@ -4,7 +4,7 @@ Fail-closed acknowledgements for SeaORM's infallible proxy transaction hooks.
 
 `ProxyDatabaseTrait::{begin, commit, rollback}` return `()`. A failed
 `BEGIN` that is only logged leaves later statements in autocommit; a failed
-`COMMIT` still looks like success to `sea_orm::DatabaseTransaction::commit`.
+`COMMIT` still looks like success to [`sea_orm::DatabaseTransaction::commit`](https://docs.rs/sea_orm/latest/sea_orm/database/transaction/DatabaseTransaction/fn.commit.html).
 Proxies record a per-task fault instead and refuse subsequent statements.
 
 | Item | Kind | Summary |

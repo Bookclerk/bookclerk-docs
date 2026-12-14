@@ -90,11 +90,15 @@ type for two reasons:
   minor or patch update, so a minor and patch group left each such action
   in a pull request of its own.
 
-One update is ignored there: TypeScript 7 in `packages/plugin-sdk`. The
-SDK's API reference is built with TypeDoc, which drives the TypeScript
-compiler API and accepts TypeScript 6.0 at most, so TypeScript 7 broke
-`npm ci` in that directory. The other directories already use TypeScript 7.
-Lift the ignore in `.github/dependabot.yml` once TypeDoc accepts it.
+Dependabot leaves `typescript` alone in every directory that follows the
+`typescript` pin in `.tool-versions`, which `tool-versions-bump.yml` moves
+in all of them at once (see [Tool versions](ci.md#tool-versions)). The one
+exception is TypeDoc's own packages, `packages/plugin-sdk/typedoc` and
+`ui/typedoc`, where Dependabot updates TypeScript but ignores TypeScript 7.
+TypeDoc drives the TypeScript compiler API and accepts TypeScript 6.0 at
+most, so a TypeScript 7 bump there fails `npm ci` and held back the whole
+group it came in (#1772, #1808). Lift that ignore once TypeDoc accepts
+TypeScript 7.
 
 The email notifier has its own pull request because its `modules/index.js`
 bundles React and React Email with esbuild. An update there usually needs
@@ -718,7 +722,9 @@ the landing page is missing, or when a generated page would land on a
 hand-written one.
 
 - **TypeScript**: TypeDoc's Markdown theme for `@bookclerk/plugin-sdk` and
-  `ui/src/lib` (`typedoc-plugin-markdown`, a dev dependency of both). One
+  `ui/src/lib` (`typedoc-plugin-markdown`, beside TypeDoc in each
+  project's `typedoc/` package, on the TypeScript release TypeDoc
+  supports; see [Tool versions](ci.md#tool-versions)). One
   page per module, without source links or breadcrumbs. The SDK's root
   module is named `plugin-sdk` (`@module` in `src/index.ts`) rather than
   TypeDoc's default `index`; the build folds it into the landing page and
@@ -868,17 +874,24 @@ redirects, so the token is only sent to `api.github.com`.
 The tree lands in `target/docs-markdown/out/`:
 
 ```sh
-rustup toolchain install nightly-2025-11-15 --profile minimal
 python3 scripts/docs-markdown.py
 ```
 
-The nightly is pinned because rustdoc's JSON format changes between
-nightlies, and `rustdoc_markdown.py` reads format 56.
+The Rust reference is built on the workspace's own Rust (`rust` in
+`.tool-versions`), the same release as every other build. rustdoc's JSON
+output is still unstable, so the script sets `RUSTC_BOOTSTRAP` to the
+documented crates' names, which unlocks `-Z unstable-options` for those
+crates only; dependencies build as on any stable run.
 
-- Bump `RUST_NIGHTLY` and `RUST_JSON_FORMAT` in `docs-markdown.py` and the
-  workflow together, and adjust the renderer for any change in the format.
-- The nightly may predate the workspace's `rust-version`, so the build
-  passes `--ignore-rust-version`. It only produces documentation.
+- `RUST_JSON_FORMAT` in `docs-markdown.py` is the oldest rustdoc JSON format
+  `rustdoc_markdown.py` reads (61). A newer format is read too, with a note,
+  because rustdoc mostly appends fields the renderer ignores.
+- A pull request that changes `rust-toolchain.toml` (every Rust bump),
+  `docs-markdown.py`, `rustdoc_markdown.py` or this workflow also renders
+  the Rust reference in the `api_docs` check, so a format change that does
+  break rendering fails there, not in the publish on `main`. Adjust the
+  renderer then, and raise `RUST_JSON_FORMAT` when it relies on the new
+  format.
 
 ## Website checks
 
@@ -1125,6 +1138,79 @@ permissions that every deploy uses: D1 for `bookclerk-diagnostics` and
 > [!WARNING]
 > Renaming a Worker in `wrangler.toml` creates a new Worker. That repeats
 > this step and leaves the old one behind, so keep the names as they are.
+
+### Moving to another Cloudflare account
+
+Workers, their D1 databases, KV namespaces, Durable Objects, container
+applications and Turnstile widgets can't be moved between Cloudflare
+accounts. They are recreated in the new one. None of the `wrangler.toml`
+files names a resource id, so a deploy into the new account creates them,
+and the workflows read the account only from `CLOUDFLARE_ACCOUNT_ID`. No
+workflow changes.
+
+The new account needs **Workers Paid** before the demo can deploy, because
+Containers are not on the Free plan. Durable Objects, Workers AI, D1 and KV
+work on either plan.
+
+1. Add the `<DOMAIN>` zone to the new account. It stays *Pending* and
+   serves nothing until the domain moves, so its DNS records and settings
+   (HSTS, minimum TLS version, Hotlink Protection, bot and AI-crawler
+   settings, managed headers) can be copied over first. Don't copy the
+   records that Worker custom domains and Email Routing create; they are
+   made again.
+2. Deploy `bookclerk-diagnostics` first, then `bookclerk-demo`, then
+   `bookclerk-site` into the new account on its workers.dev subdomain,
+   while the old account keeps serving. The demo's `USAGE` service
+   binding only reaches a Worker in the same account, so the diagnostics
+   Worker must be there first. A first deploy needs the Admin role (see
+   [First deploy of a new Worker](#first-deploy-of-a-new-worker)), so the
+   staging deploys are made by hand rather than by the workflows. Deploy
+   the demo with `--var MAX_LIVE_SESSIONS:0` so it starts no containers.
+   Without the automation App's secrets the diagnostics dashboard stays
+   off, and its root answers with JSON. Once each Worker answers, turn its
+   workers.dev and preview URLs off again (**Settings > Domains & Routes**),
+   so nothing is served twice before the cutover.
+3. Copy the data that has to survive: the diagnostics `DASHBOARD_DB`
+   (`wrangler d1 export` from the old account, `wrangler d1 execute
+   --file` into the new one) and the `OAUTH_KV` namespace, so MCP clients
+   stay signed in. The demo's `DB`, the `TRIAGE_BUDGET` namespace and both
+   Durable Objects hold only short-lived state and start empty. A trial
+   copy can be made at any time, but the copy that counts is made last,
+   right before the domain moves, into an emptied database: the old
+   collector keeps taking writes until then. Reports that arrive after it
+   are still in B2, and the collector's scheduled recovery picks them up.
+   Repeat any MCP approval revoked after the final copy, since the copy
+   still holds it.
+4. Turn DNSSEC off on the old zone and let the old DS record expire.
+5. Move the domain. A domain registered with Cloudflare Registrar moves
+   with the Registrar's
+   [inter-account move](https://developers.cloudflare.com/registrar/account-options/inter-account-transfer/),
+   which the new account accepts. Elsewhere, change the nameservers at
+   the registrar to the ones the new zone shows. Only the registration
+   moves; the zone in the old account becomes *Moved Away*.
+6. As soon as the new zone is *Active*, attach the custom domains
+   (`<DOMAIN>`, `demo.<DOMAIN>`, `diagnostics.<DOMAIN>`). The old
+   account's custom domains stop answering when the zone moves, and a
+   custom domain can only be added on an active zone, so the sites are
+   unreachable between the two. With HSTS preloaded, browsers refuse the
+   site in that window rather than warn, so do it at a quiet hour.
+7. Replace `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` with a token
+   from the new account that has the
+   [permissions above](#api-token-permissions), then run the three deploy
+   workflows by hand. Turn Web Analytics, Email Routing and DNSSEC back on
+   for the new zone.
+8. Once everything has run cleanly for a while, delete the old Workers,
+   databases, namespaces, container application, Turnstile widget and API
+   token.
+
+> [!NOTE]
+> Sealed CI reports made before the move can't be opened afterwards. Their
+> key, `SEALED_REPORTS_KEY`, exists only as a secret on the old Worker and
+> can't be read back, so the first deploy in the new account makes a new
+> one. The old reports expire within 90 days anyway (see the
+> [sealed CI reports ADR](../adr/sealed-ci-reports.md)). Demo sessions and
+> dashboard sign-ins also end, since `SESSION_KEY` and the dashboard
+> sessions are new.
 
 ## IndexNow
 

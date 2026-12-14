@@ -14,6 +14,10 @@
 | [`TracesResults`](#tracesresults) | type alias |  |
 | [`MetricsParams`](#metricsparams) | type alias |  |
 | [`MetricsResults`](#metricsresults) | type alias |  |
+| [`QueryParams`](#queryparams) | type alias |  |
+| [`QueryResults`](#queryresults) | type alias |  |
+| [`HotRowsParams`](#hotrowsparams) | type alias |  |
+| [`HotRowsResults`](#hotrowsresults) | type alias |  |
 
 ## Modules
 
@@ -25,6 +29,10 @@
 - [`traces_results`](traces_results.md)
 - [`metrics_params`](metrics_params.md)
 - [`metrics_results`](metrics_results.md)
+- [`query_params`](query_params.md)
+- [`query_results`](query_results.md)
+- [`hot_rows_params`](hot_rows_params.md)
+- [`hot_rows_results`](hot_rows_results.md)
 
 ## Traits
 
@@ -51,6 +59,16 @@ pub trait Server: 'static {
         self: Rc<Self>,
         _: MetricsParams,
         _: MetricsResults,
+    ) -> impl Future<Output = Result<(), Error>> + 'static;
+    fn query(
+        self: Rc<Self>,
+        _: QueryParams,
+        _: QueryResults,
+    ) -> impl Future<Output = Result<(), Error>> + 'static;
+    fn hot_rows(
+        self: Rc<Self>,
+        _: HotRowsParams,
+        _: HotRowsResults,
     ) -> impl Future<Output = Result<(), Error>> + 'static;
 }
 ```
@@ -92,6 +110,26 @@ fn metrics(
     self: Rc<Self>,
     _: MetricsParams,
     _: MetricsResults,
+) -> impl Future<Output = Result<(), Error>> + 'static
+```
+
+#### Server::query
+
+```rust
+fn query(
+    self: Rc<Self>,
+    _: QueryParams,
+    _: QueryResults,
+) -> impl Future<Output = Result<(), Error>> + 'static
+```
+
+#### Server::hot_rows
+
+```rust
+fn hot_rows(
+    self: Rc<Self>,
+    _: HotRowsParams,
+    _: HotRowsResults,
 ) -> impl Future<Output = Result<(), Error>> + 'static
 ```
 
@@ -169,6 +207,44 @@ pub fn metrics_request(&self) -> Request<Owned, Owned>
 
 ```rust
 pub fn metrics_request_with_size_hint(
+    &self,
+    size_hint: MessageSize,
+) -> Request<Owned, Owned>
+```
+
+Creates a request with an allocation hint for its first segment.
+Use the estimated size of the params struct and its contents (as returned by
+`total_size()`), excluding RPC overhead. The message can grow beyond the hint.
+
+#### Client::query_request
+
+```rust
+pub fn query_request(&self) -> Request<Owned, Owned>
+```
+
+#### Client::query_request_with_size_hint
+
+```rust
+pub fn query_request_with_size_hint(
+    &self,
+    size_hint: MessageSize,
+) -> Request<Owned, Owned>
+```
+
+Creates a request with an allocation hint for its first segment.
+Use the estimated size of the params struct and its contents (as returned by
+`total_size()`), excluding RPC overhead. The message can grow beyond the hint.
+
+#### Client::hot_rows_request
+
+```rust
+pub fn hot_rows_request(&self) -> Request<Owned, Owned>
+```
+
+#### Client::hot_rows_request_with_size_hint
+
+```rust
+pub fn hot_rows_request_with_size_hint(
     &self,
     size_hint: MessageSize,
 ) -> Request<Owned, Owned>
@@ -257,4 +333,28 @@ pub type MetricsParams = Params<Owned>;
 
 ```rust
 pub type MetricsResults = Results<Owned>;
+```
+
+### QueryParams
+
+```rust
+pub type QueryParams = Params<Owned>;
+```
+
+### QueryResults
+
+```rust
+pub type QueryResults = Results<Owned>;
+```
+
+### HotRowsParams
+
+```rust
+pub type HotRowsParams = Params<Owned>;
+```
+
+### HotRowsResults
+
+```rust
+pub type HotRowsResults = Results<Owned>;
 ```

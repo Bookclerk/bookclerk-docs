@@ -877,7 +877,7 @@ pub trait LibraryOrigin: Origin + Send + Sync {
 ```
 
 The library as the daemon serves it to a relay plugin: plain requests
-(`Origin::fetch`) and WebSocket upgrades ([`LibraryOrigin::upgrade`](#libraryoriginupgrade)).
+([`Origin::fetch`](../bookclerk_plugin_abi/README.md#originfetch)) and WebSocket upgrades ([`LibraryOrigin::upgrade`](#libraryoriginupgrade)).
 
 The host wraps it with the instance's socket broker
 ([`BrokeredOrigin`](#brokeredorigin)) to serve the plugin's `Origin.connect`, so the
@@ -933,7 +933,7 @@ where
 Hands one event to the guest, starting it if it sleeps.
 
 A sink that schedules the guest's event poll acts on the guest's
-`SocketMessageOk::poll_events` itself, polling at once.
+[`SocketMessageOk::poll_events`](../bookclerk_plugin_abi/generated.md#socketmessageok) itself, polling at once.
 
 ##### Returns
 
@@ -1562,13 +1562,13 @@ Network destinations one spawn adds from approved network settings.
 
 **Fields**
 
-- `domains`: Fetch `host:port` entries (`EgressPolicy::domains`).
+- `domains`: Fetch `host:port` entries ([`EgressPolicy::domains`](../bookclerk_plugin_manifest/egress.md#egresspolicydomains)).
 - `tcp`: Raw TCP grants (`EgressPolicy::tcp`).
 - `local_names`: Names and local-network addresses bound to the local network
-  (`EgressPolicy::local_names`).
+  ([`EgressPolicy::local_names`](../bookclerk_plugin_manifest/egress.md#egresspolicy)).
 - `pending`: Destinations settings name that await approval; they grant nothing
   and only let a refusal name its setting
-  (`EgressPolicy::pending_settings`).
+  ([`EgressPolicy::pending_settings`](../bookclerk_plugin_manifest/egress.md#egresspolicy)).
 
 Implements: `Clone`, `Debug`, `Default`, `Eq`, `PartialEq`
 
@@ -4694,7 +4694,7 @@ where
 
 One typed `provisioning` method (`provision` or `deprovision`) on
 the opened primary entrypoints. Open the session with
-`bookclerk_plugin_sdk::InvocationPurpose::Provision` first.
+[`bookclerk_plugin_sdk::InvocationPurpose::Provision`](../bookclerk_plugin_abi/generated.md#invocationpurpose) first.
 
 `call` runs on the vat thread; its output crosses back to the caller's
 runtime.
@@ -5677,7 +5677,7 @@ One network setting, the destination its value names, and its state.
 - `label`: The setting's label, falling back to the key.
 - `network`: Whether the value is fetched or dialed.
 - `destination`: The derived destination, when the value names one.
-- `error`: Why the value names no destination, for `SettingGrantState::Invalid`.
+- `error`: Why the value names no destination, for [`SettingGrantState::Invalid`](../bookclerk_plugin_abi/network_grant.md#settinggrantstate).
 - `state`: Where the grant stands.
 
 Implements: `Clone`, `Debug`, `Eq`, `PartialEq`
@@ -7570,7 +7570,7 @@ with one trailing `/`.
 
 Returns an error for a target whose binding is not an approved
 `bucket:` binding, whose destination is not a plugin instance id, or
-whose prefix `bookclerk_plugin_abi::bucket::BucketPrefix::parse`
+whose prefix [`bookclerk_plugin_abi::bucket::BucketPrefix::parse`](../bookclerk_plugin_abi/bucket.md#bucketprefixparse)
 refuses (an empty prefix included). Whether the destination is a
 storage destination deployed on this node is checked on every call.
 
@@ -7598,7 +7598,7 @@ The targets, trimmed, with empty ones dropped.
 
 Returns an error for a target whose path is not an approved
 `host_file:` binding, one that
-`bookclerk_plugin_manifest::HostPath::parse_target` refuses, or one
+[`bookclerk_plugin_manifest::HostPath::parse_target`](../bookclerk_plugin_manifest/host_paths.md#hostpathparse_target) refuses, or one
 inside a protected system folder on its face. The resolved path is
 checked against every protected folder by the caller, which knows the
 host's files directory, and again on every read.
@@ -7957,7 +7957,7 @@ pub fn settings_table_for(
 
 [`settings_table`](#settings_table) for one explicit handler `family`.
 
-Only `PluginFamily::Database` has a
+Only [`PluginFamily::Database`](../bookclerk_plugin_manifest/types.md#pluginfamily) has a
 `config.toml` table; every other family returns an empty table.
 
 ### stamp_occupancy_plugin_key

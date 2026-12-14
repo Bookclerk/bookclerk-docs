@@ -1868,6 +1868,24 @@ Re-exports [MetadataChaptersParams](generated.md#metadatachaptersparams)
 
 ***
 
+### MetadataEditionGroup
+
+Re-exports [MetadataEditionGroup](generated.md#metadataeditiongroup)
+
+***
+
+### MetadataEditions
+
+Re-exports [MetadataEditions](generated.md#metadataeditions)
+
+***
+
+### MetadataEditionsParams
+
+Re-exports [MetadataEditionsParams](generated.md#metadataeditionsparams)
+
+***
+
 ### MetadataEntrypoint
 
 Re-exports [MetadataEntrypoint](plugin.md#metadataentrypoint)
@@ -2210,9 +2228,21 @@ Re-exports [ObservabilityPartial](generated.md#observabilitypartial)
 
 ***
 
+### ObservabilityQuery
+
+Re-exports [ObservabilityQuery](generated.md#observabilityquery)
+
+***
+
 ### ObservabilityRetry
 
 Re-exports [ObservabilityRetry](generated.md#observabilityretry)
+
+***
+
+### ObservabilityRows
+
+Re-exports [ObservabilityRows](generated.md#observabilityrows)
 
 ***
 

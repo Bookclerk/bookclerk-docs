@@ -24,7 +24,7 @@ PostgreSQL library). Each is tagged with the plugin it belongs to, so it is neve
 | `BCD4` | DEK fingerprint, `systemd-creds` item id |
 
 The keychain and `systemd-creds` items are of
-`ItemKind::DatabaseCredential`, under their own service and credential
+[`ItemKind::DatabaseCredential`](../bookclerk_keystore/README.md#itemkind), under their own service and credential
 names, so they are never confused with the master key's. Reading fails
 closed: a missing item or a credential sealed under another key is an
 error, never an empty token.

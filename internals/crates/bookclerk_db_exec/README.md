@@ -547,7 +547,7 @@ pub async fn begin_consistent_snapshot(
 
 Begins a consistent capture transaction.
 
-Sets `IsolationReq::ConsistentSnapshot` for RPC proxies, whose adapter
+Sets [`IsolationReq::ConsistentSnapshot`](../bookclerk_plugin_abi/db_execute.md#isolationreq) for RPC proxies, whose adapter
 opens a snapshot handle fixed at open (so nothing is applied on top), and
 applies `SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY` on a
 native Postgres connection (or a first read on native SQLite).
@@ -779,7 +779,7 @@ Semantic integrity failures do not.
 pub fn cap_query_sql(sql: &str, max_result_rows: u32) -> String
 ```
 
-Wraps a host-tagged `bookclerk_plugin_abi::DbPlanStatementKind::Select` so the engine stops
+Wraps a host-tagged [`bookclerk_plugin_abi::DbPlanStatementKind::Select`](../bookclerk_plugin_abi/db_execute.md#dbplanstatementkind) so the engine stops
 after `cap + 1` rows. Callers must not pass DML `RETURNING` SQL.
 
 ### encoded_proxy_row_len
@@ -1244,7 +1244,7 @@ pub fn db_value_from_sea(v: &Value) -> Result<DbValue, String>
 Reconstruct a typed cell from a SeaORM value.
 
 Unlike the JSON guest path, this preserves engine types: a BLOB column
-becomes `DbValue::Bytes`, and `b64:` text is left as `DbValue::Text`.
+becomes [`DbValue::Bytes`](../bookclerk_plugin_abi/db_value.md#dbvalue), and `b64:` text is left as [`DbValue::Text`](../bookclerk_plugin_abi/db_value.md#dbvalue).
 
 #### Errors
 

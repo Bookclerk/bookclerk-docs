@@ -214,7 +214,7 @@ pub fn selected_profile() -> Result<Profile, UnknownProfile>
 ```
 
 The profile of the current `bookclerk-plugin test` run, or
-`Profile::Minimum` when the suite runs on its own.
+[`Profile::Minimum`](../bookclerk_library/test_support/README.md#profile) when the suite runs on its own.
 
 A Rust suite opens its [`TestDatabase`](#testdatabase) or [`BindingDatabase`](binding.md#bindingdatabase) under
 this profile so each of the command's runs exercises a different
