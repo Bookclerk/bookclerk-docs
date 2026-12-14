@@ -5440,6 +5440,14 @@ manifestDomains?: string[];
 memoryMib?: number;
 ```
 
+##### metricsBlobs?
+
+```ts
+metricsBlobs?: Record<string, string[]>;
+```
+
+Blob names each `metrics:<BINDING>` dataset sends as metric attributes.
+
 ##### networkMode
 
 ```ts
@@ -7479,6 +7487,14 @@ memoryMib?: number | null;
 ```
 
 Memory ceiling in MiB.
+
+##### metricsBlobs?
+
+```ts
+metricsBlobs?: Record<string, string[]> | null;
+```
+
+Blob names each `metrics:<BINDING>` dataset sends as metric attributes.
 
 ##### networkMode?
 

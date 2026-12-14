@@ -16,6 +16,7 @@ and knows nothing about any platform:
 | [`record`](record.md) | OTLP log records, spans and invocation logs |
 | [`encode`](encode.md) | OTLP export requests in JSON or protobuf |
 | [`metrics`](metrics.md) | Built-in metrics |
+| [`datasets`](datasets.md) | Custom metrics from plugins' `[[metrics.datasets]]` |
 | [`pipeline`](pipeline.md) | Lanes per destination and signal, batching and sending |
 
 See `docs/adr/observability-destinations.md` and
@@ -36,6 +37,7 @@ See `docs/adr/observability-destinations.md` and
 
 ## Modules
 
+- [`datasets`](datasets.md): Custom metrics: data points plugins write to their `[[metrics.datasets]]` bindings, aggregated into OTLP metrics.
 - [`encode`](encode.md): OTLP export requests and their encodings.
 - [`metrics`](metrics.md): Built-in metrics, the host's analog of Cloudflare's Workers metrics.
 - [`pipeline`](pipeline.md): The pipeline from the tap to destination plugins.

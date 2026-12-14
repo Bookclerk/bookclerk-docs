@@ -131,6 +131,8 @@ the capnpc builders and readers. `$optional` scalars are `Option<T>`
 | [`NotifyDeliverabilityReport`](#notifydeliverabilityreport) | struct | Success payload of `Notifier.checkDeliverability`. |
 | [`NotifyRaiseParams`](#notifyraiseparams) | struct | Params of `NotificationRaiser.raise`. |
 | [`NotifyRaised`](#notifyraised) | struct | Success payload of `NotificationRaiser.raise`. |
+| [`DataPoint`](#datapoint) | struct | One data point, shaped like Workers Analytics Engine's `writeDataPoint({ blobs, doubles, indexes })`. |
+| [`DataPointsWritten`](#datapointswritten) | struct | Success payload of `MetricsDataset.writeDataPoints`. |
 | [`AiModel`](#aimodel) | struct | One model an `ai` plugin serves. |
 | [`AiModelList`](#aimodellist) | struct | Success payload of `AiModels.models`. |
 | [`AiEmbedText`](#aiembedtext) | struct | One text to embed. |
@@ -211,6 +213,7 @@ the capnpc builders and readers. `$optional` scalars are `Option<T>`
 | [`ObservabilityEncoding`](#observabilityencoding) | enum | How `ObservabilityBatch.body` is encoded. |
 | [`MetricsTemporality`](#metricstemporality) | enum | Aggregation temporality of the sums and histograms in a metrics batch. |
 | [`QueueResult`](#queueresult) | enum | Per-message outcome inside a `QueueConsumer.queue` batch reply. |
+| [`DataPointValue`](#datapointvalue) | enum | One blob or index of a `DataPoint`. |
 | [`SocketFrame`](#socketframe) | enum | One WebSocket message, or one chunk of a `tls://` stream (always `binary`). |
 | [`OriginConnected`](#originconnected) | enum | Success payload of `Origin.connect`. |
 | [`ObservabilityOutcome`](#observabilityoutcome) | enum | What became of one batch. |
@@ -532,6 +535,14 @@ the capnpc builders and readers. `$optional` scalars are `Option<T>`
 | [`read_notify_raised`](#read_notify_raised) | function | Decode a `NotifyRaised` from a Cap'n Proto reader. |
 | [`write_notify_raise_reply`](#write_notify_raise_reply) | function | Encode a `NotifyRaiseReply` union from a typed result. |
 | [`read_notify_raise_reply`](#read_notify_raise_reply) | function | Decode a `NotifyRaiseReply` union into a typed result. |
+| [`write_data_point`](#write_data_point) | function | Encode a `DataPoint` onto a Cap'n Proto builder. |
+| [`read_data_point`](#read_data_point) | function | Decode a `DataPoint` from a Cap'n Proto reader. |
+| [`write_data_point_value`](#write_data_point_value) | function | Encode a `DataPointValue` union. |
+| [`read_data_point_value`](#read_data_point_value) | function | Decode a `DataPointValue` union. |
+| [`write_data_points_written`](#write_data_points_written) | function | Encode a `DataPointsWritten` onto a Cap'n Proto builder. |
+| [`read_data_points_written`](#read_data_points_written) | function | Decode a `DataPointsWritten` from a Cap'n Proto reader. |
+| [`write_write_data_points_reply`](#write_write_data_points_reply) | function | Encode a `WriteDataPointsReply` union from a typed result. |
+| [`read_write_data_points_reply`](#read_write_data_points_reply) | function | Decode a `WriteDataPointsReply` union into a typed result. |
 | [`write_ai_model`](#write_ai_model) | function | Encode a `AiModel` onto a Cap'n Proto builder. |
 | [`read_ai_model`](#read_ai_model) | function | Decode a `AiModel` from a Cap'n Proto reader. |
 | [`write_ai_model_list`](#write_ai_model_list) | function | Encode a `AiModelList` onto a Cap'n Proto builder. |
@@ -3902,6 +3913,46 @@ Success payload of `NotificationRaiser.raise`.
 
 Implements: `Clone`, `Debug`, `Default`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`
 
+### DataPoint
+
+```rust
+pub struct DataPoint {
+    pub blobs: Vec<DataPointValue>,
+    pub doubles: Vec<f64>,
+    pub indexes: Vec<DataPointValue>,
+}
+```
+
+One data point, shaped like Workers Analytics Engine's
+`writeDataPoint({ blobs, doubles, indexes })`.
+
+**Fields**
+
+- `blobs`: Dimensions, `blob1` onwards; at most `maxDataPointBlobs`, together at
+  most `maxDataPointBlobBytes`.
+- `doubles`: Numeric values, `double1` onwards; at most `maxDataPointDoubles`, each
+  finite.
+- `indexes`: The sampling key; at most `maxDataPointIndexes`, at most
+  `maxDataPointIndexBytes`.
+
+Implements: `Clone`, `Debug`, `Default`, `Deserialize<'de>`, `PartialEq`, `Serialize`
+
+### DataPointsWritten
+
+```rust
+pub struct DataPointsWritten {
+    pub accepted: u32,
+}
+```
+
+Success payload of `MetricsDataset.writeDataPoints`.
+
+**Fields**
+
+- `accepted`: Points accepted: kept, sampled out, or dropped because metrics are off.
+
+Implements: `Clone`, `Debug`, `Default`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`
+
 ### AiModel
 
 ```rust
@@ -6253,6 +6304,26 @@ Per-message outcome inside a `QueueConsumer.queue` batch reply.
 
 - `Ack`: Handled; the host marks the message delivered.
 - `Retry`: Redeliver later.
+
+Implements: `Clone`, `Debug`, `Default`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`
+
+### DataPointValue
+
+```rust
+pub enum DataPointValue {
+    Null,
+    Text(String),
+    Bytes(Vec<u8>),
+}
+```
+
+One blob or index of a `DataPoint`.
+
+**Variants**
+
+- `Null`: No value (JavaScript `null`).
+- `Text`: A UTF-8 string.
+- `Bytes`: Bytes (JavaScript `ArrayBuffer`).
 
 Implements: `Clone`, `Debug`, `Default`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`
 
@@ -10353,6 +10424,107 @@ Decode a `NotifyRaiseReply` union into a typed result.
 
 Returns a Cap'n Proto error when the union is unset or a field is malformed.
 
+### write_data_point
+
+```rust
+pub fn write_data_point(b: Builder<'_>, v: &DataPoint) -> Result<()>
+```
+
+Encode a [`DataPoint`](#datapoint) onto a Cap'n Proto builder.
+
+#### Errors
+
+Returns a Cap'n Proto error when a list is too long or a nested field cannot be encoded.
+
+### read_data_point
+
+```rust
+pub fn read_data_point(r: Reader<'_>) -> Result<DataPoint>
+```
+
+Decode a [`DataPoint`](#datapoint) from a Cap'n Proto reader.
+
+#### Errors
+
+Returns a Cap'n Proto error when a text field is not UTF-8 or a pointer is malformed.
+
+### write_data_point_value
+
+```rust
+pub fn write_data_point_value(b: Builder<'_>, v: &DataPointValue) -> Result<()>
+```
+
+Encode a `DataPointValue` union.
+
+#### Errors
+
+Returns a Cap'n Proto error when a nested field cannot be encoded.
+
+### read_data_point_value
+
+```rust
+pub fn read_data_point_value(r: Reader<'_>) -> Result<DataPointValue>
+```
+
+Decode a `DataPointValue` union.
+
+#### Errors
+
+Returns a Cap'n Proto error when the union is unset or a field is malformed.
+
+### write_data_points_written
+
+```rust
+pub fn write_data_points_written(b: Builder<'_>, v: &DataPointsWritten) -> Result<()>
+```
+
+Encode a [`DataPointsWritten`](#datapointswritten) onto a Cap'n Proto builder.
+
+#### Errors
+
+Returns a Cap'n Proto error when a list is too long or a nested field cannot be encoded.
+
+### read_data_points_written
+
+```rust
+pub fn read_data_points_written(r: Reader<'_>) -> Result<DataPointsWritten>
+```
+
+Decode a [`DataPointsWritten`](#datapointswritten) from a Cap'n Proto reader.
+
+#### Errors
+
+Returns a Cap'n Proto error when a text field is not UTF-8 or a pointer is malformed.
+
+### write_write_data_points_reply
+
+```rust
+pub fn write_write_data_points_reply(
+    b: Builder<'_>,
+    v: &Result<DataPointsWritten, PluginError>,
+) -> Result<()>
+```
+
+Encode a `WriteDataPointsReply` union from a typed result.
+
+#### Errors
+
+Returns a Cap'n Proto error when a nested field cannot be encoded.
+
+### read_write_data_points_reply
+
+```rust
+pub fn read_write_data_points_reply(
+    r: Reader<'_>,
+) -> Result<Result<DataPointsWritten, PluginError>>
+```
+
+Decode a `WriteDataPointsReply` union into a typed result.
+
+#### Errors
+
+Returns a Cap'n Proto error when the union is unset or a field is malformed.
+
 ### write_ai_model
 
 ```rust
@@ -12023,7 +12195,7 @@ when the decoded value does not survive `write_*` then `read_*` intact.
 ### READ_ANY_COUNT
 
 ```rust
-pub const READ_ANY_COUNT: u8 = 222;
+pub const READ_ANY_COUNT: u8 = 226;
 ```
 
 Number of root structs [`read_any_message`](#read_any_message) can decode; selectors are

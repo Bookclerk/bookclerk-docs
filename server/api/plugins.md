@@ -9607,6 +9607,12 @@ Status `200`: What the plugin asks for and what is granted.
     "ownUserAgentReason": "Libro.fm's sign-in, library and download API answers the HTTP client of the Libro.fm Android app.",
     "hostEnvReason": "The AWS credential chain reads these when no keys are saved.",
     "hostFilesReason": "Shared AWS credentials and profiles.",
+    "metricsBlobs": {
+      "DOWNLOADS": [
+        "store",
+        "format"
+      ]
+    },
     "hostFileTargets": {
       "~/.aws": "/mnt/secrets/aws"
     },
@@ -9711,6 +9717,12 @@ Status `200`: What the plugin asks for and what is granted.
     "ownUserAgentReason": "Libro.fm's sign-in, library and download API answers the HTTP client of the Libro.fm Android app.",
     "hostEnvReason": "The AWS credential chain reads these when no keys are saved.",
     "hostFilesReason": "Shared AWS credentials and profiles.",
+    "metricsBlobs": {
+      "DOWNLOADS": [
+        "store",
+        "format"
+      ]
+    },
     "hostFileTargets": {
       "~/.aws": "/mnt/secrets/aws"
     },
@@ -10142,6 +10154,25 @@ Schema:
           ],
           "description": "The plugin's `[capabilities.host_files]` reason, from `plugin.toml`:\nwhy it reads the `host_file:<path>` files in [`Self::bindings`].",
           "example": "Shared AWS credentials and profiles."
+        },
+        "metricsBlobs": {
+          "type": "object",
+          "description": "The blob names each `metrics:<BINDING>` dataset declares, from\n`plugin.toml`: their values leave the machine as metric attributes.",
+          "additionalProperties": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "propertyNames": {
+            "type": "string"
+          },
+          "example": {
+            "DOWNLOADS": [
+              "store",
+              "format"
+            ]
+          }
         },
         "hostFileTargets": {
           "type": "object",
@@ -10600,6 +10631,25 @@ Schema:
               ],
               "description": "The plugin's `[capabilities.host_files]` reason, from `plugin.toml`:\nwhy it reads the `host_file:<path>` files in [`Self::bindings`].",
               "example": "Shared AWS credentials and profiles."
+            },
+            "metricsBlobs": {
+              "type": "object",
+              "description": "The blob names each `metrics:<BINDING>` dataset declares, from\n`plugin.toml`: their values leave the machine as metric attributes.",
+              "additionalProperties": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "propertyNames": {
+                "type": "string"
+              },
+              "example": {
+                "DOWNLOADS": [
+                  "store",
+                  "format"
+                ]
+              }
             },
             "hostFileTargets": {
               "type": "object",
@@ -11507,6 +11557,12 @@ Status `200`: The grant was stored.
     "ownUserAgentReason": "Libro.fm's sign-in, library and download API answers the HTTP client of the Libro.fm Android app.",
     "hostEnvReason": "The AWS credential chain reads these when no keys are saved.",
     "hostFilesReason": "Shared AWS credentials and profiles.",
+    "metricsBlobs": {
+      "DOWNLOADS": [
+        "store",
+        "format"
+      ]
+    },
     "hostFileTargets": {
       "~/.aws": "/mnt/secrets/aws"
     },
@@ -11611,6 +11667,12 @@ Status `200`: The grant was stored.
     "ownUserAgentReason": "Libro.fm's sign-in, library and download API answers the HTTP client of the Libro.fm Android app.",
     "hostEnvReason": "The AWS credential chain reads these when no keys are saved.",
     "hostFilesReason": "Shared AWS credentials and profiles.",
+    "metricsBlobs": {
+      "DOWNLOADS": [
+        "store",
+        "format"
+      ]
+    },
     "hostFileTargets": {
       "~/.aws": "/mnt/secrets/aws"
     },
@@ -12042,6 +12104,25 @@ Schema:
           ],
           "description": "The plugin's `[capabilities.host_files]` reason, from `plugin.toml`:\nwhy it reads the `host_file:<path>` files in [`Self::bindings`].",
           "example": "Shared AWS credentials and profiles."
+        },
+        "metricsBlobs": {
+          "type": "object",
+          "description": "The blob names each `metrics:<BINDING>` dataset declares, from\n`plugin.toml`: their values leave the machine as metric attributes.",
+          "additionalProperties": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "propertyNames": {
+            "type": "string"
+          },
+          "example": {
+            "DOWNLOADS": [
+              "store",
+              "format"
+            ]
+          }
         },
         "hostFileTargets": {
           "type": "object",
@@ -12500,6 +12581,25 @@ Schema:
               ],
               "description": "The plugin's `[capabilities.host_files]` reason, from `plugin.toml`:\nwhy it reads the `host_file:<path>` files in [`Self::bindings`].",
               "example": "Shared AWS credentials and profiles."
+            },
+            "metricsBlobs": {
+              "type": "object",
+              "description": "The blob names each `metrics:<BINDING>` dataset declares, from\n`plugin.toml`: their values leave the machine as metric attributes.",
+              "additionalProperties": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "propertyNames": {
+                "type": "string"
+              },
+              "example": {
+                "DOWNLOADS": [
+                  "store",
+                  "format"
+                ]
+              }
             },
             "hostFileTargets": {
               "type": "object",

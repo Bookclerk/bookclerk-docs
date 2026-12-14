@@ -253,6 +253,18 @@ pub fn get_buckets(self) -> Result<Reader<'a, Owned>>
 pub fn has_buckets(&self) -> bool
 ```
 
+#### Reader::get_metrics_datasets
+
+```rust
+pub fn get_metrics_datasets(self) -> Result<Reader<'a, Owned>>
+```
+
+#### Reader::has_metrics_datasets
+
+```rust
+pub fn has_metrics_datasets(&self) -> bool
+```
+
 Implements: `Clone`, `Copy`, `Debug`, `From<Reader<'a>>`, `From<StructReader<'a>>`, `FromPointerReader<'a>`, `HasTypeId`, `Imbue<'a>`, `IntoInternalStructReader<'a>`, `SetterInput<Owned>`
 
 ### Builder
@@ -669,6 +681,30 @@ pub fn init_buckets(self, size: u32) -> Builder<'a, Owned>
 
 ```rust
 pub fn has_buckets(&self) -> bool
+```
+
+#### Builder::get_metrics_datasets
+
+```rust
+pub fn get_metrics_datasets(self) -> Result<Builder<'a, Owned>>
+```
+
+#### Builder::set_metrics_datasets
+
+```rust
+pub fn set_metrics_datasets(&mut self, value: Reader<'_, Owned>) -> Result<()>
+```
+
+#### Builder::init_metrics_datasets
+
+```rust
+pub fn init_metrics_datasets(self, size: u32) -> Builder<'a, Owned>
+```
+
+#### Builder::has_metrics_datasets
+
+```rust
+pub fn has_metrics_datasets(&self) -> bool
 ```
 
 Implements: `From<Builder<'a>>`, `From<StructBuilder<'a>>`, `FromPointerBuilder<'a>`, `HasStructSize`, `HasTypeId`, `ImbueMut<'a>`

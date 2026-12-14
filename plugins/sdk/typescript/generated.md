@@ -1242,6 +1242,17 @@ kv: NamedKv[];
 Named `[[kv_namespaces]]` bindings: one host-served durable namespace per
 binding, scoped to this plugin. Empty when the manifest declares none.
 
+##### metricsDatasets
+
+```ts
+metricsDatasets: NamedMetricsDataset[];
+```
+
+Named `[[metrics.datasets]]` bindings: each writes custom metrics data
+points into one dataset (Workers Analytics Engine's `writeDataPoint`).
+Empty when the manifest declares none or the operator did not grant
+the binding.
+
 ##### network
 
 ```ts
@@ -3055,6 +3066,58 @@ settings: ExtensibleConfig;
 
 Granted plugin settings (operator `[database.<id>]` table) as
 `application/json`; `{}` when the operator configured nothing.
+
+***
+
+### DataPoint
+
+One data point, shaped like Workers Analytics Engine's
+`writeDataPoint({ blobs, doubles, indexes })`.
+
+#### Properties
+
+##### blobs
+
+```ts
+blobs: DataPointValue[];
+```
+
+Dimensions, `blob1` onwards; at most `maxDataPointBlobs`, together at
+most `maxDataPointBlobBytes`.
+
+##### doubles
+
+```ts
+doubles: number[];
+```
+
+Numeric values, `double1` onwards; at most `maxDataPointDoubles`, each
+finite.
+
+##### indexes
+
+```ts
+indexes: DataPointValue[];
+```
+
+The sampling key; at most `maxDataPointIndexes`, at most
+`maxDataPointIndexBytes`.
+
+***
+
+### DataPointsWritten
+
+Success payload of `MetricsDataset.writeDataPoints`.
+
+#### Properties
+
+##### accepted
+
+```ts
+accepted: number;
+```
+
+Points accepted: kept, sampled out, or dropped because metrics are off.
 
 ***
 
@@ -8686,6 +8749,41 @@ Title to match; never empty.
 
 ***
 
+### MetricsDataset
+
+`[[metrics.datasets]]` binding: writes custom metrics data points.
+The host checks each point against the `maxDataPoint*` limits, keeps an
+equitable sample past `dataPointsPerMinute`, and aggregates the kept
+points into OTLP metrics named `<dataset>.<double name>` with the blobs
+as attributes. Points are written only while observability collects
+metrics; otherwise the call succeeds and keeps nothing.
+
+#### Methods
+
+##### writeDataPoints()
+
+```ts
+writeDataPoints(points): Promise<WriteDataPointsReply>;
+```
+
+Write data points, in order. A point past a per-point limit refuses
+the whole call (`invalid_params`) and writes none; points past
+`maxDataPointsPerInvocation` refuse it with `limit_exceeded`.
+
+###### Parameters
+
+| Parameter | Type | Description |
+| ------ | ------ | ------ |
+| `points` | [`DataPoint`](#datapoint)[] | Points to write, at most `maxDataPointsPerInvocation`. |
+
+###### Returns
+
+`Promise`\<[`WriteDataPointsReply`](#writedatapointsreply)\>
+
+[WriteDataPointsReply](#writedatapointsreply)
+
+***
+
 ### MoveManyPage
 
 One page of `Destination.moveMany` progress.
@@ -8902,6 +9000,31 @@ namespace: string;
 ```
 
 Namespace the binding is scoped to.
+
+***
+
+### NamedMetricsDataset
+
+One metrics dataset binding delivered on `Bindings.metricsDatasets`.
+
+#### Properties
+
+##### dataset?
+
+```ts
+dataset?: MetricsDataset | null;
+```
+
+The dataset's writer.
+Null when the guest does not export this capability.
+
+##### name
+
+```ts
+name: string;
+```
+
+Binding name from `plugin.toml` `[[metrics.datasets]]`.
 
 ***
 
@@ -14733,6 +14856,27 @@ Result union of `Destination.copy`.
 
 ***
 
+### DataPointValue
+
+```ts
+type DataPointValue = 
+  | {
+  kind: "null";
+}
+  | {
+  kind: "text";
+  value: string;
+}
+  | {
+  kind: "bytes";
+  value: Uint8Array;
+};
+```
+
+One blob or index of a `DataPoint`.
+
+***
+
 ### DbBootstrapReply
 
 ```ts
@@ -16460,6 +16604,24 @@ type WebhookUrlReply =
 ```
 
 Result union of `Webhooks.url`.
+
+***
+
+### WriteDataPointsReply
+
+```ts
+type WriteDataPointsReply = 
+  | {
+  kind: "ok";
+  value: DataPointsWritten;
+}
+  | {
+  kind: "err";
+  value: PluginError;
+};
+```
+
+Result union of `MetricsDataset.writeDataPoints`.
 
 ## References
 

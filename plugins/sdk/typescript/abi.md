@@ -543,6 +543,18 @@ Ordinal-ordered `CreditRole` wire names (index = Cap'n Proto ordinal).
 
 ***
 
+### DATA\_POINTS\_PER\_MINUTE
+
+```ts
+const DATA_POINTS_PER_MINUTE: 1000;
+```
+
+Most data points a plugin instance keeps in a minute before the host
+samples them (equitably per index, each kept point weighted by its
+sample interval, as Workers Analytics Engine does).
+
+***
+
 ### DB\_RESULT\_SELECTIONS
 
 ```ts
@@ -983,6 +995,79 @@ const MAX_CRON_BYTES: 128;
 ```
 
 Maximum `[triggers] crons` source length (bytes), as in `ScheduledController.cron`.
+
+***
+
+### MAX\_DATA\_POINT\_BLOB\_BYTES
+
+```ts
+const MAX_DATA_POINT_BLOB_BYTES: 16384;
+```
+
+Largest total size of one `DataPoint`'s blobs, in bytes (16 KiB).
+
+***
+
+### MAX\_DATA\_POINT\_BLOBS
+
+```ts
+const MAX_DATA_POINT_BLOBS: 20;
+```
+
+Most blobs one `DataPoint` carries (Workers Analytics Engine's limit).
+
+***
+
+### MAX\_DATA\_POINT\_DOUBLES
+
+```ts
+const MAX_DATA_POINT_DOUBLES: 20;
+```
+
+Most doubles one `DataPoint` carries (Workers Analytics Engine's limit).
+
+***
+
+### MAX\_DATA\_POINT\_INDEX\_BYTES
+
+```ts
+const MAX_DATA_POINT_INDEX_BYTES: 96;
+```
+
+Largest `DataPoint` index, in bytes.
+
+***
+
+### MAX\_DATA\_POINT\_INDEXES
+
+```ts
+const MAX_DATA_POINT_INDEXES: 1;
+```
+
+Most indexes one `DataPoint` carries (Workers Analytics Engine's limit).
+
+***
+
+### MAX\_DATA\_POINTS\_PER\_INVOCATION
+
+```ts
+const MAX_DATA_POINTS_PER_INVOCATION: 250;
+```
+
+Most data points one invocation may write across all its
+`MetricsDataset` bindings; later writes answer `limit_exceeded`.
+
+***
+
+### MAX\_DATASET\_SERIES
+
+```ts
+const MAX_DATASET_SERIES: 1000;
+```
+
+Most distinct blob combinations one dataset keeps per metrics interval;
+further combinations fold into one series marked
+`otel.metric.overflow = true`.
 
 ***
 

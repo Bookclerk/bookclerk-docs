@@ -99,6 +99,14 @@ Included at crate root because `capnpc` emits `crate::plugin_capnp` paths.
 | [`MAX_OBSERVABILITY_HOT_SKIP_KEYS`](#max_observability_hot_skip_keys) | constant |  |
 | [`MAX_OBSERVABILITY_QUERY_EXTRA_TABLES`](#max_observability_query_extra_tables) | constant |  |
 | [`MAX_OBSERVABILITY_QUERY_SKIP_KEYS`](#max_observability_query_skip_keys) | constant |  |
+| [`MAX_DATA_POINT_BLOBS`](#max_data_point_blobs) | constant |  |
+| [`MAX_DATA_POINT_DOUBLES`](#max_data_point_doubles) | constant |  |
+| [`MAX_DATA_POINT_INDEXES`](#max_data_point_indexes) | constant |  |
+| [`MAX_DATA_POINT_BLOB_BYTES`](#max_data_point_blob_bytes) | constant |  |
+| [`MAX_DATA_POINT_INDEX_BYTES`](#max_data_point_index_bytes) | constant |  |
+| [`MAX_DATA_POINTS_PER_INVOCATION`](#max_data_points_per_invocation) | constant |  |
+| [`DATA_POINTS_PER_MINUTE`](#data_points_per_minute) | constant |  |
+| [`MAX_DATASET_SERIES`](#max_dataset_series) | constant |  |
 | [`OBSERVABILITY_EXTRA_ROWS_REFUSED`](#observability_extra_rows_refused) | constant |  |
 | [`OBSERVABILITY_HOT_ROWS_AFTER`](#observability_hot_rows_after) | constant |  |
 | [`MAX_GENRE_LABELS`](#max_genre_labels) | constant |  |
@@ -278,6 +286,8 @@ Included at crate root because `capnpc` emits `crate::plugin_capnp` paths.
 - [`named_queue`](named_queue.md)
 - [`kv_namespace`](kv_namespace/README.md)
 - [`named_bucket`](named_bucket.md)
+- [`metrics_dataset`](metrics_dataset/README.md)
+- [`named_metrics_dataset`](named_metrics_dataset.md)
 - [`named_kv`](named_kv.md)
 - [`sockets`](sockets/README.md)
 - [`socket_handler`](socket_handler/README.md)
@@ -457,6 +467,10 @@ Included at crate root because `capnpc` emits `crate::plugin_capnp` paths.
 - [`notify_raise_params`](notify_raise_params.md)
 - [`notify_raised`](notify_raised.md)
 - [`notify_raise_reply`](notify_raise_reply.md)
+- [`data_point`](data_point.md)
+- [`data_point_value`](data_point_value.md)
+- [`data_points_written`](data_points_written.md)
+- [`write_data_points_reply`](write_data_points_reply.md)
 - [`ai_model`](ai_model.md)
 - [`ai_model_list`](ai_model_list.md)
 - [`ai_models_reply`](ai_models_reply.md)
@@ -1470,6 +1484,54 @@ pub const MAX_OBSERVABILITY_QUERY_EXTRA_TABLES: u32 = 96;
 
 ```rust
 pub const MAX_OBSERVABILITY_QUERY_SKIP_KEYS: u32 = 512;
+```
+
+### MAX_DATA_POINT_BLOBS
+
+```rust
+pub const MAX_DATA_POINT_BLOBS: u32 = 20;
+```
+
+### MAX_DATA_POINT_DOUBLES
+
+```rust
+pub const MAX_DATA_POINT_DOUBLES: u32 = 20;
+```
+
+### MAX_DATA_POINT_INDEXES
+
+```rust
+pub const MAX_DATA_POINT_INDEXES: u32 = 1;
+```
+
+### MAX_DATA_POINT_BLOB_BYTES
+
+```rust
+pub const MAX_DATA_POINT_BLOB_BYTES: u32 = 16384;
+```
+
+### MAX_DATA_POINT_INDEX_BYTES
+
+```rust
+pub const MAX_DATA_POINT_INDEX_BYTES: u32 = 96;
+```
+
+### MAX_DATA_POINTS_PER_INVOCATION
+
+```rust
+pub const MAX_DATA_POINTS_PER_INVOCATION: u32 = 250;
+```
+
+### DATA_POINTS_PER_MINUTE
+
+```rust
+pub const DATA_POINTS_PER_MINUTE: u32 = 1000;
+```
+
+### MAX_DATASET_SERIES
+
+```rust
+pub const MAX_DATASET_SERIES: u32 = 1000;
 ```
 
 ### OBSERVABILITY_EXTRA_ROWS_REFUSED

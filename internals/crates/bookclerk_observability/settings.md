@@ -198,6 +198,7 @@ pub struct MetricsSettings {
     pub enabled: bool,
     pub interval: u32,
     pub built_in: bool,
+    pub datasets: bool,
     pub persist: bool,
     pub destinations: Vec<MetricsDestination>,
 }
@@ -213,6 +214,8 @@ the library is.
 - `enabled`: Whether metrics are recorded at all.
 - `interval`: Seconds between two collections, 10 to 3600.
 - `built_in`: Whether the host's built-in metrics are recorded.
+- `datasets`: Whether data points plugins write to their `[[metrics.datasets]]`
+  bindings become metrics.
 - `persist`: Keep metrics in the local store when one is deployed.
 - `destinations`: Destinations that receive metrics: a bare name (cumulative
   temporality) or an object choosing the temporality.

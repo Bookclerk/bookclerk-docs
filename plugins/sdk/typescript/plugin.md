@@ -6792,7 +6792,14 @@ plus the grant tokens the adapter exchanges for the author's `EVENTS` and
 
 #### Extends
 
-- `Omit`\<[`GrantedContext`](#grantedcontext), `"databases"` \| `"queues"` \| `"kv"` \| `"buckets"` \| `"sockets"` \| `"origin"`\>
+- `Omit`\<[`GrantedContext`](#grantedcontext), 
+  \| `"databases"`
+  \| `"queues"`
+  \| `"kv"`
+  \| `"buckets"`
+  \| `"metricsDatasets"`
+  \| `"sockets"`
+  \| `"origin"`\>
 
 #### Properties
 
@@ -6907,6 +6914,14 @@ kv?: Record<string, string>;
 ```
 
 `[[kv_namespaces]]` binding → kv-only bearer for `/kv/*`.
+
+##### metricsDatasets?
+
+```ts
+metricsDatasets?: Record<string, string>;
+```
+
+`[[metrics.datasets]]` binding → dataset-only bearer for `/metrics/write`.
 
 ##### network?
 
@@ -7293,6 +7308,14 @@ kv?: NamedKv[];
 ```
 
 `[[kv_namespaces]]` bindings, when granted.
+
+##### metricsDatasets?
+
+```ts
+metricsDatasets?: NamedMetricsDataset[];
+```
+
+`[[metrics.datasets]]` bindings, when the operator approved them.
 
 ##### network?
 
@@ -7796,6 +7819,18 @@ kv?: NamedKv[];
 
 [`GrantedContext`](#grantedcontext).[`kv`](#kv-1)
 
+##### metricsDatasets?
+
+```ts
+metricsDatasets?: NamedMetricsDataset[];
+```
+
+`[[metrics.datasets]]` bindings, when the operator approved them.
+
+###### Inherited from
+
+[`GrantedContext`](#grantedcontext).[`metricsDatasets`](#metricsdatasets-1)
+
 ##### network?
 
 ```ts
@@ -8238,6 +8273,30 @@ kv: SettledTransport;
 ```
 
 The adapter's namespace grant (crosses the adapter → author RPC boundary).
+
+##### name
+
+```ts
+name: string;
+```
+
+Binding name (`env.<name>`).
+
+***
+
+### NamedMetricsDataset
+
+One granted `[[metrics.datasets]]` binding on the granted context.
+
+#### Properties
+
+##### dataset
+
+```ts
+dataset: SettledTransport;
+```
+
+The adapter's dataset grant (crosses the adapter → author RPC boundary).
 
 ##### name
 

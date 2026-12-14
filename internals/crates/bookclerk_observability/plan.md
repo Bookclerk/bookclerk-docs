@@ -80,6 +80,7 @@ pub struct Plan {
     pub invocation_logs: bool,
     pub metrics_interval: Option<u32>,
     pub built_in_metrics: bool,
+    pub dataset_metrics: bool,
     pub destinations: Vec<DestinationPlan>,
     pub resource: ResourceBase,
 }
@@ -96,6 +97,7 @@ What the tap records and where it goes, for one node.
 - `invocation_logs`: Whether invocation logs are written.
 - `metrics_interval`: Seconds between metrics collections, when metrics are collected.
 - `built_in_metrics`: Whether built-in metrics are recorded.
+- `dataset_metrics`: Whether plugins' custom data points become metrics.
 - `destinations`: The destinations that receive something.
 - `resource`: OTel resource facts about this node.
 

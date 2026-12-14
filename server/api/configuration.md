@@ -2757,6 +2757,7 @@ Status `200`: The `core.observability` settings, or the defaults at revision 0 w
       "enabled": true,
       "interval": 60,
       "built_in": true,
+      "datasets": true,
       "persist": true,
       "destinations": [
         "string"
@@ -2936,6 +2937,11 @@ Schema:
             "built_in": {
               "type": "boolean",
               "description": "Whether the host's built-in metrics are recorded.",
+              "example": true
+            },
+            "datasets": {
+              "type": "boolean",
+              "description": "Whether data points plugins write to their `[[metrics.datasets]]`\nbindings become metrics.",
               "example": true
             },
             "persist": {
@@ -3299,6 +3305,7 @@ Status `200`: The settings after the change.
       "enabled": true,
       "interval": 60,
       "built_in": true,
+      "datasets": true,
       "persist": true,
       "destinations": [
         "string"
@@ -3478,6 +3485,11 @@ Schema:
             "built_in": {
               "type": "boolean",
               "description": "Whether the host's built-in metrics are recorded.",
+              "example": true
+            },
+            "datasets": {
+              "type": "boolean",
+              "description": "Whether data points plugins write to their `[[metrics.datasets]]`\nbindings become metrics.",
               "example": true
             },
             "persist": {

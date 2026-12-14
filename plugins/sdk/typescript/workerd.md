@@ -848,6 +848,24 @@ Re-exports [dataMigrationOp](plugin.md#datamigrationop)
 
 ***
 
+### DataPointBudget
+
+Re-exports [DataPointBudget](README.md#datapointbudget)
+
+***
+
+### DataPointInput
+
+Re-exports [DataPointInput](README.md#datapointinput)
+
+***
+
+### DataPointInputValue
+
+Re-exports [DataPointInputValue](README.md#datapointinputvalue)
+
+***
+
 ### DbColumn
 
 Re-exports [DbColumn](db-execute.md#dbcolumn)
@@ -1937,6 +1955,30 @@ Re-exports [MetadataRecord](generated.md#metadatarecord)
 ### MetadataSearchParams
 
 Re-exports [MetadataSearchParams](generated.md#metadatasearchparams)
+
+***
+
+### METRICS\_WRITE\_CHUNK\_BYTES
+
+Re-exports [METRICS_WRITE_CHUNK_BYTES](README.md#metrics_write_chunk_bytes)
+
+***
+
+### metricsDatasetBinding
+
+Re-exports [metricsDatasetBinding](README.md#metricsdatasetbinding-1)
+
+***
+
+### MetricsDatasetBinding
+
+Re-exports [MetricsDatasetBinding](README.md#metricsdatasetbinding)
+
+***
+
+### metricsWriteBodies
+
+Re-exports [metricsWriteBodies](README.md#metricswritebodies)
 
 ***
 
@@ -3143,6 +3185,24 @@ Re-exports [webhookQueue](README.md#webhookqueue)
 ### WebhooksBinding
 
 Re-exports [WebhooksBinding](env.md#webhooksbinding)
+
+***
+
+### wireDataPoint
+
+Re-exports [wireDataPoint](README.md#wiredatapoint-1)
+
+***
+
+### WireDataPoint
+
+Re-exports [WireDataPoint](README.md#wiredatapoint)
+
+***
+
+### WireDataPointValue
+
+Re-exports [WireDataPointValue](README.md#wiredatapointvalue)
 
 ***
 

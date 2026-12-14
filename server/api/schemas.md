@@ -2714,6 +2714,7 @@ the library is.
 - `enabled` *boolean* — Whether metrics are recorded at all.
 - `interval` *integer (int32)* — Seconds between two collections, 10 to 3600. At least 0.
 - `built_in` *boolean* — Whether the host's built-in metrics are recorded.
+- `datasets` *boolean* — Whether data points plugins write to their `[[metrics.datasets]]` bindings become metrics.
 - `persist` *boolean* — Keep metrics in the local store when one is deployed.
 - `destinations` *array of [`MetricsDestination`](#metricsdestination)* — Destinations that receive metrics: a bare name (cumulative temporality) or an object choosing the temporality.
 
@@ -4142,6 +4143,7 @@ Operator-facing grant JSON: CPU as cores (not Spec percent).
 - `ownUserAgentReason` *string or null* — The plugin's reason for [`Self::own_user_agent_hosts`], from `plugin.toml`.
 - `hostEnvReason` *string or null* — The plugin's `[capabilities.host_env]` reason, from `plugin.toml`: why it reads the `host_env:<NAME>` values in [`Self::bindings`].
 - `hostFilesReason` *string or null* — The plugin's `[capabilities.host_files]` reason, from `plugin.toml`: why it reads the `host_file:<path>` files in [`Self::bindings`].
+- `metricsBlobs` *map of string to array of string* — The blob names each `metrics:<BINDING>` dataset declares, from `plugin.toml`: their values leave the machine as metric attributes.
 - `hostFileTargets` *map of string to string* — Where the operator points approved `host_file:<path>` paths instead: manifest path to an absolute path on the computer that runs the plugin. The plugin never sees these.
 - `bucketTargets` *map of string to [`BucketTargetView`](#buckettargetview)* — Where the operator mapped each approved `bucket:<BINDING>` binding: binding name to a storage destination (plugin instance id) and the prefix inside it the plugin is confined to.
 - `grantRevision` *string*, **required** — SHA-256 of persisted operator consent (no host overlays).

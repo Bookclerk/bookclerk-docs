@@ -5,7 +5,8 @@ streams (`Source` / `Destination` / `ProgressSink`), the job's
 `Cancellation` long poll (`/cancel`), named database sessions
 (`/db/execute`, `/db/execute-streamed`), and the `EVENTS` outbox binding
 (`/events/publish`, `/events/read`), the `NOTIFY` binding
-(`/notify/raise`), the `AI` binding (`/ai/run`), and the `SOCKETS` broker binding
+(`/notify/raise`), `[[metrics.datasets]]` bindings (`/metrics/write`,
+parsed in [`crate::granted_metrics`](granted_metrics.md)), the `AI` binding (`/ai/run`), and the `SOCKETS` broker binding
 (`/sockets/*`, parsed in [`crate::granted_sockets`](granted_sockets.md)).
 
 HTTP accept/read/write runs on the multi-thread runtime (`tokio::spawn`) so
@@ -79,6 +80,7 @@ pub struct GrantedSlot {
     pub queue: Option<Rc<dyn QueueProducer>>,
     pub kv: Option<Rc<dyn KvNamespace>>,
     pub bucket: Option<Rc<dyn Destination>>,
+    pub metrics_dataset: Option<Rc<dyn MetricsDataset>>,
     pub sockets: Option<Rc<dyn Sockets>>,
     pub webhooks: Option<Rc<dyn Webhooks>>,
     pub notify: Option<Rc<dyn NotificationRaiser>>,
@@ -114,6 +116,7 @@ or an `EVENTS` publisher.
 - `kv`: Host KV namespace, when this grant is one `[[kv_namespaces]]` binding.
 - `bucket`: Host bucket, when this grant is one `[[buckets]]` binding. The host
   already confines it to the operator's prefix.
+- `metrics_dataset`: Host dataset, when this grant is one `[[metrics.datasets]]` binding.
 - `sockets`: Host socket broker, when this grant is the `SOCKETS` binding.
 - `webhooks`: Host webhook store, when this grant is the `WEBHOOKS` binding.
 - `notify`: Host notification router entry, when this grant is the `NOTIFY`
@@ -166,6 +169,15 @@ pub fn bucket_only(bucket: Rc<dyn Destination>, expires: Instant) -> Self
 
 A grant that only reaches one bucket over `/bucket/*` (no source,
 progress, database, events or KV).
+
+#### GrantedSlot::metrics_only
+
+```rust
+pub fn metrics_only(dataset: Rc<dyn MetricsDataset>, expires: Instant) -> Self
+```
+
+A grant that only writes data points to one dataset over
+`/metrics/write` (no source, progress, database, events or KV).
 
 #### GrantedSlot::output_only
 

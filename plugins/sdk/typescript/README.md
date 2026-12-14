@@ -1868,6 +1868,54 @@ The page, or `null` when the feed is off (the host lists).
 
 ***
 
+### DataPointBudget
+
+What one invocation's dataset bindings share: the point count.
+
+#### Properties
+
+##### written
+
+```ts
+written: number;
+```
+
+Points written so far in the invocation.
+
+***
+
+### DataPointInput
+
+One data point, as Workers Analytics Engine's `writeDataPoint` takes it.
+
+#### Properties
+
+##### blobs?
+
+```ts
+blobs?: DataPointInputValue[];
+```
+
+Dimensions, `blob1` onwards: at most 20, together at most 16 KiB.
+
+##### doubles?
+
+```ts
+doubles?: number[];
+```
+
+Numeric values, `double1` onwards: at most 20, each finite.
+
+##### indexes?
+
+```ts
+indexes?: DataPointInputValue[];
+```
+
+The sampling key: at most one, at most 96 bytes.
+
+***
+
 ### DeltaPage
 
 One store page after the delta filter.
@@ -2201,6 +2249,39 @@ used: number;
 ```
 
 The observed value that exceeded `cap`.
+
+***
+
+### MetricsDatasetBinding
+
+`env.<BINDING>` for one `[[metrics.datasets]]` row.
+
+#### Methods
+
+##### writeDataPoint()
+
+```ts
+writeDataPoint(point?): void;
+```
+
+Write one data point. Returns at once; the host receives the point
+before the invocation ends.
+
+###### Parameters
+
+| Parameter | Type | Description |
+| ------ | ------ | ------ |
+| `point?` | [`DataPointInput`](#datapointinput) | Blobs (attributes), doubles (values) and an optional index (sampling key). |
+
+###### Returns
+
+`void`
+
+###### Throws
+
+PluginError `invalid_params` for a point past a limit,
+  `limit_exceeded` past `maxDataPointsPerInvocation` points in one
+  invocation.
 
 ***
 
@@ -3389,6 +3470,38 @@ secureTransport?: SecureTransport;
 
 ***
 
+### WireDataPoint
+
+One data point as the host's `/metrics/write` route reads it.
+
+#### Properties
+
+##### blobs
+
+```ts
+blobs: WireDataPointValue[];
+```
+
+Blobs in position order.
+
+##### doubles
+
+```ts
+doubles: number[];
+```
+
+Doubles in position order.
+
+##### indexes
+
+```ts
+indexes: WireDataPointValue[];
+```
+
+The index, at most one.
+
+***
+
 ### WrittenObject
 
 What a write stored.
@@ -3449,6 +3562,16 @@ a statement with sets.
 | Name | Type |
 | ------ | ------ |
 | `parameterSets?` | [`AdapterStatement`](generated.md#adapterstatement)\[`"parameterSets"`\] |
+
+***
+
+### DataPointInputValue
+
+```ts
+type DataPointInputValue = string | ArrayBuffer | ArrayBufferView | null;
+```
+
+A blob or index value: a string, bytes, or `null`.
 
 ***
 
@@ -3733,6 +3856,21 @@ The Workers `connect()` this module builds on: in an isolate,
 
 ***
 
+### WireDataPointValue
+
+```ts
+type WireDataPointValue = 
+  | string
+  | null
+  | {
+  b64: string;
+};
+```
+
+A blob or index as the host's `/metrics/write` route reads it.
+
+***
+
 ### WriteCondition
 
 ```ts
@@ -3923,6 +4061,16 @@ const MAX_TLS_FAILURE_REASON_BYTES: 512 = 512;
 ```
 
 Largest reason a TLS-failed frame carries, in bytes.
+
+***
+
+### METRICS\_WRITE\_CHUNK\_BYTES
+
+```ts
+const METRICS_WRITE_CHUNK_BYTES: number;
+```
+
+Body size the adapter aims for when it splits a write, in bytes.
 
 ***
 
@@ -4735,6 +4883,57 @@ Canonical message for a limit error: `limit exceeded: maxResultBytes is 262144; 
 `string`
 
 Message text the host and every SDK parse back with [parseLimitExceeded](#parselimitexceeded).
+
+***
+
+### metricsDatasetBinding()
+
+```ts
+function metricsDatasetBinding(
+   send, 
+   budget, 
+   waitUntil
+): MetricsDatasetBinding;
+```
+
+A dataset binding over the adapter's transport.
+
+#### Parameters
+
+| Parameter | Type | Description |
+| ------ | ------ | ------ |
+| `send` | (`points`) => `Promise`\<`unknown`\> | Sends a batch of wire points (the adapter call). |
+| `budget` | [`DataPointBudget`](#datapointbudget) | The invocation's shared point count. |
+| `waitUntil` | ((`promise`) => `void`) \| `undefined` | Keeps the invocation alive until a send settles. |
+
+#### Returns
+
+[`MetricsDatasetBinding`](#metricsdatasetbinding)
+
+The binding.
+
+***
+
+### metricsWriteBodies()
+
+```ts
+function metricsWriteBodies(points): string[];
+```
+
+Splits points into `/metrics/write` bodies of about
+[METRICS\_WRITE\_CHUNK\_BYTES](#metrics_write_chunk_bytes) each.
+
+#### Parameters
+
+| Parameter | Type | Description |
+| ------ | ------ | ------ |
+| `points` | readonly [`WireDataPoint`](#wiredatapoint)[] | Wire points. |
+
+#### Returns
+
+`string`[]
+
+JSON bodies, in order; empty for no points.
 
 ***
 
@@ -5855,6 +6054,32 @@ The queue.
 
 ***
 
+### wireDataPoint()
+
+```ts
+function wireDataPoint(point): WireDataPoint;
+```
+
+Checks one point against the per-point limits and puts it in wire form.
+
+#### Parameters
+
+| Parameter | Type | Description |
+| ------ | ------ | ------ |
+| `point` | [`DataPointInput`](#datapointinput) \| `undefined` | The point the plugin wrote. |
+
+#### Returns
+
+[`WireDataPoint`](#wiredatapoint)
+
+The wire point.
+
+#### Throws
+
+PluginError `invalid_params` naming the first limit broken.
+
+***
+
 ### writeCondition()
 
 ```ts
@@ -6413,6 +6638,24 @@ Re-exports [DatabaseBindingOptions](db-execute.md#databasebindingoptions)
 ### dataMigrationOp
 
 Re-exports [dataMigrationOp](plugin.md#datamigrationop)
+
+***
+
+### DataPoint
+
+Re-exports [DataPoint](generated.md#datapoint)
+
+***
+
+### DataPointsWritten
+
+Re-exports [DataPointsWritten](generated.md#datapointswritten)
+
+***
+
+### DataPointValue
+
+Re-exports [DataPointValue](generated.md#datapointvalue)
 
 ***
 
@@ -7874,6 +8117,12 @@ Re-exports [MetadataSearchParams](generated.md#metadatasearchparams)
 
 ***
 
+### MetricsDataset
+
+Re-exports [MetricsDataset](generated.md#metricsdataset)
+
+***
+
 ### MetricsTemporality
 
 Re-exports [MetricsTemporality](abi.md#metricstemporality)
@@ -7943,6 +8192,12 @@ Re-exports [NamedEntrypoint](plugin.md#namedentrypoint)
 ### NamedKv
 
 Re-exports [NamedKv](plugin.md#namedkv)
+
+***
+
+### NamedMetricsDataset
+
+Re-exports [NamedMetricsDataset](generated.md#namedmetricsdataset)
 
 ***
 
@@ -9389,6 +9644,12 @@ Re-exports [writeChunksOperationId](db-execute.md#writechunksoperationid)
 ### WriteChunksOptions
 
 Re-exports [WriteChunksOptions](db-execute.md#writechunksoptions)
+
+***
+
+### WriteDataPointsReply
+
+Re-exports [WriteDataPointsReply](generated.md#writedatapointsreply)
 
 ***
 

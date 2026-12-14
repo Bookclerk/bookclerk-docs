@@ -33,6 +33,7 @@ Outside the isolate (authoring / unit tests), lightweight stubs stand in for
 | [`HostWebSocket`](#hostwebsocket) | class | One host-held WebSocket, shaped like a hibernatable Workers `WebSocket`. |
 | [`JobController`](#jobcontroller) | class | Everything one job invocation may touch. |
 | [`Bucket`](#bucket) | class | `[[buckets]]` binding (`env.<BINDING>`): R2-bucket-shaped object storage. |
+| [`MetricsDataset`](#metricsdataset) | class | `[[metrics.datasets]]` binding (`env.<BINDING>`), shaped like Workers Analytics Engine. |
 | [`KvNamespace`](#kvnamespace) | class | `[[kv_namespaces]]` binding (`env.<BINDING>`): Workers `KVNamespace`-shaped storage. |
 | [`MediaDownloadEntrypoint`](#mediadownloadentrypoint) | class | `covers` entrypoint: downloads cover images for the host. |
 | [`MetadataFilesEntrypoint`](#metadatafilesentrypoint) | class | `metadataFiles` entrypoint: reads and writes metadata files for the host. |
@@ -86,6 +87,8 @@ Outside the isolate (authoring / unit tests), lightweight stubs stand in for
 | [`transport_database`](#transport_database) | function | Wrap an adapter `GrantedDatabaseTransport` stub as a `DatabaseBinding`. |
 | [`transport_events`](#transport_events) | function | Wrap the adapter's granted events stub as an `EventsBinding`. |
 | [`transport_bucket`](#transport_bucket) | function | Wrap the adapter's granted bucket stub as a `Bucket`. |
+| [`transport_metrics_dataset`](#transport_metrics_dataset) | function | Wrap the adapter's granted dataset stub as a `MetricsDataset`. |
+| [`wire_data_point`](#wire_data_point) | function | Check one data point against the per-point limits and put it in wire form. |
 | [`transport_kv`](#transport_kv) | function | Wrap the adapter's granted KV stub as a `KvNamespace`. |
 | [`transport_queue`](#transport_queue) | function | Wrap the adapter's granted queue stub as a `QueueBinding`. |
 | [`transport_sockets`](#transport_sockets) | function | Wrap the adapter's granted sockets stub as a `SocketsBinding`. |
@@ -121,6 +124,7 @@ Outside the isolate (authoring / unit tests), lightweight stubs stand in for
 | [`MAX_WEBHOOK_PULL_BATCH`](#max_webhook_pull_batch) | constant | Most deliveries one `Webhooks.pull` returns. |
 | [`MAX_WEBHOOK_VISIBILITY_MS`](#max_webhook_visibility_ms) | constant | Longest `Webhooks.pull` visibility timeout, in milliseconds (12 hours). |
 | [`PRODUCT_API_VERSION`](#product_api_version) | constant | Product ABI version (`plugin.toml` `api_version` / `describe().apiVersion`). |
+| [`DataPointValue`](#datapointvalue) | constant | A blob or index value: text, bytes, or `None`. |
 | [`STREAM_COPY_COMMAND`](#stream_copy_command) | constant | The job command type `stream_copy` runs. |
 
 ## Classes
@@ -1335,6 +1339,45 @@ async def delete(self, key: str) -> None
 ```
 
 Delete one key; a missing key is not an error.
+
+### MetricsDataset
+
+```python
+class MetricsDataset
+```
+
+`[[metrics.datasets]]` binding (`env.<BINDING>`), shaped like Workers Analytics Engine.
+
+The host aggregates each point into OTLP metrics named
+`<dataset>.<double name>`, with the blobs as attributes, and sends them
+to every observability destination that takes metrics.
+[`write_data_point`](#metricsdatasetwrite_data_point) checks a point at once and raises for a bad one,
+then buffers it; the buffer is sent once the handler yields, and the
+dispatch waits for it before it answers, so a handler never awaits a
+write. One invocation writes at most `MAX_DATA_POINTS_PER_INVOCATION`
+points across its dataset bindings.
+
+#### MetricsDataset.__init__
+
+```python
+def __init__(self, stub: Any, budget: _DataPointBudget) -> None
+```
+
+#### MetricsDataset.write_data_point
+
+```python
+def write_data_point(self, point: Mapping[str, Any] | None=None) -> None
+```
+
+Write one data point; returns at once.
+
+**Args**
+
+- `point`: `blobs` (attributes, at most 20 and 16 KiB together), `doubles` (values, at most 20, each finite) and `indexes` (the sampling key, at most one of at most 96 bytes).
+
+**Raises**
+
+- `PluginError`: `invalid_params` for a point past a limit, `limit_exceeded` past `MAX_DATA_POINTS_PER_INVOCATION` points in one invocation.
 
 ### KvNamespace
 
@@ -3580,6 +3623,47 @@ Wrap the adapter's granted bucket stub as a [`Bucket`](#bucket).
 
 The author-facing binding.
 
+### transport_metrics_dataset
+
+```python
+def transport_metrics_dataset(
+    stub: Any,
+    budget: _DataPointBudget | None=None,
+) -> MetricsDataset
+```
+
+Wrap the adapter's granted dataset stub as a [`MetricsDataset`](#metricsdataset).
+
+**Args**
+
+- `stub`: `SettledTransport` JS stub from the granted context.
+- `budget`: The invocation's shared point count; a fresh one when omitted.
+
+**Returns**
+
+The author-facing binding.
+
+### wire_data_point
+
+```python
+def wire_data_point(point: Mapping[str, Any] | None) -> dict[str, list[Any]]
+```
+
+Check one data point against the per-point limits and put it in wire form.
+
+**Args**
+
+- `point`: `{"blobs", "doubles", "indexes"}`, each optional.
+
+**Returns**
+
+`{"blobs", "doubles", "indexes"}` as the host's `/metrics/write`
+route reads them (bytes as `{"b64": ...}`).
+
+**Raises**
+
+- `PluginError`: `invalid_params` naming the first limit broken.
+
 ### transport_kv
 
 ```python
@@ -3942,6 +4026,14 @@ PRODUCT_API_VERSION: int = 3
 ```
 
 Product ABI version (`plugin.toml` `api_version` / `describe().apiVersion`).
+
+### DataPointValue
+
+```python
+DataPointValue = str | bytes | bytearray | memoryview | None
+```
+
+A blob or index value: text, bytes, or `None`.
 
 ### STREAM_COPY_COMMAND
 

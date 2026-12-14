@@ -25,8 +25,14 @@ none of its spans and the tap copies none of its events.
 | --- | --- | --- |
 | [`TelemetrySink`](#telemetrysink) | trait | Where the tap sends what it copies: the daemon's observability pipeline. |
 | [`TapLog`](#taplog) | struct | One log the tap copied, redacted. |
+| [`TapDouble`](#tapdouble) | struct | The meaning of one double of a dataset. |
+| [`TapDataset`](#tapdataset) | struct | One plugin's `[[metrics.datasets]]` row, as the aggregation needs it. |
+| [`TapDataPoint`](#tapdatapoint) | struct | One data point a plugin wrote, validated, sampled and redacted. |
 | [`TapLayer`](#taplayer) | struct | The tracing layer that copies events into the installed sink. |
 | [`TapSpanProcessor`](#tapspanprocessor) | struct | The span processor that hands finished spans to the installed sink. |
+| [`TapAggregation`](#tapaggregation) | enum | How the values of one dataset double combine into a metric, as the plugin's `[[metrics.datasets.doubles]]` row declares. |
+| [`wants_data_points`](#wants_data_points) | function | Whether an installed sink wants plugins' custom data points, so a plugin host can skip the work of sampling and redacting them. |
+| [`send_data_points`](#send_data_points) | function | Hands data points one plugin wrote to the installed sink, if it wants them. |
 | [`install_sink`](#install_sink) | function | Installs (or, with `None`, removes) the sink the tap copies into. |
 | [`send_span`](#send_span) | function | A root span for sending telemetry: its trace is not sampled, so the OpenTelemetry SDK records none of the spans under it (a destination plugin's `plugin.call` included) and `TapLayer` copies none of the events inside it. |
 | [`SEND_SPAN_NAME`](#send_span_name) | constant | Name of the root span sending runs in (`send_span`); events inside it are never tapped. |
@@ -41,6 +47,8 @@ pub trait TelemetrySink: Send + Sync + 'static {
     fn log(&self, record: TapLog);
     fn wants_spans(&self) -> bool;
     fn span(&self, span: SpanData);
+    fn wants_data_points(&self) -> bool;
+    fn data_points(&self, dataset: &Arc<TapDataset>, points: Vec<TapDataPoint>);
 }
 ```
 
@@ -82,6 +90,22 @@ fn span(&self, span: SpanData)
 
 Takes one finished span, its string attributes redacted.
 
+#### TelemetrySink::wants_data_points
+
+```rust
+fn wants_data_points(&self) -> bool
+```
+
+Whether any metrics destination wants plugins' custom data points.
+
+#### TelemetrySink::data_points
+
+```rust
+fn data_points(&self, dataset: &Arc<TapDataset>, points: Vec<TapDataPoint>)
+```
+
+Takes data points one plugin wrote to one dataset.
+
 ## Structs
 
 ### TapLog
@@ -116,6 +140,74 @@ One log the tap copied, redacted.
 
 Implements: `Clone`, `Debug`, `PartialEq`
 
+### TapDouble
+
+```rust
+pub struct TapDouble {
+    pub name: String,
+    pub aggregation: TapAggregation,
+    pub unit: String,
+}
+```
+
+The meaning of one double of a dataset.
+
+**Fields**
+
+- `name`: Metric name suffix: the metric is `<dataset>.<name>`.
+- `aggregation`: How the values of one interval combine.
+- `unit`: UCUM unit, empty for none.
+
+Implements: `Clone`, `Debug`, `Eq`, `PartialEq`
+
+### TapDataset
+
+```rust
+pub struct TapDataset {
+    pub plugin_id: String,
+    pub plugin_key: String,
+    pub dataset: String,
+    pub blobs: Vec<String>,
+    pub doubles: Vec<TapDouble>,
+}
+```
+
+One plugin's `[[metrics.datasets]]` row, as the aggregation needs it.
+
+**Fields**
+
+- `plugin_id`: Plugin id, sent as the instrumentation scope.
+- `plugin_key`: Plugin key, sent as the `bookclerk.plugin` attribute.
+- `dataset`: Dataset name, the metric name prefix.
+- `blobs`: Attribute names of `blob1` onwards; later blobs are `blob<N>`.
+- `doubles`: Meanings of `double1` onwards; later doubles are summed `double<N>`.
+
+Implements: `Clone`, `Debug`, `Eq`, `PartialEq`
+
+### TapDataPoint
+
+```rust
+pub struct TapDataPoint {
+    pub time_unix_nano: u64,
+    pub blobs: Vec<Option<String>>,
+    pub doubles: Vec<f64>,
+    pub sample_interval: u32,
+}
+```
+
+One data point a plugin wrote, validated, sampled and redacted.
+
+**Fields**
+
+- `time_unix_nano`: When the host took the point, in nanoseconds since the Unix epoch.
+- `blobs`: Blob values in position order, secrets redacted; `None` for a blob
+  the plugin left null.
+- `doubles`: Double values in position order, all finite.
+- `sample_interval`: How many written points this one stands for (1 when unsampled; a
+  power of two otherwise).
+
+Implements: `Clone`, `Debug`, `PartialEq`
+
 ### TapLayer
 
 ```rust
@@ -145,7 +237,55 @@ processor.
 
 Implements: `Debug`, `Default`, `SpanProcessor`
 
+## Enums
+
+### TapAggregation
+
+```rust
+pub enum TapAggregation {
+    Sum,
+    Histogram,
+    LastValue,
+    Max,
+}
+```
+
+How the values of one dataset double combine into a metric, as the
+plugin's `[[metrics.datasets.doubles]]` row declares.
+
+**Variants**
+
+- `Sum`: A running sum (an OTLP sum, not monotonic).
+- `Histogram`: A distribution (an OTLP histogram).
+- `LastValue`: The latest value (an OTLP gauge).
+- `Max`: The largest value of the interval (an OTLP gauge).
+
+Implements: `Clone`, `Copy`, `Debug`, `Eq`, `Hash`, `PartialEq`
+
 ## Functions
+
+### wants_data_points
+
+```rust
+pub fn wants_data_points() -> bool
+```
+
+Whether an installed sink wants plugins' custom data points, so a
+plugin host can skip the work of sampling and redacting them.
+
+### send_data_points
+
+```rust
+pub fn send_data_points(dataset: &Arc<TapDataset>, points: Vec<TapDataPoint>)
+```
+
+Hands data points one plugin wrote to the installed sink, if it wants
+them.
+
+#### Arguments
+
+* `dataset` - The dataset the points belong to.
+* `points` - The points, validated, sampled and redacted.
 
 ### install_sink
 

@@ -27,6 +27,9 @@ Semantic rules that cannot be expressed in serde alone live in
 | [`BindingCapabilities`](#bindingcapabilities) | struct | Host bindings a plugin declared, resolved from the v3 manifest tables. |
 | [`DatabaseBindingManifest`](#databasebindingmanifest) | struct | One `[[databases]]` row — an isolated plugin-owned database binding. |
 | [`BucketManifest`](#bucketmanifest) | struct | One `[[buckets]]` row — a bucket binding, shaped after Workers' R2 binding. |
+| [`MetricsManifest`](#metricsmanifest) | struct | Custom metrics (`[metrics]`): dataset bindings a plugin writes data points through. |
+| [`MetricsDatasetManifest`](#metricsdatasetmanifest) | struct | One `[[metrics.datasets]]` row: a binding with Workers Analytics Engine's `writeDataPoint({ blobs, doubles, indexes })`, aggregated into OTLP metrics. |
+| [`DatasetDoubleManifest`](#datasetdoublemanifest) | struct | One `[[metrics.datasets.doubles]]` row: the meaning of one double. |
 | [`NamedBinding`](#namedbinding) | struct | A named host binding (`[secrets]`, `[work_fs]`, `[oauth]`, `[[kv_namespaces]]`). |
 | [`KvNamespaceManifest`](#kvnamespacemanifest) | struct | One `[[kv_namespaces]]` row — a durable key/value namespace the host serves from the library database, scoped to this plugin. |
 | [`TriggersManifest`](#triggersmanifest) | struct | `[triggers]` — handlers on the default entrypoint the host invokes. |
@@ -57,10 +60,12 @@ Semantic rules that cannot be expressed in serde alone live in
 | [`NotifierDestination`](#notifierdestination) | enum | Kind of destination a notifier sends to (`[notifier].destinations`). |
 | [`NotifierFormat`](#notifierformat) | enum | Body format a notifier renders (`[notifier].formats`). |
 | [`NetworkMode`](#networkmode) | enum | Network mode declared in `[capabilities.network]`. |
+| [`DatasetAggregation`](#datasetaggregation) | enum | How a dataset double's values combine into one metric. |
 | [`JailNetworkNeed`](#jailnetworkneed) | enum | OS jail network capability derived from the manifest's runtime and network mode. |
 | [`entrypoint_family`](#entrypoint_family) | function | Handler family an `Entrypoint` belongs to. |
 | [`reaches_notification_host`](#reaches_notification_host) | function | Whether a declared or granted network host (exact, `*.` wildcard, or `crate::ANY_PUBLIC_HOST`) reaches one of `KNOWN_NOTIFICATION_HOSTS`. |
 | [`is_valid_database_binding_name`](#is_valid_database_binding_name) | function | True when `name` is a valid Workers-style binding name (`A-Z*`). |
+| [`is_valid_dataset_name`](#is_valid_dataset_name) | function | Whether `name` is a dataset, blob or double name: `a-z*`, at most `MAX_DATASET_NAME_LEN` bytes. |
 | [`host_env_variable`](#host_env_variable) | function | The host environment variable that carries `name` for plugin `plugin_id`: `BOOKCLERK_PLUGIN_<ID>_<NAME>`, with the id upper-cased. |
 | [`is_valid_host_env_name`](#is_valid_host_env_name) | function | True when `name` is a variable name a plugin may ask to read: the `A-Z_*` grammar, at most `MAX_HOST_ENV_NAME_LEN` bytes, and not under `RESERVED_HOST_ENV_PREFIX`. |
 | [`is_valid_host_file_path`](#is_valid_host_file_path) | function | True when `path` is a host file path a plugin may ask to read: one of the `crate::HostPath` forms (`~/<path>`, an `xdg-*` folder, `/<path>` or `C:/<path>`), at most `MAX_HOST_FILE_PATH_LEN` bytes, and not naming a protected folder (`crate::HostPath::is_protected`). |
@@ -88,6 +93,11 @@ Semantic rules that cannot be expressed in serde alone live in
 | [`MAX_DATABASE_BINDINGS`](#max_database_bindings) | constant | Maximum named database bindings one plugin may declare. |
 | [`MAX_DATABASE_BINDING_NAME_LEN`](#max_database_binding_name_len) | constant | Maximum length of one database binding name. |
 | [`MAX_BUCKET_BINDINGS`](#max_bucket_bindings) | constant | Most `[[buckets]]` rows a plugin may declare. |
+| [`MAX_METRICS_DATASETS`](#max_metrics_datasets) | constant | Most `[[metrics.datasets]]` rows a plugin may declare. |
+| [`MAX_DATASET_FIELDS`](#max_dataset_fields) | constant | Most blob names or doubles one `[[metrics.datasets]]` row declares: a data point carries at most 20 of each (Workers Analytics Engine's limit). |
+| [`MAX_DATASET_NAME_LEN`](#max_dataset_name_len) | constant | Longest dataset, blob or double name, in bytes. |
+| [`MAX_DATASET_UNIT_LEN`](#max_dataset_unit_len) | constant | Longest double unit, in bytes. |
+| [`DATASET_POINTS_METRIC`](#dataset_points_metric) | constant | Metric name suffix the host gives every dataset's point counter (`<dataset>.data_points`), so no double may take it. |
 | [`DEFAULT_KV_MAX_VALUE_BYTES`](#default_kv_max_value_bytes) | constant | Default `max_value_bytes` for `[[kv_namespaces]]`: 64 KiB. |
 | [`MAX_KV_VALUE_BYTES`](#max_kv_value_bytes) | constant | Largest `max_value_bytes` a namespace may declare: 1 MiB (the ABI cap). |
 | [`DEFAULT_KV_MAX_KEYS`](#default_kv_max_keys) | constant | Default `max_keys` for `[[kv_namespaces]]`. |
@@ -645,6 +655,7 @@ pub struct BindingCapabilities {
     pub webhooks: bool,
     pub databases: Vec<String>,
     pub buckets: Vec<String>,
+    pub metrics_datasets: Vec<String>,
     pub host_env: Vec<String>,
     pub host_files: Vec<String>,
 }
@@ -682,6 +693,8 @@ jail layout, consent, and env injection uniformly.
 - `buckets`: Named bucket bindings (`[[buckets]] binding = "FILES"`), in
   declaration order: each is a prefix of a storage destination the
   operator chooses on the consent form.
+- `metrics_datasets`: Named metrics dataset bindings (`[[metrics.datasets]] binding =
+  "DOWNLOADS"`), in declaration order.
 - `host_env`: Host environment variables requested by `[capabilities.host_env]`,
   in declaration order.
 - `host_files`: Host file paths requested by `[capabilities.host_files]`, in
@@ -732,6 +745,85 @@ through the host's storage backend for that destination. Names must be
 **Fields**
 
 - `binding`: Binding name exposed on `env` (Workers-style, e.g. `"FILES"`).
+
+Implements: `Clone`, `Debug`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`
+
+### MetricsManifest
+
+```rust
+pub struct MetricsManifest {
+    pub datasets: Vec<MetricsDatasetManifest>,
+}
+```
+
+Custom metrics (`[metrics]`): dataset bindings a plugin writes data
+points through.
+
+**Fields**
+
+- `datasets`: `[[metrics.datasets]]` rows, in declaration order.
+
+#### MetricsManifest::is_default
+
+```rust
+pub fn is_default(&self) -> bool
+```
+
+Whether nothing is declared.
+
+Implements: `Clone`, `Debug`, `Default`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`
+
+### MetricsDatasetManifest
+
+```rust
+pub struct MetricsDatasetManifest {
+    pub binding: String,
+    pub dataset: String,
+    pub blobs: Vec<String>,
+    pub doubles: Vec<DatasetDoubleManifest>,
+}
+```
+
+One `[[metrics.datasets]]` row: a binding with Workers Analytics
+Engine's `writeDataPoint({ blobs, doubles, indexes })`, aggregated into
+OTLP metrics.
+
+Each double becomes a metric named `<dataset>.<name>`, with the blobs
+as attributes named by `blobs`; a blob or double past the declared
+names is called `blob<N>` or `double<N>` (counted from 1) and a double
+past the declared ones is summed. The operator approves
+`metrics:<binding>`, and the consent screen lists the blob names,
+since their values leave the machine as attributes.
+
+**Fields**
+
+- `binding`: Binding name exposed on `env` (Workers-style, e.g. `"DOWNLOADS"`).
+- `dataset`: Dataset name, the metric prefix: `[a-z][a-z0-9_]*`, at most
+  [`MAX_DATASET_NAME_LEN`](#max_dataset_name_len) bytes, unique in the plugin.
+- `blobs`: Attribute names of `blob1` onwards, at most [`MAX_DATASET_FIELDS`](#max_dataset_fields).
+- `doubles`: What `double1` onwards mean, at most [`MAX_DATASET_FIELDS`](#max_dataset_fields).
+
+Implements: `Clone`, `Debug`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`
+
+### DatasetDoubleManifest
+
+```rust
+pub struct DatasetDoubleManifest {
+    pub name: String,
+    pub aggregation: DatasetAggregation,
+    pub unit: String,
+}
+```
+
+One `[[metrics.datasets.doubles]]` row: the meaning of one double.
+
+**Fields**
+
+- `name`: Metric name suffix (`bytes` makes `<dataset>.bytes`):
+  `[a-z][a-z0-9_]*`, at most [`MAX_DATASET_NAME_LEN`](#max_dataset_name_len) bytes.
+- `aggregation`: How the values of one interval combine.
+- `unit`: UCUM unit (`By`, `s`, `{download}`), at most
+  [`MAX_DATASET_UNIT_LEN`](#max_dataset_unit_len) printable ASCII bytes; empty for none.
 
 Implements: `Clone`, `Debug`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`
 
@@ -1282,6 +1374,7 @@ pub struct PluginManifest {
     pub notifications: NotificationsManifest,
     pub ingress: Option<IngressManifest>,
     pub provisioning: Option<ProvisioningManifest>,
+    pub metrics: MetricsManifest,
     pub observability: Option<ObservabilityManifest>,
     pub ai: AiManifest,
     pub capabilities: CapabilitiesManifest,
@@ -1387,6 +1480,8 @@ rejected.
 - `provisioning`: The guided setup the plugin offers (`[provisioning]`): required for
   plugins that export the `provisioning` entrypoint and forbidden for
   every other plugin; see [`ProvisioningManifest`](#provisioningmanifest).
+- `metrics`: Custom metrics dataset bindings (`[[metrics.datasets]]`):
+  `env.<BINDING>.writeDataPoint(...)`, as Workers Analytics Engine.
 - `observability`: What an observability destination carries (`[observability]`):
   required for plugins that export the `observabilityDestination`
   entrypoint and forbidden for every other plugin; see
@@ -1656,7 +1751,7 @@ Names of the non-database bindings this manifest exposes on `env`.
 `CONFIG` (when `[vars]` is present), the resolved `[secrets]`,
 `[work_fs]`, `[oauth]`, `[sockets]` names, `WEBHOOKS` (with `[[webhooks]]`),
 every `[[kv_namespaces]]` binding, every `[[buckets]]` binding,
-every distinct `[[events.producers]]` binding, and every
+every `[[metrics.datasets]]` binding, every distinct `[[events.producers]]` binding, and every
 `[[queues.producers]]` binding, in that order.
 
 #### PluginManifest::consent_domains
@@ -2257,6 +2352,28 @@ workerd semantics.
 
 Implements: `Clone`, `Copy`, `Debug`, `Default`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`
 
+### DatasetAggregation
+
+```rust
+pub enum DatasetAggregation {
+    Sum,
+    Histogram,
+    LastValue,
+    Max,
+}
+```
+
+How a dataset double's values combine into one metric.
+
+**Variants**
+
+- `Sum`: A running sum (an OTLP sum, not monotonic: values may be negative).
+- `Histogram`: A distribution (an OTLP histogram).
+- `LastValue`: The latest value (an OTLP gauge).
+- `Max`: The largest value of the interval (an OTLP gauge).
+
+Implements: `Clone`, `Copy`, `Debug`, `Default`, `Deserialize<'de>`, `Eq`, `Hash`, `PartialEq`, `Serialize`
+
 ### JailNetworkNeed
 
 ```rust
@@ -2322,6 +2439,15 @@ pub fn is_valid_database_binding_name(name: &str) -> bool
 ```
 
 True when `name` is a valid Workers-style binding name (`[A-Z][A-Z0-9_]*`).
+
+### is_valid_dataset_name
+
+```rust
+pub fn is_valid_dataset_name(name: &str) -> bool
+```
+
+Whether `name` is a dataset, blob or double name: `[a-z][a-z0-9_]*`,
+at most [`MAX_DATASET_NAME_LEN`](#max_dataset_name_len) bytes.
 
 ### host_env_variable
 
@@ -2566,6 +2692,49 @@ pub const MAX_BUCKET_BINDINGS: usize = 8;
 ```
 
 Most `[[buckets]]` rows a plugin may declare.
+
+### MAX_METRICS_DATASETS
+
+```rust
+pub const MAX_METRICS_DATASETS: usize = 8;
+```
+
+Most `[[metrics.datasets]]` rows a plugin may declare.
+
+### MAX_DATASET_FIELDS
+
+```rust
+pub const MAX_DATASET_FIELDS: usize = 20;
+```
+
+Most blob names or doubles one `[[metrics.datasets]]` row declares:
+a data point carries at most 20 of each (Workers Analytics Engine's
+limit).
+
+### MAX_DATASET_NAME_LEN
+
+```rust
+pub const MAX_DATASET_NAME_LEN: usize = 63;
+```
+
+Longest dataset, blob or double name, in bytes.
+
+### MAX_DATASET_UNIT_LEN
+
+```rust
+pub const MAX_DATASET_UNIT_LEN: usize = 31;
+```
+
+Longest double unit, in bytes.
+
+### DATASET_POINTS_METRIC
+
+```rust
+pub const DATASET_POINTS_METRIC: &str = "data_points";
+```
+
+Metric name suffix the host gives every dataset's point counter
+(`<dataset>.data_points`), so no double may take it.
 
 ### DEFAULT_KV_MAX_VALUE_BYTES
 

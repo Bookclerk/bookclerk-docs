@@ -445,6 +445,10 @@ See `docs/plugins/README.md`, `docs/adr/plugin-workers-rpc-workerd.md`, and
 - [`manifest::MAX_EMBEDDED_LOGO_BYTES`](../bookclerk_plugin_manifest/logo.md#max_embedded_logo_bytes)
 - [`setting_grants::SettingGrantState`](../bookclerk_plugin_abi/network_grant.md#settinggrantstate)
 
+## Modules
+
+- [`metrics_dataset`](metrics_dataset.md): Host-served `[[metrics.datasets]]` bindings: a plugin writes data points (Workers Analytics Engine's `writeDataPoint`) and the host turns them into metrics.
+
 ## Traits
 
 ### OnDemandStatus
@@ -1170,6 +1174,7 @@ pub struct PluginGrant {
     pub own_user_agent_reason: Option<String>,
     pub host_env_reason: Option<String>,
     pub host_files_reason: Option<String>,
+    pub metrics_blobs: BTreeMap<String, Vec<String>>,
     pub host_file_targets: BTreeMap<String, String>,
     pub bucket_targets: BTreeMap<String, BucketTarget>,
     pub own_user_agent_refused_hosts: BTreeSet<String>,
@@ -1252,6 +1257,10 @@ One approved grant snapshot for a provenance-qualified plugin.
   form. Display only; it grants nothing.
 - `host_files_reason`: The manifest's `[capabilities.host_files]` reason, shown on the
   consent form. Display only; it grants nothing.
+- `metrics_blobs`: The blob names each `[[metrics.datasets]]` binding declares (binding,
+  as `metrics:<BINDING>` names it, to its blob names), shown on the
+  consent form because their values leave the machine as metric
+  attributes. Display only; it grants nothing.
 - `host_file_targets`: Where the operator points approved `[capabilities.host_files]` paths
   instead: manifest path (as `host_file:<path>` names it) to an
   absolute path on the computer that runs the plugin.
