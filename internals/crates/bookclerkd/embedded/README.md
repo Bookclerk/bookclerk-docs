@@ -67,7 +67,6 @@ the page over its own channel.
 | --- | --- | --- |
 | [`EmbeddedOptions`](#embeddedoptions) | struct | Where the embedded host reads its files and configuration, as `bookclerkd`'s `--bookclerk-files` and `--config` do. |
 | [`EmbeddedHost`](#embeddedhost) | struct | A running host with no listener, answering requests handed to it. |
-| [`WindowRequest`](#windowrequest) | struct | Marks a request the window handed to the router. The window refuses pages from other origins itself, before routing, so the cookie CSRF check (`csrf::require_csrf_for_cookie_api`), which compares `Origin` with `integrations.public_origin`, does not apply. Only the embedded host can set it: it is a request extension, not a header. |
 | [`TrackError`](#trackerror) | enum | Why a track cannot be played, in words for the listener. |
 | [`MAX_RESPONSE_BYTES`](#max_response_bytes) | constant | Largest response body the window receives. Larger answers (none of the web app's routes produce one) become `502 Bad Gateway`. |
 | [`RESPONSE_TIMEOUT`](#response_timeout) | constant | Longest a single request may take before it is answered with `504 Gateway Timeout`. A route that streams without end (none should be reachable here) would otherwise hold the request forever. |
@@ -82,6 +81,7 @@ the page over its own channel.
 - [`bookclerk_window_policy::MAIN_WINDOW_LABEL`](../../bookclerk_window_policy/README.md#main_window_label)
 - [`bookclerk_media::PcmHeader`](../../bookclerk_media/pcm_wire.md#pcmheader)
 - [`bookclerk_media::PcmStream`](../../bookclerk_media/README.md#pcmstream)
+- [`bookclerkd_core::embedded::WindowRequest`](../../bookclerkd_core/embedded.md#windowrequest)
 
 ## Modules
 
@@ -231,20 +231,6 @@ Stops the integration watchers and every plugin guest before the
 process exits, as `bookclerkd` does on shutdown.
 
 Implements: `Debug`
-
-### WindowRequest
-
-```rust
-pub struct WindowRequest;
-```
-
-Marks a request the window handed to the router. The window refuses
-pages from other origins itself, before routing, so the cookie CSRF
-check (`csrf::require_csrf_for_cookie_api`), which compares `Origin` with
-`integrations.public_origin`, does not apply. Only the embedded host can
-set it: it is a request extension, not a header.
-
-Implements: `Clone`, `Copy`, `Debug`
 
 ## Enums
 

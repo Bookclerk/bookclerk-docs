@@ -78,6 +78,12 @@ The crates the hosts are built from. Not a stable API.
 | [`bookclerk_window_policy`](bookclerk_window_policy/README.md) | What the desktop window's custom scheme lets a page reach: origin and path refusals, header rewrite, navigation |
 | [`bookclerk_workerd`](bookclerk_workerd/README.md) | Jailed workerd isolate launcher for Bookclerk script plugins |
 | [`bookclerkd`](bookclerkd/README.md) | Bookclerk daemon: scheduled scan, auto-acquire, HTTP control plane |
+| [`bookclerkd_auth`](bookclerkd_auth/README.md) | Bookclerk daemon: sign-in, sessions and accounts |
+| [`bookclerkd_core`](bookclerkd_core/README.md) | Bookclerk daemon core: shared state, caller resolution, job admission and HTTP helpers the daemon's feature crates build on |
+| [`bookclerkd_link`](bookclerkd_link/README.md) | Bookclerk daemon: links between libraries |
+| [`bookclerkd_media`](bookclerkd_media/README.md) | Bookclerk daemon: playback, samples and uploads |
+| [`bookclerkd_node`](bookclerkd_node/README.md) | Bookclerk daemon: the node API |
+| [`bookclerkd_works`](bookclerkd_works/README.md) | Bookclerk daemon: the library's works, Discover and taste |
 
 ## Development and testing
 
