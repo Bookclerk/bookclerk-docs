@@ -1407,6 +1407,7 @@
     "plugins/sdk/rust/methods",
     "plugins/sdk/rust/database_adapter/errors",
     "plugins/sdk/rust/database_adapter/migrate",
+    "plugins/sdk/rust/http/content_coding",
     "plugins/sdk/rust/http/redirect"
    ]
   }

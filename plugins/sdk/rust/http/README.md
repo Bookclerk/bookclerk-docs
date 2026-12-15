@@ -42,6 +42,7 @@ Fetch domain grants do **not** imply TCP. Native manifests must declare
 
 ## Modules
 
+- [`content_coding`](content_coding.md): Decoding of compressed response bodies on the socket-proxy path.
 - [`redirect`](redirect.md): Redirect follow policy (reqwest-compatible names).
 
 ## Traits
@@ -219,7 +220,14 @@ Default headers merged into every request (request wins on conflict).
 pub fn no_gzip(self) -> Self
 ```
 
-Do not advertise gzip/br/deflate (CloudFront CENC URLs 403 on those).
+Do not advertise gzip/br/deflate (CloudFront CENC URLs 403 on those),
+and hand back a compressed answer as the origin sent it.
+
+Without it, every request that sets no `Accept-Encoding` of its own
+offers `gzip, deflate, br`, and an answer in one of those codings is
+decoded as it streams in, its `Content-Encoding` and
+`Content-Length` removed (on the socket-proxy path, as reqwest does
+on the ambient one).
 
 #### ClientBuilder::no_brotli
 
