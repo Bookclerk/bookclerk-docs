@@ -7,8 +7,8 @@ The Parquet reader reserves each compressed page's declared
 declare a 2 GiB page would make it reserve 2 GiB. Files reach the store
 from its bucket and from other replicas (`extraRows`), so every page
 header is read here first (sans-IO, over the file's bytes) and a file
-whose pages declare more than the caller may hold is refused before the
-reader runs.
+with a row group whose pages declare more than the caller may hold is
+refused before the reader runs.
 
 Page headers are Thrift structs in the compact protocol; only the three
 leading `PageHeader` fields matter here (`type`, `uncompressed_page_size`
@@ -19,7 +19,7 @@ wire type.
 | --- | --- | --- |
 | [`DeclaredPages`](#declaredpages) | struct | What the page headers of a file declare. |
 | [`PageError`](#pageerror) | enum | Why a file's pages were refused. |
-| [`check_pages`](#check_pages) | function | Reads every page header of `file` (described by `metadata`) and checks that each page declares at most `MAX_PAGE_BYTES` and all of them at most `budget` bytes decoded. |
+| [`check_pages`](#check_pages) | function | Reads the page headers of the row groups `row_groups` of `file` (described by `metadata`) and checks that each page declares at most `MAX_PAGE_BYTES` and the pages of each row group together at most `budget` bytes decoded. The reader decodes one row group at a time, so a file may declare more than `budget` in all when its row groups are read one after another (the caller counts the rows it keeps). |
 | [`MAX_PAGE_BYTES`](#max_page_bytes) | constant | Largest one page may declare decoded, in bytes. The store's own writer keeps pages near 1 MiB; a single long value can make one larger. |
 
 ## Structs
@@ -29,6 +29,7 @@ wire type.
 ```rust
 pub struct DeclaredPages {
     pub total_bytes: usize,
+    pub row_group_bytes: usize,
     pub dictionary_bytes: usize,
 }
 ```
@@ -37,10 +38,13 @@ What the page headers of a file declare.
 
 **Fields**
 
-- `total_bytes`: Decoded bytes of every page together.
-- `dictionary_bytes`: Decoded bytes of every dictionary page together (0 when none):
-  every row of a batch may repeat the largest value of each column,
-  so one row can cost up to this much.
+- `total_bytes`: Decoded bytes of every checked page together.
+- `row_group_bytes`: Decoded bytes of the pages of the largest checked row group: the
+  reader decodes one row group at a time, so this is what one read
+  may reserve at once.
+- `dictionary_bytes`: Decoded bytes of the dictionary pages of the row group with the
+  most (0 when none): every row of a batch may repeat the largest
+  value of each column, so one row can cost up to this much.
 
 Implements: `Clone`, `Copy`, `Debug`, `Default`, `Eq`, `PartialEq`
 
@@ -64,8 +68,8 @@ Why a file's pages were refused.
   parse; names the part.
 - `PageTooLarge`: One page declares this many bytes decoded, more than
   [`MAX_PAGE_BYTES`](#max_page_bytes).
-- `TooLarge`: The pages together declare this many bytes decoded, more than the
-  caller may hold.
+- `TooLarge`: The pages of one row group together declare this many bytes
+  decoded, more than the caller may hold.
 
 Implements: `Clone`, `Debug`, `Display`, `Eq`, `Error`, `PartialEq`
 
@@ -77,19 +81,23 @@ Implements: `Clone`, `Debug`, `Display`, `Eq`, `Error`, `PartialEq`
 pub fn check_pages(
     file: &[u8],
     metadata: &ParquetMetaData,
+    row_groups: &[usize],
     budget: usize,
 ) -> Result<DeclaredPages, PageError>
 ```
 
-Reads every page header of `file` (described by `metadata`) and checks
-that each page declares at most [`MAX_PAGE_BYTES`](#max_page_bytes) and all of them at
-most `budget` bytes decoded.
+Reads the page headers of the row groups `row_groups` of `file`
+(described by `metadata`) and checks that each page declares at most
+[`MAX_PAGE_BYTES`](#max_page_bytes) and the pages of each row group together at most
+`budget` bytes decoded. The reader decodes one row group at a time, so
+a file may declare more than `budget` in all when its row groups are
+read one after another (the caller counts the rows it keeps).
 
 #### Errors
 
-[`PageError`](#pageerror) for a column chunk outside the file, a header that does
-not parse, a page larger than its chunk, or declared sizes past the
-caps.
+[`PageError`](#pageerror) for a row group that does not exist, a column chunk
+outside the file, a header that does not parse, a page larger than its
+chunk, or declared sizes past the caps.
 
 ## Constants
 

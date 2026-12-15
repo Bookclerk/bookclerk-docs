@@ -10,7 +10,7 @@ zstd Parquet files partitioned by table and hour (an hour too large for
 one query's budget takes several files; [`pages`](pages.md) checks a file's page
 headers before it is decoded), and [`query`](query.md) runs DataFusion over
 memory and the files a query's range reaches, with the SQL functions in
-[`functions`](functions.md). [`store`](store.md) ties them
+[`functions`](functions.md); [`memory`](memory.md) hands what a query freed back to the system. [`store`](store.md) ties them
 together and [`worker`](worker.md) serves it as the `observabilityDestination`
 entrypoint.
 
@@ -22,6 +22,7 @@ entrypoint.
 - [`functions`](functions.md): SQL functions the store adds to DataFusion's own.
 - [`hot`](hot.md): The rows a store holds in memory before it pages them out to Parquet.
 - [`maintenance`](maintenance.md): The hourly maintenance pass over one table's files: retention, the size cap, merging small files and rolling old metrics up to hourly points.
+- [`memory`](memory.md): Hands memory the store has freed back to the system.
 - [`pages`](pages.md): Checks the page headers of a Parquet file before it is decoded.
 - [`query`](query.md): Runs one read-only SQL query over the store's tables with DataFusion.
 - [`schema`](schema.md): The three tables the store keeps and the Arrow schema of each.

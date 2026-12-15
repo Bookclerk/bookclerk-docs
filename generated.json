@@ -1241,6 +1241,7 @@
     "internals/crates/bookclerk_plugin_observability_store/functions",
     "internals/crates/bookclerk_plugin_observability_store/hot",
     "internals/crates/bookclerk_plugin_observability_store/maintenance",
+    "internals/crates/bookclerk_plugin_observability_store/memory",
     "internals/crates/bookclerk_plugin_observability_store/pages",
     "internals/crates/bookclerk_plugin_observability_store/query",
     "internals/crates/bookclerk_plugin_observability_store/schema",

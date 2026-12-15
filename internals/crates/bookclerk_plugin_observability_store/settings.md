@@ -22,6 +22,8 @@ pub struct StoreSettings {
     pub spans_max_mib: u64,
     pub metrics_max_mib: u64,
     pub cache_mib: u64,
+    pub query_memory_mib: u64,
+    pub memory_only: bool,
 }
 ```
 
@@ -42,6 +44,11 @@ How the store keeps what it receives.
   wrote, in MiB; 0 turns the cache off. It counts toward the plugin's
   disk grant, so the default leaves room under the host's default
   grant of 512 MiB, and it never passes [`MAX_CACHE_MIB`](#max_cache_mib).
+- `query_memory_mib`: Most decoded rows one query may hold, in MiB; its operators (sorts,
+  joins, aggregates) may hold half as much again.
+- `memory_only`: Keep records in memory only: nothing is written to the `FILES`
+  bucket (none need be granted), and past `memory_mib` per table the
+  oldest records are dropped.
 
 #### StoreSettings::from_config
 
@@ -75,6 +82,22 @@ pub fn cache_bytes(&self) -> u64
 ```
 
 Bytes the local file cache may hold; 0 when it is off.
+
+#### StoreSettings::query_decoded_bytes
+
+```rust
+pub fn query_decoded_bytes(&self) -> usize
+```
+
+Decoded bytes of rows one query may hold.
+
+#### StoreSettings::query_operator_bytes
+
+```rust
+pub fn query_operator_bytes(&self) -> usize
+```
+
+Memory one query's operators may hold: half its rows' budget.
 
 #### StoreSettings::memory_bytes
 

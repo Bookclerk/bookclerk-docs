@@ -19,8 +19,7 @@ deletes files past retention once an hour.
 | [`spawn_ticker`](#spawn_ticker) | function | Runs `Store::tick` every `TICK` until the store is dropped. |
 | [`TICK`](#tick) | constant | How often the background tick runs. |
 | [`MAX_QUERY_FILE_BYTES`](#max_query_file_bytes) | constant | Most compressed file bytes one query may read. |
-| [`MAX_MERGE_DECODED_BYTES`](#max_merge_decoded_bytes) | constant | Most decoded bytes of rows one merge may hold: the merge holds them twice (as read and merged), so this is half of a query's. |
-| [`MAX_QUERY_DECODED_BYTES`](#max_query_decoded_bytes) | constant | Most decoded bytes of file rows one query may hold before it runs: compressed files can expand many times over, and DataFusion's memory cap does not count its inputs. |
+| [`MAX_MERGE_DECODED_BYTES`](#max_merge_decoded_bytes) | constant | Most decoded bytes of rows one merge may hold, and so the most one written file decodes to: the merge holds them twice (as read and merged), so this is half of the largest query budget. A query's own budget is the `query_memory_mib` setting (compressed files can expand many times over, and DataFusion's memory cap does not count its inputs). |
 | [`QUERY_DEADLINE`](#query_deadline) | constant | Longest a query may run, inside the host's 30-second call deadline, so a runaway query stops rather than hold up the batches behind it. |
 
 ## Structs
@@ -253,18 +252,12 @@ Most compressed file bytes one query may read.
 pub const MAX_MERGE_DECODED_BYTES: usize = _;
 ```
 
-Most decoded bytes of rows one merge may hold: the merge holds them
-twice (as read and merged), so this is half of a query's.
-
-### MAX_QUERY_DECODED_BYTES
-
-```rust
-pub const MAX_QUERY_DECODED_BYTES: usize = _;
-```
-
-Most decoded bytes of file rows one query may hold before it runs:
-compressed files can expand many times over, and DataFusion's memory
-cap does not count its inputs.
+Most decoded bytes of rows one merge may hold, and so the most one
+written file decodes to: the merge holds them twice (as read and
+merged), so this is half of the largest query budget. A query's own
+budget is the `query_memory_mib` setting (compressed files can expand
+many times over, and DataFusion's memory cap does not count its
+inputs).
 
 ### QUERY_DEADLINE
 

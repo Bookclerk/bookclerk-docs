@@ -63,6 +63,7 @@ never verify a signature.
 | [`clear_install_files`](#clear_install_files) | function | Deletes the files a seeded files dir holds that every demo container must make for itself, so the dir can be baked into the image. |
 | [`finish_install_files`](#finish_install_files) | function | Stops every plugin guest this process started, then clears the per-install files (`clear_install_files`). |
 | [`deploy_on_node`](#deploy_on_node) | function | Deploys a plugin's default instance on `node_id` as the operator, as `plugins deploy` does; an instance already present is left alone. |
+| [`configure_store`](#configure_store) | function | Gives the observability store's default instance `STORE_SETTINGS` and turns observability on with traces, as `bookclerk plugins config set` and `bookclerk observability set` would. Logs and metrics keep their defaults (on), and every signal goes to the store. |
 | [`StoreRecords`](#storerecords) | type alias | Storefront records found for the sample titles, by `Lookup::key`. |
 | [`SAMPLE_LOGIN`](#sample_login) | constant | Login name of the sample library user; its presence marks a seeded library. |
 | [`VISITOR_LOGIN`](#visitor_login) | constant | Login name of the demo visitor, the library's Owner. The Worker signs each visitor in as this user (`tools/demo/src/lifecycle.ts`). |
@@ -70,6 +71,8 @@ never verify a signature.
 | [`VISITOR_PASSWORD_ENV`](#visitor_password_env) | constant | The environment variable that carries the demo visitor's password to the seed. The bake (`packaging/demo/bake-seed.sh`) sets it for the seed run only; without it the seed adds no visitor and the Worker bootstraps the Owner at boot instead. |
 | [`STOREFRONTS`](#storefronts) | constant | Every storefront Sam has an account at, in the order the accounts are added. |
 | [`EXTRA_PLUGINS`](#extra_plugins) | constant | Plugins the demo runs besides the storefronts, by manifest id: what the demo Worker enables as optional (`OPTIONAL_PLUGINS` in `tools/demo/src/lifecycle.ts`). The seed enables them too, so a baked image already has them, and one missing from the image is skipped. |
+| [`OBSERVABILITY_STORE`](#observability_store) | constant | The observability store's manifest id. Only the bake enables it (the Worker does not: without `STORE_SETTINGS` it would wait for a bucket the demo has no destination for), so a demo built without it runs as before. |
+| [`STORE_SETTINGS`](#store_settings) | constant | Settings the demo's store runs with, sized for a 1 GiB container that lives 30 minutes: records stay in memory (the demo has no storage destination, so acquire stays impossible), 8 MiB per signal, no file cache, and a query holds at most 32 MiB of records. |
 | [`SAMPLE_BRANCH`](#sample_branch) | constant | Node id of Sam's offline branch. |
 
 ## Modules
@@ -561,6 +564,8 @@ pub async fn deploy_on_node(store: &LibraryStore, node_id: &str, key: &str) -> R
 Deploys a plugin's default instance on `node_id` as the operator, as
 `plugins deploy` does; an instance already present is left alone.
 
+See [`configure_store`](#configure_store) for the observability store's settings.
+
 #### Arguments
 
 * `store` - The library.
@@ -571,6 +576,28 @@ Deploys a plugin's default instance on `node_id` as the operator, as
 
 Returns an error when the plugin has no default instance, the scheduler
 manages it, or a deployment write fails or races another writer.
+
+### configure_store
+
+```rust
+pub async fn configure_store(store: &LibraryStore, key: &str) -> Result<()>
+```
+
+Gives the observability store's default instance [`STORE_SETTINGS`](#store_settings) and
+turns observability on with traces, as `bookclerk plugins config set`
+and `bookclerk observability set` would. Logs and metrics keep their
+defaults (on), and every signal goes to the store.
+
+#### Arguments
+
+* `store` - The library.
+* `key` - The store plugin's canonical key.
+
+#### Errors
+
+Returns an error when the plugin has no pinned schema or default
+instance, a setting does not fit the schema, or a write fails or races
+another writer.
 
 ## Type aliases
 
@@ -643,6 +670,28 @@ Plugins the demo runs besides the storefronts, by manifest id: what the
 demo Worker enables as optional (`OPTIONAL_PLUGINS` in
 `tools/demo/src/lifecycle.ts`). The seed enables them too, so a baked
 image already has them, and one missing from the image is skipped.
+
+### OBSERVABILITY_STORE
+
+```rust
+pub const OBSERVABILITY_STORE: &str = "store";
+```
+
+The observability store's manifest id. Only the bake enables it (the
+Worker does not: without [`STORE_SETTINGS`](#store_settings) it would wait for a bucket
+the demo has no destination for), so a demo built without it runs as
+before.
+
+### STORE_SETTINGS
+
+```rust
+pub const STORE_SETTINGS: [(&str, &str); 4] = _;
+```
+
+Settings the demo's store runs with, sized for a 1 GiB container that
+lives 30 minutes: records stay in memory (the demo has no storage
+destination, so acquire stays impossible), 8 MiB per signal, no file
+cache, and a query holds at most 32 MiB of records.
 
 ### SAMPLE_BRANCH
 

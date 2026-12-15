@@ -50,13 +50,14 @@ the old files has finished. Everything here is sans-IO.
 | [`split_for_files`](#split_for_files) | function | Splits `batches` into the files a page-out writes: one per hour, and an hour holding more than half of `max_bytes` in memory halved by rows, again and again, until each run of rows holds at most half of it (or is a single row), so every file decodes back to well under `max_bytes` even when a few large rows sit among many small ones. |
 | [`reader_page_bytes`](#reader_page_bytes) | function | The bytes every page of `file` decompresses to, read with the Parquet crate's own page reader rather than `crate::pages`: an independent count the fuzz oracle holds the page check to. `None` when the reader cannot walk the file. |
 | [`declared_pages`](#declared_pages) | function | What the page headers of `file` declare, as `read_parquet` checks it against `budget` before decoding. |
-| [`write_parquet`](#write_parquet) | function | Encodes one batch as a zstd-compressed Parquet file. |
+| [`write_parquet`](#write_parquet) | function | Encodes one batch as a zstd-compressed Parquet file, in row groups of at most `ROW_GROUP_BYTES` of values each, measured row by row (text lengths plus fixed widths; a row larger than that gets a group of its own). |
 | [`read_parquet`](#read_parquet) | function | Decodes a Parquet file of `table`, holding at most `budget` bytes of decoded rows: the page headers are checked against it before anything is decoded (`crate::pages`), batches are kept small enough that one cannot pass it by much (a row of a dictionary page may repeat its largest value), and decoding stops at the first batch that passes it. `budget` is left with what remains. |
-| [`read_parquet_in`](#read_parquet_in) | function | `read_parquet`, keeping only the rows whose time is in `keep` (`[start, end)` in nanoseconds; `None` keeps every row). Each batch is cut to its kept rows before it counts against `budget`, so a narrow query over a file of many large rows holds only what it keeps (one batch at a time is decoded whole). |
+| [`read_parquet_in`](#read_parquet_in) | function | `read_parquet`, keeping only the rows whose time is in `keep` (`[start, end)` in nanoseconds; `None` keeps every row). Row groups whose time statistics lie outside `keep` are not read at all, and the page check covers only the row groups read, so a narrow query over a large file decodes only the row groups that may hold its rows. Each batch is cut to its kept rows before it counts against `budget`, so the query holds only what it keeps (one batch at a time is decoded whole). |
 | [`filter_range`](#filter_range) | function | Keeps the rows of `batch` whose time is in `[start_ns, end_ns)`. |
 | [`row_count`](#row_count) | function | Rows in `batches`, for reports. |
 | [`HOUR_NS`](#hour_ns) | constant | Nanoseconds in one hour. |
 | [`DAY_NS`](#day_ns) | constant | Nanoseconds in one day. |
+| [`ROW_GROUP_BYTES`](#row_group_bytes) | constant | Decoded bytes the store aims to keep one row group of a file under, so a query that reads a few rows of a large hour decodes only the row groups that hold them, within the smallest `query_memory_mib`. |
 
 ## Structs
 
@@ -370,7 +371,10 @@ against `budget` before decoding.
 pub fn write_parquet(batch: &RecordBatch) -> Result<Vec<u8>, FileError>
 ```
 
-Encodes one batch as a zstd-compressed Parquet file.
+Encodes one batch as a zstd-compressed Parquet file, in row groups of
+at most [`ROW_GROUP_BYTES`](#row_group_bytes) of values each, measured row by row (text
+lengths plus fixed widths; a row larger than that gets a group of its
+own).
 
 #### Errors
 
@@ -419,10 +423,13 @@ pub fn read_parquet_in(
 ```
 
 [`read_parquet`](#read_parquet), keeping only the rows whose time is in `keep`
-(`[start, end)` in nanoseconds; `None` keeps every row). Each batch is
-cut to its kept rows before it counts against `budget`, so a narrow
-query over a file of many large rows holds only what it keeps (one
-batch at a time is decoded whole).
+(`[start, end)` in nanoseconds; `None` keeps every row). Row groups
+whose time statistics lie outside `keep` are not read at all, and the
+page check covers only the row groups read, so a narrow query over a
+large file decodes only the row groups that may hold its rows. Each
+batch is cut to its kept rows before it counts against `budget`, so
+the query holds only what it keeps (one batch at a time is decoded
+whole).
 
 #### Errors
 
@@ -470,3 +477,13 @@ pub const DAY_NS: i64 = _;
 ```
 
 Nanoseconds in one day.
+
+### ROW_GROUP_BYTES
+
+```rust
+pub const ROW_GROUP_BYTES: usize = _;
+```
+
+Decoded bytes the store aims to keep one row group of a file under, so
+a query that reads a few rows of a large hour decodes only the row
+groups that hold them, within the smallest `query_memory_mib`.
