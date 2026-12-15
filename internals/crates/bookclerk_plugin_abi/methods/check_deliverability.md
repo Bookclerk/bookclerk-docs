@@ -3,8 +3,8 @@
 Run the operator's deliverability check on a notifier (Cap'n Proto
 `Notifier.checkDeliverability`).
 
-Params: [`crate::NotifyDeliverabilityParams`](../generated.md#notifydeliverabilityparams). Result:
-[`crate::NotifyDeliverabilityReport`](../generated.md#notifydeliverabilityreport).
+Params: [`crate::NotifyDeliverabilityParams`](../../bookclerk_plugin_abi_wire/generated.md#notifydeliverabilityparams). Result:
+[`crate::NotifyDeliverabilityReport`](../../bookclerk_plugin_abi_wire/generated.md#notifydeliverabilityreport).
 
 ## Constants
 

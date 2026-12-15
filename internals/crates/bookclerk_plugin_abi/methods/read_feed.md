@@ -2,7 +2,7 @@
 
 Read one page of one storefront feed, in list order.
 
-Params: [`crate::ReadFeedParams`](../generated.md#readfeedparams). Result: [`crate::FeedPage`](../generated.md#feedpage).
+Params: [`crate::ReadFeedParams`](../../bookclerk_plugin_abi_wire/generated.md#readfeedparams). Result: [`crate::FeedPage`](../../bookclerk_plugin_abi_wire/generated.md#feedpage).
 
 ## Constants
 

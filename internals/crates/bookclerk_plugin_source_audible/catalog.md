@@ -78,7 +78,7 @@ search found.
 
 - A known ASIN (the query's `asin`, else an ASIN-shaped `product_id`) is
   priced as it is, with no search. This is the exact ASIN lookup the
-  store declares ([`bookclerk_storefront::PriceLookup::Asin`](../bookclerk_plugin_abi/generated.md#pricelookup)).
+  store declares ([`bookclerk_storefront::PriceLookup::Asin`](../bookclerk_plugin_abi_wire/generated.md#pricelookup)).
 - Otherwise the title and author are searched (the ISBN as keywords
   when that misses or there is no title), and up to [`TITLE_RECORDS`](#title_records)
   listings are returned as priced records, each with its own ASIN,

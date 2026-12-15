@@ -30,7 +30,7 @@ Builds a destination from the `open` `Bindings::config` payload
 
 ##### Errors
 
-Returns [`PluginError::invalid_params`](../bookclerk_plugin_abi/error.md#pluginerrorinvalid_params) when the payload is not a local
+Returns `PluginError::invalid_params` when the payload is not a local
 output context, or an internal error when the root cannot be opened.
 
 Implements: `Destination`

@@ -1,10 +1,10 @@
 # bookclerk_plugin_abi::kind
 
 Output-plugin configuration DTOs carried as `application/json` inside
-[`crate::ExtensibleConfig`](README.md#extensibleconfig) (`Bindings.config` for the `storage` entrypoint).
+[`crate::ExtensibleConfig`](../bookclerk_plugin_abi_wire/extensible_config.md#extensibleconfig) (`Bindings.config` for the `storage` entrypoint).
 
 Field names serialize as **camelCase** on the wire. Every method payload
-is a typed Cap'n Proto struct generated into [`crate::generated`](generated.md); only the
+is a typed Cap'n Proto struct generated into [`crate::generated`](../bookclerk_plugin_abi_wire/generated.md); only the
 operator-configured destination knobs remain JSON because they are
 plugin-private configuration, not ABI method parameters.
 

@@ -2,8 +2,8 @@
 
 What one metadata file says (Cap'n Proto `MetadataFiles.parse`).
 
-Params: [`crate::MetadataFileParseParams`](../generated.md#metadatafileparseparams). Result:
-[`crate::MetadataFileParsed`](../generated.md#metadatafileparsed).
+Params: [`crate::MetadataFileParseParams`](../../bookclerk_plugin_abi_wire/generated.md#metadatafileparseparams). Result:
+[`crate::MetadataFileParsed`](../../bookclerk_plugin_abi_wire/generated.md#metadatafileparsed).
 
 ## Constants
 

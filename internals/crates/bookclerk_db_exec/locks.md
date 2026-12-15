@@ -2,7 +2,7 @@
 
 Adapter side of named transaction locks and skip-locked claims
 (`AdapterExecuteRequest.locks` / `skipLockedStatements`, see
-[`bookclerk_plugin_abi::db_locks`](../bookclerk_plugin_abi/db_locks.md)).
+[`bookclerk_plugin_abi::db_locks`](../bookclerk_plugin_abi_sql/db_locks.md)).
 
 PostgreSQL takes each lock with `pg_advisory_xact_lock` on the name's
 engine key, in ascending key order, inside the request's transaction, so

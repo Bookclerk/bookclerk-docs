@@ -142,12 +142,12 @@ Expected cells for [`PORTABLE_SELECT`](#portable_select) (adapter-neutral).
 
 **Variants**
 
-- `Int`: Exact [`DbValue::Int64`](../bookclerk_plugin_abi/db_value.md#dbvalue).
-- `Text`: Exact [`DbValue::Text`](../bookclerk_plugin_abi/db_value.md#dbvalue).
-- `Float`: Exact [`DbValue::Float64`](../bookclerk_plugin_abi/db_value.md#dbvalue) (tolerance only vs another float).
-- `Bool`: Exact [`DbValue::Boolean`](../bookclerk_plugin_abi/db_value.md#dbvalue).
-- `NullBool`: Exact [`DbValue::Null`](../bookclerk_plugin_abi/db_value.md#dbvalue) with [`DbType::Bool`](../bookclerk_plugin_abi/db_value.md#dbtype).
-- `Null`: Exact [`DbValue::Null`](../bookclerk_plugin_abi/db_value.md#dbvalue) (any declared type).
+- `Int`: Exact [`DbValue::Int64`](../bookclerk_plugin_abi_sql/db_value.md#dbvalue).
+- `Text`: Exact [`DbValue::Text`](../bookclerk_plugin_abi_sql/db_value.md#dbvalue).
+- `Float`: Exact [`DbValue::Float64`](../bookclerk_plugin_abi_sql/db_value.md#dbvalue) (tolerance only vs another float).
+- `Bool`: Exact [`DbValue::Boolean`](../bookclerk_plugin_abi_sql/db_value.md#dbvalue).
+- `NullBool`: Exact [`DbValue::Null`](../bookclerk_plugin_abi_sql/db_value.md#dbvalue) with [`DbType::Bool`](../bookclerk_plugin_abi_sql/db_value.md#dbtype).
+- `Null`: Exact [`DbValue::Null`](../bookclerk_plugin_abi_sql/db_value.md#dbvalue) (any declared type).
 
 Implements: `Clone`, `Copy`, `Debug`
 
@@ -199,7 +199,7 @@ Expected [`PORTABLE_AGGREGATE_SELECT`](#portable_aggregate_select) cells in colu
 pub fn portable_value_matches(got: &DbValue, want: PortableExpect) -> bool
 ```
 
-True when `got` is the exact [`DbValue`](../bookclerk_plugin_abi/db_value.md#dbvalue) for `want`.
+True when `got` is the exact [`DbValue`](../bookclerk_plugin_abi_sql/db_value.md#dbvalue) for `want`.
 
 ### portable_select_mismatch
 
@@ -528,7 +528,7 @@ Binding `CREATE TABLE` covering canonical `BOOLEAN` (not INTEGER-as-bool).
 pub const PORTABLE_BOOLEAN_INSERT: &str = "INSERT INTO flags (flag, missing) VALUES (?, ?)";
 ```
 
-INSERT [`DbValue::Boolean`](../bookclerk_plugin_abi/db_value.md#dbvalue) + typed-null into [`BINDING_DDL_BOOLEAN`](#binding_ddl_boolean).
+INSERT [`DbValue::Boolean`](../bookclerk_plugin_abi_sql/db_value.md#dbvalue) + typed-null into [`BINDING_DDL_BOOLEAN`](#binding_ddl_boolean).
 
 ### PORTABLE_BOOLEAN_SELECT
 

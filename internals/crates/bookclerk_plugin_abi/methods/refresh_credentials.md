@@ -2,8 +2,8 @@
 
 Refresh one account's sign-in ahead of its expiry.
 
-Params: [`crate::RefreshCredentialsParams`](../generated.md#refreshcredentialsparams). Result:
-[`crate::RefreshCredentialsResult`](../generated.md#refreshcredentialsresult).
+Params: [`crate::RefreshCredentialsParams`](../../bookclerk_plugin_abi_wire/generated.md#refreshcredentialsparams). Result:
+[`crate::RefreshCredentialsResult`](../../bookclerk_plugin_abi_wire/generated.md#refreshcredentialsresult).
 
 ## Constants
 

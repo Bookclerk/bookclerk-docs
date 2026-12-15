@@ -3,8 +3,8 @@
 Normalise and check a patron's address on a notifier (Cap'n Proto
 `Notifier.validateDestination`).
 
-Params: [`crate::NotifyValidateParams`](../generated.md#notifyvalidateparams). Result:
-[`crate::NotifyValidated`](../generated.md#notifyvalidated).
+Params: [`crate::NotifyValidateParams`](../../bookclerk_plugin_abi_wire/generated.md#notifyvalidateparams). Result:
+[`crate::NotifyValidated`](../../bookclerk_plugin_abi_wire/generated.md#notifyvalidated).
 
 ## Constants
 

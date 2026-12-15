@@ -3,7 +3,7 @@
 Edition records for a set of identifiers (Cap'n Proto
 `MetadataProvider.lookup`).
 
-Params: [`crate::MetadataLookupParams`](../generated.md#metadatalookupparams). Result: [`crate::MetadataRecords`](../generated.md#metadatarecords).
+Params: [`crate::MetadataLookupParams`](../../bookclerk_plugin_abi_wire/generated.md#metadatalookupparams). Result: [`crate::MetadataRecords`](../../bookclerk_plugin_abi_wire/generated.md#metadatarecords).
 
 ## Constants
 

@@ -4,7 +4,7 @@ The checks the host runs on what a `metadataFiles` plugin returns and on
 what it sends one.
 
 A metadata-file dialect turns the bytes of a sidecar (Audiobookshelf
-`metadata.json`, OPF, NFO, CUE, ...) into a [`MetadataFileRecord`](generated.md#metadatafilerecord) and
+`metadata.json`, OPF, NFO, CUE, ...) into a [`MetadataFileRecord`](../bookclerk_plugin_abi_wire/generated.md#metadatafilerecord) and
 renders a record back into bytes. The plugin is jailed with no file or
 network grants, but its replies are still untrusted: every record is
 checked here before the host stores a claim from it. The checks are
@@ -61,7 +61,7 @@ carries and whether it can write files. The host builds this from the
 - `id`: Dialect id (`[a-z][a-z0-9_]{0,63}`), unique within the plugin.
 - `fields`: Fields the format carries; a record may state only these.
 - `credit_roles`: Credit roles the format carries when `fields` holds
-  [`MetadataField::Credits`](generated.md#metadatafield); empty otherwise.
+  [`MetadataField::Credits`](../bookclerk_plugin_abi_wire/generated.md#metadatafield); empty otherwise.
 - `writes`: Whether the dialect renders files (`MetadataFiles.render`), not only
   reads them.
 
@@ -179,11 +179,11 @@ True when the date has one of the three shapes and is a real date.
 pub fn fields_with_values(record: &MetadataFileRecord) -> Vec<MetadataField>
 ```
 
-The fields a record carries a value for, in [`MetadataField`](generated.md#metadatafield) order.
+The fields a record carries a value for, in [`MetadataField`](../bookclerk_plugin_abi_wire/generated.md#metadatafield) order.
 
 A value is anything other than the zero value: a set text, a non-empty
 list, a known abridgement or expression kind, or a duration. Credit
-roles count as a value for [`MetadataField::Credits`](generated.md#metadatafield).
+roles count as a value for [`MetadataField::Credits`](../bookclerk_plugin_abi_wire/generated.md#metadatafield).
 
 #### Arguments
 

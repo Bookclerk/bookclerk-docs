@@ -2,7 +2,7 @@
 
 Search a storefront catalog for purchase / discovery UIs.
 
-Params: [`crate::SearchCatalogParams`](../generated.md#searchcatalogparams). Result: list of [`crate::CatalogHit`](../generated.md#cataloghit).
+Params: [`crate::SearchCatalogParams`](../../bookclerk_plugin_abi_wire/generated.md#searchcatalogparams). Result: list of [`crate::CatalogHit`](../../bookclerk_plugin_abi_wire/generated.md#cataloghit).
 
 ## Constants
 

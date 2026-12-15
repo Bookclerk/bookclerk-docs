@@ -2,7 +2,7 @@
 
 Human-readable diagnostic lines for `bookclerk plugins diagnose`.
 
-Result: [`crate::DiagnoseResult`](../generated.md#diagnoseresult).
+Result: [`crate::DiagnoseResult`](../../bookclerk_plugin_abi_wire/generated.md#diagnoseresult).
 
 ## Constants
 

@@ -2,7 +2,7 @@
 
 Chapter layout of one edition (Cap'n Proto `MetadataProvider.chapters`).
 
-Params: [`crate::MetadataChaptersParams`](../generated.md#metadatachaptersparams). Result: [`crate::MetadataChapters`](../generated.md#metadatachapters).
+Params: [`crate::MetadataChaptersParams`](../../bookclerk_plugin_abi_wire/generated.md#metadatachaptersparams). Result: [`crate::MetadataChapters`](../../bookclerk_plugin_abi_wire/generated.md#metadatachapters).
 
 ## Constants
 

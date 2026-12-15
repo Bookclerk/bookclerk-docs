@@ -2,7 +2,7 @@
 
 Invoke a declared plugin CLI command (Cap'n Proto `PluginCli.invoke`).
 
-Params: [`crate::CliInvokeParams`](../generated.md#cliinvokeparams). Result: [`crate::CliInvokeResult`](../generated.md#cliinvokeresult).
+Params: [`crate::CliInvokeParams`](../../bookclerk_plugin_abi_wire/generated.md#cliinvokeparams). Result: [`crate::CliInvokeResult`](../../bookclerk_plugin_abi_wire/generated.md#cliinvokeresult).
 
 ## Constants
 

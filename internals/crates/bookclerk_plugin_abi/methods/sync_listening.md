@@ -2,7 +2,7 @@
 
 Pull listening-progress snapshots; host upserts tagged with the plugin id.
 
-Result: [`crate::SyncListeningResult`](../generated.md#synclisteningresult).
+Result: [`crate::SyncListeningResult`](../../bookclerk_plugin_abi_wire/generated.md#synclisteningresult).
 
 ## Constants
 

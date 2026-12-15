@@ -2,7 +2,7 @@
 
 Send one batch of spans (Cap'n Proto `ObservabilityDestination.traces`).
 
-Params: [`crate::ObservabilityBatch`](../generated.md#observabilitybatch). Result: [`crate::ObservabilityOutcome`](../generated.md#observabilityoutcome).
+Params: [`crate::ObservabilityBatch`](../../bookclerk_plugin_abi_wire/generated.md#observabilitybatch). Result: [`crate::ObservabilityOutcome`](../../bookclerk_plugin_abi_wire/generated.md#observabilityoutcome).
 
 ## Constants
 

@@ -1,6 +1,6 @@
 # bookclerk_plugin_sdk::otlp
 
-Turns an OTLP/HTTP receiver's answer into an [`ObservabilityOutcome`](../../../internals/crates/bookclerk_plugin_abi/generated.md#observabilityoutcome).
+Turns an OTLP/HTTP receiver's answer into an [`ObservabilityOutcome`](../../../internals/crates/bookclerk_plugin_abi_wire/generated.md#observabilityoutcome).
 
 An observability destination receives batches whose body is already one
 OTLP export request, so most destinations only send it and map the answer.

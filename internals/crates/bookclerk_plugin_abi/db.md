@@ -13,13 +13,13 @@ one of two bootstraps:
 - `DbConnectParams` (feature `host`) — host-private serde type for
   first-party connect-param building; not public JSON RPC. Wire fields use
   camelCase; its `backend` tag is lowercase (`sqlite`, `postgres`).
-- [`crate::DatabaseAdapterConfig`](generated.md#databaseadapterconfig) (public) — generic bootstrap for
+- [`crate::DatabaseAdapterConfig`](../bookclerk_plugin_abi_wire/generated.md#databaseadapterconfig) (public) — generic bootstrap for
   third-party adapters: the operator's granted `[database.<id>]` table plus
   the scoped data dir. Travels typed in [`crate::BindingValues::adapter`](README.md#bindingvalues);
   read it with [`database_adapter_config_from_bindings`](#database_adapter_config_from_bindings).
 
-Semantic capability limits live in [`crate::DbCapabilities`](db_execute.md#dbcapabilities)
-(`crate::db_execute`); bootstrap metadata lives in [`crate::DbBootstrap`](db_execute.md#dbbootstrap).
+Semantic capability limits live in [`crate::DbCapabilities`](../bookclerk_plugin_abi_sql/db_execute.md#dbcapabilities)
+(`crate::db_execute`); bootstrap metadata lives in [`crate::DbBootstrap`](../bookclerk_plugin_abi_sql/db_execute.md#dbbootstrap).
 
 | Item | Kind | Summary |
 | --- | --- | --- |
@@ -124,7 +124,7 @@ author ABI. Discriminant is wire field `backend` with lowercase tags.
 SQLite guests open `library.db` at [`Self::Sqlite::sqlite_path`](#dbconnectparams) (also
 injected as `BOOKCLERK_SQLITE_PATH`); Postgres receives host-injected
 credentials in the params. Third-party adapters receive the public
-[`crate::DatabaseAdapterConfig`](generated.md#databaseadapterconfig) payload instead.
+[`crate::DatabaseAdapterConfig`](../bookclerk_plugin_abi_wire/generated.md#databaseadapterconfig) payload instead.
 
 **Variants**
 
@@ -157,7 +157,7 @@ pub fn binding_values_from_adapter_config(config: &DatabaseAdapterConfig) -> Bin
 ```
 
 Builds [`crate::BindingValues`](README.md#bindingvalues) carrying the public author-facing
-[`crate::DatabaseAdapterConfig`](generated.md#databaseadapterconfig) (granted settings + data dir) in the typed
+[`crate::DatabaseAdapterConfig`](../bookclerk_plugin_abi_wire/generated.md#databaseadapterconfig) (granted settings + data dir) in the typed
 `adapter` field; `config` stays empty so host-private connect params never
 reach third-party adapters.
 
@@ -169,7 +169,7 @@ pub fn database_adapter_config_from_bindings(
 ) -> Result<DatabaseAdapterConfig>
 ```
 
-Decodes the public [`crate::DatabaseAdapterConfig`](generated.md#databaseadapterconfig) from the bindings of
+Decodes the public [`crate::DatabaseAdapterConfig`](../bookclerk_plugin_abi_wire/generated.md#databaseadapterconfig) from the bindings of
 a `databaseAdapter` open (third-party adapter bootstrap).
 
 #### Errors

@@ -3,7 +3,7 @@
 Send one batch of log records (Cap'n Proto
 `ObservabilityDestination.logs`).
 
-Params: [`crate::ObservabilityBatch`](../generated.md#observabilitybatch). Result: [`crate::ObservabilityOutcome`](../generated.md#observabilityoutcome).
+Params: [`crate::ObservabilityBatch`](../../bookclerk_plugin_abi_wire/generated.md#observabilitybatch). Result: [`crate::ObservabilityOutcome`](../../bookclerk_plugin_abi_wire/generated.md#observabilityoutcome).
 
 ## Constants
 

@@ -104,7 +104,7 @@ Reads a store cursor this plugin wrote; the empty cursor starts a pass.
 
 ##### Errors
 
-Returns an `invalid_cursor` [`PluginError`](../bookclerk_plugin_abi/error.md#pluginerror) for text this plugin did
+Returns an `invalid_cursor` [`PluginError`](../bookclerk_plugin_abi_wire/error.md#pluginerror) for text this plugin did
 not write.
 
 Implements: `Clone`, `Debug`, `Default`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`

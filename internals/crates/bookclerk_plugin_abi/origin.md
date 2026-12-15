@@ -3,8 +3,8 @@
 Sans-IO checks for the `ORIGIN` binding and the `ingress` entrypoint.
 
 A relay `ingress` plugin hands the host the head of every public request it
-carries ([`OriginRequest`](generated.md#originrequest)) and, when it starts, the public origin it serves
-([`IngressStarted`](generated.md#ingressstarted)). Both come from a guest, so the host checks them here
+carries ([`OriginRequest`](../bookclerk_plugin_abi_wire/generated.md#originrequest)) and, when it starts, the public origin it serves
+([`IngressStarted`](../bookclerk_plugin_abi_wire/generated.md#ingressstarted)). Both come from a guest, so the host checks them here
 before anything reaches the router or the database; the host checks the
 response head it sends back the same way. Keeping the rules over plain
 values lets the fuzz target and the unit tests drive the code the host runs.
@@ -141,7 +141,7 @@ without `host` and forwarding fields.
 
 #### Errors
 
-[`PluginError::invalid_params`](error.md#pluginerrorinvalid_params) when the method is not a token, the
+`PluginError::invalid_params` when the method is not a token, the
 target is not origin form or too long, a header breaks a rule, or the
 client address is not an IP address.
 
@@ -169,7 +169,7 @@ handshake fields the host writes itself.
 
 #### Errors
 
-[`PluginError::invalid_params`](error.md#pluginerrorinvalid_params) for anything [`check_origin_request`](#check_origin_request)
+`PluginError::invalid_params` for anything [`check_origin_request`](#check_origin_request)
 refuses, and for a method other than `GET`.
 
 ### check_origin_refusal
@@ -183,7 +183,7 @@ goes back to a relay plugin.
 
 #### Errors
 
-[`PluginError::invalid_params`](error.md#pluginerrorinvalid_params) when the status is outside 200 to 599,
+`PluginError::invalid_params` when the status is outside 200 to 599,
 a header breaks a rule, or the body exceeds
 [`MAX_ORIGIN_REFUSAL_BODY_BYTES`](README.md#max_origin_refusal_body_bytes).
 
@@ -197,7 +197,7 @@ Checks the head of a response the host sends back to a relay plugin.
 
 #### Errors
 
-[`PluginError::invalid_params`](error.md#pluginerrorinvalid_params) when the status is outside 100 to 599
+`PluginError::invalid_params` when the status is outside 100 to 599
 or a header breaks a rule.
 
 ### parse_ingress_origin
@@ -220,7 +220,7 @@ nothing a URL parser reads as an IP address passes.
 
 #### Errors
 
-[`PluginError::invalid_params`](error.md#pluginerrorinvalid_params) for any other scheme, a port, path,
+`PluginError::invalid_params` for any other scheme, a port, path,
 query, user info, trailing dot or slash, uppercase, or a host that is not
 a DNS name.
 
@@ -267,7 +267,7 @@ Decodes and checks a framed request head from an isolate.
 
 #### Errors
 
-`invalid_params` when the JSON is not an [`OriginRequest`](generated.md#originrequest) or the head
+`invalid_params` when the JSON is not an [`OriginRequest`](../bookclerk_plugin_abi_wire/generated.md#originrequest) or the head
 fails [`check_origin_request`](#check_origin_request).
 
 ### decode_origin_connect_body

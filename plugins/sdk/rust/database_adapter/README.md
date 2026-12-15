@@ -16,7 +16,7 @@ bookclerk-plugin-sdk = { version = "0.1", features = ["db"] }
 
 | Need | Entry point |
 | --- | --- |
-| Engine error → structured [`crate::PluginError`](../../../../internals/crates/bookclerk_plugin_abi/error.md#pluginerror) | [`plugin_error_from_engine`](errors.md#plugin_error_from_engine), [`plugin_error_from_db_err`](errors.md#plugin_error_from_db_err) |
+| Engine error → structured [`crate::PluginError`](../../../../internals/crates/bookclerk_plugin_abi_wire/error.md#pluginerror) | [`plugin_error_from_engine`](errors.md#plugin_error_from_engine), [`plugin_error_from_db_err`](errors.md#plugin_error_from_db_err) |
 | Typed SQL `NULL` for proxy row decode | [`typed_null`](migrate.md#typed_null) |
 
 First-party platform database guests use the internal `bookclerk-db-guest`

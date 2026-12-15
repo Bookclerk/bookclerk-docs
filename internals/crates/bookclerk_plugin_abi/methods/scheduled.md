@@ -2,7 +2,7 @@
 
 Run one cron fire (Cap'n Proto `ScheduledHandler.scheduled`).
 
-Params: [`crate::ScheduledController`](../generated.md#scheduledcontroller). Result: empty.
+Params: [`crate::ScheduledController`](../../bookclerk_plugin_abi_wire/generated.md#scheduledcontroller). Result: empty.
 
 ## Constants
 

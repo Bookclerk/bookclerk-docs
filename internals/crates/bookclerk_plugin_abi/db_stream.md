@@ -81,7 +81,7 @@ pub struct ExecuteStreamDecoder {
 ```
 
 Sans-IO decoder of a streamed execute reply: feed it bytes in any split,
-then take the reassembled [`ExecuteReply`](db_execute.md#executereply).
+then take the reassembled [`ExecuteReply`](../bookclerk_plugin_abi_sql/db_execute.md#executereply).
 
 It fails closed on more raw bytes than the budget allows, on a statement
 with more rows than the row cap, on duplicate column names or a row
@@ -142,7 +142,7 @@ Feeds the next bytes of the stream.
 ##### Errors
 
 Returns a typed `limit_exceeded` error when the stream exceeds the
-byte or row budget, [`PluginError::invalid_params`](error.md#pluginerrorinvalid_params) when a frame is
+byte or row budget, `PluginError::invalid_params` when a frame is
 malformed or out of sequence or bytes follow the final frame, and a
 decode failure from a frame's codec.
 
@@ -180,7 +180,7 @@ Takes the reassembled reply once the stream has ended.
 ##### Errors
 
 Returns the adapter's error when the stream ended with `Err`, and
-[`PluginError::unavailable`](error.md#pluginerrorunavailable) when it ended before its final frame.
+`PluginError::unavailable` when it ended before its final frame.
 
 Implements: `Debug`
 
@@ -280,7 +280,7 @@ Reads every frame and reassembles the reply, holding the stream to
 ##### Errors
 
 Returns the decoder's errors (see [`ExecuteStreamDecoder::push`](#executestreamdecoderpush)) and
-[`PluginError::unavailable`](error.md#pluginerrorunavailable) when the reader fails.
+`PluginError::unavailable` when the reader fails.
 
 #### ExecuteStream::into_bytes
 
@@ -294,7 +294,7 @@ Reads every frame into memory without decoding, refusing more than
 ##### Errors
 
 Returns a typed `limit_exceeded` error past the raw ceiling and
-[`PluginError::unavailable`](error.md#pluginerrorunavailable) when the reader fails.
+`PluginError::unavailable` when the reader fails.
 
 #### ExecuteStream::validated
 
@@ -384,8 +384,8 @@ one row alone is.
 
 #### Errors
 
-Returns [`PluginError::invalid_params`](error.md#pluginerrorinvalid_params) when a TEXT cell contains U+0000,
-or [`PluginError::internal`](error.md#pluginerrorinternal) when a frame cannot be serialized.
+Returns `PluginError::invalid_params` when a TEXT cell contains U+0000,
+or `PluginError::internal` when a frame cannot be serialized.
 
 ### encode_execute_stream
 
@@ -397,8 +397,8 @@ Frames `reply` as the byte sequence `executeStreamed` carries.
 
 #### Errors
 
-Returns [`PluginError::invalid_params`](error.md#pluginerrorinvalid_params) when a TEXT cell contains U+0000,
-or [`PluginError::internal`](error.md#pluginerrorinternal) when a frame cannot be serialized.
+Returns `PluginError::invalid_params` when a TEXT cell contains U+0000,
+or `PluginError::internal` when a frame cannot be serialized.
 
 ### encode_execute_stream_error
 
@@ -411,7 +411,7 @@ reply (the granted HTTP channel answers every outcome as frames).
 
 #### Errors
 
-Returns [`PluginError::internal`](error.md#pluginerrorinternal) when the frame cannot be serialized.
+Returns `PluginError::internal` when the frame cannot be serialized.
 
 ### decode_execute_stream
 

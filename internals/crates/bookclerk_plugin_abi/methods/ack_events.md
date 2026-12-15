@@ -2,7 +2,7 @@
 
 Acknowledge users a [`poll_events`](poll_events.md) reply handed over.
 
-Params: [`crate::EventAckParams`](../generated.md#eventackparams).
+Params: [`crate::EventAckParams`](../../bookclerk_plugin_abi_wire/generated.md#eventackparams).
 
 ## Constants
 

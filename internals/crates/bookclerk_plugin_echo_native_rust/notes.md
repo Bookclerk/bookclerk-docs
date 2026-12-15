@@ -5,7 +5,7 @@ A small `notes` table on the plugin's own `[[databases]]` binding.
 Written the way plugin database code should be: sized from `limits()`,
 split with `chunk()`, read with `iterate()` when the session streams, and
 paged by key when it does not. Typed `limit_exceeded` errors are handled
-by the cap they name ([`PluginError::limit`](../bookclerk_plugin_abi/error.md#pluginerrorlimit)), never by matching the
+by the cap they name ([`PluginError::limit`](../bookclerk_plugin_abi_wire/error.md#pluginerrorlimit)), never by matching the
 message.
 
 `tests/notes.rs` drives this module through
@@ -139,7 +139,7 @@ under a larger `maxPayloadBytes` and then never read back.
 
 #### Returns
 
-A typed `limit_exceeded` error, read with [`PluginError::limit`](../bookclerk_plugin_abi/error.md#pluginerrorlimit) like the
+A typed `limit_exceeded` error, read with [`PluginError::limit`](../bookclerk_plugin_abi_wire/error.md#pluginerrorlimit) like the
 binding's own.
 
 ### note_from_row

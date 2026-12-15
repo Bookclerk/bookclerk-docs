@@ -136,9 +136,9 @@ Semantic rules that cannot be expressed in serde alone live in
 
 ## Re-exports
 
-- [`bookclerk_plugin_abi::Entrypoint`](../bookclerk_plugin_abi/generated.md#entrypoint)
-- [`bookclerk_plugin_abi::EventConsumerSpec`](../bookclerk_plugin_abi/generated.md#eventconsumerspec)
-- [`bookclerk_plugin_abi::PluginCapabilities`](../bookclerk_plugin_abi/generated.md#plugincapabilities)
+- [`bookclerk_plugin_abi::Entrypoint`](../bookclerk_plugin_abi_wire/generated.md#entrypoint)
+- [`bookclerk_plugin_abi::EventConsumerSpec`](../bookclerk_plugin_abi_wire/generated.md#eventconsumerspec)
+- [`bookclerk_plugin_abi::PluginCapabilities`](../bookclerk_plugin_abi_wire/generated.md#plugincapabilities)
 
 ## Structs
 
@@ -1386,7 +1386,7 @@ pub struct PluginManifest {
 On-disk plugin descriptor (`plugin.toml`, `api_version = 3`).
 
 Root table for install / discovery, shaped after `wrangler.jsonc`: the
-plugin exports named [`Entrypoint`](../bookclerk_plugin_abi/generated.md#entrypoint)s, declares triggers for its default
+plugin exports named [`Entrypoint`](../bookclerk_plugin_abi_wire/generated.md#entrypoint)s, declares triggers for its default
 entrypoint (`[triggers]`, `[[events.consumers]]`), and lists the host
 bindings it expects on `env` (`[vars]`, `[secrets]`, `[[kv_namespaces]]`,
 `[work_fs]`, `[oauth]`, `[[databases]]`, `[[events.producers]]`). Parse
@@ -2023,7 +2023,7 @@ pub enum PluginFamily {
 Handler family — how the daemon, CLI, and UI group plugins and which
 `config.toml` prefix holds their settings.
 
-Derived from the exported [`Entrypoint`](../bookclerk_plugin_abi/generated.md#entrypoint)s and declared triggers (see
+Derived from the exported [`Entrypoint`](../bookclerk_plugin_abi_wire/generated.md#entrypoint)s and declared triggers (see
 [`PluginManifest::families`](#pluginmanifestfamilies)); never written to `plugin.toml`. Wire values
 are lowercase (`source`, `integration`, `output`, `database`, `ingress`).
 
@@ -2411,7 +2411,7 @@ Implements: `Clone`, `Copy`, `Debug`, `Eq`, `PartialEq`
 pub fn entrypoint_family(entrypoint: Entrypoint) -> PluginFamily
 ```
 
-Handler family an [`Entrypoint`](../bookclerk_plugin_abi/generated.md#entrypoint) belongs to.
+Handler family an [`Entrypoint`](../bookclerk_plugin_abi_wire/generated.md#entrypoint) belongs to.
 
 #### Returns
 

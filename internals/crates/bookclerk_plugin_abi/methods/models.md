@@ -2,7 +2,7 @@
 
 List the models a plugin serves (Cap'n Proto `AiModels.models`).
 
-Result: [`crate::AiModelList`](../generated.md#aimodellist).
+Result: [`crate::AiModelList`](../../bookclerk_plugin_abi_wire/generated.md#aimodellist).
 
 ## Constants
 

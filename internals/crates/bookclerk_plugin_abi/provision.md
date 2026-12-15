@@ -146,7 +146,7 @@ pub fn check_provisioned(
 ) -> Result<CheckedProvision, ProvisionRefusal>
 ```
 
-Checks a plugin's [`Provisioned`](generated.md#provisioned) against its declared outputs.
+Checks a plugin's [`Provisioned`](../bookclerk_plugin_abi_wire/generated.md#provisioned) against its declared outputs.
 
 #### Arguments
 

@@ -663,7 +663,7 @@ pub async fn guest_execute_atomic(
 
 Typed `AdapterDatabaseSession.execute` on the shared library connection.
 
-Proofs are required. The guest encodes [`ExecuteReply`](../bookclerk_plugin_abi/db_execute.md#executereply) before COMMIT;
+Proofs are required. The guest encodes [`ExecuteReply`](../bookclerk_plugin_abi_sql/db_execute.md#executereply) before COMMIT;
 post-commit failures are classified as `unavailable`.
 
 #### Errors

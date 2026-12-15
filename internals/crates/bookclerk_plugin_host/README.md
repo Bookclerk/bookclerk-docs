@@ -377,35 +377,35 @@ See `docs/plugins/README.md`, `docs/adr/plugin-workers-rpc-workerd.md`, and
 - [`bookclerk_workerd::webhook_request`](../bookclerk_workerd/webhook_request.md)
 - [`bookclerk_plugin_sdk::protocol`](../../../plugins/sdk/rust/protocol.md)
 - [`bookclerk_plugin_sdk::methods`](../../../plugins/sdk/rust/methods.md)
-- [`bookclerk_plugin_sdk::CatalogHit`](../bookclerk_plugin_abi/generated.md#cataloghit)
-- [`bookclerk_plugin_sdk::CliArg`](../bookclerk_plugin_abi/generated.md#cliarg)
-- [`bookclerk_plugin_sdk::CliArgKind`](../bookclerk_plugin_abi/generated.md#cliargkind)
-- [`bookclerk_plugin_sdk::CliArgSpec`](../bookclerk_plugin_abi/generated.md#cliargspec)
-- [`bookclerk_plugin_sdk::CliCommandSpec`](../bookclerk_plugin_abi/generated.md#clicommandspec)
-- [`bookclerk_plugin_sdk::CliInvokeParams`](../bookclerk_plugin_abi/generated.md#cliinvokeparams)
-- [`bookclerk_plugin_sdk::CliInvokeResult`](../bookclerk_plugin_abi/generated.md#cliinvokeresult)
-- [`bookclerk_plugin_sdk::CliSchema`](../bookclerk_plugin_abi/generated.md#clischema)
-- [`bookclerk_plugin_sdk::EventPollResult`](../bookclerk_plugin_abi/generated.md#eventpollresult)
-- [`bookclerk_plugin_sdk::ExpandCandidatesParams`](../bookclerk_plugin_abi/generated.md#expandcandidatesparams)
-- [`bookclerk_plugin_sdk::ExternalUser`](../bookclerk_plugin_abi/generated.md#externaluser)
-- [`bookclerk_plugin_sdk::FetchTitleParams`](../bookclerk_plugin_abi/generated.md#fetchtitleparams)
-- [`bookclerk_plugin_sdk::FetchedFileRole`](../bookclerk_plugin_abi/generated.md#fetchedfilerole)
+- [`bookclerk_plugin_sdk::CatalogHit`](../bookclerk_plugin_abi_wire/generated.md#cataloghit)
+- [`bookclerk_plugin_sdk::CliArg`](../bookclerk_plugin_abi_wire/generated.md#cliarg)
+- [`bookclerk_plugin_sdk::CliArgKind`](../bookclerk_plugin_abi_wire/generated.md#cliargkind)
+- [`bookclerk_plugin_sdk::CliArgSpec`](../bookclerk_plugin_abi_wire/generated.md#cliargspec)
+- [`bookclerk_plugin_sdk::CliCommandSpec`](../bookclerk_plugin_abi_wire/generated.md#clicommandspec)
+- [`bookclerk_plugin_sdk::CliInvokeParams`](../bookclerk_plugin_abi_wire/generated.md#cliinvokeparams)
+- [`bookclerk_plugin_sdk::CliInvokeResult`](../bookclerk_plugin_abi_wire/generated.md#cliinvokeresult)
+- [`bookclerk_plugin_sdk::CliSchema`](../bookclerk_plugin_abi_wire/generated.md#clischema)
+- [`bookclerk_plugin_sdk::EventPollResult`](../bookclerk_plugin_abi_wire/generated.md#eventpollresult)
+- [`bookclerk_plugin_sdk::ExpandCandidatesParams`](../bookclerk_plugin_abi_wire/generated.md#expandcandidatesparams)
+- [`bookclerk_plugin_sdk::ExternalUser`](../bookclerk_plugin_abi_wire/generated.md#externaluser)
+- [`bookclerk_plugin_sdk::FetchTitleParams`](../bookclerk_plugin_abi_wire/generated.md#fetchtitleparams)
+- [`bookclerk_plugin_sdk::FetchedFileRole`](../bookclerk_plugin_abi_wire/generated.md#fetchedfilerole)
 - [`bookclerk_plugin_sdk::FetchedStream`](../bookclerk_plugin_abi/fetch_stream.md#fetchedstream)
-- [`bookclerk_plugin_sdk::ListeningProgress`](../bookclerk_plugin_abi/generated.md#listeningprogress)
-- [`bookclerk_plugin_sdk::LoginCompleteParams`](../bookclerk_plugin_abi/generated.md#logincompleteparams)
-- [`bookclerk_plugin_sdk::LoginParams`](../bookclerk_plugin_abi/generated.md#loginparams)
-- [`bookclerk_plugin_sdk::LoginResult`](../bookclerk_plugin_abi/generated.md#loginresult)
-- [`bookclerk_plugin_sdk::LoginStartResult`](../bookclerk_plugin_abi/generated.md#loginstartresult)
+- [`bookclerk_plugin_sdk::ListeningProgress`](../bookclerk_plugin_abi_wire/generated.md#listeningprogress)
+- [`bookclerk_plugin_sdk::LoginCompleteParams`](../bookclerk_plugin_abi_wire/generated.md#logincompleteparams)
+- [`bookclerk_plugin_sdk::LoginParams`](../bookclerk_plugin_abi_wire/generated.md#loginparams)
+- [`bookclerk_plugin_sdk::LoginResult`](../bookclerk_plugin_abi_wire/generated.md#loginresult)
+- [`bookclerk_plugin_sdk::LoginStartResult`](../bookclerk_plugin_abi_wire/generated.md#loginstartresult)
 - [`bookclerk_plugin_sdk::PlainFetch`](../bookclerk_plugin_abi/fetch_stream.md#plainfetch)
 - [`bookclerk_plugin_sdk::PluginDescribe`](../bookclerk_plugin_abi/README.md#plugindescribe)
-- [`bookclerk_plugin_sdk::PurchaseHint`](../bookclerk_plugin_abi/generated.md#purchasehint)
-- [`bookclerk_plugin_sdk::PurchaseHintParams`](../bookclerk_plugin_abi/generated.md#purchasehintparams)
-- [`bookclerk_plugin_sdk::ScanBook`](../bookclerk_plugin_abi/generated.md#scanbook)
-- [`bookclerk_plugin_sdk::ScanPage`](../bookclerk_plugin_abi/generated.md#scanpage)
-- [`bookclerk_plugin_sdk::ScanParams`](../bookclerk_plugin_abi/generated.md#scanparams)
-- [`bookclerk_plugin_sdk::SearchCatalogParams`](../bookclerk_plugin_abi/generated.md#searchcatalogparams)
-- [`bookclerk_plugin_sdk::SourceAccount`](../bookclerk_plugin_abi/generated.md#sourceaccount)
-- [`bookclerk_plugin_sdk::SyncListeningResult`](../bookclerk_plugin_abi/generated.md#synclisteningresult)
+- [`bookclerk_plugin_sdk::PurchaseHint`](../bookclerk_plugin_abi_wire/generated.md#purchasehint)
+- [`bookclerk_plugin_sdk::PurchaseHintParams`](../bookclerk_plugin_abi_wire/generated.md#purchasehintparams)
+- [`bookclerk_plugin_sdk::ScanBook`](../bookclerk_plugin_abi_wire/generated.md#scanbook)
+- [`bookclerk_plugin_sdk::ScanPage`](../bookclerk_plugin_abi_wire/generated.md#scanpage)
+- [`bookclerk_plugin_sdk::ScanParams`](../bookclerk_plugin_abi_wire/generated.md#scanparams)
+- [`bookclerk_plugin_sdk::SearchCatalogParams`](../bookclerk_plugin_abi_wire/generated.md#searchcatalogparams)
+- [`bookclerk_plugin_sdk::SourceAccount`](../bookclerk_plugin_abi_wire/generated.md#sourceaccount)
+- [`bookclerk_plugin_sdk::SyncListeningResult`](../bookclerk_plugin_abi_wire/generated.md#synclisteningresult)
 - [`bookclerk_plugin_sdk::PRODUCT_API_VERSION`](../bookclerk_plugin_abi/README.md#product_api_version)
 - [`bookclerk_plugin_sdk::PROTOCOL_NAME`](../../../plugins/sdk/rust/protocol.md#protocol_name)
 - [`bookclerk_plugin_catalog::host_bookclerk_target`](../bookclerk_plugin_catalog/README.md#host_bookclerk_target)
@@ -425,7 +425,7 @@ See `docs/plugins/README.md`, `docs/adr/plugin-workers-rpc-workerd.md`, and
 - [`manifest::CapabilitiesManifest`](../bookclerk_plugin_manifest/types.md#capabilitiesmanifest)
 - [`manifest::CredentialSharing`](../bookclerk_plugin_manifest/types.md#credentialsharing)
 - [`manifest::DatabaseBindingManifest`](../bookclerk_plugin_manifest/types.md#databasebindingmanifest)
-- [`manifest::Entrypoint`](../bookclerk_plugin_abi/generated.md#entrypoint)
+- [`manifest::Entrypoint`](../bookclerk_plugin_abi_wire/generated.md#entrypoint)
 - [`manifest::EventConsumer`](../bookclerk_plugin_manifest/types.md#eventconsumer)
 - [`manifest::EventProducer`](../bookclerk_plugin_manifest/types.md#eventproducer)
 - [`manifest::EventsManifest`](../bookclerk_plugin_manifest/types.md#eventsmanifest)
@@ -937,7 +937,7 @@ where
 Hands one event to the guest, starting it if it sleeps.
 
 A sink that schedules the guest's event poll acts on the guest's
-[`SocketMessageOk::poll_events`](../bookclerk_plugin_abi/generated.md#socketmessageok) itself, polling at once.
+`SocketMessageOk::poll_events` itself, polling at once.
 
 ##### Returns
 
@@ -2179,7 +2179,7 @@ pub struct OutboxEventPublisher {
 ```
 
 [`EventPublisher`](../bookclerk_plugin_abi/README.md#eventpublisher) server for one invocation: validates a guest
-[`PluginEvent`](../bookclerk_plugin_abi/generated.md#pluginevent) and appends it to the library outbox.
+[`PluginEvent`](../bookclerk_plugin_abi_wire/generated.md#pluginevent) and appends it to the library outbox.
 
 #### OutboxEventPublisher::spec
 
@@ -2620,7 +2620,7 @@ dedicated database (`pb_` + 32 hex of the `(plugin, binding)` digest).
 Third-party
 adapters advertising `pluginDatabases` receive `binding` plus a
 collision-resistant `instanceId` on the public
-[`bookclerk_plugin_abi::DatabaseAdapterConfig`](../bookclerk_plugin_abi/generated.md#databaseadapterconfig). Each provisioned unit
+[`bookclerk_plugin_abi::DatabaseAdapterConfig`](../bookclerk_plugin_abi_wire/generated.md#databaseadapterconfig). Each provisioned unit
 is recorded in the `plugin_databases` registry (an existing row wins so
 a re-open never re-targets a binding).
 
@@ -3783,7 +3783,7 @@ pub struct OutboxQueueProducer {
 ```
 
 [`QueueProducer`](../bookclerk_plugin_abi/README.md#queueproducer) server for one binding of one invocation: validates a
-guest [`QueueSendMessage`](../bookclerk_plugin_abi/generated.md#queuesendmessage) and appends it to the library outbox.
+guest [`QueueSendMessage`](../bookclerk_plugin_abi_wire/generated.md#queuesendmessage) and appends it to the library outbox.
 
 #### OutboxQueueProducer::queue
 
@@ -4703,7 +4703,7 @@ where
 
 One typed `provisioning` method (`provision` or `deprovision`) on
 the opened primary entrypoints. Open the session with
-[`bookclerk_plugin_sdk::InvocationPurpose::Provision`](../bookclerk_plugin_abi/generated.md#invocationpurpose) first.
+[`bookclerk_plugin_sdk::InvocationPurpose::Provision`](../bookclerk_plugin_abi_wire/generated.md#invocationpurpose) first.
 
 `call` runs on the vat thread; its output crosses back to the caller's
 runtime.
@@ -4836,7 +4836,7 @@ pub async fn deliver_queue(
 Delivers one ordered batch from a `[[queues.consumers]]` queue to the
 guest's `queue(batch)` trigger.
 
-Returns exactly one [`bookclerk_plugin_abi::QueueResult`](../bookclerk_plugin_abi/generated.md#queueresult) per message.
+Returns exactly one [`bookclerk_plugin_abi::QueueResult`](../bookclerk_plugin_abi_wire/generated.md#queueresult) per message.
 
 ##### Errors
 
@@ -4974,7 +4974,7 @@ pub async fn db_open_binding(
 
 Opens an isolated adapter session for one named plugin database binding.
 
-Negotiates [`bookclerk_plugin_sdk::DbCapabilities`](../bookclerk_plugin_abi/db_execute.md#dbcapabilities) on the binding
+Negotiates [`bookclerk_plugin_sdk::DbCapabilities`](../bookclerk_plugin_abi_sql/db_execute.md#dbcapabilities) on the binding
 session itself (not the library session).
 
 ##### Errors
@@ -7483,7 +7483,7 @@ pub fn validate_described_capabilities(
 Reject `describe()` capability claims that exceed the manifest and the
 covering grant.
 
-The guest's typed [`PluginCapabilities`](../bookclerk_plugin_abi/generated.md#plugincapabilities) must not widen what
+The guest's typed [`PluginCapabilities`](../bookclerk_plugin_abi_wire/generated.md#plugincapabilities) must not widen what
 `plugin.toml` declares: no extra entrypoints, event consumers, producers,
 job types, database bindings, or named bindings. Every advertised
 entrypoint and producer must also be present in the operator grant, and

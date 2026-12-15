@@ -3,7 +3,7 @@
 Run a guided setup with the operator's grant (Cap'n Proto
 `Provisioning.provision`).
 
-Params: [`crate::ProvisionRequest`](../generated.md#provisionrequest). Result: [`crate::Provisioned`](../generated.md#provisioned).
+Params: [`crate::ProvisionRequest`](../../bookclerk_plugin_abi_wire/generated.md#provisionrequest). Result: [`crate::Provisioned`](../../bookclerk_plugin_abi_wire/generated.md#provisioned).
 
 ## Constants
 

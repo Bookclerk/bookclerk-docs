@@ -2,7 +2,7 @@
 
 Deliver one ordered batch of queue messages (Cap'n Proto `QueueConsumer.queue`).
 
-Params: [`crate::QueueBatch`](../generated.md#queuebatch). Result: one [`crate::QueueResult`](../generated.md#queueresult) per message.
+Params: [`crate::QueueBatch`](../../bookclerk_plugin_abi_wire/generated.md#queuebatch). Result: one [`crate::QueueResult`](../../bookclerk_plugin_abi_wire/generated.md#queueresult) per message.
 
 ## Constants
 

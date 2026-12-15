@@ -401,7 +401,7 @@ Applies remaining frozen steps in `plan` for `plan.namespace`.
 
 Takes the portable `schema:{namespace}` serialization slot, re-reads
 durable state, and applies each missing step plus its marker as one
-atomic [`ExecuteRequest`](../bookclerk_plugin_abi/db_execute.md#executerequest). Matching version+checksum after an ambiguous
+atomic [`ExecuteRequest`](../bookclerk_plugin_abi_sql/db_execute.md#executerequest). Matching version+checksum after an ambiguous
 completion is success. Absent marker retries the same step.
 Contradictory checksum/version fails closed. Constraint/type failures
 are not retries.

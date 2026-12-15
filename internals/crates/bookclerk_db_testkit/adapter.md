@@ -18,7 +18,7 @@ meet one bar. It checks:
   schema migrations, and is the same on every call and every session.
 - **bootstrap**: the host's binding bootstrap and a plugin migration apply
   as typed atomic batches.
-- **values**: every [`DbValue`](../bookclerk_plugin_abi/db_value.md#dbvalue) variant round-trips through declared
+- **values**: every [`DbValue`](../bookclerk_plugin_abi_sql/db_value.md#dbvalue) variant round-trips through declared
   columns as the same variant (`Int64` extremes, `Float64`, multibyte and
   `b64:`-prefixed text, bytes, `Boolean`, typed NULL).
 - **atomic_batch**: a batch whose last statement fails leaves nothing of

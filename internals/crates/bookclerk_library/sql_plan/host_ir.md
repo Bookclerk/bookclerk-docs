@@ -1,10 +1,10 @@
 # bookclerk_library::sql_plan::host_ir
 
-Domain result-selection metadata kept beside a typed [`bookclerk_plugin_abi::ExecuteRequest`](../../bookclerk_plugin_abi/db_execute.md#executerequest).
+Domain result-selection metadata kept beside a typed [`bookclerk_plugin_abi::ExecuteRequest`](../../bookclerk_plugin_abi_sql/db_execute.md#executerequest).
 
-The planner emits [`bookclerk_plugin_abi::ExecuteRequest`](../../bookclerk_plugin_abi/db_execute.md#executerequest) directly. This
+The planner emits [`bookclerk_plugin_abi::ExecuteRequest`](../../bookclerk_plugin_abi_sql/db_execute.md#executerequest) directly. This
 module holds only the host-side indexes used to interpret
-[`bookclerk_plugin_abi::ExecuteReply`](../../bookclerk_plugin_abi/db_execute.md#executereply) into a named [`crate::DbAtomicResult`](../README.md#dbatomicresult).
+[`bookclerk_plugin_abi::ExecuteReply`](../../bookclerk_plugin_abi_sql/db_execute.md#executereply) into a named [`crate::DbAtomicResult`](../README.md#dbatomicresult).
 
 | Item | Kind | Summary |
 | --- | --- | --- |

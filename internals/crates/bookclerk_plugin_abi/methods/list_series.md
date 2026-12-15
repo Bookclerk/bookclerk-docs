@@ -2,7 +2,7 @@
 
 List the books of one series by the store's own series id.
 
-Params: [`crate::ListSeriesParams`](../generated.md#listseriesparams). Result: [`crate::EntityListing`](../generated.md#entitylisting).
+Params: [`crate::ListSeriesParams`](../../bookclerk_plugin_abi_wire/generated.md#listseriesparams). Result: [`crate::EntityListing`](../../bookclerk_plugin_abi_wire/generated.md#entitylisting).
 
 ## Constants
 

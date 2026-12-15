@@ -2,7 +2,7 @@
 
 Begin interactive OAuth (returns browser URL + session id).
 
-Params: [`crate::LoginParams`](../generated.md#loginparams). Result: [`crate::LoginStartResult`](../generated.md#loginstartresult).
+Params: [`crate::LoginParams`](../../bookclerk_plugin_abi_wire/generated.md#loginparams). Result: [`crate::LoginStartResult`](../../bookclerk_plugin_abi_wire/generated.md#loginstartresult).
 
 ## Constants
 

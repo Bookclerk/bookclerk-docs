@@ -78,8 +78,8 @@ Product narrative: `docs/plugins/README.md`. Style: `docs/contributing/code-docu
 - [`text::decode_html_entities_opt`](text.md#decode_html_entities_opt)
 - [`text::decode_html_entities_opt_in_place`](text.md#decode_html_entities_opt_in_place)
 - [`text::str_maybe_html_entity`](text.md#str_maybe_html_entity)
-- [`types::ChapterKind`](../bookclerk_plugin_abi/generated.md#chapterkind)
-- [`types::PriceLookup`](../bookclerk_plugin_abi/generated.md#pricelookup)
+- [`types::ChapterKind`](../bookclerk_plugin_abi_wire/generated.md#chapterkind)
+- [`types::PriceLookup`](../bookclerk_plugin_abi_wire/generated.md#pricelookup)
 
 ## Modules
 
@@ -181,7 +181,7 @@ second Audnexus / purchase-hint round-trip for Discover detail).
 - `published_at`: ISO-8601 / store release date string when known.
 - `categories`: Genre labels as the host stores them for now: each path's pieces
   joined with `" > "`, paths joined with `"; "` (see
-  [`bookclerk_plugin_abi::genre_labels`](../bookclerk_plugin_abi/genre_labels.md)). Filled from [`Self::genres`](#cataloghit)
+  [`bookclerk_plugin_abi::genre_labels`](../bookclerk_plugin_abi_wire/genre_labels.md)). Filled from [`Self::genres`](#cataloghit)
   when a hit crosses the plugin boundary; plugins set `genres` instead.
 - `genres`: Genre label paths as the storefront gives them, ladders whole and
   never mapped. Plugins fill this; the host reads [`Self::categories`](#cataloghit).

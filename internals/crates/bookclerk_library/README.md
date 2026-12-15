@@ -605,7 +605,7 @@ the external guest RPC. This crate owns the greenfield schema
 
 - [`bookclerk_keystore::CREDENTIAL_NAME` as `SYSTEMD_CREDENTIAL_NAME`](../bookclerk_keystore/README.md#credential_name)
 - [`bookclerk_plugin_abi::AdapterBackupOps`](../bookclerk_plugin_abi/backup_ops.md#adapterbackupops)
-- [`bookclerk_plugin_abi::GuestSqlPolicy`](../bookclerk_plugin_abi/guest_sql.md#guestsqlpolicy)
+- [`bookclerk_plugin_abi::GuestSqlPolicy`](../bookclerk_plugin_abi_sql/guest_sql.md#guestsqlpolicy)
 - [`bookclerk_plugin_abi::SharedAdapterBackupOps`](../bookclerk_plugin_abi/backup_ops.md#sharedadapterbackupops)
 - [`bookclerk_resolve::Abridgement`](../bookclerk_resolve/kinds.md#abridgement)
 - [`bookclerk_resolve::Entitlement`](../bookclerk_resolve/kinds.md#entitlement)
@@ -1272,7 +1272,7 @@ pub trait TypedAtomicExec: Send + Sync {
 }
 ```
 
-Runs a host-authorized typed [`bookclerk_plugin_abi::ExecuteRequest`](../bookclerk_plugin_abi/db_execute.md#executerequest) as one guest `executeAtomic`.
+Runs a host-authorized typed [`bookclerk_plugin_abi::ExecuteRequest`](../bookclerk_plugin_abi_sql/db_execute.md#executerequest) as one guest `executeAtomic`.
 
 First-party hosts attach this alongside [`AtomicTxnBackend`](#atomictxnbackend) so granted job
 sessions do not round-trip through the SeaORM proxy (`BEGIN` + nested
@@ -2152,7 +2152,7 @@ Negotiated limits for parameterized canonical restore.
 - `atomic_unit_restore`: Guest advertised `atomicUnitRestore`.
 - `max_binds`: Maximum bound parameters per INSERT (`maxBinds`).
 - `max_payload_bytes`: Maximum UTF-8 bytes of SQL plus binds per statement (`maxPayloadBytes`).
-- `max_request_bytes`: Maximum encoded bytes of one [`bookclerk_plugin_abi::ExecuteRequest`](../bookclerk_plugin_abi/db_execute.md#executerequest).
+- `max_request_bytes`: Maximum encoded bytes of one [`bookclerk_plugin_abi::ExecuteRequest`](../bookclerk_plugin_abi_sql/db_execute.md#executerequest).
 - `max_result_rows`: Most rows one read may return (`maxResultRows`); restore pages its
   reads of the live database within it.
 - `adapter`: Adapter restore hooks. `None` uses the in-process SDK (tests).
@@ -19286,7 +19286,7 @@ Opaque identity of this open store; clones share it, a reopened database gets a 
 pub fn with_db_capabilities(self, caps: DbCapabilities) -> Self
 ```
 
-Records the full negotiated [`bookclerk_plugin_abi::DbCapabilities`](../bookclerk_plugin_abi/db_execute.md#dbcapabilities).
+Records the full negotiated [`bookclerk_plugin_abi::DbCapabilities`](../bookclerk_plugin_abi_sql/db_execute.md#dbcapabilities).
 
 #### LibraryStore::db_capabilities
 
@@ -19310,12 +19310,12 @@ Runs guest-authored SQL after grammar, table-scope, and cap checks.
 
 Hosts inject this into `JobRunner.job` as the granted
 `bookclerk_plugin_abi::GuestDatabase::execute` path.
-Job sessions pass a host-issued [`GuestSqlPolicy`](../bookclerk_plugin_abi/guest_sql.md#guestsqlpolicy)
+Job sessions pass a host-issued [`GuestSqlPolicy`](../bookclerk_plugin_abi_sql/guest_sql.md#guestsqlpolicy)
 (`books` by default).
 
 ##### Errors
 
-Returns [`bookclerk_plugin_abi::PluginError::invalid_params`](../bookclerk_plugin_abi/error.md#pluginerrorinvalid_params) when the
+Returns `bookclerk_plugin_abi::PluginError::invalid_params` when the
 SQL is outside the guest grammar or allowlist, and an engine/transport
 error when the batch fails.
 
@@ -24456,7 +24456,7 @@ CHECK, and NOT NULL stay [`Self::Orm`](#libraryerror). Everything else stays [`S
 pub fn from_abi_err(err: PluginError) -> Self
 ```
 
-Maps an ABI [`bookclerk_plugin_abi::PluginError`](../bookclerk_plugin_abi/error.md#pluginerror) from an adapter or
+Maps an ABI [`bookclerk_plugin_abi::PluginError`](../bookclerk_plugin_abi_wire/error.md#pluginerror) from an adapter or
 admission check onto a typed library error.
 
 A `limit_exceeded` error becomes [`Self::LimitExceeded`](#libraryerror); everything
@@ -27583,7 +27583,7 @@ pub fn require_schema_migrations(caps: &DbCapabilities) -> Result<()>
 ```
 
 Requires the `schemaMigrations` versioning contract from typed
-[`bookclerk_plugin_abi::DbCapabilities`](../bookclerk_plugin_abi/db_execute.md#dbcapabilities).
+[`bookclerk_plugin_abi::DbCapabilities`](../bookclerk_plugin_abi_sql/db_execute.md#dbcapabilities).
 
 The host always records versions in canonical `bookclerk_schema_migrations`
 rows; canonical Bookclerk SQL is [`crate::migrations::current_canonical_schema`](migrations.md#current_canonical_schema)
@@ -27749,7 +27749,7 @@ pub fn prove_plugin_migration_sequence(
 ) -> Result<PluginMigrationSequence>
 ```
 
-Proves a complete registration with one evolving [`SqlTypeEnv`](../bookclerk_plugin_abi/sql_types.md#sqltypeenv).
+Proves a complete registration with one evolving [`SqlTypeEnv`](../bookclerk_plugin_abi_sql/sql_types.md#sqltypeenv).
 
 Schema operations update the environment. Data operations typecheck against
 the current environment. The environment is not reset between migrations.
@@ -28174,7 +28174,7 @@ pub fn interpret_typed_exec(
 ) -> DbAtomicResult
 ```
 
-Maps a typed [`ExecuteReply`](../bookclerk_plugin_abi/db_execute.md#executereply) onto a host [`DbAtomicResult`](#dbatomicresult).
+Maps a typed [`ExecuteReply`](../bookclerk_plugin_abi_sql/db_execute.md#executereply) onto a host [`DbAtomicResult`](#dbatomicresult).
 
 ### validate_execute_reply
 
@@ -28186,7 +28186,7 @@ pub fn validate_execute_reply(
 ) -> Result<()>
 ```
 
-Rejects a guest [`ExecuteReply`](../bookclerk_plugin_abi/db_execute.md#executereply) that does not echo the sent request or
+Rejects a guest [`ExecuteReply`](../bookclerk_plugin_abi_sql/db_execute.md#executereply) that does not echo the sent request or
 exceeds negotiated caps.
 
 A mismatch after the guest reports success is treated as
@@ -28283,7 +28283,7 @@ index (a store's raw labels stay on the record).
 
 * `texts` - The record's stored genre texts (a work's and its
   listings' `categories`), read as label paths with
-  [`bookclerk_plugin_abi::genre_labels::genre_labels_from_text`](../bookclerk_plugin_abi/genre_labels.md#genre_labels_from_text).
+  [`bookclerk_plugin_abi::genre_labels::genre_labels_from_text`](../bookclerk_plugin_abi_wire/genre_labels.md#genre_labels_from_text).
 
 ### genre_label_keys
 

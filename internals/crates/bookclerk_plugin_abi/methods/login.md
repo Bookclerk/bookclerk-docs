@@ -2,7 +2,7 @@
 
 Password-style source login; host seals returned credentials.
 
-Params: [`crate::LoginParams`](../generated.md#loginparams). Result: [`crate::LoginResult`](../generated.md#loginresult).
+Params: [`crate::LoginParams`](../../bookclerk_plugin_abi_wire/generated.md#loginparams). Result: [`crate::LoginResult`](../../bookclerk_plugin_abi_wire/generated.md#loginresult).
 
 ## Constants
 

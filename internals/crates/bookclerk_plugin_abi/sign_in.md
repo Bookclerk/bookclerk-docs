@@ -33,7 +33,7 @@ pub struct ServedSignIn {
 }
 ```
 
-The part of a guest's [`SignInResponse`](generated.md#signinresponse) the host serves.
+The part of a guest's [`SignInResponse`](../bookclerk_plugin_abi_wire/generated.md#signinresponse) the host serves.
 
 **Fields**
 
@@ -56,7 +56,7 @@ Checks the path the host offers (`SignInOffer.path`).
 
 #### Errors
 
-[`PluginError::invalid_params`](error.md#pluginerrorinvalid_params) when the path is empty, longer than
+`PluginError::invalid_params` when the path is empty, longer than
 `maxSignInPathBytes`, not origin form, ends in `/`, or carries a query.
 
 ### is_under_sign_in_path
@@ -119,7 +119,7 @@ Checks a browser request target before the host forwards it.
 
 #### Errors
 
-[`PluginError::invalid_params`](error.md#pluginerrorinvalid_params) when it is longer than
+`PluginError::invalid_params` when it is longer than
 `maxSignInTargetBytes` or not under the sign-in path.
 
 ### check_sign_in_response
@@ -145,7 +145,7 @@ The status, the kept headers and the body.
 
 #### Errors
 
-[`PluginError::invalid_params`](error.md#pluginerrorinvalid_params) when the status is outside 200 to 599,
+`PluginError::invalid_params` when the status is outside 200 to 599,
 the body is longer than `maxSignInResponseBodyBytes`, the headers break
 the count, size or syntax rules, or a `location` leads anywhere but
 under the sign-in path or to an `https://` URL. Values are never echoed.

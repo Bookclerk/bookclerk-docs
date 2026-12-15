@@ -1,6 +1,6 @@
 # bookclerk_plugin_abi::methods::describe
 
-Return the guest's declared CLI schema ([`crate::CliSchema`](../generated.md#clischema); Cap'n Proto
+Return the guest's declared CLI schema ([`crate::CliSchema`](../../bookclerk_plugin_abi_wire/generated.md#clischema); Cap'n Proto
 `PluginCli.describe`). Also the root `PluginWorker.describe` identity call.
 
 ## Constants

@@ -2,7 +2,7 @@
 
 Expand related catalog candidates from a seed title.
 
-Params: [`crate::ExpandCandidatesParams`](../generated.md#expandcandidatesparams). Result: list of [`crate::CatalogHit`](../generated.md#cataloghit).
+Params: [`crate::ExpandCandidatesParams`](../../bookclerk_plugin_abi_wire/generated.md#expandcandidatesparams). Result: list of [`crate::CatalogHit`](../../bookclerk_plugin_abi_wire/generated.md#cataloghit).
 
 ## Constants
 

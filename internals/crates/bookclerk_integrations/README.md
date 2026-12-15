@@ -59,10 +59,10 @@ First-party adapters (e.g. Audiobookshelf) live in
 
 - [`bookclerk_plugin_abi::DomainEvent`](../bookclerk_plugin_abi/README.md#domainevent)
 - [`bookclerk_plugin_abi::EventResult`](../bookclerk_plugin_abi/README.md#eventresult)
-- [`bookclerk_plugin_abi::QueueBatch`](../bookclerk_plugin_abi/generated.md#queuebatch)
-- [`bookclerk_plugin_abi::QueueMessage`](../bookclerk_plugin_abi/generated.md#queuemessage)
-- [`bookclerk_plugin_abi::QueueResult`](../bookclerk_plugin_abi/generated.md#queueresult)
-- [`bookclerk_plugin_abi::QueueRetry`](../bookclerk_plugin_abi/generated.md#queueretry)
+- [`bookclerk_plugin_abi::QueueBatch`](../bookclerk_plugin_abi_wire/generated.md#queuebatch)
+- [`bookclerk_plugin_abi::QueueMessage`](../bookclerk_plugin_abi_wire/generated.md#queuemessage)
+- [`bookclerk_plugin_abi::QueueResult`](../bookclerk_plugin_abi_wire/generated.md#queueresult)
+- [`bookclerk_plugin_abi::QueueRetry`](../bookclerk_plugin_abi_wire/generated.md#queueretry)
 - [`tickets::hash_token`](../bookclerk_library/README.md#hash_token)
 
 ## Traits
@@ -444,12 +444,12 @@ where
     'life0: 'async_trait,
 ```
 
-Deliver one ordered [`QueueBatch`](../bookclerk_plugin_abi/generated.md#queuebatch) to the `queue(batch)` trigger and
-return exactly one [`QueueResult`](../bookclerk_plugin_abi/generated.md#queueresult) per message, aborting when `cancel`
+Deliver one ordered [`QueueBatch`](../bookclerk_plugin_abi_wire/generated.md#queuebatch) to the `queue(batch)` trigger and
+return exactly one [`QueueResult`](../bookclerk_plugin_abi_wire/generated.md#queueresult) per message, aborting when `cancel`
 is set (fence loss).
 
 Delivery is at-least-once: consume idempotently on
-[`bookclerk_plugin_abi::QueueMessage::id`](../bookclerk_plugin_abi/generated.md#queuemessage). Returning `Err` is treated
+`bookclerk_plugin_abi::QueueMessage::id`. Returning `Err` is treated
 like a retryable transport failure.
 
 ##### Errors
@@ -864,8 +864,8 @@ Delivers one checked notification through `Notifier.send`.
 
 ##### Returns
 
-The guest's own answer: a [`bookclerk_plugin_abi::NotifySent`](../bookclerk_plugin_abi/generated.md#notifysent) or
-the [`bookclerk_plugin_abi::PluginError`](../bookclerk_plugin_abi/error.md#pluginerror) it raised, which the send
+The guest's own answer: a [`bookclerk_plugin_abi::NotifySent`](../bookclerk_plugin_abi_wire/generated.md#notifysent) or
+the [`bookclerk_plugin_abi::PluginError`](../bookclerk_plugin_abi_wire/error.md#pluginerror) it raised, which the send
 job classifies (`rate_limited` and `unavailable` are retried).
 
 ##### Errors

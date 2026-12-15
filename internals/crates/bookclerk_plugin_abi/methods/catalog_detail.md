@@ -2,7 +2,7 @@
 
 Fetch rich catalog detail for one product id.
 
-Params: [`crate::CatalogDetailParams`](../generated.md#catalogdetailparams). Result: [`crate::CatalogHit`](../generated.md#cataloghit).
+Params: [`crate::CatalogDetailParams`](../../bookclerk_plugin_abi_wire/generated.md#catalogdetailparams). Result: [`crate::CatalogHit`](../../bookclerk_plugin_abi_wire/generated.md#cataloghit).
 
 ## Constants
 

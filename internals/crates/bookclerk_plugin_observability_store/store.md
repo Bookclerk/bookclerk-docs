@@ -142,7 +142,7 @@ Hands over the rows held in memory for `request` at `now`, as one
 Parquet file per table, with the keys of files being written whose
 rows they hold. When they do not fit `max_bytes` (or too many files
 are in flight) the store pages the tables out instead and answers
-[`ObservabilityHotReply::PagedOut`](../bookclerk_plugin_abi/generated.md#observabilityhotreply).
+[`ObservabilityHotReply::PagedOut`](../bookclerk_plugin_abi_wire/generated.md#observabilityhotreply).
 
 ##### Errors
 

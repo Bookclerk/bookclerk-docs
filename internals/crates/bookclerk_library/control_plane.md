@@ -19054,7 +19054,7 @@ pub const MAX_SCOPE_JSON_BYTES: usize = 1024;
 
 Largest scope as compact JSON, in bytes: one cell of the smallest reply
 the host accepts from a database plugin
-([`HOST_MIN_CELL_BYTES`](../bookclerk_plugin_abi/db_execute.md#host_min_cell_bytes)),
+([`HOST_MIN_CELL_BYTES`](../bookclerk_plugin_abi_sql/db_execute.md#host_min_cell_bytes)),
 so a stored scope can be read back on every supported database. Sixteen
 rules fit when their values are short.
 

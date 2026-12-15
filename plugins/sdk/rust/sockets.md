@@ -24,15 +24,15 @@ as UTF-8 JSON so a socket opened by one SDK reads the same in another.
 
 ## Re-exports
 
-- [`bookclerk_plugin_abi::SocketAutoResponse`](../../../internals/crates/bookclerk_plugin_abi/generated.md#socketautoresponse)
-- [`bookclerk_plugin_abi::SocketClosed`](../../../internals/crates/bookclerk_plugin_abi/generated.md#socketclosed)
-- [`bookclerk_plugin_abi::SocketConnectRequest`](../../../internals/crates/bookclerk_plugin_abi/generated.md#socketconnectrequest)
-- [`bookclerk_plugin_abi::SocketFrame`](../../../internals/crates/bookclerk_plugin_abi/generated.md#socketframe)
+- [`bookclerk_plugin_abi::SocketAutoResponse`](../../../internals/crates/bookclerk_plugin_abi_wire/generated.md#socketautoresponse)
+- [`bookclerk_plugin_abi::SocketClosed`](../../../internals/crates/bookclerk_plugin_abi_wire/generated.md#socketclosed)
+- [`bookclerk_plugin_abi::SocketConnectRequest`](../../../internals/crates/bookclerk_plugin_abi_wire/generated.md#socketconnectrequest)
+- [`bookclerk_plugin_abi::SocketFrame`](../../../internals/crates/bookclerk_plugin_abi_wire/generated.md#socketframe)
 - [`bookclerk_plugin_abi::SocketHandler`](../../../internals/crates/bookclerk_plugin_abi/README.md#sockethandler)
-- [`bookclerk_plugin_abi::SocketHeader`](../../../internals/crates/bookclerk_plugin_abi/generated.md#socketheader)
-- [`bookclerk_plugin_abi::SocketInfo`](../../../internals/crates/bookclerk_plugin_abi/generated.md#socketinfo)
-- [`bookclerk_plugin_abi::SocketMessage`](../../../internals/crates/bookclerk_plugin_abi/generated.md#socketmessage)
-- [`bookclerk_plugin_abi::SocketMessageOk`](../../../internals/crates/bookclerk_plugin_abi/generated.md#socketmessageok)
+- [`bookclerk_plugin_abi::SocketHeader`](../../../internals/crates/bookclerk_plugin_abi_wire/generated.md#socketheader)
+- [`bookclerk_plugin_abi::SocketInfo`](../../../internals/crates/bookclerk_plugin_abi_wire/generated.md#socketinfo)
+- [`bookclerk_plugin_abi::SocketMessage`](../../../internals/crates/bookclerk_plugin_abi_wire/generated.md#socketmessage)
+- [`bookclerk_plugin_abi::SocketMessageOk`](../../../internals/crates/bookclerk_plugin_abi_wire/generated.md#socketmessageok)
 - [`bookclerk_plugin_abi::Sockets`](../../../internals/crates/bookclerk_plugin_abi/README.md#sockets)
 - [`bookclerk_plugin_abi::MAX_SOCKETS_PER_INSTANCE`](../../../internals/crates/bookclerk_plugin_abi/README.md#max_sockets_per_instance)
 - [`bookclerk_plugin_abi::MAX_SOCKET_ATTACHMENT_BYTES`](../../../internals/crates/bookclerk_plugin_abi/README.md#max_socket_attachment_bytes)
@@ -55,7 +55,7 @@ pub struct HostWebSocket<'a> {
 One host-held socket, named by its id, over the plugin's [`Sockets`](../../../internals/crates/bookclerk_plugin_abi/README.md#sockets) grant.
 
 The handle holds no connection: it is cheap to build from a
-[`SocketMessage`](../../../internals/crates/bookclerk_plugin_abi/generated.md#socketmessage) or [`SocketClosed`](../../../internals/crates/bookclerk_plugin_abi/generated.md#socketclosed) in the handler, and stays valid
+[`SocketMessage`](../../../internals/crates/bookclerk_plugin_abi_wire/generated.md#socketmessage) or [`SocketClosed`](../../../internals/crates/bookclerk_plugin_abi_wire/generated.md#socketclosed) in the handler, and stays valid
 across invocations while the socket is open.
 
 #### HostWebSocket::connect
@@ -76,7 +76,7 @@ Opens a socket and wraps it.
 
 ##### Returns
 
-The handle and the host's [`SocketInfo`](../../../internals/crates/bookclerk_plugin_abi/generated.md#socketinfo) for it.
+The handle and the host's [`SocketInfo`](../../../internals/crates/bookclerk_plugin_abi_wire/generated.md#socketinfo) for it.
 
 ##### Errors
 

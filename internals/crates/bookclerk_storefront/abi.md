@@ -207,7 +207,7 @@ scan cursor the host sees.
 
 #### Errors
 
-Returns an `invalid_cursor` [`abi::PluginError`](../bookclerk_plugin_abi/error.md#pluginerror) when the store cursor is
+Returns an `invalid_cursor` [`abi::PluginError`](../bookclerk_plugin_abi_wire/error.md#pluginerror) when the store cursor is
 not one [`store_page_cursor`](#store_page_cursor) wrote (a page below 2 included), so the
 host restarts the pass.
 

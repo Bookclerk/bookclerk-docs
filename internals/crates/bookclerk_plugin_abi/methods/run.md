@@ -3,7 +3,7 @@
 Run one model on one input (Cap'n Proto `AiModels.run` on a model
 plugin, `AiRunner.run` on the `AI` binding).
 
-Params: [`crate::AiRunParams`](../generated.md#airunparams). Result: [`crate::AiRunOk`](../generated.md#airunok).
+Params: [`crate::AiRunParams`](../../bookclerk_plugin_abi_wire/generated.md#airunparams). Result: [`crate::AiRunOk`](../../bookclerk_plugin_abi_wire/generated.md#airunok).
 
 ## Constants
 

@@ -3,7 +3,7 @@
 Validate a username/password against a remote IdP (Cap'n Proto
 `Oidc.authenticateUser`) and return an external user.
 
-Params: [`crate::AuthenticateUserParams`](../generated.md#authenticateuserparams).
+Params: [`crate::AuthenticateUserParams`](../../bookclerk_plugin_abi_wire/generated.md#authenticateuserparams).
 
 ## Constants
 

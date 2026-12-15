@@ -19,7 +19,7 @@ failures are `unavailable` so the host retries the same `operationId`.
 pub fn plugin_error_from_engine(err: impl Display) -> PluginError
 ```
 
-Maps an engine / library failure onto a structured [`PluginError`](../../../../internals/crates/bookclerk_plugin_abi/error.md#pluginerror).
+Maps an engine / library failure onto a structured [`PluginError`](../../../../internals/crates/bookclerk_plugin_abi_wire/error.md#pluginerror).
 
 #### Arguments
 

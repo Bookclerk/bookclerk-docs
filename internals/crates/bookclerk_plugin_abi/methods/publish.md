@@ -2,7 +2,7 @@
 
 Append one guest event to the host outbox (Cap'n Proto `EventPublisher.publish`).
 
-Params: [`crate::PluginEvent`](../generated.md#pluginevent). Result: [`crate::PublishOk`](../generated.md#publishok).
+Params: [`crate::PluginEvent`](../../bookclerk_plugin_abi_wire/generated.md#pluginevent). Result: [`crate::PublishOk`](../../bookclerk_plugin_abi_wire/generated.md#publishok).
 
 ## Constants
 

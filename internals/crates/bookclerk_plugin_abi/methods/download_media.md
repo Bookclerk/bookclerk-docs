@@ -3,8 +3,8 @@
 Cover image bodies streamed into a host sink (Cap'n Proto
 `MediaDownloader.downloadMedia`).
 
-Params: [`crate::MediaDownloadParams`](../generated.md#mediadownloadparams) plus a host-served
-[`crate::Destination`](../README.md#destination). Result: [`crate::DownloadResults`](../generated.md#downloadresults).
+Params: [`crate::MediaDownloadParams`](../../bookclerk_plugin_abi_wire/generated.md#mediadownloadparams) plus a host-served
+[`crate::Destination`](../README.md#destination). Result: [`crate::DownloadResults`](../../bookclerk_plugin_abi_wire/generated.md#downloadresults).
 
 ## Constants
 

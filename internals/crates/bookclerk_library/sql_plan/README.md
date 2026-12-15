@@ -4,10 +4,10 @@ Host-owned generic SQL atomic plans for database adapters.
 Host-owned SQL atomic plans for database plugins.
 
 The library compiles Bookclerk domain operations into a typed
-[`bookclerk_plugin_abi::ExecuteRequest`](../../bookclerk_plugin_abi/db_execute.md#executerequest) plus host-only
+[`bookclerk_plugin_abi::ExecuteRequest`](../../bookclerk_plugin_abi_sql/db_execute.md#executerequest) plus host-only
 [`crate::sql_plan::host_ir::AtomicSelection`](host_ir.md#atomicselection) indexes. Database guests
 execute the statements as one transaction and return a typed
-[`bookclerk_plugin_abi::ExecuteReply`](../../bookclerk_plugin_abi/db_execute.md#executereply).
+[`bookclerk_plugin_abi::ExecuteReply`](../../bookclerk_plugin_abi_sql/db_execute.md#executereply).
 
 | Item | Kind | Summary |
 | --- | --- | --- |
@@ -45,7 +45,7 @@ execute the statements as one transaction and return a typed
 
 ## Re-exports
 
-- [`bookclerk_plugin_abi::DbPlanStatementKind`](../../bookclerk_plugin_abi/db_execute.md#dbplanstatementkind)
+- [`bookclerk_plugin_abi::DbPlanStatementKind`](../../bookclerk_plugin_abi_sql/db_execute.md#dbplanstatementkind)
 - [`sql_plan::host_ir::AtomicSelection`](host_ir.md#atomicselection)
 - [`exec::AtomicSession`](../../bookclerk_db_exec/README.md#atomicsession)
 
@@ -121,7 +121,7 @@ Compiled typed request plus host result-selection indexes.
 pub fn into_typed_request(self, operation_id: impl Into<String>) -> ExecuteRequest
 ```
 
-Typed [`ExecuteRequest`](../../bookclerk_plugin_abi/db_execute.md#executerequest) for adapter `execute` (Cap'n data plane).
+Typed [`ExecuteRequest`](../../bookclerk_plugin_abi_sql/db_execute.md#executerequest) for adapter `execute` (Cap'n data plane).
 
 Implements: `Clone`, `Debug`
 
@@ -402,9 +402,9 @@ Returns [`crate::LibraryError::Other`](../README.md#libraryerror) when the plan 
 pub fn validate_execute_request(req: &ExecuteRequest, caps: &DbCapabilities) -> Result<()>
 ```
 
-Rejects a typed [`ExecuteRequest`](../../bookclerk_plugin_abi/db_execute.md#executerequest) that exceeds negotiated guest limits.
+Rejects a typed [`ExecuteRequest`](../../bookclerk_plugin_abi_sql/db_execute.md#executerequest) that exceeds negotiated guest limits.
 
-`maxRequestBytes` is measured against the Cap'n-encoded [`ExecuteRequest`](../../bookclerk_plugin_abi/db_execute.md#executerequest).
+`maxRequestBytes` is measured against the Cap'n-encoded [`ExecuteRequest`](../../bookclerk_plugin_abi_sql/db_execute.md#executerequest).
 
 #### Errors
 
@@ -425,7 +425,7 @@ pub fn validate_proven_execute_request(
 After host typecheck, reject a resolved batch whose proven lowered size
 exceeds negotiated `maxLoweredStatementBytes`.
 
-Call this with the real [`bookclerk_plugin_abi::ResolvedStatement`](../../bookclerk_plugin_abi/README.md#resolvedstatement) proofs
+Call this with the real `bookclerk_plugin_abi::ResolvedStatement` proofs
 before adapter dispatch. [`validate_execute_request`](#validate_execute_request) only has an empty
 catalog, so INTEGER column arithmetic is charged here.
 
@@ -501,9 +501,9 @@ database (which needs its own `bookclerk_receipts` table — see
 
 #### Errors
 
-Returns [`bookclerk_plugin_abi::PluginError::invalid_params`](../../bookclerk_plugin_abi/error.md#pluginerrorinvalid_params) when the SQL
+Returns `bookclerk_plugin_abi::PluginError::invalid_params` when the SQL
 is outside the guest grammar or `policy`,
-[`bookclerk_plugin_abi::PluginError::limit_exceeded`](../../bookclerk_plugin_abi/error.md#pluginerrorlimit_exceeded) when the request or
+`bookclerk_plugin_abi::PluginError::limit_exceeded` when the request or
 its result exceeds a negotiated cap, and the executor's error or a
 validation error when the batch fails.
 
@@ -521,7 +521,7 @@ Authorizes a **guest-authored** typed batch.
 
 Pipeline: plugin SQL → SQL-v1 grammar validation → binding
 scope/security authorization → capability/limit validation → canonical
-[`bookclerk_plugin_abi::ExecuteRequest`](../../bookclerk_plugin_abi/db_execute.md#executerequest). Adapter-edge lowering happens
+[`bookclerk_plugin_abi::ExecuteRequest`](../../bookclerk_plugin_abi_sql/db_execute.md#executerequest). Adapter-edge lowering happens
 later, at execute, against the isolated physical DB.
 
 Host schema DDL must use [`authorize_typed_request`](#authorize_typed_request) directly.
@@ -592,7 +592,7 @@ a proxy write cannot report SeaORM's `last_insert_id` from `rowsAffected`.
 When `sql` is an `INSERT [OR …] INTO t (…) VALUES (…)` of exactly one tuple
 and `catalog` gives `t` an `INTEGER PRIMARY KEY AUTOINCREMENT` column, this
 returns `sql` with `RETURNING <identity>` appended. The result is proven
-single-row ([`bookclerk_plugin_abi::returning_single_row_proven`](../../bookclerk_plugin_abi/guest_sql.md#returning_single_row_proven)), so it
+single-row ([`bookclerk_plugin_abi::returning_single_row_proven`](../../bookclerk_plugin_abi_sql/guest_sql.md#returning_single_row_proven)), so it
 may carry `maxRows = 1` on every adapter.
 
 Returns `None` for every other shape (already `RETURNING`, `INSERT …

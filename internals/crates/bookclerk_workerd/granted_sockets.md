@@ -252,12 +252,12 @@ pub fn socket_reply_json(reply: &SocketReply) -> Result<Vec<u8>>
 
 Encodes a host answer as the route's JSON reply body.
 
-`connect` answers the [`SocketInfo`](../bookclerk_plugin_abi/generated.md#socketinfo) (attachment as base64), `list`
+`connect` answers the [`SocketInfo`](../bookclerk_plugin_abi_wire/generated.md#socketinfo) (attachment as base64), `list`
 answers `{"sockets": [...]}`, and the rest answer `{}`.
 
 #### Errors
 
-Returns the serializer's error, which a well-formed [`SocketInfo`](../bookclerk_plugin_abi/generated.md#socketinfo) never
+Returns the serializer's error, which a well-formed [`SocketInfo`](../bookclerk_plugin_abi_wire/generated.md#socketinfo) never
 produces.
 
 ## Constants

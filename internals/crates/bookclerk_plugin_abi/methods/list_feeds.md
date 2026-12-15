@@ -2,7 +2,7 @@
 
 List the feeds (ranked book lists) a storefront offers.
 
-Result: [`crate::FeedList`](../generated.md#feedlist).
+Result: [`crate::FeedList`](../../bookclerk_plugin_abi_wire/generated.md#feedlist).
 
 ## Constants
 

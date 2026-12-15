@@ -60,6 +60,8 @@ The crates the hosts are built from. Not a stable API.
 | [`bookclerk_onnxruntime`](bookclerk_onnxruntime/README.md) | Pin and fetch of the ONNX Runtime shared library the model plugin loads |
 | [`bookclerk_player_api`](bookclerk_player_api/README.md) | Sans-IO request parsers, response shapes and Socket.io framing of the host's /player API for audiobook player apps |
 | [`bookclerk_player_engine`](bookclerk_player_engine/README.md) | Native playback for the desktop window: speed change, rate conversion and one-track playback over PCM from the media worker |
+| [`bookclerk_plugin_abi_sql`](bookclerk_plugin_abi_sql/README.md) | BookclerkSQL types, grammar and guest admission of the Bookclerk plugin ABI |
+| [`bookclerk_plugin_abi_wire`](bookclerk_plugin_abi_wire/README.md) | Generated Cap'n Proto code and wire DTO codecs of the Bookclerk plugin ABI |
 | [`bookclerk_plugin_catalog`](bookclerk_plugin_catalog/README.md) | Registry-neutral plugin discovery, manifests, and secure install |
 | [`bookclerk_plugin_host`](bookclerk_plugin_host/README.md) | External plugin host: discovery, spawn, consent, and workerd-fronted guests |
 | [`bookclerk_resolve`](bookclerk_resolve/README.md) | Sans-IO resolver that maps store listings to FRBR works, expressions and editions |

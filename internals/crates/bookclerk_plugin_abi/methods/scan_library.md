@@ -2,7 +2,7 @@
 
 Trigger an integration library scan against a remote server (e.g. ABS).
 
-Params: [`crate::ScanLibraryParams`](../generated.md#scanlibraryparams).
+Params: [`crate::ScanLibraryParams`](../../bookclerk_plugin_abi_wire/generated.md#scanlibraryparams).
 
 ## Constants
 

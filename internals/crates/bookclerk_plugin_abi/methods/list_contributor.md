@@ -2,7 +2,7 @@
 
 List the books of one contributor by the store's own contributor id.
 
-Params: [`crate::ListContributorParams`](../generated.md#listcontributorparams). Result: [`crate::EntityListing`](../generated.md#entitylisting).
+Params: [`crate::ListContributorParams`](../../bookclerk_plugin_abi_wire/generated.md#listcontributorparams). Result: [`crate::EntityListing`](../../bookclerk_plugin_abi_wire/generated.md#entitylisting).
 
 ## Constants
 

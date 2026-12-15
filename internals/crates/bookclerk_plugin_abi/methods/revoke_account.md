@@ -3,7 +3,7 @@
 Undo store-side state for one account before the host deletes its
 stored credentials (for example, deregister the login device).
 
-Params: [`crate::RevokeAccountParams`](../generated.md#revokeaccountparams). Result: none. Best effort: the host
+Params: [`crate::RevokeAccountParams`](../../bookclerk_plugin_abi_wire/generated.md#revokeaccountparams). Result: none. Best effort: the host
 revokes the account whether or not the guest succeeds.
 
 ## Constants

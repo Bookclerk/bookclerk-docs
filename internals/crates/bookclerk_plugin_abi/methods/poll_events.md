@@ -2,7 +2,7 @@
 
 Poll for plugin-observed external users after [`start`](start.md).
 
-Params: [`crate::EventPollParams`](../generated.md#eventpollparams). Result: [`crate::EventPollResult`](../generated.md#eventpollresult).
+Params: [`crate::EventPollParams`](../../bookclerk_plugin_abi_wire/generated.md#eventpollparams). Result: [`crate::EventPollResult`](../../bookclerk_plugin_abi_wire/generated.md#eventpollresult).
 
 ## Constants
 

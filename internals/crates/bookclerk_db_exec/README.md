@@ -2,7 +2,7 @@
 
 Neutral SQL executor / adapter SDK for Bookclerk database guests.
 
-Hosts compile domain work into a typed [`bookclerk_plugin_abi::ExecuteRequest`](../bookclerk_plugin_abi/db_execute.md#executerequest)
+Hosts compile domain work into a typed [`bookclerk_plugin_abi::ExecuteRequest`](../bookclerk_plugin_abi_sql/db_execute.md#executerequest)
 of **canonical** Bookclerk SQL (`?` placeholders, host-desugared NULLS /
 `NULLIF`). This crate owns physical lowering and native execution. It must
 not import Bookclerk entities or host domain planners. Postgres adapters
@@ -100,7 +100,7 @@ those lowerers.
 
 ## Re-exports
 
-- [`bookclerk_plugin_abi::DbPlanStatementKind`](../bookclerk_plugin_abi/db_execute.md#dbplanstatementkind)
+- [`bookclerk_plugin_abi::DbPlanStatementKind`](../bookclerk_plugin_abi_sql/db_execute.md#dbplanstatementkind)
 - [`bookclerk_plugin_abi::AdapterExecuteRequest`](../bookclerk_plugin_abi/README.md#adapterexecuterequest)
 - [`bookclerk_plugin_abi::GuestReceiptPersist`](../bookclerk_plugin_abi/README.md#guestreceiptpersist)
 - [`guest_receipt::guest_batch_is_read_only`](guest_receipt.md#guest_batch_is_read_only)
@@ -496,7 +496,7 @@ where
     C: ConnectionTrait,
 ```
 
-Realizes [`IsolationReq`](../bookclerk_plugin_abi/db_execute.md#isolationreq) on an already-open transaction.
+Realizes [`IsolationReq`](../bookclerk_plugin_abi_sql/db_execute.md#isolationreq) on an already-open transaction.
 
 #### Errors
 
@@ -547,7 +547,7 @@ pub async fn begin_consistent_snapshot(
 
 Begins a consistent capture transaction.
 
-Sets [`IsolationReq::ConsistentSnapshot`](../bookclerk_plugin_abi/db_execute.md#isolationreq) for RPC proxies, whose adapter
+Sets [`IsolationReq::ConsistentSnapshot`](../bookclerk_plugin_abi_sql/db_execute.md#isolationreq) for RPC proxies, whose adapter
 opens a snapshot handle fixed at open (so nothing is applied on top), and
 applies `SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY` on a
 native Postgres connection (or a first read on native SQLite).
@@ -578,7 +578,7 @@ where
     C: ConnectionTrait,
 ```
 
-Identity high-water from `sqlite_sequence` and [`SQL_IDENTITY_TABLE`](../bookclerk_plugin_abi/sql_types.md#sql_identity_table).
+Identity high-water from `sqlite_sequence` and [`SQL_IDENTITY_TABLE`](../bookclerk_plugin_abi_sql/sql_types.md#sql_identity_table).
 
 #### Errors
 
@@ -779,7 +779,7 @@ Semantic integrity failures do not.
 pub fn cap_query_sql(sql: &str, max_result_rows: u32) -> String
 ```
 
-Wraps a host-tagged [`bookclerk_plugin_abi::DbPlanStatementKind::Select`](../bookclerk_plugin_abi/db_execute.md#dbplanstatementkind) so the engine stops
+Wraps a host-tagged [`bookclerk_plugin_abi::DbPlanStatementKind::Select`](../bookclerk_plugin_abi_sql/db_execute.md#dbplanstatementkind) so the engine stops
 after `cap + 1` rows. Callers must not pass DML `RETURNING` SQL.
 
 ### encoded_proxy_row_len
@@ -1173,7 +1173,7 @@ Postgres-only companion DDL: transactional identity counter + BEFORE INSERT trig
 
 SQLite `AUTOINCREMENT` records the largest committed value. A PostgreSQL
 `setval` sequence does not roll back with the `ExecuteRequest`. The adapter
-keeps a `BIGINT` high-water row in [`bookclerk_plugin_abi::SQL_IDENTITY_TABLE`](../bookclerk_plugin_abi/sql_types.md#sql_identity_table)
+keeps a `BIGINT` high-water row in [`bookclerk_plugin_abi::SQL_IDENTITY_TABLE`](../bookclerk_plugin_abi_sql/sql_types.md#sql_identity_table)
 and assigns omit-ids from that row under `SELECT … FOR UPDATE`. Companions
 are generated from **canonical** SQL (parsed identity column, not assumed
 `id`) and executed internally (not extra Cap'n statements). Empty when `sql`
@@ -1244,7 +1244,7 @@ pub fn db_value_from_sea(v: &Value) -> Result<DbValue, String>
 Reconstruct a typed cell from a SeaORM value.
 
 Unlike the JSON guest path, this preserves engine types: a BLOB column
-becomes [`DbValue::Bytes`](../bookclerk_plugin_abi/db_value.md#dbvalue), and `b64:` text is left as [`DbValue::Text`](../bookclerk_plugin_abi/db_value.md#dbvalue).
+becomes [`DbValue::Bytes`](../bookclerk_plugin_abi_sql/db_value.md#dbvalue), and `b64:` text is left as [`DbValue::Text`](../bookclerk_plugin_abi_sql/db_value.md#dbvalue).
 
 #### Errors
 
@@ -1406,7 +1406,7 @@ RPC/proxy paths must not call this — they send [`AdapterExecuteRequest`](../bo
 
 Binding catalog companions are skipped: leftover DML and restore DDL run
 against a catalog the caller already applied (`apply_host_schema` or
-[`bookclerk_plugin_abi::catalog_companions`](../bookclerk_plugin_abi/sql_types.md#catalog_companions)). Re-inserting those rows
+[`bookclerk_plugin_abi::catalog_companions`](../bookclerk_plugin_abi_sql/sql_types.md#catalog_companions)). Re-inserting those rows
 conflicts with `bookclerk_sql_catalog_pkey`. Postgres identity companions
 still run so restore can recreate `bookclerk_identity` after dropping it.
 
@@ -1430,7 +1430,7 @@ pub async fn execute_typed_on_session(
 
 Run a typed atomic batch on an existing SeaORM connection.
 
-Encodes the [`ExecuteReply`](../bookclerk_plugin_abi/db_execute.md#executereply) **before** COMMIT. Encoding or result-budget
+Encodes the [`ExecuteReply`](../bookclerk_plugin_abi_sql/db_execute.md#executereply) **before** COMMIT. Encoding or result-budget
 failures roll the transaction back.
 
 #### Errors
@@ -1524,7 +1524,7 @@ pub async fn load_physical_sql_type_env(
 
 Live physical tables on this connection (host execute only).
 
-Plugin bindings type against [`SQL_CATALOG_TABLE`](../bookclerk_plugin_abi/sql_types.md#sql_catalog_table), not sqlite_master.
+Plugin bindings type against [`SQL_CATALOG_TABLE`](../bookclerk_plugin_abi_sql/sql_types.md#sql_catalog_table), not sqlite_master.
 Host plans may query tables created outside the canonical host snapshot
 (tests, `PRAGMA`/raw DDL); those columns are merged here so typing still
 runs.
@@ -1539,7 +1539,7 @@ Returns [`DbErr`](https://docs.rs/sea_orm/latest/sea_orm/error/enum.DbErr.html) 
 pub async fn load_sql_type_env(conn: &impl ConnectionTrait) -> Result<SqlTypeEnv, DbErr>
 ```
 
-Reconstructs [`SqlTypeEnv`](../bookclerk_plugin_abi/sql_types.md#sqltypeenv) from the durable binding catalog, if present.
+Reconstructs [`SqlTypeEnv`](../bookclerk_plugin_abi_sql/sql_types.md#sqltypeenv) from the durable binding catalog, if present.
 
 A missing catalog table yields an empty environment. RPC/adapter/shape/type
 errors fail closed. On PostgreSQL the probe runs under a savepoint so a

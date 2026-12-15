@@ -3,7 +3,7 @@
 Remove what a guided setup created (Cap'n Proto
 `Provisioning.deprovision`).
 
-Params: [`crate::DeprovisionRequest`](../generated.md#deprovisionrequest).
+Params: [`crate::DeprovisionRequest`](../../bookclerk_plugin_abi_wire/generated.md#deprovisionrequest).
 
 ## Constants
 

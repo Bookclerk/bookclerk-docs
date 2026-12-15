@@ -91,7 +91,7 @@ GET a streamed object body plus metadata headers, with extra request headers.
 
 Returns transport or HTTP failures. A non-2xx reply that carries the
 isolate's `{ error: { code, message, details? } }` envelope fails
-with that [`bookclerk_plugin_abi::PluginError`](../bookclerk_plugin_abi/error.md#pluginerror) (downcast it to keep
+with that [`bookclerk_plugin_abi::PluginError`](../bookclerk_plugin_abi_wire/error.md#pluginerror) (downcast it to keep
 its code and details), any other as `bridge HTTP <status>`.
 
 #### BridgeHttp::get_stream_failure

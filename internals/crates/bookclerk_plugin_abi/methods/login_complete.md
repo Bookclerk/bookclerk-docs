@@ -2,7 +2,7 @@
 
 Finish interactive OAuth after the operator completes the browser flow.
 
-Params: [`crate::LoginCompleteParams`](../generated.md#logincompleteparams). Result: [`crate::LoginResult`](../generated.md#loginresult).
+Params: [`crate::LoginCompleteParams`](../../bookclerk_plugin_abi_wire/generated.md#logincompleteparams). Result: [`crate::LoginResult`](../../bookclerk_plugin_abi_wire/generated.md#loginresult).
 
 ## Constants
 

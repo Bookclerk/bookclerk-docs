@@ -158,7 +158,7 @@ pub fn webhook_reply_json(reply: &WebhookReply) -> Result<Vec<u8>>
 Encodes a host answer as the route's JSON reply body.
 
 `url` answers `{"url": "..."}` (or `null`), `pull` answers the
-[`WebhookPullPage`](../bookclerk_plugin_abi/generated.md#webhookpullpage) (bodies as base64), and `ack` answers `{}`.
+[`WebhookPullPage`](../bookclerk_plugin_abi_wire/generated.md#webhookpullpage) (bodies as base64), and `ack` answers `{}`.
 
 #### Errors
 

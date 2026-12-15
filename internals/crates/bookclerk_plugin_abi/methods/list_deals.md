@@ -2,7 +2,7 @@
 
 List current storefront deals / promotions.
 
-Params: [`crate::ListDealsParams`](../generated.md#listdealsparams).
+Params: [`crate::ListDealsParams`](../../bookclerk_plugin_abi_wire/generated.md#listdealsparams).
 
 ## Constants
 

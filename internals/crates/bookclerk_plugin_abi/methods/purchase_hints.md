@@ -2,7 +2,7 @@
 
 Resolve purchase URLs / price hints for several catalog products at once.
 
-Params: [`crate::PurchaseHintsParams`](../generated.md#purchasehintsparams). Result: [`crate::PurchaseHintsResult`](../generated.md#purchasehintsresult).
+Params: [`crate::PurchaseHintsParams`](../../bookclerk_plugin_abi_wire/generated.md#purchasehintsparams). Result: [`crate::PurchaseHintsResult`](../../bookclerk_plugin_abi_wire/generated.md#purchasehintsresult).
 
 ## Constants
 

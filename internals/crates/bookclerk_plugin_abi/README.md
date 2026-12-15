@@ -4,7 +4,7 @@ Authoritative Bookclerk plugin ABI (`api_version` 3).
 
 Version 3 is the capability-driven object-capability ABI (Cap'n Proto RPC,
 transferred byte streams). The guest root is [`PluginWorker`]:
-`describe()` advertises typed [`PluginCapabilities`](generated.md#plugincapabilities), then
+`describe()` advertises typed [`PluginCapabilities`](../bookclerk_plugin_abi_wire/generated.md#plugincapabilities), then
 `open(invocation, bindings)` returns the exported [`Entrypoints`](#entrypoints)
 (`storefront`, `storage`, `databaseAdapter`, `remoteLibrary`, `cli`,
 `oidc`, `metadata`, `covers`, `metadataFiles`, `notifier`, `ai`, `provisioning`, `observabilityDestination`, plus the `eventConsumer` / `jobRunner` triggers). Host-granted
@@ -59,10 +59,10 @@ RPC). Product spawn requires `plugin.toml` `api_version = 3`. There is no
 | [`settings_schema`](settings_schema.md) | `[[settings]]` operator settings schema shared by manifest and host |
 | [`package_version`](package_version.md) | `plugin.toml` `version` parsing and ordering for schema pinning |
 | [`db`](db.md) | Host-private database connect params (feature `host`) |
-| [`error`](error.md) | [`PluginError`](error.md#pluginerror) / [`PluginErrorCode`](error.md#pluginerrorcode) |
-| [`guest_sql`](guest_sql.md) | SQL-v1 grammar / guest admission |
-| [`sql_desugar`](sql_desugar.md) | Host-only semantic desugars (`NULLS`, `NULLIF`) |
-| [`plugin_capnp`](plugin_capnp/README.md) | Generated Cap'n Proto RPC interfaces |
+| [`error`](../bookclerk_plugin_abi_wire/error.md) | [`PluginError`](../bookclerk_plugin_abi_wire/error.md#pluginerror) / [`PluginErrorCode`](../bookclerk_plugin_abi_wire/error.md#pluginerrorcode) |
+| [`guest_sql`](../bookclerk_plugin_abi_sql/guest_sql.md) | SQL-v1 grammar / guest admission |
+| [`sql_desugar`](../bookclerk_plugin_abi_sql/sql_desugar.md) | Host-only semantic desugars (`NULLS`, `NULLIF`) |
+| [`plugin_capnp`](../bookclerk_plugin_abi_wire/plugin_capnp/README.md) | Generated Cap'n Proto RPC interfaces |
 
 | Item | Kind | Summary |
 | --- | --- | --- |
@@ -107,13 +107,6 @@ RPC). Product spawn requires `plugin.toml` `api_version = 3`. There is no
 | [`CanonicalExecuteRequest`](#canonicalexecuterequest) | struct | Host-desugared canonical SQL. Proofs are not yet bound. |
 | [`UnresolvedExecuteRequest`](#unresolvedexecuterequest) | struct | Source SQL that has not been host-canonicalized. |
 | [`PluginMigration`](#pluginmigration) | struct | One plugin-owned migration application in registration order. |
-| [`IntegerArithSite`](#integerarithsite) | struct | One INTEGER arithmetic expression that must not wrap or error on overflow. |
-| [`PhysicalAccess`](#physicalaccess) | struct | Physical table/column access used for authorization. |
-| [`ResolvedAssignment`](#resolvedassignment) | struct | Destination assignment `lhs = rhs` (INSERT, UPDATE, …). |
-| [`ResolvedStatement`](#resolvedstatement) | struct | One resolved typed proof bound to an exact canonical statement. |
-| [`SqlSpan`](#sqlspan) | struct | Byte span in the exact canonical SQL string a proof is bound to. |
-| [`TextCollateSite`](#textcollatesite) | struct | One TEXT expression that PostgreSQL must collate as `"C"`. |
-| [`SqlFnCall`](#sqlfncall) | struct | One helper call found in canonical SQL (code spans only). |
 | [`HostAdapterDatabaseSessionClient`](#hostadapterdatabasesessionclient) | struct | Host-side client for the host-private envelope `execute` on an open adapter session capability. |
 | [`RpcFeature`](#rpcfeature) | struct | Known RPC feature names. |
 | [`StreamCopyHandler`](#streamcopyhandler) | struct | Default `JobRunner` for the stream-copy vertical slice. |
@@ -171,7 +164,6 @@ RPC). Product spawn requires `plugin.toml` `api_version = 3`. There is no
 | [`WebhooksClient`](#webhooksclient) | struct | Guest-side client for the host `Webhooks` binding. |
 | [`CopyResult`](#copyresult) | struct | Result of a server-side copy. |
 | [`DomainEvent`](#domainevent) | struct | Domain event (not a job). Outbox-produced, at-least-once, idempotent consume. |
-| [`ExtensibleConfig`](#extensibleconfig) | struct | Versioned plugin-specific config (not a substitute for typed ABI fields). |
 | [`HealthOk`](#healthok) | struct | Health payload. |
 | [`JobCheckpoint`](#jobcheckpoint) | struct | Bounded, versioned checkpoint attached to an invocation or suspension. |
 | [`JobInvocation`](#jobinvocation) | struct | Versioned durable command envelope (not a domain event). |
@@ -196,10 +188,6 @@ RPC). Product spawn requires `plugin.toml` `api_version = 3`. There is no
 | [`MoveResult`](#moveresult) | struct | How a single move was done. |
 | [`ObjectChange`](#objectchange) | struct | One entry of a change feed. |
 | [`PluginMigrationOp`](#pluginmigrationop) | enum | One already-separated BookclerkSQL operation in a registered migration. |
-| [`OverflowDialect`](#overflowdialect) | enum | Engine family for overflow derived-table syntax and i64::MIN CAST. |
-| [`IntegerArithKind`](#integerarithkind) | enum | INTEGER `+` `-` `*` `abs` site lowered to overflow → NULL. |
-| [`SchemaAction`](#schemaaction) | enum | CREATE/DROP action recorded on a proof. |
-| [`LikePatternSrc`](#likepatternsrc) | enum | Proven LIKE pattern sources in one canonical statement. |
 | [`EventReadCodec`](#eventreadcodec) | enum | Which `EVENTS.read` Cap'n Proto struct `roundtrip_event_read_message` decodes. |
 | [`EventReadMessage`](#eventreadmessage) | enum | A value `roundtrip_event_read_message` decoded. |
 | [`SocketCodec`](#socketcodec) | enum | Which socket Cap'n Proto struct `roundtrip_socket_message` decodes. |
@@ -217,23 +205,6 @@ RPC). Product spawn requires `plugin.toml` `api_version = 3`. There is no
 | [`require_plugin_migration_apply_fits`](#require_plugin_migration_apply_fits) | function | Rejects a plugin migration whose apply batch does not fit an adapter's advertised `maxStatements`. |
 | [`require_plugin_migration_json_lists`](#require_plugin_migration_json_lists) | function | Rejects JSON `databaseMigrations` list sizes before deserializing operations. |
 | [`require_plugin_migration_registration`](#require_plugin_migration_registration) | function | Rejects a plugin migration registration that exceeds RPC resource limits. |
-| [`apply_integer_overflow`](#apply_integer_overflow) | function | Wrap each INTEGER `+`/`-`/`*`/`abs` site in a portable overflow CASE. |
-| [`assert_proof_matches_sql`](#assert_proof_matches_sql) | function | Require `proof` to be bound to `sql`. |
-| [`admitted_bookclerk_sql_samples`](#admitted_bookclerk_sql_samples) | function | Grammar-aware BookclerkSQL samples for fuzz corpora and differential tests. |
-| [`canonical_statements_checksum`](#canonical_statements_checksum) | function | Length-prefixed SHA-256 of an ordered canonical statement list. |
-| [`glob_expanded_like_pattern_bytes`](#glob_expanded_like_pattern_bytes) | function | UTF-8 byte length of a sqlite-family GLOB pattern after Bookclerk LIKE→GLOB metacharacter escaping (`[` `*` `?` become three bytes). |
-| [`like_pattern_sources`](#like_pattern_sources) | function | Collects LIKE / NOT LIKE pattern sources with proven lengths when possible. |
-| [`require_function_args_within`](#require_function_args_within) | function | Enforces `crate::DbCapabilities::max_function_args` on non-chunkable helpers. |
-| [`require_like_patterns_within`](#require_like_patterns_within) | function | Enforces `crate::DbCapabilities::max_pattern_bytes` on LIKE patterns. |
-| [`require_like_patterns_within_sets`](#require_like_patterns_within_sets) | function | `require_like_patterns_within` for a statement that runs once per bind set (execute-many): the SQL is parsed and its literal patterns checked once, then every set's bound patterns are checked against that parse. |
-| [`require_portable_text`](#require_portable_text) | function | Rejects BookclerkSQL `TEXT` that contains U+0000. |
-| [`require_portable_text_binds`](#require_portable_text_binds) | function | Rejects U+0000 in every BookclerkSQL `TEXT` bind. |
-| [`sql_v1_function_calls`](#sql_v1_function_calls) | function | Collects helper calls in code spans (strings/comments are skipped). |
-| [`sql_v1_helper_is_chunkable`](#sql_v1_helper_is_chunkable) | function | Helpers adapters may nest so each physical call stays inside `crate::DbCapabilities::max_function_args`. |
-| [`sql_v1_pack_statements`](#sql_v1_pack_statements) | function | Splits a BookclerkSQL pack into statements using the SQL-v1 lexer. |
-| [`sqlite_family_like_divmod_insert_upper_bound`](#sqlite_family_like_divmod_insert_upper_bound) | function | Upper bound on sqlite-family mechanical lowering length for a canonical statement of `canonical_len` bytes (`div`/`mod` NULLIF, `INSERT OR IGNORE`, LIKE→GLOB). Does not include proof-directed INTEGER overflow wraps. |
-| [`sqlite_family_mechanical_len_upper_bound`](#sqlite_family_mechanical_len_upper_bound) | function | Mechanical sqlite-family length bound for one canonical statement, counting actual `LIKE` occurrences, `/` `%` operators in code spans, and at most one `INSERT OR IGNORE` rewrite. |
-| [`text_contains_nul`](#text_contains_nul) | function | True when `text` contains U+0000. |
 | [`canonical_execute_request_hash`](#canonical_execute_request_hash) | function | SHA-256 hex of the Cap'n-encoded request with transport metadata cleared. |
 | [`decode_db_capabilities_reply_bytes`](#decode_db_capabilities_reply_bytes) | function | Decodes a standalone Cap'n `DbCapabilitiesReply` message. |
 | [`decode_db_value_bytes`](#decode_db_value_bytes) | function | Decodes a standalone Cap'n `DbValue` message. |
@@ -288,14 +259,6 @@ RPC). Product spawn requires `plugin.toml` `api_version = 3`. There is no
 | [`MAX_PLUGIN_MIGRATION_ID_BYTES`](#max_plugin_migration_id_bytes) | constant | Maximum UTF-8 bytes of one plugin-chosen migration id. |
 | [`PLUGIN_MIGRATIONS_TABLE`](#plugin_migrations_table) | constant | Host-private plugin-binding migration journal (not a plugin-owned table). |
 | [`PLUGIN_MIGRATION_APPLY_OVERHEAD`](#plugin_migration_apply_overhead) | constant | Statements the host adds around a plugin migration's operations when it applies the migration: the two serialization-slot statements before them and the journal insert after them. |
-| [`PHYSICAL_STAR_COLUMN`](#physical_star_column) | constant | Column name recorded for `SELECT *` / `alias.*` / `RETURNING *` on a physical table. |
-| [`LIKE_GLOB_PATTERN_WRAP_BYTES`](#like_glob_pattern_wrap_bytes) | constant | Bytes added around a LIKE pattern by `LIKE_GLOB_WRAP_PREFIX` / `LIKE_GLOB_WRAP_SUFFIX` (the pattern itself is unchanged). |
-| [`LIKE_GLOB_REWRITE_OVERHEAD`](#like_glob_rewrite_overhead) | constant | Worst-case extra bytes per `LIKE` / `NOT LIKE` after sqlite-family GLOB wrapping. |
-| [`LIKE_GLOB_WRAP_PREFIX`](#like_glob_wrap_prefix) | constant | Prefix of the sqlite-family LIKE→GLOB `replace(...)` wrap (before the pattern). |
-| [`LIKE_GLOB_WRAP_SUFFIX`](#like_glob_wrap_suffix) | constant | Suffix of the sqlite-family LIKE→GLOB `replace(...)` wrap (after the pattern). |
-| [`LIKE_TO_GLOB_KEYWORD_EXTRA`](#like_to_glob_keyword_extra) | constant | Extra byte when `LIKE` is immediately followed by its pattern (no trivia): the rewrite emits `GLOB ` (5) in place of `LIKE` (4). |
-| [`SQLITE_FAMILY_DIV_MOD_NULLIF_EXTRA`](#sqlite_family_div_mod_nullif_extra) | constant | Extra bytes for one `/` or `%` rewritten to `NULLIF(operand, 0)`. |
-| [`SQLITE_FAMILY_INSERT_OR_IGNORE_MAX_EXTRA`](#sqlite_family_insert_or_ignore_max_extra) | constant | Conservative extra bytes for one `INSERT OR IGNORE` unique-conflict rewrite (conflict clause plus optional `SELECT` source wrap). |
 | [`FEATURE_SCALAR_LIMITS`](#feature_scalar_limits) | constant | Guest honors scalar / stream-window / list-page caps. |
 | [`FEATURE_STORAGE_CHANGES`](#feature_storage_changes) | constant | Guest implements `super::Destination::changes`. |
 | [`FEATURE_STORAGE_CHECKED_WRITE`](#feature_storage_checked_write) | constant | Guest enforces `super::WriteOptions::if_match` and `super::WriteOptions::if_none_match` without an atomic primitive: it writes, then checks and withdraws its write when another got in first, so a reader may briefly see the losing write. The host reports such a write as not atomic. |
@@ -406,7 +369,6 @@ RPC). Product spawn requires `plugin.toml` `api_version = 3`. There is no
 | [`PRODUCT_API_VERSION`](#product_api_version) | constant | Product ABI version (`apiVersion` / `plugin.toml` `api_version`). |
 | [`PURCHASE_HINTS_BUDGET`](#purchase_hints_budget) | constant | How long the default `ContentSource::purchase_hints` keeps starting one-title lookups before answering with what it has. Well under the host's 10 s batch deadline, so even a slow last lookup lands before it and a store without a bulk endpoint still returns the titles it priced. |
 | [`PURCHASE_HINTS_CONCURRENCY`](#purchase_hints_concurrency) | constant | How many one-title lookups the default `ContentSource::purchase_hints` keeps in flight at once. A store without a bulk endpoint answers a page of cards in about a quarter of the time one lookup after another takes, while staying a polite handful of requests rather than a burst. |
-| [`JSON_MEDIA_TYPE`](#json_media_type) | constant | Media type of a JSON `ExtensibleConfig` payload. |
 | [`MAX_CHECKPOINT_BYTES`](#max_checkpoint_bytes) | constant | Maximum checkpoint payload size (bytes). |
 | [`MAX_BATCH_KEYS`](#max_batch_keys) | constant | Maximum keys or key pairs in one `moveMany`, `deleteMany` or `headMany` call, and maximum outcomes in one reply. |
 | [`MAX_CHANGES_CURSOR_BYTES`](#max_changes_cursor_bytes) | constant | Maximum bytes of a `Destination.changes` cursor. |
@@ -416,6 +378,21 @@ RPC). Product spawn requires `plugin.toml` `api_version = 3`. There is no
 
 ## Re-exports
 
+- [`bookclerk_plugin_abi_sql::db_execute`](../bookclerk_plugin_abi_sql/db_execute.md)
+- [`bookclerk_plugin_abi_sql::db_execute_many`](../bookclerk_plugin_abi_sql/db_execute_many.md)
+- [`bookclerk_plugin_abi_sql::db_handles`](../bookclerk_plugin_abi_sql/db_handles.md)
+- [`bookclerk_plugin_abi_sql::db_locks`](../bookclerk_plugin_abi_sql/db_locks.md)
+- [`bookclerk_plugin_abi_sql::db_notify`](../bookclerk_plugin_abi_sql/db_notify.md)
+- [`bookclerk_plugin_abi_sql::db_value`](../bookclerk_plugin_abi_sql/db_value.md)
+- [`bookclerk_plugin_abi_wire::error`](../bookclerk_plugin_abi_wire/error.md)
+- [`bookclerk_plugin_abi_sql::guest_sql`](../bookclerk_plugin_abi_sql/guest_sql.md)
+- [`bookclerk_plugin_abi_wire::generated`](../bookclerk_plugin_abi_wire/generated.md)
+- [`bookclerk_plugin_abi_wire::genre_labels`](../bookclerk_plugin_abi_wire/genre_labels.md)
+- [`bookclerk_plugin_abi_wire::json_bytes`](../bookclerk_plugin_abi_wire/json_bytes/README.md)
+- [`bookclerk_plugin_abi_sql::sql_desugar`](../bookclerk_plugin_abi_sql/sql_desugar.md)
+- [`bookclerk_plugin_abi_sql::sql_types`](../bookclerk_plugin_abi_sql/sql_types.md)
+- [`bookclerk_plugin_abi_wire::plugin_capnp`](../bookclerk_plugin_abi_wire/plugin_capnp/README.md)
+- [`bookclerk_plugin_abi_wire::plugin_host_capnp`](../bookclerk_plugin_abi_wire/plugin_host_capnp/README.md)
 - [`backup_ops::AdapterBackupOps`](backup_ops.md#adapterbackupops)
 - [`backup_ops::SharedAdapterBackupOps`](backup_ops.md#sharedadapterbackupops)
 - [`db::binding_values_from_adapter_config`](db.md#binding_values_from_adapter_config)
@@ -428,84 +405,84 @@ RPC). Product spawn requires `plugin.toml` `api_version = 3`. There is no
 - [`db::PostgresConnectionBudget`](db.md#postgresconnectionbudget)
 - [`db::MIN_POOL_CONNECTIONS`](db.md#min_pool_connections)
 - [`db::SQLITE_PREVIEW_PATH_ENV`](db.md#sqlite_preview_path_env)
-- [`db_execute::sql_payload_bytes`](db_execute.md#sql_payload_bytes)
-- [`db_execute::sql_payload_exceeds`](db_execute.md#sql_payload_exceeds)
-- [`db_execute::DbBootstrap`](db_execute.md#dbbootstrap)
-- [`db_execute::DbCapabilities`](db_execute.md#dbcapabilities)
-- [`db_execute::DbColumn`](db_execute.md#dbcolumn)
-- [`db_execute::DbIdentityHighWater`](db_execute.md#dbidentityhighwater)
-- [`db_execute::DbPlanStatementKind`](db_execute.md#dbplanstatementkind)
-- [`db_execute::DbResultSelection`](db_execute.md#dbresultselection)
-- [`db_execute::DbRow`](db_execute.md#dbrow)
-- [`db_execute::DbTiming`](db_execute.md#dbtiming)
-- [`db_execute::DbUnitHandle`](db_execute.md#dbunithandle)
-- [`db_execute::ExecuteReply`](db_execute.md#executereply)
-- [`db_execute::ExecuteRequest`](db_execute.md#executerequest)
-- [`db_execute::IsolationReq`](db_execute.md#isolationreq)
-- [`db_execute::StagedUnitCommit`](db_execute.md#stagedunitcommit)
-- [`db_execute::StatementResult`](db_execute.md#statementresult)
-- [`db_execute::TypedDbStatement`](db_execute.md#typeddbstatement)
-- [`db_execute::FIRST_PARTY_MAX_CELL_BYTES`](db_execute.md#first_party_max_cell_bytes)
-- [`db_execute::FIRST_PARTY_MAX_PAYLOAD_BYTES`](db_execute.md#first_party_max_payload_bytes)
-- [`db_execute::FIRST_PARTY_MAX_RESULT_BYTES`](db_execute.md#first_party_max_result_bytes)
-- [`db_execute::FIRST_PARTY_MAX_RESULT_ROWS`](db_execute.md#first_party_max_result_rows)
-- [`db_execute::FIRST_PARTY_MAX_STATEMENTS`](db_execute.md#first_party_max_statements)
-- [`db_execute::FIRST_PARTY_MAX_STREAMED_RESULT_BYTES`](db_execute.md#first_party_max_streamed_result_bytes)
-- [`db_execute::FIRST_PARTY_MAX_STREAMED_RESULT_ROWS`](db_execute.md#first_party_max_streamed_result_rows)
-- [`db_execute::HOST_MAX_STREAMED_RESULT_BYTES`](db_execute.md#host_max_streamed_result_bytes)
-- [`db_execute::HOST_MAX_STREAMED_RESULT_ROWS`](db_execute.md#host_max_streamed_result_rows)
-- [`db_execute::HOST_MIN_BINDS`](db_execute.md#host_min_binds)
-- [`db_execute::HOST_MIN_CELL_BYTES`](db_execute.md#host_min_cell_bytes)
-- [`db_execute::HOST_MIN_FUNCTION_ARGS`](db_execute.md#host_min_function_args)
-- [`db_execute::HOST_MIN_PATTERN_BYTES`](db_execute.md#host_min_pattern_bytes)
-- [`db_execute::HOST_MIN_PAYLOAD_BYTES`](db_execute.md#host_min_payload_bytes)
-- [`db_execute::HOST_MIN_REQUEST_BYTES`](db_execute.md#host_min_request_bytes)
-- [`db_execute::HOST_MIN_RESULT_BYTES`](db_execute.md#host_min_result_bytes)
-- [`db_execute::HOST_MIN_RESULT_ROWS`](db_execute.md#host_min_result_rows)
-- [`db_execute::HOST_MIN_SCHEMA_COLUMNS`](db_execute.md#host_min_schema_columns)
-- [`db_execute::HOST_MIN_STATEMENTS`](db_execute.md#host_min_statements)
-- [`db_execute::HOST_MIN_STREAMED_RESULT_BYTES`](db_execute.md#host_min_streamed_result_bytes)
-- [`db_execute::HOST_MIN_STREAMED_RESULT_ROWS`](db_execute.md#host_min_streamed_result_rows)
-- [`db_execute::POSTGRES_MAX_BINDS`](db_execute.md#postgres_max_binds)
-- [`db_execute::POSTGRES_MAX_FUNCTION_ARGS`](db_execute.md#postgres_max_function_args)
-- [`db_execute::POSTGRES_MAX_SCHEMA_COLUMNS`](db_execute.md#postgres_max_schema_columns)
-- [`db_execute::SQLITE_MAX_BINDS`](db_execute.md#sqlite_max_binds)
-- [`db_execute::SQLITE_MAX_FUNCTION_ARGS`](db_execute.md#sqlite_max_function_args)
-- [`db_execute::SQLITE_MAX_PATTERN_BYTES`](db_execute.md#sqlite_max_pattern_bytes)
-- [`db_execute::SQLITE_MAX_SCHEMA_COLUMNS`](db_execute.md#sqlite_max_schema_columns)
-- [`db_execute::SQL_CONTRACT_VERSION`](db_execute.md#sql_contract_version)
-- [`db_execute_many::bind_type_template`](db_execute_many.md#bind_type_template)
-- [`db_execute_many::merge_bind_template`](db_execute_many.md#merge_bind_template)
-- [`db_execute_many::validate_execute_many_shape`](db_execute_many.md#validate_execute_many_shape)
-- [`db_execute_many::FIRST_PARTY_MAX_PARAMETER_SETS`](db_execute_many.md#first_party_max_parameter_sets)
-- [`db_execute_many::HOST_MIN_PARAMETER_SETS`](db_execute_many.md#host_min_parameter_sets)
-- [`db_handles::granted_lifetime`](db_handles.md#granted_lifetime)
-- [`db_handles::validate_handle_id`](db_handles.md#validate_handle_id)
-- [`db_handles::SnapshotOptions`](db_handles.md#snapshotoptions)
-- [`db_handles::TransactionOptions`](db_handles.md#transactionoptions)
-- [`db_handles::DEFAULT_SNAPSHOT_MILLIS`](db_handles.md#default_snapshot_millis)
-- [`db_handles::DEFAULT_TRANSACTION_MILLIS`](db_handles.md#default_transaction_millis)
-- [`db_handles::FIRST_PARTY_MAX_ADAPTER_HANDLES`](db_handles.md#first_party_max_adapter_handles)
-- [`db_handles::FIRST_PARTY_MAX_SESSION_HANDLES`](db_handles.md#first_party_max_session_handles)
-- [`db_handles::HOST_MAX_SNAPSHOT_MILLIS`](db_handles.md#host_max_snapshot_millis)
-- [`db_handles::HOST_MAX_TRANSACTION_MILLIS`](db_handles.md#host_max_transaction_millis)
-- [`db_handles::HOST_MIN_SNAPSHOT_MILLIS`](db_handles.md#host_min_snapshot_millis)
-- [`db_handles::HOST_MIN_TRANSACTION_MILLIS`](db_handles.md#host_min_transaction_millis)
-- [`db_handles::MAX_HANDLE_ID_BYTES`](db_handles.md#max_handle_id_bytes)
-- [`db_locks::TxnLockName`](db_locks.md#txnlockname)
-- [`db_notify::DbCommitNotice`](db_notify.md#dbcommitnotice)
-- [`db_notify::DbNotifications`](db_notify.md#dbnotifications)
-- [`db_notify::DbSubscriptionId`](db_notify.md#dbsubscriptionid)
-- [`db_notify::SubscriptionChannel`](db_notify.md#subscriptionchannel)
-- [`db_value::db_type_from_declared`](db_value.md#db_type_from_declared)
-- [`db_value::normalize_db_value_for_column`](db_value.md#normalize_db_value_for_column)
-- [`db_value::DbType`](db_value.md#dbtype)
-- [`db_value::DbValue`](db_value.md#dbvalue)
-- [`error::LimitExceeded`](error.md#limitexceeded)
-- [`error::PluginError`](error.md#pluginerror)
-- [`error::PluginErrorCode`](error.md#pluginerrorcode)
-- [`error::Result`](error.md#result)
-- [`error::REFRESH_KEPT_ELSEWHERE`](error.md#refresh_kept_elsewhere)
+- [`db_execute::sql_payload_bytes`](../bookclerk_plugin_abi_sql/db_execute.md#sql_payload_bytes)
+- [`db_execute::sql_payload_exceeds`](../bookclerk_plugin_abi_sql/db_execute.md#sql_payload_exceeds)
+- [`db_execute::DbBootstrap`](../bookclerk_plugin_abi_sql/db_execute.md#dbbootstrap)
+- [`db_execute::DbCapabilities`](../bookclerk_plugin_abi_sql/db_execute.md#dbcapabilities)
+- [`db_execute::DbColumn`](../bookclerk_plugin_abi_sql/db_execute.md#dbcolumn)
+- [`db_execute::DbIdentityHighWater`](../bookclerk_plugin_abi_sql/db_execute.md#dbidentityhighwater)
+- [`db_execute::DbPlanStatementKind`](../bookclerk_plugin_abi_sql/db_execute.md#dbplanstatementkind)
+- [`db_execute::DbResultSelection`](../bookclerk_plugin_abi_sql/db_execute.md#dbresultselection)
+- [`db_execute::DbRow`](../bookclerk_plugin_abi_sql/db_execute.md#dbrow)
+- [`db_execute::DbTiming`](../bookclerk_plugin_abi_sql/db_execute.md#dbtiming)
+- [`db_execute::DbUnitHandle`](../bookclerk_plugin_abi_sql/db_execute.md#dbunithandle)
+- [`db_execute::ExecuteReply`](../bookclerk_plugin_abi_sql/db_execute.md#executereply)
+- [`db_execute::ExecuteRequest`](../bookclerk_plugin_abi_sql/db_execute.md#executerequest)
+- [`db_execute::IsolationReq`](../bookclerk_plugin_abi_sql/db_execute.md#isolationreq)
+- [`db_execute::StagedUnitCommit`](../bookclerk_plugin_abi_sql/db_execute.md#stagedunitcommit)
+- [`db_execute::StatementResult`](../bookclerk_plugin_abi_sql/db_execute.md#statementresult)
+- [`db_execute::TypedDbStatement`](../bookclerk_plugin_abi_sql/db_execute.md#typeddbstatement)
+- [`db_execute::FIRST_PARTY_MAX_CELL_BYTES`](../bookclerk_plugin_abi_sql/db_execute.md#first_party_max_cell_bytes)
+- [`db_execute::FIRST_PARTY_MAX_PAYLOAD_BYTES`](../bookclerk_plugin_abi_sql/db_execute.md#first_party_max_payload_bytes)
+- [`db_execute::FIRST_PARTY_MAX_RESULT_BYTES`](../bookclerk_plugin_abi_sql/db_execute.md#first_party_max_result_bytes)
+- [`db_execute::FIRST_PARTY_MAX_RESULT_ROWS`](../bookclerk_plugin_abi_sql/db_execute.md#first_party_max_result_rows)
+- [`db_execute::FIRST_PARTY_MAX_STATEMENTS`](../bookclerk_plugin_abi_sql/db_execute.md#first_party_max_statements)
+- [`db_execute::FIRST_PARTY_MAX_STREAMED_RESULT_BYTES`](../bookclerk_plugin_abi_sql/db_execute.md#first_party_max_streamed_result_bytes)
+- [`db_execute::FIRST_PARTY_MAX_STREAMED_RESULT_ROWS`](../bookclerk_plugin_abi_sql/db_execute.md#first_party_max_streamed_result_rows)
+- [`db_execute::HOST_MAX_STREAMED_RESULT_BYTES`](../bookclerk_plugin_abi_sql/db_execute.md#host_max_streamed_result_bytes)
+- [`db_execute::HOST_MAX_STREAMED_RESULT_ROWS`](../bookclerk_plugin_abi_sql/db_execute.md#host_max_streamed_result_rows)
+- [`db_execute::HOST_MIN_BINDS`](../bookclerk_plugin_abi_sql/db_execute.md#host_min_binds)
+- [`db_execute::HOST_MIN_CELL_BYTES`](../bookclerk_plugin_abi_sql/db_execute.md#host_min_cell_bytes)
+- [`db_execute::HOST_MIN_FUNCTION_ARGS`](../bookclerk_plugin_abi_sql/db_execute.md#host_min_function_args)
+- [`db_execute::HOST_MIN_PATTERN_BYTES`](../bookclerk_plugin_abi_sql/db_execute.md#host_min_pattern_bytes)
+- [`db_execute::HOST_MIN_PAYLOAD_BYTES`](../bookclerk_plugin_abi_sql/db_execute.md#host_min_payload_bytes)
+- [`db_execute::HOST_MIN_REQUEST_BYTES`](../bookclerk_plugin_abi_sql/db_execute.md#host_min_request_bytes)
+- [`db_execute::HOST_MIN_RESULT_BYTES`](../bookclerk_plugin_abi_sql/db_execute.md#host_min_result_bytes)
+- [`db_execute::HOST_MIN_RESULT_ROWS`](../bookclerk_plugin_abi_sql/db_execute.md#host_min_result_rows)
+- [`db_execute::HOST_MIN_SCHEMA_COLUMNS`](../bookclerk_plugin_abi_sql/db_execute.md#host_min_schema_columns)
+- [`db_execute::HOST_MIN_STATEMENTS`](../bookclerk_plugin_abi_sql/db_execute.md#host_min_statements)
+- [`db_execute::HOST_MIN_STREAMED_RESULT_BYTES`](../bookclerk_plugin_abi_sql/db_execute.md#host_min_streamed_result_bytes)
+- [`db_execute::HOST_MIN_STREAMED_RESULT_ROWS`](../bookclerk_plugin_abi_sql/db_execute.md#host_min_streamed_result_rows)
+- [`db_execute::POSTGRES_MAX_BINDS`](../bookclerk_plugin_abi_sql/db_execute.md#postgres_max_binds)
+- [`db_execute::POSTGRES_MAX_FUNCTION_ARGS`](../bookclerk_plugin_abi_sql/db_execute.md#postgres_max_function_args)
+- [`db_execute::POSTGRES_MAX_SCHEMA_COLUMNS`](../bookclerk_plugin_abi_sql/db_execute.md#postgres_max_schema_columns)
+- [`db_execute::SQLITE_MAX_BINDS`](../bookclerk_plugin_abi_sql/db_execute.md#sqlite_max_binds)
+- [`db_execute::SQLITE_MAX_FUNCTION_ARGS`](../bookclerk_plugin_abi_sql/db_execute.md#sqlite_max_function_args)
+- [`db_execute::SQLITE_MAX_PATTERN_BYTES`](../bookclerk_plugin_abi_sql/db_execute.md#sqlite_max_pattern_bytes)
+- [`db_execute::SQLITE_MAX_SCHEMA_COLUMNS`](../bookclerk_plugin_abi_sql/db_execute.md#sqlite_max_schema_columns)
+- [`db_execute::SQL_CONTRACT_VERSION`](../bookclerk_plugin_abi_sql/db_execute.md#sql_contract_version)
+- [`db_execute_many::bind_type_template`](../bookclerk_plugin_abi_sql/db_execute_many.md#bind_type_template)
+- [`db_execute_many::merge_bind_template`](../bookclerk_plugin_abi_sql/db_execute_many.md#merge_bind_template)
+- [`db_execute_many::validate_execute_many_shape`](../bookclerk_plugin_abi_sql/db_execute_many.md#validate_execute_many_shape)
+- [`db_execute_many::FIRST_PARTY_MAX_PARAMETER_SETS`](../bookclerk_plugin_abi_sql/db_execute_many.md#first_party_max_parameter_sets)
+- [`db_execute_many::HOST_MIN_PARAMETER_SETS`](../bookclerk_plugin_abi_sql/db_execute_many.md#host_min_parameter_sets)
+- [`db_handles::granted_lifetime`](../bookclerk_plugin_abi_sql/db_handles.md#granted_lifetime)
+- [`db_handles::validate_handle_id`](../bookclerk_plugin_abi_sql/db_handles.md#validate_handle_id)
+- [`db_handles::SnapshotOptions`](../bookclerk_plugin_abi_sql/db_handles.md#snapshotoptions)
+- [`db_handles::TransactionOptions`](../bookclerk_plugin_abi_sql/db_handles.md#transactionoptions)
+- [`db_handles::DEFAULT_SNAPSHOT_MILLIS`](../bookclerk_plugin_abi_sql/db_handles.md#default_snapshot_millis)
+- [`db_handles::DEFAULT_TRANSACTION_MILLIS`](../bookclerk_plugin_abi_sql/db_handles.md#default_transaction_millis)
+- [`db_handles::FIRST_PARTY_MAX_ADAPTER_HANDLES`](../bookclerk_plugin_abi_sql/db_handles.md#first_party_max_adapter_handles)
+- [`db_handles::FIRST_PARTY_MAX_SESSION_HANDLES`](../bookclerk_plugin_abi_sql/db_handles.md#first_party_max_session_handles)
+- [`db_handles::HOST_MAX_SNAPSHOT_MILLIS`](../bookclerk_plugin_abi_sql/db_handles.md#host_max_snapshot_millis)
+- [`db_handles::HOST_MAX_TRANSACTION_MILLIS`](../bookclerk_plugin_abi_sql/db_handles.md#host_max_transaction_millis)
+- [`db_handles::HOST_MIN_SNAPSHOT_MILLIS`](../bookclerk_plugin_abi_sql/db_handles.md#host_min_snapshot_millis)
+- [`db_handles::HOST_MIN_TRANSACTION_MILLIS`](../bookclerk_plugin_abi_sql/db_handles.md#host_min_transaction_millis)
+- [`db_handles::MAX_HANDLE_ID_BYTES`](../bookclerk_plugin_abi_sql/db_handles.md#max_handle_id_bytes)
+- [`db_locks::TxnLockName`](../bookclerk_plugin_abi_sql/db_locks.md#txnlockname)
+- [`db_notify::DbCommitNotice`](../bookclerk_plugin_abi_sql/db_notify.md#dbcommitnotice)
+- [`db_notify::DbNotifications`](../bookclerk_plugin_abi_sql/db_notify.md#dbnotifications)
+- [`db_notify::DbSubscriptionId`](../bookclerk_plugin_abi_sql/db_notify.md#dbsubscriptionid)
+- [`db_notify::SubscriptionChannel`](../bookclerk_plugin_abi_sql/db_notify.md#subscriptionchannel)
+- [`db_value::db_type_from_declared`](../bookclerk_plugin_abi_sql/db_value.md#db_type_from_declared)
+- [`db_value::normalize_db_value_for_column`](../bookclerk_plugin_abi_sql/db_value.md#normalize_db_value_for_column)
+- [`db_value::DbType`](../bookclerk_plugin_abi_sql/db_value.md#dbtype)
+- [`db_value::DbValue`](../bookclerk_plugin_abi_sql/db_value.md#dbvalue)
+- [`error::LimitExceeded`](../bookclerk_plugin_abi_wire/error.md#limitexceeded)
+- [`error::PluginError`](../bookclerk_plugin_abi_wire/error.md#pluginerror)
+- [`error::PluginErrorCode`](../bookclerk_plugin_abi_wire/error.md#pluginerrorcode)
+- [`error::Result`](../bookclerk_plugin_abi_wire/error.md#result)
+- [`error::REFRESH_KEPT_ELSEWHERE`](../bookclerk_plugin_abi_wire/error.md#refresh_kept_elsewhere)
 - [`event_read::is_cursor_event_id`](event_read.md#is_cursor_event_id)
 - [`event_read::parse_event_read_json`](event_read.md#parse_event_read_json)
 - [`event_read::validate_event_read_request`](event_read.md#validate_event_read_request)
@@ -531,63 +508,99 @@ RPC). Product spawn requires `plugin.toml` `api_version = 3`. There is no
 - [`fetch_stream::FetchReader`](fetch_stream.md#fetchreader)
 - [`fetch_stream::FetchedStream`](fetch_stream.md#fetchedstream)
 - [`fetch_stream::PlainFetch`](fetch_stream.md#plainfetch)
-- [`guest_sql::authorize_guest_sql_policy`](guest_sql.md#authorize_guest_sql_policy)
-- [`guest_sql::guest_statement_kind`](guest_sql.md#guest_statement_kind)
-- [`guest_sql::is_reserved_binding_name`](guest_sql.md#is_reserved_binding_name)
-- [`guest_sql::parse_guest_sql_refs`](guest_sql.md#parse_guest_sql_refs)
-- [`guest_sql::returning_single_row_proven`](guest_sql.md#returning_single_row_proven)
-- [`guest_sql::statement_is_ddl`](guest_sql.md#statement_is_ddl)
-- [`guest_sql::validate_guest_execute_request`](guest_sql.md#validate_guest_execute_request)
-- [`guest_sql::validate_guest_execute_request_for_policy`](guest_sql.md#validate_guest_execute_request_for_policy)
-- [`guest_sql::validate_sql_v1_grammar`](guest_sql.md#validate_sql_v1_grammar)
-- [`guest_sql::GuestSqlPolicy`](guest_sql.md#guestsqlpolicy)
-- [`guest_sql::GuestSqlRefs`](guest_sql.md#guestsqlrefs)
-- [`guest_sql::BOOKCLERK_RESERVED_PREFIX`](guest_sql.md#bookclerk_reserved_prefix)
+- [`guest_sql::authorize_guest_sql_policy`](../bookclerk_plugin_abi_sql/guest_sql.md#authorize_guest_sql_policy)
+- [`guest_sql::guest_statement_kind`](../bookclerk_plugin_abi_sql/guest_sql.md#guest_statement_kind)
+- [`guest_sql::is_reserved_binding_name`](../bookclerk_plugin_abi_sql/guest_sql.md#is_reserved_binding_name)
+- [`guest_sql::parse_guest_sql_refs`](../bookclerk_plugin_abi_sql/guest_sql.md#parse_guest_sql_refs)
+- [`guest_sql::returning_single_row_proven`](../bookclerk_plugin_abi_sql/guest_sql.md#returning_single_row_proven)
+- [`guest_sql::statement_is_ddl`](../bookclerk_plugin_abi_sql/guest_sql.md#statement_is_ddl)
+- [`guest_sql::validate_guest_execute_request`](../bookclerk_plugin_abi_sql/guest_sql.md#validate_guest_execute_request)
+- [`guest_sql::validate_guest_execute_request_for_policy`](../bookclerk_plugin_abi_sql/guest_sql.md#validate_guest_execute_request_for_policy)
+- [`guest_sql::validate_sql_v1_grammar`](../bookclerk_plugin_abi_sql/guest_sql.md#validate_sql_v1_grammar)
+- [`guest_sql::GuestSqlPolicy`](../bookclerk_plugin_abi_sql/guest_sql.md#guestsqlpolicy)
+- [`guest_sql::GuestSqlRefs`](../bookclerk_plugin_abi_sql/guest_sql.md#guestsqlrefs)
+- [`guest_sql::BOOKCLERK_RESERVED_PREFIX`](../bookclerk_plugin_abi_sql/guest_sql.md#bookclerk_reserved_prefix)
 - [`methods::METHOD_NAMES`](methods/README.md#method_names)
-- [`sql_desugar::desugar_canonical_sql`](sql_desugar.md#desugar_canonical_sql)
-- [`sql_desugar::desugar_execute_request`](sql_desugar.md#desugar_execute_request)
-- [`sql_types::apply_schema_action_to_env`](sql_types.md#apply_schema_action_to_env)
-- [`sql_types::apply_schema_sql_to_env`](sql_types.md#apply_schema_sql_to_env)
-- [`sql_types::catalog_companions`](sql_types.md#catalog_companions)
-- [`sql_types::catalog_page_statement`](sql_types.md#catalog_page_statement)
-- [`sql_types::parse_create_index_sql`](sql_types.md#parse_create_index_sql)
-- [`sql_types::parse_create_table_schema`](sql_types.md#parse_create_table_schema)
-- [`sql_types::parse_drop_index_name`](sql_types.md#parse_drop_index_name)
-- [`sql_types::parse_drop_table_name`](sql_types.md#parse_drop_table_name)
-- [`sql_types::postgres_identity_function_name`](sql_types.md#postgres_identity_function_name)
-- [`sql_types::postgres_identity_object_digest`](sql_types.md#postgres_identity_object_digest)
-- [`sql_types::postgres_identity_trigger_name`](sql_types.md#postgres_identity_trigger_name)
-- [`sql_types::require_sql_v1_helper_arity`](sql_types.md#require_sql_v1_helper_arity)
-- [`sql_types::reserved_catalog_relation_missing`](sql_types.md#reserved_catalog_relation_missing)
-- [`sql_types::sql_catalog_create_table_sql`](sql_types.md#sql_catalog_create_table_sql)
-- [`sql_types::sql_catalog_page_rows`](sql_types.md#sql_catalog_page_rows)
-- [`sql_types::sql_ddl_create_table_sql`](sql_types.md#sql_ddl_create_table_sql)
-- [`sql_types::sql_host_bookkeeping_type_env`](sql_types.md#sql_host_bookkeeping_type_env)
-- [`sql_types::sql_type_env_from_canonical_ddl`](sql_types.md#sql_type_env_from_canonical_ddl)
-- [`sql_types::sql_type_env_from_canonical_statements`](sql_types.md#sql_type_env_from_canonical_statements)
-- [`sql_types::sql_v1_helper_arity`](sql_types.md#sql_v1_helper_arity)
-- [`sql_types::sql_v1_helper_arity_ok`](sql_types.md#sql_v1_helper_arity_ok)
-- [`sql_types::sql_v1_ident_in_bounds`](sql_types.md#sql_v1_ident_in_bounds)
-- [`sql_types::statement_sql_hash`](sql_types.md#statement_sql_hash)
-- [`sql_types::typecheck_create_index_sql`](sql_types.md#typecheck_create_index_sql)
-- [`sql_types::typecheck_execute_request`](sql_types.md#typecheck_execute_request)
-- [`sql_types::ColumnReference`](sql_types.md#columnreference)
-- [`sql_types::CreateIndexSchema`](sql_types.md#createindexschema)
-- [`sql_types::CreateTableSchema`](sql_types.md#createtableschema)
-- [`sql_types::SqlType`](sql_types.md#sqltype)
-- [`sql_types::SqlTypeEnv`](sql_types.md#sqltypeenv)
-- [`sql_types::INSERT_SELECT_WRAP_ALIAS`](sql_types.md#insert_select_wrap_alias)
-- [`sql_types::POSTGRES_IDENT_FN_PREFIX`](sql_types.md#postgres_ident_fn_prefix)
-- [`sql_types::POSTGRES_IDENT_TRIGGER_PREFIX`](sql_types.md#postgres_ident_trigger_prefix)
-- [`sql_types::SQL_CATALOG_TABLE`](sql_types.md#sql_catalog_table)
-- [`sql_types::SQL_DDL_TABLE`](sql_types.md#sql_ddl_table)
-- [`sql_types::SQL_IDENTITY_TABLE`](sql_types.md#sql_identity_table)
-- [`sql_types::SQL_SCHEMA_TABLE`](sql_types.md#sql_schema_table)
-- [`sql_types::SQL_V1_JSON_OBJECT_MAX_ARGS`](sql_types.md#sql_v1_json_object_max_args)
-- [`sql_types::SQL_V1_MAX_IDENT_BYTES`](sql_types.md#sql_v1_max_ident_bytes)
-- [`sql_types::catalog_companions_for_action`](sql_types.md#catalog_companions_for_action)
-- [`sql_types::sql_schema_create_table_sql`](sql_types.md#sql_schema_create_table_sql)
-- [`sql_types::typecheck_execute_request_proofs`](sql_types.md#typecheck_execute_request_proofs)
+- [`sql_desugar::desugar_canonical_sql`](../bookclerk_plugin_abi_sql/sql_desugar.md#desugar_canonical_sql)
+- [`sql_desugar::desugar_execute_request`](../bookclerk_plugin_abi_sql/sql_desugar.md#desugar_execute_request)
+- `sql_overflow::apply_integer_overflow`
+- `sql_overflow::OverflowDialect`
+- `sql_proof::assert_proof_matches_sql`
+- `sql_proof::IntegerArithKind`
+- `sql_proof::IntegerArithSite`
+- `sql_proof::PhysicalAccess`
+- `sql_proof::ResolvedAssignment`
+- `sql_proof::ResolvedStatement`
+- `sql_proof::SchemaAction`
+- `sql_proof::SqlSpan`
+- `sql_proof::TextCollateSite`
+- `sql_proof::PHYSICAL_STAR_COLUMN`
+- `sql_text::admitted_bookclerk_sql_samples`
+- `sql_text::canonical_statements_checksum`
+- `sql_text::glob_expanded_like_pattern_bytes`
+- `sql_text::like_pattern_sources`
+- `sql_text::require_function_args_within`
+- `sql_text::require_like_patterns_within`
+- `sql_text::require_like_patterns_within_sets`
+- `sql_text::require_portable_text`
+- `sql_text::require_portable_text_binds`
+- `sql_text::sql_v1_function_calls`
+- `sql_text::sql_v1_helper_is_chunkable`
+- `sql_text::sql_v1_pack_statements`
+- `sql_text::sqlite_family_like_divmod_insert_upper_bound`
+- `sql_text::sqlite_family_mechanical_len_upper_bound`
+- `sql_text::text_contains_nul`
+- `sql_text::LikePatternSrc`
+- `sql_text::SqlFnCall`
+- `sql_text::LIKE_GLOB_PATTERN_WRAP_BYTES`
+- `sql_text::LIKE_GLOB_REWRITE_OVERHEAD`
+- `sql_text::LIKE_GLOB_WRAP_PREFIX`
+- `sql_text::LIKE_GLOB_WRAP_SUFFIX`
+- `sql_text::LIKE_TO_GLOB_KEYWORD_EXTRA`
+- `sql_text::SQLITE_FAMILY_DIV_MOD_NULLIF_EXTRA`
+- `sql_text::SQLITE_FAMILY_INSERT_OR_IGNORE_MAX_EXTRA`
+- [`sql_types::apply_schema_action_to_env`](../bookclerk_plugin_abi_sql/sql_types.md#apply_schema_action_to_env)
+- [`sql_types::apply_schema_sql_to_env`](../bookclerk_plugin_abi_sql/sql_types.md#apply_schema_sql_to_env)
+- [`sql_types::catalog_companions`](../bookclerk_plugin_abi_sql/sql_types.md#catalog_companions)
+- [`sql_types::catalog_page_statement`](../bookclerk_plugin_abi_sql/sql_types.md#catalog_page_statement)
+- [`sql_types::parse_create_index_sql`](../bookclerk_plugin_abi_sql/sql_types.md#parse_create_index_sql)
+- [`sql_types::parse_create_table_schema`](../bookclerk_plugin_abi_sql/sql_types.md#parse_create_table_schema)
+- [`sql_types::parse_drop_index_name`](../bookclerk_plugin_abi_sql/sql_types.md#parse_drop_index_name)
+- [`sql_types::parse_drop_table_name`](../bookclerk_plugin_abi_sql/sql_types.md#parse_drop_table_name)
+- [`sql_types::postgres_identity_function_name`](../bookclerk_plugin_abi_sql/sql_types.md#postgres_identity_function_name)
+- [`sql_types::postgres_identity_object_digest`](../bookclerk_plugin_abi_sql/sql_types.md#postgres_identity_object_digest)
+- [`sql_types::postgres_identity_trigger_name`](../bookclerk_plugin_abi_sql/sql_types.md#postgres_identity_trigger_name)
+- [`sql_types::require_sql_v1_helper_arity`](../bookclerk_plugin_abi_sql/sql_types.md#require_sql_v1_helper_arity)
+- [`sql_types::reserved_catalog_relation_missing`](../bookclerk_plugin_abi_sql/sql_types.md#reserved_catalog_relation_missing)
+- [`sql_types::sql_catalog_create_table_sql`](../bookclerk_plugin_abi_sql/sql_types.md#sql_catalog_create_table_sql)
+- [`sql_types::sql_catalog_page_rows`](../bookclerk_plugin_abi_sql/sql_types.md#sql_catalog_page_rows)
+- [`sql_types::sql_ddl_create_table_sql`](../bookclerk_plugin_abi_sql/sql_types.md#sql_ddl_create_table_sql)
+- [`sql_types::sql_host_bookkeeping_type_env`](../bookclerk_plugin_abi_sql/sql_types.md#sql_host_bookkeeping_type_env)
+- [`sql_types::sql_type_env_from_canonical_ddl`](../bookclerk_plugin_abi_sql/sql_types.md#sql_type_env_from_canonical_ddl)
+- [`sql_types::sql_type_env_from_canonical_statements`](../bookclerk_plugin_abi_sql/sql_types.md#sql_type_env_from_canonical_statements)
+- [`sql_types::sql_v1_helper_arity`](../bookclerk_plugin_abi_sql/sql_types.md#sql_v1_helper_arity)
+- [`sql_types::sql_v1_helper_arity_ok`](../bookclerk_plugin_abi_sql/sql_types.md#sql_v1_helper_arity_ok)
+- [`sql_types::sql_v1_ident_in_bounds`](../bookclerk_plugin_abi_sql/sql_types.md#sql_v1_ident_in_bounds)
+- [`sql_types::statement_sql_hash`](../bookclerk_plugin_abi_sql/sql_types.md#statement_sql_hash)
+- [`sql_types::typecheck_create_index_sql`](../bookclerk_plugin_abi_sql/sql_types.md#typecheck_create_index_sql)
+- [`sql_types::typecheck_execute_request`](../bookclerk_plugin_abi_sql/sql_types.md#typecheck_execute_request)
+- [`sql_types::ColumnReference`](../bookclerk_plugin_abi_sql/sql_types.md#columnreference)
+- [`sql_types::CreateIndexSchema`](../bookclerk_plugin_abi_sql/sql_types.md#createindexschema)
+- [`sql_types::CreateTableSchema`](../bookclerk_plugin_abi_sql/sql_types.md#createtableschema)
+- [`sql_types::SqlType`](../bookclerk_plugin_abi_sql/sql_types.md#sqltype)
+- [`sql_types::SqlTypeEnv`](../bookclerk_plugin_abi_sql/sql_types.md#sqltypeenv)
+- [`sql_types::INSERT_SELECT_WRAP_ALIAS`](../bookclerk_plugin_abi_sql/sql_types.md#insert_select_wrap_alias)
+- [`sql_types::POSTGRES_IDENT_FN_PREFIX`](../bookclerk_plugin_abi_sql/sql_types.md#postgres_ident_fn_prefix)
+- [`sql_types::POSTGRES_IDENT_TRIGGER_PREFIX`](../bookclerk_plugin_abi_sql/sql_types.md#postgres_ident_trigger_prefix)
+- [`sql_types::SQL_CATALOG_TABLE`](../bookclerk_plugin_abi_sql/sql_types.md#sql_catalog_table)
+- [`sql_types::SQL_DDL_TABLE`](../bookclerk_plugin_abi_sql/sql_types.md#sql_ddl_table)
+- [`sql_types::SQL_IDENTITY_TABLE`](../bookclerk_plugin_abi_sql/sql_types.md#sql_identity_table)
+- [`sql_types::SQL_SCHEMA_TABLE`](../bookclerk_plugin_abi_sql/sql_types.md#sql_schema_table)
+- [`sql_types::SQL_V1_JSON_OBJECT_MAX_ARGS`](../bookclerk_plugin_abi_sql/sql_types.md#sql_v1_json_object_max_args)
+- [`sql_types::SQL_V1_MAX_IDENT_BYTES`](../bookclerk_plugin_abi_sql/sql_types.md#sql_v1_max_ident_bytes)
+- [`sql_types::catalog_companions_for_action`](../bookclerk_plugin_abi_sql/sql_types.md#catalog_companions_for_action)
+- [`sql_types::sql_schema_create_table_sql`](../bookclerk_plugin_abi_sql/sql_types.md#sql_schema_create_table_sql)
+- [`sql_types::typecheck_execute_request_proofs`](../bookclerk_plugin_abi_sql/sql_types.md#typecheck_execute_request_proofs)
 - [`db_stream::decode_execute_stream`](db_stream.md#decode_execute_stream)
 - [`db_stream::encode_execute_stream`](db_stream.md#encode_execute_stream)
 - [`db_stream::encode_execute_stream_error`](db_stream.md#encode_execute_stream_error)
@@ -683,6 +696,8 @@ RPC). Product spawn requires `plugin.toml` `api_version = 3`. There is no
 - [`quality_offers::MAX_OFFER_BITRATE_KBPS`](quality_offers.md#max_offer_bitrate_kbps)
 - [`quality_offers::MAX_OFFER_CHANNELS`](quality_offers.md#max_offer_channels)
 - [`quality_offers::MAX_OFFER_SAMPLE_RATE_HZ`](quality_offers.md#max_offer_sample_rate_hz)
+- [`rpc_types::ExtensibleConfig`](../bookclerk_plugin_abi_wire/extensible_config.md#extensibleconfig)
+- [`rpc_types::JSON_MEDIA_TYPE`](../bookclerk_plugin_abi_wire/extensible_config.md#json_media_type)
 - [`scan_page::decode_scan_page_bytes`](scan_page.md#decode_scan_page_bytes)
 - [`scan_page::encode_scan_page_bytes`](scan_page.md#encode_scan_page_bytes)
 - [`scan_page::validate_refreshed_credentials`](scan_page.md#validate_refreshed_credentials)
@@ -701,670 +716,7 @@ RPC). Product spawn requires `plugin.toml` `api_version = 3`. There is no
 - [`settings_schema::MAX_TABLE_COLUMNS`](settings_schema.md#max_table_columns)
 - [`settings_schema::MAX_TABLE_ROWS`](settings_schema.md#max_table_rows)
 - [`settings_schema::SETTINGS_SCHEMA_VERSION`](settings_schema.md#settings_schema_version)
-- [`generated::Entrypoint`](generated.md#entrypoint)
-- [`generated::PortalAuthMode`](generated.md#portalauthmode)
-- [`generated::CliArgKind`](generated.md#cliargkind)
-- [`generated::WorkKind`](generated.md#workkind)
-- [`generated::ExpressionKind`](generated.md#expressionkind)
-- [`generated::MediaKind`](generated.md#mediakind)
-- [`generated::IdentifierScheme`](generated.md#identifierscheme)
-- [`generated::CreditRole`](generated.md#creditrole)
-- [`generated::CreditLevel`](generated.md#creditlevel)
-- [`generated::FetchedFileRole`](generated.md#fetchedfilerole)
-- [`generated::ChapterKind`](generated.md#chapterkind)
-- [`generated::CatalogSort`](generated.md#catalogsort)
-- [`generated::CatalogField`](generated.md#catalogfield)
-- [`generated::PriceLookup`](generated.md#pricelookup)
-- [`generated::Abridgement`](generated.md#abridgement)
-- [`generated::Explicitness`](generated.md#explicitness)
-- [`generated::FeedKind`](generated.md#feedkind)
-- [`generated::OfferedCodec`](generated.md#offeredcodec)
-- [`generated::OfferedAacProfile`](generated.md#offeredaacprofile)
-- [`generated::InvocationPurpose`](generated.md#invocationpurpose)
-- [`generated::RemoteMedia`](generated.md#remotemedia)
-- [`generated::MetadataField`](generated.md#metadatafield)
-- [`generated::NotificationSeverity`](generated.md#notificationseverity)
-- [`generated::NotificationAudience`](generated.md#notificationaudience)
-- [`generated::NotificationAlertAction`](generated.md#notificationalertaction)
-- [`generated::NotifyDestinationKind`](generated.md#notifydestinationkind)
-- [`generated::NotifyCheckOutcome`](generated.md#notifycheckoutcome)
-- [`generated::AiTask`](generated.md#aitask)
-- [`generated::AiTextRole`](generated.md#aitextrole)
-- [`generated::ProvisionGrantKind`](generated.md#provisiongrantkind)
-- [`generated::ObservabilitySignal`](generated.md#observabilitysignal)
-- [`generated::ObservabilityEncoding`](generated.md#observabilityencoding)
-- [`generated::MetricsTemporality`](generated.md#metricstemporality)
-- [`generated::EventConsumerSpec`](generated.md#eventconsumerspec)
-- [`generated::PluginCapabilities`](generated.md#plugincapabilities)
-- [`generated::CatalogCapabilities`](generated.md#catalogcapabilities)
-- [`generated::Brand`](generated.md#brand)
-- [`generated::ConfigOption`](generated.md#configoption)
-- [`generated::ConfigOptionValue`](generated.md#configoptionvalue)
-- [`generated::CliSchema`](generated.md#clischema)
-- [`generated::CliCommandSpec`](generated.md#clicommandspec)
-- [`generated::CliArgSpec`](generated.md#cliargspec)
-- [`generated::CliArg`](generated.md#cliarg)
-- [`generated::CliInvokeParams`](generated.md#cliinvokeparams)
-- [`generated::CliInvokeResult`](generated.md#cliinvokeresult)
-- [`generated::DatabaseAdapterConfig`](generated.md#databaseadapterconfig)
-- [`generated::DiagnoseResult`](generated.md#diagnoseresult)
-- [`generated::SourceAccount`](generated.md#sourceaccount)
-- [`generated::LoginParams`](generated.md#loginparams)
-- [`generated::SignInOffer`](generated.md#signinoffer)
-- [`generated::SignInRequest`](generated.md#signinrequest)
-- [`generated::SignInResponse`](generated.md#signinresponse)
-- [`generated::LoginResult`](generated.md#loginresult)
-- [`generated::LoginStartResult`](generated.md#loginstartresult)
-- [`generated::LoginCompleteParams`](generated.md#logincompleteparams)
-- [`generated::AccountCredential`](generated.md#accountcredential)
-- [`generated::ScanParams`](generated.md#scanparams)
-- [`generated::MediaSupport`](generated.md#mediasupport)
-- [`generated::Identifier`](generated.md#identifier)
-- [`generated::Credit`](generated.md#credit)
-- [`generated::GenreLabelPiece`](generated.md#genrelabelpiece)
-- [`generated::GenreLabel`](generated.md#genrelabel)
-- [`generated::SeriesEntry`](generated.md#seriesentry)
-- [`generated::ScanBook`](generated.md#scanbook)
-- [`generated::ScanPage`](generated.md#scanpage)
-- [`generated::FetchOptions`](generated.md#fetchoptions)
-- [`generated::FetchTitleParams`](generated.md#fetchtitleparams)
-- [`generated::FetchResume`](generated.md#fetchresume)
-- [`generated::ChapterMarker`](generated.md#chaptermarker)
-- [`generated::SourceAccounts`](generated.md#sourceaccounts)
-- [`generated::SearchCatalogParams`](generated.md#searchcatalogparams)
-- [`generated::ExpandCandidatesParams`](generated.md#expandcandidatesparams)
-- [`generated::PurchaseHintParams`](generated.md#purchasehintparams)
-- [`generated::ListDealsParams`](generated.md#listdealsparams)
-- [`generated::CatalogDetailParams`](generated.md#catalogdetailparams)
-- [`generated::RevokeAccountParams`](generated.md#revokeaccountparams)
-- [`generated::CatalogHit`](generated.md#cataloghit)
-- [`generated::CatalogHits`](generated.md#cataloghits)
-- [`generated::CatalogDetail`](generated.md#catalogdetail)
-- [`generated::ListSeriesParams`](generated.md#listseriesparams)
-- [`generated::ListContributorParams`](generated.md#listcontributorparams)
-- [`generated::EntityProfile`](generated.md#entityprofile)
-- [`generated::EntityListing`](generated.md#entitylisting)
-- [`generated::FeedAttribution`](generated.md#feedattribution)
-- [`generated::FeedDescriptor`](generated.md#feeddescriptor)
-- [`generated::FeedList`](generated.md#feedlist)
-- [`generated::ReadFeedParams`](generated.md#readfeedparams)
-- [`generated::FeedEntry`](generated.md#feedentry)
-- [`generated::FeedPage`](generated.md#feedpage)
-- [`generated::PurchaseHint`](generated.md#purchasehint)
-- [`generated::PurchaseHintResult`](generated.md#purchasehintresult)
-- [`generated::PricedRecord`](generated.md#pricedrecord)
-- [`generated::PurchaseHintsParams`](generated.md#purchasehintsparams)
-- [`generated::PurchaseHintsResult`](generated.md#purchasehintsresult)
-- [`generated::QualityOffer`](generated.md#qualityoffer)
-- [`generated::QualityOffersParams`](generated.md#qualityoffersparams)
-- [`generated::TitleQualityOffer`](generated.md#titlequalityoffer)
-- [`generated::QualityOffersResult`](generated.md#qualityoffersresult)
-- [`generated::ScanLibraryParams`](generated.md#scanlibraryparams)
-- [`generated::AuthenticateUserParams`](generated.md#authenticateuserparams)
-- [`generated::ExternalUser`](generated.md#externaluser)
-- [`generated::EventPollResult`](generated.md#eventpollresult)
-- [`generated::ListeningProgress`](generated.md#listeningprogress)
-- [`generated::SyncListeningResult`](generated.md#synclisteningresult)
-- [`generated::PluginEvent`](generated.md#pluginevent)
-- [`generated::PublishOk`](generated.md#publishok)
-- [`generated::Invocation`](generated.md#invocation)
-- [`generated::QueueMessage`](generated.md#queuemessage)
-- [`generated::QueueBatch`](generated.md#queuebatch)
-- [`generated::QueueRetry`](generated.md#queueretry)
-- [`generated::QueueResult`](generated.md#queueresult)
-- [`generated::QueueBatchOk`](generated.md#queuebatchok)
-- [`generated::QueueSendMessage`](generated.md#queuesendmessage)
-- [`generated::QueueSendOk`](generated.md#queuesendok)
-- [`generated::KvPutOptions`](generated.md#kvputoptions)
-- [`generated::KvGetOk`](generated.md#kvgetok)
-- [`generated::KvPutOk`](generated.md#kvputok)
-- [`generated::KvDeleteOk`](generated.md#kvdeleteok)
-- [`generated::KvListOptions`](generated.md#kvlistoptions)
-- [`generated::KvListKey`](generated.md#kvlistkey)
-- [`generated::KvListOk`](generated.md#kvlistok)
-- [`generated::ScheduledController`](generated.md#scheduledcontroller)
-- [`generated::MetadataLookupParams`](generated.md#metadatalookupparams)
-- [`generated::MetadataSearchParams`](generated.md#metadatasearchparams)
-- [`generated::MetadataChaptersParams`](generated.md#metadatachaptersparams)
-- [`generated::MetadataRecord`](generated.md#metadatarecord)
-- [`generated::MetadataRecords`](generated.md#metadatarecords)
-- [`generated::MetadataChapter`](generated.md#metadatachapter)
-- [`generated::MetadataChapters`](generated.md#metadatachapters)
-- [`generated::MetadataEditionsParams`](generated.md#metadataeditionsparams)
-- [`generated::MetadataEditionGroup`](generated.md#metadataeditiongroup)
-- [`generated::MetadataEditions`](generated.md#metadataeditions)
-- [`generated::MediaDownloadParams`](generated.md#mediadownloadparams)
-- [`generated::DownloadCondition`](generated.md#downloadcondition)
-- [`generated::DownloadResult`](generated.md#downloadresult)
-- [`generated::DownloadResults`](generated.md#downloadresults)
-- [`generated::MetadataFileRecord`](generated.md#metadatafilerecord)
-- [`generated::MetadataFileParseParams`](generated.md#metadatafileparseparams)
-- [`generated::MetadataFileParsed`](generated.md#metadatafileparsed)
-- [`generated::MetadataAudioFile`](generated.md#metadataaudiofile)
-- [`generated::MetadataFileRenderParams`](generated.md#metadatafilerenderparams)
-- [`generated::MetadataFileRendered`](generated.md#metadatafilerendered)
-- [`generated::NotificationField`](generated.md#notificationfield)
-- [`generated::NotificationMessage`](generated.md#notificationmessage)
-- [`generated::NotifyDestination`](generated.md#notifydestination)
-- [`generated::NotifySendParams`](generated.md#notifysendparams)
-- [`generated::NotifySent`](generated.md#notifysent)
-- [`generated::NotifyValidateParams`](generated.md#notifyvalidateparams)
-- [`generated::NotifyValidated`](generated.md#notifyvalidated)
-- [`generated::NotifyDeliverabilityParams`](generated.md#notifydeliverabilityparams)
-- [`generated::NotifyDeliverabilityCheck`](generated.md#notifydeliverabilitycheck)
-- [`generated::NotifyDeliverabilityAdvice`](generated.md#notifydeliverabilityadvice)
-- [`generated::NotifyDeliverabilityReport`](generated.md#notifydeliverabilityreport)
-- [`generated::NotifyRaiseParams`](generated.md#notifyraiseparams)
-- [`generated::NotifyRaised`](generated.md#notifyraised)
-- [`generated::DataPoint`](generated.md#datapoint)
-- [`generated::DataPointValue`](generated.md#datapointvalue)
-- [`generated::DataPointsWritten`](generated.md#datapointswritten)
-- [`generated::AiModel`](generated.md#aimodel)
-- [`generated::AiModelList`](generated.md#aimodellist)
-- [`generated::AiEmbedText`](generated.md#aiembedtext)
-- [`generated::AiTextEmbeddingsInput`](generated.md#aitextembeddingsinput)
-- [`generated::AiTextEmbeddingsOutput`](generated.md#aitextembeddingsoutput)
-- [`generated::AiInput`](generated.md#aiinput)
-- [`generated::AiOutput`](generated.md#aioutput)
-- [`generated::AiRunParams`](generated.md#airunparams)
-- [`generated::AiRunOk`](generated.md#airunok)
-- [`generated::SocketFrame`](generated.md#socketframe)
-- [`generated::SocketHeader`](generated.md#socketheader)
-- [`generated::SocketAutoResponse`](generated.md#socketautoresponse)
-- [`generated::SocketConnectRequest`](generated.md#socketconnectrequest)
-- [`generated::SocketInfo`](generated.md#socketinfo)
-- [`generated::SocketList`](generated.md#socketlist)
-- [`generated::SocketMessageOk`](generated.md#socketmessageok)
-- [`generated::SocketMessage`](generated.md#socketmessage)
-- [`generated::SocketClosed`](generated.md#socketclosed)
-- [`generated::OriginHeader`](generated.md#originheader)
-- [`generated::OriginRequest`](generated.md#originrequest)
-- [`generated::OriginRefusal`](generated.md#originrefusal)
-- [`generated::OriginConnected`](generated.md#originconnected)
-- [`generated::IngressStarted`](generated.md#ingressstarted)
-- [`generated::WebhookUrl`](generated.md#webhookurl)
-- [`generated::WebhookPullRequest`](generated.md#webhookpullrequest)
-- [`generated::WebhookHeader`](generated.md#webhookheader)
-- [`generated::WebhookDelivery`](generated.md#webhookdelivery)
-- [`generated::WebhookPullPage`](generated.md#webhookpullpage)
-- [`generated::IngressHealth`](generated.md#ingresshealth)
-- [`generated::WebhookAckRequest`](generated.md#webhookackrequest)
-- [`generated::WebhookDelivered`](generated.md#webhookdelivered)
-- [`generated::ProvisionGrant`](generated.md#provisiongrant)
-- [`generated::ProvisionRequest`](generated.md#provisionrequest)
-- [`generated::ProvisionedSecret`](generated.md#provisionedsecret)
-- [`generated::Provisioned`](generated.md#provisioned)
-- [`generated::RefreshCredentialsParams`](generated.md#refreshcredentialsparams)
-- [`generated::RefreshCredentialsResult`](generated.md#refreshcredentialsresult)
-- [`generated::DeprovisionRequest`](generated.md#deprovisionrequest)
-- [`generated::EventPollParams`](generated.md#eventpollparams)
-- [`generated::EventAckParams`](generated.md#eventackparams)
-- [`generated::ObservabilityBatch`](generated.md#observabilitybatch)
-- [`generated::ObservabilityPartial`](generated.md#observabilitypartial)
-- [`generated::ObservabilityRetry`](generated.md#observabilityretry)
-- [`generated::ObservabilityOutcome`](generated.md#observabilityoutcome)
-- [`generated::ObservabilityQuery`](generated.md#observabilityquery)
-- [`generated::ObservabilityHotRequest`](generated.md#observabilityhotrequest)
-- [`generated::ObservabilityHotTable`](generated.md#observabilityhottable)
-- [`generated::ObservabilityHotRows`](generated.md#observabilityhotrows)
-- [`generated::ObservabilityHotReply`](generated.md#observabilityhotreply)
-- [`generated::ObservabilityRows`](generated.md#observabilityrows)
-- [`generated::write_event_consumer_spec`](generated.md#write_event_consumer_spec)
-- [`generated::read_event_consumer_spec`](generated.md#read_event_consumer_spec)
-- [`generated::write_plugin_capabilities`](generated.md#write_plugin_capabilities)
-- [`generated::read_plugin_capabilities`](generated.md#read_plugin_capabilities)
-- [`generated::write_catalog_capabilities`](generated.md#write_catalog_capabilities)
-- [`generated::read_catalog_capabilities`](generated.md#read_catalog_capabilities)
-- [`generated::write_brand`](generated.md#write_brand)
-- [`generated::read_brand`](generated.md#read_brand)
-- [`generated::write_config_option`](generated.md#write_config_option)
-- [`generated::read_config_option`](generated.md#read_config_option)
-- [`generated::write_config_option_value`](generated.md#write_config_option_value)
-- [`generated::read_config_option_value`](generated.md#read_config_option_value)
-- [`generated::write_cli_schema`](generated.md#write_cli_schema)
-- [`generated::read_cli_schema`](generated.md#read_cli_schema)
-- [`generated::write_cli_command_spec`](generated.md#write_cli_command_spec)
-- [`generated::read_cli_command_spec`](generated.md#read_cli_command_spec)
-- [`generated::write_cli_arg_spec`](generated.md#write_cli_arg_spec)
-- [`generated::read_cli_arg_spec`](generated.md#read_cli_arg_spec)
-- [`generated::write_cli_arg`](generated.md#write_cli_arg)
-- [`generated::read_cli_arg`](generated.md#read_cli_arg)
-- [`generated::write_cli_invoke_params`](generated.md#write_cli_invoke_params)
-- [`generated::read_cli_invoke_params`](generated.md#read_cli_invoke_params)
-- [`generated::write_cli_invoke_result`](generated.md#write_cli_invoke_result)
-- [`generated::read_cli_invoke_result`](generated.md#read_cli_invoke_result)
-- [`generated::write_cli_schema_reply`](generated.md#write_cli_schema_reply)
-- [`generated::read_cli_schema_reply`](generated.md#read_cli_schema_reply)
-- [`generated::write_cli_invoke_reply`](generated.md#write_cli_invoke_reply)
-- [`generated::read_cli_invoke_reply`](generated.md#read_cli_invoke_reply)
-- [`generated::write_database_adapter_config`](generated.md#write_database_adapter_config)
-- [`generated::read_database_adapter_config`](generated.md#read_database_adapter_config)
-- [`generated::write_diagnose_result`](generated.md#write_diagnose_result)
-- [`generated::read_diagnose_result`](generated.md#read_diagnose_result)
-- [`generated::write_diagnose_reply`](generated.md#write_diagnose_reply)
-- [`generated::read_diagnose_reply`](generated.md#read_diagnose_reply)
-- [`generated::write_source_account`](generated.md#write_source_account)
-- [`generated::read_source_account`](generated.md#read_source_account)
-- [`generated::write_login_params`](generated.md#write_login_params)
-- [`generated::read_login_params`](generated.md#read_login_params)
-- [`generated::write_sign_in_offer`](generated.md#write_sign_in_offer)
-- [`generated::read_sign_in_offer`](generated.md#read_sign_in_offer)
-- [`generated::write_sign_in_request`](generated.md#write_sign_in_request)
-- [`generated::read_sign_in_request`](generated.md#read_sign_in_request)
-- [`generated::write_sign_in_response`](generated.md#write_sign_in_response)
-- [`generated::read_sign_in_response`](generated.md#read_sign_in_response)
-- [`generated::write_sign_in_response_reply`](generated.md#write_sign_in_response_reply)
-- [`generated::read_sign_in_response_reply`](generated.md#read_sign_in_response_reply)
-- [`generated::write_login_result`](generated.md#write_login_result)
-- [`generated::read_login_result`](generated.md#read_login_result)
-- [`generated::write_login_start_result`](generated.md#write_login_start_result)
-- [`generated::read_login_start_result`](generated.md#read_login_start_result)
-- [`generated::write_login_complete_params`](generated.md#write_login_complete_params)
-- [`generated::read_login_complete_params`](generated.md#read_login_complete_params)
-- [`generated::write_login_reply`](generated.md#write_login_reply)
-- [`generated::read_login_reply`](generated.md#read_login_reply)
-- [`generated::write_login_start_reply`](generated.md#write_login_start_reply)
-- [`generated::read_login_start_reply`](generated.md#read_login_start_reply)
-- [`generated::write_account_credential`](generated.md#write_account_credential)
-- [`generated::read_account_credential`](generated.md#read_account_credential)
-- [`generated::write_scan_params`](generated.md#write_scan_params)
-- [`generated::read_scan_params`](generated.md#read_scan_params)
-- [`generated::write_media_support`](generated.md#write_media_support)
-- [`generated::read_media_support`](generated.md#read_media_support)
-- [`generated::write_identifier`](generated.md#write_identifier)
-- [`generated::read_identifier`](generated.md#read_identifier)
-- [`generated::write_credit`](generated.md#write_credit)
-- [`generated::read_credit`](generated.md#read_credit)
-- [`generated::write_genre_label_piece`](generated.md#write_genre_label_piece)
-- [`generated::read_genre_label_piece`](generated.md#read_genre_label_piece)
-- [`generated::write_genre_label`](generated.md#write_genre_label)
-- [`generated::read_genre_label`](generated.md#read_genre_label)
-- [`generated::write_series_entry`](generated.md#write_series_entry)
-- [`generated::read_series_entry`](generated.md#read_series_entry)
-- [`generated::write_scan_book`](generated.md#write_scan_book)
-- [`generated::read_scan_book`](generated.md#read_scan_book)
-- [`generated::write_scan_page`](generated.md#write_scan_page)
-- [`generated::read_scan_page`](generated.md#read_scan_page)
-- [`generated::write_scan_reply`](generated.md#write_scan_reply)
-- [`generated::read_scan_reply`](generated.md#read_scan_reply)
-- [`generated::write_fetch_options`](generated.md#write_fetch_options)
-- [`generated::read_fetch_options`](generated.md#read_fetch_options)
-- [`generated::write_fetch_title_params`](generated.md#write_fetch_title_params)
-- [`generated::read_fetch_title_params`](generated.md#read_fetch_title_params)
-- [`generated::write_fetch_resume`](generated.md#write_fetch_resume)
-- [`generated::read_fetch_resume`](generated.md#read_fetch_resume)
-- [`generated::write_chapter_marker`](generated.md#write_chapter_marker)
-- [`generated::read_chapter_marker`](generated.md#read_chapter_marker)
-- [`generated::write_source_accounts`](generated.md#write_source_accounts)
-- [`generated::read_source_accounts`](generated.md#read_source_accounts)
-- [`generated::write_source_accounts_reply`](generated.md#write_source_accounts_reply)
-- [`generated::read_source_accounts_reply`](generated.md#read_source_accounts_reply)
-- [`generated::write_search_catalog_params`](generated.md#write_search_catalog_params)
-- [`generated::read_search_catalog_params`](generated.md#read_search_catalog_params)
-- [`generated::write_expand_candidates_params`](generated.md#write_expand_candidates_params)
-- [`generated::read_expand_candidates_params`](generated.md#read_expand_candidates_params)
-- [`generated::write_purchase_hint_params`](generated.md#write_purchase_hint_params)
-- [`generated::read_purchase_hint_params`](generated.md#read_purchase_hint_params)
-- [`generated::write_list_deals_params`](generated.md#write_list_deals_params)
-- [`generated::read_list_deals_params`](generated.md#read_list_deals_params)
-- [`generated::write_catalog_detail_params`](generated.md#write_catalog_detail_params)
-- [`generated::read_catalog_detail_params`](generated.md#read_catalog_detail_params)
-- [`generated::write_revoke_account_params`](generated.md#write_revoke_account_params)
-- [`generated::read_revoke_account_params`](generated.md#read_revoke_account_params)
-- [`generated::write_catalog_hit`](generated.md#write_catalog_hit)
-- [`generated::read_catalog_hit`](generated.md#read_catalog_hit)
-- [`generated::write_catalog_hits`](generated.md#write_catalog_hits)
-- [`generated::read_catalog_hits`](generated.md#read_catalog_hits)
-- [`generated::write_catalog_hits_reply`](generated.md#write_catalog_hits_reply)
-- [`generated::read_catalog_hits_reply`](generated.md#read_catalog_hits_reply)
-- [`generated::write_catalog_detail`](generated.md#write_catalog_detail)
-- [`generated::read_catalog_detail`](generated.md#read_catalog_detail)
-- [`generated::write_catalog_detail_reply`](generated.md#write_catalog_detail_reply)
-- [`generated::read_catalog_detail_reply`](generated.md#read_catalog_detail_reply)
-- [`generated::write_list_series_params`](generated.md#write_list_series_params)
-- [`generated::read_list_series_params`](generated.md#read_list_series_params)
-- [`generated::write_list_contributor_params`](generated.md#write_list_contributor_params)
-- [`generated::read_list_contributor_params`](generated.md#read_list_contributor_params)
-- [`generated::write_entity_profile`](generated.md#write_entity_profile)
-- [`generated::read_entity_profile`](generated.md#read_entity_profile)
-- [`generated::write_entity_listing`](generated.md#write_entity_listing)
-- [`generated::read_entity_listing`](generated.md#read_entity_listing)
-- [`generated::write_entity_listing_reply`](generated.md#write_entity_listing_reply)
-- [`generated::read_entity_listing_reply`](generated.md#read_entity_listing_reply)
-- [`generated::write_feed_attribution`](generated.md#write_feed_attribution)
-- [`generated::read_feed_attribution`](generated.md#read_feed_attribution)
-- [`generated::write_feed_descriptor`](generated.md#write_feed_descriptor)
-- [`generated::read_feed_descriptor`](generated.md#read_feed_descriptor)
-- [`generated::write_feed_list`](generated.md#write_feed_list)
-- [`generated::read_feed_list`](generated.md#read_feed_list)
-- [`generated::write_feed_list_reply`](generated.md#write_feed_list_reply)
-- [`generated::read_feed_list_reply`](generated.md#read_feed_list_reply)
-- [`generated::write_read_feed_params`](generated.md#write_read_feed_params)
-- [`generated::read_read_feed_params`](generated.md#read_read_feed_params)
-- [`generated::write_feed_entry`](generated.md#write_feed_entry)
-- [`generated::read_feed_entry`](generated.md#read_feed_entry)
-- [`generated::write_feed_page`](generated.md#write_feed_page)
-- [`generated::read_feed_page`](generated.md#read_feed_page)
-- [`generated::write_feed_page_reply`](generated.md#write_feed_page_reply)
-- [`generated::read_feed_page_reply`](generated.md#read_feed_page_reply)
-- [`generated::write_purchase_hint`](generated.md#write_purchase_hint)
-- [`generated::read_purchase_hint`](generated.md#read_purchase_hint)
-- [`generated::write_purchase_hint_result`](generated.md#write_purchase_hint_result)
-- [`generated::read_purchase_hint_result`](generated.md#read_purchase_hint_result)
-- [`generated::write_priced_record`](generated.md#write_priced_record)
-- [`generated::read_priced_record`](generated.md#read_priced_record)
-- [`generated::write_purchase_hint_reply`](generated.md#write_purchase_hint_reply)
-- [`generated::read_purchase_hint_reply`](generated.md#read_purchase_hint_reply)
-- [`generated::write_purchase_hints_params`](generated.md#write_purchase_hints_params)
-- [`generated::read_purchase_hints_params`](generated.md#read_purchase_hints_params)
-- [`generated::write_purchase_hints_result`](generated.md#write_purchase_hints_result)
-- [`generated::read_purchase_hints_result`](generated.md#read_purchase_hints_result)
-- [`generated::write_purchase_hints_reply`](generated.md#write_purchase_hints_reply)
-- [`generated::read_purchase_hints_reply`](generated.md#read_purchase_hints_reply)
-- [`generated::write_quality_offer`](generated.md#write_quality_offer)
-- [`generated::read_quality_offer`](generated.md#read_quality_offer)
-- [`generated::write_quality_offers_params`](generated.md#write_quality_offers_params)
-- [`generated::read_quality_offers_params`](generated.md#read_quality_offers_params)
-- [`generated::write_title_quality_offer`](generated.md#write_title_quality_offer)
-- [`generated::read_title_quality_offer`](generated.md#read_title_quality_offer)
-- [`generated::write_quality_offers_result`](generated.md#write_quality_offers_result)
-- [`generated::read_quality_offers_result`](generated.md#read_quality_offers_result)
-- [`generated::write_quality_offers_reply`](generated.md#write_quality_offers_reply)
-- [`generated::read_quality_offers_reply`](generated.md#read_quality_offers_reply)
-- [`generated::write_scan_library_params`](generated.md#write_scan_library_params)
-- [`generated::read_scan_library_params`](generated.md#read_scan_library_params)
-- [`generated::write_authenticate_user_params`](generated.md#write_authenticate_user_params)
-- [`generated::read_authenticate_user_params`](generated.md#read_authenticate_user_params)
-- [`generated::write_external_user`](generated.md#write_external_user)
-- [`generated::read_external_user`](generated.md#read_external_user)
-- [`generated::write_external_user_reply`](generated.md#write_external_user_reply)
-- [`generated::read_external_user_reply`](generated.md#read_external_user_reply)
-- [`generated::write_event_poll_result`](generated.md#write_event_poll_result)
-- [`generated::read_event_poll_result`](generated.md#read_event_poll_result)
-- [`generated::write_event_poll_reply`](generated.md#write_event_poll_reply)
-- [`generated::read_event_poll_reply`](generated.md#read_event_poll_reply)
-- [`generated::write_listening_progress`](generated.md#write_listening_progress)
-- [`generated::read_listening_progress`](generated.md#read_listening_progress)
-- [`generated::write_sync_listening_result`](generated.md#write_sync_listening_result)
-- [`generated::read_sync_listening_result`](generated.md#read_sync_listening_result)
-- [`generated::write_sync_listening_reply`](generated.md#write_sync_listening_reply)
-- [`generated::read_sync_listening_reply`](generated.md#read_sync_listening_reply)
-- [`generated::write_plugin_event`](generated.md#write_plugin_event)
-- [`generated::read_plugin_event`](generated.md#read_plugin_event)
-- [`generated::write_publish_ok`](generated.md#write_publish_ok)
-- [`generated::read_publish_ok`](generated.md#read_publish_ok)
-- [`generated::write_publish_reply`](generated.md#write_publish_reply)
-- [`generated::read_publish_reply`](generated.md#read_publish_reply)
-- [`generated::write_invocation`](generated.md#write_invocation)
-- [`generated::read_invocation`](generated.md#read_invocation)
-- [`generated::write_queue_message`](generated.md#write_queue_message)
-- [`generated::read_queue_message`](generated.md#read_queue_message)
-- [`generated::write_queue_batch`](generated.md#write_queue_batch)
-- [`generated::read_queue_batch`](generated.md#read_queue_batch)
-- [`generated::write_queue_retry`](generated.md#write_queue_retry)
-- [`generated::read_queue_retry`](generated.md#read_queue_retry)
-- [`generated::write_queue_result`](generated.md#write_queue_result)
-- [`generated::read_queue_result`](generated.md#read_queue_result)
-- [`generated::write_queue_batch_ok`](generated.md#write_queue_batch_ok)
-- [`generated::read_queue_batch_ok`](generated.md#read_queue_batch_ok)
-- [`generated::write_queue_batch_reply`](generated.md#write_queue_batch_reply)
-- [`generated::read_queue_batch_reply`](generated.md#read_queue_batch_reply)
-- [`generated::write_queue_send_message`](generated.md#write_queue_send_message)
-- [`generated::read_queue_send_message`](generated.md#read_queue_send_message)
-- [`generated::write_queue_send_ok`](generated.md#write_queue_send_ok)
-- [`generated::read_queue_send_ok`](generated.md#read_queue_send_ok)
-- [`generated::write_queue_send_reply`](generated.md#write_queue_send_reply)
-- [`generated::read_queue_send_reply`](generated.md#read_queue_send_reply)
-- [`generated::write_kv_put_options`](generated.md#write_kv_put_options)
-- [`generated::read_kv_put_options`](generated.md#read_kv_put_options)
-- [`generated::write_kv_get_ok`](generated.md#write_kv_get_ok)
-- [`generated::read_kv_get_ok`](generated.md#read_kv_get_ok)
-- [`generated::write_kv_get_reply`](generated.md#write_kv_get_reply)
-- [`generated::read_kv_get_reply`](generated.md#read_kv_get_reply)
-- [`generated::write_kv_put_ok`](generated.md#write_kv_put_ok)
-- [`generated::read_kv_put_ok`](generated.md#read_kv_put_ok)
-- [`generated::write_kv_delete_ok`](generated.md#write_kv_delete_ok)
-- [`generated::read_kv_delete_ok`](generated.md#read_kv_delete_ok)
-- [`generated::write_kv_put_reply`](generated.md#write_kv_put_reply)
-- [`generated::read_kv_put_reply`](generated.md#read_kv_put_reply)
-- [`generated::write_kv_delete_reply`](generated.md#write_kv_delete_reply)
-- [`generated::read_kv_delete_reply`](generated.md#read_kv_delete_reply)
-- [`generated::write_kv_list_options`](generated.md#write_kv_list_options)
-- [`generated::read_kv_list_options`](generated.md#read_kv_list_options)
-- [`generated::write_kv_list_key`](generated.md#write_kv_list_key)
-- [`generated::read_kv_list_key`](generated.md#read_kv_list_key)
-- [`generated::write_kv_list_ok`](generated.md#write_kv_list_ok)
-- [`generated::read_kv_list_ok`](generated.md#read_kv_list_ok)
-- [`generated::write_kv_list_reply`](generated.md#write_kv_list_reply)
-- [`generated::read_kv_list_reply`](generated.md#read_kv_list_reply)
-- [`generated::write_scheduled_controller`](generated.md#write_scheduled_controller)
-- [`generated::read_scheduled_controller`](generated.md#read_scheduled_controller)
-- [`generated::write_metadata_lookup_params`](generated.md#write_metadata_lookup_params)
-- [`generated::read_metadata_lookup_params`](generated.md#read_metadata_lookup_params)
-- [`generated::write_metadata_search_params`](generated.md#write_metadata_search_params)
-- [`generated::read_metadata_search_params`](generated.md#read_metadata_search_params)
-- [`generated::write_metadata_chapters_params`](generated.md#write_metadata_chapters_params)
-- [`generated::read_metadata_chapters_params`](generated.md#read_metadata_chapters_params)
-- [`generated::write_metadata_record`](generated.md#write_metadata_record)
-- [`generated::read_metadata_record`](generated.md#read_metadata_record)
-- [`generated::write_metadata_records`](generated.md#write_metadata_records)
-- [`generated::read_metadata_records`](generated.md#read_metadata_records)
-- [`generated::write_metadata_records_reply`](generated.md#write_metadata_records_reply)
-- [`generated::read_metadata_records_reply`](generated.md#read_metadata_records_reply)
-- [`generated::write_metadata_chapter`](generated.md#write_metadata_chapter)
-- [`generated::read_metadata_chapter`](generated.md#read_metadata_chapter)
-- [`generated::write_metadata_chapters`](generated.md#write_metadata_chapters)
-- [`generated::read_metadata_chapters`](generated.md#read_metadata_chapters)
-- [`generated::write_metadata_chapters_reply`](generated.md#write_metadata_chapters_reply)
-- [`generated::read_metadata_chapters_reply`](generated.md#read_metadata_chapters_reply)
-- [`generated::write_metadata_editions_params`](generated.md#write_metadata_editions_params)
-- [`generated::read_metadata_editions_params`](generated.md#read_metadata_editions_params)
-- [`generated::write_metadata_edition_group`](generated.md#write_metadata_edition_group)
-- [`generated::read_metadata_edition_group`](generated.md#read_metadata_edition_group)
-- [`generated::write_metadata_editions`](generated.md#write_metadata_editions)
-- [`generated::read_metadata_editions`](generated.md#read_metadata_editions)
-- [`generated::write_metadata_editions_reply`](generated.md#write_metadata_editions_reply)
-- [`generated::read_metadata_editions_reply`](generated.md#read_metadata_editions_reply)
-- [`generated::write_media_download_params`](generated.md#write_media_download_params)
-- [`generated::read_media_download_params`](generated.md#read_media_download_params)
-- [`generated::write_download_condition`](generated.md#write_download_condition)
-- [`generated::read_download_condition`](generated.md#read_download_condition)
-- [`generated::write_download_result`](generated.md#write_download_result)
-- [`generated::read_download_result`](generated.md#read_download_result)
-- [`generated::write_download_results`](generated.md#write_download_results)
-- [`generated::read_download_results`](generated.md#read_download_results)
-- [`generated::write_download_results_reply`](generated.md#write_download_results_reply)
-- [`generated::read_download_results_reply`](generated.md#read_download_results_reply)
-- [`generated::write_metadata_file_record`](generated.md#write_metadata_file_record)
-- [`generated::read_metadata_file_record`](generated.md#read_metadata_file_record)
-- [`generated::write_metadata_file_parse_params`](generated.md#write_metadata_file_parse_params)
-- [`generated::read_metadata_file_parse_params`](generated.md#read_metadata_file_parse_params)
-- [`generated::write_metadata_file_parsed`](generated.md#write_metadata_file_parsed)
-- [`generated::read_metadata_file_parsed`](generated.md#read_metadata_file_parsed)
-- [`generated::write_metadata_file_parse_reply`](generated.md#write_metadata_file_parse_reply)
-- [`generated::read_metadata_file_parse_reply`](generated.md#read_metadata_file_parse_reply)
-- [`generated::write_metadata_audio_file`](generated.md#write_metadata_audio_file)
-- [`generated::read_metadata_audio_file`](generated.md#read_metadata_audio_file)
-- [`generated::write_metadata_file_render_params`](generated.md#write_metadata_file_render_params)
-- [`generated::read_metadata_file_render_params`](generated.md#read_metadata_file_render_params)
-- [`generated::write_metadata_file_rendered`](generated.md#write_metadata_file_rendered)
-- [`generated::read_metadata_file_rendered`](generated.md#read_metadata_file_rendered)
-- [`generated::write_metadata_file_render_reply`](generated.md#write_metadata_file_render_reply)
-- [`generated::read_metadata_file_render_reply`](generated.md#read_metadata_file_render_reply)
-- [`generated::write_notification_field`](generated.md#write_notification_field)
-- [`generated::read_notification_field`](generated.md#read_notification_field)
-- [`generated::write_notification_message`](generated.md#write_notification_message)
-- [`generated::read_notification_message`](generated.md#read_notification_message)
-- [`generated::write_notify_destination`](generated.md#write_notify_destination)
-- [`generated::read_notify_destination`](generated.md#read_notify_destination)
-- [`generated::write_notify_send_params`](generated.md#write_notify_send_params)
-- [`generated::read_notify_send_params`](generated.md#read_notify_send_params)
-- [`generated::write_notify_sent`](generated.md#write_notify_sent)
-- [`generated::read_notify_sent`](generated.md#read_notify_sent)
-- [`generated::write_notify_send_reply`](generated.md#write_notify_send_reply)
-- [`generated::read_notify_send_reply`](generated.md#read_notify_send_reply)
-- [`generated::write_notify_validate_params`](generated.md#write_notify_validate_params)
-- [`generated::read_notify_validate_params`](generated.md#read_notify_validate_params)
-- [`generated::write_notify_validated`](generated.md#write_notify_validated)
-- [`generated::read_notify_validated`](generated.md#read_notify_validated)
-- [`generated::write_notify_validate_reply`](generated.md#write_notify_validate_reply)
-- [`generated::read_notify_validate_reply`](generated.md#read_notify_validate_reply)
-- [`generated::write_notify_deliverability_params`](generated.md#write_notify_deliverability_params)
-- [`generated::read_notify_deliverability_params`](generated.md#read_notify_deliverability_params)
-- [`generated::write_notify_deliverability_check`](generated.md#write_notify_deliverability_check)
-- [`generated::read_notify_deliverability_check`](generated.md#read_notify_deliverability_check)
-- [`generated::write_notify_deliverability_advice`](generated.md#write_notify_deliverability_advice)
-- [`generated::read_notify_deliverability_advice`](generated.md#read_notify_deliverability_advice)
-- [`generated::write_notify_deliverability_report`](generated.md#write_notify_deliverability_report)
-- [`generated::read_notify_deliverability_report`](generated.md#read_notify_deliverability_report)
-- [`generated::write_notify_deliverability_reply`](generated.md#write_notify_deliverability_reply)
-- [`generated::read_notify_deliverability_reply`](generated.md#read_notify_deliverability_reply)
-- [`generated::write_notify_raise_params`](generated.md#write_notify_raise_params)
-- [`generated::read_notify_raise_params`](generated.md#read_notify_raise_params)
-- [`generated::write_notify_raised`](generated.md#write_notify_raised)
-- [`generated::read_notify_raised`](generated.md#read_notify_raised)
-- [`generated::write_notify_raise_reply`](generated.md#write_notify_raise_reply)
-- [`generated::read_notify_raise_reply`](generated.md#read_notify_raise_reply)
-- [`generated::write_data_point`](generated.md#write_data_point)
-- [`generated::read_data_point`](generated.md#read_data_point)
-- [`generated::write_data_point_value`](generated.md#write_data_point_value)
-- [`generated::read_data_point_value`](generated.md#read_data_point_value)
-- [`generated::write_data_points_written`](generated.md#write_data_points_written)
-- [`generated::read_data_points_written`](generated.md#read_data_points_written)
-- [`generated::write_write_data_points_reply`](generated.md#write_write_data_points_reply)
-- [`generated::read_write_data_points_reply`](generated.md#read_write_data_points_reply)
-- [`generated::write_ai_model`](generated.md#write_ai_model)
-- [`generated::read_ai_model`](generated.md#read_ai_model)
-- [`generated::write_ai_model_list`](generated.md#write_ai_model_list)
-- [`generated::read_ai_model_list`](generated.md#read_ai_model_list)
-- [`generated::write_ai_models_reply`](generated.md#write_ai_models_reply)
-- [`generated::read_ai_models_reply`](generated.md#read_ai_models_reply)
-- [`generated::write_ai_embed_text`](generated.md#write_ai_embed_text)
-- [`generated::read_ai_embed_text`](generated.md#read_ai_embed_text)
-- [`generated::write_ai_text_embeddings_input`](generated.md#write_ai_text_embeddings_input)
-- [`generated::read_ai_text_embeddings_input`](generated.md#read_ai_text_embeddings_input)
-- [`generated::write_ai_text_embeddings_output`](generated.md#write_ai_text_embeddings_output)
-- [`generated::read_ai_text_embeddings_output`](generated.md#read_ai_text_embeddings_output)
-- [`generated::write_ai_input`](generated.md#write_ai_input)
-- [`generated::read_ai_input`](generated.md#read_ai_input)
-- [`generated::write_ai_output`](generated.md#write_ai_output)
-- [`generated::read_ai_output`](generated.md#read_ai_output)
-- [`generated::write_ai_run_params`](generated.md#write_ai_run_params)
-- [`generated::read_ai_run_params`](generated.md#read_ai_run_params)
-- [`generated::write_ai_run_ok`](generated.md#write_ai_run_ok)
-- [`generated::read_ai_run_ok`](generated.md#read_ai_run_ok)
-- [`generated::write_ai_run_reply`](generated.md#write_ai_run_reply)
-- [`generated::read_ai_run_reply`](generated.md#read_ai_run_reply)
-- [`generated::write_socket_frame`](generated.md#write_socket_frame)
-- [`generated::read_socket_frame`](generated.md#read_socket_frame)
-- [`generated::write_socket_header`](generated.md#write_socket_header)
-- [`generated::read_socket_header`](generated.md#read_socket_header)
-- [`generated::write_socket_auto_response`](generated.md#write_socket_auto_response)
-- [`generated::read_socket_auto_response`](generated.md#read_socket_auto_response)
-- [`generated::write_socket_connect_request`](generated.md#write_socket_connect_request)
-- [`generated::read_socket_connect_request`](generated.md#read_socket_connect_request)
-- [`generated::write_socket_info`](generated.md#write_socket_info)
-- [`generated::read_socket_info`](generated.md#read_socket_info)
-- [`generated::write_socket_connect_reply`](generated.md#write_socket_connect_reply)
-- [`generated::read_socket_connect_reply`](generated.md#read_socket_connect_reply)
-- [`generated::write_socket_list`](generated.md#write_socket_list)
-- [`generated::read_socket_list`](generated.md#read_socket_list)
-- [`generated::write_socket_list_reply`](generated.md#write_socket_list_reply)
-- [`generated::read_socket_list_reply`](generated.md#read_socket_list_reply)
-- [`generated::write_socket_message_reply`](generated.md#write_socket_message_reply)
-- [`generated::read_socket_message_reply`](generated.md#read_socket_message_reply)
-- [`generated::write_socket_message_ok`](generated.md#write_socket_message_ok)
-- [`generated::read_socket_message_ok`](generated.md#read_socket_message_ok)
-- [`generated::write_socket_message`](generated.md#write_socket_message)
-- [`generated::read_socket_message`](generated.md#read_socket_message)
-- [`generated::write_socket_closed`](generated.md#write_socket_closed)
-- [`generated::read_socket_closed`](generated.md#read_socket_closed)
-- [`generated::write_origin_header`](generated.md#write_origin_header)
-- [`generated::read_origin_header`](generated.md#read_origin_header)
-- [`generated::write_origin_request`](generated.md#write_origin_request)
-- [`generated::read_origin_request`](generated.md#read_origin_request)
-- [`generated::write_origin_refusal`](generated.md#write_origin_refusal)
-- [`generated::read_origin_refusal`](generated.md#read_origin_refusal)
-- [`generated::write_origin_connected`](generated.md#write_origin_connected)
-- [`generated::read_origin_connected`](generated.md#read_origin_connected)
-- [`generated::write_origin_connect_reply`](generated.md#write_origin_connect_reply)
-- [`generated::read_origin_connect_reply`](generated.md#read_origin_connect_reply)
-- [`generated::write_ingress_started`](generated.md#write_ingress_started)
-- [`generated::read_ingress_started`](generated.md#read_ingress_started)
-- [`generated::write_ingress_start_reply`](generated.md#write_ingress_start_reply)
-- [`generated::read_ingress_start_reply`](generated.md#read_ingress_start_reply)
-- [`generated::write_webhook_url`](generated.md#write_webhook_url)
-- [`generated::read_webhook_url`](generated.md#read_webhook_url)
-- [`generated::write_webhook_url_reply`](generated.md#write_webhook_url_reply)
-- [`generated::read_webhook_url_reply`](generated.md#read_webhook_url_reply)
-- [`generated::write_webhook_pull_request`](generated.md#write_webhook_pull_request)
-- [`generated::read_webhook_pull_request`](generated.md#read_webhook_pull_request)
-- [`generated::write_webhook_header`](generated.md#write_webhook_header)
-- [`generated::read_webhook_header`](generated.md#read_webhook_header)
-- [`generated::write_webhook_delivery`](generated.md#write_webhook_delivery)
-- [`generated::read_webhook_delivery`](generated.md#read_webhook_delivery)
-- [`generated::write_webhook_pull_page`](generated.md#write_webhook_pull_page)
-- [`generated::read_webhook_pull_page`](generated.md#read_webhook_pull_page)
-- [`generated::write_webhook_pull_reply`](generated.md#write_webhook_pull_reply)
-- [`generated::read_webhook_pull_reply`](generated.md#read_webhook_pull_reply)
-- [`generated::write_ingress_health`](generated.md#write_ingress_health)
-- [`generated::read_ingress_health`](generated.md#read_ingress_health)
-- [`generated::write_ingress_health_reply`](generated.md#write_ingress_health_reply)
-- [`generated::read_ingress_health_reply`](generated.md#read_ingress_health_reply)
-- [`generated::write_webhook_ack_request`](generated.md#write_webhook_ack_request)
-- [`generated::read_webhook_ack_request`](generated.md#read_webhook_ack_request)
-- [`generated::write_webhook_delivered`](generated.md#write_webhook_delivered)
-- [`generated::read_webhook_delivered`](generated.md#read_webhook_delivered)
-- [`generated::write_provision_grant`](generated.md#write_provision_grant)
-- [`generated::read_provision_grant`](generated.md#read_provision_grant)
-- [`generated::write_provision_request`](generated.md#write_provision_request)
-- [`generated::read_provision_request`](generated.md#read_provision_request)
-- [`generated::write_provisioned_secret`](generated.md#write_provisioned_secret)
-- [`generated::read_provisioned_secret`](generated.md#read_provisioned_secret)
-- [`generated::write_provisioned`](generated.md#write_provisioned)
-- [`generated::read_provisioned`](generated.md#read_provisioned)
-- [`generated::write_provision_reply`](generated.md#write_provision_reply)
-- [`generated::read_provision_reply`](generated.md#read_provision_reply)
-- [`generated::write_refresh_credentials_params`](generated.md#write_refresh_credentials_params)
-- [`generated::read_refresh_credentials_params`](generated.md#read_refresh_credentials_params)
-- [`generated::write_refresh_credentials_result`](generated.md#write_refresh_credentials_result)
-- [`generated::read_refresh_credentials_result`](generated.md#read_refresh_credentials_result)
-- [`generated::write_refresh_credentials_reply`](generated.md#write_refresh_credentials_reply)
-- [`generated::read_refresh_credentials_reply`](generated.md#read_refresh_credentials_reply)
-- [`generated::write_deprovision_request`](generated.md#write_deprovision_request)
-- [`generated::read_deprovision_request`](generated.md#read_deprovision_request)
-- [`generated::write_event_poll_params`](generated.md#write_event_poll_params)
-- [`generated::read_event_poll_params`](generated.md#read_event_poll_params)
-- [`generated::write_event_ack_params`](generated.md#write_event_ack_params)
-- [`generated::read_event_ack_params`](generated.md#read_event_ack_params)
-- [`generated::write_observability_batch`](generated.md#write_observability_batch)
-- [`generated::read_observability_batch`](generated.md#read_observability_batch)
-- [`generated::write_observability_partial`](generated.md#write_observability_partial)
-- [`generated::read_observability_partial`](generated.md#read_observability_partial)
-- [`generated::write_observability_retry`](generated.md#write_observability_retry)
-- [`generated::read_observability_retry`](generated.md#read_observability_retry)
-- [`generated::write_observability_outcome`](generated.md#write_observability_outcome)
-- [`generated::read_observability_outcome`](generated.md#read_observability_outcome)
-- [`generated::write_observability_reply`](generated.md#write_observability_reply)
-- [`generated::read_observability_reply`](generated.md#read_observability_reply)
-- [`generated::write_observability_query`](generated.md#write_observability_query)
-- [`generated::read_observability_query`](generated.md#read_observability_query)
-- [`generated::write_observability_hot_request`](generated.md#write_observability_hot_request)
-- [`generated::read_observability_hot_request`](generated.md#read_observability_hot_request)
-- [`generated::write_observability_hot_table`](generated.md#write_observability_hot_table)
-- [`generated::read_observability_hot_table`](generated.md#read_observability_hot_table)
-- [`generated::write_observability_hot_rows`](generated.md#write_observability_hot_rows)
-- [`generated::read_observability_hot_rows`](generated.md#read_observability_hot_rows)
-- [`generated::write_observability_hot_reply`](generated.md#write_observability_hot_reply)
-- [`generated::read_observability_hot_reply`](generated.md#read_observability_hot_reply)
-- [`generated::write_observability_rows`](generated.md#write_observability_rows)
-- [`generated::read_observability_rows`](generated.md#read_observability_rows)
-- [`generated::write_observability_query_reply`](generated.md#write_observability_query_reply)
-- [`generated::read_observability_query_reply`](generated.md#read_observability_query_reply)
-- [`generated::READ_ANY_COUNT`](generated.md#read_any_count)
-- [`generated::read_any_message`](generated.md#read_any_message)
-- [`generated::RoundTripFailure`](generated.md#roundtripfailure)
-- [`generated::roundtrip_any_message`](generated.md#roundtrip_any_message)
+- [`generated::*`](../bookclerk_plugin_abi_wire/generated.md)
 - [`kind::OutputLocalContextDto`](kind.md#outputlocalcontextdto)
 
 ## Modules
@@ -1373,26 +725,15 @@ RPC). Product spawn requires `plugin.toml` `api_version = 3`. There is no
 - [`backup_ops`](backup_ops.md): Host-facing backup/restore primitives (Send + Sync).
 - [`bucket`](bucket.md): Keys of a bucket binding (`[[buckets]]`), checked before the host touches storage.
 - [`db`](db.md): Database-adapter binding payloads (host connect params + public adapter config).
-- [`db_execute`](db_execute.md): Typed Cap'n database data-plane (`ExecuteRequest` / `ExecuteReply`) and control-plane (`DbCapabilities`) mirrors of `plugin.capnp`.
-- [`db_execute_many`](db_execute_many.md): Execute-many statements (BookclerkSQL v2, `DbStatement.parameterSets`).
-- [`db_handles`](db_handles.md): Snapshot and read-write transaction handles on an adapter session (BookclerkSQL v2, `AdapterDatabaseSession.openSnapshot` / `beginTransaction` / `commitTransaction` / `rollbackTransaction`).
-- [`db_locks`](db_locks.md): Named transaction-scoped locks and skip-locked claims (`AdapterExecuteRequest.locks` and `skipLockedStatements`).
-- [`db_notify`](db_notify.md): Post-commit wake-up hints between processes that share a database (`AdapterDatabaseSession.subscribe` / `awaitNotifications`, and `AdapterExecuteRequest.commitNotices`).
 - [`db_stream`](db_stream.md): Streamed execute replies (`executeStreamed`).
 - [`db_stream_pipe`](db_stream_pipe.md): Incremental streamed execute replies.
-- [`db_value`](db_value.md): Universal Cap'n database value domain (`DbValue`).
 - [`entity_listing`](entity_listing.md): Validation of one `ContentSource.listSeries` / `listContributor` reply before the host pools its books or stores the entity's profile.
-- [`error`](error.md): Plugin error model shared by host and guests.
 - [`event_read`](event_read.md): Validation of one `EventPublisher.read` request and its opaque cursor.
 - [`feed`](feed.md): Validation of `ContentSource.listFeeds` and `readFeed` replies before the host stores a storefront's feeds or their entries.
 - [`fetch_format`](fetch_format.md): The host's rules for naming a streamed file's format from what the guest sent.
 - [`fetch_resume`](fetch_resume.md): The host's rules for appending a guest's streamed bytes to a file it kept from an earlier attempt.
 - [`fetch_stream`](fetch_stream.md): Streamed `fetchTitle` results: each fetched file travels as metadata plus a lazy `ByteSource` body, which the host drains into its own work folder.
-- [`generated`](generated.md): GENERATED FILE - do not edit. Run `python3 scripts/gen-plugin-abi.py --write` after changing crates/bookclerk-plugin-abi/schema/plugin.capnp.
-- [`genre_labels`](genre_labels.md): Helpers for genre label paths: building them in plugins, bounding them at the host boundary, and the interim flat text the library stores.
-- [`guest_sql`](guest_sql.md): Host-side grammar and scope checks for guest-authored typed SQL.
 - [`host_values`](host_values.md): Read-only host values a guest sees at `open`: `HOST_ENV` (`Bindings.hostEnv`) and `HOST_FILES` (`Bindings.hostFiles`).
-- [`json_bytes`](json_bytes/README.md): Serde helpers projecting Cap'n Proto `Data` fields as base64 text in JSON.
 - [`kind`](kind.md): Output-plugin configuration DTOs carried as `application/json` inside `crate::ExtensibleConfig` (`Bindings.config` for the `storage` entrypoint).
 - [`media`](media.md): The media a plugin declares it works with, and the checks the host runs against that declaration.
 - [`metadata_editions`](metadata_editions.md): Validation of `MetadataProvider.editions` replies before the host records a work or its editions from them.
@@ -1410,11 +751,7 @@ RPC). Product spawn requires `plugin.toml` `api_version = 3`. There is no
 - [`settings_schema`](settings_schema.md): Operator-facing plugin settings schema (`[[settings]]` in `plugin.toml`).
 - [`sign_in`](sign_in.md): Sans-IO rules for the browser sign-in the host serves on the library's own origin (`SignInOffer`, `ContentSource.loginRequest`).
 - [`sockets`](sockets.md): Sans-IO checks for host-brokered sockets (`Bindings.sockets`).
-- [`sql_desugar`](sql_desugar.md): Host semantic desugars for canonical Bookclerk SQL.
-- [`sql_types`](sql_types.md): Bookclerk SQL v1 types, CAST matrix, and fail-closed expression checking.
 - [`webhooks`](webhooks.md): Sans-IO checks for host-served inbound webhooks (`Bindings.webhooks`).
-- [`plugin_capnp`](plugin_capnp/README.md): Generated Cap'n Proto RPC interfaces (`schema/plugin.capnp`).
-- [`plugin_host_capnp`](plugin_host_capnp/README.md): Host-private Cap'n Proto RPC interfaces (`schema/plugin_host.capnp`).
 
 ## Traits
 
@@ -1994,7 +1331,7 @@ Starts listening for commit hints on `channels` of this unit.
 
 Answers once the listener is active, so a subscriber that reads the
 database afterwards misses no commit that follows its read
-([`crate::db_notify`](db_notify.md)).
+([`crate::db_notify`](../bookclerk_plugin_abi_sql/db_notify.md)).
 
 ##### Errors
 
@@ -2481,8 +1818,8 @@ pub trait ContentSource {
 Storefront content source (not byte [`Source`](#source)).
 
 Every method takes and returns the typed Cap'n Proto payload structs from
-[`crate::generated`](generated.md); absent methods return
-[`PluginError::unsupported`](error.md#pluginerrorunsupported).
+[`crate::generated`](../bookclerk_plugin_abi_wire/generated.md); absent methods return
+`PluginError::unsupported`.
 
 #### ContentSource::login
 
@@ -2497,7 +1834,7 @@ where
 ```
 
 Password or one-shot OAuth login. The host seals
-[`LoginResult::credentials`](generated.md#loginresult) into `encrypted_secrets`.
+`LoginResult::credentials` into `encrypted_secrets`.
 
 #### ContentSource::scan
 
@@ -2512,7 +1849,7 @@ where
 ```
 
 One page of one account's library scan pass; the host upserts
-[`ScanPage::books`](generated.md#scanpage) and drives the pass by `next_cursor`.
+`ScanPage::books` and drives the pass by `next_cursor`.
 
 #### ContentSource::fetch_title
 
@@ -2583,7 +1920,7 @@ where
 
 Answers one browser request of a sign-in started by
 [`Self::login_start`](#contentsourcelogin_start). The host serves
-[`crate::SignInOffer::path`](generated.md#signinoffer) on the library's own origin and forwards
+`crate::SignInOffer::path` on the library's own origin and forwards
 every request under it here, in the manner of a Workers `fetch`
 handler.
 
@@ -3826,7 +3163,7 @@ where
 ```
 
 Fetches every URL in `params.urls` and puts each body into `sink` under
-its index. Returns one [`DownloadResult`](generated.md#downloadresult) per URL, in request order; a URL
+its index. Returns one [`DownloadResult`](../bookclerk_plugin_abi_wire/generated.md#downloadresult) per URL, in request order; a URL
 that failed carries `error` and `stored = false` rather than failing the
 whole call.
 
@@ -3860,7 +3197,7 @@ pub trait MetadataFiles {
 ```
 
 `metadataFiles` entrypoint: converts metadata files (sidecars) next to an
-edition's media to and from [`crate::MetadataFileRecord`](generated.md#metadatafilerecord)s.
+edition's media to and from [`crate::MetadataFileRecord`](../bookclerk_plugin_abi_wire/generated.md#metadatafilerecord)s.
 
 The plugin only converts bytes; the host reads and writes every file and
 checks every record it returns (see [`crate::metadata_files`](metadata_files.md)). Methods a
@@ -3955,7 +3292,7 @@ pub trait MetadataProvider {
 
 `metadata` entrypoint: bibliographic lookups against a public catalog.
 
-A provider describes the editions it finds as [`MetadataRecord`](generated.md#metadatarecord)s; the host
+A provider describes the editions it finds as [`MetadataRecord`](../bookclerk_plugin_abi_wire/generated.md#metadatarecord)s; the host
 decides identity. Methods a provider does not serve keep the default,
 which returns typed `unsupported`.
 
@@ -4375,10 +3712,10 @@ where
 ```
 
 Hands over the rows a local store holds in memory, or writes them to
-its files and answers [`ObservabilityHotReply::PagedOut`](generated.md#observabilityhotreply) when they
+its files and answers [`ObservabilityHotReply::PagedOut`](../bookclerk_plugin_abi_wire/generated.md#observabilityhotreply) when they
 do not fit `request.max_bytes`; a destination that is not a store
 keeps this default. An `Err` travels as
-[`ObservabilityHotReply::Err`](generated.md#observabilityhotreply).
+[`ObservabilityHotReply::Err`](../bookclerk_plugin_abi_wire/generated.md#observabilityhotreply).
 
 #### ObservabilityDestination::data_points
 
@@ -4755,7 +4092,7 @@ pub trait Provisioning {
 `provisioning` entrypoint: guided setup at a cloud provider.
 
 The host opens the instance with
-[`InvocationPurpose::Provision`](generated.md#invocationpurpose):
+[`InvocationPurpose::Provision`](../bookclerk_plugin_abi_wire/generated.md#invocationpurpose):
 `CONFIG` and `SECRETS` hold what is stored so far, and required settings
 may be missing. The host checks what [`Provisioning::provision`](#provisioningprovision) returns
 ([`crate::provision::check_provisioned`](provision.md#check_provisioned)) against the manifest's
@@ -4817,7 +4154,7 @@ pub trait QueueConsumer {
 `[[queues.consumers]]` handler ([`Entrypoints::queue_consumer`](#entrypoints)).
 
 Delivery is at-least-once; consume idempotently on
-[`QueueMessage::id`](generated.md#queuemessage).
+`QueueMessage::id`.
 
 #### QueueConsumer::queue
 
@@ -4832,7 +4169,7 @@ where
 ```
 
 Handles one ordered batch from one queue and returns exactly one
-[`QueueResult`](generated.md#queueresult) per message, in order. A short
+[`QueueResult`](../bookclerk_plugin_abi_wire/generated.md#queueresult) per message, in order. A short
 reply is a host-side error: the missing tail is redelivered.
 
 Implemented by: `QueueConsumerClient`
@@ -5091,7 +4428,7 @@ pub trait ScheduledHandler {
 Workers `scheduled(controller)` trigger.
 
 Each fire is delivered at least once: an error is retried with backoff,
-keeping [`ScheduledController::fire_id`](generated.md#scheduledcontroller)
+keeping `ScheduledController::fire_id`
 and `scheduled_time`, so dedupe on the fire id.
 
 #### ScheduledHandler::scheduled
@@ -5156,7 +4493,7 @@ where
 One message arrived on an open socket.
 
 The reply may ask the host to poll the plugin's events now
-([`SocketMessageOk::poll_events`](generated.md#socketmessageok)), when the message announced
+(`SocketMessageOk::poll_events`), when the message announced
 something the poll hands over.
 
 #### SocketHandler::closed
@@ -5508,13 +4845,13 @@ proofs.
 - `proofs`: One resolved proof per statement, bound to that statement's SQL.
 - `isolation`: Isolation the adapter must realize.
 - `commit_notices`: Wake-up hints to publish when the transaction commits
-  ([`crate::db_notify`](db_notify.md)); empty unless the session advertises
+  ([`crate::db_notify`](../bookclerk_plugin_abi_sql/db_notify.md)); empty unless the session advertises
   `nativeSubscriptions`.
 - `locks`: Named transaction-scoped locks taken before the first statement
-  ([`crate::db_locks`](db_locks.md)), at most
-  [`crate::db_locks::MAX_TXN_LOCKS_PER_REQUEST`](db_locks.md#max_txn_locks_per_request), none repeated.
+  ([`crate::db_locks`](../bookclerk_plugin_abi_sql/db_locks.md)), at most
+  [`crate::db_locks::MAX_TXN_LOCKS_PER_REQUEST`](../bookclerk_plugin_abi_sql/db_locks.md#max_txn_locks_per_request), none repeated.
 - `skip_locked_statements`: Indexes of the statements that are skip-locked claims
-  ([`crate::db_locks::claim_subquery_end`](db_locks.md#claim_subquery_end)).
+  ([`crate::db_locks::claim_subquery_end`](../bookclerk_plugin_abi_sql/db_locks.md#claim_subquery_end)).
 
 #### AdapterExecuteRequest::new
 
@@ -5568,8 +4905,8 @@ pub fn validate_concurrency(&self) -> Result<()>
 ```
 
 Checks [`Self::locks`](#adapterexecuterequest) and [`Self::skip_locked_statements`](#adapterexecuterequest)
-([`crate::db_locks::validate_txn_locks`](db_locks.md#validate_txn_locks),
-[`crate::db_locks::validate_skip_locked_statements`](db_locks.md#validate_skip_locked_statements)).
+([`crate::db_locks::validate_txn_locks`](../bookclerk_plugin_abi_sql/db_locks.md#validate_txn_locks),
+[`crate::db_locks::validate_skip_locked_statements`](../bookclerk_plugin_abi_sql/db_locks.md#validate_skip_locked_statements)).
 
 ##### Errors
 
@@ -5581,7 +4918,7 @@ Checks [`Self::locks`](#adapterexecuterequest) and [`Self::skip_locked_statement
 pub fn with_isolation(self, isolation: IsolationReq) -> Self
 ```
 
-Sets isolation (default [`IsolationReq::AtomicBatch`](db_execute.md#isolationreq)).
+Sets isolation (default [`IsolationReq::AtomicBatch`](../bookclerk_plugin_abi_sql/db_execute.md#isolationreq)).
 
 #### AdapterExecuteRequest::require_proofs
 
@@ -5624,7 +4961,7 @@ boundary and that proofs must hash.
 pub fn from_desugared(request: ExecuteRequest) -> Self
 ```
 
-Wraps already-desugared SQL (for example after [`crate::desugar_execute_request`](sql_desugar.md#desugar_execute_request)).
+Wraps already-desugared SQL (for example after [`crate::desugar_execute_request`](../bookclerk_plugin_abi_sql/sql_desugar.md#desugar_execute_request)).
 
 #### CanonicalExecuteRequest::with_guest_receipt
 
@@ -5729,184 +5066,6 @@ One plugin-owned migration application in registration order.
 
 Implements: `Clone`, `Debug`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`
 
-### IntegerArithSite
-
-```rust
-pub struct IntegerArithSite {
-    pub full: SqlSpan,
-    pub lhs: SqlSpan,
-    pub rhs: SqlSpan,
-    pub kind: IntegerArithKind,
-}
-```
-
-One INTEGER arithmetic expression that must not wrap or error on overflow.
-
-**Fields**
-
-- `full`: Full expression span (`a + b` or `abs(n)`).
-- `lhs`: Left operand (or `abs` argument).
-- `rhs`: Right operand (`abs` repeats `lhs`).
-- `kind`: Operator.
-
-Implements: `Clone`, `Copy`, `Debug`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`
-
-### PhysicalAccess
-
-```rust
-pub struct PhysicalAccess {
-    pub table: String,
-    pub column: Option<String>,
-}
-```
-
-Physical table/column access used for authorization.
-
-**Fields**
-
-- `table`: Folded physical table name.
-- `column`: Folded column name when the access is column-specific.
-  
-  [`PHYSICAL_STAR_COLUMN`](#physical_star_column) (`"*"`) means a projection wildcard on this
-  table (`SELECT *`, `alias.*`, `RETURNING *`). `None` is table presence
-  only (FROM / INSERT / UPDATE / DELETE / DROP), not a wildcard.
-
-Implements: `Clone`, `Debug`, `Deserialize<'de>`, `Eq`, `Ord`, `PartialEq`, `PartialOrd`, `Serialize`
-
-### ResolvedAssignment
-
-```rust
-pub struct ResolvedAssignment {
-    pub table: String,
-    pub column: String,
-    pub dest: SqlType,
-    pub source: SqlType,
-}
-```
-
-Destination assignment `lhs = rhs` (INSERT, UPDATE, …).
-
-**Fields**
-
-- `table`: Physical table of the destination column.
-- `column`: Destination column.
-- `dest`: Destination type.
-- `source`: Unified source type.
-
-Implements: `Clone`, `Debug`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`
-
-### ResolvedStatement
-
-```rust
-pub struct ResolvedStatement {
-    pub statement_hash: String,
-    pub output_columns: Vec<(String, SqlType)>,
-    pub physical_accesses: Vec<PhysicalAccess>,
-    pub assignments: Vec<ResolvedAssignment>,
-    pub text_collate_sites: Vec<TextCollateSite>,
-    pub integer_arith_sites: Vec<IntegerArithSite>,
-    pub functions: Vec<String>,
-    pub schema_action: SchemaAction,
-}
-```
-
-One resolved typed proof bound to an exact canonical statement.
-
-**Fields**
-
-- `statement_hash`: SHA-256 hex of the exact canonical SQL this proof claims.
-- `output_columns`: SELECT / RETURNING / VALUES output columns in order.
-- `physical_accesses`: Physical tables/columns referenced (authorization).
-- `assignments`: Mutation destination assignments.
-- `text_collate_sites`: TEXT expression spans for `COLLATE "C"` (already excluding dest/FROM/AS).
-- `integer_arith_sites`: INTEGER overflow sites (`+` `-` `*` `abs`).
-- `functions`: Function names invoked in code spans (folded), for authorization.
-- `schema_action`: DDL action + fingerprint.
-
-#### ResolvedStatement::bound_empty
-
-```rust
-pub fn bound_empty(sql: &str) -> Self
-```
-
-Proof for `sql` with empty semantic payloads (wrapper DDL/DML still hash-bound).
-
-#### ResolvedStatement::proves
-
-```rust
-pub fn proves(&self, sql: &str) -> bool
-```
-
-True when `sql` is the exact statement this proof was built from.
-
-#### ResolvedStatement::validate_for
-
-```rust
-pub fn validate_for(&self, sql: &str) -> Result<()>
-```
-
-Rejects a hash-correct proof whose TEXT/arithmetic sidecar cannot be applied.
-
-##### Errors
-
-Returns when a span is empty, out of range, not on a UTF-8 boundary,
-operands are not contained in `full`, sites partially overlap, or an
-arithmetic kind does not match the operator in `sql`.
-
-Implements: `Clone`, `Debug`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`
-
-### SqlSpan
-
-```rust
-pub struct SqlSpan {
-    pub start: usize,
-    pub end: usize,
-}
-```
-
-Byte span in the exact canonical SQL string a proof is bound to.
-
-**Fields**
-
-- `start`: Inclusive start byte offset.
-- `end`: Exclusive end byte offset.
-
-Implements: `Clone`, `Copy`, `Debug`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`
-
-### TextCollateSite
-
-```rust
-pub struct TextCollateSite {
-    pub span: SqlSpan,
-}
-```
-
-One TEXT expression that PostgreSQL must collate as `"C"`.
-
-**Fields**
-
-- `span`: Identifier or string-literal span in canonical SQL.
-
-Implements: `Clone`, `Copy`, `Debug`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`
-
-### SqlFnCall
-
-```rust
-pub struct SqlFnCall {
-    pub name: String,
-    pub arg_count: usize,
-}
-```
-
-One helper call found in canonical SQL (code spans only).
-
-**Fields**
-
-- `name`: Folded helper name (`json_object`, `replace`, …).
-- `arg_count`: Top-level argument count (`json_object('k', 1)` is 2).
-
-Implements: `Clone`, `Debug`, `Eq`, `PartialEq`
-
 ### HostAdapterDatabaseSessionClient
 
 ```rust
@@ -6000,7 +5159,7 @@ Rejects zero or above-product-maxima limits.
 
 ##### Errors
 
-Returns [`crate::PluginError::invalid_params`](error.md#pluginerrorinvalid_params) when any component is
+Returns `crate::PluginError::invalid_params` when any component is
 zero or larger than the product constant.
 
 #### ScalarLimits::intersect
@@ -6816,7 +5975,7 @@ pub struct MediaDownloaderClient {
 Cap'n Proto client for [`MediaDownloader`](#mediadownloader).
 
 The client checks the guest's reply against the request: exactly one
-[`DownloadResult`](generated.md#downloadresult) per requested URL, in order, each naming its URL. Anything
+[`DownloadResult`](../bookclerk_plugin_abi_wire/generated.md#downloadresult) per requested URL, in order, each naming its URL. Anything
 else is an `internal` error, so callers can index the reply by request
 position.
 
@@ -7401,7 +6560,7 @@ the client themselves.
 
 ##### Errors
 
-Returns [`PluginError::payload_too_large`](error.md#pluginerrorpayload_too_large) when the cron is longer
+Returns `PluginError::payload_too_large` when the cron is longer
 than [`crate::MAX_CRON_BYTES`](#max_cron_bytes), or the handler's error.
 
 Implements: `Clone`, `ScheduledHandler`
@@ -7583,80 +6742,6 @@ Domain event (not a job). Outbox-produced, at-least-once, idempotent consume.
 - `checkpoint_schema_version`: Schema version of [`Self::checkpoint_json`](#domainevent).
 - `invocation_sequence`: Resume ordinal copied from the delivery row.
 - `resume_pending`: True when this invocation continues a prior `suspended` result.
-
-Implements: `Clone`, `Debug`, `Default`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`
-
-### ExtensibleConfig
-
-```rust
-pub struct ExtensibleConfig {
-    pub schema_version: u32,
-    pub media_type: String,
-    pub payload: Vec<u8>,
-}
-```
-
-Versioned plugin-specific config (not a substitute for typed ABI fields).
-
-**Fields**
-
-- `schema_version`: Payload schema version.
-- `media_type`: IANA media type or `application/json`.
-- `payload`: Bounded payload bytes.
-
-#### ExtensibleConfig::json
-
-```rust
-pub fn json(value: &Value) -> Self
-```
-
-Wraps a JSON document as an `application/json` payload (schema version 1).
-
-#### ExtensibleConfig::json_from
-
-```rust
-pub fn json_from<T: Serialize>(value: &T) -> Result<Self>
-```
-
-Serializes `value` as an `application/json` payload (schema version 1).
-
-##### Errors
-
-Returns [`crate::PluginErrorCode::Internal`](error.md#pluginerrorcode) when `value` cannot be
-serialized.
-
-#### ExtensibleConfig::is_empty
-
-```rust
-pub fn is_empty(&self) -> bool
-```
-
-True when no payload was supplied.
-
-#### ExtensibleConfig::json_value
-
-```rust
-pub fn json_value(&self) -> Result<Value>
-```
-
-Decodes the payload as a JSON document; an empty payload is `{}`.
-
-##### Errors
-
-Returns [`crate::PluginErrorCode::InvalidParams`](error.md#pluginerrorcode) when the media type is
-not JSON or the bytes are not valid JSON.
-
-#### ExtensibleConfig::json_into
-
-```rust
-pub fn json_into<T: DeserializeOwned>(&self) -> Result<T>
-```
-
-Decodes the JSON payload into `T`; an empty payload decodes `{}`.
-
-##### Errors
-
-Same as [`Self::json_value`](#extensibleconfigjson_value), plus a deserialization failure into `T`.
 
 Implements: `Clone`, `Debug`, `Default`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`
 
@@ -8022,7 +7107,7 @@ side-channel JSON. Storefront UI extras (`brand`, `config_options`,
 pub fn has_entrypoint(&self, entrypoint: Entrypoint) -> bool
 ```
 
-True when the guest exports the named [`Entrypoint`](generated.md#entrypoint).
+True when the guest exports the named [`Entrypoint`](../bookclerk_plugin_abi_wire/generated.md#entrypoint).
 
 #### PluginDescribe::consumes_event
 
@@ -8395,92 +7480,6 @@ True when this operation is classified as schema DDL.
 
 Implements: `Clone`, `Debug`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`
 
-### OverflowDialect
-
-```rust
-pub enum OverflowDialect {
-    SqliteFamily,
-    Postgres,
-}
-```
-
-Engine family for overflow derived-table syntax and i64::MIN CAST.
-
-**Variants**
-
-- `SqliteFamily`: SQLite / D1: correlated `FROM (SELECT …) _bc_ov`, `INTEGER` min CAST.
-- `Postgres`: PostgreSQL: `LATERAL` + `BIGINT` min CAST.
-
-Implements: `Clone`, `Copy`, `Debug`, `Eq`, `PartialEq`
-
-### IntegerArithKind
-
-```rust
-pub enum IntegerArithKind {
-    Add,
-    Sub,
-    Mul,
-    Abs,
-}
-```
-
-INTEGER `+` `-` `*` `abs` site lowered to overflow → NULL.
-
-**Variants**
-
-- `Add`: `lhs + rhs`
-- `Sub`: `lhs - rhs`
-- `Mul`: `lhs * rhs`
-- `Abs`: `abs(arg)` (`lhs` is the argument span)
-
-Implements: `Clone`, `Copy`, `Debug`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`
-
-### SchemaAction
-
-```rust
-pub enum SchemaAction {
-    None,
-    Create { schema: Box<CreateTableSchema>, fingerprint: String, noop: bool },
-    Drop { table: String },
-}
-```
-
-CREATE/DROP action recorded on a proof.
-
-**Variants**
-
-- `None`: Not DDL.
-- `Create`: `CREATE TABLE` — `noop` when the durable fingerprint already matches.
-  - `schema`: Parsed SQL-v1 table schema (columns, nullability, identity, constraints).
-  - `fingerprint`: Structured schema fingerprint (hex SHA-256).
-  - `noop`: True when catalog already has this exact fingerprint.
-- `Drop`: `DROP TABLE`.
-  - `table`: Folded table name.
-
-Implements: `Clone`, `Debug`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`
-
-### LikePatternSrc
-
-```rust
-pub enum LikePatternSrc {
-    Literal(String),
-    Bind(usize),
-    Unproven,
-    Null,
-}
-```
-
-Proven LIKE pattern sources in one canonical statement.
-
-**Variants**
-
-- `Literal`: `'literal'` (possibly concatenated with `||`).
-- `Bind`: Positional `?` bind (0-based bind index in this statement).
-- `Unproven`: Pattern expression whose length cannot be proven.
-- `Null`: SQL `NULL` (no pattern bytes).
-
-Implements: `Clone`, `Debug`, `Eq`, `PartialEq`
-
 ### EventReadCodec
 
 ```rust
@@ -8636,8 +7635,8 @@ Decode JSON `{"kind":"ack"|…}`. Missing or unknown `kind` is an error.
 
 ##### Errors
 
-Returns [`crate::PluginErrorCode::InvalidParams`](error.md#pluginerrorcode) when the payload is not
-a tagged [`EventResult`](#eventresult), or [`crate::PluginErrorCode::PayloadTooLarge`](error.md#pluginerrorcode)
+Returns [`crate::PluginErrorCode::InvalidParams`](../bookclerk_plugin_abi_wire/error.md#pluginerrorcode) when the payload is not
+a tagged [`EventResult`](#eventresult), or [`crate::PluginErrorCode::PayloadTooLarge`](../bookclerk_plugin_abi_wire/error.md#pluginerrorcode)
 when a `suspended` checkpoint exceeds [`MAX_CHECKPOINT_BYTES`](#max_checkpoint_bytes).
 
 #### EventResult::from_json_str
@@ -8805,7 +7804,7 @@ Converts a Rust list length into a Cap'n Proto `UInt32` list size.
 
 #### Errors
 
-Returns [`PluginError::payload_too_large`](error.md#pluginerrorpayload_too_large) when `len` cannot fit in `u32`.
+Returns `PluginError::payload_too_large` when `len` cannot fit in `u32`.
 
 ### plugin_migration_registration_bytes
 
@@ -8842,7 +7841,7 @@ sets no cap.
 
 #### Errors
 
-Returns [`PluginError::limit_exceeded`](error.md#pluginerrorlimit_exceeded) for `maxStatements`, whose message
+Returns `PluginError::limit_exceeded` for `maxStatements`, whose message
 tells the author to split the migration.
 
 ### require_plugin_migration_json_lists
@@ -8858,7 +7857,7 @@ Walks nested `operations` array lengths only; does not construct
 
 #### Errors
 
-Returns [`PluginError::payload_too_large`](error.md#pluginerrorpayload_too_large) when migration count, operations
+Returns `PluginError::payload_too_large` when migration count, operations
 per migration, or total operations exceed ABI limits.
 
 ### require_plugin_migration_registration
@@ -8884,264 +7883,7 @@ as a heap bound.
 
 #### Errors
 
-Returns [`PluginError::payload_too_large`](error.md#pluginerrorpayload_too_large) when any limit is exceeded.
-
-### apply_integer_overflow
-
-```rust
-pub fn apply_integer_overflow(
-    dialect: OverflowDialect,
-    sql: &str,
-    sites: &[IntegerArithSite],
-) -> Result<String>
-```
-
-Wrap each INTEGER `+`/`-`/`*`/`abs` site in a portable overflow CASE.
-
-Sites are applied **innermost-first** (`full.end`, then reverse `full.start`)
-so right-nested `1 + abs(n)` rewrites the `abs` call before the outer add.
-After each wrap, remaining (outer) sites shift by the byte count the wrap
-added or removed; a wrap drops comments between operands, so it can be
-shorter than its site.
-
-#### Errors
-
-Returns when a site is empty, past `sql`, not on a UTF-8 boundary, cannot
-be wrapped as the recorded operator, or has a boundary strictly inside an
-inner site it does not enclose.
-
-### assert_proof_matches_sql
-
-```rust
-pub fn assert_proof_matches_sql(proof: &ResolvedStatement, sql: &str) -> Result<()>
-```
-
-Require `proof` to be bound to `sql`.
-
-#### Errors
-
-Returns when the hashes differ (transformed or reindexed SQL).
-
-### admitted_bookclerk_sql_samples
-
-```rust
-pub fn admitted_bookclerk_sql_samples(seed: u64, count: usize) -> Vec<String>
-```
-
-Grammar-aware BookclerkSQL samples for fuzz corpora and differential tests.
-
-Statements stay inside the SQL-v1 grammar (canonical `?`, `LIKE`,
-`INSERT OR IGNORE`). TEXT literals are portable UTF-8 without U+0000.
-LIKE patterns stay within 16 bytes.
-
-### canonical_statements_checksum
-
-```rust
-pub fn canonical_statements_checksum(statements: &[&str]) -> String
-```
-
-Length-prefixed SHA-256 of an ordered canonical statement list.
-
-Statement boundaries are part of the digest: joining with `;` then hashing
-would collide with literals such as `DEFAULT 'a;b'`.
-
-### glob_expanded_like_pattern_bytes
-
-```rust
-pub fn glob_expanded_like_pattern_bytes(like_pattern: &str) -> usize
-```
-
-UTF-8 byte length of a sqlite-family GLOB pattern after Bookclerk LIKE→GLOB
-metacharacter escaping (`[` `*` `?` become three bytes).
-
-Adapters that perform this expansion must advertise
-[`super::DbCapabilities::max_pattern_bytes`](db_execute.md#dbcapabilities) small enough that the
-expanded pattern still fits their engine's own pattern cap.
-
-### like_pattern_sources
-
-```rust
-pub fn like_pattern_sources(sql: &str) -> Result<Vec<LikePatternSrc>>
-```
-
-Collects LIKE / NOT LIKE pattern sources with proven lengths when possible.
-
-#### Errors
-
-Returns [`PluginError::invalid_params`](error.md#pluginerrorinvalid_params) when a string, quoted identifier,
-or block comment is unterminated.
-
-### require_function_args_within
-
-```rust
-pub fn require_function_args_within(sql: &str, max_function_args: u32) -> Result<()>
-```
-
-Enforces [`crate::DbCapabilities::max_function_args`](db_execute.md#dbcapabilities) on non-chunkable helpers.
-
-`min` / `max` / `coalesce` are omitted: adapters nest them so each physical
-call stays inside the advertised cap. `json_object` is enforced here: the
-portable maximum is already [`crate::SQL_V1_JSON_OBJECT_MAX_ARGS`](sql_types.md#sql_v1_json_object_max_args).
-
-#### Errors
-
-Returns a typed `limit_exceeded` error (see [`crate::LimitExceeded`](error.md#limitexceeded)) when
-a non-chunkable call exceeds the cap, and [`PluginError::invalid_params`](error.md#pluginerrorinvalid_params)
-when the cap is unspecified.
-
-### require_like_patterns_within
-
-```rust
-pub fn require_like_patterns_within(
-    sql: &str,
-    parameters: &[DbValue],
-    max_pattern_bytes: u32,
-) -> Result<()>
-```
-
-Enforces [`crate::DbCapabilities::max_pattern_bytes`](db_execute.md#dbcapabilities) on LIKE patterns.
-
-#### Errors
-
-Returns a typed `limit_exceeded` error (see [`crate::LimitExceeded`](error.md#limitexceeded)) when
-a literal or TEXT-bound pattern exceeds the cap, and
-[`PluginError::invalid_params`](error.md#pluginerrorinvalid_params) when the cap is unspecified, a LIKE bind
-is not TEXT or missing, or a pattern length cannot be proven.
-
-### require_like_patterns_within_sets
-
-```rust
-pub fn require_like_patterns_within_sets(
-    sql: &str,
-    sets: &[&[DbValue]],
-    max_pattern_bytes: u32,
-) -> Result<()>
-```
-
-[`require_like_patterns_within`](#require_like_patterns_within) for a statement that runs once per bind
-set (execute-many): the SQL is parsed and its literal patterns checked
-once, then every set's bound patterns are checked against that parse.
-
-#### Errors
-
-As [`require_like_patterns_within`](#require_like_patterns_within), for the first set that fails.
-
-### require_portable_text
-
-```rust
-pub fn require_portable_text(text: &str) -> Result<()>
-```
-
-Rejects BookclerkSQL `TEXT` that contains U+0000.
-
-#### Errors
-
-Returns [`PluginError::invalid_params`](error.md#pluginerrorinvalid_params) when `text` contains NUL.
-
-### require_portable_text_binds
-
-```rust
-pub fn require_portable_text_binds(parameters: &[DbValue]) -> Result<()>
-```
-
-Rejects U+0000 in every BookclerkSQL `TEXT` bind.
-
-#### Errors
-
-Returns [`PluginError::invalid_params`](error.md#pluginerrorinvalid_params) when a [`crate::DbValue::Text`](db_value.md#dbvalue) bind
-contains NUL.
-
-### sql_v1_function_calls
-
-```rust
-pub fn sql_v1_function_calls(sql: &str) -> Result<Vec<SqlFnCall>>
-```
-
-Collects helper calls in code spans (strings/comments are skipped).
-
-#### Errors
-
-Returns [`PluginError::invalid_params`](error.md#pluginerrorinvalid_params) when a string, quoted identifier,
-or block comment is unterminated.
-
-### sql_v1_helper_is_chunkable
-
-```rust
-pub fn sql_v1_helper_is_chunkable(name: &str) -> bool
-```
-
-Helpers adapters may nest so each physical call stays inside
-[`crate::DbCapabilities::max_function_args`](db_execute.md#dbcapabilities).
-
-`json_object` is not chunkable: portable SQL-v1 already caps it at
-[`crate::SQL_V1_JSON_OBJECT_MAX_ARGS`](sql_types.md#sql_v1_json_object_max_args) (the portable maximum). Nesting via
-`json_patch` is not equivalent (JSON Merge Patch deletes nulls).
-
-### sql_v1_pack_statements
-
-```rust
-pub fn sql_v1_pack_statements(sql: &str) -> Result<Vec<String>>
-```
-
-Splits a BookclerkSQL pack into statements using the SQL-v1 lexer.
-
-Semicolons inside string literals, quoted identifiers, line comments, and
-block comments do not end a statement. Empty fragments are dropped.
-
-#### Errors
-
-Returns [`PluginError::invalid_params`](error.md#pluginerrorinvalid_params) when quotes or comments are
-unterminated, or when a fragment is not a single SQL-v1 statement.
-
-### sqlite_family_like_divmod_insert_upper_bound
-
-```rust
-pub const fn sqlite_family_like_divmod_insert_upper_bound(canonical_len: usize) -> usize
-```
-
-Upper bound on sqlite-family mechanical lowering length for a canonical
-statement of `canonical_len` bytes (`div`/`mod` NULLIF, `INSERT OR IGNORE`,
-LIKE→GLOB). Does not include proof-directed INTEGER overflow wraps.
-
-LIKE→GLOB is the densest per-byte expansion among mechanical rewrites
-(`LIKE` is 4 bytes; overhead is [`LIKE_GLOB_REWRITE_OVERHEAD`](#like_glob_rewrite_overhead)). The count
-`canonical_len / 4` is the maximum number of `LIKE` keywords that can appear
-in `canonical_len` bytes — not an expansion-factor guess. Remaining bytes
-after packing as many `LIKE` keywords as possible are charged as `/` `%`
-NULLIF wraps (1-byte operators).
-
-Proof-directed INTEGER overflow CASE wraps are applied from typed proofs
-before this mechanical bound; they are not a function of payload length
-alone.
-
-### sqlite_family_mechanical_len_upper_bound
-
-```rust
-pub fn sqlite_family_mechanical_len_upper_bound(sql: &str) -> Result<usize>
-```
-
-Mechanical sqlite-family length bound for one canonical statement, counting
-actual `LIKE` occurrences, `/` `%` operators in code spans, and at most one
-`INSERT OR IGNORE` rewrite.
-
-Always `<=` [`sqlite_family_like_divmod_insert_upper_bound`](#sqlite_family_like_divmod_insert_upper_bound)`(sql.len())`
-for well-formed packs: the length formula packs the densest rewrite into
-every 4-byte window, while this preflight charges only constructs that
-lowering actually rewrites. INTEGER overflow wraps are applied from typed
-proofs *before* this mechanical bound.
-
-#### Errors
-
-Returns [`PluginError::invalid_params`](error.md#pluginerrorinvalid_params) when quotes or block comments are
-unterminated.
-
-### text_contains_nul
-
-```rust
-pub fn text_contains_nul(text: &str) -> bool
-```
-
-True when `text` contains U+0000.
+Returns `PluginError::payload_too_large` when any limit is exceeded.
 
 ### canonical_execute_request_hash
 
@@ -9158,7 +7900,7 @@ so guests cannot collide unrelated mutations on one idempotency key.
 
 #### Errors
 
-Returns [`PluginError::internal`](error.md#pluginerrorinternal) when the message cannot be serialized.
+Returns `PluginError::internal` when the message cannot be serialized.
 
 ### decode_db_capabilities_reply_bytes
 
@@ -9170,7 +7912,7 @@ Decodes a standalone Cap'n `DbCapabilitiesReply` message.
 
 #### Errors
 
-Returns the guest [`PluginError`](error.md#pluginerror) on `err`, or a decode failure on `ok`.
+Returns the guest [`PluginError`](../bookclerk_plugin_abi_wire/error.md#pluginerror) on `err`, or a decode failure on `ok`.
 
 ### decode_db_value_bytes
 
@@ -9206,7 +7948,7 @@ Decodes a standalone Cap'n `ExecuteAtomicReply` message.
 
 #### Errors
 
-Returns the guest [`PluginError`](error.md#pluginerror) on `err`, or a decode failure on `ok`.
+Returns the guest [`PluginError`](../bookclerk_plugin_abi_wire/error.md#pluginerror) on `err`, or a decode failure on `ok`.
 
 ### decode_execute_stream_frame_bytes
 
@@ -9235,7 +7977,7 @@ reads a guest's `awaitNotifications` answer.
 
 #### Errors
 
-Returns the guest [`PluginError`](error.md#pluginerror) on `err`, or a decode failure on `ok`.
+Returns the guest [`PluginError`](../bookclerk_plugin_abi_wire/error.md#pluginerror) on `err`, or a decode failure on `ok`.
 
 ### decode_staged_commit_reply_bytes
 
@@ -9248,7 +7990,7 @@ reads a guest's `commitStagedUnit` answer.
 
 #### Errors
 
-Returns the guest [`PluginError`](error.md#pluginerror) on `err`, or a decode failure on `ok`.
+Returns the guest [`PluginError`](../bookclerk_plugin_abi_wire/error.md#pluginerror) on `err`, or a decode failure on `ok`.
 
 ### decode_subscription_reply_bytes
 
@@ -9261,7 +8003,7 @@ reads a guest's `subscribe` answer.
 
 #### Errors
 
-Returns the guest [`PluginError`](error.md#pluginerror) on `err`, or a decode failure (an empty
+Returns the guest [`PluginError`](../bookclerk_plugin_abi_wire/error.md#pluginerror) on `err`, or a decode failure (an empty
 or oversized id included) on `ok`.
 
 ### decode_unit_handle_reply_bytes
@@ -9275,7 +8017,7 @@ a guest's `openReadView` / `openStagedUnit` answer.
 
 #### Errors
 
-Returns the guest [`PluginError`](error.md#pluginerror) on `err`, or a decode failure (an empty
+Returns the guest [`PluginError`](../bookclerk_plugin_abi_wire/error.md#pluginerror) on `err`, or a decode failure (an empty
 handle id included) on `ok`.
 
 ### encoded_db_capabilities_reply_bytes
@@ -9293,7 +8035,7 @@ channel (`GET /db/limits`).
 
 #### Errors
 
-Returns [`PluginError::internal`](error.md#pluginerrorinternal) when the message cannot be serialized.
+Returns `PluginError::internal` when the message cannot be serialized.
 
 ### encoded_db_value_bytes
 
@@ -9305,8 +8047,8 @@ Encodes a standalone Cap'n `DbValue` message (unpacked stream).
 
 #### Errors
 
-Returns [`PluginError::invalid_params`](error.md#pluginerrorinvalid_params) when a [`DbValue::Text`](db_value.md#dbvalue) contains
-U+0000, or [`PluginError::internal`](error.md#pluginerrorinternal) when the message cannot be serialized.
+Returns `PluginError::invalid_params` when a [`DbValue::Text`](../bookclerk_plugin_abi_sql/db_value.md#dbvalue) contains
+U+0000, or `PluginError::internal` when the message cannot be serialized.
 
 ### encoded_db_value_len
 
@@ -9327,7 +8069,7 @@ the bytes, each rounded up to whole words.
 
 #### Errors
 
-Returns [`PluginError::invalid_params`](error.md#pluginerrorinvalid_params) when a [`DbValue::Text`](db_value.md#dbvalue) contains
+Returns `PluginError::invalid_params` when a [`DbValue::Text`](../bookclerk_plugin_abi_sql/db_value.md#dbvalue) contains
 U+0000, as [`encoded_db_value_bytes`](#encoded_db_value_bytes) does.
 
 ### encoded_execute_reply_bytes
@@ -9340,8 +8082,8 @@ Encodes a standalone Cap'n `ExecuteReply` message (unpacked stream).
 
 #### Errors
 
-Returns [`PluginError::invalid_params`](error.md#pluginerrorinvalid_params) when a TEXT cell contains U+0000,
-or [`PluginError::internal`](error.md#pluginerrorinternal) when the message cannot be serialized.
+Returns `PluginError::invalid_params` when a TEXT cell contains U+0000,
+or `PluginError::internal` when the message cannot be serialized.
 
 ### encoded_execute_request_bytes
 
@@ -9353,8 +8095,8 @@ Encodes a standalone Cap'n `ExecuteRequest` message (unpacked stream).
 
 #### Errors
 
-Returns [`PluginError::invalid_params`](error.md#pluginerrorinvalid_params) when SQL or TEXT binds contain
-U+0000, or [`PluginError::internal`](error.md#pluginerrorinternal) when the message cannot be serialized.
+Returns `PluginError::invalid_params` when SQL or TEXT binds contain
+U+0000, or `PluginError::internal` when the message cannot be serialized.
 
 ### encoded_execute_result_reply_bytes
 
@@ -9368,7 +8110,7 @@ Encodes a standalone Cap'n `ExecuteAtomicReply` (`ok` or `err`).
 
 #### Errors
 
-Returns [`PluginError::internal`](error.md#pluginerrorinternal) when the message cannot be serialized.
+Returns `PluginError::internal` when the message cannot be serialized.
 
 ### encoded_execute_stream_frame_bytes
 
@@ -9381,8 +8123,8 @@ segment).
 
 #### Errors
 
-Returns [`PluginError::invalid_params`](error.md#pluginerrorinvalid_params) when a TEXT cell contains U+0000,
-or [`PluginError::internal`](error.md#pluginerrorinternal) when the message cannot be serialized.
+Returns `PluginError::invalid_params` when a TEXT cell contains U+0000,
+or `PluginError::internal` when the message cannot be serialized.
 
 ### encoded_notifications_reply_bytes
 
@@ -9397,7 +8139,7 @@ tests).
 
 #### Errors
 
-Returns [`PluginError::internal`](error.md#pluginerrorinternal) when the message cannot be serialized.
+Returns `PluginError::internal` when the message cannot be serialized.
 
 ### encoded_staged_commit_reply_bytes
 
@@ -9412,7 +8154,7 @@ tests).
 
 #### Errors
 
-Returns [`PluginError::internal`](error.md#pluginerrorinternal) when the message cannot be serialized.
+Returns `PluginError::internal` when the message cannot be serialized.
 
 ### encoded_statement_result_bytes
 
@@ -9427,8 +8169,8 @@ one statement before COMMIT.
 
 #### Errors
 
-Returns [`PluginError::invalid_params`](error.md#pluginerrorinvalid_params) when a TEXT cell contains U+0000,
-or [`PluginError::internal`](error.md#pluginerrorinternal) when the message cannot be serialized.
+Returns `PluginError::invalid_params` when a TEXT cell contains U+0000,
+or `PluginError::internal` when the message cannot be serialized.
 
 ### encoded_subscription_reply_bytes
 
@@ -9443,7 +8185,7 @@ tests).
 
 #### Errors
 
-Returns [`PluginError::internal`](error.md#pluginerrorinternal) when the message cannot be serialized.
+Returns `PluginError::internal` when the message cannot be serialized.
 
 ### encoded_unit_handle_reply_bytes
 
@@ -9456,7 +8198,7 @@ tests).
 
 #### Errors
 
-Returns [`PluginError::internal`](error.md#pluginerrorinternal) when the message cannot be serialized.
+Returns `PluginError::internal` when the message cannot be serialized.
 
 ### negotiate_rpc_features
 
@@ -9482,13 +8224,13 @@ pub async fn read_all(body: Pin<Box<dyn AsyncRead + Send>>) -> Result<Vec<u8>>
 
 Reads a small transferred body, stopping at [`crate::MAX_SCALAR_BYTES`](#max_scalar_bytes).
 
-This is not a media reader. A longer body is [`PluginError::payload_too_large`](error.md#pluginerrorpayload_too_large)
+This is not a media reader. A longer body is `PluginError::payload_too_large`
 and the extra bytes are not retained.
 
 #### Errors
 
-Returns [`PluginError::payload_too_large`](error.md#pluginerrorpayload_too_large) or an I/O error mapped as
-[`PluginError::internal`](error.md#pluginerrorinternal).
+Returns `PluginError::payload_too_large` or an I/O error mapped as
+`PluginError::internal`.
 
 ### stream_copy_keys
 
@@ -9551,7 +8293,7 @@ Largest body one `MediaDownloader.downloadMedia` URL of `media` may return:
 pub fn hint_result(hint: Option<PurchaseHint>) -> PurchaseHintResult
 ```
 
-A bare hint as a [`PurchaseHintResult`](generated.md#purchasehintresult) with no records.
+A bare hint as a [`PurchaseHintResult`](../bookclerk_plugin_abi_wire/generated.md#purchasehintresult) with no records.
 
 #### Arguments
 
@@ -9676,7 +8418,7 @@ corpus replay.
 
 #### Errors
 
-Returns the guest's [`PluginError`](error.md#pluginerror) for an `err` reply, or a decode
+Returns the guest's [`PluginError`](../bookclerk_plugin_abi_wire/error.md#pluginerror) for an `err` reply, or a decode
 failure when the buffer is not a valid unpacked single-segment message.
 
 ### decode_plugin_error_bytes
@@ -9705,7 +8447,7 @@ pub async fn pull_byte_source_to_writer<W: AsyncWrite + Unpin>(
 
 Pulls `source` into `writer` using bounded windows.
 
-A failed `ByteSource.pull` is returned as [`PluginError`](error.md#pluginerror) — never as a clean
+A failed `ByteSource.pull` is returned as [`PluginError`](../bookclerk_plugin_abi_wire/error.md#pluginerror) — never as a clean
 EOF. Destinations must abort rather than commit.
 
 #### Errors
@@ -9751,8 +8493,8 @@ The decoded value, for the caller to check against its own bounds.
 
 #### Errors
 
-[`RoundTripFailure::Rejected`](generated.md#roundtripfailure) when the bytes do not decode or break a
-bound; [`RoundTripFailure::Codec`](generated.md#roundtripfailure) when a decoded value does not survive
+[`RoundTripFailure::Rejected`](../bookclerk_plugin_abi_wire/generated.md#roundtripfailure) when the bytes do not decode or break a
+bound; [`RoundTripFailure::Codec`](../bookclerk_plugin_abi_wire/generated.md#roundtripfailure) when a decoded value does not survive
 `write` then `read` intact.
 
 ### roundtrip_socket_message
@@ -9781,8 +8523,8 @@ The decoded value.
 
 #### Errors
 
-[`RoundTripFailure::Rejected`](generated.md#roundtripfailure) when the bytes do not decode;
-[`RoundTripFailure::Codec`](generated.md#roundtripfailure) when a decoded value does not survive `write`
+[`RoundTripFailure::Rejected`](../bookclerk_plugin_abi_wire/generated.md#roundtripfailure) when the bytes do not decode;
+[`RoundTripFailure::Codec`](../bookclerk_plugin_abi_wire/generated.md#roundtripfailure) when a decoded value does not survive `write`
 then `read` intact.
 
 ### roundtrip_webhook_message
@@ -9811,8 +8553,8 @@ The decoded value.
 
 #### Errors
 
-[`RoundTripFailure::Rejected`](generated.md#roundtripfailure) when the bytes do not decode;
-[`RoundTripFailure::Codec`](generated.md#roundtripfailure) when a decoded value does not survive `write`
+[`RoundTripFailure::Rejected`](../bookclerk_plugin_abi_wire/generated.md#roundtripfailure) when the bytes do not decode;
+[`RoundTripFailure::Codec`](../bookclerk_plugin_abi_wire/generated.md#roundtripfailure) when a decoded value does not survive `write`
 then `read` intact.
 
 ### serve_plugin
@@ -9906,7 +8648,7 @@ The decoded reply.
 
 #### Errors
 
-Returns [`PluginError`](error.md#pluginerror) when the framing, the codec or a cap rejects it.
+Returns [`PluginError`](../bookclerk_plugin_abi_wire/error.md#pluginerror) when the framing, the codec or a cap rejects it.
 
 ### encode_storage_reply_bytes
 
@@ -9919,7 +8661,7 @@ inverse of [`decode_storage_reply_bytes`](#decode_storage_reply_bytes).
 
 #### Errors
 
-Returns [`PluginError`](error.md#pluginerror) when a list cannot be encoded.
+Returns [`PluginError`](../bookclerk_plugin_abi_wire/error.md#pluginerror) when a list cannot be encoded.
 
 ### require_batch_len
 
@@ -10056,75 +8798,6 @@ pub const PLUGIN_MIGRATION_APPLY_OVERHEAD: usize = 3;
 Statements the host adds around a plugin migration's operations when it
 applies the migration: the two serialization-slot statements before them
 and the journal insert after them.
-
-### PHYSICAL_STAR_COLUMN
-
-```rust
-pub const PHYSICAL_STAR_COLUMN: &str = "*";
-```
-
-Column name recorded for `SELECT *` / `alias.*` / `RETURNING *` on a physical table.
-
-### LIKE_GLOB_PATTERN_WRAP_BYTES
-
-```rust
-pub const LIKE_GLOB_PATTERN_WRAP_BYTES: usize = _;
-```
-
-Bytes added around a LIKE pattern by [`LIKE_GLOB_WRAP_PREFIX`](#like_glob_wrap_prefix) /
-[`LIKE_GLOB_WRAP_SUFFIX`](#like_glob_wrap_suffix) (the pattern itself is unchanged).
-
-### LIKE_GLOB_REWRITE_OVERHEAD
-
-```rust
-pub const LIKE_GLOB_REWRITE_OVERHEAD: usize = _;
-```
-
-Worst-case extra bytes per `LIKE` / `NOT LIKE` after sqlite-family GLOB wrapping.
-
-### LIKE_GLOB_WRAP_PREFIX
-
-```rust
-pub const LIKE_GLOB_WRAP_PREFIX: &str = "replace(replace(replace(replace(replace((";
-```
-
-Prefix of the sqlite-family LIKE→GLOB `replace(...)` wrap (before the pattern).
-
-Must stay identical to the GLOB wrap in `bookclerk-db-exec`.
-
-### LIKE_GLOB_WRAP_SUFFIX
-
-```rust
-pub const LIKE_GLOB_WRAP_SUFFIX: &str = "), '[', '[[]'), '*', '[*]'), '?', '[?]'), '%', '*'), '_', '?')";
-```
-
-Suffix of the sqlite-family LIKE→GLOB `replace(...)` wrap (after the pattern).
-
-### LIKE_TO_GLOB_KEYWORD_EXTRA
-
-```rust
-pub const LIKE_TO_GLOB_KEYWORD_EXTRA: usize = 1;
-```
-
-Extra byte when `LIKE` is immediately followed by its pattern (no trivia):
-the rewrite emits `GLOB ` (5) in place of `LIKE` (4).
-
-### SQLITE_FAMILY_DIV_MOD_NULLIF_EXTRA
-
-```rust
-pub const SQLITE_FAMILY_DIV_MOD_NULLIF_EXTRA: usize = 11;
-```
-
-Extra bytes for one `/` or `%` rewritten to `NULLIF(operand, 0)`.
-
-### SQLITE_FAMILY_INSERT_OR_IGNORE_MAX_EXTRA
-
-```rust
-pub const SQLITE_FAMILY_INSERT_OR_IGNORE_MAX_EXTRA: usize = 256;
-```
-
-Conservative extra bytes for one `INSERT OR IGNORE` unique-conflict rewrite
-(conflict clause plus optional `SELECT` source wrap).
 
 ### FEATURE_SCALAR_LIMITS
 
@@ -10738,7 +9411,7 @@ registration (independent of the per-migration cap and of id+SQL UTF-8 bytes).
 pub const MAX_PROVISION_SECRETS: u32 = crate::plugin_capnp::MAX_PROVISION_SECRETS;
 ```
 
-Most credentials one [`crate::Provisioned`](generated.md#provisioned) returns.
+Most credentials one [`crate::Provisioned`](../bookclerk_plugin_abi_wire/generated.md#provisioned) returns.
 
 ### MAX_PROVISION_SECRET_BYTES
 
@@ -10746,7 +9419,7 @@ Most credentials one [`crate::Provisioned`](generated.md#provisioned) returns.
 pub const MAX_PROVISION_SECRET_BYTES: u32 = crate::plugin_capnp::MAX_PROVISION_SECRET_BYTES;
 ```
 
-Longest [`crate::ProvisionedSecret`](generated.md#provisionedsecret) value, in bytes.
+Longest [`crate::ProvisionedSecret`](../bookclerk_plugin_abi_wire/generated.md#provisionedsecret) value, in bytes.
 
 ### MAX_PROVISION_SETTINGS_BYTES
 
@@ -10762,7 +9435,7 @@ Largest provisioning settings or inputs JSON text, in bytes.
 pub const MAX_PROVISION_SUMMARY_LINES: u32 = crate::plugin_capnp::MAX_PROVISION_SUMMARY_LINES;
 ```
 
-Most lines in [`crate::Provisioned::summary`](generated.md#provisioned).
+Most lines in `crate::Provisioned::summary`.
 
 ### MAX_PROVISION_SUMMARY_LINE_BYTES
 
@@ -10770,7 +9443,7 @@ Most lines in [`crate::Provisioned::summary`](generated.md#provisioned).
 pub const MAX_PROVISION_SUMMARY_LINE_BYTES: u32 = crate::plugin_capnp::MAX_PROVISION_SUMMARY_LINE_BYTES;
 ```
 
-Longest line of [`crate::Provisioned::summary`](generated.md#provisioned), in bytes.
+Longest line of `crate::Provisioned::summary`, in bytes.
 
 ### MAX_PROVISION_TOKEN_BYTES
 
@@ -10778,7 +9451,7 @@ Longest line of [`crate::Provisioned::summary`](generated.md#provisioned), in by
 pub const MAX_PROVISION_TOKEN_BYTES: u32 = crate::plugin_capnp::MAX_PROVISION_TOKEN_BYTES;
 ```
 
-Longest [`crate::ProvisionGrant`](generated.md#provisiongrant) token, in bytes.
+Longest [`crate::ProvisionGrant`](../bookclerk_plugin_abi_wire/generated.md#provisiongrant) token, in bytes.
 
 ### MAX_REFRESHED_CREDENTIAL_BYTES
 
@@ -11048,14 +9721,6 @@ How many one-title lookups the default [`ContentSource::purchase_hints`](#conten
 keeps in flight at once. A store without a bulk endpoint answers a page
 of cards in about a quarter of the time one lookup after another takes,
 while staying a polite handful of requests rather than a burst.
-
-### JSON_MEDIA_TYPE
-
-```rust
-pub const JSON_MEDIA_TYPE: &str = "application/json";
-```
-
-Media type of a JSON [`ExtensibleConfig`](#extensibleconfig) payload.
 
 ### MAX_CHECKPOINT_BYTES
 
