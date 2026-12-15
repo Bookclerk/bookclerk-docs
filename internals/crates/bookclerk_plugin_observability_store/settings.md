@@ -18,9 +18,11 @@ pub struct StoreSettings {
     pub logs_days: u64,
     pub spans_days: u64,
     pub metrics_days: u64,
+    pub data_points_days: u64,
     pub logs_max_mib: u64,
     pub spans_max_mib: u64,
     pub metrics_max_mib: u64,
+    pub data_points_max_mib: u64,
     pub cache_mib: u64,
     pub query_memory_mib: u64,
     pub memory_only: bool,
@@ -37,9 +39,11 @@ How the store keeps what it receives.
 - `logs_days`: Days log records are kept.
 - `spans_days`: Days spans are kept.
 - `metrics_days`: Days metric data points are kept.
+- `data_points_days`: Days plugins' custom data points are kept as written.
 - `logs_max_mib`: Most MiB of log files kept; the oldest hours go first. 0 for no cap.
 - `spans_max_mib`: Most MiB of span files kept; 0 for no cap.
 - `metrics_max_mib`: Most MiB of metric files kept; 0 for no cap.
+- `data_points_max_mib`: Most MiB of custom data point files kept; 0 for no cap.
 - `cache_mib`: Local disk the store may fill with copies of files it read or
   wrote, in MiB; 0 turns the cache off. It counts toward the plugin's
   disk grant, so the default leaves room under the host's default

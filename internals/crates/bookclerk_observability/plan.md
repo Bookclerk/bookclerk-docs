@@ -52,6 +52,7 @@ pub struct DestinationPlan {
     pub logs: bool,
     pub traces: bool,
     pub metrics: Option<TemporalityKind>,
+    pub data_points: bool,
 }
 ```
 
@@ -66,6 +67,9 @@ One destination and what it receives.
 - `logs`: Whether it receives logs.
 - `traces`: Whether it receives traces.
 - `metrics`: The temporality it receives metrics in, when it receives metrics.
+- `data_points`: Whether it receives plugins' custom data points as written: only a
+  local store does, while `metrics.persist` and `metrics.datasets` are
+  on.
 
 Implements: `Clone`, `Debug`, `PartialEq`
 
@@ -81,6 +85,7 @@ pub struct Plan {
     pub metrics_interval: Option<u32>,
     pub built_in_metrics: bool,
     pub dataset_metrics: bool,
+    pub dataset_points: bool,
     pub destinations: Vec<DestinationPlan>,
     pub resource: ResourceBase,
 }
@@ -98,6 +103,8 @@ What the tap records and where it goes, for one node.
 - `metrics_interval`: Seconds between metrics collections, when metrics are collected.
 - `built_in_metrics`: Whether built-in metrics are recorded.
 - `dataset_metrics`: Whether plugins' custom data points become metrics.
+- `dataset_points`: Whether some destination (a local store) keeps custom data points
+  as written, whether or not they also become metrics.
 - `destinations`: The destinations that receive something.
 - `resource`: OTel resource facts about this node.
 

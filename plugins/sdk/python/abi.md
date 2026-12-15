@@ -3550,6 +3550,25 @@ answers `pagedOut`; other destinations answer `unsupported`.
 
 `ObservabilityHotReply`
 
+#### ObservabilityDestination.data_points
+
+```python
+async def data_points(self, batch: ObservabilityBatch) -> ObservabilityReply
+```
+
+Keep one batch of plugins' custom data points as written
+(`signal = dataPoints`), for a local store: the body is an OTLP logs
+request in which every log record is one point, an event named
+`bookclerk.data_point`. Other destinations answer `unsupported`.
+
+**Args**
+
+- `batch`: The points and their attempt.
+
+**Returns**
+
+`ObservabilityReply`
+
 ### Webhooks
 
 ```python
@@ -11163,7 +11182,7 @@ What kind of grant the operator gave a guided setup (`ProvisionGrant`).
 ### ObservabilitySignal
 
 ```python
-ObservabilitySignal = Literal['logs', 'traces', 'metrics']
+ObservabilitySignal = Literal['logs', 'traces', 'metrics', 'dataPoints']
 ```
 
 One of the three observability signals, as Cloudflare Workers

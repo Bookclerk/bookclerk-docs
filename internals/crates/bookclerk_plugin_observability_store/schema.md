@@ -7,6 +7,11 @@ time, a span's start, a data point's time), stored as nanoseconds since
 the Unix epoch in UTC. Resource and scope fields are flattened into
 columns; the remaining attributes are one JSON object per row.
 
+| Item | Kind | Summary |
+| --- | --- | --- |
+| [`Table`](#table) | enum | One of the tables a store keeps, named as queries name it. |
+| [`DATA_POINT_COLUMNS`](#data_point_columns) | constant | The `blob<N>` and `double<N>` columns `data_points` carries: as many as one point may hold. |
+
 ## Enums
 
 ### Table
@@ -16,6 +21,7 @@ pub enum Table {
     Logs,
     Spans,
     Metrics,
+    DataPoints,
 }
 ```
 
@@ -26,11 +32,13 @@ One of the tables a store keeps, named as queries name it.
 - `Logs`: Log records: `logs`.
 - `Spans`: Spans: `spans`.
 - `Metrics`: Metric data points: `metrics`.
+- `DataPoints`: Plugins' custom data points as written: `data_points`. Each
+  dataset is also queried by its own name, as a view of its rows.
 
 #### Table::ALL
 
 ```rust
-pub const ALL: [Self; 3] = _
+pub const ALL: [Self; 4] = _
 ```
 
 Every table, in the order the store pages them out.
@@ -69,3 +77,14 @@ pub fn schema(self) -> SchemaRef
 The table's Arrow schema, built once.
 
 Implements: `Clone`, `Copy`, `Debug`, `Eq`, `Hash`, `Ord`, `PartialEq`, `PartialOrd`
+
+## Constants
+
+### DATA_POINT_COLUMNS
+
+```rust
+pub const DATA_POINT_COLUMNS: usize = 20;
+```
+
+The `blob<N>` and `double<N>` columns `data_points` carries: as many as
+one point may hold.

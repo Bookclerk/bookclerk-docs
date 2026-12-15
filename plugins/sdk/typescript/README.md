@@ -8411,6 +8411,12 @@ Re-exports [ObjectMetadata](plugin.md#objectmetadata)
 
 ***
 
+### OBSERVABILITY\_DATA\_POINT\_EVENT
+
+Re-exports [OBSERVABILITY_DATA_POINT_EVENT](abi.md#observability_data_point_event)
+
+***
+
 ### ObservabilityBatch
 
 Re-exports [ObservabilityBatch](generated.md#observabilitybatch)

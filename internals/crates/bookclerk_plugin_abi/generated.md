@@ -6191,6 +6191,7 @@ pub enum ObservabilitySignal {
     Logs,
     Traces,
     Metrics,
+    DataPoints,
 }
 ```
 
@@ -6202,6 +6203,8 @@ Observability separates them.
 - `Logs`: Log records: invocation logs, custom logs and errors.
 - `Traces`: Spans from automatic instrumentation.
 - `Metrics`: Metric data points: built-in metrics and custom metrics.
+- `DataPoints`: Plugins' custom data points as written (`\[\[metrics.datasets\]\]`),
+  unaggregated, for a local store (`\[observability\] store = true`).
 
 #### ObservabilitySignal::wire_name
 

@@ -54,7 +54,7 @@ Semantic rules that cannot be expressed in serde alone live in
 | [`CredentialSharing`](#credentialsharing) | enum | How a storefront's store credentials may be used from several Bookclerk instances at once (`credentials` key in `plugin.toml`). |
 | [`IngressKind`](#ingresskind) | enum | How public requests reach the library. |
 | [`ProvisionGrantType`](#provisiongranttype) | enum | A grant a guided setup accepts (`[provisioning].grants`). |
-| [`ObservabilitySignalKind`](#observabilitysignalkind) | enum | One of the three observability signals (`[observability].signals`). |
+| [`ObservabilitySignalKind`](#observabilitysignalkind) | enum | One of the observability signals (`[observability].signals`). |
 | [`ObservabilityEncodingKind`](#observabilityencodingkind) | enum | How a destination wants its batches encoded (`[observability].encoding`). |
 | [`TemporalityKind`](#temporalitykind) | enum | Temporality a destination wants its metric sums and histograms in (`[observability].temporality`). |
 | [`NotifierDestination`](#notifierdestination) | enum | Kind of destination a notifier sends to (`[notifier].destinations`). |
@@ -2201,21 +2201,24 @@ pub enum ObservabilitySignalKind {
     Logs,
     Traces,
     Metrics,
+    DataPoints,
 }
 ```
 
-One of the three observability signals (`[observability].signals`).
+One of the observability signals (`[observability].signals`).
 
 **Variants**
 
 - `Logs`: Log records: invocation logs, custom logs and errors.
 - `Traces`: Spans.
 - `Metrics`: Metric data points.
+- `DataPoints`: Plugins' custom data points as written (`[[metrics.datasets]]`),
+  unaggregated; only a local store (`store = true`) carries them.
 
 #### ObservabilitySignalKind::ALL
 
 ```rust
-pub const ALL: [Self; 3] = _
+pub const ALL: [Self; 4] = _
 ```
 
 Every signal, in the order the settings document lists them.

@@ -9996,7 +9996,7 @@ Log records, spans or metric data points in `body`.
 ##### signal
 
 ```ts
-signal: "logs" | "traces" | "metrics";
+signal: "logs" | "traces" | "metrics" | "dataPoints";
 ```
 
 Which signal the body carries; matches the handler called.
@@ -10025,6 +10025,29 @@ after its wait (or the host's backoff), and every other outcome ends the
 batch. Each call may run `observabilityCallDeadlineMs`.
 
 #### Methods
+
+##### dataPoints()
+
+```ts
+dataPoints(batch): Promise<ObservabilityReply>;
+```
+
+Keep one batch of plugins' custom data points as written
+(`signal = dataPoints`), for a local store: the body is an OTLP logs
+request in which every log record is one point, an event named
+`bookclerk.data_point`. Other destinations answer `unsupported`.
+
+###### Parameters
+
+| Parameter | Type | Description |
+| ------ | ------ | ------ |
+| `batch` | [`ObservabilityBatch`](#observabilitybatch) | The points and their attempt. |
+
+###### Returns
+
+`Promise`\<[`ObservabilityReply`](#observabilityreply)\>
+
+[ObservabilityReply](#observabilityreply)
 
 ##### health()
 

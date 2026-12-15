@@ -191,6 +191,7 @@ pub struct TapDataPoint {
     pub time_unix_nano: u64,
     pub blobs: Vec<Option<String>>,
     pub doubles: Vec<f64>,
+    pub index: Option<String>,
     pub sample_interval: u32,
 }
 ```
@@ -203,6 +204,8 @@ One data point a plugin wrote, validated, sampled and redacted.
 - `blobs`: Blob values in position order, secrets redacted; `None` for a blob
   the plugin left null.
 - `doubles`: Double values in position order, all finite.
+- `index`: The point's index (its sampling key), secrets redacted; `None` when
+  it has none. Only a local store keeps it; metrics never carry it.
 - `sample_interval`: How many written points this one stands for (1 when unsampled; a
   power of two otherwise).
 

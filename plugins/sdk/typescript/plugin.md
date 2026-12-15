@@ -4291,6 +4291,31 @@ across the Workers RPC hop whatever the plugin's compatibility date.
 
 [`NamedEntrypoint`](#namedentrypoint).[`bookclerkSettle`](#bookclerksettle-8)
 
+##### dataPoints()
+
+```ts
+dataPoints(_batch): Promise<ObservabilityOutcome>;
+```
+
+Keeps one batch of plugins' custom data points as written, for a local
+store: the body is an OTLP `ExportLogsServiceRequest` in which every
+log record is one point, an event named `OBSERVABILITY_DATA_POINT_EVENT`
+with the dataset, `index1`, `blob1` onwards, `double1` onwards and
+`_sample_interval` as attributes. Other destinations keep this default,
+which answers `unsupported`.
+
+###### Parameters
+
+| Parameter | Type | Description |
+| ------ | ------ | ------ |
+| `_batch` | [`ObservabilityBatch`](generated.md#observabilitybatch) | The points and their attempt. |
+
+###### Returns
+
+`Promise`\<[`ObservabilityOutcome`](generated.md#observabilityoutcome)\>
+
+What became of the batch.
+
 ##### fetch()
 
 ```ts

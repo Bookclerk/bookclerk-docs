@@ -2214,6 +2214,19 @@ milliseconds; a call past it is cancelled and its batch retried.
 
 ***
 
+### OBSERVABILITY\_DATA\_POINT\_EVENT
+
+```ts
+const OBSERVABILITY_DATA_POINT_EVENT: "bookclerk.data_point";
+```
+
+The event name of every log record in a `dataPoints` batch: one record
+is one custom data point, its time the point's, its attributes
+`bookclerk.plugin`, `bookclerk.dataset`, `index1`, `blob1` onwards,
+`double1` onwards and `_sample_interval`.
+
+***
+
 ### OBSERVABILITY\_ENCODINGS
 
 ```ts
@@ -2253,7 +2266,7 @@ skips that writer's unmerged files with this sequence or a later one.
 ### OBSERVABILITY\_SIGNALS
 
 ```ts
-const OBSERVABILITY_SIGNALS: readonly ["logs", "traces", "metrics"];
+const OBSERVABILITY_SIGNALS: readonly ["logs", "traces", "metrics", "dataPoints"];
 ```
 
 One of the three observability signals, as Cloudflare Workers

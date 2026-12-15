@@ -2,15 +2,18 @@
 
 Runs one read-only SQL query over the store's tables with DataFusion.
 
-[`referenced_tables`](#referenced_tables) reads which of `logs`, `spans` and `metrics` the
-query names, so the store loads only those; [`run`](#run) registers the loaded
-rows and runs the query with DDL, DML and statements refused, a memory
-cap and a row limit, then writes the answer as the JSON array of arrays
-the ABI's `ObservabilityRows` carries.
+[`referenced_tables`](#referenced_tables) reads which of `logs`, `spans`, `metrics` and
+`data_points` the query names, so the store loads only those; any other
+bare name that is a dataset name reads that dataset's rows of
+`data_points`, as Workers Analytics Engine's SQL reads a dataset by its
+name. [`run`](#run) registers the loaded rows, and a view per dataset named,
+and runs the query with DDL, DML and statements refused, a memory cap
+and a row limit, then writes the answer as the JSON array of arrays the
+ABI's `ObservabilityRows` carries.
 
 | Item | Kind | Summary |
 | --- | --- | --- |
-| [`referenced_tables`](#referenced_tables) | function | Which of the store's tables `sql` reads. |
+| [`referenced_tables`](#referenced_tables) | function | Which of the store's tables `sql` reads; a dataset named by its own name reads `data_points`. |
 | [`run`](#run) | function | Runs `sql` over `tables` and answers at most `max_rows` rows. |
 | [`run_within`](#run_within) | function | `run` with its operators (sorts, joins, aggregates) held to at most `operator_bytes` of memory: the store passes half its `query_memory_mib` setting. |
 | [`DEFAULT_OPERATOR_BYTES`](#default_operator_bytes) | constant | Memory a query's operators may hold under `run`: half the default `query_memory_mib`. |
@@ -23,12 +26,14 @@ the ABI's `ObservabilityRows` carries.
 pub fn referenced_tables(sql: &str) -> Result<BTreeSet<Table>, PluginError>
 ```
 
-Which of the store's tables `sql` reads.
+Which of the store's tables `sql` reads; a dataset named by its own
+name reads `data_points`.
 
 #### Errors
 
 `invalid_params` when the SQL does not parse, is more than one
-statement, or names a table the store does not keep.
+statement, or names a table that is neither one the store keeps nor a
+dataset name.
 
 ### run
 

@@ -123,6 +123,7 @@ Outside the isolate (authoring / unit tests), lightweight stubs stand in for
 | [`MAX_WEBHOOK_NAME_BYTES`](#max_webhook_name_bytes) | constant | Longest `[[webhooks]]` name, in bytes. |
 | [`MAX_WEBHOOK_PULL_BATCH`](#max_webhook_pull_batch) | constant | Most deliveries one `Webhooks.pull` returns. |
 | [`MAX_WEBHOOK_VISIBILITY_MS`](#max_webhook_visibility_ms) | constant | Longest `Webhooks.pull` visibility timeout, in milliseconds (12 hours). |
+| [`OBSERVABILITY_DATA_POINT_EVENT`](#observability_data_point_event) | constant | The event name of every log record in a `dataPoints` batch: one record is one custom data point, its time the point's, its attributes `bookclerk.plugin`, `bookclerk.dataset`, `index1`, `blob1` onwards, `double1` onwards and `_sample_interval`. |
 | [`PRODUCT_API_VERSION`](#product_api_version) | constant | Product ABI version (`plugin.toml` `api_version` / `describe().apiVersion`). |
 | [`DataPointValue`](#datapointvalue) | constant | A blob or index value: text, bytes, or `None`. |
 | [`STREAM_COPY_COMMAND`](#stream_copy_command) | constant | The job command type `stream_copy` runs. |
@@ -1977,6 +1978,21 @@ Only a store overrides this: it answers ``{"kind": "rows", "value":
 {"tables": [...], "skipKeys": [...]}}`` with one Parquet file per
 table, or writes the rows to its files and answers ``{"kind":
 "pagedOut"}` when they do not fit `maxBytes``. The default answers
+`unsupported`.
+
+#### ObservabilityDestinationEntrypoint.dataPoints
+
+```python
+async def dataPoints(self, _batch: abi.ObservabilityBatch) -> abi.ObservabilityOutcome
+```
+
+Keep one batch of plugins' custom data points, for a local store.
+
+The body is an OTLP `ExportLogsServiceRequest` in which every log
+record is one point, an event named
+`OBSERVABILITY_DATA_POINT_EVENT` with the dataset, `index1`,
+`blob1` onwards, `double1` onwards and `_sample_interval` as
+attributes. Only a store overrides this; the default answers
 `unsupported`.
 
 ### NotifyBinding
@@ -4018,6 +4034,17 @@ MAX_WEBHOOK_VISIBILITY_MS: int = 43200000
 ```
 
 Longest `Webhooks.pull` visibility timeout, in milliseconds (12 hours).
+
+### OBSERVABILITY_DATA_POINT_EVENT
+
+```python
+OBSERVABILITY_DATA_POINT_EVENT: str = 'bookclerk.data_point'
+```
+
+The event name of every log record in a `dataPoints` batch: one record
+is one custom data point, its time the point's, its attributes
+`bookclerk.plugin`, `bookclerk.dataset`, `index1`, `blob1` onwards,
+`double1` onwards and `_sample_interval`.
 
 ### PRODUCT_API_VERSION
 

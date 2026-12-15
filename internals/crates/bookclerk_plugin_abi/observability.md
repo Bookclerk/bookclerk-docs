@@ -26,6 +26,7 @@ success, as the OTLP specification asks.
 | [`encode_observability_query_reply_bytes`](#encode_observability_query_reply_bytes) | function | Encodes an `ObservabilityQueryReply`, the inverse of `decode_observability_query_reply_bytes`. |
 | [`MAX_OBSERVABILITY_QUERY_COLUMN_BYTES`](#max_observability_query_column_bytes) | constant | Longest column name a query answer may carry, in UTF-8 bytes. |
 | [`OBSERVABILITY_STORE_TABLES`](#observability_store_tables) | constant | The tables a local store keeps, as `hotRows` names them. |
+| [`DATA_POINT_EVENT`](#data_point_event) | constant | The event name of every log record in a `dataPoints` batch: one record is one custom data point, its time the point's, its attributes `bookclerk.plugin`, `bookclerk.dataset`, `index1`, `blob1` onwards, `double1` onwards and `_sample_interval`. |
 | [`EXTRA_ROWS_REFUSED`](#extra_rows_refused) | constant | How a store's `invalid_params` message starts when it cannot read the `extraRows` another replica handed over. The host then asks again without them and names the replicas that sent them partial. |
 | [`HOT_ROWS_AFTER_PREFIX`](#hot_rows_after_prefix) | constant | The skip-key prefix that names files a replica writes after it answered `hotRows`: `after:<writer as 16 hex digits>-<sequence>` asks the reader to skip that writer's unmerged files with this sequence or a later one, which hold rows the answer already carries. |
 | [`MAX_OBSERVABILITY_HOT_SKIP_KEY_BYTES`](#max_observability_hot_skip_key_bytes) | constant | Longest key one `hotRows` answer may ask a query to skip, in bytes. |
@@ -383,10 +384,21 @@ Longest column name a query answer may carry, in UTF-8 bytes.
 ### OBSERVABILITY_STORE_TABLES
 
 ```rust
-pub const OBSERVABILITY_STORE_TABLES: [&str; 3] = _;
+pub const OBSERVABILITY_STORE_TABLES: [&str; 4] = _;
 ```
 
 The tables a local store keeps, as `hotRows` names them.
+
+### DATA_POINT_EVENT
+
+```rust
+pub const DATA_POINT_EVENT: &str = crate::plugin_capnp::OBSERVABILITY_DATA_POINT_EVENT;
+```
+
+The event name of every log record in a `dataPoints` batch: one record
+is one custom data point, its time the point's, its attributes
+`bookclerk.plugin`, `bookclerk.dataset`, `index1`, `blob1` onwards,
+`double1` onwards and `_sample_interval`.
 
 ### EXTRA_ROWS_REFUSED
 

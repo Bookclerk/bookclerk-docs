@@ -4271,6 +4271,13 @@ pub trait ObservabilityDestination {
     where
         Self: 'async_trait,
         'life0: 'async_trait,;
+    fn data_points<'life0, 'async_trait>(
+        &'life0 self,
+        _batch: ObservabilityBatch,
+    ) -> Pin<Box<dyn Future<Output = Result<ObservabilityOutcome>> + 'async_trait>>
+    where
+        Self: 'async_trait,
+        'life0: 'async_trait,;
 }
 ```
 
@@ -4372,6 +4379,23 @@ its files and answers [`ObservabilityHotReply::PagedOut`](generated.md#observabi
 do not fit `request.max_bytes`; a destination that is not a store
 keeps this default. An `Err` travels as
 [`ObservabilityHotReply::Err`](generated.md#observabilityhotreply).
+
+#### ObservabilityDestination::data_points
+
+```rust
+fn data_points<'life0, 'async_trait>(
+    &'life0 self,
+    _batch: ObservabilityBatch,
+) -> Pin<Box<dyn Future<Output = Result<ObservabilityOutcome>> + 'async_trait>>
+where
+    Self: 'async_trait,
+    'life0: 'async_trait,
+```
+
+Keeps one batch of plugins' custom data points as written: an OTLP
+logs request in which every log record is one point
+([`crate::observability::DATA_POINT_EVENT`](observability.md#data_point_event)). Only a local store
+receives it; a destination that is not a store keeps this default.
 
 Implemented by: `ObservabilityDestinationClient`
 

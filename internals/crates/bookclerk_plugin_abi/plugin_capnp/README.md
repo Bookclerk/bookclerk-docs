@@ -109,6 +109,7 @@ Included at crate root because `capnpc` emits `crate::plugin_capnp` paths.
 | [`MAX_DATASET_SERIES`](#max_dataset_series) | constant |  |
 | [`OBSERVABILITY_EXTRA_ROWS_REFUSED`](#observability_extra_rows_refused) | constant |  |
 | [`OBSERVABILITY_HOT_ROWS_AFTER`](#observability_hot_rows_after) | constant |  |
+| [`OBSERVABILITY_DATA_POINT_EVENT`](#observability_data_point_event) | constant |  |
 | [`MAX_GENRE_LABELS`](#max_genre_labels) | constant |  |
 | [`MAX_GENRE_LABEL_PIECES`](#max_genre_label_pieces) | constant |  |
 | [`MAX_GENRE_LABEL_PIECE_BYTES`](#max_genre_label_piece_bytes) | constant |  |
@@ -1078,6 +1079,7 @@ pub enum ObservabilitySignal {
     Logs = 0,
     Traces = 1,
     Metrics = 2,
+    DataPoints = 3,
 }
 ```
 
@@ -1544,6 +1546,12 @@ pub const OBSERVABILITY_EXTRA_ROWS_REFUSED: &str = "extraRows";
 
 ```rust
 pub const OBSERVABILITY_HOT_ROWS_AFTER: &str = "after:";
+```
+
+### OBSERVABILITY_DATA_POINT_EVENT
+
+```rust
+pub const OBSERVABILITY_DATA_POINT_EVENT: &str = "bookclerk.data_point";
 ```
 
 ### MAX_GENRE_LABELS

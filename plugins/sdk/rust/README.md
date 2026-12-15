@@ -435,6 +435,7 @@ submodules unless you need module-level docs.
 - [`sockets::Sockets`](../../../internals/crates/bookclerk_plugin_abi/README.md#sockets)
 - [`bookclerk_plugin_abi::ai`](../../../internals/crates/bookclerk_plugin_abi/ai.md)
 - [`bookclerk_plugin_abi::metrics_datasets`](../../../internals/crates/bookclerk_plugin_abi/metrics_datasets.md)
+- [`bookclerk_plugin_abi::observability::DATA_POINT_EVENT`](../../../internals/crates/bookclerk_plugin_abi/observability.md#data_point_event)
 - [`bookclerk_plugin_abi::observability::EXTRA_ROWS_REFUSED`](../../../internals/crates/bookclerk_plugin_abi/observability.md#extra_rows_refused)
 - [`bookclerk_plugin_abi::observability::HOT_ROWS_AFTER_PREFIX`](../../../internals/crates/bookclerk_plugin_abi/observability.md#hot_rows_after_prefix)
 - [`bookclerk_plugin_abi::observability::MAX_OBSERVABILITY_QUERY_COLUMN_BYTES`](../../../internals/crates/bookclerk_plugin_abi/observability.md#max_observability_query_column_bytes)
