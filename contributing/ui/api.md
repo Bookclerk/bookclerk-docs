@@ -1662,6 +1662,16 @@ id: string;
 
 Edition id; acquire takes it in `editions`.
 
+##### identifiers?
+
+```ts
+identifiers?: EditionIdentifier[];
+```
+
+Its identifiers. A listing's product id has no scheme of its own (an
+Audible ASIN can be all digits, like an ISBN-10), so ASIN and ISBN come
+from these. Absent from an older server.
+
 ##### language
 
 ```ts
@@ -1717,6 +1727,38 @@ work_id: string;
 ```
 
 The work it belongs to (an episode for a podcast's editions).
+
+***
+
+### EditionIdentifier
+
+One identifier of an edition.
+
+#### Properties
+
+##### marketplace
+
+```ts
+marketplace: string | null;
+```
+
+The marketplace an ASIN belongs to.
+
+##### scheme
+
+```ts
+scheme: "isbn" | "asin" | "openlibrary_edition" | "openlibrary_work";
+```
+
+The identifier's scheme.
+
+##### value
+
+```ts
+value: string;
+```
+
+The normalised value: an ISBN-13, an upper-case ASIN, an OpenLibrary id.
 
 ***
 
@@ -2066,7 +2108,7 @@ For `genre`: the vocabulary facet the concept belongs to.
 id?: string;
 ```
 
-For `genre`: the vocabulary concept's id (also a valid [WorksQuery.value](#value-5)).
+For `genre`: the vocabulary concept's id (also a valid [WorksQuery.value](#value-6)).
 
 ##### parent?
 
@@ -2082,7 +2124,7 @@ For `genre`: the id of the concept one level up; absent for a root.
 value: string;
 ```
 
-The value, as [WorksQuery.value](#value-5) takes it; for `genre`, the concept's name.
+The value, as [WorksQuery.value](#value-6) takes it; for `genre`, the concept's name.
 
 ##### works
 
@@ -9346,7 +9388,7 @@ The previous page's `next_cursor`.
 facet?: WorkFacet;
 ```
 
-Only works with [WorksQuery.value](#value-5) under this facet.
+Only works with [WorksQuery.value](#value-6) under this facet.
 
 ##### kind?
 

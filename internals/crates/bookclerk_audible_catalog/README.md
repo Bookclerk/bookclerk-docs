@@ -30,6 +30,7 @@ library stack.
 | [`fetch_series_listing`](#fetch_series_listing) | function | The series `series_asin` names, with its books in series order. |
 | [`genre_ladders`](#genre_ladders) | function | Reads a product's or library item's `category_ladders` whole. |
 | [`is_audible_podcast_product`](#is_audible_podcast_product) | function | True for Audible podcast shows / episodes (`content_type` / delivery type). |
+| [`is_series_placeholder_product`](#is_series_placeholder_product) | function | True for a placeholder product Audible files under a series ahead of a real edition: its publisher reads `ZZZ – Series Advisor Placeholder`, or its release date is in year 2199 or later (Audible uses 2199-12-31 and 2200-01-01). It is no title anyone can buy or hold, so catalog answers leave it out. |
 | [`normalize_region`](#normalize_region) | function | Normalize a marketplace string to an Audible / Audnexus `region` value. |
 | [`normalize_review_body`](#normalize_review_body) | function | Normalize review text for clients: decode HTML entities and preserve Audible guided questionnaire JSON (`[{ type, question, id, answer }, …]`) so the UI can render Q&A sections. Unrelated JSON arrays are left unchanged. |
 | [`parse_catalog_products`](#parse_catalog_products) | function | Parses one Audible catalog answer into its titles, without any I/O. |
@@ -576,6 +577,26 @@ True for Audible podcast shows / episodes (`content_type` / delivery type).
 #### Returns
 
 `true` when the predicate holds.
+
+### is_series_placeholder_product
+
+```rust
+pub fn is_series_placeholder_product(p: &Value) -> bool
+```
+
+True for a placeholder product Audible files under a series ahead of a
+real edition: its publisher reads `ZZZ – Series Advisor Placeholder`, or
+its release date is in year 2199 or later (Audible uses 2199-12-31 and
+2200-01-01). It is no title anyone can buy or hold, so catalog answers
+leave it out.
+
+#### Arguments
+
+* `p` - One product object of a catalog or library answer.
+
+#### Returns
+
+`true` when the product is a series placeholder.
 
 ### normalize_region
 

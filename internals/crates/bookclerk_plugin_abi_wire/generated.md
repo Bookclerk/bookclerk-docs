@@ -1547,6 +1547,7 @@ pub struct ScanBook {
     pub purchased_at: Option<String>,
     pub genres: Vec<GenreLabel>,
     pub explicitness: Explicitness,
+    pub description: Option<String>,
 }
 ```
 
@@ -1584,6 +1585,10 @@ editions, maps the record onto one flat library row.
   `None` when absent (wire zero value).
 - `genres`: Genre labels as the source gives them, ladders whole.
 - `explicitness`: Whether the storefront marks the edition explicit (adult) content.
+- `description`: The store's synopsis of the title (its publisher summary), as the store
+  gives it (it may hold simple HTML), when known. The host keeps it on the
+  listing and fills the work's description with it when the work has none.
+  `None` when absent (wire zero value).
 
 Implements: `Clone`, `Debug`, `Default`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`
 

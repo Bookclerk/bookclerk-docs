@@ -110,6 +110,7 @@ the external guest RPC. This crate owns the greenfield schema
 | [`WorkPageQuery`](#workpagequery) | struct | Filters and position of one page of library works. |
 | [`WorkScope`](#workscope) | struct | The part of the library a patron may see, as the page index applies it. |
 | [`EditionDetail`](#editiondetail) | struct | One edition of a work with its expression and listings. |
+| [`EditionIdentifier`](#editionidentifier) | struct | One identifier of an edition, as `edition_identifiers` stores it. |
 | [`EditionListing`](#editionlisting) | struct | One store listing of an edition. |
 | [`ListingHolding`](#listingholding) | struct | One holding of a listing. |
 | [`StoreGenres`](#storegenres) | struct | The genre labels one source gave a work. |
@@ -619,6 +620,7 @@ the external guest RPC. This crate owns the greenfield schema
 - [`bookclerk_resolve::Abridgement`](../bookclerk_resolve/kinds.md#abridgement)
 - [`bookclerk_resolve::Entitlement`](../bookclerk_resolve/kinds.md#entitlement)
 - [`bookclerk_resolve::ExpressionKind`](../bookclerk_resolve/kinds.md#expressionkind)
+- [`bookclerk_resolve::IdentifierScheme`](../bookclerk_resolve/kinds.md#identifierscheme)
 - [`bookclerk_resolve::MediaKind`](../bookclerk_resolve/kinds.md#mediakind)
 - [`bookclerk_resolve::WorkKind`](../bookclerk_resolve/kinds.md#workkind)
 - [`bookclerk_storefront::text::decode_html_entities`](../bookclerk_storefront/text.md#decode_html_entities)
@@ -5027,6 +5029,7 @@ pub struct EditionDetail {
     pub cover_url: Option<String>,
     pub acquire_status: AcquireStatus,
     pub listings: Vec<EditionListing>,
+    pub identifiers: Vec<EditionIdentifier>,
 }
 ```
 
@@ -5049,8 +5052,31 @@ One edition of a work with its expression and listings.
 - `cover_url`: Cover image URL from the store, when known.
 - `acquire_status`: The edition's acquire state.
 - `listings`: The edition's listings, by id.
+- `identifiers`: The edition's identifiers, by scheme then value. A store's product
+  id says nothing of its scheme (an Audible ASIN can be all digits,
+  like an ISBN-10), so these are what name an edition's ASIN and ISBN.
 
 Implements: `Clone`, `Debug`, `PartialEq`
+
+### EditionIdentifier
+
+```rust
+pub struct EditionIdentifier {
+    pub scheme: IdentifierScheme,
+    pub value: String,
+    pub marketplace: Option<String>,
+}
+```
+
+One identifier of an edition, as `edition_identifiers` stores it.
+
+**Fields**
+
+- `scheme`: The identifier's scheme (ISBN, ASIN, OpenLibrary edition).
+- `value`: The normalised value: an ISBN-13, an upper-case ASIN, an `OL…M` id.
+- `marketplace`: The marketplace an ASIN belongs to; `None` for a scheme that has none.
+
+Implements: `Clone`, `Debug`, `Eq`, `PartialEq`
 
 ### EditionListing
 
@@ -22946,6 +22972,7 @@ pub struct ScannedTitle {
     pub book: NewBook,
     pub listing: Option<Listing>,
     pub is_explicit: Option<bool>,
+    pub description: Option<String>,
 }
 ```
 
@@ -22960,6 +22987,10 @@ One title a storefront scan reported.
 - `is_explicit`: Whether the store marks the edition explicit (adult) content:
   `Some(true)` explicit, `Some(false)` clean, `None` unknown. Kept on
   the listing (`store_listings.is_explicit`).
+- `description`: The store's synopsis of the title, as the store gives it, when the
+  scan carried one. Kept on the listing (`store_listings.description`)
+  and offered to the work, which takes it only while it has no
+  description of its own.
 
 Implements: `Clone`, `Debug`, `From<NewBook>`
 

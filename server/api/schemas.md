@@ -1553,6 +1553,14 @@ The chapters an edition plays.
 - `source_id` *string or null* — Which source of that kind (a PluginKey; empty for an edit or for Bookclerk's own processing).
 - `runtime_ms` *integer (int64) or null* — Length of the timeline the starts were measured on, in milliseconds. At least 0.
 
+## EditionIdentifierJson
+
+One identifier of an edition.
+
+- `scheme` *[`IdentifierSchemeJson`](#identifierschemejson)*, **required** — The identifier's scheme.
+- `value` *string*, **required** — The normalised value: an ISBN-13, an upper-case ASIN, an OpenLibrary id.
+- `marketplace` *string or null* — The marketplace an ASIN belongs to.
+
 ## EditionJson
 
 One edition of a work.
@@ -1571,6 +1579,7 @@ One edition of a work.
 - `cover_path` *string or null* — Same-origin path of the edition's cover, when it has one.
 - `acquire_status` *[`AcquireStatus`](#acquirestatus)*, **required** — The edition's acquire state.
 - `listings` *array of [`ListingJson`](#listingjson)*, **required** — The edition's store listings.
+- `identifiers` *array of [`EditionIdentifierJson`](#editionidentifierjson)*, **required** — The edition's identifiers. A listing's product id has no scheme of its own (an Audible ASIN can be all digits), so a client names an edition's ASIN and ISBN from these.
 
 ## Elevated
 
@@ -1937,6 +1946,12 @@ One holding of a listing.
 - `entitlement` *[`EntitlementJson`](#entitlementjson)*, **required** — On what terms.
 - `purchased_at` *string or null* — RFC 3339 purchase time, when the store reported one.
 - `added_at` *string*, **required** — RFC 3339 time the holding was first recorded.
+
+## IdentifierSchemeJson
+
+Scheme of an edition identifier (`edition_identifiers.scheme`).
+
+Type: one of `isbn`, `asin`, `openlibrary_edition`, `openlibrary_work`
 
 ## ImpersonateRequest
 

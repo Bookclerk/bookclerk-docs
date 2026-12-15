@@ -5343,6 +5343,7 @@ editions, maps the record onto one flat library row.
 - `purchasedAt`: When the account bought or added the title, as RFC 3339, when known. Omitted when absent (wire zero value).
 - `genres`: Genre labels as the source gives them, ladders whole.
 - `explicitness`: Whether the storefront marks the edition explicit (adult) content.
+- `description`: The store's synopsis of the title (its publisher summary), as the store gives it (it may hold simple HTML), when known. The host keeps it on the listing and fills the work's description with it when the work has none. Omitted when absent (wire zero value).
 
 ### ScanPage
 

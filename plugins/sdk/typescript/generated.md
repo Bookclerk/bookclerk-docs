@@ -13031,6 +13031,17 @@ credits: Credit[];
 
 Credited contributors in billing order.
 
+##### description?
+
+```ts
+description?: string;
+```
+
+The store's synopsis of the title (its publisher summary), as the store
+gives it (it may hold simple HTML), when known. The host keeps it on the
+listing and fills the work's description with it when the work has none.
+Omitted when absent (wire zero value).
+
 ##### explicitness
 
 ```ts

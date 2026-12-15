@@ -27416,6 +27416,12 @@ Status `200`: The work.
           "product_id": "B002V0QK4C",
           "holdings": []
         }
+      ],
+      "identifiers": [
+        {
+          "scheme": "isbn",
+          "value": "1004032994"
+        }
       ]
     }
   ],
@@ -27529,7 +27535,8 @@ Schema:
           "media_kind",
           "title",
           "acquire_status",
-          "listings"
+          "listings",
+          "identifiers"
         ],
         "properties": {
           "id": {
@@ -27805,6 +27812,43 @@ Schema:
               }
             },
             "description": "The edition's store listings."
+          },
+          "identifiers": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "description": "One identifier of an edition.",
+              "required": [
+                "scheme",
+                "value"
+              ],
+              "properties": {
+                "scheme": {
+                  "type": "string",
+                  "description": "The identifier's scheme.",
+                  "enum": [
+                    "isbn",
+                    "asin",
+                    "openlibrary_edition",
+                    "openlibrary_work"
+                  ]
+                },
+                "value": {
+                  "type": "string",
+                  "description": "The normalised value: an ISBN-13, an upper-case ASIN, an OpenLibrary id.",
+                  "example": "1004032994"
+                },
+                "marketplace": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "The marketplace an ASIN belongs to.",
+                  "example": "us"
+                }
+              }
+            },
+            "description": "The edition's identifiers. A listing's product id has no scheme of\nits own (an Audible ASIN can be all digits), so a client names an\nedition's ASIN and ISBN from these."
           }
         }
       },
