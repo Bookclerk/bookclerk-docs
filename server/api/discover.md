@@ -1037,7 +1037,8 @@ it.
   - `groups` *array of [`MyTasteGroup`](schemas.md#mytastegroup)*, **required** — The broad groups the axes are joined into, the heaviest first, as the taste radar draws them. A taste of no more axes than a radar draws has each axis a group of its own.
   - `unplaced` *integer*, **required** — How many of the caller's works are on no axis yet: they show no leaning so far. At least 0.
   - `excluded` *array of [`TasteWork`](schemas.md#tastework)*, **required** — The works the caller left out, by title.
-- `401` — The caller has no portal identity, or their session ended. Body: string (`text/plain`)
+- `401` — The caller has no portal identity (plain text), or their session ended since the request was admitted (the standard error body). Body: string (`text/plain`); [`ErrorMessage`](schemas.md#errormessage) (`application/json`)
+  - `error` *string*, **required** — What went wrong, as the handler describes it.
 - `403` — A signed-in user who must enroll a second factor first gets `mfa_enrollment_required`. A library card sent over plain HTTP from another machine gets `transport_insecure`. A library card sent where the node API is not mounted gets `clerk_sign_in_unavailable`. Body: [`ErrorJson`](schemas.md#errorjson) (`application/json`)
   - `error` *string*, **required** — Machine slug (same as [`ErrorBody::code`]).
   - `message` *string*, **required** — Operator-facing explanation.
@@ -1435,15 +1436,32 @@ Schema:
 }
 ```
 
-Status `401`: The caller has no portal identity, or their session ended.
+Status `401`: The caller has no portal identity (plain text), or their session ended since the request was admitted (the standard error body).
 
-```text
-Unauthorized
+```json
+{
+  "error": "sign in again"
+}
 ```
 
 Schema:
 
-A `text/plain` body: a string.
+```json
+{
+  "type": "object",
+  "description": "JSON error object with a single `error` message, written by handlers\nthat report a library or plugin error in their own words.",
+  "required": [
+    "error"
+  ],
+  "properties": {
+    "error": {
+      "type": "string",
+      "description": "What went wrong, as the handler describes it.",
+      "example": "plugin instance 3f9c2b7e-1d4a-4c8e-9b2f-6a7d8e9f0a1b not found"
+    }
+  }
+}
+```
 
 Status `403`: A signed-in user who must enroll a second factor first gets `mfa_enrollment_required`. A library card sent over plain HTTP from another machine gets `transport_insecure`. A library card sent where the node API is not mounted gets `clerk_sign_in_unavailable`.
 
@@ -1598,7 +1616,8 @@ again.
   - `unplaced` *integer*, **required** — How many of the caller's works are on no axis yet: they show no leaning so far. At least 0.
   - `excluded` *array of [`TasteWork`](schemas.md#tastework)*, **required** — The works the caller left out, by title.
 - `400` — The body is not syntactically valid JSON. Body: string (`text/plain`)
-- `401` — The caller has no portal identity, or their session ended. Body: string (`text/plain`)
+- `401` — The caller has no portal identity (plain text), or their session ended since the request was admitted (the standard error body). Body: string (`text/plain`); [`ErrorMessage`](schemas.md#errormessage) (`application/json`)
+  - `error` *string*, **required** — What went wrong, as the handler describes it.
 - `403` — A signed-in user who must enroll a second factor first gets `mfa_enrollment_required`. A library card sent over plain HTTP from another machine gets `transport_insecure`. A library card sent where the node API is not mounted gets `clerk_sign_in_unavailable`. A write sent with a session cookie but without a matching `Origin` or `Referer` is refused. Body: [`ErrorJson`](schemas.md#errorjson) (`application/json`)
   - `error` *string*, **required** — Machine slug (same as [`ErrorBody::code`]).
   - `message` *string*, **required** — Operator-facing explanation.
@@ -2018,15 +2037,32 @@ Schema:
 
 A `text/plain` body: a string.
 
-Status `401`: The caller has no portal identity, or their session ended.
+Status `401`: The caller has no portal identity (plain text), or their session ended since the request was admitted (the standard error body).
 
-```text
-Unauthorized
+```json
+{
+  "error": "sign in again"
+}
 ```
 
 Schema:
 
-A `text/plain` body: a string.
+```json
+{
+  "type": "object",
+  "description": "JSON error object with a single `error` message, written by handlers\nthat report a library or plugin error in their own words.",
+  "required": [
+    "error"
+  ],
+  "properties": {
+    "error": {
+      "type": "string",
+      "description": "What went wrong, as the handler describes it.",
+      "example": "plugin instance 3f9c2b7e-1d4a-4c8e-9b2f-6a7d8e9f0a1b not found"
+    }
+  }
+}
+```
 
 Status `403`: A signed-in user who must enroll a second factor first gets `mfa_enrollment_required`. A library card sent over plain HTTP from another machine gets `transport_insecure`. A library card sent where the node API is not mounted gets `clerk_sign_in_unavailable`. A write sent with a session cookie but without a matching `Origin` or `Referer` is refused.
 
@@ -2208,7 +2244,8 @@ next ranking.
   - `excluded` *array of [`TasteWork`](schemas.md#tastework)*, **required** — The works the caller left out, by title.
 - `400` — The name is empty, too long or holds control characters. As `text/plain`, when the body is not syntactically valid JSON. Body: [`ErrorMessage`](schemas.md#errormessage) (`application/json`); string (`text/plain`)
   - `error` *string*, **required** — What went wrong, as the handler describes it.
-- `401` — The caller has no portal identity, or their session ended. Body: string (`text/plain`)
+- `401` — The caller has no portal identity (plain text), or their session ended since the request was admitted (the standard error body). Body: string (`text/plain`); [`ErrorMessage`](schemas.md#errormessage) (`application/json`)
+  - `error` *string*, **required** — What went wrong, as the handler describes it.
 - `403` — A signed-in user who must enroll a second factor first gets `mfa_enrollment_required`. A library card sent over plain HTTP from another machine gets `transport_insecure`. A library card sent where the node API is not mounted gets `clerk_sign_in_unavailable`. A write sent with a session cookie but without a matching `Origin` or `Referer` is refused. Body: [`ErrorJson`](schemas.md#errorjson) (`application/json`)
   - `error` *string*, **required** — Machine slug (same as [`ErrorBody::code`]).
   - `message` *string*, **required** — Operator-facing explanation.
@@ -2647,15 +2684,32 @@ Schema:
 }
 ```
 
-Status `401`: The caller has no portal identity, or their session ended.
+Status `401`: The caller has no portal identity (plain text), or their session ended since the request was admitted (the standard error body).
 
-```text
-Unauthorized
+```json
+{
+  "error": "sign in again"
+}
 ```
 
 Schema:
 
-A `text/plain` body: a string.
+```json
+{
+  "type": "object",
+  "description": "JSON error object with a single `error` message, written by handlers\nthat report a library or plugin error in their own words.",
+  "required": [
+    "error"
+  ],
+  "properties": {
+    "error": {
+      "type": "string",
+      "description": "What went wrong, as the handler describes it.",
+      "example": "plugin instance 3f9c2b7e-1d4a-4c8e-9b2f-6a7d8e9f0a1b not found"
+    }
+  }
+}
+```
 
 Status `403`: A signed-in user who must enroll a second factor first gets `mfa_enrollment_required`. A library card sent over plain HTTP from another machine gets `transport_insecure`. A library card sent where the node API is not mounted gets `clerk_sign_in_unavailable`. A write sent with a session cookie but without a matching `Origin` or `Referer` is refused.
 
@@ -2856,7 +2910,8 @@ without it.
   - `excluded` *array of [`TasteWork`](schemas.md#tastework)*, **required** — The works the caller left out, by title.
 - `400` — The caller already leaves out as many works as a taste may. Body: [`ErrorMessage`](schemas.md#errormessage) (`application/json`)
   - `error` *string*, **required** — What went wrong, as the handler describes it.
-- `401` — The caller has no portal identity, or their session ended. Body: string (`text/plain`)
+- `401` — The caller has no portal identity (plain text), or their session ended since the request was admitted (the standard error body). Body: string (`text/plain`); [`ErrorMessage`](schemas.md#errormessage) (`application/json`)
+  - `error` *string*, **required** — What went wrong, as the handler describes it.
 - `403` — A signed-in user who must enroll a second factor first gets `mfa_enrollment_required`. A library card sent over plain HTTP from another machine gets `transport_insecure`. A library card sent where the node API is not mounted gets `clerk_sign_in_unavailable`. A write sent with a session cookie but without a matching `Origin` or `Referer` is refused. Body: [`ErrorJson`](schemas.md#errorjson) (`application/json`)
   - `error` *string*, **required** — Machine slug (same as [`ErrorBody::code`]).
   - `message` *string*, **required** — Operator-facing explanation.
@@ -3286,15 +3341,32 @@ Schema:
 }
 ```
 
-Status `401`: The caller has no portal identity, or their session ended.
+Status `401`: The caller has no portal identity (plain text), or their session ended since the request was admitted (the standard error body).
 
-```text
-Unauthorized
+```json
+{
+  "error": "sign in again"
+}
 ```
 
 Schema:
 
-A `text/plain` body: a string.
+```json
+{
+  "type": "object",
+  "description": "JSON error object with a single `error` message, written by handlers\nthat report a library or plugin error in their own words.",
+  "required": [
+    "error"
+  ],
+  "properties": {
+    "error": {
+      "type": "string",
+      "description": "What went wrong, as the handler describes it.",
+      "example": "plugin instance 3f9c2b7e-1d4a-4c8e-9b2f-6a7d8e9f0a1b not found"
+    }
+  }
+}
+```
 
 Status `403`: A signed-in user who must enroll a second factor first gets `mfa_enrollment_required`. A library card sent over plain HTTP from another machine gets `transport_insecure`. A library card sent where the node API is not mounted gets `clerk_sign_in_unavailable`. A write sent with a session cookie but without a matching `Origin` or `Referer` is refused.
 
@@ -3472,7 +3544,8 @@ work that was not left out changes nothing.
   - `groups` *array of [`MyTasteGroup`](schemas.md#mytastegroup)*, **required** — The broad groups the axes are joined into, the heaviest first, as the taste radar draws them. A taste of no more axes than a radar draws has each axis a group of its own.
   - `unplaced` *integer*, **required** — How many of the caller's works are on no axis yet: they show no leaning so far. At least 0.
   - `excluded` *array of [`TasteWork`](schemas.md#tastework)*, **required** — The works the caller left out, by title.
-- `401` — The caller has no portal identity, or their session ended. Body: string (`text/plain`)
+- `401` — The caller has no portal identity (plain text), or their session ended since the request was admitted (the standard error body). Body: string (`text/plain`); [`ErrorMessage`](schemas.md#errormessage) (`application/json`)
+  - `error` *string*, **required** — What went wrong, as the handler describes it.
 - `403` — A signed-in user who must enroll a second factor first gets `mfa_enrollment_required`. A library card sent over plain HTTP from another machine gets `transport_insecure`. A library card sent where the node API is not mounted gets `clerk_sign_in_unavailable`. A write sent with a session cookie but without a matching `Origin` or `Referer` is refused. Body: [`ErrorJson`](schemas.md#errorjson) (`application/json`)
   - `error` *string*, **required** — Machine slug (same as [`ErrorBody::code`]).
   - `message` *string*, **required** — Operator-facing explanation.
@@ -3875,15 +3948,32 @@ Schema:
 }
 ```
 
-Status `401`: The caller has no portal identity, or their session ended.
+Status `401`: The caller has no portal identity (plain text), or their session ended since the request was admitted (the standard error body).
 
-```text
-Unauthorized
+```json
+{
+  "error": "sign in again"
+}
 ```
 
 Schema:
 
-A `text/plain` body: a string.
+```json
+{
+  "type": "object",
+  "description": "JSON error object with a single `error` message, written by handlers\nthat report a library or plugin error in their own words.",
+  "required": [
+    "error"
+  ],
+  "properties": {
+    "error": {
+      "type": "string",
+      "description": "What went wrong, as the handler describes it.",
+      "example": "plugin instance 3f9c2b7e-1d4a-4c8e-9b2f-6a7d8e9f0a1b not found"
+    }
+  }
+}
+```
 
 Status `403`: A signed-in user who must enroll a second factor first gets `mfa_enrollment_required`. A library card sent over plain HTTP from another machine gets `transport_insecure`. A library card sent where the node API is not mounted gets `clerk_sign_in_unavailable`. A write sent with a session cookie but without a matching `Origin` or `Referer` is refused.
 
@@ -4058,7 +4148,8 @@ again when that changes what it is built from.
   - `groups` *array of [`MyTasteGroup`](schemas.md#mytastegroup)*, **required** — The broad groups the axes are joined into, the heaviest first, as the taste radar draws them. A taste of no more axes than a radar draws has each axis a group of its own.
   - `unplaced` *integer*, **required** — How many of the caller's works are on no axis yet: they show no leaning so far. At least 0.
   - `excluded` *array of [`TasteWork`](schemas.md#tastework)*, **required** — The works the caller left out, by title.
-- `401` — The caller has no portal identity, or their session ended. Body: string (`text/plain`)
+- `401` — The caller has no portal identity (plain text), or their session ended since the request was admitted (the standard error body). Body: string (`text/plain`); [`ErrorMessage`](schemas.md#errormessage) (`application/json`)
+  - `error` *string*, **required** — What went wrong, as the handler describes it.
 - `403` — A signed-in user who must enroll a second factor first gets `mfa_enrollment_required`. A library card sent over plain HTTP from another machine gets `transport_insecure`. A library card sent where the node API is not mounted gets `clerk_sign_in_unavailable`. A write sent with a session cookie but without a matching `Origin` or `Referer` is refused. Body: [`ErrorJson`](schemas.md#errorjson) (`application/json`)
   - `error` *string*, **required** — Machine slug (same as [`ErrorBody::code`]).
   - `message` *string*, **required** — Operator-facing explanation.
@@ -4459,15 +4550,32 @@ Schema:
 }
 ```
 
-Status `401`: The caller has no portal identity, or their session ended.
+Status `401`: The caller has no portal identity (plain text), or their session ended since the request was admitted (the standard error body).
 
-```text
-Unauthorized
+```json
+{
+  "error": "sign in again"
+}
 ```
 
 Schema:
 
-A `text/plain` body: a string.
+```json
+{
+  "type": "object",
+  "description": "JSON error object with a single `error` message, written by handlers\nthat report a library or plugin error in their own words.",
+  "required": [
+    "error"
+  ],
+  "properties": {
+    "error": {
+      "type": "string",
+      "description": "What went wrong, as the handler describes it.",
+      "example": "plugin instance 3f9c2b7e-1d4a-4c8e-9b2f-6a7d8e9f0a1b not found"
+    }
+  }
+}
+```
 
 Status `403`: A signed-in user who must enroll a second factor first gets `mfa_enrollment_required`. A library card sent over plain HTTP from another machine gets `transport_insecure`. A library card sent where the node API is not mounted gets `clerk_sign_in_unavailable`. A write sent with a session cookie but without a matching `Origin` or `Referer` is refused.
 

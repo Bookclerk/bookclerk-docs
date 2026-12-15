@@ -403,6 +403,293 @@ Schema:
 
 A `text/plain` body: a string.
 
+## `POST /api/clerk/v1/sign-out`
+
+`POST /api/clerk/v1/sign-out`: ends the session of the
+`Authorization: Bookclerk-Clerk` token sent, a library card's or a
+patron link's. An unknown or already ended token is answered the same,
+so the caller learns nothing about other tokens.
+
+**Access:** No auth layer. Routes that need a caller say so in `security`; the handler checks it.
+
+**Credentials:** `clerkToken`
+
+### Responses
+
+- `200` — The token's session is gone (or never was). Body: [`OkResponse`](schemas.md#okresponse) (`application/json`)
+  - `ok` *boolean*, **required** — Always `true`: a failure answers with an error status instead.
+- `401` — No well-formed `Authorization: Bookclerk-Clerk` token was sent (`card_required`). Body: [`ErrorMessage`](schemas.md#errormessage) (`application/json`)
+  - `error` *string*, **required** — What went wrong, as the handler describes it.
+- `403` — The connection failed the transport policy (`transport_insecure`, with the check in `reason`). Body: [`NodeRefusal`](schemas.md#noderefusal) (`application/json`)
+- `404` — The node API is not mounted on this listener (`node_api_unmounted`). Body: [`ErrorMessage`](schemas.md#errormessage) (`application/json`)
+  - `error` *string*, **required** — What went wrong, as the handler describes it.
+- `503` — The session could not be ended; try again (`unavailable`). Body: [`ErrorMessage`](schemas.md#errormessage) (`application/json`)
+  - `error` *string*, **required** — What went wrong, as the handler describes it.
+- `504` — The request ran past the API's time budget. Body: string (`text/plain`)
+
+### Example request
+
+```console
+$ curl 'http://127.0.0.1:8787/api/clerk/v1/sign-out' \
+    -X POST \
+    -H 'Authorization: Bookclerk-Clerk <token>'
+```
+
+```powershell
+Invoke-RestMethod -Uri 'http://127.0.0.1:8787/api/clerk/v1/sign-out' `
+    -Method Post `
+    -Headers @{ Authorization = 'Bookclerk-Clerk <token>' }
+```
+
+```python
+import requests
+
+response = requests.post(
+    "http://127.0.0.1:8787/api/clerk/v1/sign-out",
+    headers={"Authorization": "Bookclerk-Clerk <token>"},
+)
+print(response.status_code, response.text)
+```
+
+```javascript
+const response = await fetch("http://127.0.0.1:8787/api/clerk/v1/sign-out", {
+  method: "POST",
+  headers: { Authorization: "Bookclerk-Clerk <token>" },
+});
+console.log(response.status, await response.text());
+```
+
+```rust
+let client = reqwest::Client::new();
+let response = client
+    .post("http://127.0.0.1:8787/api/clerk/v1/sign-out")
+    .header("Authorization", "Bookclerk-Clerk <token>")
+    .send()
+    .await?;
+println!("{} {}", response.status(), response.text().await?);
+```
+
+### Example response
+
+Status `200`: The token's session is gone (or never was).
+
+```json
+{
+  "ok": true
+}
+```
+
+Schema:
+
+```json
+{
+  "type": "object",
+  "description": "Acknowledgement body (`{\"ok\": true}`) for actions with nothing else to report.",
+  "required": [
+    "ok"
+  ],
+  "properties": {
+    "ok": {
+      "type": "boolean",
+      "description": "Always `true`: a failure answers with an error status instead.",
+      "example": true
+    }
+  }
+}
+```
+
+Status `401`: No well-formed `Authorization: Bookclerk-Clerk` token was sent (`card_required`).
+
+```json
+{
+  "error": "card_required"
+}
+```
+
+Schema:
+
+```json
+{
+  "type": "object",
+  "description": "JSON error object with a single `error` message, written by handlers\nthat report a library or plugin error in their own words.",
+  "required": [
+    "error"
+  ],
+  "properties": {
+    "error": {
+      "type": "string",
+      "description": "What went wrong, as the handler describes it.",
+      "example": "plugin instance 3f9c2b7e-1d4a-4c8e-9b2f-6a7d8e9f0a1b not found"
+    }
+  }
+}
+```
+
+Status `403`: The connection failed the transport policy (`transport_insecure`, with the check in `reason`).
+
+```json
+{
+  "error": "transport_insecure",
+  "reason": "plain_http"
+}
+```
+
+Schema:
+
+```json
+{
+  "anyOf": [
+    {
+      "type": "object",
+      "description": "The connection failed the transport policy.",
+      "required": [
+        "error",
+        "reason"
+      ],
+      "properties": {
+        "error": {
+          "type": "string",
+          "description": "Always `transport_insecure`.",
+          "example": "transport_insecure"
+        },
+        "reason": {
+          "type": "string",
+          "description": "The transport check that refused the connection (`plain_http`,\n`unknown_peer`, `untrusted_forwarding`, `proxy_proto_missing`,\n`proxy_proto_ambiguous`, `proxy_proto_not_https`,\n`public_origin_not_https`, `listener_mode_mismatch`,\n`node_api_misconfigured`).",
+          "example": "plain_http"
+        }
+      }
+    },
+    {
+      "type": "object",
+      "description": "The session middleware's standard body (`error`, `message`, `status`).",
+      "required": [
+        "error",
+        "message",
+        "status"
+      ],
+      "properties": {
+        "error": {
+          "type": "string",
+          "description": "Machine slug (same as [`ErrorBody::code`]).",
+          "example": "not_found"
+        },
+        "message": {
+          "type": "string",
+          "description": "Operator-facing explanation.",
+          "example": "That page or resource was not found."
+        },
+        "status": {
+          "type": "integer",
+          "format": "int32",
+          "description": "Numeric HTTP status (duplicates the response status for clients).",
+          "example": 404,
+          "minimum": 0
+        }
+      }
+    },
+    {
+      "type": "object",
+      "description": "The handler refused with a slug in `error`.",
+      "required": [
+        "error"
+      ],
+      "properties": {
+        "error": {
+          "type": "string",
+          "description": "What went wrong, as the handler describes it.",
+          "example": "plugin instance 3f9c2b7e-1d4a-4c8e-9b2f-6a7d8e9f0a1b not found"
+        }
+      }
+    },
+    {
+      "type": "object",
+      "description": "The handler refused with a slug in `error` and a sentence in `detail`.",
+      "required": [
+        "error",
+        "detail"
+      ],
+      "properties": {
+        "error": {
+          "type": "string",
+          "description": "Stable machine slug clients branch on.",
+          "example": "invalid_request"
+        },
+        "detail": {
+          "type": "string",
+          "description": "What went wrong, for the person reading the answer.",
+          "example": "the redirect URI must be loopback or https"
+        }
+      }
+    }
+  ],
+  "description": "A `403` from a node API route: the transport policy's refusal, the standard body, or the handler's own error; the route's examples name each."
+}
+```
+
+Status `404`: The node API is not mounted on this listener (`node_api_unmounted`).
+
+```json
+{
+  "error": "node_api_unmounted"
+}
+```
+
+Schema:
+
+```json
+{
+  "type": "object",
+  "description": "JSON error object with a single `error` message, written by handlers\nthat report a library or plugin error in their own words.",
+  "required": [
+    "error"
+  ],
+  "properties": {
+    "error": {
+      "type": "string",
+      "description": "What went wrong, as the handler describes it.",
+      "example": "plugin instance 3f9c2b7e-1d4a-4c8e-9b2f-6a7d8e9f0a1b not found"
+    }
+  }
+}
+```
+
+Status `503`: The session could not be ended; try again (`unavailable`).
+
+```json
+{
+  "error": "unavailable"
+}
+```
+
+Schema:
+
+```json
+{
+  "type": "object",
+  "description": "JSON error object with a single `error` message, written by handlers\nthat report a library or plugin error in their own words.",
+  "required": [
+    "error"
+  ],
+  "properties": {
+    "error": {
+      "type": "string",
+      "description": "What went wrong, as the handler describes it.",
+      "example": "plugin instance 3f9c2b7e-1d4a-4c8e-9b2f-6a7d8e9f0a1b not found"
+    }
+  }
+}
+```
+
+Status `504`: The request ran past the API's time budget.
+
+```text
+request timed out
+```
+
+Schema:
+
+A `text/plain` body: a string.
+
 ## `GET /api/clerk/v1/connect`
 
 `GET /api/clerk/v1/connect`: upgrade to the clerk socket after the

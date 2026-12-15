@@ -147,6 +147,7 @@ bytes.
 | [`LookupIdentifier`](#lookupidentifier) | struct | One identifier of the work a question is about. |
 | [`LookupWork`](#lookupwork) | struct | One question: "can you supply this work?". |
 | [`BranchOrigin`](#branchorigin) | struct | A branch's public origin: `http` or `https`, a host, an optional port and nothing else (no user, path, query or fragment), at most `MAX_BRANCH_ORIGIN_BYTES` bytes, in the form `Url` serializes it (lowercase scheme and host, default port dropped). |
+| [`PatronLinkCallback`](#patronlinkcallback) | struct | A `POST /api/me/linked-libraries/callback` body: what the library sent back on the browser's address. |
 | [`BookmarkState`](#bookmarkstate) | struct | A place the person marked in an edition. |
 | [`EntityIdentifier`](#entityidentifier) | struct | A store's or Open Library's own id for a series or a person (`series_identifiers`, `contributor_identifiers`). |
 | [`EntityRef`](#entityref) | struct | Names a series, author or narrator: by its global catalog id when the sender has one, and by store and Open Library ids. |
@@ -170,6 +171,7 @@ bytes.
 | [`WindowCursor`](#windowcursor) | struct | Where a page of the person's books starts: an opaque key the library handed out as the previous page's `next`, or empty for the first page. |
 | [`WindowEdition`](#windowedition) | struct | One edition of a `WindowWork`: the edition as the library holds it, and whether it is the person's own. |
 | [`WindowWork`](#windowwork) | struct | One work the library holds for the window's person. |
+| [`ClerkScope`](#clerkscope) | enum | What a `CLERK_CLIENT_ID` sign-in asks for. |
 | [`ClerkFrame`](#clerkframe) | enum | A frame from a clerk to a library. |
 | [`ClerkSocketError`](#clerksocketerror) | enum | Why the library did not answer a `books` or `copy.grant` frame. |
 | [`ClerkTopic`](#clerktopic) | enum | Something a clerk hears about on the socket. Each names the routes to read again; the socket itself carries no row data. |
@@ -259,6 +261,8 @@ bytes.
 | [`found_problem`](#found_problem) | function | Why a `crate::Body::CatalogFound` is malformed, or `None`: at most `MAX_LOOKUP_WORKS` works named in all, each once, every answer well-formed and every missing work a correlation key. |
 | [`is_work_ref`](#is_work_ref) | function | True for a correlation key: 1 to `MAX_WORK_REF_BYTES` ASCII letters, digits and `-`. |
 | [`questions_problem`](#questions_problem) | function | Why a list of questions is malformed, or `None`: at most `MAX_LOOKUP_WORKS` well-formed questions, each about a different work. |
+| [`parse_patron_link_callback`](#parse_patron_link_callback) | function | Reads a `POST /api/me/linked-libraries/callback` body. |
+| [`parse_patron_link_library`](#parse_patron_link_library) | function | Reads a `POST /api/me/linked-libraries/start` or `/unlink` body. |
 | [`is_catalog_id`](#is_catalog_id) | function | True for a global catalog id of the given type letter in its canonical spelling: the letter, then 26 upper-case Crockford base32 characters whose value fits 128 bits (the first character is `0` to `7`). |
 | [`is_hlc_origin`](#is_hlc_origin) | function | True for an origin: 1 to `MAX_HLC_ORIGIN_BYTES` ASCII letters, digits, `-` and `_`. |
 | [`parse_person_records`](#parse_person_records) | function | Parses a serialized record list (the `records` of a `crate::Body::PersonPush` or `crate::Body::PersonRecords`) and checks it with `person_records_problem`. Sans-IO: the receiver of a frame and the `person_records` fuzz target run the same code. |
@@ -327,13 +331,16 @@ bytes.
 | [`CLERK_CLIENT_ID`](#clerk_client_id) | constant | The built-in public OAuth client a clerk signs in through. It is never stored in the library's clients table. |
 | [`CLERK_CODE_TTL_SECS`](#clerk_code_ttl_secs) | constant | Seconds an authorization code for `CLERK_CLIENT_ID` lives. |
 | [`CLERK_IDLE_DAYS`](#clerk_idle_days) | constant | Days a clerk session stays signed in without being used. Each use moves the expiry forward again. |
-| [`CLERK_SCOPE`](#clerk_scope) | constant | The only scope `CLERK_CLIENT_ID` may ask for. |
+| [`CLERK_SCOPE`](#clerk_scope) | constant | The scope of a library card: `CLERK_CLIENT_ID` signs in as the person to show their books. |
+| [`CLERK_SIGN_OUT_PATH`](#clerk_sign_out_path) | constant | `POST`: end the session of the `Authorization: Bookclerk-Clerk` token sent, a library card's or a patron link's. A patron link opens no other route, so this is how its branch ends it. |
 | [`CLERK_TOKEN_LEN`](#clerk_token_len) | constant | Length of a session token: base64url (no padding) of 32 random bytes. |
 | [`CLERK_TOKEN_PATH`](#clerk_token_path) | constant | `POST`: redeem an approved clerk sign-in for a session token. |
 | [`MAX_CLERK_ANSWER_BYTES`](#max_clerk_answer_bytes) | constant | Largest `POST /api/clerk/v1/token` answer a clerk reads. |
 | [`MAX_CLERK_DISPLAY_NAME_BYTES`](#max_clerk_display_name_bytes) | constant | Longest display name a clerk keeps from a token answer. |
 | [`MAX_CLERK_NAME_BYTES`](#max_clerk_name_bytes) | constant | Longest clerk name sent. |
 | [`MAX_CLERK_STATE_BYTES`](#max_clerk_state_bytes) | constant | Longest `state` an authorize request may carry. |
+| [`PATRON_CALLBACK_PATH`](#patron_callback_path) | constant | The branch's own web app page a patron link's redirect comes back to (`<branch origin>/linked-libraries/callback?code=…&state=…`). |
+| [`PERSON_SYNC_SCOPE`](#person_sync_scope) | constant | The scope of a patron link: a branch keeps one of its patrons' own state in step with that patron's account on the library, and nothing else (`docs/adr/person-state.md`). |
 | [`CLERK_CONNECT_PATH`](#clerk_connect_path) | constant | Path of the clerk socket. |
 | [`CLERK_SOCKET_VERSION`](#clerk_socket_version) | constant | The `v` every frame carries. |
 | [`CLERK_SUBPROTOCOL`](#clerk_subprotocol) | constant | The WebSocket subprotocol a clerk must offer. |
@@ -388,6 +395,7 @@ bytes.
 | [`MAX_LOOKUP_WORKS`](#max_lookup_works) | constant | Most works one `crate::Body::CatalogAsk` or `crate::Body::CatalogFound` may name. |
 | [`MAX_WORK_REF_BYTES`](#max_work_ref_bytes) | constant | Longest correlation key (`LookupWork::work`). |
 | [`MAX_BRANCH_ORIGIN_BYTES`](#max_branch_origin_bytes) | constant | Longest origin a branch may report, in bytes. |
+| [`MAX_PATRON_LINK_BODY_BYTES`](#max_patron_link_body_bytes) | constant | Largest patron link body a branch reads. |
 | [`CATALOG_ID_LEN`](#catalog_id_len) | constant | Length of a global catalog id: a type letter and 26 Crockford base32 characters (`docs/adr/global-catalog.md#catalog-ids`). |
 | [`MAX_BOOKMARK_ID_BYTES`](#max_bookmark_id_bytes) | constant | Longest bookmark id, in bytes. |
 | [`MAX_BOOKMARK_TITLE_BYTES`](#max_bookmark_title_bytes) | constant | Longest bookmark title, in bytes. |
@@ -732,12 +740,22 @@ The authorization request a clerk consent is for (the query
 - `client_id`: Must be [`CLERK_CLIENT_ID`](#clerk_client_id).
 - `redirect_uri`: Where the code goes: loopback or https.
 - `response_type`: Must be `code`.
-- `scope`: Must be [`CLERK_SCOPE`](#clerk_scope).
+- `scope`: `library:member` ([`CLERK_SCOPE`](#clerk_scope), a library card) or `person:sync`
+  ([`PERSON_SYNC_SCOPE`](#person_sync_scope), a patron link).
 - `state`: Echoed on the redirect.
 - `code_challenge`: PKCE S256 challenge.
 - `code_challenge_method`: Must be `S256`.
 - `clerk_name`: The name the clerk gives itself, shown on the consent page
   and in the user's session list.
+
+#### ClerkAuthorizeParams::requested_scope
+
+```rust
+pub fn requested_scope(&self) -> Option<ClerkScope>
+```
+
+The scope the request asks for, or `None` when it names neither
+[`CLERK_SCOPE`](#clerk_scope) nor [`PERSON_SYNC_SCOPE`](#person_sync_scope).
 
 Implements: `Clone`, `ComposeSchema`, `Debug`, `Deserialize<'de>`, `Eq`, `IntoParams`, `PartialEq`, `ToSchema`
 
@@ -1901,6 +1919,27 @@ The origin as owned text.
 
 Implements: `Clone`, `Debug`, `Eq`, `PartialEq`
 
+### PatronLinkCallback
+
+```rust
+pub struct PatronLinkCallback {
+    pub code: String,
+    pub state: String,
+    pub error: Option<String>,
+}
+```
+
+A `POST /api/me/linked-libraries/callback` body: what the library sent
+back on the browser's address.
+
+**Fields**
+
+- `code`: The code the library issued; empty when it sent none.
+- `state`: The `state` the browser came back with; empty when it had none.
+- `error`: The library's `error` (such as `access_denied`), when it sent one.
+
+Implements: `Clone`, `Debug`, `Deserialize<'de>`, `Eq`, `PartialEq`
+
 ### BookmarkState
 
 ```rust
@@ -2577,6 +2616,79 @@ Implements: `Clone`, `Debug`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`
 
 ## Enums
 
+### ClerkScope
+
+```rust
+pub enum ClerkScope {
+    Member,
+    PersonSync,
+}
+```
+
+What a [`CLERK_CLIENT_ID`](#clerk_client_id) sign-in asks for.
+
+**Variants**
+
+- `Member`: [`CLERK_SCOPE`]: a library card, which shows the person's books,
+  grants copies and keeps their own state in step.
+- `PersonSync`: [`PERSON_SYNC_SCOPE`]: a patron link, which only keeps the person's
+  own state and Discover picks in step.
+
+#### ClerkScope::as_str
+
+```rust
+pub fn as_str(self) -> &'static str
+```
+
+The OAuth `scope` value.
+
+#### ClerkScope::parse
+
+```rust
+pub fn parse(raw: &str) -> Option<Self>
+```
+
+Reads an OAuth `scope` value: exactly one of the two scopes,
+surrounding whitespace ignored.
+
+##### Returns
+
+The scope, or `None` for anything else.
+
+#### ClerkScope::allows
+
+```rust
+pub fn allows(self, asked: &ClerkFrame) -> bool
+```
+
+Whether a socket approved for this scope may ask `asked`: a library
+card anything, a patron link only its person's own records and
+Discover picks. Every frame is named, so a new one is placed
+deliberately. A library answers a frame outside it `out_of_scope`.
+
+##### Arguments
+
+* `asked` - The clerk's frame.
+
+##### Returns
+
+True when the library answers it for this scope.
+
+#### ClerkScope::heard_topics
+
+```rust
+pub fn heard_topics(self) -> BTreeSet<ClerkTopic>
+```
+
+The topics a socket approved for this scope hears about: a library
+card every topic, a patron link only its person's state.
+
+##### Returns
+
+The topics its `hello` names and its `changed` frames may carry.
+
+Implements: `Clone`, `ComposeSchema`, `Copy`, `Debug`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`, `ToSchema`
+
 ### ClerkFrame
 
 ```rust
@@ -2633,6 +2745,7 @@ pub enum ClerkSocketError {
     Unavailable,
     NotFound,
     Refused,
+    OutOfScope,
 }
 ```
 
@@ -2646,6 +2759,9 @@ Why the library did not answer a `books` or `copy.grant` frame.
   library holds no copy of it. One code for both.
 - `Refused`: `person.push` only: a record breaks a rule of
   [`crate::person_records_problem`](#person_records_problem).
+- `OutOfScope`: `books` or `copy.grant` over a patron link
+  ([`crate::PERSON_SYNC_SCOPE`](#person_sync_scope)), which may exchange only the
+  person's own records and Discover picks.
 
 Implements: `Clone`, `Copy`, `Debug`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`
 
@@ -4873,6 +4989,45 @@ pub fn questions_problem(works: &[LookupWork]) -> Option<&'static str>
 Why a list of questions is malformed, or `None`: at most
 [`MAX_LOOKUP_WORKS`](#max_lookup_works) well-formed questions, each about a different work.
 
+### parse_patron_link_callback
+
+```rust
+pub fn parse_patron_link_callback(body: &[u8]) -> Option<PatronLinkCallback>
+```
+
+Reads a `POST /api/me/linked-libraries/callback` body.
+
+#### Arguments
+
+* `body` - The request body bytes.
+
+#### Returns
+
+The callback when the body is at most [`MAX_PATRON_LINK_BODY_BYTES`](#max_patron_link_body_bytes)
+and one JSON object with no keys besides `code` and `state` (strings)
+and `error` (a string or `null`), each written once; otherwise
+`None`. The values are kept as sent: the route decides what a blank
+code or an unknown `state` means.
+
+### parse_patron_link_library
+
+```rust
+pub fn parse_patron_link_library(body: &[u8]) -> Option<String>
+```
+
+Reads a `POST /api/me/linked-libraries/start` or `/unlink` body.
+
+#### Arguments
+
+* `body` - The request body bytes.
+
+#### Returns
+
+The trimmed library id when the body is at most
+[`MAX_PATRON_LINK_BODY_BYTES`](#max_patron_link_body_bytes), one JSON object whose only key is
+`library_id`, written once, and that id is a library id
+([`is_library_id`](#is_library_id)) once trimmed; otherwise `None`.
+
 ### is_catalog_id
 
 ```rust
@@ -5733,7 +5888,18 @@ moves the expiry forward again.
 pub const CLERK_SCOPE: &str = "library:member";
 ```
 
-The only scope [`CLERK_CLIENT_ID`](#clerk_client_id) may ask for.
+The scope of a library card: [`CLERK_CLIENT_ID`](#clerk_client_id) signs in as the
+person to show their books.
+
+### CLERK_SIGN_OUT_PATH
+
+```rust
+pub const CLERK_SIGN_OUT_PATH: &str = "/api/clerk/v1/sign-out";
+```
+
+`POST`: end the session of the `Authorization: Bookclerk-Clerk` token
+sent, a library card's or a patron link's. A patron link opens no other
+route, so this is how its branch ends it.
 
 ### CLERK_TOKEN_LEN
 
@@ -5782,6 +5948,25 @@ pub const MAX_CLERK_STATE_BYTES: usize = 512;
 ```
 
 Longest `state` an authorize request may carry.
+
+### PATRON_CALLBACK_PATH
+
+```rust
+pub const PATRON_CALLBACK_PATH: &str = "/linked-libraries/callback";
+```
+
+The branch's own web app page a patron link's redirect comes back to
+(`<branch origin>/linked-libraries/callback?code=…&state=…`).
+
+### PERSON_SYNC_SCOPE
+
+```rust
+pub const PERSON_SYNC_SCOPE: &str = "person:sync";
+```
+
+The scope of a patron link: a branch keeps one of its patrons' own
+state in step with that patron's account on the library, and nothing
+else (`docs/adr/person-state.md`).
 
 ### CLERK_CONNECT_PATH
 
@@ -6228,6 +6413,14 @@ pub const MAX_BRANCH_ORIGIN_BYTES: usize = 255;
 ```
 
 Longest origin a branch may report, in bytes.
+
+### MAX_PATRON_LINK_BODY_BYTES
+
+```rust
+pub const MAX_PATRON_LINK_BODY_BYTES: usize = _;
+```
+
+Largest patron link body a branch reads.
 
 ### CATALOG_ID_LEN
 

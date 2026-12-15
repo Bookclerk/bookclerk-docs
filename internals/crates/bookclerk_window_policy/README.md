@@ -21,8 +21,9 @@ window does:
   token before the library has an Owner.
 - [`classify_navigation`]: the window stays on the app's pages, except
   for a library's sign-in while one started from the window is open: a
-  join (this install becomes a branch) or a library card (this install
-  signs in as a clerk).
+  join (this install becomes a branch), a library card (this install
+  signs in as a clerk) or a patron link (the window's patron links their
+  own account on a library the branch joined).
 - [`sign_in_ttl`]: how long that sign-in stays open, from the start
   route's answer.
 
@@ -42,8 +43,9 @@ window does:
 | [`APP_ORIGINS`](#app_origins) | constant | Origins of the window's own pages: the custom scheme, and the form WebView2 (Windows) gives it. |
 | [`JOIN_START_PATH`](#join_start_path) | constant | The route that starts a join; its answer opens the sign-in window. |
 | [`CLERK_START_PATH`](#clerk_start_path) | constant | The route that starts a library card sign-in; its answer opens the sign-in window. |
+| [`PATRON_LINK_START_PATH`](#patron_link_start_path) | constant | The route that starts a patron's link to their own account on a library the branch joined; its answer opens the sign-in window. |
 | [`SIGN_IN_START_PATHS`](#sign_in_start_paths) | constant | The routes whose successful `POST` opens a library's sign-in in the window. |
-| [`SIGN_IN_CALLBACK_PATHS`](#sign_in_callback_paths) | constant | The paths a library sends the window back to after its sign-in, on a loopback `http` address: the join's and the library card's callback. |
+| [`SIGN_IN_CALLBACK_PATHS`](#sign_in_callback_paths) | constant | The paths a library sends the window back to after its sign-in, on a loopback `http` address: the join's, the library card's and the patron link's callback. |
 | [`NODE_API_PATH`](#node_api_path) | constant | The node API's path prefix: other nodes reach it over TLS, never the window. |
 | [`LIVE_PATH`](#live_path) | constant | The live WebSocket's path, which a custom scheme cannot carry. The same value as `bookclerkd`'s `live::LIVE_PATH` (a test there checks). |
 | [`MAX_SIGN_IN_SECS`](#max_sign_in_secs) | constant | Longest sign-in a start route may open, in seconds, whatever its answer says. |
@@ -286,10 +288,19 @@ pub const CLERK_START_PATH: &str = "/api/config/clerk/start";
 The route that starts a library card sign-in; its answer opens the
 sign-in window.
 
+### PATRON_LINK_START_PATH
+
+```rust
+pub const PATRON_LINK_START_PATH: &str = "/api/me/linked-libraries/start";
+```
+
+The route that starts a patron's link to their own account on a
+library the branch joined; its answer opens the sign-in window.
+
 ### SIGN_IN_START_PATHS
 
 ```rust
-pub const SIGN_IN_START_PATHS: [&str; 2] = _;
+pub const SIGN_IN_START_PATHS: [&str; 3] = _;
 ```
 
 The routes whose successful `POST` opens a library's sign-in in the
@@ -298,11 +309,12 @@ window.
 ### SIGN_IN_CALLBACK_PATHS
 
 ```rust
-pub const SIGN_IN_CALLBACK_PATHS: [&str; 2] = _;
+pub const SIGN_IN_CALLBACK_PATHS: [&str; 3] = _;
 ```
 
 The paths a library sends the window back to after its sign-in, on a
-loopback `http` address: the join's and the library card's callback.
+loopback `http` address: the join's, the library card's and the patron
+link's callback.
 
 ### NODE_API_PATH
 

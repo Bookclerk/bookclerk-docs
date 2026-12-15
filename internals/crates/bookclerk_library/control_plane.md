@@ -136,6 +136,9 @@ See `docs/adr/control-plane.md`.
 | [`NodeSampler`](#nodesampler) | struct | Samples capacity and measured use for heartbeats. Keeps the previous CPU counters so each sample reports utilization since the last one. |
 | [`NodeStatus`](#nodestatus) | struct | A node's latest heartbeat with budget, accounting, and availability. |
 | [`OutputSettingsV1`](#outputsettingsv1) | struct | Typed `core.output` document, schema version 1. |
+| [`NewPatronLink`](#newpatronlink) | struct | What a patron's sign-in returned, to record with `record_patron_link`. |
+| [`PatronLink`](#patronlink) | struct | One patron's link to their account on one library. |
+| [`PatronLinkHold`](#patronlinkhold) | struct | Held while a person pass checks a patron link and writes what crossed on it (`hold_patron_links`): no patron link is recorded, signed out or cleaned up on this host meanwhile. |
 | [`AssignedScope`](#assignedscope) | struct | A Member's scope and where it came from. |
 | [`PatronScope`](#patronscope) | struct | Which part of the library a patron sees. |
 | [`PutDefaultScope`](#putdefaultscope) | struct | `PUT /api/users/default-scope` body. |
@@ -233,6 +236,7 @@ See `docs/adr/control-plane.md`.
 | [`NodeMessage`](#nodemessage) | enum | One message on a `node.<node_id>` queue. The body is the JSON of this enum (`{"type": "deployment.changed", ...}`). |
 | [`ObservabilityReplace`](#observabilityreplace) | enum | Outcome of `replace_observability_settings`. |
 | [`OutputReplace`](#outputreplace) | enum | Outcome of `replace_output`. |
+| [`PatronLinkState`](#patronlinkstate) | enum | Whether this install still holds a patron link's token. |
 | [`ExplicitContent`](#explicitcontent) | enum | Whether a patron sees books marked as explicit (adult) content. |
 | [`RuleEffect`](#ruleeffect) | enum | Whether a `ScopeRule` lets matching books in or keeps them out. |
 | [`ScopeField`](#scopefield) | enum | The book field a `ScopeRule` matches one value of. |
@@ -571,6 +575,17 @@ See `docs/adr/control-plane.md`.
 | [`nodes_owned_by`](#nodes_owned_by) | function | Nodes `user_id` owns, sorted by id. |
 | [`set_node_owner`](#set_node_owner) | function | Assigns `node_id` to `owner` (a user id), or clears its owner. |
 | [`verify_node_owner`](#verify_node_owner) | function | Returns a `ConfigActor::NodeOwner` for `user_id` on `node_id` when the node's stored owner is that user. |
+| [`finish_signed_out_patron_links`](#finish_signed_out_patron_links) | function | Finishes the clean-up of every signed-out patron link: deletes a token still stored for it and forgets what crossed on it, so a sign-out whose clean-up failed half way is completed later. Each link is tried on its own; the first error is returned after the rest ran. |
+| [`forget_patron_link`](#forget_patron_link) | function | Deletes the signed-out patron link created at `created_at`, so it leaves the patron's list. Answers false when there was no such link (or a newer one replaced it). |
+| [`hold_patron_links`](#hold_patron_links) | function | Waits until no patron link is being recorded, signed out or cleaned up, and holds that until the answer is dropped, so a check of a patron link's generation and the writes that follow it see no relink or unlink in between. Hold it only across local database work. |
+| [`list_patron_links`](#list_patron_links) | function | Every patron link, oldest first. |
+| [`load_patron_card`](#load_patron_card) | function | Unseals the token of an active `link`. |
+| [`load_patron_link`](#load_patron_link) | function | One patron link. |
+| [`patron_link_refusal`](#patron_link_refusal) | function | Why `user_id` may not link their account on `library_id` from this branch, or `None` when they may. |
+| [`patron_links_of`](#patron_links_of) | function | One patron's links, one per library at most. |
+| [`patron_person_link`](#patron_person_link) | function | The person link a patron link's own state goes over on this branch. |
+| [`record_patron_link`](#record_patron_link) | function | Seals `card` and records the patron's link as active, replacing an earlier link of the same patron to the same library. |
+| [`sign_out_patron_link`](#sign_out_patron_link) | function | Marks the patron link created at `created_at` signed out, deletes its token, and forgets what the patron's state brought here over it. Answers the link as it now stands, or `None` when there is no such link or a newer one replaced it. |
 | [`assigned_patron_scope`](#assigned_patron_scope) | function | The scope a user has: their own, or the library's default. |
 | [`default_patron_scope`](#default_patron_scope) | function | The library's default scope: the stored document, or no restriction. |
 | [`default_work_scope`](#default_work_scope) | function | The page index filter for a caller who is not a library user, such as a session whose identity is linked to nobody: the library default, with no store accounts of their own. `None` when the default hides nothing. |
@@ -820,6 +835,7 @@ See `docs/adr/control-plane.md`.
 | [`OUTPUT_SCHEMA_VERSION`](#output_schema_version) | constant | Schema version of `OutputSettingsV1`. |
 | [`OUTPUT_SETTING_ALIASES`](#output_setting_aliases) | constant | Write-only aliases `OutputSettingsV1::set` also accepts. |
 | [`OUTPUT_SETTING_KEYS`](#output_setting_keys) | constant | Every `output.*` key `OutputSettingsV1::get` and `OutputSettingsV1::set` accept, in display order. |
+| [`PATRON_CARD_NAME`](#patron_card_name) | constant | `encrypted_secrets.name` of a patron link's token. |
 | [`EXPLICIT_FACET_KEY`](#explicit_facet_key) | constant | The page index value a work marked explicit carries under `WorkFacet::Explicit`. |
 | [`MAX_SCOPE_JSON_BYTES`](#max_scope_json_bytes) | constant | Largest scope as compact JSON, in bytes: one cell of the smallest reply the host accepts from a database plugin (`HOST_MIN_CELL_BYTES`), so a stored scope can be read back on every supported database. Sixteen rules fit when their values are short. |
 | [`MAX_SCOPE_RULES`](#max_scope_rules) | constant | Most rules one scope may hold. |
@@ -4904,6 +4920,75 @@ edit a clone.
 
 Implements: `Clone`, `ComposeSchema`, `Debug`, `Default`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`, `ToSchema`
 
+### NewPatronLink
+
+```rust
+pub struct NewPatronLink {
+    pub library_id: String,
+    pub user_id: i64,
+    pub remote_user_id: i64,
+    pub display_name: Option<String>,
+}
+```
+
+What a patron's sign-in returned, to record with [`record_patron_link`](#record_patron_link).
+
+**Fields**
+
+- `library_id`: The library id, as the branch's link and the token answer named it.
+- `user_id`: The local patron who signed in.
+- `remote_user_id`: The patron's user id on the library, from the token answer.
+- `display_name`: The patron's display name on the library, from the token answer.
+
+Implements: `Clone`, `Debug`, `Eq`, `PartialEq`
+
+### PatronLink
+
+```rust
+pub struct PatronLink {
+    pub library_id: String,
+    pub user_id: i64,
+    pub remote_user_id: i64,
+    pub display_name: Option<String>,
+    pub state: PatronLinkState,
+    pub created_at: String,
+    pub updated_at: String,
+}
+```
+
+One patron's link to their account on one library.
+
+**Fields**
+
+- `library_id`: The library id.
+- `user_id`: The local patron.
+- `remote_user_id`: The patron's user id on the library.
+- `display_name`: The patron's display name on the library, when it has one.
+- `state`: Whether the token is still held.
+- `created_at`: RFC 3339 time of the link: a new link to the same library replaces
+  it with a later time.
+- `updated_at`: RFC 3339 time of the last change.
+
+#### PatronLink::is_active
+
+```rust
+pub fn is_active(&self) -> bool
+```
+
+True while the branch should dial the library for the patron.
+
+Implements: `Clone`, `Debug`, `Eq`, `From<Model>`, `PartialEq`, `Serialize`
+
+### PatronLinkHold
+
+```rust
+pub struct PatronLinkHold(/* private */);
+```
+
+Held while a person pass checks a patron link and writes what crossed
+on it ([`hold_patron_links`](#hold_patron_links)): no patron link is recorded, signed out
+or cleaned up on this host meanwhile.
+
 ### AssignedScope
 
 ```rust
@@ -8155,6 +8240,33 @@ Outcome of [`replace_output`](#replace_output).
   - `revision`: Revision of the original commit.
 
 Implements: `Clone`, `Debug`, `Eq`, `PartialEq`
+
+### PatronLinkState
+
+```rust
+pub enum PatronLinkState {
+    Active,
+    SignedOut,
+}
+```
+
+Whether this install still holds a patron link's token.
+
+**Variants**
+
+- `Active`: The token is held; the branch dials the library for the patron.
+- `SignedOut`: The library ended the link, the branch left the library, or the
+  patron unlinked; the token is deleted and nothing dials.
+
+#### PatronLinkState::as_str
+
+```rust
+pub fn as_str(self) -> &'static str
+```
+
+The `patron_links.state` spelling.
+
+Implements: `Clone`, `ComposeSchema`, `Copy`, `Debug`, `Eq`, `PartialEq`, `Serialize`, `ToSchema`
 
 ### ExplicitContent
 
@@ -14794,6 +14906,202 @@ node's stored owner is that user.
 Returns [`LibraryError::Forbidden`](README.md#libraryerror) when the node is unknown or owned by
 someone else, and the read error when the lookup fails.
 
+### finish_signed_out_patron_links
+
+```rust
+pub async fn finish_signed_out_patron_links(store: &LibraryStore) -> Result<usize>
+```
+
+Finishes the clean-up of every signed-out patron link: deletes a
+token still stored for it and forgets what crossed on it, so a
+sign-out whose clean-up failed half way is completed later. Each link
+is tried on its own; the first error is returned after the rest ran.
+
+#### Returns
+
+How many signed-out links had something left to clean up.
+
+#### Errors
+
+Returns the first read or write error.
+
+### forget_patron_link
+
+```rust
+pub async fn forget_patron_link(
+    store: &LibraryStore,
+    library_id: &str,
+    user_id: i64,
+    created_at: &str,
+) -> Result<bool>
+```
+
+Deletes the signed-out patron link created at `created_at`, so it
+leaves the patron's list. Answers false when there was no such link
+(or a newer one replaced it).
+
+#### Errors
+
+Returns [`LibraryError::Conflict`](README.md#libraryerror) while the link is active (sign out
+first), and the write error.
+
+### hold_patron_links
+
+```rust
+pub async fn hold_patron_links() -> PatronLinkHold
+```
+
+Waits until no patron link is being recorded, signed out or cleaned
+up, and holds that until the answer is dropped, so a check of a
+patron link's generation and the writes that follow it see no relink
+or unlink in between. Hold it only across local database work.
+
+### list_patron_links
+
+```rust
+pub async fn list_patron_links(store: &LibraryStore) -> Result<Vec<PatronLink>>
+```
+
+Every patron link, oldest first.
+
+#### Errors
+
+Returns the read error.
+
+### load_patron_card
+
+```rust
+pub async fn load_patron_card(
+    store: &LibraryStore,
+    link: &PatronLink,
+) -> Result<LibraryCard>
+```
+
+Unseals the token of an active `link`.
+
+The caller registers the token with the log redactor before using it.
+
+#### Errors
+
+Returns [`LibraryError::Forbidden`](README.md#libraryerror) when the link is signed out,
+[`LibraryError::NotFound`](README.md#libraryerror) when the token row is missing, and
+[`LibraryError::Invalid`](README.md#libraryerror) when it does not hold a token.
+
+### load_patron_link
+
+```rust
+pub async fn load_patron_link(
+    store: &LibraryStore,
+    library_id: &str,
+    user_id: i64,
+) -> Result<Option<PatronLink>>
+```
+
+One patron link.
+
+#### Errors
+
+Returns the read error.
+
+### patron_link_refusal
+
+```rust
+pub async fn patron_link_refusal(
+    store: &LibraryStore,
+    library_id: &str,
+    user_id: i64,
+) -> Result<Option<&'static str>>
+```
+
+Why `user_id` may not link their account on `library_id` from this
+branch, or `None` when they may.
+
+A patron may link while the branch has an active link to the library,
+the patron is an active user here, and the branch's link does not
+already bind them (their state follows them over that link).
+
+#### Errors
+
+Returns the read error.
+
+### patron_links_of
+
+```rust
+pub async fn patron_links_of(
+    store: &LibraryStore,
+    user_id: i64,
+) -> Result<Vec<PatronLink>>
+```
+
+One patron's links, one per library at most.
+
+#### Errors
+
+Returns the read error.
+
+### patron_person_link
+
+```rust
+pub fn patron_person_link(library_id: &str, user_id: i64) -> String
+```
+
+The person link a patron link's own state goes over on this branch.
+
+### record_patron_link
+
+```rust
+pub async fn record_patron_link(
+    store: &LibraryStore,
+    link: &NewPatronLink,
+    card: &LibraryCard,
+) -> Result<PatronLink>
+```
+
+Seals `card` and records the patron's link as active, replacing an
+earlier link of the same patron to the same library.
+
+The token and the row land in one guarded batch, so a link row never
+names a token that is not stored, and of two records racing for one
+patron or one account only the first lands. A link to another account
+on the library than before forgets what the earlier one brought here.
+
+#### Errors
+
+Returns [`LibraryError::Invalid`](README.md#libraryerror) for a malformed library id, user id
+or display name, [`LibraryError::Conflict`](README.md#libraryerror) when
+[`patron_link_refusal`](#patron_link_refusal) refuses the link, the patron's link is still
+active, or another patron here holds a live link to the same account
+on the library (a signed-out one gives way), an error when no master key
+is configured, and the write error.
+
+### sign_out_patron_link
+
+```rust
+pub async fn sign_out_patron_link(
+    store: &LibraryStore,
+    library_id: &str,
+    user_id: i64,
+    created_at: &str,
+) -> Result<Option<PatronLink>>
+```
+
+Marks the patron link created at `created_at` signed out, deletes its
+token, and forgets what the patron's state brought here over it.
+Answers the link as it now stands, or `None` when there is no such
+link or a newer one replaced it.
+
+The state and the token change in one batch, and only for the link
+generation the caller read (`created_at`), so a stale call never
+signs out a link made since. Forgetting what crossed runs after; if
+it fails, [`finish_signed_out_patron_links`](#finish_signed_out_patron_links) does it again.
+
+Used when the library ends the link (close 4401 or a 401 answer), when
+the branch leaves the library, and when the patron unlinks.
+
+#### Errors
+
+Returns the read or write error.
+
 ### assigned_patron_scope
 
 ```rust
@@ -18720,6 +19028,14 @@ pub const OUTPUT_SETTING_KEYS: &[&str] = _;
 
 Every `output.*` key [`OutputSettingsV1::get`](#outputsettingsv1get) and [`OutputSettingsV1::set`](#outputsettingsv1set)
 accept, in display order.
+
+### PATRON_CARD_NAME
+
+```rust
+pub const PATRON_CARD_NAME: &str = "patron_link";
+```
+
+`encrypted_secrets.name` of a patron link's token.
 
 ### EXPLICIT_FACET_KEY
 

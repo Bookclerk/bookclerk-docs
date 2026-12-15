@@ -6580,7 +6580,7 @@ shows the problem and never redirects).
 - `client_id` (query) *string*, **required** — Must be [`CLERK_CLIENT_ID`].
 - `redirect_uri` (query) *string*, **required** — Where the code goes: loopback or https.
 - `response_type` (query) *string*, **required** — Must be `code`.
-- `scope` (query) *string* — Must be [`CLERK_SCOPE`].
+- `scope` (query) *string* — `library:member` ([`CLERK_SCOPE`], a library card) or `person:sync` ([`PERSON_SYNC_SCOPE`], a patron link).
 - `state` (query) *string* — Echoed on the redirect.
 - `code_challenge` (query) *string*, **required** — PKCE S256 challenge.
 - `code_challenge_method` (query) *string* — Must be `S256`.
@@ -6593,6 +6593,7 @@ shows the problem and never redirects).
   - `clerk_name` *string*, **required** — The name the clerk gives itself.
   - `redirect_origin` *string*, **required** — Origin of the clerk's redirect URI, for the page to name.
   - `user` *[`ConsentingUser`](schemas.md#consentinguser)*, **required** — The signed-in user the clerk would sign in as.
+  - `scope` *[`ClerkScope`](schemas.md#clerkscope)*, **required** — What the clerk asks for: a library card (`member`), or a patron link that only keeps the user's own state in step (`person_sync`).
 - `400` — The authorize parameters are invalid (`invalid_request`). Body: [`ErrorDetail`](schemas.md#errordetail) (`application/json`)
   - `error` *string*, **required** — Stable machine slug clients branch on.
   - `detail` *string*, **required** — What went wrong, for the person reading the answer.
@@ -6657,7 +6658,8 @@ Status `200`: What the consent page shows.
   "user": {
     "id": 7,
     "display_name": "Sam"
-  }
+  },
+  "scope": "member"
 }
 ```
 
@@ -6671,7 +6673,8 @@ Schema:
     "library_name",
     "clerk_name",
     "redirect_origin",
-    "user"
+    "user",
+    "scope"
   ],
   "properties": {
     "library_name": {
@@ -6711,6 +6714,14 @@ Schema:
           "example": "Sam"
         }
       }
+    },
+    "scope": {
+      "type": "string",
+      "description": "What the clerk asks for: a library card (`member`), or a patron\nlink that only keeps the user's own state in step (`person_sync`).",
+      "enum": [
+        "member",
+        "person_sync"
+      ]
     }
   }
 }
@@ -8038,11 +8049,12 @@ Schema:
                   },
                   "channel": {
                     "type": "string",
-                    "description": "How the session is used: `browser` for a browser session, `clerk`\nfor a library card, whose `client_label` is the name the clerk gave\nitself, `player` for a player app's card (`/player`), whose\n`client_label` is the player password's label or the app's name.",
+                    "description": "How the session is used: `browser` for a browser session, `clerk`\nfor a library card, whose `client_label` is the name the clerk gave\nitself, `player` for a player app's card (`/player`), whose\n`client_label` is the player password's label or the app's name,\n`person_sync` for a branch's link to the user's account here, which\nonly keeps the user's own state in step and whose `client_label`\nis the branch's name.",
                     "enum": [
                       "browser",
                       "clerk",
-                      "player"
+                      "player",
+                      "person_sync"
                     ]
                   }
                 }

@@ -21,7 +21,7 @@ Each route lists the credentials it accepts and who may call it. The credentials
 
 | Name | Kind | Description |
 | --- | --- | --- |
-| `clerkToken` | header `Authorization` | A library card (`POST /api/clerk/v1/token`), as `Authorization: Bookclerk-Clerk <token>`. Accepted only on routes any library session may use, over TLS except on loopback. |
+| `clerkToken` | header `Authorization` | A library card (`POST /api/clerk/v1/token`), as `Authorization: Bookclerk-Clerk <token>`. Accepted only on routes any library session may use, over TLS except on loopback. A patron link's token (scope `person:sync`) is accepted only on the clerk socket and `POST /api/clerk/v1/sign-out`. |
 | `copyToken` | header `Authorization` | The token of a copy grant, as `Authorization: Bookclerk-Copy <token>`. |
 | `nodeSignature` | header `Authorization` | A node's signed request, as `Authorization: Bookclerk-Node <node_id> <issued_at> <signature>` with the node's identity key. |
 | `oidcAccessToken` | HTTP bearer | An access token from this daemon's OIDC token endpoint (`POST /oidc/token`), as `Authorization: Bearer <token>`. |
@@ -213,6 +213,10 @@ Books in the library, scans and acquires.
 | [`GET /api/config/join/sharing`](library.md#get-apiconfigjoinsharing) | `GET /api/config/join/sharing`: Settings → Library for the operator or an Owner: every library this install is a branch of, with its two sharing settings (`{libraries: [...]}`). |
 | [`POST /api/config/join/sharing`](library.md#post-apiconfigjoinsharing) | `POST /api/config/join/sharing`: Settings → Library's sharing and work settings for one library this install is a branch of (the two book-sharing settings, the two work settings, and optionally "List my members' books"). The operator or an Owner (verified from the stored role); anyone else gets 403. |
 | [`GET /api/config/join/window`](library.md#get-apiconfigjoinwindow) | `GET /api/config/join/window`: "Books in other libraries" for the operator or an Owner: every book of each library this install is a branch of, or holds a library card for, merged by work, each edition marked when it is this install's person's (`{libraries, cards, books}`). |
+| [`GET /api/me/linked-libraries`](library.md#get-apimelinked-libraries) | `GET /api/me/linked-libraries`. |
+| [`POST /api/me/linked-libraries/start`](library.md#post-apimelinked-librariesstart) | `POST /api/me/linked-libraries/start`. |
+| [`POST /api/me/linked-libraries/callback`](library.md#post-apimelinked-librariescallback) | `POST /api/me/linked-libraries/callback`: redeems the library's code with the link's verifier, seals the token and starts keeping the patron's state in step. The pending link is ended whatever the outcome. |
+| [`POST /api/me/linked-libraries/unlink`](library.md#post-apimelinked-librariesunlink) | `POST /api/me/linked-libraries/unlink`: deletes the token and what crossed on the patron's link here, then asks the library to end the link's session when it can be reached. |
 | [`POST /api/config/join/connections`](library.md#post-apiconfigjoinconnections) | `POST /api/config/join/connections`: "Add my connections to *library*". |
 | [`POST /api/config/join/connections/disconnect`](library.md#post-apiconfigjoinconnectionsdisconnect) | `POST /api/config/join/connections/disconnect`: disconnects one of the person's store accounts here, and with `everywhere` in every linked library it was shared with. |
 | [`POST /api/config/join/capacity`](library.md#post-apiconfigjoincapacity) | `POST /api/config/join/capacity`: Settings → Library's job cap for one library this install is a branch of. The operator or an Owner (verified from the stored role); anyone else gets 403. The running link's share changes at once: its claims stop at the new share and its next heartbeat reports the library the new part of the machine. Jobs it already runs finish. |
@@ -494,6 +498,7 @@ A clerk's sign-in as a person: redeem an approved code for a session token.
 | Route | Summary |
 | --- | --- |
 | [`POST /api/clerk/v1/token`](clerk-sign-in.md#post-apiclerkv1token) | `POST /api/clerk/v1/token`: redeem an approved clerk sign-in for a session token. The code is spent by any attempt, matching or not. |
+| [`POST /api/clerk/v1/sign-out`](clerk-sign-in.md#post-apiclerkv1sign-out) | `POST /api/clerk/v1/sign-out`: ends the session of the `Authorization: Bookclerk-Clerk` token sent, a library card's or a patron link's. An unknown or already ended token is answered the same, so the caller learns nothing about other tokens. |
 | [`GET /api/clerk/v1/connect`](clerk-sign-in.md#get-apiclerkv1connect) | `GET /api/clerk/v1/connect`: upgrade to the clerk socket after the transport check and the library card. |
 
 ### [Node protocol](node-protocol.md)

@@ -40,13 +40,16 @@ not one of [`APP_ORIGINS`](../../bookclerk_window_policy/README.md#app_origins) 
 elsewhere) is refused with `403` before routing.
 
 **Leaving the app.** The window shows only app pages, with one exception:
-joining a library, or signing in to one with a library card, signs the
-person in on the library's own site. From a successful
-`POST /api/config/join/start` or `POST /api/config/clerk/start` until the
-library sends the window back (or the sign-in expires),
+joining a library, signing in to one with a library card, or linking a
+patron's account on one signs the person in on the library's own site.
+From a successful `POST /api/config/join/start`,
+`POST /api/config/clerk/start` or `POST /api/me/linked-libraries/start`
+until the library sends the window back (or the sign-in expires),
 [`EmbeddedHost::navigation`](#embeddedhostnavigation) lets the window open `https` pages; the
-library's return to `http://localhost/join/callback` or
-`http://localhost/clerk/callback` is handed back to the app scheme.
+library's return to `http://localhost/join/callback`,
+`http://localhost/clerk/callback` or
+`http://localhost/linked-libraries/callback` is handed back to the app
+scheme.
 
 **What the window cannot reach.** The request carries no peer address,
 so routes that admit only a direct loopback connection (the tray

@@ -180,13 +180,15 @@ type JoinPage =
   | "clerk-approve"
   | "callback"
   | "clerk-callback"
+  | "link-callback"
   | "player-approve";
 ```
 
 A page that sign-in flows from other installs own: a branch's consent
 (`approve`), a clerk's consent (`clerk-approve`), the joining install's
 callback (`callback`), this install's library card callback
-(`clerk-callback`), or a player app's consent (`player-approve`).
+(`clerk-callback`), a patron's linked-library callback
+(`link-callback`), or a player app's consent (`player-approve`).
 
 ## Variables
 
@@ -237,6 +239,16 @@ const JOIN_CALLBACK_PATH: "/join/callback" = "/join/callback";
 ```
 
 Where a library sends the joining install's browser back.
+
+***
+
+### LINK\_CALLBACK\_PATH
+
+```ts
+const LINK_CALLBACK_PATH: "/linked-libraries/callback" = "/linked-libraries/callback";
+```
+
+Where a library sends a patron's browser back after they link their account on it.
 
 ***
 
@@ -482,7 +494,31 @@ Which Join a library page this document is, if any.
 [`JoinPage`](#joinpage) \| `null`
 
 `approve`, `clerk-approve`, `callback`, `clerk-callback`,
-  `player-approve`, or `null`.
+  `link-callback`, `player-approve`, or `null`.
+
+***
+
+### keepsAddressAcrossSignIn()
+
+```ts
+function keepsAddressAcrossSignIn(page): boolean;
+```
+
+True for a page whose address an SSO sign-in (which leaves the SPA and
+comes back to `/`) must bring back: a consent page, or a patron link's
+callback, whose code is still waiting to be redeemed.
+
+#### Parameters
+
+| Parameter | Type | Description |
+| ------ | ------ | ------ |
+| `page` | [`JoinPage`](#joinpage) \| `null` | The page, from [joinPage](#joinpage-1). |
+
+#### Returns
+
+`boolean`
+
+Whether its address is kept across a sign-in.
 
 ***
 

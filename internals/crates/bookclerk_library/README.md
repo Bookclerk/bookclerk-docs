@@ -14981,6 +14981,59 @@ How many were dropped; fewer than a page means none are left.
 
 Returns the database error.
 
+#### LibraryStore::replay_person_link
+
+```rust
+pub async fn replay_person_link(&self, link_id: &str, user_id: i64) -> Result<u64>
+```
+
+Queues every record of `user_id` on `link_id` again, including the
+ones that came over the link itself and the ones queued already.
+
+For a clerk that pulls from the start (cursor 0): a new patron link
+of a branch may reuse the link of an earlier patron of the same
+branch, who already took and confirmed what was queued, and who
+may have sent some of the person's records itself. The new rows
+come after every row the earlier patron can have been sent, so a
+confirmation of theirs still on its way takes none of them; a
+record that arrives twice is dropped as not newer.
+
+##### Returns
+
+How many records were queued.
+
+##### Errors
+
+Returns the database error.
+
+#### LibraryStore::reconcile_person_links_soon
+
+```rust
+pub async fn reconcile_person_links_soon(&self, prefix: &str) -> Result<u64>
+```
+
+Makes the links whose ids start with `prefix` due for
+[`Self::reconcile_person_links`](#librarystorereconcile_person_links) on its next pass, so their other
+side is sent every record again soon. Nothing is dropped: queued
+records stay, and a record the other side already holds is dropped
+there as not newer.
+
+Used when a person signs a new patron link in: the branch forgot
+what came over the link before, and the outbox already let go of
+what it confirmed then.
+
+##### Arguments
+
+* `prefix` - The links' common start, such as `clerk:7:`.
+
+##### Returns
+
+How many links were made due.
+
+##### Errors
+
+Returns the database error.
+
 #### LibraryStore::reconcile_person_links
 
 ```rust
@@ -20253,6 +20306,7 @@ pub async fn insert_clerk_session(
     identity_id: i64,
     expires_at: DateTime<Utc>,
     label: &str,
+    scope: ClerkScope,
 ) -> Result<i64>
 ```
 
@@ -20267,6 +20321,8 @@ as `Authorization: Bookclerk-Clerk`, never as a cookie.
   ([`Self::get_clerk_session_identity`](#librarystoreget_clerk_session_identity)).
 * `label` - The name the clerk gave itself, shown in the
   user's session list.
+* `scope` - What the person approved: a library card
+  (`clerk` session) or a patron link (`person_sync` session).
 
 ##### Returns
 
@@ -20282,8 +20338,9 @@ Returns an error when the insert fails.
 pub async fn delete_clerk_session(&self, token_hash: &str) -> Result<bool>
 ```
 
-Deletes a clerk sign-in session by token hash (the clerk signing
-itself out). A browser session with that hash is left alone.
+Deletes a clerk sign-in session (a library card or a patron link)
+by token hash: the clerk signing itself out. A browser session with
+that hash is left alone.
 
 ##### Errors
 
@@ -20404,6 +20461,31 @@ unused for `idle` is signed out.
 ##### Errors
 
 Returns an error when the operation fails.
+
+#### LibraryStore::get_person_sync_session_identity
+
+```rust
+pub async fn get_person_sync_session_identity(
+    &self,
+    token_hash: &str,
+    idle: Duration,
+) -> Result<Option<PortalIdentity>>
+```
+
+Resolves a live patron link session (`person_sync`) to its
+identity, sliding its expiry as [`Self::get_clerk_session_identity`](#librarystoreget_clerk_session_identity)
+does for a library card. Only the clerk socket takes a patron link;
+every other route a card may use resolves with
+[`Self::get_clerk_session_identity`](#librarystoreget_clerk_session_identity), which never answers one.
+
+##### Arguments
+
+* `token_hash` - SHA-256 hex of the token.
+* `idle` - How long the session stays signed in from this use.
+
+##### Errors
+
+Returns an error when a read or the touch fails.
 
 #### LibraryStore::clerk_session_person
 
@@ -24192,6 +24274,7 @@ pub enum EntityKind {
     LibraryNodeKeys,
     ClerkLink,
     ClerkCard,
+    PatronLink,
     Configuration,
     PluginInstance,
     PluginDeployment,
@@ -24239,6 +24322,7 @@ such as `enrollment link`.
 - `LibraryNodeKeys`: The node keys a linked library published.
 - `ClerkLink`: A library this install holds a library card for, as a clerk.
 - `ClerkCard`: The sealed library card of a clerk link.
+- `PatronLink`: A patron's link to their account on a library this branch joined.
 - `Configuration`: A configuration document, by namespace.
 - `PluginInstance`: A plugin instance.
 - `PluginDeployment`: A plugin deployment.
@@ -24260,7 +24344,7 @@ such as `enrollment link`.
 #### EntityKind::ALL
 
 ```rust
-pub const ALL: [Self; 37] = _
+pub const ALL: [Self; 38] = _
 ```
 
 Every kind, in declaration order.
@@ -24803,6 +24887,7 @@ pub enum PortalSessionKind {
     Browser,
     Clerk,
     Player,
+    PersonSync,
 }
 ```
 
@@ -24820,6 +24905,9 @@ player card's tokens only on the `/player` API.
 - `Player`: A player library card: an audiobook player app signed in to the
   `/player` API. Its tokens live in `player_card_tokens`; the row's
   own token hash is never handed out.
+- `PersonSync`: A patron link: a branch keeps the user's own state in step with
+  this library over the clerk socket, and may do nothing else with it
+  ([`bookclerk_node_proto::PERSON_SYNC_SCOPE`](../bookclerk_node_proto/README.md#person_sync_scope)).
 
 #### PortalSessionKind::as_str
 

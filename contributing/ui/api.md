@@ -2888,11 +2888,12 @@ Active auth session row visible to the current principal.
 ##### channel?
 
 ```ts
-channel?: "browser" | "clerk" | "player" | null;
+channel?: "browser" | "clerk" | "player" | "person_sync" | null;
 ```
 
-For a portal session: `browser`, `clerk` for a clerk's library card, or
-`player` for a player app's card.
+For a portal session: `browser`, `clerk` for a clerk's library card,
+`player` for a player app's card, or `person_sync` for a branch's link
+to the user's account (it only keeps the user's own state in step).
 
 ##### client\_label?
 

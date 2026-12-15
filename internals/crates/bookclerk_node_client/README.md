@@ -109,6 +109,8 @@ job runs its guest are the daemon's.
 | [`library_origin`](#library_origin) | function | Normalizes what an operator typed (`owner.example:8443`, `https://owner.example/`) to a canonical origin. A bare `host[:port]` means `https`. |
 | [`redeem_branch_code`](#redeem_branch_code) | function | Redeems an approved sign-in: the library runs the same redeem as for a link (one node, a receipt, idempotent retries), then this install seals `keys` and records the link. The code and verifier go once in the request body and are never logged. |
 | [`authorize_clerk`](#authorize_clerk) | function | Starts a clerk sign-in at `library` for this install as `clerk_name`, coming back to `redirect_uri` (a loopback or https URL). |
+| [`authorize_patron_link`](#authorize_patron_link) | function | Starts a patron's link to their own account at `library`, for this branch named `branch_name`, coming back to `redirect_uri` (a loopback or https URL): the scope is `bookclerk_node_proto::PERSON_SYNC_SCOPE`. |
+| [`end_clerk_session`](#end_clerk_session) | function | Ends the session of `card` (a library card or a patron link) at the library at `origin` (`POST /api/clerk/v1/sign-out` with it), waiting at most ten seconds. |
 | [`exchange_clerk_code`](#exchange_clerk_code) | function | Sends a clerk sign-in's code and verifier to the library and checks the card it answers is for the library that was inspected, without recording it here (`ExchangedCard::record` does). |
 | [`fetch_copy_file`](#fetch_copy_file) | function | Downloads file `index` of the copy `copy_id` to `dest`. |
 | [`check_join_ancestry`](#check_join_ancestry) | function | Reads the library's `info` over `endpoint` and refuses a library whose ancestry names this install's own library id (A ← B ← A). Answers its ancestry, to record on the link. |
@@ -403,6 +405,15 @@ pub struct ExchangedCard {
 A library card the library handed over for a clerk sign-in, not yet
 recorded here. `Debug` prints no secret.
 
+#### ExchangedCard::card
+
+```rust
+pub fn card(&self) -> &LibraryCard
+```
+
+The token itself, for ending its session at the library when it
+cannot be recorded here.
+
 #### ExchangedCard::library_id
 
 ```rust
@@ -426,6 +437,25 @@ Returns [`JoinError::Unsaved`](#joinerror) when the card could not be recorded
 here, among others while this install is still an active branch of
 the library (the library then holds a session this install cannot
 use; the person ends it from the library's session list).
+
+#### ExchangedCard::record_patron
+
+```rust
+pub async fn record_patron(
+    &self,
+    store: &LibraryStore,
+    user_id: i64,
+) -> Result<PatronLink, JoinError>
+```
+
+Seals the token into `user_id`'s patron link
+(`bookclerk_library::control_plane::record_patron_link`).
+
+##### Errors
+
+Returns [`JoinError::Unsaved`](#joinerror) when the link could not be recorded
+here, among others when this branch no longer has an active link to
+the library or that link binds `user_id` already.
 
 Implements: `Debug`
 
@@ -2529,6 +2559,44 @@ coming back to `redirect_uri` (a loopback or https URL).
 
 Returns [`JoinError::Link`](#joinerror) for a redirect URI the library would refuse
 or a malformed clerk name.
+
+### authorize_patron_link
+
+```rust
+pub fn authorize_patron_link(
+    library: &InspectedLibrary,
+    redirect_uri: &str,
+    branch_name: &str,
+) -> Result<ClerkAuthorization, JoinError>
+```
+
+Starts a patron's link to their own account at `library`, for this
+branch named `branch_name`, coming back to `redirect_uri` (a loopback or
+https URL): the scope is [`bookclerk_node_proto::PERSON_SYNC_SCOPE`](../bookclerk_node_proto/README.md#person_sync_scope).
+
+#### Errors
+
+Returns [`JoinError::Link`](#joinerror) for a redirect URI the library would refuse
+or a malformed name.
+
+### end_clerk_session
+
+```rust
+pub async fn end_clerk_session(
+    library_id: &str,
+    origin: &str,
+    spki_pin: Option<&str>,
+    card: &LibraryCard,
+) -> bool
+```
+
+Ends the session of `card` (a library card or a patron link) at the
+library at `origin` (`POST /api/clerk/v1/sign-out` with it), waiting at
+most ten seconds.
+
+#### Returns
+
+Whether the library confirmed the session is gone; a failure is logged.
 
 ### exchange_clerk_code
 

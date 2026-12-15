@@ -816,7 +816,7 @@ The authorization request a clerk consent is for (the query
 - `client_id` *string*, **required** — Must be [`CLERK_CLIENT_ID`].
 - `redirect_uri` *string*, **required** — Where the code goes: loopback or https.
 - `response_type` *string*, **required** — Must be `code`.
-- `scope` *string or null* — Must be [`CLERK_SCOPE`].
+- `scope` *string or null* — `library:member` ([`CLERK_SCOPE`], a library card) or `person:sync` ([`PERSON_SYNC_SCOPE`], a patron link).
 - `state` *string or null* — Echoed on the redirect.
 - `code_challenge` *string*, **required** — PKCE S256 challenge.
 - `code_challenge_method` *string or null* — Must be `S256`.
@@ -853,6 +853,7 @@ JSON body for `GET /api/auth/clerk-consent`: what the consent page shows.
 - `clerk_name` *string*, **required** — The name the clerk gives itself.
 - `redirect_origin` *string*, **required** — Origin of the clerk's redirect URI, for the page to name.
 - `user` *[`ConsentingUser`](#consentinguser)*, **required** — The signed-in user the clerk would sign in as.
+- `scope` *[`ClerkScope`](#clerkscope)*, **required** — What the clerk asks for: a library card (`member`), or a patron link that only keeps the user's own state in step (`person_sync`).
 
 ## ClerkInspectBody
 
@@ -894,6 +895,12 @@ Type: one of `branch`, `library`
 JSON body for `POST /api/config/clerk/request`.
 
 - `library_id` *string*, **required** — The library that took the request.
+
+## ClerkScope
+
+What a [`CLERK_CLIENT_ID`] sign-in asks for.
+
+Type: one of `member`, `person_sync`
 
 ## ClerkSignedIn
 
@@ -2476,6 +2483,14 @@ Library-wide counters every node administrator may see.
 - `numUserPlaylists` *integer (int64)*, **required** — The patron's playlists in the library: none. At least 0.
 - `library` *[`Library`](#library)*, **required** — The library.
 
+## LinkCallbackBody
+
+`POST /api/me/linked-libraries/callback` body.
+
+- `code` *string* — The code from the library.
+- `state` *string* — The `state` it came back with.
+- `error` *string or null* — The library's `error` (`access_denied`), when it sent one.
+
 ## LinkedIdentitiesResponse
 
 JSON body for `GET /api/auth/oidc/identities`.
@@ -2489,6 +2504,41 @@ One sign-in identity linked to a user.
 - `provider` *string*, **required** — Identity-broker id (`local`, `oidc:google`, …).
 - `external_user_id` *string*, **required** — Provider-stable subject.
 - `label` *string or null* — Operator-facing label, when the provider supplied one.
+
+## LinkedLibraries
+
+JSON body for `GET /api/me/linked-libraries`.
+
+- `libraries` *array of [`LinkedLibraryView`](#linkedlibraryview)*, **required** — The libraries this branch joined, by id.
+
+## LinkedLibraryState
+
+Whether a patron's state follows them to one library.
+
+Type: one of `linked`, `signed_out`, `not_linked`, `this_branch`
+
+## LinkedLibraryView
+
+One library this branch joined, as the patron's list shows it.
+
+- `library_id` *string*, **required** — The library id.
+- `name` *string*, **required** — What this branch calls the library (the host of its address).
+- `state` *[`LinkedLibraryState`](#linkedlibrarystate)*, **required** — Whether the patron's state follows them there.
+- `display_name` *string or null* — The patron's display name on the library, once linked.
+- `linked_at` *string or null* — RFC 3339 time of the link, once linked.
+
+## LinkStartBody
+
+`POST /api/me/linked-libraries/start` body.
+
+- `library_id` *string*, **required** — A library this branch joined.
+
+## LinkStarted
+
+JSON body for `POST /api/me/linked-libraries/start`.
+
+- `authorize_url` *string*, **required** — The library's sign-in URL to open in the browser.
+- `expires_in_secs` *integer (int64)*, **required** — Seconds the pending link stays valid. At least 0.
 
 ## ListeningStats
 
@@ -4422,7 +4472,7 @@ A token works only in its own place: a browser token only as the session
 cookie, a library card only as `Authorization: Bookclerk-Clerk`, and a
 player card's tokens only on the `/player` API.
 
-Type: one of `browser`, `clerk`, `player`
+Type: one of `browser`, `clerk`, `player`, `person_sync`
 
 ## PortalSessionView
 
@@ -4436,7 +4486,7 @@ A portal (user) session as listed by `GET /api/auth/sessions`.
 - `client_label` *string or null* — Best-effort OS or client label from the User-Agent.
 - `device_type` *string or null* — Best-effort device class (`desktop`, `mobile`, `tablet`, `api`).
 - `user_agent` *string or null* — Raw User-Agent captured when the session was created.
-- `channel` *[`PortalSessionKind`](#portalsessionkind)*, **required** — How the session is used: `browser` for a browser session, `clerk` for a library card, whose `client_label` is the name the clerk gave itself, `player` for a player app's card (`/player`), whose `client_label` is the player password's label or the app's name.
+- `channel` *[`PortalSessionKind`](#portalsessionkind)*, **required** — How the session is used: `browser` for a browser session, `clerk` for a library card, whose `client_label` is the name the clerk gave itself, `player` for a player app's card (`/player`), whose `client_label` is the player password's label or the app's name, `person_sync` for a branch's link to the user's account here, which only keeps the user's own state in step and whose `client_label` is the branch's name.
 
 ## PostNodeInvite
 
@@ -6120,6 +6170,19 @@ JSON returned to the tray after a successful prepare.
 
 - `code` *string*, **required** — Single-use loopback handoff code for `GET /api/auth/tray-handoff?code=`.
 - `expires_in_secs` *integer (int64)*, **required** — Seconds until this ticket expires (matches the in-process deadline). At least 0.
+
+## UnlinkBody
+
+`POST /api/me/linked-libraries/unlink` body.
+
+- `library_id` *string*, **required** — The library to unlink.
+
+## Unlinked
+
+JSON body for `POST /api/me/linked-libraries/unlink`.
+
+- `library_id` *string*, **required** — The library unlinked.
+- `library_signed_out` *boolean*, **required** — True when the library confirmed the link's session is gone there. False when it gave no such confirmation (it could not be reached, or the link had already ended): a session it still holds stays in the patron's session list there until it idles out or they sign it out.
 
 ## UploadAnswer
 
