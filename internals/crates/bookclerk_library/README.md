@@ -266,10 +266,10 @@ the external guest RPC. This crate owns the greenfield schema
 | [`RadarRequest`](#radarrequest) | struct | Body of `POST /api/discover/taste/radar`: a library work by id, or a store title by what is known of it, or both for a store title the caller wished for: its wish's work, and its text for while that work has no vector. |
 | [`TasteSettingsBody`](#tastesettingsbody) | struct | Body of `PATCH /api/discover/taste`. |
 | [`NewVector`](#newvector) | struct | One vector to store. |
-| [`PassageSource`](#passagesource) | struct | Where an embedded passage came from; its text is not kept. |
 | [`PassageWork`](#passagework) | struct | One work due for a passage lookup, with what it is asked about by. |
 | [`SpaceCoverage`](#spacecoverage) | struct | How many work vectors one space holds. |
 | [`StampedVector`](#stampedvector) | struct | A stored vector with what it was made from. |
+| [`StoredPassage`](#storedpassage) | struct | A found passage: its text and where it came from, which its licence asks to be shown beside it. |
 | [`VectorSpace`](#vectorspace) | struct | What made a set of vectors. Vectors of two different spaces are never compared. |
 | [`CompletedRecovery`](#completedrecovery) | struct | What became of completing a recovery. |
 | [`OwedRecoveryNotice`](#owedrecoverynotice) | struct | A recovery-completed notice the library still owes a patron: the batch that completed the recovery recorded it, and it stays until the mail queue took the notice (`LibraryStore::finish_recovery_notice`). |
@@ -600,7 +600,7 @@ the external guest RPC. This crate owns the greenfield schema
 | [`PASSAGE_BASE_BACKOFF`](#passage_base_backoff) | constant | The first wait after a failed lookup; each further failure doubles it up to `PASSAGE_MAX_BACKOFF`. |
 | [`PASSAGE_MAX_BACKOFF`](#passage_max_backoff) | constant | The longest wait between failed lookups of one work. |
 | [`PASSAGE_REFRESH`](#passage_refresh) | constant | How long an answer (found or none) stays current before the work is asked again, so a summary that was written or rewritten since is read. |
-| [`VECTOR_KIND_NARRATIVE`](#vector_kind_narrative) | constant | `embeddings.target_kind` of the vector of a work's plot summary, which a metadata provider's `passages` answered; the target id is `works.id` and the text hash names the passage's language and revision, since its text is not kept. The work's own vector folds it in. |
+| [`VECTOR_KIND_NARRATIVE`](#vector_kind_narrative) | constant | `embeddings.target_kind` of the vector of a work's plot summary, which a metadata provider's `passages` answered; the target id is `works.id` and the text hash names the passage's language and revision (the text itself lives in `work_passages`). The work's own vector folds it in. |
 | [`VECTOR_KIND_TEXT`](#vector_kind_text) | constant | `embeddings.target_kind` of a plain text's vector; the target id is the SHA-256 hex of the text. |
 | [`VECTOR_KIND_WORK`](#vector_kind_work) | constant | `embeddings.target_kind` of a work's vector; the target id is `works.id`. |
 | [`RECOVERY_NOTICE_INTERVAL`](#recovery_notice_interval) | constant | How long a recovery notice waits before the next one. |
@@ -19255,17 +19255,17 @@ when its summary was embedded with another model than `space`'s.
 
 Returns the database error.
 
-#### LibraryStore::work_passage_sources
+#### LibraryStore::stored_work_passages
 
 ```rust
-pub async fn work_passage_sources(
+pub async fn stored_work_passages(
     &self,
     work_ids: &[String],
-) -> Result<HashMap<String, PassageSource>>
+) -> Result<HashMap<String, StoredPassage>>
 ```
 
-Where the passages embedded for `work_ids` came from, keyed by work
-id; works with no found passage are absent.
+The passages found for `work_ids`, with where they came from, keyed
+by work id; works with no found passage are absent.
 
 ##### Errors
 
@@ -19282,9 +19282,9 @@ pub async fn record_work_passages(
 ) -> Result<()>
 ```
 
-Records what the lookups of `outcomes` found, in batches of
-ten works; each work's record stands on its
-own, so batches need not be atomic together.
+Records what the lookups of `outcomes` found, in batches of at most
+ten works and about 192 KiB of binds; each work's record stands on
+its own, so batches need not be atomic together.
 
 A work whose lookup found nothing loses the narrative vector it had
 in every space, so the next embedding of its work vector leaves the
@@ -23759,32 +23759,6 @@ One vector to store.
 
 Implements: `Clone`, `Copy`, `Debug`
 
-### PassageSource
-
-```rust
-pub struct PassageSource {
-    pub provider: String,
-    pub language: String,
-    pub revision: String,
-    pub source_url: String,
-    pub licence: String,
-    pub title: String,
-}
-```
-
-Where an embedded passage came from; its text is not kept.
-
-**Fields**
-
-- `provider`: PluginKey of the provider that answered.
-- `language`: Language tag of the passage.
-- `revision`: The source's revision id of the page.
-- `source_url`: `https://` address of the page, for the credit line.
-- `licence`: SPDX identifier of the passage's licence.
-- `title`: Title of the source page.
-
-Implements: `Clone`, `Debug`, `Eq`, `PartialEq`
-
 ### PassageWork
 
 ```rust
@@ -23848,6 +23822,37 @@ A stored vector with what it was made from.
   hash column).
 
 Implements: `Clone`, `Debug`, `PartialEq`
+
+### StoredPassage
+
+```rust
+pub struct StoredPassage {
+    pub provider: String,
+    pub language: String,
+    pub revision: String,
+    pub source_url: String,
+    pub licence: String,
+    pub title: String,
+    pub text: String,
+}
+```
+
+A found passage: its text and where it came from, which its licence
+asks to be shown beside it.
+
+**Fields**
+
+- `provider`: PluginKey of the provider that answered.
+- `language`: Language tag of the passage.
+- `revision`: The source's revision id of the page.
+- `source_url`: `https://` address of the page, for the credit line.
+- `licence`: SPDX identifier of the passage's licence.
+- `title`: Title of the source page.
+- `text`: The passage itself, as the provider gave it (at most 64 KiB).
+  Shown only with the page's title, link and licence, which its
+  licence asks for.
+
+Implements: `Clone`, `Debug`, `Eq`, `PartialEq`
 
 ### VectorSpace
 
@@ -26996,7 +27001,7 @@ Implements: `Clone`, `Copy`, `Debug`, `Eq`, `PartialEq`
 
 ```rust
 pub enum WorkPassageOutcome {
-    Found(PassageSource),
+    Found(StoredPassage),
     None,
     Failed,
 }
@@ -30254,8 +30259,8 @@ pub const VECTOR_KIND_NARRATIVE: &str = "narrative";
 
 `embeddings.target_kind` of the vector of a work's plot summary, which
 a metadata provider's `passages` answered; the target id is `works.id`
-and the text hash names the passage's language and revision, since its
-text is not kept. The work's own vector folds it in.
+and the text hash names the passage's language and revision (the text
+itself lives in `work_passages`). The work's own vector folds it in.
 
 ### VECTOR_KIND_TEXT
 

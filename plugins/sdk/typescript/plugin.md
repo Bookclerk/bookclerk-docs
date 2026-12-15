@@ -3459,7 +3459,7 @@ encyclopedia article's plot summary. Find the work by its identifiers,
 never by its title. Answer only in `params.languages` (any when empty),
 as plain text, with the page's `https://` address, its revision id and
 the text's SPDX licence. The host embeds the text into the work's
-narrative vector and keeps only the vector, the address and the revision.
+narrative vector and keeps the text with its address, revision and licence.
 
 ###### Parameters
 
