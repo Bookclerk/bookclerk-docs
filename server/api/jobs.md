@@ -431,6 +431,7 @@ Schema:
           "chapter_align",
           "file_probe",
           "edition_lookup",
+          "passage_lookup",
           "invalid"
         ]
       },

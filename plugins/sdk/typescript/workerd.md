@@ -1946,6 +1946,24 @@ Re-exports [MetadataLookupParams](generated.md#metadatalookupparams)
 
 ***
 
+### MetadataPassage
+
+Re-exports [MetadataPassage](generated.md#metadatapassage)
+
+***
+
+### MetadataPassages
+
+Re-exports [MetadataPassages](generated.md#metadatapassages)
+
+***
+
+### MetadataPassagesParams
+
+Re-exports [MetadataPassagesParams](generated.md#metadatapassagesparams)
+
+***
+
 ### MetadataRecord
 
 Re-exports [MetadataRecord](generated.md#metadatarecord)
@@ -2453,6 +2471,12 @@ Re-exports [parseSelector](README.md#parseselector)
 ### parseTcpAddress
 
 Re-exports [parseTcpAddress](README.md#parsetcpaddress)
+
+***
+
+### PassageKind
+
+Re-exports [PassageKind](abi.md#passagekind)
 
 ***
 

@@ -1699,6 +1699,21 @@ only for identifiers you could place, echoing the identifier as
 sent, and list only editions in `mediaKinds` (any when empty)
 (`MetadataEditionsParams` → `MetadataEditions`).
 
+#### MetadataEntrypoint.passages
+
+```python
+async def passages(self, _params: abi.MetadataPassagesParams) -> abi.MetadataPassages
+```
+
+Free-licensed text about one work, such as a plot summary.
+
+Find the work by its identifiers, never by its title. Answer only in
+`languages` (any when empty), as plain text with the page's
+`https://` address, its revision id and the text's SPDX licence.
+The host embeds the text into the work's narrative vector and keeps
+only the vector, the address and the revision
+(`MetadataPassagesParams` → `MetadataPassages`).
+
 ### NamedEntrypoint
 
 ```python

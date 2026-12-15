@@ -265,6 +265,12 @@ the external guest RPC. This crate owns the greenfield schema
 | [`AxisChoiceBody`](#axischoicebody) | struct | Body of `PATCH /api/discover/taste/axes/{axis_id}`: each field left out stays as it is. |
 | [`RadarRequest`](#radarrequest) | struct | Body of `POST /api/discover/taste/radar`: a library work by id, or a store title by what is known of it, or both for a store title the caller wished for: its wish's work, and its text for while that work has no vector. |
 | [`TasteSettingsBody`](#tastesettingsbody) | struct | Body of `PATCH /api/discover/taste`. |
+| [`NewVector`](#newvector) | struct | One vector to store. |
+| [`PassageSource`](#passagesource) | struct | Where an embedded passage came from; its text is not kept. |
+| [`PassageWork`](#passagework) | struct | One work due for a passage lookup, with what it is asked about by. |
+| [`SpaceCoverage`](#spacecoverage) | struct | How many work vectors one space holds. |
+| [`StampedVector`](#stampedvector) | struct | A stored vector with what it was made from. |
+| [`VectorSpace`](#vectorspace) | struct | What made a set of vectors. Vectors of two different spaces are never compared. |
 | [`CompletedRecovery`](#completedrecovery) | struct | What became of completing a recovery. |
 | [`OwedRecoveryNotice`](#owedrecoverynotice) | struct | A recovery-completed notice the library still owes a patron: the batch that completed the recovery recorded it, and it stays until the mail queue took the notice (`LibraryStore::finish_recovery_notice`). |
 | [`TasteAxisChange`](#tasteaxischange) | struct | A change to one axis choice: each field left `None` stays as it is. |
@@ -272,9 +278,6 @@ the external guest RPC. This crate owns the greenfield schema
 | [`TasteAxisId`](#tasteaxisid) | struct | The stable id of one axis of a taste profile: `ax_` and up to 40 ASCII letters, digits or underscores. |
 | [`TasteChoices`](#tastechoices) | struct | Everything one patron has said about their taste. |
 | [`TasteWorkId`](#tasteworkid) | struct | The id of a work a patron leaves out: up to 64 ASCII letters, digits or hyphens (a `works.id`). |
-| [`NewVector`](#newvector) | struct | One vector to store. |
-| [`SpaceCoverage`](#spacecoverage) | struct | How many work vectors one space holds. |
-| [`VectorSpace`](#vectorspace) | struct | What made a set of vectors. Vectors of two different spaces are never compared. |
 | [`NotifyCursor`](#notifycursor) | struct | Where a page of the delivery log or an inbox starts: the last row of the previous page (newest first). |
 | [`NotifyPage`](#notifypage) | struct | One page of a newest-first listing. |
 | [`NotifyQueueLimits`](#notifyqueuelimits) | struct | Queue limits a `notify_send` admission uses (the daemon's `[jobs]`). |
@@ -352,6 +355,7 @@ the external guest RPC. This crate owns the greenfield schema
 | [`TastePublished`](#tastepublished) | enum | What became of a publication. |
 | [`UnlabelledAudio`](#unlabelledaudio) | enum | Whether an audio file of an edition recorded with no library copy (a host upload's, or a destination sync's) holds its key against a copy (`LibraryStore::key_held_by_another_copy`). |
 | [`RadarBook`](#radarbook) | enum | The book a radar is asked for. |
+| [`WorkPassageOutcome`](#workpassageoutcome) | enum | What one passage lookup found. |
 | [`RecoveryCompletion`](#recoverycompletion) | enum | Who completes a recovery, as the audit row records it. |
 | [`RecoveryRefusal`](#recoveryrefusal) | enum | What came of refusing a recovery. |
 | [`LibraryPrior`](#libraryprior) | enum | Whether the library's shelves may stand in for a patron's taste while they have few books of their own. |
@@ -488,6 +492,7 @@ the external guest RPC. This crate owns the greenfield schema
 | [`parse_taste_axis_request`](#parse_taste_axis_request) | function | Parses and checks a `PATCH /api/discover/taste/axes/{axis_id}` body from its raw bytes, the way the route reads it: JSON into `AxisChoiceBody`, then `AxisChoiceBody::validate`. |
 | [`parse_taste_radar_request`](#parse_taste_radar_request) | function | Parses and checks a `POST /api/discover/taste/radar` body from its raw bytes, the way the route reads it: JSON into `RadarRequest`, then `RadarRequest::book`. |
 | [`parse_taste_settings_request`](#parse_taste_settings_request) | function | Parses a `PATCH /api/discover/taste` body from its raw bytes, the way the route reads it: JSON into `TasteSettingsBody`. |
+| [`passage_backoff`](#passage_backoff) | function | The wait before the next lookup of a work that has now failed `attempts` times in a row. |
 | [`derive_claim_password_fingerprint`](#derive_claim_password_fingerprint) | function | Stable, non-secret fingerprint of an invite/reset password for idempotency. |
 | [`derive_claim_session_token`](#derive_claim_session_token) | function | Derive the portal session token for a claim ticket plus browser nonce. |
 | [`hash_token`](#hash_token) | function | SHA-256 hex digest of a raw ticket/session token for durable storage. |
@@ -592,12 +597,16 @@ the external guest RPC. This crate owns the greenfield schema
 | [`MAX_FOLLOW_ID_BYTES`](#max_follow_id_bytes) | constant | Most bytes a followed series' or person's id may take. |
 | [`MAX_TRACK_KEY_BYTES`](#max_track_key_bytes) | constant | Most bytes a recording track key may take (`narration:full:en`). |
 | [`MAX_RADAR_TITLE_BYTES`](#max_radar_title_bytes) | constant | Most bytes the text fields of a store title sent for a radar may take together: its title, authors, series, genres and description. |
+| [`PASSAGE_BASE_BACKOFF`](#passage_base_backoff) | constant | The first wait after a failed lookup; each further failure doubles it up to `PASSAGE_MAX_BACKOFF`. |
+| [`PASSAGE_MAX_BACKOFF`](#passage_max_backoff) | constant | The longest wait between failed lookups of one work. |
+| [`PASSAGE_REFRESH`](#passage_refresh) | constant | How long an answer (found or none) stays current before the work is asked again, so a summary that was written or rewritten since is read. |
+| [`VECTOR_KIND_NARRATIVE`](#vector_kind_narrative) | constant | `embeddings.target_kind` of the vector of a work's plot summary, which a metadata provider's `passages` answered; the target id is `works.id` and the text hash names the passage's language and revision, since its text is not kept. The work's own vector folds it in. |
+| [`VECTOR_KIND_TEXT`](#vector_kind_text) | constant | `embeddings.target_kind` of a plain text's vector; the target id is the SHA-256 hex of the text. |
+| [`VECTOR_KIND_WORK`](#vector_kind_work) | constant | `embeddings.target_kind` of a work's vector; the target id is `works.id`. |
 | [`RECOVERY_NOTICE_INTERVAL`](#recovery_notice_interval) | constant | How long a recovery notice waits before the next one. |
 | [`MAX_TASTE_AXIS_CHOICES`](#max_taste_axis_choices) | constant | Most axis choices one patron keeps. A choice for an axis that is gone waits in case the axis comes back; past this many, those are dropped to make room for a choice on a current axis. |
 | [`MAX_TASTE_AXIS_NAME_CHARS`](#max_taste_axis_name_chars) | constant | Most characters a patron's name for an axis may have. |
 | [`MAX_TASTE_EXCLUSIONS`](#max_taste_exclusions) | constant | Most works one patron may leave out of their taste. |
-| [`VECTOR_KIND_TEXT`](#vector_kind_text) | constant | `embeddings.target_kind` of a plain text's vector; the target id is the SHA-256 hex of the text. |
-| [`VECTOR_KIND_WORK`](#vector_kind_work) | constant | `embeddings.target_kind` of a work's vector; the target id is `works.id`. |
 | [`MAX_NOTIFY_PAGE`](#max_notify_page) | constant | Most rows one page of the delivery log or the inbox returns. |
 | [`CLAIM_REDEEM_NONCE_HEX_LEN`](#claim_redeem_nonce_hex_len) | constant | Hex length of a browser-generated claim-redeem nonce (32 bytes). |
 
@@ -17960,7 +17969,8 @@ target already has there.
 
 ##### Arguments
 
-* `target_kind` - [`VECTOR_KIND_WORK`](#vector_kind_work) or [`VECTOR_KIND_TEXT`](#vector_kind_text).
+* `target_kind` - [`VECTOR_KIND_WORK`](#vector_kind_work), [`VECTOR_KIND_NARRATIVE`](#vector_kind_narrative) or
+  [`VECTOR_KIND_TEXT`](#vector_kind_text).
 * `space` - The space the vectors belong to.
 * `dims` - Numbers in each vector.
 * `vectors` - The vectors, one statement each.
@@ -18007,6 +18017,23 @@ little-endian `f32` bytes. Targets with no vector there are absent.
 
 Reads in chunks that narrow until each reply fits the adapter's
 limits, so a space of long vectors is still read.
+
+##### Errors
+
+Returns [`LibraryError::Orm`](#libraryerror) when a read fails.
+
+#### LibraryStore::stamped_vectors
+
+```rust
+pub async fn stamped_vectors(
+    &self,
+    target_kind: &str,
+    space: &VectorSpace,
+    target_ids: &[String],
+) -> Result<HashMap<String, StampedVector>>
+```
+
+[`Self::vectors`](#librarystorevectors) with the stamp stored beside each vector.
 
 ##### Errors
 
@@ -18059,8 +18086,8 @@ Returns [`LibraryError::Orm`](#libraryerror) when the read fails.
 pub async fn prune_orphan_work_vectors(&self) -> Result<u64>
 ```
 
-Deletes work vectors (every space) whose work no longer exists, and
-answers how many it removed.
+Deletes work and narrative vectors (every space) whose work no
+longer exists, and answers how many it removed.
 
 ##### Errors
 
@@ -19201,6 +19228,87 @@ pub async fn edition_lookup_states(&self) -> Result<Vec<(String, String)>>
 
 Every ISBN in the lookup queue, by ISBN, read in keyset pages (for
 tests and diagnostics).
+
+##### Errors
+
+Returns the database error.
+
+#### LibraryStore::works_due_for_passages
+
+```rust
+pub async fn works_due_for_passages(
+    &self,
+    space: &VectorSpace,
+    now: DateTime<Utc>,
+    limit: u64,
+) -> Result<Vec<PassageWork>>
+```
+
+Up to `limit` works due for a passage lookup at `now`, for
+embeddings in `space`, in work id order.
+
+A work is due when it was never looked up, when its answer is older
+than [`PASSAGE_REFRESH`](#passage_refresh) or its failure's backoff has passed, and
+when its summary was embedded with another model than `space`'s.
+
+##### Errors
+
+Returns the database error.
+
+#### LibraryStore::work_passage_sources
+
+```rust
+pub async fn work_passage_sources(
+    &self,
+    work_ids: &[String],
+) -> Result<HashMap<String, PassageSource>>
+```
+
+Where the passages embedded for `work_ids` came from, keyed by work
+id; works with no found passage are absent.
+
+##### Errors
+
+Returns the database error.
+
+#### LibraryStore::record_work_passages
+
+```rust
+pub async fn record_work_passages(
+    &self,
+    outcomes: &[(PassageWork, WorkPassageOutcome)],
+    space: &VectorSpace,
+    now: DateTime<Utc>,
+) -> Result<()>
+```
+
+Records what the lookups of `outcomes` found, in batches of
+ten works; each work's record stands on its
+own, so batches need not be atomic together.
+
+A work whose lookup found nothing loses the narrative vector it had
+in every space, so the next embedding of its work vector leaves the
+old summary out.
+
+##### Arguments
+
+* `outcomes` - Each looked-up work with its outcome.
+* `space` - The space the found passages' narrative vectors were
+  made in.
+* `now` - When the lookups finished; the next lookup is due from it.
+
+##### Errors
+
+Returns the database error.
+
+#### LibraryStore::prune_orphan_work_passages
+
+```rust
+pub async fn prune_orphan_work_passages(&self) -> Result<u64>
+```
+
+Deletes the passage records and narrative vectors of works that no
+longer exist, and answers how many records it removed.
 
 ##### Errors
 
@@ -23631,6 +23739,149 @@ Whether the library's shelves may stand in.
 
 Implements: `ComposeSchema`, `Debug`, `Deserialize<'de>`, `ToSchema`
 
+### NewVector
+
+```rust
+pub struct NewVector<'a> {
+    pub target_id: &'a str,
+    pub vector: &'a [u8],
+    pub text_hash: &'a str,
+}
+```
+
+One vector to store.
+
+**Fields**
+
+- `target_id`: Id of the target within its kind.
+- `vector`: The vector as little-endian `f32`s.
+- `text_hash`: SHA-256 hex of the text that was embedded.
+
+Implements: `Clone`, `Copy`, `Debug`
+
+### PassageSource
+
+```rust
+pub struct PassageSource {
+    pub provider: String,
+    pub language: String,
+    pub revision: String,
+    pub source_url: String,
+    pub licence: String,
+    pub title: String,
+}
+```
+
+Where an embedded passage came from; its text is not kept.
+
+**Fields**
+
+- `provider`: PluginKey of the provider that answered.
+- `language`: Language tag of the passage.
+- `revision`: The source's revision id of the page.
+- `source_url`: `https://` address of the page, for the credit line.
+- `licence`: SPDX identifier of the passage's licence.
+- `title`: Title of the source page.
+
+Implements: `Clone`, `Debug`, `Eq`, `PartialEq`
+
+### PassageWork
+
+```rust
+pub struct PassageWork {
+    pub work_id: String,
+    pub title: String,
+    pub identifiers: Vec<LookupIdentifier>,
+    pub languages: Vec<String>,
+    pub attempts: u32,
+}
+```
+
+One work due for a passage lookup, with what it is asked about by.
+
+**Fields**
+
+- `work_id`: The work (`works.id`).
+- `title`: The work's title, embedded with its summary.
+- `identifiers`: The identifiers its editions and the work itself carry, strong
+  ones first; empty when it has none to ask by.
+- `languages`: Lower-cased languages of the work's expressions, at most four.
+- `attempts`: Failed attempts since the last answer.
+
+Implements: `Clone`, `Debug`, `Eq`, `PartialEq`
+
+### SpaceCoverage
+
+```rust
+pub struct SpaceCoverage {
+    pub space: VectorSpace,
+    pub works: u64,
+    pub newest: Option<DateTime<Utc>>,
+}
+```
+
+How many work vectors one space holds.
+
+**Fields**
+
+- `space`: The space.
+- `works`: Work vectors stored in it.
+- `newest`: When the newest of them was written.
+
+Implements: `Clone`, `Debug`, `Eq`, `PartialEq`
+
+### StampedVector
+
+```rust
+pub struct StampedVector {
+    pub vector: Vec<u8>,
+    pub stamp: String,
+}
+```
+
+A stored vector with what it was made from.
+
+**Fields**
+
+- `vector`: The vector as little-endian `f32`s.
+- `stamp`: What is stored beside it to say what it was made from (the text
+  hash column).
+
+Implements: `Clone`, `Debug`, `PartialEq`
+
+### VectorSpace
+
+```rust
+pub struct VectorSpace {
+    pub model: String,
+    pub revision: String,
+    pub packs: String,
+}
+```
+
+What made a set of vectors. Vectors of two different spaces are never
+compared.
+
+**Fields**
+
+- `model`: What made the vectors: `@<plugin id>/<model id>` for a model a
+  plugin serves, or the stand-in's own id.
+- `revision`: The model's digest of everything that decides its output (weights,
+  tokenizer, language packs); empty for the stand-in.
+- `packs`: BCP 47 tags of the languages the model was loaded for, joined by
+  `,`. Recorded beside the vectors; the revision already covers it,
+  so it takes no part in comparing two spaces.
+
+#### VectorSpace::same_as
+
+```rust
+pub fn same_as(&self, other: &Self) -> bool
+```
+
+Whether `other` is this space: the same model at the same revision.
+
+Implements: `Clone`, `Debug`, `Eq`, `Hash`, `PartialEq`
+
 ### CompletedRecovery
 
 ```rust
@@ -23827,79 +24078,6 @@ pub fn as_str(&self) -> &str
 The id as text.
 
 Implements: `Clone`, `Debug`, `Eq`, `Hash`, `Ord`, `PartialEq`, `PartialOrd`
-
-### NewVector
-
-```rust
-pub struct NewVector<'a> {
-    pub target_id: &'a str,
-    pub vector: &'a [u8],
-    pub text_hash: &'a str,
-}
-```
-
-One vector to store.
-
-**Fields**
-
-- `target_id`: Id of the target within its kind.
-- `vector`: The vector as little-endian `f32`s.
-- `text_hash`: SHA-256 hex of the text that was embedded.
-
-Implements: `Clone`, `Copy`, `Debug`
-
-### SpaceCoverage
-
-```rust
-pub struct SpaceCoverage {
-    pub space: VectorSpace,
-    pub works: u64,
-    pub newest: Option<DateTime<Utc>>,
-}
-```
-
-How many work vectors one space holds.
-
-**Fields**
-
-- `space`: The space.
-- `works`: Work vectors stored in it.
-- `newest`: When the newest of them was written.
-
-Implements: `Clone`, `Debug`, `Eq`, `PartialEq`
-
-### VectorSpace
-
-```rust
-pub struct VectorSpace {
-    pub model: String,
-    pub revision: String,
-    pub packs: String,
-}
-```
-
-What made a set of vectors. Vectors of two different spaces are never
-compared.
-
-**Fields**
-
-- `model`: What made the vectors: `@<plugin id>/<model id>` for a model a
-  plugin serves, or the stand-in's own id.
-- `revision`: The model's digest of everything that decides its output (weights,
-  tokenizer, language packs); empty for the stand-in.
-- `packs`: BCP 47 tags of the languages the model was loaded for, joined by
-  `,`. Recorded beside the vectors; the revision already covers it,
-  so it takes no part in comparing two spaces.
-
-#### VectorSpace::same_as
-
-```rust
-pub fn same_as(&self, other: &Self) -> bool
-```
-
-Whether `other` is this space: the same model at the same revision.
-
-Implements: `Clone`, `Debug`, `Eq`, `Hash`, `PartialEq`
 
 ### NotifyCursor
 
@@ -24622,6 +24800,7 @@ pub enum JobKind {
     ChapterAlign,
     FileProbe,
     EditionLookup,
+    PassageLookup,
     Invalid,
 }
 ```
@@ -24699,12 +24878,17 @@ Kind of durable daemon work stored in the `jobs` table.
   (`edition_lookup`): asks the metadata providers'
   `MetadataProvider.editions` about the due rows of the lookup queue,
   a batch at a time. One job serves the library.
+- `PassageLookup`: Read the plot summaries of works from the metadata providers'
+  `MetadataProvider.passages` and embed them into the works'
+  narrative vectors (`passage_lookup`). It embeds with the model one
+  node serves, so only the node named by [`JobPayload::node_id`](#jobpayload)
+  claims it.
 - `Invalid`: Terminal placeholder after an unreadable persisted command is rejected.
 
 #### JobKind::ALL
 
 ```rust
-pub const ALL: [Self; 23] = _
+pub const ALL: [Self; 24] = _
 ```
 
 Every kind, in declaration order; the SQL plans derive their kind
@@ -26807,6 +26991,29 @@ The book a radar is asked for.
   it removed; the request's other fields say the rest.
 
 Implements: `Clone`, `Copy`, `Debug`, `Eq`, `PartialEq`
+
+### WorkPassageOutcome
+
+```rust
+pub enum WorkPassageOutcome {
+    Found(PassageSource),
+    None,
+    Failed,
+}
+```
+
+What one passage lookup found.
+
+**Variants**
+
+- `Found`: A passage was embedded into the work's narrative vector, stored
+  beside this record.
+- `None`: Every provider answered and none had a passage, or the work has no
+  identifier to ask by. A narrative vector it had is removed.
+- `Failed`: No provider could answer (unavailable, rate limited); asked again
+  after a backoff.
+
+Implements: `Clone`, `Debug`, `Eq`, `PartialEq`
 
 ### RecoveryCompletion
 
@@ -28987,6 +29194,24 @@ Returns [`LibraryError::Invalid`](#libraryerror) for bytes that are not the body
 JSON shape (unknown or repeated fields, a missing `library_prior`, or
 one that is neither `on` nor `off`).
 
+### passage_backoff
+
+```rust
+pub fn passage_backoff(attempts: u32) -> Duration
+```
+
+The wait before the next lookup of a work that has now failed
+`attempts` times in a row.
+
+#### Arguments
+
+* `attempts` - Failed attempts so far, this one included.
+
+#### Returns
+
+[`PASSAGE_BASE_BACKOFF`](#passage_base_backoff) (five minutes) doubled per earlier failure,
+at most [`PASSAGE_MAX_BACKOFF`](#passage_max_backoff) (one day).
+
 ### derive_claim_password_fingerprint
 
 ```rust
@@ -29995,6 +30220,60 @@ pub const MAX_RADAR_TITLE_BYTES: usize = _;
 Most bytes the text fields of a store title sent for a radar may take
 together: its title, authors, series, genres and description.
 
+### PASSAGE_BASE_BACKOFF
+
+```rust
+pub const PASSAGE_BASE_BACKOFF: Duration = _;
+```
+
+The first wait after a failed lookup; each further failure doubles it
+up to [`PASSAGE_MAX_BACKOFF`](#passage_max_backoff).
+
+### PASSAGE_MAX_BACKOFF
+
+```rust
+pub const PASSAGE_MAX_BACKOFF: Duration = _;
+```
+
+The longest wait between failed lookups of one work.
+
+### PASSAGE_REFRESH
+
+```rust
+pub const PASSAGE_REFRESH: Duration = _;
+```
+
+How long an answer (found or none) stays current before the work is
+asked again, so a summary that was written or rewritten since is read.
+
+### VECTOR_KIND_NARRATIVE
+
+```rust
+pub const VECTOR_KIND_NARRATIVE: &str = "narrative";
+```
+
+`embeddings.target_kind` of the vector of a work's plot summary, which
+a metadata provider's `passages` answered; the target id is `works.id`
+and the text hash names the passage's language and revision, since its
+text is not kept. The work's own vector folds it in.
+
+### VECTOR_KIND_TEXT
+
+```rust
+pub const VECTOR_KIND_TEXT: &str = "text";
+```
+
+`embeddings.target_kind` of a plain text's vector; the target id is the
+SHA-256 hex of the text.
+
+### VECTOR_KIND_WORK
+
+```rust
+pub const VECTOR_KIND_WORK: &str = "work";
+```
+
+`embeddings.target_kind` of a work's vector; the target id is `works.id`.
+
 ### RECOVERY_NOTICE_INTERVAL
 
 ```rust
@@ -30028,23 +30307,6 @@ pub const MAX_TASTE_EXCLUSIONS: u64 = 500;
 ```
 
 Most works one patron may leave out of their taste.
-
-### VECTOR_KIND_TEXT
-
-```rust
-pub const VECTOR_KIND_TEXT: &str = "text";
-```
-
-`embeddings.target_kind` of a plain text's vector; the target id is the
-SHA-256 hex of the text.
-
-### VECTOR_KIND_WORK
-
-```rust
-pub const VECTOR_KIND_WORK: &str = "work";
-```
-
-`embeddings.target_kind` of a work's vector; the target id is `works.id`.
 
 ### MAX_NOTIFY_PAGE
 

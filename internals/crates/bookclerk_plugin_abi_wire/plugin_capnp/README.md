@@ -30,6 +30,7 @@ Included at crate root because `capnpc` emits `crate::plugin_capnp` paths.
 | [`OfferedCodec`](#offeredcodec) | enum |  |
 | [`OfferedAacProfile`](#offeredaacprofile) | enum |  |
 | [`InvocationPurpose`](#invocationpurpose) | enum |  |
+| [`PassageKind`](#passagekind) | enum |  |
 | [`RemoteMedia`](#remotemedia) | enum |  |
 | [`MetadataField`](#metadatafield) | enum |  |
 | [`NotificationSeverity`](#notificationseverity) | enum |  |
@@ -171,6 +172,11 @@ Included at crate root because `capnpc` emits `crate::plugin_capnp` paths.
 | [`MAX_METADATA_EDITION_IDS`](#max_metadata_edition_ids) | constant |  |
 | [`MAX_METADATA_GROUP_EDITIONS`](#max_metadata_group_editions) | constant |  |
 | [`MAX_METADATA_GROUP_IDENTIFIERS`](#max_metadata_group_identifiers) | constant |  |
+| [`MAX_PASSAGE_IDS`](#max_passage_ids) | constant |  |
+| [`MAX_PASSAGE_LANGUAGES`](#max_passage_languages) | constant |  |
+| [`MAX_PASSAGES`](#max_passages) | constant |  |
+| [`MAX_PASSAGE_BYTES`](#max_passage_bytes) | constant |  |
+| [`MAX_PASSAGE_FIELD_BYTES`](#max_passage_field_bytes) | constant |  |
 | [`MAX_PLUGIN_MIGRATION_OPS`](#max_plugin_migration_ops) | constant |  |
 | [`MAX_PLUGIN_MIGRATION_TOTAL_OPS`](#max_plugin_migration_total_ops) | constant |  |
 | [`MAX_PLUGIN_MIGRATION_REGISTRATION_BYTES`](#max_plugin_migration_registration_bytes) | constant |  |
@@ -438,6 +444,10 @@ Included at crate root because `capnpc` emits `crate::plugin_capnp` paths.
 - [`metadata_edition_group`](metadata_edition_group.md)
 - [`metadata_editions`](metadata_editions.md)
 - [`metadata_editions_reply`](metadata_editions_reply.md)
+- [`metadata_passages_params`](metadata_passages_params.md)
+- [`metadata_passage`](metadata_passage.md)
+- [`metadata_passages`](metadata_passages.md)
+- [`metadata_passages_reply`](metadata_passages_reply.md)
 - [`media_download_params`](media_download_params.md)
 - [`download_condition`](download_condition.md)
 - [`download_result`](download_result.md)
@@ -942,6 +952,17 @@ pub enum InvocationPurpose {
 ```
 
 Implements: `Clone`, `Copy`, `Debug`, `Eq`, `From<InvocationPurpose>`, `HasTypeId`, `Introspect`, `PartialEq`, `TryFrom<u16>`
+
+### PassageKind
+
+```rust
+pub enum PassageKind {
+    Unspecified = 0,
+    Plot = 1,
+}
+```
+
+Implements: `Clone`, `Copy`, `Debug`, `Eq`, `From<PassageKind>`, `HasTypeId`, `Introspect`, `PartialEq`, `TryFrom<u16>`
 
 ### RemoteMedia
 
@@ -1918,6 +1939,36 @@ pub const MAX_METADATA_GROUP_EDITIONS: u32 = 64;
 
 ```rust
 pub const MAX_METADATA_GROUP_IDENTIFIERS: u32 = 512;
+```
+
+### MAX_PASSAGE_IDS
+
+```rust
+pub const MAX_PASSAGE_IDS: u32 = 64;
+```
+
+### MAX_PASSAGE_LANGUAGES
+
+```rust
+pub const MAX_PASSAGE_LANGUAGES: u32 = 8;
+```
+
+### MAX_PASSAGES
+
+```rust
+pub const MAX_PASSAGES: u32 = 8;
+```
+
+### MAX_PASSAGE_BYTES
+
+```rust
+pub const MAX_PASSAGE_BYTES: u32 = 65536;
+```
+
+### MAX_PASSAGE_FIELD_BYTES
+
+```rust
+pub const MAX_PASSAGE_FIELD_BYTES: u32 = 2048;
 ```
 
 ### MAX_PLUGIN_MIGRATION_OPS

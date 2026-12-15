@@ -35,6 +35,7 @@ See `docs/` Discover / library product docs for operator-facing behavior.
 | [`WorkIdentity`](#workidentity) | struct | Bibliographic identity slice used for merge decisions. |
 | [`LinkedFeed`](#linkedfeed) | struct | A person's feed as shared over one link. |
 | [`MetadataEnrichOptions`](#metadataenrichoptions) | struct | Pacing for one enrichment run. |
+| [`PassageBatch`](#passagebatch) | struct | What one passage batch did. |
 | [`FetchReport`](#fetchreport) | struct | What one candidate fetch did. |
 | [`OwnedIdentities`](#ownedidentities) | struct | Identifiers of every title the library holds, used to keep titles the library already has out of a subject's candidates and feed. |
 | [`RankReport`](#rankreport) | struct | What one ranking did. |
@@ -139,6 +140,8 @@ See `docs/` Discover / library product docs for operator-facing behavior.
 | [`join_search_library_copies`](#join_search_library_copies) | function | Sets `in_library` and `library_work_id` on every hit of a catalog search page. |
 | [`linked_feed_for`](#linked_feed_for) | function | The person's stored feed on this install, as the cards it shares with the install `receiver` over a link. |
 | [`enrich_books_from_metadata`](#enrich_books_from_metadata) | function | Fills missing description, subjects, cover and language from the deployed metadata providers. |
+| [`look_up_due_passages`](#look_up_due_passages) | function | Looks up one batch of due works (at most `PASSAGE_BATCH_WORKS`). |
+| [`passage_languages`](#passage_languages) | function | The languages a work's summary is asked in, most preferred first: the work's own languages, then the languages the embedder's model was loaded for, then English, each once by its primary subtag. |
 | [`drop_hidden_seed_shelves`](#drop_hidden_seed_shelves) | function | Drops each shelf of `feed` whose heading is named only from works `scope` now hides. |
 | [`feed_standing`](#feed_standing) | function | How `feed` stands now (`FeedStanding`): two small reads, made on each read of a feed, so a feed ranked before a change is seen as such whether or not the event that should have ranked it again arrived. |
 | [`fetch_allocated_subject_candidates`](#fetch_allocated_subject_candidates) | function | Fetches a subject with the caller's durable allowance for each store. Synchronous callers can omit the plan to divide their in-process limit. |
@@ -202,10 +205,12 @@ See `docs/` Discover / library product docs for operator-facing behavior.
 | [`EMBED_TEXT_FORMAT`](#embed_text_format) | constant | Version of how a book's vector is made: which fields its text holds, in what order, how much of the description, and how the model's answers for the text and for the kind are put together. A vector is comparable only with vectors made the same way, so a taste profile records this beside its model and revision (`ProfileSpace`). Raise it with any change to `embed_text`, `KindPlan` or the kind's weight. |
 | [`LOCAL_HASH_DIMENSIONS`](#local_hash_dimensions) | constant | Numbers in one hash vector. |
 | [`MODEL_LOCAL_HASH_V1`](#model_local_hash_v1) | constant | Model id stored beside hash vectors. They are never compared with a model's vectors. |
+| [`NARRATIVE_WEIGHT`](#narrative_weight) | constant | How much a work's plot summary counts in its vector against its own text, both at length 1 (`with_narrative`). Half: the summary says what happens in the book, which a store's blurb mostly does too, so it sharpens the vector without drowning the genres and the blurb. Not yet measured on the taste evaluation (`docs/internals/taste-evaluation.md`). |
 | [`OLD_SPACE_MAX_AGE`](#old_space_max_age) | constant | How long the vectors of a space the library left are kept after their last write, so a node still on that space does not lose its work. |
 | [`TEXT_VECTOR_MAX_AGE`](#text_vector_max_age) | constant | How long a text vector may go unused before it is pruned. |
 | [`DEFAULT_MAX_REQUESTS_PER_RUN`](#default_max_requests_per_run) | constant | Default cap on provider asks in one run. |
 | [`METADATA_ENRICH_SOURCE_PREFIX`](#metadata_enrich_source_prefix) | constant | `enrich_source` prefix marking a title filled by a metadata provider; the provider's plugin key follows it. |
+| [`PASSAGE_BATCH_WORKS`](#passage_batch_works) | constant | Works one batch asks about. Providers answer one work per call, and the `wikipedia` plugin paces its own requests, so a batch is a few minutes at most. |
 | [`FEED_CALL_MAX_AGE`](#feed_call_max_age) | constant | How long a store feed's cached answer is kept: the longest refresh interval honoured (30 days) plus the shelf grace (48 hours), so pruning never drops an answer Discover may still reuse or show. The sum is checked in a test. |
 | [`HOUSEHOLD_BLEND_WEIGHT`](#household_blend_weight-1) | constant | The most a household book counts in a member's taste while it blends in, relative to one of their own (`household_blend_weight`). |
 | [`OWN_TASTE_THRESHOLD`](#own_taste_threshold) | constant | Books and listens of their own a subject needs before the household's books stop blending into their taste. |
@@ -1199,6 +1204,32 @@ Pacing for one enrichment run.
   is asked again.
 
 Implements: `Clone`, `Debug`, `Default`
+
+### PassageBatch
+
+```rust
+pub struct PassageBatch {
+    pub asked: usize,
+    pub found: usize,
+    pub none: usize,
+    pub failed: usize,
+    pub paused: Option<Duration>,
+}
+```
+
+What one passage batch did.
+
+**Fields**
+
+- `asked`: Works asked about.
+- `found`: Works whose summary was embedded.
+- `none`: Works no provider had a summary of, or with nothing to ask by.
+- `failed`: Works no provider could answer for; asked again after a backoff.
+- `paused`: Set when a provider asked to be called less often: how long it
+  asked for. The batch stopped at that work, the works not answered
+  stay due, and the caller asks no further batch until then.
+
+Implements: `Clone`, `Copy`, `Debug`, `Default`, `Eq`, `PartialEq`
 
 ### FetchReport
 
@@ -4716,6 +4747,63 @@ The number of editions filled.
 
 Returns an error when a library read or write fails.
 
+### look_up_due_passages
+
+```rust
+pub async fn look_up_due_passages(
+    library: &LibraryStore,
+    providers: &dyn MetadataProviders,
+    embedder: &mut dyn Embedder,
+    now: DateTime<Utc>,
+) -> Result<Option<PassageBatch>, DiscoverError>
+```
+
+Looks up one batch of due works (at most [`PASSAGE_BATCH_WORKS`](#passage_batch_works)).
+
+#### Arguments
+
+* `library` - The library whose works are read and whose passage
+  records and narrative vectors are written.
+* `providers` - The deployed metadata providers.
+* `embedder` - This node's embedder; the stand-in embeds no summaries,
+  since its vectors are not a model's.
+* `now` - The time due works are judged against and answers recorded at.
+
+#### Returns
+
+`None` when no provider is deployed, none answers `passages`, the
+embedder is the stand-in or no work is due (the works stay due, so
+deploying a provider or a model reads them); otherwise what the batch
+did.
+
+#### Errors
+
+Returns the library error of reading or recording, or the embedder's
+error (nothing of the batch is recorded then, so it is asked again).
+A provider that fails only marks its works failed; one that asks to be
+called less often (or is still paused) ends the batch, see
+[`PassageBatch::paused`](#passagebatch).
+
+### passage_languages
+
+```rust
+pub fn passage_languages(work: &[String], packs: &str) -> Vec<String>
+```
+
+The languages a work's summary is asked in, most preferred first: the
+work's own languages, then the languages the embedder's model was
+loaded for, then English, each once by its primary subtag.
+
+#### Arguments
+
+* `work` - Lower-cased languages of the work's expressions.
+* `packs` - The model's languages, as `bookclerk_library::VectorSpace::packs`
+  stores them (comma-separated BCP 47 tags).
+
+#### Returns
+
+At most [`MAX_PASSAGE_LANGUAGES`](../bookclerk_plugin_abi/metadata_passages.md#max_passage_languages) tags the ABI accepts.
+
 ### drop_hidden_seed_shelves
 
 ```rust
@@ -6207,6 +6295,18 @@ pub const MODEL_LOCAL_HASH_V1: &str = "local-hash-v1";
 Model id stored beside hash vectors. They are never compared with a
 model's vectors.
 
+### NARRATIVE_WEIGHT
+
+```rust
+pub const NARRATIVE_WEIGHT: f32 = 0.5;
+```
+
+How much a work's plot summary counts in its vector against its own
+text, both at length 1 (`with_narrative`). Half: the summary says
+what happens in the book, which a store's blurb mostly does too, so it
+sharpens the vector without drowning the genres and the blurb. Not yet
+measured on the taste evaluation (`docs/internals/taste-evaluation.md`).
+
 ### OLD_SPACE_MAX_AGE
 
 ```rust
@@ -6240,6 +6340,16 @@ pub const METADATA_ENRICH_SOURCE_PREFIX: &str = "metadata:";
 
 `enrich_source` prefix marking a title filled by a metadata provider; the
 provider's plugin key follows it.
+
+### PASSAGE_BATCH_WORKS
+
+```rust
+pub const PASSAGE_BATCH_WORKS: u64 = 8;
+```
+
+Works one batch asks about. Providers answer one work per call, and the
+`wikipedia` plugin paces its own requests, so a batch is a few minutes
+at most.
 
 ### FEED_CALL_MAX_AGE
 

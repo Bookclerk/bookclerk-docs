@@ -185,6 +185,13 @@ pub trait Integration: Send + Sync {
     where
         Self: 'async_trait,
         'life0: 'async_trait,;
+    fn metadata_passages<'life0, 'async_trait>(
+        &'life0 self,
+        _params: MetadataPassagesParams,
+    ) -> Pin<Box<dyn Future<Output = Result<Option<MetadataPassages>>> + Send + 'async_trait>>
+    where
+        Self: 'async_trait,
+        'life0: 'async_trait,;
     fn metadata_unsupported(&self) -> IntegrationError;
     fn supports_media_download(&self) -> bool;
     fn download_media<'life0, 'async_trait>(
@@ -641,6 +648,28 @@ where
 
 The work each identifier belongs to and that work's other editions
 (`MetadataProvider.editions`), already checked against `params`.
+
+##### Returns
+
+`None` when the provider does not answer the method (its plugin
+keeps the SDK's `unsupported` default), which is not a failure.
+
+Default: `None`.
+
+#### Integration::metadata_passages
+
+```rust
+fn metadata_passages<'life0, 'async_trait>(
+    &'life0 self,
+    _params: MetadataPassagesParams,
+) -> Pin<Box<dyn Future<Output = Result<Option<MetadataPassages>>> + Send + 'async_trait>>
+where
+    Self: 'async_trait,
+    'life0: 'async_trait,
+```
+
+Free-licensed text about one work (`MetadataProvider.passages`),
+already checked against `params`.
 
 ##### Returns
 
@@ -1761,6 +1790,7 @@ pub enum IntegrationError {
     Config(ConfigError),
     Other(Error),
     Message(String),
+    RateLimited { message: String, retry_after: Option<Duration> },
 }
 ```
 
@@ -1775,6 +1805,10 @@ Errors from outbound integrations and the connect portal.
 - `Config`: Error propagated from [`bookclerk_config`](../bookclerk_config/README.md).
 - `Other`: Opaque error wrapped from `anyhow`.
 - `Message`: Operator-facing error text with no structured code.
+- `RateLimited`: The plugin's service asked to be called less often (ABI
+  `rate_limited`).
+  - `message`: Operator-facing explanation from the plugin.
+  - `retry_after`: How long the service asked to be left alone, when it said.
 
 #### IntegrationError::message
 

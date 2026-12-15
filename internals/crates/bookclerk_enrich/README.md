@@ -22,8 +22,10 @@ plain audio that lacks Audible brand intro/outro.
 | [`EditionsAnswer`](#editionsanswer) | struct | What every deployed provider answered for one `editions` call. |
 | [`MetadataAnswer`](#metadataanswer) | struct | What every deployed provider answered for one lookup or search. |
 | [`NoMetadataProviders`](#nometadataproviders) | struct | No providers: every answer is empty. For callers with no plugin host. |
+| [`PassagesAnswer`](#passagesanswer) | struct | What every deployed provider answered for one `passages` call. |
 | [`ProvidedChapters`](#providedchapters) | struct | A chapter layout and the provider plugin that returned it. |
 | [`ProvidedEditionGroup`](#providededitiongroup) | struct | One work placement and the provider plugin that returned it. |
+| [`ProvidedPassage`](#providedpassage) | struct | One passage of text about a work and the provider plugin that returned it. |
 | [`ProvidedRecord`](#providedrecord) | struct | One record and the provider plugin that returned it. |
 | [`ProviderFailure`](#providerfailure) | struct | A provider call that failed, so its records are missing from the answer. |
 | [`EnrichError`](#enricherror) | enum | Errors from public-catalog enrichment and match scoring. |
@@ -121,6 +123,14 @@ pub trait MetadataProviders: Send + Sync {
         &'life0 self,
         _params: &'life1 MetadataEditionsParams,
     ) -> Pin<Box<dyn Future<Output = EditionsAnswer> + Send + 'async_trait>>
+    where
+        Self: 'async_trait,
+        'life0: 'async_trait,
+        'life1: 'async_trait,;
+    fn passages<'life0, 'life1, 'async_trait>(
+        &'life0 self,
+        _params: &'life1 MetadataPassagesParams,
+    ) -> Pin<Box<dyn Future<Output = PassagesAnswer> + Send + 'async_trait>>
     where
         Self: 'async_trait,
         'life0: 'async_trait,
@@ -238,6 +248,31 @@ The work each identifier belongs to and that work's other editions.
 ##### Returns
 
 Every answering provider's groups plus the providers that failed.
+The default answers nothing, for host views with no providers.
+
+#### MetadataProviders::passages
+
+```rust
+fn passages<'life0, 'life1, 'async_trait>(
+    &'life0 self,
+    _params: &'life1 MetadataPassagesParams,
+) -> Pin<Box<dyn Future<Output = PassagesAnswer> + Send + 'async_trait>>
+where
+    Self: 'async_trait,
+    'life0: 'async_trait,
+    'life1: 'async_trait,
+```
+
+Free-licensed text about the work the identifiers name, such as an
+encyclopedia plot summary.
+
+##### Arguments
+
+* `params` - One work's identifiers and the languages wanted.
+
+##### Returns
+
+Every answering provider's passages plus the providers that failed.
 The default answers nothing, for host views with no providers.
 
 Implemented by: `NoMetadataProviders`
@@ -447,6 +482,28 @@ No providers: every answer is empty. For callers with no plugin host.
 
 Implements: `Clone`, `Copy`, `Debug`, `Default`, `MetadataProviders`
 
+### PassagesAnswer
+
+```rust
+pub struct PassagesAnswer {
+    pub passages: Vec<ProvidedPassage>,
+    pub answered: bool,
+    pub failures: Vec<ProviderFailure>,
+}
+```
+
+What every deployed provider answered for one `passages` call.
+
+**Fields**
+
+- `passages`: Passages in provider order, each provider's best first.
+- `answered`: Whether any provider answers the method at all. A library whose
+  providers all keep the SDK default has nobody to ask.
+- `failures`: Providers whose call failed; a caller should not remember "none
+  found" for the work while this is non-empty.
+
+Implements: `Clone`, `Debug`, `Default`, `Eq`, `PartialEq`
+
 ### ProvidedChapters
 
 ```rust
@@ -484,6 +541,25 @@ One work placement and the provider plugin that returned it.
 
 Implements: `Clone`, `Debug`, `PartialEq`
 
+### ProvidedPassage
+
+```rust
+pub struct ProvidedPassage {
+    pub provider: String,
+    pub passage: MetadataPassage,
+}
+```
+
+One passage of text about a work and the provider plugin that returned
+it.
+
+**Fields**
+
+- `provider`: PluginKey of the provider that answered.
+- `passage`: The passage, already checked against the request.
+
+Implements: `Clone`, `Debug`, `Eq`, `PartialEq`
+
 ### ProvidedRecord
 
 ```rust
@@ -508,6 +584,7 @@ Implements: `Clone`, `Debug`, `PartialEq`
 pub struct ProviderFailure {
     pub provider: String,
     pub message: String,
+    pub retry_after: Option<Duration>,
 }
 ```
 
@@ -517,6 +594,10 @@ A provider call that failed, so its records are missing from the answer.
 
 - `provider`: PluginKey of the provider that failed.
 - `message`: Error text from the plugin call.
+- `retry_after`: Set when the provider asked to be called less often, or is still
+  inside such a pause: how long until it may be asked again. A
+  caller working through a queue stops asking until then rather
+  than move on to the next item.
 
 Implements: `Clone`, `Debug`, `Eq`, `PartialEq`
 

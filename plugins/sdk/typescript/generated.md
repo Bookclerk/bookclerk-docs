@@ -8394,6 +8394,119 @@ Omitted when absent (wire zero value).
 
 ***
 
+### MetadataPassage
+
+One passage of free-licensed text about a work, with what its licence
+needs to credit it.
+
+#### Properties
+
+##### kind
+
+```ts
+kind: "unspecified" | "plot";
+```
+
+What the passage tells; `unspecified` is refused.
+
+##### language
+
+```ts
+language: string;
+```
+
+Language tag of the text; one of the asked languages when any were
+asked.
+
+##### licence
+
+```ts
+licence: string;
+```
+
+SPDX identifier of the text's licence, such as `CC-BY-SA-4.0`.
+
+##### revision
+
+```ts
+revision: string;
+```
+
+The source's id of the page version the text was read from, 1 to
+`maxPassageFieldBytes` bytes; another value means the text changed.
+
+##### sourceUrl
+
+```ts
+sourceUrl: string;
+```
+
+`https://` address of the page the text comes from, at most
+`maxPassageFieldBytes` bytes.
+
+##### text
+
+```ts
+text: string;
+```
+
+Plain text without markup, 1 to `maxPassageBytes` bytes.
+
+##### title
+
+```ts
+title: string;
+```
+
+Title of the source page, for the credit line; at most
+`maxPassageFieldBytes` bytes.
+
+***
+
+### MetadataPassages
+
+Success payload of `MetadataProvider.passages`.
+
+#### Properties
+
+##### passages
+
+```ts
+passages: MetadataPassage[];
+```
+
+Passages about the work, at most `maxPassages`, best first; empty when
+the provider found none.
+
+***
+
+### MetadataPassagesParams
+
+Params of `MetadataProvider.passages`.
+
+#### Properties
+
+##### identifiers
+
+```ts
+identifiers: Identifier[];
+```
+
+Identifiers of one work: its editions' ISBNs and store ids and the
+work's own ids (an Open Library work id); at most `maxPassageIds`, never
+empty. A provider uses the schemes it can resolve and ignores the rest.
+
+##### languages
+
+```ts
+languages: string[];
+```
+
+Language tags the library reads (`en`, `de`), most preferred first; at
+most `maxPassageLanguages`. Empty means any language.
+
+***
+
 ### MetadataProvider
 
 `metadata` entrypoint: bibliographic lookups against a public catalog
@@ -8480,6 +8593,30 @@ Records for the editions the given identifiers name.
 `Promise`\<[`MetadataRecordsReply`](#metadatarecordsreply)\>
 
 [MetadataRecordsReply](#metadatarecordsreply)
+
+##### passages()
+
+```ts
+passages(params): Promise<MetadataPassagesReply>;
+```
+
+Free-licensed text about one work, such as an encyclopedia article's
+plot summary, found by the work's identifiers and never by its title.
+The host embeds the text into the work's narrative vector and keeps
+only the vector, the source URL and the revision, not the text. A
+provider that does not answer it keeps the default `unsupported`.
+
+###### Parameters
+
+| Parameter | Type | Description |
+| ------ | ------ | ------ |
+| `params` | [`MetadataPassagesParams`](#metadatapassagesparams) | One work's identifiers and the languages wanted. |
+
+###### Returns
+
+`Promise`\<[`MetadataPassagesReply`](#metadatapassagesreply)\>
+
+[MetadataPassagesReply](#metadatapassagesreply)
 
 ##### search()
 
@@ -15777,6 +15914,24 @@ Result union of `MetadataFiles.render`.
 
 ***
 
+### MetadataPassagesReply
+
+```ts
+type MetadataPassagesReply = 
+  | {
+  kind: "ok";
+  value: MetadataPassages;
+}
+  | {
+  kind: "err";
+  value: PluginError;
+};
+```
+
+Result union of `MetadataProvider.passages`.
+
+***
+
 ### MetadataRecordsReply
 
 ```ts
@@ -16849,6 +17004,12 @@ Re-exports [OfferedAacProfile](abi.md#offeredaacprofile)
 ### OfferedCodec
 
 Re-exports [OfferedCodec](abi.md#offeredcodec)
+
+***
+
+### PassageKind
+
+Re-exports [PassageKind](abi.md#passagekind)
 
 ***
 

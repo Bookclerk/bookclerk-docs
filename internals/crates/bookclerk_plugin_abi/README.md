@@ -684,6 +684,17 @@ RPC). Product spawn requires `plugin.toml` `api_version = 3`. There is no
 - [`metadata_files::validate_metadata_file_record`](metadata_files.md#validate_metadata_file_record)
 - [`metadata_files::MetadataFileDialect`](metadata_files.md#metadatafiledialect)
 - [`metadata_files::MetadataFileError`](metadata_files.md#metadatafileerror)
+- [`metadata_passages::decode_metadata_passages_bytes`](metadata_passages.md#decode_metadata_passages_bytes)
+- [`metadata_passages::encode_metadata_passages_bytes`](metadata_passages.md#encode_metadata_passages_bytes)
+- [`metadata_passages::primary_language`](metadata_passages.md#primary_language)
+- [`metadata_passages::validate_metadata_passages`](metadata_passages.md#validate_metadata_passages)
+- [`metadata_passages::PassagesField`](metadata_passages.md#passagesfield)
+- [`metadata_passages::PassagesReplyError`](metadata_passages.md#passagesreplyerror)
+- [`metadata_passages::MAX_PASSAGES`](metadata_passages.md#max_passages)
+- [`metadata_passages::MAX_PASSAGE_BYTES`](metadata_passages.md#max_passage_bytes)
+- [`metadata_passages::MAX_PASSAGE_FIELD_BYTES`](metadata_passages.md#max_passage_field_bytes)
+- [`metadata_passages::MAX_PASSAGE_IDS`](metadata_passages.md#max_passage_ids)
+- [`metadata_passages::MAX_PASSAGE_LANGUAGES`](metadata_passages.md#max_passage_languages)
 - [`network_grant::NetworkGrant`](network_grant.md#networkgrant)
 - [`network_grant::SettingGrantState`](network_grant.md#settinggrantstate)
 - [`network_grant::SettingNetworkGrant`](network_grant.md#settingnetworkgrant)
@@ -738,6 +749,7 @@ RPC). Product spawn requires `plugin.toml` `api_version = 3`. There is no
 - [`media`](media.md): The media a plugin declares it works with, and the checks the host runs against that declaration.
 - [`metadata_editions`](metadata_editions.md): Validation of `MetadataProvider.editions` replies before the host records a work or its editions from them.
 - [`metadata_files`](metadata_files.md): The checks the host runs on what a `metadataFiles` plugin returns and on what it sends one.
+- [`metadata_passages`](metadata_passages.md): Validation of `MetadataProvider.passages` replies before the host embeds a passage into a work's narrative vector.
 - [`methods`](methods/README.md): Role capability method names (camelCase on the wire).
 - [`metrics_datasets`](metrics_datasets.md): Custom metrics datasets: the limits on a `[[metrics.datasets]]` binding's data points and the checks that apply them.
 - [`network_grant`](network_grant.md): The network grant a guest sees at `open` (`Bindings.network`).
@@ -3287,6 +3299,13 @@ pub trait MetadataProvider {
     where
         Self: 'async_trait,
         'life0: 'async_trait,;
+    fn passages<'life0, 'async_trait>(
+        &'life0 self,
+        _params: MetadataPassagesParams,
+    ) -> Pin<Box<dyn Future<Output = Result<MetadataPassages>> + 'async_trait>>
+    where
+        Self: 'async_trait,
+        'life0: 'async_trait,;
 }
 ```
 
@@ -3373,6 +3392,27 @@ under a work and find the work's audio editions.
 
 The default answers `unsupported`; the host then treats the provider
 as knowing no editions.
+
+#### MetadataProvider::passages
+
+```rust
+fn passages<'life0, 'async_trait>(
+    &'life0 self,
+    _params: MetadataPassagesParams,
+) -> Pin<Box<dyn Future<Output = Result<MetadataPassages>> + 'async_trait>>
+where
+    Self: 'async_trait,
+    'life0: 'async_trait,
+```
+
+Free-licensed text about the work `params.identifiers` name, such as
+an encyclopedia article's plot summary, in the asked languages. The
+host embeds it into the work's narrative vector and keeps only the
+vector, the source URL and the revision.
+
+##### Errors
+
+The default answers `unsupported`; the host then asks no further.
 
 Implemented by: `MetadataProviderClient`
 

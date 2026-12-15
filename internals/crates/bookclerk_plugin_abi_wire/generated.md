@@ -108,6 +108,9 @@ the capnpc builders and readers. `$optional` scalars are `Option<T>`
 | [`MetadataEditionsParams`](#metadataeditionsparams) | struct | Params of `MetadataProvider.editions`. |
 | [`MetadataEditionGroup`](#metadataeditiongroup) | struct | What a provider knows about the work one asked identifier belongs to. |
 | [`MetadataEditions`](#metadataeditions) | struct | Success payload of `MetadataProvider.editions`. |
+| [`MetadataPassagesParams`](#metadatapassagesparams) | struct | Params of `MetadataProvider.passages`. |
+| [`MetadataPassage`](#metadatapassage) | struct | One passage of free-licensed text about a work, with what its licence needs to credit it. |
+| [`MetadataPassages`](#metadatapassages) | struct | Success payload of `MetadataProvider.passages`. |
 | [`MediaDownloadParams`](#mediadownloadparams) | struct | Params of `MediaDownloader.downloadMedia`. |
 | [`DownloadCondition`](#downloadcondition) | struct | Validators the host already holds for one URL, sent as conditional request headers so an unchanged image costs a `304` instead of its body. |
 | [`DownloadResult`](#downloadresult) | struct | What happened to one requested URL. |
@@ -199,6 +202,7 @@ the capnpc builders and readers. `$optional` scalars are `Option<T>`
 | [`OfferedCodec`](#offeredcodec) | enum | Audio codec of a stream a store offers (`QualityOffer.codec`). Spelled as the host's probed codecs are, so an offer compares with a held file. |
 | [`OfferedAacProfile`](#offeredaacprofile) | enum | AAC profile of an offered AAC stream (`QualityOffer.aacProfile`). |
 | [`InvocationPurpose`](#invocationpurpose) | enum | Why the host opens a plugin's entrypoints (`Invocation.purpose`). |
+| [`PassageKind`](#passagekind) | enum | What a passage tells about its work. |
 | [`RemoteMedia`](#remotemedia) | enum | The kind of public media `MediaDownloader.downloadMedia` downloads. |
 | [`MetadataField`](#metadatafield) | enum | A field of a `MetadataFileRecord`. Dialects declare in the manifest which fields their format carries; a parsed record lists the ones its file states, and a render request lists the ones to write. |
 | [`NotificationSeverity`](#notificationseverity) | enum | How urgent a notification is. Routing rules carry a minimum severity. |
@@ -475,6 +479,14 @@ the capnpc builders and readers. `$optional` scalars are `Option<T>`
 | [`read_metadata_editions`](#read_metadata_editions) | function | Decode a `MetadataEditions` from a Cap'n Proto reader. |
 | [`write_metadata_editions_reply`](#write_metadata_editions_reply) | function | Encode a `MetadataEditionsReply` union from a typed result. |
 | [`read_metadata_editions_reply`](#read_metadata_editions_reply) | function | Decode a `MetadataEditionsReply` union into a typed result. |
+| [`write_metadata_passages_params`](#write_metadata_passages_params) | function | Encode a `MetadataPassagesParams` onto a Cap'n Proto builder. |
+| [`read_metadata_passages_params`](#read_metadata_passages_params) | function | Decode a `MetadataPassagesParams` from a Cap'n Proto reader. |
+| [`write_metadata_passage`](#write_metadata_passage) | function | Encode a `MetadataPassage` onto a Cap'n Proto builder. |
+| [`read_metadata_passage`](#read_metadata_passage) | function | Decode a `MetadataPassage` from a Cap'n Proto reader. |
+| [`write_metadata_passages`](#write_metadata_passages) | function | Encode a `MetadataPassages` onto a Cap'n Proto builder. |
+| [`read_metadata_passages`](#read_metadata_passages) | function | Decode a `MetadataPassages` from a Cap'n Proto reader. |
+| [`write_metadata_passages_reply`](#write_metadata_passages_reply) | function | Encode a `MetadataPassagesReply` union from a typed result. |
+| [`read_metadata_passages_reply`](#read_metadata_passages_reply) | function | Decode a `MetadataPassagesReply` union into a typed result. |
 | [`write_media_download_params`](#write_media_download_params) | function | Encode a `MediaDownloadParams` onto a Cap'n Proto builder. |
 | [`read_media_download_params`](#read_media_download_params) | function | Decode a `MediaDownloadParams` from a Cap'n Proto reader. |
 | [`write_download_condition`](#write_download_condition) | function | Encode a `DownloadCondition` onto a Cap'n Proto builder. |
@@ -3310,6 +3322,77 @@ Success payload of `MetadataProvider.editions`.
 
 Implements: `Clone`, `Debug`, `Default`, `Deserialize<'de>`, `PartialEq`, `Serialize`
 
+### MetadataPassagesParams
+
+```rust
+pub struct MetadataPassagesParams {
+    pub identifiers: Vec<Identifier>,
+    pub languages: Vec<String>,
+}
+```
+
+Params of `MetadataProvider.passages`.
+
+**Fields**
+
+- `identifiers`: Identifiers of one work: its editions' ISBNs and store ids and the
+  work's own ids (an Open Library work id); at most `maxPassageIds`, never
+  empty. A provider uses the schemes it can resolve and ignores the rest.
+- `languages`: Language tags the library reads (`en`, `de`), most preferred first; at
+  most `maxPassageLanguages`. Empty means any language.
+
+Implements: `Clone`, `Debug`, `Default`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`
+
+### MetadataPassage
+
+```rust
+pub struct MetadataPassage {
+    pub kind: PassageKind,
+    pub language: String,
+    pub text: String,
+    pub source_url: String,
+    pub revision: String,
+    pub licence: String,
+    pub title: String,
+}
+```
+
+One passage of free-licensed text about a work, with what its licence
+needs to credit it.
+
+**Fields**
+
+- `kind`: What the passage tells; `unspecified` is refused.
+- `language`: Language tag of the text; one of the asked languages when any were
+  asked.
+- `text`: Plain text without markup, 1 to `maxPassageBytes` bytes.
+- `source_url`: `https://` address of the page the text comes from, at most
+  `maxPassageFieldBytes` bytes.
+- `revision`: The source's id of the page version the text was read from, 1 to
+  `maxPassageFieldBytes` bytes; another value means the text changed.
+- `licence`: SPDX identifier of the text's licence, such as `CC-BY-SA-4.0`.
+- `title`: Title of the source page, for the credit line; at most
+  `maxPassageFieldBytes` bytes.
+
+Implements: `Clone`, `Debug`, `Default`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`
+
+### MetadataPassages
+
+```rust
+pub struct MetadataPassages {
+    pub passages: Vec<MetadataPassage>,
+}
+```
+
+Success payload of `MetadataProvider.passages`.
+
+**Fields**
+
+- `passages`: Passages about the work, at most `maxPassages`, best first; empty when
+  the provider found none.
+
+Implements: `Clone`, `Debug`, `Default`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`
+
 ### MediaDownloadParams
 
 ```rust
@@ -5798,6 +5881,41 @@ pub fn from_wire_name(name: &str) -> Option<Self>
 Parse a wire name; `None` for unknown strings.
 
 Implements: `Clone`, `Copy`, `Debug`, `Default`, `Deserialize<'de>`, `Eq`, `From<InvocationPurpose>`, `Hash`, `PartialEq`, `Serialize`
+
+### PassageKind
+
+```rust
+pub enum PassageKind {
+    Unspecified,
+    Plot,
+}
+```
+
+What a passage tells about its work.
+
+**Variants**
+
+- `Unspecified`: Not set; the host refuses the passage.
+- `Plot`: A summary of what happens in the work: an article's plot or synopsis
+  section.
+
+#### PassageKind::wire_name
+
+```rust
+pub fn wire_name(self) -> &'static str
+```
+
+Wire name of this enumerant (matches the TypeScript / Python SDK literal).
+
+#### PassageKind::from_wire_name
+
+```rust
+pub fn from_wire_name(name: &str) -> Option<Self>
+```
+
+Parse a wire name; `None` for unknown strings.
+
+Implements: `Clone`, `Copy`, `Debug`, `Default`, `Deserialize<'de>`, `Eq`, `From<PassageKind>`, `Hash`, `PartialEq`, `Serialize`
 
 ### RemoteMedia
 
@@ -9644,6 +9762,110 @@ Decode a `MetadataEditionsReply` union into a typed result.
 
 Returns a Cap'n Proto error when the union is unset or a field is malformed.
 
+### write_metadata_passages_params
+
+```rust
+pub fn write_metadata_passages_params(
+    b: Builder<'_>,
+    v: &MetadataPassagesParams,
+) -> Result<()>
+```
+
+Encode a [`MetadataPassagesParams`](#metadatapassagesparams) onto a Cap'n Proto builder.
+
+#### Errors
+
+Returns a Cap'n Proto error when a list is too long or a nested field cannot be encoded.
+
+### read_metadata_passages_params
+
+```rust
+pub fn read_metadata_passages_params(r: Reader<'_>) -> Result<MetadataPassagesParams>
+```
+
+Decode a [`MetadataPassagesParams`](#metadatapassagesparams) from a Cap'n Proto reader.
+
+#### Errors
+
+Returns a Cap'n Proto error when a text field is not UTF-8 or a pointer is malformed.
+
+### write_metadata_passage
+
+```rust
+pub fn write_metadata_passage(b: Builder<'_>, v: &MetadataPassage) -> Result<()>
+```
+
+Encode a [`MetadataPassage`](#metadatapassage) onto a Cap'n Proto builder.
+
+#### Errors
+
+Returns a Cap'n Proto error when a list is too long or a nested field cannot be encoded.
+
+### read_metadata_passage
+
+```rust
+pub fn read_metadata_passage(r: Reader<'_>) -> Result<MetadataPassage>
+```
+
+Decode a [`MetadataPassage`](#metadatapassage) from a Cap'n Proto reader.
+
+#### Errors
+
+Returns a Cap'n Proto error when a text field is not UTF-8 or a pointer is malformed.
+
+### write_metadata_passages
+
+```rust
+pub fn write_metadata_passages(b: Builder<'_>, v: &MetadataPassages) -> Result<()>
+```
+
+Encode a [`MetadataPassages`](#metadatapassages) onto a Cap'n Proto builder.
+
+#### Errors
+
+Returns a Cap'n Proto error when a list is too long or a nested field cannot be encoded.
+
+### read_metadata_passages
+
+```rust
+pub fn read_metadata_passages(r: Reader<'_>) -> Result<MetadataPassages>
+```
+
+Decode a [`MetadataPassages`](#metadatapassages) from a Cap'n Proto reader.
+
+#### Errors
+
+Returns a Cap'n Proto error when a text field is not UTF-8 or a pointer is malformed.
+
+### write_metadata_passages_reply
+
+```rust
+pub fn write_metadata_passages_reply(
+    b: Builder<'_>,
+    v: &Result<MetadataPassages, PluginError>,
+) -> Result<()>
+```
+
+Encode a `MetadataPassagesReply` union from a typed result.
+
+#### Errors
+
+Returns a Cap'n Proto error when a nested field cannot be encoded.
+
+### read_metadata_passages_reply
+
+```rust
+pub fn read_metadata_passages_reply(
+    r: Reader<'_>,
+) -> Result<Result<MetadataPassages, PluginError>>
+```
+
+Decode a `MetadataPassagesReply` union into a typed result.
+
+#### Errors
+
+Returns a Cap'n Proto error when the union is unset or a field is malformed.
+
 ### write_media_download_params
 
 ```rust
@@ -12198,7 +12420,7 @@ when the decoded value does not survive `write_*` then `read_*` intact.
 ### READ_ANY_COUNT
 
 ```rust
-pub const READ_ANY_COUNT: u8 = 226;
+pub const READ_ANY_COUNT: u8 = 230;
 ```
 
 Number of root structs [`read_any_message`](#read_any_message) can decode; selectors are

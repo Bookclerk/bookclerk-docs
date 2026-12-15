@@ -38,6 +38,7 @@ drift tests. Flat `UPPER_SNAKE` aliases live under [`names`](names.md).
 - [`search`](search.md): Edition records matching a title and author (Cap'n Proto `MetadataProvider.search`).
 - [`chapters`](chapters.md): Chapter layout of one edition (Cap'n Proto `MetadataProvider.chapters`).
 - [`editions`](editions.md): The work each identifier belongs to and that work's other editions (Cap'n Proto `MetadataProvider.editions`).
+- [`passages`](passages.md): Free-licensed text about one work, such as an encyclopedia plot summary (Cap'n Proto `MetadataProvider.passages`).
 - [`download_media`](download_media.md): Cover image bodies streamed into a host sink (Cap'n Proto `MediaDownloader.downloadMedia`).
 - [`parse`](parse.md): What one metadata file says (Cap'n Proto `MetadataFiles.parse`).
 - [`render`](render.md): A metadata file's bytes with chosen fields rewritten (Cap'n Proto `MetadataFiles.render`).

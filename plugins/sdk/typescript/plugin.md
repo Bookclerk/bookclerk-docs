@@ -3448,6 +3448,31 @@ Records for the editions the identifiers name.
 
 Records in relevance order (`[]` when nothing matched).
 
+##### passages()
+
+```ts
+passages(_params): Promise<MetadataPassages>;
+```
+
+Free-licensed text about the work the identifiers name, such as an
+encyclopedia article's plot summary. Find the work by its identifiers,
+never by its title. Answer only in `params.languages` (any when empty),
+as plain text, with the page's `https://` address, its revision id and
+the text's SPDX licence. The host embeds the text into the work's
+narrative vector and keeps only the vector, the address and the revision.
+
+###### Parameters
+
+| Parameter | Type | Description |
+| ------ | ------ | ------ |
+| `_params` | [`MetadataPassagesParams`](generated.md#metadatapassagesparams) | One work's identifiers (up to `MAX_PASSAGE_IDS`) and the wanted languages. |
+
+###### Returns
+
+`Promise`\<[`MetadataPassages`](generated.md#metadatapassages)\>
+
+Up to `MAX_PASSAGES` passages, best first (`{ passages: [] }` when none).
+
 ##### search()
 
 ```ts
@@ -9945,6 +9970,24 @@ Re-exports [MetadataLookupParams](generated.md#metadatalookupparams)
 
 ***
 
+### MetadataPassage
+
+Re-exports [MetadataPassage](generated.md#metadatapassage)
+
+***
+
+### MetadataPassages
+
+Re-exports [MetadataPassages](generated.md#metadatapassages)
+
+***
+
+### MetadataPassagesParams
+
+Re-exports [MetadataPassagesParams](generated.md#metadatapassagesparams)
+
+***
+
 ### MetadataRecord
 
 Re-exports [MetadataRecord](generated.md#metadatarecord)
@@ -10092,6 +10135,12 @@ Re-exports [ObservabilityRows](generated.md#observabilityrows)
 ### OidcClientTemplate
 
 Re-exports [OidcClientTemplate](generated.md#oidcclienttemplate)
+
+***
+
+### PassageKind
+
+Re-exports [PassageKind](abi.md#passagekind)
 
 ***
 

@@ -319,6 +319,11 @@ is `bytes`. Interfaces are `Protocol` classes with `async` methods.
 | [`MetadataEditions`](#metadataeditions) | class | Success payload of `MetadataProvider.editions`. |
 | [`MetadataEditionsReplyOk`](#metadataeditionsreplyok) | class | `MetadataEditionsReply` member `ok`. |
 | [`MetadataEditionsReplyErr`](#metadataeditionsreplyerr) | class | `MetadataEditionsReply` member `err`. |
+| [`MetadataPassagesParams`](#metadatapassagesparams) | class | Params of `MetadataProvider.passages`. |
+| [`MetadataPassage`](#metadatapassage) | class | One passage of free-licensed text about a work, with what its licence needs to credit it. |
+| [`MetadataPassages`](#metadatapassages) | class | Success payload of `MetadataProvider.passages`. |
+| [`MetadataPassagesReplyOk`](#metadatapassagesreplyok) | class | `MetadataPassagesReply` member `ok`. |
+| [`MetadataPassagesReplyErr`](#metadatapassagesreplyerr) | class | `MetadataPassagesReply` member `err`. |
 | [`MediaDownloadParams`](#mediadownloadparams) | class | Params of `MediaDownloader.downloadMedia`. |
 | [`DownloadCondition`](#downloadcondition) | class | Validators the host already holds for one URL, sent as conditional request headers so an unchanged image costs a `304` instead of its body. |
 | [`DownloadResult`](#downloadresult) | class | What happened to one requested URL. |
@@ -559,6 +564,7 @@ is `bytes`. Interfaces are `Protocol` classes with `async` methods.
 | [`OfferedCodec`](#offeredcodec) | constant | Audio codec of a stream a store offers (`QualityOffer.codec`). Spelled as the host's probed codecs are, so an offer compares with a held file. |
 | [`OfferedAacProfile`](#offeredaacprofile) | constant | AAC profile of an offered AAC stream (`QualityOffer.aacProfile`). |
 | [`InvocationPurpose`](#invocationpurpose) | constant | Why the host opens a plugin's entrypoints (`Invocation.purpose`). |
+| [`PassageKind`](#passagekind) | constant | What a passage tells about its work. |
 | [`RemoteMedia`](#remotemedia) | constant | The kind of public media `MediaDownloader.downloadMedia` downloads. |
 | [`MetadataField`](#metadatafield) | constant | A field of a `MetadataFileRecord`. Dialects declare in the manifest which fields their format carries; a parsed record lists the ones its file states, and a render request lists the ones to write. |
 | [`NotificationSeverity`](#notificationseverity) | constant | How urgent a notification is. Routing rules carry a minimum severity. |
@@ -636,6 +642,7 @@ is `bytes`. Interfaces are `Protocol` classes with `async` methods.
 | [`MetadataRecordsReply`](#metadatarecordsreply) | constant | Result union of `MetadataProvider.lookup` / `search`. |
 | [`MetadataChaptersReply`](#metadatachaptersreply) | constant | Result union of `MetadataProvider.chapters`. |
 | [`MetadataEditionsReply`](#metadataeditionsreply) | constant | Result union of `MetadataProvider.editions`. |
+| [`MetadataPassagesReply`](#metadatapassagesreply) | constant | Result union of `MetadataProvider.passages`. |
 | [`DownloadResultsReply`](#downloadresultsreply) | constant | Result union of `MediaDownloader.downloadMedia`. |
 | [`MetadataFileParseReply`](#metadatafileparsereply) | constant | Result union of `MetadataFiles.parse`. A file the dialect cannot read is `invalid_params`, so the host records it as unreadable and moves on. |
 | [`MetadataFileRenderReply`](#metadatafilerenderreply) | constant | Result union of `MetadataFiles.render`. |
@@ -4318,6 +4325,26 @@ provider that does not answer it keeps the default `unsupported`.
 
 `MetadataEditionsReply`
 
+#### MetadataProvider.passages
+
+```python
+async def passages(self, params: MetadataPassagesParams) -> MetadataPassagesReply
+```
+
+Free-licensed text about one work, such as an encyclopedia article's
+plot summary, found by the work's identifiers and never by its title.
+The host embeds the text into the work's narrative vector and keeps
+only the vector, the source URL and the revision, not the text. A
+provider that does not answer it keeps the default `unsupported`.
+
+**Args**
+
+- `params`: One work's identifiers and the languages wanted.
+
+**Returns**
+
+`MetadataPassagesReply`
+
 ### MediaDownloader
 
 ```python
@@ -7081,6 +7108,80 @@ class MetadataEditionsReplyErr(TypedDict)
 ```
 
 `MetadataEditionsReply` member `err`.
+
+Typed failure; `code` is a `PluginErrorCode` wire string.
+
+**Attributes**
+
+- `kind`: Always `"err"`.
+- `value`: Typed failure; `code` is a `PluginErrorCode` wire string.
+
+### MetadataPassagesParams
+
+```python
+class MetadataPassagesParams(TypedDict)
+```
+
+Params of `MetadataProvider.passages`.
+
+**Attributes**
+
+- `identifiers`: Identifiers of one work: its editions' ISBNs and store ids and the work's own ids (an Open Library work id); at most `maxPassageIds`, never empty. A provider uses the schemes it can resolve and ignores the rest.
+- `languages`: Language tags the library reads (`en`, `de`), most preferred first; at most `maxPassageLanguages`. Empty means any language.
+
+### MetadataPassage
+
+```python
+class MetadataPassage(TypedDict)
+```
+
+One passage of free-licensed text about a work, with what its licence
+needs to credit it.
+
+**Attributes**
+
+- `kind`: What the passage tells; `unspecified` is refused.
+- `language`: Language tag of the text; one of the asked languages when any were asked.
+- `text`: Plain text without markup, 1 to `maxPassageBytes` bytes.
+- `sourceUrl`: `https://` address of the page the text comes from, at most `maxPassageFieldBytes` bytes.
+- `revision`: The source's id of the page version the text was read from, 1 to `maxPassageFieldBytes` bytes; another value means the text changed.
+- `licence`: SPDX identifier of the text's licence, such as `CC-BY-SA-4.0`.
+- `title`: Title of the source page, for the credit line; at most `maxPassageFieldBytes` bytes.
+
+### MetadataPassages
+
+```python
+class MetadataPassages(TypedDict)
+```
+
+Success payload of `MetadataProvider.passages`.
+
+**Attributes**
+
+- `passages`: Passages about the work, at most `maxPassages`, best first; empty when the provider found none.
+
+### MetadataPassagesReplyOk
+
+```python
+class MetadataPassagesReplyOk(TypedDict)
+```
+
+`MetadataPassagesReply` member `ok`.
+
+Success: the passages found.
+
+**Attributes**
+
+- `kind`: Always `"ok"`.
+- `value`: Success: the passages found.
+
+### MetadataPassagesReplyErr
+
+```python
+class MetadataPassagesReplyErr(TypedDict)
+```
+
+`MetadataPassagesReply` member `err`.
 
 Typed failure; `code` is a `PluginErrorCode` wire string.
 
@@ -11093,6 +11194,14 @@ InvocationPurpose = Literal['serve', 'provision']
 
 Why the host opens a plugin's entrypoints (`Invocation.purpose`).
 
+### PassageKind
+
+```python
+PassageKind = Literal['unspecified', 'plot']
+```
+
+What a passage tells about its work.
+
 ### RemoteMedia
 
 ```python
@@ -11725,6 +11834,14 @@ MetadataEditionsReply = Union[MetadataEditionsReplyOk, MetadataEditionsReplyErr]
 ```
 
 Result union of `MetadataProvider.editions`.
+
+### MetadataPassagesReply
+
+```python
+MetadataPassagesReply = Union[MetadataPassagesReplyOk, MetadataPassagesReplyErr]
+```
+
+Result union of `MetadataProvider.passages`.
 
 ### DownloadResultsReply
 

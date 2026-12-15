@@ -8087,6 +8087,30 @@ Re-exports [MetadataLookupParams](generated.md#metadatalookupparams)
 
 ***
 
+### MetadataPassage
+
+Re-exports [MetadataPassage](generated.md#metadatapassage)
+
+***
+
+### MetadataPassages
+
+Re-exports [MetadataPassages](generated.md#metadatapassages)
+
+***
+
+### MetadataPassagesParams
+
+Re-exports [MetadataPassagesParams](generated.md#metadatapassagesparams)
+
+***
+
+### MetadataPassagesReply
+
+Re-exports [MetadataPassagesReply](generated.md#metadatapassagesreply)
+
+***
+
 ### MetadataProvider
 
 Re-exports [MetadataProvider](generated.md#metadataprovider)
@@ -8636,6 +8660,12 @@ Re-exports [packEmbeddingVectors](plugin.md#packembeddingvectors)
 ### parseDbValue
 
 Re-exports [parseDbValue](db-value.md#parsedbvalue)
+
+***
+
+### PassageKind
+
+Re-exports [PassageKind](abi.md#passagekind)
 
 ***
 

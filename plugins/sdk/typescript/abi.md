@@ -342,6 +342,16 @@ Union of `OFFERED_CODECS` wire names.
 
 ***
 
+### PassageKind
+
+```ts
+type PassageKind = typeof PASSAGE_KINDS[number];
+```
+
+Union of `PASSAGE_KINDS` wire names.
+
+***
+
 ### PluginErrorCode
 
 ```ts
@@ -1664,6 +1674,57 @@ Longest `OriginRequest.target` (path and query), in bytes.
 
 ***
 
+### MAX\_PASSAGE\_BYTES
+
+```ts
+const MAX_PASSAGE_BYTES: 65536;
+```
+
+Longest passage text, in UTF-8 bytes.
+
+***
+
+### MAX\_PASSAGE\_FIELD\_BYTES
+
+```ts
+const MAX_PASSAGE_FIELD_BYTES: 2048;
+```
+
+Longest `MetadataPassage.sourceUrl`, `title` or `revision`, in UTF-8 bytes.
+
+***
+
+### MAX\_PASSAGE\_IDS
+
+```ts
+const MAX_PASSAGE_IDS: 64;
+```
+
+Most identifiers one `MetadataProvider.passages` call sends: the identifiers
+of one work's editions and of the work itself.
+
+***
+
+### MAX\_PASSAGE\_LANGUAGES
+
+```ts
+const MAX_PASSAGE_LANGUAGES: 8;
+```
+
+Most language tags one `MetadataProvider.passages` call asks for.
+
+***
+
+### MAX\_PASSAGES
+
+```ts
+const MAX_PASSAGES: 8;
+```
+
+Most passages one `MetadataProvider.passages` reply carries.
+
+***
+
 ### MAX\_PLUGIN\_MIGRATION\_OPS
 
 ```ts
@@ -2298,6 +2359,18 @@ Audio codec of a stream a store offers (`QualityOffer.codec`). Spelled as
 the host's probed codecs are, so an offer compares with a held file.
 
 Ordinal-ordered `OfferedCodec` wire names (index = Cap'n Proto ordinal).
+
+***
+
+### PASSAGE\_KINDS
+
+```ts
+const PASSAGE_KINDS: readonly ["unspecified", "plot"];
+```
+
+What a passage tells about its work.
+
+Ordinal-ordered `PassageKind` wire names (index = Cap'n Proto ordinal).
 
 ***
 
