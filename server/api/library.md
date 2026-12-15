@@ -31854,12 +31854,15 @@ Plays a few minutes of an edition this node holds.
 ### Parameters
 
 - `id` (path) *string*, **required** — Edition id (an `id` in a work's `editions`).
-- `Range` (header) *string or null* — One byte range (`bytes=A-B`, `bytes=A-` or `bytes=-N`) of a sample already kept; anything else, or a sample still being cut, reads the whole sample.
+- `format` (query) *string* — `opus`, `aac` or `mp3` (the default): one of the `formats` the title-sample route offers.
+- `Range` (header) *string or null* — One byte range (`bytes=A-B`, `bytes=A-` or `bytes=-N`) of the sample; anything else reads the whole sample. A range of a sample still being cut is answered as soon as its bytes are encoded; one whose source states no duration has no size yet and is always read whole.
 
 ### Responses
 
-- `200` — The sample: mono MP3, five minutes or the rest of the first file. A sample not kept yet streams as the media worker encodes it, without `Content-Length`. Body: [`BinaryBody`](schemas.md#binarybody) (`audio/mpeg`)
-- `206` — The requested byte range, with `Content-Range`. Body: [`BinaryBody`](schemas.md#binarybody) (`audio/mpeg`)
+- `200` — The sample in the format asked for, at the source's channels and about its bit rate: five minutes or the rest of the first file. A sample not kept yet streams as the media worker encodes it, with the `Content-Length` its source's duration states (without one when the source states none). Body: [`BinaryBody`](schemas.md#binarybody) (`audio/ogg`); [`BinaryBody`](schemas.md#binarybody) (`audio/aac`); [`BinaryBody`](schemas.md#binarybody) (`audio/mpeg`)
+- `206` — The requested byte range, with `Content-Range`. Body: [`BinaryBody`](schemas.md#binarybody) (`audio/ogg`); [`BinaryBody`](schemas.md#binarybody) (`audio/aac`); [`BinaryBody`](schemas.md#binarybody) (`audio/mpeg`)
+- `400` — `format` names no format a sample is encoded in (`unknown_format`). Body: [`ErrorMessage`](schemas.md#errormessage) (`application/json`)
+  - `error` *string*, **required** — What went wrong, as the handler describes it.
 - `401` — The session ended. Body: [`ErrorMessage`](schemas.md#errormessage) (`application/json`)
   - `error` *string*, **required** — What went wrong, as the handler describes it.
 - `403` — The session has no library user. A signed-in user who must enroll a second factor first gets `mfa_enrollment_required`. A library card sent over plain HTTP from another machine gets `transport_insecure`. A library card sent where the node API is not mounted gets `clerk_sign_in_unavailable`. Body: [`ErrorMessage`](schemas.md#errormessage) or [`ErrorJson`](schemas.md#errorjson) or [`ErrorJson`](schemas.md#errorjson) or [`ErrorJson`](schemas.md#errorjson) (`application/json`)
@@ -31915,17 +31918,44 @@ println!("{} {}", response.status(), response.text().await?);
 
 ### Example response
 
-Status `200`: The sample: mono MP3, five minutes or the rest of the first file. A sample not kept yet streams as the media worker encodes it, without `Content-Length`. The body is binary (`audio/mpeg`).
+Status `200`: The sample in the format asked for, at the source's channels and about its bit rate: five minutes or the rest of the first file. A sample not kept yet streams as the media worker encodes it, with the `Content-Length` its source's duration states (without one when the source states none). The body is binary (`audio/ogg`).
 
 Schema:
 
-A `audio/mpeg` body: binary bytes.
+A `audio/ogg` body: binary bytes.
 
-Status `206`: The requested byte range, with `Content-Range`. The body is binary (`audio/mpeg`).
+Status `206`: The requested byte range, with `Content-Range`. The body is binary (`audio/ogg`).
 
 Schema:
 
-A `audio/mpeg` body: binary bytes.
+A `audio/ogg` body: binary bytes.
+
+Status `400`: `format` names no format a sample is encoded in (`unknown_format`).
+
+```json
+{
+  "error": "unknown_format"
+}
+```
+
+Schema:
+
+```json
+{
+  "type": "object",
+  "description": "JSON error object with a single `error` message, written by handlers\nthat report a library or plugin error in their own words.",
+  "required": [
+    "error"
+  ],
+  "properties": {
+    "error": {
+      "type": "string",
+      "description": "What went wrong, as the handler describes it.",
+      "example": "plugin instance 3f9c2b7e-1d4a-4c8e-9b2f-6a7d8e9f0a1b not found"
+    }
+  }
+}
+```
 
 Status `401`: The session ended.
 

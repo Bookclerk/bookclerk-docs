@@ -30,6 +30,7 @@ First-party adapters (e.g. Audiobookshelf) live in
 | [`SyncListeningProviderResult`](#synclisteningproviderresult) | struct | Per-integration outcome from `crate::IntegrationRegistry::sync_listening_progress_all`. |
 | [`SyncListeningSummary`](#synclisteningsummary) | struct | Result of syncing listening progress across one or more integrations. |
 | [`IntegrationError`](#integrationerror) | enum | Errors from outbound integrations and the connect portal. |
+| [`MediaBodyEvent`](#mediabodyevent) | enum | What a `mediaDownload` plugin streaming one body to the host (`crate::Integration::stream_media`) has sent so far. The bytes are untrusted, as in `FetchedMedia`. |
 | [`from_config`](#from_config) | function | Construct an empty registry (no in-process adapters). |
 | [`register_builtins`](#register_builtins) | function | Register first-party integrations into an existing registry. |
 | [`upsert_listening_snapshots`](#upsert_listening_snapshots) | function | Upsert provider-agnostic listening snapshots into `listening_progress`. |
@@ -197,6 +198,14 @@ pub trait Integration: Send + Sync {
     fn download_media<'life0, 'async_trait>(
         &'life0 self,
         _params: MediaDownloadParams,
+    ) -> Pin<Box<dyn Future<Output = Result<Vec<FetchedMedia>>> + Send + 'async_trait>>
+    where
+        Self: 'async_trait,
+        'life0: 'async_trait,;
+    fn stream_media<'life0, 'async_trait>(
+        &'life0 self,
+        _params: MediaDownloadParams,
+        _body: Sender<MediaBodyEvent>,
     ) -> Pin<Box<dyn Future<Output = Result<Vec<FetchedMedia>>> + Send + 'async_trait>>
     where
         Self: 'async_trait,
@@ -717,6 +726,31 @@ any, as conditional request headers.
 Returns one [`FetchedMedia`](#fetchedmedia) per URL, in request order; a URL that
 failed carries `error` instead of failing the call, and one the
 server answered `304 Not Modified` carries `not_modified`.
+
+Default: unsupported.
+
+#### Integration::stream_media
+
+```rust
+fn stream_media<'life0, 'async_trait>(
+    &'life0 self,
+    _params: MediaDownloadParams,
+    _body: Sender<MediaBodyEvent>,
+) -> Pin<Box<dyn Future<Output = Result<Vec<FetchedMedia>>> + Send + 'async_trait>>
+where
+    Self: 'async_trait,
+    'life0: 'async_trait,
+```
+
+Downloads the single URL in `params` like [`Self::download_media`](#integrationdownload_media),
+but hands its body to `body` as it arrives instead of keeping it:
+a [`crate::MediaBodyEvent::Begin`](#mediabodyevent) when the plugin starts storing it, then
+its bytes. The channel is bounded, so a slow reader slows the
+download. The body is still refused past `params.max_bytes`.
+
+Returns the one [`FetchedMedia`](#fetchedmedia) answer once the plugin's call ends;
+its `body` is `None` (the bytes went to `body`), and a body that was
+cut off or refused carries `error`.
 
 Default: unsupported.
 
@@ -1844,6 +1878,29 @@ Builds an [`IntegrationError::Api`](#integrationerror) from an HTTP status and r
 Updated `Self` for chaining.
 
 Implements: `Debug`, `Display`, `Error`, `From<ConfigError>`, `From<Error>`, `From<LibraryError>`
+
+### MediaBodyEvent
+
+```rust
+pub enum MediaBodyEvent {
+    Begin { content_length: Option<u64> },
+    Bytes(Vec<u8>),
+}
+```
+
+What a `mediaDownload` plugin streaming one body to the host
+([`crate::Integration::stream_media`](#integrationstream_media)) has sent so far. The bytes are
+untrusted, as in [`FetchedMedia`](#fetchedmedia).
+
+**Variants**
+
+- `Begin`: The body starts: the length the plugin stated for it (the server's
+  `Content-Length`), when it stated one. Untrusted: the bytes that
+  follow may run short or long of it.
+  - `content_length`: Stated length in bytes; `None` when unknown.
+- `Bytes`: The next bytes of the body, in order.
+
+Implements: `Clone`, `Debug`, `Eq`, `PartialEq`
 
 ## Functions
 

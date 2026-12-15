@@ -10200,12 +10200,15 @@ Plays a storefront's sample of a title.
 ### Parameters
 
 - `token` (path) *string*, **required** — Opaque token from a `sample_path`.
-- `Range` (header) *string or null* — One byte range (`bytes=A-B`, `bytes=A-` or `bytes=-N`) of a sample already kept; anything else, or a sample still being cut, reads the whole sample.
+- `format` (query) *string* — `opus`, `aac` or `mp3` (the default): one of the `formats` the title-sample route offers.
+- `Range` (header) *string or null* — One byte range (`bytes=A-B`, `bytes=A-` or `bytes=-N`) of the sample; anything else reads the whole sample. A range of a sample still being cut is answered as soon as its bytes are encoded; one whose source states no duration has no size yet and is always read whole.
 
 ### Responses
 
-- `200` — The sample, re-encoded: mono MP3. A sample not kept yet streams as the media worker encodes it, without `Content-Length`. Body: [`BinaryBody`](schemas.md#binarybody) (`audio/mpeg`)
-- `206` — The requested byte range, with `Content-Range`. Body: [`BinaryBody`](schemas.md#binarybody) (`audio/mpeg`)
+- `200` — The sample, re-encoded in the format asked for at the source's channels and about its bit rate. A sample not kept yet streams as the media worker encodes it, with the `Content-Length` its source's duration states (without one when the source states none). Body: [`BinaryBody`](schemas.md#binarybody) (`audio/ogg`); [`BinaryBody`](schemas.md#binarybody) (`audio/aac`); [`BinaryBody`](schemas.md#binarybody) (`audio/mpeg`)
+- `206` — The requested byte range, with `Content-Range`. Body: [`BinaryBody`](schemas.md#binarybody) (`audio/ogg`); [`BinaryBody`](schemas.md#binarybody) (`audio/aac`); [`BinaryBody`](schemas.md#binarybody) (`audio/mpeg`)
+- `400` — `format` names no format a sample is encoded in (`unknown_format`). Body: [`ErrorMessage`](schemas.md#errormessage) (`application/json`)
+  - `error` *string*, **required** — What went wrong, as the handler describes it.
 - `401` — The caller is not signed in, or the credential is wrong. Body: [`ApiError`](schemas.md#apierror) (`application/json`)
   - `error` *string*, **required** — Stable machine slug.
   - `message` *string* — Explanation for people.
@@ -10264,17 +10267,44 @@ println!("{} {}", response.status(), response.text().await?);
 
 ### Example response
 
-Status `200`: The sample, re-encoded: mono MP3. A sample not kept yet streams as the media worker encodes it, without `Content-Length`. The body is binary (`audio/mpeg`).
+Status `200`: The sample, re-encoded in the format asked for at the source's channels and about its bit rate. A sample not kept yet streams as the media worker encodes it, with the `Content-Length` its source's duration states (without one when the source states none). The body is binary (`audio/ogg`).
 
 Schema:
 
-A `audio/mpeg` body: binary bytes.
+A `audio/ogg` body: binary bytes.
 
-Status `206`: The requested byte range, with `Content-Range`. The body is binary (`audio/mpeg`).
+Status `206`: The requested byte range, with `Content-Range`. The body is binary (`audio/ogg`).
 
 Schema:
 
-A `audio/mpeg` body: binary bytes.
+A `audio/ogg` body: binary bytes.
+
+Status `400`: `format` names no format a sample is encoded in (`unknown_format`).
+
+```json
+{
+  "error": "unknown_format"
+}
+```
+
+Schema:
+
+```json
+{
+  "type": "object",
+  "description": "JSON error object with a single `error` message, written by handlers\nthat report a library or plugin error in their own words.",
+  "required": [
+    "error"
+  ],
+  "properties": {
+    "error": {
+      "type": "string",
+      "description": "What went wrong, as the handler describes it.",
+      "example": "plugin instance 3f9c2b7e-1d4a-4c8e-9b2f-6a7d8e9f0a1b not found"
+    }
+  }
+}
+```
 
 Status `401`: The caller is not signed in, or the credential is wrong.
 
@@ -10533,9 +10563,10 @@ edition when this node can, else a storefront's.
 
 ### Responses
 
-- `200` — The path of the sample to play: the held edition's, else a store's; neither when no sample can be played here (no confined media worker, or no source offers one). Body: [`TitleSampleJson`](schemas.md#titlesamplejson) (`application/json`)
+- `200` — The path of the sample to play (the held edition's, else a store's; neither when no sample can be played here: no confined media worker, or no source offers one) and the formats it plays in, best first. Body: [`TitleSampleJson`](schemas.md#titlesamplejson) (`application/json`)
   - `edition_sample_path` *string or null* — Same-origin path of a sample cut from the held edition (`GET /api/library/editions/{id}/sample`); present when the caller may hear that edition and this node reaches its audio.
   - `sample_path` *string or null* — Same-origin path of a storefront's sample of the title, to play with `GET`; absent when an edition sample is offered instead, or no store that lists the title offers one.
+  - `formats` *array of [`SampleFormatJson`](schemas.md#sampleformatjson)* — The formats either path plays in, best first: a player takes the first its `canPlayType` accepts and adds `?format=` to the path. The last plays everywhere. Absent when no path is given.
 - `400` — The query is malformed or too large. As `text/plain`, when the body is not syntactically valid JSON. Body: string (`text/plain`)
 - `401` — The caller is not signed in, or the credential is wrong. Body: [`ApiError`](schemas.md#apierror) (`application/json`)
   - `error` *string*, **required** — Stable machine slug.
@@ -10604,12 +10635,18 @@ println!("{} {}", response.status(), response.text().await?);
 
 ### Example response
 
-Status `200`: The path of the sample to play: the held edition's, else a store's; neither when no sample can be played here (no confined media worker, or no source offers one).
+Status `200`: The path of the sample to play (the held edition's, else a store's; neither when no sample can be played here: no confined media worker, or no source offers one) and the formats it plays in, best first.
 
 ```json
 {
   "edition_sample_path": "/api/library/editions/5d2c8e1a-7b3f-4a6e-9c0d-1e2f3a4b5c6d/sample",
-  "sample_path": "/api/samples/aHR0cHM6Ly9zYW1wbGVzLmV4YW1wbGUvYS5tcDM.q2fW1n4bJm0Rg9xV3kTzPA"
+  "sample_path": "/api/samples/aHR0cHM6Ly9zYW1wbGVzLmV4YW1wbGUvYS5tcDM.q2fW1n4bJm0Rg9xV3kTzPA",
+  "formats": [
+    {
+      "format": "opus",
+      "content_type": "audio/ogg; codecs=opus"
+    }
+  ]
 }
 ```
 
@@ -10635,6 +10672,30 @@ Schema:
       ],
       "description": "Same-origin path of a storefront's sample of the title, to play\nwith `GET`; absent when an edition sample is offered instead, or no\nstore that lists the title offers one.",
       "example": "/api/samples/aHR0cHM6Ly9zYW1wbGVzLmV4YW1wbGUvYS5tcDM.q2fW1n4bJm0Rg9xV3kTzPA"
+    },
+    "formats": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "description": "One format a sample is offered in.",
+        "required": [
+          "format",
+          "content_type"
+        ],
+        "properties": {
+          "format": {
+            "type": "string",
+            "description": "The `format` to add to the sample path.",
+            "example": "opus"
+          },
+          "content_type": {
+            "type": "string",
+            "description": "The `Content-Type` it is served with, to test with `canPlayType`.",
+            "example": "audio/ogg; codecs=opus"
+          }
+        }
+      },
+      "description": "The formats either path plays in, best first: a player takes the\nfirst its `canPlayType` accepts and adds `?format=` to the path.\nThe last plays everywhere. Absent when no path is given."
     }
   }
 }

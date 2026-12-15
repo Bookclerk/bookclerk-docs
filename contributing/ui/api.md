@@ -10210,6 +10210,34 @@ Whether a patron scope rule lets matching books in or keeps them out.
 
 ***
 
+### SampleFormat
+
+```ts
+type SampleFormat = object;
+```
+
+One format a sample can be served in (`?format=<format>`).
+
+#### Properties
+
+##### content\_type
+
+```ts
+content_type: string;
+```
+
+The media type the route answers with, for `canPlayType`.
+
+##### format
+
+```ts
+format: string;
+```
+
+The name the sample routes take, such as `opus`, `aac` or `mp3`.
+
+***
+
 ### ScopeField
 
 ```ts
@@ -10496,6 +10524,16 @@ edition_sample_path?: string | null;
 
 Same-origin path of a sample cut from the held edition, when the
 caller may hear it and this node reaches its audio.
+
+##### formats?
+
+```ts
+formats?: SampleFormat[];
+```
+
+The formats the sample can be served in, best first, when a path is
+offered; the page asks for the first one its audio element can play
+(`?format=<name>`). Absent means only the default MP3.
 
 ##### sample\_path?
 
@@ -11370,8 +11408,9 @@ Relative URL under `/api/library/editions/.../cover`.
 function editionSampleUrl(editionId): string;
 ```
 
-Builds the authenticated URL of a short MP3 sample the daemon cuts from
-an edition this node can play. Hearing it records no listening progress
+Builds the authenticated URL of a short sample the daemon cuts from an
+edition this node can play, in MP3 unless `?format=` names another of the
+offered formats. Hearing it records no listening progress
 and does not feed recommendations; it answers 404 or 422 (`no_sample`)
 when there is nothing here to cut from and 503 when cutting is
 unavailable.

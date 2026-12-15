@@ -5231,6 +5231,13 @@ Whether a [`ScopeRule`] lets matching books in or keeps them out.
 
 Type: one of `include`, `exclude`
 
+## SampleFormatJson
+
+One format a sample is offered in.
+
+- `format` *string*, **required** — The `format` to add to the sample path.
+- `content_type` *string*, **required** — The `Content-Type` it is served with, to test with `canPlayType`.
+
 ## ScanPlanResponse
 
 Result of a planned scan or acquire: [`ActionResponse`] plus every job id.
@@ -6037,6 +6044,7 @@ control.
 
 - `edition_sample_path` *string or null* — Same-origin path of a sample cut from the held edition (`GET /api/library/editions/{id}/sample`); present when the caller may hear that edition and this node reaches its audio.
 - `sample_path` *string or null* — Same-origin path of a storefront's sample of the title, to play with `GET`; absent when an edition sample is offered instead, or no store that lists the title offers one.
+- `formats` *array of [`SampleFormatJson`](#sampleformatjson)* — The formats either path plays in, best first: a player takes the first its `canPlayType` accepts and adds `?format=` to the path. The last plays everywhere. Absent when no path is given.
 
 ## TitleSampleQuery
 

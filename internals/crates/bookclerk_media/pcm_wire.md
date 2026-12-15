@@ -14,18 +14,18 @@ that many bytes of body, which start with a one-byte tag:
 | --- | --- | --- |
 | host → worker | `Open` (0) | `size: u64`, `start_ms: u64` |
 | host → worker | `Data` (1) | `offset: u64`, then the span's bytes |
-| host → worker | `Sample` (2) | `size: u64`, `start_ms: u64`, `length_ms: u64` |
+| host → worker | `Sample` (2) | `size: u64`, `start_ms: u64`, `length_ms: u64`, `codec: u8` ([`SampleCodec::wire`](README.md#samplecodecwire)) |
 | worker → host | `Need` (0) | `offset: u64`, `len: u32` |
 | worker → host | `Format` (1) | `sample_rate: u32`, `channels: u8`, `start_ms: u64`, `duration_ms: u64` |
 | worker → host | `Pcm` (2) | interleaved signed 16-bit samples, little-endian |
 | worker → host | `End` (3) | nothing |
 | worker → host | `Failed` (4) | a UTF-8 message of at most [`MAX_ERROR_BYTES`](#max_error_bytes) |
-| worker → host | `Encoded` (5) | 1 to [`MAX_ENCODED_BYTES`](#max_encoded_bytes) bytes of MP3 |
+| worker → host | `Encoded` (5) | 1 to [`MAX_ENCODED_BYTES`](#max_encoded_bytes) bytes of the encoded sample |
 
 The first request is `Open` or `Sample`, and only once. After `Open` the
-worker streams `Pcm` frames; after `Sample` it streams `Encoded` frames,
-whose `Format` states the encoded layout (mono, at most
-[`MAX_SAMPLE_OUTPUT_HZ`](#max_sample_output_hz)).
+worker streams `Pcm` frames; after `Sample` it streams `Encoded` frames
+in the codec the request names, whose `Format` states the encoded rate
+(at most [`MAX_SAMPLE_OUTPUT_HZ`](#max_sample_output_hz)) and channels.
 
 Integers in headers are big-endian; samples are little-endian, the
 byte order every platform the worker ships on uses natively. A
@@ -146,6 +146,7 @@ pub enum PcmWireError {
     Trailing,
     TooLarge,
     UnknownTag(u8),
+    UnknownCodec(u8),
     BadSpan,
     BadFormat,
     BadSamples,
@@ -162,6 +163,7 @@ Why a frame, or the stream of frames, could not be read.
 - `Trailing`: The body has bytes after its last field.
 - `TooLarge`: The body is over the frame's size cap.
 - `UnknownTag`: The tag byte is not one this direction uses.
+- `UnknownCodec`: A `Sample` request names no codec a sample is encoded in.
 - `BadSpan`: A `Need` for no bytes, more than [`MAX_NEED_BYTES`](#max_need_bytes), or a span that
   overflows.
 - `BadFormat`: A `Format` with a rate outside 1 to [`MAX_SAMPLE_RATE_HZ`](README.md#max_sample_rate_hz), a channel
@@ -181,7 +183,7 @@ Implements: `Clone`, `Debug`, `Display`, `Eq`, `Error`, `PartialEq`
 pub enum PcmRequest {
     Open { size: u64, start_ms: u64 },
     Data { offset: u64, bytes: Vec<u8> },
-    Sample { size: u64, start_ms: u64, length_ms: u64 },
+    Sample { size: u64, start_ms: u64, length_ms: u64, codec: SampleCodec },
 }
 ```
 
@@ -197,12 +199,14 @@ A frame the host sends the worker.
   - `offset`: The span's offset.
   - `bytes`: The span's bytes.
 - `Sample`: Cut `length_ms` of a file of `size` bytes from `start_ms` and encode
-  it as MP3. The first frame on the worker's stdin, instead of `Open`.
+  it in `codec`. The first frame on the worker's stdin, instead of
+  `Open`.
   - `size`: The file's size in bytes.
   - `start_ms`: Where the sample starts, in milliseconds from the start of the
     file.
   - `length_ms`: How long it runs, in milliseconds; at most [`MAX_SAMPLE_MS`](#max_sample_ms) is
     cut, and less when the file ends first.
+  - `codec`: The format to encode it in.
 
 Implements: `Clone`, `Debug`, `Eq`, `PartialEq`
 
@@ -259,7 +263,7 @@ of each frame's own checks.
 - `OpeningSample`: No `Format` yet after `Sample`: only `Need`, `Format` or `Failed`
   may come.
 - `Streaming`: Streaming samples in the stated layout.
-- `Encoding`: Streaming a sample's MP3 bytes, encoded in the stated layout.
+- `Encoding`: Streaming a sample's encoded bytes, in the stated layout.
 - `Done`: `End` or `Failed` came; nothing more may.
 
 #### ReplyOrder::for_request
@@ -285,7 +289,7 @@ Checks that `reply` may come next and moves past it.
 [`PcmWireError::OutOfOrder`](#pcmwireerror) for `Pcm`, `Encoded` or `End` before
 `Format`, a second `Format`, samples that are not a whole number of
 frames, `Encoded` in a PCM stream or `Pcm` in a sample's, a sample
-format that is not mono or over [`MAX_SAMPLE_OUTPUT_HZ`](#max_sample_output_hz), or any
+format over [`MAX_SAMPLE_OUTPUT_HZ`](#max_sample_output_hz), or any
 frame after `End` or `Failed`. The order is then
 [`ReplyOrder::Done`](#replyorder).
 

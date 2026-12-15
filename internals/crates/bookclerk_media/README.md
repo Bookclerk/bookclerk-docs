@@ -29,19 +29,22 @@ the worker itself calls.
 | --- | --- | --- |
 | [`RangeSource`](#rangesource) | trait | Where a file's bytes come from: a local file, a storage plugin's ranged read, or a buffer in tests. |
 | [`PcmFormat`](#pcmformat) | struct | The PCM layout of a decoded stream. |
+| [`SampleEncoding`](#sampleencoding) | struct | How a sample is encoded: format, rate, channels and bit rate. |
+| [`SampleLayout`](#samplelayout) | struct | How a sample of known length is laid out: exactly `units` frames (MP3, AAC) or packets (Opus) of `unit_bytes` each, plus the format's fixed headers. Both the worker that encodes it and the host that answers with it compute this from the same facts, so the host can state the sample's size before it exists. |
 | [`ChapterAlignOptions`](#chapteralignoptions) | struct | Tunables for silence / speech-onset chapter snapping. |
 | [`FixupRequest`](#fixuprequest) | struct | Request to fix up audiobook metadata after decrypt / download. |
 | [`OpusEncodeOptions`](#opusencodeoptions) | struct | How an Opus copy is encoded. |
 | [`PackageM4bRequest`](#packagem4brequest) | struct | Request to package ordered MP3 parts into one M4B. |
 | [`EncodedSample`](#encodedsample) | struct | A short sample of a file, encoded by a worker. |
 | [`PcmStream`](#pcmstream) | struct | Decoded samples of one file from one start position. |
-| [`SampleStream`](#samplestream) | struct | A book sample being cut: the MP3 bytes a worker sends, as it encodes them. |
+| [`SampleStream`](#samplestream) | struct | A book sample being cut: the encoded bytes a worker sends, as it encodes them. |
 | [`MediaPool`](#mediapool) | struct | Bounded pool of confined media workers. |
 | [`MediaPoolConfig`](#mediapoolconfig) | struct | Pool sizing and isolation settings. |
 | [`AudioProbe`](#audioprobe) | struct | What a probe found in one audio file. |
 | [`FileRange`](#filerange) | struct | A file on this machine, read a range at a time. |
 | [`MediaOutcome`](#mediaoutcome) | struct | Outcome of a successful media operation. |
 | [`OutChannels`](#outchannels) | enum | How many channels the caller wants decoded PCM in. |
+| [`SampleCodec`](#samplecodec) | enum | A format a sample is offered in. |
 | [`MediaError`](#mediaerror) | enum | Errors from in-process codecs, MP4 plumbing, and confined media workers. |
 | [`MediaJob`](#mediajob) | enum | A single codec operation. |
 | [`MediaJobOutput`](#mediajoboutput) | enum | What a finished job produced. |
@@ -49,6 +52,7 @@ the worker itself calls.
 | [`Confinement`](#confinement) | enum | How strictly a worker must be confined before it will process a job. |
 | [`decode_pcm_bytes`](#decode_pcm_bytes) | function | Decodes a whole media file held in memory to PCM, the path the `media_decode` fuzz target and its replay test drive. |
 | [`write_output_within_budget`](#write_output_within_budget) | function | Appends `data` only when the result stays within `max`. |
+| [`source_bitrate`](#source_bitrate) | function | The bit rate of a source `size` bytes long that runs `duration_ms`, in bit/s; `None` when it states no duration. |
 | [`check_archive_report`](#check_archive_report) | function | Checks a worker's report against the limits and the files on disk. |
 | [`extract_archive`](#extract_archive) | function | Expands `input` into the empty folder `output_dir` in a confined media worker, then checks the result. |
 | [`align_chapter_starts`](#align_chapter_starts) | function | Snap chapter starts just before nearby speech onsets (spoken chapter titles). |
@@ -76,7 +80,7 @@ the worker itself calls.
 | [`BOOKCLERK_TOOL_NAME`](#bookclerk_tool_name) | constant | Product / CLI name written into tool attribution tags. |
 | [`MAX_OPUS_KBPS`](#max_opus_kbps) | constant | Highest bitrate an Opus copy is encoded at, in kbit/s (per stream; the Opus limit for stereo). |
 | [`MIN_OPUS_KBPS`](#min_opus_kbps) | constant | Lowest bitrate an Opus copy is encoded at, in kbit/s. |
-| [`MAX_SAMPLE_BYTES`](#max_sample_bytes) | constant | Largest sample the host takes from a worker (16 MiB): ten minutes of mono MP3 at 64 kbit/s is under 5 MiB. |
+| [`MAX_SAMPLE_BYTES`](#max_sample_bytes) | constant | Largest sample the host takes from a worker (32 MiB): ten minutes of stereo MP3 at 320 kbit/s, the highest bit rate a sample is encoded at, is under 23 MiB. |
 | [`SAMPLE_TIMEOUT`](#sample_timeout) | constant | Longest a worker may take to cut one sample, start to end. |
 | [`JAIL_BIN_ENV`](#jail_bin_env) | constant | Environment variable naming the jail launcher (shared with plugin hosts). |
 | [`JAIL_BIN_NAME`](#jail_bin_name) | constant | File name of the jail launcher when it sits beside the host / worker. |
@@ -159,6 +163,106 @@ The PCM layout of a decoded stream.
 - `sample_rate`: Samples per second per channel, in Hz; between 1 and
   [`MAX_SAMPLE_RATE_HZ`](#max_sample_rate_hz).
 - `channels`: Interleaved channels in every chunk: 1 (mono) or 2 (stereo).
+
+Implements: `Clone`, `Copy`, `Debug`, `Eq`, `PartialEq`
+
+### SampleEncoding
+
+```rust
+pub struct SampleEncoding {
+    pub codec: SampleCodec,
+    pub rate_hz: u32,
+    pub channels: u8,
+    pub bitrate_bps: u32,
+}
+```
+
+How a sample is encoded: format, rate, channels and bit rate.
+
+**Fields**
+
+- `codec`: The format.
+- `rate_hz`: Samples per second per channel, in Hz.
+- `channels`: Channels: 1 or 2.
+- `bitrate_bps`: Constant bit rate, in bit/s.
+
+#### SampleEncoding::for_source
+
+```rust
+pub fn for_source(
+    codec: SampleCodec,
+    source_hz: u32,
+    source_channels: u16,
+    source_bps: Option<u64>,
+) -> Self
+```
+
+The encoding of a sample in `codec` of a source at `source_hz` with
+`source_channels`, whose own bit rate is `source_bps` (see
+[`source_bitrate`](#source_bitrate)): the source's channels up to stereo, the rate
+[`SampleCodec`](#samplecodec) picks for it, and the bit rate nearest the source's
+that the format encodes with frames of one size.
+
+#### SampleEncoding::stated
+
+```rust
+pub fn stated(
+    codec: SampleCodec,
+    rate_hz: u32,
+    channels: u16,
+    source_bps: Option<u64>,
+) -> Option<Self>
+```
+
+The encoding a worker states it uses (its `Format` reply's rate and
+channels) for a source whose own bit rate is `source_bps`, computed
+as [`Self::for_source`](#sampleencodingfor_source) does.
+
+##### Returns
+
+`None` when `codec` is never encoded at that rate or channel count.
+
+Implements: `Clone`, `Copy`, `Debug`, `Eq`, `PartialEq`
+
+### SampleLayout
+
+```rust
+pub struct SampleLayout {
+    /* private fields */
+}
+```
+
+How a sample of known length is laid out: exactly `units` frames (MP3,
+AAC) or packets (Opus) of `unit_bytes` each, plus the format's fixed
+headers. Both the worker that encodes it and the host that answers with
+it compute this from the same facts, so the host can state the sample's
+size before it exists.
+
+#### SampleLayout::of
+
+```rust
+pub fn of(
+    encoding: SampleEncoding,
+    start_ms: u64,
+    duration_ms: Option<u64>,
+    length_ms: u64,
+) -> Option<Self>
+```
+
+The layout of a sample cut from `start_ms` for at most `length_ms`
+of a source the container says runs `duration_ms`, in `encoding`.
+
+##### Returns
+
+The layout; `None` when the source states no duration.
+
+#### SampleLayout::total_bytes
+
+```rust
+pub fn total_bytes(&self) -> u64
+```
+
+The sample's size in bytes.
 
 Implements: `Clone`, `Copy`, `Debug`, `Eq`, `PartialEq`
 
@@ -299,7 +403,8 @@ Implements: `Clone`, `Debug`, `Deserialize<'de>`, `Serialize`
 ```rust
 pub struct EncodedSample {
     pub header: PcmHeader,
-    pub mp3: Vec<u8>,
+    pub codec: SampleCodec,
+    pub bytes: Vec<u8>,
 }
 ```
 
@@ -307,9 +412,10 @@ A short sample of a file, encoded by a worker.
 
 **Fields**
 
-- `header`: The encoded layout (mono), where the sample starts, and the file's
-  stated duration.
-- `mp3`: The MP3 stream: constant bit rate, no tag frames.
+- `header`: The encoded rate and channels, where the sample starts, and the
+  file's stated duration.
+- `codec`: The format it is encoded in.
+- `bytes`: The encoded stream: constant bit rate, no tags.
 
 Implements: `Clone`, `Debug`, `Eq`, `PartialEq`
 
@@ -363,12 +469,15 @@ pub struct SampleStream {
 }
 ```
 
-A book sample being cut: the MP3 bytes a worker sends, as it encodes
-them.
+A book sample being cut: the encoded bytes a worker sends, as it
+encodes them.
 
 The bytes are checked as they arrive: a worker that sends PCM instead,
 more than [`MAX_SAMPLE_BYTES`](#max_sample_bytes) in all, or misses [`SAMPLE_TIMEOUT`](#sample_timeout)
-(counted from the worker's start) ends the stream with an error.
+(counted from the worker's start) ends the stream with an error. When
+the source stated its duration the sample's size is known before it is
+encoded ([`Self::byte_len`](#samplestreambyte_len)), and a worker that sends more or fewer bytes
+ends it with an error too.
 Dropping it stops the worker and frees its sample slot.
 
 #### SampleStream::header
@@ -377,8 +486,26 @@ Dropping it stops the worker and frees its sample slot.
 pub fn header(&self) -> PcmHeader
 ```
 
-The encoded layout (mono), where the sample starts, and the file's
-stated duration.
+The encoded rate and channels, where the sample starts, and the
+file's stated duration.
+
+#### SampleStream::codec
+
+```rust
+pub fn codec(&self) -> SampleCodec
+```
+
+The format the sample is encoded in.
+
+#### SampleStream::byte_len
+
+```rust
+pub fn byte_len(&self) -> Option<u64>
+```
+
+The sample's size in bytes, known before it is encoded when its
+source states a duration ([`SampleLayout`](#samplelayout)); `None` when it
+is known only once the stream ends.
 
 #### SampleStream::next_bytes
 
@@ -386,7 +513,7 @@ stated duration.
 pub async fn next_bytes(&mut self) -> Option<Result<Vec<u8>>>
 ```
 
-The next MP3 bytes the worker encoded.
+The next bytes the worker encoded.
 
 ##### Returns
 
@@ -584,6 +711,7 @@ pub async fn stream_sample<S: RangeSource + 'static>(
     size: u64,
     start_ms: u64,
     length_ms: u64,
+    codec: SampleCodec,
     source: S,
 ) -> Result<SampleStream>
 ```
@@ -610,6 +738,7 @@ this process.
 * `length_ms` - How long it runs; at most
   [`crate::pcm_wire::MAX_SAMPLE_MS`](pcm_wire.md#max_sample_ms), and less when the file ends
   first.
+* `codec` - The format to encode it in.
 * `source` - Where the file's bytes come from.
 
 ##### Errors
@@ -630,6 +759,7 @@ pub async fn cut_sample<S: RangeSource + 'static>(
     size: u64,
     start_ms: u64,
     length_ms: u64,
+    codec: SampleCodec,
     source: S,
 ) -> Result<EncodedSample>
 ```
@@ -792,6 +922,76 @@ How many channels the caller wants decoded PCM in.
 - `Mono`: One channel: the average of the source's first two.
 
 Implements: `Clone`, `Copy`, `Debug`, `Eq`, `PartialEq`
+
+### SampleCodec
+
+```rust
+pub enum SampleCodec {
+    Mp3,
+    Opus,
+    Aac,
+}
+```
+
+A format a sample is offered in.
+
+**Variants**
+
+- `Mp3`: MPEG-1/2 Layer III: plays everywhere.
+- `Opus`: Opus in an Ogg stream (RFC 7845): the best sound for its size.
+- `Aac`: AAC-LC in ADTS frames.
+
+#### SampleCodec::PREFERRED
+
+```rust
+pub const PREFERRED: [Self; 3] = _
+```
+
+Every format, in the order a player should prefer them: the best
+sound for the bytes first, the one every player has last.
+
+#### SampleCodec::name
+
+```rust
+pub const fn name(self) -> &'static str
+```
+
+The format's name in a sample URL's `format` parameter.
+
+#### SampleCodec::from_name
+
+```rust
+pub fn from_name(name: &str) -> Option<Self>
+```
+
+The format a `format` parameter names, if any.
+
+#### SampleCodec::content_type
+
+```rust
+pub const fn content_type(self) -> &'static str
+```
+
+The `Content-Type` a sample in this format is served with, which a
+player also tests with `canPlayType`.
+
+#### SampleCodec::wire
+
+```rust
+pub const fn wire(self) -> u8
+```
+
+The format's byte on the worker wire.
+
+#### SampleCodec::from_wire
+
+```rust
+pub const fn from_wire(byte: u8) -> Option<Self>
+```
+
+The format a wire byte names, if any.
+
+Implements: `Clone`, `Copy`, `Debug`, `Eq`, `Hash`, `PartialEq`
 
 ### MediaError
 
@@ -1110,6 +1310,15 @@ The failing call writes nothing, so the file length never passes the budget.
 
 Returns [`MediaError::Native`](#mediaerror) when `written + data.len()` would exceed
 `max`. Returns [`MediaError::Io`](#mediaerror) when the accepted bytes cannot be written.
+
+### source_bitrate
+
+```rust
+pub fn source_bitrate(size: u64, duration_ms: Option<u64>) -> Option<u64>
+```
+
+The bit rate of a source `size` bytes long that runs `duration_ms`, in
+bit/s; `None` when it states no duration.
 
 ### check_archive_report
 
@@ -1554,8 +1763,9 @@ Lowest bitrate an Opus copy is encoded at, in kbit/s.
 pub const MAX_SAMPLE_BYTES: usize = _;
 ```
 
-Largest sample the host takes from a worker (16 MiB): ten minutes of
-mono MP3 at 64 kbit/s is under 5 MiB.
+Largest sample the host takes from a worker (32 MiB): ten minutes of
+stereo MP3 at 320 kbit/s, the highest bit rate a sample is encoded at,
+is under 23 MiB.
 
 ### SAMPLE_TIMEOUT
 
