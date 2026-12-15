@@ -626,6 +626,12 @@ Re-exports [AuthenticateUserParams](generated.md#authenticateuserparams)
 
 ***
 
+### bodyText
+
+Re-exports [bodyText](README.md#bodytext)
+
+***
+
 ### BookclerkEntrypoint
 
 Re-exports [BookclerkEntrypoint](plugin.md#bookclerkentrypoint)
@@ -1076,6 +1082,12 @@ Re-exports [EntrypointName](plugin.md#entrypointname)
 
 ***
 
+### epochSeconds
+
+Re-exports [epochSeconds](README.md#epochseconds)
+
+***
+
 ### EventAckParams
 
 Re-exports [EventAckParams](generated.md#eventackparams)
@@ -1358,6 +1370,30 @@ Re-exports [fromBridgeJson](plugin.md#frombridgejson)
 
 ***
 
+### gelfFieldName
+
+Re-exports [gelfFieldName](README.md#gelffieldname)
+
+***
+
+### gelfMessage
+
+Re-exports [gelfMessage](README.md#gelfmessage-1)
+
+***
+
+### GelfMessage
+
+Re-exports [GelfMessage](README.md#gelfmessage)
+
+***
+
+### GelfOptions
+
+Re-exports [GelfOptions](README.md#gelfoptions)
+
+***
+
 ### GenreLabel
 
 Re-exports [GenreLabel](generated.md#genrelabel)
@@ -1451,6 +1487,30 @@ Re-exports [gzip](README.md#gzip)
 ### HealthOk
 
 Re-exports [HealthOk](generated.md#healthok)
+
+***
+
+### hecBody
+
+Re-exports [hecBody](README.md#hecbody)
+
+***
+
+### HecEvent
+
+Re-exports [HecEvent](README.md#hecevent)
+
+***
+
+### hecEvents
+
+Re-exports [hecEvents](README.md#hecevents)
+
+***
+
+### HecOptions
+
+Re-exports [HecOptions](README.md#hecoptions)
 
 ***
 
@@ -1670,6 +1730,12 @@ Re-exports [LeasedMessage](README.md#leasedmessage)
 
 ***
 
+### levelName
+
+Re-exports [levelName](README.md#levelname)
+
+***
+
 ### ListContributorParams
 
 Re-exports [ListContributorParams](generated.md#listcontributorparams)
@@ -1730,6 +1796,42 @@ Re-exports [LoginStartResult](generated.md#loginstartresult)
 
 ***
 
+### LogRecordEntry
+
+Re-exports [LogRecordEntry](README.md#logrecordentry)
+
+***
+
+### lokiLabelName
+
+Re-exports [lokiLabelName](README.md#lokilabelname)
+
+***
+
+### LokiOptions
+
+Re-exports [LokiOptions](README.md#lokioptions)
+
+***
+
+### lokiPush
+
+Re-exports [lokiPush](README.md#lokipush-1)
+
+***
+
+### LokiPush
+
+Re-exports [LokiPush](README.md#lokipush)
+
+***
+
+### LokiValue
+
+Re-exports [LokiValue](README.md#lokivalue)
+
+***
+
 ### MAX\_BATCH\_KEYS
 
 Re-exports [MAX_BATCH_KEYS](abi.md#max_batch_keys)
@@ -1781,6 +1883,24 @@ Re-exports [MAX_LIST_PAGE](abi.md#max_list_page)
 ### MAX\_OBJECT\_KEY\_BYTES
 
 Re-exports [MAX_OBJECT_KEY_BYTES](README.md#max_object_key_bytes)
+
+***
+
+### MAX\_OBSERVABILITY\_BATCH\_BYTES
+
+Re-exports [MAX_OBSERVABILITY_BATCH_BYTES](abi.md#max_observability_batch_bytes)
+
+***
+
+### MAX\_OBSERVABILITY\_MESSAGE\_BYTES
+
+Re-exports [MAX_OBSERVABILITY_MESSAGE_BYTES](abi.md#max_observability_message_bytes)
+
+***
+
+### MAX\_OBSERVABILITY\_RETRY\_AFTER\_MS
+
+Re-exports [MAX_OBSERVABILITY_RETRY_AFTER_MS](abi.md#max_observability_retry_after_ms)
 
 ***
 
@@ -2456,6 +2576,12 @@ Re-exports [parseQueueCursor](README.md#parsequeuecursor)
 
 ***
 
+### parseRecords
+
+Re-exports [parseRecords](README.md#parserecords)
+
+***
+
 ### parseRetryAfter
 
 Re-exports [parseRetryAfter](README.md#parseretryafter)
@@ -2729,6 +2855,24 @@ Re-exports [ReadResult](plugin.md#readresult)
 ### Received
 
 Re-exports [Received](README.md#received)
+
+***
+
+### RecordsDocument
+
+Re-exports [RecordsDocument](README.md#recordsdocument)
+
+***
+
+### recordTime
+
+Re-exports [recordTime](README.md#recordtime)
+
+***
+
+### RecordValue
+
+Re-exports [RecordValue](README.md#recordvalue)
 
 ***
 
@@ -3116,6 +3260,60 @@ Re-exports [streamsResults](README.md#streamsresults)
 
 ***
 
+### SYSLOG\_DEFAULT\_MAX\_BYTES
+
+Re-exports [SYSLOG_DEFAULT_MAX_BYTES](README.md#syslog_default_max_bytes)
+
+***
+
+### SYSLOG\_DEFAULT\_SD\_ID
+
+Re-exports [SYSLOG_DEFAULT_SD_ID](README.md#syslog_default_sd_id)
+
+***
+
+### SYSLOG\_MIN\_MAX\_BYTES
+
+Re-exports [SYSLOG_MIN_MAX_BYTES](README.md#syslog_min_max_bytes)
+
+***
+
+### syslogFrame
+
+Re-exports [syslogFrame](README.md#syslogframe)
+
+***
+
+### syslogLine
+
+Re-exports [syslogLine](README.md#syslogline)
+
+***
+
+### SyslogOptions
+
+Re-exports [SyslogOptions](README.md#syslogoptions)
+
+***
+
+### syslogSdName
+
+Re-exports [syslogSdName](README.md#syslogsdname)
+
+***
+
+### syslogSeverity
+
+Re-exports [syslogSeverity](README.md#syslogseverity)
+
+***
+
+### syslogTimestamp
+
+Re-exports [syslogTimestamp](README.md#syslogtimestamp)
+
+***
+
 ### TcpConnect
 
 Re-exports [TcpConnect](README.md#tcpconnect)
@@ -3179,6 +3377,12 @@ Re-exports [TypedDbStatement](db-execute.md#typeddbstatement)
 ### unpackEmbeddingVectors
 
 Re-exports [unpackEmbeddingVectors](plugin.md#unpackembeddingvectors)
+
+***
+
+### valueText
+
+Re-exports [valueText](README.md#valuetext)
 
 ***
 

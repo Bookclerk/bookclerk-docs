@@ -4,8 +4,9 @@ OTLP export requests and their encodings.
 
 The host encodes each batch once, in the encoding the destination
 plugin declared: OTLP/HTTP JSON (the default, what Cloudflare's
-destinations send) or binary protobuf. The body is ready to POST to an
-OTLP receiver's `/v1/logs`, `/v1/traces` or `/v1/metrics`.
+destinations send) or binary protobuf, whose body is ready to POST to
+an OTLP receiver's `/v1/logs`, `/v1/traces` or `/v1/metrics`; or, for
+logs only, the records document of [`crate::records`](records.md).
 
 | Item | Kind | Summary |
 | --- | --- | --- |
@@ -15,6 +16,8 @@ OTLP receiver's `/v1/logs`, `/v1/traces` or `/v1/metrics`.
 | [`traces_request`](#traces_request) | function | A traces export request. |
 | [`metrics_request`](#metrics_request) | function | A metrics export request with `resource` in place of the SDK's. |
 | [`encode`](#encode) | function | Encodes an export request. |
+| [`logs_body`](#logs_body) | function | Encodes a batch of logs for a destination: a records document for `ObservabilityEncodingKind::Records`, else an OTLP logs request. |
+| [`log_size`](#log_size) | function | Bytes `log` adds to a batch in `encoding`, for budgeting. |
 | [`record_size`](#record_size) | function | Bytes `record` adds to a batch in `encoding`, for budgeting. |
 | [`DEFAULT_SERVICE_NAME`](#default_service_name) | constant | Default `service.name`. |
 
@@ -97,6 +100,32 @@ Encodes an export request.
 
 Returns an error when JSON serialization fails, which the OTLP types
 never do in practice.
+
+### logs_body
+
+```rust
+pub fn logs_body(
+    resource: Resource,
+    logs: Vec<ScopedLog>,
+    encoding: ObservabilityEncodingKind,
+) -> Result<Vec<u8>, String>
+```
+
+Encodes a batch of logs for a destination: a records document for
+[`ObservabilityEncodingKind::Records`](../bookclerk_plugin_manifest/types.md#observabilityencodingkind), else an OTLP logs request.
+
+#### Errors
+
+Returns an error when JSON serialization fails, which never happens in
+practice.
+
+### log_size
+
+```rust
+pub fn log_size(log: &ScopedLog, encoding: ObservabilityEncodingKind) -> usize
+```
+
+Bytes `log` adds to a batch in `encoding`, for budgeting.
 
 ### record_size
 

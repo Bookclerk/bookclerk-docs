@@ -2163,6 +2163,126 @@ Omitted when absent (wire zero value).
 
 ***
 
+### GelfOptions
+
+Options for [gelfMessage](#gelfmessage-1).
+
+#### Properties
+
+##### host?
+
+```ts
+host?: string;
+```
+
+`host`; default the resource's `host.name`, then `service.instance.id`, then `service.name`, then `bookclerk`.
+
+***
+
+### HecEvent
+
+One Splunk HEC event (`POST /services/collector/event`).
+
+#### Properties
+
+##### event
+
+```ts
+event: string;
+```
+
+The record's body text.
+
+##### fields
+
+```ts
+fields: Record<string, string>;
+```
+
+Indexed fields: severity, ids, scope and the record's attributes, as text.
+
+##### host?
+
+```ts
+host?: string;
+```
+
+The host the event came from, when known.
+
+##### index?
+
+```ts
+index?: string;
+```
+
+The index, when chosen.
+
+##### source?
+
+```ts
+source?: string;
+```
+
+The event's source, when known.
+
+##### sourcetype
+
+```ts
+sourcetype: string;
+```
+
+The event's source type.
+
+##### time
+
+```ts
+time: number;
+```
+
+Seconds since the Unix epoch, millisecond precision.
+
+***
+
+### HecOptions
+
+Options for [hecEvents](#hecevents).
+
+#### Properties
+
+##### host?
+
+```ts
+host?: string;
+```
+
+`host`; default the resource's `host.name`, else `service.instance.id`.
+
+##### index?
+
+```ts
+index?: string;
+```
+
+The index to write to; the token's default when absent.
+
+##### source?
+
+```ts
+source?: string;
+```
+
+`source`; default the resource's `service.name`.
+
+##### sourcetype?
+
+```ts
+sourcetype?: string;
+```
+
+`sourcetype`; default `bookclerk:log`.
+
+***
+
 ### HtmlText
 
 A run of text in the tree.
@@ -2249,6 +2369,150 @@ used: number;
 ```
 
 The observed value that exceeded `cap`.
+
+***
+
+### LogRecordEntry
+
+One log record of a `records` batch.
+
+#### Properties
+
+##### attributes
+
+```ts
+attributes: Record<string, RecordValue>;
+```
+
+The record's attributes.
+
+##### body
+
+```ts
+body: RecordValue;
+```
+
+The message: usually a string.
+
+##### eventName?
+
+```ts
+eventName?: string;
+```
+
+The event the record names, when it names one.
+
+##### observedTimeUnixNano
+
+```ts
+observedTimeUnixNano: string;
+```
+
+When the host saw it, in nanoseconds since the Unix epoch, as decimal text.
+
+##### scope
+
+```ts
+scope: string;
+```
+
+Instrumentation scope (the source's module).
+
+##### severityNumber
+
+```ts
+severityNumber: number;
+```
+
+OTel severity number: 1-4 TRACE, 5-8 DEBUG, 9-12 INFO, 13-16 WARN, 17-20 ERROR, 21-24 FATAL; 0 unset.
+
+##### severityText
+
+```ts
+severityText: string;
+```
+
+Severity as the source spelled it (`INFO`); may be empty.
+
+##### spanId?
+
+```ts
+spanId?: string;
+```
+
+Span id as lower-case hex, when the record has one.
+
+##### timeUnixNano
+
+```ts
+timeUnixNano: string;
+```
+
+When the event happened, in nanoseconds since the Unix epoch, as decimal text.
+
+##### traceId?
+
+```ts
+traceId?: string;
+```
+
+Trace id as lower-case hex, when the record has one.
+
+***
+
+### LokiOptions
+
+Options for [lokiPush](#lokipush-1).
+
+#### Properties
+
+##### labels?
+
+```ts
+labels?: readonly string[];
+```
+
+Attribute names to send as stream labels besides `service_name` and
+`level`: each is looked up on the record, then on the resource. Keep
+them few: each distinct value starts a stream.
+
+##### structuredMetadata?
+
+```ts
+structuredMetadata?: boolean;
+```
+
+Whether to send the other attributes, the trace and span ids and the
+scope as structured metadata (Loki 3 and later). Default `true`; with
+`false` they are left out.
+
+***
+
+### LokiPush
+
+A Loki push request body (`POST /loki/api/v1/push`, JSON).
+
+#### Properties
+
+##### streams
+
+```ts
+streams: object[];
+```
+
+The streams, in order of their first record.
+
+###### stream
+
+```ts
+stream: Record<string, string>;
+```
+
+###### values
+
+```ts
+values: LokiValue[];
+```
 
 ***
 
@@ -3022,6 +3286,30 @@ True when the queue dropped messages since the last receive.
 
 ***
 
+### RecordsDocument
+
+A parsed `records` batch body.
+
+#### Properties
+
+##### records
+
+```ts
+records: LogRecordEntry[];
+```
+
+The batch's records, in order.
+
+##### resource
+
+```ts
+resource: Record<string, RecordValue>;
+```
+
+The host's resource attributes (`service.name`, `service.version`, ...).
+
+***
+
 ### StoredObject
 
 One stored object as the backend reports it.
@@ -3321,6 +3609,70 @@ rows: AsyncIterable<DbRow[]>;
 ```
 
 The rows, a page at a time, in order.
+
+***
+
+### SyslogOptions
+
+Options for [syslogLine](#syslogline).
+
+#### Properties
+
+##### appName?
+
+```ts
+appName?: string;
+```
+
+APP-NAME; default the resource's `service.name`.
+
+##### bom?
+
+```ts
+bom?: boolean;
+```
+
+Whether MSG starts with a byte order mark, marking it UTF-8; default `false`.
+
+##### facility?
+
+```ts
+facility?: number;
+```
+
+Facility, 0 to 23; default 1 (user-level).
+
+##### hostname?
+
+```ts
+hostname?: string;
+```
+
+HOSTNAME; default the resource's `host.name`, else `service.instance.id`.
+
+##### maxBytes?
+
+```ts
+maxBytes?: number;
+```
+
+Longest message in bytes; default 8192, at least 480.
+
+##### msgid?
+
+```ts
+msgid?: string;
+```
+
+MSGID; default `-`.
+
+##### structuredDataId?
+
+```ts
+structuredDataId?: string;
+```
+
+SD-ID of the structured data element; default `bookclerk@32473`.
 
 ***
 
@@ -3624,6 +3976,27 @@ That store page.
 
 ***
 
+### GelfMessage
+
+```ts
+type GelfMessage = object & object;
+```
+
+A GELF 1.1 message; additional fields start with `_`.
+
+#### Type Declaration
+
+| Name | Type | Description |
+| ------ | ------ | ------ |
+| `full_message?` | `string` | The whole body, when it has more than one line. |
+| `host` | `string` | The host the message came from. |
+| `level` | `number` | Syslog severity, 0 to 7. |
+| `short_message` | `string` | The body's first line (without a trailing carriage return), or `-` when empty. |
+| `timestamp` | `number` | Seconds since the Unix epoch, millisecond precision. |
+| `version` | `"1.1"` | Always `1.1`. |
+
+***
+
 ### HtmlNode
 
 ```ts
@@ -3631,6 +4004,18 @@ type HtmlNode = HtmlElement | HtmlText;
 ```
 
 An element, or text.
+
+***
+
+### LokiValue
+
+```ts
+type LokiValue = 
+  | [string, string]
+  | [string, string, Record<string, string>];
+```
+
+One Loki stream entry: time in nanoseconds, line and structured metadata.
 
 ***
 
@@ -3736,6 +4121,24 @@ type OriginTransportReply =
 ```
 
 One transport answer: the library's response, or a typed failure.
+
+***
+
+### RecordValue
+
+```ts
+type RecordValue = 
+  | string
+  | number
+  | boolean
+  | null
+  | RecordValue[]
+  | {
+[key: string]: RecordValue;
+};
+```
+
+A plain JSON value, as attributes and bodies carry them.
 
 ***
 
@@ -4194,6 +4597,36 @@ const STREAM_FRAME_TARGET_BYTES: number;
 
 Encoded size an encoder aims for per `rows` frame (one wider row may exceed it).
 
+***
+
+### SYSLOG\_DEFAULT\_MAX\_BYTES
+
+```ts
+const SYSLOG_DEFAULT_MAX_BYTES: 8192 = 8192;
+```
+
+Default `SyslogOptions.maxBytes`, what RFC 5425 receivers should take.
+
+***
+
+### SYSLOG\_DEFAULT\_SD\_ID
+
+```ts
+const SYSLOG_DEFAULT_SD_ID: "bookclerk@32473" = "bookclerk@32473";
+```
+
+Default SD-ID (32473 is the private enterprise number for documentation).
+
+***
+
+### SYSLOG\_MIN\_MAX\_BYTES
+
+```ts
+const SYSLOG_MIN_MAX_BYTES: 480 = 480;
+```
+
+Smallest `SyslogOptions.maxBytes`: room for the header.
+
 ## Functions
 
 ### abridgementFromFlag()
@@ -4215,6 +4648,28 @@ Whether an edition is abridged, from a store's flag.
 `"unknown"` \| `"unabridged"` \| `"abridged"`
 
 `unknown` without a flag, else `abridged` or `unabridged`.
+
+***
+
+### bodyText()
+
+```ts
+function bodyText(record): string;
+```
+
+The text of a record's body; an absent body is empty.
+
+#### Parameters
+
+| Parameter | Type | Description |
+| ------ | ------ | ------ |
+| `record` | [`LogRecordEntry`](#logrecordentry) | The record. |
+
+#### Returns
+
+`string`
+
+The message text.
 
 ***
 
@@ -4540,6 +4995,29 @@ The slice, and the next page when one follows.
 
 ***
 
+### epochSeconds()
+
+```ts
+function epochSeconds(nanos): number;
+```
+
+Seconds since the Unix epoch with millisecond precision, as Splunk HEC
+and GELF take a timestamp.
+
+#### Parameters
+
+| Parameter | Type | Description |
+| ------ | ------ | ------ |
+| `nanos` | `bigint` | Nanoseconds since the Unix epoch. |
+
+#### Returns
+
+`number`
+
+Seconds, with three decimals at most.
+
+***
+
 ### executeAdapterBatch()
 
 ```ts
@@ -4671,6 +5149,61 @@ The host's held offset and echoed validator, or `undefined`.
 
 ***
 
+### gelfFieldName()
+
+```ts
+function gelfFieldName(name): `_${string}`;
+```
+
+A GELF additional field name for an attribute: characters outside
+`[A-Za-z0-9_.-]` become `_`; `id` (GELF reserves `_id`) becomes `id_`.
+
+#### Parameters
+
+| Parameter | Type | Description |
+| ------ | ------ | ------ |
+| `name` | `string` | The attribute name. |
+
+#### Returns
+
+`` `_${string}` ``
+
+The field name with its leading `_`.
+
+***
+
+### gelfMessage()
+
+```ts
+function gelfMessage(
+   record, 
+   resource, 
+   options?
+): GelfMessage;
+```
+
+Formats one record as a GELF 1.1 message.
+
+Additional fields: `_trace_id`, `_span_id`, `_scope`, `_severity` (the
+level name) and each attribute, numbers as numbers and anything else as
+text ([gelfFieldName](#gelffieldname) names them).
+
+#### Parameters
+
+| Parameter | Type | Description |
+| ------ | ------ | ------ |
+| `record` | [`LogRecordEntry`](#logrecordentry) | The record. |
+| `resource` | `Record`\<`string`, [`RecordValue`](#recordvalue)\> | The batch's resource attributes. |
+| `options?` | [`GelfOptions`](#gelfoptions) | The host name. |
+
+#### Returns
+
+[`GelfMessage`](#gelfmessage)
+
+The message; `JSON.stringify` it.
+
+***
+
 ### guestBatchIsReadOnly()
 
 ```ts
@@ -4789,6 +5322,55 @@ The gzip stream's bytes.
 
 ***
 
+### hecBody()
+
+```ts
+function hecBody(events): string;
+```
+
+Joins HEC events into one request body, one JSON object per line.
+
+#### Parameters
+
+| Parameter | Type | Description |
+| ------ | ------ | ------ |
+| `events` | readonly [`HecEvent`](#hecevent)[] | The events. |
+
+#### Returns
+
+`string`
+
+The body.
+
+***
+
+### hecEvents()
+
+```ts
+function hecEvents(doc, options?): HecEvent[];
+```
+
+Turns a records document into Splunk HEC events, one per record.
+
+`fields` carries `severity` (the level name), `trace_id`, `span_id`,
+`scope` and every attribute that is not `null`, each as text.
+
+#### Parameters
+
+| Parameter | Type | Description |
+| ------ | ------ | ------ |
+| `doc` | [`RecordsDocument`](#recordsdocument) | The parsed batch. |
+| `options?` | [`HecOptions`](#hecoptions) | Index, host, source and source type. |
+
+#### Returns
+
+[`HecEvent`](#hecevent)[]
+
+The events; send them `JSON.stringify`-ed and joined with
+  newlines (see [hecBody](#hecbody)).
+
+***
+
 ### identifier()
 
 ```ts
@@ -4864,6 +5446,30 @@ How well a listing's language fits a preference, for ordering hits.
 
 ***
 
+### levelName()
+
+```ts
+function levelName(record): string;
+```
+
+The lower-case level name of a record: its severity text, else the name
+of its severity number's range.
+
+#### Parameters
+
+| Parameter | Type | Description |
+| ------ | ------ | ------ |
+| `record` | [`LogRecordEntry`](#logrecordentry) | The record. |
+
+#### Returns
+
+`string`
+
+`trace`, `debug`, `info`, `warn`, `error`, `fatal`, the
+  record's own text, or `unknown`.
+
+***
+
 ### limitExceededMessage()
 
 ```ts
@@ -4883,6 +5489,59 @@ Canonical message for a limit error: `limit exceeded: maxResultBytes is 262144; 
 `string`
 
 Message text the host and every SDK parse back with [parseLimitExceeded](#parselimitexceeded).
+
+***
+
+### lokiLabelName()
+
+```ts
+function lokiLabelName(name): string;
+```
+
+A name made safe for a Loki label or structured metadata key: every
+character (code point) outside `[A-Za-z0-9_]` becomes `_`, and a leading digit gets a
+`_` before it.
+
+#### Parameters
+
+| Parameter | Type | Description |
+| ------ | ------ | ------ |
+| `name` | `string` | The attribute name. |
+
+#### Returns
+
+`string`
+
+The label name; `_` for an empty name.
+
+***
+
+### lokiPush()
+
+```ts
+function lokiPush(doc, options?): LokiPush;
+```
+
+Turns a records document into a Loki push request.
+
+Each record becomes one line (its body text) in the stream of its
+labels: `service_name` from the resource, `level` from the record, and
+any of `options.labels` the record or resource carries. The record's
+other attributes, `trace_id`, `span_id` and `scope_name` go into
+structured metadata, names made safe by [lokiLabelName](#lokilabelname).
+
+#### Parameters
+
+| Parameter | Type | Description |
+| ------ | ------ | ------ |
+| `doc` | [`RecordsDocument`](#recordsdocument) | The parsed batch. |
+| `options?` | [`LokiOptions`](#lokioptions) | Labels and structured metadata. |
+
+#### Returns
+
+[`LokiPush`](#lokipush)
+
+The push body; `JSON.stringify` it.
 
 ***
 
@@ -5216,6 +5875,33 @@ The feed id and sequence.
 
 ***
 
+### parseRecords()
+
+```ts
+function parseRecords(body): RecordsDocument;
+```
+
+Parses a `records` batch body.
+
+#### Parameters
+
+| Parameter | Type | Description |
+| ------ | ------ | ------ |
+| `body` | `Uint8Array` | The batch's `body`, at most `maxObservabilityBatchBytes`. |
+
+#### Returns
+
+[`RecordsDocument`](#recordsdocument)
+
+The document.
+
+#### Throws
+
+Error when the body is larger than the ABI allows or is not a
+  records document.
+
+***
+
 ### parseRetryAfter()
 
 ```ts
@@ -5379,6 +6065,28 @@ Every row, in key order.
 
 `PluginError` from the database, or `internal` for a row without a
 text `key`.
+
+***
+
+### recordTime()
+
+```ts
+function recordTime(record): bigint;
+```
+
+A record's time in nanoseconds: its own time, else when the host saw it.
+
+#### Parameters
+
+| Parameter | Type | Description |
+| ------ | ------ | ------ |
+| `record` | [`LogRecordEntry`](#logrecordentry) | The record. |
+
+#### Returns
+
+`bigint`
+
+Nanoseconds since the Unix epoch; `0n` when neither is set.
 
 ***
 
@@ -6005,6 +6713,138 @@ Whether `executeStreamed` is worth calling on this session.
 
 ***
 
+### syslogFrame()
+
+```ts
+function syslogFrame(line): Uint8Array;
+```
+
+Frames a syslog message for a stream (RFC 6587 octet counting, as RFC
+5425 requires over TLS): its length in bytes, a space, the message.
+
+#### Parameters
+
+| Parameter | Type | Description |
+| ------ | ------ | ------ |
+| `line` | `string` | The message. |
+
+#### Returns
+
+`Uint8Array`
+
+The framed bytes.
+
+***
+
+### syslogLine()
+
+```ts
+function syslogLine(
+   record, 
+   resource, 
+   options?
+): string;
+```
+
+Formats one record as an RFC 5424 syslog message.
+
+`<PRI>1 TIMESTAMP HOSTNAME APP-NAME - MSGID [SD] MSG`: PRI from the
+facility and [syslogSeverity](#syslogseverity); one structured data element with
+`trace_id`, `span_id`, `scope` and each attribute (names made safe by
+[syslogSdName](#syslogsdname)); MSG the body text. A message longer than
+`maxBytes` loses the end of MSG, then the structured data if the header
+alone is too long for it.
+
+#### Parameters
+
+| Parameter | Type | Description |
+| ------ | ------ | ------ |
+| `record` | [`LogRecordEntry`](#logrecordentry) | The record. |
+| `resource` | `Record`\<`string`, [`RecordValue`](#recordvalue)\> | The batch's resource attributes. |
+| `options?` | [`SyslogOptions`](#syslogoptions) | Facility, header fields and limits. |
+
+#### Returns
+
+`string`
+
+The message, without framing (see [syslogFrame](#syslogframe)).
+
+#### Throws
+
+RangeError when `facility` is not 0 to 23 or `maxBytes` is below
+  [SYSLOG\_MIN\_MAX\_BYTES](#syslog_min_max_bytes).
+
+***
+
+### syslogSdName()
+
+```ts
+function syslogSdName(name): string;
+```
+
+An SD-NAME: printable US-ASCII except `=`, space, `]` and `"`, at most
+32 characters; others become `_`.
+
+#### Parameters
+
+| Parameter | Type | Description |
+| ------ | ------ | ------ |
+| `name` | `string` | The name. |
+
+#### Returns
+
+`string`
+
+The SD-NAME; `_` for an empty name.
+
+***
+
+### syslogSeverity()
+
+```ts
+function syslogSeverity(severityNumber): number;
+```
+
+The syslog severity (RFC 5424, 0 emergency to 7 debug) of an OTel
+severity number.
+
+#### Parameters
+
+| Parameter | Type | Description |
+| ------ | ------ | ------ |
+| `severityNumber` | `number` | The OTel severity number. |
+
+#### Returns
+
+`number`
+
+7 for TRACE and DEBUG, 6 for INFO or unset, 4 for WARN, 3 for
+  ERROR, 2 for FATAL.
+
+***
+
+### syslogTimestamp()
+
+```ts
+function syslogTimestamp(nanos): string;
+```
+
+An RFC 3339 UTC time with microseconds, as RFC 5424 takes it.
+
+#### Parameters
+
+| Parameter | Type | Description |
+| ------ | ------ | ------ |
+| `nanos` | `bigint` | Nanoseconds since the Unix epoch. |
+
+#### Returns
+
+`string`
+
+`YYYY-MM-DDTHH:MM:SS.ffffffZ`.
+
+***
+
 ### translateForObjectStore()
 
 ```ts
@@ -6027,6 +6867,29 @@ awkward characters replaced, and the whole key shortened to fit
 `string`
 
 The object-store key.
+
+***
+
+### valueText()
+
+```ts
+function valueText(value): string | null;
+```
+
+A value as text: a string as it is, `true`/`false`, a number in its
+shortest form, arrays and objects as compact JSON.
+
+#### Parameters
+
+| Parameter | Type | Description |
+| ------ | ------ | ------ |
+| `value` | [`RecordValue`](#recordvalue) | The value. |
+
+#### Returns
+
+`string` \| `null`
+
+The text, or `null` for a JSON `null`.
 
 ***
 

@@ -2291,7 +2291,7 @@ is one custom data point, its time the point's, its attributes
 ### OBSERVABILITY\_ENCODINGS
 
 ```ts
-const OBSERVABILITY_ENCODINGS: readonly ["otlpJson", "otlpProtobuf"];
+const OBSERVABILITY_ENCODINGS: readonly ["otlpJson", "otlpProtobuf", "records"];
 ```
 
 How `ObservabilityBatch.body` is encoded.

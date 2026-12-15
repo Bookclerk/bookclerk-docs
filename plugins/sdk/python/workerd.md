@@ -70,6 +70,23 @@ Outside the isolate (authoring / unit tests), lightweight stubs stand in for
 | [`outcome_from_otlp_response`](#outcome_from_otlp_response) | function | Read a `fetch` answer from an OTLP/HTTP receiver; see `otlp_outcome`. |
 | [`parse_partial_success`](#parse_partial_success) | function | Read the `partial_success` of an OTLP export response. |
 | [`parse_retry_after`](#parse_retry_after) | function | Parse a `Retry-After` header: delay seconds or an HTTP date. |
+| [`body_text`](#body_text) | function | The text of a record's body; an absent body is empty. |
+| [`epoch_seconds`](#epoch_seconds) | function | Seconds since the Unix epoch with millisecond precision (HEC, GELF). |
+| [`gelf_field_name`](#gelf_field_name) | function | A GELF additional field name for an attribute, with its leading `_`. |
+| [`gelf_message`](#gelf_message) | function | Format one record as a GELF 1.1 message. |
+| [`hec_body`](#hec_body) | function | Join HEC events into one request body, one JSON object per line. |
+| [`hec_events`](#hec_events) | function | Turn a records document into Splunk HEC events, one per record. |
+| [`level_name`](#level_name) | function | The lower-case level name of a record. |
+| [`loki_label_name`](#loki_label_name) | function | A name made safe for a Loki label or structured metadata key. |
+| [`loki_push`](#loki_push) | function | Turn a records document into a Loki push request (JSON). |
+| [`parse_records`](#parse_records) | function | Parse a `records` batch body. |
+| [`record_time`](#record_time) | function | A record's time in nanoseconds: its own, else when the host saw it. |
+| [`syslog_frame`](#syslog_frame) | function | Frame a syslog message for a stream (RFC 6587 octet counting). |
+| [`syslog_line`](#syslog_line) | function | Format one record as an RFC 5424 syslog message. |
+| [`syslog_sd_name`](#syslog_sd_name) | function | An SD-NAME: printable US-ASCII except `=`, space, `]`, `"`; 32 at most. |
+| [`syslog_severity`](#syslog_severity) | function | The syslog severity (RFC 5424) of an OTel severity number. |
+| [`syslog_timestamp`](#syslog_timestamp) | function | An RFC 3339 UTC time with microseconds, as RFC 5424 takes it. |
+| [`value_text`](#value_text) | function | A value as text. |
 | [`pack_embedding_vectors`](#pack_embedding_vectors) | function | Pack embedding vectors into the wire form of `AiTextEmbeddingsOutput["vectors"]`. |
 | [`unpack_embedding_vectors`](#unpack_embedding_vectors) | function | Split the wire form of `AiTextEmbeddingsOutput["vectors"]` into vectors. |
 | [`cli_args`](#cli_args) | function | Turn `CliInvokeParams.args` (`[{name, value}]`) into a `{name: value}` dict. |
@@ -126,6 +143,9 @@ Outside the isolate (authoring / unit tests), lightweight stubs stand in for
 | [`OBSERVABILITY_DATA_POINT_EVENT`](#observability_data_point_event) | constant | The event name of every log record in a `dataPoints` batch: one record is one custom data point, its time the point's, its attributes `bookclerk.plugin`, `bookclerk.dataset`, `index1`, `blob1` onwards, `double1` onwards and `_sample_interval`. |
 | [`PRODUCT_API_VERSION`](#product_api_version) | constant | Product ABI version (`plugin.toml` `api_version` / `describe().apiVersion`). |
 | [`DataPointValue`](#datapointvalue) | constant | A blob or index value: text, bytes, or `None`. |
+| [`SYSLOG_DEFAULT_MAX_BYTES`](#syslog_default_max_bytes) | constant |  |
+| [`SYSLOG_DEFAULT_SD_ID`](#syslog_default_sd_id) | constant |  |
+| [`SYSLOG_MIN_MAX_BYTES`](#syslog_min_max_bytes) | constant |  |
 | [`STREAM_COPY_COMMAND`](#stream_copy_command) | constant | The job command type `stream_copy` runs. |
 
 ## Classes
@@ -3330,6 +3350,340 @@ Parse a `Retry-After` header: delay seconds or an HTTP date.
 The wait in milliseconds, capped at `MAX_OBSERVABILITY_RETRY_AFTER_MS`,
 or `None` when the header is absent or unreadable.
 
+### body_text
+
+```python
+def body_text(record: Mapping[str, Any]) -> str
+```
+
+The text of a record's body; an absent body is empty.
+
+**Args**
+
+- `record`: The record.
+
+**Returns**
+
+The message text.
+
+### epoch_seconds
+
+```python
+def epoch_seconds(nanos: int) -> float
+```
+
+Seconds since the Unix epoch with millisecond precision (HEC, GELF).
+
+**Args**
+
+- `nanos`: Nanoseconds since the Unix epoch.
+
+**Returns**
+
+Seconds, with three decimals at most.
+
+### gelf_field_name
+
+```python
+def gelf_field_name(name: str) -> str
+```
+
+A GELF additional field name for an attribute, with its leading `_`.
+
+**Args**
+
+- `name`: The attribute name.
+
+**Returns**
+
+Characters outside `[A-Za-z0-9_.-]` as `_`; `id` (GELF reserves
+`_id`) as `id_`.
+
+### gelf_message
+
+```python
+def gelf_message(
+    record: Mapping[str, Any],
+    resource: Mapping[str, Any],
+    host: str | None=None,
+) -> dict[str, Any]
+```
+
+Format one record as a GELF 1.1 message.
+
+**Args**
+
+- `record`: The record.
+- `resource`: The batch's resource attributes.
+- `host`: `host`; default the resource's `host.name`, then `service.instance.id`, `service.name`, then `bookclerk`.
+
+**Returns**
+
+The message, with `_trace_id`, `_span_id`, `_scope`,
+`_severity` and each attribute (numbers as numbers, anything else
+as text) as additional fields.
+
+### hec_body
+
+```python
+def hec_body(events: Sequence[Mapping[str, Any]]) -> str
+```
+
+Join HEC events into one request body, one JSON object per line.
+
+### hec_events
+
+```python
+def hec_events(
+    doc: Mapping[str, Any],
+    index: str | None=None,
+    host: str | None=None,
+    source: str | None=None,
+    sourcetype: str='bookclerk:log',
+) -> list[dict[str, Any]]
+```
+
+Turn a records document into Splunk HEC events, one per record.
+
+**Args**
+
+- `doc`: The parsed batch.
+- `index`: The index; the token's default when `None`.
+- `host`: `host`; default the resource's `host.name`, else `service.instance.id`.
+- `source`: `source`; default the resource's `service.name`.
+- `sourcetype`: `sourcetype`.
+
+**Returns**
+
+Events with `time`, `event` (body text) and `fields`
+(`severity`, `trace_id`, `span_id`, `scope` and every
+attribute that is not `null`, as text); see [`hec_body`](#hec_body).
+
+### level_name
+
+```python
+def level_name(record: Mapping[str, Any]) -> str
+```
+
+The lower-case level name of a record.
+
+**Args**
+
+- `record`: The record.
+
+**Returns**
+
+Its severity text in lower case, else `trace`, `debug`, `info`,
+`warn`, `error`, `fatal` or `unknown` from its number.
+
+### loki_label_name
+
+```python
+def loki_label_name(name: str) -> str
+```
+
+A name made safe for a Loki label or structured metadata key.
+
+**Args**
+
+- `name`: The attribute name.
+
+**Returns**
+
+Characters outside `[A-Za-z0-9_]` as `_`, with a `_` before a
+leading digit; `_` for an empty name.
+
+### loki_push
+
+```python
+def loki_push(
+    doc: Mapping[str, Any],
+    labels: Sequence[str]=(),
+    structured_metadata: bool=True,
+) -> dict[str, Any]
+```
+
+Turn a records document into a Loki push request (JSON).
+
+Each record becomes one line (its body text) in the stream of its
+labels: `service_name` from the resource, `level` and any of
+`labels` the record or resource carries. Other attributes,
+`trace_id`, `span_id` and `scope_name` go into structured metadata.
+
+**Args**
+
+- `doc`: The parsed batch.
+- `labels`: Attribute names to send as stream labels; keep them few.
+- `structured_metadata`: Whether to send structured metadata (Loki 3).
+
+**Returns**
+
+`{"streams": [...]}`, streams in order of their first record.
+
+### parse_records
+
+```python
+def parse_records(body: bytes) -> dict[str, Any]
+```
+
+Parse a `records` batch body.
+
+**Args**
+
+- `body`: The batch's `body`, at most `MAX_OBSERVABILITY_BATCH_BYTES`.
+
+**Returns**
+
+`{"resource": {...}, "records": [...]}`; each record has
+`timeUnixNano` and `observedTimeUnixNano` (decimal text),
+`severityNumber`, `severityText`, `body`, `attributes`,
+`scope` and, when set, `traceId`, `spanId` and `eventName`.
+
+**Raises**
+
+- `ValueError`: The body is larger than a batch may be or is not a records document.
+
+### record_time
+
+```python
+def record_time(record: Mapping[str, Any]) -> int
+```
+
+A record's time in nanoseconds: its own, else when the host saw it.
+
+**Args**
+
+- `record`: The record.
+
+**Returns**
+
+Nanoseconds since the Unix epoch; 0 when neither is set.
+
+### syslog_frame
+
+```python
+def syslog_frame(line: str) -> bytes
+```
+
+Frame a syslog message for a stream (RFC 6587 octet counting).
+
+**Args**
+
+- `line`: The message.
+
+**Returns**
+
+Its length in bytes, a space and the message.
+
+### syslog_line
+
+```python
+def syslog_line(
+    record: Mapping[str, Any],
+    resource: Mapping[str, Any],
+    facility: int=1,
+    hostname: str | None=None,
+    app_name: str | None=None,
+    msgid: str | None=None,
+    structured_data_id: str=SYSLOG_DEFAULT_SD_ID,
+    bom: bool=False,
+    max_bytes: int=SYSLOG_DEFAULT_MAX_BYTES,
+) -> str
+```
+
+Format one record as an RFC 5424 syslog message.
+
+`<PRI>1 TIMESTAMP HOSTNAME APP-NAME - MSGID [SD] MSG`: one structured
+data element with `trace_id`, `span_id`, `scope` and each
+attribute; MSG the body text. A message longer than `max_bytes` loses
+the end of MSG, then the structured data if the header leaves no room.
+
+**Args**
+
+- `record`: The record.
+- `resource`: The batch's resource attributes.
+- `facility`: Facility, 0 to 23 (1, user-level, by default).
+- `hostname`: HOSTNAME; default the resource's `host.name`, else `service.instance.id`.
+- `app_name`: APP-NAME; default the resource's `service.name`.
+- `msgid`: MSGID; default `-`.
+- `structured_data_id`: The SD-ID.
+- `bom`: Whether MSG starts with a byte order mark.
+- `max_bytes`: Longest message in bytes, at least `SYSLOG_MIN_MAX_BYTES`.
+
+**Returns**
+
+The message, without framing (see [`syslog_frame`](#syslog_frame)).
+
+**Raises**
+
+- `ValueError`: `facility` is not 0 to 23 or `max_bytes` is too small.
+
+### syslog_sd_name
+
+```python
+def syslog_sd_name(name: str) -> str
+```
+
+An SD-NAME: printable US-ASCII except `=`, space, `]`, `"`; 32 at most.
+
+**Args**
+
+- `name`: The name.
+
+**Returns**
+
+The name with other characters as `_`; `_` for an empty name.
+
+### syslog_severity
+
+```python
+def syslog_severity(severity_number: int) -> int
+```
+
+The syslog severity (RFC 5424) of an OTel severity number.
+
+**Args**
+
+- `severity_number`: The OTel severity number.
+
+**Returns**
+
+7 for TRACE and DEBUG, 6 for INFO or unset, 4 for WARN, 3 for ERROR,
+2 for FATAL.
+
+### syslog_timestamp
+
+```python
+def syslog_timestamp(nanos: int) -> str
+```
+
+An RFC 3339 UTC time with microseconds, as RFC 5424 takes it.
+
+**Args**
+
+- `nanos`: Nanoseconds since the Unix epoch.
+
+**Returns**
+
+`YYYY-MM-DDTHH:MM:SS.ffffffZ`.
+
+### value_text
+
+```python
+def value_text(value: Any) -> str | None
+```
+
+A value as text.
+
+**Args**
+
+- `value`: A plain JSON value.
+
+**Returns**
+
+A string as it is, `true`/`false`, a number in its shortest form,
+arrays and objects as compact JSON, or `None` for `null`.
+
 ### pack_embedding_vectors
 
 ```python
@@ -4076,6 +4430,24 @@ DataPointValue = str | bytes | bytearray | memoryview | None
 ```
 
 A blob or index value: text, bytes, or `None`.
+
+### SYSLOG_DEFAULT_MAX_BYTES
+
+```python
+SYSLOG_DEFAULT_MAX_BYTES = 8192
+```
+
+### SYSLOG_DEFAULT_SD_ID
+
+```python
+SYSLOG_DEFAULT_SD_ID = 'bookclerk@32473'
+```
+
+### SYSLOG_MIN_MAX_BYTES
+
+```python
+SYSLOG_MIN_MAX_BYTES = 480
+```
 
 ### STREAM_COPY_COMMAND
 

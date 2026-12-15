@@ -1112,6 +1112,7 @@ Implements: `Clone`, `Copy`, `Debug`, `Eq`, `From<ObservabilitySignal>`, `HasTyp
 pub enum ObservabilityEncoding {
     OtlpJson = 0,
     OtlpProtobuf = 1,
+    Records = 2,
 }
 ```
 

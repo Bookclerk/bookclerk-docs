@@ -2239,6 +2239,7 @@ Implements: `Clone`, `Copy`, `Debug`, `Deserialize<'de>`, `Eq`, `Hash`, `Ord`, `
 pub enum ObservabilityEncodingKind {
     OtlpJson,
     OtlpProtobuf,
+    Records,
 }
 ```
 
@@ -2249,6 +2250,9 @@ How a destination wants its batches encoded
 
 - `OtlpJson`: OTLP/HTTP JSON, as Cloudflare destinations send (the default).
 - `OtlpProtobuf`: OTLP/HTTP binary protobuf.
+- `Records`: Bookclerk's records document: logs as plain JSON records mirroring
+  the OTLP log data model, for destinations that speak another
+  protocol (Loki, Splunk HEC, syslog, GELF). Logs only.
 
 #### ObservabilityEncodingKind::as_str
 

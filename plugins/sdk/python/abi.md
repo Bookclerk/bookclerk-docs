@@ -8814,7 +8814,7 @@ handler.
 
 - `signal`: Which signal the body carries; matches the handler called.
 - `encoding`: How the body is encoded: the plugin's `[observability] encoding`.
-- `body`: One OTLP export request (`ExportLogsServiceRequest`, `ExportTraceServiceRequest` or `ExportMetricsServiceRequest`) in `encoding`, already redacted. At most `maxObservabilityBatchBytes`.
+- `body`: One OTLP export request (`ExportLogsServiceRequest`, `ExportTraceServiceRequest` or `ExportMetricsServiceRequest`) in `encoding`, or a records document for `records`, already redacted. At most `maxObservabilityBatchBytes`.
 - `recordCount`: Log records, spans or metric data points in `body`.
 - `attempt`: Which send of this batch this is: 1 for the first, higher on a retry.
 - `droppedRecords`: Records of this signal the host dropped for this destination since its previous batch (buffer full, record too large, batch given up); zero when none. Omitted when absent (wire zero value).
@@ -11300,7 +11300,7 @@ Observability separates them.
 ### ObservabilityEncoding
 
 ```python
-ObservabilityEncoding = Literal['otlpJson', 'otlpProtobuf']
+ObservabilityEncoding = Literal['otlpJson', 'otlpProtobuf', 'records']
 ```
 
 How `ObservabilityBatch.body` is encoded.

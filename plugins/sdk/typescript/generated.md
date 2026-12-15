@@ -10084,7 +10084,7 @@ body: Uint8Array;
 
 One OTLP export request (`ExportLogsServiceRequest`,
 `ExportTraceServiceRequest` or `ExportMetricsServiceRequest`) in
-`encoding`, already redacted. At most `maxObservabilityBatchBytes`.
+`encoding`, or a records document for `records`, already redacted. At most `maxObservabilityBatchBytes`.
 
 ##### droppedRecords?
 
@@ -10100,7 +10100,7 @@ Omitted when absent (wire zero value).
 ##### encoding
 
 ```ts
-encoding: "otlpJson" | "otlpProtobuf";
+encoding: "otlpJson" | "otlpProtobuf" | "records";
 ```
 
 How the body is encoded: the plugin's `[observability] encoding`.

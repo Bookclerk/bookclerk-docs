@@ -4854,7 +4854,7 @@ handler.
 - `encoding`: How the body is encoded: the plugin's `\[observability\] encoding`.
 - `body`: One OTLP export request (`ExportLogsServiceRequest`,
   `ExportTraceServiceRequest` or `ExportMetricsServiceRequest`) in
-  `encoding`, already redacted. At most `maxObservabilityBatchBytes`.
+  `encoding`, or a records document for `records`, already redacted. At most `maxObservabilityBatchBytes`.
 - `record_count`: Log records, spans or metric data points in `body`.
 - `attempt`: Which send of this batch this is: 1 for the first, higher on a retry.
 - `dropped_records`: Records of this signal the host dropped for this destination since its
@@ -6348,6 +6348,7 @@ Implements: `Clone`, `Copy`, `Debug`, `Default`, `Deserialize<'de>`, `Eq`, `From
 pub enum ObservabilityEncoding {
     OtlpJson,
     OtlpProtobuf,
+    Records,
 }
 ```
 
@@ -6357,6 +6358,11 @@ How `ObservabilityBatch.body` is encoded.
 
 - `OtlpJson`: OTLP/HTTP JSON (`application/json`), as Cloudflare destinations send.
 - `OtlpProtobuf`: OTLP/HTTP binary protobuf (`application/x-protobuf`).
+- `Records`: Bookclerk's records document (`application/json`), logs only: a
+  `resource` object of string attributes and a `records` array, each
+  record mirroring the OTLP log data model with plain JSON values, for
+  destinations that speak another protocol (Loki, Splunk HEC, syslog,
+  GELF). The SDKs parse it and format it for those protocols.
 
 #### ObservabilityEncoding::wire_name
 

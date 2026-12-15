@@ -44,5 +44,6 @@ See `docs/adr/observability-destinations.md` and
 - [`plan`](plan.md): The settings document resolved against the destination plugins running on this node.
 - [`query_tables`](query_tables.md): Which of a local store's tables an observability query reads, so the node that takes the query asks the other replicas for their unwritten rows of just those tables.
 - [`record`](record.md): OTLP records built from what the tap copies: log records from tracing events, spans from the OpenTelemetry SDK, and invocation logs from the spans that end a unit of work.
+- [`records`](records.md): The records encoding: logs as plain JSON records for destinations that speak another protocol than OTLP (Loki, Splunk HEC, syslog, GELF).
 - [`sampling`](sampling.md): Head sampling: one keep-or-drop decision per trace.
 - [`settings`](settings.md): The library's observability settings document (`core.observability`).

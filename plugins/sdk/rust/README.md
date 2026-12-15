@@ -797,6 +797,7 @@ submodules unless you need module-level docs.
 - [`net`](net.md): Mediated TCP sockets for native guests (Workers `connect()` equivalent).
 - [`otlp`](otlp.md): Turns an OTLP/HTTP receiver's answer into an `ObservabilityOutcome`.
 - [`protocol`](protocol.md): Shared role method names and typed method payloads.
+- [`records`](records.md): Helpers for observability destinations that take logs in the `records` encoding (`[observability] encoding = "records"`) and speak a protocol other than OTLP: Loki's push API, Splunk's HTTP Event Collector, syslog (RFC 5424) and GELF.
 - [`resume`](resume.md): Sans-IO decisions for resuming an interrupted HTTP download.
 - [`sockets`](sockets.md): Host-brokered WebSockets (`[sockets]`) for native guests.
 - [`workerd`](workerd.md): Workerd guest bridge — same `crate::PluginWorker` contract as native.
