@@ -3676,6 +3676,246 @@ SD-ID of the structured data element; default `bookclerk@32473`.
 
 ***
 
+### TailEvent
+
+What started a unit of work; only the fields its kind has are set.
+
+#### Properties
+
+##### eventType?
+
+```ts
+eventType?: string;
+```
+
+The type of a delivered event.
+
+##### jobKind?
+
+```ts
+jobKind?: string;
+```
+
+The kind of a job.
+
+##### kind
+
+```ts
+kind: TailEventKind;
+```
+
+The kind of work.
+
+##### method?
+
+```ts
+method?: string;
+```
+
+The HTTP method of a request.
+
+##### plugin?
+
+```ts
+plugin?: string;
+```
+
+The plugin a delivery or call went to.
+
+##### route?
+
+```ts
+route?: string;
+```
+
+The matched route template of a request (never the raw path).
+
+##### rpcMethod?
+
+```ts
+rpcMethod?: string;
+```
+
+The plugin method a call ran (Cloudflare's `rpcMethod`).
+
+##### service?
+
+```ts
+service?: string;
+```
+
+The service a pass belongs to.
+
+##### status?
+
+```ts
+status?: number;
+```
+
+The HTTP status a request answered.
+
+***
+
+### TailException
+
+One error of a tail item.
+
+#### Properties
+
+##### message
+
+```ts
+message: string;
+```
+
+The error's message, after redaction.
+
+##### name
+
+```ts
+name: string;
+```
+
+The error's kind (`error.type`), or `Error` when it has none.
+
+##### timestamp
+
+```ts
+timestamp: number;
+```
+
+When it happened, in milliseconds since the Unix epoch.
+
+***
+
+### TailItem
+
+One finished unit of work and what it logged.
+
+#### Properties
+
+##### event
+
+```ts
+event: TailEvent;
+```
+
+What started it.
+
+##### eventTimestamp
+
+```ts
+eventTimestamp: number;
+```
+
+When it started, in milliseconds since the Unix epoch.
+
+##### exceptions
+
+```ts
+exceptions: TailException[];
+```
+
+The errors it ended with or logged at `ERROR`, oldest first.
+
+##### logs
+
+```ts
+logs: TailLog[];
+```
+
+The log lines recorded while it ran, oldest first.
+
+##### outcome
+
+```ts
+outcome: TailOutcome;
+```
+
+How it ended.
+
+##### scriptName
+
+```ts
+scriptName: string;
+```
+
+Who ran it: `bookclerkd` for the host, or the plugin's key.
+
+##### spanId
+
+```ts
+spanId: string;
+```
+
+The span id of the unit of work, 16 lower-case hex digits.
+
+##### traceId
+
+```ts
+traceId: string;
+```
+
+The W3C trace id, 32 lower-case hex digits.
+
+##### truncated
+
+```ts
+truncated: boolean;
+```
+
+`true` when logs were dropped to keep the item within its caps.
+
+##### wallTimeMs
+
+```ts
+wallTimeMs: number;
+```
+
+How long it ran, in milliseconds.
+
+***
+
+### TailLog
+
+One log line of a tail item.
+
+#### Properties
+
+##### fields
+
+```ts
+fields: Record<string, TailValue>;
+```
+
+The line's structured fields, after redaction.
+
+##### level
+
+```ts
+level: string;
+```
+
+`TRACE`, `DEBUG`, `INFO`, `WARN` or `ERROR`.
+
+##### message
+
+```ts
+message: string;
+```
+
+The message, after redaction.
+
+##### timestamp
+
+```ts
+timestamp: number;
+```
+
+When it was logged, in milliseconds since the Unix epoch.
+
+***
+
 ### TcpSocket
 
 A TCP socket, as Workers `Socket`.
@@ -4214,6 +4454,44 @@ What a [StreamedFrames](#streamedframes) function returns.
 
 ***
 
+### TailEventKind
+
+```ts
+type TailEventKind = "request" | "job" | "event" | "scheduled" | "pluginCall";
+```
+
+The kinds of work a tail item describes.
+
+***
+
+### TailOutcome
+
+```ts
+type TailOutcome = "ok" | "exception" | "exceededDeadline" | "canceled";
+```
+
+How a unit of work ended, in Cloudflare's words.
+
+***
+
+### TailValue
+
+```ts
+type TailValue = 
+  | string
+  | number
+  | boolean
+  | null
+  | TailValue[]
+  | {
+[key: string]: TailValue;
+};
+```
+
+A plain JSON value, as log fields carry them.
+
+***
+
 ### TcpConnect
 
 ```ts
@@ -4447,6 +4725,16 @@ Most bodies one isolate holds waiting for the host.
 
 ***
 
+### MAX\_TAIL\_ITEM\_LOGS
+
+```ts
+const MAX_TAIL_ITEM_LOGS: 1000 = 1000;
+```
+
+Most log lines one tail item carries.
+
+***
+
 ### MAX\_TCP\_FRAME\_PAYLOAD
 
 ```ts
@@ -4626,6 +4914,16 @@ const SYSLOG_MIN_MAX_BYTES: 480 = 480;
 ```
 
 Smallest `SyslogOptions.maxBytes`: room for the header.
+
+***
+
+### TAIL\_HOST\_SCRIPT\_NAME
+
+```ts
+const TAIL_HOST_SCRIPT_NAME: "bookclerkd" = "bookclerkd";
+```
+
+`scriptName` of work the host itself ran (requests, jobs, passes).
 
 ## Functions
 
@@ -5976,6 +6274,34 @@ The parsed selector.
 #### Throws
 
 `SyntaxError` when it is empty or outside the subset.
+
+***
+
+### parseTailItems()
+
+```ts
+function parseTailItems(body): TailItem[];
+```
+
+Reads and checks a `tail` batch body.
+
+#### Parameters
+
+| Parameter | Type | Description |
+| ------ | ------ | ------ |
+| `body` | `Uint8Array` | The batch body: a UTF-8 JSON array of tail items. |
+
+#### Returns
+
+[`TailItem`](#tailitem)[]
+
+The items, in order, with `logs`, `exceptions`, `fields` and
+  `truncated` filled in when the host left them out.
+
+#### Throws
+
+Error (`tail: ...`) when the body is larger than a batch, is
+  not a JSON array, or an item lacks a field or has one of the wrong type.
 
 ***
 

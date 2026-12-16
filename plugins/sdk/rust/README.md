@@ -807,6 +807,7 @@ submodules unless you need module-level docs.
 - [`records`](records.md): Helpers for observability destinations that take logs in the `records` encoding (`[observability] encoding = "records"`) and speak a protocol other than OTLP: Loki's push API, Splunk's HTTP Event Collector, syslog (RFC 5424) and GELF.
 - [`resume`](resume.md): Sans-IO decisions for resuming an interrupted HTTP download.
 - [`sockets`](sockets.md): Host-brokered WebSockets (`[sockets]`) for native guests.
+- [`tail`](tail.md): Helpers for tail consumers: destinations the library's `tail_consumers` name, which receive every finished request, job, event delivery, service pass and plugin call with the logs and exceptions recorded while it ran, after redaction.
 - [`workerd`](workerd.md): Workerd guest bridge — same `crate::PluginWorker` contract as native.
 - [`methods`](methods.md): Role capability method name constants (camelCase wire strings).
 

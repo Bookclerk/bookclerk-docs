@@ -20,6 +20,8 @@
 | [`HotRowsResults`](#hotrowsresults) | type alias |  |
 | [`DataPointsParams`](#datapointsparams) | type alias |  |
 | [`DataPointsResults`](#datapointsresults) | type alias |  |
+| [`TailParams`](#tailparams) | type alias |  |
+| [`TailResults`](#tailresults) | type alias |  |
 
 ## Modules
 
@@ -37,6 +39,8 @@
 - [`hot_rows_results`](hot_rows_results.md)
 - [`data_points_params`](data_points_params.md)
 - [`data_points_results`](data_points_results.md)
+- [`tail_params`](tail_params.md)
+- [`tail_results`](tail_results.md)
 
 ## Traits
 
@@ -78,6 +82,11 @@ pub trait Server: 'static {
         self: Rc<Self>,
         _: DataPointsParams,
         _: DataPointsResults,
+    ) -> impl Future<Output = Result<(), Error>> + 'static;
+    fn tail(
+        self: Rc<Self>,
+        _: TailParams,
+        _: TailResults,
     ) -> impl Future<Output = Result<(), Error>> + 'static;
 }
 ```
@@ -149,6 +158,16 @@ fn data_points(
     self: Rc<Self>,
     _: DataPointsParams,
     _: DataPointsResults,
+) -> impl Future<Output = Result<(), Error>> + 'static
+```
+
+#### Server::tail
+
+```rust
+fn tail(
+    self: Rc<Self>,
+    _: TailParams,
+    _: TailResults,
 ) -> impl Future<Output = Result<(), Error>> + 'static
 ```
 
@@ -292,6 +311,22 @@ Creates a request with an allocation hint for its first segment.
 Use the estimated size of the params struct and its contents (as returned by
 `total_size()`), excluding RPC overhead. The message can grow beyond the hint.
 
+#### Client::tail_request
+
+```rust
+pub fn tail_request(&self) -> Request<Owned, Owned>
+```
+
+#### Client::tail_request_with_size_hint
+
+```rust
+pub fn tail_request_with_size_hint(&self, size_hint: MessageSize) -> Request<Owned, Owned>
+```
+
+Creates a request with an allocation hint for its first segment.
+Use the estimated size of the params struct and its contents (as returned by
+`total_size()`), excluding RPC overhead. The message can grow beyond the hint.
+
 Implements: `Clone`, `FromClientHook`, `FromPointerBuilder<'a>`, `FromPointerReader<'a>`, `FromServer<_S>`, `HasTypeId`, `SetterInput<Owned>`
 
 ### Owned
@@ -407,4 +442,16 @@ pub type DataPointsParams = Params<Owned>;
 
 ```rust
 pub type DataPointsResults = Results<Owned>;
+```
+
+### TailParams
+
+```rust
+pub type TailParams = Params<Owned>;
+```
+
+### TailResults
+
+```rust
+pub type TailResults = Results<Owned>;
 ```

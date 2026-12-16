@@ -1940,6 +1940,12 @@ Re-exports [MAX_STREAM_WINDOW_BYTES](abi.md#max_stream_window_bytes)
 
 ***
 
+### MAX\_TAIL\_ITEM\_LOGS
+
+Re-exports [MAX_TAIL_ITEM_LOGS](README.md#max_tail_item_logs)
+
+***
+
 ### MAX\_TCP\_FRAME\_PAYLOAD
 
 Re-exports [MAX_TCP_FRAME_PAYLOAD](README.md#max_tcp_frame_payload)
@@ -2591,6 +2597,12 @@ Re-exports [parseRetryAfter](README.md#parseretryafter)
 ### parseSelector
 
 Re-exports [parseSelector](README.md#parseselector)
+
+***
+
+### parseTailItems
+
+Re-exports [parseTailItems](README.md#parsetailitems)
 
 ***
 
@@ -3311,6 +3323,54 @@ Re-exports [syslogSeverity](README.md#syslogseverity)
 ### syslogTimestamp
 
 Re-exports [syslogTimestamp](README.md#syslogtimestamp)
+
+***
+
+### TAIL\_HOST\_SCRIPT\_NAME
+
+Re-exports [TAIL_HOST_SCRIPT_NAME](README.md#tail_host_script_name)
+
+***
+
+### TailEvent
+
+Re-exports [TailEvent](README.md#tailevent)
+
+***
+
+### TailEventKind
+
+Re-exports [TailEventKind](README.md#taileventkind-1)
+
+***
+
+### TailException
+
+Re-exports [TailException](README.md#tailexception)
+
+***
+
+### TailItem
+
+Re-exports [TailItem](README.md#tailitem)
+
+***
+
+### TailLog
+
+Re-exports [TailLog](README.md#taillog)
+
+***
+
+### TailOutcome
+
+Re-exports [TailOutcome](README.md#tailoutcome)
+
+***
+
+### TailValue
+
+Re-exports [TailValue](README.md#tailvalue)
 
 ***
 

@@ -4859,7 +4859,9 @@ handler.
 - `encoding`: How the body is encoded: the plugin's `\[observability\] encoding`.
 - `body`: One OTLP export request (`ExportLogsServiceRequest`,
   `ExportTraceServiceRequest` or `ExportMetricsServiceRequest`) in
-  `encoding`, or a records document for `records`, already redacted. At most `maxObservabilityBatchBytes`.
+  `encoding`, or a records document for `records`, or for `tail` a JSON
+  array of tail items whatever the encoding; already redacted. At most
+  `maxObservabilityBatchBytes`.
 - `record_count`: Log records, spans or metric data points in `body`.
 - `attempt`: Which send of this batch this is: 1 for the first, higher on a retry.
 - `dropped_records`: Records of this signal the host dropped for this destination since its
@@ -6315,6 +6317,7 @@ pub enum ObservabilitySignal {
     Traces,
     Metrics,
     DataPoints,
+    Tail,
 }
 ```
 
@@ -6328,6 +6331,8 @@ Observability separates them.
 - `Metrics`: Metric data points: built-in metrics and custom metrics.
 - `DataPoints`: Plugins' custom data points as written (`\[\[metrics.datasets\]\]`),
   unaggregated, for a local store (`\[observability\] store = true`).
+- `Tail`: Finished units of work with the logs and exceptions recorded while
+  they ran, for a tail consumer (Cloudflare's Tail Workers).
 
 #### ObservabilitySignal::wire_name
 

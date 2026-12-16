@@ -53,6 +53,7 @@ pub struct DestinationPlan {
     pub traces: bool,
     pub metrics: Option<TemporalityKind>,
     pub data_points: bool,
+    pub tail: bool,
 }
 ```
 
@@ -70,6 +71,8 @@ One destination and what it receives.
 - `data_points`: Whether it receives plugins' custom data points as written: only a
   local store does, while `metrics.persist` and `metrics.datasets` are
   on.
+- `tail`: Whether it is a tail consumer: it receives every finished unit of
+  work with its logs, unsampled.
 
 Implements: `Clone`, `Debug`, `PartialEq`
 
@@ -153,6 +156,14 @@ pub fn sends_logs(&self) -> bool
 ```
 
 Whether any destination receives logs.
+
+#### Plan::sends_tail
+
+```rust
+pub fn sends_tail(&self) -> bool
+```
+
+Whether any destination is a tail consumer.
 
 #### Plan::sends_traces
 

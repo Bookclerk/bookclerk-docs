@@ -4466,6 +4466,31 @@ which answers `unsupported`.
 The column names, the rows as a JSON array of arrays, and
   whether rows were left out.
 
+##### tail()
+
+```ts
+tail(_batch): Promise<ObservabilityOutcome>;
+```
+
+Receives one batch of tail items, for a tail consumer (a destination
+the library's `tail_consumers` names): the body is a JSON array in
+which each item is one finished request, job, event delivery, pass or
+plugin call with its logs and exceptions; read it with
+`parseTailItems`. Other destinations keep this default, which answers
+`unsupported`.
+
+###### Parameters
+
+| Parameter | Type | Description |
+| ------ | ------ | ------ |
+| `_batch` | [`ObservabilityBatch`](generated.md#observabilitybatch) | The items and their attempt. |
+
+###### Returns
+
+`Promise`\<[`ObservabilityOutcome`](generated.md#observabilityoutcome)\>
+
+What became of the batch.
+
 ##### traces()
 
 ```ts

@@ -2763,6 +2763,11 @@ Status `200`: The `core.observability` settings, or the defaults at revision 0 w
         "string"
       ]
     },
+    "tail_consumers": [
+      {
+        "service": "tail"
+      }
+    ],
     "destinations": {
       "otlp": {
         "redaction": "secrets"
@@ -2993,6 +2998,30 @@ Schema:
             }
           },
           "additionalProperties": false
+        },
+        "tail_consumers": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "description": "One tail consumer (`tail_consumers` entry), shaped as Wrangler's.",
+            "required": [
+              "service"
+            ],
+            "properties": {
+              "service": {
+                "type": "string",
+                "description": "The destination name of the instance that receives the items; its\nplugin must carry the `tail` signal.",
+                "example": "tail"
+              }
+            },
+            "additionalProperties": false
+          },
+          "description": "Tail consumers, as Wrangler's `tail_consumers`: destinations that\nreceive every finished unit of work with the logs and exceptions\nrecorded while it ran. Head sampling does not apply; the logs level\nfilter does. Delivery is bounded: an item keeps at most 1,000 lines\nand fits the plugin's `max_record_bytes`, so lines and exceptions\ncan be cut (the item is then marked `truncated`), and an item too\nlarge even without them is dropped.",
+          "example": [
+            {
+              "service": "tail"
+            }
+          ]
         },
         "destinations": {
           "type": "object",
@@ -3311,6 +3340,11 @@ Status `200`: The settings after the change.
         "string"
       ]
     },
+    "tail_consumers": [
+      {
+        "service": "tail"
+      }
+    ],
     "destinations": {
       "otlp": {
         "redaction": "secrets"
@@ -3541,6 +3575,30 @@ Schema:
             }
           },
           "additionalProperties": false
+        },
+        "tail_consumers": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "description": "One tail consumer (`tail_consumers` entry), shaped as Wrangler's.",
+            "required": [
+              "service"
+            ],
+            "properties": {
+              "service": {
+                "type": "string",
+                "description": "The destination name of the instance that receives the items; its\nplugin must carry the `tail` signal.",
+                "example": "tail"
+              }
+            },
+            "additionalProperties": false
+          },
+          "description": "Tail consumers, as Wrangler's `tail_consumers`: destinations that\nreceive every finished unit of work with the logs and exceptions\nrecorded while it ran. Head sampling does not apply; the logs level\nfilter does. Delivery is bounded: an item keeps at most 1,000 lines\nand fits the plugin's `max_record_bytes`, so lines and exceptions\ncan be cut (the item is then marked `truncated`), and an item too\nlarge even without them is dropped.",
+          "example": [
+            {
+              "service": "tail"
+            }
+          ]
         },
         "destinations": {
           "type": "object",

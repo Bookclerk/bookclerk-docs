@@ -11,6 +11,7 @@ variable for it.
 | Item | Kind | Summary |
 | --- | --- | --- |
 | [`ObservabilitySettingsV1`](#observabilitysettingsv1) | struct | Typed `core.observability` document, schema version 1. |
+| [`TailConsumer`](#tailconsumer) | struct | One tail consumer (`tail_consumers` entry), shaped as Wrangler's. |
 | [`LogsSettings`](#logssettings) | struct | The logs signal: invocation logs, custom logs and errors. |
 | [`TracesSettings`](#tracessettings) | struct | The traces signal: spans of the host's units of work. |
 | [`MetricsSettings`](#metricssettings) | struct | The metrics signal: built-in metrics collected every interval. |
@@ -47,6 +48,7 @@ pub struct ObservabilitySettingsV1 {
     pub logs: LogsSettings,
     pub traces: TracesSettings,
     pub metrics: MetricsSettings,
+    pub tail_consumers: Vec<TailConsumer>,
     pub destinations: BTreeMap<String, DestinationOptions>,
 }
 ```
@@ -65,6 +67,13 @@ off, nothing sent anywhere.
 - `logs`: The logs signal.
 - `traces`: The traces signal.
 - `metrics`: The metrics signal.
+- `tail_consumers`: Tail consumers, as Wrangler's `tail_consumers`: destinations that
+  receive every finished unit of work with the logs and exceptions
+  recorded while it ran. Head sampling does not apply; the logs level
+  filter does. Delivery is bounded: an item keeps at most 1,000 lines
+  and fits the plugin's `max_record_bytes`, so lines and exceptions
+  can be cut (the item is then marked `truncated`), and an item too
+  large even without them is dropped.
 - `destinations`: Per-destination options, keyed by destination name. A destination
   with no entry uses `DestinationOptions::default`.
 
@@ -133,6 +142,23 @@ an optional field. A metrics destination is `name` or
 Returns an error for an unknown key or a value of the wrong type.
 
 Implements: `Clone`, `ComposeSchema`, `Debug`, `Default`, `Deserialize<'de>`, `PartialEq`, `Serialize`, `ToSchema`
+
+### TailConsumer
+
+```rust
+pub struct TailConsumer {
+    pub service: String,
+}
+```
+
+One tail consumer (`tail_consumers` entry), shaped as Wrangler's.
+
+**Fields**
+
+- `service`: The destination name of the instance that receives the items; its
+  plugin must carry the `tail` signal.
+
+Implements: `Clone`, `ComposeSchema`, `Debug`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`, `ToSchema`
 
 ### LogsSettings
 

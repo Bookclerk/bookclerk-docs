@@ -763,6 +763,7 @@ RPC). Product spawn requires `plugin.toml` `api_version = 3`. There is no
 - [`settings_schema`](settings_schema.md): Operator-facing plugin settings schema (`[[settings]]` in `plugin.toml`).
 - [`sign_in`](sign_in.md): Sans-IO rules for the browser sign-in the host serves on the library's own origin (`SignInOffer`, `ContentSource.loginRequest`).
 - [`sockets`](sockets.md): Sans-IO checks for host-brokered sockets (`Bindings.sockets`).
+- [`tail`](tail.md): Tail items: the body of an `ObservabilityDestination.tail` batch.
 - [`webhooks`](webhooks.md): Sans-IO checks for host-served inbound webhooks (`Bindings.webhooks`).
 
 ## Traits
@@ -3655,6 +3656,13 @@ pub trait ObservabilityDestination {
     where
         Self: 'async_trait,
         'life0: 'async_trait,;
+    fn tail<'life0, 'async_trait>(
+        &'life0 self,
+        _batch: ObservabilityBatch,
+    ) -> Pin<Box<dyn Future<Output = Result<ObservabilityOutcome>> + 'async_trait>>
+    where
+        Self: 'async_trait,
+        'life0: 'async_trait,;
 }
 ```
 
@@ -3773,6 +3781,24 @@ Keeps one batch of plugins' custom data points as written: an OTLP
 logs request in which every log record is one point
 ([`crate::observability::DATA_POINT_EVENT`](observability.md#data_point_event)). Only a local store
 receives it; a destination that is not a store keeps this default.
+
+#### ObservabilityDestination::tail
+
+```rust
+fn tail<'life0, 'async_trait>(
+    &'life0 self,
+    _batch: ObservabilityBatch,
+) -> Pin<Box<dyn Future<Output = Result<ObservabilityOutcome>> + 'async_trait>>
+where
+    Self: 'async_trait,
+    'life0: 'async_trait,
+```
+
+Receives one batch of tail items: a JSON array in which each item is
+one finished unit of work (a request, job, event delivery, pass or
+plugin call) with the logs and exceptions recorded while it ran
+([`crate::tail::TailItem`](tail.md#tailitem)). Only destinations the library's
+`tail_consumers` name receive it; others keep this default.
 
 Implemented by: `ObservabilityDestinationClient`
 

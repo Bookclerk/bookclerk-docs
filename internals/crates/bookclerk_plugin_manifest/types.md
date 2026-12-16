@@ -2202,6 +2202,7 @@ pub enum ObservabilitySignalKind {
     Traces,
     Metrics,
     DataPoints,
+    Tail,
 }
 ```
 
@@ -2214,11 +2215,13 @@ One of the observability signals (`[observability].signals`).
 - `Metrics`: Metric data points.
 - `DataPoints`: Plugins' custom data points as written (`[[metrics.datasets]]`),
   unaggregated; only a local store (`store = true`) carries them.
+- `Tail`: Finished units of work with their logs and exceptions, for a tail
+  consumer (the settings' `tail_consumers`); never a local store.
 
 #### ObservabilitySignalKind::ALL
 
 ```rust
-pub const ALL: [Self; 4] = _
+pub const ALL: [Self; 5] = _
 ```
 
 Every signal, in the order the settings document lists them.

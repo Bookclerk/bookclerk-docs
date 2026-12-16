@@ -10084,7 +10084,9 @@ body: Uint8Array;
 
 One OTLP export request (`ExportLogsServiceRequest`,
 `ExportTraceServiceRequest` or `ExportMetricsServiceRequest`) in
-`encoding`, or a records document for `records`, already redacted. At most `maxObservabilityBatchBytes`.
+`encoding`, or a records document for `records`, or for `tail` a JSON
+array of tail items whatever the encoding; already redacted. At most
+`maxObservabilityBatchBytes`.
 
 ##### droppedRecords?
 
@@ -10133,7 +10135,7 @@ Log records, spans or metric data points in `body`.
 ##### signal
 
 ```ts
-signal: "logs" | "traces" | "metrics" | "dataPoints";
+signal: "logs" | "traces" | "metrics" | "dataPoints" | "tail";
 ```
 
 Which signal the body carries; matches the handler called.
@@ -10285,6 +10287,31 @@ Answer a read-only SQL query over what a local store keeps
 `Promise`\<[`ObservabilityQueryReply`](#observabilityqueryreply)\>
 
 [ObservabilityQueryReply](#observabilityqueryreply)
+
+##### tail()
+
+```ts
+tail(batch): Promise<ObservabilityReply>;
+```
+
+Receive one batch of finished units of work (`signal = tail`), for a
+tail consumer the settings' `tail_consumers` name: the body is a JSON
+array of tail items, each one web request, job, event delivery,
+scheduled pass or plugin call with the logs and exceptions recorded
+while it ran, already redacted. Other destinations answer
+`unsupported`.
+
+###### Parameters
+
+| Parameter | Type | Description |
+| ------ | ------ | ------ |
+| `batch` | [`ObservabilityBatch`](#observabilitybatch) | The tail items and their attempt. |
+
+###### Returns
+
+`Promise`\<[`ObservabilityReply`](#observabilityreply)\>
+
+[ObservabilityReply](#observabilityreply)
 
 ##### traces()
 

@@ -80,6 +80,7 @@ Outside the isolate (authoring / unit tests), lightweight stubs stand in for
 | [`loki_label_name`](#loki_label_name) | function | A name made safe for a Loki label or structured metadata key. |
 | [`loki_push`](#loki_push) | function | Turn a records document into a Loki push request (JSON). |
 | [`parse_records`](#parse_records) | function | Parse a `records` batch body. |
+| [`parse_tail_items`](#parse_tail_items) | function | Parse a `tail` batch body: one finished unit of work per item. |
 | [`record_time`](#record_time) | function | A record's time in nanoseconds: its own, else when the host saw it. |
 | [`syslog_frame`](#syslog_frame) | function | Frame a syslog message for a stream (RFC 6587 octet counting). |
 | [`syslog_line`](#syslog_line) | function | Format one record as an RFC 5424 syslog message. |
@@ -134,6 +135,7 @@ Outside the isolate (authoring / unit tests), lightweight stubs stand in for
 | [`MAX_PLUGIN_MIGRATION_TOTAL_OPS`](#max_plugin_migration_total_ops) | constant | Maximum already-separated operations across one `databaseMigrations` registration. |
 | [`MAX_SCALAR_BYTES`](#max_scalar_bytes) | constant | Maximum decoded size of an ordinary RPC scalar value (not a stream window). |
 | [`MAX_SOCKET_ATTACHMENT_BYTES`](#max_socket_attachment_bytes) | constant | Largest per-socket attachment the host keeps for a sleeping guest. |
+| [`MAX_TAIL_ITEM_LOGS`](#max_tail_item_logs) | constant |  |
 | [`MAX_SOCKET_FRAME_BYTES`](#max_socket_frame_bytes) | constant | Largest WebSocket message, text or binary, that `Sockets.send` accepts or `SocketHandler.message` delivers. |
 | [`MAX_STREAM_WINDOW_BYTES`](#max_stream_window_bytes) | constant | Maximum bytes returned by one `ByteSource.pull` (flow-control window). |
 | [`MAX_WEBHOOK_LEASE_ID_BYTES`](#max_webhook_lease_id_bytes) | constant | Longest `WebhookDelivery.leaseId`, in bytes. |
@@ -146,6 +148,7 @@ Outside the isolate (authoring / unit tests), lightweight stubs stand in for
 | [`SYSLOG_DEFAULT_MAX_BYTES`](#syslog_default_max_bytes) | constant |  |
 | [`SYSLOG_DEFAULT_SD_ID`](#syslog_default_sd_id) | constant |  |
 | [`SYSLOG_MIN_MAX_BYTES`](#syslog_min_max_bytes) | constant |  |
+| [`TAIL_HOST_SCRIPT_NAME`](#tail_host_script_name) | constant |  |
 | [`STREAM_COPY_COMMAND`](#stream_copy_command) | constant | The job command type `stream_copy` runs. |
 
 ## Classes
@@ -2030,6 +2033,19 @@ record is one point, an event named
 attributes. Only a store overrides this; the default answers
 `unsupported`.
 
+#### ObservabilityDestinationEntrypoint.tail
+
+```python
+async def tail(self, _batch: abi.ObservabilityBatch) -> abi.ObservabilityOutcome
+```
+
+Receive one batch of tail items, for a tail consumer.
+
+A destination the library's `tail_consumers` names gets every
+finished request, job, event delivery, pass and plugin call with its
+logs and exceptions; read the body with `parse_tail_items`. Other
+destinations keep this default, which answers `unsupported`.
+
 ### NotifyBinding
 
 ```python
@@ -3543,6 +3559,37 @@ Parse a `records` batch body.
 
 - `ValueError`: The body is larger than a batch may be or is not a records document.
 
+### parse_tail_items
+
+```python
+def parse_tail_items(body: bytes) -> list[dict[str, Any]]
+```
+
+Parse a `tail` batch body: one finished unit of work per item.
+
+A tail consumer (a destination the library's `tail_consumers` names)
+receives every finished request, job, event delivery, service pass and
+plugin call with the logs and exceptions recorded while it ran, after
+redaction. The shapes follow Cloudflare's `TailItem` and match the
+Rust and TypeScript SDKs (shared fixture `tail-items.json`).
+
+**Args**
+
+- `body`: The batch's `body`, at most `MAX_OBSERVABILITY_BATCH_BYTES`.
+
+**Returns**
+
+The items, in order: `scriptName`, `event` (`kind` and the
+fields its kind has), `eventTimestamp` and `wallTimeMs` (ms),
+`outcome`, `logs` (`timestamp`, `level`, `message`,
+`fields`), `exceptions` (`timestamp`, `name`, `message`),
+`traceId`, `spanId` and `truncated`; missing lists, fields and
+flags filled in, unknown fields dropped.
+
+**Raises**
+
+- `ValueError`: The body is larger than a batch may be, is not a JSON array, or an item lacks a field or has one of the wrong type.
+
 ### record_time
 
 ```python
@@ -4355,6 +4402,12 @@ MAX_SOCKET_ATTACHMENT_BYTES: int = 2048
 
 Largest per-socket attachment the host keeps for a sleeping guest.
 
+### MAX_TAIL_ITEM_LOGS
+
+```python
+MAX_TAIL_ITEM_LOGS = 1000
+```
+
 ### MAX_SOCKET_FRAME_BYTES
 
 ```python
@@ -4447,6 +4500,12 @@ SYSLOG_DEFAULT_SD_ID = 'bookclerk@32473'
 
 ```python
 SYSLOG_MIN_MAX_BYTES = 480
+```
+
+### TAIL_HOST_SCRIPT_NAME
+
+```python
+TAIL_HOST_SCRIPT_NAME = 'bookclerkd'
 ```
 
 ### STREAM_COPY_COMMAND

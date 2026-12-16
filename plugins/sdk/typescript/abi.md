@@ -2327,7 +2327,7 @@ skips that writer's unmerged files with this sequence or a later one.
 ### OBSERVABILITY\_SIGNALS
 
 ```ts
-const OBSERVABILITY_SIGNALS: readonly ["logs", "traces", "metrics", "dataPoints"];
+const OBSERVABILITY_SIGNALS: readonly ["logs", "traces", "metrics", "dataPoints", "tail"];
 ```
 
 One of the three observability signals, as Cloudflare Workers

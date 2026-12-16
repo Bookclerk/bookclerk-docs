@@ -1101,6 +1101,7 @@ pub enum ObservabilitySignal {
     Traces = 1,
     Metrics = 2,
     DataPoints = 3,
+    Tail = 4,
 }
 ```
 

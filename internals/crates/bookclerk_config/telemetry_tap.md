@@ -10,7 +10,8 @@ OS facility and the diagnostics ring:
   [`TapLog`](#taplog), with its fields redacted the way every sink redacts them.
 - [`TapSpanProcessor`](#tapspanprocessor) sits in the OpenTelemetry SDK provider that mints
   Bookclerk's trace ids ([`crate::trace_context::otel_layer`](trace_context/README.md#otel_layer)) and hands
-  each finished span, its string attributes redacted, to the sink.
+  each finished span, its string attributes and error description
+  redacted, to the sink.
 
 Nothing is copied until the daemon installs a sink with [`install_sink`](#install_sink),
 and then only what [`TelemetrySink::wants_log`](#telemetrysinkwants_log) and

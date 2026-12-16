@@ -3200,6 +3200,7 @@ off, nothing sent anywhere.
 - `logs` *[`LogsSettings`](#logssettings)* — The logs signal.
 - `traces` *[`TracesSettings`](#tracessettings)* — The traces signal.
 - `metrics` *[`MetricsSettings`](#metricssettings)* — The metrics signal.
+- `tail_consumers` *array of [`TailConsumer`](#tailconsumer)* — Tail consumers, as Wrangler's `tail_consumers`: destinations that receive every finished unit of work with the logs and exceptions recorded while it ran. Head sampling does not apply; the logs level filter does. Delivery is bounded: an item keeps at most 1,000 lines and fits the plugin's `max_record_bytes`, so lines and exceptions can be cut (the item is then marked `truncated`), and an item too large even without them is dropped.
 - `destinations` *map of string to [`DestinationOptions`](#destinationoptions)* — Per-destination options, keyed by destination name. A destination with no entry uses [`DestinationOptions::default`].
 
 ## OfferedModelView
@@ -5833,6 +5834,12 @@ One entry's outcome in a batch sync.
 `POST /api/session/local-all`.
 
 - `results` *array of [`SyncResult`](#syncresult)*, **required** — One outcome per entry, in the order sent.
+
+## TailConsumer
+
+One tail consumer (`tail_consumers` entry), shaped as Wrangler's.
+
+- `service` *string*, **required** — The destination name of the instance that receives the items; its plugin must carry the `tail` signal.
 
 ## TasteChart
 

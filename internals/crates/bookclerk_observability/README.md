@@ -47,3 +47,4 @@ See `docs/adr/observability-destinations.md` and
 - [`records`](records.md): The records encoding: logs as plain JSON records for destinations that speak another protocol than OTLP (Loki, Splunk HEC, syslog, GELF).
 - [`sampling`](sampling.md): Head sampling: one keep-or-drop decision per trace.
 - [`settings`](settings.md): The library's observability settings document (`core.observability`).
+- [`tail`](tail.md): Tail items for tail consumers: each finished unit of work with the logs recorded while it ran.
