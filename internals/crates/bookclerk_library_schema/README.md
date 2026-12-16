@@ -245,6 +245,8 @@ stays in `bookclerk-library`. See `docs/internals/architecture.md`.
 - [`proxy_txn::ExecBudget`](../bookclerk_db_exec/proxy_txn.md#execbudget)
 - `recording_track::RecordingKind`
 - `recording_track::RecordingTrack`
+- `typed_atomic_exec::TypedAtomicExec`
+- [`bookclerk_plugin_abi::GuestSqlPolicy`](../bookclerk_plugin_abi_sql/guest_sql.md#guestsqlpolicy)
 - `schema_state::SchemaState`
 - `schema_state::SCHEMA_STATE_FROZEN`
 - `schema_state::SCHEMA_STATE_UNRELEASED`
@@ -282,6 +284,7 @@ stays in `bookclerk-library`. See `docs/internals/architecture.md`.
 - [`migrations`](migrations.md): Host library schema: frozen plan steps plus the unreleased development pack.
 - [`proxy_txn`](proxy_txn.md): Fail-closed transaction injects re-exported from `bookclerk_db_exec`.
 - [`sql_plan`](sql_plan/README.md): Host-owned generic SQL atomic plans for database adapters. Host-owned SQL atomic plans for database plugins.
+- [`test_support`](test_support/README.md): The profile executor and helpers a database test needs below the store.
 - [`atomic_status`](atomic_status.md): Application status strings produced by host plan interpretation.
 
 ## Functions

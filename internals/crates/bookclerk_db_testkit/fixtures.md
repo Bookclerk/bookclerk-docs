@@ -5,7 +5,7 @@ Realistic row contents sized against a capability advertisement.
 Short ASCII test rows never reach a cap. These helpers build text the
 way real catalogs do (multibyte descriptions, wide JSON documents) and
 size it from the advertisement, so a test that passes under
-[`crate::Profile::Minimum`](../bookclerk_library/test_support/README.md#profile) has exercised the limits.
+[`crate::Profile::Minimum`](../bookclerk_library_schema/test_support/README.md#profile) has exercised the limits.
 
 | Item | Kind | Summary |
 | --- | --- | --- |

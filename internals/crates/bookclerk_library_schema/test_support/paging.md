@@ -1,4 +1,4 @@
-# bookclerk_library::test_support::paging
+# bookclerk_library_schema::test_support::paging
 
 Checks that a paged listing returns what the full listing returns.
 

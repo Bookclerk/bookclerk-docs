@@ -12,7 +12,6 @@ the external guest RPC. This crate owns the greenfield schema
 | Item | Kind | Summary |
 | --- | --- | --- |
 | [`AtomicTxnBackend`](#atomictxnbackend) | trait | Backend that runs `crate::LibraryStore` named security operations as a single guest atomic batch. |
-| [`TypedAtomicExec`](#typedatomicexec) | trait | Runs a host-authorized typed `bookclerk_plugin_abi::ExecuteRequest` as one guest `executeAtomic`. |
 | [`NamedAtomicRunner`](#namedatomicrunner) | trait | Runs one compiled named plan as a single atomic batch. |
 | [`BackendMigrateOptions`](#backendmigrateoptions) | struct | Options for a backend-to-backend library copy. |
 | [`BackendMigrateSummary`](#backendmigratesummary) | struct | Per-table row counts copied (or that would be copied in dry-run mode). |
@@ -52,6 +51,7 @@ the external guest RPC. This crate owns the greenfield schema
 - `atomic_ops::DbAtomicParams`
 - `atomic_ops::DbAtomicResult`
 - `atomic_ops::LosingCopy`
+- `atomic_txn::TypedAtomicExec`
 - `backup::encode::CanonicalObject`
 - `backup::encode::CHUNK_TARGET_UNCOMPRESSED_BYTES`
 - `backup::repository::BackupRepository`
@@ -1271,48 +1271,6 @@ where
 CAS-claim one pending delivery after the host has filtered eligibility.
 
 Implemented by: `NamedAtomicBackend<R>`
-
-### TypedAtomicExec
-
-```rust
-pub trait TypedAtomicExec: Send + Sync {
-    fn execute_typed<'life0, 'async_trait>(
-        &'life0 self,
-        envelope: AdapterExecuteRequest,
-    ) -> Pin<Box<dyn Future<Output = Result<ExecuteReply, PluginError>> + Send + 'async_trait>>
-    where
-        Self: 'async_trait,
-        'life0: 'async_trait,;
-}
-```
-
-Runs a host-authorized typed [`bookclerk_plugin_abi::ExecuteRequest`](../bookclerk_plugin_abi_sql/db_execute.md#executerequest) as one guest `executeAtomic`.
-
-First-party hosts attach this alongside [`AtomicTxnBackend`](#atomictxnbackend) so granted job
-sessions do not round-trip through the SeaORM proxy (`BEGIN` + nested
-`query`/`execute`). In-process tests leave it unset and run the same
-request on the local connection.
-
-#### TypedAtomicExec::execute_typed
-
-```rust
-fn execute_typed<'life0, 'async_trait>(
-    &'life0 self,
-    envelope: AdapterExecuteRequest,
-) -> Pin<Box<dyn Future<Output = Result<ExecuteReply, PluginError>> + Send + 'async_trait>>
-where
-    Self: 'async_trait,
-    'life0: 'async_trait,
-```
-
-Executes `req` as one typed atomic batch.
-
-##### Errors
-
-Returns a plugin ABI error when validation, transport, or the engine
-rejects the batch.
-
-Implemented by: `ProfileExec`
 
 ### NamedAtomicRunner
 

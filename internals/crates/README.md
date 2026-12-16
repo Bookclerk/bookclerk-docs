@@ -41,6 +41,7 @@ The crates the hosts are built from. Not a stable API.
 | [`bookclerk_db_exec`](bookclerk_db_exec/README.md) | Neutral SQL executor and transaction injects for database guests |
 | [`bookclerk_db_guest`](bookclerk_db_guest/README.md) | First-party database guest session workers (SeaORM proxy, host IR envelopes) |
 | [`bookclerk_db_testkit`](bookclerk_db_testkit/README.md) | Contract conformance test kit: capability profiles, begin refusal, fault injection and the database adapter conformance suite |
+| [`bookclerk_db_testkit_store`](bookclerk_db_testkit_store/README.md) | Test kit for host code over the library store: an in-memory library under a database capability profile, and the in-process sqlite store openers tests use |
 | [`bookclerk_demo_seed`](bookclerk_demo_seed/README.md) | Fills a fresh hosted-demo library with a second member, their books, wishlist and offline branch |
 | [`bookclerk_discover`](bookclerk_discover/README.md) | Recommendations, embeddings, listening sync, and title request helpers |
 | [`bookclerk_enrich`](bookclerk_enrich/README.md) | Source-agnostic Audible metadata enrichment (catalog search, metadata providers, confidence scoring) |
