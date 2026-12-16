@@ -46,6 +46,11 @@ pub async fn expand_candidates(seed: &ExpandSeed, limit: usize) -> Result<Vec<Ca
 
 Expand author / series / narrator / series-ASIN candidates from a taste seed.
 
+The seed's series comes first, then its author's books (at most a
+third of `limit`), the best sellers of its narrowest genres by other
+authors (at most a third), the titles Audible's listeners also enjoyed, and
+its narrator's books.
+
 Soft-fails individual HTTP calls; budgets returned hits by `limit`.
 
 #### Errors

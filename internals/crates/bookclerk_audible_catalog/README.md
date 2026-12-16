@@ -50,6 +50,7 @@ library stack.
 | [`search_catalog_products_paged`](#search_catalog_products_paged) | function | Paged public catalog search with explicit `products_sort_by` and optional rating. |
 | [`search_catalog_products_rich`](#search_catalog_products_rich) | function | Same as `search_catalog_products` but requests list price / category ladders. |
 | [`search_catalog_storefront`](#search_catalog_storefront) | function | Storefront catalog search (`GET /1.0/catalog/search`) — the same index the Storefront catalog search (`GET /1.0/catalog/search`) — the same index the Audible website uses. |
+| [`search_category_bestsellers_at`](#search_category_bestsellers_at) | function | The best-selling titles filed in one Audible category node, such as a leaf genre (*Alternate History*) a title's ladder ends in. |
 | [`search_similar_products`](#search_similar_products) | function | Titles Audible lists as similar to one title (its "listeners also enjoyed" recommendations), from the public catalog. |
 | [`search_similar_products_at`](#search_similar_products_at) | function | `search_similar_products` against a given catalog origin, such as a test server. |
 | [`is_valid_asin`](#is_valid_asin) | function | True when `s` (trimmed) has the shape of an Audible ASIN: ten ASCII letters or digits. |
@@ -1149,6 +1150,37 @@ On success, the inner `Vec<CatalogProduct>` value.
 #### Errors
 
 Returns an error when the underlying I/O, parse, network, or store operation fails.
+
+### search_category_bestsellers_at
+
+```rust
+pub async fn search_category_bestsellers_at(
+    http: &Client,
+    origin: &str,
+    category_id: &str,
+    num_results: usize,
+) -> Result<Vec<CatalogProduct>>
+```
+
+The best-selling titles filed in one Audible category node, such as a
+leaf genre (*Alternate History*) a title's ladder ends in.
+
+#### Arguments
+
+* `http` - Client from [`public_http_client`](#public_http_client).
+* `origin` - Catalog origin without a trailing slash
+  ([`catalog_origin`](#catalog_origin)).
+* `category_id` - Audible's category node id ([`GenreRung::id`](#genrerung)).
+* `num_results` - Most titles to ask for (1 to 50).
+
+#### Returns
+
+The titles in the store's best-seller order; none when `category_id`
+is blank.
+
+#### Errors
+
+Returns an error when the request fails or the answer is not JSON.
 
 ### search_similar_products
 

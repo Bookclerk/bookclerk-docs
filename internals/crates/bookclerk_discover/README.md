@@ -1649,6 +1649,7 @@ pub struct Recommendation {
     pub expression_id: Option<String>,
     pub taste_points: f64,
     pub taste_axis: Option<usize>,
+    pub wish_fits: Vec<(String, f32)>,
     pub title: String,
     pub authors: Option<String>,
     pub narrators: Option<String>,
@@ -1708,6 +1709,14 @@ One ranked recommendation (typically an unowned storefront title).
   fits best, when it fits one. The "Similar to your books and
   wishes" shelf uses it so that one interest does not fill the row.
   Kept only while a feed is built, not stored or served.
+- `wish_fits`: How close the card is by meaning to each of the subject's wished
+  works the ranking was given: `(work id, cosine)`, in the order of
+  those wishes, for the wishes whose work and the card's text both
+  have a model vector. A "Because you wishlisted" shelf takes the
+  cards nearest its wish from here as well as the stores' related
+  titles, so the shelf holds books like the wish and not only books
+  by its author. Kept only while a feed is built, not stored or
+  served.
 - `title`: Display title as shown on the storefront or library card.
 - `authors`: Comma-separated author names when the storefront provides them.
 - `narrators`: Comma-separated narrator names when known.
