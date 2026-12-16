@@ -19,6 +19,8 @@ Included at crate root because `capnpc` emits `crate::plugin_capnp` paths.
 | [`IdentifierScheme`](#identifierscheme) | enum |  |
 | [`CreditRole`](#creditrole) | enum |  |
 | [`CreditLevel`](#creditlevel) | enum |  |
+| [`ScanEntitlement`](#scanentitlement) | enum |  |
+| [`HoldingAccess`](#holdingaccess) | enum |  |
 | [`FetchedFileRole`](#fetchedfilerole) | enum |  |
 | [`ChapterKind`](#chapterkind) | enum |  |
 | [`CatalogSort`](#catalogsort) | enum |  |
@@ -801,6 +803,32 @@ pub enum CreditLevel {
 ```
 
 Implements: `Clone`, `Copy`, `Debug`, `Eq`, `From<CreditLevel>`, `HasTypeId`, `Introspect`, `PartialEq`, `TryFrom<u16>`
+
+### ScanEntitlement
+
+```rust
+pub enum ScanEntitlement {
+    Unspecified = 0,
+    Purchase = 1,
+    Membership = 2,
+    Loan = 3,
+    Free = 4,
+}
+```
+
+Implements: `Clone`, `Copy`, `Debug`, `Eq`, `From<ScanEntitlement>`, `HasTypeId`, `Introspect`, `PartialEq`, `TryFrom<u16>`
+
+### HoldingAccess
+
+```rust
+pub enum HoldingAccess {
+    Unspecified = 0,
+    Available = 1,
+    Ended = 2,
+}
+```
+
+Implements: `Clone`, `Copy`, `Debug`, `Eq`, `From<HoldingAccess>`, `HasTypeId`, `Introspect`, `PartialEq`, `TryFrom<u16>`
 
 ### FetchedFileRole
 

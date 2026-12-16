@@ -553,6 +553,8 @@ is `bytes`. Interfaces are `Protocol` classes with `async` methods.
 | [`IdentifierScheme`](#identifierscheme) | constant | Scheme of an external identifier. The scheme fixes whether the id names a work or an edition, and whether it is strong (unique) or weak (shared). |
 | [`CreditRole`](#creditrole) | constant | A contributor's responsibility for a work, expression or edition. |
 | [`CreditLevel`](#creditlevel) | constant | Which level a credit attaches to. Ordinal 0 is the role's usual level, so a guest sets this only when a credit departs from it. |
+| [`ScanEntitlement`](#scanentitlement) | constant | On what terms an account holds a scanned title (`ScanBook.entitlement`). |
+| [`HoldingAccess`](#holdingaccess) | constant | Whether an account can download or play a scanned title now (`ScanBook.access`). |
 | [`FetchedFileRole`](#fetchedfilerole) | constant | What one fetched file is to the edition it belongs to. |
 | [`ChapterKind`](#chapterkind) | constant | What a storefront's chapter markers mark (`PlainFetch.chapterKind`). |
 | [`CatalogSort`](#catalogsort) | constant | Catalog search ordering. |
@@ -5365,6 +5367,8 @@ editions, maps the record onto one flat library row.
 - `genres`: Genre labels as the source gives them, ladders whole.
 - `explicitness`: Whether the storefront marks the edition explicit (adult) content.
 - `description`: The store's synopsis of the title (its publisher summary), as the store gives it (it may hold simple HTML), when known. The host keeps it on the listing and fills the work's description with it when the work has none. Omitted when absent (wire zero value).
+- `entitlement`: On what terms the account holds the title.
+- `access`: Whether the account can download or play the title now. A store that keeps a title listed after its terms end (a membership title that left the catalog) reports `ended`: the host keeps the title in the library and acquires it only while access is `available` or unspecified.
 
 ### ScanPage
 
@@ -11129,6 +11133,23 @@ CreditLevel = Literal['roleDefault', 'work', 'expression', 'edition']
 
 Which level a credit attaches to. Ordinal 0 is the role's usual level, so
 a guest sets this only when a credit departs from it.
+
+### ScanEntitlement
+
+```python
+ScanEntitlement = Literal['unspecified', 'purchase', 'membership', 'loan', 'free']
+```
+
+On what terms an account holds a scanned title (`ScanBook.entitlement`).
+
+### HoldingAccess
+
+```python
+HoldingAccess = Literal['unspecified', 'available', 'ended']
+```
+
+Whether an account can download or play a scanned title now
+(`ScanBook.access`).
 
 ### FetchedFileRole
 

@@ -18,6 +18,7 @@ variant is appended to all three at once.
 | [`Level`](#level) | enum | The bibliographic level a credit or identifier attaches to. |
 | [`CreditRole`](#creditrole) | enum | What a contributor did (`credits.role`). |
 | [`Entitlement`](#entitlement) | enum | How a holder came to own a listing (`holdings.entitlement`). |
+| [`HoldingAccess`](#holdingaccess) | enum | Whether a holder can download or play a listing now (`holdings.access`). |
 | [`sql_check_list`](#sql_check_list) | function | SQL `CHECK` list of an enum's stored values: `'a', 'b', 'c'`. |
 
 ## Enums
@@ -477,6 +478,54 @@ pub const fn as_str(self) -> &'static str
 The text stored for this value in SQL.
 
 #### Entitlement::parse
+
+```rust
+pub fn parse(text: &str) -> Option<Self>
+```
+
+Parses a stored value; `None` for text that names no variant.
+
+Implements: `Clone`, `Copy`, `Debug`, `Display`, `Eq`, `Hash`, `Ord`, `PartialEq`, `PartialOrd`
+
+### HoldingAccess
+
+```rust
+pub enum HoldingAccess {
+    Available,
+    Ended,
+}
+```
+
+Whether a holder can download or play a listing now
+(`holdings.access`).
+
+A store can keep a title in a holder's library after its terms end,
+such as a membership title that left the catalog: the holding stays,
+so the title still counts as theirs, but nothing can acquire it.
+
+**Variants**
+
+- `Available`: The holder can download and play the title now.
+- `Ended`: The title stays in the holder's library, but the store does not
+  let them download or play it now.
+
+#### HoldingAccess::ALL
+
+```rust
+pub const ALL: &'static [Self] = _
+```
+
+Every variant, in declaration order.
+
+#### HoldingAccess::as_str
+
+```rust
+pub const fn as_str(self) -> &'static str
+```
+
+The text stored for this value in SQL.
+
+#### HoldingAccess::parse
 
 ```rust
 pub fn parse(text: &str) -> Option<Self>

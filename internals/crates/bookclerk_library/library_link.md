@@ -369,6 +369,7 @@ pub struct LinkHoldingRow {
     pub holder: String,
     pub holding_id: String,
     pub entitlement: String,
+    pub access: Option<String>,
     pub purchased_at: Option<String>,
 }
 ```
@@ -382,6 +383,10 @@ A `holdings` row a link batch inserts or refreshes.
 - `holding_id`: Id a new holding is inserted with; the `holding_added` event names
   it, so a later holding of the same listing announces itself again.
 - `entitlement`: Stored entitlement.
+- `access`: Access a store scan reported (`available` or `ended`). `None` when
+  the write does not know it (any writer but a scan, or a batch
+  written before the field existed): a new holding is then available
+  and a stored one keeps its access and its entitlement.
 - `purchased_at`: When the holder bought or added it (RFC 3339).
 
 Implements: `Clone`, `Debug`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`

@@ -169,6 +169,7 @@ pub struct HoldingRow {
     pub listing_id: String,
     pub holder: Holder,
     pub entitlement: Entitlement,
+    pub access: Option<HoldingAccess>,
     pub purchased_at: Option<String>,
 }
 ```
@@ -180,6 +181,9 @@ A stored holding (`holdings`).
 - `listing_id`: The listing held.
 - `holder`: Who holds it.
 - `entitlement`: How they hold it.
+- `access`: Whether they can download or play it now; in a plan, `None` when the
+  write does not report it, so the stored value stays (a stored row
+  always has one).
 - `purchased_at`: When they bought or added it (RFC 3339).
 
 Implements: `Clone`, `Debug`, `Eq`, `PartialEq`
@@ -549,6 +553,7 @@ pub enum Event {
     EditionLinked { edition_id: String, listing_id: String },
     EditionUpdated { edition_id: String },
     HoldingAdded { listing_id: String, holder: Holder },
+    HoldingAccessChanged { listing_id: String, holder: Holder, access: HoldingAccess },
 }
 ```
 
@@ -568,6 +573,12 @@ A `core.events` outbox event the link publishes.
 - `HoldingAdded`: A holder gained a listing (`holding_added`).
   - `listing_id`: The listing.
   - `holder`: The holder.
+- `HoldingAccessChanged`: The store started or ended a holder's access to a listing it still
+  holds (`holding_access_changed`), such as a membership title
+  leaving the catalog.
+  - `listing_id`: The listing.
+  - `holder`: The holder.
+  - `access`: The access the holding has now.
 
 #### Event::event_type
 

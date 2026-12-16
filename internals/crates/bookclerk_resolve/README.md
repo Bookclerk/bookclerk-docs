@@ -32,6 +32,7 @@ replay test and the store all drive the same code.
 - [`kinds::CreditRole`](kinds.md#creditrole)
 - [`kinds::Entitlement`](kinds.md#entitlement)
 - [`kinds::ExpressionKind`](kinds.md#expressionkind)
+- [`kinds::HoldingAccess`](kinds.md#holdingaccess)
 - [`kinds::IdentifierScheme`](kinds.md#identifierscheme)
 - [`kinds::Level`](kinds.md#level)
 - [`kinds::MediaKind`](kinds.md#mediakind)

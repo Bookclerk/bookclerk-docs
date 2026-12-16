@@ -13086,6 +13086,17 @@ abridgement: "unknown" | "unabridged" | "abridged";
 
 Whether the edition is abridged when the storefront says so.
 
+##### access
+
+```ts
+access: "unspecified" | "available" | "ended";
+```
+
+Whether the account can download or play the title now. A store that
+keeps a title listed after its terms end (a membership title that left
+the catalog) reports `ended`: the host keeps the title in the library
+and acquires it only while access is `available` or unspecified.
+
 ##### accountId
 
 ```ts
@@ -13112,6 +13123,14 @@ The store's synopsis of the title (its publisher summary), as the store
 gives it (it may hold simple HTML), when known. The host keeps it on the
 listing and fills the work's description with it when the work has none.
 Omitted when absent (wire zero value).
+
+##### entitlement
+
+```ts
+entitlement: "unspecified" | "purchase" | "membership" | "loan" | "free";
+```
+
+On what terms the account holds the title.
 
 ##### explicitness
 
@@ -16987,6 +17006,12 @@ Re-exports [FetchedFileRole](abi.md#fetchedfilerole)
 
 ***
 
+### HoldingAccess
+
+Re-exports [HoldingAccess](abi.md#holdingaccess)
+
+***
+
 ### IdentifierScheme
 
 Re-exports [IdentifierScheme](abi.md#identifierscheme)
@@ -17128,6 +17153,12 @@ Re-exports [RemoteMedia](abi.md#remotemedia)
 ### ResolvedSqlType
 
 Re-exports [ResolvedSqlType](abi.md#resolvedsqltype)
+
+***
+
+### ScanEntitlement
+
+Re-exports [ScanEntitlement](abi.md#scanentitlement)
 
 ***
 

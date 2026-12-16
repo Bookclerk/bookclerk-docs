@@ -191,6 +191,8 @@ the capnpc builders and readers. `$optional` scalars are `Option<T>`
 | [`IdentifierScheme`](#identifierscheme) | enum | Scheme of an external identifier. The scheme fixes whether the id names a work or an edition, and whether it is strong (unique) or weak (shared). |
 | [`CreditRole`](#creditrole) | enum | A contributor's responsibility for a work, expression or edition. |
 | [`CreditLevel`](#creditlevel) | enum | Which level a credit attaches to. Ordinal 0 is the role's usual level, so a guest sets this only when a credit departs from it. |
+| [`ScanEntitlement`](#scanentitlement) | enum | On what terms an account holds a scanned title (`ScanBook.entitlement`). |
+| [`HoldingAccess`](#holdingaccess) | enum | Whether an account can download or play a scanned title now (`ScanBook.access`). |
 | [`FetchedFileRole`](#fetchedfilerole) | enum | What one fetched file is to the edition it belongs to. |
 | [`ChapterKind`](#chapterkind) | enum | What a storefront's chapter markers mark (`PlainFetch.chapterKind`). |
 | [`CatalogSort`](#catalogsort) | enum | Catalog search ordering. |
@@ -1548,6 +1550,8 @@ pub struct ScanBook {
     pub genres: Vec<GenreLabel>,
     pub explicitness: Explicitness,
     pub description: Option<String>,
+    pub entitlement: ScanEntitlement,
+    pub access: HoldingAccess,
 }
 ```
 
@@ -1589,6 +1593,11 @@ editions, maps the record onto one flat library row.
   gives it (it may hold simple HTML), when known. The host keeps it on the
   listing and fills the work's description with it when the work has none.
   `None` when absent (wire zero value).
+- `entitlement`: On what terms the account holds the title.
+- `access`: Whether the account can download or play the title now. A store that
+  keeps a title listed after its terms end (a membership title that left
+  the catalog) reports `ended`: the host keeps the title in the library
+  and acquires it only while access is `available` or unspecified.
 
 Implements: `Clone`, `Debug`, `Default`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`
 
@@ -5457,6 +5466,85 @@ pub fn from_wire_name(name: &str) -> Option<Self>
 Parse a wire name; `None` for unknown strings.
 
 Implements: `Clone`, `Copy`, `Debug`, `Default`, `Deserialize<'de>`, `Eq`, `From<CreditLevel>`, `Hash`, `PartialEq`, `Serialize`
+
+### ScanEntitlement
+
+```rust
+pub enum ScanEntitlement {
+    Unspecified,
+    Purchase,
+    Membership,
+    Loan,
+    Free,
+}
+```
+
+On what terms an account holds a scanned title (`ScanBook.entitlement`).
+
+**Variants**
+
+- `Unspecified`: The storefront did not say; the host records a purchase.
+- `Purchase`: Bought outright: the account keeps it.
+- `Membership`: Included with a store membership while the title stays in the catalog
+  and the membership lasts.
+- `Loan`: Borrowed for a time.
+- `Free`: Given away by the store.
+
+#### ScanEntitlement::wire_name
+
+```rust
+pub fn wire_name(self) -> &'static str
+```
+
+Wire name of this enumerant (matches the TypeScript / Python SDK literal).
+
+#### ScanEntitlement::from_wire_name
+
+```rust
+pub fn from_wire_name(name: &str) -> Option<Self>
+```
+
+Parse a wire name; `None` for unknown strings.
+
+Implements: `Clone`, `Copy`, `Debug`, `Default`, `Deserialize<'de>`, `Eq`, `From<ScanEntitlement>`, `Hash`, `PartialEq`, `Serialize`
+
+### HoldingAccess
+
+```rust
+pub enum HoldingAccess {
+    Unspecified,
+    Available,
+    Ended,
+}
+```
+
+Whether an account can download or play a scanned title now
+(`ScanBook.access`).
+
+**Variants**
+
+- `Unspecified`: The storefront did not say; the host treats the title as available.
+- `Available`: The account can download and play the title now.
+- `Ended`: The title stays in the account's library, but the store does not let
+  the account download or play it now.
+
+#### HoldingAccess::wire_name
+
+```rust
+pub fn wire_name(self) -> &'static str
+```
+
+Wire name of this enumerant (matches the TypeScript / Python SDK literal).
+
+#### HoldingAccess::from_wire_name
+
+```rust
+pub fn from_wire_name(name: &str) -> Option<Self>
+```
+
+Parse a wire name; `None` for unknown strings.
+
+Implements: `Clone`, `Copy`, `Debug`, `Default`, `Deserialize<'de>`, `Eq`, `From<HoldingAccess>`, `Hash`, `PartialEq`, `Serialize`
 
 ### FetchedFileRole
 

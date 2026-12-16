@@ -172,6 +172,16 @@ Union of `FETCHED_FILE_ROLES` wire names.
 
 ***
 
+### HoldingAccess
+
+```ts
+type HoldingAccess = typeof HOLDING_ACCESSS[number];
+```
+
+Union of `HOLDING_ACCESSS` wire names.
+
+***
+
 ### IdentifierScheme
 
 ```ts
@@ -409,6 +419,16 @@ type ResolvedSqlType = typeof RESOLVED_SQL_TYPES[number];
 ```
 
 Union of `RESOLVED_SQL_TYPES` wire names.
+
+***
+
+### ScanEntitlement
+
+```ts
+type ScanEntitlement = typeof SCAN_ENTITLEMENTS[number];
+```
+
+Union of `SCAN_ENTITLEMENTS` wire names.
 
 ***
 
@@ -813,6 +833,19 @@ const FETCHED_FILE_ROLES: readonly ["unspecified", "part", "whole", "cover", "ca
 What one fetched file is to the edition it belongs to.
 
 Ordinal-ordered `FetchedFileRole` wire names (index = Cap'n Proto ordinal).
+
+***
+
+### HOLDING\_ACCESSS
+
+```ts
+const HOLDING_ACCESSS: readonly ["unspecified", "available", "ended"];
+```
+
+Whether an account can download or play a scanned title now
+(`ScanBook.access`).
+
+Ordinal-ordered `HoldingAccess` wire names (index = Cap'n Proto ordinal).
 
 ***
 
@@ -2455,6 +2488,18 @@ const RESOLVED_SQL_TYPES: readonly ["integer", "real", "text", "blob", "boolean"
 Resolved BookclerkSQL column type after type checking.
 
 Ordinal-ordered `ResolvedSqlType` wire names (index = Cap'n Proto ordinal).
+
+***
+
+### SCAN\_ENTITLEMENTS
+
+```ts
+const SCAN_ENTITLEMENTS: readonly ["unspecified", "purchase", "membership", "loan", "free"];
+```
+
+On what terms an account holds a scanned title (`ScanBook.entitlement`).
+
+Ordinal-ordered `ScanEntitlement` wire names (index = Cap'n Proto ordinal).
 
 ***
 

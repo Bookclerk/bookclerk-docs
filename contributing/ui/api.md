@@ -2429,6 +2429,16 @@ One holding of a store listing.
 
 #### Properties
 
+##### access?
+
+```ts
+access?: HoldingAccess;
+```
+
+Whether the holder can download or play it now: `ended` when the store
+keeps it in their library but no longer lets them (a membership title
+that left the catalog). Absent from servers older than the field.
+
 ##### added\_at
 
 ```ts
@@ -10088,6 +10098,16 @@ Who holds a listing: a store account, or a branch library's node.
 
 ***
 
+### HoldingAccess
+
+```ts
+type HoldingAccess = "available" | "ended";
+```
+
+Whether a holder can download or play a title now.
+
+***
+
 ### InstanceSettingValue
 
 ```ts
@@ -10735,7 +10755,8 @@ function acquirableEditions(work): string[];
 ```
 
 The editions of `work` an acquire should queue: those someone holds
-that are not acquired or on their way.
+and may still download (a holding the store ended does not count) that
+are not acquired or on their way.
 
 #### Parameters
 
@@ -12914,6 +12935,30 @@ Mints a fresh one-time claim ticket for an existing active user.
 \}\>
 
 One-time claim ticket.
+
+***
+
+### noLongerIncluded()
+
+```ts
+function noLongerIncluded(work): boolean;
+```
+
+Whether `work` is held only on terms the store has ended: every holding
+of it is a title the store keeps in the holder's library but no longer
+lets them download or play (a membership title that left the catalog).
+
+#### Parameters
+
+| Parameter | Type | Description |
+| ------ | ------ | ------ |
+| `work` | [`WorkDetail`](#workdetail) | A work's detail. |
+
+#### Returns
+
+`boolean`
+
+True when it has holdings and none of them is still available.
 
 ***
 

@@ -3191,7 +3191,9 @@ Library / scan related settings.
 - `auto_acquire`: Automatically acquire newly scanned titles (daemon).
 - `scan_interval_minutes`: Scan interval in minutes for `bookclerkd` (0 = disabled).
 - `import_episodes`: Import podcast episodes during scan (`ImportEpisodes`).
-- `import_plus_titles`: Import Audible Plus titles during scan (`ImportPlusTitles`).
+- `import_plus_titles`: Import membership titles (Audible Plus) during scan
+  (`ImportPlusTitles`; default on). A title the store no longer lets the
+  account play stays in the library, marked ended, and is not acquired.
 - `download_episodes`: Acquire podcast episodes (`DownloadEpisodes`; distinct from `ImportEpisodes`).
 - `save_podcasts_to_parent_folder`: Save podcast episodes into the parent show's folder (`SavePodcastsToParentFolder`).
 - `enrich_from_audible`: After scan, match non-Audible rows (e.g. Libro.fm) to Audible ASINs via the public

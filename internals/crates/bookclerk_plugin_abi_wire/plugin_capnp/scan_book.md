@@ -253,6 +253,18 @@ pub fn get_description(self) -> Result<Reader<'a>>
 pub fn has_description(&self) -> bool
 ```
 
+#### Reader::get_entitlement
+
+```rust
+pub fn get_entitlement(self) -> Result<ScanEntitlement, NotInSchema>
+```
+
+#### Reader::get_access
+
+```rust
+pub fn get_access(self) -> Result<HoldingAccess, NotInSchema>
+```
+
 Implements: `Clone`, `Copy`, `Debug`, `From<Reader<'a>>`, `From<StructReader<'a>>`, `FromPointerReader<'a>`, `HasTypeId`, `Imbue<'a>`, `IntoInternalStructReader<'a>`, `SetterInput<Owned>`
 
 ### Builder
@@ -717,6 +729,30 @@ pub fn init_description(self, size: u32) -> Builder<'a>
 
 ```rust
 pub fn has_description(&self) -> bool
+```
+
+#### Builder::get_entitlement
+
+```rust
+pub fn get_entitlement(self) -> Result<ScanEntitlement, NotInSchema>
+```
+
+#### Builder::set_entitlement
+
+```rust
+pub fn set_entitlement(&mut self, value: ScanEntitlement)
+```
+
+#### Builder::get_access
+
+```rust
+pub fn get_access(self) -> Result<HoldingAccess, NotInSchema>
+```
+
+#### Builder::set_access
+
+```rust
+pub fn set_access(&mut self, value: HoldingAccess)
 ```
 
 Implements: `From<Builder<'a>>`, `From<StructBuilder<'a>>`, `FromPointerBuilder<'a>`, `HasStructSize`, `HasTypeId`, `ImbueMut<'a>`

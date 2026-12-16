@@ -3140,7 +3140,7 @@ Prefix of every host environment variable a plugin can be given:
 ### HOST_EVENT_TYPES
 
 ```rust
-pub const HOST_EVENT_TYPES: [&str; 12] = _;
+pub const HOST_EVENT_TYPES: [&str; 13] = _;
 ```
 
 Domain event types only the host emits.
@@ -3152,6 +3152,8 @@ returns; the source never publishes it. `edition_linked`,
 resolver in the same batch as the listing they describe, and
 `holding_removed` in the batch that deletes the holding (a scan no
 longer lists it, or its account was revoked or remapped).
+`holding_access_changed` is written by the resolver when the store
+starts or ends a holder's access to a listing it still holds.
 `edition_acquire_changed` is written with an edition's acquire state
 when it moves to anything other than acquired (queued, in progress,
 failed); becoming acquired publishes `book_acquired` instead.

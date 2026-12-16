@@ -8658,6 +8658,12 @@ Re-exports [HealthReply](generated.md#healthreply)
 
 ***
 
+### HoldingAccess
+
+Re-exports [HoldingAccess](abi.md#holdingaccess)
+
+***
+
 ### HostValue
 
 Re-exports [HostValue](generated.md#hostvalue)
@@ -10347,6 +10353,12 @@ Re-exports [ScalarLimits](generated.md#scalarlimits-1)
 ### ScanBook
 
 Re-exports [ScanBook](generated.md#scanbook)
+
+***
+
+### ScanEntitlement
+
+Re-exports [ScanEntitlement](abi.md#scanentitlement)
 
 ***
 

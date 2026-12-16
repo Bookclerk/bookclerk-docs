@@ -111,7 +111,7 @@ collides with a plugin's deliveries.
 ### INDEX_EVENT_TYPES
 
 ```rust
-pub const INDEX_EVENT_TYPES: [&str; 6] = _;
+pub const INDEX_EVENT_TYPES: [&str; 7] = _;
 ```
 
 The event types that change a work's row.

@@ -253,6 +253,7 @@ See `docs/adr/control-plane.md`.
 | [`Claimant`](#claimant) | enum | How the claiming node reaches the job queue. |
 | [`NodeTrust`](#nodetrust) | enum | What a node is trusted with, resolved from the database. |
 | [`ScanRequester`](#scanrequester) | enum | Who asked for a scan. |
+| [`TitleUse`](#titleuse) | enum | What `acquire_titles_of_editions` picks titles for. |
 | [`UploadCommit`](#uploadcommit) | enum | Outcome of a commit (`commit_copy_offer`). |
 | [`UploadGrant`](#uploadgrant) | enum | Outcome of a grant (`grant_copy_offer`, `super::grant_catalog_offer`). |
 | [`AddVersion`](#addversion) | enum | What `add_plugin_version` did. |
@@ -8642,6 +8643,26 @@ Who asked for a scan.
 
 Implements: `Clone`, `Copy`, `Debug`, `Eq`, `PartialEq`
 
+### TitleUse
+
+```rust
+pub enum TitleUse {
+    Download,
+    StoredCopy,
+}
+```
+
+What [`acquire_titles_of_editions`](#acquire_titles_of_editions) picks titles for.
+
+**Variants**
+
+- `Download`: Downloading from the store: only a holding the store still lets its
+  account download.
+- `StoredCopy`: Work on a copy the library already stored (a convert): any holding,
+  preferring one that can download.
+
+Implements: `Clone`, `Copy`, `Debug`, `Eq`, `PartialEq`
+
 ### UploadCommit
 
 ```rust
@@ -16828,6 +16849,7 @@ pub async fn acquire_titles_of_editions(
     account: Option<&str>,
     plugin_instance_id: Option<&str>,
     editions: &[String],
+    use_for: TitleUse,
 ) -> Result<Vec<String>>
 ```
 
@@ -16849,18 +16871,24 @@ checks the requester again.
   is one the pinned plan keeps.
 * `editions` - Edition ids (`editions.id`); blanks and repeats are
   skipped.
+* `use_for` - What the titles are for: a download needs a holding the
+  store still lets its account download; work on a stored copy (a
+  convert) takes any holding, preferring one that can download.
 
 #### Returns
 
 One title per edition, named by its account holding (`holdings.id`,
 which an acquire job's title accepts), in the order the editions were
-given.
+given. For a download, an edition the store no longer lets any allowed
+account download is left out when another edition is picked.
 
 #### Errors
 
 - [`LibraryError::Invalid`](README.md#libraryerror) when every edition id given is blank, the
   pinned instance id does not parse, or an edition has no title in the
-  library (or none in `account` or on the pinned plugin).
+  library (or none in `account` or on the pinned plugin), or, for a
+  download, when the store ended every allowed account's access to
+  every edition given.
 - [`LibraryError::Forbidden`](README.md#libraryerror) when an edition's titles are all in
   accounts the requester may not acquire for.
 - [`LibraryError::Orm`](README.md#libraryerror) when a read fails.

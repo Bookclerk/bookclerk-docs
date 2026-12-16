@@ -469,7 +469,7 @@ the external guest RPC. This crate owns the greenfield schema
 | [`inject_dispatch_page_failures`](#inject_dispatch_page_failures) | function | Fail after the next `n` successful dispatch pages (tests only). |
 | [`call_number`](#call_number) | function | The `<call number>` of edition `edition_id`: its first 40 bits as 8 lower-case Crockford base32 characters (no `i`, `l`, `o` or `u`). An id that is not a UUID falls back to its first 8 ASCII letters and digits. Returns `None` when that leaves nothing. |
 | [`edition_id_for_listing`](#edition_id_for_listing) | function | The id of an edition first seen through the store listing `key`: a version 5 UUID over its plugin key, marketplace and product id. Two nodes (or one library rebuilt from a fresh scan) that resolve the same listing first give its edition the same id, and so the same `<call number>` in file names. |
-| [`holding_from_book`](#holding_from_book) | function | The holding a flat library row describes. |
+| [`holding_from_book`](#holding_from_book) | function | The holding a flat library row describes. A flat row says nothing about access, so a stored holding keeps the access a scan recorded. |
 | [`listing_from_book`](#listing_from_book) | function | The structured listing a flat library row describes, for paths that only have a `NewBook` (imports, seeds, tests). |
 | [`reaches_end`](#reaches_end) | function | True when `position` in a recording `duration` long counts as having reached its end: within the last one percent, or within the last thirty seconds of a recording longer than a minute. |
 | [`parse_bookmark_edit_request`](#parse_bookmark_edit_request) | function | Parses and validates a `PUT /api/playback/bookmarks/{id}` body from its raw bytes, sans IO. |
@@ -622,6 +622,7 @@ the external guest RPC. This crate owns the greenfield schema
 - [`bookclerk_resolve::Abridgement`](../bookclerk_resolve/kinds.md#abridgement)
 - [`bookclerk_resolve::Entitlement`](../bookclerk_resolve/kinds.md#entitlement)
 - [`bookclerk_resolve::ExpressionKind`](../bookclerk_resolve/kinds.md#expressionkind)
+- [`bookclerk_resolve::HoldingAccess`](../bookclerk_resolve/kinds.md#holdingaccess)
 - [`bookclerk_resolve::IdentifierScheme`](../bookclerk_resolve/kinds.md#identifierscheme)
 - [`bookclerk_resolve::MediaKind`](../bookclerk_resolve/kinds.md#mediakind)
 - [`bookclerk_resolve::WorkKind`](../bookclerk_resolve/kinds.md#workkind)
@@ -5113,6 +5114,7 @@ pub struct ListingHolding {
     pub id: String,
     pub holder: HoldingHolder,
     pub entitlement: Entitlement,
+    pub access: HoldingAccess,
     pub purchased_at: Option<String>,
     pub added_at: String,
 }
@@ -5125,6 +5127,7 @@ One holding of a listing.
 - `id`: Holding id.
 - `holder`: Who holds the listing.
 - `entitlement`: On what terms the holder has it.
+- `access`: Whether the holder can download or play it now.
 - `purchased_at`: RFC 3339 purchase time, when the store reported one.
 - `added_at`: RFC 3339 time the holding was first recorded.
 
@@ -7363,6 +7366,7 @@ pub struct AcquireTitle {
     pub plugin_key: String,
     pub source: String,
     pub account_id: String,
+    pub access: HoldingAccess,
     pub marketplace: String,
     pub product_id: String,
     pub asin: Option<String>,
@@ -7407,6 +7411,8 @@ One title an account holds, as acquire reads it from the library model.
   named).
 - `account_id`: The holding account's id at that store; empty for a branch's node
   holding ([`LibraryStore::title_of_holding`](#librarystoretitle_of_holding)).
+- `access`: Whether the holder can download the title now; a run never queues a
+  download of an [`HoldingAccess::Ended`](../bookclerk_resolve/kinds.md#holdingaccess) holding.
 - `marketplace`: Lower-cased marketplace (empty for a store with one).
 - `product_id`: The store's own product id: what its download and fetch APIs take.
 - `asin`: The edition's ASIN, preferring one scoped to the marketplace.
@@ -7440,6 +7446,15 @@ One title an account holds, as acquire reads it from the library model.
 - `pdf_storage_key`: Destination key of the companion PDF once acquired.
 - `pdf_acquired_by`: The account holding (`holdings.id`) whose title's write set the
   PDF state; `None` as for [`Self::acquired_by`](#acquiretitle).
+
+#### AcquireTitle::downloadable
+
+```rust
+pub fn downloadable(&self) -> bool
+```
+
+True while the holder can download the title: its store has not
+ended the holder's access.
 
 #### AcquireTitle::acquired_here
 
@@ -23052,6 +23067,8 @@ pub struct ScannedTitle {
     pub listing: Option<Listing>,
     pub is_explicit: Option<bool>,
     pub description: Option<String>,
+    pub entitlement: Entitlement,
+    pub access: HoldingAccess,
 }
 ```
 
@@ -23070,6 +23087,10 @@ One title a storefront scan reported.
   scan carried one. Kept on the listing (`store_listings.description`)
   and offered to the work, which takes it only while it has no
   description of its own.
+- `entitlement`: On what terms the account holds the title: bought, or included with
+  a membership while it lasts (`holdings.entitlement`).
+- `access`: Whether the account can download or play the title now
+  (`holdings.access`); acquire leaves an ended holding alone.
 
 Implements: `Clone`, `Debug`, `From<NewBook>`
 
@@ -28963,7 +28984,8 @@ listing first give its edition the same id, and so the same
 pub fn holding_from_book(book: &NewBook) -> HoldingDraft
 ```
 
-The holding a flat library row describes.
+The holding a flat library row describes. A flat row says nothing about
+access, so a stored holding keeps the access a scan recorded.
 
 ### listing_from_book
 

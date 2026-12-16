@@ -1937,6 +1937,12 @@ Who holds a listing.
 
 Type: object
 
+## HoldingAccessJson
+
+Whether a holder can download or play a title now.
+
+Type: one of `available`, `ended`
+
 ## HoldingJson
 
 One holding of a listing.
@@ -1944,6 +1950,7 @@ One holding of a listing.
 - `id` *string*, **required** — Holding id.
 - `holder` *[`HolderJson`](#holderjson)*, **required** — Who holds the listing.
 - `entitlement` *[`EntitlementJson`](#entitlementjson)*, **required** — On what terms.
+- `access` *[`HoldingAccessJson`](#holdingaccessjson)*, **required** — Whether the holder can download or play the title now: `ended` when the store keeps it in the holder's library but no longer lets them (a membership title that left the catalog), which acquire skips.
 - `purchased_at` *string or null* — RFC 3339 purchase time, when the store reported one.
 - `added_at` *string*, **required** — RFC 3339 time the holding was first recorded.
 

@@ -27698,6 +27698,7 @@ Schema:
                       "id",
                       "holder",
                       "entitlement",
+                      "access",
                       "added_at"
                     ],
                     "properties": {
@@ -27790,6 +27791,14 @@ Schema:
                           "loan",
                           "free",
                           "own"
+                        ]
+                      },
+                      "access": {
+                        "type": "string",
+                        "description": "Whether the holder can download or play the title now: `ended` when\nthe store keeps it in the holder's library but no longer lets them\n(a membership title that left the catalog), which acquire skips.",
+                        "enum": [
+                          "available",
+                          "ended"
                         ]
                       },
                       "purchased_at": {
