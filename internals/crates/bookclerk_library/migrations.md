@@ -16,29 +16,10 @@ Adapters lower canonical DDL at the execution edge
 
 | Item | Kind | Summary |
 | --- | --- | --- |
-| [`MigrationPlan`](#migrationplan) | struct | Ordered frozen plan for one ledger namespace. |
-| [`MigrationStep`](#migrationstep) | struct | One ordered schema revision: checksumed `up` ops and optional `down` ops. |
-| [`PluginJournalEntry`](#pluginjournalentry) | struct | One durable host-private journal row. |
 | [`HostMigrationStep`](#hostmigrationstep) | struct | One host-owned schema version in the canonical Bookclerk migration plan. |
 | [`MigrationOp`](#migrationop) | enum | One admitted BookclerkSQL statement in a host migration apply unit. |
-| [`ApplyDirection`](#applydirection) | enum | Whether `apply_migration_plan` / `downgrade_migration_plan` is walking up or down. |
-| [`PlanOp`](#planop) | enum | One admitted BookclerkSQL statement owned by a `MigrationStep`. |
 | [`latest_schema_sqlite`](#latest_schema_sqlite) | function | Final SQLite DDL for a fresh Bookclerk library database. |
 | [`unreleased_sql`](#unreleased_sql) | function | Live development DDL derived from `unreleased_ops` (joined with `;\n`). |
-| [`apply_migration_plan`](#apply_migration_plan) | function | Applies remaining frozen steps in `plan` for `plan.namespace`. |
-| [`downgrade_migration_plan`](#downgrade_migration_plan) | function | Explicit downgrade of `plan.namespace` toward `to_version` (0 = fully reverse). |
-| [`remaining_upgrade_batches`](#remaining_upgrade_batches) | function | Remaining forward apply batches for `plan` given durable `state`. |
-| [`schema_session_matches`](#schema_session_matches) | function | True when a binding session's expected host schema still matches durable state. |
-| [`frozen_marker_delete_sql`](#frozen_marker_delete_sql) | function | `DELETE` of one frozen step's namespaced marker. |
-| [`frozen_marker_sql`](#frozen_marker_sql) | function | `INSERT` for a frozen namespaced `bookclerk_schema_migrations` row. |
-| [`schema_slot_key`](#schema_slot_key) | function | Slot key that serializes schema apply for one namespace. |
-| [`unreleased_marker_sql_in`](#unreleased_marker_sql_in) | function | `INSERT` for an unreleased namespaced `bookclerk_schema_migrations` row. |
-| [`validate_schema_namespace`](#validate_schema_namespace) | function | True when `namespace` is `bookclerk` or a plugin-id grammar string. |
-| [`load_plugin_migration_history_on`](#load_plugin_migration_history_on) | function | Reads the journal on an already-open connection (including a backup capture transaction). |
-| [`pending_plugin_suffix`](#pending_plugin_suffix) | function | Pending registered migrations after the durable prefix. |
-| [`plugin_history_digest`](#plugin_history_digest) | function | SHA-256 of ordered `(migration_id, checksum)` pairs. |
-| [`plugin_migration_checksum`](#plugin_migration_checksum) | function | Checksum of one registered migration (id + classified SQL). |
-| [`remaining_plugin_suffix_batches`](#remaining_plugin_suffix_batches) | function | Remaining atomic apply batches for RPC hosts that cannot run SeaORM apply. |
 | [`min_supported_schema_version`](#min_supported_schema_version) | function | Oldest frozen schema version this binary can run. |
 | [`min_supported_schema_version_in`](#min_supported_schema_version_in) | function | Oldest frozen version in `plan` (`None` when `plan` is empty). |
 | [`migration_ops_checksum`](#migration_ops_checksum) | function | SHA-256 of length-prefixed migration ops (not a joined script). |
@@ -66,139 +47,49 @@ Adapters lower canonical DDL at the execution edge
 | [`SCHEMA_VERSION`](#schema_version) | constant | Highest **frozen** schema version this binary knows (`0` while the plan is empty). |
 | [`SCHEMA_MIGRATIONS_DDL`](#schema_migrations_ddl) | constant | Host bookkeeping table created before applying plan versions. |
 | [`LIBRARY_LEASES_DDL`](#library_leases_ddl) | constant | `library_leases`: named singleton leases (scheduler, maintenance duties, schema migration). |
-| [`PLUGIN_MIGRATION_SLOT_KEY`](#plugin_migration_slot_key) | constant | Per-binding serialization slot for plugin migration apply. |
 | [`BINDING_SCHEMA_VERSION`](#binding_schema_version) | constant | Highest frozen binding-bootstrap version (`0` until a binding freeze). |
 
+## Re-exports
+
+- `engine::apply_migration_plan`
+- `engine::downgrade_migration_plan`
+- `engine::remaining_upgrade_batches`
+- `engine::schema_session_matches`
+- `engine::ApplyDirection`
+- `plan::frozen_marker_delete_sql`
+- `plan::frozen_marker_sql`
+- `plan::schema_slot_key`
+- `plan::sql_string_literal`
+- `plan::unreleased_marker_sql_in`
+- `plan::validate_schema_namespace`
+- `plan::MigrationPlan`
+- `plan::MigrationStep`
+- `plan::PlanOp`
+- `plan::BOOKCLERK_SCHEMA_NAMESPACE`
+- `plugin::apply_plugin_migrations`
+- `plugin::history_from_execute_reply`
+- `plugin::load_plugin_migration_history`
+- `plugin::load_plugin_migration_history_on`
+- `plugin::next_pending_plugin_migration`
+- `plugin::pending_plugin_suffix`
+- `plugin::plugin_apply_statements`
+- `plugin::plugin_binding_type_env`
+- `plugin::plugin_history_digest`
+- `plugin::plugin_history_session_matches`
+- `plugin::plugin_journal_has_entry`
+- `plugin::plugin_journal_select_request`
+- `plugin::plugin_migration_checksum`
+- `plugin::prove_plugin_migration_sequence`
+- `plugin::remaining_plugin_suffix_batches`
+- `plugin::require_history_prefix`
+- `plugin::PluginJournalEntry`
+- `plugin::PluginMigrationHistory`
+- `plugin::PluginMigrationSequence`
+- `plugin::ProvenPluginMigration`
+- `plugin::MAX_PLUGIN_MIGRATION_APPLY_ATTEMPTS`
+- `plugin::PLUGIN_MIGRATION_SLOT_KEY`
+
 ## Structs
-
-### MigrationPlan
-
-```rust
-pub struct MigrationPlan {
-    pub namespace: String,
-    pub steps: Vec<MigrationStep>,
-}
-```
-
-Ordered frozen plan for one ledger namespace.
-
-**Fields**
-
-- `namespace`: `bookclerk_schema_migrations.namespace` (`bookclerk` for host-owned plans).
-- `steps`: Frozen steps in increasing version order.
-
-#### MigrationPlan::try_new
-
-```rust
-pub fn try_new(namespace: impl Into<String>, steps: Vec<MigrationStep>) -> Result<Self>
-```
-
-Builds a plan after proving every op and checking version order.
-
-##### Errors
-
-Returns when `namespace` is not a ledger namespace, versions are not
-strictly increasing positive integers, or an op fails BookclerkSQL proof.
-
-#### MigrationPlan::min_version
-
-```rust
-pub fn min_version(&self) -> Option<i64>
-```
-
-Oldest frozen version (`None` when this plan has no frozen steps).
-
-#### MigrationPlan::max_version
-
-```rust
-pub fn max_version(&self) -> i64
-```
-
-Highest frozen version in this plan (`0` when empty).
-
-#### MigrationPlan::step
-
-```rust
-pub fn step(&self, version: i64) -> Option<&MigrationStep>
-```
-
-Step with `version`, if present.
-
-#### MigrationPlan::checksums_through
-
-```rust
-pub fn checksums_through(&self, through: i64) -> HashMap<i64, String>
-```
-
-Expected checksum map for frozen rows through `through`.
-
-Implements: `Clone`, `Debug`, `Eq`, `PartialEq`
-
-### MigrationStep
-
-```rust
-pub struct MigrationStep {
-    pub version: i64,
-    pub up: Vec<PlanOp>,
-    pub down: Option<Vec<PlanOp>>,
-    pub introduced_in: String,
-}
-```
-
-One ordered schema revision: checksumed `up` ops and optional `down` ops.
-
-**Fields**
-
-- `version`: Monotonic schema revision recorded on the namespaced ledger.
-- `up`: Ordered schema and data ops for this version.
-- `down`: Reverse ops when this step is reversible; `None` means restore a backup.
-- `introduced_in`: First package/semver that shipped this step.
-
-#### MigrationStep::checksum
-
-```rust
-pub fn checksum(&self) -> String
-```
-
-SHA-256 hex digest of length-prefixed `up` (and `down` when present).
-
-#### MigrationStep::reversible
-
-```rust
-pub fn reversible(&self) -> bool
-```
-
-True when [`Self::down`](#migrationstep) is present so an explicit downgrade can apply it.
-
-#### MigrationStep::from_host
-
-```rust
-pub fn from_host(step: &HostMigrationStep) -> Self
-```
-
-Converts a static host step into an owned engine step.
-
-Implements: `Clone`, `Debug`, `Eq`, `PartialEq`
-
-### PluginJournalEntry
-
-```rust
-pub struct PluginJournalEntry {
-    pub ordinal: i64,
-    pub migration_id: String,
-    pub checksum: String,
-}
-```
-
-One durable host-private journal row.
-
-**Fields**
-
-- `ordinal`: Host-private storage position (`0..n-1`). Not a plugin version.
-- `migration_id`: Opaque plugin-chosen identity.
-- `checksum`: Checksum recorded when this row was applied.
-
-Implements: `Clone`, `Debug`, `Eq`, `PartialEq`
 
 ### HostMigrationStep
 
@@ -295,74 +186,6 @@ True when this op is admitted DML / backfill.
 
 Implements: `Clone`, `Copy`, `Debug`, `Eq`, `PartialEq`
 
-### ApplyDirection
-
-```rust
-pub enum ApplyDirection {
-    Upgrade,
-    Downgrade,
-}
-```
-
-Whether [`apply_migration_plan`](#apply_migration_plan) / [`downgrade_migration_plan`](#downgrade_migration_plan) is walking up or down.
-
-**Variants**
-
-- `Upgrade`: Forward upgrade (installed plan newer than stored state).
-- `Downgrade`: Explicit downgrade (every traversed step must have `down`).
-
-Implements: `Clone`, `Copy`, `Debug`, `Eq`, `PartialEq`
-
-### PlanOp
-
-```rust
-pub enum PlanOp {
-    Schema(String),
-    Data(String),
-}
-```
-
-One admitted BookclerkSQL statement owned by a [`MigrationStep`](#migrationstep).
-
-**Variants**
-
-- `Schema`: Schema mutation (`CREATE` / `DROP` / `ALTER` / index).
-- `Data`: Data backfill (`INSERT` / `UPDATE` / `DELETE`).
-
-#### PlanOp::schema_static
-
-```rust
-pub fn schema_static(sql: &'static str) -> Self
-```
-
-Schema op from static host SQL.
-
-#### PlanOp::sql
-
-```rust
-pub fn sql(&self) -> &str
-```
-
-Canonical BookclerkSQL for this op.
-
-#### PlanOp::is_schema
-
-```rust
-pub fn is_schema(&self) -> bool
-```
-
-True when this op is admitted schema DDL.
-
-#### PlanOp::from_static
-
-```rust
-pub fn from_static(op: MigrationOp) -> Self
-```
-
-Converts a host static op into an owned plan op.
-
-Implements: `Clone`, `Debug`, `Eq`, `PartialEq`
-
 ## Functions
 
 ### latest_schema_sqlite
@@ -387,202 +210,6 @@ Live development DDL derived from [`unreleased_ops`](#unreleased_ops) (joined wi
 
 Apply, checksum, and backup use the op list. This script is diagnostics,
 export, and `execute_batch` tests only.
-
-### apply_migration_plan
-
-```rust
-pub async fn apply_migration_plan(
-    db: &DatabaseConnection,
-    plan: &MigrationPlan,
-) -> Result<SchemaState>
-```
-
-Applies remaining frozen steps in `plan` for `plan.namespace`.
-
-Takes the portable `schema:{namespace}` serialization slot, re-reads
-durable state, and applies each missing step plus its marker as one
-atomic [`ExecuteRequest`](../bookclerk_plugin_abi_sql/db_execute.md#executerequest). Matching version+checksum after an ambiguous
-completion is success. Absent marker retries the same step.
-Contradictory checksum/version fails closed. Constraint/type failures
-are not retries.
-
-Stored frozen state newer than this plan, or a checksum that is not in
-the installed plan, fails closed. Empty plan: uninitialized is a no-op;
-any stored frozen/unreleased rows fail closed.
-
-Does **not** run as part of destructive restore. Restore writes captured
-ledger rows; a later ordinary open walks forward.
-
-#### Errors
-
-Returns `LibraryError::Schema` when the ledger is contradictory, the
-installed plan cannot understand stored state, or apply exhausts retries.
-
-### downgrade_migration_plan
-
-```rust
-pub async fn downgrade_migration_plan(
-    db: &DatabaseConnection,
-    plan: &MigrationPlan,
-    to_version: i64,
-) -> Result<SchemaState>
-```
-
-Explicit downgrade of `plan.namespace` toward `to_version` (0 = fully reverse).
-
-Never runs on ordinary open. Every traversed step must have a proven `down`;
-otherwise this fails closed and the operator must restore a recovery point.
-An older plugin binary must not call this implicitly.
-
-#### Errors
-
-Returns when stored state is not frozen, a step is irreversible, or apply fails.
-
-### remaining_upgrade_batches
-
-```rust
-pub fn remaining_upgrade_batches(
-    plan: &MigrationPlan,
-    state: &SchemaState,
-) -> Result<Vec<Vec<String>>>
-```
-
-Remaining forward apply batches for `plan` given durable `state`.
-
-Each inner `Vec` is one atomic unit (slot lock, ops, marker). Used by the
-RPC binding path that cannot run SeaORM [`apply_migration_plan`](#apply_migration_plan).
-
-#### Errors
-
-Returns when stored state cannot be understood by `plan`.
-
-### schema_session_matches
-
-```rust
-pub fn schema_session_matches(
-    expected: &SchemaState,
-    observed: &SchemaState,
-) -> Result<()>
-```
-
-True when a binding session's expected host schema still matches durable state.
-
-#### Errors
-
-Returns when `observed` is a newer frozen revision, a different checksum,
-or a different discriminant than `expected`.
-
-### frozen_marker_delete_sql
-
-```rust
-pub fn frozen_marker_delete_sql(namespace: &str, version: i64) -> String
-```
-
-`DELETE` of one frozen step's namespaced marker.
-
-### frozen_marker_sql
-
-```rust
-pub fn frozen_marker_sql(namespace: &str, version: i64, checksum: &str) -> String
-```
-
-`INSERT` for a frozen namespaced `bookclerk_schema_migrations` row.
-
-### schema_slot_key
-
-```rust
-pub fn schema_slot_key(namespace: &str) -> String
-```
-
-Slot key that serializes schema apply for one namespace.
-
-### unreleased_marker_sql_in
-
-```rust
-pub fn unreleased_marker_sql_in(
-    namespace: &str,
-    checksum: &str,
-    base_version: i64,
-) -> String
-```
-
-`INSERT` for an unreleased namespaced `bookclerk_schema_migrations` row.
-
-### validate_schema_namespace
-
-```rust
-pub fn validate_schema_namespace(namespace: &str) -> Result<()>
-```
-
-True when `namespace` is `bookclerk` or a plugin-id grammar string.
-
-#### Errors
-
-Returns when the namespace is empty, too long, or contains characters other
-than lowercase ascii, digits, and single `_`.
-
-### load_plugin_migration_history_on
-
-```rust
-pub async fn load_plugin_migration_history_on<C>(
-    conn: &C,
-) -> Result<PluginMigrationHistory>
-where
-    C: ConnectionTrait + StreamTrait,
-```
-
-Reads the journal on an already-open connection (including a backup capture
-transaction).
-
-#### Errors
-
-Returns when the journal cannot be read or ordinals are not contiguous.
-
-### pending_plugin_suffix
-
-```rust
-pub fn pending_plugin_suffix<'a>(
-    history: &PluginMigrationHistory,
-    registered: &'a PluginMigrationSequence,
-) -> Result<&'a [ProvenPluginMigration]>
-```
-
-Pending registered migrations after the durable prefix.
-
-#### Errors
-
-Returns [`require_history_prefix`](README.md#require_history_prefix) errors.
-
-### plugin_history_digest
-
-```rust
-pub fn plugin_history_digest(entries: &[PluginJournalEntry]) -> String
-```
-
-SHA-256 of ordered `(migration_id, checksum)` pairs.
-
-### plugin_migration_checksum
-
-```rust
-pub fn plugin_migration_checksum(id: &str, operations: &[PluginMigrationOp]) -> String
-```
-
-Checksum of one registered migration (id + classified SQL).
-
-### remaining_plugin_suffix_batches
-
-```rust
-pub fn remaining_plugin_suffix_batches(
-    history: &PluginMigrationHistory,
-    registered: &PluginMigrationSequence,
-) -> Result<Vec<Vec<String>>>
-```
-
-Remaining atomic apply batches for RPC hosts that cannot run SeaORM apply.
-
-#### Errors
-
-Returns [`require_history_prefix`](README.md#require_history_prefix) errors.
 
 ### min_supported_schema_version
 
@@ -876,14 +503,6 @@ Part of the unreleased pack, and also created on its own before a
 schema migration, because the migration lease must exist before the pack
 that defines it is applied. Both paths run the same `IF NOT EXISTS`
 statement, so whichever runs second is a no-op.
-
-### PLUGIN_MIGRATION_SLOT_KEY
-
-```rust
-pub const PLUGIN_MIGRATION_SLOT_KEY: &str = "bookclerk_plugin_migrations";
-```
-
-Per-binding serialization slot for plugin migration apply.
 
 ### BINDING_SCHEMA_VERSION
 
