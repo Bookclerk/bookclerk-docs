@@ -8544,6 +8544,12 @@ Re-exports [FetchTitleReply](generated.md#fetchtitlereply)
 
 ***
 
+### FinishedState
+
+Re-exports [FinishedState](abi.md#finishedstate)
+
+***
+
 ### ForeignKeyConstraint
 
 Re-exports [ForeignKeyConstraint](generated.md#foreignkeyconstraint)
@@ -9864,6 +9870,36 @@ Re-exports [PassageKind](abi.md#passagekind)
 
 ***
 
+### PersonalFields
+
+Re-exports [PersonalFields](generated.md#personalfields)
+
+***
+
+### PersonalStateChange
+
+Re-exports [PersonalStateChange](generated.md#personalstatechange)
+
+***
+
+### PersonalStateEntry
+
+Re-exports [PersonalStateEntry](generated.md#personalstateentry)
+
+***
+
+### PersonalWriteOutcome
+
+Re-exports [PersonalWriteOutcome](generated.md#personalwriteoutcome)
+
+***
+
+### PersonalWriteStatus
+
+Re-exports [PersonalWriteStatus](abi.md#personalwritestatus)
+
+***
+
 ### PhysicalAccess
 
 Re-exports [PhysicalAccess](generated.md#physicalaccess)
@@ -10251,6 +10287,24 @@ Re-exports [ReadFeedParams](generated.md#readfeedparams)
 ### ReadOptions
 
 Re-exports [ReadOptions](plugin.md#readoptions)
+
+***
+
+### ReadPersonalStateParams
+
+Re-exports [ReadPersonalStateParams](generated.md#readpersonalstateparams)
+
+***
+
+### ReadPersonalStateReply
+
+Re-exports [ReadPersonalStateReply](generated.md#readpersonalstatereply)
+
+***
+
+### ReadPersonalStateResult
+
+Re-exports [ReadPersonalStateResult](generated.md#readpersonalstateresult)
 
 ***
 
@@ -10893,6 +10947,24 @@ Re-exports [WriteDataPointsReply](generated.md#writedatapointsreply)
 ### WriteOptions
 
 Re-exports [WriteOptions](plugin.md#writeoptions)
+
+***
+
+### WritePersonalStateParams
+
+Re-exports [WritePersonalStateParams](generated.md#writepersonalstateparams)
+
+***
+
+### WritePersonalStateReply
+
+Re-exports [WritePersonalStateReply](generated.md#writepersonalstatereply)
+
+***
+
+### WritePersonalStateResult
+
+Re-exports [WritePersonalStateResult](generated.md#writepersonalstateresult)
 
 ***
 

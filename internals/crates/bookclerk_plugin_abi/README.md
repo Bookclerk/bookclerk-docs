@@ -699,6 +699,22 @@ RPC). Product spawn requires `plugin.toml` `api_version = 3`. There is no
 - [`network_grant::SettingGrantState`](network_grant.md#settinggrantstate)
 - [`network_grant::SettingNetworkGrant`](network_grant.md#settingnetworkgrant)
 - [`network_grant::MAX_NETWORK_GRANT_ENTRIES`](network_grant.md#max_network_grant_entries)
+- [`personal_state::decode_read_personal_state_bytes`](personal_state.md#decode_read_personal_state_bytes)
+- [`personal_state::decode_write_personal_state_bytes`](personal_state.md#decode_write_personal_state_bytes)
+- [`personal_state::encode_read_personal_state_bytes`](personal_state.md#encode_read_personal_state_bytes)
+- [`personal_state::encode_write_personal_state_bytes`](personal_state.md#encode_write_personal_state_bytes)
+- [`personal_state::is_valid_personal_product_id`](personal_state.md#is_valid_personal_product_id)
+- [`personal_state::validate_read_personal_state`](personal_state.md#validate_read_personal_state)
+- [`personal_state::validate_write_personal_state`](personal_state.md#validate_write_personal_state)
+- [`personal_state::PersonalStateField`](personal_state.md#personalstatefield)
+- [`personal_state::PersonalStateReplyError`](personal_state.md#personalstatereplyerror)
+- [`personal_state::MAX_PERSONAL_OUTCOME_TEXT_BYTES`](personal_state.md#max_personal_outcome_text_bytes)
+- [`personal_state::MAX_PERSONAL_PRODUCT_ID_BYTES`](personal_state.md#max_personal_product_id_bytes)
+- [`personal_state::MAX_PERSONAL_STATE_BATCH`](personal_state.md#max_personal_state_batch)
+- [`personal_state::MAX_PERSONAL_TIMELINE_MS`](personal_state.md#max_personal_timeline_ms)
+- [`personal_state::MAX_REVIEW_TEXT_BYTES`](personal_state.md#max_review_text_bytes)
+- [`personal_state::MAX_REVIEW_TITLE_BYTES`](personal_state.md#max_review_title_bytes)
+- [`personal_state::MAX_STAR_RATING`](personal_state.md#max_star_rating)
 - [`quality_offers::decode_quality_offers_bytes`](quality_offers.md#decode_quality_offers_bytes)
 - [`quality_offers::encode_quality_offers_bytes`](quality_offers.md#encode_quality_offers_bytes)
 - [`quality_offers::validate_quality_offers`](quality_offers.md#validate_quality_offers)
@@ -757,6 +773,7 @@ RPC). Product spawn requires `plugin.toml` `api_version = 3`. There is no
 - [`observability`](observability.md): Checks on what an `observabilityDestination` handler answers.
 - [`origin`](origin.md): Sans-IO checks for the `ORIGIN` binding and the `ingress` entrypoint.
 - [`package_version`](package_version.md): `plugin.toml` `version` as a semantic version.
+- [`personal_state`](personal_state.md): Validation of `ContentSource.readPersonalState` and `writePersonalState` replies before the host merges an account holder's own state (listening position, finished flag, ratings, review) from a storefront.
 - [`provision`](provision.md): The checks the host runs on what a plugin's guided setup returns.
 - [`quality_offers`](quality_offers.md): Validation of one `ContentSource.qualityOffers` reply before the host compares it with the files it holds.
 - [`scan_page`](scan_page.md): Validation of one `ContentSource.scan` page before the host writes it.
@@ -1792,6 +1809,20 @@ pub trait ContentSource {
     where
         Self: 'async_trait,
         'life0: 'async_trait,;
+    fn read_personal_state<'life0, 'async_trait>(
+        &'life0 self,
+        _params: ReadPersonalStateParams,
+    ) -> Pin<Box<dyn Future<Output = Result<ReadPersonalStateResult>> + 'async_trait>>
+    where
+        Self: 'async_trait,
+        'life0: 'async_trait,;
+    fn write_personal_state<'life0, 'async_trait>(
+        &'life0 self,
+        _params: WritePersonalStateParams,
+    ) -> Pin<Box<dyn Future<Output = Result<WritePersonalStateResult>> + 'async_trait>>
+    where
+        Self: 'async_trait,
+        'life0: 'async_trait,;
     fn quality_offers<'life0, 'async_trait>(
         &'life0 self,
         _params: QualityOffersParams,
@@ -2159,6 +2190,50 @@ The host asks only when the guest declares `CatalogCapabilities.feeds`.
 
 The default answers `unsupported`; an unknown `feed_id` answers
 `not_found`.
+
+#### ContentSource::read_personal_state
+
+```rust
+fn read_personal_state<'life0, 'async_trait>(
+    &'life0 self,
+    _params: ReadPersonalStateParams,
+) -> Pin<Box<dyn Future<Output = Result<ReadPersonalStateResult>> + 'async_trait>>
+where
+    Self: 'async_trait,
+    'life0: 'async_trait,
+```
+
+The account holder's own state on the store (listening position,
+finished flag, ratings, review) for `params.product_ids`, or every
+title that changed since `params.sync_token` when the list is empty.
+It must not download, license or change anything; the host asks only
+when the guest declares `CatalogCapabilities.personal_reads`.
+
+##### Errors
+
+The default answers `unsupported`.
+
+#### ContentSource::write_personal_state
+
+```rust
+fn write_personal_state<'life0, 'async_trait>(
+    &'life0 self,
+    _params: WritePersonalStateParams,
+) -> Pin<Box<dyn Future<Output = Result<WritePersonalStateResult>> + 'async_trait>>
+where
+    Self: 'async_trait,
+    'life0: 'async_trait,
+```
+
+Save the account holder's own state on the store, one outcome per
+change. The host sends only fields the guest declares in
+`CatalogCapabilities.personal_writes`.
+
+##### Errors
+
+The default answers `unsupported`; a failure of the whole call (bad
+sign-in, store down) is an error, a refusal of one title is its
+outcome.
 
 #### ContentSource::quality_offers
 

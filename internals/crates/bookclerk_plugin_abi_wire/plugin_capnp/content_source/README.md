@@ -50,6 +50,10 @@
 | [`ListFeedsResults`](#listfeedsresults) | type alias |  |
 | [`ReadFeedParams`](#readfeedparams) | type alias |  |
 | [`ReadFeedResults`](#readfeedresults) | type alias |  |
+| [`ReadPersonalStateParams`](#readpersonalstateparams) | type alias |  |
+| [`ReadPersonalStateResults`](#readpersonalstateresults) | type alias |  |
+| [`WritePersonalStateParams`](#writepersonalstateparams) | type alias |  |
+| [`WritePersonalStateResults`](#writepersonalstateresults) | type alias |  |
 
 ## Modules
 
@@ -97,6 +101,10 @@
 - [`list_feeds_results`](list_feeds_results.md)
 - [`read_feed_params`](read_feed_params.md)
 - [`read_feed_results`](read_feed_results.md)
+- [`read_personal_state_params`](read_personal_state_params.md)
+- [`read_personal_state_results`](read_personal_state_results.md)
+- [`write_personal_state_params`](write_personal_state_params.md)
+- [`write_personal_state_results`](write_personal_state_results.md)
 
 ## Traits
 
@@ -213,6 +221,16 @@ pub trait Server: 'static {
         self: Rc<Self>,
         _: ReadFeedParams,
         _: ReadFeedResults,
+    ) -> impl Future<Output = Result<(), Error>> + 'static;
+    fn read_personal_state(
+        self: Rc<Self>,
+        _: ReadPersonalStateParams,
+        _: ReadPersonalStateResults,
+    ) -> impl Future<Output = Result<(), Error>> + 'static;
+    fn write_personal_state(
+        self: Rc<Self>,
+        _: WritePersonalStateParams,
+        _: WritePersonalStateResults,
     ) -> impl Future<Output = Result<(), Error>> + 'static;
 }
 ```
@@ -434,6 +452,26 @@ fn read_feed(
     self: Rc<Self>,
     _: ReadFeedParams,
     _: ReadFeedResults,
+) -> impl Future<Output = Result<(), Error>> + 'static
+```
+
+#### Server::read_personal_state
+
+```rust
+fn read_personal_state(
+    self: Rc<Self>,
+    _: ReadPersonalStateParams,
+    _: ReadPersonalStateResults,
+) -> impl Future<Output = Result<(), Error>> + 'static
+```
+
+#### Server::write_personal_state
+
+```rust
+fn write_personal_state(
+    self: Rc<Self>,
+    _: WritePersonalStateParams,
+    _: WritePersonalStateResults,
 ) -> impl Future<Output = Result<(), Error>> + 'static
 ```
 
@@ -862,6 +900,44 @@ Creates a request with an allocation hint for its first segment.
 Use the estimated size of the params struct and its contents (as returned by
 `total_size()`), excluding RPC overhead. The message can grow beyond the hint.
 
+#### Client::read_personal_state_request
+
+```rust
+pub fn read_personal_state_request(&self) -> Request<Owned, Owned>
+```
+
+#### Client::read_personal_state_request_with_size_hint
+
+```rust
+pub fn read_personal_state_request_with_size_hint(
+    &self,
+    size_hint: MessageSize,
+) -> Request<Owned, Owned>
+```
+
+Creates a request with an allocation hint for its first segment.
+Use the estimated size of the params struct and its contents (as returned by
+`total_size()`), excluding RPC overhead. The message can grow beyond the hint.
+
+#### Client::write_personal_state_request
+
+```rust
+pub fn write_personal_state_request(&self) -> Request<Owned, Owned>
+```
+
+#### Client::write_personal_state_request_with_size_hint
+
+```rust
+pub fn write_personal_state_request_with_size_hint(
+    &self,
+    size_hint: MessageSize,
+) -> Request<Owned, Owned>
+```
+
+Creates a request with an allocation hint for its first segment.
+Use the estimated size of the params struct and its contents (as returned by
+`total_size()`), excluding RPC overhead. The message can grow beyond the hint.
+
 Implements: `Clone`, `FromClientHook`, `FromPointerBuilder<'a>`, `FromPointerReader<'a>`, `FromServer<_S>`, `HasTypeId`, `SetterInput<Owned>`
 
 ### Owned
@@ -1157,4 +1233,28 @@ pub type ReadFeedParams = Params<Owned>;
 
 ```rust
 pub type ReadFeedResults = Results<Owned>;
+```
+
+### ReadPersonalStateParams
+
+```rust
+pub type ReadPersonalStateParams = Params<Owned>;
+```
+
+### ReadPersonalStateResults
+
+```rust
+pub type ReadPersonalStateResults = Results<Owned>;
+```
+
+### WritePersonalStateParams
+
+```rust
+pub type WritePersonalStateParams = Params<Owned>;
+```
+
+### WritePersonalStateResults
+
+```rust
+pub type WritePersonalStateResults = Results<Owned>;
 ```

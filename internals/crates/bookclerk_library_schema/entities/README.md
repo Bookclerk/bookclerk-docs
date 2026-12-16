@@ -169,6 +169,8 @@ at the record boundary and uses these entities (`Entity::find`,
 - [`store_feed_works`](store_feed_works.md): SeaORM entity for the `store_feed_works` table (composite primary key).
 - [`store_feeds`](store_feeds.md): SeaORM entity for the `store_feeds` table (composite primary key).
 - [`store_listings`](store_listings.md): SeaORM entity for the `store_listings` table (text primary key).
+- [`store_personal_baseline`](store_personal_baseline.md): SeaORM entity for the `store_personal_baseline` table.
+- [`store_personal_sync`](store_personal_sync.md): SeaORM entity for the `store_personal_sync` table.
 - [`taste_row_marks`](taste_row_marks.md): SeaORM entity for `taste_row_marks`: held works whose taste row a write asked to refresh and no refresh has caught up with yet.
 - [`taste_work_row_parts`](taste_work_row_parts.md): SeaORM entity for `taste_work_row_parts`: the later pieces of a `taste_work_rows` title too wide for one piece the database plugin carries.
 - [`taste_work_rows`](taste_work_rows.md): SeaORM entity for `taste_work_rows`: what Discover reads of each work for a taste, kept current work by work.
@@ -176,6 +178,7 @@ at the record boundary and uses these entities (`Entity::find`,
 - [`title_requests`](title_requests.md): SeaORM entity for the `title_requests` table.
 - [`user_invites`](user_invites.md): SeaORM entity for the `user_invites` table entity — admin/operator invite tickets with role.
 - [`user_preferences`](user_preferences.md): SeaORM entity for the `user_preferences` table.
+- [`user_reviews`](user_reviews.md): SeaORM entity for the `user_reviews` table.
 - [`user_title_state`](user_title_state.md): SeaORM entity for the `user_title_state` table.
 - [`user_work_tags`](user_work_tags.md): SeaORM entity for `user_work_tags`: one user's tags on a work, one row per tag.
 - [`users`](users.md): SeaORM entity for the `users` table entity — first-party identity principal (#117).

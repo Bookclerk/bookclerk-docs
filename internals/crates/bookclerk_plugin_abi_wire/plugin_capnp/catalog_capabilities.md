@@ -91,6 +91,30 @@ pub fn get_related_listing(self) -> bool
 pub fn get_feeds(self) -> bool
 ```
 
+#### Reader::get_personal_reads
+
+```rust
+pub fn get_personal_reads(self) -> Result<Reader<'a>>
+```
+
+#### Reader::has_personal_reads
+
+```rust
+pub fn has_personal_reads(&self) -> bool
+```
+
+#### Reader::get_personal_writes
+
+```rust
+pub fn get_personal_writes(self) -> Result<Reader<'a>>
+```
+
+#### Reader::has_personal_writes
+
+```rust
+pub fn has_personal_writes(&self) -> bool
+```
+
 Implements: `Clone`, `Copy`, `Debug`, `From<Reader<'a>>`, `From<StructReader<'a>>`, `FromPointerReader<'a>`, `HasTypeId`, `Imbue<'a>`, `IntoInternalStructReader<'a>`, `SetterInput<Owned>`
 
 ### Builder
@@ -233,6 +257,54 @@ pub fn get_feeds(self) -> bool
 pub fn set_feeds(&mut self, value: bool)
 ```
 
+#### Builder::get_personal_reads
+
+```rust
+pub fn get_personal_reads(self) -> Result<Builder<'a>>
+```
+
+#### Builder::set_personal_reads
+
+```rust
+pub fn set_personal_reads(&mut self, value: Reader<'_>) -> Result<()>
+```
+
+#### Builder::init_personal_reads
+
+```rust
+pub fn init_personal_reads(self) -> Builder<'a>
+```
+
+#### Builder::has_personal_reads
+
+```rust
+pub fn has_personal_reads(&self) -> bool
+```
+
+#### Builder::get_personal_writes
+
+```rust
+pub fn get_personal_writes(self) -> Result<Builder<'a>>
+```
+
+#### Builder::set_personal_writes
+
+```rust
+pub fn set_personal_writes(&mut self, value: Reader<'_>) -> Result<()>
+```
+
+#### Builder::init_personal_writes
+
+```rust
+pub fn init_personal_writes(self) -> Builder<'a>
+```
+
+#### Builder::has_personal_writes
+
+```rust
+pub fn has_personal_writes(&self) -> bool
+```
+
 Implements: `From<Builder<'a>>`, `From<StructBuilder<'a>>`, `FromPointerBuilder<'a>`, `HasStructSize`, `HasTypeId`, `ImbueMut<'a>`
 
 ### Pipeline
@@ -241,6 +313,18 @@ Implements: `From<Builder<'a>>`, `From<StructBuilder<'a>>`, `FromPointerBuilder<
 pub struct Pipeline {
     /* private fields */
 }
+```
+
+#### Pipeline::get_personal_reads
+
+```rust
+pub fn get_personal_reads(&self) -> Pipeline
+```
+
+#### Pipeline::get_personal_writes
+
+```rust
+pub fn get_personal_writes(&self) -> Pipeline
 ```
 
 Implements: `FromTypelessPipeline`

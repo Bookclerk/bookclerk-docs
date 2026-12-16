@@ -3009,6 +3009,45 @@ only a store that declares `catalog.feeds`; the default raises
 unsupported
 (`ReadFeedParams` → `FeedPage`).
 
+#### StorefrontEntrypoint.readPersonalState
+
+```python
+async def readPersonalState(
+    self,
+    _params: abi.ReadPersonalStateParams,
+) -> abi.ReadPersonalStateResult
+```
+
+The account holder's own state on the store for the asked titles.
+
+For each title: listening position with the runtime it applies to,
+finished flag, the three ratings (whole stars, 0 unrated) and the
+review, each with the time it last changed. Answer only the fields
+in `fields` that `describe()` declares in
+`catalog.personalReads`, and only the asked product ids (every
+title changed since `syncToken` when none are asked). The host
+merges the answer with Bookclerk's state; the default raises
+unsupported (`ReadPersonalStateParams` → `ReadPersonalStateResult`).
+
+#### StorefrontEntrypoint.writePersonalState
+
+```python
+async def writePersonalState(
+    self,
+    _params: abi.WritePersonalStateParams,
+) -> abi.WritePersonalStateResult
+```
+
+Saves the account holder's own state on the store.
+
+For each change, write only the fields its `fields` names (a
+subset of `catalog.personalWrites`), and answer one outcome per
+product id: `applied`, `refused` (the store does not allow it,
+such as clearing a rating; the host then takes the store's value
+back) or `failed` (retried later). The host posts a review only
+when the patron asked for it. The default raises unsupported
+(`WritePersonalStateParams` → `WritePersonalStateResult`).
+
 #### StorefrontEntrypoint.refreshCredentials
 
 ```python

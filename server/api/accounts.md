@@ -1860,6 +1860,24 @@ Status `200`: Store accounts linked to the caller.
         "downloads_last_day": 12,
         "cooldown_until": null,
         "next_automatic_at": null
+      },
+      "personal_sync": {
+        "enabled": true,
+        "reads": [
+          "position",
+          "finished",
+          "ratings",
+          "review"
+        ],
+        "writes": [
+          "position",
+          "finished",
+          "ratings",
+          "review"
+        ],
+        "pulled_at": "2026-12-16T04:00:00Z",
+        "pushed_at": "2026-12-16T04:01:00Z",
+        "last_error": null
       }
     }
   ]
@@ -2056,6 +2074,79 @@ Schema:
                 "example": null
               }
             }
+          },
+          "personal_sync": {
+            "oneOf": [
+              {
+                "type": "object",
+                "description": "The patron's own state that syncs with this account; absent when\nits store syncs none or its plugin is not deployed here.",
+                "required": [
+                  "enabled",
+                  "reads",
+                  "writes"
+                ],
+                "properties": {
+                  "enabled": {
+                    "type": "boolean",
+                    "description": "Whether position, finished, ratings and reviews sync with the\naccount.",
+                    "example": true
+                  },
+                  "reads": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    },
+                    "description": "The fields Bookclerk reads from the store: `position`, `finished`,\n`ratings`, `review`.",
+                    "example": [
+                      "position",
+                      "finished",
+                      "ratings",
+                      "review"
+                    ]
+                  },
+                  "writes": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    },
+                    "description": "The fields Bookclerk writes to the store. A review is written only\nwhen the patron ticks \"Also post on the store\" for it.",
+                    "example": [
+                      "position",
+                      "finished",
+                      "ratings",
+                      "review"
+                    ]
+                  },
+                  "pulled_at": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "description": "When the last pull finished (RFC 3339).",
+                    "example": "2026-12-16T04:00:00Z"
+                  },
+                  "pushed_at": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "description": "When the last push finished (RFC 3339).",
+                    "example": "2026-12-16T04:01:00Z"
+                  },
+                  "last_error": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "description": "Why the last sync failed, when it did.",
+                    "example": null
+                  }
+                }
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         }
       },
@@ -2717,6 +2808,365 @@ Status `413`: The body is longer than 4096 bytes.
 ```json
 {
   "error": "the body is at most 4096 bytes"
+}
+```
+
+Schema:
+
+```json
+{
+  "type": "object",
+  "description": "JSON body of every portal error response.",
+  "required": [
+    "error"
+  ],
+  "properties": {
+    "error": {
+      "type": "string",
+      "description": "Operator-facing error text (no structured code).",
+      "example": "not signed in"
+    }
+  }
+}
+```
+
+Status `415`: The request did not declare an `application/json` body.
+
+```json
+{
+  "error": "the body must be sent as application/json"
+}
+```
+
+Schema:
+
+```json
+{
+  "type": "object",
+  "description": "JSON body of every portal error response.",
+  "required": [
+    "error"
+  ],
+  "properties": {
+    "error": {
+      "type": "string",
+      "description": "Operator-facing error text (no structured code).",
+      "example": "not signed in"
+    }
+  }
+}
+```
+
+Status `504`: The request ran past the API's time budget.
+
+```text
+request timed out
+```
+
+Schema:
+
+A `text/plain` body: a string.
+
+## `POST /api/portal/sources/{source}/connections/{account_id}/personal-sync`
+
+Turns the sync of the caller's own listening position, finished flags,
+ratings and reviews with one of their store accounts on or off.
+
+On by default for a store that declares personal-state fields; a review
+is still posted only when the patron ticks "Also post on the store".
+
+**Access:** No auth layer. Routes that need a caller say so in `security`; the handler checks it.
+
+**Credentials:** `portalSession`
+
+### Parameters
+
+- `source` (path) *string*, **required** — Source plugin id or PluginKey.
+- `account_id` (path) *string*, **required** — Store account id.
+
+### Request body
+
+`application/json`: [`PersonalSyncRequestBody`](schemas.md#personalsyncrequestbody)
+
+- `enabled` *boolean*, **required** — Whether the account's position, finished, ratings and reviews sync.
+
+### Responses
+
+- `200` — The switch was stored; the account's sync as it now stands. Body: [`PersonalSyncView`](schemas.md#personalsyncview) (`application/json`)
+  - `enabled` *boolean*, **required** — Whether position, finished, ratings and reviews sync with the account.
+  - `reads` *array of string*, **required** — The fields Bookclerk reads from the store: `position`, `finished`, `ratings`, `review`.
+  - `writes` *array of string*, **required** — The fields Bookclerk writes to the store. A review is written only when the patron ticks "Also post on the store" for it.
+  - `pulled_at` *string or null* — When the last pull finished (RFC 3339).
+  - `pushed_at` *string or null* — When the last push finished (RFC 3339).
+  - `last_error` *string or null* — Why the last sync failed, when it did.
+- `400` — The body is not `{"enabled": true|false}`, the account is not linked to this identity, or its store syncs no personal state. Body: [`PortalErrorBody`](schemas.md#portalerrorbody) (`application/json`)
+  - `error` *string*, **required** — Operator-facing error text (no structured code).
+- `401` — The caller is not signed in, or the portal session expired. Body: [`PortalErrorBody`](schemas.md#portalerrorbody) (`application/json`)
+  - `error` *string*, **required** — Operator-facing error text (no structured code).
+- `403` — A write sent with a session cookie but without a matching `Origin` or `Referer` is refused. Body: [`ApiError`](schemas.md#apierror) (`application/json`)
+  - `error` *string*, **required** — Stable machine slug.
+  - `message` *string* — Explanation for people.
+  - `status` *integer* — The HTTP status, repeated.
+- `413` — The body is longer than 256 bytes. Body: [`PortalErrorBody`](schemas.md#portalerrorbody) (`application/json`)
+  - `error` *string*, **required** — Operator-facing error text (no structured code).
+- `415` — The request did not declare an `application/json` body. Body: [`PortalErrorBody`](schemas.md#portalerrorbody) (`application/json`)
+  - `error` *string*, **required** — Operator-facing error text (no structured code).
+- `504` — The request ran past the API's time budget. Body: string (`text/plain`)
+
+### Example request
+
+```console
+$ curl 'http://127.0.0.1:8787/api/portal/sources/<source>/connections/<account_id>/personal-sync' \
+    -X POST \
+    -b 'bookclerk_portal_session=<portalSession>' \
+    -H 'Origin: http://127.0.0.1:8787' \
+    -H 'Content-Type: application/json' \
+    -d '{"enabled": false}'
+```
+
+```powershell
+$session = New-Object Microsoft.PowerShell.Commands.WebRequestSession
+$session.Cookies.Add((New-Object System.Net.Cookie('bookclerk_portal_session', '<portalSession>', '/', '127.0.0.1')))
+Invoke-RestMethod -Uri 'http://127.0.0.1:8787/api/portal/sources/<source>/connections/<account_id>/personal-sync' `
+    -Method Post `
+    -WebSession $session `
+    -Headers @{ Origin = 'http://127.0.0.1:8787' } `
+    -ContentType 'application/json' `
+    -Body '{"enabled": false}'
+```
+
+```python
+import requests
+
+response = requests.post(
+    "http://127.0.0.1:8787/api/portal/sources/<source>/connections/<account_id>/personal-sync",
+    headers={"Cookie": "bookclerk_portal_session=<portalSession>", "Origin": "http://127.0.0.1:8787"},
+    json={"enabled": False},
+)
+print(response.status_code, response.text)
+```
+
+```javascript
+const response = await fetch("http://127.0.0.1:8787/api/portal/sources/<source>/connections/<account_id>/personal-sync", {
+  method: "POST",
+  headers: { Cookie: "bookclerk_portal_session=<portalSession>", Origin: "http://127.0.0.1:8787", "Content-Type": "application/json" },
+  body: JSON.stringify({"enabled": false}),
+});
+console.log(response.status, await response.text());
+```
+
+```rust
+let client = reqwest::Client::new();
+let response = client
+    .post("http://127.0.0.1:8787/api/portal/sources/<source>/connections/<account_id>/personal-sync")
+    .header("Cookie", "bookclerk_portal_session=<portalSession>")
+    .header("Origin", "http://127.0.0.1:8787")
+    .json(&serde_json::json!({"enabled": false}))
+    .send()
+    .await?;
+println!("{} {}", response.status(), response.text().await?);
+```
+
+### Example response
+
+Status `200`: The switch was stored; the account's sync as it now stands.
+
+```json
+{
+  "enabled": true,
+  "reads": [
+    "position",
+    "finished",
+    "ratings",
+    "review"
+  ],
+  "writes": [
+    "position",
+    "finished",
+    "ratings",
+    "review"
+  ],
+  "pulled_at": "2026-12-16T04:00:00Z",
+  "pushed_at": "2026-12-16T04:01:00Z",
+  "last_error": null
+}
+```
+
+Schema:
+
+```json
+{
+  "type": "object",
+  "description": "The patron's own state that syncs with one store account, for the\nAccounts page (`docs/adr/store-personal-state.md`).",
+  "required": [
+    "enabled",
+    "reads",
+    "writes"
+  ],
+  "properties": {
+    "enabled": {
+      "type": "boolean",
+      "description": "Whether position, finished, ratings and reviews sync with the\naccount.",
+      "example": true
+    },
+    "reads": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "The fields Bookclerk reads from the store: `position`, `finished`,\n`ratings`, `review`.",
+      "example": [
+        "position",
+        "finished",
+        "ratings",
+        "review"
+      ]
+    },
+    "writes": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "The fields Bookclerk writes to the store. A review is written only\nwhen the patron ticks \"Also post on the store\" for it.",
+      "example": [
+        "position",
+        "finished",
+        "ratings",
+        "review"
+      ]
+    },
+    "pulled_at": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "When the last pull finished (RFC 3339).",
+      "example": "2026-12-16T04:00:00Z"
+    },
+    "pushed_at": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "When the last push finished (RFC 3339).",
+      "example": "2026-12-16T04:01:00Z"
+    },
+    "last_error": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "Why the last sync failed, when it did.",
+      "example": null
+    }
+  }
+}
+```
+
+Status `400`: The body is not `{"enabled": true|false}`, the account is not linked to this identity, or its store syncs no personal state.
+
+```json
+{
+  "error": "invalid input: personal-sync body: invalid type: string \"yes\", expected a boolean at line 1 column 16"
+}
+```
+
+Schema:
+
+```json
+{
+  "type": "object",
+  "description": "JSON body of every portal error response.",
+  "required": [
+    "error"
+  ],
+  "properties": {
+    "error": {
+      "type": "string",
+      "description": "Operator-facing error text (no structured code).",
+      "example": "not signed in"
+    }
+  }
+}
+```
+
+Status `401`: The caller is not signed in, or the portal session expired.
+
+```json
+{
+  "error": "not signed in"
+}
+```
+
+Schema:
+
+```json
+{
+  "type": "object",
+  "description": "JSON body of every portal error response.",
+  "required": [
+    "error"
+  ],
+  "properties": {
+    "error": {
+      "type": "string",
+      "description": "Operator-facing error text (no structured code).",
+      "example": "not signed in"
+    }
+  }
+}
+```
+
+Status `403`: A write sent with a session cookie but without a matching `Origin` or `Referer` is refused.
+
+```json
+{
+  "error": "forbidden",
+  "message": "You do not have access to this resource.",
+  "status": 403
+}
+```
+
+Schema:
+
+```json
+{
+  "type": "object",
+  "description": "An error. `error` is a stable slug; bodies the error middleware writes also carry `message` and `status`, and some routes add fields of their own.",
+  "required": [
+    "error"
+  ],
+  "properties": {
+    "error": {
+      "type": "string",
+      "description": "Stable machine slug.",
+      "examples": [
+        "not_found"
+      ]
+    },
+    "message": {
+      "type": "string",
+      "description": "Explanation for people.",
+      "examples": [
+        "That page or resource was not found."
+      ]
+    },
+    "status": {
+      "type": "integer",
+      "description": "The HTTP status, repeated.",
+      "examples": [
+        404
+      ]
+    }
+  }
+}
+```
+
+Status `413`: The body is longer than 256 bytes.
+
+```json
+{
+  "error": "the body is at most 256 bytes"
 }
 ```
 

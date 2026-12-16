@@ -453,6 +453,18 @@ is `bytes`. Interfaces are `Protocol` classes with `async` methods.
 | [`ObservabilityRows`](#observabilityrows) | class | The rows a query answered. |
 | [`ObservabilityQueryReplyOk`](#observabilityqueryreplyok) | class | `ObservabilityQueryReply` member `ok`. |
 | [`ObservabilityQueryReplyErr`](#observabilityqueryreplyerr) | class | `ObservabilityQueryReply` member `err`. |
+| [`PersonalFields`](#personalfields) | class | Which parts of an account holder's own state a call or capability covers. |
+| [`ReadPersonalStateParams`](#readpersonalstateparams) | class | Params of `ContentSource.readPersonalState`. |
+| [`PersonalStateEntry`](#personalstateentry) | class | One title's own state for the account holder on the store. Every change time is unix milliseconds (UTC) when the store said when the value last changed, and 0 when it did not (the host then treats a changed value as changed when it read it). |
+| [`ReadPersonalStateResult`](#readpersonalstateresult) | class | Success payload of `ContentSource.readPersonalState`. |
+| [`ReadPersonalStateReplyOk`](#readpersonalstatereplyok) | class | `ReadPersonalStateReply` member `ok`. |
+| [`ReadPersonalStateReplyErr`](#readpersonalstatereplyerr) | class | `ReadPersonalStateReply` member `err`. |
+| [`PersonalStateChange`](#personalstatechange) | class | One title's change in `ContentSource.writePersonalState`. |
+| [`WritePersonalStateParams`](#writepersonalstateparams) | class | Params of `ContentSource.writePersonalState`. |
+| [`PersonalWriteOutcome`](#personalwriteoutcome) | class | The outcome of one change of `ContentSource.writePersonalState`. |
+| [`WritePersonalStateResult`](#writepersonalstateresult) | class | Success payload of `ContentSource.writePersonalState`. |
+| [`WritePersonalStateReplyOk`](#writepersonalstatereplyok) | class | `WritePersonalStateReply` member `ok`. |
+| [`WritePersonalStateReplyErr`](#writepersonalstatereplyerr) | class | `WritePersonalStateReply` member `err`. |
 | [`FetchedStream`](#fetchedstream) | class | One file of a fetched title, streamed to the host. The host drains the files one at a time in list order, each to `done`, so a guest holds at most one open transfer. |
 | [`PlainFetch`](#plainfetch) | class | Plain (DRM-free) fetch result. Sources always return decrypted media; DRM guests decrypt before responding. |
 | [`FetchTitleReplyOk`](#fetchtitlereplyok) | class | `FetchTitleReply` member `ok`. |
@@ -580,6 +592,8 @@ is `bytes`. Interfaces are `Protocol` classes with `async` methods.
 | [`ObservabilitySignal`](#observabilitysignal) | constant | One of the three observability signals, as Cloudflare Workers Observability separates them. |
 | [`ObservabilityEncoding`](#observabilityencoding) | constant | How `ObservabilityBatch.body` is encoded. |
 | [`MetricsTemporality`](#metricstemporality) | constant | Aggregation temporality of the sums and histograms in a metrics batch. |
+| [`FinishedState`](#finishedstate) | constant | Whether the account holder marked a title finished on the store. |
+| [`PersonalWriteStatus`](#personalwritestatus) | constant | What happened to one change of `ContentSource.writePersonalState`. |
 | [`DbType`](#dbtype) | constant | Universal database cell/parameter domain. Engine-native arrays, enums, unsigned integers, and JSON text sentinels are not baseline ABI values. |
 | [`DbStatementKind`](#dbstatementkind) | constant | How the host classifies a statement for result handling. |
 | [`DbResultSelection`](#dbresultselection) | constant | Which part of a statement's outcome the caller wants back. |
@@ -672,6 +686,8 @@ is `bytes`. Interfaces are `Protocol` classes with `async` methods.
 | [`ObservabilityReply`](#observabilityreply) | constant | Result union of the `ObservabilityDestination` handlers. |
 | [`ObservabilityHotReply`](#observabilityhotreply) | constant | What `ObservabilityDestination.hotRows` answered. |
 | [`ObservabilityQueryReply`](#observabilityqueryreply) | constant | What a query answered. |
+| [`ReadPersonalStateReply`](#readpersonalstatereply) | constant | Result union of `ContentSource.readPersonalState`. |
+| [`WritePersonalStateReply`](#writepersonalstatereply) | constant | Result union of `ContentSource.writePersonalState`. |
 | [`FetchTitleReply`](#fetchtitlereply) | constant | Result union of `ContentSource.fetchTitle`. |
 | [`DbValue`](#dbvalue) | constant | One typed SQL cell or bind parameter. |
 | [`OptionalColumnReference`](#optionalcolumnreference) | constant | Per-column `REFERENCES` slot in `CreateTableSchema`. |
@@ -4063,6 +4079,51 @@ named; the SDK default answers `unsupported`.
 
 `FeedPageReply`
 
+#### ContentSource.read_personal_state
+
+```python
+async def read_personal_state(
+    self,
+    params: ReadPersonalStateParams,
+) -> ReadPersonalStateReply
+```
+
+One account holder's own state on the store for some titles: listening
+position, finished flag, ratings and review. Asked only of a store that
+declares `CatalogCapabilities.personalReads`; the SDK default answers
+`unsupported`. It must not download, license or change anything.
+
+**Args**
+
+- `params`: Account, credential, titles or delta token.
+
+**Returns**
+
+`ReadPersonalStateReply`
+
+#### ContentSource.write_personal_state
+
+```python
+async def write_personal_state(
+    self,
+    params: WritePersonalStateParams,
+) -> WritePersonalStateReply
+```
+
+Save one account holder's own state on the store: the host sends only
+fields it merged as newer than the store's (`docs/adr/store-personal-state.md`).
+Asked only of a store that declares `CatalogCapabilities.personalWrites`,
+and only for the fields declared there; the SDK default answers
+`unsupported`.
+
+**Args**
+
+- `params`: Account, credential, changes.
+
+**Returns**
+
+`WritePersonalStateReply`
+
 ### RemoteLibrary
 
 ```python
@@ -4724,6 +4785,8 @@ false, so a guest that says nothing keeps the plain behaviour.
 - `contributorListing`: True when `listContributor` answers the books of a contributor by the store's own contributor id. The host fills people from this store's ids only when set.
 - `relatedListing`: True when `expandCandidates`, sent a seed that names only one of this store's own product ids (its `source` and `productId`, with no title, people or series), answers that product's related list as the store shows it ("listeners also enjoyed", "you might also like") and nothing else. The host's catalog fill asks only stores that declare it for the related lists of the books the library holds or wishes for.
 - `feeds`: True when `listFeeds` and `readFeed` answer: the store offers ranked lists of books (bestsellers, deals, editors' picks) that the host shows as Discover shelves. The host asks only stores that declare it.
+- `personalReads`: The parts of a patron's own state on this store (listening position, finished flag, ratings, review) that `readPersonalState` answers. All false (the default) means the host never asks.
+- `personalWrites`: The parts of a patron's own state `writePersonalState` saves on the store. All false (the default) means the host never sends changes.
 
 ### Brand
 
@@ -9122,6 +9185,195 @@ store).
 - `kind`: Always `"err"`.
 - `value`: Why the query was refused or failed (`invalid_params` for SQL the store does not run, `unsupported` for a destination that is not a store).
 
+### PersonalFields
+
+```python
+class PersonalFields(TypedDict)
+```
+
+Which parts of an account holder's own state a call or capability covers.
+
+**Attributes**
+
+- `position`: Listening position and runtime.
+- `finished`: Finished flag.
+- `ratings`: Overall, performance and story star ratings.
+- `review`: Review title and text.
+
+### ReadPersonalStateParams
+
+```python
+class ReadPersonalStateParams(TypedDict)
+```
+
+Params of `ContentSource.readPersonalState`.
+
+**Attributes**
+
+- `accountId`: Account whose holder's state is read; always one of the plugin's connected accounts.
+- `credential`: Host-loaded credential blob for `accountId`.
+- `productIds`: Store product ids, as the account's scan listed them; at most `maxPersonalStateBatch`. Empty asks for every title whose state changed since `syncToken` (all titles with any state when `syncToken` is empty).
+- `syncToken`: Opaque token from the previous reply's `syncToken`; empty for a full read. Ignored when `productIds` is not empty.
+- `cursor`: Opaque position from the previous reply's `nextCursor`; empty on the first page. At most `maxScanCursorBytes`.
+- `fields`: The fields the host wants; the guest may leave the rest unknown.
+
+### PersonalStateEntry
+
+```python
+class PersonalStateEntry(TypedDict)
+```
+
+One title's own state for the account holder on the store. Every change
+time is unix milliseconds (UTC) when the store said when the value last
+changed, and 0 when it did not (the host then treats a changed value as
+changed when it read it).
+
+**Attributes**
+
+- `productId`: Store product id, as the account's scan listed it.
+- `positionMs`: Listening position in milliseconds from the start; 0 with `positionChangedAtUnixMs` 0 means unknown. Omitted when absent (wire zero value).
+- `positionChangedAtUnixMs`: When the position last changed. Omitted when absent (wire zero value).
+- `runtimeMs`: The recording's runtime in milliseconds when known, so the host can check the position belongs to the same timeline. Omitted when absent (wire zero value).
+- `finished`: Finished flag.
+- `finishedChangedAtUnixMs`: When the finished flag last changed. Omitted when absent (wire zero value).
+- `ratingOverall`: Overall rating, 1 to 5 whole stars; 0 means unrated. Omitted when absent (wire zero value).
+- `ratingPerformance`: Performance (narration) rating, 1 to 5; 0 means unrated. Omitted when absent (wire zero value).
+- `ratingStory`: Story rating, 1 to 5; 0 means unrated. Omitted when absent (wire zero value).
+- `ratingsChangedAtUnixMs`: When any rating last changed. Three ratings of 0 with this 0 read as not reported (the host keeps its own); send it with a cleared rating. Omitted when absent (wire zero value).
+- `reviewTitle`: Review headline; at most `maxReviewTitleBytes`. Plain text. Omitted when absent (wire zero value).
+- `reviewText`: Review body; at most `maxReviewTextBytes`. Plain text, never HTML. Omitted when absent (wire zero value).
+- `reviewChangedAtUnixMs`: When the review last changed. Omitted when absent (wire zero value).
+
+### ReadPersonalStateResult
+
+```python
+class ReadPersonalStateResult(TypedDict)
+```
+
+Success payload of `ContentSource.readPersonalState`.
+
+**Attributes**
+
+- `entries`: One entry per title with state; at most `maxPersonalStateBatch`. A title asked for by id with no state on the store may be left out.
+- `nextCursor`: Opaque cursor for the next page; empty on the last page. At most `maxScanCursorBytes`.
+- `syncToken`: Opaque token for the next delta read, returned on the last page of a delta or full read; empty when the store has none. At most `maxScanCursorBytes`.
+- `refreshedCredentials`: New credentials when the guest refreshed the sign-in during the call; empty otherwise. At most `maxRefreshedCredentialBytes`. Omitted when absent (wire zero value).
+
+### ReadPersonalStateReplyOk
+
+```python
+class ReadPersonalStateReplyOk(TypedDict)
+```
+
+`ReadPersonalStateReply` member `ok`.
+
+Success: entries and paging.
+
+**Attributes**
+
+- `kind`: Always `"ok"`.
+- `value`: Success: entries and paging.
+
+### ReadPersonalStateReplyErr
+
+```python
+class ReadPersonalStateReplyErr(TypedDict)
+```
+
+`ReadPersonalStateReply` member `err`.
+
+Typed failure; `code` is a `PluginErrorCode` wire string.
+
+**Attributes**
+
+- `kind`: Always `"err"`.
+- `value`: Typed failure; `code` is a `PluginErrorCode` wire string.
+
+### PersonalStateChange
+
+```python
+class PersonalStateChange(TypedDict)
+```
+
+One title's change in `ContentSource.writePersonalState`.
+
+**Attributes**
+
+- `fields`: The fields to save; the others in `entry` are ignored. Only fields the store declares in `CatalogCapabilities.personalWrites`.
+- `entry`: The values to save; `entry.productId` names the title. A rating of 0 clears that rating; an empty review clears the review; a position of 0 with a change time is a restart (the patron started the book over).
+
+### WritePersonalStateParams
+
+```python
+class WritePersonalStateParams(TypedDict)
+```
+
+Params of `ContentSource.writePersonalState`.
+
+**Attributes**
+
+- `accountId`: Account whose holder's state is saved.
+- `credential`: Host-loaded credential blob for `accountId`.
+- `changes`: The changes; at most `maxPersonalStateBatch`, one per product id.
+
+### PersonalWriteOutcome
+
+```python
+class PersonalWriteOutcome(TypedDict)
+```
+
+The outcome of one change of `ContentSource.writePersonalState`.
+
+**Attributes**
+
+- `productId`: Store product id of the change.
+- `status`: What happened.
+- `code`: `PluginErrorCode` wire string when refused or failed; empty when applied. Omitted when absent (wire zero value).
+- `message`: Human-readable reason; never a credential or the review text. Omitted when absent (wire zero value).
+
+### WritePersonalStateResult
+
+```python
+class WritePersonalStateResult(TypedDict)
+```
+
+Success payload of `ContentSource.writePersonalState`.
+
+**Attributes**
+
+- `outcomes`: One outcome per change, in any order; a change left out is `unknown`.
+- `refreshedCredentials`: New credentials when the guest refreshed the sign-in during the call; empty otherwise. At most `maxRefreshedCredentialBytes`. Omitted when absent (wire zero value).
+
+### WritePersonalStateReplyOk
+
+```python
+class WritePersonalStateReplyOk(TypedDict)
+```
+
+`WritePersonalStateReply` member `ok`.
+
+Success: per-change outcomes.
+
+**Attributes**
+
+- `kind`: Always `"ok"`.
+- `value`: Success: per-change outcomes.
+
+### WritePersonalStateReplyErr
+
+```python
+class WritePersonalStateReplyErr(TypedDict)
+```
+
+`WritePersonalStateReply` member `err`.
+
+Typed failure; `code` is a `PluginErrorCode` wire string.
+
+**Attributes**
+
+- `kind`: Always `"err"`.
+- `value`: Typed failure; `code` is a `PluginErrorCode` wire string.
+
 ### FetchedStream
 
 ```python
@@ -11360,6 +11612,22 @@ MetricsTemporality = Literal['cumulative', 'delta']
 
 Aggregation temporality of the sums and histograms in a metrics batch.
 
+### FinishedState
+
+```python
+FinishedState = Literal['unknown', 'unfinished', 'finished']
+```
+
+Whether the account holder marked a title finished on the store.
+
+### PersonalWriteStatus
+
+```python
+PersonalWriteStatus = Literal['unknown', 'applied', 'refused', 'failed']
+```
+
+What happened to one change of `ContentSource.writePersonalState`.
+
 ### DbType
 
 ```python
@@ -12110,6 +12378,22 @@ ObservabilityQueryReply = Union[ObservabilityQueryReplyOk, ObservabilityQueryRep
 ```
 
 What a query answered.
+
+### ReadPersonalStateReply
+
+```python
+ReadPersonalStateReply = Union[ReadPersonalStateReplyOk, ReadPersonalStateReplyErr]
+```
+
+Result union of `ContentSource.readPersonalState`.
+
+### WritePersonalStateReply
+
+```python
+WritePersonalStateReply = Union[WritePersonalStateReplyOk, WritePersonalStateReplyErr]
+```
+
+Result union of `ContentSource.writePersonalState`.
 
 ### FetchTitleReply
 

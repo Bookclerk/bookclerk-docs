@@ -6349,6 +6349,14 @@ pace: PortalPace;
 
 How fast Bookclerk downloads from this account when it starts the downloads itself.
 
+##### personal\_sync?
+
+```ts
+personal_sync?: PortalPersonalSync;
+```
+
+The patron's own state that syncs with this account; absent when its store syncs none.
+
 ##### plugin\_key
 
 ```ts
@@ -6558,6 +6566,63 @@ mode?: PortalPaceMode;
 
 `default`, `custom` or `unlimited`. Leave it out to only end the
 cool-down (with `clear_cooldown: true`) and keep the stored pace.
+
+***
+
+### PortalPersonalSync
+
+Whether a patron's listening position, finished flags, ratings and reviews
+sync with one store account.
+
+#### Properties
+
+##### enabled
+
+```ts
+enabled: boolean;
+```
+
+Whether the sync runs.
+
+##### last\_error
+
+```ts
+last_error: string | null;
+```
+
+Why the last sync failed, when it did.
+
+##### pulled\_at
+
+```ts
+pulled_at: string | null;
+```
+
+When the last pull finished (RFC 3339).
+
+##### pushed\_at
+
+```ts
+pushed_at: string | null;
+```
+
+When the last push finished (RFC 3339).
+
+##### reads
+
+```ts
+reads: PersonalSyncField[];
+```
+
+Fields read from the store.
+
+##### writes
+
+```ts
+writes: PersonalSyncField[];
+```
+
+Fields written to the store (a review only when ticked to post).
 
 ***
 
@@ -9330,6 +9395,38 @@ The concept's name.
 
 ***
 
+### WorkReview
+
+A patron's own review of a work.
+
+#### Properties
+
+##### post\_to\_store
+
+```ts
+post_to_store: boolean;
+```
+
+Whether their linked store account that holds the work also gets it.
+
+##### text
+
+```ts
+text: string;
+```
+
+Plain text, 1 to 8192 bytes.
+
+##### title?
+
+```ts
+title?: string | null;
+```
+
+Headline, at most 256 bytes.
+
+***
+
 ### WorksPage
 
 A page of works and the cursor of the next one.
@@ -9512,6 +9609,14 @@ rating_story: number | null;
 
 Story rating (0–5).
 
+##### review?
+
+```ts
+review?: WorkReview | null;
+```
+
+Their review, when they wrote one.
+
 ##### tags
 
 ```ts
@@ -9560,6 +9665,14 @@ rating_story?: number | null;
 ```
 
 Story rating (0–5).
+
+##### review?
+
+```ts
+review?: WorkReview | null;
+```
+
+Their review; `null` removes it.
 
 ##### tags?
 
@@ -10225,6 +10338,16 @@ type OidcSecretSource = "env" | "config" | "store" | "none";
 ```
 
 Where a provider client secret is stored (never returned in plaintext).
+
+***
+
+### PersonalSyncField
+
+```ts
+type PersonalSyncField = "position" | "finished" | "ratings" | "review";
+```
+
+A personal-state field a store syncs.
 
 ***
 
@@ -13580,6 +13703,35 @@ when it starts the downloads itself.
 `Promise`\<[`PortalPace`](#portalpace)\>
 
 The account's pace as it now stands.
+
+***
+
+### portalSetPersonalSync()
+
+```ts
+function portalSetPersonalSync(
+   source, 
+   accountId, 
+   enabled
+): Promise<PortalPersonalSync>;
+```
+
+Turns the sync of the caller's own position, finished flags, ratings and
+reviews with one of their store accounts on or off.
+
+#### Parameters
+
+| Parameter | Type | Description |
+| ------ | ------ | ------ |
+| `source` | `string` | Source id or PluginKey from [portalConnections](#portalconnections). |
+| `accountId` | `string` | Store account id from [portalConnections](#portalconnections). |
+| `enabled` | `boolean` | Whether the sync runs. |
+
+#### Returns
+
+`Promise`\<[`PortalPersonalSync`](#portalpersonalsync)\>
+
+The account's sync as it now stands.
 
 ***
 

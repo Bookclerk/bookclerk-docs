@@ -69,6 +69,7 @@ Prefer product docs under `docs/plugins/README.md` for jail / capability rules.
 - [`bookclerk_plugin_abi::FetchTitleParams`](../../../internals/crates/bookclerk_plugin_abi_wire/generated.md#fetchtitleparams)
 - [`bookclerk_plugin_abi::FetchedFileRole`](../../../internals/crates/bookclerk_plugin_abi_wire/generated.md#fetchedfilerole)
 - [`bookclerk_plugin_abi::FetchedStream`](../../../internals/crates/bookclerk_plugin_abi/fetch_stream.md#fetchedstream)
+- [`bookclerk_plugin_abi::FinishedState`](../../../internals/crates/bookclerk_plugin_abi_wire/generated.md#finishedstate)
 - [`bookclerk_plugin_abi::HoldingAccess`](../../../internals/crates/bookclerk_plugin_abi_wire/generated.md#holdingaccess)
 - [`bookclerk_plugin_abi::Identifier`](../../../internals/crates/bookclerk_plugin_abi_wire/generated.md#identifier)
 - [`bookclerk_plugin_abi::IdentifierScheme`](../../../internals/crates/bookclerk_plugin_abi_wire/generated.md#identifierscheme)
@@ -86,6 +87,11 @@ Prefer product docs under `docs/plugins/README.md` for jail / capability rules.
 - [`bookclerk_plugin_abi::OfferedCodec`](../../../internals/crates/bookclerk_plugin_abi_wire/generated.md#offeredcodec)
 - [`bookclerk_plugin_abi::OriginHeader`](../../../internals/crates/bookclerk_plugin_abi_wire/generated.md#originheader)
 - [`bookclerk_plugin_abi::OutputLocalContextDto`](../../../internals/crates/bookclerk_plugin_abi/kind.md#outputlocalcontextdto)
+- [`bookclerk_plugin_abi::PersonalFields`](../../../internals/crates/bookclerk_plugin_abi_wire/generated.md#personalfields)
+- [`bookclerk_plugin_abi::PersonalStateChange`](../../../internals/crates/bookclerk_plugin_abi_wire/generated.md#personalstatechange)
+- [`bookclerk_plugin_abi::PersonalStateEntry`](../../../internals/crates/bookclerk_plugin_abi_wire/generated.md#personalstateentry)
+- [`bookclerk_plugin_abi::PersonalWriteOutcome`](../../../internals/crates/bookclerk_plugin_abi_wire/generated.md#personalwriteoutcome)
+- [`bookclerk_plugin_abi::PersonalWriteStatus`](../../../internals/crates/bookclerk_plugin_abi_wire/generated.md#personalwritestatus)
 - [`bookclerk_plugin_abi::PlainFetch`](../../../internals/crates/bookclerk_plugin_abi/fetch_stream.md#plainfetch)
 - [`bookclerk_plugin_abi::PortalAuthMode`](../../../internals/crates/bookclerk_plugin_abi_wire/generated.md#portalauthmode)
 - [`bookclerk_plugin_abi::PurchaseHint`](../../../internals/crates/bookclerk_plugin_abi_wire/generated.md#purchasehint)
@@ -97,6 +103,8 @@ Prefer product docs under `docs/plugins/README.md` for jail / capability rules.
 - [`bookclerk_plugin_abi::QualityOffersParams`](../../../internals/crates/bookclerk_plugin_abi_wire/generated.md#qualityoffersparams)
 - [`bookclerk_plugin_abi::QualityOffersResult`](../../../internals/crates/bookclerk_plugin_abi_wire/generated.md#qualityoffersresult)
 - [`bookclerk_plugin_abi::ReadFeedParams`](../../../internals/crates/bookclerk_plugin_abi_wire/generated.md#readfeedparams)
+- [`bookclerk_plugin_abi::ReadPersonalStateParams`](../../../internals/crates/bookclerk_plugin_abi_wire/generated.md#readpersonalstateparams)
+- [`bookclerk_plugin_abi::ReadPersonalStateResult`](../../../internals/crates/bookclerk_plugin_abi_wire/generated.md#readpersonalstateresult)
 - [`bookclerk_plugin_abi::RefreshCredentialsParams`](../../../internals/crates/bookclerk_plugin_abi_wire/generated.md#refreshcredentialsparams)
 - [`bookclerk_plugin_abi::RefreshCredentialsResult`](../../../internals/crates/bookclerk_plugin_abi_wire/generated.md#refreshcredentialsresult)
 - [`bookclerk_plugin_abi::RevokeAccountParams`](../../../internals/crates/bookclerk_plugin_abi_wire/generated.md#revokeaccountparams)
@@ -115,6 +123,8 @@ Prefer product docs under `docs/plugins/README.md` for jail / capability rules.
 - [`bookclerk_plugin_abi::SyncListeningResult`](../../../internals/crates/bookclerk_plugin_abi_wire/generated.md#synclisteningresult)
 - [`bookclerk_plugin_abi::TitleQualityOffer`](../../../internals/crates/bookclerk_plugin_abi_wire/generated.md#titlequalityoffer)
 - [`bookclerk_plugin_abi::WorkKind`](../../../internals/crates/bookclerk_plugin_abi_wire/generated.md#workkind)
+- [`bookclerk_plugin_abi::WritePersonalStateParams`](../../../internals/crates/bookclerk_plugin_abi_wire/generated.md#writepersonalstateparams)
+- [`bookclerk_plugin_abi::WritePersonalStateResult`](../../../internals/crates/bookclerk_plugin_abi_wire/generated.md#writepersonalstateresult)
 
 ## Constants
 

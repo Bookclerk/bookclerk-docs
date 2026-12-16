@@ -70,6 +70,8 @@ drift tests. Flat `UPPER_SNAKE` aliases live under [`names`](names.md).
 - [`list_contributor`](list_contributor.md): List the books of one contributor by the store's own contributor id.
 - [`list_feeds`](list_feeds.md): List the feeds (ranked book lists) a storefront offers.
 - [`read_feed`](read_feed.md): Read one page of one storefront feed, in list order.
+- [`read_personal_state`](read_personal_state.md): Read an account holder's own state on a storefront (position, finished flag, ratings, review) for some titles or the changes since a token.
+- [`write_personal_state`](write_personal_state.md): Save an account holder's own state on a storefront.
 - [`refresh_credentials`](refresh_credentials.md): Refresh one account's sign-in ahead of its expiry.
 - [`list_deals`](list_deals.md): List current storefront deals / promotions.
 - [`list_accounts`](list_accounts.md): List source accounts known to the guest (host usually prefers DB rows).

@@ -1539,6 +1539,25 @@ True when `listFeeds` and `readFeed` answer: the store offers ranked
 lists of books (bestsellers, deals, editors' picks) that the host shows
 as Discover shelves. The host asks only stores that declare it.
 
+##### personalReads
+
+```ts
+personalReads: PersonalFields;
+```
+
+The parts of a patron's own state on this store (listening position,
+finished flag, ratings, review) that `readPersonalState` answers. All
+false (the default) means the host never asks.
+
+##### personalWrites
+
+```ts
+personalWrites: PersonalFields;
+```
+
+The parts of a patron's own state `writePersonalState` saves on the
+store. All false (the default) means the host never sends changes.
+
 ##### priceByAsin
 
 ```ts
@@ -2722,6 +2741,29 @@ named; the SDK default answers `unsupported`.
 
 [FeedPageReply](#feedpagereply)
 
+##### readPersonalState()
+
+```ts
+readPersonalState(params): Promise<ReadPersonalStateReply>;
+```
+
+One account holder's own state on the store for some titles: listening
+position, finished flag, ratings and review. Asked only of a store that
+declares `CatalogCapabilities.personalReads`; the SDK default answers
+`unsupported`. It must not download, license or change anything.
+
+###### Parameters
+
+| Parameter | Type | Description |
+| ------ | ------ | ------ |
+| `params` | [`ReadPersonalStateParams`](#readpersonalstateparams) | Account, credential, titles or delta token. |
+
+###### Returns
+
+`Promise`\<[`ReadPersonalStateReply`](#readpersonalstatereply)\>
+
+[ReadPersonalStateReply](#readpersonalstatereply)
+
 ##### refreshCredentials()
 
 ```ts
@@ -2807,6 +2849,30 @@ Free-text storefront catalog search.
 `Promise`\<[`CatalogHitsReply`](#cataloghitsreply)\>
 
 [CatalogHitsReply](#cataloghitsreply)
+
+##### writePersonalState()
+
+```ts
+writePersonalState(params): Promise<WritePersonalStateReply>;
+```
+
+Save one account holder's own state on the store: the host sends only
+fields it merged as newer than the store's (`docs/adr/store-personal-state.md`).
+Asked only of a store that declares `CatalogCapabilities.personalWrites`,
+and only for the fields declared there; the SDK default answers
+`unsupported`.
+
+###### Parameters
+
+| Parameter | Type | Description |
+| ------ | ------ | ------ |
+| `params` | [`WritePersonalStateParams`](#writepersonalstateparams) | Account, credential, changes. |
+
+###### Returns
+
+`Promise`\<[`WritePersonalStateReply`](#writepersonalstatereply)\>
+
+[WritePersonalStateReply](#writepersonalstatereply)
 
 ***
 
@@ -10973,6 +11039,244 @@ HTTP status code, 100 to 599.
 
 ***
 
+### PersonalFields
+
+Which parts of an account holder's own state a call or capability covers.
+
+#### Properties
+
+##### finished
+
+```ts
+finished: boolean;
+```
+
+Finished flag.
+
+##### position
+
+```ts
+position: boolean;
+```
+
+Listening position and runtime.
+
+##### ratings
+
+```ts
+ratings: boolean;
+```
+
+Overall, performance and story star ratings.
+
+##### review
+
+```ts
+review: boolean;
+```
+
+Review title and text.
+
+***
+
+### PersonalStateChange
+
+One title's change in `ContentSource.writePersonalState`.
+
+#### Properties
+
+##### entry
+
+```ts
+entry: PersonalStateEntry;
+```
+
+The values to save; `entry.productId` names the title. A rating of 0
+clears that rating; an empty review clears the review; a position of 0
+with a change time is a restart (the patron started the book over).
+
+##### fields
+
+```ts
+fields: PersonalFields;
+```
+
+The fields to save; the others in `entry` are ignored. Only fields the
+store declares in `CatalogCapabilities.personalWrites`.
+
+***
+
+### PersonalStateEntry
+
+One title's own state for the account holder on the store. Every change
+time is unix milliseconds (UTC) when the store said when the value last
+changed, and 0 when it did not (the host then treats a changed value as
+changed when it read it).
+
+#### Properties
+
+##### finished
+
+```ts
+finished: "unknown" | "unfinished" | "finished";
+```
+
+Finished flag.
+
+##### finishedChangedAtUnixMs?
+
+```ts
+finishedChangedAtUnixMs?: number;
+```
+
+When the finished flag last changed.
+Omitted when absent (wire zero value).
+
+##### positionChangedAtUnixMs?
+
+```ts
+positionChangedAtUnixMs?: number;
+```
+
+When the position last changed.
+Omitted when absent (wire zero value).
+
+##### positionMs?
+
+```ts
+positionMs?: number;
+```
+
+Listening position in milliseconds from the start; 0 with
+`positionChangedAtUnixMs` 0 means unknown.
+Omitted when absent (wire zero value).
+
+##### productId
+
+```ts
+productId: string;
+```
+
+Store product id, as the account's scan listed it.
+
+##### ratingOverall?
+
+```ts
+ratingOverall?: number;
+```
+
+Overall rating, 1 to 5 whole stars; 0 means unrated.
+Omitted when absent (wire zero value).
+
+##### ratingPerformance?
+
+```ts
+ratingPerformance?: number;
+```
+
+Performance (narration) rating, 1 to 5; 0 means unrated.
+Omitted when absent (wire zero value).
+
+##### ratingsChangedAtUnixMs?
+
+```ts
+ratingsChangedAtUnixMs?: number;
+```
+
+When any rating last changed. Three ratings of 0 with this 0 read as
+not reported (the host keeps its own); send it with a cleared rating.
+Omitted when absent (wire zero value).
+
+##### ratingStory?
+
+```ts
+ratingStory?: number;
+```
+
+Story rating, 1 to 5; 0 means unrated.
+Omitted when absent (wire zero value).
+
+##### reviewChangedAtUnixMs?
+
+```ts
+reviewChangedAtUnixMs?: number;
+```
+
+When the review last changed.
+Omitted when absent (wire zero value).
+
+##### reviewText?
+
+```ts
+reviewText?: string;
+```
+
+Review body; at most `maxReviewTextBytes`. Plain text, never HTML.
+Omitted when absent (wire zero value).
+
+##### reviewTitle?
+
+```ts
+reviewTitle?: string;
+```
+
+Review headline; at most `maxReviewTitleBytes`. Plain text.
+Omitted when absent (wire zero value).
+
+##### runtimeMs?
+
+```ts
+runtimeMs?: number;
+```
+
+The recording's runtime in milliseconds when known, so the host can
+check the position belongs to the same timeline.
+Omitted when absent (wire zero value).
+
+***
+
+### PersonalWriteOutcome
+
+The outcome of one change of `ContentSource.writePersonalState`.
+
+#### Properties
+
+##### code?
+
+```ts
+code?: string;
+```
+
+`PluginErrorCode` wire string when refused or failed; empty when applied.
+Omitted when absent (wire zero value).
+
+##### message?
+
+```ts
+message?: string;
+```
+
+Human-readable reason; never a credential or the review text.
+Omitted when absent (wire zero value).
+
+##### productId
+
+```ts
+productId: string;
+```
+
+Store product id of the change.
+
+##### status
+
+```ts
+status: "unknown" | "failed" | "applied" | "refused";
+```
+
+What happened.
+
+***
+
 ### PhysicalAccess
 
 Physical table/column access used for authorization.
@@ -12642,6 +12946,113 @@ range: ByteRange;
 ```
 
 Byte range to read; an all-zero range reads the whole object.
+
+***
+
+### ReadPersonalStateParams
+
+Params of `ContentSource.readPersonalState`.
+
+#### Properties
+
+##### accountId
+
+```ts
+accountId: string;
+```
+
+Account whose holder's state is read; always one of the plugin's
+connected accounts.
+
+##### credential
+
+```ts
+credential: AccountCredential;
+```
+
+Host-loaded credential blob for `accountId`.
+
+##### cursor
+
+```ts
+cursor: string;
+```
+
+Opaque position from the previous reply's `nextCursor`; empty on the
+first page. At most `maxScanCursorBytes`.
+
+##### fields
+
+```ts
+fields: PersonalFields;
+```
+
+The fields the host wants; the guest may leave the rest unknown.
+
+##### productIds
+
+```ts
+productIds: string[];
+```
+
+Store product ids, as the account's scan listed them; at most
+`maxPersonalStateBatch`. Empty asks for every title whose state changed
+since `syncToken` (all titles with any state when `syncToken` is empty).
+
+##### syncToken
+
+```ts
+syncToken: string;
+```
+
+Opaque token from the previous reply's `syncToken`; empty for a full
+read. Ignored when `productIds` is not empty.
+
+***
+
+### ReadPersonalStateResult
+
+Success payload of `ContentSource.readPersonalState`.
+
+#### Properties
+
+##### entries
+
+```ts
+entries: PersonalStateEntry[];
+```
+
+One entry per title with state; at most `maxPersonalStateBatch`. A title
+asked for by id with no state on the store may be left out.
+
+##### nextCursor
+
+```ts
+nextCursor: string;
+```
+
+Opaque cursor for the next page; empty on the last page. At most
+`maxScanCursorBytes`.
+
+##### refreshedCredentials?
+
+```ts
+refreshedCredentials?: Uint8Array<ArrayBufferLike>;
+```
+
+New credentials when the guest refreshed the sign-in during the call;
+empty otherwise. At most `maxRefreshedCredentialBytes`.
+Omitted when absent (wire zero value).
+
+##### syncToken
+
+```ts
+syncToken: string;
+```
+
+Opaque token for the next delta read, returned on the last page of a
+delta or full read; empty when the store has none. At most
+`maxScanCursorBytes`.
 
 ***
 
@@ -14951,6 +15362,64 @@ stageOnly: boolean;
 
 When true, `put` stages remotely and does not publish until `commit`.
 
+***
+
+### WritePersonalStateParams
+
+Params of `ContentSource.writePersonalState`.
+
+#### Properties
+
+##### accountId
+
+```ts
+accountId: string;
+```
+
+Account whose holder's state is saved.
+
+##### changes
+
+```ts
+changes: PersonalStateChange[];
+```
+
+The changes; at most `maxPersonalStateBatch`, one per product id.
+
+##### credential
+
+```ts
+credential: AccountCredential;
+```
+
+Host-loaded credential blob for `accountId`.
+
+***
+
+### WritePersonalStateResult
+
+Success payload of `ContentSource.writePersonalState`.
+
+#### Properties
+
+##### outcomes
+
+```ts
+outcomes: PersonalWriteOutcome[];
+```
+
+One outcome per change, in any order; a change left out is `unknown`.
+
+##### refreshedCredentials?
+
+```ts
+refreshedCredentials?: Uint8Array<ArrayBufferLike>;
+```
+
+New credentials when the guest refreshed the sign-in during the call;
+empty otherwise. At most `maxRefreshedCredentialBytes`.
+Omitted when absent (wire zero value).
+
 ## Type Aliases
 
 ### AdapterSessionReply
@@ -16586,6 +17055,24 @@ Result union of `QueueProducer.send` / `sendBatch`.
 
 ***
 
+### ReadPersonalStateReply
+
+```ts
+type ReadPersonalStateReply = 
+  | {
+  kind: "ok";
+  value: ReadPersonalStateResult;
+}
+  | {
+  kind: "err";
+  value: PluginError;
+};
+```
+
+Result union of `ContentSource.readPersonalState`.
+
+***
+
 ### RefreshCredentialsReply
 
 ```ts
@@ -16902,6 +17389,24 @@ type WriteDataPointsReply =
 
 Result union of `MetricsDataset.writeDataPoints`.
 
+***
+
+### WritePersonalStateReply
+
+```ts
+type WritePersonalStateReply = 
+  | {
+  kind: "ok";
+  value: WritePersonalStateResult;
+}
+  | {
+  kind: "err";
+  value: PluginError;
+};
+```
+
+Result union of `ContentSource.writePersonalState`.
+
 ## References
 
 ### Abridgement
@@ -17003,6 +17508,12 @@ Re-exports [FeedKind](abi.md#feedkind)
 ### FetchedFileRole
 
 Re-exports [FetchedFileRole](abi.md#fetchedfilerole)
+
+***
+
+### FinishedState
+
+Re-exports [FinishedState](abi.md#finishedstate)
 
 ***
 
@@ -17117,6 +17628,12 @@ Re-exports [OfferedCodec](abi.md#offeredcodec)
 ### PassageKind
 
 Re-exports [PassageKind](abi.md#passagekind)
+
+***
+
+### PersonalWriteStatus
+
+Re-exports [PersonalWriteStatus](abi.md#personalwritestatus)
 
 ***
 

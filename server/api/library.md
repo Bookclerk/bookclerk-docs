@@ -27430,7 +27430,12 @@ Status `200`: The work.
     "rating_overall": 4.5,
     "rating_performance": 4.0,
     "rating_story": 5.0,
-    "tags": "classics"
+    "tags": "classics",
+    "review": {
+      "title": "A quiet masterpiece",
+      "text": "The narration carries every chapter.",
+      "post_to_store": false
+    }
   },
   "can_edit_state": true,
   "genres": [
@@ -27911,6 +27916,41 @@ Schema:
               ],
               "description": "The caller's tags, as one serialized string.",
               "example": "classics"
+            },
+            "review": {
+              "oneOf": [
+                {
+                  "type": "object",
+                  "description": "The caller's review, when they wrote one.",
+                  "required": [
+                    "text"
+                  ],
+                  "properties": {
+                    "title": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "description": "Its headline, at most 256 bytes.",
+                      "example": "A quiet masterpiece"
+                    },
+                    "text": {
+                      "type": "string",
+                      "description": "Its text, plain, 1 to 8192 bytes.",
+                      "example": "The narration carries every chapter."
+                    },
+                    "post_to_store": {
+                      "type": "boolean",
+                      "description": "Whether a store account linked to the caller that holds the work\nalso gets the review (the \"Also post on the store\" tick); off\nunless sent.",
+                      "example": false
+                    }
+                  },
+                  "additionalProperties": false
+                },
+                {
+                  "type": "null"
+                }
+              ]
             }
           }
         },
@@ -29213,6 +29253,7 @@ value.
 - `rating_performance` *number (double) or null* — Narration rating, 0 to 5; `null` clears it.
 - `rating_story` *number (double) or null* — Story rating, 0 to 5; `null` clears it.
 - `tags` *string or null* — Tags separated by whitespace (at most 32, each at most 64 bytes, 1024 bytes in all); `null` or an empty string clears them.
+- `review` *[`WorkReviewJson`](schemas.md#workreviewjson) or null* — The caller's review; `null` removes it.
 
 ### Responses
 
@@ -29222,6 +29263,7 @@ value.
   - `rating_performance` *number (double) or null* — Narration rating, 0 to 5.
   - `rating_story` *number (double) or null* — Story rating, 0 to 5.
   - `tags` *string or null* — The caller's tags, as one serialized string.
+  - `review` *[`WorkReviewJson`](schemas.md#workreviewjson) or null* — The caller's review, when they wrote one.
 - `400` — A rating is outside 0 to 5, or the tags are too long or too many. As `text/plain`, when the body is not syntactically valid JSON. Body: [`ErrorMessage`](schemas.md#errormessage) (`application/json`); string (`text/plain`)
   - `error` *string*, **required** — What went wrong, as the handler describes it.
 - `401` — The caller is not signed in, or the credential is wrong. Body: [`ApiError`](schemas.md#apierror) (`application/json`)
@@ -29300,7 +29342,12 @@ Status `200`: The caller's state after the change.
   "rating_overall": 4.5,
   "rating_performance": 4.0,
   "rating_story": 5.0,
-  "tags": "classics"
+  "tags": "classics",
+  "review": {
+    "title": "A quiet masterpiece",
+    "text": "The narration carries every chapter.",
+    "post_to_store": false
+  }
 }
 ```
 
@@ -29353,6 +29400,41 @@ Schema:
       ],
       "description": "The caller's tags, as one serialized string.",
       "example": "classics"
+    },
+    "review": {
+      "oneOf": [
+        {
+          "type": "object",
+          "description": "The caller's review, when they wrote one.",
+          "required": [
+            "text"
+          ],
+          "properties": {
+            "title": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "description": "Its headline, at most 256 bytes.",
+              "example": "A quiet masterpiece"
+            },
+            "text": {
+              "type": "string",
+              "description": "Its text, plain, 1 to 8192 bytes.",
+              "example": "The narration carries every chapter."
+            },
+            "post_to_store": {
+              "type": "boolean",
+              "description": "Whether a store account linked to the caller that holds the work\nalso gets the review (the \"Also post on the store\" tick); off\nunless sent.",
+              "example": false
+            }
+          },
+          "additionalProperties": false
+        },
+        {
+          "type": "null"
+        }
+      ]
     }
   }
 }

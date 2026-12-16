@@ -19,9 +19,14 @@ Product narrative: `docs/plugins/README.md`. Style: `docs/contributing/code-docu
 | [`ContentSource`](#contentsource) | trait | Pluggable audiobook storefront (auth, scan, fetch, catalog). |
 | [`FetchOptions`](#fetchoptions) | struct | Options passed to `crate::ContentSource::fetch_title`. |
 | [`CredentialRefresh`](#credentialrefresh) | struct | What `ContentSource::refresh_credentials` did. |
+| [`PersonalStateSupport`](#personalstatesupport) | struct | Which parts of an account holder's own state a store reads and writes (the guest's declared `CatalogCapabilities.personalReads` and `personalWrites`). See `docs/adr/store-personal-state.md`. |
+| [`PersonalStateQuery`](#personalstatequery) | struct | One `ContentSource::read_personal_state` request. |
 | [`DownloadOptions`](#downloadoptions) | struct | Options for acquire / fetch packaging and naming. |
+| [`PersonalSyncSummary`](#personalsyncsummary) | struct | What one sync run of one account did. |
 | [`SourceRegistry`](#sourceregistry) | struct | Maps a registry address to an installed `ContentSource`. |
 | [`PortalAuthMode`](#portalauthmode) | enum | How the connect portal authenticates this source. |
+| [`sync_personal_state`](#sync_personal_state) | function | Syncs `account_id`'s patron state with the store. |
+| [`sync_personal_state_before_play`](#sync_personal_state_before_play) | function | Syncs one work's patron state with the store before a play session opens. |
 | [`account_refresh_lock`](#account_refresh_lock) | function | The lock every caller of `ContentSource::refresh_credentials` holds for one account (plugin key, account id) while it refreshes. |
 | [`revoke_credentials_default`](#revoke_credentials_default) | function | Shared revoke path for plugins that seal as `.plugin.auth` (and legacy names). |
 | [`source_scope`](#source_scope) | function | Opens the `SourceScope` for `source`: rows are isolated by its `ContentSource::plugin_key` and labelled with its `ContentSource::id`. |
@@ -313,6 +318,31 @@ pub trait ContentSource: Send + Sync {
         Self: 'async_trait,
         'life0: 'async_trait,
         'life1: 'async_trait,;
+    fn personal_state_support(&self) -> PersonalStateSupport;
+    fn read_personal_state<'life0, 'life1, 'life2, 'life3, 'async_trait>(
+        &'life0 self,
+        scope: &'life1 SourceScope,
+        account_id: &'life2 str,
+        query: &'life3 PersonalStateQuery,
+    ) -> Pin<Box<dyn Future<Output = Result<Option<ReadPersonalStateResult>>> + Send + 'async_trait>>
+    where
+        Self: 'async_trait,
+        'life0: 'async_trait,
+        'life1: 'async_trait,
+        'life2: 'async_trait,
+        'life3: 'async_trait,;
+    fn write_personal_state<'life0, 'life1, 'life2, 'life3, 'async_trait>(
+        &'life0 self,
+        scope: &'life1 SourceScope,
+        account_id: &'life2 str,
+        changes: &'life3 [PersonalStateChange],
+    ) -> Pin<Box<dyn Future<Output = Result<Vec<PersonalWriteOutcome>>> + Send + 'async_trait>>
+    where
+        Self: 'async_trait,
+        'life0: 'async_trait,
+        'life1: 'async_trait,
+        'life2: 'async_trait,
+        'life3: 'async_trait,;
     fn list_deals<'life0, 'async_trait>(
         &'life0 self,
         limit: usize,
@@ -1023,6 +1053,72 @@ Returns [`SourceError::RateLimited`](../bookclerk_storefront/README.md#sourceerr
 down, and another error when the call fails or its reply breaks the
 feed limits.
 
+#### ContentSource::personal_state_support
+
+```rust
+fn personal_state_support(&self) -> PersonalStateSupport
+```
+
+Which parts of an account holder's own state the store reads and
+writes.
+
+Default: none, so the personal-state sync never asks the store.
+
+#### ContentSource::read_personal_state
+
+```rust
+fn read_personal_state<'life0, 'life1, 'life2, 'life3, 'async_trait>(
+    &'life0 self,
+    scope: &'life1 SourceScope,
+    account_id: &'life2 str,
+    query: &'life3 PersonalStateQuery,
+) -> Pin<Box<dyn Future<Output = Result<Option<ReadPersonalStateResult>>> + Send + 'async_trait>>
+where
+    Self: 'async_trait,
+    'life0: 'async_trait,
+    'life1: 'async_trait,
+    'life2: 'async_trait,
+    'life3: 'async_trait,
+```
+
+`account_id`'s holder's own state on the store
+(`readPersonalState`), validated against the request.
+
+Default: `Ok(None)` (the store reads no personal state).
+
+##### Errors
+
+Returns [`SourceError::RateLimited`](../bookclerk_storefront/README.md#sourceerror) when the store asked to slow
+down, and another error when the credentials cannot be read, the
+call fails, or its reply breaks the personal-state limits.
+
+#### ContentSource::write_personal_state
+
+```rust
+fn write_personal_state<'life0, 'life1, 'life2, 'life3, 'async_trait>(
+    &'life0 self,
+    scope: &'life1 SourceScope,
+    account_id: &'life2 str,
+    changes: &'life3 [PersonalStateChange],
+) -> Pin<Box<dyn Future<Output = Result<Vec<PersonalWriteOutcome>>> + Send + 'async_trait>>
+where
+    Self: 'async_trait,
+    'life0: 'async_trait,
+    'life1: 'async_trait,
+    'life2: 'async_trait,
+    'life3: 'async_trait,
+```
+
+Saves `changes` as `account_id`'s holder's own state on the store
+(`writePersonalState`), one outcome per change, validated.
+
+Default: no outcomes (the store writes no personal state).
+
+##### Errors
+
+As [`Self::read_personal_state`](#contentsourceread_personal_state); an error applies to the whole
+batch.
+
 #### ContentSource::list_deals
 
 ```rust
@@ -1110,6 +1206,58 @@ What [`ContentSource::refresh_credentials`](#contentsourcerefresh_credentials) d
   is unknown here, so the keeper checks it on its next pass.
 
 Implements: `Clone`, `Copy`, `Debug`, `Eq`, `PartialEq`
+
+### PersonalStateSupport
+
+```rust
+pub struct PersonalStateSupport {
+    pub reads: PersonalFields,
+    pub writes: PersonalFields,
+}
+```
+
+Which parts of an account holder's own state a store reads and writes
+(the guest's declared `CatalogCapabilities.personalReads` and
+`personalWrites`). See `docs/adr/store-personal-state.md`.
+
+**Fields**
+
+- `reads`: Fields `readPersonalState` answers.
+- `writes`: Fields `writePersonalState` saves.
+
+#### PersonalStateSupport::any
+
+```rust
+pub fn any(&self) -> bool
+```
+
+Whether the store reads or writes any field at all.
+
+Implements: `Clone`, `Debug`, `Default`, `Eq`, `PartialEq`
+
+### PersonalStateQuery
+
+```rust
+pub struct PersonalStateQuery {
+    pub product_ids: Vec<String>,
+    pub sync_token: String,
+    pub cursor: String,
+    pub fields: PersonalFields,
+}
+```
+
+One [`ContentSource::read_personal_state`](#contentsourceread_personal_state) request.
+
+**Fields**
+
+- `product_ids`: Store product ids to read, at most
+  [`bookclerk_plugin_abi::MAX_PERSONAL_STATE_BATCH`](../bookclerk_plugin_abi/personal_state.md#max_personal_state_batch); empty reads every
+  title that changed since `sync_token`.
+- `sync_token`: Token from the previous delta read; empty for a full read.
+- `cursor`: Cursor from the previous page; empty for the first page.
+- `fields`: The fields the host wants.
+
+Implements: `Clone`, `Debug`, `Default`, `Eq`, `PartialEq`
 
 ### DownloadOptions
 
@@ -1350,6 +1498,34 @@ with per-field overrides.
 
 Implements: `Clone`, `Debug`, `Default`, `Deserialize<'de>`, `From<&Config>`, `From<&DownloadOptions>`, `From<&OutputConfig>`, `PartialEq`, `Serialize`
 
+### PersonalSyncSummary
+
+```rust
+pub struct PersonalSyncSummary {
+    pub titles: usize,
+    pub pulled: usize,
+    pub pushed: usize,
+    pub applied: usize,
+    pub refused: usize,
+    pub failed: usize,
+    pub skipped: Option<&'static str>,
+}
+```
+
+What one sync run of one account did.
+
+**Fields**
+
+- `titles`: Titles the account holds.
+- `pulled`: Titles where a store value was written here.
+- `pushed`: Titles sent to the store.
+- `applied`: Titles the store applied.
+- `refused`: Titles the store refused (its value comes back on the next pull).
+- `failed`: Titles whose write failed (retried on the next run).
+- `skipped`: Why nothing ran, when nothing did.
+
+Implements: `Clone`, `Debug`, `Default`, `Eq`, `PartialEq`
+
 ### SourceRegistry
 
 ```rust
@@ -1583,6 +1759,75 @@ Whether patrons can connect an account to the storefront at all.
 Implements: `Clone`, `Copy`, `Debug`, `Eq`, `PartialEq`
 
 ## Functions
+
+### sync_personal_state
+
+```rust
+pub async fn sync_personal_state(
+    library: &LibraryStore,
+    source: &dyn ContentSource,
+    scope: &SourceScope,
+    account_id: &str,
+    work_id: Option<&str>,
+) -> Result<PersonalSyncSummary>
+```
+
+Syncs `account_id`'s patron state with the store.
+
+Does nothing for a store that declares no personal-state fields, an
+account whose sync is off, or one with no single linked patron. A
+failure is recorded on the account's sync row as well as returned.
+
+#### Arguments
+
+* `library` - The library.
+* `source` - The account's storefront.
+* `scope` - The storefront's scope over the library.
+* `account_id` - The store account.
+* `work_id` - Sync only this work's titles (after a patron edited it or
+  opened it to play); `None` syncs every title the account holds.
+
+#### Errors
+
+Returns the store's error (for example
+[`SourceError::RateLimited`](../bookclerk_storefront/README.md#sourceerror)) or the database error.
+
+### sync_personal_state_before_play
+
+```rust
+pub async fn sync_personal_state_before_play(
+    library: &LibraryStore,
+    source: &dyn ContentSource,
+    scope: &SourceScope,
+    account_id: &str,
+    work_id: &str,
+    opened: &AtomicBool,
+) -> Result<PersonalSyncSummary>
+```
+
+Syncs one work's patron state with the store before a play session
+opens.
+
+Works as [`sync_personal_state`](#sync_personal_state) for `work_id`, except that once
+`opened` is set (the player gave up waiting and opened the session at
+Bookclerk's position) the run no longer pulls the store's position:
+the session plays from where it opened, and its reports would
+overwrite a pulled position anyway. The position keeps its old
+baseline, so the next run merges it again.
+
+#### Arguments
+
+* `library` - The library.
+* `source` - The account's storefront.
+* `scope` - The storefront's scope over the library.
+* `account_id` - The store account.
+* `work_id` - The work being opened.
+* `opened` - Set by the player once the session opened without this
+  run.
+
+#### Errors
+
+As [`sync_personal_state`](#sync_personal_state).
 
 ### account_refresh_lock
 

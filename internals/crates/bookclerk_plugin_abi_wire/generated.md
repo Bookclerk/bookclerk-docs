@@ -182,6 +182,14 @@ the capnpc builders and readers. `$optional` scalars are `Option<T>`
 | [`ObservabilityHotTable`](#observabilityhottable) | struct | One table's rows, as one zstd-compressed Parquet file in the table's columns. |
 | [`ObservabilityHotRows`](#observabilityhotrows) | struct | The rows a store held in memory. |
 | [`ObservabilityRows`](#observabilityrows) | struct | The rows a query answered. |
+| [`PersonalFields`](#personalfields) | struct | Which parts of an account holder's own state a call or capability covers. |
+| [`ReadPersonalStateParams`](#readpersonalstateparams) | struct | Params of `ContentSource.readPersonalState`. |
+| [`PersonalStateEntry`](#personalstateentry) | struct | One title's own state for the account holder on the store. Every change time is unix milliseconds (UTC) when the store said when the value last changed, and 0 when it did not (the host then treats a changed value as changed when it read it). |
+| [`ReadPersonalStateResult`](#readpersonalstateresult) | struct | Success payload of `ContentSource.readPersonalState`. |
+| [`PersonalStateChange`](#personalstatechange) | struct | One title's change in `ContentSource.writePersonalState`. |
+| [`WritePersonalStateParams`](#writepersonalstateparams) | struct | Params of `ContentSource.writePersonalState`. |
+| [`PersonalWriteOutcome`](#personalwriteoutcome) | struct | The outcome of one change of `ContentSource.writePersonalState`. |
+| [`WritePersonalStateResult`](#writepersonalstateresult) | struct | Success payload of `ContentSource.writePersonalState`. |
 | [`Entrypoint`](#entrypoint) | enum | Named entrypoint a plugin exports (Cloudflare Workers named-entrypoint analogue). Each value is a capability the host calls over RPC; triggers on the default entrypoint (`event`, `job`) are declared separately. |
 | [`PortalAuthMode`](#portalauthmode) | enum | Portal Accounts connect mode for storefronts. |
 | [`CliArgKind`](#cliargkind) | enum | Value kind for a `CliArgSpec`. |
@@ -218,6 +226,8 @@ the capnpc builders and readers. `$optional` scalars are `Option<T>`
 | [`ObservabilitySignal`](#observabilitysignal) | enum | One of the three observability signals, as Cloudflare Workers Observability separates them. |
 | [`ObservabilityEncoding`](#observabilityencoding) | enum | How `ObservabilityBatch.body` is encoded. |
 | [`MetricsTemporality`](#metricstemporality) | enum | Aggregation temporality of the sums and histograms in a metrics batch. |
+| [`FinishedState`](#finishedstate) | enum | Whether the account holder marked a title finished on the store. |
+| [`PersonalWriteStatus`](#personalwritestatus) | enum | What happened to one change of `ContentSource.writePersonalState`. |
 | [`QueueResult`](#queueresult) | enum | Per-message outcome inside a `QueueConsumer.queue` batch reply. |
 | [`DataPointValue`](#datapointvalue) | enum | One blob or index of a `DataPoint`. |
 | [`SocketFrame`](#socketframe) | enum | One WebSocket message, or one chunk of a `tls://` stream (always `binary`). |
@@ -685,6 +695,26 @@ the capnpc builders and readers. `$optional` scalars are `Option<T>`
 | [`read_observability_rows`](#read_observability_rows) | function | Decode a `ObservabilityRows` from a Cap'n Proto reader. |
 | [`write_observability_query_reply`](#write_observability_query_reply) | function | Encode a `ObservabilityQueryReply` union from a typed result. |
 | [`read_observability_query_reply`](#read_observability_query_reply) | function | Decode a `ObservabilityQueryReply` union into a typed result. |
+| [`write_personal_fields`](#write_personal_fields) | function | Encode a `PersonalFields` onto a Cap'n Proto builder. |
+| [`read_personal_fields`](#read_personal_fields) | function | Decode a `PersonalFields` from a Cap'n Proto reader. |
+| [`write_read_personal_state_params`](#write_read_personal_state_params) | function | Encode a `ReadPersonalStateParams` onto a Cap'n Proto builder. |
+| [`read_read_personal_state_params`](#read_read_personal_state_params) | function | Decode a `ReadPersonalStateParams` from a Cap'n Proto reader. |
+| [`write_personal_state_entry`](#write_personal_state_entry) | function | Encode a `PersonalStateEntry` onto a Cap'n Proto builder. |
+| [`read_personal_state_entry`](#read_personal_state_entry) | function | Decode a `PersonalStateEntry` from a Cap'n Proto reader. |
+| [`write_read_personal_state_result`](#write_read_personal_state_result) | function | Encode a `ReadPersonalStateResult` onto a Cap'n Proto builder. |
+| [`read_read_personal_state_result`](#read_read_personal_state_result) | function | Decode a `ReadPersonalStateResult` from a Cap'n Proto reader. |
+| [`write_read_personal_state_reply`](#write_read_personal_state_reply) | function | Encode a `ReadPersonalStateReply` union from a typed result. |
+| [`read_read_personal_state_reply`](#read_read_personal_state_reply) | function | Decode a `ReadPersonalStateReply` union into a typed result. |
+| [`write_personal_state_change`](#write_personal_state_change) | function | Encode a `PersonalStateChange` onto a Cap'n Proto builder. |
+| [`read_personal_state_change`](#read_personal_state_change) | function | Decode a `PersonalStateChange` from a Cap'n Proto reader. |
+| [`write_write_personal_state_params`](#write_write_personal_state_params) | function | Encode a `WritePersonalStateParams` onto a Cap'n Proto builder. |
+| [`read_write_personal_state_params`](#read_write_personal_state_params) | function | Decode a `WritePersonalStateParams` from a Cap'n Proto reader. |
+| [`write_personal_write_outcome`](#write_personal_write_outcome) | function | Encode a `PersonalWriteOutcome` onto a Cap'n Proto builder. |
+| [`read_personal_write_outcome`](#read_personal_write_outcome) | function | Decode a `PersonalWriteOutcome` from a Cap'n Proto reader. |
+| [`write_write_personal_state_result`](#write_write_personal_state_result) | function | Encode a `WritePersonalStateResult` onto a Cap'n Proto builder. |
+| [`read_write_personal_state_result`](#read_write_personal_state_result) | function | Decode a `WritePersonalStateResult` from a Cap'n Proto reader. |
+| [`write_write_personal_state_reply`](#write_write_personal_state_reply) | function | Encode a `WritePersonalStateReply` union from a typed result. |
+| [`read_write_personal_state_reply`](#read_write_personal_state_reply) | function | Decode a `WritePersonalStateReply` union into a typed result. |
 | [`read_any_message`](#read_any_message) | function | Decodes `bytes` as an unpacked single-segment Cap'n Proto message whose root is the struct `selector` names, through that struct's `read_*` codec, and drops the result. |
 | [`roundtrip_any_message`](#roundtrip_any_message) | function | Decodes `bytes` as the struct `selector` names (as `read_any_message` does), writes the value back through that struct's `write_*` codec, decodes the result and requires it to equal the first value. |
 | [`READ_ANY_COUNT`](#read_any_count) | constant | Number of root structs `read_any_message` can decode; selectors are `0..READ_ANY_COUNT` in schema order. |
@@ -768,6 +798,8 @@ pub struct CatalogCapabilities {
     pub contributor_listing: bool,
     pub related_listing: bool,
     pub feeds: bool,
+    pub personal_reads: PersonalFields,
+    pub personal_writes: PersonalFields,
 }
 ```
 
@@ -809,6 +841,11 @@ false, so a guest that says nothing keeps the plain behaviour.
 - `feeds`: True when `listFeeds` and `readFeed` answer: the store offers ranked
   lists of books (bestsellers, deals, editors' picks) that the host shows
   as Discover shelves. The host asks only stores that declare it.
+- `personal_reads`: The parts of a patron's own state on this store (listening position,
+  finished flag, ratings, review) that `readPersonalState` answers. All
+  false (the default) means the host never asks.
+- `personal_writes`: The parts of a patron's own state `writePersonalState` saves on the
+  store. All false (the default) means the host never sends changes.
 
 Implements: `Clone`, `Debug`, `Default`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`
 
@@ -5065,6 +5102,229 @@ The rows a query answered.
 
 Implements: `Clone`, `Debug`, `Default`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`
 
+### PersonalFields
+
+```rust
+pub struct PersonalFields {
+    pub position: bool,
+    pub finished: bool,
+    pub ratings: bool,
+    pub review: bool,
+}
+```
+
+Which parts of an account holder's own state a call or capability covers.
+
+**Fields**
+
+- `position`: Listening position and runtime.
+- `finished`: Finished flag.
+- `ratings`: Overall, performance and story star ratings.
+- `review`: Review title and text.
+
+Implements: `Clone`, `Debug`, `Default`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`
+
+### ReadPersonalStateParams
+
+```rust
+pub struct ReadPersonalStateParams {
+    pub account_id: String,
+    pub credential: AccountCredential,
+    pub product_ids: Vec<String>,
+    pub sync_token: String,
+    pub cursor: String,
+    pub fields: PersonalFields,
+}
+```
+
+Params of `ContentSource.readPersonalState`.
+
+**Fields**
+
+- `account_id`: Account whose holder's state is read; always one of the plugin's
+  connected accounts.
+- `credential`: Host-loaded credential blob for `accountId`.
+- `product_ids`: Store product ids, as the account's scan listed them; at most
+  `maxPersonalStateBatch`. Empty asks for every title whose state changed
+  since `syncToken` (all titles with any state when `syncToken` is empty).
+- `sync_token`: Opaque token from the previous reply's `syncToken`; empty for a full
+  read. Ignored when `productIds` is not empty.
+- `cursor`: Opaque position from the previous reply's `nextCursor`; empty on the
+  first page. At most `maxScanCursorBytes`.
+- `fields`: The fields the host wants; the guest may leave the rest unknown.
+
+Implements: `Clone`, `Debug`, `Default`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`
+
+### PersonalStateEntry
+
+```rust
+pub struct PersonalStateEntry {
+    pub product_id: String,
+    pub position_ms: Option<u64>,
+    pub position_changed_at_unix_ms: Option<u64>,
+    pub runtime_ms: Option<u64>,
+    pub finished: FinishedState,
+    pub finished_changed_at_unix_ms: Option<u64>,
+    pub rating_overall: Option<u32>,
+    pub rating_performance: Option<u32>,
+    pub rating_story: Option<u32>,
+    pub ratings_changed_at_unix_ms: Option<u64>,
+    pub review_title: Option<String>,
+    pub review_text: Option<String>,
+    pub review_changed_at_unix_ms: Option<u64>,
+}
+```
+
+One title's own state for the account holder on the store. Every change
+time is unix milliseconds (UTC) when the store said when the value last
+changed, and 0 when it did not (the host then treats a changed value as
+changed when it read it).
+
+**Fields**
+
+- `product_id`: Store product id, as the account's scan listed it.
+- `position_ms`: Listening position in milliseconds from the start; 0 with
+  `positionChangedAtUnixMs` 0 means unknown.
+  `None` when absent (wire zero value).
+- `position_changed_at_unix_ms`: When the position last changed.
+  `None` when absent (wire zero value).
+- `runtime_ms`: The recording's runtime in milliseconds when known, so the host can
+  check the position belongs to the same timeline.
+  `None` when absent (wire zero value).
+- `finished`: Finished flag.
+- `finished_changed_at_unix_ms`: When the finished flag last changed.
+  `None` when absent (wire zero value).
+- `rating_overall`: Overall rating, 1 to 5 whole stars; 0 means unrated.
+  `None` when absent (wire zero value).
+- `rating_performance`: Performance (narration) rating, 1 to 5; 0 means unrated.
+  `None` when absent (wire zero value).
+- `rating_story`: Story rating, 1 to 5; 0 means unrated.
+  `None` when absent (wire zero value).
+- `ratings_changed_at_unix_ms`: When any rating last changed. Three ratings of 0 with this 0 read as
+  not reported (the host keeps its own); send it with a cleared rating.
+  `None` when absent (wire zero value).
+- `review_title`: Review headline; at most `maxReviewTitleBytes`. Plain text.
+  `None` when absent (wire zero value).
+- `review_text`: Review body; at most `maxReviewTextBytes`. Plain text, never HTML.
+  `None` when absent (wire zero value).
+- `review_changed_at_unix_ms`: When the review last changed.
+  `None` when absent (wire zero value).
+
+Implements: `Clone`, `Debug`, `Default`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`
+
+### ReadPersonalStateResult
+
+```rust
+pub struct ReadPersonalStateResult {
+    pub entries: Vec<PersonalStateEntry>,
+    pub next_cursor: String,
+    pub sync_token: String,
+    pub refreshed_credentials: Option<Vec<u8>>,
+}
+```
+
+Success payload of `ContentSource.readPersonalState`.
+
+**Fields**
+
+- `entries`: One entry per title with state; at most `maxPersonalStateBatch`. A title
+  asked for by id with no state on the store may be left out.
+- `next_cursor`: Opaque cursor for the next page; empty on the last page. At most
+  `maxScanCursorBytes`.
+- `sync_token`: Opaque token for the next delta read, returned on the last page of a
+  delta or full read; empty when the store has none. At most
+  `maxScanCursorBytes`.
+- `refreshed_credentials`: New credentials when the guest refreshed the sign-in during the call;
+  empty otherwise. At most `maxRefreshedCredentialBytes`.
+  `None` when absent (wire zero value).
+
+Implements: `Clone`, `Debug`, `Default`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`
+
+### PersonalStateChange
+
+```rust
+pub struct PersonalStateChange {
+    pub fields: PersonalFields,
+    pub entry: PersonalStateEntry,
+}
+```
+
+One title's change in `ContentSource.writePersonalState`.
+
+**Fields**
+
+- `fields`: The fields to save; the others in `entry` are ignored. Only fields the
+  store declares in `CatalogCapabilities.personalWrites`.
+- `entry`: The values to save; `entry.productId` names the title. A rating of 0
+  clears that rating; an empty review clears the review; a position of 0
+  with a change time is a restart (the patron started the book over).
+
+Implements: `Clone`, `Debug`, `Default`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`
+
+### WritePersonalStateParams
+
+```rust
+pub struct WritePersonalStateParams {
+    pub account_id: String,
+    pub credential: AccountCredential,
+    pub changes: Vec<PersonalStateChange>,
+}
+```
+
+Params of `ContentSource.writePersonalState`.
+
+**Fields**
+
+- `account_id`: Account whose holder's state is saved.
+- `credential`: Host-loaded credential blob for `accountId`.
+- `changes`: The changes; at most `maxPersonalStateBatch`, one per product id.
+
+Implements: `Clone`, `Debug`, `Default`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`
+
+### PersonalWriteOutcome
+
+```rust
+pub struct PersonalWriteOutcome {
+    pub product_id: String,
+    pub status: PersonalWriteStatus,
+    pub code: Option<String>,
+    pub message: Option<String>,
+}
+```
+
+The outcome of one change of `ContentSource.writePersonalState`.
+
+**Fields**
+
+- `product_id`: Store product id of the change.
+- `status`: What happened.
+- `code`: `PluginErrorCode` wire string when refused or failed; empty when applied.
+  `None` when absent (wire zero value).
+- `message`: Human-readable reason; never a credential or the review text.
+  `None` when absent (wire zero value).
+
+Implements: `Clone`, `Debug`, `Default`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`
+
+### WritePersonalStateResult
+
+```rust
+pub struct WritePersonalStateResult {
+    pub outcomes: Vec<PersonalWriteOutcome>,
+    pub refreshed_credentials: Option<Vec<u8>>,
+}
+```
+
+Success payload of `ContentSource.writePersonalState`.
+
+**Fields**
+
+- `outcomes`: One outcome per change, in any order; a change left out is `unknown`.
+- `refreshed_credentials`: New credentials when the guest refreshed the sign-in during the call;
+  empty otherwise. At most `maxRefreshedCredentialBytes`.
+  `None` when absent (wire zero value).
+
+Implements: `Clone`, `Debug`, `Default`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`
+
 ## Enums
 
 ### Entrypoint
@@ -6534,6 +6794,82 @@ Parse a wire name; `None` for unknown strings.
 
 Implements: `Clone`, `Copy`, `Debug`, `Default`, `Deserialize<'de>`, `Eq`, `From<MetricsTemporality>`, `Hash`, `PartialEq`, `Serialize`
 
+### FinishedState
+
+```rust
+pub enum FinishedState {
+    Unknown,
+    Unfinished,
+    Finished,
+}
+```
+
+Whether the account holder marked a title finished on the store.
+
+**Variants**
+
+- `Unknown`: The store did not say, or the field was not asked for.
+- `Unfinished`: Not finished (never finished, or marked unfinished again).
+- `Finished`: Finished.
+
+#### FinishedState::wire_name
+
+```rust
+pub fn wire_name(self) -> &'static str
+```
+
+Wire name of this enumerant (matches the TypeScript / Python SDK literal).
+
+#### FinishedState::from_wire_name
+
+```rust
+pub fn from_wire_name(name: &str) -> Option<Self>
+```
+
+Parse a wire name; `None` for unknown strings.
+
+Implements: `Clone`, `Copy`, `Debug`, `Default`, `Deserialize<'de>`, `Eq`, `From<FinishedState>`, `Hash`, `PartialEq`, `Serialize`
+
+### PersonalWriteStatus
+
+```rust
+pub enum PersonalWriteStatus {
+    Unknown,
+    Applied,
+    Refused,
+    Failed,
+}
+```
+
+What happened to one change of `ContentSource.writePersonalState`.
+
+**Variants**
+
+- `Unknown`: The store did not answer for this change; the host retries it later.
+- `Applied`: The store saved every field of the change.
+- `Refused`: The store refused the change (see `PersonalWriteOutcome.code`); the
+  host does not resend it until the value changes again.
+- `Failed`: The store failed for a reason that may pass (throttled, unavailable);
+  the host retries it later.
+
+#### PersonalWriteStatus::wire_name
+
+```rust
+pub fn wire_name(self) -> &'static str
+```
+
+Wire name of this enumerant (matches the TypeScript / Python SDK literal).
+
+#### PersonalWriteStatus::from_wire_name
+
+```rust
+pub fn from_wire_name(name: &str) -> Option<Self>
+```
+
+Parse a wire name; `None` for unknown strings.
+
+Implements: `Clone`, `Copy`, `Debug`, `Default`, `Deserialize<'de>`, `Eq`, `From<PersonalWriteStatus>`, `Hash`, `PartialEq`, `Serialize`
+
 ### QueueResult
 
 ```rust
@@ -6992,7 +7328,8 @@ Decode a `CliSchemaReply` union into a typed result.
 
 #### Errors
 
-Returns a Cap'n Proto error when the union is unset or a field is malformed.
+Returns a Cap'n Proto error when the discriminant names no known arm or a
+field is malformed. A default (all-zero) union reads as its first arm.
 
 ### write_cli_invoke_reply
 
@@ -7021,7 +7358,8 @@ Decode a `CliInvokeReply` union into a typed result.
 
 #### Errors
 
-Returns a Cap'n Proto error when the union is unset or a field is malformed.
+Returns a Cap'n Proto error when the discriminant names no known arm or a
+field is malformed. A default (all-zero) union reads as its first arm.
 
 ### write_database_adapter_config
 
@@ -7099,7 +7437,8 @@ Decode a `DiagnoseReply` union into a typed result.
 
 #### Errors
 
-Returns a Cap'n Proto error when the union is unset or a field is malformed.
+Returns a Cap'n Proto error when the discriminant names no known arm or a
+field is malformed. A default (all-zero) union reads as its first arm.
 
 ### write_source_account
 
@@ -7248,7 +7587,8 @@ Decode a `SignInResponseReply` union into a typed result.
 
 #### Errors
 
-Returns a Cap'n Proto error when the union is unset or a field is malformed.
+Returns a Cap'n Proto error when the discriminant names no known arm or a
+field is malformed. A default (all-zero) union reads as its first arm.
 
 ### write_login_result
 
@@ -7347,7 +7687,8 @@ Decode a `LoginReply` union into a typed result.
 
 #### Errors
 
-Returns a Cap'n Proto error when the union is unset or a field is malformed.
+Returns a Cap'n Proto error when the discriminant names no known arm or a
+field is malformed. A default (all-zero) union reads as its first arm.
 
 ### write_login_start_reply
 
@@ -7376,7 +7717,8 @@ Decode a `LoginStartReply` union into a typed result.
 
 #### Errors
 
-Returns a Cap'n Proto error when the union is unset or a field is malformed.
+Returns a Cap'n Proto error when the discriminant names no known arm or a
+field is malformed. A default (all-zero) union reads as its first arm.
 
 ### write_account_credential
 
@@ -7640,7 +7982,8 @@ Decode a `ScanReply` union into a typed result.
 
 #### Errors
 
-Returns a Cap'n Proto error when the union is unset or a field is malformed.
+Returns a Cap'n Proto error when the discriminant names no known arm or a
+field is malformed. A default (all-zero) union reads as its first arm.
 
 ### write_fetch_options
 
@@ -7789,7 +8132,8 @@ Decode a `SourceAccountsReply` union into a typed result.
 
 #### Errors
 
-Returns a Cap'n Proto error when the union is unset or a field is malformed.
+Returns a Cap'n Proto error when the discriminant names no known arm or a
+field is malformed. A default (all-zero) union reads as its first arm.
 
 ### write_search_catalog_params
 
@@ -8011,7 +8355,8 @@ Decode a `CatalogHitsReply` union into a typed result.
 
 #### Errors
 
-Returns a Cap'n Proto error when the union is unset or a field is malformed.
+Returns a Cap'n Proto error when the discriminant names no known arm or a
+field is malformed. A default (all-zero) union reads as its first arm.
 
 ### write_catalog_detail
 
@@ -8064,7 +8409,8 @@ Decode a `CatalogDetailReply` union into a typed result.
 
 #### Errors
 
-Returns a Cap'n Proto error when the union is unset or a field is malformed.
+Returns a Cap'n Proto error when the discriminant names no known arm or a
+field is malformed. A default (all-zero) union reads as its first arm.
 
 ### write_list_series_params
 
@@ -8192,7 +8538,8 @@ Decode a `EntityListingReply` union into a typed result.
 
 #### Errors
 
-Returns a Cap'n Proto error when the union is unset or a field is malformed.
+Returns a Cap'n Proto error when the discriminant names no known arm or a
+field is malformed. A default (all-zero) union reads as its first arm.
 
 ### write_feed_attribution
 
@@ -8291,7 +8638,8 @@ Decode a `FeedListReply` union into a typed result.
 
 #### Errors
 
-Returns a Cap'n Proto error when the union is unset or a field is malformed.
+Returns a Cap'n Proto error when the discriminant names no known arm or a
+field is malformed. A default (all-zero) union reads as its first arm.
 
 ### write_read_feed_params
 
@@ -8390,7 +8738,8 @@ Decode a `FeedPageReply` union into a typed result.
 
 #### Errors
 
-Returns a Cap'n Proto error when the union is unset or a field is malformed.
+Returns a Cap'n Proto error when the discriminant names no known arm or a
+field is malformed. A default (all-zero) union reads as its first arm.
 
 ### write_purchase_hint
 
@@ -8491,7 +8840,8 @@ Decode a `PurchaseHintReply` union into a typed result.
 
 #### Errors
 
-Returns a Cap'n Proto error when the union is unset or a field is malformed.
+Returns a Cap'n Proto error when the discriminant names no known arm or a
+field is malformed. A default (all-zero) union reads as its first arm.
 
 ### write_purchase_hints_params
 
@@ -8568,7 +8918,8 @@ Decode a `PurchaseHintsReply` union into a typed result.
 
 #### Errors
 
-Returns a Cap'n Proto error when the union is unset or a field is malformed.
+Returns a Cap'n Proto error when the discriminant names no known arm or a
+field is malformed. A default (all-zero) union reads as its first arm.
 
 ### write_quality_offer
 
@@ -8693,7 +9044,8 @@ Decode a `QualityOffersReply` union into a typed result.
 
 #### Errors
 
-Returns a Cap'n Proto error when the union is unset or a field is malformed.
+Returns a Cap'n Proto error when the discriminant names no known arm or a
+field is malformed. A default (all-zero) union reads as its first arm.
 
 ### write_scan_library_params
 
@@ -8797,7 +9149,8 @@ Decode a `ExternalUserReply` union into a typed result.
 
 #### Errors
 
-Returns a Cap'n Proto error when the union is unset or a field is malformed.
+Returns a Cap'n Proto error when the discriminant names no known arm or a
+field is malformed. A default (all-zero) union reads as its first arm.
 
 ### write_event_poll_result
 
@@ -8850,7 +9203,8 @@ Decode a `EventPollReply` union into a typed result.
 
 #### Errors
 
-Returns a Cap'n Proto error when the union is unset or a field is malformed.
+Returns a Cap'n Proto error when the discriminant names no known arm or a
+field is malformed. A default (all-zero) union reads as its first arm.
 
 ### write_listening_progress
 
@@ -8927,7 +9281,8 @@ Decode a `SyncListeningReply` union into a typed result.
 
 #### Errors
 
-Returns a Cap'n Proto error when the union is unset or a field is malformed.
+Returns a Cap'n Proto error when the discriminant names no known arm or a
+field is malformed. A default (all-zero) union reads as its first arm.
 
 ### write_plugin_event
 
@@ -9002,7 +9357,8 @@ Decode a `PublishReply` union into a typed result.
 
 #### Errors
 
-Returns a Cap'n Proto error when the union is unset or a field is malformed.
+Returns a Cap'n Proto error when the discriminant names no known arm or a
+field is malformed. A default (all-zero) union reads as its first arm.
 
 ### write_invocation
 
@@ -9122,7 +9478,8 @@ Decode a `QueueResult` union.
 
 #### Errors
 
-Returns a Cap'n Proto error when the union is unset or a field is malformed.
+Returns a Cap'n Proto error when the discriminant names no known arm or a
+field is malformed. A default (all-zero) union reads as its first arm.
 
 ### write_queue_batch_ok
 
@@ -9173,7 +9530,8 @@ Decode a `QueueBatchReply` union into a typed result.
 
 #### Errors
 
-Returns a Cap'n Proto error when the union is unset or a field is malformed.
+Returns a Cap'n Proto error when the discriminant names no known arm or a
+field is malformed. A default (all-zero) union reads as its first arm.
 
 ### write_queue_send_message
 
@@ -9248,7 +9606,8 @@ Decode a `QueueSendReply` union into a typed result.
 
 #### Errors
 
-Returns a Cap'n Proto error when the union is unset or a field is malformed.
+Returns a Cap'n Proto error when the discriminant names no known arm or a
+field is malformed. A default (all-zero) union reads as its first arm.
 
 ### write_kv_put_options
 
@@ -9320,7 +9679,8 @@ Decode a `KvGetReply` union into a typed result.
 
 #### Errors
 
-Returns a Cap'n Proto error when the union is unset or a field is malformed.
+Returns a Cap'n Proto error when the discriminant names no known arm or a
+field is malformed. A default (all-zero) union reads as its first arm.
 
 ### write_kv_put_ok
 
@@ -9392,7 +9752,8 @@ Decode a `KvPutReply` union into a typed result.
 
 #### Errors
 
-Returns a Cap'n Proto error when the union is unset or a field is malformed.
+Returns a Cap'n Proto error when the discriminant names no known arm or a
+field is malformed. A default (all-zero) union reads as its first arm.
 
 ### write_kv_delete_reply
 
@@ -9419,7 +9780,8 @@ Decode a `KvDeleteReply` union into a typed result.
 
 #### Errors
 
-Returns a Cap'n Proto error when the union is unset or a field is malformed.
+Returns a Cap'n Proto error when the discriminant names no known arm or a
+field is malformed. A default (all-zero) union reads as its first arm.
 
 ### write_kv_list_options
 
@@ -9518,7 +9880,8 @@ Decode a `KvListReply` union into a typed result.
 
 #### Errors
 
-Returns a Cap'n Proto error when the union is unset or a field is malformed.
+Returns a Cap'n Proto error when the discriminant names no known arm or a
+field is malformed. A default (all-zero) union reads as its first arm.
 
 ### write_scheduled_controller
 
@@ -9700,7 +10063,8 @@ Decode a `MetadataRecordsReply` union into a typed result.
 
 #### Errors
 
-Returns a Cap'n Proto error when the union is unset or a field is malformed.
+Returns a Cap'n Proto error when the discriminant names no known arm or a
+field is malformed. A default (all-zero) union reads as its first arm.
 
 ### write_metadata_chapter
 
@@ -9777,7 +10141,8 @@ Decode a `MetadataChaptersReply` union into a typed result.
 
 #### Errors
 
-Returns a Cap'n Proto error when the union is unset or a field is malformed.
+Returns a Cap'n Proto error when the discriminant names no known arm or a
+field is malformed. A default (all-zero) union reads as its first arm.
 
 ### write_metadata_editions_params
 
@@ -9884,7 +10249,8 @@ Decode a `MetadataEditionsReply` union into a typed result.
 
 #### Errors
 
-Returns a Cap'n Proto error when the union is unset or a field is malformed.
+Returns a Cap'n Proto error when the discriminant names no known arm or a
+field is malformed. A default (all-zero) union reads as its first arm.
 
 ### write_metadata_passages_params
 
@@ -9988,7 +10354,8 @@ Decode a `MetadataPassagesReply` union into a typed result.
 
 #### Errors
 
-Returns a Cap'n Proto error when the union is unset or a field is malformed.
+Returns a Cap'n Proto error when the discriminant names no known arm or a
+field is malformed. A default (all-zero) union reads as its first arm.
 
 ### write_media_download_params
 
@@ -10113,7 +10480,8 @@ Decode a `DownloadResultsReply` union into a typed result.
 
 #### Errors
 
-Returns a Cap'n Proto error when the union is unset or a field is malformed.
+Returns a Cap'n Proto error when the discriminant names no known arm or a
+field is malformed. A default (all-zero) union reads as its first arm.
 
 ### write_metadata_file_record
 
@@ -10217,7 +10585,8 @@ Decode a `MetadataFileParseReply` union into a typed result.
 
 #### Errors
 
-Returns a Cap'n Proto error when the union is unset or a field is malformed.
+Returns a Cap'n Proto error when the discriminant names no known arm or a
+field is malformed. A default (all-zero) union reads as its first arm.
 
 ### write_metadata_audio_file
 
@@ -10324,7 +10693,8 @@ Decode a `MetadataFileRenderReply` union into a typed result.
 
 #### Errors
 
-Returns a Cap'n Proto error when the union is unset or a field is malformed.
+Returns a Cap'n Proto error when the discriminant names no known arm or a
+field is malformed. A default (all-zero) union reads as its first arm.
 
 ### write_notification_field
 
@@ -10471,7 +10841,8 @@ Decode a `NotifySendReply` union into a typed result.
 
 #### Errors
 
-Returns a Cap'n Proto error when the union is unset or a field is malformed.
+Returns a Cap'n Proto error when the discriminant names no known arm or a
+field is malformed. A default (all-zero) union reads as its first arm.
 
 ### write_notify_validate_params
 
@@ -10551,7 +10922,8 @@ Decode a `NotifyValidateReply` union into a typed result.
 
 #### Errors
 
-Returns a Cap'n Proto error when the union is unset or a field is malformed.
+Returns a Cap'n Proto error when the discriminant names no known arm or a
+field is malformed. A default (all-zero) union reads as its first arm.
 
 ### write_notify_deliverability_params
 
@@ -10696,7 +11068,8 @@ Decode a `NotifyDeliverabilityReply` union into a typed result.
 
 #### Errors
 
-Returns a Cap'n Proto error when the union is unset or a field is malformed.
+Returns a Cap'n Proto error when the discriminant names no known arm or a
+field is malformed. A default (all-zero) union reads as its first arm.
 
 ### write_notify_raise_params
 
@@ -10771,7 +11144,8 @@ Decode a `NotifyRaiseReply` union into a typed result.
 
 #### Errors
 
-Returns a Cap'n Proto error when the union is unset or a field is malformed.
+Returns a Cap'n Proto error when the discriminant names no known arm or a
+field is malformed. A default (all-zero) union reads as its first arm.
 
 ### write_data_point
 
@@ -10819,7 +11193,8 @@ Decode a `DataPointValue` union.
 
 #### Errors
 
-Returns a Cap'n Proto error when the union is unset or a field is malformed.
+Returns a Cap'n Proto error when the discriminant names no known arm or a
+field is malformed. A default (all-zero) union reads as its first arm.
 
 ### write_data_points_written
 
@@ -10872,7 +11247,8 @@ Decode a `WriteDataPointsReply` union into a typed result.
 
 #### Errors
 
-Returns a Cap'n Proto error when the union is unset or a field is malformed.
+Returns a Cap'n Proto error when the discriminant names no known arm or a
+field is malformed. A default (all-zero) union reads as its first arm.
 
 ### write_ai_model
 
@@ -10947,7 +11323,8 @@ Decode a `AiModelsReply` union into a typed result.
 
 #### Errors
 
-Returns a Cap'n Proto error when the union is unset or a field is malformed.
+Returns a Cap'n Proto error when the discriminant names no known arm or a
+field is malformed. A default (all-zero) union reads as its first arm.
 
 ### write_ai_embed_text
 
@@ -11145,7 +11522,8 @@ Decode a `AiRunReply` union into a typed result.
 
 #### Errors
 
-Returns a Cap'n Proto error when the union is unset or a field is malformed.
+Returns a Cap'n Proto error when the discriminant names no known arm or a
+field is malformed. A default (all-zero) union reads as its first arm.
 
 ### write_socket_frame
 
@@ -11169,7 +11547,8 @@ Decode a `SocketFrame` union.
 
 #### Errors
 
-Returns a Cap'n Proto error when the union is unset or a field is malformed.
+Returns a Cap'n Proto error when the discriminant names no known arm or a
+field is malformed. A default (all-zero) union reads as its first arm.
 
 ### write_socket_header
 
@@ -11295,7 +11674,8 @@ Decode a `SocketConnectReply` union into a typed result.
 
 #### Errors
 
-Returns a Cap'n Proto error when the union is unset or a field is malformed.
+Returns a Cap'n Proto error when the discriminant names no known arm or a
+field is malformed. A default (all-zero) union reads as its first arm.
 
 ### write_socket_list
 
@@ -11346,7 +11726,8 @@ Decode a `SocketListReply` union into a typed result.
 
 #### Errors
 
-Returns a Cap'n Proto error when the union is unset or a field is malformed.
+Returns a Cap'n Proto error when the discriminant names no known arm or a
+field is malformed. A default (all-zero) union reads as its first arm.
 
 ### write_socket_message_reply
 
@@ -11375,7 +11756,8 @@ Decode a `SocketMessageReply` union into a typed result.
 
 #### Errors
 
-Returns a Cap'n Proto error when the union is unset or a field is malformed.
+Returns a Cap'n Proto error when the discriminant names no known arm or a
+field is malformed. A default (all-zero) union reads as its first arm.
 
 ### write_socket_message_ok
 
@@ -11543,7 +11925,8 @@ Decode a `OriginConnected` union.
 
 #### Errors
 
-Returns a Cap'n Proto error when the union is unset or a field is malformed.
+Returns a Cap'n Proto error when the discriminant names no known arm or a
+field is malformed. A default (all-zero) union reads as its first arm.
 
 ### write_origin_connect_reply
 
@@ -11572,7 +11955,8 @@ Decode a `OriginConnectReply` union into a typed result.
 
 #### Errors
 
-Returns a Cap'n Proto error when the union is unset or a field is malformed.
+Returns a Cap'n Proto error when the discriminant names no known arm or a
+field is malformed. A default (all-zero) union reads as its first arm.
 
 ### write_ingress_started
 
@@ -11625,7 +12009,8 @@ Decode a `IngressStartReply` union into a typed result.
 
 #### Errors
 
-Returns a Cap'n Proto error when the union is unset or a field is malformed.
+Returns a Cap'n Proto error when the discriminant names no known arm or a
+field is malformed. A default (all-zero) union reads as its first arm.
 
 ### write_webhook_url
 
@@ -11676,7 +12061,8 @@ Decode a `WebhookUrlReply` union into a typed result.
 
 #### Errors
 
-Returns a Cap'n Proto error when the union is unset or a field is malformed.
+Returns a Cap'n Proto error when the discriminant names no known arm or a
+field is malformed. A default (all-zero) union reads as its first arm.
 
 ### write_webhook_pull_request
 
@@ -11801,7 +12187,8 @@ Decode a `WebhookPullReply` union into a typed result.
 
 #### Errors
 
-Returns a Cap'n Proto error when the union is unset or a field is malformed.
+Returns a Cap'n Proto error when the discriminant names no known arm or a
+field is malformed. A default (all-zero) union reads as its first arm.
 
 ### write_ingress_health
 
@@ -11854,7 +12241,8 @@ Decode a `IngressHealthReply` union into a typed result.
 
 #### Errors
 
-Returns a Cap'n Proto error when the union is unset or a field is malformed.
+Returns a Cap'n Proto error when the discriminant names no known arm or a
+field is malformed. A default (all-zero) union reads as its first arm.
 
 ### write_webhook_ack_request
 
@@ -12025,7 +12413,8 @@ Decode a `ProvisionReply` union into a typed result.
 
 #### Errors
 
-Returns a Cap'n Proto error when the union is unset or a field is malformed.
+Returns a Cap'n Proto error when the discriminant names no known arm or a
+field is malformed. A default (all-zero) union reads as its first arm.
 
 ### write_refresh_credentials_params
 
@@ -12108,7 +12497,8 @@ Decode a `RefreshCredentialsReply` union into a typed result.
 
 #### Errors
 
-Returns a Cap'n Proto error when the union is unset or a field is malformed.
+Returns a Cap'n Proto error when the discriminant names no known arm or a
+field is malformed. A default (all-zero) union reads as its first arm.
 
 ### write_deprovision_request
 
@@ -12276,7 +12666,8 @@ Decode a `ObservabilityOutcome` union.
 
 #### Errors
 
-Returns a Cap'n Proto error when the union is unset or a field is malformed.
+Returns a Cap'n Proto error when the discriminant names no known arm or a
+field is malformed. A default (all-zero) union reads as its first arm.
 
 ### write_observability_reply
 
@@ -12305,7 +12696,8 @@ Decode a `ObservabilityReply` union into a typed result.
 
 #### Errors
 
-Returns a Cap'n Proto error when the union is unset or a field is malformed.
+Returns a Cap'n Proto error when the discriminant names no known arm or a
+field is malformed. A default (all-zero) union reads as its first arm.
 
 ### write_observability_query
 
@@ -12437,7 +12829,8 @@ Decode a `ObservabilityHotReply` union.
 
 #### Errors
 
-Returns a Cap'n Proto error when the union is unset or a field is malformed.
+Returns a Cap'n Proto error when the discriminant names no known arm or a
+field is malformed. A default (all-zero) union reads as its first arm.
 
 ### write_observability_rows
 
@@ -12490,7 +12883,275 @@ Decode a `ObservabilityQueryReply` union into a typed result.
 
 #### Errors
 
-Returns a Cap'n Proto error when the union is unset or a field is malformed.
+Returns a Cap'n Proto error when the discriminant names no known arm or a
+field is malformed. A default (all-zero) union reads as its first arm.
+
+### write_personal_fields
+
+```rust
+pub fn write_personal_fields(b: Builder<'_>, v: &PersonalFields) -> Result<()>
+```
+
+Encode a [`PersonalFields`](#personalfields) onto a Cap'n Proto builder.
+
+#### Errors
+
+Returns a Cap'n Proto error when a list is too long or a nested field cannot be encoded.
+
+### read_personal_fields
+
+```rust
+pub fn read_personal_fields(r: Reader<'_>) -> Result<PersonalFields>
+```
+
+Decode a [`PersonalFields`](#personalfields) from a Cap'n Proto reader.
+
+#### Errors
+
+Returns a Cap'n Proto error when a text field is not UTF-8 or a pointer is malformed.
+
+### write_read_personal_state_params
+
+```rust
+pub fn write_read_personal_state_params(
+    b: Builder<'_>,
+    v: &ReadPersonalStateParams,
+) -> Result<()>
+```
+
+Encode a [`ReadPersonalStateParams`](#readpersonalstateparams) onto a Cap'n Proto builder.
+
+#### Errors
+
+Returns a Cap'n Proto error when a list is too long or a nested field cannot be encoded.
+
+### read_read_personal_state_params
+
+```rust
+pub fn read_read_personal_state_params(r: Reader<'_>) -> Result<ReadPersonalStateParams>
+```
+
+Decode a [`ReadPersonalStateParams`](#readpersonalstateparams) from a Cap'n Proto reader.
+
+#### Errors
+
+Returns a Cap'n Proto error when a text field is not UTF-8 or a pointer is malformed.
+
+### write_personal_state_entry
+
+```rust
+pub fn write_personal_state_entry(b: Builder<'_>, v: &PersonalStateEntry) -> Result<()>
+```
+
+Encode a [`PersonalStateEntry`](#personalstateentry) onto a Cap'n Proto builder.
+
+#### Errors
+
+Returns a Cap'n Proto error when a list is too long or a nested field cannot be encoded.
+
+### read_personal_state_entry
+
+```rust
+pub fn read_personal_state_entry(r: Reader<'_>) -> Result<PersonalStateEntry>
+```
+
+Decode a [`PersonalStateEntry`](#personalstateentry) from a Cap'n Proto reader.
+
+#### Errors
+
+Returns a Cap'n Proto error when a text field is not UTF-8 or a pointer is malformed.
+
+### write_read_personal_state_result
+
+```rust
+pub fn write_read_personal_state_result(
+    b: Builder<'_>,
+    v: &ReadPersonalStateResult,
+) -> Result<()>
+```
+
+Encode a [`ReadPersonalStateResult`](#readpersonalstateresult) onto a Cap'n Proto builder.
+
+#### Errors
+
+Returns a Cap'n Proto error when a list is too long or a nested field cannot be encoded.
+
+### read_read_personal_state_result
+
+```rust
+pub fn read_read_personal_state_result(r: Reader<'_>) -> Result<ReadPersonalStateResult>
+```
+
+Decode a [`ReadPersonalStateResult`](#readpersonalstateresult) from a Cap'n Proto reader.
+
+#### Errors
+
+Returns a Cap'n Proto error when a text field is not UTF-8 or a pointer is malformed.
+
+### write_read_personal_state_reply
+
+```rust
+pub fn write_read_personal_state_reply(
+    b: Builder<'_>,
+    v: &Result<ReadPersonalStateResult, PluginError>,
+) -> Result<()>
+```
+
+Encode a `ReadPersonalStateReply` union from a typed result.
+
+#### Errors
+
+Returns a Cap'n Proto error when a nested field cannot be encoded.
+
+### read_read_personal_state_reply
+
+```rust
+pub fn read_read_personal_state_reply(
+    r: Reader<'_>,
+) -> Result<Result<ReadPersonalStateResult, PluginError>>
+```
+
+Decode a `ReadPersonalStateReply` union into a typed result.
+
+#### Errors
+
+Returns a Cap'n Proto error when the discriminant names no known arm or a
+field is malformed. A default (all-zero) union reads as its first arm.
+
+### write_personal_state_change
+
+```rust
+pub fn write_personal_state_change(b: Builder<'_>, v: &PersonalStateChange) -> Result<()>
+```
+
+Encode a [`PersonalStateChange`](#personalstatechange) onto a Cap'n Proto builder.
+
+#### Errors
+
+Returns a Cap'n Proto error when a list is too long or a nested field cannot be encoded.
+
+### read_personal_state_change
+
+```rust
+pub fn read_personal_state_change(r: Reader<'_>) -> Result<PersonalStateChange>
+```
+
+Decode a [`PersonalStateChange`](#personalstatechange) from a Cap'n Proto reader.
+
+#### Errors
+
+Returns a Cap'n Proto error when a text field is not UTF-8 or a pointer is malformed.
+
+### write_write_personal_state_params
+
+```rust
+pub fn write_write_personal_state_params(
+    b: Builder<'_>,
+    v: &WritePersonalStateParams,
+) -> Result<()>
+```
+
+Encode a [`WritePersonalStateParams`](#writepersonalstateparams) onto a Cap'n Proto builder.
+
+#### Errors
+
+Returns a Cap'n Proto error when a list is too long or a nested field cannot be encoded.
+
+### read_write_personal_state_params
+
+```rust
+pub fn read_write_personal_state_params(r: Reader<'_>) -> Result<WritePersonalStateParams>
+```
+
+Decode a [`WritePersonalStateParams`](#writepersonalstateparams) from a Cap'n Proto reader.
+
+#### Errors
+
+Returns a Cap'n Proto error when a text field is not UTF-8 or a pointer is malformed.
+
+### write_personal_write_outcome
+
+```rust
+pub fn write_personal_write_outcome(
+    b: Builder<'_>,
+    v: &PersonalWriteOutcome,
+) -> Result<()>
+```
+
+Encode a [`PersonalWriteOutcome`](#personalwriteoutcome) onto a Cap'n Proto builder.
+
+#### Errors
+
+Returns a Cap'n Proto error when a list is too long or a nested field cannot be encoded.
+
+### read_personal_write_outcome
+
+```rust
+pub fn read_personal_write_outcome(r: Reader<'_>) -> Result<PersonalWriteOutcome>
+```
+
+Decode a [`PersonalWriteOutcome`](#personalwriteoutcome) from a Cap'n Proto reader.
+
+#### Errors
+
+Returns a Cap'n Proto error when a text field is not UTF-8 or a pointer is malformed.
+
+### write_write_personal_state_result
+
+```rust
+pub fn write_write_personal_state_result(
+    b: Builder<'_>,
+    v: &WritePersonalStateResult,
+) -> Result<()>
+```
+
+Encode a [`WritePersonalStateResult`](#writepersonalstateresult) onto a Cap'n Proto builder.
+
+#### Errors
+
+Returns a Cap'n Proto error when a list is too long or a nested field cannot be encoded.
+
+### read_write_personal_state_result
+
+```rust
+pub fn read_write_personal_state_result(r: Reader<'_>) -> Result<WritePersonalStateResult>
+```
+
+Decode a [`WritePersonalStateResult`](#writepersonalstateresult) from a Cap'n Proto reader.
+
+#### Errors
+
+Returns a Cap'n Proto error when a text field is not UTF-8 or a pointer is malformed.
+
+### write_write_personal_state_reply
+
+```rust
+pub fn write_write_personal_state_reply(
+    b: Builder<'_>,
+    v: &Result<WritePersonalStateResult, PluginError>,
+) -> Result<()>
+```
+
+Encode a `WritePersonalStateReply` union from a typed result.
+
+#### Errors
+
+Returns a Cap'n Proto error when a nested field cannot be encoded.
+
+### read_write_personal_state_reply
+
+```rust
+pub fn read_write_personal_state_reply(
+    r: Reader<'_>,
+) -> Result<Result<WritePersonalStateResult, PluginError>>
+```
+
+Decode a `WritePersonalStateReply` union into a typed result.
+
+#### Errors
+
+Returns a Cap'n Proto error when the discriminant names no known arm or a
+field is malformed. A default (all-zero) union reads as its first arm.
 
 ### read_any_message
 
@@ -12544,7 +13205,7 @@ when the decoded value does not survive `write_*` then `read_*` intact.
 ### READ_ANY_COUNT
 
 ```rust
-pub const READ_ANY_COUNT: u8 = 230;
+pub const READ_ANY_COUNT: u8 = 240;
 ```
 
 Number of root structs [`read_any_message`](#read_any_message) can decode; selectors are

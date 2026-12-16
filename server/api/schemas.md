@@ -1025,6 +1025,7 @@ One linked store account on the portal Accounts page.
 - `source_enabled` *boolean*, **required** — Whether `[sources.<id>] enabled` is currently true (new connects blocked when false).
 - `brand` *[`BrandInfo`](#brandinfo) or null* — Storefront or integration brand when a plugin or fallback palette is available.
 - `pace` *[`PaceView`](#paceview)*, **required** — How fast Bookclerk downloads from this account when it starts the downloads itself.
+- `personal_sync` *[`PersonalSyncView`](#personalsyncview) or null* — The patron's own state that syncs with this account; absent when its store syncs none or its plugin is not deployed here.
 
 ## ConnectionsAdded
 
@@ -3869,6 +3870,24 @@ What a patron may do, as apps read it.
 - `accessExplicitContent` *boolean*, **required** — Always true: scope, not an explicit flag, decides visibility.
 - `selectedTagsNotAccessible` *boolean*, **required** — Always false.
 
+## PersonalSyncRequestBody
+
+Body of the personal-sync route.
+
+- `enabled` *boolean*, **required** — Whether the account's position, finished, ratings and reviews sync.
+
+## PersonalSyncView
+
+The patron's own state that syncs with one store account, for the
+Accounts page (`docs/adr/store-personal-state.md`).
+
+- `enabled` *boolean*, **required** — Whether position, finished, ratings and reviews sync with the account.
+- `reads` *array of string*, **required** — The fields Bookclerk reads from the store: `position`, `finished`, `ratings`, `review`.
+- `writes` *array of string*, **required** — The fields Bookclerk writes to the store. A review is written only when the patron ticks "Also post on the store" for it.
+- `pulled_at` *string or null* — When the last pull finished (RFC 3339).
+- `pushed_at` *string or null* — When the last push finished (RFC 3339).
+- `last_error` *string or null* — Why the last sync failed, when it did.
+
 ## PersonPageJson
 
 `GET /api/contributors/{id}`.
@@ -6603,6 +6622,14 @@ Book or podcast (`works.kind`).
 
 Type: one of `book`, `podcast`
 
+## WorkReviewJson
+
+One patron's review of a work.
+
+- `title` *string or null* — Its headline, at most 256 bytes.
+- `text` *string*, **required** — Its text, plain, 1 to 8192 bytes.
+- `post_to_store` *boolean* — Whether a store account linked to the caller that holds the work also gets the review (the "Also post on the store" tick); off unless sent.
+
 ## WorksPage
 
 A page of `GET /api/library/works`.
@@ -6629,6 +6656,7 @@ clears a rating or the tags.
 - `rating_performance` *number (double) or null* — Narration rating, 0 to 5; `null` clears it.
 - `rating_story` *number (double) or null* — Story rating, 0 to 5; `null` clears it.
 - `tags` *string or null* — Tags separated by whitespace (at most 32, each at most 64 bytes, 1024 bytes in all); `null` or an empty string clears them.
+- `review` *[`WorkReviewJson`](#workreviewjson) or null* — The caller's review; `null` removes it.
 
 ## WorkStateJson
 
@@ -6639,6 +6667,7 @@ The caller's own state for a work.
 - `rating_performance` *number (double) or null* — Narration rating, 0 to 5.
 - `rating_story` *number (double) or null* — Story rating, 0 to 5.
 - `tags` *string or null* — The caller's tags, as one serialized string.
+- `review` *[`WorkReviewJson`](#workreviewjson) or null* — The caller's review, when they wrote one.
 
 ## WorkSummaryJson
 

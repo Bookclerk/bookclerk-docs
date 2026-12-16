@@ -6683,6 +6683,33 @@ rejects as unsupported.
 
 The list date, the page's entries and the next cursor.
 
+##### readPersonalState()
+
+```ts
+readPersonalState(_params): Promise<ReadPersonalStateResult>;
+```
+
+The account holder's own state on the store for the asked titles:
+listening position with the runtime it applies to, finished flag, the
+three ratings (whole stars, 0 unrated) and their review, each with the
+time it last changed. Answer only the fields in `params.fields` that
+`describe()` declares in `catalog.personalReads`, and only product ids
+from `params.productIds` (all titles changed since `syncToken` when it
+is empty). The host merges the answer with Bookclerk's state; the
+default rejects as unsupported.
+
+###### Parameters
+
+| Parameter | Type | Description |
+| ------ | ------ | ------ |
+| `_params` | [`ReadPersonalStateParams`](generated.md#readpersonalstateparams) | Account, credentials, product ids, sync token, cursor and fields. |
+
+###### Returns
+
+`Promise`\<[`ReadPersonalStateResult`](generated.md#readpersonalstateresult)\>
+
+The entries, the next cursor and a new sync token.
+
 ##### refreshCredentials()
 
 ```ts
@@ -6778,6 +6805,32 @@ Free-text storefront catalog search.
 `Promise`\<[`CatalogHit`](generated.md#cataloghit)[]\>
 
 Catalog hits.
+
+##### writePersonalState()
+
+```ts
+writePersonalState(_params): Promise<WritePersonalStateResult>;
+```
+
+Saves the account holder's own state on the store: for each change,
+only the fields its `fields` names (a subset of what `describe()`
+declares in `catalog.personalWrites`). Answer one outcome per product
+id: `applied`, `refused` (the store does not allow it, such as clearing
+a rating; the host then takes the store's value back) or `failed`
+(retried later). The host posts a review only when the patron asked
+for it. The default rejects as unsupported.
+
+###### Parameters
+
+| Parameter | Type | Description |
+| ------ | ------ | ------ |
+| `_params` | [`WritePersonalStateParams`](generated.md#writepersonalstateparams) | Account, credentials and the changes. |
+
+###### Returns
+
+`Promise`\<[`WritePersonalStateResult`](generated.md#writepersonalstateresult)\>
+
+One outcome per change.
 
 ## Interfaces
 

@@ -46,6 +46,8 @@ Included at crate root because `capnpc` emits `crate::plugin_capnp` paths.
 | [`ObservabilitySignal`](#observabilitysignal) | enum |  |
 | [`ObservabilityEncoding`](#observabilityencoding) | enum |  |
 | [`MetricsTemporality`](#metricstemporality) | enum |  |
+| [`FinishedState`](#finishedstate) | enum |  |
+| [`PersonalWriteStatus`](#personalwritestatus) | enum |  |
 | [`DbType`](#dbtype) | enum |  |
 | [`DbStatementKind`](#dbstatementkind) | enum |  |
 | [`DbResultSelection`](#dbresultselection) | enum |  |
@@ -62,6 +64,9 @@ Included at crate root because `capnpc` emits `crate::plugin_capnp` paths.
 | [`MAX_CHECKPOINT_BYTES`](#max_checkpoint_bytes) | constant |  |
 | [`MAX_SCAN_PAGE_BOOKS`](#max_scan_page_books) | constant |  |
 | [`MAX_SCAN_CURSOR_BYTES`](#max_scan_cursor_bytes) | constant |  |
+| [`MAX_PERSONAL_STATE_BATCH`](#max_personal_state_batch) | constant |  |
+| [`MAX_REVIEW_TITLE_BYTES`](#max_review_title_bytes) | constant |  |
+| [`MAX_REVIEW_TEXT_BYTES`](#max_review_text_bytes) | constant |  |
 | [`MAX_REFRESHED_CREDENTIAL_BYTES`](#max_refreshed_credential_bytes) | constant |  |
 | [`MAX_EVENT_CURSOR_BYTES`](#max_event_cursor_bytes) | constant |  |
 | [`MAX_IDENTIFIER_BYTES`](#max_identifier_bytes) | constant |  |
@@ -548,6 +553,16 @@ Included at crate root because `capnpc` emits `crate::plugin_capnp` paths.
 - [`observability_hot_reply`](observability_hot_reply.md)
 - [`observability_rows`](observability_rows.md)
 - [`observability_query_reply`](observability_query_reply.md)
+- [`personal_fields`](personal_fields.md)
+- [`read_personal_state_params`](read_personal_state_params.md)
+- [`personal_state_entry`](personal_state_entry.md)
+- [`read_personal_state_result`](read_personal_state_result.md)
+- [`read_personal_state_reply`](read_personal_state_reply.md)
+- [`personal_state_change`](personal_state_change.md)
+- [`write_personal_state_params`](write_personal_state_params.md)
+- [`personal_write_outcome`](personal_write_outcome.md)
+- [`write_personal_state_result`](write_personal_state_result.md)
+- [`write_personal_state_reply`](write_personal_state_reply.md)
 - [`fetched_stream`](fetched_stream.md)
 - [`plain_fetch`](plain_fetch.md)
 - [`fetch_title_reply`](fetch_title_reply.md)
@@ -1158,6 +1173,31 @@ pub enum MetricsTemporality {
 
 Implements: `Clone`, `Copy`, `Debug`, `Eq`, `From<MetricsTemporality>`, `HasTypeId`, `Introspect`, `PartialEq`, `TryFrom<u16>`
 
+### FinishedState
+
+```rust
+pub enum FinishedState {
+    Unknown = 0,
+    Unfinished = 1,
+    Finished = 2,
+}
+```
+
+Implements: `Clone`, `Copy`, `Debug`, `Eq`, `From<FinishedState>`, `HasTypeId`, `Introspect`, `PartialEq`, `TryFrom<u16>`
+
+### PersonalWriteStatus
+
+```rust
+pub enum PersonalWriteStatus {
+    Unknown = 0,
+    Applied = 1,
+    Refused = 2,
+    Failed = 3,
+}
+```
+
+Implements: `Clone`, `Copy`, `Debug`, `Eq`, `From<PersonalWriteStatus>`, `HasTypeId`, `Introspect`, `PartialEq`, `TryFrom<u16>`
+
 ### DbType
 
 ```rust
@@ -1297,6 +1337,24 @@ pub const MAX_SCAN_PAGE_BOOKS: u32 = 500;
 
 ```rust
 pub const MAX_SCAN_CURSOR_BYTES: u32 = 4096;
+```
+
+### MAX_PERSONAL_STATE_BATCH
+
+```rust
+pub const MAX_PERSONAL_STATE_BATCH: u32 = 50;
+```
+
+### MAX_REVIEW_TITLE_BYTES
+
+```rust
+pub const MAX_REVIEW_TITLE_BYTES: u32 = 256;
+```
+
+### MAX_REVIEW_TEXT_BYTES
+
+```rust
+pub const MAX_REVIEW_TEXT_BYTES: u32 = 8192;
 ```
 
 ### MAX_REFRESHED_CREDENTIAL_BYTES

@@ -172,6 +172,16 @@ Union of `FETCHED_FILE_ROLES` wire names.
 
 ***
 
+### FinishedState
+
+```ts
+type FinishedState = typeof FINISHED_STATES[number];
+```
+
+Union of `FINISHED_STATES` wire names.
+
+***
+
 ### HoldingAccess
 
 ```ts
@@ -359,6 +369,16 @@ type PassageKind = typeof PASSAGE_KINDS[number];
 ```
 
 Union of `PASSAGE_KINDS` wire names.
+
+***
+
+### PersonalWriteStatus
+
+```ts
+type PersonalWriteStatus = typeof PERSONAL_WRITE_STATUSS[number];
+```
+
+Union of `PERSONAL_WRITE_STATUSS` wire names.
 
 ***
 
@@ -833,6 +853,18 @@ const FETCHED_FILE_ROLES: readonly ["unspecified", "part", "whole", "cover", "ca
 What one fetched file is to the edition it belongs to.
 
 Ordinal-ordered `FetchedFileRole` wire names (index = Cap'n Proto ordinal).
+
+***
+
+### FINISHED\_STATES
+
+```ts
+const FINISHED_STATES: readonly ["unknown", "unfinished", "finished"];
+```
+
+Whether the account holder marked a title finished on the store.
+
+Ordinal-ordered `FinishedState` wire names (index = Cap'n Proto ordinal).
 
 ***
 
@@ -1758,6 +1790,18 @@ Most passages one `MetadataProvider.passages` reply carries.
 
 ***
 
+### MAX\_PERSONAL\_STATE\_BATCH
+
+```ts
+const MAX_PERSONAL_STATE_BATCH: 50;
+```
+
+Maximum store product ids in one `ContentSource.readPersonalState` call,
+changes in one `writePersonalState` call, and entries or outcomes in one
+reply to either.
+
+***
+
 ### MAX\_PLUGIN\_MIGRATION\_OPS
 
 ```ts
@@ -1859,6 +1903,26 @@ Maximum bytes of refreshed credentials a storefront hands back
 (`ScanPage.refreshedCredentials`, `PlainFetch.refreshedCredentials`,
 `QualityOffersResult.refreshedCredentials`,
 `RefreshCredentialsResult.refreshedCredentials`).
+
+***
+
+### MAX\_REVIEW\_TEXT\_BYTES
+
+```ts
+const MAX_REVIEW_TEXT_BYTES: 8192;
+```
+
+Maximum bytes of a patron's review text (`PersonalStateEntry.reviewText`).
+
+***
+
+### MAX\_REVIEW\_TITLE\_BYTES
+
+```ts
+const MAX_REVIEW_TITLE_BYTES: 256;
+```
+
+Maximum bytes of a patron's review title (`PersonalStateEntry.reviewTitle`).
 
 ***
 
@@ -2404,6 +2468,18 @@ const PASSAGE_KINDS: readonly ["unspecified", "plot"];
 What a passage tells about its work.
 
 Ordinal-ordered `PassageKind` wire names (index = Cap'n Proto ordinal).
+
+***
+
+### PERSONAL\_WRITE\_STATUSS
+
+```ts
+const PERSONAL_WRITE_STATUSS: readonly ["unknown", "applied", "refused", "failed"];
+```
+
+What happened to one change of `ContentSource.writePersonalState`.
+
+Ordinal-ordered `PersonalWriteStatus` wire names (index = Cap'n Proto ordinal).
 
 ***
 
