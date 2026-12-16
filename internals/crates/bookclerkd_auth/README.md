@@ -2,9 +2,10 @@
 
 `bookclerkd-auth`: the daemon's sign-in, sessions and accounts.
 
-What belongs here: who signs in and how: operator and portal login, passkeys and TOTP, OIDC (as provider and relying party), recovery, password reset, profiles, account mail, unsubscribe, master-key recovery, admin controls and notification settings. The router
-that mounts these handlers is the daemon's (`bookclerkd`), so the tests
-that drive a request through it live there too.
+What belongs here: who signs in and how: operator and portal login, passkeys and TOTP, OIDC (as provider and relying party), recovery, password reset, profiles, account mail, unsubscribe, master-key recovery, admin controls and notification settings. It registers its own
+routes (`routes::route_groups`); the router that mounts them is the
+daemon's (`bookclerkd`), so the tests that drive a request through it
+live there too.
 
 It may depend on `bookclerkd-core` (the daemon crates before it in the order
 `docs/internals/architecture.md` gives under *Daemon crates*), never on
@@ -28,6 +29,7 @@ a crate after it.
 - [`profile`](profile.md): Self-service profile (display name, email, avatar) for first-party users.
 - [`recovery`](recovery.md): Recovery without a second factor (`docs/adr/notifications.md` decision 8, `docs/server/sign-in.md#recovery-without-a-second-factor`).
 - [`recovery_codes`](recovery_codes.md): Second-factor recovery codes (`docs/adr/notifications.md` decision 8, `docs/server/sign-in.md#recovery-codes`).
+- [`routes`](routes.md): The HTTP routes this crate serves, by who may call them.
 - [`totp`](totp.md): TOTP authenticator-app MFA for local password login.
 - [`unsubscribe`](unsubscribe.md): One-click unsubscribe (RFC 8058): the routes a patron notification's unsubscribe link points at.
 - [`test_support`](test_support.md): Test support shared with the daemon's router tests (the `test-support` feature): the signed-in Phase 2 harness state the daemon puts its router over, and a mail notifier fixture. Never enabled by product builds.

@@ -6,7 +6,8 @@ What belongs here: library pages and works, entity pages, follows,
 collections and tags, the library's search index and meaning search,
 edition lookup, wish intake and catalog fill, Discover's jobs and
 events, the taste radar, My Taste, embeddings and search reranking.
-The route table that serves these handlers is built in `bookclerkd`.
+It registers its own routes (`routes::route_groups`); the daemon
+composes them into its router.
 
 It may depend on `bookclerkd-core` and `bookclerkd-auth` (the daemon
 crates before it in the order `docs/internals/architecture.md` gives
@@ -28,6 +29,7 @@ under *Daemon crates*), never on a crate after it.
 - [`library_works`](library_works.md): The library's works: `GET /api/library/works` pages the page index (`library_work_rows`), `GET /api/library/works/{id}` reads one work with its editions, store listings, holdings and the caller's own state, `PUT /api/library/works/{id}/state` changes the caller's own finished flag, ratings and tags, `GET /api/library/works/facets/{facet}` lists the values a page can be filtered by, and `GET /api/library/editions/{id}/cover` serves the cover an acquire wrote beside an edition's file.
 - [`my_taste`](my_taste.md): My Taste: a patron's own view of their taste profile, and what they say about it.
 - [`passage_lookup`](passage_lookup.md): The `passage_lookup` job: reads works' plot summaries from the metadata providers' `MetadataProvider.passages` and embeds them into the works' narrative vectors, a batch at a time (see `docs/adr/storefront-feeds.md`, *Plot summaries*).
+- [`routes`](routes.md): The HTTP routes this crate serves, by who may call them.
 - [`search_index`](search_index.md): This node's full-text works search index, kept current by library events.
 - [`search_rerank`](search_rerank.md): Store search results ordered with their meaning.
 - [`taste_radar`](taste_radar.md): The taste radar of one book: `POST /api/discover/taste/radar` says how close a book lands to each part of the caller's taste.

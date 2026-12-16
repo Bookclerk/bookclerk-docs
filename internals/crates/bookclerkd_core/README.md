@@ -58,6 +58,7 @@ registers it on the state as [`hooks::DaemonHooks`](hooks.md#daemonhooks) instea
 - [`request_queue_job`](request_queue_job.md): The `discover_request_queue` job: ranks the shared request queue and stores the ranking, so `GET /api/request-queue` only reads.
 - [`restart`](restart.md): A clean restart of the daemon on new bootstrap files.
 - [`route_budgets`](route_budgets.md): The API deadlines of the routes that wait longer than the default (see `crate::api::api_timeout_middleware`), kept here so the middleware can read them wherever the routes are served.
+- [`routes`](routes.md): The HTTP routes this crate serves, by who may call them.
 - [`samples`](samples.md): The sample service behind the book sample routes: it signs store sample URLs into same-origin paths and keeps encoded samples in `cache/samples/` (`SampleService`). The routes, and what they promise, are documented on the daemon module that serves them.
 - [`second_factor`](second_factor.md): The second-factor policy every library session layer applies: whether the host requires a passkey or TOTP, and whether a user who has not enrolled one yet may use a route. Enrollment itself lives in the daemon's `totp` and `passkeys` modules.
 - [`single_flight`](single_flight.md): Coalesces identical reads that are in flight at the same moment.

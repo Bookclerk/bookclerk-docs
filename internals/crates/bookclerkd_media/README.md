@@ -5,8 +5,8 @@
 What belongs here: the player and playback, book sample routes, uploads
 and intake, chapter alignment, file probes and library chapters, and
 the node's output destinations and the streaming of a stored file that
-they and the node routes read through. The route table that serves
-these handlers is built in `bookclerkd`.
+they and the node routes read through. It registers its own
+routes (`routes::route_groups`); the daemon composes them into its router.
 
 It may depend on `bookclerkd-core`, `bookclerkd-auth` and
 `bookclerkd-works` (the daemon crates before it in the order
@@ -23,6 +23,7 @@ a crate after it. Codecs run only in the confined media worker
 - [`library_chapters`](library_chapters.md): An edition's chapters: read the list it plays, and, for an Administrator, read every claim, set or clear the chapters by hand, and pin a claim (`docs/adr/edition-chapters.md`).
 - [`playback`](playback.md): The built-in player's routes (`docs/adr/playback.md`): what a signed-in person may play, their play sessions, the audio itself, their progress and their bookmarks.
 - [`player`](player.md): The player API at `/player` (`docs/adr/player-api.md`): the routes audiobook player apps written for an Audiobookshelf server call, served by the host from its playback core and library store.
+- [`routes`](routes.md): The HTTP routes this crate serves, by who may call them.
 - [`samples`](samples.md): Book samples: a few minutes of a book to hear from its details, which never count as listening (`docs/adr/book-samples.md`).
 - [`stored_files`](stored_files.md): Streaming a stored file to a reader: the answer of a copy download (`node_api::copies`) and of a play session's track (`playback`).
 - [`uploads`](uploads.md): Uploads: a patron adds books by sending files, folders or archives.

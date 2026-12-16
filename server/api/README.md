@@ -137,10 +137,6 @@ Library users and their claim tickets.
 
 | Route | Summary |
 | --- | --- |
-| [`GET /api/users`](users.md#get-apiusers) | List first-party users (operator or administrator provisioner). |
-| [`POST /api/users`](users.md#post-apiusers) | Owner/admin or operator creates a user and optional invite magic link. |
-| [`DELETE /api/users/{id}`](users.md#delete-apiusersid) | Delete a user and their personal data (wishlist / links / sessions); keep acquired books. |
-| [`PATCH /api/users/{id}`](users.md#patch-apiusersid) | Patch role/status/display/login/email for a first-party user (provisioner). |
 | [`GET /api/users/default-scope`](users.md#get-apiusersdefault-scope) | Reads the library's default scope, which patrons without their own follow. |
 | [`PUT /api/users/default-scope`](users.md#put-apiusersdefault-scope) | Replaces the library's default scope, if it is still at the `expected_version` the caller read; otherwise nothing is written and the answer is 409. Every patron without their own scope follows the change at once. |
 | [`GET /api/users/{id}/scope`](users.md#get-apiusersidscope) | Reads which part of the library a patron sees. |
@@ -149,6 +145,10 @@ Library users and their claim tickets.
 | [`PATCH /api/users/default-controls`](users.md#patch-apiusersdefault-controls) | Changes the library's default for the controls named in `changes`; controls left out keep their stored value. Every Member follows the change at once, except in the controls set for them alone; Administrators do not follow the default. |
 | [`GET /api/users/{id}/controls`](users.md#get-apiusersidcontrols) | Reads what a patron may do: the library's default, their own overrides, and what applies. |
 | [`PATCH /api/users/{id}/controls`](users.md#patch-apiusersidcontrols) | Changes the controls named in `changes` for one patron: `on` or `off` for them alone, or `default` to follow the library's default again (for an Administrator: allowed). Controls left out keep what they had, so two Administrators changing different controls keep both changes. |
+| [`GET /api/users`](users.md#get-apiusers) | List first-party users (operator or administrator provisioner). |
+| [`POST /api/users`](users.md#post-apiusers) | Owner/admin or operator creates a user and optional invite magic link. |
+| [`DELETE /api/users/{id}`](users.md#delete-apiusersid) | Delete a user and their personal data (wishlist / links / sessions); keep acquired books. |
+| [`PATCH /api/users/{id}`](users.md#patch-apiusersid) | Patch role/status/display/login/email for a first-party user (provisioner). |
 | [`GET /api/users/default-admin-controls`](users.md#get-apiusersdefault-admin-controls) | Reads the library's default Administrator switches. |
 | [`PATCH /api/users/default-admin-controls`](users.md#patch-apiusersdefault-admin-controls) | Changes the named default Administrator switches; the others keep their stored value. Every Administrator follows the change at once, except in the switches set for them alone. Only an Owner or the operator may. |
 | [`GET /api/users/{id}/admin-controls`](users.md#get-apiusersidadmin-controls) | Reads what an Administrator may do: the library's default, their own overrides, and what applies. An Administrator may read their own. |
@@ -191,6 +191,11 @@ Books in the library, scans and acquires.
 | [`PUT /api/library/listings/{id}/pin`](library.md#put-apilibrarylistingsidpin) | Pins a store listing to the edition it sells. |
 | [`DELETE /api/library/listings/{id}/pin`](library.md#delete-apilibrarylistingsidpin) | Removes a listing's pin. |
 | [`GET /api/library/conflicts`](library.md#get-apilibraryconflicts) | Pages the conflicts the resolver could not decide, for an Administrator to settle with a pin. |
+| [`POST /api/library/works/{id}/split`](library.md#post-apilibraryworksidsplit) | Splits a work an automatic merge joined wrongly. |
+| [`GET /api/library/works/{id}/tags`](library.md#get-apilibraryworksidtags) | Reads a work's library tags. |
+| [`PUT /api/library/works/{id}/tags`](library.md#put-apilibraryworksidtags) | Replaces the tags an Administrator set on a work. |
+| [`GET /api/library/collections`](library.md#get-apilibrarycollections) | Reads the library's collections. |
+| [`PUT /api/library/collections`](library.md#put-apilibrarycollections) | Replaces the library's collections. |
 | [`GET /api/library/editions/{id}/chapters/claims`](library.md#get-apilibraryeditionsidchaptersclaims) | Lists every source's chapter claim for an edition, with its chapters. |
 | [`POST /api/library/editions/{id}/chapters/realign`](library.md#post-apilibraryeditionsidchaptersrealign) | Queues the alignment of a metadata provider's chapters to the edition's stored copy. |
 | [`GET /api/library/editions/{id}/chapters`](library.md#get-apilibraryeditionsidchapters) | Reads the chapters an edition plays. |
@@ -198,18 +203,6 @@ Books in the library, scans and acquires.
 | [`DELETE /api/library/editions/{id}/chapters`](library.md#delete-apilibraryeditionsidchapters) | Removes an Administrator's chapter edit, so the edition plays the best remaining claim again. |
 | [`PUT /api/library/editions/{id}/chapters/pin`](library.md#put-apilibraryeditionsidchapterspin) | Pins one claim, so the edition plays it whatever the others say. |
 | [`DELETE /api/library/editions/{id}/chapters/pin`](library.md#delete-apilibraryeditionsidchapterspin) | Removes the pin on an edition's chapters; the resolver chooses again. |
-| [`POST /api/library/works/{id}/split`](library.md#post-apilibraryworksidsplit) | Splits a work an automatic merge joined wrongly. |
-| [`GET /api/library/works/{id}/tags`](library.md#get-apilibraryworksidtags) | Reads a work's library tags. |
-| [`PUT /api/library/works/{id}/tags`](library.md#put-apilibraryworksidtags) | Replaces the tags an Administrator set on a work. |
-| [`GET /api/library/collections`](library.md#get-apilibrarycollections) | Reads the library's collections. |
-| [`PUT /api/library/collections`](library.md#put-apilibrarycollections) | Replaces the library's collections. |
-| [`GET /api/config/node-invites`](library.md#get-apiconfignode-invites) | `GET /api/config/node-invites`: every link for the operator or an Owner; the caller's own links for anyone else, and with `?mine=true`. |
-| [`POST /api/config/node-invites`](library.md#post-apiconfignode-invites) | `POST /api/config/node-invites`: mint an enrollment link. Any user may mint one for themselves while branch enrollment is on; the operator or an Owner may mint for any active user. |
-| [`DELETE /api/config/node-invites/{id}`](library.md#delete-apiconfignode-invitesid) | `DELETE /api/config/node-invites/{id}`: revoke an unredeemed link. |
-| [`GET /api/config/branches`](library.md#get-apiconfigbranches) | `GET /api/config/branches`: this library's join settings: whether new branches may join, the transport mode, and the SPKI fingerprint a joining operator confirms in `self_signed` mode. |
-| [`PUT /api/config/branches`](library.md#put-apiconfigbranches) | `PUT /api/config/branches`: turn "Let new branches join" on or off. |
-| [`POST /api/config/branches/titles/remove`](library.md#post-apiconfigbranchestitlesremove) | `POST /api/config/branches/titles/remove`: removes the entries of titles from a branch that stopped sharing or left. Delivered files stay. |
-| [`PUT /api/config/branches/members-books`](library.md#put-apiconfigbranchesmembers-books) | `PUT /api/config/branches/members-books`: turn this library's "Acquire all of this branch's members' books" on or off for one branch. |
 | [`GET /api/config/join/sharing`](library.md#get-apiconfigjoinsharing) | `GET /api/config/join/sharing`: Settings → Library for the operator or an Owner: every library this install is a branch of, with its two sharing settings (`{libraries: [...]}`). |
 | [`POST /api/config/join/sharing`](library.md#post-apiconfigjoinsharing) | `POST /api/config/join/sharing`: Settings → Library's sharing and work settings for one library this install is a branch of (the two book-sharing settings, the two work settings, and optionally "List my members' books"). The operator or an Owner (verified from the stored role); anyone else gets 403. |
 | [`GET /api/config/join/window`](library.md#get-apiconfigjoinwindow) | `GET /api/config/join/window`: "Books in other libraries" for the operator or an Owner: every book of each library this install is a branch of, or holds a library card for, merged by work, each edition marked when it is this install's person's (`{libraries, cards, books}`). |
@@ -220,6 +213,13 @@ Books in the library, scans and acquires.
 | [`POST /api/config/join/connections`](library.md#post-apiconfigjoinconnections) | `POST /api/config/join/connections`: "Add my connections to *library*". |
 | [`POST /api/config/join/connections/disconnect`](library.md#post-apiconfigjoinconnectionsdisconnect) | `POST /api/config/join/connections/disconnect`: disconnects one of the person's store accounts here, and with `everywhere` in every linked library it was shared with. |
 | [`POST /api/config/join/capacity`](library.md#post-apiconfigjoincapacity) | `POST /api/config/join/capacity`: Settings → Library's job cap for one library this install is a branch of. The operator or an Owner (verified from the stored role); anyone else gets 403. The running link's share changes at once: its claims stop at the new share and its next heartbeat reports the library the new part of the machine. Jobs it already runs finish. |
+| [`GET /api/config/node-invites`](library.md#get-apiconfignode-invites) | `GET /api/config/node-invites`: every link for the operator or an Owner; the caller's own links for anyone else, and with `?mine=true`. |
+| [`POST /api/config/node-invites`](library.md#post-apiconfignode-invites) | `POST /api/config/node-invites`: mint an enrollment link. Any user may mint one for themselves while branch enrollment is on; the operator or an Owner may mint for any active user. |
+| [`DELETE /api/config/node-invites/{id}`](library.md#delete-apiconfignode-invitesid) | `DELETE /api/config/node-invites/{id}`: revoke an unredeemed link. |
+| [`GET /api/config/branches`](library.md#get-apiconfigbranches) | `GET /api/config/branches`: this library's join settings: whether new branches may join, the transport mode, and the SPKI fingerprint a joining operator confirms in `self_signed` mode. |
+| [`PUT /api/config/branches`](library.md#put-apiconfigbranches) | `PUT /api/config/branches`: turn "Let new branches join" on or off. |
+| [`POST /api/config/branches/titles/remove`](library.md#post-apiconfigbranchestitlesremove) | `POST /api/config/branches/titles/remove`: removes the entries of titles from a branch that stopped sharing or left. Delivered files stay. |
+| [`PUT /api/config/branches/members-books`](library.md#put-apiconfigbranchesmembers-books) | `PUT /api/config/branches/members-books`: turn this library's "Acquire all of this branch's members' books" on or off for one branch. |
 | [`DELETE /api/config/node-credentials/{node_id}`](library.md#delete-apiconfignode-credentialsnode_id) | `DELETE /api/config/node-credentials/{node_id}`: revoke an enrolled host's credential so it can no longer connect. |
 | [`GET /api/library/works`](library.md#get-apilibraryworks) | Lists the library's works, one page at a time. |
 | [`GET /api/library/works/meaning`](library.md#get-apilibraryworksmeaning) | Says whether search by meaning and similar works are ready. |
@@ -266,6 +266,19 @@ Recommendations, catalog search and title metadata.
 | Route | Summary |
 | --- | --- |
 | [`POST /api/discover/sync-listening`](discover.md#post-apidiscoversync-listening) | Enqueues a listening-progress sync; 400 when no capable integrations are loaded. |
+| [`GET /api/discover/status`](discover.md#get-apidiscoverstatus) | Reports whether the caller's Discover shelves are stored yet, so provisioning can wait for a new visitor's shelves before sending them in. |
+| [`POST /api/discover/refresh`](discover.md#post-apidiscoverrefresh) | Queues a storefront fetch and ranking for the caller's shelves now, as the Discover page's Refresh button asks. Unchanged store calls answer from the day's cache, so a refresh is cheap; a fetch already waiting absorbs the request. |
+| [`GET /api/discover/recommendations`](discover.md#get-apidiscoverrecommendations) | Returns the caller's stored Discover shelves; never builds them on the request. |
+| [`GET /api/discover/shelves/{shelf_id}`](discover.md#get-apidiscovershelvesshelf_id) | Returns one page of a stored Discover shelf, for its See all view; never builds shelves on the request. |
+| [`POST /api/discover/purchase-hints`](discover.md#post-apidiscoverpurchase-hints) | Resolves storefront price/availability for one title, forcing server-side preferred stores. |
+| [`POST /api/discover/purchase-hints/batch`](discover.md#post-apidiscoverpurchase-hintsbatch) | Resolves up to 24 purchase-hint queries with caller-derived preferred stores. |
+| [`GET /api/discover/search`](discover.md#get-apidiscoversearch) | Runs a multi-store catalog search with a 15s wall budget and empty-query short circuit. |
+| [`POST /api/discover/title-meta`](discover.md#post-apidiscovertitle-meta) | Resolves Audnexus-style title metadata for one query. |
+| [`POST /api/discover/title-meta/batch`](discover.md#post-apidiscovertitle-metabatch) | Resolves up to 24 title-metadata queries without failing the whole batch on one error. |
+| [`POST /api/discover/title-reviews`](discover.md#post-apidiscovertitle-reviews) | Fetches Audnexus reviews for an ASIN; rejects an empty ASIN with 400. |
+| [`GET /api/covers/{token}/{size}`](discover.md#get-apicoverstokensize) | Serves one size of a cover the API linked to. |
+| [`GET /api/images/{token}`](discover.md#get-apiimagestoken) | Serves a signed image that is not a cover as a 128 px JPEG. |
+| [`GET /api/stores/{id}/icon`](discover.md#get-apistoresidicon) | Serves a storefront's or integration's icon as a 128 px JPEG through the cover service. |
 | [`POST /api/discover/taste/radar`](discover.md#post-apidiscovertasteradar) | Places one book on the caller's taste radar. |
 | [`GET /api/discover/taste`](discover.md#get-apidiscovertaste) | Shows the caller's taste: the axes of their taste profile with the works that make each, how much each weighs, and their choices for it. |
 | [`PATCH /api/discover/taste`](discover.md#patch-apidiscovertaste) | Sets whether the library's shelves may stand in for the caller's taste while they have few books of their own. A change builds the taste again. |
@@ -280,21 +293,8 @@ Recommendations, catalog search and title metadata.
 | [`POST /api/series/{id}/wish`](discover.md#post-apiseriesidwish) | Wishes for a whole series, and keeps wishing. |
 | [`GET /api/contributors/{id}`](discover.md#get-apicontributorsid) | Reads an author or narrator page: their held books, their series, their other books the pool knows and, on an author page, the narrators they work with (on a narrator page, the top genres of their books). |
 | [`GET /api/works/{work_id}/entities`](discover.md#get-apiworkswork_identities) | Reads the series, authors and narrators of one work, so a card or a title can link its names to their pages. |
-| [`GET /api/covers/{token}/{size}`](discover.md#get-apicoverstokensize) | Serves one size of a cover the API linked to. |
-| [`GET /api/images/{token}`](discover.md#get-apiimagestoken) | Serves a signed image that is not a cover as a 128 px JPEG. |
-| [`GET /api/stores/{id}/icon`](discover.md#get-apistoresidicon) | Serves a storefront's or integration's icon as a 128 px JPEG through the cover service. |
 | [`GET /api/samples/{token}`](discover.md#get-apisamplestoken) | Plays a storefront's sample of a title. |
 | [`POST /api/discover/title-sample`](discover.md#post-apidiscovertitle-sample) | Finds the sample a title's details can play: one cut from the held edition when this node can, else a storefront's. |
-| [`GET /api/discover/status`](discover.md#get-apidiscoverstatus) | Reports whether the caller's Discover shelves are stored yet, so provisioning can wait for a new visitor's shelves before sending them in. |
-| [`POST /api/discover/refresh`](discover.md#post-apidiscoverrefresh) | Queues a storefront fetch and ranking for the caller's shelves now, as the Discover page's Refresh button asks. Unchanged store calls answer from the day's cache, so a refresh is cheap; a fetch already waiting absorbs the request. |
-| [`GET /api/discover/recommendations`](discover.md#get-apidiscoverrecommendations) | Returns the caller's stored Discover shelves; never builds them on the request. |
-| [`GET /api/discover/shelves/{shelf_id}`](discover.md#get-apidiscovershelvesshelf_id) | Returns one page of a stored Discover shelf, for its See all view; never builds shelves on the request. |
-| [`POST /api/discover/purchase-hints`](discover.md#post-apidiscoverpurchase-hints) | Resolves storefront price/availability for one title, forcing server-side preferred stores. |
-| [`POST /api/discover/purchase-hints/batch`](discover.md#post-apidiscoverpurchase-hintsbatch) | Resolves up to 24 purchase-hint queries with caller-derived preferred stores. |
-| [`GET /api/discover/search`](discover.md#get-apidiscoversearch) | Runs a multi-store catalog search with a 15s wall budget and empty-query short circuit. |
-| [`POST /api/discover/title-meta`](discover.md#post-apidiscovertitle-meta) | Resolves Audnexus-style title metadata for one query. |
-| [`POST /api/discover/title-meta/batch`](discover.md#post-apidiscovertitle-metabatch) | Resolves up to 24 title-metadata queries without failing the whole batch on one error. |
-| [`POST /api/discover/title-reviews`](discover.md#post-apidiscovertitle-reviews) | Fetches Audnexus reviews for an ASIN; rejects an empty ASIN with 400. |
 
 ### [Wishlist](wishlist.md)
 

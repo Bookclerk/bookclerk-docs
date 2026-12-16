@@ -13043,6 +13043,1834 @@ Schema:
 
 A `text/plain` body: a string.
 
+## `POST /api/library/works/{id}/split`
+
+Splits a work an automatic merge joined wrongly.
+
+The named expressions move, with their editions, listings and holdings,
+to a new work that copies the work's title, credits, series and each
+person's own state. New listings with the same title keep joining the
+original work. Only the operator, an Owner or an Administrator may
+split.
+
+**Access:** The operator, or any signed-in user.
+
+**Credentials:** `operatorToken` or `operatorSession` or `portalSession`
+
+### Parameters
+
+- `id` (path) *string*, **required** — Work id.
+
+### Request body
+
+`application/json`: [`WorkSplitBody`](schemas.md#worksplitbody)
+
+- `expression_ids` *array of string*, **required** — The expressions to move to the new work (1 to 256 distinct ids, each at most 64 bytes), from the work detail's editions (`expression_id`).
+
+### Responses
+
+- `200` — The new work. Body: [`SplitJson`](schemas.md#splitjson) (`application/json`)
+  - `work_id` *string*, **required** — The new work the expressions moved to.
+  - `split_from` *string*, **required** — The work that was split.
+- `400` — No expression, too many, an id over 64 bytes, or the work would be left empty. As `text/plain`, when the body is not syntactically valid JSON. Body: [`ErrorMessage`](schemas.md#errormessage) (`application/json`); string (`text/plain`)
+  - `error` *string*, **required** — What went wrong, as the handler describes it.
+- `401` — No one is signed in. Body: [`ErrorMessage`](schemas.md#errormessage) (`application/json`)
+  - `error` *string*, **required** — What went wrong, as the handler describes it.
+- `403` — The caller is not an Administrator. A signed-in user who must enroll a second factor first gets `mfa_enrollment_required`. A write sent with a session cookie but without a matching `Origin` or `Referer` is refused. Body: [`ErrorMessage`](schemas.md#errormessage) or [`ErrorJson`](schemas.md#errorjson) (`application/json`)
+- `404` — No such work, or an expression is not the work's. Body: [`ErrorMessage`](schemas.md#errormessage) (`application/json`)
+  - `error` *string*, **required** — What went wrong, as the handler describes it.
+- `409` — The work changed while it was being split. Body: [`ErrorMessage`](schemas.md#errormessage) (`application/json`)
+  - `error` *string*, **required** — What went wrong, as the handler describes it.
+- `415` — The request did not declare a JSON body. Body: string (`text/plain`)
+- `422` — The JSON does not fit the body: a missing field, a wrong type or an unknown shape. Body: string (`text/plain`)
+- `500` — The split could not be written. Body: [`ErrorMessage`](schemas.md#errormessage) (`application/json`)
+  - `error` *string*, **required** — What went wrong, as the handler describes it.
+- `503` — The sign-in could not be checked because the library did not answer in time (`session_check_unavailable`). The response carries `Retry-After`; ask again rather than treating the caller as signed out. Body: [`ErrorJson`](schemas.md#errorjson) (`application/json`)
+  - `error` *string*, **required** — Machine slug (same as [`ErrorBody::code`]).
+  - `message` *string*, **required** — Operator-facing explanation.
+  - `status` *integer (int32)*, **required** — Numeric HTTP status (duplicates the response status for clients). At least 0.
+- `504` — The request ran past the API's time budget. Body: string (`text/plain`)
+
+### Example request
+
+```console
+$ curl 'http://127.0.0.1:8787/api/library/works/<id>/split' \
+    -X POST \
+    -H 'Authorization: Bearer <operatorToken>' \
+    -H 'Content-Type: application/json' \
+    -d '{"expression_ids": ["4e5f6a7b-8c9d-4e0f-a1b2-c3d4e5f6a7b8"]}'
+```
+
+```powershell
+Invoke-RestMethod -Uri 'http://127.0.0.1:8787/api/library/works/<id>/split' `
+    -Method Post `
+    -Headers @{ Authorization = 'Bearer <operatorToken>' } `
+    -ContentType 'application/json' `
+    -Body '{"expression_ids": ["4e5f6a7b-8c9d-4e0f-a1b2-c3d4e5f6a7b8"]}'
+```
+
+```python
+import requests
+
+response = requests.post(
+    "http://127.0.0.1:8787/api/library/works/<id>/split",
+    headers={"Authorization": "Bearer <operatorToken>"},
+    json={"expression_ids": ["4e5f6a7b-8c9d-4e0f-a1b2-c3d4e5f6a7b8"]},
+)
+print(response.status_code, response.text)
+```
+
+```javascript
+const response = await fetch("http://127.0.0.1:8787/api/library/works/<id>/split", {
+  method: "POST",
+  headers: { Authorization: "Bearer <operatorToken>", "Content-Type": "application/json" },
+  body: JSON.stringify({"expression_ids": ["4e5f6a7b-8c9d-4e0f-a1b2-c3d4e5f6a7b8"]}),
+});
+console.log(response.status, await response.text());
+```
+
+```rust
+let client = reqwest::Client::new();
+let response = client
+    .post("http://127.0.0.1:8787/api/library/works/<id>/split")
+    .header("Authorization", "Bearer <operatorToken>")
+    .json(&serde_json::json!({"expression_ids": ["4e5f6a7b-8c9d-4e0f-a1b2-c3d4e5f6a7b8"]}))
+    .send()
+    .await?;
+println!("{} {}", response.status(), response.text().await?);
+```
+
+### Example response
+
+Status `200`: The new work.
+
+```json
+{
+  "work_id": "7d6c5b4a-3928-4f1e-8d7c-6b5a49382716",
+  "split_from": "0b8f6a52-3c1d-4e2f-9a7b-6c5d4e3f2a1b"
+}
+```
+
+Schema:
+
+```json
+{
+  "type": "object",
+  "description": "The result of a split.",
+  "required": [
+    "work_id",
+    "split_from"
+  ],
+  "properties": {
+    "work_id": {
+      "type": "string",
+      "description": "The new work the expressions moved to.",
+      "example": "7d6c5b4a-3928-4f1e-8d7c-6b5a49382716"
+    },
+    "split_from": {
+      "type": "string",
+      "description": "The work that was split.",
+      "example": "0b8f6a52-3c1d-4e2f-9a7b-6c5d4e3f2a1b"
+    }
+  }
+}
+```
+
+Status `400`: No expression, too many, an id over 64 bytes, or the work would be left empty. As `text/plain`, when the body is not syntactically valid JSON.
+
+```json
+{
+  "error": "a split must leave the work at least one expression"
+}
+```
+
+Schema:
+
+```json
+{
+  "type": "object",
+  "description": "JSON error object with a single `error` message, written by handlers\nthat report a library or plugin error in their own words.",
+  "required": [
+    "error"
+  ],
+  "properties": {
+    "error": {
+      "type": "string",
+      "description": "What went wrong, as the handler describes it.",
+      "example": "plugin instance 3f9c2b7e-1d4a-4c8e-9b2f-6a7d8e9f0a1b not found"
+    }
+  }
+}
+```
+
+Status `401`: No one is signed in.
+
+```json
+{
+  "error": "sign in first"
+}
+```
+
+Schema:
+
+```json
+{
+  "type": "object",
+  "description": "JSON error object with a single `error` message, written by handlers\nthat report a library or plugin error in their own words.",
+  "required": [
+    "error"
+  ],
+  "properties": {
+    "error": {
+      "type": "string",
+      "description": "What went wrong, as the handler describes it.",
+      "example": "plugin instance 3f9c2b7e-1d4a-4c8e-9b2f-6a7d8e9f0a1b not found"
+    }
+  }
+}
+```
+
+Status `403`: The caller is not an Administrator. A signed-in user who must enroll a second factor first gets `mfa_enrollment_required`. A write sent with a session cookie but without a matching `Origin` or `Referer` is refused.
+
+```json
+{
+  "error": "mfa_enrollment_required",
+  "message": "This server requires a passkey or authenticator app. Set one up to continue, or log out and finish later.",
+  "status": 403
+}
+```
+
+Schema:
+
+```json
+{
+  "anyOf": [
+    {
+      "type": "object",
+      "description": "JSON error object with a single `error` message, written by handlers\nthat report a library or plugin error in their own words.",
+      "required": [
+        "error"
+      ],
+      "properties": {
+        "error": {
+          "type": "string",
+          "description": "What went wrong, as the handler describes it.",
+          "example": "plugin instance 3f9c2b7e-1d4a-4c8e-9b2f-6a7d8e9f0a1b not found"
+        }
+      }
+    },
+    {
+      "type": "object",
+      "description": "JSON error object (`error`, `message`, numeric `status`) for API clients.",
+      "required": [
+        "error",
+        "message",
+        "status"
+      ],
+      "properties": {
+        "error": {
+          "type": "string",
+          "description": "Machine slug (same as [`ErrorBody::code`]).",
+          "example": "not_found"
+        },
+        "message": {
+          "type": "string",
+          "description": "Operator-facing explanation.",
+          "example": "That page or resource was not found."
+        },
+        "status": {
+          "type": "integer",
+          "format": "int32",
+          "description": "Numeric HTTP status (duplicates the response status for clients).",
+          "example": 404,
+          "minimum": 0
+        }
+      }
+    }
+  ]
+}
+```
+
+Status `404`: No such work, or an expression is not the work's.
+
+```json
+{
+  "error": "work 0b8f6a52-3c1d-4e2f-9a7b-6c5d4e3f2a1b not found"
+}
+```
+
+Schema:
+
+```json
+{
+  "type": "object",
+  "description": "JSON error object with a single `error` message, written by handlers\nthat report a library or plugin error in their own words.",
+  "required": [
+    "error"
+  ],
+  "properties": {
+    "error": {
+      "type": "string",
+      "description": "What went wrong, as the handler describes it.",
+      "example": "plugin instance 3f9c2b7e-1d4a-4c8e-9b2f-6a7d8e9f0a1b not found"
+    }
+  }
+}
+```
+
+Status `409`: The work changed while it was being split.
+
+```json
+{
+  "error": "the work changed while it was being split; try again"
+}
+```
+
+Schema:
+
+```json
+{
+  "type": "object",
+  "description": "JSON error object with a single `error` message, written by handlers\nthat report a library or plugin error in their own words.",
+  "required": [
+    "error"
+  ],
+  "properties": {
+    "error": {
+      "type": "string",
+      "description": "What went wrong, as the handler describes it.",
+      "example": "plugin instance 3f9c2b7e-1d4a-4c8e-9b2f-6a7d8e9f0a1b not found"
+    }
+  }
+}
+```
+
+Status `415`: The request did not declare a JSON body.
+
+```text
+Expected request with `Content-Type: application/json`
+```
+
+Schema:
+
+A `text/plain` body: a string.
+
+Status `422`: The JSON does not fit the body: a missing field, a wrong type or an unknown shape.
+
+```text
+Failed to deserialize the JSON body into the target type: missing field `expression_ids` at line 1 column 2
+```
+
+Schema:
+
+A `text/plain` body: a string.
+
+Status `500`: The split could not be written.
+
+```json
+{
+  "error": "the library could not be changed"
+}
+```
+
+Schema:
+
+```json
+{
+  "type": "object",
+  "description": "JSON error object with a single `error` message, written by handlers\nthat report a library or plugin error in their own words.",
+  "required": [
+    "error"
+  ],
+  "properties": {
+    "error": {
+      "type": "string",
+      "description": "What went wrong, as the handler describes it.",
+      "example": "plugin instance 3f9c2b7e-1d4a-4c8e-9b2f-6a7d8e9f0a1b not found"
+    }
+  }
+}
+```
+
+Status `503`: The sign-in could not be checked because the library did not answer in time (`session_check_unavailable`). The response carries `Retry-After`; ask again rather than treating the caller as signed out.
+
+```json
+{
+  "error": "session_check_unavailable",
+  "message": "Your sign-in could not be checked yet. Try again in a moment.",
+  "status": 503
+}
+```
+
+Schema:
+
+```json
+{
+  "type": "object",
+  "description": "JSON error object (`error`, `message`, numeric `status`) for API clients.",
+  "required": [
+    "error",
+    "message",
+    "status"
+  ],
+  "properties": {
+    "error": {
+      "type": "string",
+      "description": "Machine slug (same as [`ErrorBody::code`]).",
+      "example": "not_found"
+    },
+    "message": {
+      "type": "string",
+      "description": "Operator-facing explanation.",
+      "example": "That page or resource was not found."
+    },
+    "status": {
+      "type": "integer",
+      "format": "int32",
+      "description": "Numeric HTTP status (duplicates the response status for clients).",
+      "example": 404,
+      "minimum": 0
+    }
+  }
+}
+```
+
+Status `504`: The request ran past the API's time budget.
+
+```text
+request timed out
+```
+
+Schema:
+
+A `text/plain` body: a string.
+
+## `GET /api/library/works/{id}/tags`
+
+Reads a work's library tags.
+
+Only the operator, an Owner or an Administrator may call it; patrons see
+tags through the Library's tag filter, inside their scope.
+
+**Access:** The operator, or any signed-in user.
+
+**Credentials:** `operatorToken` or `operatorSession` or `portalSession`
+
+### Parameters
+
+- `id` (path) *string*, **required** — A top-level work id.
+
+### Responses
+
+- `200` — The work's tags. Body: [`WorkTagsJson`](schemas.md#worktagsjson) (`application/json`)
+  - `work_id` *string*, **required** — The work.
+  - `tags` *array of [`WorkTag`](schemas.md#worktag)*, **required** — Every tag, by key, with where it came from.
+- `401` — No one is signed in. Body: [`ErrorMessage`](schemas.md#errormessage) (`application/json`)
+  - `error` *string*, **required** — What went wrong, as the handler describes it.
+- `403` — The caller is not an Administrator. A signed-in user who must enroll a second factor first gets `mfa_enrollment_required`. Body: [`ErrorMessage`](schemas.md#errormessage) or [`ErrorJson`](schemas.md#errorjson) (`application/json`)
+- `404` — No such work, or a podcast episode (tags go on its show). Body: [`ErrorMessage`](schemas.md#errormessage) (`application/json`)
+  - `error` *string*, **required** — What went wrong, as the handler describes it.
+- `500` — The tags could not be read. Body: [`ErrorMessage`](schemas.md#errormessage) (`application/json`)
+  - `error` *string*, **required** — What went wrong, as the handler describes it.
+- `503` — The sign-in could not be checked because the library did not answer in time (`session_check_unavailable`). The response carries `Retry-After`; ask again rather than treating the caller as signed out. Body: [`ErrorJson`](schemas.md#errorjson) (`application/json`)
+  - `error` *string*, **required** — Machine slug (same as [`ErrorBody::code`]).
+  - `message` *string*, **required** — Operator-facing explanation.
+  - `status` *integer (int32)*, **required** — Numeric HTTP status (duplicates the response status for clients). At least 0.
+- `504` — The request ran past the API's time budget. Body: string (`text/plain`)
+
+### Example request
+
+```console
+$ curl 'http://127.0.0.1:8787/api/library/works/<id>/tags' \
+    -H 'Authorization: Bearer <operatorToken>'
+```
+
+```powershell
+Invoke-RestMethod -Uri 'http://127.0.0.1:8787/api/library/works/<id>/tags' `
+    -Headers @{ Authorization = 'Bearer <operatorToken>' }
+```
+
+```python
+import requests
+
+response = requests.get(
+    "http://127.0.0.1:8787/api/library/works/<id>/tags",
+    headers={"Authorization": "Bearer <operatorToken>"},
+)
+print(response.status_code, response.text)
+```
+
+```javascript
+const response = await fetch("http://127.0.0.1:8787/api/library/works/<id>/tags", {
+  headers: { Authorization: "Bearer <operatorToken>" },
+});
+console.log(response.status, await response.text());
+```
+
+```rust
+let client = reqwest::Client::new();
+let response = client
+    .get("http://127.0.0.1:8787/api/library/works/<id>/tags")
+    .header("Authorization", "Bearer <operatorToken>")
+    .send()
+    .await?;
+println!("{} {}", response.status(), response.text().await?);
+```
+
+### Example response
+
+Status `200`: The work's tags.
+
+```json
+{
+  "work_id": "6c1f2e8a-4b3d-4f5e-8a9b-0c1d2e3f4a5b",
+  "tags": [
+    {
+      "value": "Kids",
+      "source": "admin"
+    }
+  ]
+}
+```
+
+Schema:
+
+```json
+{
+  "type": "object",
+  "description": "A work's library tags.",
+  "required": [
+    "work_id",
+    "tags"
+  ],
+  "properties": {
+    "work_id": {
+      "type": "string",
+      "description": "The work.",
+      "example": "6c1f2e8a-4b3d-4f5e-8a9b-0c1d2e3f4a5b"
+    },
+    "tags": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "description": "One library tag on a work.",
+        "required": [
+          "value",
+          "source"
+        ],
+        "properties": {
+          "value": {
+            "type": "string",
+            "description": "The tag as written.",
+            "example": "Kids"
+          },
+          "source": {
+            "type": "string",
+            "description": "Where it came from.",
+            "enum": [
+              "admin",
+              "sidecar"
+            ]
+          }
+        }
+      },
+      "description": "Every tag, by key, with where it came from."
+    }
+  }
+}
+```
+
+Status `401`: No one is signed in.
+
+```json
+{
+  "error": "sign in first"
+}
+```
+
+Schema:
+
+```json
+{
+  "type": "object",
+  "description": "JSON error object with a single `error` message, written by handlers\nthat report a library or plugin error in their own words.",
+  "required": [
+    "error"
+  ],
+  "properties": {
+    "error": {
+      "type": "string",
+      "description": "What went wrong, as the handler describes it.",
+      "example": "plugin instance 3f9c2b7e-1d4a-4c8e-9b2f-6a7d8e9f0a1b not found"
+    }
+  }
+}
+```
+
+Status `403`: The caller is not an Administrator. A signed-in user who must enroll a second factor first gets `mfa_enrollment_required`.
+
+```json
+{
+  "error": "mfa_enrollment_required",
+  "message": "This server requires a passkey or authenticator app. Set one up to continue, or log out and finish later.",
+  "status": 403
+}
+```
+
+Schema:
+
+```json
+{
+  "anyOf": [
+    {
+      "type": "object",
+      "description": "JSON error object with a single `error` message, written by handlers\nthat report a library or plugin error in their own words.",
+      "required": [
+        "error"
+      ],
+      "properties": {
+        "error": {
+          "type": "string",
+          "description": "What went wrong, as the handler describes it.",
+          "example": "plugin instance 3f9c2b7e-1d4a-4c8e-9b2f-6a7d8e9f0a1b not found"
+        }
+      }
+    },
+    {
+      "type": "object",
+      "description": "JSON error object (`error`, `message`, numeric `status`) for API clients.",
+      "required": [
+        "error",
+        "message",
+        "status"
+      ],
+      "properties": {
+        "error": {
+          "type": "string",
+          "description": "Machine slug (same as [`ErrorBody::code`]).",
+          "example": "not_found"
+        },
+        "message": {
+          "type": "string",
+          "description": "Operator-facing explanation.",
+          "example": "That page or resource was not found."
+        },
+        "status": {
+          "type": "integer",
+          "format": "int32",
+          "description": "Numeric HTTP status (duplicates the response status for clients).",
+          "example": 404,
+          "minimum": 0
+        }
+      }
+    }
+  ]
+}
+```
+
+Status `404`: No such work, or a podcast episode (tags go on its show).
+
+```json
+{
+  "error": "work 6c1f2e8a-4b3d-4f5e-8a9b-0c1d2e3f4a5b not found"
+}
+```
+
+Schema:
+
+```json
+{
+  "type": "object",
+  "description": "JSON error object with a single `error` message, written by handlers\nthat report a library or plugin error in their own words.",
+  "required": [
+    "error"
+  ],
+  "properties": {
+    "error": {
+      "type": "string",
+      "description": "What went wrong, as the handler describes it.",
+      "example": "plugin instance 3f9c2b7e-1d4a-4c8e-9b2f-6a7d8e9f0a1b not found"
+    }
+  }
+}
+```
+
+Status `500`: The tags could not be read.
+
+```json
+{
+  "error": "the library tags could not be read or saved"
+}
+```
+
+Schema:
+
+```json
+{
+  "type": "object",
+  "description": "JSON error object with a single `error` message, written by handlers\nthat report a library or plugin error in their own words.",
+  "required": [
+    "error"
+  ],
+  "properties": {
+    "error": {
+      "type": "string",
+      "description": "What went wrong, as the handler describes it.",
+      "example": "plugin instance 3f9c2b7e-1d4a-4c8e-9b2f-6a7d8e9f0a1b not found"
+    }
+  }
+}
+```
+
+Status `503`: The sign-in could not be checked because the library did not answer in time (`session_check_unavailable`). The response carries `Retry-After`; ask again rather than treating the caller as signed out.
+
+```json
+{
+  "error": "session_check_unavailable",
+  "message": "Your sign-in could not be checked yet. Try again in a moment.",
+  "status": 503
+}
+```
+
+Schema:
+
+```json
+{
+  "type": "object",
+  "description": "JSON error object (`error`, `message`, numeric `status`) for API clients.",
+  "required": [
+    "error",
+    "message",
+    "status"
+  ],
+  "properties": {
+    "error": {
+      "type": "string",
+      "description": "Machine slug (same as [`ErrorBody::code`]).",
+      "example": "not_found"
+    },
+    "message": {
+      "type": "string",
+      "description": "Operator-facing explanation.",
+      "example": "That page or resource was not found."
+    },
+    "status": {
+      "type": "integer",
+      "format": "int32",
+      "description": "Numeric HTTP status (duplicates the response status for clients).",
+      "example": 404,
+      "minimum": 0
+    }
+  }
+}
+```
+
+Status `504`: The request ran past the API's time budget.
+
+```text
+request timed out
+```
+
+Schema:
+
+A `text/plain` body: a string.
+
+## `PUT /api/library/works/{id}/tags`
+
+Replaces the tags an Administrator set on a work.
+
+Sidecar tags stay. The Library filter and patron scopes see the change
+at once. Only the operator, an Owner, or an Administrator whom an Owner
+lets set patron limits may call it.
+
+**Access:** The operator, or any signed-in user.
+
+**Credentials:** `operatorToken` or `operatorSession` or `portalSession`
+
+### Parameters
+
+- `id` (path) *string*, **required** — A top-level work id.
+
+### Request body
+
+`application/json`: [`WorkTagsBody`](schemas.md#worktagsbody)
+
+- `tags` *array of string*, **required** — The tags, replacing the ones set in Bookclerk (sidecar tags stay). Blanks and repeats, ignoring case, are dropped; at most 32 tags of at most 256 bytes each. At most 32 items.
+
+### Responses
+
+- `200` — The work's tags afterwards. Body: [`WorkTagsJson`](schemas.md#worktagsjson) (`application/json`)
+  - `work_id` *string*, **required** — The work.
+  - `tags` *array of [`WorkTag`](schemas.md#worktag)*, **required** — Every tag, by key, with where it came from.
+- `400` — Too many tags, or one too long. As `text/plain`, when the body is not syntactically valid JSON. Body: [`ErrorMessage`](schemas.md#errormessage) (`application/json`); string (`text/plain`)
+  - `error` *string*, **required** — What went wrong, as the handler describes it.
+- `401` — No one is signed in. Body: [`ErrorMessage`](schemas.md#errormessage) (`application/json`)
+  - `error` *string*, **required** — What went wrong, as the handler describes it.
+- `403` — The caller is not an Administrator, or an Owner turned off setting patron limits for them. A signed-in user who must enroll a second factor first gets `mfa_enrollment_required`. A write sent with a session cookie but without a matching `Origin` or `Referer` is refused. Body: [`ErrorMessage`](schemas.md#errormessage) or [`ErrorJson`](schemas.md#errorjson) (`application/json`)
+- `404` — No such work, or a podcast episode (tags go on its show). Body: [`ErrorMessage`](schemas.md#errormessage) (`application/json`)
+  - `error` *string*, **required** — What went wrong, as the handler describes it.
+- `415` — The request did not declare a JSON body. Body: string (`text/plain`)
+- `422` — The JSON does not fit the body: a missing field, a wrong type or an unknown shape. Body: string (`text/plain`)
+- `500` — The tags could not be saved. Body: [`ErrorMessage`](schemas.md#errormessage) (`application/json`)
+  - `error` *string*, **required** — What went wrong, as the handler describes it.
+- `503` — The sign-in could not be checked because the library did not answer in time (`session_check_unavailable`). The response carries `Retry-After`; ask again rather than treating the caller as signed out. Body: [`ErrorJson`](schemas.md#errorjson) (`application/json`)
+  - `error` *string*, **required** — Machine slug (same as [`ErrorBody::code`]).
+  - `message` *string*, **required** — Operator-facing explanation.
+  - `status` *integer (int32)*, **required** — Numeric HTTP status (duplicates the response status for clients). At least 0.
+- `504` — The request ran past the API's time budget. Body: string (`text/plain`)
+
+### Example request
+
+```console
+$ curl 'http://127.0.0.1:8787/api/library/works/<id>/tags' \
+    -X PUT \
+    -H 'Authorization: Bearer <operatorToken>' \
+    -H 'Content-Type: application/json' \
+    -d '{"tags": ["Kids", "Bedtime"]}'
+```
+
+```powershell
+Invoke-RestMethod -Uri 'http://127.0.0.1:8787/api/library/works/<id>/tags' `
+    -Method Put `
+    -Headers @{ Authorization = 'Bearer <operatorToken>' } `
+    -ContentType 'application/json' `
+    -Body '{"tags": ["Kids", "Bedtime"]}'
+```
+
+```python
+import requests
+
+response = requests.put(
+    "http://127.0.0.1:8787/api/library/works/<id>/tags",
+    headers={"Authorization": "Bearer <operatorToken>"},
+    json={"tags": ["Kids", "Bedtime"]},
+)
+print(response.status_code, response.text)
+```
+
+```javascript
+const response = await fetch("http://127.0.0.1:8787/api/library/works/<id>/tags", {
+  method: "PUT",
+  headers: { Authorization: "Bearer <operatorToken>", "Content-Type": "application/json" },
+  body: JSON.stringify({"tags": ["Kids", "Bedtime"]}),
+});
+console.log(response.status, await response.text());
+```
+
+```rust
+let client = reqwest::Client::new();
+let response = client
+    .put("http://127.0.0.1:8787/api/library/works/<id>/tags")
+    .header("Authorization", "Bearer <operatorToken>")
+    .json(&serde_json::json!({"tags": ["Kids", "Bedtime"]}))
+    .send()
+    .await?;
+println!("{} {}", response.status(), response.text().await?);
+```
+
+### Example response
+
+Status `200`: The work's tags afterwards.
+
+```json
+{
+  "work_id": "6c1f2e8a-4b3d-4f5e-8a9b-0c1d2e3f4a5b",
+  "tags": [
+    {
+      "value": "Kids",
+      "source": "admin"
+    }
+  ]
+}
+```
+
+Schema:
+
+```json
+{
+  "type": "object",
+  "description": "A work's library tags.",
+  "required": [
+    "work_id",
+    "tags"
+  ],
+  "properties": {
+    "work_id": {
+      "type": "string",
+      "description": "The work.",
+      "example": "6c1f2e8a-4b3d-4f5e-8a9b-0c1d2e3f4a5b"
+    },
+    "tags": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "description": "One library tag on a work.",
+        "required": [
+          "value",
+          "source"
+        ],
+        "properties": {
+          "value": {
+            "type": "string",
+            "description": "The tag as written.",
+            "example": "Kids"
+          },
+          "source": {
+            "type": "string",
+            "description": "Where it came from.",
+            "enum": [
+              "admin",
+              "sidecar"
+            ]
+          }
+        }
+      },
+      "description": "Every tag, by key, with where it came from."
+    }
+  }
+}
+```
+
+Status `400`: Too many tags, or one too long. As `text/plain`, when the body is not syntactically valid JSON.
+
+```json
+{
+  "error": "a work has at most 32 library tags"
+}
+```
+
+Schema:
+
+```json
+{
+  "type": "object",
+  "description": "JSON error object with a single `error` message, written by handlers\nthat report a library or plugin error in their own words.",
+  "required": [
+    "error"
+  ],
+  "properties": {
+    "error": {
+      "type": "string",
+      "description": "What went wrong, as the handler describes it.",
+      "example": "plugin instance 3f9c2b7e-1d4a-4c8e-9b2f-6a7d8e9f0a1b not found"
+    }
+  }
+}
+```
+
+Status `401`: No one is signed in.
+
+```json
+{
+  "error": "sign in first"
+}
+```
+
+Schema:
+
+```json
+{
+  "type": "object",
+  "description": "JSON error object with a single `error` message, written by handlers\nthat report a library or plugin error in their own words.",
+  "required": [
+    "error"
+  ],
+  "properties": {
+    "error": {
+      "type": "string",
+      "description": "What went wrong, as the handler describes it.",
+      "example": "plugin instance 3f9c2b7e-1d4a-4c8e-9b2f-6a7d8e9f0a1b not found"
+    }
+  }
+}
+```
+
+Status `403`: The caller is not an Administrator, or an Owner turned off setting patron limits for them. A signed-in user who must enroll a second factor first gets `mfa_enrollment_required`. A write sent with a session cookie but without a matching `Origin` or `Referer` is refused.
+
+```json
+{
+  "error": "mfa_enrollment_required",
+  "message": "This server requires a passkey or authenticator app. Set one up to continue, or log out and finish later.",
+  "status": 403
+}
+```
+
+Schema:
+
+```json
+{
+  "anyOf": [
+    {
+      "type": "object",
+      "description": "JSON error object with a single `error` message, written by handlers\nthat report a library or plugin error in their own words.",
+      "required": [
+        "error"
+      ],
+      "properties": {
+        "error": {
+          "type": "string",
+          "description": "What went wrong, as the handler describes it.",
+          "example": "plugin instance 3f9c2b7e-1d4a-4c8e-9b2f-6a7d8e9f0a1b not found"
+        }
+      }
+    },
+    {
+      "type": "object",
+      "description": "JSON error object (`error`, `message`, numeric `status`) for API clients.",
+      "required": [
+        "error",
+        "message",
+        "status"
+      ],
+      "properties": {
+        "error": {
+          "type": "string",
+          "description": "Machine slug (same as [`ErrorBody::code`]).",
+          "example": "not_found"
+        },
+        "message": {
+          "type": "string",
+          "description": "Operator-facing explanation.",
+          "example": "That page or resource was not found."
+        },
+        "status": {
+          "type": "integer",
+          "format": "int32",
+          "description": "Numeric HTTP status (duplicates the response status for clients).",
+          "example": 404,
+          "minimum": 0
+        }
+      }
+    }
+  ]
+}
+```
+
+Status `404`: No such work, or a podcast episode (tags go on its show).
+
+```json
+{
+  "error": "work 6c1f2e8a-4b3d-4f5e-8a9b-0c1d2e3f4a5b not found"
+}
+```
+
+Schema:
+
+```json
+{
+  "type": "object",
+  "description": "JSON error object with a single `error` message, written by handlers\nthat report a library or plugin error in their own words.",
+  "required": [
+    "error"
+  ],
+  "properties": {
+    "error": {
+      "type": "string",
+      "description": "What went wrong, as the handler describes it.",
+      "example": "plugin instance 3f9c2b7e-1d4a-4c8e-9b2f-6a7d8e9f0a1b not found"
+    }
+  }
+}
+```
+
+Status `415`: The request did not declare a JSON body.
+
+```text
+Expected request with `Content-Type: application/json`
+```
+
+Schema:
+
+A `text/plain` body: a string.
+
+Status `422`: The JSON does not fit the body: a missing field, a wrong type or an unknown shape.
+
+```text
+Failed to deserialize the JSON body into the target type: missing field `tags` at line 1 column 2
+```
+
+Schema:
+
+A `text/plain` body: a string.
+
+Status `500`: The tags could not be saved.
+
+```json
+{
+  "error": "the library tags could not be read or saved"
+}
+```
+
+Schema:
+
+```json
+{
+  "type": "object",
+  "description": "JSON error object with a single `error` message, written by handlers\nthat report a library or plugin error in their own words.",
+  "required": [
+    "error"
+  ],
+  "properties": {
+    "error": {
+      "type": "string",
+      "description": "What went wrong, as the handler describes it.",
+      "example": "plugin instance 3f9c2b7e-1d4a-4c8e-9b2f-6a7d8e9f0a1b not found"
+    }
+  }
+}
+```
+
+Status `503`: The sign-in could not be checked because the library did not answer in time (`session_check_unavailable`). The response carries `Retry-After`; ask again rather than treating the caller as signed out.
+
+```json
+{
+  "error": "session_check_unavailable",
+  "message": "Your sign-in could not be checked yet. Try again in a moment.",
+  "status": 503
+}
+```
+
+Schema:
+
+```json
+{
+  "type": "object",
+  "description": "JSON error object (`error`, `message`, numeric `status`) for API clients.",
+  "required": [
+    "error",
+    "message",
+    "status"
+  ],
+  "properties": {
+    "error": {
+      "type": "string",
+      "description": "Machine slug (same as [`ErrorBody::code`]).",
+      "example": "not_found"
+    },
+    "message": {
+      "type": "string",
+      "description": "Operator-facing explanation.",
+      "example": "That page or resource was not found."
+    },
+    "status": {
+      "type": "integer",
+      "format": "int32",
+      "description": "Numeric HTTP status (duplicates the response status for clients).",
+      "example": 404,
+      "minimum": 0
+    }
+  }
+}
+```
+
+Status `504`: The request ran past the API's time budget.
+
+```text
+request timed out
+```
+
+Schema:
+
+A `text/plain` body: a string.
+
+## `GET /api/library/collections`
+
+Reads the library's collections.
+
+Only the operator, an Owner or an Administrator may call it; patrons see
+collection names through the Library's collection filter, inside their
+scope.
+
+**Access:** The operator, or any signed-in user.
+
+**Credentials:** `operatorToken` or `operatorSession` or `portalSession`
+
+### Responses
+
+- `200` — The collections, in the order shown. Body: [`LibraryCollections`](schemas.md#librarycollections) (`application/json`)
+  - `collections` *array of [`LibraryCollection`](schemas.md#librarycollection)*, **required** — The collections, at most 32, in the order shown. At most 32 items.
+- `401` — No one is signed in. Body: [`ErrorMessage`](schemas.md#errormessage) (`application/json`)
+  - `error` *string*, **required** — What went wrong, as the handler describes it.
+- `403` — The caller is not an Administrator. A signed-in user who must enroll a second factor first gets `mfa_enrollment_required`. Body: [`ErrorMessage`](schemas.md#errormessage) or [`ErrorJson`](schemas.md#errorjson) (`application/json`)
+- `500` — The collections could not be read. Body: [`ErrorMessage`](schemas.md#errormessage) (`application/json`)
+  - `error` *string*, **required** — What went wrong, as the handler describes it.
+- `503` — The sign-in could not be checked because the library did not answer in time (`session_check_unavailable`). The response carries `Retry-After`; ask again rather than treating the caller as signed out. Body: [`ErrorJson`](schemas.md#errorjson) (`application/json`)
+  - `error` *string*, **required** — Machine slug (same as [`ErrorBody::code`]).
+  - `message` *string*, **required** — Operator-facing explanation.
+  - `status` *integer (int32)*, **required** — Numeric HTTP status (duplicates the response status for clients). At least 0.
+- `504` — The request ran past the API's time budget. Body: string (`text/plain`)
+
+### Example request
+
+```console
+$ curl 'http://127.0.0.1:8787/api/library/collections' \
+    -H 'Authorization: Bearer <operatorToken>'
+```
+
+```powershell
+Invoke-RestMethod -Uri 'http://127.0.0.1:8787/api/library/collections' `
+    -Headers @{ Authorization = 'Bearer <operatorToken>' }
+```
+
+```python
+import requests
+
+response = requests.get(
+    "http://127.0.0.1:8787/api/library/collections",
+    headers={"Authorization": "Bearer <operatorToken>"},
+)
+print(response.status_code, response.text)
+```
+
+```javascript
+const response = await fetch("http://127.0.0.1:8787/api/library/collections", {
+  headers: { Authorization: "Bearer <operatorToken>" },
+});
+console.log(response.status, await response.text());
+```
+
+```rust
+let client = reqwest::Client::new();
+let response = client
+    .get("http://127.0.0.1:8787/api/library/collections")
+    .header("Authorization", "Bearer <operatorToken>")
+    .send()
+    .await?;
+println!("{} {}", response.status(), response.text().await?);
+```
+
+### Example response
+
+Status `200`: The collections, in the order shown.
+
+```json
+{
+  "collections": [
+    {
+      "name": "Kids",
+      "prefixes": [
+        "kids/",
+        "children/"
+      ]
+    }
+  ]
+}
+```
+
+Schema:
+
+```json
+{
+  "type": "object",
+  "description": "The library's collections: the `core.collections` document and the\nbody of `PUT /api/library/collections`.",
+  "required": [
+    "collections"
+  ],
+  "properties": {
+    "collections": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "description": "One collection: a name and the storage key prefixes whose files belong\nto it.",
+        "required": [
+          "name",
+          "prefixes"
+        ],
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "The name people see and scope rules match, 1 to 64 bytes, distinct\nignoring case.",
+            "example": "Kids"
+          },
+          "prefixes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Storage key prefixes, 1 to 8, each a folder relative to the\ndestination's root (no leading `/`); a closing `/` is added when\nmissing, so `kids` matches `kids/…` but not `kidsbooks/…`.",
+            "example": [
+              "kids/",
+              "children/"
+            ],
+            "maxItems": 8
+          }
+        },
+        "additionalProperties": false
+      },
+      "description": "The collections, at most 32, in the order shown.",
+      "maxItems": 32
+    }
+  },
+  "additionalProperties": false
+}
+```
+
+Status `401`: No one is signed in.
+
+```json
+{
+  "error": "sign in first"
+}
+```
+
+Schema:
+
+```json
+{
+  "type": "object",
+  "description": "JSON error object with a single `error` message, written by handlers\nthat report a library or plugin error in their own words.",
+  "required": [
+    "error"
+  ],
+  "properties": {
+    "error": {
+      "type": "string",
+      "description": "What went wrong, as the handler describes it.",
+      "example": "plugin instance 3f9c2b7e-1d4a-4c8e-9b2f-6a7d8e9f0a1b not found"
+    }
+  }
+}
+```
+
+Status `403`: The caller is not an Administrator. A signed-in user who must enroll a second factor first gets `mfa_enrollment_required`.
+
+```json
+{
+  "error": "mfa_enrollment_required",
+  "message": "This server requires a passkey or authenticator app. Set one up to continue, or log out and finish later.",
+  "status": 403
+}
+```
+
+Schema:
+
+```json
+{
+  "anyOf": [
+    {
+      "type": "object",
+      "description": "JSON error object with a single `error` message, written by handlers\nthat report a library or plugin error in their own words.",
+      "required": [
+        "error"
+      ],
+      "properties": {
+        "error": {
+          "type": "string",
+          "description": "What went wrong, as the handler describes it.",
+          "example": "plugin instance 3f9c2b7e-1d4a-4c8e-9b2f-6a7d8e9f0a1b not found"
+        }
+      }
+    },
+    {
+      "type": "object",
+      "description": "JSON error object (`error`, `message`, numeric `status`) for API clients.",
+      "required": [
+        "error",
+        "message",
+        "status"
+      ],
+      "properties": {
+        "error": {
+          "type": "string",
+          "description": "Machine slug (same as [`ErrorBody::code`]).",
+          "example": "not_found"
+        },
+        "message": {
+          "type": "string",
+          "description": "Operator-facing explanation.",
+          "example": "That page or resource was not found."
+        },
+        "status": {
+          "type": "integer",
+          "format": "int32",
+          "description": "Numeric HTTP status (duplicates the response status for clients).",
+          "example": 404,
+          "minimum": 0
+        }
+      }
+    }
+  ]
+}
+```
+
+Status `500`: The collections could not be read.
+
+```json
+{
+  "error": "the collections could not be read or saved"
+}
+```
+
+Schema:
+
+```json
+{
+  "type": "object",
+  "description": "JSON error object with a single `error` message, written by handlers\nthat report a library or plugin error in their own words.",
+  "required": [
+    "error"
+  ],
+  "properties": {
+    "error": {
+      "type": "string",
+      "description": "What went wrong, as the handler describes it.",
+      "example": "plugin instance 3f9c2b7e-1d4a-4c8e-9b2f-6a7d8e9f0a1b not found"
+    }
+  }
+}
+```
+
+Status `503`: The sign-in could not be checked because the library did not answer in time (`session_check_unavailable`). The response carries `Retry-After`; ask again rather than treating the caller as signed out.
+
+```json
+{
+  "error": "session_check_unavailable",
+  "message": "Your sign-in could not be checked yet. Try again in a moment.",
+  "status": 503
+}
+```
+
+Schema:
+
+```json
+{
+  "type": "object",
+  "description": "JSON error object (`error`, `message`, numeric `status`) for API clients.",
+  "required": [
+    "error",
+    "message",
+    "status"
+  ],
+  "properties": {
+    "error": {
+      "type": "string",
+      "description": "Machine slug (same as [`ErrorBody::code`]).",
+      "example": "not_found"
+    },
+    "message": {
+      "type": "string",
+      "description": "Operator-facing explanation.",
+      "example": "That page or resource was not found."
+    },
+    "status": {
+      "type": "integer",
+      "format": "int32",
+      "description": "Numeric HTTP status (duplicates the response status for clients).",
+      "example": 404,
+      "minimum": 0
+    }
+  }
+}
+```
+
+Status `504`: The request ran past the API's time budget.
+
+```text
+request timed out
+```
+
+Schema:
+
+A `text/plain` body: a string.
+
+## `PUT /api/library/collections`
+
+Replaces the library's collections.
+
+Names are trimmed and must differ ignoring case; each prefix gets a
+closing `/`. When the collections change, the page index is rebuilt so
+the Library filter and patron scopes follow. Only the operator, an
+Owner, or an Administrator whom an Owner lets set patron limits may
+call it.
+
+**Access:** The operator, or any signed-in user.
+
+**Credentials:** `operatorToken` or `operatorSession` or `portalSession`
+
+### Request body
+
+`application/json`: [`LibraryCollections`](schemas.md#librarycollections)
+
+- `collections` *array of [`LibraryCollection`](schemas.md#librarycollection)*, **required** — The collections, at most 32, in the order shown. At most 32 items.
+
+### Responses
+
+- `200` — The collections after the change. Body: [`LibraryCollections`](schemas.md#librarycollections) (`application/json`)
+  - `collections` *array of [`LibraryCollection`](schemas.md#librarycollection)*, **required** — The collections, at most 32, in the order shown. At most 32 items.
+- `400` — The collections are invalid. As `text/plain`, when the body is not syntactically valid JSON. Body: [`ErrorMessage`](schemas.md#errormessage) (`application/json`); string (`text/plain`)
+  - `error` *string*, **required** — What went wrong, as the handler describes it.
+- `401` — No one is signed in. Body: [`ErrorMessage`](schemas.md#errormessage) (`application/json`)
+  - `error` *string*, **required** — What went wrong, as the handler describes it.
+- `403` — The caller is not an Administrator, or an Owner turned off setting patron limits for them. A signed-in user who must enroll a second factor first gets `mfa_enrollment_required`. A write sent with a session cookie but without a matching `Origin` or `Referer` is refused. Body: [`ErrorMessage`](schemas.md#errormessage) or [`ErrorJson`](schemas.md#errorjson) (`application/json`)
+- `409` — The collections kept changing underneath the write; retry. Body: [`ErrorMessage`](schemas.md#errormessage) (`application/json`)
+  - `error` *string*, **required** — What went wrong, as the handler describes it.
+- `415` — The request did not declare a JSON body. Body: string (`text/plain`)
+- `422` — The JSON does not fit the body: a missing field, a wrong type or an unknown shape. Body: string (`text/plain`)
+- `500` — The collections could not be saved. Body: [`ErrorMessage`](schemas.md#errormessage) (`application/json`)
+  - `error` *string*, **required** — What went wrong, as the handler describes it.
+- `503` — The sign-in could not be checked because the library did not answer in time (`session_check_unavailable`). The response carries `Retry-After`; ask again rather than treating the caller as signed out. Body: [`ErrorJson`](schemas.md#errorjson) (`application/json`)
+  - `error` *string*, **required** — Machine slug (same as [`ErrorBody::code`]).
+  - `message` *string*, **required** — Operator-facing explanation.
+  - `status` *integer (int32)*, **required** — Numeric HTTP status (duplicates the response status for clients). At least 0.
+- `504` — The request ran past the API's time budget. Body: string (`text/plain`)
+
+### Example request
+
+```console
+$ curl 'http://127.0.0.1:8787/api/library/collections' \
+    -X PUT \
+    -H 'Authorization: Bearer <operatorToken>' \
+    -H 'Content-Type: application/json' \
+    -d '{"collections": [{"name": "Kids", "prefixes": ["kids/", "children/"]}]}'
+```
+
+```powershell
+Invoke-RestMethod -Uri 'http://127.0.0.1:8787/api/library/collections' `
+    -Method Put `
+    -Headers @{ Authorization = 'Bearer <operatorToken>' } `
+    -ContentType 'application/json' `
+    -Body '{"collections": [{"name": "Kids", "prefixes": ["kids/", "children/"]}]}'
+```
+
+```python
+import requests
+
+response = requests.put(
+    "http://127.0.0.1:8787/api/library/collections",
+    headers={"Authorization": "Bearer <operatorToken>"},
+    json={"collections": [{"name": "Kids", "prefixes": ["kids/", "children/"]}]},
+)
+print(response.status_code, response.text)
+```
+
+```javascript
+const response = await fetch("http://127.0.0.1:8787/api/library/collections", {
+  method: "PUT",
+  headers: { Authorization: "Bearer <operatorToken>", "Content-Type": "application/json" },
+  body: JSON.stringify({"collections": [{"name": "Kids", "prefixes": ["kids/", "children/"]}]}),
+});
+console.log(response.status, await response.text());
+```
+
+```rust
+let client = reqwest::Client::new();
+let response = client
+    .put("http://127.0.0.1:8787/api/library/collections")
+    .header("Authorization", "Bearer <operatorToken>")
+    .json(&serde_json::json!({"collections": [{"name": "Kids", "prefixes": ["kids/", "children/"]}]}))
+    .send()
+    .await?;
+println!("{} {}", response.status(), response.text().await?);
+```
+
+### Example response
+
+Status `200`: The collections after the change.
+
+```json
+{
+  "collections": [
+    {
+      "name": "Kids",
+      "prefixes": [
+        "kids/",
+        "children/"
+      ]
+    }
+  ]
+}
+```
+
+Schema:
+
+```json
+{
+  "type": "object",
+  "description": "The library's collections: the `core.collections` document and the\nbody of `PUT /api/library/collections`.",
+  "required": [
+    "collections"
+  ],
+  "properties": {
+    "collections": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "description": "One collection: a name and the storage key prefixes whose files belong\nto it.",
+        "required": [
+          "name",
+          "prefixes"
+        ],
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "The name people see and scope rules match, 1 to 64 bytes, distinct\nignoring case.",
+            "example": "Kids"
+          },
+          "prefixes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Storage key prefixes, 1 to 8, each a folder relative to the\ndestination's root (no leading `/`); a closing `/` is added when\nmissing, so `kids` matches `kids/…` but not `kidsbooks/…`.",
+            "example": [
+              "kids/",
+              "children/"
+            ],
+            "maxItems": 8
+          }
+        },
+        "additionalProperties": false
+      },
+      "description": "The collections, at most 32, in the order shown.",
+      "maxItems": 32
+    }
+  },
+  "additionalProperties": false
+}
+```
+
+Status `400`: The collections are invalid. As `text/plain`, when the body is not syntactically valid JSON.
+
+```json
+{
+  "error": "invalid collections: two collections are named Kids"
+}
+```
+
+Schema:
+
+```json
+{
+  "type": "object",
+  "description": "JSON error object with a single `error` message, written by handlers\nthat report a library or plugin error in their own words.",
+  "required": [
+    "error"
+  ],
+  "properties": {
+    "error": {
+      "type": "string",
+      "description": "What went wrong, as the handler describes it.",
+      "example": "plugin instance 3f9c2b7e-1d4a-4c8e-9b2f-6a7d8e9f0a1b not found"
+    }
+  }
+}
+```
+
+Status `401`: No one is signed in.
+
+```json
+{
+  "error": "sign in first"
+}
+```
+
+Schema:
+
+```json
+{
+  "type": "object",
+  "description": "JSON error object with a single `error` message, written by handlers\nthat report a library or plugin error in their own words.",
+  "required": [
+    "error"
+  ],
+  "properties": {
+    "error": {
+      "type": "string",
+      "description": "What went wrong, as the handler describes it.",
+      "example": "plugin instance 3f9c2b7e-1d4a-4c8e-9b2f-6a7d8e9f0a1b not found"
+    }
+  }
+}
+```
+
+Status `403`: The caller is not an Administrator, or an Owner turned off setting patron limits for them. A signed-in user who must enroll a second factor first gets `mfa_enrollment_required`. A write sent with a session cookie but without a matching `Origin` or `Referer` is refused.
+
+```json
+{
+  "error": "mfa_enrollment_required",
+  "message": "This server requires a passkey or authenticator app. Set one up to continue, or log out and finish later.",
+  "status": 403
+}
+```
+
+Schema:
+
+```json
+{
+  "anyOf": [
+    {
+      "type": "object",
+      "description": "JSON error object with a single `error` message, written by handlers\nthat report a library or plugin error in their own words.",
+      "required": [
+        "error"
+      ],
+      "properties": {
+        "error": {
+          "type": "string",
+          "description": "What went wrong, as the handler describes it.",
+          "example": "plugin instance 3f9c2b7e-1d4a-4c8e-9b2f-6a7d8e9f0a1b not found"
+        }
+      }
+    },
+    {
+      "type": "object",
+      "description": "JSON error object (`error`, `message`, numeric `status`) for API clients.",
+      "required": [
+        "error",
+        "message",
+        "status"
+      ],
+      "properties": {
+        "error": {
+          "type": "string",
+          "description": "Machine slug (same as [`ErrorBody::code`]).",
+          "example": "not_found"
+        },
+        "message": {
+          "type": "string",
+          "description": "Operator-facing explanation.",
+          "example": "That page or resource was not found."
+        },
+        "status": {
+          "type": "integer",
+          "format": "int32",
+          "description": "Numeric HTTP status (duplicates the response status for clients).",
+          "example": 404,
+          "minimum": 0
+        }
+      }
+    }
+  ]
+}
+```
+
+Status `409`: The collections kept changing underneath the write; retry.
+
+```json
+{
+  "error": "core.collections kept changing; retry"
+}
+```
+
+Schema:
+
+```json
+{
+  "type": "object",
+  "description": "JSON error object with a single `error` message, written by handlers\nthat report a library or plugin error in their own words.",
+  "required": [
+    "error"
+  ],
+  "properties": {
+    "error": {
+      "type": "string",
+      "description": "What went wrong, as the handler describes it.",
+      "example": "plugin instance 3f9c2b7e-1d4a-4c8e-9b2f-6a7d8e9f0a1b not found"
+    }
+  }
+}
+```
+
+Status `415`: The request did not declare a JSON body.
+
+```text
+Expected request with `Content-Type: application/json`
+```
+
+Schema:
+
+A `text/plain` body: a string.
+
+Status `422`: The JSON does not fit the body: a missing field, a wrong type or an unknown shape.
+
+```text
+Failed to deserialize the JSON body into the target type: missing field `collections` at line 1 column 2
+```
+
+Schema:
+
+A `text/plain` body: a string.
+
+Status `500`: The collections could not be saved.
+
+```json
+{
+  "error": "the collections could not be read or saved"
+}
+```
+
+Schema:
+
+```json
+{
+  "type": "object",
+  "description": "JSON error object with a single `error` message, written by handlers\nthat report a library or plugin error in their own words.",
+  "required": [
+    "error"
+  ],
+  "properties": {
+    "error": {
+      "type": "string",
+      "description": "What went wrong, as the handler describes it.",
+      "example": "plugin instance 3f9c2b7e-1d4a-4c8e-9b2f-6a7d8e9f0a1b not found"
+    }
+  }
+}
+```
+
+Status `503`: The sign-in could not be checked because the library did not answer in time (`session_check_unavailable`). The response carries `Retry-After`; ask again rather than treating the caller as signed out.
+
+```json
+{
+  "error": "session_check_unavailable",
+  "message": "Your sign-in could not be checked yet. Try again in a moment.",
+  "status": 503
+}
+```
+
+Schema:
+
+```json
+{
+  "type": "object",
+  "description": "JSON error object (`error`, `message`, numeric `status`) for API clients.",
+  "required": [
+    "error",
+    "message",
+    "status"
+  ],
+  "properties": {
+    "error": {
+      "type": "string",
+      "description": "Machine slug (same as [`ErrorBody::code`]).",
+      "example": "not_found"
+    },
+    "message": {
+      "type": "string",
+      "description": "Operator-facing explanation.",
+      "example": "That page or resource was not found."
+    },
+    "status": {
+      "type": "integer",
+      "format": "int32",
+      "description": "Numeric HTTP status (duplicates the response status for clients).",
+      "example": 404,
+      "minimum": 0
+    }
+  }
+}
+```
+
+Status `504`: The request ran past the API's time budget.
+
+```text
+request timed out
+```
+
+Schema:
+
+A `text/plain` body: a string.
+
 ## `GET /api/library/editions/{id}/chapters/claims`
 
 Lists every source's chapter claim for an edition, with its chapters.
@@ -15938,4732 +17766,6 @@ Schema:
       "minimum": 0
     }
   }
-}
-```
-
-Status `504`: The request ran past the API's time budget.
-
-```text
-request timed out
-```
-
-Schema:
-
-A `text/plain` body: a string.
-
-## `POST /api/library/works/{id}/split`
-
-Splits a work an automatic merge joined wrongly.
-
-The named expressions move, with their editions, listings and holdings,
-to a new work that copies the work's title, credits, series and each
-person's own state. New listings with the same title keep joining the
-original work. Only the operator, an Owner or an Administrator may
-split.
-
-**Access:** The operator, or any signed-in user.
-
-**Credentials:** `operatorToken` or `operatorSession` or `portalSession`
-
-### Parameters
-
-- `id` (path) *string*, **required** — Work id.
-
-### Request body
-
-`application/json`: [`WorkSplitBody`](schemas.md#worksplitbody)
-
-- `expression_ids` *array of string*, **required** — The expressions to move to the new work (1 to 256 distinct ids, each at most 64 bytes), from the work detail's editions (`expression_id`).
-
-### Responses
-
-- `200` — The new work. Body: [`SplitJson`](schemas.md#splitjson) (`application/json`)
-  - `work_id` *string*, **required** — The new work the expressions moved to.
-  - `split_from` *string*, **required** — The work that was split.
-- `400` — No expression, too many, an id over 64 bytes, or the work would be left empty. As `text/plain`, when the body is not syntactically valid JSON. Body: [`ErrorMessage`](schemas.md#errormessage) (`application/json`); string (`text/plain`)
-  - `error` *string*, **required** — What went wrong, as the handler describes it.
-- `401` — No one is signed in. Body: [`ErrorMessage`](schemas.md#errormessage) (`application/json`)
-  - `error` *string*, **required** — What went wrong, as the handler describes it.
-- `403` — The caller is not an Administrator. A signed-in user who must enroll a second factor first gets `mfa_enrollment_required`. A write sent with a session cookie but without a matching `Origin` or `Referer` is refused. Body: [`ErrorMessage`](schemas.md#errormessage) or [`ErrorJson`](schemas.md#errorjson) (`application/json`)
-- `404` — No such work, or an expression is not the work's. Body: [`ErrorMessage`](schemas.md#errormessage) (`application/json`)
-  - `error` *string*, **required** — What went wrong, as the handler describes it.
-- `409` — The work changed while it was being split. Body: [`ErrorMessage`](schemas.md#errormessage) (`application/json`)
-  - `error` *string*, **required** — What went wrong, as the handler describes it.
-- `415` — The request did not declare a JSON body. Body: string (`text/plain`)
-- `422` — The JSON does not fit the body: a missing field, a wrong type or an unknown shape. Body: string (`text/plain`)
-- `500` — The split could not be written. Body: [`ErrorMessage`](schemas.md#errormessage) (`application/json`)
-  - `error` *string*, **required** — What went wrong, as the handler describes it.
-- `503` — The sign-in could not be checked because the library did not answer in time (`session_check_unavailable`). The response carries `Retry-After`; ask again rather than treating the caller as signed out. Body: [`ErrorJson`](schemas.md#errorjson) (`application/json`)
-  - `error` *string*, **required** — Machine slug (same as [`ErrorBody::code`]).
-  - `message` *string*, **required** — Operator-facing explanation.
-  - `status` *integer (int32)*, **required** — Numeric HTTP status (duplicates the response status for clients). At least 0.
-- `504` — The request ran past the API's time budget. Body: string (`text/plain`)
-
-### Example request
-
-```console
-$ curl 'http://127.0.0.1:8787/api/library/works/<id>/split' \
-    -X POST \
-    -H 'Authorization: Bearer <operatorToken>' \
-    -H 'Content-Type: application/json' \
-    -d '{"expression_ids": ["4e5f6a7b-8c9d-4e0f-a1b2-c3d4e5f6a7b8"]}'
-```
-
-```powershell
-Invoke-RestMethod -Uri 'http://127.0.0.1:8787/api/library/works/<id>/split' `
-    -Method Post `
-    -Headers @{ Authorization = 'Bearer <operatorToken>' } `
-    -ContentType 'application/json' `
-    -Body '{"expression_ids": ["4e5f6a7b-8c9d-4e0f-a1b2-c3d4e5f6a7b8"]}'
-```
-
-```python
-import requests
-
-response = requests.post(
-    "http://127.0.0.1:8787/api/library/works/<id>/split",
-    headers={"Authorization": "Bearer <operatorToken>"},
-    json={"expression_ids": ["4e5f6a7b-8c9d-4e0f-a1b2-c3d4e5f6a7b8"]},
-)
-print(response.status_code, response.text)
-```
-
-```javascript
-const response = await fetch("http://127.0.0.1:8787/api/library/works/<id>/split", {
-  method: "POST",
-  headers: { Authorization: "Bearer <operatorToken>", "Content-Type": "application/json" },
-  body: JSON.stringify({"expression_ids": ["4e5f6a7b-8c9d-4e0f-a1b2-c3d4e5f6a7b8"]}),
-});
-console.log(response.status, await response.text());
-```
-
-```rust
-let client = reqwest::Client::new();
-let response = client
-    .post("http://127.0.0.1:8787/api/library/works/<id>/split")
-    .header("Authorization", "Bearer <operatorToken>")
-    .json(&serde_json::json!({"expression_ids": ["4e5f6a7b-8c9d-4e0f-a1b2-c3d4e5f6a7b8"]}))
-    .send()
-    .await?;
-println!("{} {}", response.status(), response.text().await?);
-```
-
-### Example response
-
-Status `200`: The new work.
-
-```json
-{
-  "work_id": "7d6c5b4a-3928-4f1e-8d7c-6b5a49382716",
-  "split_from": "0b8f6a52-3c1d-4e2f-9a7b-6c5d4e3f2a1b"
-}
-```
-
-Schema:
-
-```json
-{
-  "type": "object",
-  "description": "The result of a split.",
-  "required": [
-    "work_id",
-    "split_from"
-  ],
-  "properties": {
-    "work_id": {
-      "type": "string",
-      "description": "The new work the expressions moved to.",
-      "example": "7d6c5b4a-3928-4f1e-8d7c-6b5a49382716"
-    },
-    "split_from": {
-      "type": "string",
-      "description": "The work that was split.",
-      "example": "0b8f6a52-3c1d-4e2f-9a7b-6c5d4e3f2a1b"
-    }
-  }
-}
-```
-
-Status `400`: No expression, too many, an id over 64 bytes, or the work would be left empty. As `text/plain`, when the body is not syntactically valid JSON.
-
-```json
-{
-  "error": "a split must leave the work at least one expression"
-}
-```
-
-Schema:
-
-```json
-{
-  "type": "object",
-  "description": "JSON error object with a single `error` message, written by handlers\nthat report a library or plugin error in their own words.",
-  "required": [
-    "error"
-  ],
-  "properties": {
-    "error": {
-      "type": "string",
-      "description": "What went wrong, as the handler describes it.",
-      "example": "plugin instance 3f9c2b7e-1d4a-4c8e-9b2f-6a7d8e9f0a1b not found"
-    }
-  }
-}
-```
-
-Status `401`: No one is signed in.
-
-```json
-{
-  "error": "sign in first"
-}
-```
-
-Schema:
-
-```json
-{
-  "type": "object",
-  "description": "JSON error object with a single `error` message, written by handlers\nthat report a library or plugin error in their own words.",
-  "required": [
-    "error"
-  ],
-  "properties": {
-    "error": {
-      "type": "string",
-      "description": "What went wrong, as the handler describes it.",
-      "example": "plugin instance 3f9c2b7e-1d4a-4c8e-9b2f-6a7d8e9f0a1b not found"
-    }
-  }
-}
-```
-
-Status `403`: The caller is not an Administrator. A signed-in user who must enroll a second factor first gets `mfa_enrollment_required`. A write sent with a session cookie but without a matching `Origin` or `Referer` is refused.
-
-```json
-{
-  "error": "mfa_enrollment_required",
-  "message": "This server requires a passkey or authenticator app. Set one up to continue, or log out and finish later.",
-  "status": 403
-}
-```
-
-Schema:
-
-```json
-{
-  "anyOf": [
-    {
-      "type": "object",
-      "description": "JSON error object with a single `error` message, written by handlers\nthat report a library or plugin error in their own words.",
-      "required": [
-        "error"
-      ],
-      "properties": {
-        "error": {
-          "type": "string",
-          "description": "What went wrong, as the handler describes it.",
-          "example": "plugin instance 3f9c2b7e-1d4a-4c8e-9b2f-6a7d8e9f0a1b not found"
-        }
-      }
-    },
-    {
-      "type": "object",
-      "description": "JSON error object (`error`, `message`, numeric `status`) for API clients.",
-      "required": [
-        "error",
-        "message",
-        "status"
-      ],
-      "properties": {
-        "error": {
-          "type": "string",
-          "description": "Machine slug (same as [`ErrorBody::code`]).",
-          "example": "not_found"
-        },
-        "message": {
-          "type": "string",
-          "description": "Operator-facing explanation.",
-          "example": "That page or resource was not found."
-        },
-        "status": {
-          "type": "integer",
-          "format": "int32",
-          "description": "Numeric HTTP status (duplicates the response status for clients).",
-          "example": 404,
-          "minimum": 0
-        }
-      }
-    }
-  ]
-}
-```
-
-Status `404`: No such work, or an expression is not the work's.
-
-```json
-{
-  "error": "work 0b8f6a52-3c1d-4e2f-9a7b-6c5d4e3f2a1b not found"
-}
-```
-
-Schema:
-
-```json
-{
-  "type": "object",
-  "description": "JSON error object with a single `error` message, written by handlers\nthat report a library or plugin error in their own words.",
-  "required": [
-    "error"
-  ],
-  "properties": {
-    "error": {
-      "type": "string",
-      "description": "What went wrong, as the handler describes it.",
-      "example": "plugin instance 3f9c2b7e-1d4a-4c8e-9b2f-6a7d8e9f0a1b not found"
-    }
-  }
-}
-```
-
-Status `409`: The work changed while it was being split.
-
-```json
-{
-  "error": "the work changed while it was being split; try again"
-}
-```
-
-Schema:
-
-```json
-{
-  "type": "object",
-  "description": "JSON error object with a single `error` message, written by handlers\nthat report a library or plugin error in their own words.",
-  "required": [
-    "error"
-  ],
-  "properties": {
-    "error": {
-      "type": "string",
-      "description": "What went wrong, as the handler describes it.",
-      "example": "plugin instance 3f9c2b7e-1d4a-4c8e-9b2f-6a7d8e9f0a1b not found"
-    }
-  }
-}
-```
-
-Status `415`: The request did not declare a JSON body.
-
-```text
-Expected request with `Content-Type: application/json`
-```
-
-Schema:
-
-A `text/plain` body: a string.
-
-Status `422`: The JSON does not fit the body: a missing field, a wrong type or an unknown shape.
-
-```text
-Failed to deserialize the JSON body into the target type: missing field `expression_ids` at line 1 column 2
-```
-
-Schema:
-
-A `text/plain` body: a string.
-
-Status `500`: The split could not be written.
-
-```json
-{
-  "error": "the library could not be changed"
-}
-```
-
-Schema:
-
-```json
-{
-  "type": "object",
-  "description": "JSON error object with a single `error` message, written by handlers\nthat report a library or plugin error in their own words.",
-  "required": [
-    "error"
-  ],
-  "properties": {
-    "error": {
-      "type": "string",
-      "description": "What went wrong, as the handler describes it.",
-      "example": "plugin instance 3f9c2b7e-1d4a-4c8e-9b2f-6a7d8e9f0a1b not found"
-    }
-  }
-}
-```
-
-Status `503`: The sign-in could not be checked because the library did not answer in time (`session_check_unavailable`). The response carries `Retry-After`; ask again rather than treating the caller as signed out.
-
-```json
-{
-  "error": "session_check_unavailable",
-  "message": "Your sign-in could not be checked yet. Try again in a moment.",
-  "status": 503
-}
-```
-
-Schema:
-
-```json
-{
-  "type": "object",
-  "description": "JSON error object (`error`, `message`, numeric `status`) for API clients.",
-  "required": [
-    "error",
-    "message",
-    "status"
-  ],
-  "properties": {
-    "error": {
-      "type": "string",
-      "description": "Machine slug (same as [`ErrorBody::code`]).",
-      "example": "not_found"
-    },
-    "message": {
-      "type": "string",
-      "description": "Operator-facing explanation.",
-      "example": "That page or resource was not found."
-    },
-    "status": {
-      "type": "integer",
-      "format": "int32",
-      "description": "Numeric HTTP status (duplicates the response status for clients).",
-      "example": 404,
-      "minimum": 0
-    }
-  }
-}
-```
-
-Status `504`: The request ran past the API's time budget.
-
-```text
-request timed out
-```
-
-Schema:
-
-A `text/plain` body: a string.
-
-## `GET /api/library/works/{id}/tags`
-
-Reads a work's library tags.
-
-Only the operator, an Owner or an Administrator may call it; patrons see
-tags through the Library's tag filter, inside their scope.
-
-**Access:** The operator, or any signed-in user.
-
-**Credentials:** `operatorToken` or `operatorSession` or `portalSession`
-
-### Parameters
-
-- `id` (path) *string*, **required** — A top-level work id.
-
-### Responses
-
-- `200` — The work's tags. Body: [`WorkTagsJson`](schemas.md#worktagsjson) (`application/json`)
-  - `work_id` *string*, **required** — The work.
-  - `tags` *array of [`WorkTag`](schemas.md#worktag)*, **required** — Every tag, by key, with where it came from.
-- `401` — No one is signed in. Body: [`ErrorMessage`](schemas.md#errormessage) (`application/json`)
-  - `error` *string*, **required** — What went wrong, as the handler describes it.
-- `403` — The caller is not an Administrator. A signed-in user who must enroll a second factor first gets `mfa_enrollment_required`. Body: [`ErrorMessage`](schemas.md#errormessage) or [`ErrorJson`](schemas.md#errorjson) (`application/json`)
-- `404` — No such work, or a podcast episode (tags go on its show). Body: [`ErrorMessage`](schemas.md#errormessage) (`application/json`)
-  - `error` *string*, **required** — What went wrong, as the handler describes it.
-- `500` — The tags could not be read. Body: [`ErrorMessage`](schemas.md#errormessage) (`application/json`)
-  - `error` *string*, **required** — What went wrong, as the handler describes it.
-- `503` — The sign-in could not be checked because the library did not answer in time (`session_check_unavailable`). The response carries `Retry-After`; ask again rather than treating the caller as signed out. Body: [`ErrorJson`](schemas.md#errorjson) (`application/json`)
-  - `error` *string*, **required** — Machine slug (same as [`ErrorBody::code`]).
-  - `message` *string*, **required** — Operator-facing explanation.
-  - `status` *integer (int32)*, **required** — Numeric HTTP status (duplicates the response status for clients). At least 0.
-- `504` — The request ran past the API's time budget. Body: string (`text/plain`)
-
-### Example request
-
-```console
-$ curl 'http://127.0.0.1:8787/api/library/works/<id>/tags' \
-    -H 'Authorization: Bearer <operatorToken>'
-```
-
-```powershell
-Invoke-RestMethod -Uri 'http://127.0.0.1:8787/api/library/works/<id>/tags' `
-    -Headers @{ Authorization = 'Bearer <operatorToken>' }
-```
-
-```python
-import requests
-
-response = requests.get(
-    "http://127.0.0.1:8787/api/library/works/<id>/tags",
-    headers={"Authorization": "Bearer <operatorToken>"},
-)
-print(response.status_code, response.text)
-```
-
-```javascript
-const response = await fetch("http://127.0.0.1:8787/api/library/works/<id>/tags", {
-  headers: { Authorization: "Bearer <operatorToken>" },
-});
-console.log(response.status, await response.text());
-```
-
-```rust
-let client = reqwest::Client::new();
-let response = client
-    .get("http://127.0.0.1:8787/api/library/works/<id>/tags")
-    .header("Authorization", "Bearer <operatorToken>")
-    .send()
-    .await?;
-println!("{} {}", response.status(), response.text().await?);
-```
-
-### Example response
-
-Status `200`: The work's tags.
-
-```json
-{
-  "work_id": "6c1f2e8a-4b3d-4f5e-8a9b-0c1d2e3f4a5b",
-  "tags": [
-    {
-      "value": "Kids",
-      "source": "admin"
-    }
-  ]
-}
-```
-
-Schema:
-
-```json
-{
-  "type": "object",
-  "description": "A work's library tags.",
-  "required": [
-    "work_id",
-    "tags"
-  ],
-  "properties": {
-    "work_id": {
-      "type": "string",
-      "description": "The work.",
-      "example": "6c1f2e8a-4b3d-4f5e-8a9b-0c1d2e3f4a5b"
-    },
-    "tags": {
-      "type": "array",
-      "items": {
-        "type": "object",
-        "description": "One library tag on a work.",
-        "required": [
-          "value",
-          "source"
-        ],
-        "properties": {
-          "value": {
-            "type": "string",
-            "description": "The tag as written.",
-            "example": "Kids"
-          },
-          "source": {
-            "type": "string",
-            "description": "Where it came from.",
-            "enum": [
-              "admin",
-              "sidecar"
-            ]
-          }
-        }
-      },
-      "description": "Every tag, by key, with where it came from."
-    }
-  }
-}
-```
-
-Status `401`: No one is signed in.
-
-```json
-{
-  "error": "sign in first"
-}
-```
-
-Schema:
-
-```json
-{
-  "type": "object",
-  "description": "JSON error object with a single `error` message, written by handlers\nthat report a library or plugin error in their own words.",
-  "required": [
-    "error"
-  ],
-  "properties": {
-    "error": {
-      "type": "string",
-      "description": "What went wrong, as the handler describes it.",
-      "example": "plugin instance 3f9c2b7e-1d4a-4c8e-9b2f-6a7d8e9f0a1b not found"
-    }
-  }
-}
-```
-
-Status `403`: The caller is not an Administrator. A signed-in user who must enroll a second factor first gets `mfa_enrollment_required`.
-
-```json
-{
-  "error": "mfa_enrollment_required",
-  "message": "This server requires a passkey or authenticator app. Set one up to continue, or log out and finish later.",
-  "status": 403
-}
-```
-
-Schema:
-
-```json
-{
-  "anyOf": [
-    {
-      "type": "object",
-      "description": "JSON error object with a single `error` message, written by handlers\nthat report a library or plugin error in their own words.",
-      "required": [
-        "error"
-      ],
-      "properties": {
-        "error": {
-          "type": "string",
-          "description": "What went wrong, as the handler describes it.",
-          "example": "plugin instance 3f9c2b7e-1d4a-4c8e-9b2f-6a7d8e9f0a1b not found"
-        }
-      }
-    },
-    {
-      "type": "object",
-      "description": "JSON error object (`error`, `message`, numeric `status`) for API clients.",
-      "required": [
-        "error",
-        "message",
-        "status"
-      ],
-      "properties": {
-        "error": {
-          "type": "string",
-          "description": "Machine slug (same as [`ErrorBody::code`]).",
-          "example": "not_found"
-        },
-        "message": {
-          "type": "string",
-          "description": "Operator-facing explanation.",
-          "example": "That page or resource was not found."
-        },
-        "status": {
-          "type": "integer",
-          "format": "int32",
-          "description": "Numeric HTTP status (duplicates the response status for clients).",
-          "example": 404,
-          "minimum": 0
-        }
-      }
-    }
-  ]
-}
-```
-
-Status `404`: No such work, or a podcast episode (tags go on its show).
-
-```json
-{
-  "error": "work 6c1f2e8a-4b3d-4f5e-8a9b-0c1d2e3f4a5b not found"
-}
-```
-
-Schema:
-
-```json
-{
-  "type": "object",
-  "description": "JSON error object with a single `error` message, written by handlers\nthat report a library or plugin error in their own words.",
-  "required": [
-    "error"
-  ],
-  "properties": {
-    "error": {
-      "type": "string",
-      "description": "What went wrong, as the handler describes it.",
-      "example": "plugin instance 3f9c2b7e-1d4a-4c8e-9b2f-6a7d8e9f0a1b not found"
-    }
-  }
-}
-```
-
-Status `500`: The tags could not be read.
-
-```json
-{
-  "error": "the library tags could not be read or saved"
-}
-```
-
-Schema:
-
-```json
-{
-  "type": "object",
-  "description": "JSON error object with a single `error` message, written by handlers\nthat report a library or plugin error in their own words.",
-  "required": [
-    "error"
-  ],
-  "properties": {
-    "error": {
-      "type": "string",
-      "description": "What went wrong, as the handler describes it.",
-      "example": "plugin instance 3f9c2b7e-1d4a-4c8e-9b2f-6a7d8e9f0a1b not found"
-    }
-  }
-}
-```
-
-Status `503`: The sign-in could not be checked because the library did not answer in time (`session_check_unavailable`). The response carries `Retry-After`; ask again rather than treating the caller as signed out.
-
-```json
-{
-  "error": "session_check_unavailable",
-  "message": "Your sign-in could not be checked yet. Try again in a moment.",
-  "status": 503
-}
-```
-
-Schema:
-
-```json
-{
-  "type": "object",
-  "description": "JSON error object (`error`, `message`, numeric `status`) for API clients.",
-  "required": [
-    "error",
-    "message",
-    "status"
-  ],
-  "properties": {
-    "error": {
-      "type": "string",
-      "description": "Machine slug (same as [`ErrorBody::code`]).",
-      "example": "not_found"
-    },
-    "message": {
-      "type": "string",
-      "description": "Operator-facing explanation.",
-      "example": "That page or resource was not found."
-    },
-    "status": {
-      "type": "integer",
-      "format": "int32",
-      "description": "Numeric HTTP status (duplicates the response status for clients).",
-      "example": 404,
-      "minimum": 0
-    }
-  }
-}
-```
-
-Status `504`: The request ran past the API's time budget.
-
-```text
-request timed out
-```
-
-Schema:
-
-A `text/plain` body: a string.
-
-## `PUT /api/library/works/{id}/tags`
-
-Replaces the tags an Administrator set on a work.
-
-Sidecar tags stay. The Library filter and patron scopes see the change
-at once. Only the operator, an Owner, or an Administrator whom an Owner
-lets set patron limits may call it.
-
-**Access:** The operator, or any signed-in user.
-
-**Credentials:** `operatorToken` or `operatorSession` or `portalSession`
-
-### Parameters
-
-- `id` (path) *string*, **required** — A top-level work id.
-
-### Request body
-
-`application/json`: [`WorkTagsBody`](schemas.md#worktagsbody)
-
-- `tags` *array of string*, **required** — The tags, replacing the ones set in Bookclerk (sidecar tags stay). Blanks and repeats, ignoring case, are dropped; at most 32 tags of at most 256 bytes each. At most 32 items.
-
-### Responses
-
-- `200` — The work's tags afterwards. Body: [`WorkTagsJson`](schemas.md#worktagsjson) (`application/json`)
-  - `work_id` *string*, **required** — The work.
-  - `tags` *array of [`WorkTag`](schemas.md#worktag)*, **required** — Every tag, by key, with where it came from.
-- `400` — Too many tags, or one too long. As `text/plain`, when the body is not syntactically valid JSON. Body: [`ErrorMessage`](schemas.md#errormessage) (`application/json`); string (`text/plain`)
-  - `error` *string*, **required** — What went wrong, as the handler describes it.
-- `401` — No one is signed in. Body: [`ErrorMessage`](schemas.md#errormessage) (`application/json`)
-  - `error` *string*, **required** — What went wrong, as the handler describes it.
-- `403` — The caller is not an Administrator, or an Owner turned off setting patron limits for them. A signed-in user who must enroll a second factor first gets `mfa_enrollment_required`. A write sent with a session cookie but without a matching `Origin` or `Referer` is refused. Body: [`ErrorMessage`](schemas.md#errormessage) or [`ErrorJson`](schemas.md#errorjson) (`application/json`)
-- `404` — No such work, or a podcast episode (tags go on its show). Body: [`ErrorMessage`](schemas.md#errormessage) (`application/json`)
-  - `error` *string*, **required** — What went wrong, as the handler describes it.
-- `415` — The request did not declare a JSON body. Body: string (`text/plain`)
-- `422` — The JSON does not fit the body: a missing field, a wrong type or an unknown shape. Body: string (`text/plain`)
-- `500` — The tags could not be saved. Body: [`ErrorMessage`](schemas.md#errormessage) (`application/json`)
-  - `error` *string*, **required** — What went wrong, as the handler describes it.
-- `503` — The sign-in could not be checked because the library did not answer in time (`session_check_unavailable`). The response carries `Retry-After`; ask again rather than treating the caller as signed out. Body: [`ErrorJson`](schemas.md#errorjson) (`application/json`)
-  - `error` *string*, **required** — Machine slug (same as [`ErrorBody::code`]).
-  - `message` *string*, **required** — Operator-facing explanation.
-  - `status` *integer (int32)*, **required** — Numeric HTTP status (duplicates the response status for clients). At least 0.
-- `504` — The request ran past the API's time budget. Body: string (`text/plain`)
-
-### Example request
-
-```console
-$ curl 'http://127.0.0.1:8787/api/library/works/<id>/tags' \
-    -X PUT \
-    -H 'Authorization: Bearer <operatorToken>' \
-    -H 'Content-Type: application/json' \
-    -d '{"tags": ["Kids", "Bedtime"]}'
-```
-
-```powershell
-Invoke-RestMethod -Uri 'http://127.0.0.1:8787/api/library/works/<id>/tags' `
-    -Method Put `
-    -Headers @{ Authorization = 'Bearer <operatorToken>' } `
-    -ContentType 'application/json' `
-    -Body '{"tags": ["Kids", "Bedtime"]}'
-```
-
-```python
-import requests
-
-response = requests.put(
-    "http://127.0.0.1:8787/api/library/works/<id>/tags",
-    headers={"Authorization": "Bearer <operatorToken>"},
-    json={"tags": ["Kids", "Bedtime"]},
-)
-print(response.status_code, response.text)
-```
-
-```javascript
-const response = await fetch("http://127.0.0.1:8787/api/library/works/<id>/tags", {
-  method: "PUT",
-  headers: { Authorization: "Bearer <operatorToken>", "Content-Type": "application/json" },
-  body: JSON.stringify({"tags": ["Kids", "Bedtime"]}),
-});
-console.log(response.status, await response.text());
-```
-
-```rust
-let client = reqwest::Client::new();
-let response = client
-    .put("http://127.0.0.1:8787/api/library/works/<id>/tags")
-    .header("Authorization", "Bearer <operatorToken>")
-    .json(&serde_json::json!({"tags": ["Kids", "Bedtime"]}))
-    .send()
-    .await?;
-println!("{} {}", response.status(), response.text().await?);
-```
-
-### Example response
-
-Status `200`: The work's tags afterwards.
-
-```json
-{
-  "work_id": "6c1f2e8a-4b3d-4f5e-8a9b-0c1d2e3f4a5b",
-  "tags": [
-    {
-      "value": "Kids",
-      "source": "admin"
-    }
-  ]
-}
-```
-
-Schema:
-
-```json
-{
-  "type": "object",
-  "description": "A work's library tags.",
-  "required": [
-    "work_id",
-    "tags"
-  ],
-  "properties": {
-    "work_id": {
-      "type": "string",
-      "description": "The work.",
-      "example": "6c1f2e8a-4b3d-4f5e-8a9b-0c1d2e3f4a5b"
-    },
-    "tags": {
-      "type": "array",
-      "items": {
-        "type": "object",
-        "description": "One library tag on a work.",
-        "required": [
-          "value",
-          "source"
-        ],
-        "properties": {
-          "value": {
-            "type": "string",
-            "description": "The tag as written.",
-            "example": "Kids"
-          },
-          "source": {
-            "type": "string",
-            "description": "Where it came from.",
-            "enum": [
-              "admin",
-              "sidecar"
-            ]
-          }
-        }
-      },
-      "description": "Every tag, by key, with where it came from."
-    }
-  }
-}
-```
-
-Status `400`: Too many tags, or one too long. As `text/plain`, when the body is not syntactically valid JSON.
-
-```json
-{
-  "error": "a work has at most 32 library tags"
-}
-```
-
-Schema:
-
-```json
-{
-  "type": "object",
-  "description": "JSON error object with a single `error` message, written by handlers\nthat report a library or plugin error in their own words.",
-  "required": [
-    "error"
-  ],
-  "properties": {
-    "error": {
-      "type": "string",
-      "description": "What went wrong, as the handler describes it.",
-      "example": "plugin instance 3f9c2b7e-1d4a-4c8e-9b2f-6a7d8e9f0a1b not found"
-    }
-  }
-}
-```
-
-Status `401`: No one is signed in.
-
-```json
-{
-  "error": "sign in first"
-}
-```
-
-Schema:
-
-```json
-{
-  "type": "object",
-  "description": "JSON error object with a single `error` message, written by handlers\nthat report a library or plugin error in their own words.",
-  "required": [
-    "error"
-  ],
-  "properties": {
-    "error": {
-      "type": "string",
-      "description": "What went wrong, as the handler describes it.",
-      "example": "plugin instance 3f9c2b7e-1d4a-4c8e-9b2f-6a7d8e9f0a1b not found"
-    }
-  }
-}
-```
-
-Status `403`: The caller is not an Administrator, or an Owner turned off setting patron limits for them. A signed-in user who must enroll a second factor first gets `mfa_enrollment_required`. A write sent with a session cookie but without a matching `Origin` or `Referer` is refused.
-
-```json
-{
-  "error": "mfa_enrollment_required",
-  "message": "This server requires a passkey or authenticator app. Set one up to continue, or log out and finish later.",
-  "status": 403
-}
-```
-
-Schema:
-
-```json
-{
-  "anyOf": [
-    {
-      "type": "object",
-      "description": "JSON error object with a single `error` message, written by handlers\nthat report a library or plugin error in their own words.",
-      "required": [
-        "error"
-      ],
-      "properties": {
-        "error": {
-          "type": "string",
-          "description": "What went wrong, as the handler describes it.",
-          "example": "plugin instance 3f9c2b7e-1d4a-4c8e-9b2f-6a7d8e9f0a1b not found"
-        }
-      }
-    },
-    {
-      "type": "object",
-      "description": "JSON error object (`error`, `message`, numeric `status`) for API clients.",
-      "required": [
-        "error",
-        "message",
-        "status"
-      ],
-      "properties": {
-        "error": {
-          "type": "string",
-          "description": "Machine slug (same as [`ErrorBody::code`]).",
-          "example": "not_found"
-        },
-        "message": {
-          "type": "string",
-          "description": "Operator-facing explanation.",
-          "example": "That page or resource was not found."
-        },
-        "status": {
-          "type": "integer",
-          "format": "int32",
-          "description": "Numeric HTTP status (duplicates the response status for clients).",
-          "example": 404,
-          "minimum": 0
-        }
-      }
-    }
-  ]
-}
-```
-
-Status `404`: No such work, or a podcast episode (tags go on its show).
-
-```json
-{
-  "error": "work 6c1f2e8a-4b3d-4f5e-8a9b-0c1d2e3f4a5b not found"
-}
-```
-
-Schema:
-
-```json
-{
-  "type": "object",
-  "description": "JSON error object with a single `error` message, written by handlers\nthat report a library or plugin error in their own words.",
-  "required": [
-    "error"
-  ],
-  "properties": {
-    "error": {
-      "type": "string",
-      "description": "What went wrong, as the handler describes it.",
-      "example": "plugin instance 3f9c2b7e-1d4a-4c8e-9b2f-6a7d8e9f0a1b not found"
-    }
-  }
-}
-```
-
-Status `415`: The request did not declare a JSON body.
-
-```text
-Expected request with `Content-Type: application/json`
-```
-
-Schema:
-
-A `text/plain` body: a string.
-
-Status `422`: The JSON does not fit the body: a missing field, a wrong type or an unknown shape.
-
-```text
-Failed to deserialize the JSON body into the target type: missing field `tags` at line 1 column 2
-```
-
-Schema:
-
-A `text/plain` body: a string.
-
-Status `500`: The tags could not be saved.
-
-```json
-{
-  "error": "the library tags could not be read or saved"
-}
-```
-
-Schema:
-
-```json
-{
-  "type": "object",
-  "description": "JSON error object with a single `error` message, written by handlers\nthat report a library or plugin error in their own words.",
-  "required": [
-    "error"
-  ],
-  "properties": {
-    "error": {
-      "type": "string",
-      "description": "What went wrong, as the handler describes it.",
-      "example": "plugin instance 3f9c2b7e-1d4a-4c8e-9b2f-6a7d8e9f0a1b not found"
-    }
-  }
-}
-```
-
-Status `503`: The sign-in could not be checked because the library did not answer in time (`session_check_unavailable`). The response carries `Retry-After`; ask again rather than treating the caller as signed out.
-
-```json
-{
-  "error": "session_check_unavailable",
-  "message": "Your sign-in could not be checked yet. Try again in a moment.",
-  "status": 503
-}
-```
-
-Schema:
-
-```json
-{
-  "type": "object",
-  "description": "JSON error object (`error`, `message`, numeric `status`) for API clients.",
-  "required": [
-    "error",
-    "message",
-    "status"
-  ],
-  "properties": {
-    "error": {
-      "type": "string",
-      "description": "Machine slug (same as [`ErrorBody::code`]).",
-      "example": "not_found"
-    },
-    "message": {
-      "type": "string",
-      "description": "Operator-facing explanation.",
-      "example": "That page or resource was not found."
-    },
-    "status": {
-      "type": "integer",
-      "format": "int32",
-      "description": "Numeric HTTP status (duplicates the response status for clients).",
-      "example": 404,
-      "minimum": 0
-    }
-  }
-}
-```
-
-Status `504`: The request ran past the API's time budget.
-
-```text
-request timed out
-```
-
-Schema:
-
-A `text/plain` body: a string.
-
-## `GET /api/library/collections`
-
-Reads the library's collections.
-
-Only the operator, an Owner or an Administrator may call it; patrons see
-collection names through the Library's collection filter, inside their
-scope.
-
-**Access:** The operator, or any signed-in user.
-
-**Credentials:** `operatorToken` or `operatorSession` or `portalSession`
-
-### Responses
-
-- `200` — The collections, in the order shown. Body: [`LibraryCollections`](schemas.md#librarycollections) (`application/json`)
-  - `collections` *array of [`LibraryCollection`](schemas.md#librarycollection)*, **required** — The collections, at most 32, in the order shown. At most 32 items.
-- `401` — No one is signed in. Body: [`ErrorMessage`](schemas.md#errormessage) (`application/json`)
-  - `error` *string*, **required** — What went wrong, as the handler describes it.
-- `403` — The caller is not an Administrator. A signed-in user who must enroll a second factor first gets `mfa_enrollment_required`. Body: [`ErrorMessage`](schemas.md#errormessage) or [`ErrorJson`](schemas.md#errorjson) (`application/json`)
-- `500` — The collections could not be read. Body: [`ErrorMessage`](schemas.md#errormessage) (`application/json`)
-  - `error` *string*, **required** — What went wrong, as the handler describes it.
-- `503` — The sign-in could not be checked because the library did not answer in time (`session_check_unavailable`). The response carries `Retry-After`; ask again rather than treating the caller as signed out. Body: [`ErrorJson`](schemas.md#errorjson) (`application/json`)
-  - `error` *string*, **required** — Machine slug (same as [`ErrorBody::code`]).
-  - `message` *string*, **required** — Operator-facing explanation.
-  - `status` *integer (int32)*, **required** — Numeric HTTP status (duplicates the response status for clients). At least 0.
-- `504` — The request ran past the API's time budget. Body: string (`text/plain`)
-
-### Example request
-
-```console
-$ curl 'http://127.0.0.1:8787/api/library/collections' \
-    -H 'Authorization: Bearer <operatorToken>'
-```
-
-```powershell
-Invoke-RestMethod -Uri 'http://127.0.0.1:8787/api/library/collections' `
-    -Headers @{ Authorization = 'Bearer <operatorToken>' }
-```
-
-```python
-import requests
-
-response = requests.get(
-    "http://127.0.0.1:8787/api/library/collections",
-    headers={"Authorization": "Bearer <operatorToken>"},
-)
-print(response.status_code, response.text)
-```
-
-```javascript
-const response = await fetch("http://127.0.0.1:8787/api/library/collections", {
-  headers: { Authorization: "Bearer <operatorToken>" },
-});
-console.log(response.status, await response.text());
-```
-
-```rust
-let client = reqwest::Client::new();
-let response = client
-    .get("http://127.0.0.1:8787/api/library/collections")
-    .header("Authorization", "Bearer <operatorToken>")
-    .send()
-    .await?;
-println!("{} {}", response.status(), response.text().await?);
-```
-
-### Example response
-
-Status `200`: The collections, in the order shown.
-
-```json
-{
-  "collections": [
-    {
-      "name": "Kids",
-      "prefixes": [
-        "kids/",
-        "children/"
-      ]
-    }
-  ]
-}
-```
-
-Schema:
-
-```json
-{
-  "type": "object",
-  "description": "The library's collections: the `core.collections` document and the\nbody of `PUT /api/library/collections`.",
-  "required": [
-    "collections"
-  ],
-  "properties": {
-    "collections": {
-      "type": "array",
-      "items": {
-        "type": "object",
-        "description": "One collection: a name and the storage key prefixes whose files belong\nto it.",
-        "required": [
-          "name",
-          "prefixes"
-        ],
-        "properties": {
-          "name": {
-            "type": "string",
-            "description": "The name people see and scope rules match, 1 to 64 bytes, distinct\nignoring case.",
-            "example": "Kids"
-          },
-          "prefixes": {
-            "type": "array",
-            "items": {
-              "type": "string"
-            },
-            "description": "Storage key prefixes, 1 to 8, each a folder relative to the\ndestination's root (no leading `/`); a closing `/` is added when\nmissing, so `kids` matches `kids/…` but not `kidsbooks/…`.",
-            "example": [
-              "kids/",
-              "children/"
-            ],
-            "maxItems": 8
-          }
-        },
-        "additionalProperties": false
-      },
-      "description": "The collections, at most 32, in the order shown.",
-      "maxItems": 32
-    }
-  },
-  "additionalProperties": false
-}
-```
-
-Status `401`: No one is signed in.
-
-```json
-{
-  "error": "sign in first"
-}
-```
-
-Schema:
-
-```json
-{
-  "type": "object",
-  "description": "JSON error object with a single `error` message, written by handlers\nthat report a library or plugin error in their own words.",
-  "required": [
-    "error"
-  ],
-  "properties": {
-    "error": {
-      "type": "string",
-      "description": "What went wrong, as the handler describes it.",
-      "example": "plugin instance 3f9c2b7e-1d4a-4c8e-9b2f-6a7d8e9f0a1b not found"
-    }
-  }
-}
-```
-
-Status `403`: The caller is not an Administrator. A signed-in user who must enroll a second factor first gets `mfa_enrollment_required`.
-
-```json
-{
-  "error": "mfa_enrollment_required",
-  "message": "This server requires a passkey or authenticator app. Set one up to continue, or log out and finish later.",
-  "status": 403
-}
-```
-
-Schema:
-
-```json
-{
-  "anyOf": [
-    {
-      "type": "object",
-      "description": "JSON error object with a single `error` message, written by handlers\nthat report a library or plugin error in their own words.",
-      "required": [
-        "error"
-      ],
-      "properties": {
-        "error": {
-          "type": "string",
-          "description": "What went wrong, as the handler describes it.",
-          "example": "plugin instance 3f9c2b7e-1d4a-4c8e-9b2f-6a7d8e9f0a1b not found"
-        }
-      }
-    },
-    {
-      "type": "object",
-      "description": "JSON error object (`error`, `message`, numeric `status`) for API clients.",
-      "required": [
-        "error",
-        "message",
-        "status"
-      ],
-      "properties": {
-        "error": {
-          "type": "string",
-          "description": "Machine slug (same as [`ErrorBody::code`]).",
-          "example": "not_found"
-        },
-        "message": {
-          "type": "string",
-          "description": "Operator-facing explanation.",
-          "example": "That page or resource was not found."
-        },
-        "status": {
-          "type": "integer",
-          "format": "int32",
-          "description": "Numeric HTTP status (duplicates the response status for clients).",
-          "example": 404,
-          "minimum": 0
-        }
-      }
-    }
-  ]
-}
-```
-
-Status `500`: The collections could not be read.
-
-```json
-{
-  "error": "the collections could not be read or saved"
-}
-```
-
-Schema:
-
-```json
-{
-  "type": "object",
-  "description": "JSON error object with a single `error` message, written by handlers\nthat report a library or plugin error in their own words.",
-  "required": [
-    "error"
-  ],
-  "properties": {
-    "error": {
-      "type": "string",
-      "description": "What went wrong, as the handler describes it.",
-      "example": "plugin instance 3f9c2b7e-1d4a-4c8e-9b2f-6a7d8e9f0a1b not found"
-    }
-  }
-}
-```
-
-Status `503`: The sign-in could not be checked because the library did not answer in time (`session_check_unavailable`). The response carries `Retry-After`; ask again rather than treating the caller as signed out.
-
-```json
-{
-  "error": "session_check_unavailable",
-  "message": "Your sign-in could not be checked yet. Try again in a moment.",
-  "status": 503
-}
-```
-
-Schema:
-
-```json
-{
-  "type": "object",
-  "description": "JSON error object (`error`, `message`, numeric `status`) for API clients.",
-  "required": [
-    "error",
-    "message",
-    "status"
-  ],
-  "properties": {
-    "error": {
-      "type": "string",
-      "description": "Machine slug (same as [`ErrorBody::code`]).",
-      "example": "not_found"
-    },
-    "message": {
-      "type": "string",
-      "description": "Operator-facing explanation.",
-      "example": "That page or resource was not found."
-    },
-    "status": {
-      "type": "integer",
-      "format": "int32",
-      "description": "Numeric HTTP status (duplicates the response status for clients).",
-      "example": 404,
-      "minimum": 0
-    }
-  }
-}
-```
-
-Status `504`: The request ran past the API's time budget.
-
-```text
-request timed out
-```
-
-Schema:
-
-A `text/plain` body: a string.
-
-## `PUT /api/library/collections`
-
-Replaces the library's collections.
-
-Names are trimmed and must differ ignoring case; each prefix gets a
-closing `/`. When the collections change, the page index is rebuilt so
-the Library filter and patron scopes follow. Only the operator, an
-Owner, or an Administrator whom an Owner lets set patron limits may
-call it.
-
-**Access:** The operator, or any signed-in user.
-
-**Credentials:** `operatorToken` or `operatorSession` or `portalSession`
-
-### Request body
-
-`application/json`: [`LibraryCollections`](schemas.md#librarycollections)
-
-- `collections` *array of [`LibraryCollection`](schemas.md#librarycollection)*, **required** — The collections, at most 32, in the order shown. At most 32 items.
-
-### Responses
-
-- `200` — The collections after the change. Body: [`LibraryCollections`](schemas.md#librarycollections) (`application/json`)
-  - `collections` *array of [`LibraryCollection`](schemas.md#librarycollection)*, **required** — The collections, at most 32, in the order shown. At most 32 items.
-- `400` — The collections are invalid. As `text/plain`, when the body is not syntactically valid JSON. Body: [`ErrorMessage`](schemas.md#errormessage) (`application/json`); string (`text/plain`)
-  - `error` *string*, **required** — What went wrong, as the handler describes it.
-- `401` — No one is signed in. Body: [`ErrorMessage`](schemas.md#errormessage) (`application/json`)
-  - `error` *string*, **required** — What went wrong, as the handler describes it.
-- `403` — The caller is not an Administrator, or an Owner turned off setting patron limits for them. A signed-in user who must enroll a second factor first gets `mfa_enrollment_required`. A write sent with a session cookie but without a matching `Origin` or `Referer` is refused. Body: [`ErrorMessage`](schemas.md#errormessage) or [`ErrorJson`](schemas.md#errorjson) (`application/json`)
-- `409` — The collections kept changing underneath the write; retry. Body: [`ErrorMessage`](schemas.md#errormessage) (`application/json`)
-  - `error` *string*, **required** — What went wrong, as the handler describes it.
-- `415` — The request did not declare a JSON body. Body: string (`text/plain`)
-- `422` — The JSON does not fit the body: a missing field, a wrong type or an unknown shape. Body: string (`text/plain`)
-- `500` — The collections could not be saved. Body: [`ErrorMessage`](schemas.md#errormessage) (`application/json`)
-  - `error` *string*, **required** — What went wrong, as the handler describes it.
-- `503` — The sign-in could not be checked because the library did not answer in time (`session_check_unavailable`). The response carries `Retry-After`; ask again rather than treating the caller as signed out. Body: [`ErrorJson`](schemas.md#errorjson) (`application/json`)
-  - `error` *string*, **required** — Machine slug (same as [`ErrorBody::code`]).
-  - `message` *string*, **required** — Operator-facing explanation.
-  - `status` *integer (int32)*, **required** — Numeric HTTP status (duplicates the response status for clients). At least 0.
-- `504` — The request ran past the API's time budget. Body: string (`text/plain`)
-
-### Example request
-
-```console
-$ curl 'http://127.0.0.1:8787/api/library/collections' \
-    -X PUT \
-    -H 'Authorization: Bearer <operatorToken>' \
-    -H 'Content-Type: application/json' \
-    -d '{"collections": [{"name": "Kids", "prefixes": ["kids/", "children/"]}]}'
-```
-
-```powershell
-Invoke-RestMethod -Uri 'http://127.0.0.1:8787/api/library/collections' `
-    -Method Put `
-    -Headers @{ Authorization = 'Bearer <operatorToken>' } `
-    -ContentType 'application/json' `
-    -Body '{"collections": [{"name": "Kids", "prefixes": ["kids/", "children/"]}]}'
-```
-
-```python
-import requests
-
-response = requests.put(
-    "http://127.0.0.1:8787/api/library/collections",
-    headers={"Authorization": "Bearer <operatorToken>"},
-    json={"collections": [{"name": "Kids", "prefixes": ["kids/", "children/"]}]},
-)
-print(response.status_code, response.text)
-```
-
-```javascript
-const response = await fetch("http://127.0.0.1:8787/api/library/collections", {
-  method: "PUT",
-  headers: { Authorization: "Bearer <operatorToken>", "Content-Type": "application/json" },
-  body: JSON.stringify({"collections": [{"name": "Kids", "prefixes": ["kids/", "children/"]}]}),
-});
-console.log(response.status, await response.text());
-```
-
-```rust
-let client = reqwest::Client::new();
-let response = client
-    .put("http://127.0.0.1:8787/api/library/collections")
-    .header("Authorization", "Bearer <operatorToken>")
-    .json(&serde_json::json!({"collections": [{"name": "Kids", "prefixes": ["kids/", "children/"]}]}))
-    .send()
-    .await?;
-println!("{} {}", response.status(), response.text().await?);
-```
-
-### Example response
-
-Status `200`: The collections after the change.
-
-```json
-{
-  "collections": [
-    {
-      "name": "Kids",
-      "prefixes": [
-        "kids/",
-        "children/"
-      ]
-    }
-  ]
-}
-```
-
-Schema:
-
-```json
-{
-  "type": "object",
-  "description": "The library's collections: the `core.collections` document and the\nbody of `PUT /api/library/collections`.",
-  "required": [
-    "collections"
-  ],
-  "properties": {
-    "collections": {
-      "type": "array",
-      "items": {
-        "type": "object",
-        "description": "One collection: a name and the storage key prefixes whose files belong\nto it.",
-        "required": [
-          "name",
-          "prefixes"
-        ],
-        "properties": {
-          "name": {
-            "type": "string",
-            "description": "The name people see and scope rules match, 1 to 64 bytes, distinct\nignoring case.",
-            "example": "Kids"
-          },
-          "prefixes": {
-            "type": "array",
-            "items": {
-              "type": "string"
-            },
-            "description": "Storage key prefixes, 1 to 8, each a folder relative to the\ndestination's root (no leading `/`); a closing `/` is added when\nmissing, so `kids` matches `kids/…` but not `kidsbooks/…`.",
-            "example": [
-              "kids/",
-              "children/"
-            ],
-            "maxItems": 8
-          }
-        },
-        "additionalProperties": false
-      },
-      "description": "The collections, at most 32, in the order shown.",
-      "maxItems": 32
-    }
-  },
-  "additionalProperties": false
-}
-```
-
-Status `400`: The collections are invalid. As `text/plain`, when the body is not syntactically valid JSON.
-
-```json
-{
-  "error": "invalid collections: two collections are named Kids"
-}
-```
-
-Schema:
-
-```json
-{
-  "type": "object",
-  "description": "JSON error object with a single `error` message, written by handlers\nthat report a library or plugin error in their own words.",
-  "required": [
-    "error"
-  ],
-  "properties": {
-    "error": {
-      "type": "string",
-      "description": "What went wrong, as the handler describes it.",
-      "example": "plugin instance 3f9c2b7e-1d4a-4c8e-9b2f-6a7d8e9f0a1b not found"
-    }
-  }
-}
-```
-
-Status `401`: No one is signed in.
-
-```json
-{
-  "error": "sign in first"
-}
-```
-
-Schema:
-
-```json
-{
-  "type": "object",
-  "description": "JSON error object with a single `error` message, written by handlers\nthat report a library or plugin error in their own words.",
-  "required": [
-    "error"
-  ],
-  "properties": {
-    "error": {
-      "type": "string",
-      "description": "What went wrong, as the handler describes it.",
-      "example": "plugin instance 3f9c2b7e-1d4a-4c8e-9b2f-6a7d8e9f0a1b not found"
-    }
-  }
-}
-```
-
-Status `403`: The caller is not an Administrator, or an Owner turned off setting patron limits for them. A signed-in user who must enroll a second factor first gets `mfa_enrollment_required`. A write sent with a session cookie but without a matching `Origin` or `Referer` is refused.
-
-```json
-{
-  "error": "mfa_enrollment_required",
-  "message": "This server requires a passkey or authenticator app. Set one up to continue, or log out and finish later.",
-  "status": 403
-}
-```
-
-Schema:
-
-```json
-{
-  "anyOf": [
-    {
-      "type": "object",
-      "description": "JSON error object with a single `error` message, written by handlers\nthat report a library or plugin error in their own words.",
-      "required": [
-        "error"
-      ],
-      "properties": {
-        "error": {
-          "type": "string",
-          "description": "What went wrong, as the handler describes it.",
-          "example": "plugin instance 3f9c2b7e-1d4a-4c8e-9b2f-6a7d8e9f0a1b not found"
-        }
-      }
-    },
-    {
-      "type": "object",
-      "description": "JSON error object (`error`, `message`, numeric `status`) for API clients.",
-      "required": [
-        "error",
-        "message",
-        "status"
-      ],
-      "properties": {
-        "error": {
-          "type": "string",
-          "description": "Machine slug (same as [`ErrorBody::code`]).",
-          "example": "not_found"
-        },
-        "message": {
-          "type": "string",
-          "description": "Operator-facing explanation.",
-          "example": "That page or resource was not found."
-        },
-        "status": {
-          "type": "integer",
-          "format": "int32",
-          "description": "Numeric HTTP status (duplicates the response status for clients).",
-          "example": 404,
-          "minimum": 0
-        }
-      }
-    }
-  ]
-}
-```
-
-Status `409`: The collections kept changing underneath the write; retry.
-
-```json
-{
-  "error": "core.collections kept changing; retry"
-}
-```
-
-Schema:
-
-```json
-{
-  "type": "object",
-  "description": "JSON error object with a single `error` message, written by handlers\nthat report a library or plugin error in their own words.",
-  "required": [
-    "error"
-  ],
-  "properties": {
-    "error": {
-      "type": "string",
-      "description": "What went wrong, as the handler describes it.",
-      "example": "plugin instance 3f9c2b7e-1d4a-4c8e-9b2f-6a7d8e9f0a1b not found"
-    }
-  }
-}
-```
-
-Status `415`: The request did not declare a JSON body.
-
-```text
-Expected request with `Content-Type: application/json`
-```
-
-Schema:
-
-A `text/plain` body: a string.
-
-Status `422`: The JSON does not fit the body: a missing field, a wrong type or an unknown shape.
-
-```text
-Failed to deserialize the JSON body into the target type: missing field `collections` at line 1 column 2
-```
-
-Schema:
-
-A `text/plain` body: a string.
-
-Status `500`: The collections could not be saved.
-
-```json
-{
-  "error": "the collections could not be read or saved"
-}
-```
-
-Schema:
-
-```json
-{
-  "type": "object",
-  "description": "JSON error object with a single `error` message, written by handlers\nthat report a library or plugin error in their own words.",
-  "required": [
-    "error"
-  ],
-  "properties": {
-    "error": {
-      "type": "string",
-      "description": "What went wrong, as the handler describes it.",
-      "example": "plugin instance 3f9c2b7e-1d4a-4c8e-9b2f-6a7d8e9f0a1b not found"
-    }
-  }
-}
-```
-
-Status `503`: The sign-in could not be checked because the library did not answer in time (`session_check_unavailable`). The response carries `Retry-After`; ask again rather than treating the caller as signed out.
-
-```json
-{
-  "error": "session_check_unavailable",
-  "message": "Your sign-in could not be checked yet. Try again in a moment.",
-  "status": 503
-}
-```
-
-Schema:
-
-```json
-{
-  "type": "object",
-  "description": "JSON error object (`error`, `message`, numeric `status`) for API clients.",
-  "required": [
-    "error",
-    "message",
-    "status"
-  ],
-  "properties": {
-    "error": {
-      "type": "string",
-      "description": "Machine slug (same as [`ErrorBody::code`]).",
-      "example": "not_found"
-    },
-    "message": {
-      "type": "string",
-      "description": "Operator-facing explanation.",
-      "example": "That page or resource was not found."
-    },
-    "status": {
-      "type": "integer",
-      "format": "int32",
-      "description": "Numeric HTTP status (duplicates the response status for clients).",
-      "example": 404,
-      "minimum": 0
-    }
-  }
-}
-```
-
-Status `504`: The request ran past the API's time budget.
-
-```text
-request timed out
-```
-
-Schema:
-
-A `text/plain` body: a string.
-
-## `GET /api/config/node-invites`
-
-`GET /api/config/node-invites`: every link for the operator or an
-Owner; the caller's own links for anyone else, and with `?mine=true`.
-
-**Access:** The operator, or any signed-in user.
-
-**Credentials:** `operatorToken` or `operatorSession` or `portalSession`
-
-### Parameters
-
-- `mine` (query) *boolean* — Only the links for the calling user's own branches (an Owner's "Add a branch" dialog), even when the caller may see everyone's.
-
-### Responses
-
-- `200` — Enrollment links the caller may see. Body: [`NodeInvitesResponse`](schemas.md#nodeinvitesresponse) (`application/json`)
-  - `links` *array of [`EnrollmentLinkView`](schemas.md#enrollmentlinkview)*, **required** — The links the caller may see, newest first.
-- `401` — The caller is not signed in. Body: [`ApiError`](schemas.md#apierror) (`application/json`)
-  - `error` *string*, **required** — Stable machine slug.
-  - `message` *string* — Explanation for people.
-  - `status` *integer* — The HTTP status, repeated.
-- `403` — The session has no user account (the standard error body), or the user must enroll a second factor first (`mfa_enrollment_required`). Body: [`ErrorJson`](schemas.md#errorjson) (`application/json`)
-  - `error` *string*, **required** — Machine slug (same as [`ErrorBody::code`]).
-  - `message` *string*, **required** — Operator-facing explanation.
-  - `status` *integer (int32)*, **required** — Numeric HTTP status (duplicates the response status for clients). At least 0.
-- `500` — The library database could not be read. Body: [`ErrorMessage`](schemas.md#errormessage) (`application/json`)
-  - `error` *string*, **required** — What went wrong, as the handler describes it.
-- `503` — The sign-in could not be checked because the library did not answer in time (`session_check_unavailable`). The response carries `Retry-After`; ask again rather than treating the caller as signed out. Body: [`ErrorJson`](schemas.md#errorjson) (`application/json`)
-  - `error` *string*, **required** — Machine slug (same as [`ErrorBody::code`]).
-  - `message` *string*, **required** — Operator-facing explanation.
-  - `status` *integer (int32)*, **required** — Numeric HTTP status (duplicates the response status for clients). At least 0.
-- `504` — The request ran past the API's time budget. Body: string (`text/plain`)
-
-### Example request
-
-```console
-$ curl 'http://127.0.0.1:8787/api/config/node-invites' \
-    -H 'Authorization: Bearer <operatorToken>'
-```
-
-```powershell
-Invoke-RestMethod -Uri 'http://127.0.0.1:8787/api/config/node-invites' `
-    -Headers @{ Authorization = 'Bearer <operatorToken>' }
-```
-
-```python
-import requests
-
-response = requests.get(
-    "http://127.0.0.1:8787/api/config/node-invites",
-    headers={"Authorization": "Bearer <operatorToken>"},
-)
-print(response.status_code, response.text)
-```
-
-```javascript
-const response = await fetch("http://127.0.0.1:8787/api/config/node-invites", {
-  headers: { Authorization: "Bearer <operatorToken>" },
-});
-console.log(response.status, await response.text());
-```
-
-```rust
-let client = reqwest::Client::new();
-let response = client
-    .get("http://127.0.0.1:8787/api/config/node-invites")
-    .header("Authorization", "Bearer <operatorToken>")
-    .send()
-    .await?;
-println!("{} {}", response.status(), response.text().await?);
-```
-
-### Example response
-
-Status `200`: Enrollment links the caller may see.
-
-```json
-{
-  "links": [
-    {
-      "link_id": "9f2c7b1e4a8d3c6f0b5e2a7d4c1f8e3b",
-      "for_user_id": 7,
-      "label": "Living-room NAS",
-      "created_by": "user:7",
-      "created_at": "2026-10-29T08:15:00Z",
-      "expires_at": "2026-10-30T08:15:00Z",
-      "redeemed_at": "2026-10-29T09:02:41Z",
-      "redeemed_node_id": "7d2b9e4c-1f3a-4b8d-9c6e-2a5f8b1d4e7c",
-      "revoked_at": "2026-10-29T10:00:00Z",
-      "state": "pending"
-    }
-  ]
-}
-```
-
-Schema:
-
-```json
-{
-  "type": "object",
-  "description": "JSON body for `GET /api/config/node-invites`.",
-  "required": [
-    "links"
-  ],
-  "properties": {
-    "links": {
-      "type": "array",
-      "items": {
-        "type": "object",
-        "description": "An enrollment link as the invites routes list it; never its secret.",
-        "required": [
-          "link_id",
-          "for_user_id",
-          "label",
-          "created_by",
-          "created_at",
-          "expires_at",
-          "state"
-        ],
-        "properties": {
-          "link_id": {
-            "type": "string",
-            "description": "Public link id.",
-            "example": "9f2c7b1e4a8d3c6f0b5e2a7d4c1f8e3b"
-          },
-          "for_user_id": {
-            "type": "integer",
-            "format": "int64",
-            "description": "User the enrolled node will belong to.",
-            "example": 7
-          },
-          "label": {
-            "type": "string",
-            "description": "Label shown in listings.",
-            "example": "Living-room NAS"
-          },
-          "created_by": {
-            "type": "string",
-            "description": "Audit id of whoever minted it (`operator` or `user:<id>`).",
-            "example": "user:7"
-          },
-          "created_at": {
-            "type": "string",
-            "description": "RFC 3339 mint time.",
-            "example": "2026-10-29T08:15:00Z"
-          },
-          "expires_at": {
-            "type": "string",
-            "description": "RFC 3339 expiry.",
-            "example": "2026-10-30T08:15:00Z"
-          },
-          "redeemed_at": {
-            "type": [
-              "string",
-              "null"
-            ],
-            "description": "RFC 3339 redeem time, once a host used it.",
-            "example": "2026-10-29T09:02:41Z"
-          },
-          "redeemed_node_id": {
-            "type": [
-              "string",
-              "null"
-            ],
-            "description": "Node the redeem created.",
-            "example": "7d2b9e4c-1f3a-4b8d-9c6e-2a5f8b1d4e7c"
-          },
-          "revoked_at": {
-            "type": [
-              "string",
-              "null"
-            ],
-            "description": "RFC 3339 revoke time.",
-            "example": "2026-10-29T10:00:00Z"
-          },
-          "state": {
-            "type": "string",
-            "description": "`pending`, `redeemed`, `revoked`, or `expired` right now.",
-            "example": "pending"
-          }
-        }
-      },
-      "description": "The links the caller may see, newest first."
-    }
-  }
-}
-```
-
-Status `401`: The caller is not signed in.
-
-```json
-{
-  "error": "unauthorized",
-  "message": "Operator authentication is required. Sign in with your operator token.",
-  "status": 401
-}
-```
-
-Schema:
-
-```json
-{
-  "type": "object",
-  "description": "An error. `error` is a stable slug; bodies the error middleware writes also carry `message` and `status`, and some routes add fields of their own.",
-  "required": [
-    "error"
-  ],
-  "properties": {
-    "error": {
-      "type": "string",
-      "description": "Stable machine slug.",
-      "examples": [
-        "not_found"
-      ]
-    },
-    "message": {
-      "type": "string",
-      "description": "Explanation for people.",
-      "examples": [
-        "That page or resource was not found."
-      ]
-    },
-    "status": {
-      "type": "integer",
-      "description": "The HTTP status, repeated.",
-      "examples": [
-        404
-      ]
-    }
-  }
-}
-```
-
-Status `403`: The session has no user account (the standard error body), or the user must enroll a second factor first (`mfa_enrollment_required`).
-
-```json
-{
-  "error": "mfa_enrollment_required",
-  "message": "This server requires a passkey or authenticator app. Set one up to continue, or log out and finish later.",
-  "status": 403
-}
-```
-
-Schema:
-
-```json
-{
-  "type": "object",
-  "description": "JSON error object (`error`, `message`, numeric `status`) for API clients.",
-  "required": [
-    "error",
-    "message",
-    "status"
-  ],
-  "properties": {
-    "error": {
-      "type": "string",
-      "description": "Machine slug (same as [`ErrorBody::code`]).",
-      "example": "not_found"
-    },
-    "message": {
-      "type": "string",
-      "description": "Operator-facing explanation.",
-      "example": "That page or resource was not found."
-    },
-    "status": {
-      "type": "integer",
-      "format": "int32",
-      "description": "Numeric HTTP status (duplicates the response status for clients).",
-      "example": 404,
-      "minimum": 0
-    }
-  }
-}
-```
-
-Status `500`: The library database could not be read.
-
-```json
-{
-  "error": "ORM / database plugin error: Connection Error: pool timed out while waiting for an open connection"
-}
-```
-
-Schema:
-
-```json
-{
-  "type": "object",
-  "description": "JSON error object with a single `error` message, written by handlers\nthat report a library or plugin error in their own words.",
-  "required": [
-    "error"
-  ],
-  "properties": {
-    "error": {
-      "type": "string",
-      "description": "What went wrong, as the handler describes it.",
-      "example": "plugin instance 3f9c2b7e-1d4a-4c8e-9b2f-6a7d8e9f0a1b not found"
-    }
-  }
-}
-```
-
-Status `503`: The sign-in could not be checked because the library did not answer in time (`session_check_unavailable`). The response carries `Retry-After`; ask again rather than treating the caller as signed out.
-
-```json
-{
-  "error": "session_check_unavailable",
-  "message": "Your sign-in could not be checked yet. Try again in a moment.",
-  "status": 503
-}
-```
-
-Schema:
-
-```json
-{
-  "type": "object",
-  "description": "JSON error object (`error`, `message`, numeric `status`) for API clients.",
-  "required": [
-    "error",
-    "message",
-    "status"
-  ],
-  "properties": {
-    "error": {
-      "type": "string",
-      "description": "Machine slug (same as [`ErrorBody::code`]).",
-      "example": "not_found"
-    },
-    "message": {
-      "type": "string",
-      "description": "Operator-facing explanation.",
-      "example": "That page or resource was not found."
-    },
-    "status": {
-      "type": "integer",
-      "format": "int32",
-      "description": "Numeric HTTP status (duplicates the response status for clients).",
-      "example": 404,
-      "minimum": 0
-    }
-  }
-}
-```
-
-Status `504`: The request ran past the API's time budget.
-
-```text
-request timed out
-```
-
-Schema:
-
-A `text/plain` body: a string.
-
-## `POST /api/config/node-invites`
-
-`POST /api/config/node-invites`: mint an enrollment link. Any user may
-mint one for themselves while branch enrollment is on; the operator or an
-Owner may mint for any active user.
-
-### Arguments
-
-* `caller` - Who is asking; decides whose links they may mint.
-* `body` - Owner, lifetime, and label of the new link.
-
-### Returns
-
-`{link, url}`; the secret appears once, in `url`.
-
-### Errors
-
-Returns 503 `node_api_pin_unavailable` in `self_signed` mode while the
-certificate's SPKI pin cannot be read (nothing is minted), and an error
-response when the library refuses the mint.
-
-**Access:** The operator, or any signed-in user.
-
-**Credentials:** `operatorToken` or `operatorSession` or `portalSession`
-
-### Request body
-
-`application/json`: [`PostNodeInvite`](schemas.md#postnodeinvite)
-
-- `user_id` *integer (int64) or null* — User who will own the node. Defaults to the caller; the operator must name one.
-- `ttl_secs` *integer (int64) or null* — Link lifetime in seconds (default 24 h, 5 min to 7 days). At least 0.
-- `label` *string* — Label shown in listings.
-
-### Responses
-
-- `200` — The new link (shown once). Body: [`NodeInviteCreated`](schemas.md#nodeinvitecreated) (`application/json`)
-  - `link` *[`EnrollmentLinkView`](schemas.md#enrollmentlinkview)*, **required** — The link's record.
-  - `url` *string*, **required** — The full enrollment URL with the secret, shown once.
-- `400` — The operator named no user, the ttl or label is out of range, or the user is disabled. As `text/plain`, when the body is not syntactically valid JSON. Body: [`ErrorMessage`](schemas.md#errormessage) (`application/json`); string (`text/plain`)
-  - `error` *string*, **required** — What went wrong, as the handler describes it.
-- `401` — The caller is not signed in. Body: [`ApiError`](schemas.md#apierror) (`application/json`)
-  - `error` *string*, **required** — Stable machine slug.
-  - `message` *string* — Explanation for people.
-  - `status` *integer* — The HTTP status, repeated.
-- `403` — The user may not mint a link for that user, branch enrollment is off, the session has no user account (the standard error body), or the user must enroll a second factor first (`mfa_enrollment_required`). A write sent with a session cookie but without a matching `Origin` or `Referer` is refused. Body: [`ErrorAnswer`](schemas.md#erroranswer) (`application/json`)
-- `404` — No such user. Body: [`ErrorMessage`](schemas.md#errormessage) (`application/json`)
-  - `error` *string*, **required** — What went wrong, as the handler describes it.
-- `415` — The request did not declare a JSON body. Body: string (`text/plain`)
-- `422` — The JSON does not fit the body: a missing field, a wrong type or an unknown shape. Body: string (`text/plain`)
-- `500` — The library database could not be read or written. Body: [`ErrorMessage`](schemas.md#errormessage) (`application/json`)
-  - `error` *string*, **required** — What went wrong, as the handler describes it.
-- `503` — The node API's certificate pin is not available yet (`node_api_pin_unavailable`). When the sign-in could not be checked because the library did not answer in time, the answer is `session_check_unavailable` instead, with `Retry-After`; ask again rather than treating the caller as signed out. Body: [`ErrorMessage`](schemas.md#errormessage) or [`ErrorJson`](schemas.md#errorjson) (`application/json`)
-- `504` — The request ran past the API's time budget. Body: string (`text/plain`)
-
-### Example request
-
-```console
-$ curl 'http://127.0.0.1:8787/api/config/node-invites' \
-    -X POST \
-    -H 'Authorization: Bearer <operatorToken>' \
-    -H 'Content-Type: application/json' \
-    -d '{}'
-```
-
-```powershell
-Invoke-RestMethod -Uri 'http://127.0.0.1:8787/api/config/node-invites' `
-    -Method Post `
-    -Headers @{ Authorization = 'Bearer <operatorToken>' } `
-    -ContentType 'application/json' `
-    -Body '{}'
-```
-
-```python
-import requests
-
-response = requests.post(
-    "http://127.0.0.1:8787/api/config/node-invites",
-    headers={"Authorization": "Bearer <operatorToken>"},
-    json={},
-)
-print(response.status_code, response.text)
-```
-
-```javascript
-const response = await fetch("http://127.0.0.1:8787/api/config/node-invites", {
-  method: "POST",
-  headers: { Authorization: "Bearer <operatorToken>", "Content-Type": "application/json" },
-  body: JSON.stringify({}),
-});
-console.log(response.status, await response.text());
-```
-
-```rust
-let client = reqwest::Client::new();
-let response = client
-    .post("http://127.0.0.1:8787/api/config/node-invites")
-    .header("Authorization", "Bearer <operatorToken>")
-    .json(&serde_json::json!({}))
-    .send()
-    .await?;
-println!("{} {}", response.status(), response.text().await?);
-```
-
-### Example response
-
-Status `200`: The new link (shown once).
-
-```json
-{
-  "link": {
-    "link_id": "9f2c7b1e4a8d3c6f0b5e2a7d4c1f8e3b",
-    "for_user_id": 7,
-    "label": "Living-room NAS",
-    "created_by": "user:7",
-    "created_at": "2026-10-29T08:15:00Z",
-    "expires_at": "2026-10-30T08:15:00Z",
-    "redeemed_at": "2026-10-29T09:02:41Z",
-    "redeemed_node_id": "7d2b9e4c-1f3a-4b8d-9c6e-2a5f8b1d4e7c",
-    "revoked_at": "2026-10-29T10:00:00Z",
-    "state": "pending"
-  },
-  "url": "https://books.example.com/enroll#bcn1.9f2c7b1e4a8d3c6f0b5e2a7d4c1f8e3b.kQ3nUj9Z2vY4xW8pT6rS1aB5cD7eF0gH2iJ4kL6mN8o"
-}
-```
-
-Schema:
-
-```json
-{
-  "type": "object",
-  "description": "JSON body after an enrollment link was minted.",
-  "required": [
-    "link",
-    "url"
-  ],
-  "properties": {
-    "link": {
-      "type": "object",
-      "description": "The link's record.",
-      "required": [
-        "link_id",
-        "for_user_id",
-        "label",
-        "created_by",
-        "created_at",
-        "expires_at",
-        "state"
-      ],
-      "properties": {
-        "link_id": {
-          "type": "string",
-          "description": "Public link id.",
-          "example": "9f2c7b1e4a8d3c6f0b5e2a7d4c1f8e3b"
-        },
-        "for_user_id": {
-          "type": "integer",
-          "format": "int64",
-          "description": "User the enrolled node will belong to.",
-          "example": 7
-        },
-        "label": {
-          "type": "string",
-          "description": "Label shown in listings.",
-          "example": "Living-room NAS"
-        },
-        "created_by": {
-          "type": "string",
-          "description": "Audit id of whoever minted it (`operator` or `user:<id>`).",
-          "example": "user:7"
-        },
-        "created_at": {
-          "type": "string",
-          "description": "RFC 3339 mint time.",
-          "example": "2026-10-29T08:15:00Z"
-        },
-        "expires_at": {
-          "type": "string",
-          "description": "RFC 3339 expiry.",
-          "example": "2026-10-30T08:15:00Z"
-        },
-        "redeemed_at": {
-          "type": [
-            "string",
-            "null"
-          ],
-          "description": "RFC 3339 redeem time, once a host used it.",
-          "example": "2026-10-29T09:02:41Z"
-        },
-        "redeemed_node_id": {
-          "type": [
-            "string",
-            "null"
-          ],
-          "description": "Node the redeem created.",
-          "example": "7d2b9e4c-1f3a-4b8d-9c6e-2a5f8b1d4e7c"
-        },
-        "revoked_at": {
-          "type": [
-            "string",
-            "null"
-          ],
-          "description": "RFC 3339 revoke time.",
-          "example": "2026-10-29T10:00:00Z"
-        },
-        "state": {
-          "type": "string",
-          "description": "`pending`, `redeemed`, `revoked`, or `expired` right now.",
-          "example": "pending"
-        }
-      }
-    },
-    "url": {
-      "type": "string",
-      "description": "The full enrollment URL with the secret, shown once.",
-      "example": "https://books.example.com/enroll#bcn1.9f2c7b1e4a8d3c6f0b5e2a7d4c1f8e3b.kQ3nUj9Z2vY4xW8pT6rS1aB5cD7eF0gH2iJ4kL6mN8o"
-    }
-  }
-}
-```
-
-Status `400`: The operator named no user, the ttl or label is out of range, or the user is disabled. As `text/plain`, when the body is not syntactically valid JSON.
-
-```json
-{
-  "error": "enrollment link label must be at most 64 bytes without control characters"
-}
-```
-
-Schema:
-
-```json
-{
-  "type": "object",
-  "description": "JSON error object with a single `error` message, written by handlers\nthat report a library or plugin error in their own words.",
-  "required": [
-    "error"
-  ],
-  "properties": {
-    "error": {
-      "type": "string",
-      "description": "What went wrong, as the handler describes it.",
-      "example": "plugin instance 3f9c2b7e-1d4a-4c8e-9b2f-6a7d8e9f0a1b not found"
-    }
-  }
-}
-```
-
-Status `401`: The caller is not signed in.
-
-```json
-{
-  "error": "unauthorized",
-  "message": "Operator authentication is required. Sign in with your operator token.",
-  "status": 401
-}
-```
-
-Schema:
-
-```json
-{
-  "type": "object",
-  "description": "An error. `error` is a stable slug; bodies the error middleware writes also carry `message` and `status`, and some routes add fields of their own.",
-  "required": [
-    "error"
-  ],
-  "properties": {
-    "error": {
-      "type": "string",
-      "description": "Stable machine slug.",
-      "examples": [
-        "not_found"
-      ]
-    },
-    "message": {
-      "type": "string",
-      "description": "Explanation for people.",
-      "examples": [
-        "That page or resource was not found."
-      ]
-    },
-    "status": {
-      "type": "integer",
-      "description": "The HTTP status, repeated.",
-      "examples": [
-        404
-      ]
-    }
-  }
-}
-```
-
-Status `403`: The user may not mint a link for that user, branch enrollment is off, the session has no user account (the standard error body), or the user must enroll a second factor first (`mfa_enrollment_required`). A write sent with a session cookie but without a matching `Origin` or `Referer` is refused.
-
-```json
-{
-  "error": "branch enrollment is disabled for this library"
-}
-```
-
-Schema:
-
-```json
-{
-  "anyOf": [
-    {
-      "type": "object",
-      "description": "The session middleware's standard body (`error`, `message`, `status`).",
-      "required": [
-        "error",
-        "message",
-        "status"
-      ],
-      "properties": {
-        "error": {
-          "type": "string",
-          "description": "Machine slug (same as [`ErrorBody::code`]).",
-          "example": "not_found"
-        },
-        "message": {
-          "type": "string",
-          "description": "Operator-facing explanation.",
-          "example": "That page or resource was not found."
-        },
-        "status": {
-          "type": "integer",
-          "format": "int32",
-          "description": "Numeric HTTP status (duplicates the response status for clients).",
-          "example": 404,
-          "minimum": 0
-        }
-      }
-    },
-    {
-      "type": "object",
-      "description": "A slug or a sentence in `error`.",
-      "required": [
-        "error"
-      ],
-      "properties": {
-        "error": {
-          "type": "string",
-          "description": "What went wrong, as the handler describes it.",
-          "example": "plugin instance 3f9c2b7e-1d4a-4c8e-9b2f-6a7d8e9f0a1b not found"
-        }
-      }
-    },
-    {
-      "type": "object",
-      "description": "A slug in `error` and a sentence in `detail`.",
-      "required": [
-        "error",
-        "detail"
-      ],
-      "properties": {
-        "error": {
-          "type": "string",
-          "description": "Stable machine slug clients branch on.",
-          "example": "invalid_request"
-        },
-        "detail": {
-          "type": "string",
-          "description": "What went wrong, for the person reading the answer.",
-          "example": "the redirect URI must be loopback or https"
-        }
-      }
-    }
-  ],
-  "description": "An error answer in one of several shapes: the standard body, `error` alone, or `error` with `detail`; the route's examples name each."
-}
-```
-
-Status `404`: No such user.
-
-```json
-{
-  "error": "user 7 not found"
-}
-```
-
-Schema:
-
-```json
-{
-  "type": "object",
-  "description": "JSON error object with a single `error` message, written by handlers\nthat report a library or plugin error in their own words.",
-  "required": [
-    "error"
-  ],
-  "properties": {
-    "error": {
-      "type": "string",
-      "description": "What went wrong, as the handler describes it.",
-      "example": "plugin instance 3f9c2b7e-1d4a-4c8e-9b2f-6a7d8e9f0a1b not found"
-    }
-  }
-}
-```
-
-Status `415`: The request did not declare a JSON body.
-
-```text
-Expected request with `Content-Type: application/json`
-```
-
-Schema:
-
-A `text/plain` body: a string.
-
-Status `422`: The JSON does not fit the body: a missing field, a wrong type or an unknown shape.
-
-```text
-Failed to deserialize the JSON body into the target type: label: invalid type: integer `1`, expected a string at line 1 column 10
-```
-
-Schema:
-
-A `text/plain` body: a string.
-
-Status `500`: The library database could not be read or written.
-
-```json
-{
-  "error": "ORM / database plugin error: Connection Error: pool timed out while waiting for an open connection"
-}
-```
-
-Schema:
-
-```json
-{
-  "type": "object",
-  "description": "JSON error object with a single `error` message, written by handlers\nthat report a library or plugin error in their own words.",
-  "required": [
-    "error"
-  ],
-  "properties": {
-    "error": {
-      "type": "string",
-      "description": "What went wrong, as the handler describes it.",
-      "example": "plugin instance 3f9c2b7e-1d4a-4c8e-9b2f-6a7d8e9f0a1b not found"
-    }
-  }
-}
-```
-
-Status `503`: The node API's certificate pin is not available yet (`node_api_pin_unavailable`). When the sign-in could not be checked because the library did not answer in time, the answer is `session_check_unavailable` instead, with `Retry-After`; ask again rather than treating the caller as signed out.
-
-```json
-{
-  "error": "node_api_pin_unavailable"
-}
-```
-
-Schema:
-
-```json
-{
-  "anyOf": [
-    {
-      "type": "object",
-      "description": "JSON error object with a single `error` message, written by handlers\nthat report a library or plugin error in their own words.",
-      "required": [
-        "error"
-      ],
-      "properties": {
-        "error": {
-          "type": "string",
-          "description": "What went wrong, as the handler describes it.",
-          "example": "plugin instance 3f9c2b7e-1d4a-4c8e-9b2f-6a7d8e9f0a1b not found"
-        }
-      }
-    },
-    {
-      "type": "object",
-      "description": "JSON error object (`error`, `message`, numeric `status`) for API clients.",
-      "required": [
-        "error",
-        "message",
-        "status"
-      ],
-      "properties": {
-        "error": {
-          "type": "string",
-          "description": "Machine slug (same as [`ErrorBody::code`]).",
-          "example": "not_found"
-        },
-        "message": {
-          "type": "string",
-          "description": "Operator-facing explanation.",
-          "example": "That page or resource was not found."
-        },
-        "status": {
-          "type": "integer",
-          "format": "int32",
-          "description": "Numeric HTTP status (duplicates the response status for clients).",
-          "example": 404,
-          "minimum": 0
-        }
-      }
-    }
-  ]
-}
-```
-
-Status `504`: The request ran past the API's time budget.
-
-```text
-request timed out
-```
-
-Schema:
-
-A `text/plain` body: a string.
-
-## `DELETE /api/config/node-invites/{id}`
-
-`DELETE /api/config/node-invites/{id}`: revoke an unredeemed link.
-
-**Access:** The operator, or any signed-in user.
-
-**Credentials:** `operatorToken` or `operatorSession` or `portalSession`
-
-### Parameters
-
-- `id` (path) *string*, **required** — Link id.
-
-### Responses
-
-- `200` — The link was revoked. Body: [`NodeInviteRevoked`](schemas.md#nodeinviterevoked) (`application/json`)
-  - `link` *[`EnrollmentLinkView`](schemas.md#enrollmentlinkview)*, **required** — The link, with `revoked_at` set.
-- `401` — The caller is not signed in. Body: [`ApiError`](schemas.md#apierror) (`application/json`)
-  - `error` *string*, **required** — Stable machine slug.
-  - `message` *string* — Explanation for people.
-  - `status` *integer* — The HTTP status, repeated.
-- `403` — The session has no user account (the standard error body), or the user must enroll a second factor first (`mfa_enrollment_required`). A write sent with a session cookie but without a matching `Origin` or `Referer` is refused. Body: [`ErrorJson`](schemas.md#errorjson) (`application/json`)
-  - `error` *string*, **required** — Machine slug (same as [`ErrorBody::code`]).
-  - `message` *string*, **required** — Operator-facing explanation.
-  - `status` *integer (int32)*, **required** — Numeric HTTP status (duplicates the response status for clients). At least 0.
-- `404` — No such link, or not one the caller may see. Body: [`ErrorMessage`](schemas.md#errormessage) (`application/json`)
-  - `error` *string*, **required** — What went wrong, as the handler describes it.
-- `409` — The link was already redeemed; revoke the node instead. Body: [`ErrorMessage`](schemas.md#errormessage) (`application/json`)
-  - `error` *string*, **required** — What went wrong, as the handler describes it.
-- `500` — The library database could not be read or written. Body: [`ErrorMessage`](schemas.md#errormessage) (`application/json`)
-  - `error` *string*, **required** — What went wrong, as the handler describes it.
-- `503` — The sign-in could not be checked because the library did not answer in time (`session_check_unavailable`). The response carries `Retry-After`; ask again rather than treating the caller as signed out. Body: [`ErrorJson`](schemas.md#errorjson) (`application/json`)
-  - `error` *string*, **required** — Machine slug (same as [`ErrorBody::code`]).
-  - `message` *string*, **required** — Operator-facing explanation.
-  - `status` *integer (int32)*, **required** — Numeric HTTP status (duplicates the response status for clients). At least 0.
-- `504` — The request ran past the API's time budget. Body: string (`text/plain`)
-
-### Example request
-
-```console
-$ curl 'http://127.0.0.1:8787/api/config/node-invites/<id>' \
-    -X DELETE \
-    -H 'Authorization: Bearer <operatorToken>'
-```
-
-```powershell
-Invoke-RestMethod -Uri 'http://127.0.0.1:8787/api/config/node-invites/<id>' `
-    -Method Delete `
-    -Headers @{ Authorization = 'Bearer <operatorToken>' }
-```
-
-```python
-import requests
-
-response = requests.delete(
-    "http://127.0.0.1:8787/api/config/node-invites/<id>",
-    headers={"Authorization": "Bearer <operatorToken>"},
-)
-print(response.status_code, response.text)
-```
-
-```javascript
-const response = await fetch("http://127.0.0.1:8787/api/config/node-invites/<id>", {
-  method: "DELETE",
-  headers: { Authorization: "Bearer <operatorToken>" },
-});
-console.log(response.status, await response.text());
-```
-
-```rust
-let client = reqwest::Client::new();
-let response = client
-    .delete("http://127.0.0.1:8787/api/config/node-invites/<id>")
-    .header("Authorization", "Bearer <operatorToken>")
-    .send()
-    .await?;
-println!("{} {}", response.status(), response.text().await?);
-```
-
-### Example response
-
-Status `200`: The link was revoked.
-
-```json
-{
-  "link": {
-    "link_id": "9f2c7b1e4a8d3c6f0b5e2a7d4c1f8e3b",
-    "for_user_id": 7,
-    "label": "Living-room NAS",
-    "created_by": "user:7",
-    "created_at": "2026-10-29T08:15:00Z",
-    "expires_at": "2026-10-30T08:15:00Z",
-    "redeemed_at": "2026-10-29T09:02:41Z",
-    "redeemed_node_id": "7d2b9e4c-1f3a-4b8d-9c6e-2a5f8b1d4e7c",
-    "revoked_at": "2026-10-29T10:00:00Z",
-    "state": "pending"
-  }
-}
-```
-
-Schema:
-
-```json
-{
-  "type": "object",
-  "description": "JSON body after an enrollment link was revoked.",
-  "required": [
-    "link"
-  ],
-  "properties": {
-    "link": {
-      "type": "object",
-      "description": "The link, with `revoked_at` set.",
-      "required": [
-        "link_id",
-        "for_user_id",
-        "label",
-        "created_by",
-        "created_at",
-        "expires_at",
-        "state"
-      ],
-      "properties": {
-        "link_id": {
-          "type": "string",
-          "description": "Public link id.",
-          "example": "9f2c7b1e4a8d3c6f0b5e2a7d4c1f8e3b"
-        },
-        "for_user_id": {
-          "type": "integer",
-          "format": "int64",
-          "description": "User the enrolled node will belong to.",
-          "example": 7
-        },
-        "label": {
-          "type": "string",
-          "description": "Label shown in listings.",
-          "example": "Living-room NAS"
-        },
-        "created_by": {
-          "type": "string",
-          "description": "Audit id of whoever minted it (`operator` or `user:<id>`).",
-          "example": "user:7"
-        },
-        "created_at": {
-          "type": "string",
-          "description": "RFC 3339 mint time.",
-          "example": "2026-10-29T08:15:00Z"
-        },
-        "expires_at": {
-          "type": "string",
-          "description": "RFC 3339 expiry.",
-          "example": "2026-10-30T08:15:00Z"
-        },
-        "redeemed_at": {
-          "type": [
-            "string",
-            "null"
-          ],
-          "description": "RFC 3339 redeem time, once a host used it.",
-          "example": "2026-10-29T09:02:41Z"
-        },
-        "redeemed_node_id": {
-          "type": [
-            "string",
-            "null"
-          ],
-          "description": "Node the redeem created.",
-          "example": "7d2b9e4c-1f3a-4b8d-9c6e-2a5f8b1d4e7c"
-        },
-        "revoked_at": {
-          "type": [
-            "string",
-            "null"
-          ],
-          "description": "RFC 3339 revoke time.",
-          "example": "2026-10-29T10:00:00Z"
-        },
-        "state": {
-          "type": "string",
-          "description": "`pending`, `redeemed`, `revoked`, or `expired` right now.",
-          "example": "pending"
-        }
-      }
-    }
-  }
-}
-```
-
-Status `401`: The caller is not signed in.
-
-```json
-{
-  "error": "unauthorized",
-  "message": "Operator authentication is required. Sign in with your operator token.",
-  "status": 401
-}
-```
-
-Schema:
-
-```json
-{
-  "type": "object",
-  "description": "An error. `error` is a stable slug; bodies the error middleware writes also carry `message` and `status`, and some routes add fields of their own.",
-  "required": [
-    "error"
-  ],
-  "properties": {
-    "error": {
-      "type": "string",
-      "description": "Stable machine slug.",
-      "examples": [
-        "not_found"
-      ]
-    },
-    "message": {
-      "type": "string",
-      "description": "Explanation for people.",
-      "examples": [
-        "That page or resource was not found."
-      ]
-    },
-    "status": {
-      "type": "integer",
-      "description": "The HTTP status, repeated.",
-      "examples": [
-        404
-      ]
-    }
-  }
-}
-```
-
-Status `403`: The session has no user account (the standard error body), or the user must enroll a second factor first (`mfa_enrollment_required`). A write sent with a session cookie but without a matching `Origin` or `Referer` is refused.
-
-```json
-{
-  "error": "mfa_enrollment_required",
-  "message": "This server requires a passkey or authenticator app. Set one up to continue, or log out and finish later.",
-  "status": 403
-}
-```
-
-Schema:
-
-```json
-{
-  "type": "object",
-  "description": "JSON error object (`error`, `message`, numeric `status`) for API clients.",
-  "required": [
-    "error",
-    "message",
-    "status"
-  ],
-  "properties": {
-    "error": {
-      "type": "string",
-      "description": "Machine slug (same as [`ErrorBody::code`]).",
-      "example": "not_found"
-    },
-    "message": {
-      "type": "string",
-      "description": "Operator-facing explanation.",
-      "example": "That page or resource was not found."
-    },
-    "status": {
-      "type": "integer",
-      "format": "int32",
-      "description": "Numeric HTTP status (duplicates the response status for clients).",
-      "example": 404,
-      "minimum": 0
-    }
-  }
-}
-```
-
-Status `404`: No such link, or not one the caller may see.
-
-```json
-{
-  "error": "enrollment link 5f1e2d3c4b5a69788796a5b4c3d2e1f0 not found"
-}
-```
-
-Schema:
-
-```json
-{
-  "type": "object",
-  "description": "JSON error object with a single `error` message, written by handlers\nthat report a library or plugin error in their own words.",
-  "required": [
-    "error"
-  ],
-  "properties": {
-    "error": {
-      "type": "string",
-      "description": "What went wrong, as the handler describes it.",
-      "example": "plugin instance 3f9c2b7e-1d4a-4c8e-9b2f-6a7d8e9f0a1b not found"
-    }
-  }
-}
-```
-
-Status `409`: The link was already redeemed; revoke the node instead.
-
-```json
-{
-  "error": "enrollment link 5f1e2d3c4b5a69788796a5b4c3d2e1f0 was already redeemed; revoke the node instead"
-}
-```
-
-Schema:
-
-```json
-{
-  "type": "object",
-  "description": "JSON error object with a single `error` message, written by handlers\nthat report a library or plugin error in their own words.",
-  "required": [
-    "error"
-  ],
-  "properties": {
-    "error": {
-      "type": "string",
-      "description": "What went wrong, as the handler describes it.",
-      "example": "plugin instance 3f9c2b7e-1d4a-4c8e-9b2f-6a7d8e9f0a1b not found"
-    }
-  }
-}
-```
-
-Status `500`: The library database could not be read or written.
-
-```json
-{
-  "error": "ORM / database plugin error: Connection Error: pool timed out while waiting for an open connection"
-}
-```
-
-Schema:
-
-```json
-{
-  "type": "object",
-  "description": "JSON error object with a single `error` message, written by handlers\nthat report a library or plugin error in their own words.",
-  "required": [
-    "error"
-  ],
-  "properties": {
-    "error": {
-      "type": "string",
-      "description": "What went wrong, as the handler describes it.",
-      "example": "plugin instance 3f9c2b7e-1d4a-4c8e-9b2f-6a7d8e9f0a1b not found"
-    }
-  }
-}
-```
-
-Status `503`: The sign-in could not be checked because the library did not answer in time (`session_check_unavailable`). The response carries `Retry-After`; ask again rather than treating the caller as signed out.
-
-```json
-{
-  "error": "session_check_unavailable",
-  "message": "Your sign-in could not be checked yet. Try again in a moment.",
-  "status": 503
-}
-```
-
-Schema:
-
-```json
-{
-  "type": "object",
-  "description": "JSON error object (`error`, `message`, numeric `status`) for API clients.",
-  "required": [
-    "error",
-    "message",
-    "status"
-  ],
-  "properties": {
-    "error": {
-      "type": "string",
-      "description": "Machine slug (same as [`ErrorBody::code`]).",
-      "example": "not_found"
-    },
-    "message": {
-      "type": "string",
-      "description": "Operator-facing explanation.",
-      "example": "That page or resource was not found."
-    },
-    "status": {
-      "type": "integer",
-      "format": "int32",
-      "description": "Numeric HTTP status (duplicates the response status for clients).",
-      "example": 404,
-      "minimum": 0
-    }
-  }
-}
-```
-
-Status `504`: The request ran past the API's time budget.
-
-```text
-request timed out
-```
-
-Schema:
-
-A `text/plain` body: a string.
-
-## `GET /api/config/branches`
-
-`GET /api/config/branches`: this library's join settings: whether new
-branches may join, the transport mode, and the SPKI fingerprint a
-joining operator confirms in `self_signed` mode.
-
-**Access:** The operator, or any signed-in user.
-
-**Credentials:** `operatorToken` or `operatorSession` or `portalSession`
-
-### Responses
-
-- `200` — The library's join settings and branches. Body: [`BranchesResponse`](schemas.md#branchesresponse) (`application/json`)
-  - `library_name` *string*, **required** — This library's name.
-  - `origin` *string*, **required** — The canonical origin branches connect to.
-  - `transport` *string*, **required** — The node API transport mode (`acme`, `proxy`, `self_signed`, `loopback`).
-  - `enrollment` *boolean*, **required** — Whether new branches may join.
-  - `spki_fingerprint` *string or null* — In `self_signed` mode, the fingerprint a joining operator confirms.
-  - `branches` *array of [`BranchView`](schemas.md#branchview)*, **required** — Every branch, newest first.
-- `401` — The caller is not signed in. Body: [`ApiError`](schemas.md#apierror) (`application/json`)
-  - `error` *string*, **required** — Stable machine slug.
-  - `message` *string* — Explanation for people.
-  - `status` *integer* — The HTTP status, repeated.
-- `403` — The user is not an active Owner (`forbidden`), the session has no user account (the standard error body), or the user must enroll a second factor first (`mfa_enrollment_required`). Body: [`ErrorAnswer`](schemas.md#erroranswer) (`application/json`)
-- `500` — The library database could not be read. Body: [`ErrorMessage`](schemas.md#errormessage) (`application/json`)
-  - `error` *string*, **required** — What went wrong, as the handler describes it.
-- `503` — This library's identity row (`library_unavailable`) or origin (`origin_unavailable`) is not available yet. When the sign-in could not be checked because the library did not answer in time, the answer is `session_check_unavailable` instead, with `Retry-After`; ask again rather than treating the caller as signed out. Body: [`ErrorMessage`](schemas.md#errormessage) or [`ErrorJson`](schemas.md#errorjson) (`application/json`)
-- `504` — The request ran past the API's time budget. Body: string (`text/plain`)
-
-### Example request
-
-```console
-$ curl 'http://127.0.0.1:8787/api/config/branches' \
-    -H 'Authorization: Bearer <operatorToken>'
-```
-
-```powershell
-Invoke-RestMethod -Uri 'http://127.0.0.1:8787/api/config/branches' `
-    -Headers @{ Authorization = 'Bearer <operatorToken>' }
-```
-
-```python
-import requests
-
-response = requests.get(
-    "http://127.0.0.1:8787/api/config/branches",
-    headers={"Authorization": "Bearer <operatorToken>"},
-)
-print(response.status_code, response.text)
-```
-
-```javascript
-const response = await fetch("http://127.0.0.1:8787/api/config/branches", {
-  headers: { Authorization: "Bearer <operatorToken>" },
-});
-console.log(response.status, await response.text());
-```
-
-```rust
-let client = reqwest::Client::new();
-let response = client
-    .get("http://127.0.0.1:8787/api/config/branches")
-    .header("Authorization", "Bearer <operatorToken>")
-    .send()
-    .await?;
-println!("{} {}", response.status(), response.text().await?);
-```
-
-### Example response
-
-Status `200`: The library's join settings and branches.
-
-```json
-{
-  "library_name": "books.example.com",
-  "origin": "https://books.example.com",
-  "transport": "self_signed",
-  "enrollment": true,
-  "spki_fingerprint": "kQ3nUj9Z2vY4xW8pT6rS1aB5cD7eF0gH2iJ4kL6mN8o",
-  "branches": [
-    {
-      "node_id": "7d2b9e4c-1f3a-4b8d-9c6e-2a5f8b1d4e7c",
-      "created_at": "2026-10-29T09:02:41Z",
-      "owner_user_id": 7,
-      "owner_name": "Sam",
-      "joined": true,
-      "share_books": true,
-      "include_branches": true,
-      "acquire_members_books": false,
-      "titles": {
-        "shared": 128,
-        "delivered": 120,
-        "detached": 3
-      }
-    }
-  ]
-}
-```
-
-Schema:
-
-```json
-{
-  "type": "object",
-  "description": "JSON body for `GET /api/config/branches`.",
-  "required": [
-    "library_name",
-    "origin",
-    "transport",
-    "enrollment",
-    "branches"
-  ],
-  "properties": {
-    "library_name": {
-      "type": "string",
-      "description": "This library's name.",
-      "example": "books.example.com"
-    },
-    "origin": {
-      "type": "string",
-      "description": "The canonical origin branches connect to.",
-      "example": "https://books.example.com"
-    },
-    "transport": {
-      "type": "string",
-      "description": "The node API transport mode (`acme`, `proxy`, `self_signed`, `loopback`).",
-      "example": "self_signed"
-    },
-    "enrollment": {
-      "type": "boolean",
-      "description": "Whether new branches may join.",
-      "example": true
-    },
-    "spki_fingerprint": {
-      "type": [
-        "string",
-        "null"
-      ],
-      "description": "In `self_signed` mode, the fingerprint a joining operator confirms.",
-      "example": "kQ3nUj9Z2vY4xW8pT6rS1aB5cD7eF0gH2iJ4kL6mN8o"
-    },
-    "branches": {
-      "type": "array",
-      "items": {
-        "type": "object",
-        "description": "One branch (branch node) of this library.",
-        "required": [
-          "node_id",
-          "created_at",
-          "joined",
-          "acquire_members_books",
-          "titles"
-        ],
-        "properties": {
-          "node_id": {
-            "type": "string",
-            "description": "The branch's node id.",
-            "example": "7d2b9e4c-1f3a-4b8d-9c6e-2a5f8b1d4e7c"
-          },
-          "created_at": {
-            "type": "string",
-            "description": "RFC 3339 time the node was created.",
-            "example": "2026-10-29T09:02:41Z"
-          },
-          "owner_user_id": {
-            "type": [
-              "integer",
-              "null"
-            ],
-            "format": "int64",
-            "description": "The user who owns the branch.",
-            "example": 7
-          },
-          "owner_name": {
-            "type": [
-              "string",
-              "null"
-            ],
-            "description": "That user's display or login name.",
-            "example": "Sam"
-          },
-          "joined": {
-            "type": "boolean",
-            "description": "Whether its credential is still valid (it has not left or been revoked).",
-            "example": true
-          },
-          "share_books": {
-            "type": [
-              "boolean",
-              "null"
-            ],
-            "description": "\"Share this branch's books\" as it last reported it; `null` until its first catalog sync.",
-            "example": true
-          },
-          "include_branches": {
-            "type": [
-              "boolean",
-              "null"
-            ],
-            "description": "\"Include books from my own branches\" as it last reported it; `null` until its first catalog sync.",
-            "example": true
-          },
-          "acquire_members_books": {
-            "type": "boolean",
-            "description": "This library's \"Acquire all of this branch's members' books\": the\nbranch also sends the books its members acquired that it lists here,\nnot only its owner's.",
-            "example": false
-          },
-          "titles": {
-            "type": "object",
-            "description": "Counts of the titles it shared.",
-            "required": [
-              "shared",
-              "delivered",
-              "detached"
-            ],
-            "properties": {
-              "shared": {
-                "type": "integer",
-                "format": "int64",
-                "description": "Titles it shares now.",
-                "example": 128,
-                "minimum": 0
-              },
-              "delivered": {
-                "type": "integer",
-                "format": "int64",
-                "description": "Of those, titles whose files arrived.",
-                "example": 120,
-                "minimum": 0
-              },
-              "detached": {
-                "type": "integer",
-                "format": "int64",
-                "description": "Editions whose files it delivered that nothing in this library holds\nany more (it stopped sharing, left, or withdrew them, and no store\naccount or other branch here holds them).",
-                "example": 3,
-                "minimum": 0
-              }
-            }
-          }
-        }
-      },
-      "description": "Every branch, newest first."
-    }
-  }
-}
-```
-
-Status `401`: The caller is not signed in.
-
-```json
-{
-  "error": "unauthorized",
-  "message": "Operator authentication is required. Sign in with your operator token.",
-  "status": 401
-}
-```
-
-Schema:
-
-```json
-{
-  "type": "object",
-  "description": "An error. `error` is a stable slug; bodies the error middleware writes also carry `message` and `status`, and some routes add fields of their own.",
-  "required": [
-    "error"
-  ],
-  "properties": {
-    "error": {
-      "type": "string",
-      "description": "Stable machine slug.",
-      "examples": [
-        "not_found"
-      ]
-    },
-    "message": {
-      "type": "string",
-      "description": "Explanation for people.",
-      "examples": [
-        "That page or resource was not found."
-      ]
-    },
-    "status": {
-      "type": "integer",
-      "description": "The HTTP status, repeated.",
-      "examples": [
-        404
-      ]
-    }
-  }
-}
-```
-
-Status `403`: The user is not an active Owner (`forbidden`), the session has no user account (the standard error body), or the user must enroll a second factor first (`mfa_enrollment_required`).
-
-```json
-{
-  "error": "forbidden"
-}
-```
-
-Schema:
-
-```json
-{
-  "anyOf": [
-    {
-      "type": "object",
-      "description": "The session middleware's standard body (`error`, `message`, `status`).",
-      "required": [
-        "error",
-        "message",
-        "status"
-      ],
-      "properties": {
-        "error": {
-          "type": "string",
-          "description": "Machine slug (same as [`ErrorBody::code`]).",
-          "example": "not_found"
-        },
-        "message": {
-          "type": "string",
-          "description": "Operator-facing explanation.",
-          "example": "That page or resource was not found."
-        },
-        "status": {
-          "type": "integer",
-          "format": "int32",
-          "description": "Numeric HTTP status (duplicates the response status for clients).",
-          "example": 404,
-          "minimum": 0
-        }
-      }
-    },
-    {
-      "type": "object",
-      "description": "A slug or a sentence in `error`.",
-      "required": [
-        "error"
-      ],
-      "properties": {
-        "error": {
-          "type": "string",
-          "description": "What went wrong, as the handler describes it.",
-          "example": "plugin instance 3f9c2b7e-1d4a-4c8e-9b2f-6a7d8e9f0a1b not found"
-        }
-      }
-    },
-    {
-      "type": "object",
-      "description": "A slug in `error` and a sentence in `detail`.",
-      "required": [
-        "error",
-        "detail"
-      ],
-      "properties": {
-        "error": {
-          "type": "string",
-          "description": "Stable machine slug clients branch on.",
-          "example": "invalid_request"
-        },
-        "detail": {
-          "type": "string",
-          "description": "What went wrong, for the person reading the answer.",
-          "example": "the redirect URI must be loopback or https"
-        }
-      }
-    }
-  ],
-  "description": "An error answer in one of several shapes: the standard body, `error` alone, or `error` with `detail`; the route's examples name each."
-}
-```
-
-Status `500`: The library database could not be read.
-
-```json
-{
-  "error": "ORM / database plugin error: Connection Error: pool timed out while waiting for an open connection"
-}
-```
-
-Schema:
-
-```json
-{
-  "type": "object",
-  "description": "JSON error object with a single `error` message, written by handlers\nthat report a library or plugin error in their own words.",
-  "required": [
-    "error"
-  ],
-  "properties": {
-    "error": {
-      "type": "string",
-      "description": "What went wrong, as the handler describes it.",
-      "example": "plugin instance 3f9c2b7e-1d4a-4c8e-9b2f-6a7d8e9f0a1b not found"
-    }
-  }
-}
-```
-
-Status `503`: This library's identity row (`library_unavailable`) or origin (`origin_unavailable`) is not available yet. When the sign-in could not be checked because the library did not answer in time, the answer is `session_check_unavailable` instead, with `Retry-After`; ask again rather than treating the caller as signed out.
-
-```json
-{
-  "error": "library_unavailable"
-}
-```
-
-Schema:
-
-```json
-{
-  "anyOf": [
-    {
-      "type": "object",
-      "description": "JSON error object with a single `error` message, written by handlers\nthat report a library or plugin error in their own words.",
-      "required": [
-        "error"
-      ],
-      "properties": {
-        "error": {
-          "type": "string",
-          "description": "What went wrong, as the handler describes it.",
-          "example": "plugin instance 3f9c2b7e-1d4a-4c8e-9b2f-6a7d8e9f0a1b not found"
-        }
-      }
-    },
-    {
-      "type": "object",
-      "description": "JSON error object (`error`, `message`, numeric `status`) for API clients.",
-      "required": [
-        "error",
-        "message",
-        "status"
-      ],
-      "properties": {
-        "error": {
-          "type": "string",
-          "description": "Machine slug (same as [`ErrorBody::code`]).",
-          "example": "not_found"
-        },
-        "message": {
-          "type": "string",
-          "description": "Operator-facing explanation.",
-          "example": "That page or resource was not found."
-        },
-        "status": {
-          "type": "integer",
-          "format": "int32",
-          "description": "Numeric HTTP status (duplicates the response status for clients).",
-          "example": 404,
-          "minimum": 0
-        }
-      }
-    }
-  ]
-}
-```
-
-Status `504`: The request ran past the API's time budget.
-
-```text
-request timed out
-```
-
-Schema:
-
-A `text/plain` body: a string.
-
-## `PUT /api/config/branches`
-
-`PUT /api/config/branches`: turn "Let new branches join" on or off.
-
-**Access:** The operator, or any signed-in user.
-
-**Credentials:** `operatorToken` or `operatorSession` or `portalSession`
-
-### Request body
-
-`application/json`: [`PutBranches`](schemas.md#putbranches)
-
-- `enrollment` *boolean*, **required** — "Let new branches join" (`core.branch_enrollment.enabled`).
-
-### Responses
-
-- `200` — The settings after the change. Body: [`BranchJoinSetting`](schemas.md#branchjoinsetting) (`application/json`)
-  - `enrollment` *boolean*, **required** — "Let new branches join", as stored.
-- `400` — The body is not syntactically valid JSON. Body: string (`text/plain`)
-- `401` — The caller is not signed in. Body: [`ApiError`](schemas.md#apierror) (`application/json`)
-  - `error` *string*, **required** — Stable machine slug.
-  - `message` *string* — Explanation for people.
-  - `status` *integer* — The HTTP status, repeated.
-- `403` — The user is not an active Owner (`forbidden`), the session has no user account (the standard error body), or the user must enroll a second factor first (`mfa_enrollment_required`). A write sent with a session cookie but without a matching `Origin` or `Referer` is refused. Body: [`ErrorAnswer`](schemas.md#erroranswer) (`application/json`)
-- `409` — The setting kept changing under the write; retry. Body: [`ErrorMessage`](schemas.md#errormessage) (`application/json`)
-  - `error` *string*, **required** — What went wrong, as the handler describes it.
-- `415` — The request did not declare a JSON body. Body: string (`text/plain`)
-- `422` — The JSON does not fit the body: a missing field, a wrong type or an unknown shape. Body: string (`text/plain`)
-- `500` — The library database could not be read or written. Body: [`ErrorMessage`](schemas.md#errormessage) (`application/json`)
-  - `error` *string*, **required** — What went wrong, as the handler describes it.
-- `503` — The sign-in could not be checked because the library did not answer in time (`session_check_unavailable`). The response carries `Retry-After`; ask again rather than treating the caller as signed out. Body: [`ErrorJson`](schemas.md#errorjson) (`application/json`)
-  - `error` *string*, **required** — Machine slug (same as [`ErrorBody::code`]).
-  - `message` *string*, **required** — Operator-facing explanation.
-  - `status` *integer (int32)*, **required** — Numeric HTTP status (duplicates the response status for clients). At least 0.
-- `504` — The request ran past the API's time budget. Body: string (`text/plain`)
-
-### Example request
-
-```console
-$ curl 'http://127.0.0.1:8787/api/config/branches' \
-    -X PUT \
-    -H 'Authorization: Bearer <operatorToken>' \
-    -H 'Content-Type: application/json' \
-    -d '{"enrollment": true}'
-```
-
-```powershell
-Invoke-RestMethod -Uri 'http://127.0.0.1:8787/api/config/branches' `
-    -Method Put `
-    -Headers @{ Authorization = 'Bearer <operatorToken>' } `
-    -ContentType 'application/json' `
-    -Body '{"enrollment": true}'
-```
-
-```python
-import requests
-
-response = requests.put(
-    "http://127.0.0.1:8787/api/config/branches",
-    headers={"Authorization": "Bearer <operatorToken>"},
-    json={"enrollment": True},
-)
-print(response.status_code, response.text)
-```
-
-```javascript
-const response = await fetch("http://127.0.0.1:8787/api/config/branches", {
-  method: "PUT",
-  headers: { Authorization: "Bearer <operatorToken>", "Content-Type": "application/json" },
-  body: JSON.stringify({"enrollment": true}),
-});
-console.log(response.status, await response.text());
-```
-
-```rust
-let client = reqwest::Client::new();
-let response = client
-    .put("http://127.0.0.1:8787/api/config/branches")
-    .header("Authorization", "Bearer <operatorToken>")
-    .json(&serde_json::json!({"enrollment": true}))
-    .send()
-    .await?;
-println!("{} {}", response.status(), response.text().await?);
-```
-
-### Example response
-
-Status `200`: The settings after the change.
-
-```json
-{
-  "enrollment": false
-}
-```
-
-Schema:
-
-```json
-{
-  "type": "object",
-  "description": "JSON body after `PUT /api/config/branches`.",
-  "required": [
-    "enrollment"
-  ],
-  "properties": {
-    "enrollment": {
-      "type": "boolean",
-      "description": "\"Let new branches join\", as stored.",
-      "example": false
-    }
-  }
-}
-```
-
-Status `400`: The body is not syntactically valid JSON.
-
-```text
-Failed to parse the request body as JSON: expected value at line 1 column 1
-```
-
-Schema:
-
-A `text/plain` body: a string.
-
-Status `401`: The caller is not signed in.
-
-```json
-{
-  "error": "unauthorized",
-  "message": "Operator authentication is required. Sign in with your operator token.",
-  "status": 401
-}
-```
-
-Schema:
-
-```json
-{
-  "type": "object",
-  "description": "An error. `error` is a stable slug; bodies the error middleware writes also carry `message` and `status`, and some routes add fields of their own.",
-  "required": [
-    "error"
-  ],
-  "properties": {
-    "error": {
-      "type": "string",
-      "description": "Stable machine slug.",
-      "examples": [
-        "not_found"
-      ]
-    },
-    "message": {
-      "type": "string",
-      "description": "Explanation for people.",
-      "examples": [
-        "That page or resource was not found."
-      ]
-    },
-    "status": {
-      "type": "integer",
-      "description": "The HTTP status, repeated.",
-      "examples": [
-        404
-      ]
-    }
-  }
-}
-```
-
-Status `403`: The user is not an active Owner (`forbidden`), the session has no user account (the standard error body), or the user must enroll a second factor first (`mfa_enrollment_required`). A write sent with a session cookie but without a matching `Origin` or `Referer` is refused.
-
-```json
-{
-  "error": "forbidden"
-}
-```
-
-Schema:
-
-```json
-{
-  "anyOf": [
-    {
-      "type": "object",
-      "description": "The session middleware's standard body (`error`, `message`, `status`).",
-      "required": [
-        "error",
-        "message",
-        "status"
-      ],
-      "properties": {
-        "error": {
-          "type": "string",
-          "description": "Machine slug (same as [`ErrorBody::code`]).",
-          "example": "not_found"
-        },
-        "message": {
-          "type": "string",
-          "description": "Operator-facing explanation.",
-          "example": "That page or resource was not found."
-        },
-        "status": {
-          "type": "integer",
-          "format": "int32",
-          "description": "Numeric HTTP status (duplicates the response status for clients).",
-          "example": 404,
-          "minimum": 0
-        }
-      }
-    },
-    {
-      "type": "object",
-      "description": "A slug or a sentence in `error`.",
-      "required": [
-        "error"
-      ],
-      "properties": {
-        "error": {
-          "type": "string",
-          "description": "What went wrong, as the handler describes it.",
-          "example": "plugin instance 3f9c2b7e-1d4a-4c8e-9b2f-6a7d8e9f0a1b not found"
-        }
-      }
-    },
-    {
-      "type": "object",
-      "description": "A slug in `error` and a sentence in `detail`.",
-      "required": [
-        "error",
-        "detail"
-      ],
-      "properties": {
-        "error": {
-          "type": "string",
-          "description": "Stable machine slug clients branch on.",
-          "example": "invalid_request"
-        },
-        "detail": {
-          "type": "string",
-          "description": "What went wrong, for the person reading the answer.",
-          "example": "the redirect URI must be loopback or https"
-        }
-      }
-    }
-  ],
-  "description": "An error answer in one of several shapes: the standard body, `error` alone, or `error` with `detail`; the route's examples name each."
-}
-```
-
-Status `409`: The setting kept changing under the write; retry.
-
-```json
-{
-  "error": "core.branch_enrollment kept changing; retry"
-}
-```
-
-Schema:
-
-```json
-{
-  "type": "object",
-  "description": "JSON error object with a single `error` message, written by handlers\nthat report a library or plugin error in their own words.",
-  "required": [
-    "error"
-  ],
-  "properties": {
-    "error": {
-      "type": "string",
-      "description": "What went wrong, as the handler describes it.",
-      "example": "plugin instance 3f9c2b7e-1d4a-4c8e-9b2f-6a7d8e9f0a1b not found"
-    }
-  }
-}
-```
-
-Status `415`: The request did not declare a JSON body.
-
-```text
-Expected request with `Content-Type: application/json`
-```
-
-Schema:
-
-A `text/plain` body: a string.
-
-Status `422`: The JSON does not fit the body: a missing field, a wrong type or an unknown shape.
-
-```text
-Failed to deserialize the JSON body into the target type: missing field `enrollment` at line 1 column 2
-```
-
-Schema:
-
-A `text/plain` body: a string.
-
-Status `500`: The library database could not be read or written.
-
-```json
-{
-  "error": "ORM / database plugin error: Connection Error: pool timed out while waiting for an open connection"
-}
-```
-
-Schema:
-
-```json
-{
-  "type": "object",
-  "description": "JSON error object with a single `error` message, written by handlers\nthat report a library or plugin error in their own words.",
-  "required": [
-    "error"
-  ],
-  "properties": {
-    "error": {
-      "type": "string",
-      "description": "What went wrong, as the handler describes it.",
-      "example": "plugin instance 3f9c2b7e-1d4a-4c8e-9b2f-6a7d8e9f0a1b not found"
-    }
-  }
-}
-```
-
-Status `503`: The sign-in could not be checked because the library did not answer in time (`session_check_unavailable`). The response carries `Retry-After`; ask again rather than treating the caller as signed out.
-
-```json
-{
-  "error": "session_check_unavailable",
-  "message": "Your sign-in could not be checked yet. Try again in a moment.",
-  "status": 503
-}
-```
-
-Schema:
-
-```json
-{
-  "type": "object",
-  "description": "JSON error object (`error`, `message`, numeric `status`) for API clients.",
-  "required": [
-    "error",
-    "message",
-    "status"
-  ],
-  "properties": {
-    "error": {
-      "type": "string",
-      "description": "Machine slug (same as [`ErrorBody::code`]).",
-      "example": "not_found"
-    },
-    "message": {
-      "type": "string",
-      "description": "Operator-facing explanation.",
-      "example": "That page or resource was not found."
-    },
-    "status": {
-      "type": "integer",
-      "format": "int32",
-      "description": "Numeric HTTP status (duplicates the response status for clients).",
-      "example": 404,
-      "minimum": 0
-    }
-  }
-}
-```
-
-Status `504`: The request ran past the API's time budget.
-
-```text
-request timed out
-```
-
-Schema:
-
-A `text/plain` body: a string.
-
-## `POST /api/config/branches/titles/remove`
-
-`POST /api/config/branches/titles/remove`: removes the entries of
-titles from a branch that stopped sharing or left. Delivered files stay.
-
-**Access:** The operator, or any signed-in user.
-
-**Credentials:** `operatorToken` or `operatorSession` or `portalSession`
-
-### Request body
-
-`application/json`: [`RemoveBranchTitles`](schemas.md#removebranchtitles)
-
-- `node_id` *string or null* — Only this branch's entries; every branch's when absent.
-
-### Responses
-
-- `200` — The branch's titles were removed. Body: [`BranchTitlesRemoved`](schemas.md#branchtitlesremoved) (`application/json`)
-  - `removed` *integer (int64)*, **required** — How many title entries were removed. At least 0.
-- `400` — The body is not syntactically valid JSON. Body: string (`text/plain`)
-- `401` — The caller is not signed in. Body: [`ApiError`](schemas.md#apierror) (`application/json`)
-  - `error` *string*, **required** — Stable machine slug.
-  - `message` *string* — Explanation for people.
-  - `status` *integer* — The HTTP status, repeated.
-- `403` — The user is not an active Owner (`forbidden`), the session has no user account (the standard error body), or the user must enroll a second factor first (`mfa_enrollment_required`). A write sent with a session cookie but without a matching `Origin` or `Referer` is refused. Body: [`ErrorAnswer`](schemas.md#erroranswer) (`application/json`)
-- `415` — The request did not declare a JSON body. Body: string (`text/plain`)
-- `422` — The JSON does not fit the body: a missing field, a wrong type or an unknown shape. Body: string (`text/plain`)
-- `500` — The library database could not be read or written. Body: [`ErrorMessage`](schemas.md#errormessage) (`application/json`)
-  - `error` *string*, **required** — What went wrong, as the handler describes it.
-- `503` — The sign-in could not be checked because the library did not answer in time (`session_check_unavailable`). The response carries `Retry-After`; ask again rather than treating the caller as signed out. Body: [`ErrorJson`](schemas.md#errorjson) (`application/json`)
-  - `error` *string*, **required** — Machine slug (same as [`ErrorBody::code`]).
-  - `message` *string*, **required** — Operator-facing explanation.
-  - `status` *integer (int32)*, **required** — Numeric HTTP status (duplicates the response status for clients). At least 0.
-- `504` — The request ran past the API's time budget. Body: string (`text/plain`)
-
-### Example request
-
-```console
-$ curl 'http://127.0.0.1:8787/api/config/branches/titles/remove' \
-    -X POST \
-    -H 'Authorization: Bearer <operatorToken>' \
-    -H 'Content-Type: application/json' \
-    -d '{}'
-```
-
-```powershell
-Invoke-RestMethod -Uri 'http://127.0.0.1:8787/api/config/branches/titles/remove' `
-    -Method Post `
-    -Headers @{ Authorization = 'Bearer <operatorToken>' } `
-    -ContentType 'application/json' `
-    -Body '{}'
-```
-
-```python
-import requests
-
-response = requests.post(
-    "http://127.0.0.1:8787/api/config/branches/titles/remove",
-    headers={"Authorization": "Bearer <operatorToken>"},
-    json={},
-)
-print(response.status_code, response.text)
-```
-
-```javascript
-const response = await fetch("http://127.0.0.1:8787/api/config/branches/titles/remove", {
-  method: "POST",
-  headers: { Authorization: "Bearer <operatorToken>", "Content-Type": "application/json" },
-  body: JSON.stringify({}),
-});
-console.log(response.status, await response.text());
-```
-
-```rust
-let client = reqwest::Client::new();
-let response = client
-    .post("http://127.0.0.1:8787/api/config/branches/titles/remove")
-    .header("Authorization", "Bearer <operatorToken>")
-    .json(&serde_json::json!({}))
-    .send()
-    .await?;
-println!("{} {}", response.status(), response.text().await?);
-```
-
-### Example response
-
-Status `200`: The branch's titles were removed.
-
-```json
-{
-  "removed": 3
-}
-```
-
-Schema:
-
-```json
-{
-  "type": "object",
-  "description": "JSON body after detached branch titles were removed.",
-  "required": [
-    "removed"
-  ],
-  "properties": {
-    "removed": {
-      "type": "integer",
-      "format": "int64",
-      "description": "How many title entries were removed.",
-      "example": 3,
-      "minimum": 0
-    }
-  }
-}
-```
-
-Status `400`: The body is not syntactically valid JSON.
-
-```text
-Failed to parse the request body as JSON: expected value at line 1 column 1
-```
-
-Schema:
-
-A `text/plain` body: a string.
-
-Status `401`: The caller is not signed in.
-
-```json
-{
-  "error": "unauthorized",
-  "message": "Operator authentication is required. Sign in with your operator token.",
-  "status": 401
-}
-```
-
-Schema:
-
-```json
-{
-  "type": "object",
-  "description": "An error. `error` is a stable slug; bodies the error middleware writes also carry `message` and `status`, and some routes add fields of their own.",
-  "required": [
-    "error"
-  ],
-  "properties": {
-    "error": {
-      "type": "string",
-      "description": "Stable machine slug.",
-      "examples": [
-        "not_found"
-      ]
-    },
-    "message": {
-      "type": "string",
-      "description": "Explanation for people.",
-      "examples": [
-        "That page or resource was not found."
-      ]
-    },
-    "status": {
-      "type": "integer",
-      "description": "The HTTP status, repeated.",
-      "examples": [
-        404
-      ]
-    }
-  }
-}
-```
-
-Status `403`: The user is not an active Owner (`forbidden`), the session has no user account (the standard error body), or the user must enroll a second factor first (`mfa_enrollment_required`). A write sent with a session cookie but without a matching `Origin` or `Referer` is refused.
-
-```json
-{
-  "error": "forbidden"
-}
-```
-
-Schema:
-
-```json
-{
-  "anyOf": [
-    {
-      "type": "object",
-      "description": "The session middleware's standard body (`error`, `message`, `status`).",
-      "required": [
-        "error",
-        "message",
-        "status"
-      ],
-      "properties": {
-        "error": {
-          "type": "string",
-          "description": "Machine slug (same as [`ErrorBody::code`]).",
-          "example": "not_found"
-        },
-        "message": {
-          "type": "string",
-          "description": "Operator-facing explanation.",
-          "example": "That page or resource was not found."
-        },
-        "status": {
-          "type": "integer",
-          "format": "int32",
-          "description": "Numeric HTTP status (duplicates the response status for clients).",
-          "example": 404,
-          "minimum": 0
-        }
-      }
-    },
-    {
-      "type": "object",
-      "description": "A slug or a sentence in `error`.",
-      "required": [
-        "error"
-      ],
-      "properties": {
-        "error": {
-          "type": "string",
-          "description": "What went wrong, as the handler describes it.",
-          "example": "plugin instance 3f9c2b7e-1d4a-4c8e-9b2f-6a7d8e9f0a1b not found"
-        }
-      }
-    },
-    {
-      "type": "object",
-      "description": "A slug in `error` and a sentence in `detail`.",
-      "required": [
-        "error",
-        "detail"
-      ],
-      "properties": {
-        "error": {
-          "type": "string",
-          "description": "Stable machine slug clients branch on.",
-          "example": "invalid_request"
-        },
-        "detail": {
-          "type": "string",
-          "description": "What went wrong, for the person reading the answer.",
-          "example": "the redirect URI must be loopback or https"
-        }
-      }
-    }
-  ],
-  "description": "An error answer in one of several shapes: the standard body, `error` alone, or `error` with `detail`; the route's examples name each."
-}
-```
-
-Status `415`: The request did not declare a JSON body.
-
-```text
-Expected request with `Content-Type: application/json`
-```
-
-Schema:
-
-A `text/plain` body: a string.
-
-Status `422`: The JSON does not fit the body: a missing field, a wrong type or an unknown shape.
-
-```text
-Failed to deserialize the JSON body into the target type: node_id: invalid type: integer `1`, expected a string at line 1 column 12
-```
-
-Schema:
-
-A `text/plain` body: a string.
-
-Status `500`: The library database could not be read or written.
-
-```json
-{
-  "error": "ORM / database plugin error: Connection Error: pool timed out while waiting for an open connection"
-}
-```
-
-Schema:
-
-```json
-{
-  "type": "object",
-  "description": "JSON error object with a single `error` message, written by handlers\nthat report a library or plugin error in their own words.",
-  "required": [
-    "error"
-  ],
-  "properties": {
-    "error": {
-      "type": "string",
-      "description": "What went wrong, as the handler describes it.",
-      "example": "plugin instance 3f9c2b7e-1d4a-4c8e-9b2f-6a7d8e9f0a1b not found"
-    }
-  }
-}
-```
-
-Status `503`: The sign-in could not be checked because the library did not answer in time (`session_check_unavailable`). The response carries `Retry-After`; ask again rather than treating the caller as signed out.
-
-```json
-{
-  "error": "session_check_unavailable",
-  "message": "Your sign-in could not be checked yet. Try again in a moment.",
-  "status": 503
-}
-```
-
-Schema:
-
-```json
-{
-  "type": "object",
-  "description": "JSON error object (`error`, `message`, numeric `status`) for API clients.",
-  "required": [
-    "error",
-    "message",
-    "status"
-  ],
-  "properties": {
-    "error": {
-      "type": "string",
-      "description": "Machine slug (same as [`ErrorBody::code`]).",
-      "example": "not_found"
-    },
-    "message": {
-      "type": "string",
-      "description": "Operator-facing explanation.",
-      "example": "That page or resource was not found."
-    },
-    "status": {
-      "type": "integer",
-      "format": "int32",
-      "description": "Numeric HTTP status (duplicates the response status for clients).",
-      "example": 404,
-      "minimum": 0
-    }
-  }
-}
-```
-
-Status `504`: The request ran past the API's time budget.
-
-```text
-request timed out
-```
-
-Schema:
-
-A `text/plain` body: a string.
-
-## `PUT /api/config/branches/members-books`
-
-`PUT /api/config/branches/members-books`: turn this library's "Acquire
-all of this branch's members' books" on or off for one branch.
-
-While on, the branch's catalog sync also sends the books its members
-acquired that it lists to this library (its "List my members' books"
-setting and each member's opt-out still decide), not only its owner's.
-A change restarts the branch's catalog pass, so books it no longer sends
-are withdrawn when that pass ends; files already delivered stay.
-
-**Access:** The operator, or any signed-in user.
-
-**Credentials:** `operatorToken` or `operatorSession` or `portalSession`
-
-### Request body
-
-`application/json`: [`MembersBooksBody`](schemas.md#membersbooksbody)
-
-- `node_id` *string*, **required** — The branch's node id, as Settings → Branches lists it.
-- `acquire` *boolean*, **required** — "Acquire all of this branch's members' books".
-
-### Responses
-
-- `200` — The setting after the change. Body: [`BranchMembersBooks`](schemas.md#branchmembersbooks) (`application/json`)
-  - `node_id` *string*, **required** — The branch.
-  - `acquire_members_books` *boolean*, **required** — "Acquire all of this branch's members' books", as stored.
-- `400` — The node id is malformed. As `text/plain`, when the body is not syntactically valid JSON. Body: [`ErrorMessage`](schemas.md#errormessage) (`application/json`); string (`text/plain`)
-  - `error` *string*, **required** — What went wrong, as the handler describes it.
-- `401` — The caller is not signed in. Body: [`ApiError`](schemas.md#apierror) (`application/json`)
-  - `error` *string*, **required** — Stable machine slug.
-  - `message` *string* — Explanation for people.
-  - `status` *integer* — The HTTP status, repeated.
-- `403` — The user is not an active Owner (`forbidden`), the session has no user account (the standard error body), or the user must enroll a second factor first (`mfa_enrollment_required`). A write sent with a session cookie but without a matching `Origin` or `Referer` is refused. Body: [`ErrorAnswer`](schemas.md#erroranswer) (`application/json`)
-- `404` — No branch of this library has that node id. Body: [`ErrorMessage`](schemas.md#errormessage) (`application/json`)
-  - `error` *string*, **required** — What went wrong, as the handler describes it.
-- `415` — The request did not declare a JSON body. Body: string (`text/plain`)
-- `422` — The JSON does not fit the body: a missing field, a wrong type or an unknown shape. Body: string (`text/plain`)
-- `500` — The library database could not be read or written. Body: [`ErrorMessage`](schemas.md#errormessage) (`application/json`)
-  - `error` *string*, **required** — What went wrong, as the handler describes it.
-- `503` — The branch's catalog sync kept changing under the write; retry. When the sign-in could not be checked because the library did not answer in time, the answer is `session_check_unavailable` instead, with `Retry-After`; ask again rather than treating the caller as signed out. Body: [`ErrorMessage`](schemas.md#errormessage) or [`ErrorJson`](schemas.md#errorjson) (`application/json`)
-- `504` — The request ran past the API's time budget. Body: string (`text/plain`)
-
-### Example request
-
-```console
-$ curl 'http://127.0.0.1:8787/api/config/branches/members-books' \
-    -X PUT \
-    -H 'Authorization: Bearer <operatorToken>' \
-    -H 'Content-Type: application/json' \
-    -d '{"node_id": "2b7e1c4d-9f3a-4e8b-a6c5-0d1e2f3a4b5c", "acquire": true}'
-```
-
-```powershell
-Invoke-RestMethod -Uri 'http://127.0.0.1:8787/api/config/branches/members-books' `
-    -Method Put `
-    -Headers @{ Authorization = 'Bearer <operatorToken>' } `
-    -ContentType 'application/json' `
-    -Body '{"node_id": "2b7e1c4d-9f3a-4e8b-a6c5-0d1e2f3a4b5c", "acquire": true}'
-```
-
-```python
-import requests
-
-response = requests.put(
-    "http://127.0.0.1:8787/api/config/branches/members-books",
-    headers={"Authorization": "Bearer <operatorToken>"},
-    json={"node_id": "2b7e1c4d-9f3a-4e8b-a6c5-0d1e2f3a4b5c", "acquire": True},
-)
-print(response.status_code, response.text)
-```
-
-```javascript
-const response = await fetch("http://127.0.0.1:8787/api/config/branches/members-books", {
-  method: "PUT",
-  headers: { Authorization: "Bearer <operatorToken>", "Content-Type": "application/json" },
-  body: JSON.stringify({"node_id": "2b7e1c4d-9f3a-4e8b-a6c5-0d1e2f3a4b5c", "acquire": true}),
-});
-console.log(response.status, await response.text());
-```
-
-```rust
-let client = reqwest::Client::new();
-let response = client
-    .put("http://127.0.0.1:8787/api/config/branches/members-books")
-    .header("Authorization", "Bearer <operatorToken>")
-    .json(&serde_json::json!({"node_id": "2b7e1c4d-9f3a-4e8b-a6c5-0d1e2f3a4b5c", "acquire": true}))
-    .send()
-    .await?;
-println!("{} {}", response.status(), response.text().await?);
-```
-
-### Example response
-
-Status `200`: The setting after the change.
-
-```json
-{
-  "node_id": "2b7e1c4d-9f3a-4e8b-a6c5-0d1e2f3a4b5c",
-  "acquire_members_books": true
-}
-```
-
-Schema:
-
-```json
-{
-  "type": "object",
-  "description": "JSON body after `PUT /api/config/branches/members-books`.",
-  "required": [
-    "node_id",
-    "acquire_members_books"
-  ],
-  "properties": {
-    "node_id": {
-      "type": "string",
-      "description": "The branch.",
-      "example": "2b7e1c4d-9f3a-4e8b-a6c5-0d1e2f3a4b5c"
-    },
-    "acquire_members_books": {
-      "type": "boolean",
-      "description": "\"Acquire all of this branch's members' books\", as stored.",
-      "example": true
-    }
-  }
-}
-```
-
-Status `400`: The node id is malformed. As `text/plain`, when the body is not syntactically valid JSON.
-
-```json
-{
-  "error": "invalid node_id"
-}
-```
-
-Schema:
-
-```json
-{
-  "type": "object",
-  "description": "JSON error object with a single `error` message, written by handlers\nthat report a library or plugin error in their own words.",
-  "required": [
-    "error"
-  ],
-  "properties": {
-    "error": {
-      "type": "string",
-      "description": "What went wrong, as the handler describes it.",
-      "example": "plugin instance 3f9c2b7e-1d4a-4c8e-9b2f-6a7d8e9f0a1b not found"
-    }
-  }
-}
-```
-
-Status `401`: The caller is not signed in.
-
-```json
-{
-  "error": "unauthorized",
-  "message": "Operator authentication is required. Sign in with your operator token.",
-  "status": 401
-}
-```
-
-Schema:
-
-```json
-{
-  "type": "object",
-  "description": "An error. `error` is a stable slug; bodies the error middleware writes also carry `message` and `status`, and some routes add fields of their own.",
-  "required": [
-    "error"
-  ],
-  "properties": {
-    "error": {
-      "type": "string",
-      "description": "Stable machine slug.",
-      "examples": [
-        "not_found"
-      ]
-    },
-    "message": {
-      "type": "string",
-      "description": "Explanation for people.",
-      "examples": [
-        "That page or resource was not found."
-      ]
-    },
-    "status": {
-      "type": "integer",
-      "description": "The HTTP status, repeated.",
-      "examples": [
-        404
-      ]
-    }
-  }
-}
-```
-
-Status `403`: The user is not an active Owner (`forbidden`), the session has no user account (the standard error body), or the user must enroll a second factor first (`mfa_enrollment_required`). A write sent with a session cookie but without a matching `Origin` or `Referer` is refused.
-
-```json
-{
-  "error": "forbidden"
-}
-```
-
-Schema:
-
-```json
-{
-  "anyOf": [
-    {
-      "type": "object",
-      "description": "The session middleware's standard body (`error`, `message`, `status`).",
-      "required": [
-        "error",
-        "message",
-        "status"
-      ],
-      "properties": {
-        "error": {
-          "type": "string",
-          "description": "Machine slug (same as [`ErrorBody::code`]).",
-          "example": "not_found"
-        },
-        "message": {
-          "type": "string",
-          "description": "Operator-facing explanation.",
-          "example": "That page or resource was not found."
-        },
-        "status": {
-          "type": "integer",
-          "format": "int32",
-          "description": "Numeric HTTP status (duplicates the response status for clients).",
-          "example": 404,
-          "minimum": 0
-        }
-      }
-    },
-    {
-      "type": "object",
-      "description": "A slug or a sentence in `error`.",
-      "required": [
-        "error"
-      ],
-      "properties": {
-        "error": {
-          "type": "string",
-          "description": "What went wrong, as the handler describes it.",
-          "example": "plugin instance 3f9c2b7e-1d4a-4c8e-9b2f-6a7d8e9f0a1b not found"
-        }
-      }
-    },
-    {
-      "type": "object",
-      "description": "A slug in `error` and a sentence in `detail`.",
-      "required": [
-        "error",
-        "detail"
-      ],
-      "properties": {
-        "error": {
-          "type": "string",
-          "description": "Stable machine slug clients branch on.",
-          "example": "invalid_request"
-        },
-        "detail": {
-          "type": "string",
-          "description": "What went wrong, for the person reading the answer.",
-          "example": "the redirect URI must be loopback or https"
-        }
-      }
-    }
-  ],
-  "description": "An error answer in one of several shapes: the standard body, `error` alone, or `error` with `detail`; the route's examples name each."
-}
-```
-
-Status `404`: No branch of this library has that node id.
-
-```json
-{
-  "error": "not_a_branch"
-}
-```
-
-Schema:
-
-```json
-{
-  "type": "object",
-  "description": "JSON error object with a single `error` message, written by handlers\nthat report a library or plugin error in their own words.",
-  "required": [
-    "error"
-  ],
-  "properties": {
-    "error": {
-      "type": "string",
-      "description": "What went wrong, as the handler describes it.",
-      "example": "plugin instance 3f9c2b7e-1d4a-4c8e-9b2f-6a7d8e9f0a1b not found"
-    }
-  }
-}
-```
-
-Status `415`: The request did not declare a JSON body.
-
-```text
-Expected request with `Content-Type: application/json`
-```
-
-Schema:
-
-A `text/plain` body: a string.
-
-Status `422`: The JSON does not fit the body: a missing field, a wrong type or an unknown shape.
-
-```text
-Failed to deserialize the JSON body into the target type: missing field `node_id` at line 1 column 2
-```
-
-Schema:
-
-A `text/plain` body: a string.
-
-Status `500`: The library database could not be read or written.
-
-```json
-{
-  "error": "ORM / database plugin error: Connection Error: pool timed out while waiting for an open connection"
-}
-```
-
-Schema:
-
-```json
-{
-  "type": "object",
-  "description": "JSON error object with a single `error` message, written by handlers\nthat report a library or plugin error in their own words.",
-  "required": [
-    "error"
-  ],
-  "properties": {
-    "error": {
-      "type": "string",
-      "description": "What went wrong, as the handler describes it.",
-      "example": "plugin instance 3f9c2b7e-1d4a-4c8e-9b2f-6a7d8e9f0a1b not found"
-    }
-  }
-}
-```
-
-Status `503`: The branch's catalog sync kept changing under the write; retry. When the sign-in could not be checked because the library did not answer in time, the answer is `session_check_unavailable` instead, with `Retry-After`; ask again rather than treating the caller as signed out.
-
-```json
-{
-  "error": "service unavailable: the branch's catalog fence kept changing"
-}
-```
-
-Schema:
-
-```json
-{
-  "anyOf": [
-    {
-      "type": "object",
-      "description": "JSON error object with a single `error` message, written by handlers\nthat report a library or plugin error in their own words.",
-      "required": [
-        "error"
-      ],
-      "properties": {
-        "error": {
-          "type": "string",
-          "description": "What went wrong, as the handler describes it.",
-          "example": "plugin instance 3f9c2b7e-1d4a-4c8e-9b2f-6a7d8e9f0a1b not found"
-        }
-      }
-    },
-    {
-      "type": "object",
-      "description": "JSON error object (`error`, `message`, numeric `status`) for API clients.",
-      "required": [
-        "error",
-        "message",
-        "status"
-      ],
-      "properties": {
-        "error": {
-          "type": "string",
-          "description": "Machine slug (same as [`ErrorBody::code`]).",
-          "example": "not_found"
-        },
-        "message": {
-          "type": "string",
-          "description": "Operator-facing explanation.",
-          "example": "That page or resource was not found."
-        },
-        "status": {
-          "type": "integer",
-          "format": "int32",
-          "description": "Numeric HTTP status (duplicates the response status for clients).",
-          "example": 404,
-          "minimum": 0
-        }
-      }
-    }
-  ]
 }
 ```
 
@@ -25604,6 +22706,2904 @@ Schema:
       "minimum": 0
     }
   }
+}
+```
+
+Status `504`: The request ran past the API's time budget.
+
+```text
+request timed out
+```
+
+Schema:
+
+A `text/plain` body: a string.
+
+## `GET /api/config/node-invites`
+
+`GET /api/config/node-invites`: every link for the operator or an
+Owner; the caller's own links for anyone else, and with `?mine=true`.
+
+**Access:** The operator, or any signed-in user.
+
+**Credentials:** `operatorToken` or `operatorSession` or `portalSession`
+
+### Parameters
+
+- `mine` (query) *boolean* — Only the links for the calling user's own branches (an Owner's "Add a branch" dialog), even when the caller may see everyone's.
+
+### Responses
+
+- `200` — Enrollment links the caller may see. Body: [`NodeInvitesResponse`](schemas.md#nodeinvitesresponse) (`application/json`)
+  - `links` *array of [`EnrollmentLinkView`](schemas.md#enrollmentlinkview)*, **required** — The links the caller may see, newest first.
+- `401` — The caller is not signed in. Body: [`ApiError`](schemas.md#apierror) (`application/json`)
+  - `error` *string*, **required** — Stable machine slug.
+  - `message` *string* — Explanation for people.
+  - `status` *integer* — The HTTP status, repeated.
+- `403` — The session has no user account (the standard error body), or the user must enroll a second factor first (`mfa_enrollment_required`). Body: [`ErrorJson`](schemas.md#errorjson) (`application/json`)
+  - `error` *string*, **required** — Machine slug (same as [`ErrorBody::code`]).
+  - `message` *string*, **required** — Operator-facing explanation.
+  - `status` *integer (int32)*, **required** — Numeric HTTP status (duplicates the response status for clients). At least 0.
+- `500` — The library database could not be read. Body: [`ErrorMessage`](schemas.md#errormessage) (`application/json`)
+  - `error` *string*, **required** — What went wrong, as the handler describes it.
+- `503` — The sign-in could not be checked because the library did not answer in time (`session_check_unavailable`). The response carries `Retry-After`; ask again rather than treating the caller as signed out. Body: [`ErrorJson`](schemas.md#errorjson) (`application/json`)
+  - `error` *string*, **required** — Machine slug (same as [`ErrorBody::code`]).
+  - `message` *string*, **required** — Operator-facing explanation.
+  - `status` *integer (int32)*, **required** — Numeric HTTP status (duplicates the response status for clients). At least 0.
+- `504` — The request ran past the API's time budget. Body: string (`text/plain`)
+
+### Example request
+
+```console
+$ curl 'http://127.0.0.1:8787/api/config/node-invites' \
+    -H 'Authorization: Bearer <operatorToken>'
+```
+
+```powershell
+Invoke-RestMethod -Uri 'http://127.0.0.1:8787/api/config/node-invites' `
+    -Headers @{ Authorization = 'Bearer <operatorToken>' }
+```
+
+```python
+import requests
+
+response = requests.get(
+    "http://127.0.0.1:8787/api/config/node-invites",
+    headers={"Authorization": "Bearer <operatorToken>"},
+)
+print(response.status_code, response.text)
+```
+
+```javascript
+const response = await fetch("http://127.0.0.1:8787/api/config/node-invites", {
+  headers: { Authorization: "Bearer <operatorToken>" },
+});
+console.log(response.status, await response.text());
+```
+
+```rust
+let client = reqwest::Client::new();
+let response = client
+    .get("http://127.0.0.1:8787/api/config/node-invites")
+    .header("Authorization", "Bearer <operatorToken>")
+    .send()
+    .await?;
+println!("{} {}", response.status(), response.text().await?);
+```
+
+### Example response
+
+Status `200`: Enrollment links the caller may see.
+
+```json
+{
+  "links": [
+    {
+      "link_id": "9f2c7b1e4a8d3c6f0b5e2a7d4c1f8e3b",
+      "for_user_id": 7,
+      "label": "Living-room NAS",
+      "created_by": "user:7",
+      "created_at": "2026-10-29T08:15:00Z",
+      "expires_at": "2026-10-30T08:15:00Z",
+      "redeemed_at": "2026-10-29T09:02:41Z",
+      "redeemed_node_id": "7d2b9e4c-1f3a-4b8d-9c6e-2a5f8b1d4e7c",
+      "revoked_at": "2026-10-29T10:00:00Z",
+      "state": "pending"
+    }
+  ]
+}
+```
+
+Schema:
+
+```json
+{
+  "type": "object",
+  "description": "JSON body for `GET /api/config/node-invites`.",
+  "required": [
+    "links"
+  ],
+  "properties": {
+    "links": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "description": "An enrollment link as the invites routes list it; never its secret.",
+        "required": [
+          "link_id",
+          "for_user_id",
+          "label",
+          "created_by",
+          "created_at",
+          "expires_at",
+          "state"
+        ],
+        "properties": {
+          "link_id": {
+            "type": "string",
+            "description": "Public link id.",
+            "example": "9f2c7b1e4a8d3c6f0b5e2a7d4c1f8e3b"
+          },
+          "for_user_id": {
+            "type": "integer",
+            "format": "int64",
+            "description": "User the enrolled node will belong to.",
+            "example": 7
+          },
+          "label": {
+            "type": "string",
+            "description": "Label shown in listings.",
+            "example": "Living-room NAS"
+          },
+          "created_by": {
+            "type": "string",
+            "description": "Audit id of whoever minted it (`operator` or `user:<id>`).",
+            "example": "user:7"
+          },
+          "created_at": {
+            "type": "string",
+            "description": "RFC 3339 mint time.",
+            "example": "2026-10-29T08:15:00Z"
+          },
+          "expires_at": {
+            "type": "string",
+            "description": "RFC 3339 expiry.",
+            "example": "2026-10-30T08:15:00Z"
+          },
+          "redeemed_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "RFC 3339 redeem time, once a host used it.",
+            "example": "2026-10-29T09:02:41Z"
+          },
+          "redeemed_node_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Node the redeem created.",
+            "example": "7d2b9e4c-1f3a-4b8d-9c6e-2a5f8b1d4e7c"
+          },
+          "revoked_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "RFC 3339 revoke time.",
+            "example": "2026-10-29T10:00:00Z"
+          },
+          "state": {
+            "type": "string",
+            "description": "`pending`, `redeemed`, `revoked`, or `expired` right now.",
+            "example": "pending"
+          }
+        }
+      },
+      "description": "The links the caller may see, newest first."
+    }
+  }
+}
+```
+
+Status `401`: The caller is not signed in.
+
+```json
+{
+  "error": "unauthorized",
+  "message": "Operator authentication is required. Sign in with your operator token.",
+  "status": 401
+}
+```
+
+Schema:
+
+```json
+{
+  "type": "object",
+  "description": "An error. `error` is a stable slug; bodies the error middleware writes also carry `message` and `status`, and some routes add fields of their own.",
+  "required": [
+    "error"
+  ],
+  "properties": {
+    "error": {
+      "type": "string",
+      "description": "Stable machine slug.",
+      "examples": [
+        "not_found"
+      ]
+    },
+    "message": {
+      "type": "string",
+      "description": "Explanation for people.",
+      "examples": [
+        "That page or resource was not found."
+      ]
+    },
+    "status": {
+      "type": "integer",
+      "description": "The HTTP status, repeated.",
+      "examples": [
+        404
+      ]
+    }
+  }
+}
+```
+
+Status `403`: The session has no user account (the standard error body), or the user must enroll a second factor first (`mfa_enrollment_required`).
+
+```json
+{
+  "error": "mfa_enrollment_required",
+  "message": "This server requires a passkey or authenticator app. Set one up to continue, or log out and finish later.",
+  "status": 403
+}
+```
+
+Schema:
+
+```json
+{
+  "type": "object",
+  "description": "JSON error object (`error`, `message`, numeric `status`) for API clients.",
+  "required": [
+    "error",
+    "message",
+    "status"
+  ],
+  "properties": {
+    "error": {
+      "type": "string",
+      "description": "Machine slug (same as [`ErrorBody::code`]).",
+      "example": "not_found"
+    },
+    "message": {
+      "type": "string",
+      "description": "Operator-facing explanation.",
+      "example": "That page or resource was not found."
+    },
+    "status": {
+      "type": "integer",
+      "format": "int32",
+      "description": "Numeric HTTP status (duplicates the response status for clients).",
+      "example": 404,
+      "minimum": 0
+    }
+  }
+}
+```
+
+Status `500`: The library database could not be read.
+
+```json
+{
+  "error": "ORM / database plugin error: Connection Error: pool timed out while waiting for an open connection"
+}
+```
+
+Schema:
+
+```json
+{
+  "type": "object",
+  "description": "JSON error object with a single `error` message, written by handlers\nthat report a library or plugin error in their own words.",
+  "required": [
+    "error"
+  ],
+  "properties": {
+    "error": {
+      "type": "string",
+      "description": "What went wrong, as the handler describes it.",
+      "example": "plugin instance 3f9c2b7e-1d4a-4c8e-9b2f-6a7d8e9f0a1b not found"
+    }
+  }
+}
+```
+
+Status `503`: The sign-in could not be checked because the library did not answer in time (`session_check_unavailable`). The response carries `Retry-After`; ask again rather than treating the caller as signed out.
+
+```json
+{
+  "error": "session_check_unavailable",
+  "message": "Your sign-in could not be checked yet. Try again in a moment.",
+  "status": 503
+}
+```
+
+Schema:
+
+```json
+{
+  "type": "object",
+  "description": "JSON error object (`error`, `message`, numeric `status`) for API clients.",
+  "required": [
+    "error",
+    "message",
+    "status"
+  ],
+  "properties": {
+    "error": {
+      "type": "string",
+      "description": "Machine slug (same as [`ErrorBody::code`]).",
+      "example": "not_found"
+    },
+    "message": {
+      "type": "string",
+      "description": "Operator-facing explanation.",
+      "example": "That page or resource was not found."
+    },
+    "status": {
+      "type": "integer",
+      "format": "int32",
+      "description": "Numeric HTTP status (duplicates the response status for clients).",
+      "example": 404,
+      "minimum": 0
+    }
+  }
+}
+```
+
+Status `504`: The request ran past the API's time budget.
+
+```text
+request timed out
+```
+
+Schema:
+
+A `text/plain` body: a string.
+
+## `POST /api/config/node-invites`
+
+`POST /api/config/node-invites`: mint an enrollment link. Any user may
+mint one for themselves while branch enrollment is on; the operator or an
+Owner may mint for any active user.
+
+### Arguments
+
+* `caller` - Who is asking; decides whose links they may mint.
+* `body` - Owner, lifetime, and label of the new link.
+
+### Returns
+
+`{link, url}`; the secret appears once, in `url`.
+
+### Errors
+
+Returns 503 `node_api_pin_unavailable` in `self_signed` mode while the
+certificate's SPKI pin cannot be read (nothing is minted), and an error
+response when the library refuses the mint.
+
+**Access:** The operator, or any signed-in user.
+
+**Credentials:** `operatorToken` or `operatorSession` or `portalSession`
+
+### Request body
+
+`application/json`: [`PostNodeInvite`](schemas.md#postnodeinvite)
+
+- `user_id` *integer (int64) or null* — User who will own the node. Defaults to the caller; the operator must name one.
+- `ttl_secs` *integer (int64) or null* — Link lifetime in seconds (default 24 h, 5 min to 7 days). At least 0.
+- `label` *string* — Label shown in listings.
+
+### Responses
+
+- `200` — The new link (shown once). Body: [`NodeInviteCreated`](schemas.md#nodeinvitecreated) (`application/json`)
+  - `link` *[`EnrollmentLinkView`](schemas.md#enrollmentlinkview)*, **required** — The link's record.
+  - `url` *string*, **required** — The full enrollment URL with the secret, shown once.
+- `400` — The operator named no user, the ttl or label is out of range, or the user is disabled. As `text/plain`, when the body is not syntactically valid JSON. Body: [`ErrorMessage`](schemas.md#errormessage) (`application/json`); string (`text/plain`)
+  - `error` *string*, **required** — What went wrong, as the handler describes it.
+- `401` — The caller is not signed in. Body: [`ApiError`](schemas.md#apierror) (`application/json`)
+  - `error` *string*, **required** — Stable machine slug.
+  - `message` *string* — Explanation for people.
+  - `status` *integer* — The HTTP status, repeated.
+- `403` — The user may not mint a link for that user, branch enrollment is off, the session has no user account (the standard error body), or the user must enroll a second factor first (`mfa_enrollment_required`). A write sent with a session cookie but without a matching `Origin` or `Referer` is refused. Body: [`ErrorAnswer`](schemas.md#erroranswer) (`application/json`)
+- `404` — No such user. Body: [`ErrorMessage`](schemas.md#errormessage) (`application/json`)
+  - `error` *string*, **required** — What went wrong, as the handler describes it.
+- `415` — The request did not declare a JSON body. Body: string (`text/plain`)
+- `422` — The JSON does not fit the body: a missing field, a wrong type or an unknown shape. Body: string (`text/plain`)
+- `500` — The library database could not be read or written. Body: [`ErrorMessage`](schemas.md#errormessage) (`application/json`)
+  - `error` *string*, **required** — What went wrong, as the handler describes it.
+- `503` — The node API's certificate pin is not available yet (`node_api_pin_unavailable`). When the sign-in could not be checked because the library did not answer in time, the answer is `session_check_unavailable` instead, with `Retry-After`; ask again rather than treating the caller as signed out. Body: [`ErrorMessage`](schemas.md#errormessage) or [`ErrorJson`](schemas.md#errorjson) (`application/json`)
+- `504` — The request ran past the API's time budget. Body: string (`text/plain`)
+
+### Example request
+
+```console
+$ curl 'http://127.0.0.1:8787/api/config/node-invites' \
+    -X POST \
+    -H 'Authorization: Bearer <operatorToken>' \
+    -H 'Content-Type: application/json' \
+    -d '{}'
+```
+
+```powershell
+Invoke-RestMethod -Uri 'http://127.0.0.1:8787/api/config/node-invites' `
+    -Method Post `
+    -Headers @{ Authorization = 'Bearer <operatorToken>' } `
+    -ContentType 'application/json' `
+    -Body '{}'
+```
+
+```python
+import requests
+
+response = requests.post(
+    "http://127.0.0.1:8787/api/config/node-invites",
+    headers={"Authorization": "Bearer <operatorToken>"},
+    json={},
+)
+print(response.status_code, response.text)
+```
+
+```javascript
+const response = await fetch("http://127.0.0.1:8787/api/config/node-invites", {
+  method: "POST",
+  headers: { Authorization: "Bearer <operatorToken>", "Content-Type": "application/json" },
+  body: JSON.stringify({}),
+});
+console.log(response.status, await response.text());
+```
+
+```rust
+let client = reqwest::Client::new();
+let response = client
+    .post("http://127.0.0.1:8787/api/config/node-invites")
+    .header("Authorization", "Bearer <operatorToken>")
+    .json(&serde_json::json!({}))
+    .send()
+    .await?;
+println!("{} {}", response.status(), response.text().await?);
+```
+
+### Example response
+
+Status `200`: The new link (shown once).
+
+```json
+{
+  "link": {
+    "link_id": "9f2c7b1e4a8d3c6f0b5e2a7d4c1f8e3b",
+    "for_user_id": 7,
+    "label": "Living-room NAS",
+    "created_by": "user:7",
+    "created_at": "2026-10-29T08:15:00Z",
+    "expires_at": "2026-10-30T08:15:00Z",
+    "redeemed_at": "2026-10-29T09:02:41Z",
+    "redeemed_node_id": "7d2b9e4c-1f3a-4b8d-9c6e-2a5f8b1d4e7c",
+    "revoked_at": "2026-10-29T10:00:00Z",
+    "state": "pending"
+  },
+  "url": "https://books.example.com/enroll#bcn1.9f2c7b1e4a8d3c6f0b5e2a7d4c1f8e3b.kQ3nUj9Z2vY4xW8pT6rS1aB5cD7eF0gH2iJ4kL6mN8o"
+}
+```
+
+Schema:
+
+```json
+{
+  "type": "object",
+  "description": "JSON body after an enrollment link was minted.",
+  "required": [
+    "link",
+    "url"
+  ],
+  "properties": {
+    "link": {
+      "type": "object",
+      "description": "The link's record.",
+      "required": [
+        "link_id",
+        "for_user_id",
+        "label",
+        "created_by",
+        "created_at",
+        "expires_at",
+        "state"
+      ],
+      "properties": {
+        "link_id": {
+          "type": "string",
+          "description": "Public link id.",
+          "example": "9f2c7b1e4a8d3c6f0b5e2a7d4c1f8e3b"
+        },
+        "for_user_id": {
+          "type": "integer",
+          "format": "int64",
+          "description": "User the enrolled node will belong to.",
+          "example": 7
+        },
+        "label": {
+          "type": "string",
+          "description": "Label shown in listings.",
+          "example": "Living-room NAS"
+        },
+        "created_by": {
+          "type": "string",
+          "description": "Audit id of whoever minted it (`operator` or `user:<id>`).",
+          "example": "user:7"
+        },
+        "created_at": {
+          "type": "string",
+          "description": "RFC 3339 mint time.",
+          "example": "2026-10-29T08:15:00Z"
+        },
+        "expires_at": {
+          "type": "string",
+          "description": "RFC 3339 expiry.",
+          "example": "2026-10-30T08:15:00Z"
+        },
+        "redeemed_at": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "RFC 3339 redeem time, once a host used it.",
+          "example": "2026-10-29T09:02:41Z"
+        },
+        "redeemed_node_id": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Node the redeem created.",
+          "example": "7d2b9e4c-1f3a-4b8d-9c6e-2a5f8b1d4e7c"
+        },
+        "revoked_at": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "RFC 3339 revoke time.",
+          "example": "2026-10-29T10:00:00Z"
+        },
+        "state": {
+          "type": "string",
+          "description": "`pending`, `redeemed`, `revoked`, or `expired` right now.",
+          "example": "pending"
+        }
+      }
+    },
+    "url": {
+      "type": "string",
+      "description": "The full enrollment URL with the secret, shown once.",
+      "example": "https://books.example.com/enroll#bcn1.9f2c7b1e4a8d3c6f0b5e2a7d4c1f8e3b.kQ3nUj9Z2vY4xW8pT6rS1aB5cD7eF0gH2iJ4kL6mN8o"
+    }
+  }
+}
+```
+
+Status `400`: The operator named no user, the ttl or label is out of range, or the user is disabled. As `text/plain`, when the body is not syntactically valid JSON.
+
+```json
+{
+  "error": "enrollment link label must be at most 64 bytes without control characters"
+}
+```
+
+Schema:
+
+```json
+{
+  "type": "object",
+  "description": "JSON error object with a single `error` message, written by handlers\nthat report a library or plugin error in their own words.",
+  "required": [
+    "error"
+  ],
+  "properties": {
+    "error": {
+      "type": "string",
+      "description": "What went wrong, as the handler describes it.",
+      "example": "plugin instance 3f9c2b7e-1d4a-4c8e-9b2f-6a7d8e9f0a1b not found"
+    }
+  }
+}
+```
+
+Status `401`: The caller is not signed in.
+
+```json
+{
+  "error": "unauthorized",
+  "message": "Operator authentication is required. Sign in with your operator token.",
+  "status": 401
+}
+```
+
+Schema:
+
+```json
+{
+  "type": "object",
+  "description": "An error. `error` is a stable slug; bodies the error middleware writes also carry `message` and `status`, and some routes add fields of their own.",
+  "required": [
+    "error"
+  ],
+  "properties": {
+    "error": {
+      "type": "string",
+      "description": "Stable machine slug.",
+      "examples": [
+        "not_found"
+      ]
+    },
+    "message": {
+      "type": "string",
+      "description": "Explanation for people.",
+      "examples": [
+        "That page or resource was not found."
+      ]
+    },
+    "status": {
+      "type": "integer",
+      "description": "The HTTP status, repeated.",
+      "examples": [
+        404
+      ]
+    }
+  }
+}
+```
+
+Status `403`: The user may not mint a link for that user, branch enrollment is off, the session has no user account (the standard error body), or the user must enroll a second factor first (`mfa_enrollment_required`). A write sent with a session cookie but without a matching `Origin` or `Referer` is refused.
+
+```json
+{
+  "error": "branch enrollment is disabled for this library"
+}
+```
+
+Schema:
+
+```json
+{
+  "anyOf": [
+    {
+      "type": "object",
+      "description": "The session middleware's standard body (`error`, `message`, `status`).",
+      "required": [
+        "error",
+        "message",
+        "status"
+      ],
+      "properties": {
+        "error": {
+          "type": "string",
+          "description": "Machine slug (same as [`ErrorBody::code`]).",
+          "example": "not_found"
+        },
+        "message": {
+          "type": "string",
+          "description": "Operator-facing explanation.",
+          "example": "That page or resource was not found."
+        },
+        "status": {
+          "type": "integer",
+          "format": "int32",
+          "description": "Numeric HTTP status (duplicates the response status for clients).",
+          "example": 404,
+          "minimum": 0
+        }
+      }
+    },
+    {
+      "type": "object",
+      "description": "A slug or a sentence in `error`.",
+      "required": [
+        "error"
+      ],
+      "properties": {
+        "error": {
+          "type": "string",
+          "description": "What went wrong, as the handler describes it.",
+          "example": "plugin instance 3f9c2b7e-1d4a-4c8e-9b2f-6a7d8e9f0a1b not found"
+        }
+      }
+    },
+    {
+      "type": "object",
+      "description": "A slug in `error` and a sentence in `detail`.",
+      "required": [
+        "error",
+        "detail"
+      ],
+      "properties": {
+        "error": {
+          "type": "string",
+          "description": "Stable machine slug clients branch on.",
+          "example": "invalid_request"
+        },
+        "detail": {
+          "type": "string",
+          "description": "What went wrong, for the person reading the answer.",
+          "example": "the redirect URI must be loopback or https"
+        }
+      }
+    }
+  ],
+  "description": "An error answer in one of several shapes: the standard body, `error` alone, or `error` with `detail`; the route's examples name each."
+}
+```
+
+Status `404`: No such user.
+
+```json
+{
+  "error": "user 7 not found"
+}
+```
+
+Schema:
+
+```json
+{
+  "type": "object",
+  "description": "JSON error object with a single `error` message, written by handlers\nthat report a library or plugin error in their own words.",
+  "required": [
+    "error"
+  ],
+  "properties": {
+    "error": {
+      "type": "string",
+      "description": "What went wrong, as the handler describes it.",
+      "example": "plugin instance 3f9c2b7e-1d4a-4c8e-9b2f-6a7d8e9f0a1b not found"
+    }
+  }
+}
+```
+
+Status `415`: The request did not declare a JSON body.
+
+```text
+Expected request with `Content-Type: application/json`
+```
+
+Schema:
+
+A `text/plain` body: a string.
+
+Status `422`: The JSON does not fit the body: a missing field, a wrong type or an unknown shape.
+
+```text
+Failed to deserialize the JSON body into the target type: label: invalid type: integer `1`, expected a string at line 1 column 10
+```
+
+Schema:
+
+A `text/plain` body: a string.
+
+Status `500`: The library database could not be read or written.
+
+```json
+{
+  "error": "ORM / database plugin error: Connection Error: pool timed out while waiting for an open connection"
+}
+```
+
+Schema:
+
+```json
+{
+  "type": "object",
+  "description": "JSON error object with a single `error` message, written by handlers\nthat report a library or plugin error in their own words.",
+  "required": [
+    "error"
+  ],
+  "properties": {
+    "error": {
+      "type": "string",
+      "description": "What went wrong, as the handler describes it.",
+      "example": "plugin instance 3f9c2b7e-1d4a-4c8e-9b2f-6a7d8e9f0a1b not found"
+    }
+  }
+}
+```
+
+Status `503`: The node API's certificate pin is not available yet (`node_api_pin_unavailable`). When the sign-in could not be checked because the library did not answer in time, the answer is `session_check_unavailable` instead, with `Retry-After`; ask again rather than treating the caller as signed out.
+
+```json
+{
+  "error": "node_api_pin_unavailable"
+}
+```
+
+Schema:
+
+```json
+{
+  "anyOf": [
+    {
+      "type": "object",
+      "description": "JSON error object with a single `error` message, written by handlers\nthat report a library or plugin error in their own words.",
+      "required": [
+        "error"
+      ],
+      "properties": {
+        "error": {
+          "type": "string",
+          "description": "What went wrong, as the handler describes it.",
+          "example": "plugin instance 3f9c2b7e-1d4a-4c8e-9b2f-6a7d8e9f0a1b not found"
+        }
+      }
+    },
+    {
+      "type": "object",
+      "description": "JSON error object (`error`, `message`, numeric `status`) for API clients.",
+      "required": [
+        "error",
+        "message",
+        "status"
+      ],
+      "properties": {
+        "error": {
+          "type": "string",
+          "description": "Machine slug (same as [`ErrorBody::code`]).",
+          "example": "not_found"
+        },
+        "message": {
+          "type": "string",
+          "description": "Operator-facing explanation.",
+          "example": "That page or resource was not found."
+        },
+        "status": {
+          "type": "integer",
+          "format": "int32",
+          "description": "Numeric HTTP status (duplicates the response status for clients).",
+          "example": 404,
+          "minimum": 0
+        }
+      }
+    }
+  ]
+}
+```
+
+Status `504`: The request ran past the API's time budget.
+
+```text
+request timed out
+```
+
+Schema:
+
+A `text/plain` body: a string.
+
+## `DELETE /api/config/node-invites/{id}`
+
+`DELETE /api/config/node-invites/{id}`: revoke an unredeemed link.
+
+**Access:** The operator, or any signed-in user.
+
+**Credentials:** `operatorToken` or `operatorSession` or `portalSession`
+
+### Parameters
+
+- `id` (path) *string*, **required** — Link id.
+
+### Responses
+
+- `200` — The link was revoked. Body: [`NodeInviteRevoked`](schemas.md#nodeinviterevoked) (`application/json`)
+  - `link` *[`EnrollmentLinkView`](schemas.md#enrollmentlinkview)*, **required** — The link, with `revoked_at` set.
+- `401` — The caller is not signed in. Body: [`ApiError`](schemas.md#apierror) (`application/json`)
+  - `error` *string*, **required** — Stable machine slug.
+  - `message` *string* — Explanation for people.
+  - `status` *integer* — The HTTP status, repeated.
+- `403` — The session has no user account (the standard error body), or the user must enroll a second factor first (`mfa_enrollment_required`). A write sent with a session cookie but without a matching `Origin` or `Referer` is refused. Body: [`ErrorJson`](schemas.md#errorjson) (`application/json`)
+  - `error` *string*, **required** — Machine slug (same as [`ErrorBody::code`]).
+  - `message` *string*, **required** — Operator-facing explanation.
+  - `status` *integer (int32)*, **required** — Numeric HTTP status (duplicates the response status for clients). At least 0.
+- `404` — No such link, or not one the caller may see. Body: [`ErrorMessage`](schemas.md#errormessage) (`application/json`)
+  - `error` *string*, **required** — What went wrong, as the handler describes it.
+- `409` — The link was already redeemed; revoke the node instead. Body: [`ErrorMessage`](schemas.md#errormessage) (`application/json`)
+  - `error` *string*, **required** — What went wrong, as the handler describes it.
+- `500` — The library database could not be read or written. Body: [`ErrorMessage`](schemas.md#errormessage) (`application/json`)
+  - `error` *string*, **required** — What went wrong, as the handler describes it.
+- `503` — The sign-in could not be checked because the library did not answer in time (`session_check_unavailable`). The response carries `Retry-After`; ask again rather than treating the caller as signed out. Body: [`ErrorJson`](schemas.md#errorjson) (`application/json`)
+  - `error` *string*, **required** — Machine slug (same as [`ErrorBody::code`]).
+  - `message` *string*, **required** — Operator-facing explanation.
+  - `status` *integer (int32)*, **required** — Numeric HTTP status (duplicates the response status for clients). At least 0.
+- `504` — The request ran past the API's time budget. Body: string (`text/plain`)
+
+### Example request
+
+```console
+$ curl 'http://127.0.0.1:8787/api/config/node-invites/<id>' \
+    -X DELETE \
+    -H 'Authorization: Bearer <operatorToken>'
+```
+
+```powershell
+Invoke-RestMethod -Uri 'http://127.0.0.1:8787/api/config/node-invites/<id>' `
+    -Method Delete `
+    -Headers @{ Authorization = 'Bearer <operatorToken>' }
+```
+
+```python
+import requests
+
+response = requests.delete(
+    "http://127.0.0.1:8787/api/config/node-invites/<id>",
+    headers={"Authorization": "Bearer <operatorToken>"},
+)
+print(response.status_code, response.text)
+```
+
+```javascript
+const response = await fetch("http://127.0.0.1:8787/api/config/node-invites/<id>", {
+  method: "DELETE",
+  headers: { Authorization: "Bearer <operatorToken>" },
+});
+console.log(response.status, await response.text());
+```
+
+```rust
+let client = reqwest::Client::new();
+let response = client
+    .delete("http://127.0.0.1:8787/api/config/node-invites/<id>")
+    .header("Authorization", "Bearer <operatorToken>")
+    .send()
+    .await?;
+println!("{} {}", response.status(), response.text().await?);
+```
+
+### Example response
+
+Status `200`: The link was revoked.
+
+```json
+{
+  "link": {
+    "link_id": "9f2c7b1e4a8d3c6f0b5e2a7d4c1f8e3b",
+    "for_user_id": 7,
+    "label": "Living-room NAS",
+    "created_by": "user:7",
+    "created_at": "2026-10-29T08:15:00Z",
+    "expires_at": "2026-10-30T08:15:00Z",
+    "redeemed_at": "2026-10-29T09:02:41Z",
+    "redeemed_node_id": "7d2b9e4c-1f3a-4b8d-9c6e-2a5f8b1d4e7c",
+    "revoked_at": "2026-10-29T10:00:00Z",
+    "state": "pending"
+  }
+}
+```
+
+Schema:
+
+```json
+{
+  "type": "object",
+  "description": "JSON body after an enrollment link was revoked.",
+  "required": [
+    "link"
+  ],
+  "properties": {
+    "link": {
+      "type": "object",
+      "description": "The link, with `revoked_at` set.",
+      "required": [
+        "link_id",
+        "for_user_id",
+        "label",
+        "created_by",
+        "created_at",
+        "expires_at",
+        "state"
+      ],
+      "properties": {
+        "link_id": {
+          "type": "string",
+          "description": "Public link id.",
+          "example": "9f2c7b1e4a8d3c6f0b5e2a7d4c1f8e3b"
+        },
+        "for_user_id": {
+          "type": "integer",
+          "format": "int64",
+          "description": "User the enrolled node will belong to.",
+          "example": 7
+        },
+        "label": {
+          "type": "string",
+          "description": "Label shown in listings.",
+          "example": "Living-room NAS"
+        },
+        "created_by": {
+          "type": "string",
+          "description": "Audit id of whoever minted it (`operator` or `user:<id>`).",
+          "example": "user:7"
+        },
+        "created_at": {
+          "type": "string",
+          "description": "RFC 3339 mint time.",
+          "example": "2026-10-29T08:15:00Z"
+        },
+        "expires_at": {
+          "type": "string",
+          "description": "RFC 3339 expiry.",
+          "example": "2026-10-30T08:15:00Z"
+        },
+        "redeemed_at": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "RFC 3339 redeem time, once a host used it.",
+          "example": "2026-10-29T09:02:41Z"
+        },
+        "redeemed_node_id": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Node the redeem created.",
+          "example": "7d2b9e4c-1f3a-4b8d-9c6e-2a5f8b1d4e7c"
+        },
+        "revoked_at": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "RFC 3339 revoke time.",
+          "example": "2026-10-29T10:00:00Z"
+        },
+        "state": {
+          "type": "string",
+          "description": "`pending`, `redeemed`, `revoked`, or `expired` right now.",
+          "example": "pending"
+        }
+      }
+    }
+  }
+}
+```
+
+Status `401`: The caller is not signed in.
+
+```json
+{
+  "error": "unauthorized",
+  "message": "Operator authentication is required. Sign in with your operator token.",
+  "status": 401
+}
+```
+
+Schema:
+
+```json
+{
+  "type": "object",
+  "description": "An error. `error` is a stable slug; bodies the error middleware writes also carry `message` and `status`, and some routes add fields of their own.",
+  "required": [
+    "error"
+  ],
+  "properties": {
+    "error": {
+      "type": "string",
+      "description": "Stable machine slug.",
+      "examples": [
+        "not_found"
+      ]
+    },
+    "message": {
+      "type": "string",
+      "description": "Explanation for people.",
+      "examples": [
+        "That page or resource was not found."
+      ]
+    },
+    "status": {
+      "type": "integer",
+      "description": "The HTTP status, repeated.",
+      "examples": [
+        404
+      ]
+    }
+  }
+}
+```
+
+Status `403`: The session has no user account (the standard error body), or the user must enroll a second factor first (`mfa_enrollment_required`). A write sent with a session cookie but without a matching `Origin` or `Referer` is refused.
+
+```json
+{
+  "error": "mfa_enrollment_required",
+  "message": "This server requires a passkey or authenticator app. Set one up to continue, or log out and finish later.",
+  "status": 403
+}
+```
+
+Schema:
+
+```json
+{
+  "type": "object",
+  "description": "JSON error object (`error`, `message`, numeric `status`) for API clients.",
+  "required": [
+    "error",
+    "message",
+    "status"
+  ],
+  "properties": {
+    "error": {
+      "type": "string",
+      "description": "Machine slug (same as [`ErrorBody::code`]).",
+      "example": "not_found"
+    },
+    "message": {
+      "type": "string",
+      "description": "Operator-facing explanation.",
+      "example": "That page or resource was not found."
+    },
+    "status": {
+      "type": "integer",
+      "format": "int32",
+      "description": "Numeric HTTP status (duplicates the response status for clients).",
+      "example": 404,
+      "minimum": 0
+    }
+  }
+}
+```
+
+Status `404`: No such link, or not one the caller may see.
+
+```json
+{
+  "error": "enrollment link 5f1e2d3c4b5a69788796a5b4c3d2e1f0 not found"
+}
+```
+
+Schema:
+
+```json
+{
+  "type": "object",
+  "description": "JSON error object with a single `error` message, written by handlers\nthat report a library or plugin error in their own words.",
+  "required": [
+    "error"
+  ],
+  "properties": {
+    "error": {
+      "type": "string",
+      "description": "What went wrong, as the handler describes it.",
+      "example": "plugin instance 3f9c2b7e-1d4a-4c8e-9b2f-6a7d8e9f0a1b not found"
+    }
+  }
+}
+```
+
+Status `409`: The link was already redeemed; revoke the node instead.
+
+```json
+{
+  "error": "enrollment link 5f1e2d3c4b5a69788796a5b4c3d2e1f0 was already redeemed; revoke the node instead"
+}
+```
+
+Schema:
+
+```json
+{
+  "type": "object",
+  "description": "JSON error object with a single `error` message, written by handlers\nthat report a library or plugin error in their own words.",
+  "required": [
+    "error"
+  ],
+  "properties": {
+    "error": {
+      "type": "string",
+      "description": "What went wrong, as the handler describes it.",
+      "example": "plugin instance 3f9c2b7e-1d4a-4c8e-9b2f-6a7d8e9f0a1b not found"
+    }
+  }
+}
+```
+
+Status `500`: The library database could not be read or written.
+
+```json
+{
+  "error": "ORM / database plugin error: Connection Error: pool timed out while waiting for an open connection"
+}
+```
+
+Schema:
+
+```json
+{
+  "type": "object",
+  "description": "JSON error object with a single `error` message, written by handlers\nthat report a library or plugin error in their own words.",
+  "required": [
+    "error"
+  ],
+  "properties": {
+    "error": {
+      "type": "string",
+      "description": "What went wrong, as the handler describes it.",
+      "example": "plugin instance 3f9c2b7e-1d4a-4c8e-9b2f-6a7d8e9f0a1b not found"
+    }
+  }
+}
+```
+
+Status `503`: The sign-in could not be checked because the library did not answer in time (`session_check_unavailable`). The response carries `Retry-After`; ask again rather than treating the caller as signed out.
+
+```json
+{
+  "error": "session_check_unavailable",
+  "message": "Your sign-in could not be checked yet. Try again in a moment.",
+  "status": 503
+}
+```
+
+Schema:
+
+```json
+{
+  "type": "object",
+  "description": "JSON error object (`error`, `message`, numeric `status`) for API clients.",
+  "required": [
+    "error",
+    "message",
+    "status"
+  ],
+  "properties": {
+    "error": {
+      "type": "string",
+      "description": "Machine slug (same as [`ErrorBody::code`]).",
+      "example": "not_found"
+    },
+    "message": {
+      "type": "string",
+      "description": "Operator-facing explanation.",
+      "example": "That page or resource was not found."
+    },
+    "status": {
+      "type": "integer",
+      "format": "int32",
+      "description": "Numeric HTTP status (duplicates the response status for clients).",
+      "example": 404,
+      "minimum": 0
+    }
+  }
+}
+```
+
+Status `504`: The request ran past the API's time budget.
+
+```text
+request timed out
+```
+
+Schema:
+
+A `text/plain` body: a string.
+
+## `GET /api/config/branches`
+
+`GET /api/config/branches`: this library's join settings: whether new
+branches may join, the transport mode, and the SPKI fingerprint a
+joining operator confirms in `self_signed` mode.
+
+**Access:** The operator, or any signed-in user.
+
+**Credentials:** `operatorToken` or `operatorSession` or `portalSession`
+
+### Responses
+
+- `200` — The library's join settings and branches. Body: [`BranchesResponse`](schemas.md#branchesresponse) (`application/json`)
+  - `library_name` *string*, **required** — This library's name.
+  - `origin` *string*, **required** — The canonical origin branches connect to.
+  - `transport` *string*, **required** — The node API transport mode (`acme`, `proxy`, `self_signed`, `loopback`).
+  - `enrollment` *boolean*, **required** — Whether new branches may join.
+  - `spki_fingerprint` *string or null* — In `self_signed` mode, the fingerprint a joining operator confirms.
+  - `branches` *array of [`BranchView`](schemas.md#branchview)*, **required** — Every branch, newest first.
+- `401` — The caller is not signed in. Body: [`ApiError`](schemas.md#apierror) (`application/json`)
+  - `error` *string*, **required** — Stable machine slug.
+  - `message` *string* — Explanation for people.
+  - `status` *integer* — The HTTP status, repeated.
+- `403` — The user is not an active Owner (`forbidden`), the session has no user account (the standard error body), or the user must enroll a second factor first (`mfa_enrollment_required`). Body: [`ErrorAnswer`](schemas.md#erroranswer) (`application/json`)
+- `500` — The library database could not be read. Body: [`ErrorMessage`](schemas.md#errormessage) (`application/json`)
+  - `error` *string*, **required** — What went wrong, as the handler describes it.
+- `503` — This library's identity row (`library_unavailable`) or origin (`origin_unavailable`) is not available yet. When the sign-in could not be checked because the library did not answer in time, the answer is `session_check_unavailable` instead, with `Retry-After`; ask again rather than treating the caller as signed out. Body: [`ErrorMessage`](schemas.md#errormessage) or [`ErrorJson`](schemas.md#errorjson) (`application/json`)
+- `504` — The request ran past the API's time budget. Body: string (`text/plain`)
+
+### Example request
+
+```console
+$ curl 'http://127.0.0.1:8787/api/config/branches' \
+    -H 'Authorization: Bearer <operatorToken>'
+```
+
+```powershell
+Invoke-RestMethod -Uri 'http://127.0.0.1:8787/api/config/branches' `
+    -Headers @{ Authorization = 'Bearer <operatorToken>' }
+```
+
+```python
+import requests
+
+response = requests.get(
+    "http://127.0.0.1:8787/api/config/branches",
+    headers={"Authorization": "Bearer <operatorToken>"},
+)
+print(response.status_code, response.text)
+```
+
+```javascript
+const response = await fetch("http://127.0.0.1:8787/api/config/branches", {
+  headers: { Authorization: "Bearer <operatorToken>" },
+});
+console.log(response.status, await response.text());
+```
+
+```rust
+let client = reqwest::Client::new();
+let response = client
+    .get("http://127.0.0.1:8787/api/config/branches")
+    .header("Authorization", "Bearer <operatorToken>")
+    .send()
+    .await?;
+println!("{} {}", response.status(), response.text().await?);
+```
+
+### Example response
+
+Status `200`: The library's join settings and branches.
+
+```json
+{
+  "library_name": "books.example.com",
+  "origin": "https://books.example.com",
+  "transport": "self_signed",
+  "enrollment": true,
+  "spki_fingerprint": "kQ3nUj9Z2vY4xW8pT6rS1aB5cD7eF0gH2iJ4kL6mN8o",
+  "branches": [
+    {
+      "node_id": "7d2b9e4c-1f3a-4b8d-9c6e-2a5f8b1d4e7c",
+      "created_at": "2026-10-29T09:02:41Z",
+      "owner_user_id": 7,
+      "owner_name": "Sam",
+      "joined": true,
+      "share_books": true,
+      "include_branches": true,
+      "acquire_members_books": false,
+      "titles": {
+        "shared": 128,
+        "delivered": 120,
+        "detached": 3
+      }
+    }
+  ]
+}
+```
+
+Schema:
+
+```json
+{
+  "type": "object",
+  "description": "JSON body for `GET /api/config/branches`.",
+  "required": [
+    "library_name",
+    "origin",
+    "transport",
+    "enrollment",
+    "branches"
+  ],
+  "properties": {
+    "library_name": {
+      "type": "string",
+      "description": "This library's name.",
+      "example": "books.example.com"
+    },
+    "origin": {
+      "type": "string",
+      "description": "The canonical origin branches connect to.",
+      "example": "https://books.example.com"
+    },
+    "transport": {
+      "type": "string",
+      "description": "The node API transport mode (`acme`, `proxy`, `self_signed`, `loopback`).",
+      "example": "self_signed"
+    },
+    "enrollment": {
+      "type": "boolean",
+      "description": "Whether new branches may join.",
+      "example": true
+    },
+    "spki_fingerprint": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "In `self_signed` mode, the fingerprint a joining operator confirms.",
+      "example": "kQ3nUj9Z2vY4xW8pT6rS1aB5cD7eF0gH2iJ4kL6mN8o"
+    },
+    "branches": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "description": "One branch (branch node) of this library.",
+        "required": [
+          "node_id",
+          "created_at",
+          "joined",
+          "acquire_members_books",
+          "titles"
+        ],
+        "properties": {
+          "node_id": {
+            "type": "string",
+            "description": "The branch's node id.",
+            "example": "7d2b9e4c-1f3a-4b8d-9c6e-2a5f8b1d4e7c"
+          },
+          "created_at": {
+            "type": "string",
+            "description": "RFC 3339 time the node was created.",
+            "example": "2026-10-29T09:02:41Z"
+          },
+          "owner_user_id": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "The user who owns the branch.",
+            "example": 7
+          },
+          "owner_name": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "That user's display or login name.",
+            "example": "Sam"
+          },
+          "joined": {
+            "type": "boolean",
+            "description": "Whether its credential is still valid (it has not left or been revoked).",
+            "example": true
+          },
+          "share_books": {
+            "type": [
+              "boolean",
+              "null"
+            ],
+            "description": "\"Share this branch's books\" as it last reported it; `null` until its first catalog sync.",
+            "example": true
+          },
+          "include_branches": {
+            "type": [
+              "boolean",
+              "null"
+            ],
+            "description": "\"Include books from my own branches\" as it last reported it; `null` until its first catalog sync.",
+            "example": true
+          },
+          "acquire_members_books": {
+            "type": "boolean",
+            "description": "This library's \"Acquire all of this branch's members' books\": the\nbranch also sends the books its members acquired that it lists here,\nnot only its owner's.",
+            "example": false
+          },
+          "titles": {
+            "type": "object",
+            "description": "Counts of the titles it shared.",
+            "required": [
+              "shared",
+              "delivered",
+              "detached"
+            ],
+            "properties": {
+              "shared": {
+                "type": "integer",
+                "format": "int64",
+                "description": "Titles it shares now.",
+                "example": 128,
+                "minimum": 0
+              },
+              "delivered": {
+                "type": "integer",
+                "format": "int64",
+                "description": "Of those, titles whose files arrived.",
+                "example": 120,
+                "minimum": 0
+              },
+              "detached": {
+                "type": "integer",
+                "format": "int64",
+                "description": "Editions whose files it delivered that nothing in this library holds\nany more (it stopped sharing, left, or withdrew them, and no store\naccount or other branch here holds them).",
+                "example": 3,
+                "minimum": 0
+              }
+            }
+          }
+        }
+      },
+      "description": "Every branch, newest first."
+    }
+  }
+}
+```
+
+Status `401`: The caller is not signed in.
+
+```json
+{
+  "error": "unauthorized",
+  "message": "Operator authentication is required. Sign in with your operator token.",
+  "status": 401
+}
+```
+
+Schema:
+
+```json
+{
+  "type": "object",
+  "description": "An error. `error` is a stable slug; bodies the error middleware writes also carry `message` and `status`, and some routes add fields of their own.",
+  "required": [
+    "error"
+  ],
+  "properties": {
+    "error": {
+      "type": "string",
+      "description": "Stable machine slug.",
+      "examples": [
+        "not_found"
+      ]
+    },
+    "message": {
+      "type": "string",
+      "description": "Explanation for people.",
+      "examples": [
+        "That page or resource was not found."
+      ]
+    },
+    "status": {
+      "type": "integer",
+      "description": "The HTTP status, repeated.",
+      "examples": [
+        404
+      ]
+    }
+  }
+}
+```
+
+Status `403`: The user is not an active Owner (`forbidden`), the session has no user account (the standard error body), or the user must enroll a second factor first (`mfa_enrollment_required`).
+
+```json
+{
+  "error": "forbidden"
+}
+```
+
+Schema:
+
+```json
+{
+  "anyOf": [
+    {
+      "type": "object",
+      "description": "The session middleware's standard body (`error`, `message`, `status`).",
+      "required": [
+        "error",
+        "message",
+        "status"
+      ],
+      "properties": {
+        "error": {
+          "type": "string",
+          "description": "Machine slug (same as [`ErrorBody::code`]).",
+          "example": "not_found"
+        },
+        "message": {
+          "type": "string",
+          "description": "Operator-facing explanation.",
+          "example": "That page or resource was not found."
+        },
+        "status": {
+          "type": "integer",
+          "format": "int32",
+          "description": "Numeric HTTP status (duplicates the response status for clients).",
+          "example": 404,
+          "minimum": 0
+        }
+      }
+    },
+    {
+      "type": "object",
+      "description": "A slug or a sentence in `error`.",
+      "required": [
+        "error"
+      ],
+      "properties": {
+        "error": {
+          "type": "string",
+          "description": "What went wrong, as the handler describes it.",
+          "example": "plugin instance 3f9c2b7e-1d4a-4c8e-9b2f-6a7d8e9f0a1b not found"
+        }
+      }
+    },
+    {
+      "type": "object",
+      "description": "A slug in `error` and a sentence in `detail`.",
+      "required": [
+        "error",
+        "detail"
+      ],
+      "properties": {
+        "error": {
+          "type": "string",
+          "description": "Stable machine slug clients branch on.",
+          "example": "invalid_request"
+        },
+        "detail": {
+          "type": "string",
+          "description": "What went wrong, for the person reading the answer.",
+          "example": "the redirect URI must be loopback or https"
+        }
+      }
+    }
+  ],
+  "description": "An error answer in one of several shapes: the standard body, `error` alone, or `error` with `detail`; the route's examples name each."
+}
+```
+
+Status `500`: The library database could not be read.
+
+```json
+{
+  "error": "ORM / database plugin error: Connection Error: pool timed out while waiting for an open connection"
+}
+```
+
+Schema:
+
+```json
+{
+  "type": "object",
+  "description": "JSON error object with a single `error` message, written by handlers\nthat report a library or plugin error in their own words.",
+  "required": [
+    "error"
+  ],
+  "properties": {
+    "error": {
+      "type": "string",
+      "description": "What went wrong, as the handler describes it.",
+      "example": "plugin instance 3f9c2b7e-1d4a-4c8e-9b2f-6a7d8e9f0a1b not found"
+    }
+  }
+}
+```
+
+Status `503`: This library's identity row (`library_unavailable`) or origin (`origin_unavailable`) is not available yet. When the sign-in could not be checked because the library did not answer in time, the answer is `session_check_unavailable` instead, with `Retry-After`; ask again rather than treating the caller as signed out.
+
+```json
+{
+  "error": "library_unavailable"
+}
+```
+
+Schema:
+
+```json
+{
+  "anyOf": [
+    {
+      "type": "object",
+      "description": "JSON error object with a single `error` message, written by handlers\nthat report a library or plugin error in their own words.",
+      "required": [
+        "error"
+      ],
+      "properties": {
+        "error": {
+          "type": "string",
+          "description": "What went wrong, as the handler describes it.",
+          "example": "plugin instance 3f9c2b7e-1d4a-4c8e-9b2f-6a7d8e9f0a1b not found"
+        }
+      }
+    },
+    {
+      "type": "object",
+      "description": "JSON error object (`error`, `message`, numeric `status`) for API clients.",
+      "required": [
+        "error",
+        "message",
+        "status"
+      ],
+      "properties": {
+        "error": {
+          "type": "string",
+          "description": "Machine slug (same as [`ErrorBody::code`]).",
+          "example": "not_found"
+        },
+        "message": {
+          "type": "string",
+          "description": "Operator-facing explanation.",
+          "example": "That page or resource was not found."
+        },
+        "status": {
+          "type": "integer",
+          "format": "int32",
+          "description": "Numeric HTTP status (duplicates the response status for clients).",
+          "example": 404,
+          "minimum": 0
+        }
+      }
+    }
+  ]
+}
+```
+
+Status `504`: The request ran past the API's time budget.
+
+```text
+request timed out
+```
+
+Schema:
+
+A `text/plain` body: a string.
+
+## `PUT /api/config/branches`
+
+`PUT /api/config/branches`: turn "Let new branches join" on or off.
+
+**Access:** The operator, or any signed-in user.
+
+**Credentials:** `operatorToken` or `operatorSession` or `portalSession`
+
+### Request body
+
+`application/json`: [`PutBranches`](schemas.md#putbranches)
+
+- `enrollment` *boolean*, **required** — "Let new branches join" (`core.branch_enrollment.enabled`).
+
+### Responses
+
+- `200` — The settings after the change. Body: [`BranchJoinSetting`](schemas.md#branchjoinsetting) (`application/json`)
+  - `enrollment` *boolean*, **required** — "Let new branches join", as stored.
+- `400` — The body is not syntactically valid JSON. Body: string (`text/plain`)
+- `401` — The caller is not signed in. Body: [`ApiError`](schemas.md#apierror) (`application/json`)
+  - `error` *string*, **required** — Stable machine slug.
+  - `message` *string* — Explanation for people.
+  - `status` *integer* — The HTTP status, repeated.
+- `403` — The user is not an active Owner (`forbidden`), the session has no user account (the standard error body), or the user must enroll a second factor first (`mfa_enrollment_required`). A write sent with a session cookie but without a matching `Origin` or `Referer` is refused. Body: [`ErrorAnswer`](schemas.md#erroranswer) (`application/json`)
+- `409` — The setting kept changing under the write; retry. Body: [`ErrorMessage`](schemas.md#errormessage) (`application/json`)
+  - `error` *string*, **required** — What went wrong, as the handler describes it.
+- `415` — The request did not declare a JSON body. Body: string (`text/plain`)
+- `422` — The JSON does not fit the body: a missing field, a wrong type or an unknown shape. Body: string (`text/plain`)
+- `500` — The library database could not be read or written. Body: [`ErrorMessage`](schemas.md#errormessage) (`application/json`)
+  - `error` *string*, **required** — What went wrong, as the handler describes it.
+- `503` — The sign-in could not be checked because the library did not answer in time (`session_check_unavailable`). The response carries `Retry-After`; ask again rather than treating the caller as signed out. Body: [`ErrorJson`](schemas.md#errorjson) (`application/json`)
+  - `error` *string*, **required** — Machine slug (same as [`ErrorBody::code`]).
+  - `message` *string*, **required** — Operator-facing explanation.
+  - `status` *integer (int32)*, **required** — Numeric HTTP status (duplicates the response status for clients). At least 0.
+- `504` — The request ran past the API's time budget. Body: string (`text/plain`)
+
+### Example request
+
+```console
+$ curl 'http://127.0.0.1:8787/api/config/branches' \
+    -X PUT \
+    -H 'Authorization: Bearer <operatorToken>' \
+    -H 'Content-Type: application/json' \
+    -d '{"enrollment": true}'
+```
+
+```powershell
+Invoke-RestMethod -Uri 'http://127.0.0.1:8787/api/config/branches' `
+    -Method Put `
+    -Headers @{ Authorization = 'Bearer <operatorToken>' } `
+    -ContentType 'application/json' `
+    -Body '{"enrollment": true}'
+```
+
+```python
+import requests
+
+response = requests.put(
+    "http://127.0.0.1:8787/api/config/branches",
+    headers={"Authorization": "Bearer <operatorToken>"},
+    json={"enrollment": True},
+)
+print(response.status_code, response.text)
+```
+
+```javascript
+const response = await fetch("http://127.0.0.1:8787/api/config/branches", {
+  method: "PUT",
+  headers: { Authorization: "Bearer <operatorToken>", "Content-Type": "application/json" },
+  body: JSON.stringify({"enrollment": true}),
+});
+console.log(response.status, await response.text());
+```
+
+```rust
+let client = reqwest::Client::new();
+let response = client
+    .put("http://127.0.0.1:8787/api/config/branches")
+    .header("Authorization", "Bearer <operatorToken>")
+    .json(&serde_json::json!({"enrollment": true}))
+    .send()
+    .await?;
+println!("{} {}", response.status(), response.text().await?);
+```
+
+### Example response
+
+Status `200`: The settings after the change.
+
+```json
+{
+  "enrollment": false
+}
+```
+
+Schema:
+
+```json
+{
+  "type": "object",
+  "description": "JSON body after `PUT /api/config/branches`.",
+  "required": [
+    "enrollment"
+  ],
+  "properties": {
+    "enrollment": {
+      "type": "boolean",
+      "description": "\"Let new branches join\", as stored.",
+      "example": false
+    }
+  }
+}
+```
+
+Status `400`: The body is not syntactically valid JSON.
+
+```text
+Failed to parse the request body as JSON: expected value at line 1 column 1
+```
+
+Schema:
+
+A `text/plain` body: a string.
+
+Status `401`: The caller is not signed in.
+
+```json
+{
+  "error": "unauthorized",
+  "message": "Operator authentication is required. Sign in with your operator token.",
+  "status": 401
+}
+```
+
+Schema:
+
+```json
+{
+  "type": "object",
+  "description": "An error. `error` is a stable slug; bodies the error middleware writes also carry `message` and `status`, and some routes add fields of their own.",
+  "required": [
+    "error"
+  ],
+  "properties": {
+    "error": {
+      "type": "string",
+      "description": "Stable machine slug.",
+      "examples": [
+        "not_found"
+      ]
+    },
+    "message": {
+      "type": "string",
+      "description": "Explanation for people.",
+      "examples": [
+        "That page or resource was not found."
+      ]
+    },
+    "status": {
+      "type": "integer",
+      "description": "The HTTP status, repeated.",
+      "examples": [
+        404
+      ]
+    }
+  }
+}
+```
+
+Status `403`: The user is not an active Owner (`forbidden`), the session has no user account (the standard error body), or the user must enroll a second factor first (`mfa_enrollment_required`). A write sent with a session cookie but without a matching `Origin` or `Referer` is refused.
+
+```json
+{
+  "error": "forbidden"
+}
+```
+
+Schema:
+
+```json
+{
+  "anyOf": [
+    {
+      "type": "object",
+      "description": "The session middleware's standard body (`error`, `message`, `status`).",
+      "required": [
+        "error",
+        "message",
+        "status"
+      ],
+      "properties": {
+        "error": {
+          "type": "string",
+          "description": "Machine slug (same as [`ErrorBody::code`]).",
+          "example": "not_found"
+        },
+        "message": {
+          "type": "string",
+          "description": "Operator-facing explanation.",
+          "example": "That page or resource was not found."
+        },
+        "status": {
+          "type": "integer",
+          "format": "int32",
+          "description": "Numeric HTTP status (duplicates the response status for clients).",
+          "example": 404,
+          "minimum": 0
+        }
+      }
+    },
+    {
+      "type": "object",
+      "description": "A slug or a sentence in `error`.",
+      "required": [
+        "error"
+      ],
+      "properties": {
+        "error": {
+          "type": "string",
+          "description": "What went wrong, as the handler describes it.",
+          "example": "plugin instance 3f9c2b7e-1d4a-4c8e-9b2f-6a7d8e9f0a1b not found"
+        }
+      }
+    },
+    {
+      "type": "object",
+      "description": "A slug in `error` and a sentence in `detail`.",
+      "required": [
+        "error",
+        "detail"
+      ],
+      "properties": {
+        "error": {
+          "type": "string",
+          "description": "Stable machine slug clients branch on.",
+          "example": "invalid_request"
+        },
+        "detail": {
+          "type": "string",
+          "description": "What went wrong, for the person reading the answer.",
+          "example": "the redirect URI must be loopback or https"
+        }
+      }
+    }
+  ],
+  "description": "An error answer in one of several shapes: the standard body, `error` alone, or `error` with `detail`; the route's examples name each."
+}
+```
+
+Status `409`: The setting kept changing under the write; retry.
+
+```json
+{
+  "error": "core.branch_enrollment kept changing; retry"
+}
+```
+
+Schema:
+
+```json
+{
+  "type": "object",
+  "description": "JSON error object with a single `error` message, written by handlers\nthat report a library or plugin error in their own words.",
+  "required": [
+    "error"
+  ],
+  "properties": {
+    "error": {
+      "type": "string",
+      "description": "What went wrong, as the handler describes it.",
+      "example": "plugin instance 3f9c2b7e-1d4a-4c8e-9b2f-6a7d8e9f0a1b not found"
+    }
+  }
+}
+```
+
+Status `415`: The request did not declare a JSON body.
+
+```text
+Expected request with `Content-Type: application/json`
+```
+
+Schema:
+
+A `text/plain` body: a string.
+
+Status `422`: The JSON does not fit the body: a missing field, a wrong type or an unknown shape.
+
+```text
+Failed to deserialize the JSON body into the target type: missing field `enrollment` at line 1 column 2
+```
+
+Schema:
+
+A `text/plain` body: a string.
+
+Status `500`: The library database could not be read or written.
+
+```json
+{
+  "error": "ORM / database plugin error: Connection Error: pool timed out while waiting for an open connection"
+}
+```
+
+Schema:
+
+```json
+{
+  "type": "object",
+  "description": "JSON error object with a single `error` message, written by handlers\nthat report a library or plugin error in their own words.",
+  "required": [
+    "error"
+  ],
+  "properties": {
+    "error": {
+      "type": "string",
+      "description": "What went wrong, as the handler describes it.",
+      "example": "plugin instance 3f9c2b7e-1d4a-4c8e-9b2f-6a7d8e9f0a1b not found"
+    }
+  }
+}
+```
+
+Status `503`: The sign-in could not be checked because the library did not answer in time (`session_check_unavailable`). The response carries `Retry-After`; ask again rather than treating the caller as signed out.
+
+```json
+{
+  "error": "session_check_unavailable",
+  "message": "Your sign-in could not be checked yet. Try again in a moment.",
+  "status": 503
+}
+```
+
+Schema:
+
+```json
+{
+  "type": "object",
+  "description": "JSON error object (`error`, `message`, numeric `status`) for API clients.",
+  "required": [
+    "error",
+    "message",
+    "status"
+  ],
+  "properties": {
+    "error": {
+      "type": "string",
+      "description": "Machine slug (same as [`ErrorBody::code`]).",
+      "example": "not_found"
+    },
+    "message": {
+      "type": "string",
+      "description": "Operator-facing explanation.",
+      "example": "That page or resource was not found."
+    },
+    "status": {
+      "type": "integer",
+      "format": "int32",
+      "description": "Numeric HTTP status (duplicates the response status for clients).",
+      "example": 404,
+      "minimum": 0
+    }
+  }
+}
+```
+
+Status `504`: The request ran past the API's time budget.
+
+```text
+request timed out
+```
+
+Schema:
+
+A `text/plain` body: a string.
+
+## `POST /api/config/branches/titles/remove`
+
+`POST /api/config/branches/titles/remove`: removes the entries of
+titles from a branch that stopped sharing or left. Delivered files stay.
+
+**Access:** The operator, or any signed-in user.
+
+**Credentials:** `operatorToken` or `operatorSession` or `portalSession`
+
+### Request body
+
+`application/json`: [`RemoveBranchTitles`](schemas.md#removebranchtitles)
+
+- `node_id` *string or null* — Only this branch's entries; every branch's when absent.
+
+### Responses
+
+- `200` — The branch's titles were removed. Body: [`BranchTitlesRemoved`](schemas.md#branchtitlesremoved) (`application/json`)
+  - `removed` *integer (int64)*, **required** — How many title entries were removed. At least 0.
+- `400` — The body is not syntactically valid JSON. Body: string (`text/plain`)
+- `401` — The caller is not signed in. Body: [`ApiError`](schemas.md#apierror) (`application/json`)
+  - `error` *string*, **required** — Stable machine slug.
+  - `message` *string* — Explanation for people.
+  - `status` *integer* — The HTTP status, repeated.
+- `403` — The user is not an active Owner (`forbidden`), the session has no user account (the standard error body), or the user must enroll a second factor first (`mfa_enrollment_required`). A write sent with a session cookie but without a matching `Origin` or `Referer` is refused. Body: [`ErrorAnswer`](schemas.md#erroranswer) (`application/json`)
+- `415` — The request did not declare a JSON body. Body: string (`text/plain`)
+- `422` — The JSON does not fit the body: a missing field, a wrong type or an unknown shape. Body: string (`text/plain`)
+- `500` — The library database could not be read or written. Body: [`ErrorMessage`](schemas.md#errormessage) (`application/json`)
+  - `error` *string*, **required** — What went wrong, as the handler describes it.
+- `503` — The sign-in could not be checked because the library did not answer in time (`session_check_unavailable`). The response carries `Retry-After`; ask again rather than treating the caller as signed out. Body: [`ErrorJson`](schemas.md#errorjson) (`application/json`)
+  - `error` *string*, **required** — Machine slug (same as [`ErrorBody::code`]).
+  - `message` *string*, **required** — Operator-facing explanation.
+  - `status` *integer (int32)*, **required** — Numeric HTTP status (duplicates the response status for clients). At least 0.
+- `504` — The request ran past the API's time budget. Body: string (`text/plain`)
+
+### Example request
+
+```console
+$ curl 'http://127.0.0.1:8787/api/config/branches/titles/remove' \
+    -X POST \
+    -H 'Authorization: Bearer <operatorToken>' \
+    -H 'Content-Type: application/json' \
+    -d '{}'
+```
+
+```powershell
+Invoke-RestMethod -Uri 'http://127.0.0.1:8787/api/config/branches/titles/remove' `
+    -Method Post `
+    -Headers @{ Authorization = 'Bearer <operatorToken>' } `
+    -ContentType 'application/json' `
+    -Body '{}'
+```
+
+```python
+import requests
+
+response = requests.post(
+    "http://127.0.0.1:8787/api/config/branches/titles/remove",
+    headers={"Authorization": "Bearer <operatorToken>"},
+    json={},
+)
+print(response.status_code, response.text)
+```
+
+```javascript
+const response = await fetch("http://127.0.0.1:8787/api/config/branches/titles/remove", {
+  method: "POST",
+  headers: { Authorization: "Bearer <operatorToken>", "Content-Type": "application/json" },
+  body: JSON.stringify({}),
+});
+console.log(response.status, await response.text());
+```
+
+```rust
+let client = reqwest::Client::new();
+let response = client
+    .post("http://127.0.0.1:8787/api/config/branches/titles/remove")
+    .header("Authorization", "Bearer <operatorToken>")
+    .json(&serde_json::json!({}))
+    .send()
+    .await?;
+println!("{} {}", response.status(), response.text().await?);
+```
+
+### Example response
+
+Status `200`: The branch's titles were removed.
+
+```json
+{
+  "removed": 3
+}
+```
+
+Schema:
+
+```json
+{
+  "type": "object",
+  "description": "JSON body after detached branch titles were removed.",
+  "required": [
+    "removed"
+  ],
+  "properties": {
+    "removed": {
+      "type": "integer",
+      "format": "int64",
+      "description": "How many title entries were removed.",
+      "example": 3,
+      "minimum": 0
+    }
+  }
+}
+```
+
+Status `400`: The body is not syntactically valid JSON.
+
+```text
+Failed to parse the request body as JSON: expected value at line 1 column 1
+```
+
+Schema:
+
+A `text/plain` body: a string.
+
+Status `401`: The caller is not signed in.
+
+```json
+{
+  "error": "unauthorized",
+  "message": "Operator authentication is required. Sign in with your operator token.",
+  "status": 401
+}
+```
+
+Schema:
+
+```json
+{
+  "type": "object",
+  "description": "An error. `error` is a stable slug; bodies the error middleware writes also carry `message` and `status`, and some routes add fields of their own.",
+  "required": [
+    "error"
+  ],
+  "properties": {
+    "error": {
+      "type": "string",
+      "description": "Stable machine slug.",
+      "examples": [
+        "not_found"
+      ]
+    },
+    "message": {
+      "type": "string",
+      "description": "Explanation for people.",
+      "examples": [
+        "That page or resource was not found."
+      ]
+    },
+    "status": {
+      "type": "integer",
+      "description": "The HTTP status, repeated.",
+      "examples": [
+        404
+      ]
+    }
+  }
+}
+```
+
+Status `403`: The user is not an active Owner (`forbidden`), the session has no user account (the standard error body), or the user must enroll a second factor first (`mfa_enrollment_required`). A write sent with a session cookie but without a matching `Origin` or `Referer` is refused.
+
+```json
+{
+  "error": "forbidden"
+}
+```
+
+Schema:
+
+```json
+{
+  "anyOf": [
+    {
+      "type": "object",
+      "description": "The session middleware's standard body (`error`, `message`, `status`).",
+      "required": [
+        "error",
+        "message",
+        "status"
+      ],
+      "properties": {
+        "error": {
+          "type": "string",
+          "description": "Machine slug (same as [`ErrorBody::code`]).",
+          "example": "not_found"
+        },
+        "message": {
+          "type": "string",
+          "description": "Operator-facing explanation.",
+          "example": "That page or resource was not found."
+        },
+        "status": {
+          "type": "integer",
+          "format": "int32",
+          "description": "Numeric HTTP status (duplicates the response status for clients).",
+          "example": 404,
+          "minimum": 0
+        }
+      }
+    },
+    {
+      "type": "object",
+      "description": "A slug or a sentence in `error`.",
+      "required": [
+        "error"
+      ],
+      "properties": {
+        "error": {
+          "type": "string",
+          "description": "What went wrong, as the handler describes it.",
+          "example": "plugin instance 3f9c2b7e-1d4a-4c8e-9b2f-6a7d8e9f0a1b not found"
+        }
+      }
+    },
+    {
+      "type": "object",
+      "description": "A slug in `error` and a sentence in `detail`.",
+      "required": [
+        "error",
+        "detail"
+      ],
+      "properties": {
+        "error": {
+          "type": "string",
+          "description": "Stable machine slug clients branch on.",
+          "example": "invalid_request"
+        },
+        "detail": {
+          "type": "string",
+          "description": "What went wrong, for the person reading the answer.",
+          "example": "the redirect URI must be loopback or https"
+        }
+      }
+    }
+  ],
+  "description": "An error answer in one of several shapes: the standard body, `error` alone, or `error` with `detail`; the route's examples name each."
+}
+```
+
+Status `415`: The request did not declare a JSON body.
+
+```text
+Expected request with `Content-Type: application/json`
+```
+
+Schema:
+
+A `text/plain` body: a string.
+
+Status `422`: The JSON does not fit the body: a missing field, a wrong type or an unknown shape.
+
+```text
+Failed to deserialize the JSON body into the target type: node_id: invalid type: integer `1`, expected a string at line 1 column 12
+```
+
+Schema:
+
+A `text/plain` body: a string.
+
+Status `500`: The library database could not be read or written.
+
+```json
+{
+  "error": "ORM / database plugin error: Connection Error: pool timed out while waiting for an open connection"
+}
+```
+
+Schema:
+
+```json
+{
+  "type": "object",
+  "description": "JSON error object with a single `error` message, written by handlers\nthat report a library or plugin error in their own words.",
+  "required": [
+    "error"
+  ],
+  "properties": {
+    "error": {
+      "type": "string",
+      "description": "What went wrong, as the handler describes it.",
+      "example": "plugin instance 3f9c2b7e-1d4a-4c8e-9b2f-6a7d8e9f0a1b not found"
+    }
+  }
+}
+```
+
+Status `503`: The sign-in could not be checked because the library did not answer in time (`session_check_unavailable`). The response carries `Retry-After`; ask again rather than treating the caller as signed out.
+
+```json
+{
+  "error": "session_check_unavailable",
+  "message": "Your sign-in could not be checked yet. Try again in a moment.",
+  "status": 503
+}
+```
+
+Schema:
+
+```json
+{
+  "type": "object",
+  "description": "JSON error object (`error`, `message`, numeric `status`) for API clients.",
+  "required": [
+    "error",
+    "message",
+    "status"
+  ],
+  "properties": {
+    "error": {
+      "type": "string",
+      "description": "Machine slug (same as [`ErrorBody::code`]).",
+      "example": "not_found"
+    },
+    "message": {
+      "type": "string",
+      "description": "Operator-facing explanation.",
+      "example": "That page or resource was not found."
+    },
+    "status": {
+      "type": "integer",
+      "format": "int32",
+      "description": "Numeric HTTP status (duplicates the response status for clients).",
+      "example": 404,
+      "minimum": 0
+    }
+  }
+}
+```
+
+Status `504`: The request ran past the API's time budget.
+
+```text
+request timed out
+```
+
+Schema:
+
+A `text/plain` body: a string.
+
+## `PUT /api/config/branches/members-books`
+
+`PUT /api/config/branches/members-books`: turn this library's "Acquire
+all of this branch's members' books" on or off for one branch.
+
+While on, the branch's catalog sync also sends the books its members
+acquired that it lists to this library (its "List my members' books"
+setting and each member's opt-out still decide), not only its owner's.
+A change restarts the branch's catalog pass, so books it no longer sends
+are withdrawn when that pass ends; files already delivered stay.
+
+**Access:** The operator, or any signed-in user.
+
+**Credentials:** `operatorToken` or `operatorSession` or `portalSession`
+
+### Request body
+
+`application/json`: [`MembersBooksBody`](schemas.md#membersbooksbody)
+
+- `node_id` *string*, **required** — The branch's node id, as Settings → Branches lists it.
+- `acquire` *boolean*, **required** — "Acquire all of this branch's members' books".
+
+### Responses
+
+- `200` — The setting after the change. Body: [`BranchMembersBooks`](schemas.md#branchmembersbooks) (`application/json`)
+  - `node_id` *string*, **required** — The branch.
+  - `acquire_members_books` *boolean*, **required** — "Acquire all of this branch's members' books", as stored.
+- `400` — The node id is malformed. As `text/plain`, when the body is not syntactically valid JSON. Body: [`ErrorMessage`](schemas.md#errormessage) (`application/json`); string (`text/plain`)
+  - `error` *string*, **required** — What went wrong, as the handler describes it.
+- `401` — The caller is not signed in. Body: [`ApiError`](schemas.md#apierror) (`application/json`)
+  - `error` *string*, **required** — Stable machine slug.
+  - `message` *string* — Explanation for people.
+  - `status` *integer* — The HTTP status, repeated.
+- `403` — The user is not an active Owner (`forbidden`), the session has no user account (the standard error body), or the user must enroll a second factor first (`mfa_enrollment_required`). A write sent with a session cookie but without a matching `Origin` or `Referer` is refused. Body: [`ErrorAnswer`](schemas.md#erroranswer) (`application/json`)
+- `404` — No branch of this library has that node id. Body: [`ErrorMessage`](schemas.md#errormessage) (`application/json`)
+  - `error` *string*, **required** — What went wrong, as the handler describes it.
+- `415` — The request did not declare a JSON body. Body: string (`text/plain`)
+- `422` — The JSON does not fit the body: a missing field, a wrong type or an unknown shape. Body: string (`text/plain`)
+- `500` — The library database could not be read or written. Body: [`ErrorMessage`](schemas.md#errormessage) (`application/json`)
+  - `error` *string*, **required** — What went wrong, as the handler describes it.
+- `503` — The branch's catalog sync kept changing under the write; retry. When the sign-in could not be checked because the library did not answer in time, the answer is `session_check_unavailable` instead, with `Retry-After`; ask again rather than treating the caller as signed out. Body: [`ErrorMessage`](schemas.md#errormessage) or [`ErrorJson`](schemas.md#errorjson) (`application/json`)
+- `504` — The request ran past the API's time budget. Body: string (`text/plain`)
+
+### Example request
+
+```console
+$ curl 'http://127.0.0.1:8787/api/config/branches/members-books' \
+    -X PUT \
+    -H 'Authorization: Bearer <operatorToken>' \
+    -H 'Content-Type: application/json' \
+    -d '{"node_id": "2b7e1c4d-9f3a-4e8b-a6c5-0d1e2f3a4b5c", "acquire": true}'
+```
+
+```powershell
+Invoke-RestMethod -Uri 'http://127.0.0.1:8787/api/config/branches/members-books' `
+    -Method Put `
+    -Headers @{ Authorization = 'Bearer <operatorToken>' } `
+    -ContentType 'application/json' `
+    -Body '{"node_id": "2b7e1c4d-9f3a-4e8b-a6c5-0d1e2f3a4b5c", "acquire": true}'
+```
+
+```python
+import requests
+
+response = requests.put(
+    "http://127.0.0.1:8787/api/config/branches/members-books",
+    headers={"Authorization": "Bearer <operatorToken>"},
+    json={"node_id": "2b7e1c4d-9f3a-4e8b-a6c5-0d1e2f3a4b5c", "acquire": True},
+)
+print(response.status_code, response.text)
+```
+
+```javascript
+const response = await fetch("http://127.0.0.1:8787/api/config/branches/members-books", {
+  method: "PUT",
+  headers: { Authorization: "Bearer <operatorToken>", "Content-Type": "application/json" },
+  body: JSON.stringify({"node_id": "2b7e1c4d-9f3a-4e8b-a6c5-0d1e2f3a4b5c", "acquire": true}),
+});
+console.log(response.status, await response.text());
+```
+
+```rust
+let client = reqwest::Client::new();
+let response = client
+    .put("http://127.0.0.1:8787/api/config/branches/members-books")
+    .header("Authorization", "Bearer <operatorToken>")
+    .json(&serde_json::json!({"node_id": "2b7e1c4d-9f3a-4e8b-a6c5-0d1e2f3a4b5c", "acquire": true}))
+    .send()
+    .await?;
+println!("{} {}", response.status(), response.text().await?);
+```
+
+### Example response
+
+Status `200`: The setting after the change.
+
+```json
+{
+  "node_id": "2b7e1c4d-9f3a-4e8b-a6c5-0d1e2f3a4b5c",
+  "acquire_members_books": true
+}
+```
+
+Schema:
+
+```json
+{
+  "type": "object",
+  "description": "JSON body after `PUT /api/config/branches/members-books`.",
+  "required": [
+    "node_id",
+    "acquire_members_books"
+  ],
+  "properties": {
+    "node_id": {
+      "type": "string",
+      "description": "The branch.",
+      "example": "2b7e1c4d-9f3a-4e8b-a6c5-0d1e2f3a4b5c"
+    },
+    "acquire_members_books": {
+      "type": "boolean",
+      "description": "\"Acquire all of this branch's members' books\", as stored.",
+      "example": true
+    }
+  }
+}
+```
+
+Status `400`: The node id is malformed. As `text/plain`, when the body is not syntactically valid JSON.
+
+```json
+{
+  "error": "invalid node_id"
+}
+```
+
+Schema:
+
+```json
+{
+  "type": "object",
+  "description": "JSON error object with a single `error` message, written by handlers\nthat report a library or plugin error in their own words.",
+  "required": [
+    "error"
+  ],
+  "properties": {
+    "error": {
+      "type": "string",
+      "description": "What went wrong, as the handler describes it.",
+      "example": "plugin instance 3f9c2b7e-1d4a-4c8e-9b2f-6a7d8e9f0a1b not found"
+    }
+  }
+}
+```
+
+Status `401`: The caller is not signed in.
+
+```json
+{
+  "error": "unauthorized",
+  "message": "Operator authentication is required. Sign in with your operator token.",
+  "status": 401
+}
+```
+
+Schema:
+
+```json
+{
+  "type": "object",
+  "description": "An error. `error` is a stable slug; bodies the error middleware writes also carry `message` and `status`, and some routes add fields of their own.",
+  "required": [
+    "error"
+  ],
+  "properties": {
+    "error": {
+      "type": "string",
+      "description": "Stable machine slug.",
+      "examples": [
+        "not_found"
+      ]
+    },
+    "message": {
+      "type": "string",
+      "description": "Explanation for people.",
+      "examples": [
+        "That page or resource was not found."
+      ]
+    },
+    "status": {
+      "type": "integer",
+      "description": "The HTTP status, repeated.",
+      "examples": [
+        404
+      ]
+    }
+  }
+}
+```
+
+Status `403`: The user is not an active Owner (`forbidden`), the session has no user account (the standard error body), or the user must enroll a second factor first (`mfa_enrollment_required`). A write sent with a session cookie but without a matching `Origin` or `Referer` is refused.
+
+```json
+{
+  "error": "forbidden"
+}
+```
+
+Schema:
+
+```json
+{
+  "anyOf": [
+    {
+      "type": "object",
+      "description": "The session middleware's standard body (`error`, `message`, `status`).",
+      "required": [
+        "error",
+        "message",
+        "status"
+      ],
+      "properties": {
+        "error": {
+          "type": "string",
+          "description": "Machine slug (same as [`ErrorBody::code`]).",
+          "example": "not_found"
+        },
+        "message": {
+          "type": "string",
+          "description": "Operator-facing explanation.",
+          "example": "That page or resource was not found."
+        },
+        "status": {
+          "type": "integer",
+          "format": "int32",
+          "description": "Numeric HTTP status (duplicates the response status for clients).",
+          "example": 404,
+          "minimum": 0
+        }
+      }
+    },
+    {
+      "type": "object",
+      "description": "A slug or a sentence in `error`.",
+      "required": [
+        "error"
+      ],
+      "properties": {
+        "error": {
+          "type": "string",
+          "description": "What went wrong, as the handler describes it.",
+          "example": "plugin instance 3f9c2b7e-1d4a-4c8e-9b2f-6a7d8e9f0a1b not found"
+        }
+      }
+    },
+    {
+      "type": "object",
+      "description": "A slug in `error` and a sentence in `detail`.",
+      "required": [
+        "error",
+        "detail"
+      ],
+      "properties": {
+        "error": {
+          "type": "string",
+          "description": "Stable machine slug clients branch on.",
+          "example": "invalid_request"
+        },
+        "detail": {
+          "type": "string",
+          "description": "What went wrong, for the person reading the answer.",
+          "example": "the redirect URI must be loopback or https"
+        }
+      }
+    }
+  ],
+  "description": "An error answer in one of several shapes: the standard body, `error` alone, or `error` with `detail`; the route's examples name each."
+}
+```
+
+Status `404`: No branch of this library has that node id.
+
+```json
+{
+  "error": "not_a_branch"
+}
+```
+
+Schema:
+
+```json
+{
+  "type": "object",
+  "description": "JSON error object with a single `error` message, written by handlers\nthat report a library or plugin error in their own words.",
+  "required": [
+    "error"
+  ],
+  "properties": {
+    "error": {
+      "type": "string",
+      "description": "What went wrong, as the handler describes it.",
+      "example": "plugin instance 3f9c2b7e-1d4a-4c8e-9b2f-6a7d8e9f0a1b not found"
+    }
+  }
+}
+```
+
+Status `415`: The request did not declare a JSON body.
+
+```text
+Expected request with `Content-Type: application/json`
+```
+
+Schema:
+
+A `text/plain` body: a string.
+
+Status `422`: The JSON does not fit the body: a missing field, a wrong type or an unknown shape.
+
+```text
+Failed to deserialize the JSON body into the target type: missing field `node_id` at line 1 column 2
+```
+
+Schema:
+
+A `text/plain` body: a string.
+
+Status `500`: The library database could not be read or written.
+
+```json
+{
+  "error": "ORM / database plugin error: Connection Error: pool timed out while waiting for an open connection"
+}
+```
+
+Schema:
+
+```json
+{
+  "type": "object",
+  "description": "JSON error object with a single `error` message, written by handlers\nthat report a library or plugin error in their own words.",
+  "required": [
+    "error"
+  ],
+  "properties": {
+    "error": {
+      "type": "string",
+      "description": "What went wrong, as the handler describes it.",
+      "example": "plugin instance 3f9c2b7e-1d4a-4c8e-9b2f-6a7d8e9f0a1b not found"
+    }
+  }
+}
+```
+
+Status `503`: The branch's catalog sync kept changing under the write; retry. When the sign-in could not be checked because the library did not answer in time, the answer is `session_check_unavailable` instead, with `Retry-After`; ask again rather than treating the caller as signed out.
+
+```json
+{
+  "error": "service unavailable: the branch's catalog fence kept changing"
+}
+```
+
+Schema:
+
+```json
+{
+  "anyOf": [
+    {
+      "type": "object",
+      "description": "JSON error object with a single `error` message, written by handlers\nthat report a library or plugin error in their own words.",
+      "required": [
+        "error"
+      ],
+      "properties": {
+        "error": {
+          "type": "string",
+          "description": "What went wrong, as the handler describes it.",
+          "example": "plugin instance 3f9c2b7e-1d4a-4c8e-9b2f-6a7d8e9f0a1b not found"
+        }
+      }
+    },
+    {
+      "type": "object",
+      "description": "JSON error object (`error`, `message`, numeric `status`) for API clients.",
+      "required": [
+        "error",
+        "message",
+        "status"
+      ],
+      "properties": {
+        "error": {
+          "type": "string",
+          "description": "Machine slug (same as [`ErrorBody::code`]).",
+          "example": "not_found"
+        },
+        "message": {
+          "type": "string",
+          "description": "Operator-facing explanation.",
+          "example": "That page or resource was not found."
+        },
+        "status": {
+          "type": "integer",
+          "format": "int32",
+          "description": "Numeric HTTP status (duplicates the response status for clients).",
+          "example": 404,
+          "minimum": 0
+        }
+      }
+    }
+  ]
 }
 ```
 
