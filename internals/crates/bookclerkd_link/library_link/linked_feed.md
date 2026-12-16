@@ -4,7 +4,7 @@ On a branch: trading Discover feeds for its Owner with the library it
 joined (`docs/adr/person-state.md`, *Linked recommendations*).
 
 One [`LinkedFeedSync`](#linkedfeedsync) runs beside each link's client. While connected,
-at most once every [`LINKED_FEED_EVERY`](../../bookclerk_library/README.md#linked_feed_every) it sends the Owner's stored
+at most once every `LINKED_FEED_EVERY` it sends the Owner's stored
 feed here (`discover.feed`, [`bookclerk_discover::linked_feed_for`](../../bookclerk_discover/README.md#linked_feed_for)) and
 stores the library's answer as the Owner's candidates
 (`LibraryStore::store_linked_cards`), then queues the Owner's ranking

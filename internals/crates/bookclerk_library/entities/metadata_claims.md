@@ -47,11 +47,11 @@ Row shape for one claim.
 - `subject_kind`: What the claim is about: `edition`.
 - `subject_id`: The subject's id (`editions.id`).
 - `field`: The field: `chapters`.
-- `source_kind`: The kind of source ([`crate::ChapterSourceKind`](../README.md#chaptersourcekind) spelling).
+- `source_kind`: The kind of source (`crate::ChapterSourceKind` spelling).
 - `source_id`: Which source of that kind: a plugin key for a provider or a store,
   empty for a person's edit and for Bookclerk's own processing.
 - `locale`: BCP 47 language of the value; empty when unknown or not applicable.
-- `quality`: Where a machine source ranks ([`crate::ClaimQuality`](../README.md#claimquality) spelling);
+- `quality`: Where a machine source ranks (`crate::ClaimQuality` spelling);
   empty for people and for Bookclerk's own processing.
 - `value_digest`: Digest of the value (a `chapter_lists` row for chapters).
 - `runtime_ms`: Length of the timeline the value was measured on, in milliseconds.

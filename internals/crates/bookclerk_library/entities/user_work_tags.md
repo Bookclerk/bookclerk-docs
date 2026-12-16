@@ -4,7 +4,7 @@ SeaORM entity for `user_work_tags`: one user's tags on a work, one row
 per tag.
 
 Written with `user_title_state.tags` by
-[`crate::LibraryStore::set_user_title_state`](../README.md#librarystoreset_user_title_state), so the library page can
+`crate::LibraryStore::set_user_title_state`, so the library page can
 filter by a tag.
 
 | Item | Kind | Summary |

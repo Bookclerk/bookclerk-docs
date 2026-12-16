@@ -13,7 +13,7 @@ outlive any individual store account and must never be touched by
 | [`INTEGRATION`](#integration) | constant | Store / portal integration accounts (Audible, Libro, Chirp, GA, Widevine). |
 | [`OPERATOR`](#operator) | constant | Operator-owned destination / control-plane secrets (S3, …). |
 | [`USER`](#user) | constant | First-party user secrets (TOTP), purged when that user is deleted. |
-| [`PLUGIN_INSTANCE`](#plugin_instance) | constant | Secrets owned by one `crate::control_plane::PluginInstanceId`. |
+| [`PLUGIN_INSTANCE`](#plugin_instance) | constant | Secrets owned by one `bookclerk_control_plane::PluginInstanceId`. |
 
 ## Constants
 
@@ -47,6 +47,6 @@ First-party user secrets (TOTP), purged when that user is deleted.
 pub const PLUGIN_INSTANCE: &str = "plugin_instance";
 ```
 
-Secrets owned by one [`crate::control_plane::PluginInstanceId`](control_plane.md#plugininstanceid).
+Secrets owned by one `bookclerk_control_plane::PluginInstanceId`.
 
 Not purged with store accounts. `account_id` is the instance id.

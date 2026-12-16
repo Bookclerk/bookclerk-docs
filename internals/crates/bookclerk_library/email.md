@@ -20,7 +20,7 @@ Trim, lowercase, and validate a contact email; empty becomes `None`.
 
 #### Errors
 
-Returns [`LibraryError::InvalidEmail`](README.md#libraryerror) when the value is non-empty but not a
+Returns `LibraryError::InvalidEmail` when the value is non-empty but not a
 valid address (including a domain without a dot, such as `user@gmail`).
 
 ### is_valid_user_email

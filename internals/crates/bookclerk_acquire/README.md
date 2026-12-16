@@ -157,7 +157,7 @@ fn probe(&self) -> FileProbe
 What the library's probe found in the copy's primary audio: its
 media type, average bitrate and whether it is lossless. The acquire
 compares it with its own store download when the copy came from
-another store ([`bookclerk_library::FileProbe::is_better_than`](../bookclerk_library/README.md#fileprobeis_better_than)),
+another store (`bookclerk_library::FileProbe::is_better_than`),
 and probes the copy itself before it believes the answer.
 
 #### LibraryCopy::files
@@ -839,7 +839,7 @@ Request to acquire a single title.
 - `record_as`: The writer the files this acquire writes are recorded under
   (`edition_files.writer`) instead of one of the run's own: the take
   of a branch's catalog offer records them under the offer
-  ([`bookclerk_library::AcquireWriter::for_offer`](../bookclerk_library/README.md#acquirewriterfor_offer)), so they stay
+  (`bookclerk_library::AcquireWriter::for_offer`), so they stay
   known as that branch's delivery. `None` for every other acquire.
 
 Implements: `Clone`, `Debug`
@@ -1529,7 +1529,7 @@ pub async fn call_number_of(
 
 The short Bookclerk id of the edition account holding `holding_id`
 (`holdings.id`) sells, for `<call number>`
-([`bookclerk_library::call_number`](../bookclerk_library/README.md#call_number)).
+(`bookclerk_library::call_number`).
 
 #### Returns
 

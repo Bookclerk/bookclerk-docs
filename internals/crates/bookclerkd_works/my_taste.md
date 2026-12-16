@@ -7,7 +7,7 @@ say about it.
 profile ([`bookclerk_discover::SemanticProfile`](../bookclerk_discover/README.md#semanticprofile)) with the works that
 make each one, how much each weighs, and the patron's choices. The
 other routes change those choices, which are kept apart from the
-derived profile ([`bookclerk_library::TasteChoices`](../bookclerk_library/README.md#tastechoices)):
+derived profile (`bookclerk_library::TasteChoices`):
 
 - `PATCH /api/discover/taste/axes/{axis_id}` renames an axis or sets
   how much it should count;

@@ -4,7 +4,7 @@ The library's page index (`library_work_rows`), kept current by library
 events.
 
 `GET /api/library/works` pages one row per held work from this index
-(see [`bookclerk_library::LibraryStore::library_works_page`](../bookclerk_library/README.md#librarystorelibrary_works_page)). Two pieces
+(see `bookclerk_library::LibraryStore::library_works_page`). Two pieces
 keep it current:
 
 - **Event consumer.** The daemon registers one library-wide consumer,
@@ -16,7 +16,7 @@ keep it current:
   `book_acquired` the work of its edition (or title), and
   `edition_acquire_changed` the work of its edition.
 - **Rebuild job.** When the library has no finished build of
-  [`bookclerk_library::LIBRARY_INDEX_LAYOUT`](../bookclerk_library/README.md#library_index_layout) (a new library, a database
+  `bookclerk_library::LIBRARY_INDEX_LAYOUT` (a new library, a database
   copied to another backend, a new layout), the heartbeat queues one
   `library_index_rebuild` job, which any node claims and which walks
   every work in pages.

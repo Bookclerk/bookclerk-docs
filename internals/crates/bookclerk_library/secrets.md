@@ -173,7 +173,7 @@ Inserts or replaces a sealed secret row.
 
 ##### Errors
 
-Returns [`LibraryError`](README.md#libraryerror) when the database write fails.
+Returns `LibraryError` when the database write fails.
 
 #### SecretStore::get
 
@@ -204,7 +204,7 @@ Loads one sealed secret by identity columns, if present.
 
 ##### Errors
 
-Returns [`LibraryError`](README.md#libraryerror) when the database read fails.
+Returns `LibraryError` when the database read fails.
 
 #### SecretStore::list
 
@@ -224,7 +224,7 @@ All matching sealed rows (ciphertext included).
 
 ##### Errors
 
-Returns [`LibraryError`](README.md#libraryerror) when the database read fails.
+Returns `LibraryError` when the database read fails.
 
 #### SecretStore::delete
 
@@ -251,7 +251,7 @@ Deletes one sealed secret by identity columns.
 
 ##### Errors
 
-Returns [`LibraryError`](README.md#libraryerror) when the database delete fails.
+Returns `LibraryError` when the database delete fails.
 
 ## Functions
 

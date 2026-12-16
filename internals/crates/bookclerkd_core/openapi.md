@@ -8,7 +8,7 @@ The OpenAPI pieces route handlers name: who a route group admits
 | --- | --- | --- |
 | [`BinaryBody`](#binarybody) | struct | A request body of raw bytes (a file upload), documented as `type: string, format: binary` so generated clients send the bytes rather than a JSON array. |
 | [`Access`](#access) | enum | Who a route group admits, as enforced by its auth layer. |
-| [`replicas_schema`](#replicas_schema) | function | The schema of a placement's `replicas`: a replica count (0 stops every replica) or `"all"`, as `bookclerk_library::control_plane::Replicas` serializes. |
+| [`replicas_schema`](#replicas_schema) | function | The schema of a placement's `replicas`: a replica count (0 stops every replica) or `"all"`, as `bookclerk_control_plane::Replicas` serializes. |
 
 ## Structs
 
@@ -108,7 +108,7 @@ pub fn replicas_schema() -> Schema
 ```
 
 The schema of a placement's `replicas`: a replica count (0 stops every
-replica) or `"all"`, as [`bookclerk_library::control_plane::Replicas`](../bookclerk_library/control_plane.md#replicas)
+replica) or `"all"`, as [`bookclerk_control_plane::Replicas`](../bookclerk_control_plane/README.md#replicas)
 serializes.
 
 #### Returns

@@ -1062,7 +1062,7 @@ Options passed to [`crate::ContentSource::fetch_title`](#contentsourcefetch_titl
 - `cache_dir`: Absolute directory for scratch downloads for this fetch.
 - `files_dir`: Root files directory (`BOOKCLERK_FILES_DIR`). Used for CDM / Widevine path
   resolution by Audible. Non-auth operations only; auth is loaded from the
-  [`bookclerk_library::LibraryStore`](../bookclerk_library/README.md#librarystore) passed directly to the trait method.
+  `bookclerk_library::LibraryStore` passed directly to the trait method.
 - `max_cache_bytes`: Optional on-disk budget for `cache_dir` (bytes). Sources should call
   [`Self::enforce_cache_budget`](#fetchoptionsenforce_cache_budget) between chunks.
 - `cancel`: Cooperative cancel for mid-fetch quota or a lost job fence.

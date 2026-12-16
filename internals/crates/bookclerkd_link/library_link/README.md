@@ -81,7 +81,7 @@ held work, and stops that client; the link is not dialed again.
 - [`consent`](consent.md): Host consent for owner plugins, per library link (H-4 design, section 5; step 8).
 - [`host_jobs`](host_jobs.md): How a host runs a job a library handed it (H-4 step 9).
 - [`join`](join.md): Operator API for joining a library from the web UI, and for leaving one (the welcome screen, the Join wizard and its "I have an invite" tab, and Settings → Library → Leave library).
-- [`keeper`](keeper.md): A branch keeping its person's single-keeper store accounts fresh in the libraries it shares them with ("one refresh keeper" in the library catalog network ADR; `bookclerk_library::control_plane::apply_keeper_update` is the library's side).
+- [`keeper`](keeper.md): A branch keeping its person's single-keeper store accounts fresh in the libraries it shares them with ("one refresh keeper" in the library catalog network ADR; `bookclerk_control_plane::apply_keeper_update` is the library's side).
 - [`linked_feed`](linked_feed.md): On a branch: trading Discover feeds for its Owner with the library it joined (`docs/adr/person-state.md`, *Linked recommendations*).
 - [`person_sync`](person_sync.md): On a branch: keeping its Owner's own state in step with the library it joined (`docs/adr/person-state.md`).
 - [`requests`](requests.md): On a branch: taking the interlibrary requests of the library it joined (`control_plane::branch_requests`).

@@ -27,7 +27,7 @@ PHC-formatted Argon2id hash string for durable storage.
 
 #### Errors
 
-Returns [`LibraryError::Other`](README.md#libraryerror) when hashing fails.
+Returns `LibraryError::Other` when hashing fails.
 
 ### verify_password
 
@@ -48,4 +48,4 @@ Verify a plaintext password against a stored PHC hash.
 
 #### Errors
 
-Returns [`LibraryError::Other`](README.md#libraryerror) when the stored hash cannot be parsed.
+Returns `LibraryError::Other` when the stored hash cannot be parsed.

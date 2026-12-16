@@ -64,7 +64,7 @@ First-party adapters (e.g. Audiobookshelf) live in
 - [`bookclerk_plugin_abi::QueueMessage`](../bookclerk_plugin_abi_wire/generated.md#queuemessage)
 - [`bookclerk_plugin_abi::QueueResult`](../bookclerk_plugin_abi_wire/generated.md#queueresult)
 - [`bookclerk_plugin_abi::QueueRetry`](../bookclerk_plugin_abi_wire/generated.md#queueretry)
-- [`tickets::hash_token`](../bookclerk_library/README.md#hash_token)
+- `tickets::hash_token`
 
 ## Traits
 

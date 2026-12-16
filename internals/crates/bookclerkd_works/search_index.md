@@ -17,7 +17,7 @@ its own copy. Two pieces keep it current without a CLI run:
 - **Rebuild job.** When the index has no finished rebuild of the current
   layout (a new node, a deleted directory, an older layout), the
   heartbeat queues a `search_index_rebuild` job pinned to this node
-  ([`bookclerk_library::JobPayload::node_id`](../bookclerk_library/README.md#jobpayload)), which reads the whole
+  (`bookclerk_library::JobPayload::node_id`), which reads the whole
   library in pages. Events delivered while it runs wait for it.
 
 See `docs/internals/jobs.md` (*Search index*).

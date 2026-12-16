@@ -45,11 +45,11 @@ Row shape for one account's revision on one share.
   it applied from its keeper; on a keeper, the newest one it sent.
   Each push a keeper sends carries a higher one than the last.
 - `observed`: On a keeper's `link:` row, the fingerprint of the sign-in it last
-  pushed ([`crate::control_plane::SignIn::fingerprint`](../control_plane.md#signin)); a different
+  pushed (`bookclerk_control_plane::SignIn::fingerprint`); a different
   one means a new sign-in to send. 0 on a library's rows.
 - `refresh_wanted_at`: On a library's `node:` row, RFC 3339 time one of the library's own
   guest calls found the kept sign-in expired and asked the keeper to
-  refresh it ([`crate::control_plane::request_keeper_refresh`](../control_plane.md#request_keeper_refresh)); NULL
+  refresh it (`bookclerk_control_plane::request_keeper_refresh`); NULL
   when nothing is asked. A push that applies clears it.
 - `updated_at`: RFC 3339 time this row was last written.
 

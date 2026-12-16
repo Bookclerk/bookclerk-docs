@@ -63,7 +63,7 @@ a guest without spawning one; [`GuestHost`](#guesthost) is the daemon's.
 | [`HostTitle`](#hosttitle) | struct | One title an acquire fetches here. |
 | [`AcquiredTitle`](#acquiredtitle) | struct | What acquiring one title left in its outbox. |
 | [`OutboxCopyFile`](#outboxcopyfile) | struct | One file of the offered copy in a title's outbox (`AcquiredTitle::copy`). |
-| [`CopyLedger`](#copyledger) | struct | Where a host records the copies it keeps on this install's own destinations: this install's own library (`bookclerk_library::control_plane::claim_link_copy`), for the library the job is for, by this node. |
+| [`CopyLedger`](#copyledger) | struct | Where a host records the copies it keeps on this install's own destinations: this install's own library (`bookclerk_control_plane::claim_link_copy`), for the library the job is for, by this node. |
 | [`CopyAttempt`](#copyattempt) | struct | One title's copy attempt in a `CopyLedger`: every key it copies is claimed under it first, and the attempt is kept or given back as a whole. |
 | [`OwnerTitleCopy`](#ownertitlecopy) | struct | A title of the branch owner's that the owner committed, as this host kept it (`HostGuests::import_owner_title`). |
 | [`GuestHost`](#guesthost) | struct | The daemon's `HostGuests`: spawns the owner's plugin version materialized here as a jailed guest. |
@@ -461,7 +461,7 @@ pub struct CopyLedger {
 
 Where a host records the copies it keeps on this install's own
 destinations: this install's own library
-([`bookclerk_library::control_plane::claim_link_copy`](../../bookclerk_library/control_plane.md#claim_link_copy)), for the library
+([`bookclerk_control_plane::claim_link_copy`](../../bookclerk_control_plane/README.md#claim_link_copy)), for the library
 the job is for, by this node.
 
 **Fields**
@@ -556,7 +556,7 @@ pub struct RequestTitle<'a> {
 ```
 
 The fields of a title an acquire request names it with, read from a
-holding ([`AcquireTitle`](../../bookclerk_library/README.md#acquiretitle)): the owner's own, or on a host its scratch
+holding (`AcquireTitle`): the owner's own, or on a host its scratch
 library's, so both name the title the same way.
 
 **Fields**

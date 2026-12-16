@@ -136,7 +136,7 @@ requester owns nothing to scan.
 
 #### Errors
 
-Fails with a wrapped [`bookclerk_library::LibraryError::Forbidden`](../bookclerk_library/README.md#libraryerror) when
+Fails with a wrapped `bookclerk_library::LibraryError::Forbidden` when
 the requester may not scan what was asked, and with the read or write
 error otherwise. Jobs admitted before a failure stay admitted.
 
@@ -164,7 +164,7 @@ requester owns nothing to acquire.
 
 #### Errors
 
-Fails with a wrapped [`bookclerk_library::LibraryError::Forbidden`](../bookclerk_library/README.md#libraryerror) when
+Fails with a wrapped `bookclerk_library::LibraryError::Forbidden` when
 the requester may not acquire what was asked, and with the read or write
 error otherwise. Jobs admitted before a failure stay admitted.
 

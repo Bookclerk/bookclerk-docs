@@ -199,11 +199,11 @@ pub async fn open_memory() -> Result<DatabaseConnection>
 Opens an in-memory SQLite database, applies host schema, and returns a SeaORM proxy.
 
 Intended for unit tests and dry-run paths (no durable file). Version
-selection lives in [`bookclerk_library::apply_host_schema`](../bookclerk_library/README.md#apply_host_schema).
+selection lives in `bookclerk_library::apply_host_schema`.
 
 #### Errors
 
-Returns [`bookclerk_library::LibraryError`](../bookclerk_library/README.md#libraryerror) when the SeaORM proxy or host schema fails.
+Returns `bookclerk_library::LibraryError` when the SeaORM proxy or host schema fails.
 
 ### open_memory_unmigrated
 
@@ -224,7 +224,7 @@ query-deadline handler cannot be installed, or the SeaORM proxy fails.
 pub async fn open_store(path: &Path) -> Result<LibraryStore>
 ```
 
-Opens SQLite at `path`, applies host schema, and wraps it as a [`LibraryStore`](../bookclerk_library/README.md#librarystore).
+Opens SQLite at `path`, applies host schema, and wraps it as a `LibraryStore`.
 
 Prefer this entry point from CLI / tests that need the high-level library
 API rather than a raw [`DatabaseConnection`](https://docs.rs/sea_orm/latest/sea_orm/database/db_connection/struct.DatabaseConnection.html). Production guests use [`open`](#open).
@@ -243,7 +243,7 @@ Propagates errors from [`open`](#open) or host schema application.
 pub async fn open_store_memory() -> Result<LibraryStore>
 ```
 
-Opens an in-memory [`LibraryStore`](../bookclerk_library/README.md#librarystore) for tests.
+Opens an in-memory `LibraryStore` for tests.
 
 #### Errors
 

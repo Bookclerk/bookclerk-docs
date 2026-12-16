@@ -4,7 +4,7 @@ Named, deadline-bound store transactions (BookclerkSQL v2).
 
 A store operation that needs more than one atomic batch runs its
 statements inside one adapter transaction through
-[`LibraryStore::run_store_transaction`](README.md#librarystorerun_store_transaction). The wrapper owns the rules of
+`LibraryStore::run_store_transaction`. The wrapper owns the rules of
 the v2 contract (`docs/plugins/sql-contract/v2.md`, "Receipts and retries"):
 
 - every attempt is one serializable transaction with a deadline (2
@@ -19,7 +19,7 @@ the v2 contract (`docs/plugins/sql-contract/v2.md`, "Receipts and retries"):
   failure, deadlock, SQLite busy) is retried, read from typed codes;
 - a commit whose outcome is unknown is resolved from the receipt in a
   fresh read, and otherwise surfaces as
-  [`LibraryError::OutcomeUnknown`](README.md#libraryerror) carrying the operation id, which the
+  `LibraryError::OutcomeUnknown` carrying the operation id, which the
   caller resumes with the same [`StoreOperation`](#storeoperation).
 
 The body gets a [`StoreTransaction`](../bookclerk_db_exec/README.md#storetransaction), a SeaORM connection bound to the
@@ -88,7 +88,7 @@ fn is_retryable_abort(&self, err: &LibraryError) -> bool
 Whether `err`, returned by a statement of this attempt, is a
 confirmed abort the engine marks retryable. Reads typed codes only:
 on a native connection that is the driver code of a
-[`LibraryError::Orm`](README.md#libraryerror), so a body propagates statement errors with
+`LibraryError::Orm`, so a body propagates statement errors with
 `.map_err(LibraryError::Orm)` rather than `LibraryError::from_db_err`
 (which keeps only the message); an adapter attempt reads the code the
 adapter answered on the wire instead.
@@ -190,11 +190,11 @@ pub fn parse(id: &str) -> Result<Self>
 ```
 
 Parses an id the caller kept, for example from an earlier
-[`LibraryError::OutcomeUnknown`](README.md#libraryerror).
+`LibraryError::OutcomeUnknown`.
 
 ##### Errors
 
-[`LibraryError::Invalid`](README.md#libraryerror) unless `id` is 1 to 128 bytes of ASCII
+`LibraryError::Invalid` unless `id` is 1 to 128 bytes of ASCII
 letters, digits, `-`, `_`, `.` or `:`.
 
 #### StoreOperationId::as_str
@@ -241,7 +241,7 @@ Describes one request of the operation `name`.
 
 ##### Errors
 
-[`LibraryError::Other`](README.md#libraryerror) when `inputs` cannot be serialized.
+`LibraryError::Other` when `inputs` cannot be serialized.
 
 #### StoreOperation::with_lifetime
 
@@ -280,7 +280,7 @@ pub struct StoreOutcome<T> {
 }
 ```
 
-What [`LibraryStore::run_store_transaction`](README.md#librarystorerun_store_transaction) answers.
+What `LibraryStore::run_store_transaction` answers.
 
 **Fields**
 

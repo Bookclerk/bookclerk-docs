@@ -451,7 +451,7 @@ The topics it names.
 
 #### Errors
 
-Returns [`crate::LibraryError::Invalid`](README.md#libraryerror) for a body that is not a JSON
+Returns `crate::LibraryError::Invalid` for a body that is not a JSON
 object whose only field, written once, is `topics`, an array of topic
 names ([`CommitTopic::as_str`](#committopicas_str)).
 

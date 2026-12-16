@@ -4,7 +4,7 @@ SeaORM entity for `taste_work_rows`: what Discover reads of each work
 for a taste, kept current work by work.
 
 One row per work a refresh has looked at, written by
-[`crate::LibraryStore::refresh_library_works`](../README.md#librarystorerefresh_library_works). A held work's row
+`crate::LibraryStore::refresh_library_works`. A held work's row
 carries its `TasteTitle` as JSON (the first piece of it; a title wider
 than one piece continues in `taste_work_row_parts`); an unheld work
 keeps an empty row as the refresh fence.

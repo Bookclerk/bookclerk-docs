@@ -6,7 +6,7 @@ the books it reads from them for its person.
 A clerk signs in to a library as a person ([`api`]: Settings → Library
 → Library cards) and is not a node of it: it claims no work, runs none
 of that library's plugins, and holds a card instead of node keys
-(`bookclerk_library::control_plane::record_clerk_link`).
+(`bookclerk_control_plane::record_clerk_link`).
 
 For every active clerk link, one [`ClerkReader`](#clerkreader) keeps the library's
 clerk socket (`GET /api/clerk/v1/connect`) open with the card:
@@ -31,7 +31,7 @@ clerk socket (`GET /api/clerk/v1/connect`) open with the card:
   ([`RECONNECT_MIN`](#reconnect_min) to [`RECONNECT_MAX`](#reconnect_max)).
 
 On a branch, a patron's own link to their account on a library the
-branch joined ([`patrons`](patrons.md), `bookclerk_library::control_plane`'s patron
+branch joined ([`patrons`](patrons.md), `bookclerk_control_plane`'s patron
 links) runs the same reader with [`CardHolder::Patron`]: it dials the
 library's clerk socket with the patron's token at the branch link's
 address and only keeps that patron's own state and Discover picks in
@@ -148,7 +148,7 @@ where
 ```
 
 Runs `work`, for a patron's card while holding patron links still
-([`hold_patron_links`](../../bookclerk_library/control_plane.md#hold_patron_links)),
+([`hold_patron_links`](../../bookclerk_control_plane/README.md#hold_patron_links)),
 so a generation check and the local writes after it see no relink
 or unlink in between. The held work runs in a task of its own that
 owns the hold: if the reader is aborted meanwhile, the work still

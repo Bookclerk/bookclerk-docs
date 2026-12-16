@@ -34,7 +34,9 @@ opens it on in-memory SQLite and adds fixtures.
 
 ## Modules
 
+- [`capped`](capped.md): A library over an adapter that refuses replies past byte, cell and bind caps a test sets, the way a database plugin refuses a reply past its advertised limits. For store and control-plane tests of paged reads.
 - [`paging`](paging.md): Checks that a paged listing returns what the full listing returns.
+- [`postgres`](postgres.md): Two-pool PostgreSQL stores for tests that race two connections, on the disposable server `BOOKCLERK_TEST_POSTGRES_URL` names.
 
 ## Structs
 

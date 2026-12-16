@@ -22,7 +22,7 @@ patron scope reads as unknown (404), exactly as on the library's pages.
 
 **One check.** Whether a person may play an edition, and which files
 that means, is decided in one place
-([`bookclerk_library::control_plane::plan_playback`](../bookclerk_library/control_plane.md#plan_playback), the rule a copy
+([`bookclerk_control_plane::plan_playback`](../bookclerk_control_plane/README.md#plan_playback), the rule a copy
 grant uses). The manifest, a new session and every stream request run
 it, so a right that ends stops the next request rather than waiting for
 a session to close.

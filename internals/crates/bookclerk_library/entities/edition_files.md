@@ -4,7 +4,7 @@ SeaORM entity for `edition_files`: every file key an acquire or a host
 upload wrote, per output destination, and the edition it belongs to
 (library data model ADR, `docs/adr/library-data-model.md`,
 section 3). Written by the acquire pipeline
-([`crate::LibraryStore::record_edition_file`](../README.md#librarystorerecord_edition_file)) and by
+(`crate::LibraryStore::record_edition_file`) and by
 `control_plane::uploads`, which refuses an upload a key another edition
 holds and deletes an aborted upload's copy only while the key is still
 its own.
@@ -59,7 +59,7 @@ Row shape for one recorded file key.
 - `storage_key`: Storage key on that destination.
 - `owner_kind`: `edition`: files belong to editions.
 - `owner_id`: The edition id.
-- `role`: What the file is ([`crate::FileRole`](../README.md#filerole)).
+- `role`: What the file is (`crate::FileRole`).
 - `lossless`: 1 for a lossless audio encoding; 0 otherwise or unknown (an integer,
   as every flag column is, so each database adapter decodes it alike).
 - `bitrate_kbps`: Average audio bitrate in kilobits per second, once probed.
@@ -84,7 +84,7 @@ Row shape for one recorded file key.
 - `duration_ms`: The running time a player sees, in milliseconds; null when unknown,
   never zero.
 - `writer`: The host upload id that claimed the key last, or an acquire's
-  writer ([`crate::store::AcquireWriter`](../README.md#acquirewriter)) for an acquire on this node.
+  writer (`crate::store::AcquireWriter`) for an acquire on this node.
 - `written_at`: RFC 3339 time of the latest claim.
 - `write_complete`: `0` while an acquire that recorded an audio key ahead of its write
   has not yet probed (or cleared) the bytes it wrote; `1` otherwise. The probe backfill walk reads and writes only complete

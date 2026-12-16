@@ -5,8 +5,8 @@ destination and where it stands (storage destinations ADR,
 `docs/adr/storage-destinations.md`, decision 3).
 
 Written by the acquire pipeline once each destination's write ends
-([`crate::LibraryStore::set_copy_stored`](../README.md#librarystoreset_copy_stored),
-[`crate::LibraryStore::set_copy_pending`](../README.md#librarystoreset_copy_pending)) and by a host upload's commit
+(`crate::LibraryStore::set_copy_stored`,
+`crate::LibraryStore::set_copy_pending`) and by a host upload's commit
 on the owner; read by acquire candidate selection, which visits an
 acquired edition again while a destination that takes it lacks a stored
 copy.

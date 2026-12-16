@@ -1,7 +1,7 @@
 # bookclerk_library::entities::chapter_lists
 
 SeaORM entity for `chapter_lists`: one stored chapter list, named by
-its digest. Written by [`crate::LibraryStore`](../README.md#librarystore)'s chapter methods
+its digest. Written by `crate::LibraryStore`'s chapter methods
 (`store::chapters`) after every entry of the list.
 
 | Item | Kind | Summary |

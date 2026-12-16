@@ -28,7 +28,7 @@ URLs), resolves it to an active patron, and hands the handler a
 is an audio edition the library acquired, listed through the patron's
 scope exactly as the library's own pages are; streams go through the
 playback core's one check
-([`bookclerk_library::control_plane::plan_playback`](../bookclerk_library/control_plane.md#plan_playback)) on every request,
+([`bookclerk_control_plane::plan_playback`](../bookclerk_control_plane/README.md#plan_playback)) on every request,
 with the Download control covering streaming.
 
 Errors are short plain-text bodies with the status apps check, as the

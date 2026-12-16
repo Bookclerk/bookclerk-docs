@@ -1,4 +1,4 @@
-# bookclerk_library::control_plane
+# bookclerk_control_plane
 
 Database-backed control plane: node identity and typed configuration.
 
@@ -9,8 +9,24 @@ table. Other `config.toml` sections stay transitional.
 
 See `docs/adr/control-plane.md`.
 
+## What belongs here
+
+The control-plane domains that sit on top of the library store: node
+identity and enrollment, plugin instances, deployments and placement,
+job routing, library links, branches, copies, uploads and ingest, and
+the typed configuration documents other than the two the store itself
+reads (collections and the patron scope, in
+`bookclerk_library::config_documents`, re-exported here).
+
+This crate depends on `bookclerk-library` and never the other way round.
+It writes through the store's canonical SQL-v1 batches and named
+transactions only (the same `clippy.toml` rules as the library). Hosts
+(`bookclerkd`, the CLI, the plugin host) depend on it; nothing below
+them does.
+
 | Item | Kind | Summary |
 | --- | --- | --- |
+| [`SourceScopeKeeper`](#sourcescopekeeper) | trait | Keeper reads and requests on a storefront's `SourceScope`. |
 | [`AdminControlOverrides`](#admincontroloverrides) | struct | One Administrator's overrides: a value for some switches, and the library's default for the rest (an absent or `null` field). |
 | [`AdminControls`](#admincontrols) | struct | A value for each switch: the library's default, or what applies to one Administrator. |
 | [`AssignedAdminControls`](#assignedadmincontrols) | struct | A user's switches: the library's default, their overrides, and what applies to them. |
@@ -36,8 +52,6 @@ See `docs/adr/control-plane.md`.
 | [`ClerkLink`](#clerklink) | struct | One library this install holds (or held) a library card for. |
 | [`LibraryCard`](#librarycard) | struct | A library card in plain form: zeroized on drop, redacted in `Debug`. |
 | [`NewClerkLink`](#newclerklink) | struct | What a sign-in returned, to record with `record_clerk_link`. |
-| [`LibraryCollection`](#librarycollection) | struct | One collection: a name and the storage key prefixes whose files belong to it. |
-| [`LibraryCollections`](#librarycollections) | struct | The library's collections: the `core.collections` document and the body of `PUT /api/library/collections`. |
 | [`AccountRef`](#accountref) | struct | One store account, by storefront plugin key and store account id. |
 | [`AddConnectionsBody`](#addconnectionsbody) | struct | `POST /api/config/join/connections` body. |
 | [`AddConnectionsRequest`](#addconnectionsrequest) | struct | An "Add my connections" request: the library it names (trimmed) and the accounts picked, between 1 and `MAX_ADD_CONNECTIONS` of them. |
@@ -55,11 +69,6 @@ See `docs/adr/control-plane.md`.
 | [`DeploymentObservation`](#deploymentobservation) | struct | One node's observation of a deployment. |
 | [`PluginDeployment`](#plugindeployment) | struct | One desired deployment row. |
 | [`DestinationPlacementV1`](#destinationplacementv1) | struct | The body of a `core.destination` document. |
-| [`DocumentKey`](#documentkey) | struct | Address of one configuration document. |
-| [`StoredDocument`](#storeddocument) | struct | One stored document before domain parsing. |
-| [`VerifiedLibraryOwner`](#verifiedlibraryowner) | struct | Proof that a user was an active Owner when the write was authorized. |
-| [`VerifiedNodeOwner`](#verifiednodeowner) | struct | Proof that a user owned a node when the write was authorized. |
-| [`VerifiedPatronAdministrator`](#verifiedpatronadministrator) | struct | Proof that a user was an active Owner or Administrator when a write of the library's patron defaults was authorized. |
 | [`DownloadRequestAsk`](#downloadrequestask) | struct | A validated `DownloadRequestBody`: the work id trimmed and well formed. |
 | [`DownloadRequestBody`](#downloadrequestbody) | struct | `POST /api/download-requests` body: the work to download. |
 | [`DownloadRequestPlan`](#downloadrequestplan) | struct | What a download request for a work fetches. |
@@ -105,9 +114,6 @@ See `docs/adr/control-plane.md`.
 | [`KeptShare`](#keptshare) | struct | One account this install shares with a library it joined, as the keeper sees it. |
 | [`RefreshWanted`](#refreshwanted) | struct | One account a library asks its keeper branch to refresh (`request_keeper_refresh`). |
 | [`SignIn`](#signin) | struct | An account's current sign-in on its keeper (`sign_in_revision`). |
-| [`LeaseFence`](#leasefence) | struct | Proof, checked against the database, that this holder still holds a lease. Call `LeaseFence::check` before each destructive step. |
-| [`LibraryLease`](#librarylease) | struct | A held library lease. |
-| [`SingletonDuty`](#singletonduty) | struct | One periodic duty that exactly one live node runs per interval. |
 | [`CapacityBody`](#capacitybody) | struct | `POST /api/config/join/capacity` body: one library and the job cap to set for it. |
 | [`JobCapRequest`](#jobcaprequest) | struct | A validated job cap change: the library it names (trimmed) and its new cap, `None` for an equal share. |
 | [`LibraryLink`](#librarylink) | struct | One library this install enrolled into. |
@@ -122,7 +128,6 @@ See `docs/adr/control-plane.md`.
 | [`LinkImport`](#linkimport) | struct | One title the library committed, as the branch kept it. |
 | [`OwnerShareFilter`](#ownersharefilter) | struct | Which of this install's acquired books the catalog sync sends the library `library_id`: the branch owner's own books, those held by a store account connected here to the branch's person (`super::branch_person`); the books that library asked for through an interlibrary request and this branch still lists to it (`still_listed_requests`); and, while that library acquires all of this branch's members' books, the books of every store account this branch lists to it (`listed_accounts`). Never one imported from that library (`books_imported_from_link`). With no single person, the owner's books are not among them. |
 | [`TakenCopy`](#takencopy) | struct | A book of this install whose files came from a library it joined, by its store identity here. |
-| [`LiveRevision`](#liverevision) | struct | One topic's revision: a counter that every write to the topic's table moves forward by at least one. |
 | [`AssignedControls`](#assignedcontrols) | struct | A user's controls: the library's default, their overrides, and what applies to them. |
 | [`ControlChanges`](#controlchanges) | struct | Changes to some of one patron's overrides: a choice for each named control; a control left out (or `null`) keeps what it had, so two Administrators editing different controls do not undo each other. |
 | [`ControlOverrides`](#controloverrides) | struct | One patron's overrides: a value for some controls; the rest (an absent or `null` field) follow the library's default for a Member and are allowed for an Administrator. |
@@ -139,12 +144,6 @@ See `docs/adr/control-plane.md`.
 | [`NewPatronLink`](#newpatronlink) | struct | What a patron's sign-in returned, to record with `record_patron_link`. |
 | [`PatronLink`](#patronlink) | struct | One patron's link to their account on one library. |
 | [`PatronLinkHold`](#patronlinkhold) | struct | Held while a person pass checks a patron link and writes what crossed on it (`hold_patron_links`): no patron link is recorded, signed out or cleaned up on this host meanwhile. |
-| [`AssignedScope`](#assignedscope) | struct | A Member's scope and where it came from. |
-| [`PatronScope`](#patronscope) | struct | Which part of the library a patron sees. |
-| [`PutDefaultScope`](#putdefaultscope) | struct | `PUT /api/users/default-scope` body. |
-| [`PutUserScope`](#putuserscope) | struct | `PUT /api/users/{id}/scope` body. |
-| [`ScopeRule`](#scoperule) | struct | One rule of a scope: a field, one value of it, and its effect. |
-| [`ScopeVersion`](#scopeversion) | struct | Opaque version of a scope as one read saw it, which a write names so that it goes through only while the scope is still what was read. |
 | [`NewPendingJoin`](#newpendingjoin) | struct | What a joining daemon records when it starts a sign-in. |
 | [`PendingJoin`](#pendingjoin) | struct | A pending join as stored (no secrets). |
 | [`TakenJoin`](#takenjoin) | struct | A consumed pending join with its secrets. `Debug` prints no secret. |
@@ -182,13 +181,9 @@ See `docs/adr/control-plane.md`.
 | [`WebhookRequest`](#webhookrequest) | struct | One verified request to store. |
 | [`WebhookTarget`](#webhooktarget) | struct | The webhook a URL token names. |
 | [`WebhookUrlToken`](#webhookurltoken) | struct | A webhook URL token: 43 characters of unpadded base64url. |
-| [`WindowEntry`](#windowentry) | struct | One work in the window's merged view. |
-| [`WindowEntryEdition`](#windowentryedition) | struct | One edition of a `WindowEntry`, and the library that holds it. |
-| [`WindowSnapshot`](#windowsnapshot) | struct | Merged edition groups indexed by entry key and local work for paged reads. |
 | [`WindowSearch`](#windowsearch) | struct | Parsed Library search terms, applied before paging the linked inventory. |
 | [`EventsSettingsV1`](#eventssettingsv1) | struct | Typed `[events]` document, schema version 1. |
 | [`NodeRuntimeSettingsV1`](#noderuntimesettingsv1) | struct | Typed node-scoped runtime document, schema version 1. |
-| [`ConfigurationDocument`](#configurationdocument) | struct | A parsed domain document plus its revision metadata. |
 | [`ControlPlaneSession`](#controlplanesession) | struct | Identity, secret root, and the authoritative events document for this process. |
 | [`LinkRevoked`](#linkrevoked) | enum | What `revoke_account_link` did. |
 | [`SignInLink`](#signinlink) | enum | What `link_signed_in_account` did. |
@@ -206,8 +201,6 @@ See `docs/adr/control-plane.md`.
 | [`DeploymentReplace`](#deploymentreplace) | enum | Outcome of `replace_plugin_deployment`. |
 | [`DeploymentStatus`](#deploymentstatus) | enum | Observed deployment status. |
 | [`DesiredState`](#desiredstate) | enum | What a deployment row asks its node to do, and who decided it. |
-| [`ConfigActor`](#configactor) | enum | Who is allowed to write a configuration document. |
-| [`ReplaceOutcome`](#replaceoutcome) | enum | Result of a compare-and-swap replacement. |
 | [`EnrollmentActor`](#enrollmentactor) | enum | Who is acting on enrollment links and node credentials. |
 | [`BranchRelationship`](#branchrelationship) | enum | How a node relates to the library, as people are told: a shared branch serves the library from its database, and a branch with its own database is a remote branch when it reports a public address (it is a core branch other installs can reach) and a local branch when it does not. |
 | [`NodeKind`](#nodekind) | enum | How a node joined the library. |
@@ -230,16 +223,11 @@ See `docs/adr/control-plane.md`.
 | [`CopyTarget`](#copytarget) | enum | Whether a key held a file before an attempt wrote its copy there. |
 | [`LinkCopyClaim`](#linkcopyclaim) | enum | What `claim_link_copy` found. |
 | [`LinkImportOutcome`](#linkimportoutcome) | enum | What `import_link_title` did. |
-| [`LiveTopic`](#livetopic) | enum | A topic of the live socket. |
 | [`ControlChoice`](#controlchoice) | enum | What a change does to one control of one patron. |
 | [`MemberControl`](#membercontrol) | enum | One thing a patron may be allowed or refused. |
-| [`NodeMessage`](#nodemessage) | enum | One message on a `node.<node_id>` queue. The body is the JSON of this enum (`{"type": "deployment.changed", ...}`). |
 | [`ObservabilityReplace`](#observabilityreplace) | enum | Outcome of `replace_observability_settings`. |
 | [`OutputReplace`](#outputreplace) | enum | Outcome of `replace_output`. |
 | [`PatronLinkState`](#patronlinkstate) | enum | Whether this install still holds a patron link's token. |
-| [`ExplicitContent`](#explicitcontent) | enum | Whether a patron sees books marked as explicit (adult) content. |
-| [`RuleEffect`](#ruleeffect) | enum | Whether a `ScopeRule` lets matching books in or keeps them out. |
-| [`ScopeField`](#scopefield) | enum | The book field a `ScopeRule` matches one value of. |
 | [`PlacementWrite`](#placementwrite) | enum | Outcome of `put_plugin_placement`. |
 | [`Replicas`](#replicas) | enum | How many nodes should run a placed instance. |
 | [`RemoteApprover`](#remoteapprover) | enum | Who gives an approval. |
@@ -274,8 +262,6 @@ See `docs/adr/control-plane.md`.
 | [`load_default_admin_controls`](#load_default_admin_controls) | function | Loads the library's default Administrator switches document. |
 | [`set_admin_control_overrides`](#set_admin_control_overrides) | function | Replaces the overrides of `user_id`; with none, the Administrator follows the library's default for every switch again. |
 | [`set_default_admin_controls`](#set_default_admin_controls) | function | Replaces the library's default Administrator switches under compare-and-swap, creating the document when absent and retrying a few times on a concurrent edit. |
-| [`load_artifact_blob`](#load_artifact_blob) | function | Reads an archive stored by `put_artifact_blob`. |
-| [`put_artifact_blob`](#put_artifact_blob) | function | Stores a small archive and returns its `blob:sha256:<hex>` URL. |
 | [`accept_catalog_batch`](#accept_catalog_batch) | function | Records one batch of `node_id`'s shared titles under `fence`, then the cursor after it. Every title is checked before any is written; a title this library already holds for the branch's owner is skipped. Each other title is resolved into the library model and held by the branch (`holding_added` when new), and the holding's share state is written with the cursor (in one transaction when the database plugin's statement limit allows, else in parts with the cursor last), each statement gated on the fence still being live, the branch still sharing and its credential live. A holding is stamped with the pass under way, and with `done` (the last batch of a pass) while a pass from the start is under way, the branch's holdings the pass did not name are removed (`withdrawn`) and the pass ends; `done` on a resumed incremental pass changes nothing more. |
 | [`begin_catalog`](#begin_catalog) | function | Opens (or reopens) `node_id`'s catalog sync with the settings the branch reports: records them on its node row, bumps its catalog fence (frames under an older fence are lost from now on), and answers where to resume. A change of either setting restarts the pass from the start, so titles the new setting excludes are withdrawn when the pass ends; so does a session `FULL_CATALOG_PASS_EVERY` after the last full pass. With sharing off, every title the branch shared is removed (`stopped_sharing`). |
 | [`branch_provenance`](#branch_provenance) | function | The provenance text of titles shared by `node_id`: the holder key of its node holdings. |
@@ -313,7 +299,6 @@ See `docs/adr/control-plane.md`.
 | [`link_peer`](#link_peer) | function | The `account_shares.peer` of a library this install received accounts from. |
 | [`member_accounts`](#member_accounts) | function | The store accounts `user_id` has connected here: linked to any of the user's portal identities and still connected (`connection_status` is `active`), sorted by plugin key and account id. |
 | [`member_may_connect_accounts`](#member_may_connect_accounts) | function | Whether `user_id` may connect store accounts on this instance: an active user whose member controls allow it (`super::MemberControl::LinkAccounts`). |
-| [`node_peer`](#node_peer) | function | The `account_shares.peer` of a branch node this library sent accounts to. |
 | [`record_accounts_sent`](#record_accounts_sent) | function | Records that `accounts` were sent to the branch `node_id` (`account_shares`, direction `SHARE_SENT`), in atomic batches of at most 13 accounts; a repeat refreshes the time. |
 | [`record_accounts_sent_to`](#record_accounts_sent_to) | function | Records that `accounts` were sent to `peer` (`node_peer` for a branch, `link_peer` for a library this install offered them to), as `record_accounts_sent` does. |
 | [`revoke_unlinked_account`](#revoke_unlinked_account) | function | Takes back a store account a refused login stored: deletes its secrets and marks it `revoked` with scans off, in one atomic batch whose every statement applies only while no link holds the account. |
@@ -341,11 +326,6 @@ See `docs/adr/control-plane.md`.
 | [`record_clerk_link`](#record_clerk_link) | function | Seals `card` and records the link as active, replacing an earlier sign-in to the same library. |
 | [`set_clerk_link_person`](#set_clerk_link_person) | function | Binds the card to the local user whose own state it keeps in step: the Owner who signed in, or the only active Owner (`super::branch_person`). |
 | [`sign_out_clerk_link`](#sign_out_clerk_link) | function | Marks a link signed out, deletes its card and drops the books read through it. Answers the link as it now stands, or `None` when there is no such link. |
-| [`collections_revision`](#collections_revision) | function | The collections document's revision, 0 when it was never written. The page index rebuild compares it before and after its walk. |
-| [`library_collections`](#library_collections) | function | The library's collections; none when the document was never written. |
-| [`load_collections`](#load_collections) | function | Reads the stored collections document, if one was ever written. |
-| [`parse_collections_request`](#parse_collections_request) | function | Parses and validates a `PUT /api/library/collections` body from its raw bytes, sans IO, the way the route reads it: JSON into `LibraryCollections`, then `LibraryCollections::validate`. |
-| [`set_library_collections`](#set_library_collections) | function | Replaces the library's collections (compare-and-swap, audited) and, when they changed, drops the page index's finished build so every row is rebuilt with the new prefixes. |
 | [`parse_add_connections_request`](#parse_add_connections_request) | function | Parses and validates a `POST /api/config/join/connections` body from its raw bytes, sans IO, the way the route reads it: JSON into `AddConnectionsBody`, then `AddConnectionsBody::validate`. |
 | [`parse_disconnect_request`](#parse_disconnect_request) | function | Parses a `POST /api/config/join/connections/disconnect` body from its raw bytes, sans IO, the way the route reads it: JSON into `DisconnectBody`, then `DisconnectBody::into_request`. |
 | [`authorize_copy`](#authorize_copy) | function | The files `token` may download for copy `copy_id`, or `None`. |
@@ -378,8 +358,6 @@ See `docs/adr/control-plane.md`.
 | [`destination_key`](#destination_key) | function | The `core.destination` address for one plugin instance. |
 | [`load_destination_placement`](#load_destination_placement) | function | Loads one destination's placement document. |
 | [`set_destination_filter`](#set_destination_filter) | function | Replaces one destination's filter under compare-and-swap, creating the document when absent and retrying a few times on a concurrent edit. |
-| [`audit_count`](#audit_count) | function | Counts audit rows for one namespace. |
-| [`change_count`](#change_count) | function | Counts committed change notices for one namespace. |
 | [`parse_download_request`](#parse_download_request) | function | Parses and validates a `POST /api/download-requests` body from its raw bytes, sans IO, the way the route reads it: JSON into `DownloadRequestBody`, then `DownloadRequestBody::validate`. |
 | [`plan_download_request`](#plan_download_request) | function | Plans a download request for `work_id`. |
 | [`authorized_enrollment_link`](#authorized_enrollment_link) | function | The link a branch or shared branch sign-in redeems through: its id and secret are derived from the authorization code and the PKCE verifier, so a retry of the same exchange (same code, verifier and keys) finds the same link and answers from its receipt, and a wrong verifier can never redeem it. |
@@ -399,11 +377,9 @@ See `docs/adr/control-plane.md`.
 | [`revoke_enrollment_link`](#revoke_enrollment_link) | function | Revokes an unredeemed link. Returns the link as stored afterwards. |
 | [`revoke_node_credential`](#revoke_node_credential) | function | Revokes a branch node's credential and tells every node, so the node holding that host's connection can close it. |
 | [`set_branch_enrollment_enabled`](#set_branch_enrollment_enabled) | function | Turns branch enrollment on or off for the library. |
-| [`verify_library_owner`](#verify_library_owner) | function | Returns a `ConfigActor::LibraryOwner` when `user_id` is an active Owner. |
 | [`current_process_incarnation`](#current_process_incarnation) | function | This process's incarnation. Stable until the process exits. |
 | [`encode_node_identity_file`](#encode_node_identity_file) | function | The `NODE_IDENTITY_FILE` contents `install_node_identity` writes, for a caller that stages the file itself (a shared branch applying its bootstrap as one recoverable step) with mode `0600`. |
 | [`install_node_identity`](#install_node_identity) | function | Writes the identity file for a node id the library already recorded, bound to `library_id`, replacing any file there atomically. A shared branch joining a library takes the node id the library minted for it at redeem, so its first heartbeat lands on that `nodes` row. |
-| [`list_node_ids`](#list_node_ids) | function | Lists node ids, sorted. |
 | [`list_nodes`](#list_nodes) | function | Every node row, sorted by id. |
 | [`load_node`](#load_node) | function | Loads one node row. |
 | [`load_or_create_node_identity`](#load_or_create_node_identity) | function | Loads the identity file or creates a new node id. |
@@ -494,15 +470,6 @@ See `docs/adr/control-plane.md`.
 | [`request_keeper_refresh`](#request_keeper_refresh) | function | Asks the branch that keeps this account for this library to refresh its sign-in now: one of the library's own guest calls found the access token expired and, the account being kept elsewhere, could not refresh it here (`refresh_kept_elsewhere`). Marks the keeper's `node:` row (`refresh_wanted_at`); the keeper reads the marks over its link (`refreshes_wanted_from`) and the next push that applies clears it. |
 | [`sign_in_revision`](#sign_in_revision) | function | The keeper's view of an account's sign-in: when its newest secret was written here and a fingerprint of all of them, or `None` when it has no secret. |
 | [`still_as_received`](#still_as_received) | function | True when this install's copy of an account it received from the library `library_id` is still the one it was sent: none of its secrets was written after the account last arrived from there. |
-| [`acquire_lease`](#acquire_lease) | function | Acquires or renews `name` for `holder` for `ttl`. |
-| [`acquire_lease_on`](#acquire_lease_on) | function | `acquire_lease` on a bare connection (schema migration runs before a `LibraryStore` exists). |
-| [`list_leases`](#list_leases) | function | Every lease row, held or expired, by name. |
-| [`load_lease`](#load_lease) | function | The current row of lease `name`, held or expired. |
-| [`load_lease_on`](#load_lease_on) | function | `load_lease` on a bare connection. |
-| [`release_lease`](#release_lease) | function | Gives up a held lease so another holder may take it at once. |
-| [`release_lease_on`](#release_lease_on) | function | `release_lease` on a bare connection. |
-| [`renew_lease`](#renew_lease) | function | Fencing check: extends a lease this holder still holds. |
-| [`renew_lease_on`](#renew_lease_on) | function | `renew_lease` on a bare connection. |
 | [`decode_spki_pin`](#decode_spki_pin) | function | Decodes an SPKI pin: base64url (no padding) of a SHA-256 digest. |
 | [`join_cycle`](#join_cycle) | function | This library's own library id when `parent_ancestry` names it: joining that library would make a cycle (A ← B ← A, A ← B ← C ← A). `None` when it does not, or this install has no library identity yet. |
 | [`join_overflows_ancestry`](#join_overflows_ancestry) | function | True when joining a library that reports `parent_ancestry` would give this library more ancestors (itself and every library above it) than `bookclerk_node_proto::MAX_ANCESTRY`: `library_ancestry` would then leave the farthest out, and a library joining this one later could no longer be checked for a loop through them. An ancestry cut at that limit by the library itself always holds exactly the limit, so this refuses it too. Such a join is refused rather than cut short. |
@@ -534,8 +501,6 @@ See `docs/adr/control-plane.md`.
 | [`books_imported_from_link`](#books_imported_from_link) | function | Every book imported from the library `library_id`, by store identity: the books the catalog sync must not send back to it. Read in keyset pages no larger than the database plugin's `maxResultRows`. |
 | [`import_link_title`](#import_link_title) | function | Imports a title the library committed into this install's own library (see the module docs). |
 | [`record_copy_taken_from_link`](#record_copy_taken_from_link) | function | Records that this install took its copy of `book` from the library `library_id`, so the catalog sync never sends that library a book it provided itself (`books_imported_from_link`). A book already recorded for that library is left as it is; one taken from several libraries is recorded once for each. |
-| [`changed_topics`](#changed_topics) | function | The topics whose revision differs between `before` and `after`. |
-| [`live_revisions`](#live_revisions) | function | Reads every topic's revision in one statement over `live_topic_revisions`. |
 | [`assigned_member_controls`](#assigned_member_controls) | function | The controls of `user`: the library's default, their overrides, and what applies to them. |
 | [`change_default_member_controls`](#change_default_member_controls) | function | Changes only the named default controls under compare-and-swap: each attempt applies `changes` to the stored default it read, so a concurrent edit of another control is kept rather than overwritten. |
 | [`change_member_control_overrides`](#change_member_control_overrides) | function | Changes only the named overrides of `user_id`, keeping every other override as stored (`change_member_control_overrides_for`). |
@@ -552,12 +517,6 @@ See `docs/adr/control-plane.md`.
 | [`set_member_control_overrides`](#set_member_control_overrides) | function | Replaces the overrides of `user_id`; with none, the user follows the library's default for every control again. |
 | [`set_member_control_overrides_for`](#set_member_control_overrides_for) | function | Replaces the overrides of `user`, as the caller read them when it checked that the actor may manage them; with none, the user follows the library's default for every control again. |
 | [`user_may`](#user_may) | function | Whether `user_id` may do `control` here. An unknown user may not. |
-| [`is_node_consumer_id`](#is_node_consumer_id) | function | True when a catalog / delivery `plugin_id` is a node consumer rather than a plugin. |
-| [`is_valid_node_id`](#is_valid_node_id) | function | True when `node_id` can name a node: `node.<node_id>` is a valid queue name. Minted ids are lowercase UUIDs, which always qualify. |
-| [`node_consumer_id`](#node_consumer_id) | function | Catalog id of a node's own consumer (`node:<node_id>`). |
-| [`node_queue_name`](#node_queue_name) | function | Queue a node consumes: `node.<node_id>`. Registration accepts only node ids for which this is a valid queue name (`is_valid_node_id`). |
-| [`publish_node_message`](#publish_node_message) | function | Publishes `message` onto `node.<node_id>`. |
-| [`publish_to_all_nodes`](#publish_to_all_nodes) | function | Publishes `message` onto every registered node's queue. |
 | [`instance_demand`](#instance_demand) | function | What one more guest of `instance_id` is expected to need: the largest ceiling any node recorded for it, or `None` when no node ran it yet. |
 | [`list_node_statuses`](#list_node_statuses) | function | Every node's latest heartbeat, by node id. |
 | [`load_node_status`](#load_node_status) | function | One node's latest heartbeat, if its daemon ever ran. |
@@ -587,21 +546,6 @@ See `docs/adr/control-plane.md`.
 | [`patron_person_link`](#patron_person_link) | function | The person link a patron link's own state goes over on this branch. |
 | [`record_patron_link`](#record_patron_link) | function | Seals `card` and records the patron's link as active, replacing an earlier link of the same patron to the same library. |
 | [`sign_out_patron_link`](#sign_out_patron_link) | function | Marks the patron link created at `created_at` signed out, deletes its token, and forgets what the patron's state brought here over it. Answers the link as it now stands, or `None` when there is no such link or a newer one replaced it. |
-| [`assigned_patron_scope`](#assigned_patron_scope) | function | The scope a user has: their own, or the library's default. |
-| [`default_patron_scope`](#default_patron_scope) | function | The library's default scope: the stored document, or no restriction. |
-| [`default_work_scope`](#default_work_scope) | function | The page index filter for a caller who is not a library user, such as a session whose identity is linked to nobody: the library default, with no store accounts of their own. `None` when the default hides nothing. |
-| [`load_default_patron_scope`](#load_default_patron_scope) | function | Loads the library's default scope document. |
-| [`parse_default_scope_request`](#parse_default_scope_request) | function | Parses the body of `PUT /api/users/default-scope` from its raw bytes, sans IO, the way the route reads it: JSON into `PutDefaultScope`, then the scope trimmed (`PatronScope::normalized`) and checked (`PatronScope::validate`) as `set_default_patron_scope` does. |
-| [`parse_user_scope_request`](#parse_user_scope_request) | function | Parses the body of `PUT /api/users/{id}/scope` from its raw bytes, sans IO, the way the route reads it: JSON into `PutUserScope`, then the scope (when one is given) trimmed and checked as `set_patron_scope` does. |
-| [`replace_default_patron_scope`](#replace_default_patron_scope) | function | Replaces the library's default scope, only while it is still at `expected` (the version the caller read it at). |
-| [`replace_patron_scope`](#replace_patron_scope) | function | Gives a user their own scope, or with `None` returns them to the library's default, only while their scope is still at `expected` (the version the caller read it at). |
-| [`role_is_scoped`](#role_is_scoped) | function | Whether a role is ever scoped: Members are patrons, while Owners and Administrators always see the whole library. |
-| [`scope_for_user`](#scope_for_user) | function | The scope that applies to `user`: `None` for an Owner or Administrator, who see everything, and the assigned scope for a Member. |
-| [`set_default_patron_scope`](#set_default_patron_scope) | function | Replaces the library's default scope under compare-and-swap, creating the document when absent and retrying a few times on a concurrent edit. |
-| [`set_patron_scope`](#set_patron_scope) | function | Gives a user their own scope, or with `None` returns them to the library's default. |
-| [`verify_patron_administrator`](#verify_patron_administrator) | function | Checks that `user_id` is an active Owner or Administrator and returns the actor that may write the library's default scope. |
-| [`work_scope_for_subject`](#work_scope_for_subject) | function | The page index filter for a Discover subject: what a taste built for it may draw on, and what its taste pages may show. |
-| [`work_scope_for_user`](#work_scope_for_user) | function | The page index filter for `user`: `None` when nothing is hidden from them (an Owner or Administrator, or a patron whose scope has no rules). |
 | [`create_pending_join`](#create_pending_join) | function | Records a sign-in in progress: seals `verifier` and `keys` and writes the row under `hash_token(state)`. Expired rows are purged first. |
 | [`finish_pending_join`](#finish_pending_join) | function | Ends the pending join for `state`: deletes its row and sealed material. |
 | [`open_pending_join`](#open_pending_join) | function | Reads the pending join for `state` without consuming it: its facts and unsealed secrets, so a redeem that fails for a reason a retry can fix (the library unreachable, or its answer lost) can be tried again with the same keys. `None` for an unknown, finished or expired state. |
@@ -742,10 +686,7 @@ See `docs/adr/control-plane.md`.
 | [`update_node_runtime`](#update_node_runtime) | function | Applies `edit` to a node's runtime document (creating it with defaults when the node never wrote one) under compare-and-swap, retrying a few times on a concurrent edit. Budgets reach the scheduler with the node's next heartbeat. |
 | [`NodeBoundKey`](#nodeboundkey) | type alias | Tells whether a stored plugin key names a node-bound output (`JobClaimRequest::node_bound`). |
 | [`HeldBookKey`](#heldbookkey) | type alias | A book this library holds, by store identity: `(plugin_key, stored marketplace, stored product id, account_id)`. |
-| [`LiveRevisions`](#liverevisions) | type alias | Every topic's revision, in `LiveTopic::ALL` order. |
 | [`AccountKey`](#accountkey) | type alias | A store account, keyed as in `accounts`: `(plugin_key, account_id)`. |
-| [`ADMIN_CONTROLS_NAMESPACE`](#admin_controls_namespace) | constant | Namespace of the library document that holds the library's default Administrator switches. |
-| [`MAX_ARTIFACT_BLOB_BYTES`](#max_artifact_blob_bytes) | constant | Largest archive stored in the library, in bytes. |
 | [`DETACHED_LEFT`](#detached_left) | constant | Removal reason: the branch left the library (or was revoked). |
 | [`DETACHED_STOPPED_SHARING`](#detached_stopped_sharing) | constant | Removal reason: the branch turned "Share this branch's books" off. |
 | [`DETACHED_WITHDRAWN`](#detached_withdrawn) | constant | Removal reason: a full pass of the branch's catalog no longer named it. |
@@ -766,27 +707,13 @@ See `docs/adr/control-plane.md`.
 | [`LOOKUP_ANSWER_TTL`](#lookup_answer_ttl) | constant | How long a branch's answer stands: a question answered longer ago is asked again the next time `ask_branches` names its work. |
 | [`LOOKUP_RESEND`](#lookup_resend) | constant | How long a sent question waits for its answer before it is sent again. |
 | [`CLERK_CARD_NAME`](#clerk_card_name) | constant | `encrypted_secrets.name` of a clerk link's library card. |
-| [`COLLECTIONS_NAMESPACE`](#collections_namespace) | constant | Namespace of the library document that holds the library's collections. |
-| [`COLLECTIONS_SCHEMA_VERSION`](#collections_schema_version) | constant | Schema version of `LibraryCollections` in the document. |
-| [`MAX_COLLECTIONS`](#max_collections) | constant | Most collections a library may define. |
-| [`MAX_COLLECTIONS_JSON_BYTES`](#max_collections_json_bytes) | constant | Largest set of collections as compact JSON, in bytes: well inside the largest configuration document. |
-| [`MAX_COLLECTION_NAME_BYTES`](#max_collection_name_bytes) | constant | Longest collection name, in UTF-8 bytes after trimming. |
-| [`MAX_COLLECTION_PREFIXES`](#max_collection_prefixes) | constant | Most prefixes one collection may have. |
-| [`MAX_COLLECTION_PREFIX_BYTES`](#max_collection_prefix_bytes) | constant | Longest prefix, in UTF-8 bytes after trimming and the closing `/`. |
 | [`MAX_ADD_CONNECTIONS`](#max_add_connections) | constant | Most accounts one "Add my connections" request names: as many as one sealed account bundle carries. |
 | [`COPY_TOKEN_TTL_SECS`](#copy_token_ttl_secs) | constant | Seconds a copy token is accepted after its grant. |
 | [`CRON_FIRE_MAX_ATTEMPTS`](#cron_fire_max_attempts) | constant | Failure attempts a cron fire gets before it is terminal (the first run plus two retries with the queue's backoff). |
 | [`MAX_OBSERVATION_DETAIL_BYTES`](#max_observation_detail_bytes) | constant | Maximum UTF-8 size of an observation detail string. |
 | [`DESTINATION_NAMESPACE`](#destination_namespace) | constant | Namespace of a destination's host-owned placement document. |
 | [`DESTINATION_SCHEMA_VERSION`](#destination_schema_version) | constant | Schema version of `DestinationPlacementV1`. |
-| [`LIBRARY_SCOPE_ID`](#library_scope_id) | constant | Library scope instance. There is one library document per namespace. |
-| [`LIBRARY_SCOPE_TYPE`](#library_scope_type) | constant | Scope type stored for library documents. |
-| [`MAX_CONFIGURATION_DOCUMENT_BYTES`](#max_configuration_document_bytes) | constant | Maximum UTF-8 size of `document_json`. |
-| [`NODE_SCOPE_TYPE`](#node_scope_type) | constant | Scope type stored for node documents. |
-| [`PLUGIN_INSTANCE_CONFIG_NAMESPACE`](#plugin_instance_config_namespace) | constant | Namespace of a plugin instance's typed configuration document. |
-| [`PLUGIN_INSTANCE_SCOPE_TYPE`](#plugin_instance_scope_type) | constant | Scope type stored for one plugin instance's configuration. |
 | [`AUTHORIZED_LINK_CREATED_BY`](#authorized_link_created_by) | constant | Prefix of the `created_by` audit id of a link a sign-in created. |
-| [`BRANCH_ENROLLMENT_NAMESPACE`](#branch_enrollment_namespace) | constant | Namespace of the library's branch-enrollment switch. |
 | [`BRANCH_ENROLLMENT_SCHEMA_VERSION`](#branch_enrollment_schema_version) | constant | Schema version of `BranchEnrollmentSettingsV1`. |
 | [`DEFAULT_LINK_TTL`](#default_link_ttl) | constant | Default lifetime of a link. |
 | [`ENROLLMENT_TOKEN_PREFIX`](#enrollment_token_prefix) | constant | Version tag that starts every enrollment token. |
@@ -798,7 +725,6 @@ See `docs/adr/control-plane.md`.
 | [`MAX_BATCH_FILES`](#max_batch_files) | constant | Most files one batch's manifest may name. |
 | [`MAX_INTAKE_REF_BYTES`](#max_intake_ref_bytes) | constant | Longest intake storage key or signature a member may carry, in bytes; both are stored in one cell. |
 | [`MAX_REASON_BYTES`](#max_reason_bytes) | constant | Longest outcome reason, in bytes. |
-| [`INGRESS_NAMESPACE`](#ingress_namespace) | constant | Namespace of the library document that holds the ingress settings. |
 | [`INGRESS_SCHEMA_VERSION`](#ingress_schema_version) | constant | Schema version of `IngressSettings`. |
 | [`MAX_INSTANCE_SECRET_REFS`](#max_instance_secret_refs) | constant | Maximum secret refs in one schema-1 document. |
 | [`MAX_INSTANCE_SETTINGS`](#max_instance_settings) | constant | Maximum settings in one schema-1 document. |
@@ -811,19 +737,11 @@ See `docs/adr/control-plane.md`.
 | [`MAX_INTAKE_ERROR_BYTES`](#max_intake_error_bytes) | constant | Longest stored failure reason, in bytes; longer text is cut at a character boundary. |
 | [`ACCOUNT_SEMAPHORE_LIMIT`](#account_semaphore_limit) | constant | Permits an account semaphore grants: one job per store account at a time. |
 | [`ROUTED_CLAIM_CANDIDATES`](#routed_claim_candidates) | constant | Pending candidates read per page of a routed claim attempt (the claim pages on until it claims a job or the ready rows run out). |
-| [`EVENT_RETENTION_LEASE`](#event_retention_lease) | constant | Lease of the event retention duty (terminal deliveries, empty events, stale subscriber catalog rows). |
-| [`JOB_RETENTION_LEASE`](#job_retention_lease) | constant | Lease of the job retention duty (terminal `jobs` rows). |
-| [`KV_EXPIRY_LEASE`](#kv_expiry_lease) | constant | Lease of the plugin KV expiry duty. |
-| [`MIGRATION_LEASE`](#migration_lease) | constant | Lease a schema migration runs under (see `crate::apply_host_schema_with_batch_opts`). |
-| [`RECORD_RETENTION_LEASE`](#record_retention_lease) | constant | Lease of the record retention duty (expired credentials and tokens, finished uploads, abandoned scan inventories, old audit rows). |
-| [`SESSION_EXPIRY_LEASE`](#session_expiry_lease) | constant | Lease of the session duty (expired operator sessions, OIDC RP states, WebAuthn challenges). |
 | [`LIBRARY_LINK_ACTIVE`](#library_link_active) | constant | `library_links.state` of a link the host client connects. |
 | [`LIBRARY_LINK_KEYS_NAME`](#library_link_keys_name) | constant | `encrypted_secrets.name` of a link's node keys. |
 | [`LIBRARY_LINK_LEFT`](#library_link_left) | constant | `library_links.state` after this install left the library. |
 | [`LIBRARY_LINK_REVOKED`](#library_link_revoked) | constant | `library_links.state` once the owner revoked this node (close 4403). |
 | [`STALE_LINK_COPY_AGE_SECS`](#stale_link_copy_age_secs) | constant | How long a `copying` record of an earlier process waits before `stale_link_copies` answers it: two processes can share a node id for a moment during an overlapping restart, and the older one may still be finishing its copy. |
-| [`MEMBER_CONTROLS_NAMESPACE`](#member_controls_namespace) | constant | Namespace of the library document that holds the library's default member controls. |
-| [`NODE_CONSUMER_PREFIX`](#node_consumer_prefix) | constant | Catalog `plugin_id` prefix of a node's own consumer (`node:<node_id>`). |
 | [`AVAILABILITY_FULL_PPM`](#availability_full_ppm) | constant | Full availability in parts per million. |
 | [`AVAILABILITY_TAU`](#availability_tau) | constant | Time constant of the availability average (about a day). |
 | [`DEFAULT_GUEST_CPU_MILLICORES`](#default_guest_cpu_millicores) | constant | CPU a guest is assumed to need when no ceiling is known (the grant default, 80% of a core). |
@@ -837,11 +755,6 @@ See `docs/adr/control-plane.md`.
 | [`OUTPUT_SETTING_ALIASES`](#output_setting_aliases) | constant | Write-only aliases `OutputSettingsV1::set` also accepts. |
 | [`OUTPUT_SETTING_KEYS`](#output_setting_keys) | constant | Every `output.*` key `OutputSettingsV1::get` and `OutputSettingsV1::set` accept, in display order. |
 | [`PATRON_CARD_NAME`](#patron_card_name) | constant | `encrypted_secrets.name` of a patron link's token. |
-| [`EXPLICIT_FACET_KEY`](#explicit_facet_key) | constant | The page index value a work marked explicit carries under `WorkFacet::Explicit`. |
-| [`MAX_SCOPE_JSON_BYTES`](#max_scope_json_bytes) | constant | Largest scope as compact JSON, in bytes: one cell of the smallest reply the host accepts from a database plugin (`HOST_MIN_CELL_BYTES`), so a stored scope can be read back on every supported database. Sixteen rules fit when their values are short. |
-| [`MAX_SCOPE_RULES`](#max_scope_rules) | constant | Most rules one scope may hold. |
-| [`MAX_SCOPE_VALUE_BYTES`](#max_scope_value_bytes) | constant | Longest rule value, in UTF-8 bytes. |
-| [`PATRON_SCOPE_NAMESPACE`](#patron_scope_namespace) | constant | Namespace of the library document that holds the library's default scope. |
 | [`MAX_JOIN_NAME_BYTES`](#max_join_name_bytes) | constant | Longest branch or library name stored. |
 | [`PENDING_JOIN_TTL`](#pending_join_ttl) | constant | How long a sign-in may take before its pending row is refused. |
 | [`MAX_NODE_LABELS`](#max_node_labels) | constant | Most operator labels one node may carry. |
@@ -865,12 +778,10 @@ See `docs/adr/control-plane.md`.
 | [`SEMAPHORE_LEASE_PREFIX`](#semaphore_lease_prefix) | constant | Prefix of every semaphore slot lease name. |
 | [`UPLOAD_SWEEP_BATCH`](#upload_sweep_batch) | constant | How many offers one sweep (`uploads_to_sweep`) answers. |
 | [`UPLOAD_TOKEN_TTL_SECS`](#upload_token_ttl_secs) | constant | How long a granted offer's token is accepted past its latest extension (the grant, an accepted file, or a renewal of the job's lease). |
-| [`ARTIFACT_BLOB_SCHEME`](#artifact_blob_scheme) | constant | Artifact URL scheme of an archive stored in the library (`super::artifacts::put_artifact_blob`). |
 | [`MAX_WAITING_WEBHOOK_DELIVERIES`](#max_waiting_webhook_deliveries) | constant | Most requests one plugin instance may have waiting, across its webhooks. Past this the route answers 503 and the next pull reports `missed`. |
 | [`MAX_WEBHOOK_PULL_PAGE_BYTES`](#max_webhook_pull_page_bytes) | constant | Most request body bytes one pull returns, summed over its deliveries; a pull always returns at least one waiting delivery. |
 | [`WINDOW_BOOKS_READ`](#window_books_read) | constant | Most holdings one `window_books_page` reads. |
 | [`EVENTS_NAMESPACE`](#events_namespace) | constant | Namespace for the migrated `[events]` domain. |
-| [`NODE_RUNTIME_NAMESPACE`](#node_runtime_namespace) | constant | Namespace for node-scoped runtime settings. |
 | [`EVENTS_SCHEMA_VERSION`](#events_schema_version) | constant | Schema version of `EventsSettingsV1`. |
 | [`NODE_RUNTIME_SCHEMA_VERSION`](#node_runtime_schema_version) | constant | Schema version of `NodeRuntimeSettingsV1`. |
 | [`MAX_EVENTS_RETENTION_DAYS`](#max_events_retention_days) | constant | Upper bound for event retention fields, in days. |
@@ -880,12 +791,185 @@ See `docs/adr/control-plane.md`.
 
 ## Re-exports
 
+- `admin_controls::ADMIN_CONTROLS_NAMESPACE`
+- `artifacts::load_artifact_blob`
+- `artifacts::put_artifact_blob`
+- `artifacts::MAX_ARTIFACT_BLOB_BYTES`
 - [`cache::DEFAULT_CACHE_BUDGET_BYTES`](../bookclerk_config/README.md#default_cache_budget_bytes)
 - [`cache::DEFAULT_CACHE_UNVIEWED_DAYS`](../bookclerk_config/README.md#default_cache_unviewed_days)
 - [`cache::MAX_CACHE_BUDGET_BYTES`](../bookclerk_config/README.md#max_cache_budget_bytes)
 - [`cache::MAX_CACHE_UNVIEWED_DAYS`](../bookclerk_config/README.md#max_cache_unviewed_days)
 - [`cache::MIN_CACHE_BUDGET_BYTES`](../bookclerk_config/README.md#min_cache_budget_bytes)
+- `carried_accounts::node_peer`
+- `collections::collections_revision`
+- `collections::library_collections`
+- `collections::load_collections`
+- `collections::parse_collections_request`
+- `collections::set_library_collections`
+- `collections::LibraryCollection`
+- `collections::LibraryCollections`
+- `collections::COLLECTIONS_NAMESPACE`
+- `collections::COLLECTIONS_SCHEMA_VERSION`
+- `collections::MAX_COLLECTIONS`
+- `collections::MAX_COLLECTIONS_JSON_BYTES`
+- `collections::MAX_COLLECTION_NAME_BYTES`
+- `collections::MAX_COLLECTION_PREFIXES`
+- `collections::MAX_COLLECTION_PREFIX_BYTES`
+- `documents::audit_count`
+- `documents::change_count`
+- `documents::ConfigActor`
+- `documents::DocumentKey`
+- `documents::ReplaceOutcome`
+- `documents::StoredDocument`
+- `documents::VerifiedLibraryOwner`
+- `documents::VerifiedNodeOwner`
+- `documents::VerifiedPatronAdministrator`
+- `documents::LIBRARY_SCOPE_ID`
+- `documents::LIBRARY_SCOPE_TYPE`
+- `documents::MAX_CONFIGURATION_DOCUMENT_BYTES`
+- `documents::NODE_SCOPE_TYPE`
+- `documents::PLUGIN_INSTANCE_CONFIG_NAMESPACE`
+- `documents::PLUGIN_INSTANCE_SCOPE_TYPE`
+- `enrollment::verify_library_owner`
+- `enrollment::BRANCH_ENROLLMENT_NAMESPACE`
+- `identity::list_node_ids`
+- `ingress::INGRESS_NAMESPACE`
+- `leases::acquire_lease`
+- `leases::acquire_lease_on`
+- `leases::list_leases`
+- `leases::load_lease`
+- `leases::load_lease_on`
+- `leases::release_lease`
+- `leases::release_lease_on`
+- `leases::renew_lease`
+- `leases::renew_lease_on`
+- `leases::LeaseFence`
+- `leases::LibraryLease`
+- `leases::SingletonDuty`
+- `leases::EVENT_RETENTION_LEASE`
+- `leases::JOB_RETENTION_LEASE`
+- `leases::KV_EXPIRY_LEASE`
+- `leases::MIGRATION_LEASE`
+- `leases::RECORD_RETENTION_LEASE`
+- `leases::SESSION_EXPIRY_LEASE`
+- `live::changed_topics`
+- `live::live_revisions`
+- `live::LiveRevision`
+- `live::LiveRevisions`
+- `live::LiveTopic`
+- `member_controls::MEMBER_CONTROLS_NAMESPACE`
+- `node_queue::is_node_consumer_id`
+- `node_queue::is_valid_node_id`
+- `node_queue::node_consumer_id`
+- `node_queue::node_queue_name`
+- `node_queue::publish_node_message`
+- `node_queue::publish_to_all_nodes`
+- `node_queue::NodeMessage`
+- `node_queue::NODE_CONSUMER_PREFIX`
+- `patron_scope::assigned_patron_scope`
+- `patron_scope::default_patron_scope`
+- `patron_scope::default_work_scope`
+- `patron_scope::load_default_patron_scope`
+- `patron_scope::parse_default_scope_request`
+- `patron_scope::parse_user_scope_request`
+- `patron_scope::replace_default_patron_scope`
+- `patron_scope::replace_patron_scope`
+- `patron_scope::role_is_scoped`
+- `patron_scope::scope_for_user`
+- `patron_scope::set_default_patron_scope`
+- `patron_scope::set_patron_scope`
+- `patron_scope::verify_patron_administrator`
+- `patron_scope::work_scope_for_subject`
+- `patron_scope::work_scope_for_user`
+- `patron_scope::AssignedScope`
+- `patron_scope::ExplicitContent`
+- `patron_scope::PatronScope`
+- `patron_scope::PutDefaultScope`
+- `patron_scope::PutUserScope`
+- `patron_scope::RuleEffect`
+- `patron_scope::ScopeField`
+- `patron_scope::ScopeRule`
+- `patron_scope::ScopeVersion`
+- `patron_scope::EXPLICIT_FACET_KEY`
+- `patron_scope::MAX_SCOPE_JSON_BYTES`
+- `patron_scope::MAX_SCOPE_RULES`
+- `patron_scope::MAX_SCOPE_VALUE_BYTES`
+- `patron_scope::PATRON_SCOPE_NAMESPACE`
 - [`schemas::PluginFamily`](../bookclerk_plugin_manifest/types.md#pluginfamily)
+- `versions::ARTIFACT_BLOB_SCHEME`
+- `window_books::WindowEntry`
+- `window_books::WindowEntryEdition`
+- `window_books::WindowSnapshot`
+- `documents::ConfigurationDocument`
+- `bookclerk_library::config_documents::documents::NODE_RUNTIME_NAMESPACE`
+
+## Traits
+
+### SourceScopeKeeper
+
+```rust
+pub trait SourceScopeKeeper {
+    fn keeping_branch(
+        &self,
+        account_id: &str,
+    ) -> impl Future<Output = Result<Option<String>>> + Send;
+    fn request_keeper_refresh(
+        &self,
+        account_id: &str,
+    ) -> impl Future<Output = Result<bool>> + Send;
+}
+```
+
+Keeper reads and requests on a storefront's [`SourceScope`](../bookclerk_library/scope.md#sourcescope).
+
+These were inherent methods of the scope. They read and write the
+keeper records this module owns ([`confirmed_keeping_branch`](#confirmed_keeping_branch),
+[`request_keeper_refresh`](#request_keeper_refresh)), which sit above the store, so they live
+here as an extension of the scope rather than in `bookclerk-library`,
+which may not name this crate. Import the trait to call them.
+
+#### SourceScopeKeeper::keeping_branch
+
+```rust
+fn keeping_branch(
+    &self,
+    account_id: &str,
+) -> impl Future<Output = Result<Option<String>>> + Send
+```
+
+The branch that keeps this account's login fresh for this library
+(the branch it was shared with, once that branch has pushed a
+sign-in here; see [`confirmed_keeping_branch`](#confirmed_keeping_branch)), or `None` when
+this install keeps it. For a single-keeper storefront the host then
+saves none of its own refreshes of the account: the branch pushes
+them.
+
+##### Errors
+
+Returns the read error.
+
+#### SourceScopeKeeper::request_keeper_refresh
+
+```rust
+fn request_keeper_refresh(
+    &self,
+    account_id: &str,
+) -> impl Future<Output = Result<bool>> + Send
+```
+
+Asks the branch that keeps this account's sign-in for this library
+to refresh it now ([`request_keeper_refresh`](#request_keeper_refresh)): a guest call found
+the access token expired and was told not to refresh it here.
+
+##### Returns
+
+True when a keeper was asked.
+
+##### Errors
+
+Returns the write error.
+
+Implemented by: `SourceScope`
 
 ## Structs
 
@@ -1285,7 +1369,7 @@ removed.
 
 ##### Errors
 
-Returns [`LibraryError::Invalid`](README.md#libraryerror) for a malformed node id.
+Returns `LibraryError::Invalid` for a malformed node id.
 
 Implements: `ComposeSchema`, `Debug`, `Deserialize<'de>`, `ToSchema`
 
@@ -1347,7 +1431,7 @@ Checks the body: a well-formed work id and, when present, node id
 
 ##### Errors
 
-Returns [`LibraryError::Invalid`](README.md#libraryerror) for a malformed work or node id.
+Returns `LibraryError::Invalid` for a malformed work or node id.
 
 Implements: `ComposeSchema`, `Debug`, `Deserialize<'de>`, `ToSchema`
 
@@ -1366,7 +1450,7 @@ what it asks for.
 **Fields**
 
 - `node_id`: The branch node the job is pinned to.
-- `payload`: The job's payload ([`JobKind::BranchRequest`](README.md#jobkind)).
+- `payload`: The job's payload (`JobKind::BranchRequest`).
 
 Implements: `Clone`, `Debug`, `Eq`, `PartialEq`
 
@@ -1397,7 +1481,7 @@ Rejects values outside the domain bounds.
 
 ##### Errors
 
-Returns [`LibraryError::Invalid`](README.md#libraryerror) when a field is out of range.
+Returns `LibraryError::Invalid` when a field is out of range.
 
 #### CacheSettingsV1::get
 
@@ -1430,7 +1514,7 @@ Parses `value` into the field `key` names and validates the result.
 
 ##### Errors
 
-Returns [`LibraryError::Invalid`](README.md#libraryerror) for an unknown key, a value that is
+Returns `LibraryError::Invalid` for an unknown key, a value that is
 not a whole number, or one outside the field's range.
 
 #### CacheSettingsV1::budget_for
@@ -1665,7 +1749,7 @@ Wraps a card a library issued.
 
 ##### Errors
 
-Returns [`LibraryError::Invalid`](README.md#libraryerror) when `token` is not a card
+Returns `LibraryError::Invalid` when `token` is not a card
 ([`bookclerk_node_proto::is_clerk_token`](../bookclerk_node_proto/README.md#is_clerk_token)).
 
 #### LibraryCard::expose
@@ -1707,75 +1791,6 @@ What a sign-in returned, to record with [`record_clerk_link`](#record_clerk_link
 
 Implements: `Clone`, `Debug`, `Eq`, `PartialEq`
 
-### LibraryCollection
-
-```rust
-pub struct LibraryCollection {
-    pub name: String,
-    pub prefixes: Vec<String>,
-}
-```
-
-One collection: a name and the storage key prefixes whose files belong
-to it.
-
-**Fields**
-
-- `name`: The name people see and scope rules match, 1 to 64 bytes, distinct
-  ignoring case.
-- `prefixes`: Storage key prefixes, 1 to 8, each a folder relative to the
-  destination's root (no leading `/`); a closing `/` is added when
-  missing, so `kids` matches `kids/…` but not `kidsbooks/…`.
-
-Implements: `Clone`, `ComposeSchema`, `Debug`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`, `ToSchema`
-
-### LibraryCollections
-
-```rust
-pub struct LibraryCollections {
-    pub collections: Vec<LibraryCollection>,
-}
-```
-
-The library's collections: the `core.collections` document and the
-body of `PUT /api/library/collections`.
-
-**Fields**
-
-- `collections`: The collections, at most 32, in the order shown.
-
-#### LibraryCollections::validate
-
-```rust
-pub fn validate(self) -> Result<Self>
-```
-
-Checks and normalizes the collections: names trimmed and distinct
-ignoring case, prefixes trimmed with a closing `/` and distinct
-within a collection, every bound held.
-
-##### Errors
-
-Returns [`LibraryError::Invalid`](README.md#libraryerror) naming the first bound broken.
-
-#### LibraryCollections::names_for_keys
-
-```rust
-pub fn names_for_keys<'k>(
-    &self,
-    keys: impl IntoIterator<Item = &'k str> + Clone,
-) -> Vec<&str>
-```
-
-The names of the collections any of `keys` belongs to, in the
-collections' order.
-
-##### Arguments
-
-* `keys` - Storage keys of a book's files.
-
-Implements: `Clone`, `ComposeSchema`, `Debug`, `Default`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`, `ToSchema`
-
 ### AccountRef
 
 ```rust
@@ -1814,7 +1829,7 @@ Checks the account count and returns the request.
 
 ##### Errors
 
-Returns [`LibraryError::Invalid`](README.md#libraryerror) when the body names no account or
+Returns `LibraryError::Invalid` when the body names no account or
 more than [`MAX_ADD_CONNECTIONS`](#max_add_connections).
 
 Implements: `ComposeSchema`, `Debug`, `Deserialize<'de>`, `ToSchema`
@@ -2059,8 +2074,8 @@ One file of a node's stored copy ([`stored_copy_files`](#stored_copy_files)).
 
 - `key`: Storage key on the destination.
 - `name`: The key below the title's folder.
-- `role`: What the file is; the edition's primary audio is [`FileRole::Audio`](README.md#filerole)
-  and every other audio file a [`FileRole::Part`](README.md#filerole).
+- `role`: What the file is; the edition's primary audio is `FileRole::Audio`
+  and every other audio file a `FileRole::Part`.
 - `track`: Where the file plays, from 1, for the primary audio and parts.
 - `content_type`: Media type the probe found, for probed audio.
 - `bitrate_kbps`: Average bitrate the probe found, in kilobits per second.
@@ -2162,156 +2177,6 @@ The body of a `core.destination` document.
 
 Implements: `Clone`, `Debug`, `Default`, `Eq`, `PartialEq`, `Serialize`
 
-### DocumentKey
-
-```rust
-pub struct DocumentKey {
-    pub scope_type: String,
-    pub scope_id: String,
-    pub namespace: String,
-}
-```
-
-Address of one configuration document.
-
-**Fields**
-
-- `scope_type`: `library`, `node`, or `plugin_instance`.
-- `scope_id`: `singleton`, a node id, or a plugin instance id.
-- `namespace`: Domain namespace.
-
-#### DocumentKey::library
-
-```rust
-pub fn library(namespace: &str) -> Self
-```
-
-Library-scoped domain.
-
-#### DocumentKey::node
-
-```rust
-pub fn node(node_id: &str, namespace: &str) -> Self
-```
-
-Node-scoped domain.
-
-#### DocumentKey::plugin_instance
-
-```rust
-pub fn plugin_instance(instance_id: &str) -> Self
-```
-
-Plugin-instance configuration document.
-
-The address is `(plugin_instance, instance_id, config)`. It does not
-include a plugin key, capability, alias, or node id.
-
-Implements: `Clone`, `Debug`, `Eq`, `Hash`, `PartialEq`
-
-### StoredDocument
-
-```rust
-pub struct StoredDocument {
-    pub key: DocumentKey,
-    pub schema_version: i64,
-    pub revision: i64,
-    pub document_json: String,
-    pub updated_at: String,
-    pub updated_by: String,
-    pub write_operation_id: String,
-}
-```
-
-One stored document before domain parsing.
-
-**Fields**
-
-- `key`: Document address.
-- `schema_version`: Domain schema version column.
-- `revision`: Compare-and-swap revision.
-- `document_json`: JSON body.
-- `updated_at`: RFC 3339 commit time.
-- `updated_by`: Audit identity of the last writer.
-- `write_operation_id`: Operation id of the write that produced this revision.
-
-Implements: `Clone`, `Debug`, `Eq`, `PartialEq`
-
-### VerifiedLibraryOwner
-
-```rust
-pub struct VerifiedLibraryOwner {
-    /* private fields */
-}
-```
-
-Proof that a user was an active Owner when the write was authorized.
-
-Only [`super::verify_library_owner`](#verify_library_owner) constructs one.
-
-#### VerifiedLibraryOwner::user_id
-
-```rust
-pub fn user_id(&self) -> i64
-```
-
-Owner's user id.
-
-Implements: `Clone`, `Debug`, `Eq`, `PartialEq`
-
-### VerifiedNodeOwner
-
-```rust
-pub struct VerifiedNodeOwner {
-    /* private fields */
-}
-```
-
-Proof that a user owned a node when the write was authorized.
-
-Only [`super::verify_node_owner`](#verify_node_owner) constructs one.
-
-#### VerifiedNodeOwner::user_id
-
-```rust
-pub fn user_id(&self) -> i64
-```
-
-Owning user id.
-
-#### VerifiedNodeOwner::node_id
-
-```rust
-pub fn node_id(&self) -> &str
-```
-
-Node this owner may administer.
-
-Implements: `Clone`, `Debug`, `Eq`, `PartialEq`
-
-### VerifiedPatronAdministrator
-
-```rust
-pub struct VerifiedPatronAdministrator {
-    /* private fields */
-}
-```
-
-Proof that a user was an active Owner or Administrator when a write of
-the library's patron defaults was authorized.
-
-Only [`super::verify_patron_administrator`](#verify_patron_administrator) constructs one.
-
-#### VerifiedPatronAdministrator::user_id
-
-```rust
-pub fn user_id(&self) -> i64
-```
-
-The user's id.
-
-Implements: `Clone`, `Debug`, `Eq`, `PartialEq`
-
 ### DownloadRequestAsk
 
 ```rust
@@ -2350,7 +2215,7 @@ removed).
 
 ##### Errors
 
-Returns [`LibraryError::Invalid`](README.md#libraryerror) for a malformed work id.
+Returns `LibraryError::Invalid` for a malformed work id.
 
 Implements: `ComposeSchema`, `Debug`, `Deserialize<'de>`, `ToSchema`
 
@@ -3591,141 +3456,6 @@ An account's current sign-in on its keeper ([`sign_in_revision`](#sign_in_revisi
 
 Implements: `Clone`, `Copy`, `Debug`, `Eq`, `PartialEq`
 
-### LeaseFence
-
-```rust
-pub struct LeaseFence<'a> {
-    /* private fields */
-}
-```
-
-Proof, checked against the database, that this holder still holds a
-lease. Call [`LeaseFence::check`](#leasefencecheck) before each destructive step.
-
-#### LeaseFence::new
-
-```rust
-pub fn new(store: &'a LibraryStore, lease: LibraryLease, ttl: Duration) -> Self
-```
-
-A fence for a lease acquired with `ttl`.
-
-#### LeaseFence::lease
-
-```rust
-pub fn lease(&self) -> &LibraryLease
-```
-
-The lease as of the last successful check.
-
-#### LeaseFence::check
-
-```rust
-pub async fn check(&mut self) -> Result<()>
-```
-
-Renews the lease, or fails when this holder no longer holds it.
-
-##### Errors
-
-Returns [`LibraryError::Conflict`](README.md#libraryerror) when the lease expired or another
-holder took it, or the write error.
-
-Implements: `Debug`
-
-### LibraryLease
-
-```rust
-pub struct LibraryLease {
-    pub name: String,
-    pub holder: String,
-    pub token: i64,
-    pub expires_at_ms: i64,
-}
-```
-
-A held library lease.
-
-**Fields**
-
-- `name`: Lease name.
-- `holder`: Holder (a node id).
-- `token`: Fencing token; a new holder always gets a larger one.
-- `expires_at_ms`: Expiry in Unix milliseconds.
-
-#### LibraryLease::is_held_at
-
-```rust
-pub fn is_held_at(&self, now_ms: i64) -> bool
-```
-
-True when the lease has not expired at `now_ms`.
-
-Implements: `Clone`, `Debug`, `Eq`, `PartialEq`
-
-### SingletonDuty
-
-```rust
-pub struct SingletonDuty {
-    /* private fields */
-}
-```
-
-One periodic duty that exactly one live node runs per interval.
-
-Every node keeps one per duty and calls [`SingletonDuty::poll`](#singletondutypoll) more
-often than the lease TTL. `poll` acquires or renews the lease and hands
-back a [`LeaseFence`](#leasefence) only when this node holds it and the duty is due:
-at once after taking the lease, then every `interval`.
-
-#### SingletonDuty::new
-
-```rust
-pub fn new(
-    lease_name: impl Into<String>,
-    holder: impl Into<String>,
-    ttl: Duration,
-    interval: Duration,
-) -> Self
-```
-
-A duty under lease `lease_name` for `holder`.
-
-#### SingletonDuty::lease_name
-
-```rust
-pub fn lease_name(&self) -> &str
-```
-
-The lease name.
-
-#### SingletonDuty::poll
-
-```rust
-pub async fn poll<'a>(
-    &mut self,
-    store: &'a LibraryStore,
-) -> Result<Option<LeaseFence<'a>>>
-```
-
-Takes or renews the lease; returns a fence when the duty should run
-now on this node.
-
-##### Errors
-
-Returns an error when the lease read or write fails.
-
-#### SingletonDuty::mark_ran
-
-```rust
-pub fn mark_ran(&mut self)
-```
-
-Records that the duty ran (successfully or not) so the next run waits
-a full interval.
-
-Implements: `Clone`, `Debug`
-
 ### CapacityBody
 
 ```rust
@@ -3748,7 +3478,7 @@ most [`LinkJobCap::MAX`](#linkjobcapmax).
 
 ##### Errors
 
-Returns [`LibraryError::Invalid`](README.md#libraryerror) when `max_jobs` is missing or above
+Returns `LibraryError::Invalid` when `max_jobs` is missing or above
 the maximum.
 
 Implements: `ComposeSchema`, `Debug`, `Deserialize<'de>`, `ToSchema`
@@ -3963,7 +3693,7 @@ A cap of `jobs`.
 
 ##### Errors
 
-Returns [`LibraryError::Invalid`](README.md#libraryerror) above [`Self::MAX`](#linkjobcapmax).
+Returns `LibraryError::Invalid` above [`Self::MAX`](#linkjobcapmax).
 
 #### LinkJobCap::jobs
 
@@ -4170,7 +3900,7 @@ holding that edition would send back.
 ##### Arguments
 
 * `keys` - Whole editions' keys, every account holding of each
-  edition present, as one [`LibraryStore::acquired_title_keys_page`](README.md#librarystoreacquired_title_keys_page)
+  edition present, as one `LibraryStore::acquired_title_keys_page`
   returns them.
 
 ##### Returns
@@ -4213,17 +3943,6 @@ its store identity here.
 - `product_id`: The store's product id.
 
 Implements: `Clone`, `Copy`, `Debug`, `Eq`, `PartialEq`
-
-### LiveRevision
-
-```rust
-pub struct LiveRevision(pub i64);
-```
-
-One topic's revision: a counter that every write to the topic's table
-moves forward by at least one.
-
-Implements: `Clone`, `Copy`, `Debug`, `Default`, `Eq`, `PartialEq`
 
 ### AssignedControls
 
@@ -4989,224 +4708,6 @@ pub struct PatronLinkHold(/* private */);
 Held while a person pass checks a patron link and writes what crossed
 on it ([`hold_patron_links`](#hold_patron_links)): no patron link is recorded, signed out
 or cleaned up on this host meanwhile.
-
-### AssignedScope
-
-```rust
-pub struct AssignedScope {
-    pub scope: PatronScope,
-    pub own: bool,
-    pub version: ScopeVersion,
-}
-```
-
-A Member's scope and where it came from.
-
-**Fields**
-
-- `scope`: The scope that applies.
-- `own`: True when an Administrator gave the patron this scope; false when the
-  patron follows the library's default.
-- `version`: The version of the patron's scope, which a write names in
-  `expected_version` ([`replace_patron_scope`](#replace_patron_scope)). It covers only the
-  patron's own record: a patron who follows the default keeps one
-  version whatever the default says.
-
-Implements: `Clone`, `Debug`, `Eq`, `PartialEq`
-
-### PatronScope
-
-```rust
-pub struct PatronScope {
-    pub rules: Vec<ScopeRule>,
-    pub explicit: ExplicitContent,
-}
-```
-
-Which part of the library a patron sees.
-
-**Fields**
-
-- `rules`: Visibility rules, at most 16 and 1,024 bytes as JSON. Empty means
-  every book is visible.
-- `explicit`: Whether books marked explicit are visible; left out means `allow`.
-
-#### PatronScope::unrestricted
-
-```rust
-pub fn unrestricted() -> Self
-```
-
-A scope that restricts nothing: no rules.
-
-#### PatronScope::sees_everything
-
-```rust
-pub fn sees_everything(&self) -> bool
-```
-
-True when the scope hides no book: no rules, and explicit books
-allowed.
-
-#### PatronScope::facet_keys
-
-```rust
-pub fn facet_keys(&self, effect: RuleEffect) -> Vec<(WorkFacet, String)>
-```
-
-The rules with the given effect, as `(facet, facet key)` pairs for
-the page index. A genre rule gives a pair for each concept it names
-(see [`crate::facet_filter_keys`](README.md#facet_filter_keys)) and one on
-[`WorkFacet::GenreLabel`](README.md#workfacet) for the label as written (split as the
-index splits stored labels, see [`crate::genre_label_keys`](README.md#genre_label_keys)), so a
-rule naming a store label no concept matches still applies.
-Hiding explicit books adds an exclude pair on [`WorkFacet::Explicit`](README.md#workfacet).
-
-#### PatronScope::validate
-
-```rust
-pub fn validate(&self) -> Result<()>
-```
-
-Checks the scope's bounds.
-
-##### Errors
-
-Returns [`LibraryError::Invalid`](README.md#libraryerror) for more than [`MAX_SCOPE_RULES`](#max_scope_rules)
-rules, an empty or over-long value, a rule given twice (the same
-field, value and effect, compared without case), or a scope longer
-than [`MAX_SCOPE_JSON_BYTES`](#max_scope_json_bytes) as JSON.
-
-#### PatronScope::normalized
-
-```rust
-pub fn normalized(self) -> Self
-```
-
-The scope with each value trimmed, as it is stored.
-
-Implements: `Clone`, `ComposeSchema`, `Debug`, `Default`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`, `ToSchema`
-
-### PutDefaultScope
-
-```rust
-pub struct PutDefaultScope {
-    pub scope: PatronScope,
-    pub expected_version: ScopeVersion,
-}
-```
-
-`PUT /api/users/default-scope` body.
-
-**Fields**
-
-- `scope`: The new default scope.
-- `expected_version`: The `version` the caller read the default at; the write is refused
-  with a conflict when the default has changed since.
-
-Implements: `Clone`, `ComposeSchema`, `Debug`, `Deserialize<'de>`, `Eq`, `PartialEq`, `ToSchema`
-
-### PutUserScope
-
-```rust
-pub struct PutUserScope {
-    pub scope: Option<PatronScope>,
-    pub expected_version: ScopeVersion,
-}
-```
-
-`PUT /api/users/{id}/scope` body.
-
-**Fields**
-
-- `scope`: The patron's own scope, or `null` to return them to the library's
-  default.
-- `expected_version`: The `version` the caller read the patron's scope at; the write is
-  refused with a conflict when the scope has changed since.
-
-Implements: `Clone`, `ComposeSchema`, `Debug`, `Deserialize<'de>`, `Eq`, `PartialEq`, `ToSchema`
-
-### ScopeRule
-
-```rust
-pub struct ScopeRule {
-    pub field: ScopeField,
-    pub value: String,
-    pub effect: RuleEffect,
-}
-```
-
-One rule of a scope: a field, one value of it, and its effect.
-
-**Fields**
-
-- `field`: The field the rule matches.
-- `value`: The value, compared without case and surrounding space (1 to 256
-  bytes).
-- `effect`: Include or exclude.
-
-Implements: `Clone`, `ComposeSchema`, `Debug`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`, `ToSchema`
-
-### ScopeVersion
-
-```rust
-pub struct ScopeVersion(/* private */);
-```
-
-Opaque version of a scope as one read saw it, which a write names so
-that it goes through only while the scope is still what was read.
-
-The token is 32 lowercase hex digits taken from a SHA-256 over what the
-scope is: for a patron, whether they have their own scope and, if so,
-its stored JSON; for the library's default, its JSON. Equal content
-gives an equal version, so a scope changed and changed back does not
-refuse a write made from the first reading, which would leave the same
-result.
-
-#### ScopeVersion::LEN
-
-```rust
-pub const LEN: usize = 32
-```
-
-Length of a version token, in hex digits.
-
-#### ScopeVersion::of_default
-
-```rust
-pub fn of_default(scope: &PatronScope) -> Result<Self>
-```
-
-The version of the library's default scope `scope`, as
-`GET /api/users/default-scope` reports it.
-
-##### Errors
-
-Returns [`LibraryError::Invalid`](README.md#libraryerror) if the scope cannot be written as
-JSON.
-
-#### ScopeVersion::parse
-
-```rust
-pub fn parse(raw: &str) -> Result<Self>
-```
-
-Reads a token as a client sent it.
-
-##### Errors
-
-Returns [`LibraryError::Invalid`](README.md#libraryerror) for anything but
-[`Self::LEN`](#scopeversionlen) lowercase hex digits.
-
-#### ScopeVersion::as_str
-
-```rust
-pub fn as_str(&self) -> &str
-```
-
-The token as sent on the wire.
-
-Implements: `Clone`, `ComposeSchema`, `Debug`, `Deserialize<'de>`, `Display`, `Eq`, `Hash`, `PartialEq`, `Serialize`, `ToSchema`
 
 ### NewPendingJoin
 
@@ -5997,7 +5498,7 @@ pub struct LibrarySecret {
 Library id and fingerprint of the secret root aligned for this process.
 
 The unwrapped DEK stays in the process cache (`configure_master_key_with`).
-Callers that need the key use [`crate::require_master_key`](master_key.md#require_master_key).
+Callers that need the key use [`crate::require_master_key`](../bookclerk_library/master_key.md#require_master_key).
 
 **Fields**
 
@@ -6345,151 +5846,6 @@ The token text, as it goes in the URL.
 
 Implements: `Clone`, `Debug`, `Eq`, `PartialEq`
 
-### WindowEntry
-
-```rust
-pub struct WindowEntry {
-    pub key: String,
-    pub work_id: Option<String>,
-    pub editions: Vec<WindowEntryEdition>,
-}
-```
-
-One work in the window's merged view.
-
-**Fields**
-
-- `key`: A key for the entry that stays the same while its rows do: the
-  local work id when it has one, else its first edition's library,
-  store, marketplace and product id.
-- `work_id`: The work of this install's library the entry was placed on, if any.
-- `editions`: Every edition held for the person, over every library, in library
-  then store order.
-
-#### WindowEntry::title
-
-```rust
-pub fn title(&self) -> &str
-```
-
-The entry's title: its first edition's.
-
-#### WindowEntry::formats
-
-```rust
-pub fn formats(&self) -> Vec<LookupFormat>
-```
-
-The formats any library has, deduplicated.
-
-Implements: `Clone`, `Debug`, `Eq`, `PartialEq`
-
-### WindowEntryEdition
-
-```rust
-pub struct WindowEntryEdition {
-    pub parent_library_id: String,
-    pub owner_origin: String,
-    pub edition: LookupEdition,
-    pub yours: bool,
-    pub copy: Option<WindowCopy>,
-    pub work_ref: String,
-}
-```
-
-One edition of a [`WindowEntry`](#windowentry), and the library that holds it.
-
-**Fields**
-
-- `parent_library_id`: The library (parent library id) that holds it for the person.
-- `owner_origin`: The library's origin, for display.
-- `edition`: The edition as that library sent it.
-- `yours`: Whether the person holds it there through a store account of their
-  own.
-- `copy`: The copy of its audio that library holds, when it stated one.
-- `work_ref`: That library's own key for the edition's work (its work id, or
-  `edition-<id>` for an edition with no work there): what to ask the
-  library for when only one of its branches lists the edition.
-
-Implements: `Clone`, `Debug`, `Eq`, `PartialEq`
-
-### WindowSnapshot
-
-```rust
-pub struct WindowSnapshot {
-    pub revision: i64,
-    /* private fields */
-}
-```
-
-Merged edition groups indexed by entry key and local work for paged reads.
-
-**Fields**
-
-- `revision`: Monotonic revision of the links and the entries read.
-
-#### WindowSnapshot::from_entries
-
-```rust
-pub fn from_entries(revision: i64, entries: Vec<WindowEntry>) -> Self
-```
-
-Indexes the merged entries of a single linked-inventory revision.
-
-#### WindowSnapshot::entries
-
-```rust
-pub fn entries(&self) -> &BTreeMap<String, WindowEntry>
-```
-
-Returns the merged entries by stable identity.
-
-```rust
-use bookclerk_library::control_plane::WindowSnapshot;
-let mut snapshot = WindowSnapshot::from_entries(0, Vec::new());
-snapshot.entries.clear();
-```
-
-#### WindowSnapshot::attachment_ids
-
-```rust
-pub fn attachment_ids(work_ids: &str) -> impl Iterator<Item = &str>
-```
-
-Yields the exact, nonempty work ids in a comma-separated attachment selection.
-
-#### WindowSnapshot::attachments
-
-```rust
-pub fn attachments(&self, work_ids: &str) -> Result<Vec<WindowEntry>>
-```
-
-Returns only the merged editions attached to the selected visible local works.
-
-##### Errors
-
-Returns an invalid-input error for selections over 200 ids.
-
-#### WindowSnapshot::page
-
-```rust
-pub fn page(
-    &self,
-    sort: WorkSort,
-    after: Option<&str>,
-    limit: usize,
-    matches: impl Fn(&WindowEntry) -> bool,
-) -> Result<(Vec<WindowEntry>, Option<String>)>
-```
-
-Returns one keyset page of matching entries in the requested Library
-order. The cursor includes sort values so removing its work between
-pages does not invalidate it.
-
-##### Errors
-
-Returns an invalid-input error for a malformed cursor or one issued under another sort.
-
 ### WindowSearch
 
 ```rust
@@ -6621,36 +5977,6 @@ outside 1..=100, and a cache budget outside 16 MiB..=1 TiB.
 Returns an error when a field is out of range.
 
 Implements: `Clone`, `ComposeSchema`, `Debug`, `Default`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`, `ToSchema`
-
-### ConfigurationDocument
-
-```rust
-pub struct ConfigurationDocument<T> {
-    pub body: T,
-    pub revision: i64,
-    pub schema_version: i64,
-    pub updated_at: String,
-    pub updated_by: String,
-    pub scope_type: String,
-    pub scope_id: String,
-    pub namespace: String,
-}
-```
-
-A parsed domain document plus its revision metadata.
-
-**Fields**
-
-- `body`: Parsed body.
-- `revision`: Compare-and-swap revision.
-- `schema_version`: Domain schema version.
-- `updated_at`: RFC 3339 commit time.
-- `updated_by`: Audit identity of the last writer.
-- `scope_type`: Scope type (`library` or `node`).
-- `scope_id`: Scope id (`singleton` or a node id).
-- `namespace`: Domain namespace.
-
-Implements: `Clone`, `Debug`, `Eq`, `PartialEq`
 
 ### ControlPlaneSession
 
@@ -7174,76 +6500,6 @@ becomes `present` and `unplaced` becomes `absent` when an instance
 is handed back from the scheduler.
 
 Implements: `Clone`, `ComposeSchema`, `Copy`, `Debug`, `Display`, `Eq`, `Hash`, `Ord`, `PartialEq`, `PartialOrd`, `Serialize`, `ToSchema`
-
-### ConfigActor
-
-```rust
-pub enum ConfigActor {
-    Operator { id: String },
-    Administrator { id: String },
-    Member { id: String },
-    Bootstrap,
-    Scheduler,
-    NodeOwner(VerifiedNodeOwner),
-    LibraryOwner(VerifiedLibraryOwner),
-    PatronAdministrator(VerifiedPatronAdministrator),
-}
-```
-
-Who is allowed to write a configuration document.
-
-**Variants**
-
-- `Operator`: Control-plane operator (CLI or operator token).
-  - `id`: Stable audit id (`cli`, `operator`, …).
-- `Administrator`: Portal administrator. Cannot write library or node configuration.
-  - `id`: User id recorded if a write is attempted.
-- `Member`: Portal member. Cannot write configuration.
-  - `id`: User id recorded if a write is attempted.
-- `Bootstrap`: Process startup. May import a missing document and may rewrite an
-  instance document to a newer pinned schema; it is never constructed
-  for an API caller.
-- `Scheduler`: The placement scheduler (one daemon, under the `scheduler` lease). It
-  writes only `placed` / `unplaced` deployments; it is never
-  constructed for an API caller.
-- `NodeOwner`: The user who owns one node. Writes that node's `node.runtime`
-  document only. Built by [`super::verify_node_owner`](#verify_node_owner), which checks
-  `nodes.owner_user_id`, so a caller cannot claim a node it does not own.
-- `LibraryOwner`: An active portal Owner. Writes the library's branch-enrollment switch
-  (`core.branch_enrollment`) and the default Administrator switches
-  (`core.admin_controls`) only; every other document stays an
-  operator write. Built by [`super::verify_library_owner`](#verify_library_owner), which reads
-  the user's stored role and status.
-- `PatronAdministrator`: An active portal Owner or Administrator. Writes the library's
-  patron defaults only: the default scope (`core.patron_scope`), the
-  default member controls (`core.member_controls`) and the
-  collections scopes match (`core.collections`). Built by
-  [`super::verify_patron_administrator`](#verify_patron_administrator), which reads the user's
-  stored role and status.
-
-Implements: `Clone`, `Debug`, `Eq`, `PartialEq`
-
-### ReplaceOutcome
-
-```rust
-pub enum ReplaceOutcome {
-    Applied(StoredDocument),
-    Conflict { current_revision: i64 },
-    Replayed { revision: i64 },
-}
-```
-
-Result of a compare-and-swap replacement.
-
-**Variants**
-
-- `Applied`: The document is the committed body.
-- `Conflict`: The expected revision lost. No document, audit, or change row was written.
-  - `current_revision`: Revision currently stored.
-- `Replayed`: This `operation_id` already committed. The document was not modified again.
-  - `revision`: Revision stored on the original receipt.
-
-Implements: `Clone`, `Debug`, `Eq`, `PartialEq`
 
 ### EnrollmentActor
 
@@ -7938,88 +7194,6 @@ What [`import_link_title`](#import_link_title) did.
 
 Implements: `Clone`, `Debug`
 
-### LiveTopic
-
-```rust
-pub enum LiveTopic {
-    Library,
-    Jobs,
-    Deliveries,
-    Nodes,
-    Config,
-    Consents,
-    Libraries,
-    Users,
-    Discover,
-    Playback,
-    Notifications,
-}
-```
-
-A topic of the live socket.
-
-**Variants**
-
-- `Library`: The library's titles: holdings, editions and their acquire state.
-  No table stamps it; its writes bump it (see [`Self::stamp_column`](#livetopicstamp_column)).
-- `Jobs`: Jobs (`jobs`).
-- `Deliveries`: Event deliveries (`event_deliveries`).
-- `Nodes`: Node heartbeats (`node_status`).
-- `Config`: Library configuration documents (`configuration_changes`).
-- `Consents`: Owner-plugin consent on this host (`remote_plugin_consents`).
-- `Libraries`: Owner libraries this host joined, and their state (`library_links`).
-- `Users`: Users (`users`).
-- `Discover`: Stored Discover shelves (`discover_feeds`): a ranking job wrote or
-  dropped someone's shelves.
-- `Playback`: Listening progress and bookmarks (`playback_progress`, `bookmarks`):
-  someone started, stopped or finished an edition, or changed a
-  bookmark. Position syncs while a session plays do not move it.
-- `Notifications`: Notification inboxes (`notify_inbox`): a notification reached
-  someone's inbox, or someone marked entries read.
-
-#### LiveTopic::ALL
-
-```rust
-pub const ALL: [Self; 11] = _
-```
-
-Every topic.
-
-#### LiveTopic::as_str
-
-```rust
-pub fn as_str(self) -> &'static str
-```
-
-The topic's wire name, also its key in `live_topic_revisions`.
-
-#### LiveTopic::parse
-
-```rust
-pub fn parse(name: &str) -> Option<Self>
-```
-
-The topic for a wire name, or `None` for a name no topic has.
-
-#### LiveTopic::stamp_column
-
-```rust
-pub fn stamp_column(self) -> Option<(&'static str, &'static str)>
-```
-
-The table behind the topic and its change-stamp column, which every
-write to the table sets to the time of the write.
-
-`None` for `library`, whose writes span the library model's tables,
-for `library_links`, which has no change stamp, for
-`configuration_changes`, an append-only log whose stamp is not
-indexed, for `playback`, which has two tables and moves only on
-some of their writes, and for `notifications`, whose inbox rows
-carry no change stamp; their writes bump on a probe or outright
-instead.
-
-Implements: `Clone`, `Copy`, `Debug`, `Eq`, `Hash`, `Ord`, `PartialEq`, `PartialOrd`
-
 ### ControlChoice
 
 ```rust
@@ -8118,86 +7292,6 @@ Parses a wire name.
 
 Implements: `Clone`, `ComposeSchema`, `Copy`, `Debug`, `Deserialize<'de>`, `Eq`, `Hash`, `Ord`, `PartialEq`, `PartialOrd`, `Serialize`, `ToSchema`
 
-### NodeMessage
-
-```rust
-pub enum NodeMessage {
-    DeploymentChanged { deployment_id: String, plugin_instance_id: String, desired: String, revision: i64 },
-    InstallChanged { plugin_key: String, version: String, revision: i64 },
-    PlacementChanged { subject: String, revision: i64 },
-    ConfigurationChanged { scope_type: String, scope_id: String, namespace: String, revision: i64 },
-    NodeRevoked { node_id: String },
-    CatalogAsked {  },
-    RequestsQueued {  },
-    ObservabilityHotAsk { request_id: String, reply_node: String, instance_id: String, request: ObservabilityHotRequest, deadline_unix_ms: i64 },
-    ObservabilityHotAnswer { request_id: String, node_id: String, reply: ObservabilityHotReply },
-    PersonChanged {  },
-}
-```
-
-One message on a `node.<node_id>` queue. The body is the JSON of this
-enum (`{"type": "deployment.changed", ...}`).
-
-**Variants**
-
-- `DeploymentChanged`: A deployment targeting this node was created, replaced, or deleted.
-  - `deployment_id`: Deployment row id.
-  - `plugin_instance_id`: Instance the deployment runs.
-  - `desired`: `present`, `absent`, or `deleted`.
-  - `revision`: Revision after the write (0 for a delete).
-- `InstallChanged`: The active version of a plugin moved (install, update, rollback,
-  uninstall) or its consent grant changed.
-  - `plugin_key`: Canonical plugin key.
-  - `version`: Active version; empty when the pointer was cleared.
-  - `revision`: Pointer revision (0 for a grant change or a clear).
-- `PlacementChanged`: Placement intent, or a fact it depends on, changed: an instance's
-  replicas or constraints, or a node's labels. Only the node holding
-  the scheduler lease acts on it; every other node ignores it.
-  - `subject`: `instance:<id>` or `node:<id>`.
-  - `revision`: Placement revision (0 for a node label change or a delete).
-- `ConfigurationChanged`: A configuration document changed (library settings or an instance
-  document).
-  - `scope_type`: Document scope type.
-  - `scope_id`: Document scope id.
-  - `namespace`: Document namespace.
-  - `revision`: Revision after the write.
-- `NodeRevoked`: A branch node's credential was revoked. The node holding that host's
-  connection closes it; every claim, renew, and upload re-reads
-  `node_credentials.revoked_at` as well, so a lost message does not
-  keep the host connected to work.
-  - `node_id`: Revoked branch node.
-- `CatalogAsked`: Catalog questions wait for this branch
-  (`control_plane::catalog_lookup`). The branch pulls them with
-  `catalog.questions`; the message itself carries none.
-- `RequestsQueued`: Interlibrary requests wait for this branch
-  (`control_plane::branch_requests`). The branch claims them with
-  `requests.claim`; the message itself carries none.
-- `ObservabilityHotAsk`: Another shared node runs a query over its observability store and
-  asks this node's replica of the store for the rows it holds in
-  memory. The node answers with [`NodeMessage::ObservabilityHotAnswer`](#nodemessage)
-  on `reply_node`'s queue. The asker stops waiting at its deadline;
-  the answering node still takes an ask until a minute past it by its
-  own clock (clocks disagree), so it may run the store, and page rows
-  out, for an asker that is no longer waiting.
-  - `request_id`: Matches the answer to the query waiting for it.
-  - `reply_node`: The node whose queue takes the answer.
-  - `instance_id`: The store's plugin instance.
-  - `request`: The ask itself: tables, range and byte cap.
-  - `deadline_unix_ms`: When the asking query stops waiting, in milliseconds since the
-    Unix epoch.
-- `ObservabilityHotAnswer`: The answer to an [`NodeMessage::ObservabilityHotAsk`]: the rows the
-  store held, `pagedOut` (it wrote them to its files instead) or why
-  it could not answer. The asking node checks it again
-  (`bookclerk_plugin_abi::observability::checked_hot_rows`).
-  - `request_id`: The ask's `request_id`.
-  - `node_id`: The node that answers.
-  - `reply`: The store's answer.
-- `PersonChanged`: Records of the branch owner's own state wait for this branch
-  (`store::person_records`). The branch pulls them with
-  `person.pull`; the message itself carries none.
-
-Implements: `Clone`, `Debug`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`
-
 ### ObservabilityReplace
 
 ```rust
@@ -8268,89 +7362,6 @@ pub fn as_str(self) -> &'static str
 The `patron_links.state` spelling.
 
 Implements: `Clone`, `ComposeSchema`, `Copy`, `Debug`, `Eq`, `PartialEq`, `Serialize`, `ToSchema`
-
-### ExplicitContent
-
-```rust
-pub enum ExplicitContent {
-    Allow,
-    Hide,
-}
-```
-
-Whether a patron sees books marked as explicit (adult) content.
-
-**Variants**
-
-- `Allow`: Explicit books are visible (the default: explicit flags are
-  incomplete, so hiding is a choice an Administrator makes).
-- `Hide`: Books a store or metadata file marks explicit are hidden, whatever
-  the include rules say; books with no flag stay visible.
-
-#### ExplicitContent::is_allow
-
-```rust
-pub fn is_allow(&self) -> bool
-```
-
-True for [`Self::Allow`](#explicitcontent), which a stored scope leaves out.
-
-Implements: `Clone`, `ComposeSchema`, `Copy`, `Debug`, `Default`, `Deserialize<'de>`, `Eq`, `Hash`, `Ord`, `PartialEq`, `PartialOrd`, `Serialize`, `ToSchema`
-
-### RuleEffect
-
-```rust
-pub enum RuleEffect {
-    Include,
-    Exclude,
-}
-```
-
-Whether a [`ScopeRule`](#scoperule) lets matching books in or keeps them out.
-
-**Variants**
-
-- `Include`: Matching books are visible (once any include rule exists, only books
-  that match one are).
-- `Exclude`: Matching books are hidden, whatever the include rules say.
-
-Implements: `Clone`, `ComposeSchema`, `Copy`, `Debug`, `Deserialize<'de>`, `Eq`, `Hash`, `Ord`, `PartialEq`, `PartialOrd`, `Serialize`, `ToSchema`
-
-### ScopeField
-
-```rust
-pub enum ScopeField {
-    Genre,
-    Series,
-    Author,
-    Narrator,
-    Tag,
-    Collection,
-}
-```
-
-The book field a [`ScopeRule`](#scoperule) matches one value of.
-
-**Variants**
-
-- `Genre`: A genre (store category), such as "Kids".
-- `Series`: A series name, such as "Discworld".
-- `Author`: An author (a show's host, for a podcast).
-- `Narrator`: A narrator.
-- `Tag`: A library tag: one an Administrator set on the work, or one read
-  from a sidecar file.
-- `Collection`: A collection: a named part of the library, defined by storage key
-  prefixes (`core.collections`). A book with no file is in none.
-
-#### ScopeField::facet
-
-```rust
-pub fn facet(self) -> WorkFacet
-```
-
-The page index facet whose values the field matches.
-
-Implements: `Clone`, `ComposeSchema`, `Copy`, `Debug`, `Deserialize<'de>`, `Eq`, `Hash`, `Ord`, `PartialEq`, `PartialOrd`, `Serialize`, `ToSchema`
 
 ### PlacementWrite
 
@@ -8872,7 +7883,7 @@ exists, and the link goes last, so the batch refuses as a whole once
 the link is gone.
 
 The best-effort store sign-out, and the removal of the account's
-holdings and scan checkpoints ([`LibraryStore::revoke_credentials`](README.md#librarystorerevoke_credentials)),
+holdings and scan checkpoints (`LibraryStore::revoke_credentials`),
 run before it while the link still exists, so a failure there can be
 retried.
 
@@ -8979,8 +7990,8 @@ follows the library's default for every switch.
 
 #### Errors
 
-Returns [`LibraryError::NotFound`](README.md#libraryerror) for an unknown user,
-[`LibraryError::Conflict`](README.md#libraryerror) when the row keeps changing underneath, or
+Returns `LibraryError::NotFound` for an unknown user,
+`LibraryError::Conflict` when the row keeps changing underneath, or
 the read or write error.
 
 ### change_default_admin_controls
@@ -9001,13 +8012,13 @@ concurrent edit of another switch is kept rather than overwritten.
 
 * `store` - The library database.
 * `actor` - Who is writing: the operator or a verified Owner
-  ([`super::verify_library_owner`](#verify_library_owner)).
+  (`super::verify_library_owner`).
 * `changes` - The switches to change and their new values.
 
 #### Errors
 
 Returns an error when the actor may not write, or
-[`LibraryError::Conflict`](README.md#libraryerror) when the document keeps changing underneath.
+`LibraryError::Conflict` when the document keeps changing underneath.
 
 ### default_admin_controls
 
@@ -9076,7 +8087,7 @@ none, or deletes it when no switch is overridden.
 
 #### Errors
 
-Returns [`LibraryError::NotFound`](README.md#libraryerror) for an unknown user, or the read or
+Returns `LibraryError::NotFound` for an unknown user, or the read or
 write error.
 
 ### set_default_admin_controls
@@ -9097,55 +8108,13 @@ times on a concurrent edit.
 
 * `store` - The library database.
 * `actor` - Who is writing: the operator or a verified Owner
-  ([`super::verify_library_owner`](#verify_library_owner)).
+  (`super::verify_library_owner`).
 * `controls` - The new default.
 
 #### Errors
 
 Returns an error when the actor may not write, or
-[`LibraryError::Conflict`](README.md#libraryerror) when the document keeps changing underneath.
-
-### load_artifact_blob
-
-```rust
-pub async fn load_artifact_blob(
-    store: &LibraryStore,
-    sha256: &str,
-) -> Result<Option<Vec<u8>>>
-```
-
-Reads an archive stored by [`put_artifact_blob`](#put_artifact_blob).
-
-Chunks are read in order, as many per request as the database plugin's
-result limits allow.
-
-#### Returns
-
-The archive bytes, or `None` when no archive with that digest is stored.
-
-#### Errors
-
-Returns an error when a read fails, a chunk is missing or the wrong
-size, or the stored bytes do not match their digest.
-
-### put_artifact_blob
-
-```rust
-pub async fn put_artifact_blob(store: &LibraryStore, bytes: &[u8]) -> Result<String>
-```
-
-Stores a small archive and returns its `blob:sha256:<hex>` URL.
-
-The bytes go in chunks sized from the database plugin's advertised
-limits, over as many atomic batches as those limits need; the header row
-goes in the last one. Storing an archive that is already stored writes
-nothing.
-
-#### Errors
-
-Returns an error when the archive exceeds [`MAX_ARTIFACT_BLOB_BYTES`](#max_artifact_blob_bytes) or
-a write fails. Chunks from batches written before the failure stay but
-are invisible without their header, and a retry reuses them.
+`LibraryError::Conflict` when the document keeps changing underneath.
 
 ### accept_catalog_batch
 
@@ -9473,7 +8442,7 @@ from its raw bytes, sans IO, the way the route reads it: JSON into
 
 #### Errors
 
-Returns [`LibraryError::Invalid`](README.md#libraryerror) for bytes that are not the body's JSON
+Returns `LibraryError::Invalid` for bytes that are not the body's JSON
 shape (unknown or repeated fields, wrong types, a missing field) or a
 malformed node id.
 
@@ -9507,7 +8476,7 @@ node) of this library.
 
 #### Errors
 
-Returns [`LibraryError::Unavailable`](README.md#libraryerror) when the branch's catalog fence
+Returns `LibraryError::Unavailable` when the branch's catalog fence
 kept changing under the write, or the read or write error.
 
 ### books_requested_by_link
@@ -9593,7 +8562,7 @@ bytes, sans IO, the way the route reads it: JSON into
 
 #### Errors
 
-Returns [`LibraryError::Invalid`](README.md#libraryerror) for bytes that are not the body's JSON
+Returns `LibraryError::Invalid` for bytes that are not the body's JSON
 shape (unknown or repeated fields, wrong types, a missing `work_id`) or a
 malformed id.
 
@@ -9625,7 +8594,7 @@ is asked for; the branch picks which of its people's copies to send.
 
 #### Errors
 
-Returns [`LibraryError::NotFound`](README.md#libraryerror) when no trusted branch (or not the
+Returns `LibraryError::NotFound` when no trusted branch (or not the
 named one) currently lists the work, or the read error.
 
 ### record_link_request
@@ -9718,7 +8687,7 @@ concurrent edit. Nodes pick the change up at their next heartbeat.
 #### Errors
 
 Returns the error `edit` returned, an error when the edited body is
-invalid or the actor may not write, or [`LibraryError::Conflict`](README.md#libraryerror) when
+invalid or the actor may not write, or `LibraryError::Conflict` when
 the document keeps changing underneath.
 
 ### account_share_peers
@@ -9732,7 +8701,7 @@ pub async fn account_share_peers(
 ```
 
 Every peer this install shared the store account with, in either
-direction (`account_shares`): [`node_peer`](#node_peer) and [`link_peer`](#link_peer) values,
+direction (`account_shares`): `node_peer` and [`link_peer`](#link_peer) values,
 each once, sorted.
 
 #### Errors
@@ -9925,14 +8894,6 @@ active user whose member controls allow it
 
 Returns the read error.
 
-### node_peer
-
-```rust
-pub fn node_peer(node_id: &str) -> String
-```
-
-The `account_shares.peer` of a branch node this library sent accounts to.
-
 ### record_accounts_sent
 
 ```rust
@@ -9961,7 +8922,7 @@ pub async fn record_accounts_sent_to(
 ) -> Result<()>
 ```
 
-Records that `accounts` were sent to `peer` ([`node_peer`](#node_peer) for a
+Records that `accounts` were sent to `peer` (`node_peer` for a
 branch, [`link_peer`](#link_peer) for a library this install offered them to), as
 [`record_accounts_sent`](#record_accounts_sent) does.
 
@@ -10018,7 +8979,7 @@ person `user_id`: removes every link from their identities to the
 account and, in the same atomic batch, deletes its secrets and marks it
 `revoked` with scans off when no other link holds it. A revoked account
 then loses its holdings (each with a `holding_removed` event) and its
-scan checkpoints, as [`LibraryStore::revoke_credentials`](README.md#librarystorerevoke_credentials) does.
+scan checkpoints, as `LibraryStore::revoke_credentials` does.
 
 An account another member is linked to keeps that member's link,
 secrets and status.
@@ -10205,7 +9166,7 @@ marked answered.
 
 #### Errors
 
-Returns [`LibraryError::Invalid`](README.md#libraryerror) for a malformed answer, and a read or
+Returns `LibraryError::Invalid` for a malformed answer, and a read or
 write error.
 
 ### set_catalog_listing_opt_out
@@ -10343,7 +9304,7 @@ when there was no such link.
 
 #### Errors
 
-Returns [`LibraryError::Conflict`](README.md#libraryerror) while the link is active (sign out
+Returns `LibraryError::Conflict` while the link is active (sign out
 first), and the write error.
 
 ### list_clerk_links
@@ -10373,9 +9334,9 @@ The caller registers the card with the log redactor before using it.
 
 #### Errors
 
-Returns [`LibraryError::Forbidden`](README.md#libraryerror) when the link is signed out,
-[`LibraryError::NotFound`](README.md#libraryerror) when the card row is missing, and
-[`LibraryError::Invalid`](README.md#libraryerror) when it does not hold a card.
+Returns `LibraryError::Forbidden` when the link is signed out,
+`LibraryError::NotFound` when the card row is missing, and
+`LibraryError::Invalid` when it does not hold a card.
 
 ### load_clerk_link
 
@@ -10411,8 +9372,8 @@ next sign-in.
 
 #### Errors
 
-Returns [`LibraryError::Invalid`](README.md#libraryerror) for a malformed library id, origin,
-pin, name or user id, [`LibraryError::Conflict`](README.md#libraryerror) when this install is
+Returns `LibraryError::Invalid` for a malformed library id, origin,
+pin, name or user id, `LibraryError::Conflict` when this install is
 already an active branch of that library (it reads that
 library's books through the link instead), an error when no master key
 is configured, and the write error.
@@ -10467,85 +9428,6 @@ when the person signs out here.
 
 Returns the read or write error.
 
-### collections_revision
-
-```rust
-pub async fn collections_revision(store: &LibraryStore) -> Result<i64>
-```
-
-The collections document's revision, 0 when it was never written. The
-page index rebuild compares it before and after its walk.
-
-#### Errors
-
-See [`load_collections`](#load_collections).
-
-### library_collections
-
-```rust
-pub async fn library_collections(store: &LibraryStore) -> Result<LibraryCollections>
-```
-
-The library's collections; none when the document was never written.
-
-#### Errors
-
-See [`load_collections`](#load_collections).
-
-### load_collections
-
-```rust
-pub async fn load_collections(
-    store: &LibraryStore,
-) -> Result<Option<ConfigurationDocument<LibraryCollections>>>
-```
-
-Reads the stored collections document, if one was ever written.
-
-#### Errors
-
-Returns the read error, or [`LibraryError::Invalid`](README.md#libraryerror) for a stored
-document this binary can't read.
-
-### parse_collections_request
-
-```rust
-pub fn parse_collections_request(body: &[u8]) -> Result<LibraryCollections>
-```
-
-Parses and validates a `PUT /api/library/collections` body from its raw
-bytes, sans IO, the way the route reads it: JSON into
-[`LibraryCollections`](#librarycollections), then [`LibraryCollections::validate`](#librarycollectionsvalidate).
-
-#### Errors
-
-Returns [`LibraryError::Invalid`](README.md#libraryerror) for bytes that are not the body's JSON
-shape (unknown or repeated fields, wrong types, a missing field, an
-array instead of an object) or collections outside the bounds.
-
-### set_library_collections
-
-```rust
-pub async fn set_library_collections(
-    store: &LibraryStore,
-    actor: &ConfigActor,
-    collections: LibraryCollections,
-) -> Result<ConfigurationDocument<LibraryCollections>>
-```
-
-Replaces the library's collections (compare-and-swap, audited) and,
-when they changed, drops the page index's finished build so every row
-is rebuilt with the new prefixes.
-
-The caller checks who may write them; `actor` must be the operator or a
-verified Owner or Administrator.
-
-#### Errors
-
-Returns [`LibraryError::Invalid`](README.md#libraryerror) for collections outside the bounds,
-[`LibraryError::Conflict`](README.md#libraryerror) when the document kept changing, or the write
-error.
-
 ### parse_add_connections_request
 
 ```rust
@@ -10558,7 +9440,7 @@ raw bytes, sans IO, the way the route reads it: JSON into
 
 #### Errors
 
-Returns [`LibraryError::Invalid`](README.md#libraryerror) for bytes that are not the body's JSON
+Returns `LibraryError::Invalid` for bytes that are not the body's JSON
 shape (not an object, an account that is not an object, unknown or
 duplicate fields, missing fields, wrong types) or that name no account
 or more than [`MAX_ADD_CONNECTIONS`](#max_add_connections).
@@ -10575,7 +9457,7 @@ raw bytes, sans IO, the way the route reads it: JSON into
 
 #### Errors
 
-Returns [`LibraryError::Invalid`](README.md#libraryerror) for bytes that are not the body's JSON
+Returns `LibraryError::Invalid` for bytes that are not the body's JSON
 shape: not an object, unknown or duplicate fields, a missing
 `plugin_key` or `account_id`, or a value of the wrong type (`everywhere`
 is a boolean when present; `null` is refused).
@@ -11190,34 +10072,10 @@ document when absent and retrying a few times on a concurrent edit.
 
 #### Errors
 
-Returns [`LibraryError::Invalid`](README.md#libraryerror) for a filter that fails
+Returns `LibraryError::Invalid` for a filter that fails
 [`DestinationFilter::validate`](../bookclerk_config/README.md#destinationfiltervalidate), an error when the actor may not write,
-or [`LibraryError::Conflict`](README.md#libraryerror) when the document keeps changing
+or `LibraryError::Conflict` when the document keeps changing
 underneath.
-
-### audit_count
-
-```rust
-pub async fn audit_count(store: &LibraryStore, namespace: &str) -> Result<u64>
-```
-
-Counts audit rows for one namespace.
-
-#### Errors
-
-Returns an error when the read fails.
-
-### change_count
-
-```rust
-pub async fn change_count(store: &LibraryStore, namespace: &str) -> Result<u64>
-```
-
-Counts committed change notices for one namespace.
-
-#### Errors
-
-Returns an error when the read fails.
 
 ### parse_download_request
 
@@ -11231,7 +10089,7 @@ bytes, sans IO, the way the route reads it: JSON into
 
 #### Errors
 
-Returns [`LibraryError::Invalid`](README.md#libraryerror) for bytes that are not the body's JSON
+Returns `LibraryError::Invalid` for bytes that are not the body's JSON
 shape (unknown or repeated fields, wrong types, a missing `work_id`) or a
 malformed work id.
 
@@ -11258,11 +10116,11 @@ serve it, as for an acquire the operator starts.
 
 #### Errors
 
-- [`LibraryError::NotFound`](README.md#libraryerror) when the work has no edition, or none on a
+- `LibraryError::NotFound` when the work has no edition, or none on a
   store account of this library.
-- [`LibraryError::Conflict`](README.md#libraryerror) when the library already has a copy of an
+- `LibraryError::Conflict` when the library already has a copy of an
   edition of the work (the patron can take that one).
-- [`LibraryError::Orm`](README.md#libraryerror) when a read fails.
+- `LibraryError::Orm` when a read fails.
 
 ### authorized_enrollment_link
 
@@ -11300,7 +10158,7 @@ request leaves the code for a corrected retry.
 
 #### Errors
 
-Returns [`LibraryError::Invalid`](README.md#libraryerror) for malformed keys or a version that is
+Returns `LibraryError::Invalid` for malformed keys or a version that is
 too long or holds control characters.
 
 ### enrollment_link_brings_accounts
@@ -11399,9 +10257,9 @@ disable that commits while the link is minted wins.
 
 #### Errors
 
-Returns [`LibraryError::Forbidden`](README.md#libraryerror) when enrollment is disabled, the
+Returns `LibraryError::Forbidden` when enrollment is disabled, the
 actor is disabled, or a non-Owner mints for someone else;
-[`LibraryError::NotFound`](README.md#libraryerror) / [`LibraryError::Invalid`](README.md#libraryerror) when the target
+`LibraryError::NotFound` / `LibraryError::Invalid` when the target
 user is unknown or disabled or the ttl or label is out of range; and the
 write error when the insert fails.
 
@@ -11418,7 +10276,7 @@ it in the process that parsed it.
 
 #### Errors
 
-Returns [`LibraryError::Invalid`](README.md#libraryerror) when the text is not a `bcn1` token.
+Returns `LibraryError::Invalid` when the text is not a `bcn1` token.
 
 ### record_authorized_enrollment_link
 
@@ -11450,8 +10308,8 @@ A second call for the same link id leaves the first row as it is.
 
 #### Errors
 
-Returns [`LibraryError::Forbidden`](README.md#libraryerror) while branch enrollment is off or the
-user is not active, [`LibraryError::Invalid`](README.md#libraryerror) for a malformed label, and
+Returns `LibraryError::Forbidden` while branch enrollment is off or the
+user is not active, `LibraryError::Invalid` for a malformed label, and
 the write error.
 
 ### record_node_connected
@@ -11506,8 +10364,8 @@ reply returns the same node (`replayed`).
 
 #### Errors
 
-Returns [`LibraryError::Invalid`](README.md#libraryerror) for malformed keys,
-[`LibraryError::Forbidden`](README.md#libraryerror) when enrollment is disabled or the link does
+Returns `LibraryError::Invalid` for malformed keys,
+`LibraryError::Forbidden` when enrollment is disabled or the link does
 not redeem (one message for every reason), and the write error when the
 batch fails.
 
@@ -11548,8 +10406,8 @@ Revokes an unredeemed link. Returns the link as stored afterwards.
 
 #### Errors
 
-Returns [`LibraryError::NotFound`](README.md#libraryerror) when the link is unknown or not the
-caller's (the two read the same), [`LibraryError::Conflict`](README.md#libraryerror) when it was
+Returns `LibraryError::NotFound` when the link is unknown or not the
+caller's (the two read the same), `LibraryError::Conflict` when it was
 already redeemed, and the write error when the update fails.
 
 ### revoke_node_credential
@@ -11570,8 +10428,8 @@ user may revoke the nodes they own. Revoking twice keeps the first time.
 
 #### Errors
 
-Returns [`LibraryError::NotFound`](README.md#libraryerror) when the node is unknown or not the
-caller's (the two read the same), [`LibraryError::Invalid`](README.md#libraryerror) when the
+Returns `LibraryError::NotFound` when the node is unknown or not the
+caller's (the two read the same), `LibraryError::Invalid` when the
 node has no host credential (a shared node), and the write error when
 the update fails.
 
@@ -11587,29 +10445,13 @@ pub async fn set_branch_enrollment_enabled(
 
 Turns branch enrollment on or off for the library.
 
-Only the operator or a verified Owner ([`verify_library_owner`](#verify_library_owner)) may write
+Only the operator or a verified Owner (`verify_library_owner`) may write
 it. Retries a few times on a concurrent edit.
 
 #### Errors
 
-Returns [`LibraryError::Forbidden`](README.md#libraryerror) for any other actor, and the write
+Returns `LibraryError::Forbidden` for any other actor, and the write
 error when the document cannot be stored.
-
-### verify_library_owner
-
-```rust
-pub async fn verify_library_owner(
-    store: &LibraryStore,
-    user_id: i64,
-) -> Result<ConfigActor>
-```
-
-Returns a [`ConfigActor::LibraryOwner`](#configactor) when `user_id` is an active Owner.
-
-#### Errors
-
-Returns [`LibraryError::Forbidden`](README.md#libraryerror) for anyone else (including an unknown
-user), and the read error when the lookup fails.
 
 ### current_process_incarnation
 
@@ -11631,7 +10473,7 @@ one recoverable step) with mode `0600`.
 
 #### Errors
 
-Returns [`LibraryError::Invalid`](README.md#libraryerror) for a node id that is not a UUID or an
+Returns `LibraryError::Invalid` for a node id that is not a UUID or an
 empty library id, and the encode error.
 
 ### install_node_identity
@@ -11651,20 +10493,8 @@ redeem, so its first heartbeat lands on that `nodes` row.
 
 #### Errors
 
-Returns [`LibraryError::Invalid`](README.md#libraryerror) for a node id that is not a UUID or an
+Returns `LibraryError::Invalid` for a node id that is not a UUID or an
 empty library id, and the write error.
-
-### list_node_ids
-
-```rust
-pub async fn list_node_ids(store: &LibraryStore) -> Result<Vec<String>>
-```
-
-Lists node ids, sorted.
-
-#### Errors
-
-Returns an error when the read fails.
 
 ### list_nodes
 
@@ -12291,7 +11121,7 @@ an instance that is not active.
 
 #### Errors
 
-[`LibraryError::Invalid`](README.md#libraryerror) when the origin is not `https://` and a DNS
+`LibraryError::Invalid` when the origin is not `https://` and a DNS
 name, or the write error.
 
 ### set_ingress_exposure
@@ -12755,11 +11585,11 @@ compare-and-swap.
 
 #### Errors
 
-Returns [`LibraryError::Invalid`](README.md#libraryerror) for settings on an instance whose
+Returns `LibraryError::Invalid` for settings on an instance whose
 plugin provides no storage (or is not enrolled yet), settings that fail
 [`IntakeSettings::validate`](../bookclerk_config/README.md#intakesettingsvalidate), or settings that name a patron who is not
 an active user,
-[`LibraryError::Conflict`](README.md#libraryerror) when the role would change while the instance
+`LibraryError::Conflict` when the role would change while the instance
 is deployed on some node or when the document keeps changing underneath,
 or the write's error.
 
@@ -12791,7 +11621,7 @@ changed meanwhile.
 
 #### Errors
 
-As [`set_intake`](#set_intake), and [`LibraryError::Conflict`](README.md#libraryerror) when the document is
+As [`set_intake`](#set_intake), and `LibraryError::Conflict` when the document is
 no longer at `expected_revision`.
 
 ### apply_intake_writes
@@ -12886,10 +11716,10 @@ Claims the best ready job this node can run, under the library semaphores.
 Pages through the ready pending jobs of the class, best first
 ([`ROUTED_CLAIM_CANDIDATES`](#routed_claim_candidates) per page); skips those the node is not
 trusted with ([`super::node_trust`](#node_trust)), those pinned to another node
-([`crate::JobPayload::node_id`](README.md#jobpayload)), those whose requirements this node
+(`crate::JobPayload::node_id`), those whose requirements this node
 does not meet, and those whose account or instance semaphore is full;
 takes the permits of the first one left and claims it with
-[`LibraryStore::claim_job_by_id`](README.md#librarystoreclaim_job_by_id) at the lease generation of the record
+`LibraryStore::claim_job_by_id` at the lease generation of the record
 it evaluated, so a job whose requirements were rewritten after this node
 checked them is not claimed on the stale check. The permit holder is
 [`job_permit_holder_prefix`](#job_permit_holder_prefix) for the generation the claim runs at plus a
@@ -13048,7 +11878,7 @@ alone does not name exactly one.
 Only a scan or acquire has one: the plugin of the instance it is pinned
 to, or else the one plugin holding an `accounts` row the account it
 names resolves to (by id or label, ignoring ASCII case). Required
-instances ([`crate::JobPayload::requires`](README.md#jobpayload), the destinations an acquire
+instances (`crate::JobPayload::requires`, the destinations an acquire
 writes) never count. An unpinned job of every account, or one whose
 account name matches rows under several plugins, answers
 `None`, as do other kinds and unknown instances or accounts.
@@ -13134,7 +11964,7 @@ The instances a new job must find on its claiming node.
 `pinned` is the instance the job was pinned to; it is kept only when it
 is a valid instance id with at least one deployment that should run, so a
 job pinned to an undeployed instance is claimed anywhere and fails there
-as before rather than waiting forever. For [`JobKind::Acquire`](README.md#jobkind), every
+as before rather than waiting forever. For `JobKind::Acquire`, every
 library instance of a plugin key in `node_bound_plugin_keys` that is
 deployed to run somewhere is added: the acquire writes to that output, so
 it must run where the output's disk is. A node-local instance (H-2,
@@ -13150,7 +11980,7 @@ deployed node-bound output.
 
 #### Errors
 
-Returns [`LibraryError::Conflict`](README.md#libraryerror) when the required instances have no
+Returns `LibraryError::Conflict` when the required instances have no
 common deployment node, or an error when a read fails.
 
 ### adopt_library_sign_in
@@ -13179,7 +12009,7 @@ True when the library's sign-in was taken.
 
 #### Errors
 
-Returns [`LibraryError::Invalid`](README.md#libraryerror) for an account without secrets, a
+Returns `LibraryError::Invalid` for an account without secrets, a
 seal error, or a read or write error.
 
 ### apply_keeper_update
@@ -13205,7 +12035,7 @@ after the person disconnected the account, changes nothing.
 
 #### Errors
 
-Returns [`LibraryError::Invalid`](README.md#libraryerror) for a revision that is not positive or
+Returns `LibraryError::Invalid` for a revision that is not positive or
 an account without secrets, a seal error, or a read or write error.
 
 ### confirmed_keeping_branch
@@ -13396,7 +12226,7 @@ secret.
 
 #### Errors
 
-Returns the read error, or [`LibraryError::Invalid`](README.md#libraryerror) for a stored time
+Returns the read error, or `LibraryError::Invalid` for a stored time
 that does not parse.
 
 ### still_as_received
@@ -13416,154 +12246,8 @@ was written after the account last arrived from there.
 
 #### Errors
 
-Returns a read error, or [`LibraryError::Invalid`](README.md#libraryerror) for a stored time
+Returns a read error, or `LibraryError::Invalid` for a stored time
 that does not parse.
-
-### acquire_lease
-
-```rust
-pub async fn acquire_lease(
-    store: &LibraryStore,
-    name: &str,
-    holder: &str,
-    ttl: Duration,
-) -> Result<Option<LibraryLease>>
-```
-
-Acquires or renews `name` for `holder` for `ttl`.
-
-Returns `None` when another holder's lease has not expired, or when a
-concurrent acquire won. Renewing an unexpired lease keeps the token;
-taking an expired (or released) lease bumps it, even when `holder` is
-the one that held it.
-
-#### Errors
-
-Returns an error when the read or write fails.
-
-### acquire_lease_on
-
-```rust
-pub async fn acquire_lease_on<C: ConnectionTrait>(
-    db: &C,
-    name: &str,
-    holder: &str,
-    ttl: Duration,
-) -> Result<Option<LibraryLease>>
-```
-
-[`acquire_lease`](#acquire_lease) on a bare connection (schema migration runs before a
-[`LibraryStore`](README.md#librarystore) exists).
-
-#### Errors
-
-Returns an error when the read or write fails.
-
-### list_leases
-
-```rust
-pub async fn list_leases(store: &LibraryStore) -> Result<Vec<LibraryLease>>
-```
-
-Every lease row, held or expired, by name.
-
-#### Errors
-
-Returns an error when the read fails.
-
-### load_lease
-
-```rust
-pub async fn load_lease(store: &LibraryStore, name: &str) -> Result<Option<LibraryLease>>
-```
-
-The current row of lease `name`, held or expired.
-
-#### Errors
-
-Returns an error when the read fails.
-
-### load_lease_on
-
-```rust
-pub async fn load_lease_on<C: ConnectionTrait>(
-    db: &C,
-    name: &str,
-) -> Result<Option<LibraryLease>>
-```
-
-[`load_lease`](#load_lease) on a bare connection.
-
-#### Errors
-
-Returns an error when the read fails.
-
-### release_lease
-
-```rust
-pub async fn release_lease(store: &LibraryStore, lease: &LibraryLease) -> Result<()>
-```
-
-Gives up a held lease so another holder may take it at once.
-
-The row stays (holder and token remain visible to status reads) with an
-expiry of zero.
-
-#### Errors
-
-Returns an error when the write fails.
-
-### release_lease_on
-
-```rust
-pub async fn release_lease_on<C: ConnectionTrait>(
-    db: &C,
-    lease: &LibraryLease,
-) -> Result<()>
-```
-
-[`release_lease`](#release_lease) on a bare connection.
-
-#### Errors
-
-Returns an error when the write fails.
-
-### renew_lease
-
-```rust
-pub async fn renew_lease(
-    store: &LibraryStore,
-    lease: &LibraryLease,
-    ttl: Duration,
-) -> Result<Option<LibraryLease>>
-```
-
-Fencing check: extends a lease this holder still holds.
-
-Succeeds only while the row names `lease.holder` and `lease.token` and
-has not expired. Returns the extended lease, or `None` when the lease
-expired or another holder took it; the caller must then stop before any
-further destructive work.
-
-#### Errors
-
-Returns an error when the write fails.
-
-### renew_lease_on
-
-```rust
-pub async fn renew_lease_on<C: ConnectionTrait>(
-    db: &C,
-    lease: &LibraryLease,
-    ttl: Duration,
-) -> Result<Option<LibraryLease>>
-```
-
-[`renew_lease`](#renew_lease) on a bare connection.
-
-#### Errors
-
-Returns an error when the write fails.
 
 ### decode_spki_pin
 
@@ -13575,7 +12259,7 @@ Decodes an SPKI pin: base64url (no padding) of a SHA-256 digest.
 
 #### Errors
 
-Returns [`LibraryError::Invalid`](README.md#libraryerror) for anything else.
+Returns `LibraryError::Invalid` for anything else.
 
 ### join_cycle
 
@@ -13652,7 +12336,7 @@ left without the owner having been told.
 
 #### Errors
 
-Returns [`LibraryError::Invalid`](README.md#libraryerror) when the link was re-enrolled as
+Returns `LibraryError::Invalid` when the link was re-enrolled as
 another node, and the read or write error.
 
 ### library_ancestry
@@ -13717,10 +12401,10 @@ Unseals the node keys of an active `link`.
 
 #### Errors
 
-Returns [`LibraryError::Forbidden`](README.md#libraryerror) when the link is not active (a
+Returns `LibraryError::Forbidden` when the link is not active (a
 revoked or departed node never signs again),
-[`LibraryError::NotFound`](README.md#libraryerror) when the key row is missing, and
-[`LibraryError::Invalid`](README.md#libraryerror) when it does not hold two 32-byte keys.
+`LibraryError::NotFound` when the key row is missing, and
+`LibraryError::Invalid` when it does not hold two 32-byte keys.
 
 ### mark_library_link_revoked
 
@@ -13764,7 +12448,7 @@ raw bytes, sans IO, the way the route reads it: JSON into
 
 #### Errors
 
-Returns [`LibraryError::Invalid`](README.md#libraryerror) for bytes that are not the body's JSON
+Returns `LibraryError::Invalid` for bytes that are not the body's JSON
 shape (unknown or duplicate fields, wrong types, numbers outside `u32`),
 a missing `max_jobs`, or a cap above [`LinkJobCap::MAX`](#linkjobcapmax).
 
@@ -13780,7 +12464,7 @@ IO, the way the route reads it: JSON into [`SharingBody`](#sharingbody), then
 
 #### Errors
 
-Returns [`LibraryError::Invalid`](README.md#libraryerror) for bytes that are not the body's JSON
+Returns `LibraryError::Invalid` for bytes that are not the body's JSON
 shape: not an object, unknown or duplicate fields, a missing
 `library_id`, `share_books` or `include_branches`, or a value of the
 wrong type.
@@ -13808,7 +12492,7 @@ binds one with [`set_library_link_person`](#set_library_link_person).
 
 #### Errors
 
-Returns [`LibraryError::Invalid`](README.md#libraryerror) for a malformed id, origin, or pin, an
+Returns `LibraryError::Invalid` for a malformed id, origin, or pin, an
 error when no master key is configured, and the write error.
 
 ### set_library_link_ancestry
@@ -13827,7 +12511,7 @@ refused; at most [`bookclerk_node_proto::MAX_ANCESTRY`](../bookclerk_node_proto/
 
 #### Errors
 
-Returns [`LibraryError::Invalid`](README.md#libraryerror) for a malformed ancestry, and the
+Returns `LibraryError::Invalid` for a malformed ancestry, and the
 write error.
 
 ### set_library_link_job_cap
@@ -14005,7 +12689,7 @@ Sets a link's state. Answers false when no such link exists.
 
 #### Errors
 
-Returns [`LibraryError::Invalid`](README.md#libraryerror) for an unknown state, and the write
+Returns `LibraryError::Invalid` for an unknown state, and the write
 error.
 
 ### set_library_link_work
@@ -14205,36 +12889,6 @@ libraries is recorded once for each.
 
 Returns an error when the write fails.
 
-### changed_topics
-
-```rust
-pub fn changed_topics(before: &LiveRevisions, after: &LiveRevisions) -> Vec<LiveTopic>
-```
-
-The topics whose revision differs between `before` and `after`.
-
-### live_revisions
-
-```rust
-pub async fn live_revisions(store: &LibraryStore) -> Result<LiveRevisions>
-```
-
-Reads every topic's revision in one statement over
-`live_topic_revisions`.
-
-The live socket reads this every two seconds while anyone has the app
-open; one statement instead of one per topic keeps that poll from
-taking eleven trips through the database plugin each time.
-
-A topic without a counter row (a database the seed has not reached yet)
-reads as revision 0, and a row naming a topic this build does not know
-is ignored.
-
-#### Errors
-
-Returns the read error, or [`LibraryError::Other`](README.md#libraryerror) when a known topic's
-revision is not an integer.
-
 ### assigned_member_controls
 
 ```rust
@@ -14275,7 +12929,7 @@ concurrent edit of another control is kept rather than overwritten.
 #### Errors
 
 Returns an error when the actor may not write, or
-[`LibraryError::Conflict`](README.md#libraryerror) when the document keeps changing underneath.
+`LibraryError::Conflict` when the document keeps changing underneath.
 
 ### change_member_control_overrides
 
@@ -14295,7 +12949,7 @@ write is guarded on the role read here.
 
 #### Errors
 
-Returns [`LibraryError::NotFound`](README.md#libraryerror) for an unknown user, or the errors
+Returns `LibraryError::NotFound` for an unknown user, or the errors
 of [`change_member_control_overrides_for`](#change_member_control_overrides_for).
 
 ### change_member_control_overrides_for
@@ -14326,11 +12980,11 @@ computed from that same record.
 
 #### Errors
 
-Returns [`LibraryError::Conflict`](README.md#libraryerror) when the user did not have the role
+Returns `LibraryError::Conflict` when the user did not have the role
 in `user` as the write ran (nothing was written; whether the role
 changes again afterwards does not matter) or the row keeps changing
 underneath,
-[`LibraryError::NotFound`](README.md#libraryerror) when the user is gone, or the read or write
+`LibraryError::NotFound` when the user is gone, or the read or write
 error.
 
 ### default_member_controls
@@ -14412,7 +13066,7 @@ leaves out or sets to `null`, which keeps its stored value.
 
 #### Errors
 
-Returns [`LibraryError::Invalid`](README.md#libraryerror) for bytes that are not one JSON
+Returns `LibraryError::Invalid` for bytes that are not one JSON
 object with exactly the key `changes`, itself an object of known
 controls with boolean or `null` values, with no repeated key.
 
@@ -14432,7 +13086,7 @@ out or sets to `null`, which keeps what it had.
 
 #### Errors
 
-Returns [`LibraryError::Invalid`](README.md#libraryerror) for bytes that are not one JSON
+Returns `LibraryError::Invalid` for bytes that are not one JSON
 object with exactly the key `changes`, itself an object of known
 controls whose values are `"on"`, `"off"`, `"default"` or `null`, with
 no repeated key.
@@ -14482,7 +13136,7 @@ concurrent edit.
 #### Errors
 
 Returns an error when the actor may not write, or
-[`LibraryError::Conflict`](README.md#libraryerror) when the document keeps changing underneath.
+`LibraryError::Conflict` when the document keeps changing underneath.
 
 ### set_member_control_overrides
 
@@ -14502,7 +13156,7 @@ write is guarded on the role read here ([`set_member_control_overrides_for`](#se
 
 #### Errors
 
-Returns [`LibraryError::NotFound`](README.md#libraryerror) for an unknown user, or the errors
+Returns `LibraryError::NotFound` for an unknown user, or the errors
 of [`set_member_control_overrides_for`](#set_member_control_overrides_for).
 
 ### set_member_control_overrides_for
@@ -14534,9 +13188,9 @@ two roles.
 
 #### Errors
 
-Returns [`LibraryError::Conflict`](README.md#libraryerror) when the user did not have the role
+Returns `LibraryError::Conflict` when the user did not have the role
 in `user` as the batch ran (nothing was written; whether the role
-changes again afterwards does not matter), [`LibraryError::NotFound`](README.md#libraryerror)
+changes again afterwards does not matter), `LibraryError::NotFound`
 when the user is gone, or the read or write error.
 
 ### user_may
@@ -14554,72 +13208,6 @@ Whether `user_id` may do `control` here. An unknown user may not.
 #### Errors
 
 Returns a read or parse error; callers fail closed on it.
-
-### is_node_consumer_id
-
-```rust
-pub fn is_node_consumer_id(plugin_id: &str) -> bool
-```
-
-True when a catalog / delivery `plugin_id` is a node consumer rather than
-a plugin.
-
-### is_valid_node_id
-
-```rust
-pub fn is_valid_node_id(node_id: &str) -> bool
-```
-
-True when `node_id` can name a node: `node.<node_id>` is a valid queue
-name. Minted ids are lowercase UUIDs, which always qualify.
-
-### node_consumer_id
-
-```rust
-pub fn node_consumer_id(node_id: &str) -> String
-```
-
-Catalog id of a node's own consumer (`node:<node_id>`).
-
-### node_queue_name
-
-```rust
-pub fn node_queue_name(node_id: &str) -> String
-```
-
-Queue a node consumes: `node.<node_id>`. Registration accepts only node
-ids for which this is a valid queue name ([`is_valid_node_id`](#is_valid_node_id)).
-
-### publish_node_message
-
-```rust
-pub async fn publish_node_message(
-    store: &LibraryStore,
-    node_id: &str,
-    message: &NodeMessage,
-) -> Result<()>
-```
-
-Publishes `message` onto `node.<node_id>`.
-
-#### Errors
-
-Returns an error when the outbox insert fails.
-
-### publish_to_all_nodes
-
-```rust
-pub async fn publish_to_all_nodes(
-    store: &LibraryStore,
-    message: &NodeMessage,
-) -> Result<()>
-```
-
-Publishes `message` onto every registered node's queue.
-
-#### Errors
-
-Returns an error when the node list or an outbox insert fails.
 
 ### instance_demand
 
@@ -14904,9 +13492,9 @@ still follows the user's role.
 
 #### Errors
 
-Returns [`LibraryError::Forbidden`](README.md#libraryerror) unless the actor is an operator,
-[`LibraryError::NotFound`](README.md#libraryerror) when the node or user is unknown,
-[`LibraryError::Invalid`](README.md#libraryerror) when the user is disabled, and the write error
+Returns `LibraryError::Forbidden` unless the actor is an operator,
+`LibraryError::NotFound` when the node or user is unknown,
+`LibraryError::Invalid` when the user is disabled, and the write error
 when the update fails.
 
 ### verify_node_owner
@@ -14919,12 +13507,12 @@ pub async fn verify_node_owner(
 ) -> Result<ConfigActor>
 ```
 
-Returns a [`ConfigActor::NodeOwner`](#configactor) for `user_id` on `node_id` when the
+Returns a `ConfigActor::NodeOwner` for `user_id` on `node_id` when the
 node's stored owner is that user.
 
 #### Errors
 
-Returns [`LibraryError::Forbidden`](README.md#libraryerror) when the node is unknown or owned by
+Returns `LibraryError::Forbidden` when the node is unknown or owned by
 someone else, and the read error when the lookup fails.
 
 ### finish_signed_out_patron_links
@@ -14963,7 +13551,7 @@ leaves the patron's list. Answers false when there was no such link
 
 #### Errors
 
-Returns [`LibraryError::Conflict`](README.md#libraryerror) while the link is active (sign out
+Returns `LibraryError::Conflict` while the link is active (sign out
 first), and the write error.
 
 ### hold_patron_links
@@ -15004,9 +13592,9 @@ The caller registers the token with the log redactor before using it.
 
 #### Errors
 
-Returns [`LibraryError::Forbidden`](README.md#libraryerror) when the link is signed out,
-[`LibraryError::NotFound`](README.md#libraryerror) when the token row is missing, and
-[`LibraryError::Invalid`](README.md#libraryerror) when it does not hold a token.
+Returns `LibraryError::Forbidden` when the link is signed out,
+`LibraryError::NotFound` when the token row is missing, and
+`LibraryError::Invalid` when it does not hold a token.
 
 ### load_patron_link
 
@@ -15088,8 +13676,8 @@ on the library than before forgets what the earlier one brought here.
 
 #### Errors
 
-Returns [`LibraryError::Invalid`](README.md#libraryerror) for a malformed library id, user id
-or display name, [`LibraryError::Conflict`](README.md#libraryerror) when
+Returns `LibraryError::Invalid` for a malformed library id, user id
+or display name, `LibraryError::Conflict` when
 [`patron_link_refusal`](#patron_link_refusal) refuses the link, the patron's link is still
 active, or another patron here holds a live link to the same account
 on the library (a signed-out one gives way), an error when no master key
@@ -15123,300 +13711,6 @@ the branch leaves the library, and when the patron unlinks.
 
 Returns the read or write error.
 
-### assigned_patron_scope
-
-```rust
-pub async fn assigned_patron_scope(
-    store: &LibraryStore,
-    user_id: i64,
-) -> Result<AssignedScope>
-```
-
-The scope a user has: their own, or the library's default.
-
-The role is not considered; see [`scope_for_user`](#scope_for_user) for the scope that
-applies to a signed-in user.
-
-#### Errors
-
-Returns [`LibraryError::NotFound`](README.md#libraryerror) for an unknown user, or a read or
-parse error.
-
-### default_patron_scope
-
-```rust
-pub async fn default_patron_scope(store: &LibraryStore) -> Result<PatronScope>
-```
-
-The library's default scope: the stored document, or no restriction.
-
-#### Errors
-
-Returns the read or parse error.
-
-### default_work_scope
-
-```rust
-pub async fn default_work_scope(store: &LibraryStore) -> Result<Option<WorkScope>>
-```
-
-The page index filter for a caller who is not a library user, such as a
-session whose identity is linked to nobody: the library default, with
-no store accounts of their own. `None` when the default hides nothing.
-
-#### Errors
-
-Returns a read or parse error; callers fail closed on it.
-
-### load_default_patron_scope
-
-```rust
-pub async fn load_default_patron_scope(
-    store: &LibraryStore,
-) -> Result<Option<ConfigurationDocument<PatronScope>>>
-```
-
-Loads the library's default scope document.
-
-#### Returns
-
-The stored document, or `None` when nobody has written one: the default
-is then [`PatronScope::unrestricted`](#patronscopeunrestricted).
-
-#### Errors
-
-Returns the read error, or an error when the stored document is invalid
-or of an unknown schema.
-
-### parse_default_scope_request
-
-```rust
-pub fn parse_default_scope_request(body: &[u8]) -> Result<PutDefaultScope>
-```
-
-Parses the body of `PUT /api/users/default-scope` from its raw bytes,
-sans IO, the way the route reads it: JSON into [`PutDefaultScope`](#putdefaultscope),
-then the scope trimmed ([`PatronScope::normalized`](#patronscopenormalized)) and checked
-([`PatronScope::validate`](#patronscopevalidate)) as [`set_default_patron_scope`](#set_default_patron_scope) does.
-
-#### Errors
-
-Returns [`LibraryError::Invalid`](README.md#libraryerror) for bytes that are not the body's JSON
-shape (unknown, repeated or missing fields, wrong types, a missing rule
-field, a malformed version) or a scope that fails
-[`PatronScope::validate`](#patronscopevalidate).
-
-### parse_user_scope_request
-
-```rust
-pub fn parse_user_scope_request(body: &[u8]) -> Result<PutUserScope>
-```
-
-Parses the body of `PUT /api/users/{id}/scope` from its raw bytes, sans
-IO, the way the route reads it: JSON into [`PutUserScope`](#putuserscope), then the
-scope (when one is given) trimmed and checked as [`set_patron_scope`](#set_patron_scope)
-does.
-
-#### Returns
-
-The body, with the patron's own scope or `None` (`"scope": null`, or no
-`scope` key) to return them to the default.
-
-#### Errors
-
-Returns [`LibraryError::Invalid`](README.md#libraryerror) for bytes that are not the body's JSON
-shape or a scope that fails [`PatronScope::validate`](#patronscopevalidate).
-
-### replace_default_patron_scope
-
-```rust
-pub async fn replace_default_patron_scope(
-    store: &LibraryStore,
-    actor: &ConfigActor,
-    scope: PatronScope,
-    expected: &ScopeVersion,
-) -> Result<ConfigurationDocument<PatronScope>>
-```
-
-Replaces the library's default scope, only while it is still at
-`expected` (the version the caller read it at).
-
-Each attempt reads the default, refuses when its version is not
-`expected`, and writes under compare-and-swap on the document's
-revision; a concurrent write between the read and the swap makes the
-next attempt see the new version and refuse.
-
-#### Errors
-
-Returns [`LibraryError::Conflict`](README.md#libraryerror) when the default is no longer at
-`expected` (nothing was written), [`LibraryError::Invalid`](README.md#libraryerror) for a scope
-that fails [`PatronScope::validate`](#patronscopevalidate), an error when the actor may not
-write, or the read or write error.
-
-### replace_patron_scope
-
-```rust
-pub async fn replace_patron_scope(
-    store: &LibraryStore,
-    user_id: i64,
-    scope: Option<PatronScope>,
-    expected: &ScopeVersion,
-) -> Result<AssignedScope>
-```
-
-Gives a user their own scope, or with `None` returns them to the
-library's default, only while their scope is still at `expected` (the
-version the caller read it at).
-
-The caller has already checked that the actor may manage the user. One
-atomic batch writes the change guarded on the stored row being the one
-`expected` names: absent for a patron who followed the default, or the
-same JSON for one who had their own scope. A change made by someone
-else since the read therefore refuses the write instead of being
-overwritten.
-
-#### Errors
-
-Returns [`LibraryError::Conflict`](README.md#libraryerror) when the scope is no longer at
-`expected` (nothing was written), [`LibraryError::NotFound`](README.md#libraryerror) for an
-unknown user, [`LibraryError::Invalid`](README.md#libraryerror) for a scope that fails
-[`PatronScope::validate`](#patronscopevalidate), or the read or write error.
-
-### role_is_scoped
-
-```rust
-pub fn role_is_scoped(role: UserRole) -> bool
-```
-
-Whether a role is ever scoped: Members are patrons, while
-Owners and Administrators always see the whole library.
-
-### scope_for_user
-
-```rust
-pub async fn scope_for_user(
-    store: &LibraryStore,
-    user: &UserRecord,
-) -> Result<Option<PatronScope>>
-```
-
-The scope that applies to `user`: `None` for an Owner or Administrator,
-who see everything, and the assigned scope for a Member.
-
-#### Errors
-
-Returns a read or parse error.
-
-### set_default_patron_scope
-
-```rust
-pub async fn set_default_patron_scope(
-    store: &LibraryStore,
-    actor: &ConfigActor,
-    scope: PatronScope,
-) -> Result<ConfigurationDocument<PatronScope>>
-```
-
-Replaces the library's default scope under compare-and-swap, creating the
-document when absent and retrying a few times on a concurrent edit.
-
-#### Arguments
-
-* `store` - The library database.
-* `actor` - Who is writing, for authorization and the audit log.
-* `scope` - The new default.
-
-#### Errors
-
-Returns [`LibraryError::Invalid`](README.md#libraryerror) for a scope that fails
-[`PatronScope::validate`](#patronscopevalidate), an error when the actor may not write, or
-[`LibraryError::Conflict`](README.md#libraryerror) when the document keeps changing underneath.
-
-### set_patron_scope
-
-```rust
-pub async fn set_patron_scope(
-    store: &LibraryStore,
-    user_id: i64,
-    scope: Option<PatronScope>,
-) -> Result<AssignedScope>
-```
-
-Gives a user their own scope, or with `None` returns them to the
-library's default.
-
-The caller has already checked that the actor may manage the user. One
-atomic batch updates the stored row, or inserts it when there is none.
-
-#### Errors
-
-Returns [`LibraryError::NotFound`](README.md#libraryerror) for an unknown user,
-[`LibraryError::Invalid`](README.md#libraryerror) for a scope that fails
-[`PatronScope::validate`](#patronscopevalidate), or the write error.
-
-### verify_patron_administrator
-
-```rust
-pub async fn verify_patron_administrator(
-    store: &LibraryStore,
-    user_id: i64,
-) -> Result<ConfigActor>
-```
-
-Checks that `user_id` is an active Owner or Administrator and returns
-the actor that may write the library's default scope.
-
-#### Errors
-
-Returns [`LibraryError::Forbidden`](README.md#libraryerror) for anyone else (including an unknown
-user), and the read error when the lookup fails.
-
-### work_scope_for_subject
-
-```rust
-pub async fn work_scope_for_subject(
-    store: &LibraryStore,
-    subject: &DiscoverSubject,
-) -> Result<Option<WorkScope>>
-```
-
-The page index filter for a Discover subject: what a taste built for
-it may draw on, and what its taste pages may show.
-
-The operator sees everything. A user gets [`work_scope_for_user`](#work_scope_for_user); a
-user that no longer exists, and a portal identity linked to nobody,
-get the library default ([`default_work_scope`](#default_work_scope)), as a signed-in
-caller with no user does. A portal identity linked to a user gets that
-user's scope.
-
-#### Returns
-
-`None` when nothing is hidden from the subject.
-
-#### Errors
-
-Returns a read or parse error; callers fail closed on it.
-
-### work_scope_for_user
-
-```rust
-pub async fn work_scope_for_user(
-    store: &LibraryStore,
-    user: &UserRecord,
-) -> Result<Option<WorkScope>>
-```
-
-The page index filter for `user`: `None` when nothing is hidden from
-them (an Owner or Administrator, or a patron whose scope has no rules).
-
-The filter names the user as its owner, so the books held by every
-store account linked to them, connected or not, are the patron's own
-and always pass.
-
-#### Errors
-
-Returns a read or parse error; callers fail closed on it.
-
 ### create_pending_join
 
 ```rust
@@ -15434,7 +13728,7 @@ row under `hash_token(state)`. Expired rows are purged first.
 
 #### Errors
 
-Returns [`LibraryError::Invalid`](README.md#libraryerror) for a malformed origin, pin, name or
+Returns `LibraryError::Invalid` for a malformed origin, pin, name or
 verifier, an error when no master key is configured, and the write
 error.
 
@@ -15474,7 +13768,7 @@ The caller serializes attempts for one state and calls
 
 #### Errors
 
-Returns the read error, or [`LibraryError::Invalid`](README.md#libraryerror) when the sealed
+Returns the read error, or `LibraryError::Invalid` when the sealed
 material is malformed.
 
 ### purge_expired_pending_joins
@@ -15505,7 +13799,7 @@ expired state.
 
 #### Errors
 
-Returns the read or write error, or [`LibraryError::Invalid`](README.md#libraryerror) when the
+Returns the read or write error, or `LibraryError::Invalid` when the
 sealed material is malformed.
 
 ### undeploy_instance
@@ -15526,7 +13820,7 @@ it clears the active version.
 #### Errors
 
 Returns an error when the actor is not an operator, a write fails, or a
-row keeps losing its compare-and-swap ([`LibraryError::Conflict`](README.md#libraryerror)); the
+row keeps losing its compare-and-swap (`LibraryError::Conflict`); the
 caller must then not treat the instance as stopped.
 
 ### delete_plugin_placement
@@ -15552,7 +13846,7 @@ is handed back by the next pass (see [`schedule_placements`](#schedule_placement
 #### Errors
 
 Returns an error when the actor is not an operator, a write fails, or a
-row keeps losing its compare-and-swap ([`LibraryError::Conflict`](README.md#libraryerror)).
+row keeps losing its compare-and-swap (`LibraryError::Conflict`).
 
 ### effective_node_labels
 
@@ -15834,7 +14128,7 @@ pub async fn approve_remote_plugin(
 
 Stores an approval, but only when the recorded request is still the
 one the operator reviewed: a request that changed in between (a new
-version, a wider grant, another archive) answers [`LibraryError::Conflict`](README.md#libraryerror) and nothing
+version, a wider grant, another archive) answers `LibraryError::Conflict` and nothing
 is written. An automatic approval ([`RemoteApprover::Platform`](#remoteapprover)) is
 likewise refused while a revoke is recorded (an operator approval
 clears it) and over an operator's approval, which it would replace
@@ -15842,9 +14136,9 @@ along with its narrowing.
 
 #### Errors
 
-Returns [`LibraryError::NotFound`](README.md#libraryerror) when no request is recorded,
-[`LibraryError::Conflict`](README.md#libraryerror) when it changed or an automatic approval
-meets a revoke or an operator's approval, [`LibraryError::Invalid`](README.md#libraryerror) for a malformed field (an
+Returns `LibraryError::NotFound` when no request is recorded,
+`LibraryError::Conflict` when it changed or an automatic approval
+meets a revoke or an operator's approval, `LibraryError::Invalid` for a malformed field (an
 operator identity of [`REMOTE_CONSENT_PLATFORM`](#remote_consent_platform) among them), and the
 write error.
 
@@ -15918,7 +14212,7 @@ when the request is unchanged.
 
 #### Errors
 
-Returns [`LibraryError::Invalid`](README.md#libraryerror) for an empty or oversized field or a
+Returns `LibraryError::Invalid` for an empty or oversized field or a
 grant that is not a JSON object, and the write error.
 
 ### remote_request_digest
@@ -16245,7 +14539,7 @@ For a Host whose operator no longer consents to the job's plugin, and
 for a `work` answer that cannot reach the Host (its connection was
 superseded or is closing), so the job is claimable again at once instead
 of only after its lease expires. Whether the claim was a resume is read
-from the job row ([`LibraryStore::release_job_claim`](README.md#librarystorerelease_job_claim)), never taken from
+from the job row (`LibraryStore::release_job_claim`), never taken from
 the Host: a resumed claim gets its resume flag back, any other its
 attempt, so a Host cannot keep a job by claiming and releasing it as
 resumed.
@@ -16474,7 +14768,7 @@ Loads the pinned schema or fails closed with an operator-facing message.
 
 #### Errors
 
-Returns [`LibraryError::NotFound`](README.md#libraryerror) when no node has pinned the plugin yet.
+Returns `LibraryError::NotFound` when no node has pinned the plugin yet.
 
 ### require_storage_instance
 
@@ -16491,8 +14785,8 @@ not provide storage ([`PluginFamily::Output`](../bookclerk_plugin_manifest/types
 
 #### Errors
 
-Returns [`LibraryError::NotFound`](README.md#libraryerror) for an unknown instance, and
-[`LibraryError::Invalid`](README.md#libraryerror) when its plugin provides no storage or no node
+Returns `LibraryError::NotFound` for an unknown instance, and
+`LibraryError::Invalid` when its plugin provides no storage or no node
 has pinned it yet (whether it does is then unknown, so the write fails
 closed), or the read error.
 
@@ -16690,7 +14984,7 @@ pub async fn renew_fenced_lease(
 ```
 
 Extends `lease` by `ttl` only while the row still carries its holder and
-token. Unlike [`acquire_lease`](#acquire_lease), it never takes a lease over.
+token. Unlike `acquire_lease`, it never takes a lease over.
 
 A lease that has expired but that nobody has taken is still renewed: the
 unchanged token proves no other holder ran in between.
@@ -16777,9 +15071,9 @@ one they own.
 
 #### Errors
 
-Returns [`LibraryError::NotFound`](README.md#libraryerror) for an unknown node or one the
-caller may not see, [`LibraryError::Invalid`](README.md#libraryerror) for a branch node (revoke
-it instead) or this node, [`LibraryError::Conflict`](README.md#libraryerror) while it is live,
+Returns `LibraryError::NotFound` for an unknown node or one the
+caller may not see, `LibraryError::Invalid` for a branch node (revoke
+it instead) or this node, `LibraryError::Conflict` while it is live,
 and the write error.
 
 ### shared_nodes_visible_to
@@ -16884,14 +15178,14 @@ account download is left out when another edition is picked.
 
 #### Errors
 
-- [`LibraryError::Invalid`](README.md#libraryerror) when every edition id given is blank, the
+- `LibraryError::Invalid` when every edition id given is blank, the
   pinned instance id does not parse, or an edition has no title in the
   library (or none in `account` or on the pinned plugin), or, for a
   download, when the store ended every allowed account's access to
   every edition given.
-- [`LibraryError::Forbidden`](README.md#libraryerror) when an edition's titles are all in
+- `LibraryError::Forbidden` when an edition's titles are all in
   accounts the requester may not acquire for.
-- [`LibraryError::Orm`](README.md#libraryerror) when a read fails.
+- `LibraryError::Orm` when a read fails.
 
 ### claimant_may_run
 
@@ -16905,7 +15199,7 @@ that holds the library database, since the host acquire path does none
 of them (a convert reads the edition's recorded files; a
 paced acquire checks and records the account's pace in the library
 database before each download, `crate::pacing`). An
-interlibrary request ([`JobKind::BranchRequest`](README.md#jobkind)) is never run through
+interlibrary request (`JobKind::BranchRequest`) is never run through
 the routed claim: only its branch claims it, over `requests.claim`
 (`super::claim_branch_requests`). An ingest batch and a notification
 send run only on a node that holds the library database, as does a
@@ -16982,7 +15276,7 @@ The store accounts a scan or acquire touches: its items.
   `None`: what it touches is not known until it runs.
 - An acquire touches the named account's rows, plus every account
   holding a title its filters match (the title id as
-  [`LibraryStore::acquire_titles_named`](README.md#librarystoreacquire_titles_named) matches it, the account and the
+  `LibraryStore::acquire_titles_named` matches it, the account and the
   pinned plugin), whatever the edition's acquire status. That is a
   superset of the titles it will fetch, so a node must be trusted with
   at least everything it fetches.
@@ -17124,9 +15418,9 @@ narrows to one store account and `plugin_instance_id` pins every job.
 
 #### Errors
 
-Returns [`LibraryError::Forbidden`](README.md#libraryerror) when the user is unknown or disabled,
+Returns `LibraryError::Forbidden` when the user is unknown or disabled,
 or names an account or title that is not theirs (unknown ones read the
-same), [`LibraryError::Invalid`](README.md#libraryerror) for a malformed instance id, and the
+same), `LibraryError::Invalid` for a malformed instance id, and the
 read error when a read fails.
 
 ### plan_scan
@@ -17162,9 +15456,9 @@ one instance (and so to its plugin's accounts).
 
 #### Errors
 
-Returns [`LibraryError::Forbidden`](README.md#libraryerror) when the user is unknown or disabled,
+Returns `LibraryError::Forbidden` when the user is unknown or disabled,
 or names an account that is not theirs (an unknown account reads the
-same), [`LibraryError::Invalid`](README.md#libraryerror) for a malformed instance id, and the
+same), `LibraryError::Invalid` for a malformed instance id, and the
 read error when a read fails.
 
 ### remote_node_may_view_job
@@ -17390,12 +15684,12 @@ account holdings as a local acquire reads them: of the job's plugins
 ([`job_plugin_keys`](#job_plugin_keys)), of the accounts its account selector names
 (`job_accounts`, so a job naming its account by label or in another
 case covers that account's titles) and its title when it names one
-([`LibraryStore::acquire_titles_named`](README.md#librarystoreacquire_titles_named), matched as the executor
+(`LibraryStore::acquire_titles_named`, matched as the executor
 matches it), and, for a Host trusted only with its owner's accounts,
 one of that user's. `None` when the node is trusted with nothing.
 
 Without a title the holdings are read in keyset pages
-([`LibraryStore::acquire_titles_page`](README.md#librarystoreacquire_titles_page)), so no read loads the whole
+(`LibraryStore::acquire_titles_page`), so no read loads the whole
 library at once.
 
 #### Errors
@@ -18035,7 +16329,7 @@ pub async fn window_view(store: &LibraryStore) -> Result<Vec<WindowEntry>>
 The merged view of every library this install is a branch of or holds
 a library card for: their books, one entry per work, sorted by title.
 
-Every active link counts, and every active library card ([`crate::control_plane::list_clerk_links`](#list_clerk_links)). Rows
+Every active link counts, and every active library card ([`crate::list_clerk_links`](#list_clerk_links)). Rows
 are the same work when they reach the same work of this library, share
 a strong identifier (not an ISBN), or carry the same grouping key from
 one library. A row whose stored edition is missing or no longer parses
@@ -18263,14 +16557,6 @@ pub type HeldBookKey = (String, String, String, String);
 A book this library holds, by store identity: `(plugin_key, stored
 marketplace, stored product id, account_id)`.
 
-### LiveRevisions
-
-```rust
-pub type LiveRevisions = Vec<(LiveTopic, LiveRevision)>;
-```
-
-Every topic's revision, in [`LiveTopic::ALL`](#livetopicall) order.
-
 ### AccountKey
 
 ```rust
@@ -18280,25 +16566,6 @@ pub type AccountKey = (String, String);
 A store account, keyed as in `accounts`: `(plugin_key, account_id)`.
 
 ## Constants
-
-### ADMIN_CONTROLS_NAMESPACE
-
-```rust
-pub const ADMIN_CONTROLS_NAMESPACE: &str = "core.admin_controls";
-```
-
-Namespace of the library document that holds the library's default
-Administrator switches.
-
-### MAX_ARTIFACT_BLOB_BYTES
-
-```rust
-pub const MAX_ARTIFACT_BLOB_BYTES: usize = 1_048_576;
-```
-
-Largest archive stored in the library, in bytes.
-
-A larger local archive is referenced in place as a `file://` URL.
 
 ### DETACHED_LEFT
 
@@ -18472,63 +16739,6 @@ pub const CLERK_CARD_NAME: &str = "library_card";
 
 `encrypted_secrets.name` of a clerk link's library card.
 
-### COLLECTIONS_NAMESPACE
-
-```rust
-pub const COLLECTIONS_NAMESPACE: &str = "core.collections";
-```
-
-Namespace of the library document that holds the library's collections.
-
-### COLLECTIONS_SCHEMA_VERSION
-
-```rust
-pub const COLLECTIONS_SCHEMA_VERSION: i64 = 1;
-```
-
-Schema version of [`LibraryCollections`](#librarycollections) in the document.
-
-### MAX_COLLECTIONS
-
-```rust
-pub const MAX_COLLECTIONS: usize = 32;
-```
-
-Most collections a library may define.
-
-### MAX_COLLECTIONS_JSON_BYTES
-
-```rust
-pub const MAX_COLLECTIONS_JSON_BYTES: usize = _;
-```
-
-Largest set of collections as compact JSON, in bytes: well inside the
-largest configuration document.
-
-### MAX_COLLECTION_NAME_BYTES
-
-```rust
-pub const MAX_COLLECTION_NAME_BYTES: usize = 64;
-```
-
-Longest collection name, in UTF-8 bytes after trimming.
-
-### MAX_COLLECTION_PREFIXES
-
-```rust
-pub const MAX_COLLECTION_PREFIXES: usize = 8;
-```
-
-Most prefixes one collection may have.
-
-### MAX_COLLECTION_PREFIX_BYTES
-
-```rust
-pub const MAX_COLLECTION_PREFIX_BYTES: usize = 256;
-```
-
-Longest prefix, in UTF-8 bytes after trimming and the closing `/`.
-
 ### MAX_ADD_CONNECTIONS
 
 ```rust
@@ -18579,54 +16789,6 @@ pub const DESTINATION_SCHEMA_VERSION: i64 = 1;
 
 Schema version of [`DestinationPlacementV1`](#destinationplacementv1).
 
-### LIBRARY_SCOPE_ID
-
-```rust
-pub const LIBRARY_SCOPE_ID: &str = "singleton";
-```
-
-Library scope instance. There is one library document per namespace.
-
-### LIBRARY_SCOPE_TYPE
-
-```rust
-pub const LIBRARY_SCOPE_TYPE: &str = "library";
-```
-
-Scope type stored for library documents.
-
-### MAX_CONFIGURATION_DOCUMENT_BYTES
-
-```rust
-pub const MAX_CONFIGURATION_DOCUMENT_BYTES: usize = _;
-```
-
-Maximum UTF-8 size of `document_json`.
-
-### NODE_SCOPE_TYPE
-
-```rust
-pub const NODE_SCOPE_TYPE: &str = "node";
-```
-
-Scope type stored for node documents.
-
-### PLUGIN_INSTANCE_CONFIG_NAMESPACE
-
-```rust
-pub const PLUGIN_INSTANCE_CONFIG_NAMESPACE: &str = "config";
-```
-
-Namespace of a plugin instance's typed configuration document.
-
-### PLUGIN_INSTANCE_SCOPE_TYPE
-
-```rust
-pub const PLUGIN_INSTANCE_SCOPE_TYPE: &str = "plugin_instance";
-```
-
-Scope type stored for one plugin instance's configuration.
-
 ### AUTHORIZED_LINK_CREATED_BY
 
 ```rust
@@ -18634,14 +16796,6 @@ pub const AUTHORIZED_LINK_CREATED_BY: &str = "oauth:";
 ```
 
 Prefix of the `created_by` audit id of a link a sign-in created.
-
-### BRANCH_ENROLLMENT_NAMESPACE
-
-```rust
-pub const BRANCH_ENROLLMENT_NAMESPACE: &str = "core.branch_enrollment";
-```
-
-Namespace of the library's branch-enrollment switch.
 
 ### BRANCH_ENROLLMENT_SCHEMA_VERSION
 
@@ -18731,14 +16885,6 @@ pub const MAX_REASON_BYTES: usize = 128;
 ```
 
 Longest outcome reason, in bytes.
-
-### INGRESS_NAMESPACE
-
-```rust
-pub const INGRESS_NAMESPACE: &str = "core.ingress";
-```
-
-Namespace of the library document that holds the ingress settings.
 
 ### INGRESS_SCHEMA_VERSION
 
@@ -18838,58 +16984,6 @@ pub const ROUTED_CLAIM_CANDIDATES: u64 = 16;
 Pending candidates read per page of a routed claim attempt (the claim
 pages on until it claims a job or the ready rows run out).
 
-### EVENT_RETENTION_LEASE
-
-```rust
-pub const EVENT_RETENTION_LEASE: &str = "maintenance.events";
-```
-
-Lease of the event retention duty (terminal deliveries, empty events,
-stale subscriber catalog rows).
-
-### JOB_RETENTION_LEASE
-
-```rust
-pub const JOB_RETENTION_LEASE: &str = "maintenance.jobs";
-```
-
-Lease of the job retention duty (terminal `jobs` rows).
-
-### KV_EXPIRY_LEASE
-
-```rust
-pub const KV_EXPIRY_LEASE: &str = "maintenance.kv";
-```
-
-Lease of the plugin KV expiry duty.
-
-### MIGRATION_LEASE
-
-```rust
-pub const MIGRATION_LEASE: &str = "schema.migrate";
-```
-
-Lease a schema migration runs under (see
-[`crate::apply_host_schema_with_batch_opts`](README.md#apply_host_schema_with_batch_opts)).
-
-### RECORD_RETENTION_LEASE
-
-```rust
-pub const RECORD_RETENTION_LEASE: &str = "maintenance.records";
-```
-
-Lease of the record retention duty (expired credentials and tokens,
-finished uploads, abandoned scan inventories, old audit rows).
-
-### SESSION_EXPIRY_LEASE
-
-```rust
-pub const SESSION_EXPIRY_LEASE: &str = "maintenance.sessions";
-```
-
-Lease of the session duty (expired operator sessions, OIDC RP states,
-WebAuthn challenges).
-
 ### LIBRARY_LINK_ACTIVE
 
 ```rust
@@ -18932,23 +17026,6 @@ How long a `copying` record of an earlier process waits before
 [`stale_link_copies`](#stale_link_copies) answers it: two processes can share a node id for
 a moment during an overlapping restart, and the older one may still be
 finishing its copy.
-
-### MEMBER_CONTROLS_NAMESPACE
-
-```rust
-pub const MEMBER_CONTROLS_NAMESPACE: &str = "core.member_controls";
-```
-
-Namespace of the library document that holds the library's default
-member controls.
-
-### NODE_CONSUMER_PREFIX
-
-```rust
-pub const NODE_CONSUMER_PREFIX: &str = "node:";
-```
-
-Catalog `plugin_id` prefix of a node's own consumer (`node:<node_id>`).
 
 ### AVAILABILITY_FULL_PPM
 
@@ -19064,52 +17141,6 @@ pub const PATRON_CARD_NAME: &str = "patron_link";
 ```
 
 `encrypted_secrets.name` of a patron link's token.
-
-### EXPLICIT_FACET_KEY
-
-```rust
-pub const EXPLICIT_FACET_KEY: &str = "explicit";
-```
-
-The page index value a work marked explicit carries under
-[`WorkFacet::Explicit`](README.md#workfacet).
-
-### MAX_SCOPE_JSON_BYTES
-
-```rust
-pub const MAX_SCOPE_JSON_BYTES: usize = 1024;
-```
-
-Largest scope as compact JSON, in bytes: one cell of the smallest reply
-the host accepts from a database plugin
-([`HOST_MIN_CELL_BYTES`](../bookclerk_plugin_abi_sql/db_execute.md#host_min_cell_bytes)),
-so a stored scope can be read back on every supported database. Sixteen
-rules fit when their values are short.
-
-### MAX_SCOPE_RULES
-
-```rust
-pub const MAX_SCOPE_RULES: usize = 16;
-```
-
-Most rules one scope may hold.
-
-### MAX_SCOPE_VALUE_BYTES
-
-```rust
-pub const MAX_SCOPE_VALUE_BYTES: usize = 256;
-```
-
-Longest rule value, in UTF-8 bytes.
-
-### PATRON_SCOPE_NAMESPACE
-
-```rust
-pub const PATRON_SCOPE_NAMESPACE: &str = "core.patron_scope";
-```
-
-Namespace of the library document that holds the library's default
-scope.
 
 ### MAX_JOIN_NAME_BYTES
 
@@ -19299,15 +17330,6 @@ pub const UPLOAD_TOKEN_TTL_SECS: i64 = _;
 How long a granted offer's token is accepted past its latest extension
 (the grant, an accepted file, or a renewal of the job's lease).
 
-### ARTIFACT_BLOB_SCHEME
-
-```rust
-pub const ARTIFACT_BLOB_SCHEME: &str = "blob:sha256:";
-```
-
-Artifact URL scheme of an archive stored in the library
-([`super::artifacts::put_artifact_blob`](#put_artifact_blob)).
-
 ### MAX_WAITING_WEBHOOK_DELIVERIES
 
 ```rust
@@ -19341,14 +17363,6 @@ pub const EVENTS_NAMESPACE: &str = "core.events";
 ```
 
 Namespace for the migrated `[events]` domain.
-
-### NODE_RUNTIME_NAMESPACE
-
-```rust
-pub const NODE_RUNTIME_NAMESPACE: &str = "node.runtime";
-```
-
-Namespace for node-scoped runtime settings.
 
 ### EVENTS_SCHEMA_VERSION
 

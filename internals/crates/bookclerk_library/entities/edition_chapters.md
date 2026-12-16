@@ -37,7 +37,7 @@ Row shape for one edition's resolved chapters.
 
 - `edition_id`: The edition (`editions.id`).
 - `digest`: The winning claim's list (`chapter_lists.digest`).
-- `source_kind`: The winning claim's source kind ([`crate::ChapterSourceKind`](../README.md#chaptersourcekind)).
+- `source_kind`: The winning claim's source kind (`crate::ChapterSourceKind`).
 - `source_id`: The winning claim's source id.
 - `runtime_ms`: Length of the timeline the list was measured on, in milliseconds.
 - `revision`: The highest claim revision the resolution read.

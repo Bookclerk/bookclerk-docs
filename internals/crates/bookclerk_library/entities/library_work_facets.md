@@ -5,7 +5,7 @@ SeaORM entity for `library_work_facets`: the page index's filter values.
 One row per value a held top-level work has under a facet (author,
 narrator, series, genre, publisher or source), written with the work's
 `library_work_rows` row by
-[`crate::LibraryStore::refresh_library_works`](../README.md#librarystorerefresh_library_works).
+`crate::LibraryStore::refresh_library_works`.
 
 | Item | Kind | Summary |
 | --- | --- | --- |

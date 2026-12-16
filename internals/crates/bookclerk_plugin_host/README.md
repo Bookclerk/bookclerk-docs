@@ -287,7 +287,7 @@ See `docs/plugins/README.md`, `docs/adr/plugin-workers-rpc-workerd.md`, and
 | [`family_keyword`](#family_keyword) | function | Family-specific crates.io keyword (`bookclerk-source`, …). |
 | [`host_target_triple`](#host_target_triple) | function | Host target triple used when selecting release assets. |
 | [`validate_plugin_id`](#validate_plugin_id) | function | Validate plugin id segment used in crate names and `plugin.toml`. |
-| [`approve_remote_request`](#approve_remote_request) | function | Approves the request recorded from `library_id` for `plugin_key`, exactly as it was reviewed: `reviewed_digest` must be the recorded request's digest (`bookclerk_library::control_plane::RemotePluginConsent::request_digest`, shown with the request), and the consent is that request minus `narrowing` (`remote_consent`). The write is a compare-and-swap on the recorded request, so a request that changed after it was read is refused rather than approved unseen. |
+| [`approve_remote_request`](#approve_remote_request) | function | Approves the request recorded from `library_id` for `plugin_key`, exactly as it was reviewed: `reviewed_digest` must be the recorded request's digest (`bookclerk_control_plane::RemotePluginConsent::request_digest`, shown with the request), and the consent is that request minus `narrowing` (`remote_consent`). The write is a compare-and-swap on the recorded request, so a request that changed after it was read is refused rather than approved unseen. |
 | [`narrow_remote_grant`](#narrow_remote_grant) | function | The grant a guest runs with: `requested ∩ consent`. |
 | [`remote_consent`](#remote_consent) | function | The consent an operator gives to `requested` with `narrowing` applied. |
 | [`remote_consent_state`](#remote_consent_state) | function | Evaluates a stored consent row's grants: the current request (`requested_json`), the request as reviewed and the consent (both `None` while unapproved). |
@@ -2165,7 +2165,7 @@ What an `EVENTS` binding may read back from the outbox.
 - `subscriptions`: Consented `[[events.consumers]]` subscriptions (manifest ∩ grant).
 - `retention_days`: `[events].retention_days`: reads never go further back.
 - `settle_secs`: Seconds an event must age before a read returns it
-  ([`bookclerk_library::EVENT_STREAM_SETTLE_SECS`](../bookclerk_library/README.md#event_stream_settle_secs) in a session), so a
+  (`bookclerk_library::EVENT_STREAM_SETTLE_SECS` in a session), so a
   late-committing publication is never behind a returned cursor.
 
 Implements: `Clone`, `Debug`, `Default`
@@ -7728,7 +7728,7 @@ and the first destination is the primary.
 * `config` - The host's configuration, for download options.
 * `destinations` - The deployed destinations.
 * `filters` - Stored destination filters by plugin instance id
-  (`bookclerk_library::control_plane::destination_filters`), or an
+  (`bookclerk_control_plane::destination_filters`), or an
   empty map when the caller sets them later; a
   destination without one takes every book.
 
@@ -8226,7 +8226,7 @@ pub async fn open_library_store(
 ) -> Result<LibraryStore>
 ```
 
-Open [`bookclerk_library::LibraryStore`](../bookclerk_library/README.md#librarystore) via the external database guest (required).
+Open `bookclerk_library::LibraryStore` via the external database guest (required).
 
 #### Errors
 
@@ -8416,7 +8416,7 @@ pub async fn add_package_version(
 ) -> Result<AddedVersion>
 ```
 
-Verifies `package`, records a [`PluginVersion`](../bookclerk_library/control_plane.md#pluginversion), and moves the active
+Verifies `package`, records a [`PluginVersion`](../bookclerk_control_plane/README.md#pluginversion), and moves the active
 pointer per [`VersionRequest::activate`](#versionrequest).
 
 A local archive's digest is computed here (it is the operator's own
@@ -8989,7 +8989,7 @@ pub async fn approve_remote_request(
 Approves the request recorded from `library_id` for `plugin_key`,
 exactly as it was reviewed: `reviewed_digest` must be the recorded
 request's digest
-(`bookclerk_library::control_plane::RemotePluginConsent::request_digest`,
+(`bookclerk_control_plane::RemotePluginConsent::request_digest`,
 shown with the request), and the consent is that request minus
 `narrowing` ([`remote_consent`](#remote_consent)). The write is a compare-and-swap on the
 recorded request, so a request that changed after it was read is

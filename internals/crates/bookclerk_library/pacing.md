@@ -308,7 +308,7 @@ other key and no repeated key is accepted; `null` counts as absent.
 
 #### Errors
 
-Returns [`crate::LibraryError::Invalid`](README.md#libraryerror) describing the first rule the
+Returns `crate::LibraryError::Invalid` describing the first rule the
 body breaks.
 
 ### decide

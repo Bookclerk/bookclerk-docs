@@ -4,8 +4,8 @@ SeaORM entity for `edition_acquisitions`: each edition's acquire state.
 
 Files belong to editions, so one acquire serves every title an account
 holds of the edition. Written beside the title's own status by
-[`crate::LibraryStore::set_acquire_status`](../README.md#librarystoreset_acquire_status) (audio) and
-[`crate::LibraryStore::set_pdf_status`](../README.md#librarystoreset_pdf_status) (companion PDF); an edition with
+`crate::LibraryStore::set_acquire_status` (audio) and
+`crate::LibraryStore::set_pdf_status` (companion PDF); an edition with
 no row is not acquired.
 
 | Item | Kind | Summary |

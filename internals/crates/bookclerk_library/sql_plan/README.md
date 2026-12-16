@@ -140,7 +140,7 @@ Executes a compiled named atomic as one transaction and interprets the reply.
 
 #### Errors
 
-Returns [`LibraryError::Orm`](../README.md#libraryerror) when a statement fails. Application statuses
+Returns `LibraryError::Orm` when a statement fails. Application statuses
 are returned as [`DbAtomicResult`](../README.md#dbatomicresult), not errors.
 
 ### execute_compiled_on_capped
@@ -159,7 +159,7 @@ Like [`execute_compiled_on`](#execute_compiled_on), failing when a statement ret
 
 #### Errors
 
-Returns [`LibraryError::Orm`](../README.md#libraryerror) when a statement fails or exceeds the row cap.
+Returns `LibraryError::Orm` when a statement fails or exceeds the row cap.
 
 ### execute_compiled_on_with_caps
 
@@ -179,7 +179,7 @@ refuse rolls back with the typed limit instead of committing.
 
 #### Errors
 
-Returns [`LibraryError::Orm`](../README.md#libraryerror) when a statement fails or a result passes a
+Returns `LibraryError::Orm` when a statement fails or a result passes a
 budget in `caps`.
 
 ### execute_typed_on
@@ -201,7 +201,7 @@ against library tables. Isolated plugin bindings must use
 
 #### Errors
 
-Returns [`LibraryError::Orm`](../README.md#libraryerror) when a statement fails.
+Returns `LibraryError::Orm` when a statement fails.
 
 ### execute_typed_on_binding
 
@@ -222,7 +222,7 @@ plugin schema). It must not be the host library catalog.
 
 #### Errors
 
-Returns [`LibraryError::Orm`](../README.md#libraryerror) when a statement fails.
+Returns `LibraryError::Orm` when a statement fails.
 
 ### execute_typed_on_session
 
@@ -242,7 +242,7 @@ must call [`execute_typed_on_binding`](#execute_typed_on_binding) instead.
 
 #### Errors
 
-Returns [`LibraryError::Orm`](../README.md#libraryerror) when a statement fails or the session is interrupted.
+Returns `LibraryError::Orm` when a statement fails or the session is interrupted.
 
 ### execute_typed_on_session_with
 
@@ -260,7 +260,7 @@ pub async fn execute_typed_on_session_with(
 
 #### Errors
 
-Returns [`LibraryError::Orm`](../README.md#libraryerror) when a statement fails, the session is
+Returns `LibraryError::Orm` when a statement fails, the session is
 interrupted, or `concurrency` is malformed.
 
 ### event_inflight_lock
@@ -310,7 +310,7 @@ PostgreSQL, nothing on SQLite).
 
 #### Errors
 
-Returns [`LibraryError::Orm`](../README.md#libraryerror) when a lock statement fails.
+Returns `LibraryError::Orm` when a lock statement fails.
 
 ### run_typed_conn_vectors
 
@@ -394,7 +394,7 @@ out-of-range selectors.
 
 #### Errors
 
-Returns [`crate::LibraryError::Other`](../README.md#libraryerror) when the plan cannot be sent.
+Returns `crate::LibraryError::Other` when the plan cannot be sent.
 
 ### validate_execute_request
 
@@ -408,8 +408,8 @@ Rejects a typed [`ExecuteRequest`](../../bookclerk_plugin_abi_sql/db_execute.md#
 
 #### Errors
 
-Returns [`crate::LibraryError::LimitExceeded`](../README.md#libraryerror) when a negotiated cap is
-exceeded and [`crate::LibraryError::Other`](../README.md#libraryerror) when the request cannot be
+Returns `crate::LibraryError::LimitExceeded` when a negotiated cap is
+exceeded and `crate::LibraryError::Other` when the request cannot be
 sent for another reason.
 
 ### validate_proven_execute_request
@@ -431,8 +431,8 @@ catalog, so INTEGER column arithmetic is charged here.
 
 #### Errors
 
-Returns [`crate::LibraryError::Other`](../README.md#libraryerror) when proofs are missing/mismatched
-and [`crate::LibraryError::LimitExceeded`](../README.md#libraryerror) when the standardized lowering
+Returns `crate::LibraryError::Other` when proofs are missing/mismatched
+and `crate::LibraryError::LimitExceeded` when the standardized lowering
 upper bound exceeds the advertised ceiling.
 
 ### authorize_typed_request
@@ -452,7 +452,7 @@ An empty `operationId` is replaced with a fresh UUID.
 
 #### Errors
 
-Returns [`crate::LibraryError::Other`](../README.md#libraryerror) when the request exceeds caps, the
+Returns `crate::LibraryError::Other` when the request exceeds caps, the
 retry hash does not match, or the canonical digest cannot be encoded.
 
 ### admit_typed_request
@@ -492,7 +492,7 @@ where
 Authorizes, receipt-wraps, executes, and unwraps one guest typed batch.
 
 The composable core of
-[`LibraryStore::execute_guest_atomic`](../README.md#librarystoreexecute_guest_atomic)
+`LibraryStore::execute_guest_atomic`
 for callers that execute on something other than the library connection —
 e.g. an isolated plugin database binding session. `exec` receives the
 receipt-wrapped envelope and must run it atomically on the target
@@ -528,7 +528,7 @@ Host schema DDL must use [`authorize_typed_request`](#authorize_typed_request) d
 
 #### Errors
 
-Returns [`crate::LibraryError::Other`](../README.md#libraryerror) when the SQL is outside the guest
+Returns `crate::LibraryError::Other` when the SQL is outside the guest
 grammar or fails host validation.
 
 ### wake_page_for_max_binds

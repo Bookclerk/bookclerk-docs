@@ -48,7 +48,7 @@ Row shape for this table (`DeriveEntityModel`).
 - `client_label`: Best-effort OS / client label (`Windows`, `Android`, `API`, …).
 - `kind`: Where the token is presented: `browser` (the session cookie) or
   `clerk` (a library card, sent as `Authorization: Bookclerk-Clerk`
-  header); see [`crate::models::PortalSessionKind`](../README.md#portalsessionkind).
+  header); see `crate::models::PortalSessionKind`.
 
 #### Model::into_ex
 

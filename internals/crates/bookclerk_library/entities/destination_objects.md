@@ -5,11 +5,11 @@ object at each output destination (storage destinations ADR,
 `docs/adr/storage-destinations.md`, decision 5).
 
 Written by the destination sync pass from the destination's change feed
-and its scheduled listing ([`crate::LibraryStore::record_seen_objects`](../README.md#librarystorerecord_seen_objects),
-[`crate::LibraryStore::remove_seen_objects`](../README.md#librarystoreremove_seen_objects),
-[`crate::LibraryStore::finish_listing`](../README.md#librarystorefinish_listing)); read by the readers that
+and its scheduled listing (`crate::LibraryStore::record_seen_objects`,
+`crate::LibraryStore::remove_seen_objects`,
+`crate::LibraryStore::finish_listing`); read by the readers that
 act on outside changes, which page the rows changed since a sequence
-number ([`crate::LibraryStore::changed_objects`](../README.md#librarystorechanged_objects)).
+number (`crate::LibraryStore::changed_objects`).
 
 | Item | Kind | Summary |
 | --- | --- | --- |

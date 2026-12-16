@@ -17,7 +17,7 @@ a setting ([`notify_sharing_changed`](#notify_sharing_changed)), it:
    `catalog.sync` batches, in a stable order (last change, then id): the
    branch owner's own books acquired on this install (held by a store
    account connected here to its Owner, and not imported from that
-   library, [`OwnerShareFilter`](../../bookclerk_library/control_plane.md#ownersharefilter)) and, with the second setting
+   library, [`OwnerShareFilter`](../../bookclerk_control_plane/README.md#ownersharefilter)) and, with the second setting
    on, the titles this install's own branches shared with it and whose
    files arrived here. A title carries store, product id, metadata and
    its file manifest only ([`bookclerk_node_proto::CatalogTitle`](../../bookclerk_node_proto/README.md#catalogtitle)): no

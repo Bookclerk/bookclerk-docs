@@ -5,7 +5,7 @@ library (`docs/adr/person-state.md`, *Linked recommendations*).
 
 While the clerk socket is welcomed, the reader looks every
 [`FEED_CHECK`](#feed_check) whether the card's person link (`card:<library id>`) is
-due ([`LINKED_FEED_EVERY`](../../bookclerk_library/README.md#linked_feed_every)). When it is, it sends the person's stored
+due (`LINKED_FEED_EVERY`). When it is, it sends the person's stored
 feed here (`discover.feed`, [`bookclerk_discover::linked_feed_for`](../../bookclerk_discover/README.md#linked_feed_for)),
 stores the library's answer (`discover.cards`) as the person's
 candidates (`LibraryStore::store_linked_cards`) and queues the

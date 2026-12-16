@@ -4,7 +4,7 @@ SeaORM entity for `work_tags`: library tags on a top-level work, one
 row per tag and source.
 
 An Administrator's tags are written by
-[`crate::LibraryStore::set_work_tags`](../README.md#librarystoreset_work_tags); the page index refresh copies
+`crate::LibraryStore::set_work_tags`; the page index refresh copies
 every tag of a work into `library_work_facets` as facet `tag`, which the
 Library filter and patron scopes match.
 

@@ -51,7 +51,7 @@ Row shape for one play session.
 - `destination`: The output destination the files are read from.
 - `files_digest`: Digest of the edition's file rows on that destination when the
   session opened; a stream request is refused once they differ.
-- `client_kind`: What kind of player opened it ([`crate::PlayerKind`](../README.md#playerkind)).
+- `client_kind`: What kind of player opened it (`crate::PlayerKind`).
 - `client_name`: The player's own name for itself, shown in listening history.
 - `start_position_ms`: Position the session started from, in milliseconds.
 - `position_ms`: Position at the last sync, in milliseconds.

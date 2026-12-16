@@ -33,7 +33,7 @@ library's default for every control.
 **Fields**
 
 - `user_id`: The Member (`users.id`).
-- `controls_json`: The overrides as JSON (`crate::control_plane::ControlOverrides`,
+- `controls_json`: The overrides as JSON (`bookclerk_control_plane::ControlOverrides`,
   schema version 1): only the controls that differ from the default.
 - `updated_at`: RFC 3339 time the overrides were last set.
 

@@ -13,7 +13,7 @@ answers each (`requests.finish`):
   members' while the link's "List my members' books" setting is on and
   they did not opt out, and nothing while "Share this branch's books"
   is off). The book is recorded as requested by that library
-  ([`record_link_request`](../../bookclerk_library/control_plane.md#record_link_request)), so the catalog sync sends it there although
+  ([`record_link_request`](../../bookclerk_control_plane/README.md#record_link_request)), so the catalog sync sends it there although
   it is a member's, and a book not yet downloaded is queued as an
   ordinary acquire in this install's own library, on the account here
   that holds it. A branch fulfils automatically for anything it listed:

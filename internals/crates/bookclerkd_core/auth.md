@@ -329,7 +329,7 @@ pub async fn require_operator_or_user_auth(
 
 Operator token/session **or** any signed-in portal user with a user
 account. Puts a [`UserCaller`](#usercaller) (and the same caller as a
-[`ScanRequester`](../bookclerk_library/control_plane.md#scanrequester), for the scan and acquire planners) in the request
+[`ScanRequester`](../bookclerk_control_plane/README.md#scanrequester), for the scan and acquire planners) in the request
 extensions; handlers pass it to the library, which decides from the
 stored role what the user may do.
 Impersonating a user acts as that user.
@@ -374,7 +374,7 @@ Used for jobs, status and the legacy `/scan` / `/acquire` aliases
 (`/api/library/scan` and `/api/library/acquire` admit any user and
 leave the scoping to the planner). Full control-plane settings stay on
 [`require_operator_auth`](#require_operator_auth) until Phase 2 elevation. Records who asked as a
-[`ScanRequester`](../bookclerk_library/control_plane.md#scanrequester) request extension for the scan planner; a handler that
+[`ScanRequester`](../bookclerk_control_plane/README.md#scanrequester) request extension for the scan planner; a handler that
 finds none refuses.
 
 #### Errors
@@ -428,7 +428,7 @@ Subject key + optional portal identity id for the caller's preferences row.
 
 Portal callers must resolve to their own prefs key. If the portal-identity
 lookup times out or fails after portal auth, this returns an error instead of
-falling back to [`OPERATOR_PREFS_KEY`](../bookclerk_library/README.md#operator_prefs_key).
+falling back to `OPERATOR_PREFS_KEY`.
 
 #### Errors
 

@@ -10,7 +10,7 @@ owner ([`inspect_library`](#inspect_library), [`authorize_branch`](#authorize_br
 shared node that shares the library's database and DEK
 ([`redeem_shared_branch_code`](#redeem_shared_branch_code), [`apply_shared_branch_bootstrap`](#apply_shared_branch_bootstrap)). Its node keys are
 sealed in its own database
-(`bookclerk_library::control_plane::record_library_link`). For every
+(`bookclerk_control_plane::record_library_link`). For every
 active link, [`HostClient`](#hostclient) keeps one socket to the owner's
 `/api/node/v1/connect`:
 
@@ -429,7 +429,7 @@ pub async fn record(self, store: &LibraryStore) -> Result<ClerkLink, JoinError>
 ```
 
 Seals the card into a clerk link
-(`bookclerk_library::control_plane::record_clerk_link`).
+(`bookclerk_control_plane::record_clerk_link`).
 
 ##### Errors
 
@@ -449,7 +449,7 @@ pub async fn record_patron(
 ```
 
 Seals the token into `user_id`'s patron link
-(`bookclerk_library::control_plane::record_patron_link`).
+(`bookclerk_control_plane::record_patron_link`).
 
 ##### Errors
 
@@ -2124,7 +2124,7 @@ What became of the store connections a library sent with its person
 
 **Variants**
 
-- `Kept`: They were imported for the person (see [`CarriedImport`](../bookclerk_library/control_plane.md#carriedimport)).
+- `Kept`: They were imported for the person (see [`CarriedImport`](../bookclerk_control_plane/README.md#carriedimport)).
 - `NoPerson`: No one on this install could be named as their person (no Owner
   yet, or several); nothing was stored. Holds how many came.
 
@@ -2433,14 +2433,14 @@ pub async fn bind_join_person(
 ```
 
 Binds the link a sign-in join recorded to the person on this install
-([`branch_person`](../bookclerk_library/control_plane.md#branch_person)): only they may add store connections to the library,
+([`branch_person`](../bookclerk_control_plane/README.md#branch_person)): only they may add store connections to the library,
 or withdraw them from it, through that link. Every join path calls it
 after [`redeem_branch_code`](#redeem_branch_code).
 
 The binding names the node this join's own enrollment minted
 ([`RedeemedBranch::node_id`](#redeemedbranch)), so a join another one replaced meanwhile
 binds nothing. A failure, or no person to name, leaves the link unbound
-(as [`record_library_link`](../bookclerk_library/control_plane.md#record_library_link) stored it): nobody can use it until the
+(as [`record_library_link`](../bookclerk_control_plane/README.md#record_library_link) stored it): nobody can use it until the
 branch joins again.
 
 #### Arguments
@@ -2489,7 +2489,7 @@ pub async fn keep_brought_connections(
 
 Keeps the store connections a library sent with its person
 ([`RedeemedBranch::accounts`](#redeemedbranch)) for the person on this install
-([`branch_person`](../bookclerk_library/control_plane.md#branch_person)), recording that they came from the library.
+([`branch_person`](../bookclerk_control_plane/README.md#branch_person)), recording that they came from the library.
 
 #### Arguments
 
@@ -2500,7 +2500,7 @@ Keeps the store connections a library sent with its person
 
 #### Errors
 
-Returns a read or write error ([`import_carried_accounts`](../bookclerk_library/control_plane.md#import_carried_accounts)).
+Returns a read or write error ([`import_carried_accounts`](../bookclerk_control_plane/README.md#import_carried_accounts)).
 
 ### library_origin
 
@@ -2708,7 +2708,7 @@ pub async fn refuse_cycle(
 
 Refuses `ancestry` when it names this install's own library id, is
 malformed, or would take this library's ancestry past what one can name
-([`join_overflows_ancestry`](../bookclerk_library/control_plane.md#join_overflows_ancestry)).
+([`join_overflows_ancestry`](../bookclerk_control_plane/README.md#join_overflows_ancestry)).
 
 #### Errors
 
@@ -2903,7 +2903,7 @@ Release reason for a job of a kind this host does not run.
 ### MAX_ARTIFACT_BYTES
 
 ```rust
-pub const MAX_ARTIFACT_BYTES: usize = bookclerk_library::control_plane::MAX_ARTIFACT_BLOB_BYTES;
+pub const MAX_ARTIFACT_BYTES: usize = bookclerk_control_plane::MAX_ARTIFACT_BLOB_BYTES;
 ```
 
 Largest artifact fetched from the owner (the library blob cap).

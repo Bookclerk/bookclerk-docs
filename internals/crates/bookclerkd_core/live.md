@@ -22,7 +22,7 @@ upgrade:
    [`crate::auth::require_operator_or_user_auth`](auth.md#require_operator_or_user_auth) admits: the operator
    (token, session, or auth disabled) or a signed-in user.
 
-**Topics.** The operator gets every [`LiveTopic`](../bookclerk_library/control_plane.md#livetopic). An Owner or
+**Topics.** The operator gets every `LiveTopic`. An Owner or
 Administrator gets `library`, `jobs`, `deliveries`, `nodes`, `users`,
 `discover` and `playback`; any other user gets `library`, `nodes`,
 `discover` and `playback` (the routes behind them are scoped to the
@@ -37,7 +37,7 @@ own). `config`, `consents` and `libraries` are operator only.
 | `{"v":1,"type":"hello","topics":[...]}` | once, after the upgrade |
 | `{"v":1,"type":"changed","topics":[...]}` | a topic's revision moved |
 
-Changes are found by reading [`live_revisions`](../bookclerk_library/control_plane.md#live_revisions) every
+Changes are found by reading `live_revisions` every
 [`POLL_INTERVAL`](#poll_interval) (the library database is shared by every shared node,
 so this sees changes made on any of them) and by in-process pokes
 ([`poke`](#poke)) for immediate updates. The first read, the baseline, is

@@ -34,7 +34,7 @@ row follows the library's default for every switch.
 **Fields**
 
 - `user_id`: The Administrator (`users.id`).
-- `controls_json`: The overrides as JSON (`crate::control_plane::AdminControlOverrides`,
+- `controls_json`: The overrides as JSON (`bookclerk_control_plane::AdminControlOverrides`,
   schema version 1): only the switches that differ from the default.
 - `updated_at`: RFC 3339 time the overrides were last set.
 

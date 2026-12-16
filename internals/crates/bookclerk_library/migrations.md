@@ -5,11 +5,11 @@ Host library schema: frozen plan steps plus the unreleased development pack.
 Bookclerk has **not** frozen a production v1 schema. [`host_migration_plan`](#host_migration_plan)
 is empty until a release cut. Live schema lives in [`unreleased_ops`](#unreleased_ops) (already
 separated [`MigrationOp`](#migrationop)s). Fresh databases apply those ops (frozen ups +
-unreleased) and persist [`crate::SchemaState::Unreleased`](README.md#schemastate) with `base_version`
+unreleased) and persist `crate::SchemaState::Unreleased` with `base_version`
 equal to [`SCHEMA_VERSION`](#schema_version) (`0` today: no frozen revisions). Fresh init
 records each frozen plan step's checksum before the unreleased marker; when
 the unreleased bucket is empty the database ends
-[`crate::SchemaState::Frozen`](README.md#schemastate). Joined SQL ([`unreleased_sql`](#unreleased_sql),
+`crate::SchemaState::Frozen`. Joined SQL ([`unreleased_sql`](#unreleased_sql),
 [`current_canonical_schema`](#current_canonical_schema)) is derived for diagnostics/export/tests.
 Adapters lower canonical DDL at the execution edge
 ([`bookclerk_db_exec::expand_host_schema_batch`](../bookclerk_db_exec/README.md#expand_host_schema_batch)).
@@ -415,7 +415,7 @@ ledger rows; a later ordinary open walks forward.
 
 #### Errors
 
-Returns [`LibraryError::Schema`](README.md#libraryerror) when the ledger is contradictory, the
+Returns `LibraryError::Schema` when the ledger is contradictory, the
 installed plan cannot understand stored state, or apply exhausts retries.
 
 ### downgrade_migration_plan
@@ -835,7 +835,7 @@ pub const SCHEMA_VERSION: i64 = 0;
 Highest **frozen** schema version this binary knows (`0` while the plan is empty).
 
 This is not a discriminator for uninitialized vs unreleased. Use
-[`crate::SchemaState`](README.md#schemastate).
+`crate::SchemaState`.
 
 ### SCHEMA_MIGRATIONS_DDL
 

@@ -3,7 +3,7 @@
 Consumer side of this node's `node.<node_id>` queue.
 
 Deployment and configuration writes (from this daemon, another node, or
-the CLI) publish a [`NodeMessage`](../bookclerk_library/control_plane.md#nodemessage) onto the target node's queue. The
+the CLI) publish a `NodeMessage` onto the target node's queue. The
 daemon registers itself as that queue's only consumer, and each delivery
 wakes the deployment or configuration reconciler instead of a fixed 5 s
 re-read. Reconcilers still run one slow backstop pass so a message
@@ -115,7 +115,7 @@ pub async fn run_node_delivery(
 ```
 
 Handles one claimed delivery for this node's consumer: wake the matching
-reconciler and ack. A body that is not a [`NodeMessage`](../bookclerk_library/control_plane.md#nodemessage) is dead-lettered
+reconciler and ack. A body that is not a `NodeMessage` is dead-lettered
 (a newer node may publish a type this one does not know; the backstop
 pass still converges).
 

@@ -3,7 +3,7 @@
 SeaORM entity for `library_work_rows`: the library's page index.
 
 One row per held top-level work, refreshed from the library model by
-[`crate::LibraryStore::refresh_library_works`](../README.md#librarystorerefresh_library_works), so list views page one
+`crate::LibraryStore::refresh_library_works`, so list views page one
 table instead of joining works, editions, listings and holdings.
 
 | Item | Kind | Summary |

@@ -5,7 +5,7 @@ outside changes are followed, and how healthy that is (storage
 destinations ADR, `docs/adr/storage-destinations.md`, decision 5).
 
 One row per destination, written by the destination sync pass that
-holds the destination's lease ([`crate::LibraryStore::save_destination_feed`](../README.md#librarystoresave_destination_feed))
+holds the destination's lease (`crate::LibraryStore::save_destination_feed`)
 and read for its next pass and for the destination's health in Settings.
 
 | Item | Kind | Summary |

@@ -220,8 +220,8 @@ pub fn machine_slots(status: &NodeStatus) -> usize
 ```
 
 The job slots this node's heartbeat says the machine has: its CPU
-budget over [`DEFAULT_GUEST_CPU_MILLICORES`](../bookclerk_library/control_plane.md#default_guest_cpu_millicores) and its memory budget over
-[`DEFAULT_GUEST_MEMORY_BYTES`](../bookclerk_library/control_plane.md#default_guest_memory_bytes), whichever is smaller, from one to
+budget over [`DEFAULT_GUEST_CPU_MILLICORES`](../bookclerk_control_plane/README.md#default_guest_cpu_millicores) and its memory budget over
+[`DEFAULT_GUEST_MEMORY_BYTES`](../bookclerk_control_plane/README.md#default_guest_memory_bytes), whichever is smaller, from one to
 [`MAX_MACHINE_SLOTS`](#max_machine_slots). A drained node (`schedulable = false`) has none,
 so its libraries stop handing it work too.
 

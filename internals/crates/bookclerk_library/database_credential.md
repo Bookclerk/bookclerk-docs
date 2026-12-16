@@ -87,7 +87,7 @@ A credential for `plugin` from a secret and the provider's id for it.
 
 ##### Errors
 
-[`LibraryError::Invalid`](README.md#libraryerror) when the secret is empty, longer than
+`LibraryError::Invalid` when the secret is empty, longer than
 [`MAX_SECRET_LEN`](#max_secret_len) bytes or holds whitespace or control characters,
 or the id is longer than [`MAX_SECRET_ID_LEN`](#max_secret_id_len) bytes or holds
 anything but ASCII letters, digits, `-` and `_`.
@@ -209,7 +209,7 @@ beside the `master.key` it stages the same way.
 
 #### Errors
 
-[`LibraryError::Invalid`](README.md#libraryerror) when `dek` is not 32 bytes, and an error when
+`LibraryError::Invalid` when `dek` is not 32 bytes, and an error when
 the store can't take the item or reads it back wrong.
 
 ### forget_database_credential_item

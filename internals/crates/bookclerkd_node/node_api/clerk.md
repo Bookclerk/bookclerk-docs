@@ -21,9 +21,9 @@ session token, never node keys:
   a clerk adds no machine to the library.
 - `POST /api/clerk/v1/token` ([`post_clerk_token`](#post_clerk_token)): the clerk's daemon
   redeems the code with its PKCE verifier for a `clerk` session
-  ([`bookclerk_library::PortalSessionKind::Clerk`](../../bookclerk_library/README.md#portalsessionkind)), or a
+  (`bookclerk_library::PortalSessionKind::Clerk`), or a
   `person_sync` session for a patron link
-  ([`bookclerk_library::PortalSessionKind::PersonSync`](../../bookclerk_library/README.md#portalsessionkind)), in the user's
+  (`bookclerk_library::PortalSessionKind::PersonSync`), in the user's
   session list. Each use keeps it signed in for another
   [`CLERK_IDLE_DAYS`](../../bookclerk_node_proto/README.md#clerk_idle_days) days.
 - `POST /api/clerk/v1/sign-out` ([`post_clerk_session_sign_out`](#post_clerk_session_sign_out)): ends the

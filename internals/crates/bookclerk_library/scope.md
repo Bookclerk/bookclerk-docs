@@ -7,7 +7,7 @@ a [`SourceScope`](#sourcescope) can only read/write rows whose `plugin_key` / `p
 matches the provenance-qualified PluginKey it was opened for. Rows are not
 tied to a plugin instance: every instance of that plugin, on any host,
 sees the same accounts, credentials, and books. Host code that needs the
-full store keeps its own [`LibraryStore`](README.md#librarystore) handle — this type does not
+full store keeps its own `LibraryStore` handle — this type does not
 expose one.
 
 | Item | Kind | Summary |
@@ -25,7 +25,7 @@ pub struct SourceScope {
 }
 ```
 
-Host-enforced view of [`LibraryStore`](README.md#librarystore) for one content-source plugin.
+Host-enforced view of `LibraryStore` for one content-source plugin.
 
 Both in-repo first-party adapters and external plugins must use this type
 (via a `bookclerk_source::ContentSource` adapter or the external host
@@ -132,12 +132,12 @@ pub async fn upsert_book(&self, book: &NewBook) -> Result<AcquireTitle>
 ```
 
 Records a title an account of this plugin holds (see
-[`LibraryStore::upsert_book`](README.md#librarystoreupsert_book)); `plugin_key` and `source` are forced
+`LibraryStore::upsert_book`); `plugin_key` and `source` are forced
 to this plugin.
 
 ##### Errors
 
-As [`LibraryStore::upsert_book`](README.md#librarystoreupsert_book).
+As `LibraryStore::upsert_book`.
 
 #### SourceScope::upsert_scanned_title
 
@@ -146,11 +146,11 @@ pub async fn upsert_scanned_title(&self, title: &ScannedTitle) -> Result<Acquire
 ```
 
 Records a scanned title as this plugin's (see
-[`LibraryStore::upsert_scanned_title`](README.md#librarystoreupsert_scanned_title)).
+`LibraryStore::upsert_scanned_title`).
 
 ##### Errors
 
-As [`LibraryStore::upsert_scanned_title`](README.md#librarystoreupsert_scanned_title).
+As `LibraryStore::upsert_scanned_title`.
 
 #### SourceScope::upsert_scanned_titles
 
@@ -159,7 +159,7 @@ pub async fn upsert_scanned_titles(&self, titles: &[ScannedTitle]) -> Result<usi
 ```
 
 Records a page of scanned titles as this plugin's, resolving their
-listings as one page (see [`LibraryStore::upsert_scanned_titles`](README.md#librarystoreupsert_scanned_titles)).
+listings as one page (see `LibraryStore::upsert_scanned_titles`).
 
 ##### Returns
 
@@ -167,7 +167,7 @@ How many of `titles` were recorded.
 
 ##### Errors
 
-As [`LibraryStore::upsert_scanned_titles`](README.md#librarystoreupsert_scanned_titles).
+As `LibraryStore::upsert_scanned_titles`.
 
 #### SourceScope::scan_state
 
@@ -211,7 +211,7 @@ pub async fn mark_holdings_seen(
 ```
 
 Stamps scan pass `pass_id` on one of this plugin's accounts' holdings
-of `product_ids` (see [`LibraryStore::mark_holdings_seen`](README.md#librarystoremark_holdings_seen)).
+of `product_ids` (see `LibraryStore::mark_holdings_seen`).
 
 ##### Errors
 
@@ -229,7 +229,7 @@ pub async fn remove_account_holdings(
 
 Removes one of this plugin's accounts' holdings that `selection`
 names, publishing `holding_removed` for each (see
-[`LibraryStore::remove_account_holdings`](README.md#librarystoreremove_account_holdings)).
+`LibraryStore::remove_account_holdings`).
 
 ##### Returns
 
@@ -281,11 +281,11 @@ pub async fn held_title(
 
 The title one of this plugin's accounts holds that `title_id` names
 (holding id, product id, ASIN or ISBN; see
-[`LibraryStore::held_title`](README.md#librarystoreheld_title)).
+`LibraryStore::held_title`).
 
 ##### Errors
 
-Returns [`crate::LibraryError::Conflict`](README.md#libraryerror) when the name is
+Returns `crate::LibraryError::Conflict` when the name is
 ambiguous, or the database error.
 
 #### SourceScope::save_source_auth
@@ -443,41 +443,6 @@ Upsert opaque JSON credentials (external plugin login blob).
 ##### Errors
 
 Returns an error when the operation fails.
-
-#### SourceScope::keeping_branch
-
-```rust
-pub async fn keeping_branch(&self, account_id: &str) -> Result<Option<String>>
-```
-
-The branch that keeps this account's login fresh for this library
-(the branch it was shared with, once that branch has pushed a
-sign-in here; see [`crate::control_plane::confirmed_keeping_branch`](control_plane.md#confirmed_keeping_branch)),
-or `None` when this install keeps it. For a single-keeper storefront the host then saves
-none of its own refreshes of the account: the branch pushes them.
-
-##### Errors
-
-Returns the read error.
-
-#### SourceScope::request_keeper_refresh
-
-```rust
-pub async fn request_keeper_refresh(&self, account_id: &str) -> Result<bool>
-```
-
-Asks the branch that keeps this account's sign-in for this library to
-refresh it now ([`crate::control_plane::request_keeper_refresh`](control_plane.md#request_keeper_refresh)):
-a guest call found the access token expired and was told not to
-refresh it here.
-
-##### Returns
-
-True when a keeper was asked.
-
-##### Errors
-
-Returns the write error.
 
 #### SourceScope::replace_refreshed_credentials
 

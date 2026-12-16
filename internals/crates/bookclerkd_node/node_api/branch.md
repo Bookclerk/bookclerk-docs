@@ -21,9 +21,9 @@ flow of the built-in public client [`BRANCH_CLIENT_ID`](../../bookclerk_node_pro
   the consented name and type it holds, S256 verifier), its link
   recorded under the consented name, and only then consumed. The
   redeem is the same canonical batch a minted link takes
-  ([`redeem_enrollment_link_as`](../../bookclerk_library/control_plane.md#redeem_enrollment_link_as)), through a link whose id derives from
+  ([`redeem_enrollment_link_as`](../../bookclerk_control_plane/README.md#redeem_enrollment_link_as)), through a link whose id derives from
   the code and whose secret from the code, verifier and node kind
-  ([`authorized_enrollment_link`](../../bookclerk_library/control_plane.md#authorized_enrollment_link)):
+  ([`authorized_enrollment_link`](../../bookclerk_control_plane/README.md#authorized_enrollment_link)):
   one node row, `node_credentials`,
   a receipt, idempotent retries, and one node under concurrency.
 - `GET|PUT /api/config/branches` ([`get_branches`](#get_branches), [`put_branches`](#put_branches)):

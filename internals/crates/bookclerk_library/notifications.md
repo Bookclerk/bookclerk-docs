@@ -251,7 +251,7 @@ bytes with no space, or `None` for `null`.
 
 ##### Errors
 
-[`crate::LibraryError::Invalid`](README.md#libraryerror) when the id breaks those rules.
+`crate::LibraryError::Invalid` when the id breaks those rules.
 
 Implements: `Debug`, `Deserialize<'de>`
 
@@ -282,7 +282,7 @@ The token: exactly [`VERIFY_TOKEN_CHARS`](#verify_token_chars) lowercase hex cha
 
 ##### Errors
 
-[`crate::LibraryError::Invalid`](README.md#libraryerror) when the token breaks that rule.
+`crate::LibraryError::Invalid` when the token breaks that rule.
 
 Implements: `Debug`, `Deserialize<'de>`
 
@@ -347,7 +347,7 @@ The address trimmed and lowercased, as addresses are stored.
 
 ##### Errors
 
-[`crate::LibraryError::Invalid`](README.md#libraryerror) when it is empty or not a valid
+`crate::LibraryError::Invalid` when it is empty or not a valid
 address.
 
 Implements: `Debug`, `Deserialize<'de>`
@@ -372,7 +372,7 @@ Checks the token.
 
 ##### Errors
 
-[`crate::LibraryError::Invalid`](README.md#libraryerror) when it is not a link token.
+`crate::LibraryError::Invalid` when it is not a link token.
 
 Implements: `Debug`, `Deserialize<'de>`
 
@@ -419,7 +419,7 @@ The token, the trimmed password and the second factor.
 
 ##### Errors
 
-[`crate::LibraryError::Invalid`](README.md#libraryerror) naming the first rule the body
+`crate::LibraryError::Invalid` naming the first rule the body
 breaks: the token is not a link token; the password is empty or
 longer than [`MAX_PASSWORD_BYTES`](#max_password_bytes); more than one second factor is
 sent; `totp_code` is not six digits; the passkey's challenge id is
@@ -472,7 +472,7 @@ The token and the trimmed password.
 
 ##### Errors
 
-[`crate::LibraryError::Invalid`](README.md#libraryerror) when the token is not a link token
+`crate::LibraryError::Invalid` when the token is not a link token
 or the password is empty or longer than [`MAX_PASSWORD_BYTES`](#max_password_bytes).
 
 Implements: `Debug`, `Deserialize<'de>`
@@ -515,7 +515,7 @@ Checks the token.
 
 ##### Errors
 
-[`crate::LibraryError::Invalid`](README.md#libraryerror) when it is not a link token.
+`crate::LibraryError::Invalid` when it is not a link token.
 
 Implements: `Debug`, `Deserialize<'de>`
 
@@ -558,7 +558,7 @@ Checks both waits.
 
 ##### Errors
 
-[`crate::LibraryError::Invalid`](README.md#libraryerror) when either is above
+`crate::LibraryError::Invalid` when either is above
 [`MAX_RECOVERY_DELAY_DAYS`](#max_recovery_delay_days).
 
 Implements: `Clone`, `Copy`, `Debug`, `Default`, `Eq`, `PartialEq`
@@ -582,7 +582,7 @@ Checks both waits.
 
 ##### Errors
 
-[`crate::LibraryError::Invalid`](README.md#libraryerror) when either is above
+`crate::LibraryError::Invalid` when either is above
 [`MAX_RECOVERY_DELAY_DAYS`](#max_recovery_delay_days).
 
 Implements: `Debug`, `Deserialize<'de>`
@@ -1338,7 +1338,7 @@ Parses the body of `POST /api/auth/password-reset` from bytes
 
 #### Errors
 
-[`crate::LibraryError::Invalid`](README.md#libraryerror) naming the first rule the body breaks.
+`crate::LibraryError::Invalid` naming the first rule the body breaks.
 
 ### parse_password_reset_link
 
@@ -1352,7 +1352,7 @@ Parses the body of `POST /api/auth/password-reset/check` from bytes
 
 #### Errors
 
-[`crate::LibraryError::Invalid`](README.md#libraryerror) naming the first rule the body breaks.
+`crate::LibraryError::Invalid` naming the first rule the body breaks.
 
 ### parse_password_reset_finish
 
@@ -1366,7 +1366,7 @@ Parses the body of `POST /api/auth/password-reset/finish` from bytes
 
 #### Errors
 
-[`crate::LibraryError::Invalid`](README.md#libraryerror) naming the first rule the body breaks.
+`crate::LibraryError::Invalid` naming the first rule the body breaks.
 
 ### parse_password_reset_recovery
 
@@ -1380,7 +1380,7 @@ Parses the body of `POST /api/auth/password-reset/recovery` from bytes
 
 #### Errors
 
-[`crate::LibraryError::Invalid`](README.md#libraryerror) naming the first rule the body breaks.
+`crate::LibraryError::Invalid` naming the first rule the body breaks.
 
 ### parse_recovery_cancel
 
@@ -1394,7 +1394,7 @@ Parses the body of `POST /api/auth/recovery/cancel` from bytes
 
 #### Errors
 
-[`crate::LibraryError::Invalid`](README.md#libraryerror) naming the first rule the body breaks.
+`crate::LibraryError::Invalid` naming the first rule the body breaks.
 
 ### parse_recovery_policy
 
@@ -1412,7 +1412,7 @@ The body is one JSON object of exactly `member_delay_days` and
 
 #### Errors
 
-[`crate::LibraryError::Invalid`](README.md#libraryerror) naming the first rule the body breaks.
+`crate::LibraryError::Invalid` naming the first rule the body breaks.
 
 ### parse_account_mail_settings
 
@@ -1436,7 +1436,7 @@ The instance id, or `None` for `null`.
 
 #### Errors
 
-[`crate::LibraryError::Invalid`](README.md#libraryerror) naming the first rule the body breaks.
+`crate::LibraryError::Invalid` naming the first rule the body breaks.
 
 ### parse_verify_email_request
 
@@ -1455,7 +1455,7 @@ and may not repeat.
 
 #### Errors
 
-[`crate::LibraryError::Invalid`](README.md#libraryerror) naming the first rule the body breaks.
+`crate::LibraryError::Invalid` naming the first rule the body breaks.
 
 ### host_notification_type
 

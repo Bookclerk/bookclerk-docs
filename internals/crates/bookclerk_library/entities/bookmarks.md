@@ -1,7 +1,7 @@
 # bookclerk_library::entities::bookmarks
 
 SeaORM entity for `bookmarks`: places one person marked in one
-edition. Written by [`crate::LibraryStore`](../README.md#librarystore)'s playback methods
+edition. Written by `crate::LibraryStore`'s playback methods
 (`store::playback`).
 
 | Item | Kind | Summary |

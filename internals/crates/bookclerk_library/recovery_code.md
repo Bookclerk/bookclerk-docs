@@ -65,7 +65,7 @@ read as digits (`I` and `L` as `1`, `O` as `0`).
 
 ##### Errors
 
-[`LibraryError::Invalid`](README.md#libraryerror) when the text is longer than
+`LibraryError::Invalid` when the text is longer than
 [`MAX_RECOVERY_CODE_INPUT`](#max_recovery_code_input) bytes or does not come to exactly 16
 alphabet characters.
 
@@ -96,7 +96,7 @@ Hashes the secret with Argon2id, for storage.
 
 ##### Errors
 
-[`LibraryError::Other`](README.md#libraryerror) when hashing fails.
+`LibraryError::Other` when hashing fails.
 
 #### RecoveryCode::verify
 
@@ -108,7 +108,7 @@ Whether the secret matches a stored hash from [`Self::hash`](#recoverycodehash).
 
 ##### Errors
 
-[`LibraryError::Other`](README.md#libraryerror) when the stored hash cannot be read.
+`LibraryError::Other` when the stored hash cannot be read.
 
 Implements: `Clone`, `Debug`, `Eq`, `PartialEq`
 

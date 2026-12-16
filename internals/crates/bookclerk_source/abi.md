@@ -5,7 +5,7 @@ Host-side conversions between storefront types and the typed plugin ABI.
 Everything a guest also needs lives in [`bookclerk_storefront::abi`](../bookclerk_storefront/abi.md) and is
 re-exported here. This module adds the conversions that touch host-only
 types: [`DownloadOptions`](README.md#downloadoptions) (built from the host configuration) and the
-library rows a scan record becomes ([`NewBook`](../bookclerk_library/README.md#newbook), [`ScannedTitle`](../bookclerk_library/README.md#scannedtitle)).
+library rows a scan record becomes (`NewBook`, `ScannedTitle`).
 
 | Item | Kind | Summary |
 | --- | --- | --- |
@@ -43,7 +43,7 @@ library then derives the title's listing from its scan fields); see
 pub fn scan_book_to_new(plugin_id: &str, book: ScanBook) -> Option<NewBook>
 ```
 
-Maps a guest scan row onto the [`NewBook`](../bookclerk_library/README.md#newbook) fields the library records
+Maps a guest scan row onto the `NewBook` fields the library records
 for a title (its account, store text and, when the structured listing
 is refused, the listing they describe), forcing `source` to the plugin
 id so a guest can never claim another storefront's titles. The

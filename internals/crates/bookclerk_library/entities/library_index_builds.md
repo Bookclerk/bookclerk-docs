@@ -33,7 +33,7 @@ Row shape for this table (`DeriveEntityModel`).
 **Fields**
 
 - `layout`: The index layout the build wrote
-  ([`crate::LIBRARY_INDEX_LAYOUT`](../README.md#library_index_layout)).
+  (`crate::LIBRARY_INDEX_LAYOUT`).
 - `finished_at`: RFC 3339 timestamp when the build finished.
 
 #### Model::into_ex
