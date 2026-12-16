@@ -2430,7 +2430,7 @@ pub fn start_commit_feed(&self)
 
 Starts the commit feed on this library database: other nodes'
 commits, heard through the database's native subscriptions, wake
-this process's workers ([`bookclerk_library::commit_signal`](../bookclerk_library/commit_signal.md)). It
+this process's workers ([`bookclerk_library::commit_signal`](../bookclerk_library_schema/commit_signal.md)). It
 does nothing when the database offers no subscriptions, and ends
 once this database's session is dropped (after the wait in
 progress answers, at most 30 s). A long-running host (the

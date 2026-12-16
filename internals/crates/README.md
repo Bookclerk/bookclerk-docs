@@ -50,6 +50,7 @@ The crates the hosts are built from. Not a stable API.
 | [`bookclerk_keystore`](bookclerk_keystore/README.md) | OS keychain access for the Bookclerk library key: Keychain Services, Credential Manager and Secret Service |
 | [`bookclerk_libav`](bookclerk_libav/README.md) | Decoders-only FFmpeg (AC-3/E-AC-3, WMA, AMR) for the confined media worker |
 | [`bookclerk_library`](bookclerk_library/README.md) | Library database schema, migrations, and book records |
+| [`bookclerk_library_schema`](bookclerk_library_schema/README.md) | Library database schema, migrations, entities and canonical SQL plans, below the store |
 | [`bookclerk_media`](bookclerk_media/README.md) | Clear-media packaging: remux, metadata fix-up, and MP3 encode (no DRM) |
 | [`bookclerk_migrate`](bookclerk_migrate/README.md) | Import/export classic Libation Files and native Bookclerk backups |
 | [`bookclerk_model_pack`](bookclerk_model_pack/README.md) | Layout of an embedding model on disk: the model description, the cut graph, the tokenizer and the token-row packs per language |

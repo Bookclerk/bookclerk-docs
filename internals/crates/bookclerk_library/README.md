@@ -6,7 +6,7 @@ Canonical Bookclerk library database.
 [`sea_orm::DatabaseConnection`](https://docs.rs/sea_orm/latest/sea_orm/database/db_connection/struct.DatabaseConnection.html). Engine connect/migrate/proxy quirks live in
 the database plugin (`bookclerk-plugin-database-sqlite` (and the optional postgres guest)); hosts open the store via
 the external guest RPC. This crate owns the greenfield schema
-([`migrations`](migrations.md)), typed [`entities`](entities/README.md), and the store API. See
+([`migrations`](../bookclerk_library_schema/migrations.md)), typed [`entities`](../bookclerk_library_schema/entities/README.md), and the store API. See
 `docs/server/database.md`.
 
 | Item | Kind | Summary |
@@ -14,30 +14,19 @@ the external guest RPC. This crate owns the greenfield schema
 | [`AtomicTxnBackend`](#atomictxnbackend) | trait | Backend that runs `crate::LibraryStore` named security operations as a single guest atomic batch. |
 | [`TypedAtomicExec`](#typedatomicexec) | trait | Runs a host-authorized typed `bookclerk_plugin_abi::ExecuteRequest` as one guest `executeAtomic`. |
 | [`NamedAtomicRunner`](#namedatomicrunner) | trait | Runs one compiled named plan as a single atomic batch. |
-| [`DbAtomicResult`](#dbatomicresult) | struct | Host-interpreted result of a named atomic operation. |
-| [`LosingCopy`](#losingcopy) | struct | The stored copy a release sets aside: the copy at `destination` as it was read, identified by its `write_id`. |
 | [`BackendMigrateOptions`](#backendmigrateoptions) | struct | Options for a backend-to-backend library copy. |
 | [`BackendMigrateSummary`](#backendmigratesummary) | struct | Per-table row counts copied (or that would be copied in dry-run mode). |
 | [`ConsumeCallId`](#consumecallid) | struct | One request's identity for a consume-once op, reused by every retry of that request and never shared between requests. |
 | [`InProcessSqlite`](#inprocesssqlite) | struct | Runs compiled named plans on a local SeaORM SQLite connection. |
 | [`NamedAtomicBackend`](#namedatomicbackend) | struct | An `AtomicTxnBackend` that compiles every named operation and hands the plan to a `NamedAtomicRunner`. |
-| [`SchemaWalk`](#schemawalk) | struct | Result of walking a host migration plan from one version to another. |
 | [`SessionClientInfo`](#sessionclientinfo) | struct | Parsed client presentation for a session row. |
-| [`AcquireWriteGuard`](#acquirewriteguard) | enum | Which edition state a `DbAtomicParams::SetAcquireStatus` write may replace, decided by the batch itself. |
-| [`DbAtomicParams`](#dbatomicparams) | enum | Named atomic library operation compiled by the host into a generic plan. |
 | [`migrate_library_backend`](#migrate_library_backend) | function | Preview a copy between the supplied stores. |
 | [`preview_backend_migration`](#preview_backend_migration) | function | Counts the rows a backend copy would read, without opening the destination. |
-| [`apply_binding_bootstrap`](#apply_binding_bootstrap) | function | Applies host-owned binding bootstrap when the binding is uninitialized. |
-| [`binding_bootstrap_plan`](#binding_bootstrap_plan) | function | Statements to apply for `state`, or `None` when the binding already matches. |
 | [`db_atomic_operation_id`](#db_atomic_operation_id) | function | Caller-owned idempotency key for an atomic attempt. |
-| [`db_atomic_request_hash`](#db_atomic_request_hash) | function | SHA-256 hex digest of the idempotency-relevant fields of `op`. |
 | [`db_consume_operation_id`](#db_consume_operation_id) | function | Idempotency key of a consume-once op (`takeOidcRpState`, `takeWebauthnChallenge`) for one request. |
 | [`execute_db_atomic`](#execute_db_atomic) | function | Runs a compiled named atomic as one native SQL transaction. |
 | [`execute_named_atomic`](#execute_named_atomic) | function | Compiles `params` and runs the plan as one native SQL transaction. |
-| [`plan_schema_walk`](#plan_schema_walk) | function | Plans ups or downs from `from` toward `to` using `plan`. |
-| [`plan_schema_walk_from_state`](#plan_schema_walk_from_state) | function | Plans a frozen walk from an explicit `SchemaState`. |
 | [`classify_session_client`](#classify_session_client) | function | Classify a User-Agent (or missing UA for API/bearer clients). |
-| [`interpret_typed_exec`](#interpret_typed_exec) | function | Maps a typed `ExecuteReply` onto a host `DbAtomicResult`. |
 | [`apply_merged_sources`](#apply_merged_sources) | function | Apply merged bib / editions / hints onto a wishlist row from its source snapshots. |
 | [`pick_better_description`](#pick_better_description) | function | Prefer HTML blurbs over plain text; otherwise the longer string wins. |
 | [`InProcessSqliteAtomic`](#inprocesssqliteatomic) | type alias | The `crate::AtomicTxnBackend` over a local SQLite connection. |
@@ -46,11 +35,23 @@ the external guest RPC. This crate owns the greenfield schema
 
 ## Re-exports
 
+- [`bookclerk_library_schema::column_read`](../bookclerk_library_schema/column_read.md)
+- [`bookclerk_library_schema::commit_signal`](../bookclerk_library_schema/commit_signal.md)
 - [`bookclerk_secrets::database_credential`](../bookclerk_secrets/database_credential.md)
+- [`bookclerk_library_schema::entities`](../bookclerk_library_schema/entities/README.md)
+- [`bookclerk_library_schema::library_link`](../bookclerk_library_schema/library_link.md)
+- [`bookclerk_library_schema::migrations`](../bookclerk_library_schema/migrations.md)
 - [`bookclerk_secrets::master_key`](../bookclerk_secrets/master_key.md)
 - [`bookclerk_secrets::master_key_recovery`](../bookclerk_secrets/master_key_recovery.md)
+- [`bookclerk_library_schema::proxy_txn`](../bookclerk_library_schema/proxy_txn.md)
 - [`bookclerk_secrets::password`](../bookclerk_secrets/password.md)
 - [`bookclerk_secrets::recovery_code`](../bookclerk_secrets/recovery_code.md)
+- [`bookclerk_library_schema::sql_plan`](../bookclerk_library_schema/sql_plan/README.md)
+- `atomic_ops::atomic_status`
+- `atomic_ops::AcquireWriteGuard`
+- `atomic_ops::DbAtomicParams`
+- `atomic_ops::DbAtomicResult`
+- `atomic_ops::LosingCopy`
 - `backup::encode::CanonicalObject`
 - `backup::encode::CHUNK_TARGET_UNCOMPRESSED_BYTES`
 - `backup::repository::BackupRepository`
@@ -101,6 +102,8 @@ the external guest RPC. This crate owns the greenfield schema
 - `backup::BACKUP_FORMAT_VERSION`
 - `backup::BACKUP_RETENTION`
 - `backup::LIBRARY_SKIP_TABLES`
+- `binding_schema::apply_binding_bootstrap`
+- `binding_schema::binding_bootstrap_plan`
 - [`bookclerk_keystore::CREDENTIAL_NAME` as `SYSTEMD_CREDENTIAL_NAME`](../bookclerk_keystore/README.md#credential_name)
 - [`bookclerk_plugin_abi::AdapterBackupOps`](../bookclerk_plugin_abi/backup_ops.md#adapterbackupops)
 - [`bookclerk_plugin_abi::GuestSqlPolicy`](../bookclerk_plugin_abi_sql/guest_sql.md#guestsqlpolicy)
@@ -119,6 +122,7 @@ the external guest RPC. This crate owns the greenfield schema
 - [`bookclerk_storefront::text::decode_html_entities_opt`](../bookclerk_storefront/text.md#decode_html_entities_opt)
 - [`bookclerk_storefront::text::decode_html_entities_opt_in_place`](../bookclerk_storefront/text.md#decode_html_entities_opt_in_place)
 - [`bookclerk_storefront::text::str_maybe_html_entity`](../bookclerk_storefront/text.md#str_maybe_html_entity)
+- `db_atomic::db_atomic_request_hash`
 - [`email::gravatar_hash`](email.md#gravatar_hash)
 - `error::EntityKind`
 - `error::LibraryError`
@@ -177,11 +181,11 @@ the external guest RPC. This crate owns the greenfield schema
 - [`master_key_recovery::RecoveryCopyChoice`](../bookclerk_secrets/master_key_recovery.md#recoverycopychoice)
 - [`master_key_recovery::RecoveryCopyState`](../bookclerk_secrets/master_key_recovery.md#recoverycopystate)
 - `migrations::apply_plugin_migrations`
-- [`migrations::binding_bootstrap_type_env`](migrations.md#binding_bootstrap_type_env)
+- [`migrations::binding_bootstrap_type_env`](../bookclerk_library_schema/migrations.md#binding_bootstrap_type_env)
 - `migrations::history_from_execute_reply`
-- [`migrations::host_migration_plan`](migrations.md#host_migration_plan)
+- [`migrations::host_migration_plan`](../bookclerk_library_schema/migrations.md#host_migration_plan)
 - `migrations::load_plugin_migration_history`
-- [`migrations::min_supported_schema_version`](migrations.md#min_supported_schema_version)
+- [`migrations::min_supported_schema_version`](../bookclerk_library_schema/migrations.md#min_supported_schema_version)
 - `migrations::next_pending_plugin_migration`
 - `migrations::plugin_apply_statements`
 - `migrations::plugin_binding_type_env`
@@ -195,10 +199,10 @@ the external guest RPC. This crate owns the greenfield schema
 - `migrations::PluginMigrationSequence`
 - `migrations::ProvenPluginMigration`
 - `migrations::BOOKCLERK_SCHEMA_NAMESPACE`
-- [`migrations::LIBRARY_LEASES_DDL`](migrations.md#library_leases_ddl)
+- [`migrations::LIBRARY_LEASES_DDL`](../bookclerk_library_schema/migrations.md#library_leases_ddl)
 - `migrations::MAX_PLUGIN_MIGRATION_APPLY_ATTEMPTS`
-- [`migrations::SCHEMA_MIGRATIONS_DDL`](migrations.md#schema_migrations_ddl)
-- [`migrations::SCHEMA_VERSION`](migrations.md#schema_version)
+- [`migrations::SCHEMA_MIGRATIONS_DDL`](../bookclerk_library_schema/migrations.md#schema_migrations_ddl)
+- [`migrations::SCHEMA_VERSION`](../bookclerk_library_schema/migrations.md#schema_version)
 - `models::branch_request_dedup_key`
 - `models::catalog_subscribers_for_event`
 - `models::collapse_live_subscriber_nodes`
@@ -331,6 +335,9 @@ the external guest RPC. This crate owns the greenfield schema
 - `schema_state::SchemaState`
 - `schema_state::SCHEMA_STATE_FROZEN`
 - `schema_state::SCHEMA_STATE_UNRELEASED`
+- `schema_walk::plan_schema_walk`
+- `schema_walk::plan_schema_walk_from_state`
+- `schema_walk::SchemaWalk`
 - [`scope::RefreshKeeping`](scope.md#refreshkeeping)
 - [`scope::SourceScope`](scope.md#sourcescope)
 - [`secrets::b64_string_to_bytes`](../bookclerk_secrets/secrets/README.md#b64_string_to_bytes)
@@ -347,23 +354,24 @@ the external guest RPC. This crate owns the greenfield schema
 - [`secrets::EncryptedSecretRecord`](../bookclerk_secrets/secrets/README.md#encryptedsecretrecord)
 - [`secrets::SecretStore`](secrets.md#secretstore)
 - [`secrets::FORMAT_SEALED_V1`](../bookclerk_secrets/secrets/README.md#format_sealed_v1)
-- [`sql_plan::authorize_typed_request`](sql_plan/README.md#authorize_typed_request)
+- [`sql_plan::authorize_typed_request`](../bookclerk_library_schema/sql_plan/README.md#authorize_typed_request)
 - `sql_plan::check_guest_read_reply`
 - `sql_plan::compile_claim_event_delivery`
 - `sql_plan::compile_named_request`
-- [`sql_plan::execute_guest_atomic_with`](sql_plan/README.md#execute_guest_atomic_with)
+- [`sql_plan::execute_guest_atomic_with`](../bookclerk_library_schema/sql_plan/README.md#execute_guest_atomic_with)
 - `sql_plan::execute_guest_streamed_with`
 - `sql_plan::expired_receipt_prune`
-- [`sql_plan::proxy_insert_returning_identity`](sql_plan/README.md#proxy_insert_returning_identity)
-- [`sql_plan::proxy_read_kind`](sql_plan/README.md#proxy_read_kind)
-- [`sql_plan::proxy_write_kind`](sql_plan/README.md#proxy_write_kind)
-- [`sql_plan::unquote_sea_identifiers`](sql_plan/README.md#unquote_sea_identifiers)
+- [`sql_plan::interpret_typed_exec`](../bookclerk_library_schema/README.md#interpret_typed_exec)
+- [`sql_plan::proxy_insert_returning_identity`](../bookclerk_library_schema/sql_plan/README.md#proxy_insert_returning_identity)
+- [`sql_plan::proxy_read_kind`](../bookclerk_library_schema/sql_plan/README.md#proxy_read_kind)
+- [`sql_plan::proxy_write_kind`](../bookclerk_library_schema/sql_plan/README.md#proxy_write_kind)
+- [`sql_plan::unquote_sea_identifiers`](../bookclerk_library_schema/sql_plan/README.md#unquote_sea_identifiers)
 - `sql_plan::validate_execute_reply`
-- [`sql_plan::validate_plan`](sql_plan/README.md#validate_plan)
+- [`sql_plan::validate_plan`](../bookclerk_library_schema/sql_plan/README.md#validate_plan)
 - `sql_plan::validate_streamed_execute_reply`
-- [`sql_plan::wake_page_for_max_binds`](sql_plan/README.md#wake_page_for_max_binds)
+- [`sql_plan::wake_page_for_max_binds`](../bookclerk_library_schema/sql_plan/README.md#wake_page_for_max_binds)
 - [`sql_plan::AtomicSession`](../bookclerk_db_exec/README.md#atomicsession)
-- [`sql_plan::CompiledAtomic`](sql_plan/README.md#compiledatomic)
+- [`sql_plan::CompiledAtomic`](../bookclerk_library_schema/sql_plan/README.md#compiledatomic)
 - `sql_plan::GuestReadRelay`
 - `sql_plan::RelayedFrame`
 - `sql_plan::RECEIPT_PRUNE_BATCH`
@@ -736,24 +744,16 @@ the external guest RPC. This crate owns the greenfield schema
 
 ## Modules
 
-- [`column_read`](column_read.md): Column reads that stay correct on the host's proxied store connection.
-- [`commit_signal`](commit_signal.md): Post-commit signals: in-process wake-ups for the host's background workers when a write they care about commits.
 - [`email`](email.md): Contact-email normalization and library-backed validation.
-- [`entities`](entities/README.md): SeaORM entities mirroring the greenfield schema in `crate::migrations`.
-- [`library_link`](library_link.md): Named-atomic parameters for writing a resolved listing.
-- [`migrations`](migrations.md): Host library schema: frozen plan steps plus the unreleased development pack.
 - [`notifications`](notifications.md): Notifications: the router's rules and the shapes the library stores (`docs/adr/notifications.md`, `docs/server/notifications.md`).
 - [`operator_token`](operator_token.md): Durable operator API token in `encrypted_secrets`.
 - [`pacing`](pacing.md): Download pacing per store account: the limits, the operator's override, and the decision whether a download may start now.
-- [`proxy_txn`](proxy_txn.md): Fail-closed transaction injects re-exported from `bookclerk_db_exec`.
 - [`quality`](quality.md): When a store's offer is a better file than the one the library holds.
 - [`scope`](scope.md): Plugin-scoped library access.
 - [`secrets`](secrets.md): Encrypted secrets store: the `encrypted_secrets` table half.
-- [`sql_plan`](sql_plan/README.md): Host-owned generic SQL atomic plans for database adapters. Host-owned SQL atomic plans for database plugins.
 - [`store_txn`](store_txn.md): Named, deadline-bound store transactions (BookclerkSQL v2).
 - [`test_support`](test_support/README.md): A library store that behaves like one opened on an external database plugin, for tests.
 - [`unsubscribe`](unsubscribe.md): One-click unsubscribe tokens: the link a patron notification carries so its recipient can stop that notification type at that address without signing in (RFC 8058).
-- [`atomic_status`](atomic_status.md): Application status strings produced by host plan interpretation.
 
 ## Traits
 
@@ -1178,13 +1178,13 @@ the write, and publish its event, in one batch.
 
 Only the holding that acquired an edition, while it exists, changes
 it. `guard` narrows the write further, decided in the batch
-([`crate::AcquireWriteGuard`](#acquirewriteguard)).
+(`crate::AcquireWriteGuard`).
 
 ##### Returns
 
-For [`crate::AcquireWriteGuard::ReleaseUnstored`](#acquirewriteguard), true exactly when
+For `crate::AcquireWriteGuard::ReleaseUnstored`, true exactly when
 the release applied (its row update and event), false when the guard
-kept it from applying. For [`crate::AcquireWriteGuard::Plain`](#acquirewriteguard), true
+kept it from applying. For `crate::AcquireWriteGuard::Plain`, true
 only says the holding still held the edition: the event may be
 published while the row keeps another live holding's acquired state,
 so it is not a row-change signal.
@@ -1364,80 +1364,6 @@ Implemented by: `InProcessSqlite`, `ProfileAtomic`
 
 ## Structs
 
-### DbAtomicResult
-
-```rust
-pub struct DbAtomicResult {
-    pub status: String,
-    pub payload: Option<Value>,
-    pub operation_id: String,
-    pub replayed: bool,
-    pub receipt_created_at: Option<String>,
-    pub timing: Option<DbTiming>,
-}
-```
-
-Host-interpreted result of a named atomic operation.
-
-**Fields**
-
-- `status`: Application outcome (`ok`, `empty`, `notFound`, `lastOwner`, …).
-- `payload`: Op-specific record when `status` is `ok`, or the existing record a
-  `duplicate` folded into (`enqueueJob`, `publishDomainEvent`).
-- `operation_id`: Echo of the request `operationId`.
-- `replayed`: True when this result was loaded from a durable receipt.
-- `receipt_created_at`: RFC 3339 timestamp when the receipt was first written.
-- `timing`: Handler/engine timing. Not hashed for idempotency.
-
-#### DbAtomicResult::ok
-
-```rust
-pub fn ok(payload: JsonValue) -> Self
-```
-
-Successful operation with a JSON payload.
-
-#### DbAtomicResult::ok_unit
-
-```rust
-pub fn ok_unit() -> Self
-```
-
-Successful operation with no payload (`deleteUser`).
-
-#### DbAtomicResult::with_status
-
-```rust
-pub fn with_status(status: &str) -> Self
-```
-
-Application failure or empty consume-once result (no payload).
-
-Implements: `Clone`, `Debug`, `Deserialize<'de>`, `PartialEq`, `Serialize`
-
-### LosingCopy
-
-```rust
-pub struct LosingCopy {
-    pub destination: String,
-    pub write_id: String,
-}
-```
-
-The stored copy a release sets aside: the copy at `destination` as it
-was read, identified by its `write_id`.
-
-Every copy write sets a fresh `write_id`, so a copy at that destination
-written since (an acquire stored it again, even within the same second)
-counts as stored.
-
-**Fields**
-
-- `destination`: The destination whose copy is being lost.
-- `write_id`: The copy's `edition_copies.write_id` when it was read.
-
-Implements: `Clone`, `Debug`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`
-
 ### BackendMigrateOptions
 
 ```rust
@@ -1558,41 +1484,6 @@ Wraps `runner`.
 
 Implements: `AtomicTxnBackend`, `Debug`
 
-### SchemaWalk
-
-```rust
-pub struct SchemaWalk {
-    pub from: i64,
-    pub requested_to: i64,
-    pub stopped_at: i64,
-    pub ups: Vec<HostMigrationStep>,
-    pub downs: Vec<HostMigrationStep>,
-    pub blocked: bool,
-}
-```
-
-Result of walking a host migration plan from one version to another.
-
-**Fields**
-
-- `from`: Database version before the walk.
-- `requested_to`: Version the caller asked to reach.
-- `stopped_at`: Version the walk can actually reach (may be higher than `requested_to`
-  when an irreversible step blocks a downgrade).
-- `ups`: Remaining `up` steps in order (empty when rolling back).
-- `downs`: `down` steps newest-first (empty when upgrading).
-- `blocked`: True when a missing `down` stopped a rollback short of `requested_to`.
-
-#### SchemaWalk::is_noop
-
-```rust
-pub fn is_noop(&self) -> bool
-```
-
-True when no DDL remains to apply.
-
-Implements: `Clone`, `Debug`, `Eq`, `PartialEq`
-
 ### SessionClientInfo
 
 ```rust
@@ -1612,180 +1503,6 @@ Parsed client presentation for a session row.
 - `client_label`: Human label such as `Windows`, `macOS`, `Android`, `iPhone`, or `API`.
 
 Implements: `Clone`, `Debug`, `Eq`, `PartialEq`
-
-## Enums
-
-### AcquireWriteGuard
-
-```rust
-pub enum AcquireWriteGuard {
-    Plain,
-    ReleaseUnstored { losing: Option<LosingCopy> },
-}
-```
-
-Which edition state a [`DbAtomicParams::SetAcquireStatus`](#dbatomicparams) write may
-replace, decided by the batch itself.
-
-**Variants**
-
-- `Plain`: Write under the holding rules alone: the writing holding must still
-  hold the edition, and an edition another live holding acquired
-  keeps its state.
-- `ReleaseUnstored`: Release an acquired edition whose copies are gone: write (and
-  publish) only while the edition is acquired by the writing holding
-  and no destination other than `losing` holds a stored copy of it.
-  
-  A copy an acquire records after this write's read of the copies is
-  seen by the batch, so the release never leaves a stored copy behind
-  an edition that reads not acquired.
-  - `losing`: The copy being lost, which does not count as stored while it is
-    still the version that was read; `None` when every stored copy
-    counts.
-
-Implements: `Clone`, `Debug`, `Default`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`
-
-### DbAtomicParams
-
-```rust
-pub enum DbAtomicParams {
-    DeleteUser { user_id: i64 },
-    SetUserStatus { user_id: i64, status: String },
-    SetUserPasswordHash { user_id: i64, password_hash: Option<String> },
-    SetUserRole { user_id: i64, role: String },
-    RedeemClaimTicket { token_hash: String, session_hash: String, expires_at: String, user_agent: Option<String>, device_type: Option<String>, client_label: Option<String>, new_password_hash: Option<String>, password_fingerprint: Option<String> },
-    TakeOidcRpState { state_hash: String },
-    TakeWebauthnChallenge { challenge_id: String, kind: String },
-    EnqueueJob { kind: String, payload_json: String, priority: i64, max_attempts: i64, max_pending: i64, run_after: Option<String> },
-    ReserveJobTemp { job_id: String, path: String, reserved_bytes: i64, quota_bytes: i64 },
-    ConfirmTotpEnrollment { user_id: i64, format: String, ciphertext: String, cipher_algorithm: Option<String>, cipher_nonce: Option<String>, kdf_algorithm: Option<String>, kdf_salt: Option<String>, kdf_m_cost: Option<i64>, kdf_t_cost: Option<i64>, kdf_p_cost: Option<i64>, created_at: String },
-    DisableUserTotp { user_id: i64 },
-    PublishDomainEvent { id: String, event_type: String, schema_version: i64, account_id: String, source: String, correlation_id: String, causation_id: String, dedup_key: String, payload: String, ordering_key: String, queue_name: String, content_type: String, deliver_after: String },
-    SetAcquireStatus { holding_id: String, edition_id: String, status: String, storage_key: Option<String>, error_message: Option<String>, event_id: String, event_type: String, schema_version: i64, event_account_id: String, source: String, correlation_id: String, causation_id: String, dedup_key: String, payload: String, ordering_key: String, deliver_after: String, guard: AcquireWriteGuard },
-    DispatchEventDeliveries { event_id: String, subscribers_json: String, mark_dispatched: bool },
-    ClaimNextEventDelivery { owner: String, lease_secs: i64, plugin_ids_json: String, max_in_flight: i64 },
-    LinkListing(Box<ListingLinkParams>),
-    WriteCredits(Box<CreditBatchParams>),
-}
-```
-
-Named atomic library operation compiled by the host into a generic plan.
-
-**Variants**
-
-- `DeleteUser`: Delete a first-party user and personal data (last-owner guarded).
-  - `user_id`: `users.id` to delete.
-- `SetUserStatus`: Set `users.status` (`active` / `disabled`; last-owner guarded).
-  - `user_id`: `users.id` to update.
-  - `status`: Canonical status string (`active` or `disabled`).
-- `SetUserPasswordHash`: Set or clear the Argon2id password hash and bump `security_version`.
-  - `user_id`: `users.id` to update.
-  - `password_hash`: New hash, or `null` to clear.
-- `SetUserRole`: Set `users.role` (last-owner guarded on demotion).
-  - `user_id`: `users.id` to update.
-  - `role`: Canonical role string (`owner` / `administrator` / `member`).
-- `RedeemClaimTicket`: Consume a claim ticket, optionally set a first password, mint a session.
-  - `token_hash`: SHA-256 hex digest of the claim ticket.
-  - `session_hash`: SHA-256 hex digest of the new portal session token.
-  - `expires_at`: RFC 3339 expiry for the minted session.
-  - `user_agent`: Raw User-Agent captured at session mint.
-  - `device_type`: Best-effort device class.
-  - `client_label`: Best-effort OS / client label.
-  - `new_password_hash`: Argon2id hash to set when the local user has none.
-  - `password_fingerprint`: Domain-separated HMAC of the invite password for idempotency.
-- `TakeOidcRpState`: Consume a one-time OIDC RP state (`DELETE` + expiry check).
-  - `state_hash`: SHA-256 hex digest of the OAuth `state` parameter.
-- `TakeWebauthnChallenge`: Consume a one-time WebAuthn challenge (`DELETE` + expiry check).
-  - `challenge_id`: Public ceremony id returned to the browser.
-  - `kind`: `register`, `login`, or `elevate`.
-- `EnqueueJob`: Admit a durable job (dedup + pending cap + insert).
-  - `kind`: Job kind wire string (`scan`, `acquire`, `listen_sync`, `integration_scan`).
-  - `payload_json`: Versioned command envelope JSON.
-  - `priority`: Higher values are claimed first.
-  - `max_attempts`: Maximum claims before a failure is terminal.
-  - `max_pending`: Global cap on pending+running rows.
-  - `run_after`: Optional RFC 3339 delay before the job becomes claimable.
-- `ReserveJobTemp`: Reserve scratch-quota bytes for one job path.
-  - `job_id`: Owning job id.
-  - `path`: Absolute filesystem path.
-  - `reserved_bytes`: Bytes to reserve for this path.
-  - `quota_bytes`: Global reserved-bytes cap.
-- `ConfirmTotpEnrollment`: Promote a sealed TOTP secret to `primary` and set `users.totp_enabled`.
-  - `user_id`: `users.id` to enroll.
-  - `format`: Payload format (`sealed-v1`).
-  - `ciphertext`: Sealed TOTP secret bytes (`b64:…`).
-  - `cipher_algorithm`: Cipher algorithm identifier, if any.
-  - `cipher_nonce`: AEAD nonce (`b64:…`), if any.
-  - `kdf_algorithm`: Legacy KDF algorithm, if any.
-  - `kdf_salt`: Legacy KDF salt (`b64:…`), if any.
-  - `kdf_m_cost`: Legacy Argon2 memory cost in KiB, if any.
-  - `kdf_t_cost`: Legacy Argon2 time cost, if any.
-  - `kdf_p_cost`: Legacy Argon2 parallelism, if any.
-  - `created_at`: RFC 3339 timestamp to store as `created_at` on the primary row.
-- `DisableUserTotp`: Delete TOTP secrets and clear `users.totp_enabled`.
-  - `user_id`: `users.id` to disable.
-- `PublishDomainEvent`: Persist a domain event in the outbox (dedup on eventType+dedupKey).
-  - `id`: Stable event id (UUID).
-  - `event_type`: Event type (`book_acquired`).
-  - `schema_version`: Payload schema version.
-  - `account_id`: Tenant / account id.
-  - `source`: Producer plugin id; empty when unknown.
-  - `correlation_id`: Trace correlation id.
-  - `causation_id`: Causing event or job id.
-  - `dedup_key`: Unique with `eventType`.
-  - `payload`: Bounded JSON payload.
-  - `ordering_key`: FIFO key copied onto deliveries.
-  - `queue_name`: Queue name; empty means the domain-event bus (`core.events`).
-  - `content_type`: Body encoding (`json`, `text`, `bytes`); empty means `json`.
-  - `deliver_after`: RFC 3339 earliest delivery time; empty means now.
-- `SetAcquireStatus`: Write an edition's acquire state for the account holding that made
-  the write, and publish its event in the same batch.
-  - `holding_id`: The account holding (`holdings.id`) that wrote the state; every
-    statement is gated on it still holding `edition_id`.
-  - `edition_id`: The edition whose `edition_acquisitions` row is written.
-  - `status`: Acquire status string (`acquired`, `downloading`, …).
-  - `storage_key`: Object-storage key for the primary audio artifact.
-  - `error_message`: Optional failure message.
-  - `event_id`: Event id when publishing; empty skips the outbox insert.
-  - `event_type`: Event type when publishing (`book_acquired`).
-  - `schema_version`: Payload schema version.
-  - `event_account_id`: Tenant / account id on the event.
-  - `source`: Producer plugin id; empty when unknown.
-  - `correlation_id`: Trace correlation id.
-  - `causation_id`: Causing event or job id.
-  - `dedup_key`: Unique with `eventType`.
-  - `payload`: Bounded JSON payload.
-  - `ordering_key`: FIFO key copied onto deliveries.
-  - `deliver_after`: RFC 3339 earliest delivery time of the event (the spec's
-    delay); empty means now.
-  - `guard`: Which edition state the write may replace; a plain write by
-    default.
-- `DispatchEventDeliveries`: Create per-subscriber deliveries and mark the event dispatched.
-  - `event_id`: Parent event id.
-  - `subscribers_json`: JSON array of `{ "pluginId": "…" }` subscriber snapshots.
-  - `mark_dispatched`: When true, this page is the last snapshot and may mark the parent dispatched.
-- `ClaimNextEventDelivery`: Claim the next ready event delivery for `owner`.
-  - `owner`: Worker id stored as `lease_owner`.
-  - `lease_secs`: Lease length in seconds.
-  - `plugin_ids_json`: JSON array of plugin ids this worker can execute (`[]` claims nothing).
-  - `max_in_flight`: Library-wide max `running` deliveries per `(plugin_id, resource_class)`.
-- `LinkListing`: Write one resolved store listing: new work, expression and edition,
-  identifiers, the listing, its holding, conflicts and events.
-  
-  Answers `retry` when another writer stored the listing or claimed a
-  strong identifier first.
-- `WriteCredits`: Write contributors, credits, series and series entries (idempotent).
-
-#### DbAtomicParams::op_name
-
-```rust
-pub fn op_name(&self) -> &'static str
-```
-
-The operation's name as its `op` tag spells it, for logs: a fixed
-word that carries none of the operation's values.
-
-Implements: `Clone`, `Debug`, `Deserialize<'de>`, `PartialEq`, `Serialize`
 
 ## Functions
 
@@ -1820,35 +1537,6 @@ Counts the rows a backend copy would read, without opening the destination.
 
 Returns a database error if a source table cannot be counted.
 
-### apply_binding_bootstrap
-
-```rust
-pub async fn apply_binding_bootstrap(db: &DatabaseConnection) -> Result<()>
-```
-
-Applies host-owned binding bootstrap when the binding is uninitialized.
-
-Matching `SchemaState::Unreleased` is a no-op. Restore that rewrites
-`bookclerk_schema_migrations` as ordinary rows will take this no-op path and will not
-re-run plugin-owned DDL.
-
-#### Errors
-
-Returns when schema apply or the binding state machine fails closed.
-
-### binding_bootstrap_plan
-
-```rust
-pub fn binding_bootstrap_plan(state: &SchemaState) -> Result<Option<Vec<String>>>
-```
-
-Statements to apply for `state`, or `None` when the binding already matches.
-
-#### Errors
-
-Returns when `state` is a checksum/base mismatch or an unexpected frozen
-binding (this binary has no frozen binding plan).
-
 ### db_atomic_operation_id
 
 ```rust
@@ -1863,22 +1551,6 @@ from the ticket plus browser nonce (see
 reply reuses this id. Consume-once ops key on their [`ConsumeCallId`](#consumecallid)
 instead (see [`db_consume_operation_id`](#db_consume_operation_id)); called here they, like every
 other op, mint a UUID for this attempt and never replay.
-
-### db_atomic_request_hash
-
-```rust
-pub fn db_atomic_request_hash(op: &DbAtomicParams) -> Result<String>
-```
-
-SHA-256 hex digest of the idempotency-relevant fields of `op`.
-
-Claim redeem omits `expires_at`, client metadata, and the randomized Argon2
-`new_password_hash`. Idempotency uses `password_fingerprint` (HMAC of the
-plaintext password) so a retry with a fresh Argon2 salt still matches.
-
-#### Errors
-
-Returns an error when the operation fails.
 
 ### db_consume_operation_id
 
@@ -1909,7 +1581,7 @@ Runs a compiled named atomic as one native SQL transaction.
 #### Errors
 
 Returns `LibraryError` for engine failures. Application outcomes
-(`lastOwner`, `empty`, …) are returned as [`DbAtomicResult`](#dbatomicresult), not errors.
+(`lastOwner`, `empty`, …) are returned as `DbAtomicResult`, not errors.
 
 ### execute_named_atomic
 
@@ -1926,52 +1598,6 @@ Compiles `params` and runs the plan as one native SQL transaction.
 #### Errors
 
 Returns `LibraryError` for engine failures or invalid named operations.
-
-### plan_schema_walk
-
-```rust
-pub fn plan_schema_walk(
-    plan: &[HostMigrationStep],
-    from: i64,
-    to: i64,
-) -> Result<SchemaWalk>
-```
-
-Plans ups or downs from `from` toward `to` using `plan`.
-
-Downgrades walk newest-first and stop at the last reversible version when
-the next step has `down: None`. Versions newer than the compiled plan
-cannot be reversed by this binary. Versions older than the first frozen
-step in `plan` (except empty `from == 0`) cannot be upgraded by this
-binary. An empty plan means no frozen schema versions exist.
-
-#### Errors
-
-Returns `LibraryError::Schema` when `to` is below zero, `from` is ahead
-of every compiled step (unknown newer schema), or `from` is below the
-plan's first retained frozen version.
-
-### plan_schema_walk_from_state
-
-```rust
-pub fn plan_schema_walk_from_state(
-    plan: &[HostMigrationStep],
-    state: &SchemaState,
-    to: i64,
-) -> Result<SchemaWalk>
-```
-
-Plans a frozen walk from an explicit `SchemaState`.
-
-`SchemaState::Unreleased` is never treated as empty `from == 0`. A future
-freeze must not apply version-1 ups on top of an unreleased development
-database — recreate (`cargo reset --yes`) unless a later explicit promote
-path is added.
-
-#### Errors
-
-Returns `LibraryError::Schema` when an unreleased database is asked to
-become a frozen revision, or when [`plan_schema_walk`](#plan_schema_walk) fails.
 
 ### classify_session_client
 
@@ -1992,18 +1618,6 @@ Classify a User-Agent (or missing UA for API/bearer clients).
 #### Panics
 
 Panics when an internal invariant does not hold.
-
-### interpret_typed_exec
-
-```rust
-pub fn interpret_typed_exec(
-    compiled: &CompiledAtomic,
-    reply: &ExecuteReply,
-    expected_hash: &str,
-) -> DbAtomicResult
-```
-
-Maps a typed [`ExecuteReply`](../bookclerk_plugin_abi_sql/db_execute.md#executereply) onto a host [`DbAtomicResult`](#dbatomicresult).
 
 ### apply_merged_sources
 
