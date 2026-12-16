@@ -67,7 +67,6 @@ the page over its own channel.
 | --- | --- | --- |
 | [`EmbeddedOptions`](#embeddedoptions) | struct | Where the embedded host reads its files and configuration, as `bookclerkd`'s `--bookclerk-files` and `--config` do. |
 | [`EmbeddedHost`](#embeddedhost) | struct | A running host with no listener, answering requests handed to it. |
-| [`TrackError`](#trackerror) | enum | Why a track cannot be played, in words for the listener. |
 | [`MAX_RESPONSE_BYTES`](#max_response_bytes) | constant | Largest response body the window receives. Larger answers (none of the web app's routes produce one) become `502 Bad Gateway`. |
 | [`RESPONSE_TIMEOUT`](#response_timeout) | constant | Longest a single request may take before it is answered with `504 Gateway Timeout`. A route that streams without end (none should be reachable here) would otherwise hold the request forever. |
 
@@ -81,6 +80,7 @@ the page over its own channel.
 - [`bookclerk_window_policy::MAIN_WINDOW_LABEL`](../../bookclerk_window_policy/README.md#main_window_label)
 - [`bookclerk_media::PcmHeader`](../../bookclerk_media/pcm_wire.md#pcmheader)
 - [`bookclerk_media::PcmStream`](../../bookclerk_media/README.md#pcmstream)
+- `track::TrackError`
 - [`bookclerkd_core::embedded::WindowRequest`](../../bookclerkd_core/embedded.md#windowrequest)
 
 ## Modules
@@ -218,7 +218,7 @@ so its checks apply to every block.
 
 ##### Errors
 
-A [`TrackError`](#trackerror) when the path is not a session's track, the route
+A `TrackError` when the path is not a session's track, the route
 refuses it, or the worker cannot decode it.
 
 #### EmbeddedHost::shutdown
@@ -231,33 +231,6 @@ Stops the integration watchers and every plugin guest before the
 process exits, as `bookclerkd` does on shutdown.
 
 Implements: `Debug`
-
-## Enums
-
-### TrackError
-
-```rust
-pub enum TrackError {
-    NotATrack,
-    SessionEnded,
-    Refused(u16),
-    UnknownSize,
-    Media(String),
-}
-```
-
-Why a track cannot be played, in words for the listener.
-
-**Variants**
-
-- `NotATrack`: The path is not a play session's track.
-- `SessionEnded`: The session ended (closed, idle, or the edition changed): the
-  player opens a new one.
-- `Refused`: The stream route refused the track.
-- `UnknownSize`: The track's size could not be read from the route's answer.
-- `Media`: The media worker could not start or decode the track.
-
-Implements: `Clone`, `Debug`, `Display`, `Eq`, `Error`, `PartialEq`
 
 ## Constants
 
