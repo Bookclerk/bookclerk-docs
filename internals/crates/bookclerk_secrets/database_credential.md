@@ -1,4 +1,4 @@
-# bookclerk_library::database_credential
+# bookclerk_secrets::database_credential
 
 The database plugin's own credential, sealed with the DEK and kept where
 the master key is.
@@ -87,7 +87,7 @@ A credential for `plugin` from a secret and the provider's id for it.
 
 ##### Errors
 
-`LibraryError::Invalid` when the secret is empty, longer than
+[`LibraryError::Invalid`](error.md#keyerror) when the secret is empty, longer than
 [`MAX_SECRET_LEN`](#max_secret_len) bytes or holds whitespace or control characters,
 or the id is longer than [`MAX_SECRET_ID_LEN`](#max_secret_id_len) bytes or holds
 anything but ASCII letters, digits, `-` and `_`.
@@ -209,7 +209,7 @@ beside the `master.key` it stages the same way.
 
 #### Errors
 
-`LibraryError::Invalid` when `dek` is not 32 bytes, and an error when
+[`LibraryError::Invalid`](error.md#keyerror) when `dek` is not 32 bytes, and an error when
 the store can't take the item or reads it back wrong.
 
 ### forget_database_credential_item

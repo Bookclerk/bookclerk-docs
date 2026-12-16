@@ -54,7 +54,7 @@ pub async fn process_dek_lock() -> MutexGuard<'static, ()>
 
 Install a process DEK when tests have not already configured one.
 
-Production hosts call [`bookclerk_library::configure_master_key_with`](../bookclerk_library/master_key.md#configure_master_key_with) at
+Production hosts call [`bookclerk_library::configure_master_key_with`](../bookclerk_secrets/master_key.md#configure_master_key_with) at
 startup. Claim redeem HMACs the portal session from that key so HTTP
 retries reuse the same atomic operation id.
 

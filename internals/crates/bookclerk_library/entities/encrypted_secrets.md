@@ -50,7 +50,7 @@ Row shape for this table (`DeriveEntityModel`).
 - `id`: Surrogate primary key assigned by the database.
 - `kind`: Secret kind discriminator (`source_auth`, `s3`, …).
 - `provider`: External identity or integration provider id (for example ABS).
-- `account_type`: Ownership namespace: [`crate::secrets::secret_account_type`](../secret_account_type.md).
+- `account_type`: Ownership namespace: [`crate::secrets::secret_account_type`](../../bookclerk_secrets/secrets/secret_account_type.md).
 - `account_id`: Store or operator account id this row belongs to.
 - `name`: Human-readable or logical name for this row.
 - `format`: Sealing format tag (`sealed-v1`, legacy `json-encrypted`, …).

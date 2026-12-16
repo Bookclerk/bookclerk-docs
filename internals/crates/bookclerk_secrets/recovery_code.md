@@ -1,4 +1,4 @@
-# bookclerk_library::recovery_code
+# bookclerk_secrets::recovery_code
 
 Single-use second-factor recovery codes (`docs/adr/notifications.md`
 decision 8).
@@ -65,7 +65,7 @@ read as digits (`I` and `L` as `1`, `O` as `0`).
 
 ##### Errors
 
-`LibraryError::Invalid` when the text is longer than
+[`LibraryError::Invalid`](error.md#keyerror) when the text is longer than
 [`MAX_RECOVERY_CODE_INPUT`](#max_recovery_code_input) bytes or does not come to exactly 16
 alphabet characters.
 
@@ -96,7 +96,7 @@ Hashes the secret with Argon2id, for storage.
 
 ##### Errors
 
-`LibraryError::Other` when hashing fails.
+[`LibraryError::Other`](error.md#keyerror) when hashing fails.
 
 #### RecoveryCode::verify
 
@@ -108,7 +108,7 @@ Whether the secret matches a stored hash from [`Self::hash`](#recoverycodehash).
 
 ##### Errors
 
-`LibraryError::Other` when the stored hash cannot be read.
+[`LibraryError::Other`](error.md#keyerror) when the stored hash cannot be read.
 
 Implements: `Clone`, `Debug`, `Eq`, `PartialEq`
 

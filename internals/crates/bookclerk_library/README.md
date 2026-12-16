@@ -124,6 +124,11 @@ the external guest RPC. This crate owns the greenfield schema
 
 ## Re-exports
 
+- [`bookclerk_secrets::database_credential`](../bookclerk_secrets/database_credential.md)
+- [`bookclerk_secrets::master_key`](../bookclerk_secrets/master_key.md)
+- [`bookclerk_secrets::master_key_recovery`](../bookclerk_secrets/master_key_recovery.md)
+- [`bookclerk_secrets::password`](../bookclerk_secrets/password.md)
+- [`bookclerk_secrets::recovery_code`](../bookclerk_secrets/recovery_code.md)
 - [`bookclerk_keystore::CREDENTIAL_NAME` as `SYSTEMD_CREDENTIAL_NAME`](../bookclerk_keystore/README.md#credential_name)
 - [`bookclerk_plugin_abi::AdapterBackupOps`](../bookclerk_plugin_abi/backup_ops.md#adapterbackupops)
 - [`bookclerk_plugin_abi::GuestSqlPolicy`](../bookclerk_plugin_abi_sql/guest_sql.md#guestsqlpolicy)
@@ -135,6 +140,7 @@ the external guest RPC. This crate owns the greenfield schema
 - [`bookclerk_resolve::IdentifierScheme`](../bookclerk_resolve/kinds.md#identifierscheme)
 - [`bookclerk_resolve::MediaKind`](../bookclerk_resolve/kinds.md#mediakind)
 - [`bookclerk_resolve::WorkKind`](../bookclerk_resolve/kinds.md#workkind)
+- [`bookclerk_secrets::KeyError`](../bookclerk_secrets/error.md#keyerror)
 - [`bookclerk_storefront::text::decode_html_entities`](../bookclerk_storefront/text.md#decode_html_entities)
 - [`bookclerk_storefront::text::decode_html_entities_cow`](../bookclerk_storefront/text.md#decode_html_entities_cow)
 - [`bookclerk_storefront::text::decode_html_entities_in_place`](../bookclerk_storefront/text.md#decode_html_entities_in_place)
@@ -162,42 +168,42 @@ the external guest RPC. This crate owns the greenfield schema
 - `host_schema::SchemaBatch`
 - `host_schema::MIGRATION_LEASE_TTL`
 - `host_schema::MIGRATION_LEASE_WAIT`
-- [`master_key::configure_master_key`](master_key.md#configure_master_key)
-- [`master_key::configure_master_key_with`](master_key.md#configure_master_key_with)
-- [`master_key::discard_minted_master_key`](master_key.md#discard_minted_master_key)
-- [`master_key::encode_master_key_file`](master_key.md#encode_master_key_file)
-- [`master_key::export_master_key`](master_key.md#export_master_key)
-- [`master_key::import_master_key`](master_key.md#import_master_key)
-- [`master_key::inspect_master_key`](master_key.md#inspect_master_key)
-- [`master_key::install_master_key`](master_key.md#install_master_key)
-- [`master_key::key_store_preference`](master_key.md#key_store_preference)
-- [`master_key::master_key_envelope`](master_key.md#master_key_envelope)
-- [`master_key::master_key_fingerprint`](master_key.md#master_key_fingerprint)
-- [`master_key::master_key_is_wrapped`](master_key.md#master_key_is_wrapped)
-- [`master_key::master_key_path`](master_key.md#master_key_path)
-- [`master_key::move_master_key`](master_key.md#move_master_key)
-- [`master_key::prepare_master_key_dir`](master_key.md#prepare_master_key_dir)
-- [`master_key::require_master_key`](master_key.md#require_master_key)
-- [`master_key::resolve_master_key_detailed`](master_key.md#resolve_master_key_detailed)
-- [`master_key::set_key_store_preference`](master_key.md#set_key_store_preference)
-- [`master_key::set_keychain_vault`](master_key.md#set_keychain_vault)
-- [`master_key::set_systemd_creds_vault`](master_key.md#set_systemd_creds_vault)
-- [`master_key::store_master_key`](master_key.md#store_master_key)
-- [`master_key::uncache_master_key`](master_key.md#uncache_master_key)
-- [`master_key::warn_unwrapped_master_key`](master_key.md#warn_unwrapped_master_key)
-- [`master_key::wrap_master_key`](master_key.md#wrap_master_key)
-- [`master_key::KeyStorePreference`](master_key.md#keystorepreference)
-- [`master_key::MasterKey`](master_key.md#masterkey)
-- [`master_key::MasterKeyFormat`](master_key.md#masterkeyformat)
-- [`master_key::MasterKeyResolution`](master_key.md#masterkeyresolution)
-- [`master_key::StoredMasterKey`](master_key.md#storedmasterkey)
-- [`master_key::SystemdCredsFactory`](master_key.md#systemdcredsfactory)
-- [`master_key::AUTH_PASSWORD_ENV` as `MASTER_KEY_AUTH_PASSWORD_ENV`](master_key.md#auth_password_env)
-- [`master_key_recovery::record_recovery_copy`](master_key_recovery.md#record_recovery_copy)
-- [`master_key_recovery::recovery_copy_state`](master_key_recovery.md#recovery_copy_state)
-- [`master_key_recovery::recovery_record_path`](master_key_recovery.md#recovery_record_path)
-- [`master_key_recovery::RecoveryCopyChoice`](master_key_recovery.md#recoverycopychoice)
-- [`master_key_recovery::RecoveryCopyState`](master_key_recovery.md#recoverycopystate)
+- [`master_key::configure_master_key`](../bookclerk_secrets/master_key.md#configure_master_key)
+- [`master_key::configure_master_key_with`](../bookclerk_secrets/master_key.md#configure_master_key_with)
+- [`master_key::discard_minted_master_key`](../bookclerk_secrets/master_key.md#discard_minted_master_key)
+- [`master_key::encode_master_key_file`](../bookclerk_secrets/master_key.md#encode_master_key_file)
+- [`master_key::export_master_key`](../bookclerk_secrets/master_key.md#export_master_key)
+- [`master_key::import_master_key`](../bookclerk_secrets/master_key.md#import_master_key)
+- [`master_key::inspect_master_key`](../bookclerk_secrets/master_key.md#inspect_master_key)
+- [`master_key::install_master_key`](../bookclerk_secrets/master_key.md#install_master_key)
+- [`master_key::key_store_preference`](../bookclerk_secrets/master_key.md#key_store_preference)
+- [`master_key::master_key_envelope`](../bookclerk_secrets/master_key.md#master_key_envelope)
+- [`master_key::master_key_fingerprint`](../bookclerk_secrets/master_key.md#master_key_fingerprint)
+- [`master_key::master_key_is_wrapped`](../bookclerk_secrets/master_key.md#master_key_is_wrapped)
+- [`master_key::master_key_path`](../bookclerk_secrets/master_key.md#master_key_path)
+- [`master_key::move_master_key`](../bookclerk_secrets/master_key.md#move_master_key)
+- [`master_key::prepare_master_key_dir`](../bookclerk_secrets/master_key.md#prepare_master_key_dir)
+- [`master_key::require_master_key`](../bookclerk_secrets/master_key.md#require_master_key)
+- [`master_key::resolve_master_key_detailed`](../bookclerk_secrets/master_key.md#resolve_master_key_detailed)
+- [`master_key::set_key_store_preference`](../bookclerk_secrets/master_key.md#set_key_store_preference)
+- [`master_key::set_keychain_vault`](../bookclerk_secrets/master_key.md#set_keychain_vault)
+- [`master_key::set_systemd_creds_vault`](../bookclerk_secrets/master_key.md#set_systemd_creds_vault)
+- [`master_key::store_master_key`](../bookclerk_secrets/master_key.md#store_master_key)
+- [`master_key::uncache_master_key`](../bookclerk_secrets/master_key.md#uncache_master_key)
+- [`master_key::warn_unwrapped_master_key`](../bookclerk_secrets/master_key.md#warn_unwrapped_master_key)
+- [`master_key::wrap_master_key`](../bookclerk_secrets/master_key.md#wrap_master_key)
+- [`master_key::KeyStorePreference`](../bookclerk_secrets/master_key.md#keystorepreference)
+- [`master_key::MasterKey`](../bookclerk_secrets/master_key.md#masterkey)
+- [`master_key::MasterKeyFormat`](../bookclerk_secrets/master_key.md#masterkeyformat)
+- [`master_key::MasterKeyResolution`](../bookclerk_secrets/master_key.md#masterkeyresolution)
+- [`master_key::StoredMasterKey`](../bookclerk_secrets/master_key.md#storedmasterkey)
+- [`master_key::SystemdCredsFactory`](../bookclerk_secrets/master_key.md#systemdcredsfactory)
+- [`master_key::AUTH_PASSWORD_ENV` as `MASTER_KEY_AUTH_PASSWORD_ENV`](../bookclerk_secrets/master_key.md#auth_password_env)
+- [`master_key_recovery::record_recovery_copy`](../bookclerk_secrets/master_key_recovery.md#record_recovery_copy)
+- [`master_key_recovery::recovery_copy_state`](../bookclerk_secrets/master_key_recovery.md#recovery_copy_state)
+- [`master_key_recovery::recovery_record_path`](../bookclerk_secrets/master_key_recovery.md#recovery_record_path)
+- [`master_key_recovery::RecoveryCopyChoice`](../bookclerk_secrets/master_key_recovery.md#recoverycopychoice)
+- [`master_key_recovery::RecoveryCopyState`](../bookclerk_secrets/master_key_recovery.md#recoverycopystate)
 - [`migrations::binding_bootstrap_type_env`](migrations.md#binding_bootstrap_type_env)
 - [`migrations::host_migration_plan`](migrations.md#host_migration_plan)
 - [`migrations::min_supported_schema_version`](migrations.md#min_supported_schema_version)
@@ -313,8 +319,8 @@ the external guest RPC. This crate owns the greenfield schema
 - [`operator_token::resolve_operator_token`](operator_token.md#resolve_operator_token)
 - [`operator_token::rotate_operator_token`](operator_token.md#rotate_operator_token)
 - [`operator_token::ResolveOperatorToken`](operator_token.md#resolveoperatortoken)
-- [`password::hash_password`](password.md#hash_password)
-- [`password::verify_password`](password.md#verify_password)
+- [`password::hash_password`](../bookclerk_secrets/password.md#hash_password)
+- [`password::verify_password`](../bookclerk_secrets/password.md#verify_password)
 - [`proxy_txn::consume_begin_injection`](../bookclerk_db_exec/proxy_txn.md#consume_begin_injection)
 - [`proxy_txn::consume_commit_injection`](../bookclerk_db_exec/proxy_txn.md#consume_commit_injection)
 - [`proxy_txn::current_exec_budget`](../bookclerk_db_exec/proxy_txn.md#current_exec_budget)
@@ -338,18 +344,20 @@ the external guest RPC. This crate owns the greenfield schema
 - `schema_state::SCHEMA_STATE_UNRELEASED`
 - [`scope::RefreshKeeping`](scope.md#refreshkeeping)
 - [`scope::SourceScope`](scope.md#sourcescope)
-- [`secrets::b64_string_to_bytes`](secrets.md#b64_string_to_bytes)
-- [`secrets::build_sealed_record`](secrets.md#build_sealed_record)
-- [`secrets::bytes_to_b64_string`](secrets.md#bytes_to_b64_string)
+- [`secrets::b64_string_to_bytes`](../bookclerk_secrets/secrets/README.md#b64_string_to_bytes)
+- [`secrets::build_sealed_record`](../bookclerk_secrets/secrets/README.md#build_sealed_record)
+- [`secrets::bytes_to_b64_string`](../bookclerk_secrets/secrets/README.md#bytes_to_b64_string)
 - [`secrets::delete_secret`](secrets.md#delete_secret)
 - [`secrets::delete_secrets_for_account`](secrets.md#delete_secrets_for_account)
 - [`secrets::get_secret`](secrets.md#get_secret)
 - [`secrets::list_secrets`](secrets.md#list_secrets)
-- [`secrets::unseal_secret`](secrets.md#unseal_secret)
+- [`secrets::secret_account_type`](../bookclerk_secrets/secrets/secret_account_type.md)
+- [`secrets::secret_kind`](../bookclerk_secrets/secrets/secret_kind.md)
+- [`secrets::unseal_secret`](../bookclerk_secrets/secrets/README.md#unseal_secret)
 - [`secrets::upsert_secret`](secrets.md#upsert_secret)
-- [`secrets::EncryptedSecretRecord`](secrets.md#encryptedsecretrecord)
+- [`secrets::EncryptedSecretRecord`](../bookclerk_secrets/secrets/README.md#encryptedsecretrecord)
 - [`secrets::SecretStore`](secrets.md#secretstore)
-- [`secrets::FORMAT_SEALED_V1`](secrets.md#format_sealed_v1)
+- [`secrets::FORMAT_SEALED_V1`](../bookclerk_secrets/secrets/README.md#format_sealed_v1)
 - [`sql_plan::authorize_typed_request`](sql_plan/README.md#authorize_typed_request)
 - [`sql_plan::execute_guest_atomic_with`](sql_plan/README.md#execute_guest_atomic_with)
 - [`sql_plan::proxy_insert_returning_identity`](sql_plan/README.md#proxy_insert_returning_identity)
@@ -720,39 +728,32 @@ the external guest RPC. This crate owns the greenfield schema
 - `store::NotifyPage`
 - `store::NotifyQueueLimits`
 - `store::MAX_NOTIFY_PAGE`
-- `token_hash::derive_claim_password_fingerprint`
-- `token_hash::derive_claim_session_token`
-- `token_hash::hash_token`
-- `token_hash::parse_claim_redeem_nonce`
-- `token_hash::CLAIM_REDEEM_NONCE_HEX_LEN`
+- [`token_hash::derive_claim_password_fingerprint`](../bookclerk_secrets/token_hash.md#derive_claim_password_fingerprint)
+- [`token_hash::derive_claim_session_token`](../bookclerk_secrets/token_hash.md#derive_claim_session_token)
+- [`token_hash::hash_token`](../bookclerk_secrets/token_hash.md#hash_token)
+- [`token_hash::parse_claim_redeem_nonce`](../bookclerk_secrets/token_hash.md#parse_claim_redeem_nonce)
+- [`token_hash::CLAIM_REDEEM_NONCE_HEX_LEN`](../bookclerk_secrets/token_hash.md#claim_redeem_nonce_hex_len)
 
 ## Modules
 
 - [`column_read`](column_read.md): Column reads that stay correct on the host's proxied store connection.
 - [`commit_signal`](commit_signal.md): Post-commit signals: in-process wake-ups for the host's background workers when a write they care about commits.
-- [`database_credential`](database_credential.md): The database plugin's own credential, sealed with the DEK and kept where the master key is.
 - [`email`](email.md): Contact-email normalization and library-backed validation.
 - [`entities`](entities/README.md): SeaORM entities mirroring the greenfield schema in `crate::migrations`.
 - [`library_link`](library_link.md): Named-atomic parameters for writing a resolved listing.
-- [`master_key`](master_key.md): Data-encryption key (DEK) for `encrypted_secrets`.
-- [`master_key_recovery`](master_key_recovery.md): What an install's operator did about a recovery copy of its key.
 - [`migrations`](migrations.md): Host library schema: frozen plan steps plus the unreleased development pack.
 - [`notifications`](notifications.md): Notifications: the router's rules and the shapes the library stores (`docs/adr/notifications.md`, `docs/server/notifications.md`).
 - [`operator_token`](operator_token.md): Durable operator API token in `encrypted_secrets`.
 - [`pacing`](pacing.md): Download pacing per store account: the limits, the operator's override, and the decision whether a download may start now.
-- [`password`](password.md): Argon2id password hashing for first-party local login.
 - [`proxy_txn`](proxy_txn.md): Fail-closed transaction injects re-exported from `bookclerk_db_exec`.
 - [`quality`](quality.md): When a store's offer is a better file than the one the library holds.
-- [`recovery_code`](recovery_code.md): Single-use second-factor recovery codes (`docs/adr/notifications.md` decision 8).
 - [`scope`](scope.md): Plugin-scoped library access.
-- [`secrets`](secrets.md): Encrypted secrets store — DB-backed credential storage.
+- [`secrets`](secrets.md): Encrypted secrets store: the `encrypted_secrets` table half.
 - [`sql_plan`](sql_plan/README.md): Host-owned generic SQL atomic plans for database adapters. Host-owned SQL atomic plans for database plugins.
 - [`store_txn`](store_txn.md): Named, deadline-bound store transactions (BookclerkSQL v2).
 - [`test_support`](test_support/README.md): A library store that behaves like one opened on an external database plugin, for tests.
 - [`unsubscribe`](unsubscribe.md): One-click unsubscribe tokens: the link a patron notification carries so its recipient can stop that notification type at that address without signing in (RFC 8058).
 - [`atomic_status`](atomic_status.md): Application status strings produced by host plan interpretation.
-- [`secret_account_type`](secret_account_type.md): Ownership namespace for `encrypted_secrets.account_type`.
-- [`secret_kind`](secret_kind.md): Well-known `kind` values for the `encrypted_secrets` table.
 
 ## Traits
 
@@ -3313,7 +3314,7 @@ Caller-owned idempotency key for an atomic attempt.
 
 Claim redeem includes the session hash; callers must derive that session
 from the ticket plus browser nonce (see
-`crate::derive_claim_session_token`) so a new HTTP request after a lost
+[`crate::derive_claim_session_token`](../bookclerk_secrets/token_hash.md#derive_claim_session_token)) so a new HTTP request after a lost
 reply reuses this id. Consume-once ops key on their [`ConsumeCallId`](#consumecallid)
 instead (see [`db_consume_operation_id`](#db_consume_operation_id)); called here they, like every
 other op, mint a UUID for this attempt and never replay.

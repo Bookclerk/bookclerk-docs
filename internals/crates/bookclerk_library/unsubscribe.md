@@ -57,7 +57,7 @@ The library's token key: `HMAC-SHA256(DEK, "bookclerk-unsubscribe-key-v1")`.
 ##### Arguments
 
 * `dek` - The process data-encryption key
-  ([`crate::master_key::require_master_key`](master_key.md#require_master_key)).
+  ([`crate::master_key::require_master_key`](../bookclerk_secrets/master_key.md#require_master_key)).
 
 #### UnsubscribeKey::from_bytes
 

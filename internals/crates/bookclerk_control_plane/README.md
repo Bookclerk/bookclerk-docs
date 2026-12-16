@@ -5498,7 +5498,7 @@ pub struct LibrarySecret {
 Library id and fingerprint of the secret root aligned for this process.
 
 The unwrapped DEK stays in the process cache (`configure_master_key_with`).
-Callers that need the key use [`crate::require_master_key`](../bookclerk_library/master_key.md#require_master_key).
+Callers that need the key use [`crate::require_master_key`](../bookclerk_secrets/master_key.md#require_master_key).
 
 **Fields**
 

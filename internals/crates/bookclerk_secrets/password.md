@@ -1,4 +1,4 @@
-# bookclerk_library::password
+# bookclerk_secrets::password
 
 Argon2id password hashing for first-party local login.
 
@@ -27,7 +27,7 @@ PHC-formatted Argon2id hash string for durable storage.
 
 #### Errors
 
-Returns `LibraryError::Other` when hashing fails.
+Returns [`LibraryError::Other`](error.md#keyerror) when hashing fails.
 
 ### verify_password
 
@@ -48,4 +48,4 @@ Verify a plaintext password against a stored PHC hash.
 
 #### Errors
 
-Returns `LibraryError::Other` when the stored hash cannot be parsed.
+Returns [`LibraryError::Other`](error.md#keyerror) when the stored hash cannot be parsed.

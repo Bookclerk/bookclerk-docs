@@ -1,4 +1,4 @@
-# bookclerk_library::secret_kind
+# bookclerk_secrets::secrets::secret_kind
 
 Well-known `kind` values for the `encrypted_secrets` table.
 

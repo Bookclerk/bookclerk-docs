@@ -1,4 +1,4 @@
-# bookclerk_library::master_key_recovery
+# bookclerk_secrets::master_key_recovery
 
 What an install's operator did about a recovery copy of its key.
 

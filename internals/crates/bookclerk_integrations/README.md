@@ -64,7 +64,7 @@ First-party adapters (e.g. Audiobookshelf) live in
 - [`bookclerk_plugin_abi::QueueMessage`](../bookclerk_plugin_abi_wire/generated.md#queuemessage)
 - [`bookclerk_plugin_abi::QueueResult`](../bookclerk_plugin_abi_wire/generated.md#queueresult)
 - [`bookclerk_plugin_abi::QueueRetry`](../bookclerk_plugin_abi_wire/generated.md#queueretry)
-- `tickets::hash_token`
+- [`tickets::hash_token`](../bookclerk_secrets/token_hash.md#hash_token)
 
 ## Traits
 
@@ -1877,7 +1877,7 @@ Builds an [`IntegrationError::Api`](#integrationerror) from an HTTP status and r
 
 Updated `Self` for chaining.
 
-Implements: `Debug`, `Display`, `Error`, `From<ConfigError>`, `From<Error>`, `From<LibraryError>`
+Implements: `Debug`, `Display`, `Error`, `From<ConfigError>`, `From<Error>`, `From<KeyError>`, `From<LibraryError>`
 
 ### MediaBodyEvent
 

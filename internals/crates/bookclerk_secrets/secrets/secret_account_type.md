@@ -1,4 +1,4 @@
-# bookclerk_library::secret_account_type
+# bookclerk_secrets::secrets::secret_account_type
 
 Ownership namespace for `encrypted_secrets.account_type`.
 
@@ -6,7 +6,7 @@ Rows tagged `integration` are store or portal credentials tied to a user
 account; they are purged when that account is revoked. Rows tagged
 `operator` are destination / control-plane secrets (e.g. S3 keys) that
 outlive any individual store account and must never be touched by
-[`delete_secrets_for_account`](secrets.md#delete_secrets_for_account).
+`bookclerk_library::secrets::delete_secrets_for_account`.
 
 | Item | Kind | Summary |
 | --- | --- | --- |

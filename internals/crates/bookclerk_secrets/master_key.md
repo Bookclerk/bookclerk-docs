@@ -1,4 +1,4 @@
-# bookclerk_library::master_key
+# bookclerk_secrets::master_key
 
 Data-encryption key (DEK) for `encrypted_secrets`.
 
@@ -520,7 +520,7 @@ preference says.
 
 #### Errors
 
-Returns `LibraryError::Invalid` when `dek` is not 32 bytes, and the
+Returns [`LibraryError::Invalid`](error.md#keyerror) when `dek` is not 32 bytes, and the
 wrapping error.
 
 ### store_master_key
@@ -549,7 +549,7 @@ its bootstrap as one recoverable step) writes these bytes with mode
 
 #### Errors
 
-Returns `LibraryError::Invalid` when `dek` is not 32 bytes, the
+Returns [`LibraryError::Invalid`](error.md#keyerror) when `dek` is not 32 bytes, the
 wrapping error, and a keychain failure when the keychain is required.
 
 ### move_master_key

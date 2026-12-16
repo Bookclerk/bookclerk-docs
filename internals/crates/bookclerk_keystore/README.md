@@ -16,7 +16,7 @@ This crate is deliberately small. It names one keychain item per install
 deletes that item's bytes through a [`Vault`](#vault), and encodes the pointer
 record ([`KeychainPointer`](#keychainpointer)) that `master.key` holds on a keychain
 install. What the item's bytes mean (`BCK1` or `BCK2`, the fingerprint
-check) stays in `bookclerk-library`'s `master_key` module.
+check) stays in `bookclerk-secrets`' `master_key` module.
 
 The same stores also keep a hosted database's API token, already sealed
 with the DEK, as a second [`ItemKind`](#itemkind) with its own service and

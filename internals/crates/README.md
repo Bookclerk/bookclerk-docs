@@ -69,6 +69,7 @@ The crates the hosts are built from. Not a stable API.
 | [`bookclerk_sandbox`](bookclerk_sandbox/README.md) | Portable, unprivileged process confinement (Landlock/seccomp, Seatbelt, AppContainer) |
 | [`bookclerk_scan_delta`](bookclerk_scan_delta/README.md) | Hash-based scan deltas for first-party storefronts with no change feed, kept in the plugin's own database |
 | [`bookclerk_search`](bookclerk_search/README.md) | Full-text search over library works (Tantivy) |
+| [`bookclerk_secrets`](bookclerk_secrets/README.md) | Bookclerk's keys and sealing: master.key, sealed secrets, password and token hashing, the database credential |
 | [`bookclerk_sentencepiece`](bookclerk_sentencepiece/README.md) | Safe wrapper over the SentencePiece Lite tokenizer runtime, built from the pinned sources under third_party/sentencepiece-lite |
 | [`bookclerk_source`](bookclerk_source/README.md) | Host-side ContentSource trait and source registry; re-exports the storefront types guests share |
 | [`bookclerk_storage`](bookclerk_storage/README.md) | Pluggable storage backends for acquired audiobooks |

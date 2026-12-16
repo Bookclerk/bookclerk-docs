@@ -425,7 +425,7 @@ longer than [`MAX_PASSWORD_BYTES`](#max_password_bytes); more than one second fa
 sent; `totp_code` is not six digits; the passkey's challenge id is
 not 1 to 64 printable characters or its credential is not an
 object; or `recovery_code` is not a recovery code
-([`crate::recovery_code::RecoveryCode::parse`](recovery_code.md#recoverycodeparse)).
+(`crate::recovery_code::RecoveryCode::parse`).
 
 Implements: `Debug`, `Deserialize<'de>`
 
