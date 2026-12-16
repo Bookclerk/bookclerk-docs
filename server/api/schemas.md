@@ -5508,7 +5508,7 @@ Type: boolean or [`SettingNumber`](#settingnumber) or string
 
 Value type of a declared plugin setting.
 
-Type: one of `string`, `bool`, `integer`, `enum`, `secret`, `table`
+Type: one of `string`, `bool`, `integer`, `enum`, `secret`, `table`, `account`
 
 ## SettingNumber
 

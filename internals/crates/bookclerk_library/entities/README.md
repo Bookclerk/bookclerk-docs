@@ -20,6 +20,7 @@ at the record boundary and uses these entities (`Entity::find`,
 - [`account_pace`](account_pace.md): SeaORM entity for `account_pace`: the operator's override of a storefront's download pace for one store account, and the store's cool-down.
 - [`account_scan_state`](account_scan_state.md): SeaORM entity for `account_scan_state`: where each account's storefront scan stands between passes and between pages.
 - [`account_shares`](account_shares.md): SeaORM entity for the `account_shares` table: where a store account travelled with its person (`control_plane::carried_accounts`).
+- [`account_usage`](account_usage.md): SeaORM entity for `account_usage`: the units a metadata provider spent on one account in one UTC day, against its `[metadata]` daily budget.
 - [`accounts`](accounts.md): SeaORM entity for the `accounts` table.
 - [`admin_controls`](admin_controls.md): SeaORM entity for the `admin_controls` table: one Administrator's overrides of the library's default Administrator switches, set by an Owner or the operator.
 - [`bookclerk_receipts`](bookclerk_receipts.md): SeaORM entity for durable atomic result receipts.

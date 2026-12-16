@@ -61,6 +61,18 @@ pub fn get_media_kinds(self) -> Result<Reader<'a, MediaKind>>
 pub fn has_media_kinds(&self) -> bool
 ```
 
+#### Reader::get_credential
+
+```rust
+pub fn get_credential(self) -> Result<Reader<'a>>
+```
+
+#### Reader::has_credential
+
+```rust
+pub fn has_credential(&self) -> bool
+```
+
 Implements: `Clone`, `Copy`, `Debug`, `From<Reader<'a>>`, `From<StructReader<'a>>`, `FromPointerReader<'a>`, `HasTypeId`, `Imbue<'a>`, `IntoInternalStructReader<'a>`, `SetterInput<Owned>`
 
 ### Builder
@@ -143,6 +155,30 @@ pub fn init_media_kinds(self, size: u32) -> Builder<'a, MediaKind>
 pub fn has_media_kinds(&self) -> bool
 ```
 
+#### Builder::get_credential
+
+```rust
+pub fn get_credential(self) -> Result<Builder<'a>>
+```
+
+#### Builder::set_credential
+
+```rust
+pub fn set_credential(&mut self, value: Reader<'_>) -> Result<()>
+```
+
+#### Builder::init_credential
+
+```rust
+pub fn init_credential(self) -> Builder<'a>
+```
+
+#### Builder::has_credential
+
+```rust
+pub fn has_credential(&self) -> bool
+```
+
 Implements: `From<Builder<'a>>`, `From<StructBuilder<'a>>`, `FromPointerBuilder<'a>`, `HasStructSize`, `HasTypeId`, `ImbueMut<'a>`
 
 ### Pipeline
@@ -151,6 +187,12 @@ Implements: `From<Builder<'a>>`, `From<StructBuilder<'a>>`, `FromPointerBuilder<
 pub struct Pipeline {
     /* private fields */
 }
+```
+
+#### Pipeline::get_credential
+
+```rust
+pub fn get_credential(&self) -> Pipeline
 ```
 
 Implements: `FromTypelessPipeline`

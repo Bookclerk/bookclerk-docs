@@ -11,6 +11,9 @@ Semantic rules that cannot be expressed in serde alone live in
 | --- | --- | --- |
 | [`MediaManifest`](#mediamanifest) | struct | `[media]`: the work kinds and edition carriers a storefront or metadata provider reports, and the carriers a storefront can download. |
 | [`AcquireManifest`](#acquiremanifest) | struct | `[acquire]`: how fast the host may download from one store account of this storefront when it starts the downloads itself. |
+| [`MetadataCallUnits`](#metadatacallunits) | struct | Units one metadata call costs, per method (`[metadata.call_units]`). |
+| [`MetadataManifest`](#metadatamanifest) | struct | `[metadata]`: how a metadata provider's calls reach its service. |
+| [`MetadataBudget`](#metadatabudget) | struct | One account's daily lookup budget, from a validated `MetadataManifest`. |
 | [`IngressManifest`](#ingressmanifest) | struct | `[ingress]`: how an `ingress` plugin gives the library its public address. Required for that entrypoint and forbidden without it. |
 | [`ProvisioningManifest`](#provisioningmanifest) | struct | `[provisioning]`: the guided setup a `provisioning` plugin offers. Required for that entrypoint and forbidden without it. |
 | [`ObservabilityManifest`](#observabilitymanifest) | struct | `[observability]`: what an `observabilityDestination` plugin carries and how it wants its batches. Required for that entrypoint and forbidden without it. |
@@ -52,6 +55,8 @@ Semantic rules that cannot be expressed in serde alone live in
 | [`PluginFamily`](#pluginfamily) | enum | Handler family — how the daemon, CLI, and UI group plugins and which `config.toml` prefix holds their settings. |
 | [`PluginRuntimeKind`](#pluginruntimekind) | enum | Guest runtime selection (`runtime` key in `plugin.toml`). |
 | [`CredentialSharing`](#credentialsharing) | enum | How a storefront's store credentials may be used from several Bookclerk instances at once (`credentials` key in `plugin.toml`). |
+| [`MetadataAccountUse`](#metadataaccountuse) | enum | Which account a metadata provider's calls act as (`[metadata].account`). |
+| [`MetadataMethod`](#metadatamethod) | enum | A metadata provider method, for its declared cost. |
 | [`IngressKind`](#ingresskind) | enum | How public requests reach the library. |
 | [`ProvisionGrantType`](#provisiongranttype) | enum | A grant a guided setup accepts (`[provisioning].grants`). |
 | [`ObservabilitySignalKind`](#observabilitysignalkind) | enum | One of the observability signals (`[observability].signals`). |
@@ -77,6 +82,9 @@ Semantic rules that cannot be expressed in serde alone live in
 | [`MAX_DOWNLOADS_PER_DAY`](#max_downloads_per_day) | constant | Most downloads a day `[acquire].downloads_per_day` may declare. |
 | [`MAX_MIN_GAP_SECONDS`](#max_min_gap_seconds) | constant | Longest gap between downloads `[acquire].min_gap_seconds` may declare (one day). |
 | [`MAX_COOLDOWN_SECONDS`](#max_cooldown_seconds) | constant | Longest cool-down `[acquire].cooldown_seconds` may declare (one week). |
+| [`MAX_METADATA_UNITS_PER_DAY`](#max_metadata_units_per_day) | constant | Most units a day `[metadata].units_per_day` may declare. |
+| [`MAX_METADATA_CALL_UNITS`](#max_metadata_call_units) | constant | Most units one call may cost in `[metadata.call_units]`. |
+| [`DEFAULT_METADATA_DAILY_SHARE_PERCENT`](#default_metadata_daily_share_percent) | constant | Share of the daily units the host spends on lookups when `[metadata].daily_share_percent` is not declared. |
 | [`MAX_PROVISIONING_TOKEN_URL_BYTES`](#max_provisioning_token_url_bytes) | constant | Longest `[provisioning].token_url`, in bytes. |
 | [`MAX_PROVISIONING_PERMISSIONS`](#max_provisioning_permissions) | constant | Most `[provisioning].token_permissions` lines. |
 | [`MAX_PROVISIONING_PERMISSION_CHARS`](#max_provisioning_permission_chars) | constant | Longest `[provisioning].token_permissions` line, in characters. |
@@ -227,6 +235,124 @@ Python author tools (`manifest-cases.json`).
 Returns [`Error::Message`](error.md#error) naming the first field outside its range.
 
 Implements: `Clone`, `Debug`, `Default`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`
+
+### MetadataCallUnits
+
+```rust
+pub struct MetadataCallUnits {
+    pub lookup: Option<i64>,
+    pub search: Option<i64>,
+    pub chapters: Option<i64>,
+    pub editions: Option<i64>,
+}
+```
+
+Units one metadata call costs, per method (`[metadata.call_units]`).
+
+A method left out costs one unit. The host charges the declared cost
+before it asks the provider, so a call that the service counts as
+several requests (a query that names several top-level fields) is
+charged as several.
+
+**Fields**
+
+- `lookup`: Units of one `lookup`, from 0 to [`MAX_METADATA_CALL_UNITS`](#max_metadata_call_units).
+- `search`: Units of one `search`.
+- `chapters`: Units of one `chapters`.
+- `editions`: Units of one `editions`.
+
+Implements: `Clone`, `Debug`, `Default`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`
+
+### MetadataManifest
+
+```rust
+pub struct MetadataManifest {
+    pub account: Option<MetadataAccountUse>,
+    pub units_per_day: Option<i64>,
+    pub daily_share_percent: Option<i64>,
+    pub call_units: Option<MetadataCallUnits>,
+}
+```
+
+`[metadata]`: how a metadata provider's calls reach its service.
+
+Optional, and only for a plugin with the `metadata` entrypoint. A
+provider whose service wants a signed-in account declares
+`account = "lookup"` together with a `type = "account"` setting and the
+`storefront` entrypoint (the account is one the plugin connects through
+its sign-in). A service that limits each account to a number of
+requests a day declares `units_per_day`; the host then keeps its own
+ledger per account and UTC day, and spends at most
+`daily_share_percent` of the units on lookups, leaving the rest for the
+account's other uses.
+
+The fields are signed so a negative value reaches validation and gets
+the same message in every author tool, rather than a parser error.
+
+**Fields**
+
+- `account`: Which account the provider's calls act as; `None` for none.
+- `units_per_day`: Units the service allows one account per UTC day, from 1 to
+  [`MAX_METADATA_UNITS_PER_DAY`](#max_metadata_units_per_day); `None` for no budget. Needs
+  `account`.
+- `daily_share_percent`: Percent of `units_per_day` the host may spend on lookups, from 1 to
+  100; `None` for [`DEFAULT_METADATA_DAILY_SHARE_PERCENT`](#default_metadata_daily_share_percent). Needs
+  `units_per_day`.
+- `call_units`: Units each call costs; needs `units_per_day`.
+
+#### MetadataManifest::budget
+
+```rust
+pub fn budget(&self) -> Option<MetadataBudget>
+```
+
+The daily lookup budget, when `units_per_day` is declared.
+
+#### MetadataManifest::validate
+
+```rust
+pub fn validate(&self) -> Result<()>
+```
+
+Checks each declared value and what it needs, without the plugin's
+entrypoints and settings ([`PluginManifest`](#pluginmanifest) checks those).
+
+The same rules, with the same messages, run in the TypeScript and
+Python author tools (`manifest-cases.json`).
+
+##### Errors
+
+Returns [`Error::Message`](error.md#error) naming the first field that is out of its
+range or declared without the field it needs.
+
+Implements: `Clone`, `Debug`, `Default`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`
+
+### MetadataBudget
+
+```rust
+pub struct MetadataBudget {
+    pub units_per_day: u64,
+    pub call_units: MetadataCallUnits,
+}
+```
+
+One account's daily lookup budget, from a validated [`MetadataManifest`](#metadatamanifest).
+
+**Fields**
+
+- `units_per_day`: Units the host may spend on lookups per account and UTC day:
+  `units_per_day` times the daily share, at least one.
+- `call_units`: Units per call, by method (one when undeclared).
+
+#### MetadataBudget::cost
+
+```rust
+pub fn cost(&self, method: MetadataMethod) -> u64
+```
+
+Units one call of `method` costs.
+
+Implements: `Clone`, `Debug`, `Eq`, `PartialEq`
 
 ### IngressManifest
 
@@ -1370,6 +1496,7 @@ pub struct PluginManifest {
     pub media: Option<MediaManifest>,
     pub acquire: Option<AcquireManifest>,
     pub metadata_files: Option<MetadataFilesManifest>,
+    pub metadata: Option<MetadataManifest>,
     pub notifier: Option<NotifierManifest>,
     pub notifications: NotificationsManifest,
     pub ingress: Option<IngressManifest>,
@@ -1469,6 +1596,8 @@ rejected.
 - `metadata_files`: Metadata file dialects (`[metadata_files]`): required for plugins
   that export the `metadataFiles` entrypoint and forbidden for every
   other plugin; see [`MetadataFilesManifest`](#metadatafilesmanifest).
+- `metadata`: How a metadata provider's calls reach its service (`[metadata]`):
+  optional, metadata providers only; see [`MetadataManifest`](#metadatamanifest).
 - `notifier`: What a notifier carries (`[notifier]`): required for plugins that
   export the `notifier` entrypoint and forbidden for every other
   plugin; see [`NotifierManifest`](#notifiermanifest).
@@ -2141,6 +2270,54 @@ The `plugin.toml` spelling (`shareable` or `single_keeper`).
 
 Implements: `Clone`, `Copy`, `Debug`, `Default`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`
 
+### MetadataAccountUse
+
+```rust
+pub enum MetadataAccountUse {
+    Lookup,
+}
+```
+
+Which account a metadata provider's calls act as (`[metadata].account`).
+
+**Variants**
+
+- `Lookup`: Every call carries the sealed credential of the account the
+  instance's `type = "account"` setting names (`credential` on the
+  metadata params), so the service answers as that account.
+
+Implements: `Clone`, `Copy`, `Debug`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`
+
+### MetadataMethod
+
+```rust
+pub enum MetadataMethod {
+    Lookup,
+    Search,
+    Chapters,
+    Editions,
+}
+```
+
+A metadata provider method, for its declared cost.
+
+**Variants**
+
+- `Lookup`: `lookup`.
+- `Search`: `search`.
+- `Chapters`: `chapters`.
+- `Editions`: `editions`.
+
+#### MetadataMethod::as_str
+
+```rust
+pub fn as_str(self) -> &'static str
+```
+
+Wire / manifest name.
+
+Implements: `Clone`, `Copy`, `Debug`, `Eq`, `Hash`, `PartialEq`
+
 ### IngressKind
 
 ```rust
@@ -2570,6 +2747,31 @@ pub const MAX_COOLDOWN_SECONDS: i64 = 604_800;
 ```
 
 Longest cool-down `[acquire].cooldown_seconds` may declare (one week).
+
+### MAX_METADATA_UNITS_PER_DAY
+
+```rust
+pub const MAX_METADATA_UNITS_PER_DAY: i64 = 10_000_000;
+```
+
+Most units a day `[metadata].units_per_day` may declare.
+
+### MAX_METADATA_CALL_UNITS
+
+```rust
+pub const MAX_METADATA_CALL_UNITS: i64 = 1_000;
+```
+
+Most units one call may cost in `[metadata.call_units]`.
+
+### DEFAULT_METADATA_DAILY_SHARE_PERCENT
+
+```rust
+pub const DEFAULT_METADATA_DAILY_SHARE_PERCENT: i64 = 40;
+```
+
+Share of the daily units the host spends on lookups when
+`[metadata].daily_share_percent` is not declared.
 
 ### MAX_PROVISIONING_TOKEN_URL_BYTES
 

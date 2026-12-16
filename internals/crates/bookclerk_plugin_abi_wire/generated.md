@@ -3063,6 +3063,7 @@ pub struct MetadataLookupParams {
     pub identifiers: Vec<Identifier>,
     pub marketplace: Option<String>,
     pub limit: Option<u32>,
+    pub credential: AccountCredential,
 }
 ```
 
@@ -3077,6 +3078,10 @@ Params of `MetadataProvider.lookup`.
   `None` when absent (wire zero value).
 - `limit`: Most records to return; the provider picks a small default when absent.
   `None` when absent (wire zero value).
+- `credential`: The account this provider looks up as, for a provider whose manifest
+  declares `\[metadata\] account = "lookup"`: the sealed credential of the
+  account its `type = "account"` setting names. Empty (`accountId` "")
+  for every other provider and when no account is chosen; never log it.
 
 Implements: `Clone`, `Debug`, `Default`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`
 
@@ -3089,6 +3094,7 @@ pub struct MetadataSearchParams {
     pub language: Option<String>,
     pub marketplace: Option<String>,
     pub limit: Option<u32>,
+    pub credential: AccountCredential,
 }
 ```
 
@@ -3105,6 +3111,10 @@ Params of `MetadataProvider.search`.
   `None` when absent (wire zero value).
 - `limit`: Most records to return; the provider picks a small default when absent.
   `None` when absent (wire zero value).
+- `credential`: The account this provider looks up as, for a provider whose manifest
+  declares `\[metadata\] account = "lookup"`: the sealed credential of the
+  account its `type = "account"` setting names. Empty (`accountId` "")
+  for every other provider and when no account is chosen; never log it.
 
 Implements: `Clone`, `Debug`, `Default`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`
 
@@ -3114,6 +3124,7 @@ Implements: `Clone`, `Debug`, `Default`, `Deserialize<'de>`, `Eq`, `PartialEq`, 
 pub struct MetadataChaptersParams {
     pub identifiers: Vec<Identifier>,
     pub marketplace: Option<String>,
+    pub credential: AccountCredential,
 }
 ```
 
@@ -3124,6 +3135,10 @@ Params of `MetadataProvider.chapters`.
 - `identifiers`: Identifiers of one edition (an ASIN for Audnexus); never empty.
 - `marketplace`: Marketplace to answer for when the provider is regional.
   `None` when absent (wire zero value).
+- `credential`: The account this provider looks up as, for a provider whose manifest
+  declares `\[metadata\] account = "lookup"`: the sealed credential of the
+  account its `type = "account"` setting names. Empty (`accountId` "")
+  for every other provider and when no account is chosen; never log it.
 
 Implements: `Clone`, `Debug`, `Default`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`
 
@@ -3267,6 +3282,7 @@ Implements: `Clone`, `Debug`, `Default`, `Deserialize<'de>`, `Eq`, `PartialEq`, 
 pub struct MetadataEditionsParams {
     pub identifiers: Vec<Identifier>,
     pub media_kinds: Vec<MediaKind>,
+    pub credential: AccountCredential,
 }
 ```
 
@@ -3279,6 +3295,10 @@ Params of `MetadataProvider.editions`.
   leaves the rest out of its reply.
 - `media_kinds`: Carriers the host wants listed in `MetadataEditionGroup.editions`; empty
   means every carrier.
+- `credential`: The account this provider looks up as, for a provider whose manifest
+  declares `\[metadata\] account = "lookup"`: the sealed credential of the
+  account its `type = "account"` setting names. Empty (`accountId` "")
+  for every other provider and when no account is chosen; never log it.
 
 Implements: `Clone`, `Debug`, `Default`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`
 

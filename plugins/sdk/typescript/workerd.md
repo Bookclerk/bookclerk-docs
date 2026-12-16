@@ -476,6 +476,12 @@ Re-exports [abridgementFromFlag](README.md#abridgementfromflag)
 
 ***
 
+### AccountCredential
+
+Re-exports [AccountCredential](generated.md#accountcredential)
+
+***
+
 ### AdapterBatchOptions
 
 Re-exports [AdapterBatchOptions](README.md#adapterbatchoptions)
@@ -3089,6 +3095,24 @@ Re-exports [SettingNetworkGrant](generated.md#settingnetworkgrant)
 ### shouldSkipRemainingGuestWork
 
 Re-exports [shouldSkipRemainingGuestWork](README.md#shouldskipremainingguestwork)
+
+***
+
+### SignInOffer
+
+Re-exports [SignInOffer](generated.md#signinoffer)
+
+***
+
+### SignInRequest
+
+Re-exports [SignInRequest](generated.md#signinrequest)
+
+***
+
+### SignInResponse
+
+Re-exports [SignInResponse](generated.md#signinresponse)
 
 ***
 

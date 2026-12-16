@@ -6901,6 +6901,7 @@ Params of `MetadataProvider.lookup`.
 - `identifiers`: Identifiers naming the wanted edition or work; never empty. A provider ignores schemes it does not serve.
 - `marketplace`: Marketplace to answer for (`us`, `uk`, ...) when the provider is regional. Omitted when absent (wire zero value).
 - `limit`: Most records to return; the provider picks a small default when absent. Omitted when absent (wire zero value).
+- `credential`: The account this provider looks up as, for a provider whose manifest declares `[metadata] account = "lookup"`: the sealed credential of the account its `type = "account"` setting names. Empty (`accountId` "") for every other provider and when no account is chosen; never log it.
 
 ### MetadataSearchParams
 
@@ -6917,6 +6918,7 @@ Params of `MetadataProvider.search`.
 - `language`: Preferred content language code when known. Omitted when absent (wire zero value).
 - `marketplace`: Marketplace to answer for when the provider is regional. Omitted when absent (wire zero value).
 - `limit`: Most records to return; the provider picks a small default when absent. Omitted when absent (wire zero value).
+- `credential`: The account this provider looks up as, for a provider whose manifest declares `[metadata] account = "lookup"`: the sealed credential of the account its `type = "account"` setting names. Empty (`accountId` "") for every other provider and when no account is chosen; never log it.
 
 ### MetadataChaptersParams
 
@@ -6930,6 +6932,7 @@ Params of `MetadataProvider.chapters`.
 
 - `identifiers`: Identifiers of one edition (an ASIN for Audnexus); never empty.
 - `marketplace`: Marketplace to answer for when the provider is regional. Omitted when absent (wire zero value).
+- `credential`: The account this provider looks up as, for a provider whose manifest declares `[metadata] account = "lookup"`: the sealed credential of the account its `type = "account"` setting names. Empty (`accountId` "") for every other provider and when no account is chosen; never log it.
 
 ### MetadataRecord
 
@@ -7080,6 +7083,7 @@ Params of `MetadataProvider.editions`.
 
 - `identifiers`: Identifiers to place, at most `maxMetadataEditionIds`; never empty. A provider answers the schemes it serves (ISBN for Open Library) and leaves the rest out of its reply.
 - `mediaKinds`: Carriers the host wants listed in `MetadataEditionGroup.editions`; empty means every carrier.
+- `credential`: The account this provider looks up as, for a provider whose manifest declares `[metadata] account = "lookup"`: the sealed credential of the account its `type = "account"` setting names. Empty (`accountId` "") for every other provider and when no account is chosen; never log it.
 
 ### MetadataEditionGroup
 

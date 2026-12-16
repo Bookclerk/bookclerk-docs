@@ -7845,6 +7845,17 @@ Params of `MetadataProvider.chapters`.
 
 #### Properties
 
+##### credential
+
+```ts
+credential: AccountCredential;
+```
+
+The account this provider looks up as, for a provider whose manifest
+declares `[metadata] account = "lookup"`: the sealed credential of the
+account its `type = "account"` setting names. Empty (`accountId` "")
+for every other provider and when no account is chosen; never log it.
+
 ##### identifiers
 
 ```ts
@@ -7932,6 +7943,17 @@ an identifier it knows nothing about has no group.
 Params of `MetadataProvider.editions`.
 
 #### Properties
+
+##### credential
+
+```ts
+credential: AccountCredential;
+```
+
+The account this provider looks up as, for a provider whose manifest
+declares `[metadata] account = "lookup"`: the sealed credential of the
+account its `type = "account"` setting names. Empty (`accountId` "")
+for every other provider and when no account is chosen; never log it.
 
 ##### identifiers
 
@@ -8363,6 +8385,17 @@ values and everything else kept from the existing file.
 Params of `MetadataProvider.lookup`.
 
 #### Properties
+
+##### credential
+
+```ts
+credential: AccountCredential;
+```
+
+The account this provider looks up as, for a provider whose manifest
+declares `[metadata] account = "lookup"`: the sealed credential of the
+account its `type = "account"` setting names. Empty (`accountId` "")
+for every other provider and when no account is chosen; never log it.
 
 ##### identifiers
 
@@ -8848,6 +8881,17 @@ author?: string;
 
 Author display name to narrow the match when known.
 Omitted when absent (wire zero value).
+
+##### credential
+
+```ts
+credential: AccountCredential;
+```
+
+The account this provider looks up as, for a provider whose manifest
+declares `[metadata] account = "lookup"`: the sealed credential of the
+account its `type = "account"` setting names. Empty (`accountId` "")
+for every other provider and when no account is chosen; never log it.
 
 ##### language?
 

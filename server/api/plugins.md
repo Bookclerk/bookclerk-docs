@@ -230,7 +230,8 @@ Schema:
                     "integer",
                     "enum",
                     "secret",
-                    "table"
+                    "table",
+                    "account"
                   ],
                   "example": "string"
                 },
@@ -1733,7 +1734,8 @@ Schema:
               "integer",
               "enum",
               "secret",
-              "table"
+              "table",
+              "account"
             ],
             "example": "string"
           },
@@ -8201,7 +8203,8 @@ Schema:
                           "integer",
                           "enum",
                           "secret",
-                          "table"
+                          "table",
+                          "account"
                         ],
                         "example": "string"
                       },

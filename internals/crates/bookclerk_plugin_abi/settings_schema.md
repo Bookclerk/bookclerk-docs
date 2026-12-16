@@ -170,6 +170,14 @@ entries the latter, because that is how values reach the guest.
 
 Returns a message describing the first failed rule.
 
+#### SettingsSchema::account_setting
+
+```rust
+pub fn account_setting(&self) -> Option<&SettingSpec>
+```
+
+The one [`SettingKind::Account`](#settingkind) entry, when declared.
+
 #### SettingsSchema::get
 
 ```rust
@@ -306,6 +314,7 @@ pub enum SettingKind {
     Enum,
     Secret,
     Table,
+    Account,
 }
 ```
 
@@ -322,6 +331,13 @@ Value type of one setting.
   [`SettingSpec::columns`](#settingspec) (at most [`MAX_TABLE_ROWS`](#max_table_rows) rows). A row may
   leave out a column that is not required, so adding a column keeps
   existing rows valid.
+- `Account`: One of this plugin's connected accounts, by account id (the
+  `accounts` row of the plugin's PluginKey); empty when none is
+  chosen. Settings offers the
+  accounts that exist; the host hands the chosen account's sealed
+  credential to the calls that act as it (a metadata provider whose
+  manifest declares `[metadata] account = "lookup"`), and the guest
+  receives only the id in `CONFIG`.
 
 #### SettingKind::as_str
 
@@ -330,7 +346,7 @@ pub fn as_str(self) -> &'static str
 ```
 
 Wire / UI name (`string`, `bool`, `integer`, `enum`, `secret`,
-`table`).
+`table`, `account`).
 
 #### SettingKind::is_scalar
 

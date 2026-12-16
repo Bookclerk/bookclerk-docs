@@ -67,6 +67,18 @@ pub fn has_marketplace(&self) -> bool
 pub fn get_limit(self) -> u32
 ```
 
+#### Reader::get_credential
+
+```rust
+pub fn get_credential(self) -> Result<Reader<'a>>
+```
+
+#### Reader::has_credential
+
+```rust
+pub fn has_credential(&self) -> bool
+```
+
 Implements: `Clone`, `Copy`, `Debug`, `From<Reader<'a>>`, `From<StructReader<'a>>`, `FromPointerReader<'a>`, `HasTypeId`, `Imbue<'a>`, `IntoInternalStructReader<'a>`, `SetterInput<Owned>`
 
 ### Builder
@@ -161,6 +173,30 @@ pub fn get_limit(self) -> u32
 pub fn set_limit(&mut self, value: u32)
 ```
 
+#### Builder::get_credential
+
+```rust
+pub fn get_credential(self) -> Result<Builder<'a>>
+```
+
+#### Builder::set_credential
+
+```rust
+pub fn set_credential(&mut self, value: Reader<'_>) -> Result<()>
+```
+
+#### Builder::init_credential
+
+```rust
+pub fn init_credential(self) -> Builder<'a>
+```
+
+#### Builder::has_credential
+
+```rust
+pub fn has_credential(&self) -> bool
+```
+
 Implements: `From<Builder<'a>>`, `From<StructBuilder<'a>>`, `FromPointerBuilder<'a>`, `HasStructSize`, `HasTypeId`, `ImbueMut<'a>`
 
 ### Pipeline
@@ -169,6 +205,12 @@ Implements: `From<Builder<'a>>`, `From<StructBuilder<'a>>`, `FromPointerBuilder<
 pub struct Pipeline {
     /* private fields */
 }
+```
+
+#### Pipeline::get_credential
+
+```rust
+pub fn get_credential(&self) -> Pipeline
 ```
 
 Implements: `FromTypelessPipeline`

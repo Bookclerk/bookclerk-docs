@@ -22,6 +22,7 @@ Product narrative: `docs/plugins/README.md`. Style: `docs/contributing/code-docu
 | [`DownloadOptions`](#downloadoptions) | struct | Options for acquire / fetch packaging and naming. |
 | [`SourceRegistry`](#sourceregistry) | struct | Maps a registry address to an installed `ContentSource`. |
 | [`PortalAuthMode`](#portalauthmode) | enum | How the connect portal authenticates this source. |
+| [`account_refresh_lock`](#account_refresh_lock) | function | The lock every caller of `ContentSource::refresh_credentials` holds for one account (plugin key, account id) while it refreshes. |
 | [`revoke_credentials_default`](#revoke_credentials_default) | function | Shared revoke path for plugins that seal as `.plugin.auth` (and legacy names). |
 | [`source_scope`](#source_scope) | function | Opens the `SourceScope` for `source`: rows are isolated by its `ContentSource::plugin_key` and labelled with its `ContentSource::id`. |
 | [`RESUME_MANIFEST`](#resume_manifest) | constant | Name of the manifest the host keeps in a resume folder (and the prefix of its staged copy). It is small bounded metadata (one entry per fetched file), so neither the drain's budget nor the acquire's scratch quota counts it: both measure the same bytes, the files' own. |
@@ -1582,6 +1583,22 @@ Whether patrons can connect an account to the storefront at all.
 Implements: `Clone`, `Copy`, `Debug`, `Eq`, `PartialEq`
 
 ## Functions
+
+### account_refresh_lock
+
+```rust
+pub fn account_refresh_lock(plugin_key: &str, account_id: &str) -> Arc<Mutex<()>>
+```
+
+The lock every caller of [`ContentSource::refresh_credentials`](#contentsourcerefresh_credentials) holds
+for one account (plugin key, account id) while it refreshes.
+
+Two refreshes of one account at once both read the same old sign-in;
+the second result no longer matches the stored one and is thrown away,
+and a store whose refresh tokens are single-use may revoke the sign-in
+when the old one is presented twice. A branch keeping an account for two
+libraries and a metadata provider looking up as the account share this
+lock, so they take turns.
 
 ### revoke_credentials_default
 

@@ -2705,6 +2705,15 @@ pub struct ExternalIntegration {
 
 External integration backed by a discovered plugin binary.
 
+#### ExternalIntegration::bind_lookup_account
+
+```rust
+pub fn bind_lookup_account(&mut self, lookup: LookupAccount)
+```
+
+Makes every metadata call carry `lookup`'s credential, charged to its
+daily budget.
+
 #### ExternalIntegration::spawn_prepared
 
 ```rust

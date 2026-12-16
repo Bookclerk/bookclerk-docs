@@ -482,6 +482,8 @@ the external guest RPC. This crate owns the greenfield schema
 | [`progress_cursor_token`](#progress_cursor_token) | function | The opaque token of a progress cursor: unpadded URL-safe Base64 of the row's change time, a `\|`, and its edition id. |
 | [`plan_pass`](#plan_pass) | function | Decides how the next pass of an account starts. |
 | [`set_dispatch_chunk_for_test`](#set_dispatch_chunk_for_test) | function | Override subscribers-per-plan for dispatch paging tests. |
+| [`next_usage_day`](#next_usage_day) | function | When the UTC day after `at` begins: the moment a spent daily budget is whole again. |
+| [`usage_day`](#usage_day) | function | The UTC day `at` falls on, as the `day` column stores it. |
 | [`wish_satisfied`](#wish_satisfied) | function | True when the tracks the library holds of a work satisfy a wish. |
 | [`parse_work_split_request`](#parse_work_split_request) | function | Parses and validates a `POST /api/library/works/{id}/split` body from its raw bytes, sans IO, the way the route reads it: JSON into `WorkSplitBody`, then `WorkSplitBody::validate`. |
 | [`linked_source`](#linked_source) | function | The source of `origin`'s listings. |
@@ -17841,6 +17843,83 @@ The held ones; ASINs upper-cased.
 
 Returns [`LibraryError::Orm`](#libraryerror) when a read fails.
 
+#### LibraryStore::charge_account_units
+
+```rust
+pub async fn charge_account_units(
+    &self,
+    plugin_key: &str,
+    account_id: &str,
+    at: DateTime<Utc>,
+    cost: u64,
+    limit: u64,
+) -> Result<bool>
+```
+
+Charges `cost` units to one account's day, unless that would take the
+day past `limit`.
+
+A zero `cost` always fits and writes nothing.
+
+##### Arguments
+
+* `plugin_key` - The account's plugin.
+* `account_id` - The account.
+* `at` - When the call is made (its UTC day is charged).
+* `cost` - Units the call costs.
+* `limit` - Most units the day may hold.
+
+##### Returns
+
+True when the units were charged; false when the day's budget does
+not have them, or no account row exists.
+
+##### Errors
+
+Returns an error when the batch fails.
+
+#### LibraryStore::account_units_used
+
+```rust
+pub async fn account_units_used(
+    &self,
+    plugin_key: &str,
+    account_id: &str,
+    at: DateTime<Utc>,
+) -> Result<u64>
+```
+
+Units charged to one account on the UTC day of `at`.
+
+##### Errors
+
+Returns [`LibraryError::Orm`](#libraryerror) when the read fails.
+
+#### LibraryStore::account_serves_lookups
+
+```rust
+pub async fn account_serves_lookups(
+    &self,
+    plugin_key: &str,
+    account_id: &str,
+) -> Result<bool>
+```
+
+Whether one of a plugin's accounts may serve the library's lookups
+(a metadata provider's lookup account): it is linked to no person
+(an operator connected it), or to an owner or administrator. An
+account only members linked is theirs, so its allowance is never
+spent on the library's lookups.
+
+##### Arguments
+
+* `plugin_key` - The account's plugin.
+* `account_id` - The account.
+
+##### Errors
+
+Returns an error when the library cannot be read.
+
 #### LibraryStore::set_user_title_state
 
 ```rust
@@ -29079,6 +29158,23 @@ pub fn set_dispatch_chunk_for_test(chunk: Option<usize>)
 ```
 
 Override subscribers-per-plan for dispatch paging tests.
+
+### next_usage_day
+
+```rust
+pub fn next_usage_day(at: DateTime<Utc>) -> DateTime<Utc>
+```
+
+When the UTC day after `at` begins: the moment a spent daily budget is
+whole again.
+
+### usage_day
+
+```rust
+pub fn usage_day(at: DateTime<Utc>) -> String
+```
+
+The UTC day `at` falls on, as the `day` column stores it.
 
 ### wish_satisfied
 

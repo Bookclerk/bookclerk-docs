@@ -187,6 +187,7 @@
     "internals/crates/bookclerk_library/entities/account_pace",
     "internals/crates/bookclerk_library/entities/account_scan_state",
     "internals/crates/bookclerk_library/entities/account_shares",
+    "internals/crates/bookclerk_library/entities/account_usage",
     "internals/crates/bookclerk_library/entities/accounts",
     "internals/crates/bookclerk_library/entities/admin_controls",
     "internals/crates/bookclerk_library/entities/bookclerk_receipts",
