@@ -116,6 +116,7 @@
     "internals/crates/bookclerk_archive/README",
     "internals/crates/bookclerk_archive/fixtures",
     "internals/crates/bookclerk_audible_catalog/README",
+    "internals/crates/bookclerk_audible_catalog/personal",
     "internals/crates/bookclerk_config/README",
     "internals/crates/bookclerk_config/invocation",
     "internals/crates/bookclerk_config/report_telemetry",

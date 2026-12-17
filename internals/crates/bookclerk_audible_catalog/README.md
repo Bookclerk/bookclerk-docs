@@ -2,7 +2,10 @@
 
 Unauthenticated Audible catalog HTTP: keyword, author, narrator, series
 and genre search, plus ratings and reviews, from the public
-`api.audible{tld}` catalog. No Audible login is involved.
+`api.audible{tld}` catalog. No Audible login is involved there; the
+[`personal`](personal.md) module only builds and parses the bodies of the signed
+personal-state calls (position, finished marks, the account holder's own
+ratings and review), which the guest sends itself.
 
 The Audible storefront guest uses it for Discover search, expand and
 purchase hints; host enrichment (`bookclerk-enrich`) uses it to match
@@ -56,6 +59,10 @@ library stack.
 | [`is_valid_asin`](#is_valid_asin) | function | True when `s` (trimmed) has the shape of an Audible ASIN: ten ASCII letters or digits. |
 | [`Result`](#result) | type alias | Result alias for catalog lookups. |
 | [`MARKETPLACES`](#marketplaces) | constant | Every Audible marketplace code the reader can answer, matching the sign-in page's choices. |
+
+## Modules
+
+- [`personal`](personal.md): The account holder's own state on Audible (listening position, finished marks, star ratings and review), read from and written to Audible's signed API by the `audible` guest's `readPersonalState` and `writePersonalState` (`docs/adr/store-personal-state.md`).
 
 ## Structs
 

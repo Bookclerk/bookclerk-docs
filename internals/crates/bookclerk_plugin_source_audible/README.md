@@ -28,6 +28,10 @@ the library database.
 | [`guest_refresh_credentials`](#guest_refresh_credentials) | function | Renews the account's access token when it expires within `refresh_within_ms` (`ContentSource.refreshCredentials`), as the install that keeps the sign-in does ahead of expiry, and hands back the renewed credentials with the token's expiry. |
 | [`guest_revoke_account`](#guest_revoke_account) | function | Deregister the Audible device that login registered for these credentials. |
 | [`guest_scan_page`](#guest_scan_page) | function | RPC scan: one page of one account's pass (the host upserts books). |
+| [`guest_read_personal_state`](#guest_read_personal_state) | function | `readPersonalState`: the account holder's state for the titles asked for. Audible has no listing of titles with changed state, so a call with no product ids answers nothing; the host always names its titles. |
+| [`guest_write_personal_state`](#guest_write_personal_state) | function | `writePersonalState`: saves each change's finished mark, ratings and review on Audible. A position is not written (the guest does not declare it), and a change naming no ASIN is refused. |
+| [`personal_reads`](#personal_reads) | function | The fields this guest reads. |
+| [`personal_writes`](#personal_writes) | function | The fields this guest writes; the position waits for the live check of the sidecar write. |
 | [`collect_account_books`](#collect_account_books) | function | Fetch every library page for one account without touching the library DB (a full pass). |
 | [`fetch_library_page`](#fetch_library_page) | function | Fetch one library page for one account without touching the library DB. |
 | [`Result`](#result) | type alias | Result alias for Audible auth, sync, license, and download operations. |
@@ -559,6 +563,59 @@ library pages into scan replies.
 Returns `invalid_cursor` for a cursor this plugin did not write, and
 `internal` when the credential is missing or invalid, the page request
 fails, or the next cursor would exceed `maxScanCursorBytes`.
+
+### guest_read_personal_state
+
+```rust
+pub async fn guest_read_personal_state(
+    params: &ReadPersonalStateParams,
+) -> Result<ReadPersonalStateResult, PluginError>
+```
+
+`readPersonalState`: the account holder's state for the titles asked
+for. Audible has no listing of titles with changed state, so a call with
+no product ids answers nothing; the host always names its titles.
+
+#### Errors
+
+`unauthorized` for a missing or foreign credential, `invalid_cursor`
+for any cursor (one call answers in one page), and the error of a
+failed Audible request.
+
+### guest_write_personal_state
+
+```rust
+pub async fn guest_write_personal_state(
+    params: &WritePersonalStateParams,
+) -> Result<WritePersonalStateResult, PluginError>
+```
+
+`writePersonalState`: saves each change's finished mark, ratings and
+review on Audible. A position is not written (the guest does not
+declare it), and a change naming no ASIN is refused.
+
+#### Errors
+
+`unauthorized` for a missing or foreign credential, when the sign-in
+cannot be used, or when the token expired and another install keeps it
+(before any change was saved).
+
+### personal_reads
+
+```rust
+pub fn personal_reads() -> PersonalFields
+```
+
+The fields this guest reads.
+
+### personal_writes
+
+```rust
+pub fn personal_writes() -> PersonalFields
+```
+
+The fields this guest writes; the position waits for the live check of
+the sidecar write.
 
 ### collect_account_books
 
