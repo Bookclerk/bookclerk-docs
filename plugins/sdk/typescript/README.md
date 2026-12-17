@@ -3544,6 +3544,22 @@ files: FetchedFile[];
 
 The files, in the order the host drains them.
 
+##### leadInCutMs?
+
+```ts
+leadInCutMs?: number;
+```
+
+Milliseconds of the store's own timeline cut from the start of these
+files (a brand intro the guest trimmed); 0 when nothing was cut. The
+host adds it to a position on the files before it sends the position
+to the store, and takes it off a position the store reports.
+Omitted when absent (wire zero value).
+
+###### Inherited from
+
+[`PlainFetch`](generated.md#plainfetch).[`leadInCutMs`](generated.md#leadincutms)
+
 ##### mediaKind
 
 ```ts
@@ -3585,6 +3601,20 @@ Omitted when absent (wire zero value).
 ###### Inherited from
 
 [`PlainFetch`](generated.md#plainfetch).[`refreshedCredentials`](generated.md#refreshedcredentials)
+
+##### tailCutMs?
+
+```ts
+tailCutMs?: number;
+```
+
+Milliseconds of the store's own timeline cut from the end of these
+files (a brand outro the guest trimmed); 0 when nothing was cut.
+Omitted when absent (wire zero value).
+
+###### Inherited from
+
+[`PlainFetch`](generated.md#plainfetch).[`tailCutMs`](generated.md#tailcutms)
 
 ***
 

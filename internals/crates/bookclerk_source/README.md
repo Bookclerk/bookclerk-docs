@@ -80,6 +80,7 @@ Product narrative: `docs/plugins/README.md`. Style: `docs/contributing/code-docu
 - [`bookclerk_storefront::SourceFetch`](../bookclerk_storefront/README.md#sourcefetch)
 - [`bookclerk_storefront::SourcePurchaseHint`](../bookclerk_storefront/README.md#sourcepurchasehint)
 - [`bookclerk_storefront::StoreRecords`](../bookclerk_storefront/README.md#storerecords)
+- [`bookclerk_storefront::TimelineCut`](../bookclerk_storefront/README.md#timelinecut)
 
 ## Modules
 

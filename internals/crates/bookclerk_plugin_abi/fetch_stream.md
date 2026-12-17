@@ -171,6 +171,8 @@ pub struct PlainFetch {
     pub pdf_url: Option<String>,
     pub refreshed_credentials: Option<Vec<u8>>,
     pub chapter_kind: ChapterKind,
+    pub lead_in_cut_ms: u64,
+    pub tail_cut_ms: u64,
 }
 ```
 
@@ -189,6 +191,10 @@ the store says about them (`PlainFetch`).
 - `refreshed_credentials`: The account's credentials as the guest holds them after refreshing
   them during the fetch; `None` when nothing changed.
 - `chapter_kind`: What `chapters` marks.
+- `lead_in_cut_ms`: Milliseconds of the store's own timeline the guest cut from the
+  start of these files (a brand intro); 0 when nothing was cut.
+- `tail_cut_ms`: Milliseconds of the store's own timeline the guest cut from the end
+  of these files (a brand outro); 0 when nothing was cut.
 
 Implements: `Debug`, `Default`
 

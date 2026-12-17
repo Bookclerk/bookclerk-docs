@@ -11334,6 +11334,18 @@ files: FetchedStream[];
 The title's files, streamed: the edition's ordered `part`s or one
 `whole` file, plus an optional `cover`, at most `maxFetchedFiles`.
 
+##### leadInCutMs?
+
+```ts
+leadInCutMs?: number;
+```
+
+Milliseconds of the store's own timeline cut from the start of these
+files (a brand intro the guest trimmed); 0 when nothing was cut. The
+host adds it to a position on the files before it sends the position
+to the store, and takes it off a position the store reports.
+Omitted when absent (wire zero value).
+
 ##### mediaKind
 
 ```ts
@@ -11362,6 +11374,16 @@ refreshedCredentials?: Uint8Array<ArrayBufferLike>;
 The account's credentials as the guest holds them after refreshing them
 during the fetch, as in `ScanPage.refreshedCredentials`. Empty when
 nothing changed.
+Omitted when absent (wire zero value).
+
+##### tailCutMs?
+
+```ts
+tailCutMs?: number;
+```
+
+Milliseconds of the store's own timeline cut from the end of these
+files (a brand outro the guest trimmed); 0 when nothing was cut.
 Omitted when absent (wire zero value).
 
 ***

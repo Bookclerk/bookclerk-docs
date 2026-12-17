@@ -49,6 +49,7 @@ Product narrative: `docs/plugins/README.md`. Style: `docs/contributing/code-docu
 | [`SourceConfigOption`](#sourceconfigoption) | struct | One source-native setting a storefront declares for its plugin instance. |
 | [`SourcePurchaseHint`](#sourcepurchasehint) | struct | URL + optional live price for one storefront edition. |
 | [`StoreRecords`](#storerecords) | struct | Store-side files about a fetched title that the host stores beside the audio without parsing. |
+| [`TimelineCut`](#timelinecut) | struct | How much of the store's own timeline a fetch cut from the start and end of the audio it handed back. A position on the audio is `lead_in_ms` earlier than the same moment on the store's timeline. |
 | [`SourceError`](#sourceerror) | enum | Errors from content-source auth, scan, or fetch. |
 | [`AccountMatch`](#accountmatch) | enum | How a scan's account names pick accounts (`ScanOptions::accounts`). |
 | [`CatalogSearchField`](#catalogsearchfield) | enum | Optional role / facet for the host's `ContentSource::search_catalog`. |
@@ -66,6 +67,7 @@ Product narrative: `docs/plugins/README.md`. Style: `docs/contributing/code-docu
 | [`Result`](#result) | type alias | Result alias for content-source operations. |
 | [`SourceFetch`](#sourcefetch) | type alias | Result of fetching a title for acquire (always clear media). |
 | [`DEFAULT_CATALOG_SEARCH_LIMIT`](#default_catalog_search_limit) | constant | Hits a storefront returns from one catalog search when the caller leaves the limit at `0`. |
+| [`MAX_TIMELINE_CUT_MS`](#max_timeline_cut_ms) | constant | The longest cut `TimelineCut::bounded` accepts at either end: brand audio runs seconds, so anything longer is not a cut the host can trust. |
 
 ## Re-exports
 
@@ -618,6 +620,7 @@ pub struct PlainFetch {
     pub chapter_kind: ChapterKind,
     pub pdf_url: Option<String>,
     pub store_records: StoreRecords,
+    pub timeline_cut: Option<TimelineCut>,
 }
 ```
 
@@ -635,6 +638,10 @@ return clear media here — the host never sees ciphertext or keys.
 - `pdf_url`: Companion PDF download URL when the store exposes one.
 - `store_records`: The store's own records of the title the guest handed back, stored
   beside the audio as they are.
+- `timeline_cut`: How much of the store's own timeline the guest cut from this audio
+  (a brand intro and outro), zero when nothing was cut; `None` for
+  audio that did not come from a store fetch (a library's copy), whose
+  cut was recorded when the store's audio was first stored.
 
 #### PlainFetch::from_drained
 
@@ -994,6 +1001,48 @@ audio without parsing.
   (`<name>.clips.json`), when they were asked for.
 
 Implements: `Clone`, `Debug`, `Default`, `Eq`, `PartialEq`
+
+### TimelineCut
+
+```rust
+pub struct TimelineCut {
+    pub lead_in_ms: u64,
+    pub tail_ms: u64,
+}
+```
+
+How much of the store's own timeline a fetch cut from the start and end
+of the audio it handed back. A position on the audio is `lead_in_ms`
+earlier than the same moment on the store's timeline.
+
+**Fields**
+
+- `lead_in_ms`: Milliseconds cut from the start (a brand intro).
+- `tail_ms`: Milliseconds cut from the end (a brand outro).
+
+#### TimelineCut::bounded
+
+```rust
+pub fn bounded(lead_in_ms: u64, tail_ms: u64) -> Self
+```
+
+The cut a guest reported, each end kept only when it is at most
+[`MAX_TIMELINE_CUT_MS`](#max_timeline_cut_ms) (else 0, as if nothing was cut there).
+
+##### Arguments
+
+* `lead_in_ms` - What the guest says it cut from the start.
+* `tail_ms` - What the guest says it cut from the end.
+
+#### TimelineCut::is_empty
+
+```rust
+pub fn is_empty(self) -> bool
+```
+
+Whether nothing was cut.
+
+Implements: `Clone`, `Copy`, `Debug`, `Default`, `Eq`, `PartialEq`
 
 ## Enums
 
@@ -1428,3 +1477,12 @@ pub const DEFAULT_CATALOG_SEARCH_LIMIT: usize = 20;
 
 Hits a storefront returns from one catalog search when the caller leaves
 the limit at `0`.
+
+### MAX_TIMELINE_CUT_MS
+
+```rust
+pub const MAX_TIMELINE_CUT_MS: u64 = _;
+```
+
+The longest cut [`TimelineCut::bounded`](#timelinecutbounded) accepts at either end: brand
+audio runs seconds, so anything longer is not a cut the host can trust.

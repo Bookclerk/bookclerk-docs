@@ -66,6 +66,7 @@ at the record boundary and uses these entities (`Entity::find`,
 - [`edition_files`](edition_files.md): SeaORM entity for `edition_files`: every file key an acquire or a host upload wrote, per output destination, and the edition it belongs to (library data model ADR, `docs/adr/library-data-model.md`, section 3). Written by the acquire pipeline (`crate::LibraryStore::record_edition_file`) and by `control_plane::uploads`, which refuses an upload a key another edition holds and deletes an aborted upload's copy only while the key is still its own.
 - [`edition_identifiers`](edition_identifiers.md): SeaORM entity for the `edition_identifiers` table (composite primary key).
 - [`edition_lookups`](edition_lookups.md): SeaORM entity for the `edition_lookups` table.
+- [`edition_timeline_cuts`](edition_timeline_cuts.md): SeaORM entity for the `edition_timeline_cuts` table: host-side storage of how much of the store's timeline each edition's stored copy leaves out, which store personal-state sync shifts positions by (see `docs/adr/store-personal-state.md`). Guests never read it.
 - [`editions`](editions.md): SeaORM entity for the `editions` table (text primary key).
 - [`email_verifications`](email_verifications.md): SeaORM entity for `email_verifications`: the live verification link of one user's email address, stored as a hash.
 - [`embeddings`](embeddings.md): SeaORM entity for the `embeddings` table.

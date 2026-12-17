@@ -503,6 +503,7 @@ the external guest RPC. This crate owns the greenfield schema
 - `store::pacing::DownloadStarter`
 - `store::personal_merge::plan_title`
 - `store::personal_merge::Agreed`
+- `store::personal_merge::CopyTimelineCut`
 - `store::personal_merge::LocalPersonal`
 - `store::personal_merge::Observed`
 - `store::personal_merge::PersonalBaseline`
