@@ -13,6 +13,8 @@ the capnpc builders and readers. `$optional` scalars are `Option<T>`
 | [`EventConsumerSpec`](#eventconsumerspec) | struct | One declared event consumer: a `\[\[events.consumers\]\]` row the default entrypoint's `event(batch)` handler accepts. |
 | [`PluginCapabilities`](#plugincapabilities) | struct | Typed capability declaration returned by `describe()`. The host compares it with `plugin.toml` and the operator grant; widening is rejected at spawn. |
 | [`CatalogCapabilities`](#catalogcapabilities) | struct | Catalog behaviours a storefront declares in `describe()`. Catalog search reads them instead of special-casing plugin ids; every flag defaults to false, so a guest that says nothing keeps the plain behaviour. |
+| [`RatingScale`](#ratingscale) | struct | The scale a store rates titles on. |
+| [`PersonalTitleRef`](#personaltitleref) | struct | One title the host asks a store about by its identifiers (`PersonalMatch.identifiers`). |
 | [`Brand`](#brand) | struct | Portal brand crossing the RPC boundary. Distinct from `plugin.toml` `logo`: `iconUrl` is the live URL or data URI the SPA renders. |
 | [`ConfigOption`](#configoption) | struct | One discoverable config option group advertised for sources. |
 | [`ConfigOptionValue`](#configoptionvalue) | struct | One selectable value under a `ConfigOption`. |
@@ -191,6 +193,9 @@ the capnpc builders and readers. `$optional` scalars are `Option<T>`
 | [`PersonalWriteOutcome`](#personalwriteoutcome) | struct | The outcome of one change of `ContentSource.writePersonalState`. |
 | [`WritePersonalStateResult`](#writepersonalstateresult) | struct | Success payload of `ContentSource.writePersonalState`. |
 | [`Entrypoint`](#entrypoint) | enum | Named entrypoint a plugin exports (Cloudflare Workers named-entrypoint analogue). Each value is a capability the host calls over RPC; triggers on the default entrypoint (`event`, `job`) are declared separately. |
+| [`PersonalMatch`](#personalmatch) | enum | How `readPersonalState` and `writePersonalState` name titles. |
+| [`RatingScaleKind`](#ratingscalekind) | enum | What kind of scale a store rates titles on. |
+| [`ReadingStatus`](#readingstatus) | enum | Where the account holder is with a title on a store that tracks reading. |
 | [`PortalAuthMode`](#portalauthmode) | enum | Portal Accounts connect mode for storefronts. |
 | [`CliArgKind`](#cliargkind) | enum | Value kind for a `CliArgSpec`. |
 | [`WorkKind`](#workkind) | enum | What family of creative work a record describes (FRBR work). Every record names one: `unspecified` is refused by the host, so a guest that forgets the field fails instead of silently describing a book. Whether a podcast work is a show or an episode is structural, not a kind: an episode names its show through `parentProductId`, a show names no parent. |
@@ -241,6 +246,10 @@ the capnpc builders and readers. `$optional` scalars are `Option<T>`
 | [`read_plugin_capabilities`](#read_plugin_capabilities) | function | Decode a `PluginCapabilities` from a Cap'n Proto reader. |
 | [`write_catalog_capabilities`](#write_catalog_capabilities) | function | Encode a `CatalogCapabilities` onto a Cap'n Proto builder. |
 | [`read_catalog_capabilities`](#read_catalog_capabilities) | function | Decode a `CatalogCapabilities` from a Cap'n Proto reader. |
+| [`write_rating_scale`](#write_rating_scale) | function | Encode a `RatingScale` onto a Cap'n Proto builder. |
+| [`read_rating_scale`](#read_rating_scale) | function | Decode a `RatingScale` from a Cap'n Proto reader. |
+| [`write_personal_title_ref`](#write_personal_title_ref) | function | Encode a `PersonalTitleRef` onto a Cap'n Proto builder. |
+| [`read_personal_title_ref`](#read_personal_title_ref) | function | Decode a `PersonalTitleRef` from a Cap'n Proto reader. |
 | [`write_brand`](#write_brand) | function | Encode a `Brand` onto a Cap'n Proto builder. |
 | [`read_brand`](#read_brand) | function | Decode a `Brand` from a Cap'n Proto reader. |
 | [`write_config_option`](#write_config_option) | function | Encode a `ConfigOption` onto a Cap'n Proto builder. |
@@ -800,6 +809,8 @@ pub struct CatalogCapabilities {
     pub feeds: bool,
     pub personal_reads: PersonalFields,
     pub personal_writes: PersonalFields,
+    pub personal_match: PersonalMatch,
+    pub rating_scale: RatingScale,
 }
 ```
 
@@ -846,6 +857,63 @@ false, so a guest that says nothing keeps the plain behaviour.
   false (the default) means the host never asks.
 - `personal_writes`: The parts of a patron's own state `writePersonalState` saves on the
   store. All false (the default) means the host never sends changes.
+- `personal_match`: How the host names the titles it asks about: by the product ids the
+  account's scan listed (the default), or, for a store that keeps a
+  patron's shelves without selling them, by the identifiers of the
+  patron's titles in the library (`ReadPersonalStateParams.titles`).
+- `rating_scale`: The scale the store rates on. The host keeps a patron's own rating in
+  half stars and converts at the boundary
+  (`docs/adr/store-personal-state.md`). The default is whole stars.
+
+Implements: `Clone`, `Debug`, `Default`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`
+
+### RatingScale
+
+```rust
+pub struct RatingScale {
+    pub kind: RatingScaleKind,
+    pub steps: u32,
+    pub dimensions: bool,
+}
+```
+
+The scale a store rates titles on.
+
+**Fields**
+
+- `kind`: The kind of scale.
+- `steps`: The scale's top step for `points` (2 to 100) and `thumbs` (2 or 3);
+  ignored for stars.
+- `dimensions`: True when the store rates the performance and the story apart from
+  the overall rating (`PersonalStateEntry.ratingPerformance` and
+  `ratingStory`, whole stars; Audible). Only a `wholeStars` scale may
+  declare it. False (the default) means the store keeps one overall
+  rating, and the host keeps Bookclerk's performance and story ratings
+  whatever the store answers.
+
+Implements: `Clone`, `Debug`, `Default`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`
+
+### PersonalTitleRef
+
+```rust
+pub struct PersonalTitleRef {
+    pub product_id: String,
+    pub identifiers: Vec<Identifier>,
+    pub store_ref: String,
+}
+```
+
+One title the host asks a store about by its identifiers
+(`PersonalMatch.identifiers`).
+
+**Fields**
+
+- `product_id`: The host's key for the title (its work id); entries answer with it as
+  `PersonalStateEntry.productId`.
+- `identifiers`: The title's identifiers in the library (ISBN, ASIN, the store's own
+  schemes); at most `maxPersonalTitleIdentifiers`.
+- `store_ref`: The store's own reference for the title, as an earlier entry's
+  `storeRef` gave it; empty before the store first matched it.
 
 Implements: `Clone`, `Debug`, `Default`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`
 
@@ -5110,6 +5178,8 @@ pub struct PersonalFields {
     pub finished: bool,
     pub ratings: bool,
     pub review: bool,
+    pub reading_status: bool,
+    pub reading_dates: bool,
 }
 ```
 
@@ -5121,6 +5191,8 @@ Which parts of an account holder's own state a call or capability covers.
 - `finished`: Finished flag.
 - `ratings`: Overall, performance and story star ratings.
 - `review`: Review title and text.
+- `reading_status`: Reading status (want to read, reading, read, did not finish).
+- `reading_dates`: The dates the account holder started and finished the title.
 
 Implements: `Clone`, `Debug`, `Default`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`
 
@@ -5134,6 +5206,7 @@ pub struct ReadPersonalStateParams {
     pub sync_token: String,
     pub cursor: String,
     pub fields: PersonalFields,
+    pub titles: Vec<PersonalTitleRef>,
 }
 ```
 
@@ -5152,6 +5225,9 @@ Params of `ContentSource.readPersonalState`.
 - `cursor`: Opaque position from the previous reply's `nextCursor`; empty on the
   first page. At most `maxScanCursorBytes`.
 - `fields`: The fields the host wants; the guest may leave the rest unknown.
+- `titles`: For a store matched by identifiers (`PersonalMatch.identifiers`): the
+  titles in `productIds`, in the same order, with their identifiers.
+  Empty for a store matched by product id.
 
 Implements: `Clone`, `Debug`, `Default`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`
 
@@ -5172,6 +5248,13 @@ pub struct PersonalStateEntry {
     pub review_title: Option<String>,
     pub review_text: Option<String>,
     pub review_changed_at_unix_ms: Option<u64>,
+    pub rating_steps: Option<u32>,
+    pub reading_status: ReadingStatus,
+    pub reading_status_changed_at_unix_ms: Option<u64>,
+    pub started_on: Option<String>,
+    pub finished_on: Option<String>,
+    pub reading_dates_changed_at_unix_ms: Option<u64>,
+    pub store_ref: Option<String>,
 }
 ```
 
@@ -5208,6 +5291,25 @@ changed when it read it).
 - `review_text`: Review body; at most `maxReviewTextBytes`. Plain text, never HTML.
   `None` when absent (wire zero value).
 - `review_changed_at_unix_ms`: When the review last changed.
+  `None` when absent (wire zero value).
+- `rating_steps`: Overall rating in the store's declared `RatingScale` steps, for a store
+  whose scale is not whole stars (those use `ratingOverall`); 0 means
+  unrated. Shares `ratingsChangedAtUnixMs`.
+  `None` when absent (wire zero value).
+- `reading_status`: Reading status.
+- `reading_status_changed_at_unix_ms`: When the reading status last changed.
+  `None` when absent (wire zero value).
+- `started_on`: The day the account holder started the title, `YYYY-MM-DD`; absent
+  when not set.
+  `None` when absent (wire zero value).
+- `finished_on`: The day the account holder finished the title, `YYYY-MM-DD`; absent
+  when not set.
+  `None` when absent (wire zero value).
+- `reading_dates_changed_at_unix_ms`: When either date last changed.
+  `None` when absent (wire zero value).
+- `store_ref`: The store's own reference for the title (for example its book id), for
+  a store matched by identifiers: the host sends it back in
+  `PersonalTitleRef.storeRef`. At most `maxPersonalStoreRefBytes`.
   `None` when absent (wire zero value).
 
 Implements: `Clone`, `Debug`, `Default`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`
@@ -5389,6 +5491,123 @@ pub fn from_wire_name(name: &str) -> Option<Self>
 Parse a wire name; `None` for unknown strings.
 
 Implements: `Clone`, `Copy`, `Debug`, `Default`, `Deserialize<'de>`, `Eq`, `From<Entrypoint>`, `Hash`, `PartialEq`, `Serialize`
+
+### PersonalMatch
+
+```rust
+pub enum PersonalMatch {
+    Products,
+    Identifiers,
+}
+```
+
+How `readPersonalState` and `writePersonalState` name titles.
+
+**Variants**
+
+- `Products`: By the store product ids the account's scan listed.
+- `Identifiers`: By the identifiers of the patron's titles in the library: the store
+  holds no products for the account (a reading tracker such as
+  Hardcover) and finds each title by ISBN, ASIN or its own id.
+
+#### PersonalMatch::wire_name
+
+```rust
+pub fn wire_name(self) -> &'static str
+```
+
+Wire name of this enumerant (matches the TypeScript / Python SDK literal).
+
+#### PersonalMatch::from_wire_name
+
+```rust
+pub fn from_wire_name(name: &str) -> Option<Self>
+```
+
+Parse a wire name; `None` for unknown strings.
+
+Implements: `Clone`, `Copy`, `Debug`, `Default`, `Deserialize<'de>`, `Eq`, `From<PersonalMatch>`, `Hash`, `PartialEq`, `Serialize`
+
+### RatingScaleKind
+
+```rust
+pub enum RatingScaleKind {
+    WholeStars,
+    HalfStars,
+    Points,
+    Thumbs,
+}
+```
+
+What kind of scale a store rates titles on.
+
+**Variants**
+
+- `WholeStars`: Whole stars, 1 to 5 (`PersonalStateEntry.ratingOverall`).
+- `HalfStars`: Half stars: `PersonalStateEntry.ratingSteps` 1 to 10 is 0.5 to 5 stars.
+- `Points`: Points: `ratingSteps` 1 to `RatingScale.steps` (2 to 100).
+- `Thumbs`: Thumbs: `ratingSteps` 1 is a thumb down and `RatingScale.steps` (2 or
+  3) a thumb up; 2 of 3 is neutral.
+
+#### RatingScaleKind::wire_name
+
+```rust
+pub fn wire_name(self) -> &'static str
+```
+
+Wire name of this enumerant (matches the TypeScript / Python SDK literal).
+
+#### RatingScaleKind::from_wire_name
+
+```rust
+pub fn from_wire_name(name: &str) -> Option<Self>
+```
+
+Parse a wire name; `None` for unknown strings.
+
+Implements: `Clone`, `Copy`, `Debug`, `Default`, `Deserialize<'de>`, `Eq`, `From<RatingScaleKind>`, `Hash`, `PartialEq`, `Serialize`
+
+### ReadingStatus
+
+```rust
+pub enum ReadingStatus {
+    Unknown,
+    None,
+    WantToRead,
+    Reading,
+    Read,
+    DidNotFinish,
+}
+```
+
+Where the account holder is with a title on a store that tracks reading.
+
+**Variants**
+
+- `Unknown`: The store did not say, or the field was not asked for.
+- `None`: The title is on no shelf (never shelved, or taken off).
+- `WantToRead`: Wants to read it.
+- `Reading`: Reading or listening now.
+- `Read`: Read it.
+- `DidNotFinish`: Stopped without finishing.
+
+#### ReadingStatus::wire_name
+
+```rust
+pub fn wire_name(self) -> &'static str
+```
+
+Wire name of this enumerant (matches the TypeScript / Python SDK literal).
+
+#### ReadingStatus::from_wire_name
+
+```rust
+pub fn from_wire_name(name: &str) -> Option<Self>
+```
+
+Parse a wire name; `None` for unknown strings.
+
+Implements: `Clone`, `Copy`, `Debug`, `Default`, `Deserialize<'de>`, `Eq`, `From<ReadingStatus>`, `Hash`, `PartialEq`, `Serialize`
 
 ### PortalAuthMode
 
@@ -5606,6 +5825,8 @@ pub enum IdentifierScheme {
     Asin,
     OpenLibraryEdition,
     OpenLibraryWork,
+    HardcoverBook,
+    HardcoverEdition,
 }
 ```
 
@@ -5619,6 +5840,8 @@ work or an edition, and whether it is strong (unique) or weak (shared).
 - `Asin`: Amazon ASIN of an edition in one marketplace; strong.
 - `OpenLibraryEdition`: OpenLibrary edition id (`OL…M`); strong.
 - `OpenLibraryWork`: OpenLibrary work id (`OL…W`); names the work, not an edition.
+- `HardcoverBook`: Hardcover book id (decimal); names the work, not an edition.
+- `HardcoverEdition`: Hardcover edition id (decimal); strong.
 
 #### IdentifierScheme::wire_name
 
@@ -7082,6 +7305,54 @@ pub fn read_catalog_capabilities(r: Reader<'_>) -> Result<CatalogCapabilities>
 ```
 
 Decode a [`CatalogCapabilities`](#catalogcapabilities) from a Cap'n Proto reader.
+
+#### Errors
+
+Returns a Cap'n Proto error when a text field is not UTF-8 or a pointer is malformed.
+
+### write_rating_scale
+
+```rust
+pub fn write_rating_scale(b: Builder<'_>, v: &RatingScale) -> Result<()>
+```
+
+Encode a [`RatingScale`](#ratingscale) onto a Cap'n Proto builder.
+
+#### Errors
+
+Returns a Cap'n Proto error when a list is too long or a nested field cannot be encoded.
+
+### read_rating_scale
+
+```rust
+pub fn read_rating_scale(r: Reader<'_>) -> Result<RatingScale>
+```
+
+Decode a [`RatingScale`](#ratingscale) from a Cap'n Proto reader.
+
+#### Errors
+
+Returns a Cap'n Proto error when a text field is not UTF-8 or a pointer is malformed.
+
+### write_personal_title_ref
+
+```rust
+pub fn write_personal_title_ref(b: Builder<'_>, v: &PersonalTitleRef) -> Result<()>
+```
+
+Encode a [`PersonalTitleRef`](#personaltitleref) onto a Cap'n Proto builder.
+
+#### Errors
+
+Returns a Cap'n Proto error when a list is too long or a nested field cannot be encoded.
+
+### read_personal_title_ref
+
+```rust
+pub fn read_personal_title_ref(r: Reader<'_>) -> Result<PersonalTitleRef>
+```
+
+Decode a [`PersonalTitleRef`](#personaltitleref) from a Cap'n Proto reader.
 
 #### Errors
 
@@ -13205,7 +13476,7 @@ when the decoded value does not survive `write_*` then `read_*` intact.
 ### READ_ANY_COUNT
 
 ```rust
-pub const READ_ANY_COUNT: u8 = 240;
+pub const READ_ANY_COUNT: u8 = 242;
 ```
 
 Number of root structs [`read_any_message`](#read_any_message) can decode; selectors are

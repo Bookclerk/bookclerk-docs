@@ -1214,6 +1214,8 @@ Implements: `Clone`, `Copy`, `Debug`, `Eq`, `PartialEq`
 pub struct PersonalStateSupport {
     pub reads: PersonalFields,
     pub writes: PersonalFields,
+    pub matching: PersonalMatch,
+    pub rating_scale: RatingScale,
 }
 ```
 
@@ -1225,6 +1227,8 @@ Which parts of an account holder's own state a store reads and writes
 
 - `reads`: Fields `readPersonalState` answers.
 - `writes`: Fields `writePersonalState` saves.
+- `matching`: How the store names titles: by product id or by identifiers.
+- `rating_scale`: The scale the store rates on.
 
 #### PersonalStateSupport::any
 
@@ -1244,6 +1248,7 @@ pub struct PersonalStateQuery {
     pub sync_token: String,
     pub cursor: String,
     pub fields: PersonalFields,
+    pub titles: Vec<PersonalTitleRef>,
 }
 ```
 
@@ -1257,6 +1262,8 @@ One [`ContentSource::read_personal_state`](#contentsourceread_personal_state) re
 - `sync_token`: Token from the previous delta read; empty for a full read.
 - `cursor`: Cursor from the previous page; empty for the first page.
 - `fields`: The fields the host wants.
+- `titles`: For a store matched by identifiers: the titles in `product_ids`, in
+  the same order, with their identifiers. Empty otherwise.
 
 Implements: `Clone`, `Debug`, `Default`, `Eq`, `PartialEq`
 

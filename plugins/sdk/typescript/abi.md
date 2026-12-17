@@ -372,6 +372,16 @@ Union of `PASSAGE_KINDS` wire names.
 
 ***
 
+### PersonalMatch
+
+```ts
+type PersonalMatch = typeof PERSONAL_MATCHS[number];
+```
+
+Union of `PERSONAL_MATCHS` wire names.
+
+***
+
 ### PersonalWriteStatus
 
 ```ts
@@ -419,6 +429,26 @@ type ProvisionGrantKind = typeof PROVISION_GRANT_KINDS[number];
 ```
 
 Union of `PROVISION_GRANT_KINDS` wire names.
+
+***
+
+### RatingScaleKind
+
+```ts
+type RatingScaleKind = typeof RATING_SCALE_KINDS[number];
+```
+
+Union of `RATING_SCALE_KINDS` wire names.
+
+***
+
+### ReadingStatus
+
+```ts
+type ReadingStatus = typeof READING_STATUSS[number];
+```
+
+Union of `READING_STATUSS` wire names.
 
 ***
 
@@ -884,7 +914,7 @@ Ordinal-ordered `HoldingAccess` wire names (index = Cap'n Proto ordinal).
 ### IDENTIFIER\_SCHEMES
 
 ```ts
-const IDENTIFIER_SCHEMES: readonly ["isbn", "asin", "openLibraryEdition", "openLibraryWork"];
+const IDENTIFIER_SCHEMES: readonly ["isbn", "asin", "openLibraryEdition", "openLibraryWork", "hardcoverBook", "hardcoverEdition"];
 ```
 
 Scheme of an external identifier. The scheme fixes whether the id names a
@@ -1802,6 +1832,27 @@ reply to either.
 
 ***
 
+### MAX\_PERSONAL\_STORE\_REF\_BYTES
+
+```ts
+const MAX_PERSONAL_STORE_REF_BYTES: 256;
+```
+
+Maximum bytes of a store's own reference for a title
+(`PersonalStateEntry.storeRef`, `PersonalTitleRef.storeRef`).
+
+***
+
+### MAX\_PERSONAL\_TITLE\_IDENTIFIERS
+
+```ts
+const MAX_PERSONAL_TITLE_IDENTIFIERS: 16;
+```
+
+Maximum identifiers on one `PersonalTitleRef`.
+
+***
+
 ### MAX\_PLUGIN\_MIGRATION\_OPS
 
 ```ts
@@ -2471,6 +2522,18 @@ Ordinal-ordered `PassageKind` wire names (index = Cap'n Proto ordinal).
 
 ***
 
+### PERSONAL\_MATCHS
+
+```ts
+const PERSONAL_MATCHS: readonly ["products", "identifiers"];
+```
+
+How `readPersonalState` and `writePersonalState` name titles.
+
+Ordinal-ordered `PersonalMatch` wire names (index = Cap'n Proto ordinal).
+
+***
+
 ### PERSONAL\_WRITE\_STATUSS
 
 ```ts
@@ -2540,6 +2603,30 @@ const PROVISION_GRANT_KINDS: readonly ["none", "apiToken", "oauthAccessToken"];
 What kind of grant the operator gave a guided setup (`ProvisionGrant`).
 
 Ordinal-ordered `ProvisionGrantKind` wire names (index = Cap'n Proto ordinal).
+
+***
+
+### RATING\_SCALE\_KINDS
+
+```ts
+const RATING_SCALE_KINDS: readonly ["wholeStars", "halfStars", "points", "thumbs"];
+```
+
+What kind of scale a store rates titles on.
+
+Ordinal-ordered `RatingScaleKind` wire names (index = Cap'n Proto ordinal).
+
+***
+
+### READING\_STATUSS
+
+```ts
+const READING_STATUSS: readonly ["unknown", "none", "wantToRead", "reading", "read", "didNotFinish"];
+```
+
+Where the account holder is with a title on a store that tracks reading.
+
+Ordinal-ordered `ReadingStatus` wire names (index = Cap'n Proto ordinal).
 
 ***
 

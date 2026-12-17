@@ -133,6 +133,66 @@ pub fn has_review_text(&self) -> bool
 pub fn get_review_changed_at_unix_ms(self) -> u64
 ```
 
+#### Reader::get_rating_steps
+
+```rust
+pub fn get_rating_steps(self) -> u32
+```
+
+#### Reader::get_reading_status
+
+```rust
+pub fn get_reading_status(self) -> Result<ReadingStatus, NotInSchema>
+```
+
+#### Reader::get_reading_status_changed_at_unix_ms
+
+```rust
+pub fn get_reading_status_changed_at_unix_ms(self) -> u64
+```
+
+#### Reader::get_started_on
+
+```rust
+pub fn get_started_on(self) -> Result<Reader<'a>>
+```
+
+#### Reader::has_started_on
+
+```rust
+pub fn has_started_on(&self) -> bool
+```
+
+#### Reader::get_finished_on
+
+```rust
+pub fn get_finished_on(self) -> Result<Reader<'a>>
+```
+
+#### Reader::has_finished_on
+
+```rust
+pub fn has_finished_on(&self) -> bool
+```
+
+#### Reader::get_reading_dates_changed_at_unix_ms
+
+```rust
+pub fn get_reading_dates_changed_at_unix_ms(self) -> u64
+```
+
+#### Reader::get_store_ref
+
+```rust
+pub fn get_store_ref(self) -> Result<Reader<'a>>
+```
+
+#### Reader::has_store_ref
+
+```rust
+pub fn has_store_ref(&self) -> bool
+```
+
 Implements: `Clone`, `Copy`, `Debug`, `From<Reader<'a>>`, `From<StructReader<'a>>`, `FromPointerReader<'a>`, `HasTypeId`, `Imbue<'a>`, `IntoInternalStructReader<'a>`, `SetterInput<Owned>`
 
 ### Builder
@@ -357,6 +417,126 @@ pub fn get_review_changed_at_unix_ms(self) -> u64
 
 ```rust
 pub fn set_review_changed_at_unix_ms(&mut self, value: u64)
+```
+
+#### Builder::get_rating_steps
+
+```rust
+pub fn get_rating_steps(self) -> u32
+```
+
+#### Builder::set_rating_steps
+
+```rust
+pub fn set_rating_steps(&mut self, value: u32)
+```
+
+#### Builder::get_reading_status
+
+```rust
+pub fn get_reading_status(self) -> Result<ReadingStatus, NotInSchema>
+```
+
+#### Builder::set_reading_status
+
+```rust
+pub fn set_reading_status(&mut self, value: ReadingStatus)
+```
+
+#### Builder::get_reading_status_changed_at_unix_ms
+
+```rust
+pub fn get_reading_status_changed_at_unix_ms(self) -> u64
+```
+
+#### Builder::set_reading_status_changed_at_unix_ms
+
+```rust
+pub fn set_reading_status_changed_at_unix_ms(&mut self, value: u64)
+```
+
+#### Builder::get_started_on
+
+```rust
+pub fn get_started_on(self) -> Result<Builder<'a>>
+```
+
+#### Builder::set_started_on
+
+```rust
+pub fn set_started_on(&mut self, value: impl SetterInput<Owned>)
+```
+
+#### Builder::init_started_on
+
+```rust
+pub fn init_started_on(self, size: u32) -> Builder<'a>
+```
+
+#### Builder::has_started_on
+
+```rust
+pub fn has_started_on(&self) -> bool
+```
+
+#### Builder::get_finished_on
+
+```rust
+pub fn get_finished_on(self) -> Result<Builder<'a>>
+```
+
+#### Builder::set_finished_on
+
+```rust
+pub fn set_finished_on(&mut self, value: impl SetterInput<Owned>)
+```
+
+#### Builder::init_finished_on
+
+```rust
+pub fn init_finished_on(self, size: u32) -> Builder<'a>
+```
+
+#### Builder::has_finished_on
+
+```rust
+pub fn has_finished_on(&self) -> bool
+```
+
+#### Builder::get_reading_dates_changed_at_unix_ms
+
+```rust
+pub fn get_reading_dates_changed_at_unix_ms(self) -> u64
+```
+
+#### Builder::set_reading_dates_changed_at_unix_ms
+
+```rust
+pub fn set_reading_dates_changed_at_unix_ms(&mut self, value: u64)
+```
+
+#### Builder::get_store_ref
+
+```rust
+pub fn get_store_ref(self) -> Result<Builder<'a>>
+```
+
+#### Builder::set_store_ref
+
+```rust
+pub fn set_store_ref(&mut self, value: impl SetterInput<Owned>)
+```
+
+#### Builder::init_store_ref
+
+```rust
+pub fn init_store_ref(self, size: u32) -> Builder<'a>
+```
+
+#### Builder::has_store_ref
+
+```rust
+pub fn has_store_ref(&self) -> bool
 ```
 
 Implements: `From<Builder<'a>>`, `From<StructBuilder<'a>>`, `FromPointerBuilder<'a>`, `HasStructSize`, `HasTypeId`, `ImbueMut<'a>`

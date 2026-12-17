@@ -27431,6 +27431,9 @@ Status `200`: The work.
     "rating_performance": 4.0,
     "rating_story": 5.0,
     "tags": "classics",
+    "reading_status": "want_to_read",
+    "started_on": "2026-01-02",
+    "finished_on": "2026-02-03",
     "review": {
       "title": "A quiet masterpiece",
       "text": "The narration carries every chapter.",
@@ -27844,7 +27847,9 @@ Schema:
                     "isbn",
                     "asin",
                     "openlibrary_edition",
-                    "openlibrary_work"
+                    "openlibrary_work",
+                    "hardcover_book",
+                    "hardcover_edition"
                   ]
                 },
                 "value": {
@@ -27916,6 +27921,39 @@ Schema:
               ],
               "description": "The caller's tags, as one serialized string.",
               "example": "classics"
+            },
+            "reading_status": {
+              "oneOf": [
+                {
+                  "type": "string",
+                  "description": "The shelf the caller has the work on, when any.",
+                  "enum": [
+                    "want_to_read",
+                    "reading",
+                    "read",
+                    "did_not_finish"
+                  ]
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "started_on": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "description": "The day the caller started the work, `YYYY-MM-DD`.",
+              "example": "2026-01-02"
+            },
+            "finished_on": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "description": "The day the caller finished the work, `YYYY-MM-DD`.",
+              "example": "2026-02-03"
             },
             "review": {
               "oneOf": [
@@ -29230,7 +29268,8 @@ A `text/plain` body: a string.
 
 ## `PUT /api/library/works/{id}/state`
 
-Changes the caller's own state for a work: finished, ratings and tags.
+Changes the caller's own state for a work: finished, ratings, tags,
+reading status and dates, and review.
 
 The state belongs to the signed-in library user, so members who share
 a storefront account each keep their own. Fields left out keep their
@@ -29249,10 +29288,13 @@ value.
 `application/json`: [`WorkStateEdit`](schemas.md#workstateedit)
 
 - `is_finished` *boolean or null* — Whether the caller finished the work.
-- `rating_overall` *number (double) or null* — Overall rating, 0 to 5; `null` clears it.
-- `rating_performance` *number (double) or null* — Narration rating, 0 to 5; `null` clears it.
-- `rating_story` *number (double) or null* — Story rating, 0 to 5; `null` clears it.
+- `rating_overall` *number (double) or null* — Overall rating, 0.5 to 5 in half stars; `null` clears it.
+- `rating_performance` *number (double) or null* — Narration rating, 0.5 to 5 in half stars; `null` clears it.
+- `rating_story` *number (double) or null* — Story rating, 0.5 to 5 in half stars; `null` clears it.
 - `tags` *string or null* — Tags separated by whitespace (at most 32, each at most 64 bytes, 1024 bytes in all); `null` or an empty string clears them.
+- `reading_status` *[`ReadingStatusJson`](schemas.md#readingstatusjson) or null* — The shelf to put the work on; `null` takes it off every shelf. Marking the work finished without a status puts it on `read`; `read` without `is_finished` marks it finished, and any other shelf, or `null`, without it marks it unfinished.
+- `started_on` *string or null* — The day the caller started, `YYYY-MM-DD`; `null` clears it.
+- `finished_on` *string or null* — The day the caller finished, `YYYY-MM-DD`; `null` clears it.
 - `review` *[`WorkReviewJson`](schemas.md#workreviewjson) or null* — The caller's review; `null` removes it.
 
 ### Responses
@@ -29263,8 +29305,11 @@ value.
   - `rating_performance` *number (double) or null* — Narration rating, 0 to 5.
   - `rating_story` *number (double) or null* — Story rating, 0 to 5.
   - `tags` *string or null* — The caller's tags, as one serialized string.
+  - `reading_status` *[`ReadingStatusJson`](schemas.md#readingstatusjson) or null* — The shelf the caller has the work on, when any.
+  - `started_on` *string or null* — The day the caller started the work, `YYYY-MM-DD`.
+  - `finished_on` *string or null* — The day the caller finished the work, `YYYY-MM-DD`.
   - `review` *[`WorkReviewJson`](schemas.md#workreviewjson) or null* — The caller's review, when they wrote one.
-- `400` — A rating is outside 0 to 5, or the tags are too long or too many. As `text/plain`, when the body is not syntactically valid JSON. Body: [`ErrorMessage`](schemas.md#errormessage) (`application/json`); string (`text/plain`)
+- `400` — A rating is not a half star from 0.5 to 5, a day is not a date, or the tags are too long or too many. As `text/plain`, when the body is not syntactically valid JSON. Body: [`ErrorMessage`](schemas.md#errormessage) (`application/json`); string (`text/plain`)
   - `error` *string*, **required** — What went wrong, as the handler describes it.
 - `401` — The caller is not signed in, or the credential is wrong. Body: [`ApiError`](schemas.md#apierror) (`application/json`)
   - `error` *string*, **required** — Stable machine slug.
@@ -29343,6 +29388,9 @@ Status `200`: The caller's state after the change.
   "rating_performance": 4.0,
   "rating_story": 5.0,
   "tags": "classics",
+  "reading_status": "want_to_read",
+  "started_on": "2026-01-02",
+  "finished_on": "2026-02-03",
   "review": {
     "title": "A quiet masterpiece",
     "text": "The narration carries every chapter.",
@@ -29401,6 +29449,39 @@ Schema:
       "description": "The caller's tags, as one serialized string.",
       "example": "classics"
     },
+    "reading_status": {
+      "oneOf": [
+        {
+          "type": "string",
+          "description": "The shelf the caller has the work on, when any.",
+          "enum": [
+            "want_to_read",
+            "reading",
+            "read",
+            "did_not_finish"
+          ]
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "started_on": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "The day the caller started the work, `YYYY-MM-DD`.",
+      "example": "2026-01-02"
+    },
+    "finished_on": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "The day the caller finished the work, `YYYY-MM-DD`.",
+      "example": "2026-02-03"
+    },
     "review": {
       "oneOf": [
         {
@@ -29440,11 +29521,11 @@ Schema:
 }
 ```
 
-Status `400`: A rating is outside 0 to 5, or the tags are too long or too many. As `text/plain`, when the body is not syntactically valid JSON.
+Status `400`: A rating is not a half star from 0.5 to 5, a day is not a date, or the tags are too long or too many. As `text/plain`, when the body is not syntactically valid JSON.
 
 ```json
 {
-  "error": "rating_overall must be from 0 to 5"
+  "error": "rating_overall must be from 0.5 to 5 in half stars"
 }
 ```
 

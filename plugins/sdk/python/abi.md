@@ -164,6 +164,8 @@ is `bytes`. Interfaces are `Protocol` classes with `async` methods.
 | [`EventConsumerSpec`](#eventconsumerspec) | class | One declared event consumer: a `[[events.consumers]]` row the default entrypoint's `event(batch)` handler accepts. |
 | [`PluginCapabilities`](#plugincapabilities) | class | Typed capability declaration returned by `describe()`. The host compares it with `plugin.toml` and the operator grant; widening is rejected at spawn. |
 | [`CatalogCapabilities`](#catalogcapabilities) | class | Catalog behaviours a storefront declares in `describe()`. Catalog search reads them instead of special-casing plugin ids; every flag defaults to false, so a guest that says nothing keeps the plain behaviour. |
+| [`RatingScale`](#ratingscale) | class | The scale a store rates titles on. |
+| [`PersonalTitleRef`](#personaltitleref) | class | One title the host asks a store about by its identifiers (`PersonalMatch.identifiers`). |
 | [`Brand`](#brand) | class | Portal brand crossing the RPC boundary. Distinct from `plugin.toml` `logo`: `iconUrl` is the live URL or data URI the SPA renders. |
 | [`ConfigOption`](#configoption) | class | One discoverable config option group advertised for sources. |
 | [`ConfigOptionValue`](#configoptionvalue) | class | One selectable value under a `ConfigOption`. |
@@ -557,6 +559,9 @@ is `bytes`. Interfaces are `Protocol` classes with `async` methods.
 | [`SettingGrantState`](#settinggrantstate) | constant | Where a network setting's destination stands. |
 | [`PluginErrorCode`](#pluginerrorcode) | constant | Stable `PluginError.code` strings. Unknown future codes are forwarded as-is; SDKs surface them as a local `unknown` while keeping the raw wire code. |
 | [`Entrypoint`](#entrypoint) | constant | Named entrypoint a plugin exports (Cloudflare Workers named-entrypoint analogue). Each value is a capability the host calls over RPC; triggers on the default entrypoint (`event`, `job`) are declared separately. |
+| [`PersonalMatch`](#personalmatch) | constant | How `readPersonalState` and `writePersonalState` name titles. |
+| [`RatingScaleKind`](#ratingscalekind) | constant | What kind of scale a store rates titles on. |
+| [`ReadingStatus`](#readingstatus) | constant | Where the account holder is with a title on a store that tracks reading. |
 | [`PortalAuthMode`](#portalauthmode) | constant | Portal Accounts connect mode for storefronts. |
 | [`CliArgKind`](#cliargkind) | constant | Value kind for a `CliArgSpec`. |
 | [`WorkKind`](#workkind) | constant | What family of creative work a record describes (FRBR work). Every record names one: `unspecified` is refused by the host, so a guest that forgets the field fails instead of silently describing a book. Whether a podcast work is a show or an episode is structural, not a kind: an episode names its show through `parentProductId`, a show names no parent. |
@@ -4787,6 +4792,37 @@ false, so a guest that says nothing keeps the plain behaviour.
 - `feeds`: True when `listFeeds` and `readFeed` answer: the store offers ranked lists of books (bestsellers, deals, editors' picks) that the host shows as Discover shelves. The host asks only stores that declare it.
 - `personalReads`: The parts of a patron's own state on this store (listening position, finished flag, ratings, review) that `readPersonalState` answers. All false (the default) means the host never asks.
 - `personalWrites`: The parts of a patron's own state `writePersonalState` saves on the store. All false (the default) means the host never sends changes.
+- `personalMatch`: How the host names the titles it asks about: by the product ids the account's scan listed (the default), or, for a store that keeps a patron's shelves without selling them, by the identifiers of the patron's titles in the library (`ReadPersonalStateParams.titles`).
+- `ratingScale`: The scale the store rates on. The host keeps a patron's own rating in half stars and converts at the boundary (`docs/adr/store-personal- state.md`). The default is whole stars.
+
+### RatingScale
+
+```python
+class RatingScale(TypedDict)
+```
+
+The scale a store rates titles on.
+
+**Attributes**
+
+- `kind`: The kind of scale.
+- `steps`: The scale's top step for `points` (2 to 100) and `thumbs` (2 or 3); ignored for stars.
+- `dimensions`: True when the store rates the performance and the story apart from the overall rating (`PersonalStateEntry.ratingPerformance` and `ratingStory`, whole stars; Audible). Only a `wholeStars` scale may declare it. False (the default) means the store keeps one overall rating, and the host keeps Bookclerk's performance and story ratings whatever the store answers.
+
+### PersonalTitleRef
+
+```python
+class PersonalTitleRef(TypedDict)
+```
+
+One title the host asks a store about by its identifiers
+(`PersonalMatch.identifiers`).
+
+**Attributes**
+
+- `productId`: The host's key for the title (its work id); entries answer with it as `PersonalStateEntry.productId`.
+- `identifiers`: The title's identifiers in the library (ISBN, ASIN, the store's own schemes); at most `maxPersonalTitleIdentifiers`.
+- `storeRef`: The store's own reference for the title, as an earlier entry's `storeRef` gave it; empty before the store first matched it.
 
 ### Brand
 
@@ -9199,6 +9235,8 @@ Which parts of an account holder's own state a call or capability covers.
 - `finished`: Finished flag.
 - `ratings`: Overall, performance and story star ratings.
 - `review`: Review title and text.
+- `readingStatus`: Reading status (want to read, reading, read, did not finish).
+- `readingDates`: The dates the account holder started and finished the title.
 
 ### ReadPersonalStateParams
 
@@ -9216,6 +9254,7 @@ Params of `ContentSource.readPersonalState`.
 - `syncToken`: Opaque token from the previous reply's `syncToken`; empty for a full read. Ignored when `productIds` is not empty.
 - `cursor`: Opaque position from the previous reply's `nextCursor`; empty on the first page. At most `maxScanCursorBytes`.
 - `fields`: The fields the host wants; the guest may leave the rest unknown.
+- `titles`: For a store matched by identifiers (`PersonalMatch.identifiers`): the titles in `productIds`, in the same order, with their identifiers. Empty for a store matched by product id.
 
 ### PersonalStateEntry
 
@@ -9243,6 +9282,13 @@ changed when it read it).
 - `reviewTitle`: Review headline; at most `maxReviewTitleBytes`. Plain text. Omitted when absent (wire zero value).
 - `reviewText`: Review body; at most `maxReviewTextBytes`. Plain text, never HTML. Omitted when absent (wire zero value).
 - `reviewChangedAtUnixMs`: When the review last changed. Omitted when absent (wire zero value).
+- `ratingSteps`: Overall rating in the store's declared `RatingScale` steps, for a store whose scale is not whole stars (those use `ratingOverall`); 0 means unrated. Shares `ratingsChangedAtUnixMs`. Omitted when absent (wire zero value).
+- `readingStatus`: Reading status.
+- `readingStatusChangedAtUnixMs`: When the reading status last changed. Omitted when absent (wire zero value).
+- `startedOn`: The day the account holder started the title, `YYYY-MM-DD`; absent when not set. Omitted when absent (wire zero value).
+- `finishedOn`: The day the account holder finished the title, `YYYY-MM-DD`; absent when not set. Omitted when absent (wire zero value).
+- `readingDatesChangedAtUnixMs`: When either date last changed. Omitted when absent (wire zero value).
+- `storeRef`: The store's own reference for the title (for example its book id), for a store matched by identifiers: the host sends it back in `PersonalTitleRef.storeRef`. At most `maxPersonalStoreRefBytes`. Omitted when absent (wire zero value).
 
 ### ReadPersonalStateResult
 
@@ -11313,6 +11359,30 @@ Named entrypoint a plugin exports (Cloudflare Workers named-entrypoint
 analogue). Each value is a capability the host calls over RPC; triggers on
 the default entrypoint (`event`, `job`) are declared separately.
 
+### PersonalMatch
+
+```python
+PersonalMatch = Literal['products', 'identifiers']
+```
+
+How `readPersonalState` and `writePersonalState` name titles.
+
+### RatingScaleKind
+
+```python
+RatingScaleKind = Literal['wholeStars', 'halfStars', 'points', 'thumbs']
+```
+
+What kind of scale a store rates titles on.
+
+### ReadingStatus
+
+```python
+ReadingStatus = Literal['unknown', 'none', 'wantToRead', 'reading', 'read', 'didNotFinish']
+```
+
+Where the account holder is with a title on a store that tracks reading.
+
 ### PortalAuthMode
 
 ```python
@@ -11365,7 +11435,7 @@ alone. `unspecified` is refused.
 ### IdentifierScheme
 
 ```python
-IdentifierScheme = Literal['isbn', 'asin', 'openLibraryEdition', 'openLibraryWork']
+IdentifierScheme = Literal['isbn', 'asin', 'openLibraryEdition', 'openLibraryWork', 'hardcoverBo...
 ```
 
 Scheme of an external identifier. The scheme fixes whether the id names a

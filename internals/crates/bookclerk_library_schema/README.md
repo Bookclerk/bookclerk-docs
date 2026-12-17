@@ -183,6 +183,7 @@ stays in `bookclerk-library`. See `docs/internals/architecture.md`.
 - `models::PublishDomainEventOutcome`
 - `models::PublishDomainEventSpec`
 - `models::QueueWisher`
+- `models::ReadingShelf`
 - `models::RequestStatus`
 - `models::SecurityAuditEvent`
 - `models::StoredPasskey`

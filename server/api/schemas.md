@@ -1959,7 +1959,7 @@ One holding of a listing.
 
 Scheme of an edition identifier (`edition_identifiers.scheme`).
 
-Type: one of `isbn`, `asin`, `openlibrary_edition`, `openlibrary_work`
+Type: one of `isbn`, `asin`, `openlibrary_edition`, `openlibrary_work`, `hardcover_book`, `hardcover_edition`
 
 ## ImpersonateRequest
 
@@ -4919,6 +4919,12 @@ Body of `POST /api/me/notifications/inbox/read`.
 
 - `notification_id` *string or null* — One notification to mark read; absent or `null` marks the whole inbox read.
 
+## ReadingStatusJson
+
+Where a patron is with a work, the shelves a reading tracker keeps.
+
+Type: one of `want_to_read`, `reading`, `read`, `did_not_finish`
+
 ## ReadMarked
 
 How many entries a read marked.
@@ -6652,10 +6658,13 @@ own state to change. A field left out keeps its stored value; `null`
 clears a rating or the tags.
 
 - `is_finished` *boolean or null* — Whether the caller finished the work.
-- `rating_overall` *number (double) or null* — Overall rating, 0 to 5; `null` clears it.
-- `rating_performance` *number (double) or null* — Narration rating, 0 to 5; `null` clears it.
-- `rating_story` *number (double) or null* — Story rating, 0 to 5; `null` clears it.
+- `rating_overall` *number (double) or null* — Overall rating, 0.5 to 5 in half stars; `null` clears it.
+- `rating_performance` *number (double) or null* — Narration rating, 0.5 to 5 in half stars; `null` clears it.
+- `rating_story` *number (double) or null* — Story rating, 0.5 to 5 in half stars; `null` clears it.
 - `tags` *string or null* — Tags separated by whitespace (at most 32, each at most 64 bytes, 1024 bytes in all); `null` or an empty string clears them.
+- `reading_status` *[`ReadingStatusJson`](#readingstatusjson) or null* — The shelf to put the work on; `null` takes it off every shelf. Marking the work finished without a status puts it on `read`; `read` without `is_finished` marks it finished, and any other shelf, or `null`, without it marks it unfinished.
+- `started_on` *string or null* — The day the caller started, `YYYY-MM-DD`; `null` clears it.
+- `finished_on` *string or null* — The day the caller finished, `YYYY-MM-DD`; `null` clears it.
 - `review` *[`WorkReviewJson`](#workreviewjson) or null* — The caller's review; `null` removes it.
 
 ## WorkStateJson
@@ -6667,6 +6676,9 @@ The caller's own state for a work.
 - `rating_performance` *number (double) or null* — Narration rating, 0 to 5.
 - `rating_story` *number (double) or null* — Story rating, 0 to 5.
 - `tags` *string or null* — The caller's tags, as one serialized string.
+- `reading_status` *[`ReadingStatusJson`](#readingstatusjson) or null* — The shelf the caller has the work on, when any.
+- `started_on` *string or null* — The day the caller started the work, `YYYY-MM-DD`.
+- `finished_on` *string or null* — The day the caller finished the work, `YYYY-MM-DD`.
 - `review` *[`WorkReviewJson`](#workreviewjson) or null* — The caller's review, when they wrote one.
 
 ## WorkSummaryJson

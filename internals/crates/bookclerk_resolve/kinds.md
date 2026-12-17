@@ -224,6 +224,8 @@ pub enum IdentifierScheme {
     Asin,
     OpenLibraryEdition,
     OpenLibraryWork,
+    HardcoverBook,
+    HardcoverEdition,
 }
 ```
 
@@ -235,6 +237,8 @@ Scheme of an external identifier; it fixes level and strength.
 - `Asin`: Amazon ASIN in one marketplace; a strong edition identifier.
 - `OpenLibraryEdition`: OpenLibrary edition id (`OL…M`); a strong edition identifier.
 - `OpenLibraryWork`: OpenLibrary work id (`OL…W`); names a work.
+- `HardcoverBook`: Hardcover book id (decimal); names a work.
+- `HardcoverEdition`: Hardcover edition id (decimal); a strong edition identifier.
 
 #### IdentifierScheme::ALL
 

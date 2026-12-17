@@ -61,6 +61,18 @@ pub fn get_ratings(self) -> bool
 pub fn get_review(self) -> bool
 ```
 
+#### Reader::get_reading_status
+
+```rust
+pub fn get_reading_status(self) -> bool
+```
+
+#### Reader::get_reading_dates
+
+```rust
+pub fn get_reading_dates(self) -> bool
+```
+
 Implements: `Clone`, `Copy`, `Debug`, `From<Reader<'a>>`, `From<StructReader<'a>>`, `FromPointerReader<'a>`, `HasTypeId`, `Imbue<'a>`, `IntoInternalStructReader<'a>`, `SetterInput<Owned>`
 
 ### Builder
@@ -141,6 +153,30 @@ pub fn get_review(self) -> bool
 
 ```rust
 pub fn set_review(&mut self, value: bool)
+```
+
+#### Builder::get_reading_status
+
+```rust
+pub fn get_reading_status(self) -> bool
+```
+
+#### Builder::set_reading_status
+
+```rust
+pub fn set_reading_status(&mut self, value: bool)
+```
+
+#### Builder::get_reading_dates
+
+```rust
+pub fn get_reading_dates(self) -> bool
+```
+
+#### Builder::set_reading_dates
+
+```rust
+pub fn set_reading_dates(&mut self, value: bool)
 ```
 
 Implements: `From<Builder<'a>>`, `From<StructBuilder<'a>>`, `FromPointerBuilder<'a>`, `HasStructSize`, `HasTypeId`, `ImbueMut<'a>`

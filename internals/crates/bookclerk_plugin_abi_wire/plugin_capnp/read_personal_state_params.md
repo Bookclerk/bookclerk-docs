@@ -109,6 +109,18 @@ pub fn get_fields(self) -> Result<Reader<'a>>
 pub fn has_fields(&self) -> bool
 ```
 
+#### Reader::get_titles
+
+```rust
+pub fn get_titles(self) -> Result<Reader<'a, Owned>>
+```
+
+#### Reader::has_titles
+
+```rust
+pub fn has_titles(&self) -> bool
+```
+
 Implements: `Clone`, `Copy`, `Debug`, `From<Reader<'a>>`, `From<StructReader<'a>>`, `FromPointerReader<'a>`, `HasTypeId`, `Imbue<'a>`, `IntoInternalStructReader<'a>`, `SetterInput<Owned>`
 
 ### Builder
@@ -285,6 +297,30 @@ pub fn init_fields(self) -> Builder<'a>
 
 ```rust
 pub fn has_fields(&self) -> bool
+```
+
+#### Builder::get_titles
+
+```rust
+pub fn get_titles(self) -> Result<Builder<'a, Owned>>
+```
+
+#### Builder::set_titles
+
+```rust
+pub fn set_titles(&mut self, value: Reader<'_, Owned>) -> Result<()>
+```
+
+#### Builder::init_titles
+
+```rust
+pub fn init_titles(self, size: u32) -> Builder<'a, Owned>
+```
+
+#### Builder::has_titles
+
+```rust
+pub fn has_titles(&self) -> bool
 ```
 
 Implements: `From<Builder<'a>>`, `From<StructBuilder<'a>>`, `FromPointerBuilder<'a>`, `HasStructSize`, `HasTypeId`, `ImbueMut<'a>`

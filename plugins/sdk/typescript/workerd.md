@@ -1370,6 +1370,12 @@ Re-exports [FetchTitleParams](generated.md#fetchtitleparams)
 
 ***
 
+### FinishedState
+
+Re-exports [FinishedState](abi.md#finishedstate)
+
+***
+
 ### fromBridgeJson
 
 Re-exports [fromBridgeJson](plugin.md#frombridgejson)
@@ -2624,6 +2630,48 @@ Re-exports [PassageKind](abi.md#passagekind)
 
 ***
 
+### PersonalFields
+
+Re-exports [PersonalFields](generated.md#personalfields)
+
+***
+
+### PersonalMatch
+
+Re-exports [PersonalMatch](abi.md#personalmatch)
+
+***
+
+### PersonalStateChange
+
+Re-exports [PersonalStateChange](generated.md#personalstatechange)
+
+***
+
+### PersonalStateEntry
+
+Re-exports [PersonalStateEntry](generated.md#personalstateentry)
+
+***
+
+### PersonalTitleRef
+
+Re-exports [PersonalTitleRef](generated.md#personaltitleref)
+
+***
+
+### PersonalWriteOutcome
+
+Re-exports [PersonalWriteOutcome](generated.md#personalwriteoutcome)
+
+***
+
+### PersonalWriteStatus
+
+Re-exports [PersonalWriteStatus](abi.md#personalwritestatus)
+
+***
+
 ### PLUGIN\_MIGRATION\_APPLY\_OVERHEAD
 
 Re-exports [PLUGIN_MIGRATION_APPLY_OVERHEAD](README.md#plugin_migration_apply_overhead)
@@ -2840,6 +2888,18 @@ Re-exports [QueueSendOptions](env.md#queuesendoptions)
 
 ***
 
+### RatingScale
+
+Re-exports [RatingScale](generated.md#ratingscale-1)
+
+***
+
+### RatingScaleKind
+
+Re-exports [RatingScaleKind](abi.md#ratingscalekind)
+
+***
+
 ### rawStreamCeiling
 
 Re-exports [rawStreamCeiling](README.md#rawstreamceiling)
@@ -2852,6 +2912,12 @@ Re-exports [ReadFeedParams](generated.md#readfeedparams)
 
 ***
 
+### ReadingStatus
+
+Re-exports [ReadingStatus](abi.md#readingstatus)
+
+***
+
 ### readKeyed
 
 Re-exports [readKeyed](README.md#readkeyed)
@@ -2861,6 +2927,18 @@ Re-exports [readKeyed](README.md#readkeyed)
 ### ReadOptions
 
 Re-exports [ReadOptions](plugin.md#readoptions)
+
+***
+
+### ReadPersonalStateParams
+
+Re-exports [ReadPersonalStateParams](generated.md#readpersonalstateparams)
+
+***
+
+### ReadPersonalStateResult
+
+Re-exports [ReadPersonalStateResult](generated.md#readpersonalstateresult)
 
 ***
 
@@ -3581,6 +3659,18 @@ Re-exports [WriteCondition](README.md#writecondition)
 ### WriteOptions
 
 Re-exports [WriteOptions](plugin.md#writeoptions)
+
+***
+
+### WritePersonalStateParams
+
+Re-exports [WritePersonalStateParams](generated.md#writepersonalstateparams)
+
+***
+
+### WritePersonalStateResult
+
+Re-exports [WritePersonalStateResult](generated.md#writepersonalstateresult)
 
 ***
 

@@ -228,7 +228,7 @@ Books in the library, scans and acquires.
 | [`GET /api/library/series`](library.md#get-apilibraryseries) | Lists the series of the works the library holds, by name, with how many of them the caller may see. |
 | [`GET /api/library/authors`](library.md#get-apilibraryauthors) | Lists the authors of the works the library holds, by name. |
 | [`GET /api/library/narrators`](library.md#get-apilibrarynarrators) | Lists the narrators of the works the library holds, by name. |
-| [`PUT /api/library/works/{id}/state`](library.md#put-apilibraryworksidstate) | Changes the caller's own state for a work: finished, ratings and tags. |
+| [`PUT /api/library/works/{id}/state`](library.md#put-apilibraryworksidstate) | Changes the caller's own state for a work: finished, ratings, tags, reading status and dates, and review. |
 | [`GET /api/library/works/facets/{facet}`](library.md#get-apilibraryworksfacetsfacet) | Lists the values a facet has across the library's held works, with how many works have each, for the library page's filter menus. `tag` lists the caller's own tags (none for an operator token). |
 | [`GET /api/library/editions/{id}/cover`](library.md#get-apilibraryeditionsidcover) | Serves the JPEG cover written beside an edition's acquired file on this node's local destination. |
 | [`GET /api/library/editions/{id}/playback`](library.md#get-apilibraryeditionsidplayback) | Reads whether and what the caller may play of an edition, with their own progress and bookmarks. |

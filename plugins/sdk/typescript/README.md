@@ -5715,7 +5715,7 @@ An identifier, or none for a blank value.
 
 | Parameter | Type | Description |
 | ------ | ------ | ------ |
-| `scheme` | `"isbn"` \| `"asin"` \| `"openLibraryEdition"` \| `"openLibraryWork"` | The identifier's scheme. |
+| `scheme` | \| `"isbn"` \| `"asin"` \| `"openLibraryEdition"` \| `"openLibraryWork"` \| `"hardcoverBook"` \| `"hardcoverEdition"` | The identifier's scheme. |
 | `value` | `string` | Its value. |
 | `marketplace?` | `string` \| `null` | The marketplace it belongs to (ASINs), if any. |
 
@@ -5937,7 +5937,7 @@ without separators and as ISBN-13 when they are a valid ISBN-10.
 
 | Parameter | Type | Description |
 | ------ | ------ | ------ |
-| `scheme` | `"isbn"` \| `"asin"` \| `"openLibraryEdition"` \| `"openLibraryWork"` | The identifier's scheme. |
+| `scheme` | \| `"isbn"` \| `"asin"` \| `"openLibraryEdition"` \| `"openLibraryWork"` \| `"hardcoverBook"` \| `"hardcoverEdition"` | The identifier's scheme. |
 | `raw` | `string` | The value as the store gave it. |
 
 #### Returns
@@ -9906,6 +9906,12 @@ Re-exports [PersonalFields](generated.md#personalfields)
 
 ***
 
+### PersonalMatch
+
+Re-exports [PersonalMatch](abi.md#personalmatch)
+
+***
+
 ### PersonalStateChange
 
 Re-exports [PersonalStateChange](generated.md#personalstatechange)
@@ -9915,6 +9921,12 @@ Re-exports [PersonalStateChange](generated.md#personalstatechange)
 ### PersonalStateEntry
 
 Re-exports [PersonalStateEntry](generated.md#personalstateentry)
+
+***
+
+### PersonalTitleRef
+
+Re-exports [PersonalTitleRef](generated.md#personaltitleref)
 
 ***
 
@@ -10308,9 +10320,27 @@ Re-exports [QueueSendReply](generated.md#queuesendreply)
 
 ***
 
+### RatingScale
+
+Re-exports [RatingScale](generated.md#ratingscale-1)
+
+***
+
+### RatingScaleKind
+
+Re-exports [RatingScaleKind](abi.md#ratingscalekind)
+
+***
+
 ### ReadFeedParams
 
 Re-exports [ReadFeedParams](generated.md#readfeedparams)
+
+***
+
+### ReadingStatus
+
+Re-exports [ReadingStatus](abi.md#readingstatus)
 
 ***
 

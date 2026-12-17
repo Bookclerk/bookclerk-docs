@@ -14,6 +14,8 @@ See `docs/adr/store-personal-state.md`.
 | --- | --- | --- |
 | [`PersonalStateField`](#personalstatefield) | enum | The entry field that broke a rule. |
 | [`PersonalStateReplyError`](#personalstatereplyerror) | enum | Why the host refused a personal-state reply; nothing from a refused reply is merged. |
+| [`any_personal_field`](#any_personal_field) | function | Whether `fields` names any part of a patron's state. |
+| [`is_valid_reading_day`](#is_valid_reading_day) | function | Whether `day` is a calendar date written `YYYY-MM-DD` (years 1000 to 9999), the form `startedOn` and `finishedOn` carry. |
 | [`is_valid_personal_product_id`](#is_valid_personal_product_id) | function | Whether `id` is a usable store product id: not empty, at most `MAX_PERSONAL_PRODUCT_ID_BYTES`, and free of control characters. |
 | [`validate_read_personal_state`](#validate_read_personal_state) | function | Validates a `readPersonalState` reply against the request it answers. |
 | [`validate_write_personal_state`](#validate_write_personal_state) | function | Validates a `writePersonalState` reply against the changes it answers. |
@@ -27,6 +29,9 @@ See `docs/adr/store-personal-state.md`.
 | [`MAX_PERSONAL_PRODUCT_ID_BYTES`](#max_personal_product_id_bytes) | constant | Longest store product id in bytes. |
 | [`MAX_PERSONAL_OUTCOME_TEXT_BYTES`](#max_personal_outcome_text_bytes) | constant | Longest outcome `code` or `message` in bytes. |
 | [`MAX_STAR_RATING`](#max_star_rating) | constant | Highest star rating a store may report or receive. |
+| [`MAX_RATING_STEPS`](#max_rating_steps) | constant | Highest `ratingSteps` a store may report: the top of the largest scale (`points` out of 100). |
+| [`MAX_PERSONAL_TITLE_IDENTIFIERS`](#max_personal_title_identifiers) | constant | Most identifiers on one title the host asks about by identifiers. |
+| [`MAX_PERSONAL_STORE_REF_BYTES`](#max_personal_store_ref_bytes) | constant | Longest store reference for a title in bytes. |
 | [`MAX_PERSONAL_TIMELINE_MS`](#max_personal_timeline_ms) | constant | Longest position or runtime a store may report, in milliseconds (1,000 hours; the longest audiobooks run about 150). |
 
 ## Enums
@@ -38,6 +43,8 @@ pub enum PersonalStateField {
     ProductId,
     Timeline,
     Rating,
+    ReadingDate,
+    StoreRef,
     ReviewTitle,
     ReviewText,
 }
@@ -49,7 +56,11 @@ The entry field that broke a rule.
 
 - `ProductId`: `productId` was empty, too long, or held a control character.
 - `Timeline`: `positionMs` or `runtimeMs` was over [`MAX_PERSONAL_TIMELINE_MS`](#max_personal_timeline_ms).
-- `Rating`: A rating was over [`MAX_STAR_RATING`](#max_star_rating).
+- `Rating`: A star rating was over [`MAX_STAR_RATING`](#max_star_rating), or `ratingSteps` over
+  [`MAX_RATING_STEPS`](#max_rating_steps).
+- `ReadingDate`: `startedOn` or `finishedOn` was not a `YYYY-MM-DD` calendar date.
+- `StoreRef`: `storeRef` was over [`MAX_PERSONAL_STORE_REF_BYTES`](#max_personal_store_ref_bytes) or held a
+  control character.
 - `ReviewTitle`: `reviewTitle` was over [`MAX_REVIEW_TITLE_BYTES`](#max_review_title_bytes) or held a control
   character.
 - `ReviewText`: `reviewText` was over [`MAX_REVIEW_TEXT_BYTES`](#max_review_text_bytes) or held a control
@@ -106,6 +117,39 @@ is merged.
 Implements: `Clone`, `Debug`, `Display`, `Eq`, `Error`, `From<PersonalStateReplyError>`, `PartialEq`
 
 ## Functions
+
+### any_personal_field
+
+```rust
+pub fn any_personal_field(fields: &PersonalFields) -> bool
+```
+
+Whether `fields` names any part of a patron's state.
+
+#### Arguments
+
+* `fields` - The fields a capability or call covers.
+
+#### Returns
+
+`true` when at least one field is set.
+
+### is_valid_reading_day
+
+```rust
+pub fn is_valid_reading_day(day: &str) -> bool
+```
+
+Whether `day` is a calendar date written `YYYY-MM-DD` (years 1000 to
+9999), the form `startedOn` and `finishedOn` carry.
+
+#### Arguments
+
+* `day` - The date the guest sent.
+
+#### Returns
+
+`true` when the date exists in the proleptic Gregorian calendar.
 
 ### is_valid_personal_product_id
 
@@ -307,6 +351,31 @@ pub const MAX_STAR_RATING: u32 = 5;
 ```
 
 Highest star rating a store may report or receive.
+
+### MAX_RATING_STEPS
+
+```rust
+pub const MAX_RATING_STEPS: u32 = 100;
+```
+
+Highest `ratingSteps` a store may report: the top of the largest scale
+(`points` out of 100).
+
+### MAX_PERSONAL_TITLE_IDENTIFIERS
+
+```rust
+pub const MAX_PERSONAL_TITLE_IDENTIFIERS: usize = _;
+```
+
+Most identifiers on one title the host asks about by identifiers.
+
+### MAX_PERSONAL_STORE_REF_BYTES
+
+```rust
+pub const MAX_PERSONAL_STORE_REF_BYTES: usize = _;
+```
+
+Longest store reference for a title in bytes.
 
 ### MAX_PERSONAL_TIMELINE_MS
 

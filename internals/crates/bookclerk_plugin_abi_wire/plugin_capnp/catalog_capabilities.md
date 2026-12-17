@@ -115,6 +115,24 @@ pub fn get_personal_writes(self) -> Result<Reader<'a>>
 pub fn has_personal_writes(&self) -> bool
 ```
 
+#### Reader::get_personal_match
+
+```rust
+pub fn get_personal_match(self) -> Result<PersonalMatch, NotInSchema>
+```
+
+#### Reader::get_rating_scale
+
+```rust
+pub fn get_rating_scale(self) -> Result<Reader<'a>>
+```
+
+#### Reader::has_rating_scale
+
+```rust
+pub fn has_rating_scale(&self) -> bool
+```
+
 Implements: `Clone`, `Copy`, `Debug`, `From<Reader<'a>>`, `From<StructReader<'a>>`, `FromPointerReader<'a>`, `HasTypeId`, `Imbue<'a>`, `IntoInternalStructReader<'a>`, `SetterInput<Owned>`
 
 ### Builder
@@ -305,6 +323,42 @@ pub fn init_personal_writes(self) -> Builder<'a>
 pub fn has_personal_writes(&self) -> bool
 ```
 
+#### Builder::get_personal_match
+
+```rust
+pub fn get_personal_match(self) -> Result<PersonalMatch, NotInSchema>
+```
+
+#### Builder::set_personal_match
+
+```rust
+pub fn set_personal_match(&mut self, value: PersonalMatch)
+```
+
+#### Builder::get_rating_scale
+
+```rust
+pub fn get_rating_scale(self) -> Result<Builder<'a>>
+```
+
+#### Builder::set_rating_scale
+
+```rust
+pub fn set_rating_scale(&mut self, value: Reader<'_>) -> Result<()>
+```
+
+#### Builder::init_rating_scale
+
+```rust
+pub fn init_rating_scale(self) -> Builder<'a>
+```
+
+#### Builder::has_rating_scale
+
+```rust
+pub fn has_rating_scale(&self) -> bool
+```
+
 Implements: `From<Builder<'a>>`, `From<StructBuilder<'a>>`, `FromPointerBuilder<'a>`, `HasStructSize`, `HasTypeId`, `ImbueMut<'a>`
 
 ### Pipeline
@@ -325,6 +379,12 @@ pub fn get_personal_reads(&self) -> Pipeline
 
 ```rust
 pub fn get_personal_writes(&self) -> Pipeline
+```
+
+#### Pipeline::get_rating_scale
+
+```rust
+pub fn get_rating_scale(&self) -> Pipeline
 ```
 
 Implements: `FromTypelessPipeline`

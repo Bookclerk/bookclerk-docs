@@ -1539,6 +1539,17 @@ True when `listFeeds` and `readFeed` answer: the store offers ranked
 lists of books (bestsellers, deals, editors' picks) that the host shows
 as Discover shelves. The host asks only stores that declare it.
 
+##### personalMatch
+
+```ts
+personalMatch: "products" | "identifiers";
+```
+
+How the host names the titles it asks about: by the product ids the
+account's scan listed (the default), or, for a store that keeps a
+patron's shelves without selling them, by the identifiers of the
+patron's titles in the library (`ReadPersonalStateParams.titles`).
+
 ##### personalReads
 
 ```ts
@@ -1587,6 +1598,16 @@ qualityOffers: boolean;
 True when `qualityOffers` answers which audio quality an account would
 download for a title. The host's quality-upgrade check asks only stores
 that declare it.
+
+##### ratingScale
+
+```ts
+ratingScale: RatingScale;
+```
+
+The scale the store rates on. The host keeps a patron's own rating in
+half stars and converts at the boundary
+(`docs/adr/store-personal-state.md`). The default is whole stars.
 
 ##### relatedListing
 
@@ -6302,7 +6323,13 @@ Omitted when absent (wire zero value).
 ##### scheme
 
 ```ts
-scheme: "isbn" | "asin" | "openLibraryEdition" | "openLibraryWork";
+scheme: 
+  | "isbn"
+  | "asin"
+  | "openLibraryEdition"
+  | "openLibraryWork"
+  | "hardcoverBook"
+  | "hardcoverEdition";
 ```
 
 Scheme the value belongs to; it decides the identifier's level.
@@ -8216,6 +8243,7 @@ Omitted when absent (wire zero value).
 
 ```ts
 present: (
+  | "identifiers"
   | "publisher"
   | "chapters"
   | "title"
@@ -8228,7 +8256,6 @@ present: (
   | "tags"
   | "abridgement"
   | "expressionKind"
-  | "identifiers"
   | "credits"
   | "duration"
   | "explicitness")[];
@@ -8346,6 +8373,7 @@ kept. At most `maxMetadataFileBytes`.
 
 ```ts
 fields: (
+  | "identifiers"
   | "publisher"
   | "chapters"
   | "title"
@@ -8358,7 +8386,6 @@ fields: (
   | "tags"
   | "abridgement"
   | "expressionKind"
-  | "identifiers"
   | "credits"
   | "duration"
   | "explicitness")[];
@@ -11069,6 +11096,22 @@ ratings: boolean;
 
 Overall, performance and story star ratings.
 
+##### readingDates
+
+```ts
+readingDates: boolean;
+```
+
+The dates the account holder started and finished the title.
+
+##### readingStatus
+
+```ts
+readingStatus: boolean;
+```
+
+Reading status (want to read, reading, read, did not finish).
+
 ##### review
 
 ```ts
@@ -11132,6 +11175,16 @@ finishedChangedAtUnixMs?: number;
 When the finished flag last changed.
 Omitted when absent (wire zero value).
 
+##### finishedOn?
+
+```ts
+finishedOn?: string;
+```
+
+The day the account holder finished the title, `YYYY-MM-DD`; absent
+when not set.
+Omitted when absent (wire zero value).
+
 ##### positionChangedAtUnixMs?
 
 ```ts
@@ -11187,6 +11240,17 @@ When any rating last changed. Three ratings of 0 with this 0 read as
 not reported (the host keeps its own); send it with a cleared rating.
 Omitted when absent (wire zero value).
 
+##### ratingSteps?
+
+```ts
+ratingSteps?: number;
+```
+
+Overall rating in the store's declared `RatingScale` steps, for a store
+whose scale is not whole stars (those use `ratingOverall`); 0 means
+unrated. Shares `ratingsChangedAtUnixMs`.
+Omitted when absent (wire zero value).
+
 ##### ratingStory?
 
 ```ts
@@ -11194,6 +11258,32 @@ ratingStory?: number;
 ```
 
 Story rating, 1 to 5; 0 means unrated.
+Omitted when absent (wire zero value).
+
+##### readingDatesChangedAtUnixMs?
+
+```ts
+readingDatesChangedAtUnixMs?: number;
+```
+
+When either date last changed.
+Omitted when absent (wire zero value).
+
+##### readingStatus
+
+```ts
+readingStatus: "unknown" | "none" | "wantToRead" | "reading" | "read" | "didNotFinish";
+```
+
+Reading status.
+
+##### readingStatusChangedAtUnixMs?
+
+```ts
+readingStatusChangedAtUnixMs?: number;
+```
+
+When the reading status last changed.
 Omitted when absent (wire zero value).
 
 ##### reviewChangedAtUnixMs?
@@ -11232,6 +11322,63 @@ runtimeMs?: number;
 The recording's runtime in milliseconds when known, so the host can
 check the position belongs to the same timeline.
 Omitted when absent (wire zero value).
+
+##### startedOn?
+
+```ts
+startedOn?: string;
+```
+
+The day the account holder started the title, `YYYY-MM-DD`; absent
+when not set.
+Omitted when absent (wire zero value).
+
+##### storeRef?
+
+```ts
+storeRef?: string;
+```
+
+The store's own reference for the title (for example its book id), for
+a store matched by identifiers: the host sends it back in
+`PersonalTitleRef.storeRef`. At most `maxPersonalStoreRefBytes`.
+Omitted when absent (wire zero value).
+
+***
+
+### PersonalTitleRef
+
+One title the host asks a store about by its identifiers
+(`PersonalMatch.identifiers`).
+
+#### Properties
+
+##### identifiers
+
+```ts
+identifiers: Identifier[];
+```
+
+The title's identifiers in the library (ISBN, ASIN, the store's own
+schemes); at most `maxPersonalTitleIdentifiers`.
+
+##### productId
+
+```ts
+productId: string;
+```
+
+The host's key for the title (its work id); entries answer with it as
+`PersonalStateEntry.productId`.
+
+##### storeRef
+
+```ts
+storeRef: string;
+```
+
+The store's own reference for the title, as an earlier entry's
+`storeRef` gave it; empty before the store first matched it.
 
 ***
 
@@ -11651,7 +11798,7 @@ Omitted when absent (wire zero value).
 ##### portalAuthMode
 
 ```ts
-portalAuthMode: "unspecified" | "password" | "oauth" | "none";
+portalAuthMode: "none" | "unspecified" | "password" | "oauth";
 ```
 
 Portal Accounts connect mode for storefronts.
@@ -12915,6 +13062,44 @@ Outbox row ids in send order.
 
 ***
 
+### RatingScale
+
+The scale a store rates titles on.
+
+#### Properties
+
+##### dimensions
+
+```ts
+dimensions: boolean;
+```
+
+True when the store rates the performance and the story apart from
+the overall rating (`PersonalStateEntry.ratingPerformance` and
+`ratingStory`, whole stars; Audible). Only a `wholeStars` scale may
+declare it. False (the default) means the store keeps one overall
+rating, and the host keeps Bookclerk's performance and story ratings
+whatever the store answers.
+
+##### kind
+
+```ts
+kind: "wholeStars" | "halfStars" | "points" | "thumbs";
+```
+
+The kind of scale.
+
+##### steps
+
+```ts
+steps: number;
+```
+
+The scale's top step for `points` (2 to 100) and `thumbs` (2 or 3);
+ignored for stars.
+
+***
+
 ### ReadFeedParams
 
 Params of `ContentSource.readFeed`.
@@ -13029,6 +13214,16 @@ syncToken: string;
 
 Opaque token from the previous reply's `syncToken`; empty for a full
 read. Ignored when `productIds` is not empty.
+
+##### titles
+
+```ts
+titles: PersonalTitleRef[];
+```
+
+For a store matched by identifiers (`PersonalMatch.identifiers`): the
+titles in `productIds`, in the same order, with their identifiers.
+Empty for a store matched by product id.
 
 ***
 
@@ -17653,6 +17848,12 @@ Re-exports [PassageKind](abi.md#passagekind)
 
 ***
 
+### PersonalMatch
+
+Re-exports [PersonalMatch](abi.md#personalmatch)
+
+***
+
 ### PersonalWriteStatus
 
 Re-exports [PersonalWriteStatus](abi.md#personalwritestatus)
@@ -17680,6 +17881,18 @@ Re-exports [PriceLookup](abi.md#pricelookup)
 ### ProvisionGrantKind
 
 Re-exports [ProvisionGrantKind](abi.md#provisiongrantkind)
+
+***
+
+### RatingScaleKind
+
+Re-exports [RatingScaleKind](abi.md#ratingscalekind)
+
+***
+
+### ReadingStatus
+
+Re-exports [ReadingStatus](abi.md#readingstatus)
 
 ***
 

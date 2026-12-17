@@ -30,6 +30,7 @@ the library database.
 | [`guest_scan_page`](#guest_scan_page) | function | RPC scan: one page of one account's pass (the host upserts books). |
 | [`guest_read_personal_state`](#guest_read_personal_state) | function | `readPersonalState`: the account holder's state for the titles asked for. Audible has no listing of titles with changed state, so a call with no product ids answers nothing; the host always names its titles. |
 | [`guest_write_personal_state`](#guest_write_personal_state) | function | `writePersonalState`: saves each change's position, finished mark, ratings and review on Audible. A change naming no ASIN is refused. |
+| [`rating_scale`](#rating_scale) | function | The scale Audible rates on: whole stars, with the performance and the story rated apart from the overall rating. |
 | [`personal_reads`](#personal_reads) | function | The fields this guest reads. |
 | [`personal_writes`](#personal_writes) | function | The fields this guest writes. |
 | [`collect_account_books`](#collect_account_books) | function | Fetch every library page for one account without touching the library DB (a full pass). |
@@ -598,6 +599,15 @@ ratings and review on Audible. A change naming no ASIN is refused.
 `unauthorized` for a missing or foreign credential, when the sign-in
 cannot be used, or when the token expired and another install keeps it
 (before any change was saved).
+
+### rating_scale
+
+```rust
+pub fn rating_scale() -> RatingScale
+```
+
+The scale Audible rates on: whole stars, with the performance and the
+story rated apart from the overall rating.
 
 ### personal_reads
 

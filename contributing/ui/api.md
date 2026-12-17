@@ -9577,6 +9577,14 @@ The caller's own state for a work.
 
 #### Properties
 
+##### finished\_on?
+
+```ts
+finished_on?: string | null;
+```
+
+The day they finished it, `YYYY-MM-DD`.
+
 ##### is\_finished
 
 ```ts
@@ -9591,7 +9599,7 @@ Whether they finished it.
 rating_overall: number | null;
 ```
 
-Overall rating (0–5).
+Overall rating (0.5–5 in half stars).
 
 ##### rating\_performance
 
@@ -9599,7 +9607,7 @@ Overall rating (0–5).
 rating_performance: number | null;
 ```
 
-Performance rating (0–5).
+Performance rating (0.5–5 in half stars).
 
 ##### rating\_story
 
@@ -9607,7 +9615,15 @@ Performance rating (0–5).
 rating_story: number | null;
 ```
 
-Story rating (0–5).
+Story rating (0.5–5 in half stars).
+
+##### reading\_status?
+
+```ts
+reading_status?: ReadingStatus | null;
+```
+
+The shelf they have it on, when any.
 
 ##### review?
 
@@ -9616,6 +9632,14 @@ review?: WorkReview | null;
 ```
 
 Their review, when they wrote one.
+
+##### started\_on?
+
+```ts
+started_on?: string | null;
+```
+
+The day they started it, `YYYY-MM-DD`.
 
 ##### tags
 
@@ -9634,6 +9658,14 @@ its value; `null` clears a rating or the tags.
 
 #### Properties
 
+##### finished\_on?
+
+```ts
+finished_on?: string | null;
+```
+
+The day they finished, `YYYY-MM-DD`; `null` clears it.
+
 ##### is\_finished?
 
 ```ts
@@ -9648,7 +9680,7 @@ Whether they finished it.
 rating_overall?: number | null;
 ```
 
-Overall rating (0–5).
+Overall rating (0.5–5 in half stars).
 
 ##### rating\_performance?
 
@@ -9656,7 +9688,7 @@ Overall rating (0–5).
 rating_performance?: number | null;
 ```
 
-Performance rating (0–5).
+Performance rating (0.5–5 in half stars).
 
 ##### rating\_story?
 
@@ -9664,7 +9696,16 @@ Performance rating (0–5).
 rating_story?: number | null;
 ```
 
-Story rating (0–5).
+Story rating (0.5–5 in half stars).
+
+##### reading\_status?
+
+```ts
+reading_status?: ReadingStatus | null;
+```
+
+The shelf to put it on; `null` takes it off every shelf. Finishing
+without a status shelves it as `read`, and `read` marks it finished.
 
 ##### review?
 
@@ -9673,6 +9714,14 @@ review?: WorkReview | null;
 ```
 
 Their review; `null` removes it.
+
+##### started\_on?
+
+```ts
+started_on?: string | null;
+```
+
+The day they started, `YYYY-MM-DD`; `null` clears it.
 
 ##### tags?
 
@@ -10358,6 +10407,16 @@ type PortalPaceMode = "default" | "custom" | "unlimited";
 ```
 
 How a store account's pace is set.
+
+***
+
+### ReadingStatus
+
+```ts
+type ReadingStatus = "want_to_read" | "reading" | "read" | "did_not_finish";
+```
+
+Where a patron is with a work: the shelves a reading tracker keeps.
 
 ***
 

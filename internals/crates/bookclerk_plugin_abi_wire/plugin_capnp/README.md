@@ -11,6 +11,9 @@ Included at crate root because `capnpc` emits `crate::plugin_capnp` paths.
 | [`SettingGrantState`](#settinggrantstate) | enum |  |
 | [`PluginErrorCode`](#pluginerrorcode) | enum |  |
 | [`Entrypoint`](#entrypoint) | enum |  |
+| [`PersonalMatch`](#personalmatch) | enum |  |
+| [`RatingScaleKind`](#ratingscalekind) | enum |  |
+| [`ReadingStatus`](#readingstatus) | enum |  |
 | [`PortalAuthMode`](#portalauthmode) | enum |  |
 | [`CliArgKind`](#cliargkind) | enum |  |
 | [`WorkKind`](#workkind) | enum |  |
@@ -67,6 +70,8 @@ Included at crate root because `capnpc` emits `crate::plugin_capnp` paths.
 | [`MAX_PERSONAL_STATE_BATCH`](#max_personal_state_batch) | constant |  |
 | [`MAX_REVIEW_TITLE_BYTES`](#max_review_title_bytes) | constant |  |
 | [`MAX_REVIEW_TEXT_BYTES`](#max_review_text_bytes) | constant |  |
+| [`MAX_PERSONAL_TITLE_IDENTIFIERS`](#max_personal_title_identifiers) | constant |  |
+| [`MAX_PERSONAL_STORE_REF_BYTES`](#max_personal_store_ref_bytes) | constant |  |
 | [`MAX_REFRESHED_CREDENTIAL_BYTES`](#max_refreshed_credential_bytes) | constant |  |
 | [`MAX_EVENT_CURSOR_BYTES`](#max_event_cursor_bytes) | constant |  |
 | [`MAX_IDENTIFIER_BYTES`](#max_identifier_bytes) | constant |  |
@@ -326,6 +331,8 @@ Included at crate root because `capnpc` emits `crate::plugin_capnp` paths.
 - [`event_consumer_spec`](event_consumer_spec.md)
 - [`plugin_capabilities`](plugin_capabilities.md)
 - [`catalog_capabilities`](catalog_capabilities.md)
+- [`rating_scale`](rating_scale.md)
+- [`personal_title_ref`](personal_title_ref.md)
 - [`brand`](brand.md)
 - [`config_option`](config_option.md)
 - [`config_option_value`](config_option_value.md)
@@ -709,6 +716,45 @@ pub enum Entrypoint {
 
 Implements: `Clone`, `Copy`, `Debug`, `Eq`, `From<Entrypoint>`, `HasTypeId`, `Introspect`, `PartialEq`, `TryFrom<u16>`
 
+### PersonalMatch
+
+```rust
+pub enum PersonalMatch {
+    Products = 0,
+    Identifiers = 1,
+}
+```
+
+Implements: `Clone`, `Copy`, `Debug`, `Eq`, `From<PersonalMatch>`, `HasTypeId`, `Introspect`, `PartialEq`, `TryFrom<u16>`
+
+### RatingScaleKind
+
+```rust
+pub enum RatingScaleKind {
+    WholeStars = 0,
+    HalfStars = 1,
+    Points = 2,
+    Thumbs = 3,
+}
+```
+
+Implements: `Clone`, `Copy`, `Debug`, `Eq`, `From<RatingScaleKind>`, `HasTypeId`, `Introspect`, `PartialEq`, `TryFrom<u16>`
+
+### ReadingStatus
+
+```rust
+pub enum ReadingStatus {
+    Unknown = 0,
+    None = 1,
+    WantToRead = 2,
+    Reading = 3,
+    Read = 4,
+    DidNotFinish = 5,
+}
+```
+
+Implements: `Clone`, `Copy`, `Debug`, `Eq`, `From<ReadingStatus>`, `HasTypeId`, `Introspect`, `PartialEq`, `TryFrom<u16>`
+
 ### PortalAuthMode
 
 ```rust
@@ -783,6 +829,8 @@ pub enum IdentifierScheme {
     Asin = 1,
     OpenLibraryEdition = 2,
     OpenLibraryWork = 3,
+    HardcoverBook = 4,
+    HardcoverEdition = 5,
 }
 ```
 
@@ -1355,6 +1403,18 @@ pub const MAX_REVIEW_TITLE_BYTES: u32 = 256;
 
 ```rust
 pub const MAX_REVIEW_TEXT_BYTES: u32 = 8192;
+```
+
+### MAX_PERSONAL_TITLE_IDENTIFIERS
+
+```rust
+pub const MAX_PERSONAL_TITLE_IDENTIFIERS: u32 = 16;
+```
+
+### MAX_PERSONAL_STORE_REF_BYTES
+
+```rust
+pub const MAX_PERSONAL_STORE_REF_BYTES: u32 = 256;
 ```
 
 ### MAX_REFRESHED_CREDENTIAL_BYTES
