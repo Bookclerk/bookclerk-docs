@@ -18,9 +18,14 @@ The endpoints, as the Audible Android app calls them (paths relative to
 
 | Field | Read | Write |
 | --- | --- | --- |
-| Position | `GET annotations/lastpositions?asins=…` | not yet (needs the live check) |
+| Position | `GET annotations/lastpositions?asins=…` | `PUT lastpositions/{asin}` |
 | Finished | `GET stats/status/finished` | `PUT stats/events` |
 | Ratings, review | `GET library/reviews/{asin}` | `PUT catalog/review` |
+
+A position write names the recording by its content reference (ACR),
+which `GET content/{asin}/metadata?response_groups=content_reference`
+answers ([`parse_content_acr`](#parse_content_acr)); Audible refuses a position whose ACR
+does not belong to the ASIN.
 
 | Item | Kind | Summary |
 | --- | --- | --- |
@@ -31,7 +36,7 @@ The endpoints, as the Audible Android app calls them (paths relative to
 | [`ReviewWrite`](#reviewwrite) | struct | The rating and review to save with `PUT catalog/review`. |
 | [`FinishedWrite`](#finishedwrite) | struct | One finished mark to save with `PUT stats/events`. |
 | [`PersonalReplyError`](#personalreplyerror) | enum | Why a personal-state reply could not be read at all; a reply that reads but carries odd entries drops those entries instead. |
-| [`parse_audible_time`](#parse_audible_time) | function | Unix milliseconds of an Audible time: RFC 3339 (`2026-12-16T05:10:00Z`, `…00.123+00:00`), an offset without a colon (`…00.123+0000`) or no zone at all (read as UTC). `None` for anything else or a time before 1970. |
+| [`parse_audible_time`](#parse_audible_time) | function | Unix milliseconds of an Audible time: RFC 3339 (`2026-12-16T05:10:00Z`, `…00.123+00:00`), an offset without a colon (`…00.123+0000`) or no zone at all (read as UTC), with a `T` or, as `annotations/lastpositions` writes `last_updated` (`2026-12-17 04:00:36.246`), a space between the date and the time. `None` for anything else or a time before 1970. |
 | [`parse_last_positions`](#parse_last_positions) | function | The positions in Audible's `annotations/lastpositions` reply: one per ASIN whose `last_position_heard.status` is `Exists` (any case) and whose `position_ms` is a whole number from 0 to `MAX_PERSONAL_TIMELINE_MS`. An ASIN listed twice keeps its first entry. |
 | [`parse_finished_page`](#parse_finished_page) | function | One page of Audible's `stats/status/finished` reply: each entry with an ASIN and a boolean `is_marked_as_finished`, dated by `event_timestamp` (else `update_date`). An ASIN listed twice keeps its latest mark (the later one on a tie). The continuation is the non-empty `continuation_token`, at most `MAX_FINISHED_CONTINUATION_BYTES` of visible ASCII; any other token that is not null or empty marks the page `FinishedPage::unusable_continuation`. |
 | [`parse_user_review`](#parse_user_review) | function | The account holder's review in Audible's `library/reviews/{asin}` reply: the first object in `review_list`, with its `ratings` (`overall_rating`, `performance_rating`, `story_rating`), `title`, `body` and `submission_date`. `None` when the list is empty or its first entry carries no rating and no text. |
@@ -39,7 +44,10 @@ The endpoints, as the Audible Android app calls them (paths relative to
 | [`review_saved`](#review_saved) | function | Whether Audible saved a review: its reply carries a non-empty `review_id` (a string or a number). |
 | [`finished_events_body`](#finished_events_body) | function | The JSON body of `PUT stats/events` for `marks`, as the Audible app sends a manual mark: `ManualMarkAsFinished` or `ManualMarkAsUnfinished`, the event time in UTC, the store, and the book's length when known. |
 | [`finished_start_date`](#finished_start_date) | function | `ms` as RFC 3339 in UTC with milliseconds, for the `start_date` of a finished listing. |
+| [`parse_content_acr`](#parse_content_acr) | function | The content reference (ACR) in Audible's `content/{asin}/metadata?response_groups=content_reference` reply: its `content_metadata.content_reference.acr`, trimmed, when that is 1 to `MAX_ACR_BYTES` of visible ASCII; `None` when the reply names none. |
+| [`position_request_body`](#position_request_body) | function | The JSON body of `PUT lastpositions/{asin}`, as the Audible app sends it: the recording's ACR, the ASIN and the position in milliseconds. |
 | [`MAX_FINISHED_CONTINUATION_BYTES`](#max_finished_continuation_bytes) | constant | The longest continuation token kept from a finished page; a longer one ends the listing rather than travel in a request. |
+| [`MAX_ACR_BYTES`](#max_acr_bytes) | constant | The longest content reference kept from a metadata reply; a longer one is not an ACR and the position is not sent. |
 
 ## Structs
 
@@ -193,6 +201,7 @@ Implements: `Clone`, `Debug`, `Eq`, `PartialEq`
 pub enum PersonalReplyError {
     NotJson,
     MissingList(&'static str),
+    MissingObject(&'static str),
 }
 ```
 
@@ -203,6 +212,8 @@ but carries odd entries drops those entries instead.
 
 - `NotJson`: The body is not JSON.
 - `MissingList`: The body is JSON but not an object holding the expected list.
+- `MissingObject`: The body is JSON but not an object, or holds something other than
+  an object under the named key.
 
 Implements: `Clone`, `Debug`, `Display`, `Eq`, `Error`, `PartialEq`
 
@@ -216,7 +227,9 @@ pub fn parse_audible_time(text: &str) -> Option<u64>
 
 Unix milliseconds of an Audible time: RFC 3339 (`2026-12-16T05:10:00Z`,
 `…00.123+00:00`), an offset without a colon (`…00.123+0000`) or no zone
-at all (read as UTC). `None` for anything else or a time before 1970.
+at all (read as UTC), with a `T` or, as `annotations/lastpositions`
+writes `last_updated` (`2026-12-17 04:00:36.246`), a space between the
+date and the time. `None` for anything else or a time before 1970.
 
 #### Arguments
 
@@ -341,6 +354,41 @@ finished listing.
 
 * `ms` - Unix milliseconds.
 
+### parse_content_acr
+
+```rust
+pub fn parse_content_acr(body: &[u8]) -> Result<Option<String>, PersonalReplyError>
+```
+
+The content reference (ACR) in Audible's
+`content/{asin}/metadata?response_groups=content_reference` reply: its
+`content_metadata.content_reference.acr`, trimmed, when that is 1 to
+[`MAX_ACR_BYTES`](#max_acr_bytes) of visible ASCII; `None` when the reply names none.
+
+#### Arguments
+
+* `body` - The reply body.
+
+#### Errors
+
+[`PersonalReplyError::NotJson`](#personalreplyerror), or [`PersonalReplyError::MissingObject`](#personalreplyerror)
+when the body has no `content_metadata` object.
+
+### position_request_body
+
+```rust
+pub fn position_request_body(asin: &str, acr: &str, position_ms: u64) -> Value
+```
+
+The JSON body of `PUT lastpositions/{asin}`, as the Audible app sends
+it: the recording's ACR, the ASIN and the position in milliseconds.
+
+#### Arguments
+
+* `asin` - The title's ASIN.
+* `acr` - The recording's content reference ([`parse_content_acr`](#parse_content_acr)).
+* `position_ms` - Milliseconds from the start.
+
 ## Constants
 
 ### MAX_FINISHED_CONTINUATION_BYTES
@@ -351,3 +399,12 @@ pub const MAX_FINISHED_CONTINUATION_BYTES: usize = 2_048;
 
 The longest continuation token kept from a finished page; a longer one
 ends the listing rather than travel in a request.
+
+### MAX_ACR_BYTES
+
+```rust
+pub const MAX_ACR_BYTES: usize = 256;
+```
+
+The longest content reference kept from a metadata reply; a longer one
+is not an ACR and the position is not sent.

@@ -29,9 +29,9 @@ the library database.
 | [`guest_revoke_account`](#guest_revoke_account) | function | Deregister the Audible device that login registered for these credentials. |
 | [`guest_scan_page`](#guest_scan_page) | function | RPC scan: one page of one account's pass (the host upserts books). |
 | [`guest_read_personal_state`](#guest_read_personal_state) | function | `readPersonalState`: the account holder's state for the titles asked for. Audible has no listing of titles with changed state, so a call with no product ids answers nothing; the host always names its titles. |
-| [`guest_write_personal_state`](#guest_write_personal_state) | function | `writePersonalState`: saves each change's finished mark, ratings and review on Audible. A position is not written (the guest does not declare it), and a change naming no ASIN is refused. |
+| [`guest_write_personal_state`](#guest_write_personal_state) | function | `writePersonalState`: saves each change's position, finished mark, ratings and review on Audible. A change naming no ASIN is refused. |
 | [`personal_reads`](#personal_reads) | function | The fields this guest reads. |
-| [`personal_writes`](#personal_writes) | function | The fields this guest writes; the position waits for the live check of the sidecar write. |
+| [`personal_writes`](#personal_writes) | function | The fields this guest writes. |
 | [`collect_account_books`](#collect_account_books) | function | Fetch every library page for one account without touching the library DB (a full pass). |
 | [`fetch_library_page`](#fetch_library_page) | function | Fetch one library page for one account without touching the library DB. |
 | [`Result`](#result) | type alias | Result alias for Audible auth, sync, license, and download operations. |
@@ -590,9 +590,8 @@ pub async fn guest_write_personal_state(
 ) -> Result<WritePersonalStateResult, PluginError>
 ```
 
-`writePersonalState`: saves each change's finished mark, ratings and
-review on Audible. A position is not written (the guest does not
-declare it), and a change naming no ASIN is refused.
+`writePersonalState`: saves each change's position, finished mark,
+ratings and review on Audible. A change naming no ASIN is refused.
 
 #### Errors
 
@@ -614,8 +613,7 @@ The fields this guest reads.
 pub fn personal_writes() -> PersonalFields
 ```
 
-The fields this guest writes; the position waits for the live check of
-the sidecar write.
+The fields this guest writes.
 
 ### collect_account_books
 
