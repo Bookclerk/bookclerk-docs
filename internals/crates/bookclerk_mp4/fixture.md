@@ -19,6 +19,7 @@ pub struct ProgressiveFixture {
     pub samples: Vec<Vec<u8>>,
     pub sample_entry: [u8; 4],
     pub samples_per_chunk: u32,
+    pub chapter_track: bool,
 }
 ```
 
@@ -32,6 +33,9 @@ A progressive MP4 with one AAC audio track, described by its samples.
 - `sample_entry`: `stsd` sample entry type: `mp4a` for clear AAC, `aavd` for Audible's
   encrypted flavour, or anything else a reader should cope with.
 - `samples_per_chunk`: How many samples each chunk holds. Must divide the sample count.
+- `chapter_track`: Whether a chapter `text` track follows the audio track, referenced
+  from it by `tref`/`chap`, with its one sample after the audio in
+  `mdat`, as in Audible's downloads.
 
 #### ProgressiveFixture::with_generated_samples
 
@@ -76,6 +80,19 @@ Set the `stsd` sample entry type.
 ##### Arguments
 
 * `sample_entry` - `sample_entry` input for this call.
+
+##### Returns
+
+Updated `Self` for chaining.
+
+#### ProgressiveFixture::with_chapter_track
+
+```rust
+pub fn with_chapter_track(self) -> Self
+```
+
+Adds a chapter `text` track after the audio track (see
+[`Self::chapter_track`](#progressivefixture)).
 
 ##### Returns
 
