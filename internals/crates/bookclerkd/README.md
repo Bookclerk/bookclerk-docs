@@ -78,7 +78,11 @@ Runs [`run`](#run) on its own Tokio runtime, on a thread with
 [`DAEMON_STACK_BYTES`](#daemon_stack_bytes) of stack, and waits for it.
 
 The binary calls this instead of running the daemon on the process main
-thread, whose stack size differs by OS.
+thread, whose stack size differs by OS. The runtime's worker threads get
+the same stack: an unoptimized build's acquire job (the job worker
+through the source pipeline into a database read) needs more than
+Tokio's default 2 MiB of poll frames, and a debug daemon aborted with a
+stack overflow when it stored a download.
 
 #### Arguments
 

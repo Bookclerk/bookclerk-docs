@@ -1345,7 +1345,7 @@
   "internals/crates/bookclerk_workerd/state_sweep": "2026-11-17T17:28:37Z",
   "internals/crates/bookclerk_workerd/unix_bind": "2026-11-21T02:42:05Z",
   "internals/crates/bookclerk_workerd/webhook_request": "2026-11-22T04:16:49Z",
-  "internals/crates/bookclerkd/README": "2026-12-06T13:36:15Z",
+  "internals/crates/bookclerkd/README": "2026-12-17T05:19:35Z",
   "internals/crates/bookclerkd/embedded/README": "2026-12-16T15:52:54Z",
   "internals/crates/bookclerkd/embedded/session": "2026-11-20T21:21:37Z",
   "internals/crates/bookclerkd_auth/README": "2026-12-16T18:15:24Z",
