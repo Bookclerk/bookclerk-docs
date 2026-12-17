@@ -1922,6 +1922,12 @@ Re-exports [MAX_PENDING_FETCH_STREAMS](README.md#max_pending_fetch_streams)
 
 ***
 
+### MAX\_PERSONAL\_STATE\_BATCH
+
+Re-exports [MAX_PERSONAL_STATE_BATCH](abi.md#max_personal_state_batch)
+
+***
+
 ### MAX\_PLUGIN\_MIGRATION\_OPS
 
 Re-exports [MAX_PLUGIN_MIGRATION_OPS](abi.md#max_plugin_migration_ops)
@@ -1937,6 +1943,18 @@ Re-exports [MAX_PLUGIN_MIGRATION_REGISTRATION_BYTES](abi.md#max_plugin_migration
 ### MAX\_PLUGIN\_MIGRATION\_TOTAL\_OPS
 
 Re-exports [MAX_PLUGIN_MIGRATION_TOTAL_OPS](abi.md#max_plugin_migration_total_ops)
+
+***
+
+### MAX\_REVIEW\_TEXT\_BYTES
+
+Re-exports [MAX_REVIEW_TEXT_BYTES](abi.md#max_review_text_bytes)
+
+***
+
+### MAX\_REVIEW\_TITLE\_BYTES
+
+Re-exports [MAX_REVIEW_TITLE_BYTES](abi.md#max_review_title_bytes)
 
 ***
 
