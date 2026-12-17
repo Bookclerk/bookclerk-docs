@@ -6,7 +6,8 @@ Reads the metadata embedded in audiobook files without reading the audio.
 for byte ranges ([`Poll::Need`](#poll)), the caller supplies them
 ([`TagReader::supply`](#tagreadersupply)), and once it has the bytes that hold the tags it
 answers with a [`TagRecord`]: text entries, chapters, the running time,
-where the cover picture lies, and a digest of the metadata region. The
+where the cover picture lies, every audio stream with its language and
+encoding, and a digest of the metadata region. The
 same code serves a local file, an S3 object read by ranged `GET`, the
 fuzzer and the unit tests, and only the metadata region (plus a few box
 headers) is ever fetched.
@@ -25,6 +26,7 @@ FLAC (Vorbis comments, `PICTURE`, `STREAMINFO`) and Ogg Opus or Vorbis
 | --- | --- | --- |
 | [`TagReader`](#tagreader) | struct | Reads one file's tags, asking for the bytes it needs. |
 | [`AudioFormat`](#audioformat) | struct | What a stream's headers state about its audio, besides the codec. |
+| [`AudioStream`](#audiostream) | struct | One audio stream of a file, as its container describes it. |
 | [`Chapter`](#chapter) | struct | One chapter mark. |
 | [`Duration`](#duration) | struct | A running time and how it was found. |
 | [`EmbeddedCover`](#embeddedcover) | struct | Where the embedded cover is and what it is, without its bytes. |
@@ -41,12 +43,18 @@ FLAC (Vorbis comments, `PICTURE`, `STREAMINFO`) and Ogg Opus or Vorbis
 | [`DurationPrecision`](#durationprecision) | enum | How a `Duration` was found. |
 | [`PictureFormat`](#pictureformat) | enum | The format of an embedded picture, from its signature. |
 | [`RecordError`](#recorderror) | enum | Why a `TagRecord` from the worker was refused. |
+| [`StreamRole`](#streamrole) | enum | What an audio stream is for, as the container states it. |
 | [`TagField`](#tagfield) | enum | The field a `TagEntry` fills. |
 | [`TagError`](#tagerror) | enum | Why a file's tags could not be read. |
 | [`read_all`](#read_all) | function | Reads a whole in-memory file in one pass. |
+| [`is_language_tag`](#is_language_tag) | function | True when `tag` is a language tag a record may carry: 1 to `MAX_LANGUAGE_BYTES` ASCII letters, digits and hyphens, starting with a letter. |
 | [`MAX_CHANNELS`](#max_channels) | constant | Most channels a record may claim: above any layout an audiobook or a surround mix uses, so a larger value means a corrupt header. |
 | [`MAX_DURATION_MS`](#max_duration_ms) | constant | Longest running time a record may claim: 10,000 hours, in milliseconds. |
+| [`MAX_LANGUAGE_BYTES`](#max_language_bytes) | constant | Longest language tag a record carries, in bytes: the length RFC 5646 asks every implementation to support. |
 | [`MAX_SAMPLE_RATE_HZ`](#max_sample_rate_hz) | constant | Highest sample rate a record may claim, in hertz (768 kHz, the top of any PCM or FLAC stream). |
+| [`MAX_STREAMS`](#max_streams) | constant | Most audio streams a record lists. A file with more is not an audiobook any player could choose from; the rest are dropped and the record marked truncated. |
+| [`MAX_STREAM_BITRATE_KBPS`](#max_stream_bitrate_kbps) | constant | Highest bitrate a stream may claim, in kilobits per second: above any audiobook encoding, lossless included, so a larger value means a corrupt header. |
+| [`MAX_STREAM_NAME_BYTES`](#max_stream_name_bytes) | constant | Longest stream name a record carries, in bytes. |
 | [`REGION_HASH_VERSION`](#region_hash_version) | constant | Version of the region digest this reader computes (`RegionDigest::version`). |
 | [`MAX_ENTRIES`](#max_entries) | constant | Most text entries a record carries; the rest are dropped and the record marked truncated. |
 | [`MAX_VALUE_BYTES`](#max_value_bytes) | constant | Longest value an entry carries, in bytes; longer values are cut at a character boundary and the record marked truncated. |
@@ -165,6 +173,58 @@ pub fn is_unknown(&self) -> bool
 True when the headers stated none of the values.
 
 Implements: `Clone`, `Copy`, `Debug`, `Default`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`
+
+### AudioStream
+
+```rust
+pub struct AudioStream {
+    pub track_ref: u64,
+    pub language: Option<String>,
+    pub name: Option<String>,
+    pub role: StreamRole,
+    pub is_default: bool,
+    pub alt_group: Option<u16>,
+    pub codec: Option<AudioCodec>,
+    pub format: AudioFormat,
+    pub bitrate_kbps: Option<u32>,
+    pub duration: Option<Duration>,
+}
+```
+
+One audio stream of a file, as its container describes it.
+
+A file with several streams carries alternatives a player chooses
+between: other languages, other narrations, other qualities, or an
+extra such as commentary. Values are as the container states them;
+nothing is decoded to find them.
+
+**Fields**
+
+- `track_ref`: The container's own id for the stream (an MP4 track id, an Ogg
+  serial number; 0 for a container with one stream), so a remux and
+  a later read name the same stream.
+- `language`: The language as the file spells it (`eng`, `en-US`); `None` when
+  the file says none or "undetermined". At most
+  [`MAX_LANGUAGE_BYTES`](#max_language_bytes) of ASCII letters, digits and `-`. The
+  library normalises it before comparing.
+- `name`: The stream's own title, when the container names it; at most
+  [`MAX_STREAM_NAME_BYTES`](#max_stream_name_bytes) bytes, never empty and never containing
+  NUL.
+- `role`: What the stream is for.
+- `is_default`: True for the one stream a player should start with: the enabled
+  MP4 track, else the first.
+- `alt_group`: The MP4 alternate group the stream belongs to: streams in one group
+  are alternatives. `None` when the file states none (group 0).
+- `codec`: How the stream is encoded, when the container names an encoding the
+  reader knows.
+- `format`: Channels, sample rate and AAC profile, as far as the stream's
+  headers state them.
+- `bitrate_kbps`: The average bitrate the stream's headers state, in kilobits per
+  second (an MP4 `esds` or `btrt` average); at most
+  [`MAX_STREAM_BITRATE_KBPS`](#max_stream_bitrate_kbps), never zero.
+- `duration`: The stream's own running time, when the container states it.
+
+Implements: `Clone`, `Debug`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`
 
 ### Chapter
 
@@ -294,8 +354,7 @@ pub struct TagRecord {
     pub chapters: Vec<Chapter>,
     pub chapter_source: Option<ChapterSource>,
     pub duration: Option<Duration>,
-    pub codec: Option<AudioCodec>,
-    pub format: AudioFormat,
+    pub streams: Vec<AudioStream>,
     pub cover: Option<EmbeddedCover>,
     pub region: RegionDigest,
     pub truncated: bool,
@@ -315,15 +374,40 @@ field may appear more than once (several artists, several genres).
 - `chapters`: Chapters, by start time; at most [`MAX_CHAPTERS`](#max_chapters).
 - `chapter_source`: Where [`Self::chapters`](#tagrecord) came from; `None` exactly when there are none.
 - `duration`: The running time, when the container states or implies one.
-- `codec`: How the audio is encoded, when the container names an encoding the
-  reader knows; `None` for an MP4 file with no audio track or with one
-  in another encoding.
-- `format`: Channels, sample rate and AAC profile of the audio, as far as the
-  stream's headers state them.
+- `streams`: The audio streams, in container order; at most [`MAX_STREAMS`](#max_streams).
+  MP3 and FLAC files hold exactly one; an MP4 file with no audio
+  track holds none. When there are any, exactly one is the default
+  ([`AudioStream::is_default`](#audiostream)).
 - `cover`: The embedded cover picture, when there is one.
 - `region`: Digest of the bytes that hold the metadata.
 - `truncated`: True when entries, chapters or values were cut to fit the limits, so
   the record is not everything the file holds.
+
+#### TagRecord::default_stream
+
+```rust
+pub fn default_stream(&self) -> Option<&AudioStream>
+```
+
+The stream a player starts with ([`AudioStream::is_default`](#audiostream)), or
+`None` for a file with no audio stream.
+
+#### TagRecord::codec
+
+```rust
+pub fn codec(&self) -> Option<AudioCodec>
+```
+
+The default stream's encoding, when the reader knows it.
+
+#### TagRecord::format
+
+```rust
+pub fn format(&self) -> AudioFormat
+```
+
+The default stream's channels, sample rate and AAC profile; all
+unknown when there is no stream.
 
 #### TagRecord::validate
 
@@ -635,6 +719,7 @@ pub enum RecordError {
     CoverSpan,
     RegionLen,
     RegionVersion(u16),
+    Streams(&'static str),
 }
 ```
 
@@ -655,8 +740,62 @@ Why a [`TagRecord`](#tagrecord) from the worker was refused.
 - `CoverSpan`: A cover span outside the file or of the wrong length.
 - `RegionLen`: A region digest that covers more bytes than the file has.
 - `RegionVersion`: A region digest of another version.
+- `Streams`: A stream list a reader cannot produce: two streams with one id, no
+  default or several, a bad language tag, or the wrong count for the
+  container.
 
 Implements: `Clone`, `Debug`, `Display`, `Eq`, `Error`, `PartialEq`
+
+### StreamRole
+
+```rust
+pub enum StreamRole {
+    Main,
+    Dub,
+    Commentary,
+    Description,
+    Other,
+}
+```
+
+What an audio stream is for, as the container states it.
+
+**Variants**
+
+- `Main`: A reading of the book; the role of every stream nothing else names.
+- `Dub`: A dubbed or translated reading (MPEG-DASH role `dub`).
+- `Commentary`: Commentary over or about the book, not a reading of it.
+- `Description`: Audio description for listeners who cannot see the source.
+- `Other`: A role the container names that is none of the above.
+
+#### StreamRole::as_str
+
+```rust
+pub fn as_str(self) -> &'static str
+```
+
+The role's name as records and the database spell it (`main`,
+`dub`, ...), the same as its serialized form.
+
+#### StreamRole::parse
+
+```rust
+pub fn parse(name: &str) -> Option<Self>
+```
+
+The role [`Self::as_str`](#streamroleas_str) spells `name`, or `None` for a name this
+build does not know.
+
+#### StreamRole::is_reading
+
+```rust
+pub fn is_reading(self) -> bool
+```
+
+True for a stream that reads the book (a main or dubbed reading),
+as opposed to an extra such as commentary.
+
+Implements: `Clone`, `Copy`, `Debug`, `Default`, `Deserialize<'de>`, `Eq`, `Hash`, `PartialEq`, `Serialize`
 
 ### TagField
 
@@ -766,6 +905,16 @@ parser with every byte available up front.
 
 The [`TagError`](#tagerror) the reader would report.
 
+### is_language_tag
+
+```rust
+pub fn is_language_tag(tag: &str) -> bool
+```
+
+True when `tag` is a language tag a record may carry: 1 to
+[`MAX_LANGUAGE_BYTES`](#max_language_bytes) ASCII letters, digits and hyphens, starting with
+a letter.
+
 ## Constants
 
 ### MAX_CHANNELS
@@ -787,6 +936,15 @@ Longest running time a record may claim: 10,000 hours, in milliseconds.
 
 Far beyond any real audiobook; a larger value means a corrupt header.
 
+### MAX_LANGUAGE_BYTES
+
+```rust
+pub const MAX_LANGUAGE_BYTES: usize = 35;
+```
+
+Longest language tag a record carries, in bytes: the length RFC 5646
+asks every implementation to support.
+
 ### MAX_SAMPLE_RATE_HZ
 
 ```rust
@@ -795,6 +953,34 @@ pub const MAX_SAMPLE_RATE_HZ: u32 = 768_000;
 
 Highest sample rate a record may claim, in hertz (768 kHz, the top of
 any PCM or FLAC stream).
+
+### MAX_STREAMS
+
+```rust
+pub const MAX_STREAMS: usize = 32;
+```
+
+Most audio streams a record lists. A file with more is not an
+audiobook any player could choose from; the rest are dropped and the
+record marked truncated.
+
+### MAX_STREAM_BITRATE_KBPS
+
+```rust
+pub const MAX_STREAM_BITRATE_KBPS: u32 = 20_000;
+```
+
+Highest bitrate a stream may claim, in kilobits per second: above any
+audiobook encoding, lossless included, so a larger value means a
+corrupt header.
+
+### MAX_STREAM_NAME_BYTES
+
+```rust
+pub const MAX_STREAM_NAME_BYTES: usize = 256;
+```
+
+Longest stream name a record carries, in bytes.
 
 ### REGION_HASH_VERSION
 

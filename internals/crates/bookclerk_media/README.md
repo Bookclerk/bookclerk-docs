@@ -834,6 +834,7 @@ pub struct AudioProbe {
     pub codec: Option<AudioCodec>,
     pub format: AudioFormat,
     pub duration_ms: Option<u64>,
+    pub streams: Vec<AudioStream>,
 }
 ```
 
@@ -848,13 +849,15 @@ What a probe found in one audio file.
   no running time.
 - `lossless`: True when the audio encoding is lossless (FLAC, ALAC). An MP4 file
   whose encoding the reader does not know counts as lossy.
-- `codec`: The audio encoding, when the tag reader knows it.
-- `format`: Channels, sample rate and AAC profile, as far as the headers state
-  them.
+- `codec`: The default stream's audio encoding, when the tag reader knows it.
+- `format`: The default stream's channels, sample rate and AAC profile, as far
+  as the headers state them.
 - `duration_ms`: The running time a player sees, in milliseconds, as the container
   states it (an MP4's movie duration, which edit lists shape; an Opus
   stream's samples past its pre-skip). `None` when the file states
   none, never zero.
+- `streams`: Every audio stream the file carries, in container order, with its
+  language, role and encoding; exactly one is the default.
 
 #### AudioProbe::from_record
 

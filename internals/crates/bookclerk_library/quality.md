@@ -12,7 +12,7 @@ daemon's upgrade scan decides what to ask and queues the downloads.
 | --- | --- | --- |
 | [`StreamQuality`](#streamquality) | struct | A stream as the comparison sees it: the codec, the AAC profile when the codec is AAC, and the average bitrate. |
 | [`is_upgrade`](#is_upgrade) | function | True when downloading `offer` would give a better file than `held`. |
-| [`held_stream`](#held_stream) | function | The stream the library holds for an edition, from its audio files: the original-quality copy's files (what the store delivered, before any re-encode), all in one codec, at the lowest bitrate among them. |
+| [`held_stream`](#held_stream) | function | The stream the library holds for an edition, from its audio files: the original-quality copy's files (what the store delivered, before any re-encode), all in one codec, at the lowest bitrate among them. When the store's files are kept as they came (an `original` copy), only they are judged, since a packaged copy beside them may keep just one of their streams. |
 | [`SAME_CLASS_STEP_PERCENT`](#same_class_step_percent) | constant | The bitrate step that makes the same class of codec worth downloading again: an offer must be at least this many hundredths of the held bitrate (115 = 1.15×). |
 
 ## Structs
@@ -60,12 +60,23 @@ True when downloading `offer` would give a better file than `held`.
 ### held_stream
 
 ```rust
-pub fn held_stream(files: &[ProbedAudioFile]) -> Option<StreamQuality>
+pub fn held_stream(
+    files: &[ProbedAudioFile],
+    language: Option<&str>,
+) -> Option<StreamQuality>
 ```
 
 The stream the library holds for an edition, from its audio files: the
 original-quality copy's files (what the store delivered, before any
-re-encode), all in one codec, at the lowest bitrate among them.
+re-encode), all in one codec, at the lowest bitrate among them. When the
+store's files are kept as they came (an `original` copy), only they are
+judged, since a packaged copy beside them may keep just one of their
+streams.
+
+Each file is judged by its stream in `language` (a normalized primary
+code; the default stream when `None` or when no stream reads in it),
+at the stream's own bitrate when the container states one. A file with
+several streams is never judged by the file's average, which sums them.
 
 #### Returns
 

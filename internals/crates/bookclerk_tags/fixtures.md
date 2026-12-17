@@ -6,15 +6,52 @@ the reader.
 
 | Item | Kind | Summary |
 | --- | --- | --- |
+| [`FixtureTrack`](#fixturetrack) | struct | One audio track of `multitrack_m4b`. |
 | [`mp4_box`](#mp4_box) | function | A box of `kind` around `body`. |
 | [`tagged_m4b`](#tagged_m4b) | function | An M4B: ftyp, an mdat with fake audio and two chapter samples, then moov with an audio track, a text chapter track, chpl and ilst. |
 | [`tagged_m4b_with_audio_config`](#tagged_m4b_with_audio_config) | function | `tagged_m4b` whose `mp4a` sample entry carries `asc` as its MPEG-4 `AudioSpecificConfig` (stereo, 44.1 kHz in the entry itself). |
 | [`tagged_m4b_with_sample_entry`](#tagged_m4b_with_sample_entry) | function | `tagged_m4b` whose audio sample entry is of type `kind` (stereo, 44.1 kHz in the entry itself) with `child` as its one child box. |
+| [`multitrack_m4b`](#multitrack_m4b) | function | An M4B holding one AAC-LC audio track per entry of `tracks`, in order, with no chapters or tags. The movie lasts as long as the longest track. |
 | [`tagged_mp3`](#tagged_mp3) | function | A tagged MP3: an ID3v2.4 tag and a few silent frames. |
 | [`vorbis_comments`](#vorbis_comments) | function | A Vorbis comment block body (vendor `vendor`) holding `items`. |
 | [`tagged_flac`](#tagged_flac) | function | A FLAC file: 10 s at 44.1 kHz, three comments, two chapters, a cover. |
 | [`ogg_page`](#ogg_page) | function | One Ogg page of stream `serial` with header flags `flags` and granule position `granule`, holding `packets` laced in order. A packet whose length is a multiple of 255 ends with a zero lacing value unless it is the page's last and exactly fills the table (so it continues). |
 | [`tagged_ogg_opus`](#tagged_ogg_opus) | function | An Ogg Opus file: 10 s of (silent, empty) audio past a 312-sample pre-skip, a title, two chapters and a PNG cover as a `METADATA_BLOCK_PICTURE` comment. |
+| [`two_language_ogg_opus`](#two_language_ogg_opus) | function | An Ogg file multiplexing two Opus streams, English then German (each naming its `LANGUAGE`), with a Skeleton-like stream of another kind between them that the reader skips. The English stream lasts 10 s and the German one 12 s, both past a 312-sample pre-skip. |
+
+## Structs
+
+### FixtureTrack
+
+```rust
+pub struct FixtureTrack {
+    pub id: u32,
+    pub enabled: bool,
+    pub alt_group: u16,
+    pub language: [u8; 3],
+    pub extended_language: Option<&'static str>,
+    pub name: Option<&'static str>,
+    pub dash_role: Option<&'static str>,
+    pub duration_ms: u32,
+    pub btrt_bits: Option<u32>,
+}
+```
+
+One audio track of [`multitrack_m4b`](#multitrack_m4b).
+
+**Fields**
+
+- `id`: `tkhd` track id.
+- `enabled`: Whether `tkhd` marks the track enabled.
+- `alt_group`: `tkhd` alternate group.
+- `language`: The three-letter `mdhd` language.
+- `extended_language`: An `elng` tag, when the track carries one.
+- `name`: A `udta/name`, when the track carries one.
+- `dash_role`: A `udta/kind` MPEG-DASH role value, when the track carries one.
+- `duration_ms`: The `tkhd` duration in the movie's 1 kHz timescale.
+- `btrt_bits`: The average bitrate a `btrt` box states, when there is one.
+
+Implements: `Clone`, `Debug`
 
 ## Functions
 
@@ -65,6 +102,19 @@ pub fn tagged_m4b_with_sample_entry(kind: &[u8; 4], child: &[u8]) -> Vec<u8>
 
 [`tagged_m4b`](#tagged_m4b) whose audio sample entry is of type `kind` (stereo,
 44.1 kHz in the entry itself) with `child` as its one child box.
+
+#### Panics
+
+Never: the fixed sizes all fit their fields.
+
+### multitrack_m4b
+
+```rust
+pub fn multitrack_m4b(tracks: &[FixtureTrack]) -> Vec<u8>
+```
+
+An M4B holding one AAC-LC audio track per entry of `tracks`, in order,
+with no chapters or tags. The movie lasts as long as the longest track.
 
 #### Panics
 
@@ -130,6 +180,21 @@ pub fn tagged_ogg_opus() -> Vec<u8>
 An Ogg Opus file: 10 s of (silent, empty) audio past a 312-sample
 pre-skip, a title, two chapters and a PNG cover as a
 `METADATA_BLOCK_PICTURE` comment.
+
+#### Panics
+
+Never: the fixed sizes all fit their fields.
+
+### two_language_ogg_opus
+
+```rust
+pub fn two_language_ogg_opus() -> Vec<u8>
+```
+
+An Ogg file multiplexing two Opus streams, English then German (each
+naming its `LANGUAGE`), with a Skeleton-like stream of another kind
+between them that the reader skips. The English stream lasts 10 s and
+the German one 12 s, both past a 312-sample pre-skip.
 
 #### Panics
 

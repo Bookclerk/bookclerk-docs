@@ -230,6 +230,7 @@
     "internals/crates/bookclerk_library_schema/entities/edition_chapters",
     "internals/crates/bookclerk_library_schema/entities/edition_copies",
     "internals/crates/bookclerk_library_schema/entities/edition_enrich_attempts",
+    "internals/crates/bookclerk_library_schema/entities/edition_file_streams",
     "internals/crates/bookclerk_library_schema/entities/edition_files",
     "internals/crates/bookclerk_library_schema/entities/edition_identifiers",
     "internals/crates/bookclerk_library_schema/entities/edition_lookups",
