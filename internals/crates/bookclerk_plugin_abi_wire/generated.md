@@ -5277,11 +5277,15 @@ changed when it read it).
 - `finished`: Finished flag.
 - `finished_changed_at_unix_ms`: When the finished flag last changed.
   `None` when absent (wire zero value).
-- `rating_overall`: Overall rating, 1 to 5 whole stars; 0 means unrated.
+- `rating_overall`: Overall rating, 1 to 5 whole stars, for a store whose scale declares
+  `RatingScale.dimensions` (any other store uses `ratingSteps`); 0 means
+  unrated.
   `None` when absent (wire zero value).
-- `rating_performance`: Performance (narration) rating, 1 to 5; 0 means unrated.
+- `rating_performance`: Performance (narration) rating, 1 to 5, only with
+  `RatingScale.dimensions`; 0 means unrated.
   `None` when absent (wire zero value).
-- `rating_story`: Story rating, 1 to 5; 0 means unrated.
+- `rating_story`: Story rating, 1 to 5, only with `RatingScale.dimensions`; 0 means
+  unrated.
   `None` when absent (wire zero value).
 - `ratings_changed_at_unix_ms`: When any rating last changed. Three ratings of 0 with this 0 read as
   not reported (the host keeps its own); send it with a cleared rating.
@@ -5292,9 +5296,10 @@ changed when it read it).
   `None` when absent (wire zero value).
 - `review_changed_at_unix_ms`: When the review last changed.
   `None` when absent (wire zero value).
-- `rating_steps`: Overall rating in the store's declared `RatingScale` steps, for a store
-  whose scale is not whole stars (those use `ratingOverall`); 0 means
-  unrated. Shares `ratingsChangedAtUnixMs`.
+- `rating_steps`: Overall rating in the store's declared `RatingScale` steps, for every
+  store whose scale does not declare `dimensions`, whole stars included
+  (a store that declares it uses `ratingOverall`, `ratingPerformance` and
+  `ratingStory`); 0 means unrated. Shares `ratingsChangedAtUnixMs`.
   `None` when absent (wire zero value).
 - `reading_status`: Reading status.
 - `reading_status_changed_at_unix_ms`: When the reading status last changed.
@@ -5543,7 +5548,8 @@ What kind of scale a store rates titles on.
 
 **Variants**
 
-- `WholeStars`: Whole stars, 1 to 5 (`PersonalStateEntry.ratingOverall`).
+- `WholeStars`: Whole stars: `PersonalStateEntry.ratingSteps` 1 to 5, or the three
+  whole-star ratings when `RatingScale.dimensions` is set.
 - `HalfStars`: Half stars: `PersonalStateEntry.ratingSteps` 1 to 10 is 0.5 to 5 stars.
 - `Points`: Points: `ratingSteps` 1 to `RatingScale.steps` (2 to 100).
 - `Thumbs`: Thumbs: `ratingSteps` 1 is a thumb down and `RatingScale.steps` (2 or
