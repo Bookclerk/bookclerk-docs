@@ -160,7 +160,6 @@ Product narrative: `docs/server/configuration.md`, `docs/server/diagnostics.md`.
 | [`mp3_cbr_kbps`](#mp3_cbr_kbps) | function | The constant bitrate, in kbit/s, the MP3 encoder writes for a requested `kbps`: the smallest of `MP3_CBR_KBPS` at or above it, else 320. |
 | [`validate_copies`](#validate_copies) | function | Checks a list of extra copies: at most `MAX_EXTRA_COPIES`, each valid (`OutputCopy::validate`), none given twice and none the main output's copy `main`. |
 | [`format_output_languages`](#format_output_languages) | function | Writes a list back in the form `parse_output_languages` reads. |
-| [`key_names_language`](#key_names_language) | function | Whether storage key `key` names `language` as a word of its own: the code between characters that are not ASCII letters or digits (or the key's ends), as the ` (<language>)` suffix and the `<language>` naming token write it. Case is ignored; an empty language names nothing. |
 | [`parse_output_languages`](#parse_output_languages) | function | Reads a comma-separated `output.languages` value. Blank entries are skipped and a repeated language is kept once, so `""` is the empty list (every language). |
 | [`validate_output_languages`](#validate_output_languages) | function | Checks a list read some other way (a settings document) against the rules `parse_output_languages` applies: no language named twice and at most `MAX_OUTPUT_LANGUAGES`. |
 | [`apply_config_updates`](#apply_config_updates) | function | Load config, apply `pairs`, and write the result back to the resolved config path. |
@@ -5240,17 +5239,6 @@ pub fn format_output_languages(languages: &[OutputLanguage]) -> String
 ```
 
 Writes a list back in the form [`parse_output_languages`](#parse_output_languages) reads.
-
-### key_names_language
-
-```rust
-pub fn key_names_language(key: &str, language: &str) -> bool
-```
-
-Whether storage key `key` names `language` as a word of its own: the
-code between characters that are not ASCII letters or digits (or the
-key's ends), as the ` (<language>)` suffix and the `<language>` naming
-token write it. Case is ignored; an empty language names nothing.
 
 ### parse_output_languages
 
