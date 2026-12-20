@@ -40,6 +40,8 @@ at the record boundary and uses these entities (`Entity::find`,
 - [`contributor_identifiers`](contributor_identifiers.md): SeaORM entity for the `contributor_identifiers` table (composite primary key): a store's own id for one of the `contributors` rows.
 - [`contributors`](contributors.md): SeaORM entity for the `contributors` table (text primary key).
 - [`copy_grants`](copy_grants.md): SeaORM entity for `copy_grants`: one reader's leave to download the copy this library holds of one edition. Written by `control_plane::copies`.
+- [`cover_fingerprints`](cover_fingerprints.md): SeaORM entity for `cover_fingerprints`: each processed cover image's perceptual hash, with its four 16-bit bands for near-duplicate lookup (`store::cover_fingerprints`).
+- [`cover_sources`](cover_sources.md): SeaORM entity for `cover_sources`: which image a cover address served when it was last processed (`store::cover_fingerprints`).
 - [`credits`](credits.md): SeaORM entity for the `credits` table (composite primary key).
 - [`destination_feeds`](destination_feeds.md): SeaORM entity for `destination_feeds`: how each output destination's outside changes are followed, and how healthy that is (storage destinations ADR, `docs/adr/storage-destinations.md`, decision 5).
 - [`destination_objects`](destination_objects.md): SeaORM entity for `destination_objects`: the last known state of every object at each output destination (storage destinations ADR, `docs/adr/storage-destinations.md`, decision 5).

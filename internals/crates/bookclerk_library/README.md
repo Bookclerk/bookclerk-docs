@@ -465,6 +465,11 @@ the external guest RPC. This crate owns the greenfield schema
 - `store::chapters_request::MAX_CHAPTER_PIN_BYTES`
 - `store::chapters_request::MAX_CHAPTER_SOURCE_ID_BYTES`
 - `store::copy_retry_delay`
+- `store::cover_fingerprints::CoverPrint`
+- `store::cover_fingerprints::NearCover`
+- `store::cover_fingerprints::NearCovers`
+- `store::cover_fingerprints::MAX_COVER_CANDIDATES`
+- `store::cover_fingerprints::MAX_COVER_SCAN`
 - `store::default_track`
 - `store::edition_lookup_backoff`
 - `store::entity_pages::BrowseKind`

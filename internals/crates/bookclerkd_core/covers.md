@@ -42,3 +42,24 @@ URL, and this module turns a request for that path into a JPEG.
   cached copy is still served while a background request revalidates it
   with upstream's validators. A `304` extends its lifetime, a new image
   replaces it, and a failure keeps the old copy.
+
+## Functions
+
+### backfill_fingerprints
+
+```rust
+pub async fn backfill_fingerprints(state: &AppState, ctx: Option<&JobExecCtx>) -> usize
+```
+
+Fingerprints up to 32 covers (`BACKFILL_PER_PASS`) this node cached before
+their fingerprints were recorded; the `cache_sweep` job calls it after
+the eviction sweep.
+
+#### Arguments
+
+* `state` - The daemon's state.
+* `ctx` - The running job, checked for cancellation before each image.
+
+#### Returns
+
+How many fingerprints were recorded.

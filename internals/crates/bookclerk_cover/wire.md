@@ -9,7 +9,7 @@ four-byte big-endian length followed by that many bytes of body:
 | Frame | Body |
 | --- | --- |
 | Request | `id: u64`, then the cover bytes (at most [`MAX_INPUT_BYTES`](README.md#max_input_bytes)) |
-| Reply, ok | `id: u64`, `0u8`, `width: u32`, `height: u32`, then for each [`CoverSize`](README.md#coversize) in order a `u32` length and that many JPEG bytes |
+| Reply, ok | `id: u64`, `0u8`, `width: u32`, `height: u32`, `fingerprint: u64` ([`crate::CoverFingerprint`](fingerprint.md#coverfingerprint)), `source_width: u32`, `source_height: u32`, then for each [`CoverSize`](README.md#coversize) in order a `u32` length and that many JPEG bytes |
 | Reply, error | `id: u64`, `1u8`, then a UTF-8 message of at most [`MAX_ERROR_BYTES`](#max_error_bytes) |
 
 All integers are big-endian. The host reads replies from a process that

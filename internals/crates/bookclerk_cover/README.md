@@ -10,7 +10,8 @@ bytes into a fixed set of JPEGs the host can store and serve:
 1. [`sniff`](#sniff) reads the file signature and accepts only JPEG, PNG and WebP.
 2. The `image` crate decodes it with that format forced (never guessed)
    and with [`MAX_DIMENSION`](#max_dimension) and [`MAX_DECODE_ALLOC`](#max_decode_alloc) as hard limits.
-3. Transparency is flattened onto white, so every output is plain RGB.
+3. Transparency is flattened onto white, so every output is plain RGB,
+   and [`fingerprint`](fingerprint.md) hashes the picture for cover similarity.
 4. `fast_image_resize` (Lanczos3) fits the image into each
    [`CoverSize`](#coversize), never enlarging it.
 5. `jpeg-encoder` writes each size as a 4:4:4 JPEG (no chroma
@@ -38,8 +39,14 @@ holds the validators those answers carry.
 | [`THUMB_QUALITY`](#thumb_quality) | constant | JPEG quality of the `CoverSize::Thumb` and `CoverSize::Card` outputs. |
 | [`FULL_QUALITY`](#full_quality) | constant | JPEG quality of the `CoverSize::Full` output. |
 
+## Re-exports
+
+- [`fingerprint::CoverFingerprint`](fingerprint.md#coverfingerprint)
+- [`fingerprint::Likeness`](fingerprint.md#likeness)
+
 ## Modules
 
+- [`fingerprint`](fingerprint.md): A cover's perceptual fingerprint: 64 bits that stay nearly the same when the picture is rescaled, recompressed or slightly recoloured, so two copies of one cover can be told apart from two different covers by counting the bits that differ.
 - [`http_cache`](http_cache.md): HTTP caching for the images the daemon serves and the ones it fetches.
 - [`token`](token.md): Signed cover tokens: the remote URL of a cover plus a truncated HMAC-SHA256 under a per-node key, so the cover route only fetches URLs the API itself handed out.
 - [`wire`](wire.md): Frames the host and the cover worker exchange over the worker's stdio.
@@ -52,6 +59,9 @@ holds the validators those answers carry.
 pub struct CoverSet {
     pub width: u32,
     pub height: u32,
+    pub fingerprint: CoverFingerprint,
+    pub source_width: u32,
+    pub source_height: u32,
     pub thumb: Vec<u8>,
     pub card: Vec<u8>,
     pub full: Vec<u8>,
@@ -64,6 +74,10 @@ The JPEGs [`process`](#process) produced for one cover.
 
 - `width`: Width of the [`CoverSize::Full`](#coversize) image, in pixels.
 - `height`: Height of the [`CoverSize::Full`](#coversize) image, in pixels.
+- `fingerprint`: Perceptual hash of the decoded image, before any resizing.
+- `source_width`: Width of the decoded image before any resizing, in pixels; the
+  size [`CoverSet::fingerprint`](#coverset) was measured on.
+- `source_height`: Height of the decoded image before any resizing, in pixels.
 - `thumb`: [`CoverSize::Thumb`](#coversize) JPEG.
 - `card`: [`CoverSize::Card`](#coversize) JPEG.
 - `full`: [`CoverSize::Full`](#coversize) JPEG.
