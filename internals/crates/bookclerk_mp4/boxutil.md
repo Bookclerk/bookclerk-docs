@@ -32,6 +32,7 @@ Low-level big-endian readers and MP4 box walking.
 | [`STCO`](#stco) | constant | ISO-BMFF `stco` (32-bit chunk offsets) FourCC. |
 | [`CO64`](#co64) | constant | ISO-BMFF `co64` (64-bit chunk offsets) FourCC. |
 | [`MVHD`](#mvhd) | constant | ISO-BMFF `mvhd` (movie header) FourCC. |
+| [`TKHD`](#tkhd) | constant | ISO-BMFF `tkhd` (track header) FourCC. |
 | [`MDHD`](#mdhd) | constant | ISO-BMFF `mdhd` (media header) FourCC. |
 | [`HDLR`](#hdlr) | constant | ISO-BMFF `hdlr` (handler reference) FourCC. |
 | [`AAVD`](#aavd) | constant | Audible `aavd` encrypted-audio sample-entry FourCC. |
@@ -513,6 +514,14 @@ pub const MVHD: FourCC = _;
 ```
 
 ISO-BMFF `mvhd` (movie header) FourCC.
+
+### TKHD
+
+```rust
+pub const TKHD: FourCC = _;
+```
+
+ISO-BMFF `tkhd` (track header) FourCC.
 
 ### MDHD
 

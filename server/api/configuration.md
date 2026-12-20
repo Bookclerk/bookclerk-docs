@@ -1097,6 +1097,10 @@ Status `200`: The `core.output` settings.
         "quality": "64k-mono"
       }
     ],
+    "languages": [
+      "en",
+      "es"
+    ],
     "widevine": true,
     "xhe_aac": false,
     "widevine_cdm": "cdm/device.wvd",
@@ -1301,6 +1305,18 @@ Schema:
                 }
               ],
               "maxItems": 8
+            },
+            "languages": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "description": "The languages kept from a delivery with an audio stream per\nlanguage, as language codes (`en`, `es-MX`), at most 16: a copy\nthat holds one stream (MP3, Opus) is written once per language here\nthat every part of an MP4 delivery carries; when none of them is,\nonce in the first language every part carries (the default\nstream's, when it runs through every part); when no language runs\nthrough every part, once from each part's default stream. A code\nmatches by its primary language (`es-MX` keeps any Spanish\nstream), and a part whose lone stream names no language counts as\ncarrying every language and is copied as it is. The streams of an\nOgg delivery are not yet copied apart. None repeats another. Empty\nkeeps every language.",
+              "example": [
+                "en",
+                "es"
+              ],
+              "maxItems": 16
             },
             "widevine": {
               "type": "boolean",
@@ -1624,7 +1640,7 @@ Schema:
             "max_filename_length": {
               "type": "integer",
               "format": "int32",
-              "description": "Max length per path segment (`0` disables truncation).",
+              "description": "Max length per path segment (`0` disables truncation); otherwise\n64 to 1024.",
               "example": 255,
               "minimum": 0
             }
@@ -1872,6 +1888,10 @@ Status `200`: The settings after the change, or a `replayed: true` note with the
         "quality": "64k-mono"
       }
     ],
+    "languages": [
+      "en",
+      "es"
+    ],
     "widevine": true,
     "xhe_aac": false,
     "widevine_cdm": "cdm/device.wvd",
@@ -2078,6 +2098,18 @@ Schema:
                     }
                   ],
                   "maxItems": 8
+                },
+                "languages": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "description": "The languages kept from a delivery with an audio stream per\nlanguage, as language codes (`en`, `es-MX`), at most 16: a copy\nthat holds one stream (MP3, Opus) is written once per language here\nthat every part of an MP4 delivery carries; when none of them is,\nonce in the first language every part carries (the default\nstream's, when it runs through every part); when no language runs\nthrough every part, once from each part's default stream. A code\nmatches by its primary language (`es-MX` keeps any Spanish\nstream), and a part whose lone stream names no language counts as\ncarrying every language and is copied as it is. The streams of an\nOgg delivery are not yet copied apart. None repeats another. Empty\nkeeps every language.",
+                  "example": [
+                    "en",
+                    "es"
+                  ],
+                  "maxItems": 16
                 },
                 "widevine": {
                   "type": "boolean",
@@ -2401,7 +2433,7 @@ Schema:
                 "max_filename_length": {
                   "type": "integer",
                   "format": "int32",
-                  "description": "Max length per path segment (`0` disables truncation).",
+                  "description": "Max length per path segment (`0` disables truncation); otherwise\n64 to 1024.",
                   "example": 255,
                   "minimum": 0
                 }

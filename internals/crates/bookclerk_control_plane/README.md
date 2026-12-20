@@ -4445,6 +4445,7 @@ Implements: `Clone`, `ComposeSchema`, `Debug`, `Eq`, `PartialEq`, `Serialize`, `
 pub struct OutputSettingsV1 {
     pub format: OutputFormat,
     pub copies: Vec<OutputCopy>,
+    pub languages: Vec<OutputLanguage>,
     pub widevine: bool,
     pub xhe_aac: bool,
     pub widevine_cdm: Option<PathBuf>,
@@ -4499,6 +4500,18 @@ instead of being silently truncated on the next write.
 - `copies`: Further copies of every acquired book beside the main output, at
   most 8; empty keeps one copy. Each needs a quality that suits its
   format, and none may repeat another or the main output's copy.
+- `languages`: The languages kept from a delivery with an audio stream per
+  language, as language codes (`en`, `es-MX`), at most 16: a copy
+  that holds one stream (MP3, Opus) is written once per language here
+  that every part of an MP4 delivery carries; when none of them is,
+  once in the first language every part carries (the default
+  stream's, when it runs through every part); when no language runs
+  through every part, once from each part's default stream. A code
+  matches by its primary language (`es-MX` keeps any Spanish
+  stream), and a part whose lone stream names no language counts as
+  carrying every language and is copied as it is. The streams of an
+  Ogg delivery are not yet copied apart. None repeats another. Empty
+  keeps every language.
 - `widevine`: Prefer Widevine/CENC.
 - `xhe_aac`: Prefer xHE-AAC on the Widevine path when offered.
 - `widevine_cdm`: Optional `.wvd` path; relative paths resolve under each host's files dir.
@@ -4541,7 +4554,8 @@ instead of being silently truncated on the next write.
 - `last_write_time`: File last-write timestamp policy.
 - `path_sanitization`: Sanitization profile used when no explicit rules are set.
 - `replacement_characters`: Explicit find/replace rules for path segments.
-- `max_filename_length`: Max length per path segment (`0` disables truncation).
+- `max_filename_length`: Max length per path segment (`0` disables truncation); otherwise
+  64 to 1024.
 
 #### OutputSettingsV1::from_config
 

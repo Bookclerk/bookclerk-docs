@@ -3466,6 +3466,7 @@ instead of being silently truncated on the next write.
 
 - `format` *[`OutputFormat`](#outputformat)*, **required** — Post-acquire packaging format.
 - `copies` *array of [`OutputCopy`](#outputcopy)* — Further copies of every acquired book beside the main output, at most 8; empty keeps one copy. Each needs a quality that suits its format, and none may repeat another or the main output's copy. At most 8 items.
+- `languages` *array of string* — The languages kept from a delivery with an audio stream per language, as language codes (`en`, `es-MX`), at most 16: a copy that holds one stream (MP3, Opus) is written once per language here that every part of an MP4 delivery carries; when none of them is, once in the first language every part carries (the default stream's, when it runs through every part); when no language runs through every part, once from each part's default stream. A code matches by its primary language (`es-MX` keeps any Spanish stream), and a part whose lone stream names no language counts as carrying every language and is copied as it is. The streams of an Ogg delivery are not yet copied apart. None repeats another. Empty keeps every language. At most 16 items.
 - `widevine` *boolean*, **required** — Prefer Widevine/CENC.
 - `xhe_aac` *boolean*, **required** — Prefer xHE-AAC on the Widevine path when offered.
 - `widevine_cdm` *string or null* — Optional `.wvd` path; relative paths resolve under each host's files dir.
@@ -3502,7 +3503,7 @@ instead of being silently truncated on the next write.
 - `last_write_time` *[`FileTimestampMode`](#filetimestampmode)*, **required** — File last-write timestamp policy.
 - `path_sanitization` *[`PathSanitizationMode`](#pathsanitizationmode)*, **required** — Sanitization profile used when no explicit rules are set.
 - `replacement_characters` *array of [`ReplacementRule`](#replacementrule)*, **required** — Explicit find/replace rules for path segments.
-- `max_filename_length` *integer (int32)*, **required** — Max length per path segment (`0` disables truncation). At least 0.
+- `max_filename_length` *integer (int32)*, **required** — Max length per path segment (`0` disables truncation); otherwise 64 to 1024. At least 0.
 
 ## OverrideSwitchChanges
 

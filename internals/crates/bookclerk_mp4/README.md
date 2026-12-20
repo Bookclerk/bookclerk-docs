@@ -161,6 +161,7 @@ Implements: `Clone`, `Copy`, `Debug`, `Default`, `Eq`, `PartialEq`
 ```rust
 pub struct AudioTrack {
     pub trak: BoxHeader,
+    pub track_id: Option<u32>,
     pub timescale: u32,
     pub duration: u64,
     pub sample_entry_kind: SampleEntryKind,
@@ -174,6 +175,9 @@ Parsed audio track summary (timescale, samples, codec).
 **Fields**
 
 - `trak`: ISO-BMFF `trak` (track) FourCC.
+- `track_id`: The track's id from `tkhd`, which other boxes and readers name it
+  by (the tag reader's `track_ref`); `None` when the track has no
+  readable `tkhd`.
 - `timescale`: Media timescale (ticks per second) for this track.
 - `duration`: Track duration in media timescale ticks.
 - `sample_entry_kind`: Codec or encryption FourCC found in the track's sample description.
@@ -385,6 +389,7 @@ Inputs for writing a progressive faststart M4B (ftyp + moov + mdat) in one pass.
 ```rust
 pub struct RemuxOptions {
     pub trim: Option<TrimRange>,
+    pub track: Option<u32>,
 }
 ```
 
@@ -393,6 +398,9 @@ Options controlling sample-copy remux (trim window, etc.).
 **Fields**
 
 - `trim`: Optional start/end trim window applied during remux.
+- `track`: Keep only the audio track whose `tkhd` id this is (the tag reader's
+  `track_ref`), so the output holds that one stream; `None` keeps
+  every audio track.
 
 Implements: `Clone`, `Debug`, `Default`
 

@@ -320,6 +320,7 @@ pub struct FixupRequest {
     pub description: Option<String>,
     pub language: Option<String>,
     pub tool: Option<String>,
+    pub keep_album: bool,
 }
 ```
 
@@ -351,6 +352,9 @@ Request to fix up audiobook metadata after decrypt / download.
 - `description`: Long description / comment body when set.
 - `language`: Content language tag when set.
 - `tool`: Tool attribution (`bookclerk 0.1.0`). Defaults to [`bookclerk_tool_tag`](#bookclerk_tool_tag) when `None`.
+- `keep_album`: True to leave the file's album tag as it is rather than set it from
+  `title`: a write of only the title and language (metadata fix-up
+  off) changes nothing else.
 
 Implements: `Clone`, `Debug`, `Deserialize<'de>`, `Serialize`
 
@@ -1050,6 +1054,7 @@ pub enum MediaJob {
     EncodeMp3 { input: PathBuf, output: PathBuf, lame: Box<LameConfig>, max_sample_rate: Option<u32>, max_output_bytes: Option<u64> },
     EncodeOpus { input: PathBuf, output: PathBuf, options: OpusEncodeOptions, max_output_bytes: Option<u64> },
     RemuxTrimmed { input: PathBuf, output: PathBuf, trim: TrimRange },
+    KeepStream { input: PathBuf, output: PathBuf, track: u32 },
     Fixup { request: Box<FixupRequest> },
     PackageM4b { request: Box<PackageM4bRequest> },
     AlignChapters { path: PathBuf, chapters: Vec<(String, u64)>, options: ChapterAlignOptions },
@@ -1079,6 +1084,11 @@ audio through LAME, FDK-AAC and libopus, all of which are C libraries.
   - `input`: Absolute path of the source M4B/M4A.
   - `output`: Absolute path where the remuxed file should be written.
   - `trim`: Inclusive start / exclusive end window in milliseconds.
+- `KeepStream`: Copy one audio stream of a progressive MP4 into a file of its own.
+  - `input`: Absolute path of the source MP4.
+  - `output`: Absolute path where the single-stream M4B is written.
+  - `track`: The `tkhd` id of the audio track to keep (the tag reader's
+    `track_ref`).
 - `Fixup`: Write metadata tags, cover art, and chapters.
   - `request`: Fix-up request payload (boxed for enum size).
 - `PackageM4b`: Package ordered audio parts into one M4B.

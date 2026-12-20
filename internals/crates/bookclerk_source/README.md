@@ -1285,6 +1285,10 @@ pub struct DownloadOptions {
     pub create_cue: bool,
     pub fixup_metadata: bool,
     pub fixup_passthrough: bool,
+    pub languages: Vec<OutputLanguage>,
+    pub stream_language: Option<String>,
+    pub audio_language: Option<String>,
+    pub alternate_language: bool,
     pub keep_codec_in_m4b: bool,
     pub chapter_json: ChapterJsonMode,
     pub save_metadata_json: bool,
@@ -1341,6 +1345,24 @@ Audible’s download helpers can overlay the plugin bitrate for a single fetch.
   encoding it: the store's audio a branch offers its library, which
   reads chapters only from the audio. A user's `original` copy keeps
   the store's bytes, so no setting turns this on.
+- `languages`: The languages kept from a delivery with an audio stream per
+  language (`output.languages`); empty keeps every language.
+- `stream_language`: The language of the one audio stream this copy holds, when the
+  delivery had a stream per language and the copy keeps one
+  (normalized, `en`): set by the acquire for each language it writes
+  such a copy in, never by configuration. Naming templates render it
+  as `<language>`.
+- `audio_language`: The language of the one audio stream this copy holds, written to
+  the copy's tags (normalized, `en`): set by the acquire for each
+  copy made from one stream of a delivery with several, even when
+  only one language is kept and [`Self::stream_language`](#downloadoptions) leaves
+  names as they were; `None` when the stream names no language or
+  the copy mixes languages. Never set by configuration.
+- `alternate_language`: True for a copy written in a language after the delivery's first
+  (the reference recording): its own files carry its chapters, but
+  the edition-wide chapter claims (layout and running time) stay the
+  first language's, which playback uses. Set by the acquire, never
+  by configuration.
 - `keep_codec_in_m4b`: When true, an M4B keeps Opus, FLAC, ALAC, E-AC-3 or AC-4 audio as it
   is instead of encoding it to AAC (`output.keep_codec_in_m4b`).
 - `chapter_json`: Which chapter JSON sidecars to write (`off` / `flat` / `tree` / `both`).

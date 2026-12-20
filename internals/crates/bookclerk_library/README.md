@@ -495,6 +495,7 @@ the external guest RPC. This crate owns the greenfield schema
 - `store::listening::ListeningIdentifiers`
 - `store::listening::ListeningMatch`
 - `store::listening::ListeningProgressWrite`
+- `store::other_language_files`
 - `store::overrides::ConflictCursor`
 - `store::overrides::PinOutcome`
 - `store::overrides::ResolutionConflict`

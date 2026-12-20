@@ -47,6 +47,7 @@ Product narrative: `docs/server/configuration.md`, `docs/server/diagnostics.md`.
 | [`CopyQuality`](#copyquality) | struct | The quality of one copy, by name. |
 | [`OpusSettings`](#opussettings) | struct | The Opus encoder settings one output is written with. |
 | [`OutputCopy`](#outputcopy) | struct | One copy of every acquired book: a format at a quality. |
+| [`OutputLanguage`](#outputlanguage) | struct | One language a library keeps, as the operator wrote it: a language tag or code (`en`, `en-US`, `spa`), lowercased. The acquire normalizes it before comparing it with a stream's language, so `eng` and `en` name the same language. |
 | [`PathLimits`](#pathlimits) | struct | Limits applied when hardening acquired storage keys. |
 | [`Paths`](#paths) | struct | Resolved filesystem locations for Bookclerk data. |
 | [`DestinationFilter`](#destinationfilter) | struct | Which books one destination takes. |
@@ -158,12 +159,18 @@ Product narrative: `docs/server/configuration.md`, `docs/server/diagnostics.md`.
 | [`copies_to_make`](#copies_to_make) | function | Every copy an acquire makes, in order: the main output's copy first (when the pipeline can make it), then each valid extra copy that differs from every earlier one, at most `MAX_EXTRA_COPIES` of them whatever the list holds. |
 | [`mp3_cbr_kbps`](#mp3_cbr_kbps) | function | The constant bitrate, in kbit/s, the MP3 encoder writes for a requested `kbps`: the smallest of `MP3_CBR_KBPS` at or above it, else 320. |
 | [`validate_copies`](#validate_copies) | function | Checks a list of extra copies: at most `MAX_EXTRA_COPIES`, each valid (`OutputCopy::validate`), none given twice and none the main output's copy `main`. |
+| [`format_output_languages`](#format_output_languages) | function | Writes a list back in the form `parse_output_languages` reads. |
+| [`key_names_language`](#key_names_language) | function | Whether storage key `key` names `language` as a word of its own: the code between characters that are not ASCII letters or digits (or the key's ends), as the ` (<language>)` suffix and the `<language>` naming token write it. Case is ignored; an empty language names nothing. |
+| [`parse_output_languages`](#parse_output_languages) | function | Reads a comma-separated `output.languages` value. Blank entries are skipped and a repeated language is kept once, so `""` is the empty list (every language). |
+| [`validate_output_languages`](#validate_output_languages) | function | Checks a list read some other way (a settings document) against the rules `parse_output_languages` applies: no language named twice and at most `MAX_OUTPUT_LANGUAGES`. |
 | [`apply_config_updates`](#apply_config_updates) | function | Load config, apply `pairs`, and write the result back to the resolved config path. |
 | [`apply_config_updates_from_path`](#apply_config_updates_from_path) | function | Load `path`, apply `pairs`, and write the updated TOML back to the same path. |
 | [`apply_setting_overrides`](#apply_setting_overrides) | function | Apply classic-style `-o Setting=value` overrides onto `config`. |
 | [`enforce_storage_key_limits`](#enforce_storage_key_limits) | function | Enforce per-segment and full-key limits on a relative storage key. |
+| [`enforce_storage_key_limits_keeping`](#enforce_storage_key_limits_keeping) | function | Enforce per-segment and full-key limits like `enforce_storage_key_limits`, keeping `keep` whole at the end of the file name's stem (see `truncate_filename_stem_keeping`). |
 | [`path_len`](#path_len) | function | Measure `s` according to `measure`. |
 | [`truncate_filename_stem`](#truncate_filename_stem) | function | Truncate a filename stem so `stem + "." + ext` fits in `max_filename_length`. |
+| [`truncate_filename_stem_keeping`](#truncate_filename_stem_keeping) | function | Truncate a filename stem like `truncate_filename_stem`, keeping `keep` whole when the stem ends with it. |
 | [`truncate_path_component`](#truncate_path_component) | function | Truncate `s` so its measured length is ≤ `limit`. Never splits a UTF-8 char. |
 | [`resolve_config_path`](#resolve_config_path) | function | Resolve config file path: `BOOKCLERK_CONFIG` → `{files_dir}/config.toml`. |
 | [`resolve_files_dir`](#resolve_files_dir) | function | Resolve the Bookclerk files directory. |
@@ -229,8 +236,11 @@ Product narrative: `docs/server/configuration.md`, `docs/server/diagnostics.md`.
 | [`MP3_CBR_KBPS`](#mp3_cbr_kbps-1) | constant | The constant bitrates, in kbit/s, the MP3 encoder writes. |
 | [`OPUS_KBPS`](#opus_kbps) | constant | The bitrates, in kbit/s, an Opus copy is named by. Opus encodes in variable bitrate around the target, so these are targets, not caps. |
 | [`OPUS_MAIN_KBPS`](#opus_main_kbps) | constant | The quality of the main output when it is Opus (`format = "opus"`): 64 kbit/s, keeping the source's channels up to stereo. Another bitrate takes an Opus extra copy beside an M4B main output. |
+| [`MAX_LANGUAGE_TAG_BYTES`](#max_language_tag_bytes) | constant | Longest language tag `output.languages` accepts, in bytes (a BCP 47 tag with a region and script fits). |
+| [`MAX_OUTPUT_LANGUAGES`](#max_output_languages) | constant | Most languages `output.languages` names. |
 | [`DEFAULT_MAX_FILENAME_LENGTH`](#default_max_filename_length) | constant | Classic Libation `LongPath.MaxFilenameLength` — per path component. |
 | [`MAX_HOST_KEY_BYTES`](#max_host_key_bytes) | constant | Largest host key, in UTF-8 bytes, including the destination's prefix: the S3 object-key limit, which file systems also accept. |
+| [`MIN_MAX_FILENAME_LENGTH`](#min_max_filename_length) | constant | The shortest `output.max_filename_length` other than `0` (no limit): room for a name, a ` (<language>)` suffix of the longest language tag and an extension, so the files of a copy written once per language, and its chapters, keep names of their own. A smaller setting is refused by the settings API and read as this. |
 | [`BOOKCLERK_CONFIG_ENV`](#bookclerk_config_env) | constant | Override for the config file path (`BOOKCLERK_CONFIG`). |
 | [`BOOKCLERK_FILES_DIR_ENV`](#bookclerk_files_dir_env) | constant | Environment variable for the Bookclerk data directory. |
 | [`MAX_FILTER_RULES`](#max_filter_rules) | constant | Most rules one destination filter may hold. |
@@ -1697,6 +1707,7 @@ Implements: `Clone`, `Debug`, `Default`, `Deserialize<'de>`, `Eq`, `PartialEq`, 
 pub struct OutputConfig {
     pub format: OutputFormat,
     pub copies: Vec<OutputCopy>,
+    pub languages: Vec<OutputLanguage>,
     pub widevine: bool,
     pub xhe_aac: bool,
     pub widevine_cdm: Option<PathBuf>,
@@ -1752,6 +1763,11 @@ in `config.toml`.
 - `copies`: Further copies of every acquired book, beside the main output
   ([`Self::format`](#outputconfig) with [`Self::lame`](#outputconfig)), at most
   [`crate::MAX_EXTRA_COPIES`](#max_extra_copies). Empty (the default) keeps one copy.
+- `languages`: The languages kept from a delivery with an audio stream per
+  language: a copy that holds one stream (MP3, Opus) is written once
+  per language here that the delivery carries, at most
+  [`crate::MAX_OUTPUT_LANGUAGES`](#max_output_languages). Empty (the default) keeps every
+  language.
 - `widevine`: Prefer Widevine/CENC (also enables Adrm→Widevine fallback; auto-provisions L3 CDM).
 - `xhe_aac`: Prefer xHE-AAC on the Widevine path when offered.
 - `widevine_cdm`: Optional local Widevine `.wvd` path (absolute or relative to `BOOKCLERK_FILES_DIR`).
@@ -2020,6 +2036,41 @@ format or quality, or a quality that does not suit the format.
 
 Implements: `Clone`, `ComposeSchema`, `Debug`, `Deserialize<'de>`, `Display`, `Eq`, `Hash`, `Ord`, `PartialEq`, `PartialOrd`, `Serialize`, `ToSchema`
 
+### OutputLanguage
+
+```rust
+pub struct OutputLanguage(/* private */);
+```
+
+One language a library keeps, as the operator wrote it: a language tag
+or code (`en`, `en-US`, `spa`), lowercased. The acquire normalizes it
+before comparing it with a stream's language, so `eng` and `en` name
+the same language.
+
+#### OutputLanguage::parse
+
+```rust
+pub fn parse(raw: &str) -> Result<Self, String>
+```
+
+Reads one language tag.
+
+##### Errors
+
+A message naming the problem when `raw` is empty, longer than
+[`MAX_LANGUAGE_TAG_BYTES`](#max_language_tag_bytes), or holds anything but ASCII letters,
+digits, `-` and `_`.
+
+#### OutputLanguage::as_str
+
+```rust
+pub fn as_str(&self) -> &str
+```
+
+The tag as stored.
+
+Implements: `Clone`, `Debug`, `Deserialize<'de>`, `Display`, `Eq`, `From<OutputLanguage>`, `Hash`, `PartialEq`, `Serialize`, `TryFrom<String>`
+
 ### PathLimits
 
 ```rust
@@ -2051,7 +2102,8 @@ key of [`MAX_HOST_KEY_BYTES`](#max_host_key_bytes) minus the normalized `prefix`
 (its trailing `/` included when the prefix is non-empty).
 
 Bytes are counted for every destination: a name that fits in bytes
-fits in characters and UTF-16 units too.
+fits in characters and UTF-16 units too. A limit below
+[`MIN_MAX_FILENAME_LENGTH`](#min_max_filename_length) (other than `0`) reads as that floor.
 
 Implements: `Clone`, `Copy`, `Debug`, `Default`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`
 
@@ -5181,6 +5233,55 @@ copy `main`.
 
 Returns a [`CopyError`](#copyerror) for the first copy that breaks a rule.
 
+### format_output_languages
+
+```rust
+pub fn format_output_languages(languages: &[OutputLanguage]) -> String
+```
+
+Writes a list back in the form [`parse_output_languages`](#parse_output_languages) reads.
+
+### key_names_language
+
+```rust
+pub fn key_names_language(key: &str, language: &str) -> bool
+```
+
+Whether storage key `key` names `language` as a word of its own: the
+code between characters that are not ASCII letters or digits (or the
+key's ends), as the ` (<language>)` suffix and the `<language>` naming
+token write it. Case is ignored; an empty language names nothing.
+
+### parse_output_languages
+
+```rust
+pub fn parse_output_languages(value: &str) -> Result<Vec<OutputLanguage>, String>
+```
+
+Reads a comma-separated `output.languages` value. Blank entries are
+skipped and a repeated language is kept once, so `""` is the empty list
+(every language).
+
+#### Errors
+
+The first entry that is not a language ([`OutputLanguage::parse`](#outputlanguageparse)), or
+a list of more than [`MAX_OUTPUT_LANGUAGES`](#max_output_languages).
+
+### validate_output_languages
+
+```rust
+pub fn validate_output_languages(languages: &[OutputLanguage]) -> Result<(), String>
+```
+
+Checks a list read some other way (a settings document) against the
+rules [`parse_output_languages`](#parse_output_languages) applies: no language named twice and
+at most [`MAX_OUTPUT_LANGUAGES`](#max_output_languages).
+
+#### Errors
+
+A message when the list names a language twice or more than
+[`MAX_OUTPUT_LANGUAGES`](#max_output_languages) languages.
+
 ### apply_config_updates
 
 ```rust
@@ -5250,6 +5351,30 @@ Enforce per-segment and full-key limits on a relative storage key.
 `key` uses `/` separators. The final component is treated as a filename
 (extension preserved). Returns the possibly truncated key.
 
+### enforce_storage_key_limits_keeping
+
+```rust
+pub fn enforce_storage_key_limits_keeping(
+    key: &str,
+    limits: PathLimits,
+    keep: &str,
+) -> String
+```
+
+Enforce per-segment and full-key limits like
+[`enforce_storage_key_limits`](#enforce_storage_key_limits), keeping `keep` whole at the end of the
+file name's stem (see [`truncate_filename_stem_keeping`](#truncate_filename_stem_keeping)).
+
+#### Arguments
+
+* `key` - The relative storage key, `/`-separated.
+* `limits` - The file name and whole-key limits.
+* `keep` - The stem suffix to keep whole; empty keeps nothing.
+
+#### Returns
+
+The possibly shortened key.
+
 ### path_len
 
 ```rust
@@ -5273,6 +5398,40 @@ Truncate a filename stem so `stem + "." + ext` fits in `max_filename_length`.
 
 When the stem ends with ` [id]` (ASIN/ISBN bracket form used by naming
 profiles), the id suffix is preserved and the title prefix is shortened.
+
+### truncate_filename_stem_keeping
+
+```rust
+pub fn truncate_filename_stem_keeping(
+    stem: &str,
+    ext: &str,
+    max_filename_length: usize,
+    measure: PathLengthMeasure,
+    keep: &str,
+) -> String
+```
+
+Truncate a filename stem like [`truncate_filename_stem`](#truncate_filename_stem), keeping `keep`
+whole when the stem ends with it.
+
+A copy written once per language ends its file names with the language
+(` (en)`), and two such files differ only there, so shortening must not
+cut it. The rest of the stem is shortened as [`truncate_filename_stem`](#truncate_filename_stem)
+would (a ` [id]` suffix before `keep` is still preserved). An empty
+`keep`, a stem that does not end with it, or a `keep` that leaves no room
+for anything else falls back to [`truncate_filename_stem`](#truncate_filename_stem)'s rules.
+
+#### Arguments
+
+* `stem` - The file name without its extension.
+* `ext` - The extension, with or without its leading dot.
+* `max_filename_length` - The longest file name allowed; 0 means no limit.
+* `measure` - How lengths are counted.
+* `keep` - The suffix to keep whole, usually ` (<language>)`.
+
+#### Returns
+
+The stem, shortened so `stem.ext` fits.
 
 ### truncate_path_component
 
@@ -6043,6 +6202,23 @@ The quality of the main output when it is Opus (`format = "opus"`):
 64 kbit/s, keeping the source's channels up to stereo. Another bitrate takes an Opus extra copy beside an
 M4B main output.
 
+### MAX_LANGUAGE_TAG_BYTES
+
+```rust
+pub const MAX_LANGUAGE_TAG_BYTES: usize = 35;
+```
+
+Longest language tag `output.languages` accepts, in bytes (a BCP 47
+tag with a region and script fits).
+
+### MAX_OUTPUT_LANGUAGES
+
+```rust
+pub const MAX_OUTPUT_LANGUAGES: usize = 16;
+```
+
+Most languages `output.languages` names.
+
 ### DEFAULT_MAX_FILENAME_LENGTH
 
 ```rust
@@ -6059,6 +6235,18 @@ pub const MAX_HOST_KEY_BYTES: usize = 1024;
 
 Largest host key, in UTF-8 bytes, including the destination's prefix:
 the S3 object-key limit, which file systems also accept.
+
+### MIN_MAX_FILENAME_LENGTH
+
+```rust
+pub const MIN_MAX_FILENAME_LENGTH: u32 = 64;
+```
+
+The shortest `output.max_filename_length` other than `0` (no limit):
+room for a name, a ` (<language>)` suffix of the longest language tag
+and an extension, so the files of a copy written once per language,
+and its chapters, keep names of their own. A smaller setting is
+refused by the settings API and read as this.
 
 ### BOOKCLERK_CONFIG_ENV
 
