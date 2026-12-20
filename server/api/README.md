@@ -197,6 +197,9 @@ Books in the library, scans and acquires.
 | [`GET /api/library/collections`](library.md#get-apilibrarycollections) | Reads the library's collections. |
 | [`PUT /api/library/collections`](library.md#put-apilibrarycollections) | Replaces the library's collections. |
 | [`GET /api/library/editions/{id}/chapters/claims`](library.md#get-apilibraryeditionsidchaptersclaims) | Lists every source's chapter claim for an edition, with its chapters. |
+| [`GET /api/library/editions/{id}/evidence`](library.md#get-apilibraryeditionsidevidence) | Lists what an edition's files said: each checked source's verdict and the covers they carry. |
+| [`GET /api/library/evidence/review`](library.md#get-apilibraryevidencereview) | Lists the checks that flag their edition for review: mismatches nobody has marked reviewed, newest first. |
+| [`POST /api/library/editions/{id}/evidence/reviewed`](library.md#post-apilibraryeditionsidevidencereviewed) | Marks every open mismatch of an edition reviewed, which clears its review flag until a later check finds something new. |
 | [`POST /api/library/editions/{id}/chapters/realign`](library.md#post-apilibraryeditionsidchaptersrealign) | Queues the alignment of a metadata provider's chapters to the edition's stored copy. |
 | [`GET /api/library/editions/{id}/chapters`](library.md#get-apilibraryeditionsidchapters) | Reads the chapters an edition plays. |
 | [`PUT /api/library/editions/{id}/chapters`](library.md#put-apilibraryeditionsidchapters) | Sets an edition's chapters by hand. |

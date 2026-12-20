@@ -451,6 +451,7 @@ the external guest RPC. This crate owns the greenfield schema
 - `store::chapters::MarkerKind`
 - `store::chapters::ProviderQuality`
 - `store::chapters::COPY_RUNTIME_TOLERANCE_MS`
+- `store::chapters::DELIVERY_SOURCE_PREFIX`
 - `store::chapters::MAX_CHAPTERS`
 - `store::chapters::MAX_CHAPTER_DEPTH`
 - `store::chapters::MAX_CHAPTER_START_MS`
@@ -488,6 +489,13 @@ the external guest RPC. This crate owns the greenfield schema
 - `store::event_outbox::deliver_after_for`
 - `store::event_outbox::prepare_publish_domain_event`
 - `store::event_outbox::EventPruneStep`
+- `store::evidence_checks::EditionExpectation`
+- `store::evidence_checks::EvidenceCheck`
+- `store::evidence_checks::EvidenceSource`
+- `store::evidence_checks::EvidenceVerdict`
+- `store::evidence_checks::MismatchReason`
+- `store::evidence_checks::MAX_EVIDENCE_SOURCE_ID_BYTES`
+- `store::evidence_checks::MAX_REVIEW_PAGE`
 - `store::fallback_work_key`
 - `store::group_by_track`
 - `store::inject_dispatch_page_failures`

@@ -1554,6 +1554,13 @@ The chapters an edition plays.
 - `source_id` *string or null* — Which source of that kind (a PluginKey; empty for an edit or for Bookclerk's own processing).
 - `runtime_ms` *integer (int64) or null* — Length of the timeline the starts were measured on, in milliseconds. At least 0.
 
+## EditionEvidenceJson
+
+What an edition's files said.
+
+- `checks` *array of [`EvidenceCheckJson`](#evidencecheckjson)*, **required** — Each checked source's latest check, oldest first.
+- `embedded_covers` *array of [`EmbeddedCoverJson`](#embeddedcoverjson)*, **required** — The covers the files carry, newest first.
+
 ## EditionIdentifierJson
 
 One identifier of an edition.
@@ -1601,6 +1608,13 @@ JSON body for Owner password re-auth before issuing an elevated operator cookie.
 The answer to a used verification link.
 
 - `verified` *boolean*, **required** — Always true; a link that did not verify is a `400`.
+
+## EmbeddedCoverJson
+
+One cover a book's files carry.
+
+- `source_id` *string*, **required** — The delivery or upload batch whose files carry it.
+- `image_sha256` *string*, **required** — SHA-256 of the picture, 64 lower-case hex characters.
 
 ## EmptyPage
 
@@ -1773,6 +1787,31 @@ reader can tell a book someone finished from one that only sits in the
 household's library.
 
 Type: one of `finished`, `rated`, `listened`, `held`, `wished`, `household`
+
+## EvidenceCheckJson
+
+One check of one source's files.
+
+- `edition_id` *string*, **required** — The edition.
+- `source_kind` *string*, **required** — `delivery` for the files a store delivered, `upload` for the files of an upload batch.
+- `source_id` *string*, **required** — Which delivery or upload batch.
+- `verdict` *string*, **required** — `consistent`, `inconclusive` (too little to compare) or `mismatch`.
+- `reasons` *array of string*, **required** — For a mismatch, what disagreed: `runtime`, `chapter_layout`, `chapter_titles`, `language` or `cover`.
+- `checked_at` *string*, **required** — When the files were checked (RFC 3339).
+- `reviewed_at` *string or null* — When an Administrator marked the mismatch reviewed (RFC 3339); absent while nobody has.
+- `needs_review` *boolean*, **required** — Whether this check flags the edition for review: a mismatch nobody has marked reviewed.
+
+## EvidenceReviewedJson
+
+How many checks were marked reviewed.
+
+- `marked` *integer (int64)*, **required** — Mismatches marked reviewed; 0 when the edition had none open. At least 0.
+
+## EvidenceReviewJson
+
+Checks that flag their edition for review.
+
+- `checks` *array of [`EvidenceCheckJson`](#evidencecheckjson)*, **required** — The checks, newest first.
 
 ## ExplicitContent
 

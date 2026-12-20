@@ -21,6 +21,7 @@ a crate after it. Codecs run only in the confined media worker
 - [`file_probes`](file_probes.md): The `file_probe` job: probe the audio files on one node's destinations that were never probed.
 - [`intake`](intake.md): The drop folder runner (`docs/server/drop-folders.md`).
 - [`library_chapters`](library_chapters.md): An edition's chapters: read the list it plays, and, for an Administrator, read every claim, set or clear the chapters by hand, and pin a claim (`docs/adr/edition-chapters.md`).
+- [`library_evidence`](library_evidence.md): What a book's own files said against what the library expected, and the review flag a mismatch raises (`docs/adr/audio-streams.md`, decision 5).
 - [`playback`](playback.md): The built-in player's routes (`docs/adr/playback.md`): what a signed-in person may play, their play sessions, the audio itself, their progress and their bookmarks.
 - [`player`](player.md): The player API at `/player` (`docs/adr/player-api.md`): the routes audiobook player apps written for an Audiobookshelf server call, served by the host from its playback core and library store.
 - [`routes`](routes.md): The HTTP routes this crate serves, by who may call them.

@@ -68,6 +68,10 @@ content-source plugins; this crate never sees license keys. See
 | [`Result`](#result) | type alias | Result alias for `AcquireError`. |
 | [`LibraryCopyError`](#librarycopyerror) | type alias | Why a library's copy could not be asked for, downloaded or used. The acquire logs it and fetches from the store instead. |
 
+## Modules
+
+- [`file_evidence`](file_evidence.md): What a book's own files say, checked against what the acquire expected (`docs/adr/audio-streams.md`, decision 5).
+
 ## Traits
 
 ### LibraryCopies

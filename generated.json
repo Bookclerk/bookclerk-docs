@@ -113,6 +113,7 @@
    "landing": false,
    "pages": [
     "internals/crates/bookclerk_acquire/README",
+    "internals/crates/bookclerk_acquire/file_evidence",
     "internals/crates/bookclerk_archive/README",
     "internals/crates/bookclerk_archive/fixtures",
     "internals/crates/bookclerk_audible_catalog/README",
@@ -233,6 +234,7 @@
     "internals/crates/bookclerk_library_schema/entities/edition_chapters",
     "internals/crates/bookclerk_library_schema/entities/edition_copies",
     "internals/crates/bookclerk_library_schema/entities/edition_enrich_attempts",
+    "internals/crates/bookclerk_library_schema/entities/edition_evidence_checks",
     "internals/crates/bookclerk_library_schema/entities/edition_file_streams",
     "internals/crates/bookclerk_library_schema/entities/edition_files",
     "internals/crates/bookclerk_library_schema/entities/edition_identifiers",
@@ -1472,6 +1474,7 @@
     "internals/crates/bookclerkd_media/file_probes",
     "internals/crates/bookclerkd_media/intake",
     "internals/crates/bookclerkd_media/library_chapters",
+    "internals/crates/bookclerkd_media/library_evidence",
     "internals/crates/bookclerkd_media/playback",
     "internals/crates/bookclerkd_media/player",
     "internals/crates/bookclerkd_media/routes",
