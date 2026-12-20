@@ -20,10 +20,12 @@ pub struct ProgressiveFixture {
     pub sample_entry: [u8; 4],
     pub samples_per_chunk: u32,
     pub chapter_track: bool,
+    pub more_audio: Vec<Vec<Vec<u8>>>,
 }
 ```
 
-A progressive MP4 with one AAC audio track, described by its samples.
+A progressive MP4 with one AAC audio track (or more, see
+[`ProgressiveFixture::more_audio`](#progressivefixture)), described by its samples.
 
 **Fields**
 
@@ -36,6 +38,9 @@ A progressive MP4 with one AAC audio track, described by its samples.
 - `chapter_track`: Whether a chapter `text` track follows the audio track, referenced
   from it by `tref`/`chap`, with its one sample after the audio in
   `mdat`, as in Audible's downloads.
+- `more_audio`: Further audio tracks after the first, each its own list of sample
+  payloads, with the first track's timing and sample entry and the
+  language `spa`. Their samples follow the first track's in `mdat`.
 
 #### ProgressiveFixture::with_generated_samples
 
@@ -93,6 +98,22 @@ pub fn with_chapter_track(self) -> Self
 
 Adds a chapter `text` track after the audio track (see
 [`Self::chapter_track`](#progressivefixture)).
+
+##### Returns
+
+Updated `Self` for chaining.
+
+#### ProgressiveFixture::with_more_audio
+
+```rust
+pub fn with_more_audio(self, samples: Vec<Vec<u8>>) -> Self
+```
+
+Adds an audio track after the first (see [`Self::more_audio`](#progressivefixture)).
+
+##### Arguments
+
+* `samples` - The new track's sample payloads.
 
 ##### Returns
 

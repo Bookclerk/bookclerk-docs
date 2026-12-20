@@ -10,15 +10,19 @@ the library database.
 | Item | Kind | Summary |
 | --- | --- | --- |
 | [`LicenseSummary`](#licensesummary) | struct | Public summary of a license grant (no secrets). |
+| [`DecryptOutcome`](#decryptoutcome) | struct | Outcome of a successful decrypt. |
 | [`AudibleScanCursor`](#audiblescancursor) | struct | Where an Audible scan pass stands between pages: the library listing's continuation token and the delta state token the pass's first page returned (Audible sends it only there, so the pass carries it to the last page, which hands it to the host). |
 | [`DownloadOptions`](#downloadoptions) | struct | What one `fetchTitle` call asks of the download path. |
 | [`LibraryPageRequest`](#librarypagerequest) | struct | Library listing filters and paging for one `/1.0/library` request. |
 | [`LibraryPageRows`](#librarypagerows) | struct | One `/1.0/library` page mapped to scan rows. |
+| [`DrmError`](#drmerror) | enum | Failures while locating input, credentials, or running native decrypt/remux. |
 | [`AudibleError`](#audibleerror) | enum | Failures from Audible login, library sync, licensing, or download/decrypt. |
 | [`Bitrate`](#bitrate) | enum | Audible license bitrate tier, the instance's `bitrate` setting. |
 | [`fetch_chapter_info`](#fetch_chapter_info) | function | Fetch curated chapter metadata (`chapter_info` object). |
 | [`request_content_license`](#request_content_license) | function | Request an Adrm/Mpeg download license for `asin`. |
 | [`summarize_license`](#summarize_license) | function | Summarize a license without exposing voucher / URL query secrets. |
+| [`decrypt_adrm_native`](#decrypt_adrm_native) | function | Native Adrm aaxc decrypt (+ optional brand trim) to a DRM-free M4B. |
+| [`decrypt_cenc_native`](#decrypt_cenc_native) | function | Native CENC decrypt for Audible Widevine media (and compatible CENC files). |
 | [`deregister_device`](#deregister_device) | function | Deregister the device behind `client`, leaving the account's other devices registered. |
 | [`guest_fetch_title`](#guest_fetch_title) | function | Download + decrypt one title into the guest's scratch folder; return the clear files as streamed bodies (never encrypted on the wire). |
 | [`guest_login_complete`](#guest_login_complete) | function | Await a pending OAuth session and return account + opaque credential bytes. |
@@ -76,6 +80,22 @@ Public summary of a license grant (no secrets).
 - `offline_url_present`: Offline URL present.
 
 Implements: `Clone`, `Debug`, `Deserialize<'de>`, `Serialize`
+
+### DecryptOutcome
+
+```rust
+pub struct DecryptOutcome {
+    pub output: PathBuf,
+}
+```
+
+Outcome of a successful decrypt.
+
+**Fields**
+
+- `output`: Path written on success (same as the request's output).
+
+Implements: `Clone`, `Debug`
 
 ### AudibleScanCursor
 
@@ -219,6 +239,38 @@ One `/1.0/library` page mapped to scan rows.
 Implements: `Clone`, `Debug`, `Default`
 
 ## Enums
+
+### DrmError
+
+```rust
+pub enum DrmError {
+    InputMissing(PathBuf),
+    OutputMissing(PathBuf),
+    MissingCredentials,
+    UnsupportedActivationBytes,
+    InvalidKey(String),
+    Mp4(String),
+    Native(String),
+    Io(Error),
+    Other(Error),
+}
+```
+
+Failures while locating input, credentials, or running native decrypt/remux.
+
+**Variants**
+
+- `InputMissing`: Encrypted source file is not on disk at the expected path.
+- `OutputMissing`: Decrypt finished but the plaintext output path was not created.
+- `MissingCredentials`: AAXC decrypt was requested without both `audible_key` and `audible_iv`.
+- `UnsupportedActivationBytes`: Legacy AAX activation-bytes decrypt is not implemented; use AAXC key/iv.
+- `InvalidKey`: Key or IV bytes failed validation before native decrypt.
+- `Mp4`: MP4 container parse or remux failed (including exhausted `moov` slack).
+- `Native`: In-process decrypt/transform reported a sample-level failure.
+- `Io`: Filesystem or read/write error during decrypt.
+- `Other`: Unexpected anyhow failure bubbled from a helper.
+
+Implements: `Debug`, `Display`, `Error`, `From<Error>`, `From<Mp4Error>`
 
 ### AudibleError
 
@@ -380,6 +432,54 @@ pub fn summarize_license(license: &DownloadLicense) -> LicenseSummary
 ```
 
 Summarize a license without exposing voucher / URL query secrets.
+
+### decrypt_adrm_native
+
+```rust
+pub fn decrypt_adrm_native(
+    input: &Path,
+    output: &Path,
+    audible_key_hex: &str,
+    audible_iv_hex: &str,
+    trim: Option<TrimRange>,
+) -> Result<DecryptOutcome, DrmError>
+```
+
+Native Adrm aaxc decrypt (+ optional brand trim) to a DRM-free M4B.
+
+Every audio track is kept: one with the first track's sample entry is
+decrypted under the given key, a clear `mp4a` track beside it is copied.
+
+#### Errors
+
+A path that is refused, a key or IV that is not 16 bytes of hex, an input
+that does not parse, a later track under protection the key does not
+cover, or an I/O failure while writing `output`.
+
+### decrypt_cenc_native
+
+```rust
+pub fn decrypt_cenc_native(
+    input: &Path,
+    output: &Path,
+    kid_hex: &str,
+    key_hex: &str,
+    trim: Option<TrimRange>,
+) -> Result<DecryptOutcome, DrmError>
+```
+
+Native CENC decrypt for Audible Widevine media (and compatible CENC files).
+
+Audible’s acquire path downloads a DASH **fragmented** CENC MP4 (`moof`/`senc`).
+Progressive `enca` (constant_IV / `saiz`+`saio`) is supported as a general CENC
+fallback when the input is not fragmented DASH.
+
+#### Errors
+
+A path that is refused, a key id or key that is not 16 bytes of hex, an
+input that does not parse, a track whose `tenc` is missing or names
+another key id, an `aavd` track, or an I/O failure while writing
+`output`.
 
 ### deregister_device
 

@@ -52,6 +52,7 @@ why the boundary is where it is.
 | [`build_samples`](#build_samples) | function | Builds a flat sample table from `stts` / `stsc` / `stsz` / `stco` (or `co64`). |
 | [`select_samples_by_ms`](#select_samples_by_ms) | function | Indices of the samples whose media time overlaps `[start_ms, end_ms)`. |
 | [`Result`](#result) | type alias | Result alias for this crate's error type. |
+| [`MAX_AUDIO_TRACKS`](#max_audio_tracks) | constant | The most audio tracks `parse_mp4` reads from one file, the first included; later ones are ignored. Matches the tag reader's stream cap, so a remux keeps every stream the library recorded. |
 | [`RESERVED_MOOV_SLACK`](#reserved_moov_slack) | constant | Slack every `moov` this crate writes carries, as a trailing `free` child. |
 
 ## Modules
@@ -66,8 +67,8 @@ why the boundary is where it is.
 
 ```rust
 pub trait SampleTransform {
-    fn retain(&mut self, kept: &[usize]) -> Result<()>;
-    fn sample(&mut self, index: usize, payload: &mut [u8]) -> Result<()>;
+    fn retain(&mut self, track: usize, kept: &[usize]) -> Result<()>;
+    fn sample(&mut self, track: usize, index: usize, payload: &mut [u8]) -> Result<()>;
 }
 ```
 
@@ -79,29 +80,47 @@ the cipher on its side of this trait, which is how store plugins decrypt
 their downloads without any of that living here. [`CopySamples`](#copysamples) is the only
 implementation in this crate.
 
+Every audio track of the input is kept, so each call names its track: the
+track's position among the input's audio tracks, `0` for
+[`crate::Mp4File::audio`](#mp4file) and `n` for `more_audio[n - 1]`.
+
 #### SampleTransform::retain
 
 ```rust
-fn retain(&mut self, kept: &[usize]) -> Result<()>
+fn retain(&mut self, track: usize, kept: &[usize]) -> Result<()>
 ```
 
-The original sample indices kept by the trim, in output order.
+The original sample indices of `track` kept by the trim, in output order.
 
-Called once before any payload, so a transform holding per-sample state
-(a table of initialization vectors, say) can narrow it to the same
-selection and then index it by output position.
+Called once per kept track before any payload, so a transform holding
+per-sample state (a table of initialization vectors, say) can narrow it
+to the same selection and then index it by output position. A track
+the trim leaves empty is dropped without a call.
+
+##### Arguments
+
+* `track` - The track's position among the input's audio tracks.
+* `kept` - The track's original sample indices that are written.
 
 ##### Errors
 
-Returns an error when the operation fails.
+A transform that cannot handle `track` (no key for it, say) refuses
+here, before any byte is written.
 
 #### SampleTransform::sample
 
 ```rust
-fn sample(&mut self, index: usize, payload: &mut [u8]) -> Result<()>
+fn sample(&mut self, track: usize, index: usize, payload: &mut [u8]) -> Result<()>
 ```
 
-Rewrite output sample `index` in place. The length must not change.
+Rewrite output sample `index` of `track` in place. The length must not
+change.
+
+##### Arguments
+
+* `track` - The track's position among the input's audio tracks.
+* `index` - The sample's position in the track's output.
+* `payload` - The sample's bytes.
 
 ##### Errors
 
@@ -177,6 +196,7 @@ pub struct Mp4File {
     pub mvhd_timescale: u32,
     pub mvhd_duration: u64,
     pub audio: AudioTrack,
+    pub more_audio: Vec<AudioTrack>,
     pub moov_bytes: Vec<u8>,
     pub ftyp_bytes: Vec<u8>,
 }
@@ -195,7 +215,12 @@ Parsed progressive (non-fragmented) MP4 relevant to remux.
 - `compatible_brands`: Compatible brand FourCCs advertised in `ftyp`.
 - `mvhd_timescale`: Movie-header timescale (ticks per second).
 - `mvhd_duration`: Movie-header duration in [`Self::mvhd_timescale`](#mp4file) ticks.
-- `audio`: Primary audio track summary when present.
+- `audio`: The first audio track in `moov`, which every single-stream reader
+  (decode, packaging, chapter timing) works on.
+- `more_audio`: The audio tracks after [`Self::audio`](#mp4file), in `moov` order: another
+  language or another quality of the same recording. A track that does
+  not parse is left out here (a remux then drops it), and at most
+  [`MAX_AUDIO_TRACKS`](#max_audio_tracks) tracks are read in all.
 - `moov_bytes`: Raw moov bytes (including header) — used when rewriting with patched stsd.
 - `ftyp_bytes`: Raw `ftyp` box bytes (including header) for remux / patch.
 
@@ -418,6 +443,7 @@ pub struct SampleInfo {
     pub start_cts: u64,
     pub duration: u32,
     pub chunk_index: u32,
+    pub description_index: u32,
 }
 ```
 
@@ -430,6 +456,8 @@ One audio sample, located and timed.
 - `start_cts`: Composition start time in media timescale ticks.
 - `duration`: Sample duration in media timescale ticks.
 - `chunk_index`: 1-based chunk index that contains this sample.
+- `description_index`: 1-based index into the track's sample description table (`stsd`)
+  naming the decoder configuration this sample uses.
 
 Implements: `Clone`, `Debug`
 
@@ -792,24 +820,28 @@ pub fn remux_progressive(
 Copy (and optionally trim) a progressive MP4 into a faststart M4B, passing
 every payload through `transform`.
 
+Every audio track is kept (another language, another quality), each one's
+samples written contiguously in `mdat` after the track before it, so a
+reader that wants one stream reads one run of bytes. Tracks of any other
+kind (Audible's chapter `text` track) are dropped; chapters are written
+again after the media. The trim applies to every track in milliseconds,
+and a later track it leaves empty is dropped.
+
 Sample *payloads* are streamed one buffer at a time. Only the retained sizes,
 durations, and read offsets are held in memory; the parsed sample table is
 never cloned.
 
 #### Arguments
 
-* `input` - Candidate score input from the public catalog.
-* `output` - Filesystem path (`output`).
-* `opts` - Options struct for this operation.
-* `transform` - `transform` input for this call.
-
-#### Returns
-
-The successful result value for this operation.
+* `input` - The progressive MP4 to read.
+* `output` - Where the M4B is written.
+* `opts` - The trim window, if any.
+* `transform` - Rewrites each payload on its way through.
 
 #### Errors
 
-Returns an error when the underlying I/O, parse, network, or store operation fails.
+An input that does not parse, a trim that leaves the first track empty,
+a transform that refuses, or an I/O failure.
 
 ### write_progressive_m4b
 
@@ -828,24 +860,22 @@ Write a progressive faststart M4B by streaming one sample at a time.
 Layout is written as `ftyp` + `moov` + `mdat` in a single pass (no full-file
 rewrite), and `ftyp` always declares M4B brands. `fill_sample(i, buf)` must
 populate `buf` with the payload for sample `i` (length must match
-`sample_sizes[i]`). Only one sample buffer is live at a time.
+`sample_sizes[i]`). Only one sample buffer is live at a time. The output
+holds the one audio track named by `sample_entry_type_offset`.
 
 Callers that assemble their own sample plan — from fragments, say, rather
 than from one progressive `mdat` — use this directly.
 
 #### Arguments
 
-* `output` - Filesystem path (`output`).
-* `input` - Candidate score input from the public catalog.
-* `fill_sample` - `fill_sample` input for this call.
-
-#### Returns
-
-The successful result value for this operation.
+* `output` - Where the M4B is written.
+* `input` - The source `moov`, the track and its samples.
+* `fill_sample` - Fills the buffer with one sample's payload.
 
 #### Errors
 
-Returns an error when the underlying I/O, parse, network, or store operation fails.
+No samples, mismatched tables, a payload of the wrong size, or an I/O
+failure.
 
 ### build_samples
 
@@ -918,6 +948,16 @@ pub type Result<T> = Result<T, Mp4Error>;
 Result alias for this crate's error type.
 
 ## Constants
+
+### MAX_AUDIO_TRACKS
+
+```rust
+pub const MAX_AUDIO_TRACKS: usize = 32;
+```
+
+The most audio tracks [`parse_mp4`](#parse_mp4) reads from one file, the first
+included; later ones are ignored. Matches the tag reader's stream cap, so a
+remux keeps every stream the library recorded.
 
 ### RESERVED_MOOV_SLACK
 
