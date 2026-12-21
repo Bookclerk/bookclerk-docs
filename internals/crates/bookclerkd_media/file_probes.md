@@ -25,3 +25,8 @@ probe of the old bytes. A probed row drops out of the walk, so a job that stops
 part way (cancelled, or its node restarted) resumes where it left off
 when the next one runs. A file that still cannot be probed is skipped
 and tried again by the next job.
+
+The same walk links the reading streams of files probed before each
+stream named the expression it reads
+(`LibraryStore::link_unlinked_streams`); a node queues it when such a
+stream is left even if every file is probed.

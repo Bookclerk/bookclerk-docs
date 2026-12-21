@@ -139,6 +139,14 @@ language?: string | null;
 length_minutes?: number | null;
 ```
 
+##### library\_languages?
+
+```ts
+library_languages?: string[];
+```
+
+The languages the library holds that work in (search hits only).
+
 ##### library\_work\_id?
 
 ```ts

@@ -137,7 +137,7 @@ See `docs/` Discover / library product docs for operator-facing behavior.
 | [`soft_work_key`](#soft_work_key) | function | Soft key from cleaned title + primary author (exact string match only). |
 | [`work_map_key`](#work_map_key) | function | Best stable map key for a recommendation / candidate. |
 | [`works_match`](#works_match) | function | Whether two titles should be treated as the same work. |
-| [`join_search_library_copies`](#join_search_library_copies) | function | Sets `in_library` and `library_work_id` on every hit of a catalog search page. |
+| [`join_search_library_copies`](#join_search_library_copies) | function | Sets `in_library`, `library_work_id` and `library_languages` on every hit of a catalog search page. |
 | [`linked_feed_for`](#linked_feed_for) | function | The person's stored feed on this install, as the cards it shares with the install `receiver` over a link. |
 | [`enrich_books_from_metadata`](#enrich_books_from_metadata) | function | Fills missing description, subjects, cover and language from the deployed metadata providers. |
 | [`look_up_due_passages`](#look_up_due_passages) | function | Looks up one batch of due works (at most `PASSAGE_BATCH_WORKS`). |
@@ -624,6 +624,7 @@ pub struct CatalogSearchHit {
     pub available_through: Vec<BranchAvailability>,
     pub in_library: Option<LibraryCopy>,
     pub library_work_id: Option<String>,
+    pub library_languages: Vec<String>,
 }
 ```
 
@@ -669,6 +670,11 @@ One autocomplete / results-page hit (possibly spanning multiple storefronts).
 - `library_work_id`: The library work this hit is a copy of, when the library holds that
   work (whichever edition), so the hit's dialog can open the library's
   own record. Filled by the daemon after the search.
+- `library_languages`: The languages the library holds that work in (normalized codes):
+  each held edition's own language and every language its stored
+  audio reads in, so a book held only as a second-language stream of
+  another file shows here. Empty when the work is not held or no
+  language is known. Filled by the daemon after the search.
 
 #### CatalogSearchHit::hide_prices_and_links
 
@@ -4670,14 +4676,16 @@ pub async fn join_search_library_copies(
 ) -> Result<(), DiscoverError>
 ```
 
-Sets `in_library` and `library_work_id` on every hit of a catalog
-search page.
+Sets `in_library`, `library_work_id` and `library_languages` on every
+hit of a catalog search page.
 
 A hit is this edition when one of its ASIN, ISBN or store products
 belongs to a held edition, and another edition when only its work (from
 the listing pool, or else the library's resolver) is held. A hit the library
 does not hold gets `None`. A hit whose work is held also names that work,
-so its dialog shows the library's own record of the book.
+so its dialog shows the library's own record of the book, and the
+languages the library holds it in
+(`LibraryStore::held_work_languages`).
 
 #### Arguments
 

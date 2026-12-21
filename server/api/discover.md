@@ -4040,7 +4040,11 @@ Status `200`: A page of catalog results.
         }
       ],
       "in_library": "this_edition",
-      "library_work_id": "0e9a4b2c-6d1f-4a8e-b3c5-7f2d1e0a9b84"
+      "library_work_id": "0e9a4b2c-6d1f-4a8e-b3c5-7f2d1e0a9b84",
+      "library_languages": [
+        "en",
+        "de"
+      ]
     }
   ],
   "page_size": 20,
@@ -4450,6 +4454,17 @@ Schema:
             ],
             "description": "The library work this hit is a copy of, when the library holds that\nwork (whichever edition), so the hit's dialog can open the library's\nown record. Filled by the daemon after the search.",
             "example": "0e9a4b2c-6d1f-4a8e-b3c5-7f2d1e0a9b84"
+          },
+          "library_languages": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The languages the library holds that work in (normalized codes):\neach held edition's own language and every language its stored\naudio reads in, so a book held only as a second-language stream of\nanother file shows here. Empty when the work is not held or no\nlanguage is known. Filled by the daemon after the search.",
+            "example": [
+              "en",
+              "de"
+            ]
           }
         }
       },

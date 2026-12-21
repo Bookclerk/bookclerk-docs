@@ -659,6 +659,7 @@ the external guest RPC. This crate owns the greenfield schema
 - `store::EditionCopy`
 - `store::EditionEnrichment`
 - `store::EditionFile`
+- `store::EditionLanguage`
 - `store::EditionLookup`
 - `store::EditionLookupOutcome`
 - `store::EnrichAttemptOutcome`
@@ -680,6 +681,7 @@ the external guest RPC. This crate owns the greenfield schema
 - `store::HeldTracks`
 - `store::HoldingSelection`
 - `store::LibraryStore`
+- `store::LinkedStreams`
 - `store::LostCopies`
 - `store::NewBook`
 - `store::NewListeningProgress`
@@ -705,6 +707,7 @@ the external guest RPC. This crate owns the greenfield schema
 - `store::StoredDiscoverTaste`
 - `store::StoredFeed`
 - `store::StoredQueueRank`
+- `store::StreamCursor`
 - `store::TasteBase`
 - `store::TasteGeneration`
 - `store::TasteInputDigest`

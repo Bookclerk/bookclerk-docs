@@ -28463,6 +28463,11 @@ Status `200`: The work.
           "scheme": "isbn",
           "value": "1004032994"
         }
+      ],
+      "languages": [
+        {
+          "language": "de"
+        }
       ]
     }
   ],
@@ -28585,7 +28590,8 @@ Schema:
           "title",
           "acquire_status",
           "listings",
-          "identifiers"
+          "identifiers",
+          "languages"
         ],
         "properties": {
           "id": {
@@ -28909,6 +28915,32 @@ Schema:
               }
             },
             "description": "The edition's identifiers. A listing's product id has no scheme of\nits own (an Audible ASIN can be all digits), so a client names an\nedition's ASIN and ISBN from these."
+          },
+          "languages": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "description": "One language an edition's stored audio reads in.",
+              "required": [
+                "language"
+              ],
+              "properties": {
+                "language": {
+                  "type": "string",
+                  "description": "Normalized language code.",
+                  "example": "de"
+                },
+                "expression_id": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "The expression the streams in this language read, once linked.",
+                  "example": "8e9f0a1b-2c3d-4e5f-8a6b-7c8d9e0f1a2b"
+                }
+              }
+            },
+            "description": "The languages the edition's stored audio reads in, `language`'s\nfirst: one file can carry readings in several (a second language\nis another expression of the work). Empty until a stored file has\nbeen probed."
           }
         }
       },

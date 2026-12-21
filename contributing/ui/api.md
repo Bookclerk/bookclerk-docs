@@ -719,6 +719,15 @@ language?: string | null;
 length_minutes?: number | null;
 ```
 
+##### library\_languages?
+
+```ts
+library_languages?: string[];
+```
+
+The languages the library holds that work in (codes), counting every
+language its stored audio reads in. Absent when it is not held.
+
 ##### library\_work\_id?
 
 ```ts
@@ -1680,6 +1689,16 @@ language: string | null;
 
 Language code, when known.
 
+##### languages?
+
+```ts
+languages?: EditionLanguage[];
+```
+
+The languages its stored audio reads in, `language`'s first: one file
+can carry readings in several. Empty until a stored file is probed;
+absent from an older server.
+
 ##### listings
 
 ```ts
@@ -1759,6 +1778,30 @@ value: string;
 ```
 
 The normalised value: an ISBN-13, an upper-case ASIN, an OpenLibrary id.
+
+***
+
+### EditionLanguage
+
+One language an edition's stored audio reads in.
+
+#### Properties
+
+##### expression\_id
+
+```ts
+expression_id: string | null;
+```
+
+The expression the readings in it realise, once linked.
+
+##### language
+
+```ts
+language: string;
+```
+
+Normalized language code (`en`, `de`).
 
 ***
 
@@ -7228,7 +7271,7 @@ True for an abridged recording.
 ##### kind
 
 ```ts
-kind: "text" | "narration" | "dramatisation" | "graphic" | "original_audio";
+kind: "text" | "narration" | "dramatisation" | "original_audio" | "graphic";
 ```
 
 How the recording realises the work.
@@ -12822,23 +12865,32 @@ The tags.
 ### inLibraryLabel()
 
 ```ts
-function inLibraryLabel(copy): string | null;
+function inLibraryLabel(
+   copy, 
+   languages?, 
+   locale?
+): string | null;
 ```
 
-The line a search row shows for a title the library already holds.
+The line a search row shows for a title the library already holds, with
+the languages it holds the book in when they tell the reader something:
+any for another edition (is it in a language they read?), and more than
+one for this edition (a second reading came in the same file).
 
 #### Parameters
 
-| Parameter | Type | Description |
-| ------ | ------ | ------ |
-| `copy` | [`LibraryCopy`](#librarycopy) \| `null` \| `undefined` | The hit's `in_library` mark. |
+| Parameter | Type | Default value | Description |
+| ------ | ------ | ------ | ------ |
+| `copy` | [`LibraryCopy`](#librarycopy) \| `null` \| `undefined` | `undefined` | The hit's `in_library` mark. |
+| `languages?` | readonly `string`[] | `[]` | The hit's `library_languages`. |
+| `locale?` | `string` | `undefined` | The reader's locale, for the language names. |
 
 #### Returns
 
 `string` \| `null`
 
-"In your library", "Another edition in your library", or `null`
-  when the library holds neither.
+"In your library", "Another edition in your library (German)",
+  or `null` when the library holds neither.
 
 ***
 

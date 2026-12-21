@@ -692,6 +692,7 @@ One autocomplete / results-page hit (possibly spanning multiple storefronts).
 - `available_through` *array of [`BranchAvailability`](#branchavailability)* — Branches of this library that currently list this title, matched through a store listing the library already holds. Filled by the daemon after the search.
 - `in_library` *[`LibraryCopy`](#librarycopy) or null* — Whether the library already holds this edition or another edition of the book; absent when it holds neither. Filled by the daemon after the search.
 - `library_work_id` *string or null* — The library work this hit is a copy of, when the library holds that work (whichever edition), so the hit's dialog can open the library's own record. Filled by the daemon after the search.
+- `library_languages` *array of string* — The languages the library holds that work in (normalized codes): each held edition's own language and every language its stored audio reads in, so a book held only as a second-language stream of another file shows here. Empty when the work is not held or no language is known. Filled by the daemon after the search.
 
 ## CatalogSearchPage
 
@@ -1588,6 +1589,14 @@ One edition of a work.
 - `acquire_status` *[`AcquireStatus`](#acquirestatus)*, **required** — The edition's acquire state.
 - `listings` *array of [`ListingJson`](#listingjson)*, **required** — The edition's store listings.
 - `identifiers` *array of [`EditionIdentifierJson`](#editionidentifierjson)*, **required** — The edition's identifiers. A listing's product id has no scheme of its own (an Audible ASIN can be all digits), so a client names an edition's ASIN and ISBN from these.
+- `languages` *array of [`EditionLanguageJson`](#editionlanguagejson)*, **required** — The languages the edition's stored audio reads in, `language`'s first: one file can carry readings in several (a second language is another expression of the work). Empty until a stored file has been probed.
+
+## EditionLanguageJson
+
+One language an edition's stored audio reads in.
+
+- `language` *string*, **required** — Normalized language code.
+- `expression_id` *string or null* — The expression the streams in this language read, once linked.
 
 ## Elevated
 
