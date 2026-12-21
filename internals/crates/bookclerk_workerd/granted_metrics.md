@@ -11,7 +11,10 @@ The body is JSON:
 ```
 
 A blob or index is a string, `null`, or `{"b64": "<base64>"}` for an
-`ArrayBuffer`. Doubles are JSON numbers. The parsed points must pass
+`ArrayBuffer`. Doubles are JSON numbers. The body, each point and each
+`{"b64": ...}` value must be JSON objects: serde's derived struct
+readers also take an array in field order, which `MapOnly` refuses.
+The parsed points must pass
 [`check_data_points`](../bookclerk_plugin_abi/metrics_datasets.md#check_data_points), so a body the route accepts is one the host
 binding accepts.
 

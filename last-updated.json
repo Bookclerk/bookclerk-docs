@@ -1343,7 +1343,7 @@
   "internals/crates/bookclerk_workerd/granted": "2026-12-14T21:50:42Z",
   "internals/crates/bookclerk_workerd/granted_bucket": "2026-12-09T04:01:05Z",
   "internals/crates/bookclerk_workerd/granted_http": "2026-11-08T02:44:20Z",
-  "internals/crates/bookclerk_workerd/granted_metrics": "2026-12-14T21:50:42Z",
+  "internals/crates/bookclerk_workerd/granted_metrics": "2026-12-21T02:00:25Z",
   "internals/crates/bookclerk_workerd/granted_sockets": "2026-12-15T09:19:37Z",
   "internals/crates/bookclerk_workerd/granted_webhooks": "2026-12-15T09:19:37Z",
   "internals/crates/bookclerk_workerd/inherited_link": "2026-11-06T01:24:45Z",
