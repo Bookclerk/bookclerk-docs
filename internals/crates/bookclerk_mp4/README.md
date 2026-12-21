@@ -31,6 +31,8 @@ why the boundary is where it is.
 | [`TrimRange`](#trimrange) | struct | Optional media-time trim window in milliseconds (absolute, pre-rebase). |
 | [`ChunkMapEntry`](#chunkmapentry) | struct | One run from the sample-to-chunk (`stsc`) table. |
 | [`SampleInfo`](#sampleinfo) | struct | One audio sample, located and timed. |
+| [`StreamView`](#streamview) | struct | The single-stream view of one audio track. |
+| [`TopLevelBox`](#toplevelbox) | struct | One top-level box of a file, as its header states it. |
 | [`Mp4Error`](#mp4error) | enum | Errors from MP4 parse, remux, and in-place patch operations. |
 | [`SampleEntryKind`](#sampleentrykind) | enum | Codec or encryption FourCC found in the track's sample description. |
 | [`brand_durations_from_chapter_info`](#brand_durations_from_chapter_info) | function | Read brand intro/outro durations from chapter_info JSON. |
@@ -51,9 +53,12 @@ why the boundary is where it is.
 | [`write_progressive_m4b`](#write_progressive_m4b) | function | Write a progressive faststart M4B by streaming one sample at a time. |
 | [`build_samples`](#build_samples) | function | Builds a flat sample table from `stts` / `stsc` / `stsz` / `stco` (or `co64`). |
 | [`select_samples_by_ms`](#select_samples_by_ms) | function | Indices of the samples whose media time overlaps `[start_ms, end_ms)`. |
+| [`stream_view`](#stream_view) | function | Builds the single-stream view of the audio track `track_id`. |
 | [`Result`](#result) | type alias | Result alias for this crate's error type. |
 | [`MAX_AUDIO_TRACKS`](#max_audio_tracks) | constant | The most audio tracks `parse_mp4` reads from one file, the first included; later ones are ignored. Matches the tag reader's stream cap, so a remux keeps every stream the library recorded. |
 | [`RESERVED_MOOV_SLACK`](#reserved_moov_slack) | constant | Slack every `moov` this crate writes carries, as a trailing `free` child. |
+| [`MAX_TOP_LEVEL_BOXES`](#max_top_level_boxes) | constant | Most top-level boxes `TopLevelBox::parse` callers should walk before giving up on finding `moov`. |
+| [`TOP_LEVEL_HEADER_BYTES`](#top_level_header_bytes) | constant | Bytes a caller reads at a top-level box's start to know its kind and size: a 64-bit size takes 16. |
 
 ## Modules
 
@@ -468,6 +473,89 @@ One audio sample, located and timed.
   naming the decoder configuration this sample uses.
 
 Implements: `Clone`, `Debug`
+
+### StreamView
+
+```rust
+pub struct StreamView {
+    pub header: Vec<u8>,
+    pub source_start: u64,
+    pub source_len: u64,
+}
+```
+
+The single-stream view of one audio track.
+
+**Fields**
+
+- `header`: The view's first bytes: `ftyp`, the rebuilt `moov` and the `mdat`
+  header.
+- `source_start`: Where in the stored file the view's media begins: the stream's
+  first chunk.
+- `source_len`: How many bytes of the stored file follow the header: up to the end
+  of the stream's last chunk.
+
+#### StreamView::len
+
+```rust
+pub fn len(&self) -> u64
+```
+
+The view's whole length in bytes, header and media.
+
+#### StreamView::is_empty
+
+```rust
+pub fn is_empty(&self) -> bool
+```
+
+Whether the view holds no bytes at all (never true for a view
+[`stream_view`](#stream_view) built: it has a header).
+
+Implements: `Clone`, `Debug`, `Eq`, `PartialEq`
+
+### TopLevelBox
+
+```rust
+pub struct TopLevelBox {
+    pub kind: [u8; 4],
+    pub offset: u64,
+    pub len: u64,
+}
+```
+
+One top-level box of a file, as its header states it.
+
+**Fields**
+
+- `kind`: The box type.
+- `offset`: Where the box starts in the file.
+- `len`: The box's whole length, header included.
+
+#### TopLevelBox::parse
+
+```rust
+pub fn parse(header: &[u8], offset: u64, file_size: u64) -> Result<Self>
+```
+
+Reads the header of the top-level box at `offset` of a file of
+`file_size` bytes from `header`, the file's bytes from `offset` on
+(at least [`TOP_LEVEL_HEADER_BYTES`](#top_level_header_bytes) of them, or up to the end).
+
+##### Errors
+
+A header that is cut short, states a length under its own size, or
+runs past the end of the file.
+
+#### TopLevelBox::end
+
+```rust
+pub fn end(&self) -> u64
+```
+
+Where the next top-level box starts.
+
+Implements: `Clone`, `Copy`, `Debug`, `Eq`, `PartialEq`
 
 ## Enums
 
@@ -945,6 +1033,36 @@ keeps of its own. Output composition times are rebased by the writer.
 
 Collected results (may be empty).
 
+### stream_view
+
+```rust
+pub fn stream_view(ftyp: &[u8], moov: &[u8], track: u32) -> Result<StreamView>
+```
+
+Builds the single-stream view of the audio track `track_id`.
+
+#### Arguments
+
+* `ftyp` - The stored file's `ftyp` box, whole.
+* `moov` - Its `moov` box, whole.
+* `track` - The `tkhd` id of the audio track to keep (the tag
+  reader's `track_ref`).
+
+#### Returns
+
+The view: its header, then the range of the stored file to append.
+The movie header, the file's tags and the one track are kept; every
+other track (other streams and chapter text tracks) is left out, and
+so is the kept track's `tref`, which names them. The kept track is
+enabled (a remux leaves every alternate but one disabled) and the
+movie header's duration becomes the track's own.
+
+#### Errors
+
+[`Mp4Error::Container`](#mp4error) when a box is malformed, the track is missing
+or not audio, its tables disagree, or its rebuilt offsets do not fit
+their 32-bit table.
+
 ## Type aliases
 
 ### Result
@@ -980,3 +1098,21 @@ with several hundred chapters — the things that get added after the media is
 already on disk. Against the file it protects, which is hundreds of megabytes
 of audio, it costs about a thousandth; against the alternative, which is
 rewriting all of that to make room, it costs nothing at all.
+
+### MAX_TOP_LEVEL_BOXES
+
+```rust
+pub const MAX_TOP_LEVEL_BOXES: usize = 64;
+```
+
+Most top-level boxes [`TopLevelBox::parse`](#toplevelboxparse) callers should walk before
+giving up on finding `moov`.
+
+### TOP_LEVEL_HEADER_BYTES
+
+```rust
+pub const TOP_LEVEL_HEADER_BYTES: usize = 16;
+```
+
+Bytes a caller reads at a top-level box's start to know its kind and
+size: a 64-bit size takes 16.

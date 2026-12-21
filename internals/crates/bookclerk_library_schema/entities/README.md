@@ -62,7 +62,7 @@ at the record boundary and uses these entities (`Entity::find`,
 - [`discover_tastes`](discover_tastes.md): SeaORM entity for the `discover_tastes` table.
 - [`domain_events`](domain_events.md): SeaORM entity for the durable `domain_events` outbox.
 - [`edition_acquisitions`](edition_acquisitions.md): SeaORM entity for `edition_acquisitions`: each edition's acquire state.
-- [`edition_chapters`](edition_chapters.md): SeaORM entity for `edition_chapters`: the chapter list an edition's claims resolved to (`store::chapters`).
+- [`edition_chapters`](edition_chapters.md): SeaORM entity for `edition_chapters`: the chapter list an edition's claims resolved to, per language (`store::chapters`).
 - [`edition_copies`](edition_copies.md): SeaORM entity for `edition_copies`: each edition's copy at each output destination and where it stands (storage destinations ADR, `docs/adr/storage-destinations.md`, decision 3).
 - [`edition_enrich_attempts`](edition_enrich_attempts.md): SeaORM entity for the `edition_enrich_attempts` table (composite primary key).
 - [`edition_evidence_checks`](edition_evidence_checks.md): SeaORM entity for `edition_evidence_checks`: what a book's own files said against what the acquire expected (`store::evidence_checks`).

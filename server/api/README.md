@@ -196,7 +196,7 @@ Books in the library, scans and acquires.
 | [`PUT /api/library/works/{id}/tags`](library.md#put-apilibraryworksidtags) | Replaces the tags an Administrator set on a work. |
 | [`GET /api/library/collections`](library.md#get-apilibrarycollections) | Reads the library's collections. |
 | [`PUT /api/library/collections`](library.md#put-apilibrarycollections) | Replaces the library's collections. |
-| [`GET /api/library/editions/{id}/chapters/claims`](library.md#get-apilibraryeditionsidchaptersclaims) | Lists every source's chapter claim for an edition, with its chapters. |
+| [`GET /api/library/editions/{id}/chapters/claims`](library.md#get-apilibraryeditionsidchaptersclaims) | Lists every source's chapter claim for an edition's own language, with its chapters; lists a file carries for its other languages play in those languages and are not managed here. |
 | [`GET /api/library/editions/{id}/evidence`](library.md#get-apilibraryeditionsidevidence) | Lists what an edition's files said: each checked source's verdict and the covers they carry. |
 | [`GET /api/library/evidence/review`](library.md#get-apilibraryevidencereview) | Lists the checks that flag their edition for review: mismatches nobody has marked reviewed, newest first. |
 | [`POST /api/library/editions/{id}/evidence/reviewed`](library.md#post-apilibraryeditionsidevidencereviewed) | Marks every open mismatch of an edition reviewed, which clears its review flag until a later check finds something new. |
@@ -583,6 +583,7 @@ The player API for audiobook apps written for an Audiobookshelf server (`docs/se
 | [`GET /player/api/items/{id}/cover`](player.md#get-playerapiitemsidcover) | Serves an item's cover. |
 | [`POST /player/api/items/{id}/play`](player.md#post-playerapiitemsidplay) | Opens a play session on an item. |
 | [`GET /player/api/items/{id}/file/{ino}`](player.md#get-playerapiitemsidfileino) | Streams one audio file of an item. |
+| [`GET /player/api/items/{id}/file/{ino}/{language}`](player.md#get-playerapiitemsidfileinolanguage) | Streams one audio file of an item in one of its languages: the path the item's tracks give for a file with a stream per language, so every range of a playback comes from the stream it was planned for. |
 | [`GET /player/api/items/{id}/file/{ino}/download`](player.md#get-playerapiitemsidfileinodownload) | Downloads one audio file of an item for offline listening. |
 | [`POST /player/api/session/{id}/sync`](player.md#post-playerapisessionidsync) | Reports where the patron is in a playing session. |
 | [`POST /player/api/session/{id}/close`](player.md#post-playerapisessionidclose) | Sends a session's last report, if any, and ends it. |

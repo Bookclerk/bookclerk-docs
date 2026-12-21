@@ -14873,7 +14873,9 @@ A `text/plain` body: a string.
 
 ## `GET /api/library/editions/{id}/chapters/claims`
 
-Lists every source's chapter claim for an edition, with its chapters.
+Lists every source's chapter claim for an edition's own language,
+with its chapters; lists a file carries for its other languages play
+in those languages and are not managed here.
 
 **Access:** The operator, or any signed-in user.
 
@@ -14885,7 +14887,7 @@ Lists every source's chapter claim for an edition, with its chapters.
 
 ### Responses
 
-- `200` — The claims, most recently changed first. Body: [`ChapterClaimsJson`](schemas.md#chapterclaimsjson) (`application/json`)
+- `200` — The claims on the edition's own language timeline, most recently changed first. Body: [`ChapterClaimsJson`](schemas.md#chapterclaimsjson) (`application/json`)
   - `claims` *array of [`ChapterClaimJson`](schemas.md#chapterclaimjson)*, **required** — The claims, most recently changed first.
 - `401` — No one is signed in. Body: [`ErrorMessage`](schemas.md#errormessage) (`application/json`)
   - `error` *string*, **required** — What went wrong, as the handler describes it.
@@ -14941,7 +14943,7 @@ println!("{} {}", response.status(), response.text().await?);
 
 ### Example response
 
-Status `200`: The claims, most recently changed first.
+Status `200`: The claims on the edition's own language timeline, most recently changed first.
 
 ```json
 {
@@ -14974,7 +14976,7 @@ Schema:
 ```json
 {
   "type": "object",
-  "description": "Every chapter claim for an edition.",
+  "description": "The chapter claims for an edition in its own language; claims for\nanother language of a multi-language copy are left out.",
   "required": [
     "claims"
   ],
@@ -31579,6 +31581,7 @@ own progress and bookmarks.
 ### Parameters
 
 - `id` (path) *string*, **required** — Edition id (an `id` in a work's `editions`).
+- `language` (query) *string* — The language to describe, one of the manifest's `languages`; one the copy does not hold reads as left out.
 
 ### Responses
 
@@ -31591,7 +31594,11 @@ own progress and bookmarks.
   - `tracks` *array of [`TrackJson`](schemas.md#trackjson)*, **required** — The tracks in play order; empty when not playable. A session's answer adds the stream paths.
   - `progress` *[`ProgressJson`](schemas.md#progressjson) or null* — The caller's progress; null before they first play it.
   - `bookmarks` *array of [`BookmarkJson`](schemas.md#bookmarkjson)*, **required** — The caller's bookmarks, in timeline order.
-  - `chapters` *array of [`ChapterSpan`](schemas.md#chapterspan)*, **required** — The chapters the edition plays, in pre-order, each ending where the next starts and the last at `duration_ms`; empty when it has none.
+  - `chapters` *array of [`ChapterSpan`](schemas.md#chapterspan)*, **required** — The chapters the edition plays in `language`, in pre-order, each ending where the next starts and the last at `duration_ms`; empty when it has none in that language.
+  - `languages` *array of string*, **required** — The languages the caller can choose between (normalized codes, `en`), the files' default first: only when this node's copy holds a stream per language; empty otherwise, and a player shows no choice.
+  - `language` *string or null* — The language a session would play and `duration_ms` and `chapters` describe: the `language` asked for, else the one the caller's position is in, else the edition's own, else the files' default. Null when `languages` is empty.
+- `400` — The language is not 2 or 3 lowercase letters. Body: [`ErrorMessage`](schemas.md#errormessage) (`application/json`)
+  - `error` *string*, **required** — What went wrong, as the handler describes it.
 - `401` — The session ended. Body: [`ErrorMessage`](schemas.md#errormessage) (`application/json`)
   - `error` *string*, **required** — What went wrong, as the handler describes it.
 - `403` — The session has no library user. A signed-in user who must enroll a second factor first gets `mfa_enrollment_required`. A library card sent over plain HTTP from another machine gets `transport_insecure`. A library card sent where the node API is not mounted gets `clerk_sign_in_unavailable`. Body: [`ErrorMessage`](schemas.md#errormessage) or [`ErrorJson`](schemas.md#errorjson) or [`ErrorJson`](schemas.md#errorjson) or [`ErrorJson`](schemas.md#errorjson) (`application/json`)
@@ -31672,7 +31679,8 @@ Status `200`: What the caller may play, and where they are.
     "is_finished": false,
     "started_at": "2026-11-19T08:15:00+00:00",
     "finished_at": null,
-    "updated_at": "2026-11-19T09:02:41+00:00"
+    "updated_at": "2026-11-19T09:02:41+00:00",
+    "language": null
   },
   "bookmarks": [
     {
@@ -31690,7 +31698,12 @@ Status `200`: What the caller may play, and where they are.
       "end_ms": 1215000,
       "depth": 0
     }
-  ]
+  ],
+  "languages": [
+    "en",
+    "es"
+  ],
+  "language": "en"
 }
 ```
 
@@ -31706,7 +31719,8 @@ Schema:
     "playable",
     "tracks",
     "bookmarks",
-    "chapters"
+    "chapters",
+    "languages"
   ],
   "properties": {
     "edition_id": {
@@ -31856,6 +31870,14 @@ Schema:
               "type": "string",
               "description": "When the progress last changed (RFC 3339).",
               "example": "2026-11-19T09:02:41+00:00"
+            },
+            "language": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "description": "The language of the recording the position was measured in, when\nthe edition's files hold a stream per language (`en`); null\notherwise.",
+              "example": null
             }
           }
         },
@@ -31948,7 +31970,53 @@ Schema:
           }
         }
       },
-      "description": "The chapters the edition plays, in pre-order, each ending where the\nnext starts and the last at `duration_ms`; empty when it has none."
+      "description": "The chapters the edition plays in `language`, in pre-order, each\nending where the next starts and the last at `duration_ms`; empty\nwhen it has none in that language."
+    },
+    "languages": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "The languages the caller can choose between (normalized codes,\n`en`), the files' default first: only when this node's copy holds\na stream per language; empty otherwise, and a player shows no\nchoice.",
+      "example": [
+        "en",
+        "es"
+      ]
+    },
+    "language": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "The language a session would play and `duration_ms` and `chapters`\ndescribe: the `language` asked for, else the one the caller's\nposition is in, else the edition's own, else the files' default.\nNull when `languages` is empty.",
+      "example": "en"
+    }
+  }
+}
+```
+
+Status `400`: The language is not 2 or 3 lowercase letters.
+
+```json
+{
+  "error": "language must be 2 or 3 lowercase letters"
+}
+```
+
+Schema:
+
+```json
+{
+  "type": "object",
+  "description": "JSON error object with a single `error` message, written by handlers\nthat report a library or plugin error in their own words.",
+  "required": [
+    "error"
+  ],
+  "properties": {
+    "error": {
+      "type": "string",
+      "description": "What went wrong, as the handler describes it.",
+      "example": "plugin instance 3f9c2b7e-1d4a-4c8e-9b2f-6a7d8e9f0a1b not found"
     }
   }
 }

@@ -188,6 +188,8 @@ pub struct AudioStream {
     pub format: AudioFormat,
     pub bitrate_kbps: Option<u32>,
     pub duration: Option<Duration>,
+    pub chapters: Vec<Chapter>,
+    pub plays_file_chapters: bool,
 }
 ```
 
@@ -223,6 +225,17 @@ nothing is decoded to find them.
   second (an MP4 `esds` or `btrt` average); at most
   [`MAX_STREAM_BITRATE_KBPS`](#max_stream_bitrate_kbps), never zero.
 - `duration`: The stream's own running time, when the container states it.
+- `chapters`: The stream's own chapters, by start time, when the container gives
+  it a chapter list of its own other than the one
+  [`TagRecord::chapters`](#tagrecord) came from (an MP4 audio track whose
+  `tref/chap` names another text track). Empty otherwise: the stream
+  plays the file-wide chapters, if any. Together with the file-wide
+  list, at most [`MAX_CHAPTERS`](#max_chapters) chapters in all.
+- `plays_file_chapters`: True when the container names [`TagRecord::chapters`](#tagrecord) as this
+  stream's own list, in a file of several streams (an MP4 audio track
+  whose `tref/chap` names the text track the file-wide list was read
+  from). Only then is the file-wide list known to be this stream's
+  timeline; such a stream has no [`Self::chapters`](#audiostream) of its own.
 
 Implements: `Clone`, `Debug`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`
 

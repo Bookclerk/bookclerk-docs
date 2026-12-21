@@ -441,6 +441,7 @@ the external guest RPC. This crate owns the greenfield schema
 - `store::chapters::ChapterClaimWrite`
 - `store::chapters::ChapterDigest`
 - `store::chapters::ChapterInput`
+- `store::chapters::ChapterLanguage`
 - `store::chapters::ChapterList`
 - `store::chapters::ChapterSource`
 - `store::chapters::ChapterSourceKind`
@@ -581,9 +582,11 @@ the external guest RPC. This crate owns the greenfield schema
 - `store::playback_request::ProgressEditBody`
 - `store::playback_request::TrackPath`
 - `store::playback_request::MAX_EDITION_ID_BYTES`
+- `store::playback_request::MAX_LANGUAGE_TAG_BYTES`
 - `store::playback_request::MAX_PLAYBACK_BODY_BYTES`
 - `store::playback_request::MAX_PLAYBACK_SYNC_BYTES`
 - `store::playback_request::MAX_PLAYBACK_TRACKS`
+- `store::playback_request::MAX_PREFERRED_LANGUAGES`
 - `store::playback_request::MAX_PROGRESS_CURSOR_BYTES`
 - `store::player_cards::NewPlayerCard`
 - `store::player_cards::PlayerCard`

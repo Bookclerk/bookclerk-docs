@@ -12,6 +12,8 @@ the reader.
 | [`tagged_m4b_with_audio_config`](#tagged_m4b_with_audio_config) | function | `tagged_m4b` whose `mp4a` sample entry carries `asc` as its MPEG-4 `AudioSpecificConfig` (stereo, 44.1 kHz in the entry itself). |
 | [`tagged_m4b_with_sample_entry`](#tagged_m4b_with_sample_entry) | function | `tagged_m4b` whose audio sample entry is of type `kind` (stereo, 44.1 kHz in the entry itself) with `child` as its one child box. |
 | [`multitrack_m4b`](#multitrack_m4b) | function | An M4B holding one AAC-LC audio track per entry of `tracks`, in order, with no chapters or tags. The movie lasts as long as the longest track. |
+| [`multitrack_m4b_with_chapters`](#multitrack_m4b_with_chapters) | function | `multitrack_m4b` where each `(audio track id, chapters)` entry of `chapters` gives that audio track a QuickTime chapter text track of its own (ids from 1001 up, in entry order), named by its `tref/chap`; each chapter is `(title, start ms)`, in order. |
+| [`multitrack_m4b_sharing_chapters`](#multitrack_m4b_sharing_chapters) | function | `multitrack_m4b` where every audio track names one chapter text track (id 1001) holding `chapters`, each `(title, start ms)`, in order. |
 | [`tagged_mp3`](#tagged_mp3) | function | A tagged MP3: an ID3v2.4 tag and a few silent frames. |
 | [`vorbis_comments`](#vorbis_comments) | function | A Vorbis comment block body (vendor `vendor`) holding `items`. |
 | [`tagged_flac`](#tagged_flac) | function | A FLAC file: 10 s at 44.1 kHz, three comments, two chapters, a cover. |
@@ -115,6 +117,40 @@ pub fn multitrack_m4b(tracks: &[FixtureTrack]) -> Vec<u8>
 
 An M4B holding one AAC-LC audio track per entry of `tracks`, in order,
 with no chapters or tags. The movie lasts as long as the longest track.
+
+#### Panics
+
+Never: the fixed sizes all fit their fields.
+
+### multitrack_m4b_with_chapters
+
+```rust
+pub fn multitrack_m4b_with_chapters(
+    tracks: &[FixtureTrack],
+    chapters: &[(u32, &[(&str, u32)])],
+) -> Vec<u8>
+```
+
+[`multitrack_m4b`](#multitrack_m4b) where each `(audio track id, chapters)` entry of
+`chapters` gives that audio track a QuickTime chapter text track of its
+own (ids from 1001 up, in entry order), named by its `tref/chap`; each
+chapter is `(title, start ms)`, in order.
+
+#### Panics
+
+Never: the fixed sizes all fit their fields.
+
+### multitrack_m4b_sharing_chapters
+
+```rust
+pub fn multitrack_m4b_sharing_chapters(
+    tracks: &[FixtureTrack],
+    chapters: &[(&str, u32)],
+) -> Vec<u8>
+```
+
+[`multitrack_m4b`](#multitrack_m4b) where every audio track names one chapter text track
+(id 1001) holding `chapters`, each `(title, start ms)`, in order.
 
 #### Panics
 

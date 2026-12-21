@@ -19,6 +19,8 @@ Opens a play session for the caller.
 - `edition_id` *string*, **required** — The edition to play (1 to 128 bytes).
 - `player` *[`PlayerKindParam`](schemas.md#playerkindparam)* — What kind of player asks; `web` when left out.
 - `player_name` *string* — The player's own name, shown in listening history. Control characters are dropped and at most 64 bytes are kept.
+- `language` *string or null* — The language to play, a primary code as the manifest's `languages` give it (2 or 3 lowercase letters): the listener's own pick. Left out, the session plays the language the listener's position is in, else the first of `preferred_languages` the copy holds, else the edition's own language, else the files' default stream.
+- `preferred_languages` *array of string* — The player's languages, most preferred first (a browser's `navigator.languages`): at most 8 tags of at most 35 bytes.
 
 ### Responses
 
@@ -30,7 +32,10 @@ Opens a play session for the caller.
   - `duration_ms` *integer (int64) or null* — Runtime in milliseconds when known (see the manifest). At least 0.
   - `tracks` *array of [`TrackJson`](schemas.md#trackjson)*, **required** — The tracks in play order, each with the path to stream it from.
   - `idle_secs` *integer (int64)*, **required** — Seconds without a report after which the session stops streaming and the player opens a new one.
-- `400` — The edition id is empty or over 128 bytes. As `text/plain`, when the body is not syntactically valid JSON. Body: [`ErrorMessage`](schemas.md#errormessage) (`application/json`); string (`text/plain`)
+  - `language` *string or null* — The language the session plays, one of `languages`; null when the files hold one stream each. Read the manifest with this `language` for the chapters it plays.
+  - `languages` *array of string*, **required** — The languages a new session could play instead (see the manifest); empty when there is no choice.
+  - `moved_from` *[`LanguageMoveJson`](schemas.md#languagemovejson) or null* — Set when the caller's position was measured in another language: where it was, and whether `position_ms` is that place mapped by chapter or the start of the recording.
+- `400` — The edition id is empty or over 128 bytes, the language is not 2 or 3 lowercase letters, or `preferred_languages` holds more than 8 tags or one over 35 bytes. As `text/plain`, when the body is not syntactically valid JSON. Body: [`ErrorMessage`](schemas.md#errormessage) (`application/json`); string (`text/plain`)
   - `error` *string*, **required** — What went wrong, as the handler describes it.
 - `401` — The session ended. Body: [`ErrorMessage`](schemas.md#errormessage) (`application/json`)
   - `error` *string*, **required** — What went wrong, as the handler describes it.
@@ -115,7 +120,17 @@ Status `200`: The session, its tracks and where to start.
       "lossless": false
     }
   ],
-  "idle_secs": 86400
+  "idle_secs": 86400,
+  "language": "es",
+  "languages": [
+    "en",
+    "es"
+  ],
+  "moved_from": {
+    "language": "en",
+    "position_ms": 754000,
+    "mapped": true
+  }
 }
 ```
 
@@ -130,7 +145,8 @@ Schema:
     "edition_id",
     "position_ms",
     "tracks",
-    "idle_secs"
+    "idle_secs",
+    "languages"
   ],
   "properties": {
     "session_id": {
@@ -222,12 +238,68 @@ Schema:
       "format": "int64",
       "description": "Seconds without a report after which the session stops streaming\nand the player opens a new one.",
       "example": 86400
+    },
+    "language": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "The language the session plays, one of `languages`; null when the\nfiles hold one stream each. Read the manifest with this `language`\nfor the chapters it plays.",
+      "example": "es"
+    },
+    "languages": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "The languages a new session could play instead (see the\nmanifest); empty when there is no choice.",
+      "example": [
+        "en",
+        "es"
+      ]
+    },
+    "moved_from": {
+      "oneOf": [
+        {
+          "type": "object",
+          "description": "Set when the caller's position was measured in another language:\nwhere it was, and whether `position_ms` is that place mapped by\nchapter or the start of the recording.",
+          "required": [
+            "position_ms",
+            "mapped"
+          ],
+          "properties": {
+            "language": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "description": "The language the stored position was measured in; null when it is\nunknown (recorded before languages were kept, on a default stream\nthat names none), and the session then starts at the beginning.",
+              "example": "en"
+            },
+            "position_ms": {
+              "type": "integer",
+              "format": "int64",
+              "description": "The stored position, on that language's timeline.",
+              "example": 754000,
+              "minimum": 0
+            },
+            "mapped": {
+              "type": "boolean",
+              "description": "True when `position_ms` of the session is the same point of the\nsame chapter; false when the two languages' chapters could not be\nmatched and the session starts at the beginning.",
+              "example": true
+            }
+          }
+        },
+        {
+          "type": "null"
+        }
+      ]
     }
   }
 }
 ```
 
-Status `400`: The edition id is empty or over 128 bytes. As `text/plain`, when the body is not syntactically valid JSON.
+Status `400`: The edition id is empty or over 128 bytes, the language is not 2 or 3 lowercase letters, or `preferred_languages` holds more than 8 tags or one over 35 bytes. As `text/plain`, when the body is not syntactically valid JSON.
 
 ```json
 {
@@ -691,7 +763,8 @@ Status `200`: The caller's progress after the report.
     "is_finished": false,
     "started_at": "2026-11-19T08:15:00+00:00",
     "finished_at": null,
-    "updated_at": "2026-11-19T09:02:41+00:00"
+    "updated_at": "2026-11-19T09:02:41+00:00",
+    "language": null
   },
   "finished_now": false
 }
@@ -771,6 +844,14 @@ Schema:
           "type": "string",
           "description": "When the progress last changed (RFC 3339).",
           "example": "2026-11-19T09:02:41+00:00"
+        },
+        "language": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "The language of the recording the position was measured in, when\nthe edition's files hold a stream per language (`en`); null\notherwise.",
+          "example": null
         }
       }
     },
@@ -1272,7 +1353,8 @@ Status `200`: The caller's progress after the report; the session is closed.
     "is_finished": false,
     "started_at": "2026-11-19T08:15:00+00:00",
     "finished_at": null,
-    "updated_at": "2026-11-19T09:02:41+00:00"
+    "updated_at": "2026-11-19T09:02:41+00:00",
+    "language": null
   },
   "finished_now": false
 }
@@ -1352,6 +1434,14 @@ Schema:
           "type": "string",
           "description": "When the progress last changed (RFC 3339).",
           "example": "2026-11-19T09:02:41+00:00"
+        },
+        "language": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "The language of the recording the position was measured in, when\nthe edition's files hold a stream per language (`en`); null\notherwise.",
+          "example": null
         }
       }
     },
@@ -2293,7 +2383,8 @@ Status `200`: A page of the caller's progress.
       "is_finished": false,
       "started_at": "2026-11-19T08:15:00+00:00",
       "finished_at": null,
-      "updated_at": "2026-11-19T09:02:41+00:00"
+      "updated_at": "2026-11-19T09:02:41+00:00",
+      "language": null
     }
   ],
   "next_cursor": "MjAyNi0xMS0xOVQwOTowMjo0MSswMDowMHw1ZDJj"
@@ -2375,6 +2466,14 @@ Schema:
             "type": "string",
             "description": "When the progress last changed (RFC 3339).",
             "example": "2026-11-19T09:02:41+00:00"
+          },
+          "language": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The language of the recording the position was measured in, when\nthe edition's files hold a stream per language (`en`); null\notherwise.",
+            "example": null
           }
         }
       },
@@ -2759,7 +2858,8 @@ Status `200`: The caller's progress after the change.
     "is_finished": false,
     "started_at": "2026-11-19T08:15:00+00:00",
     "finished_at": null,
-    "updated_at": "2026-11-19T09:02:41+00:00"
+    "updated_at": "2026-11-19T09:02:41+00:00",
+    "language": null
   },
   "finished_now": false
 }
@@ -2839,6 +2939,14 @@ Schema:
           "type": "string",
           "description": "When the progress last changed (RFC 3339).",
           "example": "2026-11-19T09:02:41+00:00"
+        },
+        "language": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "The language of the recording the position was measured in, when\nthe edition's files hold a stream per language (`en`); null\notherwise.",
+          "example": null
         }
       }
     },

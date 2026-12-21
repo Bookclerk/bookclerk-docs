@@ -31998,8 +31998,8 @@ Streams one audio file of an item.
 
 ### Responses
 
-- `200` — The whole file. Body: binary (`audio/mp4`)
-- `206` — The requested byte range. Body: binary (`audio/mp4`)
+- `200` — The whole file. Body: [`BinaryBody`](schemas.md#binarybody) (`audio/mp4`); [`BinaryBody`](schemas.md#binarybody) (`audio/mpeg`); [`BinaryBody`](schemas.md#binarybody) (`audio/aac`); [`BinaryBody`](schemas.md#binarybody) (`audio/flac`); [`BinaryBody`](schemas.md#binarybody) (`audio/ogg`); [`BinaryBody`](schemas.md#binarybody) (`audio/wav`); [`BinaryBody`](schemas.md#binarybody) (`application/octet-stream`)
+- `206` — The requested byte range. Body: [`BinaryBody`](schemas.md#binarybody) (`audio/mp4`); [`BinaryBody`](schemas.md#binarybody) (`audio/mpeg`); [`BinaryBody`](schemas.md#binarybody) (`audio/aac`); [`BinaryBody`](schemas.md#binarybody) (`audio/flac`); [`BinaryBody`](schemas.md#binarybody) (`audio/ogg`); [`BinaryBody`](schemas.md#binarybody) (`audio/wav`); [`BinaryBody`](schemas.md#binarybody) (`application/octet-stream`)
 - `401` — No live player card (`Unauthorized`, plain text). Body: string (`text/plain`)
 - `403` — The patron must enroll a second factor on the library's website first (plain text). Body: string (`text/plain`)
 - `404` — No such item or file, or nothing of it this patron may play here. Body: string (`text/plain`)
@@ -32138,6 +32138,165 @@ Schema:
 
 A `text/plain` body: a string.
 
+## `GET /player/api/items/{id}/file/{ino}/{language}`
+
+Streams one audio file of an item in one of its languages: the path
+the item's tracks give for a file with a stream per language, so every
+range of a playback comes from the stream it was planned for.
+
+**Access:** A player card's access token only (`/player/login`, `/player/auth/refresh` or the browser sign-in), from a signed-in, active patron; what the patron's scope hides answers 404.
+
+**Credentials:** `playerToken`
+
+### Parameters
+
+- `id` (path) *string*, **required** — Item id.
+- `ino` (path) *string*, **required** — The file's `ino` from the item's tracks.
+- `language` (path) *string*, **required** — The language the track's `contentUrl` names: 2 or 3 lowercase letters, one the file holds.
+- `Range` (header) *string or null* — One byte range.
+
+### Responses
+
+- `200` — The whole stream, as a file of its own. Body: [`BinaryBody`](schemas.md#binarybody) (`audio/mp4`); [`BinaryBody`](schemas.md#binarybody) (`audio/mpeg`); [`BinaryBody`](schemas.md#binarybody) (`audio/aac`); [`BinaryBody`](schemas.md#binarybody) (`audio/flac`); [`BinaryBody`](schemas.md#binarybody) (`audio/ogg`); [`BinaryBody`](schemas.md#binarybody) (`audio/wav`); [`BinaryBody`](schemas.md#binarybody) (`application/octet-stream`)
+- `206` — The requested byte range. Body: [`BinaryBody`](schemas.md#binarybody) (`audio/mp4`); [`BinaryBody`](schemas.md#binarybody) (`audio/mpeg`); [`BinaryBody`](schemas.md#binarybody) (`audio/aac`); [`BinaryBody`](schemas.md#binarybody) (`audio/flac`); [`BinaryBody`](schemas.md#binarybody) (`audio/ogg`); [`BinaryBody`](schemas.md#binarybody) (`audio/wav`); [`BinaryBody`](schemas.md#binarybody) (`application/octet-stream`)
+- `401` — No live player card (`Unauthorized`, plain text). Body: string (`text/plain`)
+- `403` — The patron must enroll a second factor on the library's website first (plain text). Body: string (`text/plain`)
+- `404` — No such item, file or language of the file, or nothing of it this patron may play here. Body: string (`text/plain`)
+- `416` — The range starts past the end of the file; `Content-Range` states the size. Body: [`ErrorMessage`](schemas.md#errormessage) (`application/json`)
+  - `error` *string*, **required** — What went wrong, as the handler describes it.
+- `500` — The library could not be read. Body: string (`text/plain`)
+- `503` — Storage could not be asked; retry. Body: string (`text/plain`)
+
+### Example request
+
+```console
+$ curl 'http://127.0.0.1:8787/player/api/items/<id>/file/<ino>/<language>' \
+    -H 'Authorization: Bearer <playerToken>'
+```
+
+```powershell
+Invoke-RestMethod -Uri 'http://127.0.0.1:8787/player/api/items/<id>/file/<ino>/<language>' `
+    -Headers @{ Authorization = 'Bearer <playerToken>' }
+```
+
+```python
+import requests
+
+response = requests.get(
+    "http://127.0.0.1:8787/player/api/items/<id>/file/<ino>/<language>",
+    headers={"Authorization": "Bearer <playerToken>"},
+)
+print(response.status_code, response.text)
+```
+
+```javascript
+const response = await fetch("http://127.0.0.1:8787/player/api/items/<id>/file/<ino>/<language>", {
+  headers: { Authorization: "Bearer <playerToken>" },
+});
+console.log(response.status, await response.text());
+```
+
+```rust
+let client = reqwest::Client::new();
+let response = client
+    .get("http://127.0.0.1:8787/player/api/items/<id>/file/<ino>/<language>")
+    .header("Authorization", "Bearer <playerToken>")
+    .send()
+    .await?;
+println!("{} {}", response.status(), response.text().await?);
+```
+
+### Example response
+
+Status `200`: The whole stream, as a file of its own. The body is binary (`audio/mp4`).
+
+Schema:
+
+A `audio/mp4` body: binary bytes.
+
+Status `206`: The requested byte range. The body is binary (`audio/mp4`).
+
+Schema:
+
+A `audio/mp4` body: binary bytes.
+
+Status `401`: No live player card (`Unauthorized`, plain text).
+
+```text
+Unauthorized
+```
+
+Schema:
+
+A `text/plain` body: a string.
+
+Status `403`: The patron must enroll a second factor on the library's website first (plain text).
+
+```text
+Enroll a second factor on the library's website first
+```
+
+Schema:
+
+A `text/plain` body: a string.
+
+Status `404`: No such item, file or language of the file, or nothing of it this patron may play here.
+
+```text
+Not Found
+```
+
+Schema:
+
+A `text/plain` body: a string.
+
+Status `416`: The range starts past the end of the file; `Content-Range` states the size.
+
+```json
+{
+  "error": "range_not_satisfiable"
+}
+```
+
+Schema:
+
+```json
+{
+  "type": "object",
+  "description": "JSON error object with a single `error` message, written by handlers\nthat report a library or plugin error in their own words.",
+  "required": [
+    "error"
+  ],
+  "properties": {
+    "error": {
+      "type": "string",
+      "description": "What went wrong, as the handler describes it.",
+      "example": "plugin instance 3f9c2b7e-1d4a-4c8e-9b2f-6a7d8e9f0a1b not found"
+    }
+  }
+}
+```
+
+Status `500`: The library could not be read.
+
+```text
+Internal Server Error
+```
+
+Schema:
+
+A `text/plain` body: a string.
+
+Status `503`: Storage could not be asked; retry.
+
+```text
+Service Unavailable
+```
+
+Schema:
+
+A `text/plain` body: a string.
+
 ## `GET /player/api/items/{id}/file/{ino}/download`
 
 Downloads one audio file of an item for offline listening.
@@ -32154,8 +32313,8 @@ Downloads one audio file of an item for offline listening.
 
 ### Responses
 
-- `200` — The whole file, as an attachment. Body: binary (`audio/mp4`)
-- `206` — The requested byte range. Body: binary (`audio/mp4`)
+- `200` — The whole file, as an attachment. Body: [`BinaryBody`](schemas.md#binarybody) (`audio/mp4`); [`BinaryBody`](schemas.md#binarybody) (`audio/mpeg`); [`BinaryBody`](schemas.md#binarybody) (`audio/aac`); [`BinaryBody`](schemas.md#binarybody) (`audio/flac`); [`BinaryBody`](schemas.md#binarybody) (`audio/ogg`); [`BinaryBody`](schemas.md#binarybody) (`audio/wav`); [`BinaryBody`](schemas.md#binarybody) (`application/octet-stream`)
+- `206` — The requested byte range. Body: [`BinaryBody`](schemas.md#binarybody) (`audio/mp4`); [`BinaryBody`](schemas.md#binarybody) (`audio/mpeg`); [`BinaryBody`](schemas.md#binarybody) (`audio/aac`); [`BinaryBody`](schemas.md#binarybody) (`audio/flac`); [`BinaryBody`](schemas.md#binarybody) (`audio/ogg`); [`BinaryBody`](schemas.md#binarybody) (`audio/wav`); [`BinaryBody`](schemas.md#binarybody) (`application/octet-stream`)
 - `401` — No live player card (`Unauthorized`, plain text). Body: string (`text/plain`)
 - `403` — The patron may not save files offline. Body: string (`text/plain`)
 - `404` — No such item or file, or nothing of it this patron may play here. Body: string (`text/plain`)

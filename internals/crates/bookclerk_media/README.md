@@ -42,6 +42,7 @@ the worker itself calls.
 | [`MediaPoolConfig`](#mediapoolconfig) | struct | Pool sizing and isolation settings. |
 | [`AudioProbe`](#audioprobe) | struct | What a probe found in one audio file. |
 | [`FileRange`](#filerange) | struct | A file on this machine, read a range at a time. |
+| [`ViewRange`](#viewrange) | struct | Where a view's media lies in the stored file: the bytes a player reads after the view's header. |
 | [`MediaOutcome`](#mediaoutcome) | struct | Outcome of a successful media operation. |
 | [`OutChannels`](#outchannels) | enum | How many channels the caller wants decoded PCM in. |
 | [`SampleCodec`](#samplecodec) | enum | A format a sample is offered in. |
@@ -69,6 +70,7 @@ the worker itself calls.
 | [`init_pool_from_config`](#init_pool_from_config) | function | Build the pool from `[media]` config and install it, logging what it will do. |
 | [`pool`](#pool) | function | The process-wide pool, creating a default one if startup never installed it. |
 | [`replace_pool`](#replace_pool) | function | Swap in `pool`, returning the one it replaced. |
+| [`header_boxes`](#header_boxes) | function | Reads a stored MP4's `ftyp` box followed by its `moov` box, found by walking the top-level box headers with ranged reads. Only the headers and those two boxes are read, never the audio. |
 | [`encode_to_mp3`](#encode_to_mp3) | function | Re-encode audio to MP3 via Symphonia + LAME (classic Libation `DecryptToLossy`). |
 | [`encode_to_opus`](#encode_to_opus) | function | Encode audio to Ogg Opus via Symphonia + libopus. |
 | [`remux_trimmed_async`](#remux_trimmed_async) | function | Copy/trim a progressive M4B/M4A into a new file (chapter split helper). |
@@ -804,6 +806,49 @@ Probes the audio file at `path` on this machine.
 error of [`Self::read_tags`]: the file is not MP4, MP3 or FLAC, or
 isolation is required and no worker was found.
 
+#### MediaPool::stream_view
+
+```rust
+pub async fn stream_view<S: RangeSource>(
+    &self,
+    size: u64,
+    source: &S,
+    track: u32,
+    scratch: &Path,
+    output: &Path,
+) -> Result<ViewRange>
+```
+
+Builds the single-stream view of the audio track whose `tkhd` id is
+`track`, in a stored MP4 read through `source`, and writes its header
+to `output`.
+
+The `ftyp` and `moov` boxes are read here ([`header_boxes`](#header_boxes)) into
+`scratch`, which is removed afterwards; the confined worker builds
+the header from them and takes a job slot. Its answer is checked:
+the range it names must lie inside the stored file, and the header
+can be at most an `mdat` header longer than the boxes it came from.
+
+##### Arguments
+
+* `size` - The stored file's size in bytes.
+* `source` - Where its bytes come from.
+* `track` - The audio track's `tkhd` id (the stream's `track_ref`).
+* `scratch` - A path for the boxes the worker reads; its directory
+  must exist.
+* `output` - Where the worker writes the header.
+
+##### Returns
+
+Where the view's media lies in the stored file.
+
+##### Errors
+
+What [`header_boxes`](#header_boxes) returns, [`MediaError::Io`](#mediaerror) when the scratch
+file cannot be written, what the job returns
+([`MediaPool::run`](#mediapoolrun)), and [`MediaError::Worker`](#mediaerror) for an answer that
+breaks the checks above.
+
 Implements: `Debug`, `Default`, `Drop`
 
 ### MediaPoolConfig
@@ -893,6 +938,25 @@ A source over the file at `path`. Nothing is opened until a range is
 read.
 
 Implements: `Clone`, `Debug`, `RangeSource`
+
+### ViewRange
+
+```rust
+pub struct ViewRange {
+    pub source_start: u64,
+    pub source_len: u64,
+}
+```
+
+Where a view's media lies in the stored file: the bytes a player reads
+after the view's header.
+
+**Fields**
+
+- `source_start`: Where the view's media begins in the stored file.
+- `source_len`: How many bytes of the stored file follow the header.
+
+Implements: `Clone`, `Copy`, `Debug`, `Eq`, `PartialEq`
 
 ### MediaOutcome
 
@@ -1055,6 +1119,7 @@ pub enum MediaJob {
     EncodeOpus { input: PathBuf, output: PathBuf, options: OpusEncodeOptions, max_output_bytes: Option<u64> },
     RemuxTrimmed { input: PathBuf, output: PathBuf, trim: TrimRange },
     KeepStream { input: PathBuf, output: PathBuf, track: u32 },
+    StreamView { input: PathBuf, output: PathBuf, track: u32 },
     Fixup { request: Box<FixupRequest> },
     PackageM4b { request: Box<PackageM4bRequest> },
     AlignChapters { path: PathBuf, chapters: Vec<(String, u64)>, options: ChapterAlignOptions },
@@ -1089,6 +1154,13 @@ audio through LAME, FDK-AAC and libopus, all of which are C libraries.
   - `output`: Absolute path where the single-stream M4B is written.
   - `track`: The `tkhd` id of the audio track to keep (the tag reader's
     `track_ref`).
+- `StreamView`: Build the single-stream view of one audio track of a stored MP4
+  (`bookclerk_mp4::stream_view`): the header a player reads before
+  one byte range of the stored file.
+  - `input`: Absolute path of a file holding the stored file's `ftyp` box
+    followed by its `moov` box, as the host read them.
+  - `output`: Absolute path where the view's header is written.
+  - `track`: The `tkhd` id of the audio track the view keeps.
 - `Fixup`: Write metadata tags, cover art, and chapters.
   - `request`: Fix-up request payload (boxed for enum size).
 - `PackageM4b`: Package ordered audio parts into one M4B.
@@ -1177,6 +1249,7 @@ pub enum MediaJobOutput {
     File { output: PathBuf },
     FileWithChapters { output: PathBuf, chapters: Vec<(String, u64)> },
     Chapters { chapters: Vec<(String, u64)> },
+    StreamView { output: PathBuf, source_start: u64, source_len: u64 },
     Extracted { report: Box<ExtractReport> },
 }
 ```
@@ -1192,6 +1265,11 @@ What a finished job produced.
   - `chapters`: Chapter titles paired with start offsets in milliseconds.
 - `Chapters`: Adjusted chapter starts; writes nothing.
   - `chapters`: Chapter titles paired with start offsets in milliseconds.
+- `StreamView`: A single-stream view's header, written to `output`, and the range
+  of the stored file that follows it.
+  - `output`: Path to the written header.
+  - `source_start`: Where the view's media begins in the stored file.
+  - `source_len`: How many bytes of the stored file follow the header.
 - `Extracted`: What an archive expansion wrote and refused.
   - `report`: The walk's report; the host re-checks it before trusting it.
 
@@ -1628,6 +1706,33 @@ at spawn and cannot be changed afterwards.
 While the outgoing pool drains, total codec concurrency can briefly reach the
 old pool's in-flight count plus the new pool's limit. That overshoot only
 shrinks, since the old pool never admits another job.
+
+### header_boxes
+
+```rust
+pub async fn header_boxes<S: RangeSource>(size: u64, source: &S) -> Result<Vec<u8>>
+```
+
+Reads a stored MP4's `ftyp` box followed by its `moov` box, found by
+walking the top-level box headers with ranged reads. Only the headers
+and those two boxes are read, never the audio.
+
+#### Arguments
+
+* `size` - The stored file's size in bytes.
+* `source` - Where its bytes come from.
+
+#### Returns
+
+The `ftyp` box's bytes then the `moov` box's, as one buffer.
+
+#### Errors
+
+[`MediaError::Io`](#mediaerror) when `source` fails, and an MP4 error when the
+file's first box is not `ftyp`, a box header is malformed, the file
+has more than [`MAX_TOP_LEVEL_BOXES`](../bookclerk_mp4/README.md#max_top_level_boxes) top-level boxes before its
+`moov`, holds no `moov`, or the two boxes are over the 64 MiB the
+worker reads for a stream view.
 
 ### encode_to_mp3
 

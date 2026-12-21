@@ -36,6 +36,16 @@ real answer. Bytes are streamed from the destination, never staged
 here, by the same code a copy download uses
 ([`crate::node_api::copies::serve_file`](stored_files.md#serve_file)).
 
+**Languages.** A copy whose files hold a stream per language (an MP4
+kept with every audio track) plays one language at a time
+([`crate::playback_languages`](playback_languages.md)): the manifest names the languages, a
+session records the one it plays, and each of its tracks is served as
+the single-stream view of that language's stream
+([`crate::stream_views`](stream_views.md)). The listener's position records the
+language it was measured in; a session in another language starts at
+the same point of the same chapter, or at the start when the two
+languages' chapters cannot be matched.
+
 The session cookie is the credential on every route, the stream route
 included, so an `<audio>` element on the app's own origin plays with no
 token in a URL.

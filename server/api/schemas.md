@@ -744,7 +744,8 @@ One source's chapter claim for an edition.
 
 ## ChapterClaimsJson
 
-Every chapter claim for an edition.
+The chapter claims for an edition in its own language; claims for
+another language of a multi-language copy are left out.
 
 - `claims` *array of [`ChapterClaimJson`](#chapterclaimjson)*, **required** — The claims, most recently changed first.
 
@@ -2309,6 +2310,14 @@ LAME encoder tuning (classic `Lame*` settings).
 - `downsample_mono` *boolean* — `LameDownsampleMono`. Default `false`.
 - `constant_bitrate` *boolean* — `LameConstantBitrate`. Default `false`.
 
+## LanguageMoveJson
+
+Where a session's listener was in another language.
+
+- `language` *string or null* — The language the stored position was measured in; null when it is unknown (recorded before languages were kept, on a default stream that names none), and the session then starts at the beginning.
+- `position_ms` *integer (int64)*, **required** — The stored position, on that language's timeline. At least 0.
+- `mapped` *boolean*, **required** — True when `position_ms` of the session is the same point of the same chapter; false when the two languages' chapters could not be matched and the session starts at the beginning.
+
 ## LeaseView
 
 A library lease as the status page shows it.
@@ -3439,6 +3448,8 @@ document could not be restated as 3.0.3.
 - `edition_id` *string*, **required** — The edition to play (1 to 128 bytes).
 - `player` *[`PlayerKindParam`](#playerkindparam)* — What kind of player asks; `web` when left out.
 - `player_name` *string* — The player's own name, shown in listening history. Control characters are dropped and at most 64 bytes are kept.
+- `language` *string or null* — The language to play, a primary code as the manifest's `languages` give it (2 or 3 lowercase letters): the listener's own pick. Left out, the session plays the language the listener's position is in, else the first of `preferred_languages` the copy holds, else the edition's own language, else the files' default stream.
+- `preferred_languages` *array of string* — The player's languages, most preferred first (a browser's `navigator.languages`): at most 8 tags of at most 35 bytes.
 
 ## OperatorSessionView
 
@@ -4023,7 +4034,9 @@ Type: [`ScanPlanResponse`](#scanplanresponse) or [`ActionResponse`](#actionrespo
 - `tracks` *array of [`TrackJson`](#trackjson)*, **required** — The tracks in play order; empty when not playable. A session's answer adds the stream paths.
 - `progress` *[`ProgressJson`](#progressjson) or null* — The caller's progress; null before they first play it.
 - `bookmarks` *array of [`BookmarkJson`](#bookmarkjson)*, **required** — The caller's bookmarks, in timeline order.
-- `chapters` *array of [`ChapterSpan`](#chapterspan)*, **required** — The chapters the edition plays, in pre-order, each ending where the next starts and the last at `duration_ms`; empty when it has none.
+- `chapters` *array of [`ChapterSpan`](#chapterspan)*, **required** — The chapters the edition plays in `language`, in pre-order, each ending where the next starts and the last at `duration_ms`; empty when it has none in that language.
+- `languages` *array of string*, **required** — The languages the caller can choose between (normalized codes, `en`), the files' default first: only when this node's copy holds a stream per language; empty otherwise, and a player shows no choice.
+- `language` *string or null* — The language a session would play and `duration_ms` and `chapters` describe: the `language` asked for, else the one the caller's position is in, else the edition's own, else the files' default. Null when `languages` is empty.
 
 ## PlaybackSession
 
@@ -4658,6 +4671,7 @@ One person's progress in one edition.
 - `started_at` *string*, **required** — When the caller first played it (RFC 3339).
 - `finished_at` *string or null* — When the caller last reached the end (RFC 3339).
 - `updated_at` *string*, **required** — When the progress last changed (RFC 3339).
+- `language` *string or null* — The language of the recording the position was measured in, when the edition's files hold a stream per language (`en`); null otherwise.
 
 ## ProgressPage
 
@@ -5547,6 +5561,9 @@ The device a playback session was opened from.
 - `duration_ms` *integer (int64) or null* — Runtime in milliseconds when known (see the manifest). At least 0.
 - `tracks` *array of [`TrackJson`](#trackjson)*, **required** — The tracks in play order, each with the path to stream it from.
 - `idle_secs` *integer (int64)*, **required** — Seconds without a report after which the session stops streaming and the player opens a new one.
+- `language` *string or null* — The language the session plays, one of `languages`; null when the files hold one stream each. Read the manifest with this `language` for the chapters it plays.
+- `languages` *array of string*, **required** — The languages a new session could play instead (see the manifest); empty when there is no choice.
+- `moved_from` *[`LanguageMoveJson`](#languagemovejson) or null* — Set when the caller's position was measured in another language: where it was, and whether `position_ms` is that place mapped by chapter or the start of the recording.
 
 ## SessionPage
 

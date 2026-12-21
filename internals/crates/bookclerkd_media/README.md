@@ -23,8 +23,10 @@ a crate after it. Codecs run only in the confined media worker
 - [`library_chapters`](library_chapters.md): An edition's chapters: read the list it plays, and, for an Administrator, read every claim, set or clear the chapters by hand, and pin a claim (`docs/adr/edition-chapters.md`).
 - [`library_evidence`](library_evidence.md): What a book's own files said against what the library expected, and the review flag a mismatch raises (`docs/adr/audio-streams.md`, decision 5).
 - [`playback`](playback.md): The built-in player's routes (`docs/adr/playback.md`): what a signed-in person may play, their play sessions, the audio itself, their progress and their bookmarks.
+- [`playback_languages`](playback_languages.md): The languages one stored copy of an edition plays, and which stream of each file plays each (`docs/adr/audio-streams.md`, decision 5).
 - [`player`](player.md): The player API at `/player` (`docs/adr/player-api.md`): the routes audiobook player apps written for an Audiobookshelf server call, served by the host from its playback core and library store.
 - [`routes`](routes.md): The HTTP routes this crate serves, by who may call them.
 - [`samples`](samples.md): Book samples: a few minutes of a book to hear from its details, which never count as listening (`docs/adr/book-samples.md`).
 - [`stored_files`](stored_files.md): Streaming a stored file to a reader: the answer of a copy download (`node_api::copies`) and of a play session's track (`playback`).
+- [`stream_views`](stream_views.md): Single-stream views of stored MP4s: one language of a file that holds several, served to a player as a file of its own (`docs/adr/audio-streams.md`, decision 5).
 - [`uploads`](uploads.md): Uploads: a patron adds books by sending files, folders or archives.

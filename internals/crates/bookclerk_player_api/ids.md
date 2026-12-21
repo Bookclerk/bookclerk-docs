@@ -21,6 +21,7 @@ The ids the `/player` API hands out and reads back.
 | [`parse_facet_id`](#parse_facet_id) | function | The page index key a `facet_id` names. |
 | [`parse_file_ino`](#parse_file_ino) | function | The track a file `ino` names: its index in play order. |
 | [`file_ino`](#file_ino) | function | The `ino` of the track at `index`. |
+| [`parse_file_language`](#parse_file_language) | function | The language a track path names after its `ino`: the stream of a file with one per language that the session was opened for. |
 | [`WHOLE_LIBRARY_ID`](#whole_library_id) | constant | The library id of the whole library the patron may see. |
 | [`MAX_ID_BYTES`](#max_id_bytes) | constant | The longest id the API reads back (an edition, author, series or bookmark id), in bytes: room for a `facet_id` of the longest key. |
 | [`MAX_FACET_KEY_BYTES`](#max_facet_key_bytes) | constant | The longest page index key a `facet_id` carries, in bytes (the page index's own bound on a value). |
@@ -88,6 +89,24 @@ pub fn file_ino(index: usize) -> String
 ```
 
 The `ino` of the track at `index`.
+
+### parse_file_language
+
+```rust
+pub fn parse_file_language(segment: &str) -> Option<&str>
+```
+
+The language a track path names after its `ino`: the stream of a file
+with one per language that the session was opened for.
+
+#### Arguments
+
+* `segment` - The path segment an app sent.
+
+#### Returns
+
+`None` unless `segment` is 2 or 3 lowercase ASCII letters (a primary
+language code as playback names it).
 
 ## Constants
 

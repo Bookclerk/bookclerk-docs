@@ -20,8 +20,12 @@ read, so the thresholds are tested without files.
 | [`FileFacts`](#filefacts) | struct | What the book's files say about themselves. |
 | [`Expected`](#expected) | struct | What the acquire expected, from the store listing and the providers. |
 | [`Findings`](#findings) | struct | The verdict and the reasons for a mismatch. |
+| [`StreamChapters`](#streamchapters) | struct | One stream's own chapters, from a delivered file. |
 | [`file_chapters`](#file_chapters) | function | The book's chapters from its files, and the running time they were measured on. |
 | [`check_evidence`](#check_evidence) | function | Compares the files with what was expected. |
+| [`stream_chapters`](#stream_chapters) | function | The chapters of each language's reading in `tags`, as playback picks it (`ProbedAudioFile::stream_in`): per language, the default stream when it reads in that language, else the first reading in it. Commentary and description tracks are left out, and so is a picked stream with no list (its own, or the file-wide one it is marked as playing), or one that fails the lenient checks. |
+| [`default_language`](#default_language) | function | The language of `tags`' default stream, else its first, as the file spells it. |
+| [`file_chapter_claims`](#file_chapter_claims) | function | The file chapter claims one delivered copy makes, under `copy` (its source id). |
 | [`delivery_source_id`](#delivery_source_id) | function | The source id a store delivery is checked and claimed under: `delivery-` and the first 32 hex digits of the SHA-256 of the store's PluginKey and its product id, so the id has a fixed length. |
 | [`facts_of`](#facts_of) | function | What `parts` say, as the checks compare it. |
 | [`embedded_cover_print`](#embedded_cover_print) | function | Fingerprints the first embedded cover among `records` the confined cover worker can decode, and records the fingerprint. A cover that cannot be read or decoded is passed over for the next file's. |
@@ -144,6 +148,27 @@ The verdict and the reasons for a mismatch.
 
 Implements: `Clone`, `Debug`, `Eq`, `PartialEq`
 
+### StreamChapters
+
+```rust
+pub struct StreamChapters {
+    pub language: Option<String>,
+    pub list: ChapterList,
+    pub runtime_ms: Option<u64>,
+}
+```
+
+One stream's own chapters, from a delivered file.
+
+**Fields**
+
+- `language`: The stream's language as the file spells it; `None` when it
+  states none.
+- `list`: Its chapters.
+- `runtime_ms`: The stream's running time, in milliseconds, when the file states it.
+
+Implements: `Clone`, `Debug`
+
 ## Functions
 
 ### file_chapters
@@ -192,6 +217,57 @@ disagree with each other:
   stream states a language;
 - cover: the embedded and listing covers are more than
   [`COVER_DIFFERENT_ABOVE`](#cover_different_above) bits apart.
+
+### stream_chapters
+
+```rust
+pub fn stream_chapters(tags: &TagRecord) -> Vec<StreamChapters>
+```
+
+The chapters of each language's reading in `tags`, as playback picks
+it (`ProbedAudioFile::stream_in`): per language, the default stream
+when it reads in that language, else the first reading in it.
+Commentary and description tracks are left out, and so is a picked
+stream with no list (its own, or the file-wide one it is marked as
+playing), or one that fails the lenient checks.
+
+### default_language
+
+```rust
+pub fn default_language(tags: &TagRecord) -> Option<String>
+```
+
+The language of `tags`' default stream, else its first, as the file
+spells it.
+
+### file_chapter_claims
+
+```rust
+pub fn file_chapter_claims(
+    copy: &str,
+    wide: Option<&(ChapterList, Option<u64>)>,
+    streams: &[StreamChapters],
+    listed_language: Option<&str>,
+    default_language: Option<&str>,
+) -> Vec<ChapterClaimWrite>
+```
+
+The file chapter claims one delivered copy makes, under `copy` (its
+source id).
+
+A file whose streams carry lists of their own claims each list on the
+timeline of its stream's language: the one in the edition's language
+(the listing's, else the default stream's) is the edition's own, every
+other is that language's. Without per-stream lists, the file-wide
+list (`wide`) is the edition's own.
+
+#### Arguments
+
+* `copy` - The copy's source id.
+* `wide` - The files' chapters as one list, and their running time.
+* `streams` - The streams' own lists ([`stream_chapters`](#stream_chapters)).
+* `listed_language` - The edition's language, when known.
+* `default_language` - The file's default stream's language.
 
 ### delivery_source_id
 
