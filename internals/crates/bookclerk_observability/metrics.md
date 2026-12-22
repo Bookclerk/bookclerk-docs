@@ -41,7 +41,8 @@ Creates the provider, its two readers and the instruments.
 pub fn record_span(&self, span: &SpanData)
 ```
 
-Records a finished span, when it ends a unit of work.
+Records a finished span, when it ends a unit of work or a store
+download.
 
 #### BuiltInMetrics::record_dropped
 
