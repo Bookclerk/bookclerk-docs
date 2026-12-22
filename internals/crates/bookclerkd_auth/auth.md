@@ -161,6 +161,7 @@ Implements: `ComposeSchema`, `Debug`, `Serialize`, `ToSchema`
 pub struct AuthMeImpersonating {
     pub user_id: i64,
     pub display_name: Option<String>,
+    pub expires_in_secs: u64,
 }
 ```
 
@@ -170,6 +171,8 @@ Target user shown while an operator session is impersonating.
 
 - `user_id`: First-party `users.id` being impersonated.
 - `display_name`: Display name of the impersonated user when the row exists.
+- `expires_in_secs`: Seconds until the operator session behind the impersonation ends, and
+  the impersonation with it. The browser is then signed out.
 
 Implements: `ComposeSchema`, `Debug`, `Serialize`, `ToSchema`
 

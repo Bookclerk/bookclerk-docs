@@ -45,6 +45,7 @@ First-party adapters (e.g. Audiobookshelf) live in
 | [`redeem_ticket_to_session`](#redeem_ticket_to_session) | function | Redeem a claim ticket into a portal session cookie value (plaintext). |
 | [`redeem_ticket_to_session_with_client`](#redeem_ticket_to_session_with_client) | function | Redeem a claim ticket and mint a portal session with optional client metadata. |
 | [`session_for_identity`](#session_for_identity) | function | Create a portal session for an already-resolved identity (credential login). |
+| [`session_for_identity_until`](#session_for_identity_until) | function | Creates a portal session for an identity that ends at a given time, whatever the configured session lifetime. |
 | [`session_for_identity_with_client`](#session_for_identity_with_client) | function | Create a portal session for an identity with optional client metadata. |
 | [`ticket_portal_url`](#ticket_portal_url) | function | Build a shareable SPA claim URL when `public_origin` is configured. |
 | [`Result`](#result) | type alias | Result alias for this crate. |
@@ -2245,6 +2246,36 @@ On success, the inner `String` value.
 #### Errors
 
 Returns an error when the underlying I/O, parse, network, or store operation fails.
+
+### session_for_identity_until
+
+```rust
+pub async fn session_for_identity_until(
+    library: &LibraryStore,
+    identity: &PortalIdentity,
+    expires: DateTime<Utc>,
+    client: Option<&SessionClientInfo>,
+) -> Result<String>
+```
+
+Creates a portal session for an identity that ends at a given time,
+whatever the configured session lifetime.
+
+#### Arguments
+
+* `library` - Library that stores the session.
+* `identity` - Already-resolved portal identity.
+* `expires` - When the session stops working.
+* `client` - What the user's session list says about the device, if known.
+
+#### Returns
+
+The raw session token, for the cookie.
+
+#### Errors
+
+Returns an error when a pending recovery cannot be cancelled or the
+session cannot be stored.
 
 ### session_for_identity_with_client
 

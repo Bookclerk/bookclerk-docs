@@ -72,7 +72,7 @@ Implements: `Clone`, `Debug`, `Eq`, `PartialEq`
 pub struct WindowJar {
     pub portal: Option<String>,
     pub operator: Option<String>,
-    pub operator_until: Option<Instant>,
+    pub operator_until: Option<DateTime<Utc>>,
     pub set_aside: Option<String>,
 }
 ```
@@ -86,7 +86,9 @@ each request instead of anything the page sent.
 - `operator`: An operator session token (`bookclerk_operator_session`), present
   while the patron is elevated.
 - `operator_until`: When the operator cookie's `Max-Age` runs out; `None` for a cookie
-  with no `Max-Age`, which lasts until the window closes.
+  with no `Max-Age`, which lasts until the window closes. Wall-clock
+  time, as the library counts it: a monotonic clock stands still while
+  the computer sleeps.
 - `set_aside`: The patron's own portal session token while the window impersonates
   a user and [`Self::portal`](#windowjar) holds one of that user's. Never sent;
   put back when impersonation stops, and ended on sign-out.
@@ -106,11 +108,14 @@ The `Cookie` header for the jar's sessions.
 #### WindowJar::drop_expired
 
 ```rust
-pub fn drop_expired(&mut self, now: Instant)
+pub fn drop_expired(&mut self, now: DateTime<Utc>)
 ```
 
 Drops the operator cookie once its `Max-Age` has run out, as a
 browser would, so an elevation that ended on its own stops counting.
+An impersonation ends with it: the patron's own session comes back in
+place of the impersonated user's, which the library ends at the same
+time.
 
 ##### Arguments
 

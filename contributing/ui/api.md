@@ -187,6 +187,14 @@ Active impersonation target when an administrator is viewing as another user.
 display_name: string | null;
 ```
 
+##### expires\_in\_secs
+
+```ts
+expires_in_secs: number;
+```
+
+Seconds until the operator session, and the impersonation with it, ends.
+
 ##### user\_id
 
 ```ts

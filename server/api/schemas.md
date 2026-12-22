@@ -215,6 +215,7 @@ Target user shown while an operator session is impersonating.
 
 - `user_id` *integer (int64)*, **required** — First-party `users.id` being impersonated.
 - `display_name` *string or null* — Display name of the impersonated user when the row exists.
+- `expires_in_secs` *integer (int64)*, **required** — Seconds until the operator session behind the impersonation ends, and the impersonation with it. The browser is then signed out. At least 0.
 
 ## AuthMeResponse
 

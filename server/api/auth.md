@@ -1065,7 +1065,8 @@ Status `200`: Who the caller is (operator, portal user, or impersonation).
   "administers_nodes": false,
   "impersonating": {
     "user_id": 7,
-    "display_name": "Sam"
+    "display_name": "Sam",
+    "expires_in_secs": 840
   },
   "portal": {
     "identity_id": 3,
@@ -1157,7 +1158,8 @@ Schema:
           "type": "object",
           "description": "Present when the operator is impersonating a User.",
           "required": [
-            "user_id"
+            "user_id",
+            "expires_in_secs"
           ],
           "properties": {
             "user_id": {
@@ -1173,6 +1175,13 @@ Schema:
               ],
               "description": "Display name of the impersonated user when the row exists.",
               "example": "Sam"
+            },
+            "expires_in_secs": {
+              "type": "integer",
+              "format": "int64",
+              "description": "Seconds until the operator session behind the impersonation ends, and\nthe impersonation with it. The browser is then signed out.",
+              "example": 840,
+              "minimum": 0
             }
           }
         },
@@ -1463,7 +1472,8 @@ Schema:
           "type": "object",
           "description": "Present when the operator is impersonating a User.",
           "required": [
-            "user_id"
+            "user_id",
+            "expires_in_secs"
           ],
           "properties": {
             "user_id": {
@@ -1479,6 +1489,13 @@ Schema:
               ],
               "description": "Display name of the impersonated user when the row exists.",
               "example": "Sam"
+            },
+            "expires_in_secs": {
+              "type": "integer",
+              "format": "int64",
+              "description": "Seconds until the operator session behind the impersonation ends, and\nthe impersonation with it. The browser is then signed out.",
+              "example": 840,
+              "minimum": 0
             }
           }
         },
@@ -4158,7 +4175,7 @@ Operator (or elevated) session starts impersonating a User.
 
 ### Responses
 
-- `200` — The session now acts as the user. The portal session cookie is set to one of theirs, and the portal session the request carried has ended. Body: [`ImpersonationStarted`](schemas.md#impersonationstarted) (`application/json`)
+- `200` — The session now acts as the user. The portal session cookie is set to one of theirs, which ends no later than the operator session, and the portal session the request carried has ended. Body: [`ImpersonationStarted`](schemas.md#impersonationstarted) (`application/json`)
   - `ok` *boolean*, **required** — Always `true` on this success path.
   - `impersonating` *[`AuthMeImpersonating`](schemas.md#authmeimpersonating)*, **required** — The user the session now acts as.
 - `400` — Operator auth is off. As `text/plain`, when the body is not syntactically valid JSON. Body: [`ApiError`](schemas.md#apierror) (`application/json`); string (`text/plain`)
@@ -4241,14 +4258,15 @@ println!("{} {}", response.status(), response.text().await?);
 
 ### Example response
 
-Status `200`: The session now acts as the user. The portal session cookie is set to one of theirs, and the portal session the request carried has ended.
+Status `200`: The session now acts as the user. The portal session cookie is set to one of theirs, which ends no later than the operator session, and the portal session the request carried has ended.
 
 ```json
 {
   "ok": true,
   "impersonating": {
     "user_id": 7,
-    "display_name": "Sam"
+    "display_name": "Sam",
+    "expires_in_secs": 840
   }
 }
 ```
@@ -4273,7 +4291,8 @@ Schema:
       "type": "object",
       "description": "The user the session now acts as.",
       "required": [
-        "user_id"
+        "user_id",
+        "expires_in_secs"
       ],
       "properties": {
         "user_id": {
@@ -4289,6 +4308,13 @@ Schema:
           ],
           "description": "Display name of the impersonated user when the row exists.",
           "example": "Sam"
+        },
+        "expires_in_secs": {
+          "type": "integer",
+          "format": "int64",
+          "description": "Seconds until the operator session behind the impersonation ends, and\nthe impersonation with it. The browser is then signed out.",
+          "example": 840,
+          "minimum": 0
         }
       }
     }
