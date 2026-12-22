@@ -239,7 +239,6 @@
     "internals/crates/bookclerk_library_schema/entities/edition_files",
     "internals/crates/bookclerk_library_schema/entities/edition_identifiers",
     "internals/crates/bookclerk_library_schema/entities/edition_lookups",
-    "internals/crates/bookclerk_library_schema/entities/edition_timeline_cuts",
     "internals/crates/bookclerk_library_schema/entities/editions",
     "internals/crates/bookclerk_library_schema/entities/email_verifications",
     "internals/crates/bookclerk_library_schema/entities/embeddings",

@@ -33,6 +33,7 @@ Product narrative: destination sections in `docs/server/configuration.md`. Style
 | [`node_placement_id`](#node_placement_id) | function | This node's id, or a process-lifetime id when the node identity cannot be read. |
 | [`bookclerk_meta_sidecar_key`](#bookclerk_meta_sidecar_key) | function | Sidecar key for probe metadata of this exact object (`{key}.bookclerk-meta.json`). |
 | [`is_audio_key`](#is_audio_key) | function | True when `key` ends with a known acquired audio extension. |
+| [`is_transfer_stage_key`](#is_transfer_stage_key) | function | True for a key a transfer attempt stages under (`transfer_object`): it holds bytes on their way to their final key and is deleted once they are there, so it is no file of the title. |
 | [`transfer_object`](#transfer_object) | function | Copies `source_key` onto `dest_key`. |
 | [`Result`](#result) | type alias | Result alias for storage backend operations in this crate. |
 | [`MAX_LIST_PAGE`](#max_list_page) | constant | ABI list page ceiling. |
@@ -1453,6 +1454,16 @@ pub fn is_audio_key(key: &str) -> bool
 ```
 
 True when `key` ends with a known acquired audio extension.
+
+### is_transfer_stage_key
+
+```rust
+pub fn is_transfer_stage_key(key: &str) -> bool
+```
+
+True for a key a transfer attempt stages under ([`transfer_object`](#transfer_object)): it
+holds bytes on their way to their final key and is deleted once they are
+there, so it is no file of the title.
 
 ### transfer_object
 

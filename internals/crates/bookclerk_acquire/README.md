@@ -32,6 +32,7 @@ content-source plugins; this crate never sees license keys. See
 | [`ReconcileSummary`](#reconcilesummary) | struct | Summary of a reconcile run. |
 | [`StorageIndex`](#storageindex) | struct | Index of storage object keys, keyed by ASIN found in the path. |
 | [`ScanCheckpoint`](#scancheckpoint) | struct | Versioned scan progress stored in the job payload checkpoint. |
+| [`StoreAccess`](#storeaccess) | enum | Whether an acquire may ask the title's store for what its stored copies lack. |
 | [`AcquireError`](#acquireerror) | enum | Failures from the acquire / convert / reconcile pipeline. |
 | [`CopyResult`](#copyresult) | enum | Whether a destination holds an acquire's audio. |
 | [`RealignOutcome`](#realignoutcome) | enum | What `realign_copy` did. |
@@ -131,6 +132,7 @@ pub trait LibraryCopy: Send + Sync {
     fn probe(&self) -> FileProbe;
     fn files(&self) -> &[LibraryCopyFile];
     fn stored_here(&self) -> bool;
+    fn timeline_cut(&self) -> Option<CopyTimelineCut>;
     fn fetch_file<'life0, 'life1, 'async_trait>(
         &'life0 self,
         index: usize,
@@ -197,6 +199,15 @@ fn stored_here(&self) -> bool
 True when the copy is one this install already stores (another of
 its own destinations), not a library's: an acquire that takes it
 is not "from a library". `false` unless an implementation says so.
+
+#### LibraryCopy::timeline_cut
+
+```rust
+fn timeline_cut(&self) -> Option<CopyTimelineCut>
+```
+
+How much of its store's timeline the copy's audio leaves out, when
+that is recorded. `None` (unknown) unless an implementation says so.
 
 #### LibraryCopy::fetch_file
 
@@ -333,6 +344,7 @@ pub struct AcquireDestinations {
     pub items: Vec<AcquireDestination>,
     pub primary: DestinationId,
     pub multi_destination: MultiDestinationMode,
+    pub store: StoreAccess,
 }
 ```
 
@@ -344,6 +356,7 @@ Ordered set of acquire destinations built from the deployed destination plugins.
 - `primary`: The primary destination, whose keys the library records as the
   title's storage key.
 - `multi_destination`: Whether multiple destinations are enabled for this run.
+- `store`: Whether the title's store can be asked in this run.
 
 #### AcquireDestinations::len
 
@@ -1208,6 +1221,32 @@ Versioned scan progress stored in the job payload checkpoint.
 Implements: `Clone`, `Debug`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`
 
 ## Enums
+
+### StoreAccess
+
+```rust
+pub enum StoreAccess {
+    Open,
+    NotThisRun,
+    Ended,
+}
+```
+
+Whether an acquire may ask the title's store for what its stored copies
+lack.
+
+**Variants**
+
+- `Open`: The store answers this run: what no stored copy has is fetched.
+- `NotThisRun`: This run never asks the store, though a later one may. A destination
+  that lacks the title is filled from a stored copy with the record and
+  cover that copy has. One owed a copy that only a fresh store
+  delivery can make right (the safety-net `original`) waits for a run
+  that can fetch.
+- `Ended`: The store no longer gives the account the title, so no run can ask.
+  Whatever a stored copy has is all there will be.
+
+Implements: `Clone`, `Copy`, `Debug`, `Default`, `Eq`, `PartialEq`
 
 ### AcquireError
 
