@@ -661,7 +661,7 @@ installed `notifier` plugins.
 
 Access: the operator, an Owner or an Administrator.
 
-**Access:** The operator, or any signed-in user.
+**Access:** The operator, or a signed-in Owner or Administrator.
 
 **Credentials:** `operatorToken` or `operatorSession` or `portalSession`
 
@@ -1072,7 +1072,7 @@ Lists the library's channels.
 
 Access: the operator, an Owner or an Administrator.
 
-**Access:** The operator, or any signed-in user.
+**Access:** The operator, or a signed-in Owner or Administrator.
 
 **Credentials:** `operatorToken` or `operatorSession` or `portalSession`
 
@@ -1407,7 +1407,7 @@ Makes a library channel on a notifier instance.
 
 Access: the operator, an Owner or an Administrator.
 
-**Access:** The operator, or any signed-in user.
+**Access:** The operator, or a signed-in Owner or Administrator.
 
 **Credentials:** `operatorToken` or `operatorSession` or `portalSession`
 
@@ -1434,6 +1434,7 @@ Access: the operator, an Owner or an Administrator.
 - `401` — No one is signed in. Body: [`ErrorMessage`](schemas.md#errormessage) (`application/json`)
   - `error` *string*, **required** — What went wrong, as the handler describes it.
 - `403` — The caller is not an Administrator. A signed-in user who must enroll a second factor first gets `mfa_enrollment_required`. A write sent with a session cookie but without a matching `Origin` or `Referer` is refused. Body: [`ErrorMessage`](schemas.md#errormessage) or [`ErrorJson`](schemas.md#errorjson) (`application/json`)
+- `413` — The body is larger than 2 MB. Body: string (`text/plain`)
 - `415` — The request did not declare a JSON body. Body: string (`text/plain`)
 - `422` — The JSON does not fit the body: a missing field, a wrong type or an unknown shape. Body: string (`text/plain`)
 - `500` — The channel could not be written. Body: [`ErrorMessage`](schemas.md#errormessage) (`application/json`)
@@ -1694,6 +1695,16 @@ Schema:
 }
 ```
 
+Status `413`: The body is larger than 2 MB.
+
+```text
+Failed to buffer the request body: length limit exceeded
+```
+
+Schema:
+
+A `text/plain` body: a string.
+
 Status `415`: The request did not declare a JSON body.
 
 ```text
@@ -1800,7 +1811,7 @@ Deletes a channel with its routes and delivery-log rows.
 
 Access: the operator, an Owner or an Administrator.
 
-**Access:** The operator, or any signed-in user.
+**Access:** The operator, or a signed-in Owner or Administrator.
 
 **Credentials:** `operatorToken` or `operatorSession` or `portalSession`
 
@@ -2071,7 +2082,7 @@ Renames a channel.
 
 Access: the operator, an Owner or an Administrator.
 
-**Access:** The operator, or any signed-in user.
+**Access:** The operator, or a signed-in Owner or Administrator.
 
 **Credentials:** `operatorToken` or `operatorSession` or `portalSession`
 
@@ -2103,6 +2114,7 @@ Access: the operator, an Owner or an Administrator.
 - `403` — The caller is not an Administrator. A signed-in user who must enroll a second factor first gets `mfa_enrollment_required`. A write sent with a session cookie but without a matching `Origin` or `Referer` is refused. Body: [`ErrorMessage`](schemas.md#errormessage) or [`ErrorJson`](schemas.md#errorjson) (`application/json`)
 - `404` — No such channel. Body: [`ErrorMessage`](schemas.md#errormessage) (`application/json`)
   - `error` *string*, **required** — What went wrong, as the handler describes it.
+- `413` — The body is larger than 2 MB. Body: string (`text/plain`)
 - `415` — The request did not declare a JSON body. Body: string (`text/plain`)
 - `422` — The JSON does not fit the body: a missing field, a wrong type or an unknown shape. Body: string (`text/plain`)
 - `500` — The channel could not be written. Body: [`ErrorMessage`](schemas.md#errormessage) (`application/json`)
@@ -2390,6 +2402,16 @@ Schema:
 }
 ```
 
+Status `413`: The body is larger than 2 MB.
+
+```text
+Failed to buffer the request body: length limit exceeded
+```
+
+Schema:
+
+A `text/plain` body: a string.
+
 Status `415`: The request did not declare a JSON body.
 
 ```text
@@ -2497,7 +2519,7 @@ count.
 
 Access: the operator, an Owner or an Administrator.
 
-**Access:** The operator, or any signed-in user.
+**Access:** The operator, or a signed-in Owner or Administrator.
 
 **Credentials:** `operatorToken` or `operatorSession` or `portalSession`
 
@@ -2860,7 +2882,7 @@ The send runs as a job; its outcome lands in the delivery log.
 
 Access: the operator, an Owner or an Administrator.
 
-**Access:** The operator, or any signed-in user.
+**Access:** The operator, or a signed-in Owner or Administrator.
 
 **Credentials:** `operatorToken` or `operatorSession` or `portalSession`
 
@@ -3199,7 +3221,7 @@ sends on that notifier wait behind it.
 
 Access: the operator, an Owner or an Administrator.
 
-**Access:** The operator, or any signed-in user.
+**Access:** The operator, or a signed-in Owner or Administrator.
 
 **Credentials:** `operatorToken` or `operatorSession` or `portalSession`
 
@@ -3657,7 +3679,7 @@ Lists every routing rule.
 
 Access: the operator, an Owner or an Administrator.
 
-**Access:** The operator, or any signed-in user.
+**Access:** The operator, or a signed-in Owner or Administrator.
 
 **Credentials:** `operatorToken` or `operatorSession` or `portalSession`
 
@@ -3959,7 +3981,7 @@ Replaces the routes of one operational type.
 
 Access: the operator, an Owner or an Administrator.
 
-**Access:** The operator, or any signed-in user.
+**Access:** The operator, or a signed-in Owner or Administrator.
 
 **Credentials:** `operatorToken` or `operatorSession` or `portalSession`
 
@@ -3983,6 +4005,7 @@ Access: the operator, an Owner or an Administrator.
 - `403` — The caller is not an Administrator. A signed-in user who must enroll a second factor first gets `mfa_enrollment_required`. A write sent with a session cookie but without a matching `Origin` or `Referer` is refused. Body: [`ErrorMessage`](schemas.md#errormessage) or [`ErrorJson`](schemas.md#errorjson) (`application/json`)
 - `404` — A destination does not exist. Body: [`ErrorMessage`](schemas.md#errormessage) (`application/json`)
   - `error` *string*, **required** — What went wrong, as the handler describes it.
+- `413` — The body is larger than 2 MB. Body: string (`text/plain`)
 - `415` — The request did not declare a JSON body. Body: string (`text/plain`)
 - `422` — The JSON does not fit the body: a missing field, a wrong type or an unknown shape. Body: string (`text/plain`)
 - `500` — The routes could not be written. Body: [`ErrorMessage`](schemas.md#errormessage) (`application/json`)
@@ -4188,6 +4211,16 @@ Schema:
 }
 ```
 
+Status `413`: The body is larger than 2 MB.
+
+```text
+Failed to buffer the request body: length limit exceeded
+```
+
+Schema:
+
+A `text/plain` body: a string.
+
 Status `415`: The request did not declare a JSON body.
 
 ```text
@@ -4294,7 +4327,7 @@ Lists which notifiers patrons may pick for each patron type.
 
 Access: the operator, an Owner or an Administrator.
 
-**Access:** The operator, or any signed-in user.
+**Access:** The operator, or a signed-in Owner or Administrator.
 
 **Credentials:** `operatorToken` or `operatorSession` or `portalSession`
 
@@ -4596,7 +4629,7 @@ Replaces which notifiers patrons may pick for one patron type.
 
 Access: the operator, an Owner or an Administrator.
 
-**Access:** The operator, or any signed-in user.
+**Access:** The operator, or a signed-in Owner or Administrator.
 
 **Credentials:** `operatorToken` or `operatorSession` or `portalSession`
 
@@ -4618,6 +4651,7 @@ Access: the operator, an Owner or an Administrator.
 - `401` — No one is signed in. Body: [`ErrorMessage`](schemas.md#errormessage) (`application/json`)
   - `error` *string*, **required** — What went wrong, as the handler describes it.
 - `403` — The caller is not an Administrator. A signed-in user who must enroll a second factor first gets `mfa_enrollment_required`. A write sent with a session cookie but without a matching `Origin` or `Referer` is refused. Body: [`ErrorMessage`](schemas.md#errormessage) or [`ErrorJson`](schemas.md#errorjson) (`application/json`)
+- `413` — The body is larger than 2 MB. Body: string (`text/plain`)
 - `415` — The request did not declare a JSON body. Body: string (`text/plain`)
 - `422` — The JSON does not fit the body: a missing field, a wrong type or an unknown shape. Body: string (`text/plain`)
 - `500` — The offers could not be written. Body: [`ErrorMessage`](schemas.md#errormessage) (`application/json`)
@@ -4796,6 +4830,16 @@ Schema:
 }
 ```
 
+Status `413`: The body is larger than 2 MB.
+
+```text
+Failed to buffer the request body: length limit exceeded
+```
+
+Schema:
+
+A `text/plain` body: a string.
+
 Status `415`: The request did not declare a JSON body.
 
 ```text
@@ -4902,7 +4946,7 @@ Pages the delivery log, newest first.
 
 Access: the operator, an Owner or an Administrator.
 
-**Access:** The operator, or any signed-in user.
+**Access:** The operator, or a signed-in Owner or Administrator.
 
 **Credentials:** `operatorToken` or `operatorSession` or `portalSession`
 
@@ -5307,7 +5351,7 @@ Reads account mail's settings and whether it can be sent.
 
 Access: the operator, an Owner or an Administrator.
 
-**Access:** The operator, or any signed-in user.
+**Access:** The operator, or a signed-in Owner or Administrator.
 
 **Credentials:** `operatorToken` or `operatorSession` or `portalSession`
 
@@ -5608,7 +5652,7 @@ off. Choosing another instance clears the last test.
 
 Access: the operator, an Owner or an Administrator.
 
-**Access:** The operator, or any signed-in user.
+**Access:** The operator, or a signed-in Owner or Administrator.
 
 **Credentials:** `operatorToken` or `operatorSession` or `portalSession`
 
@@ -5630,6 +5674,7 @@ Access: the operator, an Owner or an Administrator.
 - `401` — No one is signed in. Body: [`ErrorMessage`](schemas.md#errormessage) (`application/json`)
   - `error` *string*, **required** — What went wrong, as the handler describes it.
 - `403` — The caller is not an Administrator. A signed-in user who must enroll a second factor first gets `mfa_enrollment_required`. A write sent with a session cookie but without a matching `Origin` or `Referer` is refused. Body: [`ErrorMessage`](schemas.md#errormessage) or [`ErrorJson`](schemas.md#errorjson) (`application/json`)
+- `413` — The body is larger than 2 MB. Body: string (`text/plain`)
 - `415` — The body is not sent as `application/json`. As `text/plain`, when the request did not declare a JSON body. Body: [`ErrorMessage`](schemas.md#errormessage) (`application/json`); string (`text/plain`)
   - `error` *string*, **required** — What went wrong, as the handler describes it.
 - `422` — The JSON does not fit the body: a missing field, a wrong type or an unknown shape. Body: string (`text/plain`)
@@ -5870,6 +5915,16 @@ Schema:
 }
 ```
 
+Status `413`: The body is larger than 2 MB.
+
+```text
+Failed to buffer the request body: length limit exceeded
+```
+
+Schema:
+
+A `text/plain` body: a string.
+
 Status `415`: The body is not sent as `application/json`. As `text/plain`, when the request did not declare a JSON body.
 
 ```json
@@ -5995,7 +6050,7 @@ self-service password reset requires.
 
 Access: an Owner or an Administrator with an email address.
 
-**Access:** The operator, or any signed-in user.
+**Access:** The operator, or a signed-in Owner or Administrator.
 
 **Credentials:** `operatorToken` or `operatorSession` or `portalSession`
 
@@ -6854,6 +6909,7 @@ the operator token has none.
 - `403` — The session has no library user. A signed-in user who must enroll a second factor first gets `mfa_enrollment_required`. A write sent with a session cookie but without a matching `Origin` or `Referer` is refused. Body: [`ErrorMessage`](schemas.md#errormessage) or [`ErrorJson`](schemas.md#errorjson) (`application/json`)
 - `404` — A destination is not one of the caller's. Body: [`ErrorMessage`](schemas.md#errormessage) (`application/json`)
   - `error` *string*, **required** — What went wrong, as the handler describes it.
+- `413` — The body is larger than 2 MB. Body: string (`text/plain`)
 - `415` — The request did not declare a JSON body. Body: string (`text/plain`)
 - `422` — The JSON does not fit the body: a missing field, a wrong type or an unknown shape. Body: string (`text/plain`)
 - `500` — The choice could not be written. Body: [`ErrorMessage`](schemas.md#errormessage) (`application/json`)
@@ -7063,6 +7119,16 @@ Schema:
   }
 }
 ```
+
+Status `413`: The body is larger than 2 MB.
+
+```text
+Failed to buffer the request body: length limit exceeded
+```
+
+Schema:
+
+A `text/plain` body: a string.
 
 Status `415`: The request did not declare a JSON body.
 
@@ -7455,6 +7521,7 @@ the operator token has none.
 - `403` — The session has no library user. A signed-in user who must enroll a second factor first gets `mfa_enrollment_required`. A write sent with a session cookie but without a matching `Origin` or `Referer` is refused. Body: [`ErrorMessage`](schemas.md#errormessage) or [`ErrorJson`](schemas.md#errorjson) (`application/json`)
 - `409` — The notifier is not running on this server. Body: [`ErrorMessage`](schemas.md#errormessage) (`application/json`)
   - `error` *string*, **required** — What went wrong, as the handler describes it.
+- `413` — The body is larger than 2 MB. Body: string (`text/plain`)
 - `415` — The request did not declare a JSON body. Body: string (`text/plain`)
 - `422` — The JSON does not fit the body: a missing field, a wrong type or an unknown shape. Body: string (`text/plain`)
 - `500` — The destination could not be written. Body: [`ErrorMessage`](schemas.md#errormessage) (`application/json`)
@@ -7748,6 +7815,16 @@ Schema:
   }
 }
 ```
+
+Status `413`: The body is larger than 2 MB.
+
+```text
+Failed to buffer the request body: length limit exceeded
+```
+
+Schema:
+
+A `text/plain` body: a string.
 
 Status `415`: The request did not declare a JSON body.
 
@@ -8971,6 +9048,7 @@ the operator token has none.
 - `403` — The session has no library user. A signed-in user who must enroll a second factor first gets `mfa_enrollment_required`. A write sent with a session cookie but without a matching `Origin` or `Referer` is refused. Body: [`ErrorMessage`](schemas.md#errormessage) or [`ErrorJson`](schemas.md#errorjson) (`application/json`)
 - `404` — The notification is not in the caller's inbox. Body: [`ErrorMessage`](schemas.md#errormessage) (`application/json`)
   - `error` *string*, **required** — What went wrong, as the handler describes it.
+- `413` — The body is larger than 2 MB. Body: string (`text/plain`)
 - `415` — The request did not declare a JSON body. Body: string (`text/plain`)
 - `422` — The JSON does not fit the body: a missing field, a wrong type or an unknown shape. Body: string (`text/plain`)
 - `500` — The inbox could not be written. Body: [`ErrorMessage`](schemas.md#errormessage) (`application/json`)
@@ -9190,6 +9268,16 @@ Schema:
   }
 }
 ```
+
+Status `413`: The body is larger than 2 MB.
+
+```text
+Failed to buffer the request body: length limit exceeded
+```
+
+Schema:
+
+A `text/plain` body: a string.
 
 Status `415`: The request did not declare a JSON body.
 

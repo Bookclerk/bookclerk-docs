@@ -1267,6 +1267,16 @@ The address, or `None` when the daemon has no such bind (or the set
 does not parse). Callers that send the operator token use this and
 send nothing when it is `None`, so the token never leaves the machine.
 
+#### ListenAddrs::localhost_origin
+
+```rust
+pub fn localhost_origin(&self) -> String
+```
+
+The `http://localhost:<port>` origin a browser on this machine uses:
+the port of [`Self::loopback_addr`](#listenaddrsloopback_addr), or of the first bind when the
+daemon has no loopback bind.
+
 #### ListenAddrs::tray_base_url
 
 ```rust

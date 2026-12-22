@@ -39,6 +39,7 @@ Back to the [web API reference](README.md).
   - `status` *integer (int32)*, **required** — Numeric HTTP status (duplicates the response status for clients). At least 0.
 - `404` — No observability store runs on this node. Body: [`ErrorMessage`](schemas.md#errormessage) (`application/json`)
   - `error` *string*, **required** — What went wrong, as the handler describes it.
+- `413` — The body is larger than 2 MB. Body: string (`text/plain`)
 - `415` — The request did not declare a JSON body. Body: string (`text/plain`)
 - `422` — The JSON does not fit the body: a missing field, a wrong type or an unknown shape. Body: string (`text/plain`)
 - `502` — The store failed or answered something the host refused. Body: [`ErrorMessage`](schemas.md#errormessage) (`application/json`)
@@ -247,7 +248,7 @@ Status `401`: The caller is not signed in, or the credential is wrong.
 ```json
 {
   "error": "unauthorized",
-  "message": "Operator authentication is required. Sign in with your operator token.",
+  "message": "Sign in to use this, or check the credentials you sent.",
   "status": 401
 }
 ```
@@ -356,6 +357,16 @@ Schema:
   }
 }
 ```
+
+Status `413`: The body is larger than 2 MB.
+
+```text
+Failed to buffer the request body: length limit exceeded
+```
+
+Schema:
+
+A `text/plain` body: a string.
 
 Status `415`: The request did not declare a JSON body.
 
@@ -761,7 +772,7 @@ Status `401`: The caller is not signed in, or the credential is wrong.
 ```json
 {
   "error": "unauthorized",
-  "message": "Operator authentication is required. Sign in with your operator token.",
+  "message": "Sign in to use this, or check the credentials you sent.",
   "status": 401
 }
 ```

@@ -839,7 +839,7 @@ Status `401`: No signed-in caller.
 ```json
 {
   "error": "unauthorized",
-  "message": "Operator authentication is required. Sign in with your operator token.",
+  "message": "Sign in to use this, or check the credentials you sent.",
   "status": 401
 }
 ```
@@ -1059,6 +1059,7 @@ Creates a wishlist / title-request row for the authenticated caller.
   - `error` *string*, **required** — Machine slug (same as [`ErrorBody::code`]).
   - `message` *string*, **required** — Operator-facing explanation.
   - `status` *integer (int32)*, **required** — Numeric HTTP status (duplicates the response status for clients). At least 0.
+- `413` — The body is larger than 2 MB. Body: string (`text/plain`)
 - `415` — The request did not declare a JSON body. Body: string (`text/plain`)
 - `422` — The JSON does not fit the body: a missing field, a wrong type or an unknown shape. Body: string (`text/plain`)
 - `500` — The request could not be read or written. Body: string (`text/plain`)
@@ -1861,7 +1862,7 @@ Status `401`: No signed-in caller.
 ```json
 {
   "error": "unauthorized",
-  "message": "Operator authentication is required. Sign in with your operator token.",
+  "message": "Sign in to use this, or check the credentials you sent.",
   "status": 401
 }
 ```
@@ -1943,6 +1944,16 @@ Schema:
   }
 }
 ```
+
+Status `413`: The body is larger than 2 MB.
+
+```text
+Failed to buffer the request body: length limit exceeded
+```
+
+Schema:
+
+A `text/plain` body: a string.
 
 Status `415`: The request did not declare a JSON body.
 
@@ -2876,7 +2887,7 @@ Status `401`: No signed-in caller.
 ```json
 {
   "error": "unauthorized",
-  "message": "Operator authentication is required. Sign in with your operator token.",
+  "message": "Sign in to use this, or check the credentials you sent.",
   "status": 401
 }
 ```
@@ -3450,7 +3461,7 @@ Status `401`: The caller is not signed in, or the credential is wrong.
 ```json
 {
   "error": "unauthorized",
-  "message": "Operator authentication is required. Sign in with your operator token.",
+  "message": "Sign in to use this, or check the credentials you sent.",
   "status": 401
 }
 ```
@@ -3634,6 +3645,7 @@ waits returns that request.
   - `message` *string*, **required** — Operator-facing explanation.
   - `status` *integer (int32)*, **required** — Numeric HTTP status (duplicates the response status for clients). At least 0.
 - `404` — No branch this library trusts (or not the named one) currently lists the work. Body: string (`text/plain`)
+- `413` — The body is larger than 2 MB. Body: string (`text/plain`)
 - `415` — The request did not declare a JSON body. Body: string (`text/plain`)
 - `422` — The JSON does not fit the body: a missing field, a wrong type or an unknown shape. Body: string (`text/plain`)
 - `500` — The library could not be read or written. Body: string (`text/plain`)
@@ -3750,7 +3762,7 @@ Status `401`: The caller is not signed in.
 ```json
 {
   "error": "unauthorized",
-  "message": "Operator authentication is required. Sign in with your operator token.",
+  "message": "Sign in to use this, or check the credentials you sent.",
   "status": 401
 }
 ```
@@ -3837,6 +3849,16 @@ Status `404`: No branch this library trusts (or not the named one) currently lis
 
 ```text
 work 0b8f6a52-3c1d-4e2f-9a7b-6c5d4e3f2a1b on any branch not found
+```
+
+Schema:
+
+A `text/plain` body: a string.
+
+Status `413`: The body is larger than 2 MB.
+
+```text
+Failed to buffer the request body: length limit exceeded
 ```
 
 Schema:
@@ -3964,6 +3986,7 @@ signed-in patron whose member controls allow requesting books.
   - `status` *integer (int32)*, **required** — Numeric HTTP status (duplicates the response status for clients). At least 0.
 - `404` — No store account of this library holds the work. Body: string (`text/plain`)
 - `409` — The library already has a copy, or no node can run the download. Body: string (`text/plain`)
+- `413` — The body is larger than 2 MB. Body: string (`text/plain`)
 - `415` — The request did not declare a JSON body. Body: string (`text/plain`)
 - `422` — The JSON does not fit the body: a missing field, a wrong type or an unknown shape. Body: string (`text/plain`)
 - `500` — The library could not be read or written. Body: string (`text/plain`)
@@ -4080,7 +4103,7 @@ Status `401`: The caller is not signed in.
 ```json
 {
   "error": "unauthorized",
-  "message": "Operator authentication is required. Sign in with your operator token.",
+  "message": "Sign in to use this, or check the credentials you sent.",
   "status": 401
 }
 ```
@@ -4177,6 +4200,16 @@ Status `409`: The library already has a copy, or no node can run the download.
 
 ```text
 this library already has a copy of work 0b8f6a52-3c1d-4e2f-9a7b-6c5d4e3f2a1b
+```
+
+Schema:
+
+A `text/plain` body: a string.
+
+Status `413`: The body is larger than 2 MB.
+
+```text
+Failed to buffer the request body: length limit exceeded
 ```
 
 Schema:

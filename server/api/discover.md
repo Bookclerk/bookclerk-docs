@@ -154,7 +154,7 @@ Status `401`: The caller is not signed in, or the credential is wrong.
 ```json
 {
   "error": "unauthorized",
-  "message": "Operator authentication is required. Sign in with your operator token.",
+  "message": "Sign in to use this, or check the credentials you sent.",
   "status": 401
 }
 ```
@@ -2870,6 +2870,7 @@ Resolves storefront price/availability for one title, forcing server-side prefer
   - `error` *string*, **required** — Machine slug (same as [`ErrorBody::code`]).
   - `message` *string*, **required** — Operator-facing explanation.
   - `status` *integer (int32)*, **required** — Numeric HTTP status (duplicates the response status for clients). At least 0.
+- `413` — The body is larger than 2 MB. Body: string (`text/plain`)
 - `415` — The request did not declare a JSON body. Body: string (`text/plain`)
 - `422` — The JSON does not fit the body: a missing field, a wrong type or an unknown shape. Body: string (`text/plain`)
 - `503` — The sign-in could not be checked because the library did not answer in time (`session_check_unavailable`). The response carries `Retry-After`; ask again rather than treating the caller as signed out. Body: [`ErrorJson`](schemas.md#errorjson) (`application/json`)
@@ -3200,7 +3201,7 @@ Status `401`: The caller is not signed in, or the credential is wrong.
 ```json
 {
   "error": "unauthorized",
-  "message": "Operator authentication is required. Sign in with your operator token.",
+  "message": "Sign in to use this, or check the credentials you sent.",
   "status": 401
 }
 ```
@@ -3282,6 +3283,16 @@ Schema:
   }
 }
 ```
+
+Status `413`: The body is larger than 2 MB.
+
+```text
+Failed to buffer the request body: length limit exceeded
+```
+
+Schema:
+
+A `text/plain` body: a string.
 
 Status `415`: The request did not declare a JSON body.
 
@@ -3383,6 +3394,7 @@ Resolves up to 24 purchase-hint queries with caller-derived preferred stores.
   - `error` *string*, **required** — Machine slug (same as [`ErrorBody::code`]).
   - `message` *string*, **required** — Operator-facing explanation.
   - `status` *integer (int32)*, **required** — Numeric HTTP status (duplicates the response status for clients). At least 0.
+- `413` — The body is larger than 2 MB. Body: string (`text/plain`)
 - `415` — The request did not declare a JSON body. Body: string (`text/plain`)
 - `422` — The JSON does not fit the body: a missing field, a wrong type or an unknown shape. Body: string (`text/plain`)
 - `500` — A lookup task was cancelled before it answered. Body: string (`text/plain`)
@@ -3722,7 +3734,7 @@ Status `401`: The caller is not signed in, or the credential is wrong.
 ```json
 {
   "error": "unauthorized",
-  "message": "Operator authentication is required. Sign in with your operator token.",
+  "message": "Sign in to use this, or check the credentials you sent.",
   "status": 401
 }
 ```
@@ -3804,6 +3816,16 @@ Schema:
   }
 }
 ```
+
+Status `413`: The body is larger than 2 MB.
+
+```text
+Failed to buffer the request body: length limit exceeded
+```
+
+Schema:
+
+A `text/plain` body: a string.
 
 Status `415`: The request did not declare a JSON body.
 
@@ -4686,6 +4708,7 @@ Resolves Audnexus-style title metadata for one query.
   - `error` *string*, **required** — Machine slug (same as [`ErrorBody::code`]).
   - `message` *string*, **required** — Operator-facing explanation.
   - `status` *integer (int32)*, **required** — Numeric HTTP status (duplicates the response status for clients). At least 0.
+- `413` — The body is larger than 2 MB. Body: string (`text/plain`)
 - `415` — The request did not declare a JSON body. Body: string (`text/plain`)
 - `422` — The JSON does not fit the body: a missing field, a wrong type or an unknown shape. Body: string (`text/plain`)
 - `503` — The sign-in could not be checked because the library did not answer in time (`session_check_unavailable`). The response carries `Retry-After`; ask again rather than treating the caller as signed out. Body: [`ErrorJson`](schemas.md#errorjson) (`application/json`)
@@ -5120,7 +5143,7 @@ Status `401`: The caller is not signed in, or the credential is wrong.
 ```json
 {
   "error": "unauthorized",
-  "message": "Operator authentication is required. Sign in with your operator token.",
+  "message": "Sign in to use this, or check the credentials you sent.",
   "status": 401
 }
 ```
@@ -5202,6 +5225,16 @@ Schema:
   }
 }
 ```
+
+Status `413`: The body is larger than 2 MB.
+
+```text
+Failed to buffer the request body: length limit exceeded
+```
+
+Schema:
+
+A `text/plain` body: a string.
 
 Status `415`: The request did not declare a JSON body.
 
@@ -5304,6 +5337,7 @@ Resolves up to 24 title-metadata queries without failing the whole batch on one 
   - `error` *string*, **required** — Machine slug (same as [`ErrorBody::code`]).
   - `message` *string*, **required** — Operator-facing explanation.
   - `status` *integer (int32)*, **required** — Numeric HTTP status (duplicates the response status for clients). At least 0.
+- `413` — The body is larger than 2 MB. Body: string (`text/plain`)
 - `415` — The request did not declare a JSON body. Body: string (`text/plain`)
 - `422` — The JSON does not fit the body: a missing field, a wrong type or an unknown shape. Body: string (`text/plain`)
 - `503` — The sign-in could not be checked because the library did not answer in time (`session_check_unavailable`). The response carries `Retry-After`; ask again rather than treating the caller as signed out. Body: [`ErrorJson`](schemas.md#errorjson) (`application/json`)
@@ -5764,7 +5798,7 @@ Status `401`: The caller is not signed in, or the credential is wrong.
 ```json
 {
   "error": "unauthorized",
-  "message": "Operator authentication is required. Sign in with your operator token.",
+  "message": "Sign in to use this, or check the credentials you sent.",
   "status": 401
 }
 ```
@@ -5846,6 +5880,16 @@ Schema:
   }
 }
 ```
+
+Status `413`: The body is larger than 2 MB.
+
+```text
+Failed to buffer the request body: length limit exceeded
+```
+
+Schema:
+
+A `text/plain` body: a string.
 
 Status `415`: The request did not declare a JSON body.
 
@@ -5956,6 +6000,7 @@ Fetches Audnexus reviews for an ASIN; rejects an empty ASIN with 400.
   - `error` *string*, **required** — Machine slug (same as [`ErrorBody::code`]).
   - `message` *string*, **required** — Operator-facing explanation.
   - `status` *integer (int32)*, **required** — Numeric HTTP status (duplicates the response status for clients). At least 0.
+- `413` — The body is larger than 2 MB. Body: string (`text/plain`)
 - `415` — The request did not declare a JSON body. Body: string (`text/plain`)
 - `422` — The JSON does not fit the body: a missing field, a wrong type or an unknown shape. Body: string (`text/plain`)
 - `503` — The sign-in could not be checked because the library did not answer in time (`session_check_unavailable`). The response carries `Retry-After`; ask again rather than treating the caller as signed out. Body: [`ErrorJson`](schemas.md#errorjson) (`application/json`)
@@ -6179,7 +6224,7 @@ Status `401`: The caller is not signed in, or the credential is wrong.
 ```json
 {
   "error": "unauthorized",
-  "message": "Operator authentication is required. Sign in with your operator token.",
+  "message": "Sign in to use this, or check the credentials you sent.",
   "status": 401
 }
 ```
@@ -6261,6 +6306,16 @@ Schema:
   }
 }
 ```
+
+Status `413`: The body is larger than 2 MB.
+
+```text
+Failed to buffer the request body: length limit exceeded
+```
+
+Schema:
+
+A `text/plain` body: a string.
 
 Status `415`: The request did not declare a JSON body.
 
@@ -6435,7 +6490,7 @@ Status `401`: The caller is not signed in, or the credential is wrong.
 ```json
 {
   "error": "unauthorized",
-  "message": "Operator authentication is required. Sign in with your operator token.",
+  "message": "Sign in to use this, or check the credentials you sent.",
   "status": 401
 }
 ```
@@ -6761,7 +6816,7 @@ Status `401`: The caller is not signed in, or the credential is wrong.
 ```json
 {
   "error": "unauthorized",
-  "message": "Operator authentication is required. Sign in with your operator token.",
+  "message": "Sign in to use this, or check the credentials you sent.",
   "status": 401
 }
 ```
@@ -7083,7 +7138,7 @@ Status `401`: The caller is not signed in, or the credential is wrong.
 ```json
 {
   "error": "unauthorized",
-  "message": "Operator authentication is required. Sign in with your operator token.",
+  "message": "Sign in to use this, or check the credentials you sent.",
   "status": 401
 }
 ```
@@ -7351,6 +7406,7 @@ Send `work_id` for a library work, or what is known of a store title.
   - `status` *integer (int32)*, **required** — Numeric HTTP status (duplicates the response status for clients). At least 0.
 - `404` — No such work. Body: [`ErrorMessage`](schemas.md#errormessage) (`application/json`)
   - `error` *string*, **required** — What went wrong, as the handler describes it.
+- `413` — The body is larger than 2 MB. Body: string (`text/plain`)
 - `415` — The request did not declare a JSON body. Body: string (`text/plain`)
 - `422` — The JSON does not fit the body: a missing field, a wrong type or an unknown shape. Body: string (`text/plain`)
 - `500` — The library could not be read. Body: [`ErrorMessage`](schemas.md#errormessage) (`application/json`)
@@ -7727,6 +7783,16 @@ Schema:
   }
 }
 ```
+
+Status `413`: The body is larger than 2 MB.
+
+```text
+Failed to buffer the request body: length limit exceeded
+```
+
+Schema:
+
+A `text/plain` body: a string.
 
 Status `415`: The request did not declare a JSON body.
 
@@ -8452,6 +8518,7 @@ again.
   - `error` *string*, **required** — Machine slug (same as [`ErrorBody::code`]).
   - `message` *string*, **required** — Operator-facing explanation.
   - `status` *integer (int32)*, **required** — Numeric HTTP status (duplicates the response status for clients). At least 0.
+- `413` — The body is larger than 2 MB. Body: string (`text/plain`)
 - `415` — The request did not declare a JSON body. Body: string (`text/plain`)
 - `422` — The JSON does not fit the body. Body: string (`text/plain`)
 - `500` — The library could not be read or written. Body: [`ErrorMessage`](schemas.md#errormessage) (`application/json`)
@@ -8937,6 +9004,16 @@ Schema:
 }
 ```
 
+Status `413`: The body is larger than 2 MB.
+
+```text
+Failed to buffer the request body: length limit exceeded
+```
+
+Schema:
+
+A `text/plain` body: a string.
+
 Status `415`: The request did not declare a JSON body.
 
 ```text
@@ -9082,6 +9159,7 @@ next ranking.
   - `status` *integer (int32)*, **required** — Numeric HTTP status (duplicates the response status for clients). At least 0.
 - `404` — No such axis on the caller's taste. Body: [`ErrorMessage`](schemas.md#errormessage) (`application/json`)
   - `error` *string*, **required** — What went wrong, as the handler describes it.
+- `413` — The body is larger than 2 MB. Body: string (`text/plain`)
 - `415` — The request did not declare a JSON body. Body: string (`text/plain`)
 - `422` — The JSON does not fit the body. Body: string (`text/plain`)
 - `500` — The library could not be read or written. Body: [`ErrorMessage`](schemas.md#errormessage) (`application/json`)
@@ -9610,6 +9688,16 @@ Schema:
   }
 }
 ```
+
+Status `413`: The body is larger than 2 MB.
+
+```text
+Failed to buffer the request body: length limit exceeded
+```
+
+Schema:
+
+A `text/plain` body: a string.
 
 Status `415`: The request did not declare a JSON body.
 
@@ -13313,6 +13401,7 @@ caller's scope admits are wished for.
   - `status` *integer (int32)*, **required** — Numeric HTTP status (duplicates the response status for clients). At least 0.
 - `404` — No such series or person, or the caller's scope hides it. Body: [`ErrorMessage`](schemas.md#errormessage) (`application/json`)
   - `error` *string*, **required** — What went wrong, as the handler describes it.
+- `413` — The body is larger than 2 MB. Body: string (`text/plain`)
 - `415` — The request did not declare a JSON body. Body: string (`text/plain`)
 - `422` — The JSON does not fit the body: a missing field, a wrong type or an unknown shape. Body: string (`text/plain`)
 - `500` — The library could not be written. Body: [`ErrorMessage`](schemas.md#errormessage) (`application/json`)
@@ -13565,6 +13654,16 @@ Schema:
   }
 }
 ```
+
+Status `413`: The body is larger than 2 MB.
+
+```text
+Failed to buffer the request body: length limit exceeded
+```
+
+Schema:
+
+A `text/plain` body: a string.
 
 Status `415`: The request did not declare a JSON body.
 
@@ -13975,6 +14074,8 @@ The track to wish in; leave the body out for the track the series page opens on.
   - `status` *integer (int32)*, **required** — Numeric HTTP status (duplicates the response status for clients). At least 0.
 - `404` — No such series, or the caller's scope hides it. Body: [`ErrorMessage`](schemas.md#errormessage) (`application/json`)
   - `error` *string*, **required** — What went wrong, as the handler describes it.
+- `413` — The body is larger than 2 MB. Body: string (`text/plain`)
+- `415` — The request declared a `Content-Type` other than JSON; one without the header is read as having no body. Body: string (`text/plain`)
 - `422` — The JSON does not fit the body: a missing field, a wrong type or an unknown shape. Body: string (`text/plain`)
 - `500` — The library could not be written. Body: [`ErrorMessage`](schemas.md#errormessage) (`application/json`)
   - `error` *string*, **required** — What went wrong, as the handler describes it.
@@ -14245,6 +14346,26 @@ Schema:
   }
 }
 ```
+
+Status `413`: The body is larger than 2 MB.
+
+```text
+Failed to buffer the request body: length limit exceeded
+```
+
+Schema:
+
+A `text/plain` body: a string.
+
+Status `415`: The request declared a `Content-Type` other than JSON; one without the header is read as having no body.
+
+```text
+Expected request with `Content-Type: application/json`
+```
+
+Schema:
+
+A `text/plain` body: a string.
 
 Status `422`: The JSON does not fit the body: a missing field, a wrong type or an unknown shape.
 
@@ -16167,7 +16288,7 @@ Status `401`: The caller is not signed in, or the credential is wrong.
 ```json
 {
   "error": "unauthorized",
-  "message": "Operator authentication is required. Sign in with your operator token.",
+  "message": "Sign in to use this, or check the credentials you sent.",
   "status": 401
 }
 ```
@@ -16432,6 +16553,7 @@ edition when this node can, else a storefront's.
   - `error` *string*, **required** — Machine slug (same as [`ErrorBody::code`]).
   - `message` *string*, **required** — Operator-facing explanation.
   - `status` *integer (int32)*, **required** — Numeric HTTP status (duplicates the response status for clients). At least 0.
+- `413` — The body is larger than 2 MB. Body: string (`text/plain`)
 - `415` — The request did not declare a JSON body. Body: string (`text/plain`)
 - `422` — The JSON does not fit the body: a missing field, a wrong type or an unknown shape. Body: string (`text/plain`)
 - `503` — The sign-in could not be checked because the library did not answer in time (`session_check_unavailable`). The response carries `Retry-After`; ask again rather than treating the caller as signed out. Body: [`ErrorJson`](schemas.md#errorjson) (`application/json`)
@@ -16572,7 +16694,7 @@ Status `401`: The caller is not signed in, or the credential is wrong.
 ```json
 {
   "error": "unauthorized",
-  "message": "Operator authentication is required. Sign in with your operator token.",
+  "message": "Sign in to use this, or check the credentials you sent.",
   "status": 401
 }
 ```
@@ -16654,6 +16776,16 @@ Schema:
   }
 }
 ```
+
+Status `413`: The body is larger than 2 MB.
+
+```text
+Failed to buffer the request body: length limit exceeded
+```
+
+Schema:
+
+A `text/plain` body: a string.
 
 Status `415`: The request did not declare a JSON body.
 

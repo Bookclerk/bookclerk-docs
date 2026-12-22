@@ -253,7 +253,8 @@ Why [`resolve_user_caller`](#resolve_user_caller) admitted nobody.
 **Variants**
 
 - `Status`: Answer with this status (401 signed out, 403 no user account).
-- `Response`: Answer with this response (a pending second-factor enrollment).
+- `Response`: Answer with this response (a pending second-factor enrollment, or a
+  session that could not be checked).
 
 ## Functions
 
@@ -264,7 +265,7 @@ pub async fn require_operator_auth(
     __arg0: State<Arc<AppState>>,
     req: Request,
     next: Next,
-) -> Result<Response, StatusCode>
+) -> Result<Response, CallerRefusal>
 ```
 
 Middleware that admits operator sessions or Bearer tokens; impersonation is forbidden except ending it.
@@ -272,7 +273,9 @@ Middleware that admits operator sessions or Bearer tokens; impersonation is forb
 #### Errors
 
 Returns the refusal status (`401`, or `403` where the caller is known
-but not allowed) when the request is not admitted.
+but not allowed) when the request is not admitted, and
+`CallerRefusal::SessionCheckUnavailable` when the library could not
+say who is calling.
 
 ### require_operator_or_owner_auth
 
@@ -281,7 +284,7 @@ pub async fn require_operator_or_owner_auth(
     __arg0: State<Arc<AppState>>,
     req: Request,
     next: Next,
-) -> Result<Response, StatusCode>
+) -> Result<Response, CallerRefusal>
 ```
 
 Operator token/session **or** an Owner portal session.
@@ -295,7 +298,9 @@ is refused.
 #### Errors
 
 Returns the refusal status (`401`, or `403` where the caller is known
-but not allowed) when the request is not admitted.
+but not allowed) when the request is not admitted, and
+`CallerRefusal::SessionCheckUnavailable` when the library could not
+say who is calling.
 
 ### require_operator_or_node_owner_auth
 
@@ -304,7 +309,7 @@ pub async fn require_operator_or_node_owner_auth(
     __arg0: State<Arc<AppState>>,
     req: Request,
     next: Next,
-) -> Result<Response, StatusCode>
+) -> Result<Response, CallerRefusal>
 ```
 
 Operator token/session **or** a portal user who may administer the nodes
@@ -315,7 +320,9 @@ user. A Member who owns no node is refused.
 #### Errors
 
 Returns the refusal status (`401`, or `403` where the caller is known
-but not allowed) when the request is not admitted.
+but not allowed) when the request is not admitted, and
+`CallerRefusal::SessionCheckUnavailable` when the library could not
+say who is calling.
 
 ### require_operator_or_user_auth
 
@@ -324,7 +331,7 @@ pub async fn require_operator_or_user_auth(
     __arg0: State<Arc<AppState>>,
     req: Request,
     next: Next,
-) -> Result<Response, StatusCode>
+) -> Result<Response, CallerRefusal>
 ```
 
 Operator token/session **or** any signed-in portal user with a user
@@ -337,7 +344,9 @@ Impersonating a user acts as that user.
 #### Errors
 
 Returns the refusal status (`401`, or `403` where the caller is known
-but not allowed) when the request is not admitted.
+but not allowed) when the request is not admitted, and
+`CallerRefusal::SessionCheckUnavailable` when the library could not
+say who is calling.
 
 ### resolve_user_caller
 
@@ -365,7 +374,7 @@ pub async fn require_operator_or_administrator_auth(
     __arg0: State<Arc<AppState>>,
     req: Request,
     next: Next,
-) -> Result<Response, StatusCode>
+) -> Result<Response, CallerRefusal>
 ```
 
 Operator token/session **or** an active Administrator user portal session.
@@ -380,7 +389,9 @@ finds none refuses.
 #### Errors
 
 Returns the refusal status (`401`, or `403` where the caller is known
-but not allowed) when the request is not admitted.
+but not allowed) when the request is not admitted, and
+`CallerRefusal::SessionCheckUnavailable` when the library could not
+say who is calling.
 
 ### require_operator_or_portal_auth
 
@@ -389,7 +400,7 @@ pub async fn require_operator_or_portal_auth(
     __arg0: State<Arc<AppState>>,
     req: Request,
     next: Next,
-) -> Result<Response, StatusCode>
+) -> Result<Response, CallerRefusal>
 ```
 
 Allow operator sessions **or** portal sessions (Discover / read-only library).
@@ -397,7 +408,9 @@ Allow operator sessions **or** portal sessions (Discover / read-only library).
 #### Errors
 
 Returns the refusal status (`401`, or `403` where the caller is known
-but not allowed) when the request is not admitted.
+but not allowed) when the request is not admitted, and
+`CallerRefusal::SessionCheckUnavailable` when the library could not
+say who is calling.
 
 ### discover_subject
 

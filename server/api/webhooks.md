@@ -157,7 +157,7 @@ Status `401`: The signature is missing or does not match.
 ```json
 {
   "error": "unauthorized",
-  "message": "Operator authentication is required. Sign in with your operator token.",
+  "message": "Sign in to use this, or check the credentials you sent.",
   "status": 401
 }
 ```

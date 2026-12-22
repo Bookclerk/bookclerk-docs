@@ -12916,6 +12916,24 @@ Whether `error` is an [ApiError](#apierror) instance.
 
 ***
 
+### leaveIdentity()
+
+```ts
+function leaveIdentity(): Promise<void>;
+```
+
+Leaves an identity that another tab already changed: forgets the prices
+looked up for it and ends the work registered with [beforeSignOut](#beforesignout),
+so a book it was playing here stops.
+
+#### Returns
+
+`Promise`\<`void`\>
+
+Resolves when that work settled or its wait ran out.
+
+***
+
 ### listConfigNodes()
 
 ```ts

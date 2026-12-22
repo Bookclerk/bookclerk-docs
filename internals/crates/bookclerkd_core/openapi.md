@@ -9,6 +9,8 @@ The OpenAPI pieces route handlers name: who a route group admits
 | [`BinaryBody`](#binarybody) | struct | A request body of raw bytes (a file upload), documented as `type: string, format: binary` so generated clients send the bytes rather than a JSON array. |
 | [`Access`](#access) | enum | Who a route group admits, as enforced by its auth layer. |
 | [`replicas_schema`](#replicas_schema) | function | The schema of a placement's `replicas`: a replica count (0 stops every replica) or `"all"`, as `bookclerk_control_plane::Replicas` serializes. |
+| [`ADMINISTRATORS_RULE`](#administrators_rule) | constant | The `x-bookclerk-access` rule of a route whose handler admits only the operator, Owners and Administrators, behind a layer that admits more callers. |
+| [`SWITCHED_ADMINISTRATORS_RULE`](#switched_administrators_rule) | constant | `ADMINISTRATORS_RULE` for a route that also reads one of the Administrator's switches. |
 
 ## Structs
 
@@ -114,3 +116,28 @@ serializes.
 #### Returns
 
 A `oneOf` of a non-negative integer and the string `all`.
+
+## Constants
+
+### ADMINISTRATORS_RULE
+
+```rust
+pub const ADMINISTRATORS_RULE: &str = "The operator, or a signed-in Owner or Administrator.";
+```
+
+The `x-bookclerk-access` rule of a route whose handler admits only the
+operator, Owners and Administrators, behind a layer that admits more
+callers.
+
+A route declares it as an extension of its `#[utoipa::path]`
+(`extensions(("x-bookclerk-access" = json!(…)))`), and the document keeps
+it in place of the group's [`Access::rule`](#accessrule).
+
+### SWITCHED_ADMINISTRATORS_RULE
+
+```rust
+pub const SWITCHED_ADMINISTRATORS_RULE: &str = "The operator, a signed-in Owner, or a signed-in Administrator whose switch for it is on.";
+```
+
+[`ADMINISTRATORS_RULE`](#administrators_rule) for a route that also reads one of the
+Administrator's switches.

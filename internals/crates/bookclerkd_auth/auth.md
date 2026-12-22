@@ -986,7 +986,7 @@ Owner portal session + password re-auth → short-lived elevated operator cookie
 pub async fn elevate_end(
     __arg0: State<Arc<AppState>>,
     headers: HeaderMap,
-) -> Result<Response, StatusCode>
+) -> Result<Response, CallerRefusal>
 ```
 
 End elevation by revoking the elevated operator session cookie.
@@ -998,7 +998,7 @@ pub async fn impersonate(
     __arg0: State<Arc<AppState>>,
     headers: HeaderMap,
     __arg2: Json<ImpersonateRequest>,
-) -> Result<Response, StatusCode>
+) -> Result<Response, CallerRefusal>
 ```
 
 Operator (or elevated) session starts impersonating a User.
@@ -1009,7 +1009,7 @@ Operator (or elevated) session starts impersonating a User.
 pub async fn impersonate_end(
     __arg0: State<Arc<AppState>>,
     headers: HeaderMap,
-) -> Result<Response, StatusCode>
+) -> Result<Response, CallerRefusal>
 ```
 
 Clear impersonation on the current operator session.
@@ -1103,7 +1103,7 @@ pub async fn bootstrap(
     __arg0: State<Arc<AppState>>,
     headers: HeaderMap,
     __arg2: Json<BootstrapRequest>,
-) -> Result<Json<OwnerBootstrapped>, StatusCode>
+) -> Result<Json<OwnerBootstrapped>, CallerRefusal>
 ```
 
 Operator-only bootstrap of the first Owner when none exist.

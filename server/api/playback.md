@@ -42,7 +42,7 @@ Opens a play session for the caller.
 - `403` — The session has no library user. A signed-in user who must enroll a second factor first gets `mfa_enrollment_required`. A library card sent over plain HTTP from another machine gets `transport_insecure`. A library card sent where the node API is not mounted gets `clerk_sign_in_unavailable`. A write sent with a session cookie but without a matching `Origin` or `Referer` is refused. Body: [`ErrorMessage`](schemas.md#errormessage) or [`ErrorJson`](schemas.md#errorjson) or [`ErrorJson`](schemas.md#errorjson) or [`ErrorJson`](schemas.md#errorjson) (`application/json`)
 - `404` — No such edition (`edition ... not found`), or no copy of it on this node that the caller may play (`not_playable`). Body: [`ErrorMessage`](schemas.md#errormessage) (`application/json`)
   - `error` *string*, **required** — What went wrong, as the handler describes it.
-- `413` — The body is over 4096 bytes. Body: [`ErrorMessage`](schemas.md#errormessage) (`application/json`)
+- `413` — The body is over 4096 bytes. As `text/plain`, when the body is larger than 2 MB. Body: [`ErrorMessage`](schemas.md#errormessage) (`application/json`); string (`text/plain`)
   - `error` *string*, **required** — What went wrong, as the handler describes it.
 - `415` — The request did not declare a JSON body. Body: string (`text/plain`)
 - `422` — The JSON does not fit the body: a missing field, a wrong type or an unknown shape. Body: string (`text/plain`)
@@ -505,7 +505,7 @@ Schema:
 }
 ```
 
-Status `413`: The body is over 4096 bytes.
+Status `413`: The body is over 4096 bytes. As `text/plain`, when the body is larger than 2 MB.
 
 ```json
 {
@@ -688,7 +688,7 @@ Players report every few seconds while playing, and on pause and seek.
   - `error` *string*, **required** — What went wrong, as the handler describes it.
 - `409` — The session was already closed (`session_ended`); open a new one. Body: [`ErrorMessage`](schemas.md#errormessage) (`application/json`)
   - `error` *string*, **required** — What went wrong, as the handler describes it.
-- `413` — The body is over 1024 bytes. Body: [`ErrorMessage`](schemas.md#errormessage) (`application/json`)
+- `413` — The body is over 1024 bytes. As `text/plain`, when the body is larger than 2 MB. Body: [`ErrorMessage`](schemas.md#errormessage) (`application/json`); string (`text/plain`)
   - `error` *string*, **required** — What went wrong, as the handler describes it.
 - `415` — The request did not declare a JSON body. Body: string (`text/plain`)
 - `422` — The JSON does not fit the body: a missing field, a wrong type or an unknown shape. Body: string (`text/plain`)
@@ -896,7 +896,7 @@ Status `401`: The caller is not signed in, or the credential is wrong.
 ```json
 {
   "error": "unauthorized",
-  "message": "Operator authentication is required. Sign in with your operator token.",
+  "message": "Sign in to use this, or check the credentials you sent.",
   "status": 401
 }
 ```
@@ -1115,7 +1115,7 @@ Schema:
 }
 ```
 
-Status `413`: The body is over 1024 bytes.
+Status `413`: The body is over 1024 bytes. As `text/plain`, when the body is larger than 2 MB.
 
 ```json
 {
@@ -1278,7 +1278,7 @@ Sends a session's last report and ends it.
   - `error` *string*, **required** — What went wrong, as the handler describes it.
 - `409` — The session was already closed (`session_ended`). Body: [`ErrorMessage`](schemas.md#errormessage) (`application/json`)
   - `error` *string*, **required** — What went wrong, as the handler describes it.
-- `413` — The body is over 1024 bytes. Body: [`ErrorMessage`](schemas.md#errormessage) (`application/json`)
+- `413` — The body is over 1024 bytes. As `text/plain`, when the body is larger than 2 MB. Body: [`ErrorMessage`](schemas.md#errormessage) (`application/json`); string (`text/plain`)
   - `error` *string*, **required** — What went wrong, as the handler describes it.
 - `415` — The request did not declare a JSON body. Body: string (`text/plain`)
 - `422` — The JSON does not fit the body: a missing field, a wrong type or an unknown shape. Body: string (`text/plain`)
@@ -1486,7 +1486,7 @@ Status `401`: The caller is not signed in, or the credential is wrong.
 ```json
 {
   "error": "unauthorized",
-  "message": "Operator authentication is required. Sign in with your operator token.",
+  "message": "Sign in to use this, or check the credentials you sent.",
   "status": 401
 }
 ```
@@ -1705,7 +1705,7 @@ Schema:
 }
 ```
 
-Status `413`: The body is over 1024 bytes.
+Status `413`: The body is over 1024 bytes. As `text/plain`, when the body is larger than 2 MB.
 
 ```json
 {
@@ -1926,7 +1926,7 @@ Status `401`: The caller is not signed in, or the credential is wrong.
 ```json
 {
   "error": "unauthorized",
-  "message": "Operator authentication is required. Sign in with your operator token.",
+  "message": "Sign in to use this, or check the credentials you sent.",
   "status": 401
 }
 ```
@@ -2783,7 +2783,7 @@ Start over, or a place chosen with no session open.
 - `403` — The session has no library user. A signed-in user who must enroll a second factor first gets `mfa_enrollment_required`. A library card sent over plain HTTP from another machine gets `transport_insecure`. A library card sent where the node API is not mounted gets `clerk_sign_in_unavailable`. A write sent with a session cookie but without a matching `Origin` or `Referer` is refused. Body: [`ErrorMessage`](schemas.md#errormessage) or [`ErrorJson`](schemas.md#errorjson) or [`ErrorJson`](schemas.md#errorjson) or [`ErrorJson`](schemas.md#errorjson) (`application/json`)
 - `404` — No such edition. Body: [`ErrorMessage`](schemas.md#errormessage) (`application/json`)
   - `error` *string*, **required** — What went wrong, as the handler describes it.
-- `413` — The body is over 4096 bytes. Body: [`ErrorMessage`](schemas.md#errormessage) (`application/json`)
+- `413` — The body is over 4096 bytes. As `text/plain`, when the body is larger than 2 MB. Body: [`ErrorMessage`](schemas.md#errormessage) (`application/json`); string (`text/plain`)
   - `error` *string*, **required** — What went wrong, as the handler describes it.
 - `415` — The request did not declare a JSON body. Body: string (`text/plain`)
 - `422` — The JSON does not fit the body: a missing field, a wrong type or an unknown shape. Body: string (`text/plain`)
@@ -3165,7 +3165,7 @@ Schema:
 }
 ```
 
-Status `413`: The body is over 4096 bytes.
+Status `413`: The body is over 4096 bytes. As `text/plain`, when the body is larger than 2 MB.
 
 ```json
 {
@@ -3372,7 +3372,7 @@ Status `401`: The caller is not signed in, or the credential is wrong.
 ```json
 {
   "error": "unauthorized",
-  "message": "Operator authentication is required. Sign in with your operator token.",
+  "message": "Sign in to use this, or check the credentials you sent.",
   "status": 401
 }
 ```
@@ -3653,7 +3653,7 @@ Changes one of the caller's bookmarks.
 - `403` — The session has no library user. A signed-in user who must enroll a second factor first gets `mfa_enrollment_required`. A library card sent over plain HTTP from another machine gets `transport_insecure`. A library card sent where the node API is not mounted gets `clerk_sign_in_unavailable`. A write sent with a session cookie but without a matching `Origin` or `Referer` is refused. Body: [`ErrorMessage`](schemas.md#errormessage) or [`ErrorJson`](schemas.md#errorjson) or [`ErrorJson`](schemas.md#errorjson) or [`ErrorJson`](schemas.md#errorjson) (`application/json`)
 - `404` — No such bookmark of the caller's (`unknown_bookmark`). Body: [`ErrorMessage`](schemas.md#errormessage) (`application/json`)
   - `error` *string*, **required** — What went wrong, as the handler describes it.
-- `413` — The body is over 4096 bytes. Body: [`ErrorMessage`](schemas.md#errormessage) (`application/json`)
+- `413` — The body is over 4096 bytes. As `text/plain`, when the body is larger than 2 MB. Body: [`ErrorMessage`](schemas.md#errormessage) (`application/json`); string (`text/plain`)
   - `error` *string*, **required** — What went wrong, as the handler describes it.
 - `415` — The request did not declare a JSON body. Body: string (`text/plain`)
 - `422` — The JSON does not fit the body: a missing field, a wrong type or an unknown shape. Body: string (`text/plain`)
@@ -3805,7 +3805,7 @@ Status `401`: The caller is not signed in, or the credential is wrong.
 ```json
 {
   "error": "unauthorized",
-  "message": "Operator authentication is required. Sign in with your operator token.",
+  "message": "Sign in to use this, or check the credentials you sent.",
   "status": 401
 }
 ```
@@ -3997,7 +3997,7 @@ Schema:
 }
 ```
 
-Status `413`: The body is over 4096 bytes.
+Status `413`: The body is over 4096 bytes. As `text/plain`, when the body is larger than 2 MB.
 
 ```json
 {
@@ -4205,7 +4205,7 @@ Status `401`: The caller is not signed in, or the credential is wrong.
 ```json
 {
   "error": "unauthorized",
-  "message": "Operator authentication is required. Sign in with your operator token.",
+  "message": "Sign in to use this, or check the credentials you sent.",
   "status": 401
 }
 ```

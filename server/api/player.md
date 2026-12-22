@@ -303,7 +303,7 @@ The sign-in name (or email) and a player password.
 - `400` — The body is not a JSON object with string `username` and `password`. As `text/plain`, when the body is not syntactically valid JSON. Body: string (`text/plain`)
 - `401` — No such player password, or it belongs to someone else. Body: string (`text/plain`)
 - `403` — The patron must enroll a second factor first. Body: string (`text/plain`)
-- `413` — The body is over 4 KiB. Body: string (`text/plain`)
+- `413` — The body is over 4 KiB. As `text/plain`, when the body is larger than 2 MB. Body: string (`text/plain`)
 - `415` — The request did not declare a JSON body. Body: string (`text/plain`)
 - `422` — The JSON does not fit the body: a missing field, a wrong type or an unknown shape. Body: string (`text/plain`)
 - `500` — The library could not be read or written. Body: string (`text/plain`)
@@ -989,10 +989,10 @@ Schema:
 
 A `text/plain` body: a string.
 
-Status `413`: The body is over 4 KiB.
+Status `413`: The body is over 4 KiB. As `text/plain`, when the body is larger than 2 MB.
 
 ```text
-Payload Too Large
+Failed to buffer the request body: length limit exceeded
 ```
 
 Schema:
@@ -28367,7 +28367,7 @@ The items to read, at most 100.
 - `400` — The body is malformed. As `text/plain`, when the body is not syntactically valid JSON. Body: string (`text/plain`)
 - `401` — No live player card (`Unauthorized`, plain text). Body: string (`text/plain`)
 - `403` — The patron must enroll a second factor on the library's website first (plain text). Body: string (`text/plain`)
-- `413` — The body is too long. Body: string (`text/plain`)
+- `413` — The body is too long. As `text/plain`, when the body is larger than 2 MB. Body: string (`text/plain`)
 - `415` — The request did not declare a JSON body. Body: string (`text/plain`)
 - `422` — The JSON does not fit the body: a missing field, a wrong type or an unknown shape. Body: string (`text/plain`)
 - `500` — The library could not be read. Body: string (`text/plain`)
@@ -29688,10 +29688,10 @@ Schema:
 
 A `text/plain` body: a string.
 
-Status `413`: The body is too long.
+Status `413`: The body is too long. As `text/plain`, when the body is larger than 2 MB.
 
 ```text
-Payload Too Large
+Failed to buffer the request body: length limit exceeded
 ```
 
 Schema:
@@ -29912,7 +29912,7 @@ The device and what the app asks for; tracks always play directly.
 - `401` — No live player card (`Unauthorized`, plain text). Body: string (`text/plain`)
 - `403` — The patron must enroll a second factor on the library's website first (plain text). Body: string (`text/plain`)
 - `404` — No such item, or nothing of it this patron may play here. Body: string (`text/plain`)
-- `413` — The body is too long. Body: string (`text/plain`)
+- `413` — The body is too long. As `text/plain`, when the body is larger than 2 MB. Body: string (`text/plain`)
 - `415` — The request did not declare a JSON body. Body: string (`text/plain`)
 - `422` — The JSON does not fit the body: a missing field, a wrong type or an unknown shape. Body: string (`text/plain`)
 - `500` — The library could not be read or written. Body: string (`text/plain`)
@@ -31932,10 +31932,10 @@ Schema:
 
 A `text/plain` body: a string.
 
-Status `413`: The body is too long.
+Status `413`: The body is too long. As `text/plain`, when the body is larger than 2 MB.
 
 ```text
-Payload Too Large
+Failed to buffer the request body: length limit exceeded
 ```
 
 Schema:
@@ -32483,7 +32483,7 @@ Where the patron is, in seconds.
 - `403` — The patron must enroll a second factor on the library's website first (plain text). Body: string (`text/plain`)
 - `404` — No such session of the patron's. Body: string (`text/plain`)
 - `409` — The session ended; open a new one. Body: string (`text/plain`)
-- `413` — The body is too long. Body: string (`text/plain`)
+- `413` — The body is too long. As `text/plain`, when the body is larger than 2 MB. Body: string (`text/plain`)
 - `415` — The request did not declare a JSON body. Body: string (`text/plain`)
 - `422` — The JSON does not fit the body: a missing field, a wrong type or an unknown shape. Body: string (`text/plain`)
 - `500` — The library could not be written. Body: string (`text/plain`)
@@ -32600,10 +32600,10 @@ Schema:
 
 A `text/plain` body: a string.
 
-Status `413`: The body is too long.
+Status `413`: The body is too long. As `text/plain`, when the body is larger than 2 MB.
 
 ```text
-Payload Too Large
+Failed to buffer the request body: length limit exceeded
 ```
 
 Schema:
@@ -32679,7 +32679,7 @@ Optionally where the patron is, in seconds; empty keeps the last sync.
 - `401` — No live player card (`Unauthorized`, plain text). Body: string (`text/plain`)
 - `403` — The patron must enroll a second factor on the library's website first (plain text). Body: string (`text/plain`)
 - `404` — No such session of the patron's. Body: string (`text/plain`)
-- `413` — The body is too long. Body: string (`text/plain`)
+- `413` — The body is too long. As `text/plain`, when the body is larger than 2 MB. Body: string (`text/plain`)
 - `415` — The request did not declare a JSON body. Body: string (`text/plain`)
 - `422` — The JSON does not fit the body: a missing field, a wrong type or an unknown shape. Body: string (`text/plain`)
 - `500` — The library could not be written. Body: string (`text/plain`)
@@ -32786,10 +32786,10 @@ Schema:
 
 A `text/plain` body: a string.
 
-Status `413`: The body is too long.
+Status `413`: The body is too long. As `text/plain`, when the body is larger than 2 MB.
 
 ```text
-Payload Too Large
+Failed to buffer the request body: length limit exceeded
 ```
 
 Schema:
@@ -32864,7 +32864,7 @@ An offline session.
 - `401` — No live player card (`Unauthorized`, plain text). Body: string (`text/plain`)
 - `403` — The patron must enroll a second factor on the library's website first (plain text). Body: string (`text/plain`)
 - `404` — No such item. Body: string (`text/plain`)
-- `413` — The body is too long. Body: string (`text/plain`)
+- `413` — The body is too long. As `text/plain`, when the body is larger than 2 MB. Body: string (`text/plain`)
 - `415` — The request did not declare a JSON body. Body: string (`text/plain`)
 - `422` — The JSON does not fit the body: a missing field, a wrong type or an unknown shape. Body: string (`text/plain`)
 - `500` — The library could not be written. Body: string (`text/plain`)
@@ -32971,10 +32971,10 @@ Schema:
 
 A `text/plain` body: a string.
 
-Status `413`: The body is too long.
+Status `413`: The body is too long. As `text/plain`, when the body is larger than 2 MB.
 
 ```text
-Payload Too Large
+Failed to buffer the request body: length limit exceeded
 ```
 
 Schema:
@@ -33044,7 +33044,7 @@ Offline sessions, each as `POST /player/api/session/local` takes one.
 - `400` — The body is malformed. As `text/plain`, when the body is not syntactically valid JSON. Body: string (`text/plain`)
 - `401` — No live player card (`Unauthorized`, plain text). Body: string (`text/plain`)
 - `403` — The patron must enroll a second factor on the library's website first (plain text). Body: string (`text/plain`)
-- `413` — The body is too long. Body: string (`text/plain`)
+- `413` — The body is too long. As `text/plain`, when the body is larger than 2 MB. Body: string (`text/plain`)
 - `415` — The request did not declare a JSON body. Body: string (`text/plain`)
 - `422` — The JSON does not fit the body: a missing field, a wrong type or an unknown shape. Body: string (`text/plain`)
 - `503` — The card could not be checked; retry (plain text). Body: string (`text/plain`)
@@ -33190,10 +33190,10 @@ Schema:
 
 A `text/plain` body: a string.
 
-Status `413`: The body is too long.
+Status `413`: The body is too long. As `text/plain`, when the body is larger than 2 MB.
 
 ```text
-Payload Too Large
+Failed to buffer the request body: length limit exceeded
 ```
 
 Schema:
@@ -33662,7 +33662,7 @@ The fields to change.
 - `401` — No live player card (`Unauthorized`, plain text). Body: string (`text/plain`)
 - `403` — The patron must enroll a second factor on the library's website first (plain text). Body: string (`text/plain`)
 - `404` — No such item. Body: string (`text/plain`)
-- `413` — The body is too long. Body: string (`text/plain`)
+- `413` — The body is too long. As `text/plain`, when the body is larger than 2 MB. Body: string (`text/plain`)
 - `415` — The request did not declare a JSON body. Body: string (`text/plain`)
 - `422` — The JSON does not fit the body: a missing field, a wrong type or an unknown shape. Body: string (`text/plain`)
 - `500` — The library could not be written. Body: string (`text/plain`)
@@ -33769,10 +33769,10 @@ Schema:
 
 A `text/plain` body: a string.
 
-Status `413`: The body is too long.
+Status `413`: The body is too long. As `text/plain`, when the body is larger than 2 MB.
 
 ```text
-Payload Too Large
+Failed to buffer the request body: length limit exceeded
 ```
 
 Schema:
@@ -33840,7 +33840,7 @@ One change per item.
 - `401` — No live player card (`Unauthorized`, plain text). Body: string (`text/plain`)
 - `403` — The patron must enroll a second factor on the library's website first (plain text). Body: string (`text/plain`)
 - `404` — An item is unknown. Body: string (`text/plain`)
-- `413` — The body is too long. Body: string (`text/plain`)
+- `413` — The body is too long. As `text/plain`, when the body is larger than 2 MB. Body: string (`text/plain`)
 - `415` — The request did not declare a JSON body. Body: string (`text/plain`)
 - `422` — The JSON does not fit the body: a missing field, a wrong type or an unknown shape. Body: string (`text/plain`)
 - `500` — The library could not be written. Body: string (`text/plain`)
@@ -33947,10 +33947,10 @@ Schema:
 
 A `text/plain` body: a string.
 
-Status `413`: The body is too long.
+Status `413`: The body is too long. As `text/plain`, when the body is larger than 2 MB.
 
 ```text
-Payload Too Large
+Failed to buffer the request body: length limit exceeded
 ```
 
 Schema:
@@ -39599,7 +39599,7 @@ The place, in seconds, and a title.
 - `403` — The patron must enroll a second factor on the library's website first (plain text). Body: string (`text/plain`)
 - `404` — No such item. Body: string (`text/plain`)
 - `409` — The patron has as many bookmarks as the library keeps. Body: string (`text/plain`)
-- `413` — The body is too long. Body: string (`text/plain`)
+- `413` — The body is too long. As `text/plain`, when the body is larger than 2 MB. Body: string (`text/plain`)
 - `415` — The request did not declare a JSON body. Body: string (`text/plain`)
 - `422` — The JSON does not fit the body: a missing field, a wrong type or an unknown shape. Body: string (`text/plain`)
 - `500` — The library could not be written. Body: string (`text/plain`)
@@ -39756,10 +39756,10 @@ Schema:
 
 A `text/plain` body: a string.
 
-Status `413`: The body is too long.
+Status `413`: The body is too long. As `text/plain`, when the body is larger than 2 MB.
 
 ```text
-Payload Too Large
+Failed to buffer the request body: length limit exceeded
 ```
 
 Schema:
@@ -39838,7 +39838,7 @@ Which bookmark, by its place in seconds, and its new title.
 - `401` — No live player card (`Unauthorized`, plain text). Body: string (`text/plain`)
 - `403` — The patron must enroll a second factor on the library's website first (plain text). Body: string (`text/plain`)
 - `404` — No such item or bookmark. Body: string (`text/plain`)
-- `413` — The body is too long. Body: string (`text/plain`)
+- `413` — The body is too long. As `text/plain`, when the body is larger than 2 MB. Body: string (`text/plain`)
 - `415` — The request did not declare a JSON body. Body: string (`text/plain`)
 - `422` — The JSON does not fit the body: a missing field, a wrong type or an unknown shape. Body: string (`text/plain`)
 - `500` — The library could not be written. Body: string (`text/plain`)
@@ -39985,10 +39985,10 @@ Schema:
 
 A `text/plain` body: a string.
 
-Status `413`: The body is too long.
+Status `413`: The body is too long. As `text/plain`, when the body is larger than 2 MB.
 
 ```text
-Payload Too Large
+Failed to buffer the request body: length limit exceeded
 ```
 
 Schema:

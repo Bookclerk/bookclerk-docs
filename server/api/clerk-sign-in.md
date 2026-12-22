@@ -814,7 +814,7 @@ Status `401`: No library card, or the card is not signed in (`unauthorized`).
 ```json
 {
   "error": "unauthorized",
-  "message": "Operator authentication is required. Sign in with your operator token.",
+  "message": "Sign in to use this, or check the credentials you sent.",
   "status": 401
 }
 ```

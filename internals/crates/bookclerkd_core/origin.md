@@ -14,7 +14,7 @@ accepted — never an arbitrary hostname, and never `X-Forwarded-*` /
 | [`configured_public_origin`](#configured_public_origin) | function | Trimmed configured origin with no trailing slash, or `None` when unset. |
 | [`rewrite_loopback_host`](#rewrite_loopback_host) | function | Rewrite loopback IPs (`127.0.0.1`, `::1`) to `localhost`, keeping scheme/port. |
 | [`request_origin`](#request_origin) | function | Request `Origin` when it is a usable absolute origin (not `null`). |
-| [`loopback_fallback`](#loopback_fallback) | function | Loopback issuer when nothing is configured or detected. |
+| [`loopback_fallback`](#loopback_fallback) | function | Loopback issuer when nothing is configured or detected, on the port of the loopback bind (`ListenAddrs::localhost_origin`). |
 | [`detected_origin`](#detected_origin) | function | Origin detected from this request, rewritten to `localhost` on loopback IPs. |
 | [`effective_public_origin`](#effective_public_origin) | function | Effective public origin: pinned config, else bound loopback request, else localhost. |
 | [`effective_origin_from_config`](#effective_origin_from_config) | function | Effective origin from a live `Config` plus optional request headers. |
@@ -51,7 +51,8 @@ Request `Origin` when it is a usable absolute origin (not `null`).
 pub fn loopback_fallback(listen: &ListenAddrs) -> String
 ```
 
-Loopback issuer when nothing is configured or detected.
+Loopback issuer when nothing is configured or detected, on the port of the
+loopback bind (`ListenAddrs::localhost_origin`).
 
 ### detected_origin
 

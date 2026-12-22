@@ -11,7 +11,7 @@ pub async fn require_csrf_for_cookie_api(
     __arg0: State<Arc<AppState>>,
     req: Request,
     next: Next,
-) -> Result<Response, StatusCode>
+) -> Response
 ```
 
 Require `Origin` (or `Referer`) matching `integrations.public_origin` host,
@@ -23,7 +23,9 @@ window routes in-process carry [`crate::embedded::WindowRequest`](embedded.md#wi
 exempt: the window refuses other origins itself before routing, and
 rewrites `Origin` to its loopback address.
 
-#### Errors
+#### Returns
 
-Returns `403 Forbidden` when a cookie-authenticated state-changing
-request comes from another origin.
+The route's response, or a `403` `forbidden` in the standard JSON error
+body when a cookie-authenticated state-changing request comes from
+another origin. The refusal is JSON whatever `Accept` asks for: every
+route behind the check is an API route, and documents only that body.
