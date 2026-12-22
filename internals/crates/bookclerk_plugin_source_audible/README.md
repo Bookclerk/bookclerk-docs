@@ -450,6 +450,11 @@ Native Adrm aaxc decrypt (+ optional brand trim) to a DRM-free M4B.
 Every audio track is kept: one with the first track's sample entry is
 decrypted under the given key, a clear `mp4a` track beside it is copied.
 
+The download is used up: it is decrypted inside its own file, which then
+takes the output's name, so scratch never holds the title twice. An input
+refused before its samples move is left as it was; one whose decrypt fails
+midway is deleted.
+
 #### Errors
 
 A path that is refused, a key or IV that is not 16 bytes of hex, an input
@@ -473,6 +478,8 @@ Native CENC decrypt for Audible Widevine media (and compatible CENC files).
 Audible’s acquire path downloads a DASH **fragmented** CENC MP4 (`moof`/`senc`).
 Progressive `enca` (constant_IV / `saiz`+`saio`) is supported as a general CENC
 fallback when the input is not fragmented DASH.
+
+The download is used up, as by [`decrypt_adrm_native`](#decrypt_adrm_native).
 
 #### Errors
 

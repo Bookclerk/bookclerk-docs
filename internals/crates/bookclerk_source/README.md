@@ -16,8 +16,10 @@ Product narrative: `docs/plugins/README.md`. Style: `docs/contributing/code-docu
 
 | Item | Kind | Summary |
 | --- | --- | --- |
+| [`ScratchBudget`](#scratchbudget) | trait | The scratch one fetch may fill, taken from a quota that every acquire of the install shares. |
 | [`ContentSource`](#contentsource) | trait | Pluggable audiobook storefront (auth, scan, fetch, catalog). |
 | [`FetchOptions`](#fetchoptions) | struct | Options passed to `crate::ContentSource::fetch_title`. |
+| [`FixedScratch`](#fixedscratch) | struct | A budget of a fixed number of bytes that nothing else shares. |
 | [`CredentialRefresh`](#credentialrefresh) | struct | What `ContentSource::refresh_credentials` did. |
 | [`PersonalStateSupport`](#personalstatesupport) | struct | Which parts of an account holder's own state a store reads and writes (the guest's declared `CatalogCapabilities.personalReads` and `personalWrites`). See `docs/adr/store-personal-state.md`. |
 | [`PersonalStateQuery`](#personalstatequery) | struct | One `ContentSource::read_personal_state` request. |
@@ -25,6 +27,7 @@ Product narrative: `docs/plugins/README.md`. Style: `docs/contributing/code-docu
 | [`DownloadOptions`](#downloadoptions) | struct | Options for acquire / fetch packaging and naming. |
 | [`PersonalSyncSummary`](#personalsyncsummary) | struct | What one sync run of one account did. |
 | [`SourceRegistry`](#sourceregistry) | struct | Maps a registry address to an installed `ContentSource`. |
+| [`ScratchDenied`](#scratchdenied) | enum | Why a `ScratchBudget` gave a fetch no more room. |
 | [`PortalAuthMode`](#portalauthmode) | enum | How the connect portal authenticates this source. |
 | [`sync_personal_state`](#sync_personal_state) | function | Syncs `account_id`'s patron state with the store. |
 | [`sync_personal_state_before_play`](#sync_personal_state_before_play) | function | Syncs one work's patron state with the store before a play session opens. |
@@ -88,6 +91,82 @@ Product narrative: `docs/plugins/README.md`. Style: `docs/contributing/code-docu
 - [`abi`](abi.md): Host-side conversions between storefront types and the typed plugin ABI.
 
 ## Traits
+
+### ScratchBudget
+
+```rust
+pub trait ScratchBudget: Send + Sync + Debug {
+    fn cover<'life0, 'async_trait>(
+        &'life0 self,
+        bytes: u64,
+    ) -> Pin<Box<dyn Future<Output = Result<(), ScratchDenied>> + Send + 'async_trait>>
+    where
+        Self: 'async_trait,
+        'life0: 'async_trait,;
+    fn cover_up_to<'life0, 'async_trait>(
+        &'life0 self,
+        bytes: u64,
+    ) -> Pin<Box<dyn Future<Output = Result<u64, ScratchDenied>> + Send + 'async_trait>>
+    where
+        Self: 'async_trait,
+        'life0: 'async_trait,;
+}
+```
+
+The scratch one fetch may fill, taken from a quota that every acquire of
+the install shares.
+
+Room is reserved before bytes land, so fetches that run at the same time
+never pass the quota together. A fetch asks for the total it is about to
+hold ([`Self::cover`](#scratchbudgetcover)); an implementation may reserve a little ahead, so
+most calls cost nothing.
+
+#### ScratchBudget::cover
+
+```rust
+fn cover<'life0, 'async_trait>(
+    &'life0 self,
+    bytes: u64,
+) -> Pin<Box<dyn Future<Output = Result<(), ScratchDenied>> + Send + 'async_trait>>
+where
+    Self: 'async_trait,
+    'life0: 'async_trait,
+```
+
+Makes sure the fetch may hold `bytes` in total.
+
+##### Errors
+
+[`ScratchDenied`](#scratchdenied) when that does not fit beside what others hold, or
+the quota cannot be checked; what was reserved before stays.
+
+#### ScratchBudget::cover_up_to
+
+```rust
+fn cover_up_to<'life0, 'async_trait>(
+    &'life0 self,
+    bytes: u64,
+) -> Pin<Box<dyn Future<Output = Result<u64, ScratchDenied>> + Send + 'async_trait>>
+where
+    Self: 'async_trait,
+    'life0: 'async_trait,
+```
+
+Reserves `bytes` in total, or as much of them as fits, for a step
+whose output size is only guessed before it runs (an archive
+expansion). Unlike [`Self::cover`](#scratchbudgetcover) it never reserves ahead, so what
+is not asked for stays free for others.
+
+##### Returns
+
+Bytes the fetch may now hold in total: less than `bytes` when no
+more fits, and more when it had more already.
+
+##### Errors
+
+[`ScratchDenied`](#scratchdenied) when the quota cannot be checked.
+
+Implemented by: `FixedScratch`
 
 ### ContentSource
 
@@ -1147,7 +1226,7 @@ pub struct FetchOptions {
     pub download: DownloadOptions,
     pub cache_dir: PathBuf,
     pub files_dir: PathBuf,
-    pub max_cache_bytes: Option<u64>,
+    pub budget: Option<Arc<dyn ScratchBudget>>,
     pub cancel: Option<Arc<AtomicBool>>,
     pub resume_dir: Option<PathBuf>,
 }
@@ -1162,30 +1241,27 @@ Options passed to [`crate::ContentSource::fetch_title`](#contentsourcefetch_titl
 - `files_dir`: Root files directory (`BOOKCLERK_FILES_DIR`). Used for CDM / Widevine path
   resolution by Audible. Non-auth operations only; auth is loaded from the
   `bookclerk_library::LibraryStore` passed directly to the trait method.
-- `max_cache_bytes`: Optional on-disk budget for `cache_dir` (bytes). Sources should call
-  [`Self::enforce_cache_budget`](#fetchoptionsenforce_cache_budget) between chunks.
+- `budget`: What bounds the bytes the fetch holds in scratch, when bounded: the
+  drained files, and while the guest's call runs, what it downloads
+  into its own scratch first.
 - `cancel`: Cooperative cancel for mid-fetch quota or a lost job fence.
 - `resume_dir`: Folder kept between attempts at this title where the host drains the
   files a guest streams back, so a retry resumes each file at the bytes
-  already held. [`Self::max_cache_bytes`](#fetchoptions) covers what it holds plus
-  what the fetch adds. `None` drains into a fresh folder under `cache_dir`
-  with nothing to resume. The acquire removes it once the title is
-  stored.
-
-#### FetchOptions::enforce_cache_budget
-
-```rust
-pub fn enforce_cache_budget(&self) -> Result<()>
-```
-
-Fails when cancel is set or `cache_dir` exceeds [`Self::max_cache_bytes`](#fetchoptions).
-
-##### Errors
-
-Returns [`SourceError::Other`](../bookclerk_storefront/README.md#sourceerror) when the fetch was cancelled or the
-cache directory is over the remaining scratch quota.
+  already held. [`Self::budget`](#fetchoptions) covers what it holds plus what the
+  fetch adds. `None` drains into a fresh folder under `cache_dir` with
+  nothing to resume. The acquire removes it once the title is stored.
 
 Implements: `Clone`, `Debug`
+
+### FixedScratch
+
+```rust
+pub struct FixedScratch(pub u64);
+```
+
+A budget of a fixed number of bytes that nothing else shares.
+
+Implements: `Clone`, `Copy`, `Debug`, `ScratchBudget`
 
 ### CredentialRefresh
 
@@ -1773,6 +1849,27 @@ Returns an error when the scan fails or no account matches.
 Implements: `Clone`, `Default`
 
 ## Enums
+
+### ScratchDenied
+
+```rust
+pub enum ScratchDenied {
+    Full { limit: u64, needed: u64 },
+    Unknown(String),
+}
+```
+
+Why a [`ScratchBudget`](#scratchbudget) gave a fetch no more room.
+
+**Variants**
+
+- `Full`: The fetch would pass the scratch quota it shares with everything else
+  that holds scratch now.
+  - `limit`: Most bytes this fetch may hold beside what others hold.
+  - `needed`: Bytes it asked to hold.
+- `Unknown`: The shared reservation could not be read or written.
+
+Implements: `Clone`, `Debug`, `Display`, `Eq`, `Error`, `PartialEq`
 
 ### PortalAuthMode
 

@@ -52,8 +52,11 @@ content-source plugins; this crate never sees license keys. See
 | [`acquire_book`](#acquire_book) | function | Run the acquire pipeline for one book. |
 | [`acquire_book_indexed`](#acquire_book_indexed) | function | Acquire with an optional pre-built `StorageIndex` (avoids re-listing storage when liberating many titles). On success, newly written keys are inserted into the index so later books in the same batch can match them. |
 | [`acquire_pdf_only`](#acquire_pdf_only) | function | Download and store companion PDF only (classic `acquire --pdf`). |
+| [`acquire_work_dir`](#acquire_work_dir) | function | The scratch folder an acquire of the account holding `holding_id` works in, under the download cache `cache_dir`. |
 | [`call_number_of`](#call_number_of) | function | The short Bookclerk id of the edition account holding `holding_id` (`holdings.id`) sells, for `<call number>` (`bookclerk_library::call_number`). |
+| [`clear_acquire_scratch`](#clear_acquire_scratch) | function | Removes everything an acquire of the account holding `holding_id` left in scratch, with its reservations: for a caller that ended the acquire itself (a deadline), so none of its own cleanup ran. |
 | [`convert_copy`](#convert_copy) | function | Adds `copy` to the edition of the title `req` names, made from a copy the library already stores, on every destination whose filter takes that copy. |
+| [`is_resume_dir`](#is_resume_dir) | function | Whether `path` is a title's resume folder, kept between two attempts at it, going by where it lies. |
 | [`planned_storage_key`](#planned_storage_key) | function | Compute the storage key that would be used (for dry-run / set-status). |
 | [`planned_storage_key_for`](#planned_storage_key_for) | function | Planned audio storage key for `ext`, honoring folder/file templates and `save_podcasts_to_parent_folder`: the host key the templates build, translated by the request's destination (`AcquireRequest::destination_keys`). |
 | [`planned_storage_key_with_rules`](#planned_storage_key_with_rules) | function | The host key `planned_storage_key_for` translates, built with an explicit replacement-rule set and not translated (used by reconcile to probe wildcard patterns across sanitization profiles). |
@@ -64,6 +67,10 @@ content-source plugins; this crate never sees license keys. See
 | [`find_existing_for_request`](#find_existing_for_request) | function | Same as `find_existing_for_title` but for a acquire request before DB status is Acquired. |
 | [`find_existing_for_title`](#find_existing_for_title) | function | Find an existing acquired file for a title (planned path or ASIN-in-path). |
 | [`reconcile_library`](#reconcile_library) | function | Scan storage and update library acquire status / storage_key for matches. |
+| [`move_scratch`](#move_scratch) | function | Moves the reservation of files that are about to be moved from folder `from` into folder `to`. |
+| [`release_scratch`](#release_scratch) | function | Drops the reservation of folder `path` of `owner`; a failure is logged, and the scratch sweep drops it once its owner is done. |
+| [`reserve_offer_scratch`](#reserve_offer_scratch) | function | Reserves `bytes` for the folder `path` where the files of a branch's offer `owner` wait for their take, leaving the work under way room to finish. |
+| [`reserve_scratch`](#reserve_scratch) | function | Reserves `bytes` for the folder `path` of `owner`, in place of what it had, when they fit the quota beside everything else. |
 | [`scan_storage`](#scan_storage) | function | Builds or resumes a durable identity/object index. |
 | [`Result`](#result) | type alias | Result alias for `AcquireError`. |
 | [`LibraryCopyError`](#librarycopyerror) | type alias | Why a library's copy could not be asked for, downloaded or used. The acquire logs it and fetches from the store instead. |
@@ -128,6 +135,14 @@ pub trait LibraryCopy: Send + Sync {
         &'life0 self,
         index: usize,
         dest: &'life1 Path,
+    ) -> Pin<Box<dyn Future<Output = Result<(), LibraryCopyError>> + Send + 'async_trait>>
+    where
+        Self: 'async_trait,
+        'life0: 'async_trait,
+        'life1: 'async_trait,;
+    fn only_wanted<'life0, 'life1, 'async_trait>(
+        &'life0 self,
+        _indexes: &'life1 [usize],
     ) -> Pin<Box<dyn Future<Output = Result<(), LibraryCopyError>> + Send + 'async_trait>>
     where
         Self: 'async_trait,
@@ -204,6 +219,29 @@ an implementation may resume what it already holds.
 ##### Errors
 
 Returns an error when the library refuses or the transfer fails.
+
+#### LibraryCopy::only_wanted
+
+```rust
+fn only_wanted<'life0, 'life1, 'async_trait>(
+    &'life0 self,
+    _indexes: &'life1 [usize],
+) -> Pin<Box<dyn Future<Output = Result<(), LibraryCopyError>> + Send + 'async_trait>>
+where
+    Self: 'async_trait,
+    'life0: 'async_trait,
+    'life1: 'async_trait,
+```
+
+Told which files (by index) the acquire is about to download, before
+the first: it asks for no other. A copy whose files wait in this
+install's scratch deletes the rest here, so they hold no room
+nothing accounts for. Does nothing unless an implementation says so.
+
+##### Errors
+
+Returns an error when the rest cannot be let go; the acquire then
+does not use the copy.
 
 #### LibraryCopy::taken
 
@@ -797,6 +835,7 @@ pub struct AcquireRequest {
     pub library_copies: LibraryCopySource,
     pub destination_keys: DestinationKeys,
     pub record_as: Option<AcquireWriter>,
+    pub edition: Option<String>,
 }
 ```
 
@@ -826,7 +865,8 @@ Request to acquire a single title.
   ([`AcquireDestinations::for_book`](#acquiredestinationsfor_book)) and fails before fetching when
   none does. `None` writes to every destination given: a host
   acquiring for an owner gets destinations the owner already chose.
-- `job_id`: Durable daemon job id that owns this acquire's scratch directory.
+- `job_id`: Who owns this acquire's scratch reservations: the durable daemon job
+  that runs it, or the upload of a branch's catalog offer no job runs.
 - `temp_quota_bytes`: Refuse a new scratch dir when registered temps already exceed this.
 - `cancel`: Set when the job running this acquire is cancelled or loses its
   fence: the store fetch in flight is stopped
@@ -849,6 +889,11 @@ Request to acquire a single title.
   of a branch's catalog offer records them under the offer
   (`bookclerk_library::AcquireWriter::for_offer`), so they stay
   known as that branch's delivery. `None` for every other acquire.
+- `edition`: The edition (`editions.id`) the title sold when the caller read it.
+  `None` takes the one it sells when the acquire starts. The files are
+  recorded for that edition, and the acquire fails rather than mark
+  another one acquired when the title's listing is linked to it in the
+  meantime.
 
 Implements: `Clone`, `Debug`
 
@@ -1195,6 +1240,14 @@ Failures from the acquire / convert / reconcile pipeline.
   - `errors`: Each destination with its listing error, `; `-separated.
 - `Other`: Catch-all for otherwise unclassified failures.
 
+#### AcquireError::scratch_denied
+
+```rust
+pub fn scratch_denied(&self) -> Option<&ScratchDenied>
+```
+
+Why the acquire got no more scratch room, when that is what ended it.
+
 Implements: `Debug`, `Display`, `Error`, `From<Error>`, `From<LibraryError>`, `From<MediaError>`, `From<SourceError>`, `From<StorageError>`
 
 ### CopyResult
@@ -1526,6 +1579,15 @@ Each PDF key written is recorded for the book's edition in `edition_files`.
 
 Returns an error when the operation fails.
 
+### acquire_work_dir
+
+```rust
+pub fn acquire_work_dir(cache_dir: &Path, holding_id: &str) -> PathBuf
+```
+
+The scratch folder an acquire of the account holding `holding_id` works
+in, under the download cache `cache_dir`.
+
 ### call_number_of
 
 ```rust
@@ -1546,6 +1608,28 @@ The short Bookclerk id of the edition account holding `holding_id`
 #### Errors
 
 Returns an error when the holding cannot be read.
+
+### clear_acquire_scratch
+
+```rust
+pub async fn clear_acquire_scratch(
+    library: &LibraryStore,
+    cache_dir: &Path,
+    holding_id: &str,
+    job_id: Option<&str>,
+)
+```
+
+Removes everything an acquire of the account holding `holding_id` left
+in scratch, with its reservations: for a caller that ended the acquire
+itself (a deadline), so none of its own cleanup ran.
+
+#### Arguments
+
+* `library` - Holds the reservations.
+* `cache_dir` - The download cache root.
+* `holding_id` - The holding the acquire was for.
+* `job_id` - [`AcquireRequest::job_id`](#acquirerequest) of the acquire.
 
 ### convert_copy
 
@@ -1591,6 +1675,15 @@ row or is not stored, or an edition with no stored audio on a reachable
 destination; [`AcquireError::NoDestinationAccepts`](#acquireerror) when no destination
 takes the book or the copy; and the download, packaging or storage error
 otherwise.
+
+### is_resume_dir
+
+```rust
+pub fn is_resume_dir(path: &Path) -> bool
+```
+
+Whether `path` is a title's resume folder, kept between two attempts at
+it, going by where it lies.
 
 ### planned_storage_key
 
@@ -1792,6 +1885,109 @@ Scan storage and update library acquire status / storage_key for matches.
 #### Errors
 
 Returns an error when the operation fails.
+
+### move_scratch
+
+```rust
+pub async fn move_scratch(
+    library: &LibraryStore,
+    from: (&str, &Path),
+    to: (&str, &Path),
+    bytes: u64,
+) -> Result<()>
+```
+
+Moves the reservation of files that are about to be moved from folder
+`from` into folder `to`.
+
+The new reservation is made before the old one goes, so no other acquire
+can take the room between the two; until then the bytes count twice,
+which can only refuse others for that moment. The files were counted
+already, so the quota is not checked.
+
+#### Arguments
+
+* `library` - Holds the reservations.
+* `from` - The owner and folder the files leave; its reservation goes.
+* `to` - The owner and folder they move to; it is given `bytes` beside
+  what it had.
+* `bytes` - Bytes the files take.
+
+#### Errors
+
+Returns the library's error when a write fails.
+
+### release_scratch
+
+```rust
+pub async fn release_scratch(library: &LibraryStore, owner: &str, path: &Path)
+```
+
+Drops the reservation of folder `path` of `owner`; a failure is logged,
+and the scratch sweep drops it once its owner is done.
+
+### reserve_offer_scratch
+
+```rust
+pub async fn reserve_offer_scratch(
+    library: &LibraryStore,
+    cache_dir: &Path,
+    owner: &str,
+    path: &Path,
+    bytes: u64,
+    quota: u64,
+) -> Result<(), ScratchDenied>
+```
+
+Reserves `bytes` for the folder `path` where the files of a branch's
+offer `owner` wait for their take, leaving the work under way room to
+finish.
+
+An acquire holds more than its download while it packages, and waiting
+files can hold their room for as long as a slow branch uploads. So an
+offer is granted only while everything together stays within half the
+quota, or when nothing else reserves any of it: one copy larger than that
+half can still be taken by itself.
+
+#### Arguments
+
+As [`reserve_scratch`](#reserve_scratch).
+
+#### Errors
+
+As [`reserve_scratch`](#reserve_scratch); [`ScratchDenied::Full`](../bookclerk_source/README.md#scratchdenied) also when the offer would
+leave the work under way too little.
+
+### reserve_scratch
+
+```rust
+pub async fn reserve_scratch(
+    library: &LibraryStore,
+    cache_dir: &Path,
+    owner: &str,
+    path: &Path,
+    bytes: u64,
+    quota: u64,
+) -> Result<(), ScratchDenied>
+```
+
+Reserves `bytes` for the folder `path` of `owner`, in place of what it
+had, when they fit the quota beside everything else.
+
+#### Arguments
+
+* `library` - Holds the reservations.
+* `cache_dir` - The download cache root, whose unreserved resume folders
+  count too.
+* `owner` - The job, or the upload of a branch's offer, that owns `path`.
+* `path` - The scratch folder.
+* `bytes` - Bytes the folder may hold.
+* `quota` - `jobs.temp_quota_bytes`.
+
+#### Errors
+
+[`ScratchDenied::Full`](../bookclerk_source/README.md#scratchdenied) when they do not fit, leaving the reservation as
+it was, and [`ScratchDenied::Unknown`](../bookclerk_source/README.md#scratchdenied) when the library cannot be asked.
 
 ### scan_storage
 

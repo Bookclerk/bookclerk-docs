@@ -79,8 +79,10 @@ Row shape for one recorded file key.
   writer (`crate::store::AcquireWriter`) for an acquire on this node.
 - `written_at`: RFC 3339 time of the latest claim.
 - `write_complete`: `0` while an acquire that recorded an audio key ahead of its write
-  has not yet probed (or cleared) the bytes it wrote; `1` otherwise. The probe backfill walk reads and writes only complete
-  rows (#1376).
+  has not yet probed (or cleared) the bytes it wrote; `1` otherwise.
+  The probe backfill walk leaves a row at `0` alone for a day after
+  [`Self::written_at`](#model) (#1376), then takes its write as over and
+  completes the row (#1620).
 
 #### Model::into_ex
 

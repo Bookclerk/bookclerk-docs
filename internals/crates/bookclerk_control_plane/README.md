@@ -11740,7 +11740,8 @@ Claims the best ready job this node can run, under the library semaphores.
 
 Pages through the ready pending jobs of the class, best first
 ([`ROUTED_CLAIM_CANDIDATES`](#routed_claim_candidates) per page); skips those the node is not
-trusted with ([`super::node_trust`](#node_trust)), those pinned to another node
+trusted with ([`super::node_trust`](#node_trust)), those a remote node would find no
+title in (`remote_has_titles`), those pinned to another node
 (`crate::JobPayload::node_id`), those whose requirements this node
 does not meet, and those whose account or instance semaphore is full;
 takes the permits of the first one left and claims it with
@@ -15607,6 +15608,14 @@ records it even when the session was aborted meanwhile, since the
 acquire already made the download. A catalog offer records the title's
 manifest as delivered on the branch's node holding instead
 (`branch_catalog`).
+
+The batch locks the job's row before it commits the session and checks
+the fence under that lock, so it serializes with a reclaim of the job: a
+reclaim that commits first leaves the session open
+([`UploadCommit::Lost`](#uploadcommit)), and one that comes later finds the copy
+already committed. A lease that merely runs out while the batch waits
+for the lock is still this fence's, since only a reclaim passes the job
+on and it needs the same lock (#1603).
 
 #### Returns
 

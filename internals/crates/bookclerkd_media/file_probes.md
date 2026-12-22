@@ -9,7 +9,9 @@ losslessness, source store, running time). Rows written before probes
 were recorded, and rows whose probe failed (no confined media worker
 while `media.isolation = "required"`, or a file the tag reader could not
 parse), have no `probed_at`; comparing two copies of an edition treats
-such a row as unknown quality.
+such a row as unknown quality. A row whose write never cleared its
+unfinished mark (the update after the write failed, or the node stopped)
+joins them a day after the write began.
 
 Every other heartbeat (once a minute), at most once per `PROBE_INTERVAL`, checks whether a
 destination deployed on this node has such a row and, when one does,

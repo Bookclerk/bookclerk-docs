@@ -180,9 +180,11 @@ unavailable gets the files once its delay passes, without a fetch when
 another destination already holds them.
 
 Each acquire names one title of the edition, and every title of it is
-queued. The acquire's candidate selection sees the due copy and visits
-the title though it is acquired, when a destination with the due copy
-takes that title (see `titles_lacking_copies`). Admission drops a duplicate of a job
+queued, a branch's shared one too: its copy comes from the library's own
+stored one, never from a store. The acquire's candidate selection sees
+the due copy and visits the title though it is acquired, when a
+destination with the due copy takes that title (see
+`titles_lacking_copies`). Admission drops a duplicate of a job
 still queued, so a pass that runs before the last one's jobs did adds
 nothing.
 

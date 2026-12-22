@@ -50,7 +50,9 @@ why the boundary is where it is.
 | [`top_level_boxes`](#top_level_boxes) | function | Every box at the top level, in file order. |
 | [`write_moov_in_place`](#write_moov_in_place) | function | Write `moov` back where the old one was, padding it to the same length. |
 | [`remux_progressive`](#remux_progressive) | function | Copy (and optionally trim) a progressive MP4 into a faststart M4B, passing every payload through `transform`. |
+| [`remux_progressive_in_place`](#remux_progressive_in_place) | function | `remux_progressive` that uses the input up, so the title is never on disk twice: the input's own file becomes the output. |
 | [`write_progressive_m4b`](#write_progressive_m4b) | function | Write a progressive faststart M4B by streaming one sample at a time. |
+| [`write_progressive_m4b_in_place`](#write_progressive_m4b_in_place) | function | `write_progressive_m4b` that uses `source` up, as `remux_progressive_in_place` does: the samples are moved to their places inside `source` and the file is renamed to `output`. |
 | [`build_samples`](#build_samples) | function | Builds a flat sample table from `stts` / `stsc` / `stsz` / `stco` (or `co64`). |
 | [`select_samples_by_ms`](#select_samples_by_ms) | function | Indices of the samples whose media time overlaps `[start_ms, end_ms)`. |
 | [`stream_view`](#stream_view) | function | Builds the single-stream view of the audio track `track_id`. |
@@ -119,7 +121,9 @@ fn sample(&mut self, track: usize, index: usize, payload: &mut [u8]) -> Result<(
 ```
 
 Rewrite output sample `index` of `track` in place. The length must not
-change.
+change. Each sample is handed over exactly once, in output order by
+[`remux_progressive`](#remux_progressive) and in any order by
+[`remux_progressive_in_place`](#remux_progressive_in_place).
 
 ##### Arguments
 
@@ -939,6 +943,41 @@ never cloned.
 An input that does not parse, a trim that leaves the first track empty,
 a transform that refuses, or an I/O failure.
 
+### remux_progressive_in_place
+
+```rust
+pub fn remux_progressive_in_place(
+    input: &Path,
+    output: &Path,
+    opts: &RemuxOptions,
+    transform: &mut dyn SampleTransform,
+) -> Result<()>
+```
+
+[`remux_progressive`](#remux_progressive) that uses the input up, so the title is never on
+disk twice: the input's own file becomes the output.
+
+The payloads are moved to their places inside the input a few MiB at a
+time and the new `ftyp` and `moov` written in front of them, so the disk
+holds the larger of the two files and no more. That needs the kept
+samples to lie in the file in the order they are written, which one
+audio track's always do; an input whose tracks interleave is remuxed
+into a second file instead, and the input deleted after it.
+
+#### Arguments
+
+* `input` - The progressive MP4; gone once this returns `Ok`.
+* `output` - Where the M4B ends up, on the input's file system.
+* `opts` - The trim window, if any.
+* `transform` - Rewrites each payload on its way through. Samples may
+  reach it in any order, each exactly once.
+
+#### Errors
+
+As [`remux_progressive`](#remux_progressive). An input that is refused before a byte of it
+is moved is left as it was; one whose move fails is deleted, since what
+is left of it is neither file.
+
 ### write_progressive_m4b
 
 ```rust
@@ -972,6 +1011,39 @@ than from one progressive `mdat` — use this directly.
 
 No samples, mismatched tables, a payload of the wrong size, or an I/O
 failure.
+
+### write_progressive_m4b_in_place
+
+```rust
+pub fn write_progressive_m4b_in_place<F>(
+    source: &Path,
+    output: &Path,
+    input: ProgressiveWriteInput<'_>,
+    offsets: &[u64],
+    transform: F,
+) -> Result<()>
+where
+    F: FnMut(usize, &mut [u8]) -> Result<()>,
+```
+
+[`write_progressive_m4b`](#write_progressive_m4b) that uses `source` up, as
+[`remux_progressive_in_place`](#remux_progressive_in_place) does: the samples are moved to their
+places inside `source` and the file is renamed to `output`.
+
+#### Arguments
+
+* `source` - The file the samples are in; gone once this returns `Ok`.
+* `output` - Where the M4B ends up, on `source`'s file system.
+* `input` - The source `moov`, the track and its samples.
+* `offsets` - Where in `source` each sample's payload starts.
+* `transform` - Rewrites sample `i`'s payload (`transform(i, payload)`);
+  samples may reach it in any order, each exactly once.
+
+#### Errors
+
+No samples, mismatched tables, a sample past the end of `source`, a
+transform that refuses, or an I/O failure. A `source` refused before a
+byte of it is moved is left as it was; one whose move fails is deleted.
 
 ### build_samples
 

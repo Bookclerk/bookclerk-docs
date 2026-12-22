@@ -87,7 +87,7 @@ at the record boundary and uses these entities (`Entity::find`,
 - [`ingest_members`](ingest_members.md): SeaORM entity for `ingest_members`: one file of an ingest batch and what became of it. Written by `control_plane::ingest`.
 - [`intake_items`](intake_items.md): SeaORM entity for `intake_items`: one item seen in a drop folder and how far its ingest has come.
 - [`job_secret_handoffs`](job_secret_handoffs.md): SeaORM entity for `job_secret_handoffs`: which store-account secrets a Host was handed with a job, per lease generation.
-- [`job_temp_paths`](job_temp_paths.md): SeaORM entity for scratch directories associated with a durable job.
+- [`job_temp_paths`](job_temp_paths.md): SeaORM entity for scratch directories associated with a durable job or with the upload of a branch's offered copy.
 - [`jobs`](jobs.md): SeaORM entity for the durable daemon `jobs` table.
 - [`library_identity`](library_identity.md): SeaORM entity for the singleton library identity and secret-root fingerprint.
 - [`library_index_builds`](library_index_builds.md): SeaORM entity for `library_index_builds`: finished page index builds.
