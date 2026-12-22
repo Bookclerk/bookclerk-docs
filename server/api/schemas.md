@@ -1046,6 +1046,7 @@ JSON body after `POST /api/config/join/connections`.
 JSON body for `GET /connections`.
 
 - `connections` *array of [`ConnectionInfo`](#connectioninfo)*, **required** — Linked store accounts the SPA may show or revoke.
+- `signing_in` *array of string*, **required** — Ids of the stores the caller has a browser sign-in open for on this host, in order. A sign-in ends when it connects an account, fails or runs out of time (five minutes).
 
 ## ConnectionType
 

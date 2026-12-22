@@ -6439,6 +6439,31 @@ source_enabled: boolean;
 
 ***
 
+### PortalConnections
+
+`GET /api/portal/connections`.
+
+#### Properties
+
+##### connections
+
+```ts
+connections: PortalConnection[];
+```
+
+The user's linked store accounts.
+
+##### signing\_in
+
+```ts
+signing_in: string[];
+```
+
+Ids of the stores the user has a browser sign-in open for. One leaves the
+list when its sign-in ends, and its account is in `connections` by then.
+
+***
+
 ### PortalInfo
 
 Linked portal identity attached to a user session.
@@ -13713,16 +13738,17 @@ The controls after the change.
 ### portalConnections()
 
 ```ts
-function portalConnections(): Promise<PortalConnection[]>;
+function portalConnections(): Promise<PortalConnections>;
 ```
 
-Lists linked store accounts for the current portal user.
+Lists the current portal user's storefront connections, and the stores
+they have a browser sign-in open for.
 
 #### Returns
 
-`Promise`\<[`PortalConnection`](#portalconnection)[]\>
+`Promise`\<[`PortalConnections`](#portalconnections)\>
 
-Connection rows.
+The connections and the open sign-ins.
 
 ***
 
@@ -13826,8 +13852,8 @@ the address: the same account id may exist on two stores.
 
 | Parameter | Type | Description |
 | ------ | ------ | ------ |
-| `source` | `string` | Source id or PluginKey from [portalConnections](#portalconnections). |
-| `accountId` | `string` | Portal connection account id from [portalConnections](#portalconnections). |
+| `source` | `string` | Source id or PluginKey from [portalConnections](#portalconnections-1). |
+| `accountId` | `string` | Portal connection account id from [portalConnections](#portalconnections-1). |
 
 #### Returns
 
@@ -13854,8 +13880,8 @@ when it starts the downloads itself.
 
 | Parameter | Type | Description |
 | ------ | ------ | ------ |
-| `source` | `string` | Source id or PluginKey from [portalConnections](#portalconnections). |
-| `accountId` | `string` | Store account id from [portalConnections](#portalconnections). |
+| `source` | `string` | Source id or PluginKey from [portalConnections](#portalconnections-1). |
+| `accountId` | `string` | Store account id from [portalConnections](#portalconnections-1). |
 | `change` | [`PortalPaceChange`](#portalpacechange) | The new pace, and whether to end the store's cool-down. |
 
 #### Returns
@@ -13883,8 +13909,8 @@ reviews with one of their store accounts on or off.
 
 | Parameter | Type | Description |
 | ------ | ------ | ------ |
-| `source` | `string` | Source id or PluginKey from [portalConnections](#portalconnections). |
-| `accountId` | `string` | Store account id from [portalConnections](#portalconnections). |
+| `source` | `string` | Source id or PluginKey from [portalConnections](#portalconnections-1). |
+| `accountId` | `string` | Store account id from [portalConnections](#portalconnections-1). |
 | `enabled` | `boolean` | Whether the sync runs. |
 
 #### Returns

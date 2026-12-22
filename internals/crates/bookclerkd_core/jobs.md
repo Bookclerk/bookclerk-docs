@@ -13,6 +13,7 @@ daemon's acquire runtime (`TakeRefused`, `placement_facts`,
 | [`AcquireAsk`](#acquireask) | struct | What one acquire request asks for. |
 | [`AdmitJob`](#admitjob) | enum | Result of admitting work into the durable queue. |
 | [`enqueue_scan`](#enqueue_scan) | function | Admit a library scan through the scan planner. Does not spawn a per-request task. |
+| [`enqueue_connected_scan`](#enqueue_connected_scan) | function | Admits the scan of a store account someone just connected, so its books appear without waiting for the scheduled scan. It scans that account only and downloads nothing. |
 | [`enqueue_acquire`](#enqueue_acquire) | function | Admit acquire jobs through the acquire planner. |
 | [`queue_copy_retries`](#queue_copy_retries) | function | Queues an acquire for each edition with a pending copy whose retry is due (`edition_copies`), so a destination that failed or was unavailable gets the files once its delay passes, without a fetch when another destination already holds them. |
 | [`enqueue_listen_sync`](#enqueue_listen_sync) | function | Admit a listening-progress sync. |
@@ -139,6 +140,36 @@ requester owns nothing to scan.
 Fails with a wrapped `bookclerk_library::LibraryError::Forbidden` when
 the requester may not scan what was asked, and with the read or write
 error otherwise. Jobs admitted before a failure stay admitted.
+
+### enqueue_connected_scan
+
+```rust
+pub async fn enqueue_connected_scan(
+    state: &AppState,
+    plugin_key: &str,
+    account_id: &str,
+) -> Result<Option<AdmitJob>>
+```
+
+Admits the scan of a store account someone just connected, so its books
+appear without waiting for the scheduled scan. It scans that account
+only and downloads nothing.
+
+#### Arguments
+
+* `state` - The daemon state.
+* `plugin_key` - The storefront's PluginKey.
+* `account_id` - The store account that was connected.
+
+#### Returns
+
+The admission outcome, or `None` when there is nothing to scan
+([`bookclerk_control_plane::plan_connected_scan`](../bookclerk_control_plane/README.md#plan_connected_scan)).
+
+#### Errors
+
+Returns the read or write error, or the refusal when job admission is
+paused or no node can run the job.
 
 ### enqueue_acquire
 

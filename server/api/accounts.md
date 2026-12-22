@@ -1185,6 +1185,9 @@ A `text/plain` body: a string.
 
 Starts interactive OAuth for an OAuth storefront and returns the browser login URL.
 
+Once the person finishes in the browser, the account is linked to them
+and a scan of it is queued.
+
 **Access:** No auth layer. Routes that need a caller say so in `security`; the handler checks it.
 
 **Credentials:** `portalSession`
@@ -1825,6 +1828,10 @@ A `text/plain` body: a string.
 
 Lists store accounts linked to the signed-in identity, including disabled sources.
 
+`signing_in` names the stores the caller has a browser sign-in open for on
+this host. A store leaves it once that sign-in ends, and a connected
+account is listed by then.
+
 **Access:** No auth layer. Routes that need a caller say so in `security`; the handler checks it.
 
 **Credentials:** `portalSession`
@@ -1833,6 +1840,7 @@ Lists store accounts linked to the signed-in identity, including disabled source
 
 - `200` — Store accounts linked to the caller. Body: [`ConnectionsResponse`](schemas.md#connectionsresponse) (`application/json`)
   - `connections` *array of [`ConnectionInfo`](schemas.md#connectioninfo)*, **required** — Linked store accounts the SPA may show or revoke.
+  - `signing_in` *array of string*, **required** — Ids of the stores the caller has a browser sign-in open for on this host, in order. A sign-in ends when it connects an account, fails or runs out of time (five minutes).
 - `400` — The library database refused the lookup. Body: [`PortalErrorBody`](schemas.md#portalerrorbody) (`application/json`)
   - `error` *string*, **required** — Operator-facing error text (no structured code).
 - `401` — The caller is not signed in, or the portal session expired. Body: [`PortalErrorBody`](schemas.md#portalerrorbody) (`application/json`)
@@ -1931,6 +1939,9 @@ Status `200`: Store accounts linked to the caller.
         "last_error": null
       }
     }
+  ],
+  "signing_in": [
+    "audible"
   ]
 }
 ```
@@ -1942,7 +1953,8 @@ Schema:
   "type": "object",
   "description": "JSON body for `GET /connections`.",
   "required": [
-    "connections"
+    "connections",
+    "signing_in"
   ],
   "properties": {
     "connections": {
@@ -2202,6 +2214,16 @@ Schema:
         }
       },
       "description": "Linked store accounts the SPA may show or revoke."
+    },
+    "signing_in": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "Ids of the stores the caller has a browser sign-in open for on this\nhost, in order. A sign-in ends when it connects an account, fails or\nruns out of time (five minutes).",
+      "example": [
+        "audible"
+      ]
     }
   }
 }

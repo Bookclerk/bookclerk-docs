@@ -249,7 +249,7 @@ them does.
 | [`EventsReplace`](#eventsreplace) | enum | Outcome of `replace_events`. |
 | [`NodeRuntimeReplace`](#noderuntimereplace) | enum | Outcome of `replace_node_runtime`. |
 | [`account_slot`](#account_slot) | function | The `bookclerk_slots` key that serializes writes to one store account's sign-in and link. |
-| [`link_signed_in_account`](#link_signed_in_account) | function | Finishes an allowed store login: marks the account active with scans on and links it to `identity_id`, in one atomic batch under the account's write lock, only while the account's sign-in is stored and no other identity holds it. |
+| [`link_signed_in_account`](#link_signed_in_account) | function | Finishes an allowed store login: marks the account active, with scans on or off as the login asked, and links it to `identity_id`, in one atomic batch under the account's write lock, only while the account's sign-in is stored and no other identity holds it. |
 | [`revoke_account_link`](#revoke_account_link) | function | Revokes the account `identity_id` holds: in one atomic batch under the account's write lock, marks it `revoked` with scans off, deletes its integration secrets, forgets which branch kept its login for this library (its `node:` shares and their sign-in revisions), and removes the link. Every statement applies only while the identity's link exists, and the link goes last, so the batch refuses as a whole once the link is gone. |
 | [`admin_control_overrides`](#admin_control_overrides) | function | The overrides stored for `user_id` (none when there is no row). |
 | [`admin_may`](#admin_may) | function | Whether `user_id` may use `control` here. An unknown user may not. |
@@ -630,6 +630,7 @@ them does.
 | [`node_trust`](#node_trust) | function | Resolves what `node_id` is trusted with right now. |
 | [`node_trust_in_scope`](#node_trust_in_scope) | function | What `node_id` is trusted with for a claim of `scope`. |
 | [`plan_acquire`](#plan_acquire) | function | Plans the acquire jobs one request admits. |
+| [`plan_connected_scan`](#plan_connected_scan) | function | Plans the scan of a store account someone just connected. |
 | [`plan_scan`](#plan_scan) | function | Plans the scan jobs one request admits. |
 | [`remote_node_may_view_job`](#remote_node_may_view_job) | function | True when a remote node may read `job`'s state. |
 | [`remote_node_requester`](#remote_node_requester) | function | Whom library work a remote node asks for runs as (a `scan.request` over the node API): the user who owns the node, while the node is trusted with anything. `None` for a node that is trusted with nothing (revoked, ownerless, a disabled owner) or unknown, which may ask for nothing. |
@@ -6064,7 +6065,7 @@ What [`link_signed_in_account`](#link_signed_in_account) did.
 
 **Variants**
 
-- `Linked`: The account is now linked to the identity, active with scans on.
+- `Linked`: The account is now linked to the identity and active.
 - `AlreadyYours`: The identity already held the link; the account is active again
   when its sign-in is stored.
 - `LinkedToSomeoneElse`: Another identity holds the link; nothing changed.
@@ -7864,11 +7865,12 @@ pub async fn link_signed_in_account(
     plugin_key: &str,
     account_id: &str,
     source: &str,
+    scan_enabled: bool,
 ) -> Result<SignInLink>
 ```
 
-Finishes an allowed store login: marks the account active with scans
-on and links it to `identity_id`, in one atomic batch under the
+Finishes an allowed store login: marks the account active, with scans
+on or off as the login asked, and links it to `identity_id`, in one atomic batch under the
 account's write lock, only while the account's sign-in is stored and
 no other identity holds it.
 
@@ -7879,6 +7881,8 @@ no other identity holds it.
 * `plugin_key` - The storefront's PluginKey.
 * `account_id` - The store account the login signed in to.
 * `source` - The storefront alias recorded on the link (display only).
+* `scan_enabled` - Whether scans include the account, as the storefront's
+  login answered; a storefront may link one that is never scanned.
 
 #### Returns
 
@@ -15448,6 +15452,40 @@ Returns `LibraryError::Forbidden` when the user is unknown or disabled,
 or names an account or title that is not theirs (unknown ones read the
 same), `LibraryError::Invalid` for a malformed instance id, and the
 read error when a read fails.
+
+### plan_connected_scan
+
+```rust
+pub async fn plan_connected_scan(
+    store: &LibraryStore,
+    plugin_key: &str,
+    account_id: &str,
+) -> Result<Option<JobPayload>>
+```
+
+Plans the scan of a store account someone just connected.
+
+The job names the account exactly. It is pinned to the storefront's
+default instance only when another storefront has an account with the
+same id (one email used at two stores), so it never scans that one;
+otherwise it is the job a scheduled scan plans for the account, and the
+two fold into one.
+
+#### Arguments
+
+* `store` - The library.
+* `plugin_key` - The storefront's PluginKey.
+* `account_id` - The store account that was connected.
+
+#### Returns
+
+The job, or `None` when there is nothing to scan: the account is gone,
+its scans are off (it was disconnected meanwhile), or a pin is needed
+and the storefront has no default instance.
+
+#### Errors
+
+Returns the read error when a read fails.
 
 ### plan_scan
 

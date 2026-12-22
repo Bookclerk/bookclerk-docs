@@ -12,6 +12,7 @@ First-party adapters (e.g. Audiobookshelf) live in
 | [`AiRouter`](#airouter) | struct | Routes model runs to the deployed model plugins. |
 | [`RoutedModel`](#routedmodel) | struct | One model a deployed plugin serves, as the router lists it. |
 | [`Brand`](#brand) | struct | Visual identity for a store or integration in the portal UI. |
+| [`ConnectedAccount`](#connectedaccount) | struct | A store account a sign-in connected. |
 | [`PortalState`](#portalstate) | struct | Shared state for portal handlers. |
 | [`RawSignInTarget`](#rawsignintarget) | struct | The request target as the browser sent it, before the daemon trims a trailing slash. The daemon puts it on requests under `SIGN_IN_MOUNT`; without it the handler uses the routed URI. |
 | [`SignInRoutes`](#signinroutes) | struct | The sign-ins the library serves now, by token. Cheap to clone. |
@@ -50,6 +51,7 @@ First-party adapters (e.g. Audiobookshelf) live in
 | [`ticket_portal_url`](#ticket_portal_url) | function | Build a shareable SPA claim URL when `public_origin` is configured. |
 | [`Result`](#result) | type alias | Result alias for this crate. |
 | [`ImageSrc`](#imagesrc) | type alias | See `PortalState::image_src`. |
+| [`SignInEndHook`](#signinendhook) | type alias | See `PortalState::on_sign_in_end`. The account is `None` when a browser sign-in failed, ran out of time or was not allowed to connect. |
 | [`ExternalUserAccepted`](#externaluseraccepted) | type alias | Future an `OnExternalUser` hook returns: it resolves once the user is durably accepted (its claim ticket minted), or with the failure. |
 | [`OnExternalUser`](#onexternaluser) | type alias | Daemon hook for an observed external user (claim minting). |
 | [`AI_LIST_TIMEOUT`](#ai_list_timeout) | constant | Longest a model plugin may take to list its models. Listing loads no model, so this mostly covers waking a sleeping plugin. |
@@ -1245,6 +1247,24 @@ Favicon URL for `<img src>`.
 
 Implements: `Clone`, `Copy`, `Debug`, `From<SourceBrand>`, `Serialize`
 
+### ConnectedAccount
+
+```rust
+pub struct ConnectedAccount {
+    pub plugin_key: String,
+    pub account_id: String,
+}
+```
+
+A store account a sign-in connected.
+
+**Fields**
+
+- `plugin_key`: The storefront's PluginKey.
+- `account_id`: The store account id, unique within the storefront.
+
+Implements: `Clone`, `Debug`, `Eq`, `PartialEq`
+
 ### PortalState
 
 ```rust
@@ -1255,6 +1275,7 @@ pub struct PortalState {
     pub sources: Arc<RwLock<SourceRegistry>>,
     pub image_src: ImageSrc,
     pub sign_ins: SignInRoutes,
+    pub on_sign_in_end: SignInEndHook,
 }
 ```
 
@@ -1270,6 +1291,8 @@ Shared state for portal handlers.
   from its own origin, or `None` when it cannot; the daemon signs it
   through its cover service.
 - `sign_ins`: Browser sign-ins served on the library's origin, by token.
+- `on_sign_in_end`: Runs when a store sign-in ends, connected or not; the daemon tells
+  the open pages and scans a connected account.
 
 Implements: `Clone`
 
@@ -2330,6 +2353,15 @@ pub type ImageSrc = Arc<dyn Fn(&str) -> Option<String> + Send + Sync>;
 ```
 
 See [`PortalState::image_src`](#portalstate).
+
+### SignInEndHook
+
+```rust
+pub type SignInEndHook = Arc<dyn Fn(Option<ConnectedAccount>) + Send + Sync>;
+```
+
+See [`PortalState::on_sign_in_end`](#portalstate). The account is `None` when a
+browser sign-in failed, ran out of time or was not allowed to connect.
 
 ### ExternalUserAccepted
 
