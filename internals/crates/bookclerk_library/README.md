@@ -785,6 +785,12 @@ the external guest RPC. This crate owns the greenfield schema
 - `store::RecoveryCompletion`
 - `store::RecoveryRefusal`
 - `store::RECOVERY_NOTICE_INTERVAL`
+- `store::FollowSeen`
+- `store::NotifyCursor`
+- `store::NotifyPage`
+- `store::NotifyQueueLimits`
+- `store::WishBacklog`
+- `store::MAX_NOTIFY_PAGE`
 - `store::LibraryPrior`
 - `store::TasteAxisChange`
 - `store::TasteAxisChoice`
@@ -795,10 +801,6 @@ the external guest RPC. This crate owns the greenfield schema
 - `store::MAX_TASTE_AXIS_CHOICES`
 - `store::MAX_TASTE_AXIS_NAME_CHARS`
 - `store::MAX_TASTE_EXCLUSIONS`
-- `store::NotifyCursor`
-- `store::NotifyPage`
-- `store::NotifyQueueLimits`
-- `store::MAX_NOTIFY_PAGE`
 - [`token_hash::derive_claim_password_fingerprint`](../bookclerk_secrets/token_hash.md#derive_claim_password_fingerprint)
 - [`token_hash::derive_claim_session_token`](../bookclerk_secrets/token_hash.md#derive_claim_session_token)
 - [`token_hash::hash_token`](../bookclerk_secrets/token_hash.md#hash_token)
