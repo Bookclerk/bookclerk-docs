@@ -215,7 +215,7 @@ See `docs/` Discover / library product docs for operator-facing behavior.
 | [`FEED_CALL_MAX_AGE`](#feed_call_max_age) | constant | How long a store feed's cached answer is kept: the longest refresh interval honoured (30 days) plus the shelf grace (48 hours), so pruning never drops an answer Discover may still reuse or show. The sum is checked in a test. |
 | [`HOUSEHOLD_BLEND_WEIGHT`](#household_blend_weight-1) | constant | The most a household book counts in a member's taste while it blends in, relative to one of their own (`household_blend_weight`). |
 | [`OWN_TASTE_THRESHOLD`](#own_taste_threshold) | constant | Books and listens of their own a subject needs before the household's books stop blending into their taste. |
-| [`RANKING_POLICY_VERSION`](#ranking_policy_version) | constant | Version of the rules a ranking scores by beside the profile: how evidence becomes seed weights, the library's share and what a low rating does. Part of a taste's input digest, so a release that weighs evidence another way builds every taste again. |
+| [`RANKING_POLICY_VERSION`](#ranking_policy_version) | constant | Version of the rules a ranking scores by beside the profile: how evidence becomes seed weights, the library's share, what a low rating does and what a candidate's genres add. Part of a taste's input digest, so a release that weighs evidence another way builds every taste again. |
 | [`STARTER_GENRES`](#starter_genres) | constant | Genres browsed for a thin taste, in the order the stores are asked (the call budget may stop before the end). |
 | [`STARTER_GENRE_MIN_SEEDS`](#starter_genre_min_seeds) | constant | Seeds below which a fetch also browses each store's `STARTER_GENRES`, so a new library still gets shelves. |
 | [`STORE_CALL_MAX_AGE`](#store_call_max_age) | constant | How long a cached storefront answer is reused (the daily refresh). |
@@ -1679,6 +1679,7 @@ pub struct Recommendation {
     pub expression_id: Option<String>,
     pub taste_points: f64,
     pub taste_axis: Option<usize>,
+    pub off_taste: bool,
     pub wish_fits: Vec<(String, f32)>,
     pub title: String,
     pub authors: Option<String>,
@@ -1738,6 +1739,11 @@ One ranked recommendation (typically an unowned storefront title).
 - `taste_axis`: The position, in the subject's taste profile, of the axis the card
   fits best, when it fits one. The "Similar to your books and
   wishes" shelf uses it so that one interest does not fill the row.
+  Kept only while a feed is built, not stored or served.
+- `off_taste`: Whether only a genre the stores were browsed by brought the card
+  here, and the subject's taste, measured by meaning, holds nothing
+  like it. Such a card stays off the "Popular in" and
+  "Picked for you on" shelves; a store's own list still shows it.
   Kept only while a feed is built, not stored or served.
 - `wish_fits`: How close the card is by meaning to each of the subject's wished
   works the ranking was given: `(work id, cosine)`, in the order of
@@ -5662,7 +5668,8 @@ first places may repeat an earlier row's, it keeps titles earlier
 shelves took, and no series is capped. Every title not wished appears on the
 shelf of the store where it costs the subject least (member price on
 stores they have an account with, list price elsewhere, its own store
-when no price is known).
+when no price is known), but for one [`Recommendation::off_taste`](#recommendation),
+which only a feed shelf shows.
 
 Headings hold still: the authors, narrator, genres and wishes the last
 feed showed (`previous`, its shelf ids) keep their shelves while they
@@ -6466,12 +6473,12 @@ books stop blending into their taste.
 ### RANKING_POLICY_VERSION
 
 ```rust
-pub const RANKING_POLICY_VERSION: u32 = 1;
+pub const RANKING_POLICY_VERSION: u32 = 2;
 ```
 
 Version of the rules a ranking scores by beside the profile: how
-evidence becomes seed weights, the library's share and what a low
-rating does. Part of a taste's input digest, so a release that weighs
+evidence becomes seed weights, the library's share, what a low rating
+does and what a candidate's genres add. Part of a taste's input digest, so a release that weighs
 evidence another way builds every taste again.
 
 ### STARTER_GENRES
