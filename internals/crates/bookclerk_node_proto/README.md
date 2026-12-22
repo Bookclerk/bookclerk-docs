@@ -126,6 +126,7 @@ bytes.
 | [`HeldFence`](#heldfence) | struct | A lease the host still holds when it reconnects (`hello.resume`). |
 | [`JobStatusEntry`](#jobstatusentry) | struct | One job's state in `Body::JobStatuses`. |
 | [`PlanDestination`](#plandestination) | struct | One output destination of the shared node that answered an acquire plan (`Body::AcquireTargets`). |
+| [`ProbeStream`](#probestream) | struct | One audio stream of a probed file, as the sender's probe recorded it (`UploadProbe::streams`). |
 | [`RemoteArtifact`](#remoteartifact) | struct | One downloadable artifact of a `RemoteVersion`. |
 | [`RemoteDeployment`](#remotedeployment) | struct | One deployment that targets a host (`deployments.items`). |
 | [`RemoteVersion`](#remoteversion) | struct | The active version of a plugin a host is asked to run. |
@@ -237,6 +238,7 @@ bytes.
 | [`copy_answer_head_end`](#copy_answer_head_end) | function | Finds where the head of a download's answer ends in the bytes received so far, however the library's writes were cut into reads. |
 | [`copy_grant_problem`](#copy_grant_problem) | function | Why a `crate::Body::CopyGrant` is malformed, or `None`: a store id, a marketplace (empty when the store has none) and a product id. |
 | [`copy_granted_problem`](#copy_granted_problem) | function | Why a `crate::Body::CopyGranted` is malformed, or `None`: a copy id (`is_copy_id`), a non-empty sealed token of base64url text, a life of 1 to `MAX_COPY_TOKEN_SECS` seconds, a well-formed copy, and 1 to `MAX_COPY_FILES` well-formed files with distinct names, exactly one of them the primary audio (`CopyRole::Audio`), in a well-formed playing order (`copy_tracks_problem`). |
+| [`copy_languages_problem`](#copy_languages_problem) | function | Why the languages of a `crate::Body::CopyGrant` are malformed, or `None`: at most `MAX_COPY_LANGUAGES`, each a language code (`crate::is_probe_language`). |
 | [`copy_offer_problem`](#copy_offer_problem) | function | Why a `crate::Body::CopyOffer` is malformed, or `None`: a non-empty holding id of at most 128 bytes with no control character, and well-formed files: 1 to `crate::MAX_UPLOAD_FILES` of them (`OfferedFile::is_well_formed`) with distinct names, exactly one the primary audio, in a well-formed playing order. |
 | [`copy_tracks_problem`](#copy_tracks_problem) | function | Why the playing order of `files` is malformed, or `None`. |
 | [`is_copy_id`](#is_copy_id) | function | True for a copy id: a lowercase hyphenated UUID. |
@@ -244,6 +246,7 @@ bytes.
 | [`parse_copy_range`](#parse_copy_range) | function | Reads the `Range` header of a download of a file of `size` bytes. |
 | [`deployments_page_problem`](#deployments_page_problem) | function | Why a branch would refuse one `deployments` page answering `deployments.list {after}`, or `None` when it takes it: every entry's deployment id sorts byte-wise after `after` and after the entry before it (so no deployment is listed twice), and `next`, when present, sorts after `after` and is not before the last entry. A page that breaks this would let a library keep a branch paging forever or list a deployment twice, so the branch drops the whole listing and retries. |
 | [`is_destination_id`](#is_destination_id) | function | True when `id` is a destination id: a short lowercase token. |
+| [`is_probe_language`](#is_probe_language) | function | True for a stream language: 1 to `MAX_PROBE_LANGUAGE_BYTES` ASCII letters, digits and `-`, starting with a letter. |
 | [`is_storage_key`](#is_storage_key) | function | True when `key` is a relative storage key: no empty, `.` or `..` segment, no backslash or control character, not absolute, at most `MAX_UPLOAD_KEY_BYTES`, and never a Windows path that leaves the destination's root (`colon_is_safe`). |
 | [`scan_pass_end_problem`](#scan_pass_end_problem) | function | Why a `Body::ScanPassEnd` the owner received is malformed, or `None` when it is one a host could send: a non-blank account id and a sync token of at most `MAX_SCAN_SYNC_TOKEN_BYTES` with no control characters. |
 | [`scan_removed_problem`](#scan_removed_problem) | function | Why a `Body::ScanRemoved` the owner received is malformed, or `None` when it is one a host could send: a non-blank account id, at most `MAX_SCAN_REMOVED_IDS` product ids, each non-blank, at most `MAX_SCAN_PRODUCT_ID_BYTES` and free of control characters. |
@@ -359,12 +362,17 @@ bytes.
 | [`MAX_COPY_ANSWER_HEAD_BYTES`](#max_copy_answer_head_bytes) | constant | Longest head of a download's answer a reader takes, in bytes: the status line and headers, before the blank line. |
 | [`MAX_COPY_FILES`](#max_copy_files) | constant | Most files one `crate::Body::CopyGranted` may list. |
 | [`MAX_COPY_FILE_BYTES`](#max_copy_file_bytes) | constant | Largest `CopyFile::size` (1 TiB): above any audiobook file. |
+| [`MAX_COPY_LANGUAGES`](#max_copy_languages) | constant | Most languages one `crate::Body::CopyGrant` may name: as many as `output.languages` keeps. |
 | [`MAX_COPY_NAME_BYTES`](#max_copy_name_bytes) | constant | Longest `CopyFile::name`, in bytes. |
 | [`MAX_COPY_TOKEN_SECS`](#max_copy_token_secs) | constant | Longest a copy token may be stated to live, in seconds (one day). |
 | [`ITEM_JOB`](#item_job) | constant | Work item kind for jobs. |
 | [`MAX_CALL_NUMBER_BYTES`](#max_call_number_bytes) | constant | Longest call number (see `CallNumber`). |
 | [`MAX_DESTINATION_ID_BYTES`](#max_destination_id_bytes) | constant | Longest destination id. |
 | [`MAX_PROBE_BITRATE_KBPS`](#max_probe_bitrate_kbps) | constant | Highest bitrate an `UploadProbe` may state, in kilobits per second: above any audiobook encoding, so a forged value cannot win by size alone. |
+| [`MAX_PROBE_DURATION_MS`](#max_probe_duration_ms) | constant | Longest running time a `ProbeStream` may state, in milliseconds (1,000 hours): above any audiobook. |
+| [`MAX_PROBE_LANGUAGE_BYTES`](#max_probe_language_bytes) | constant | Longest `ProbeStream::language`, in bytes: a BCP 47 tag of the length the tag reader keeps. |
+| [`MAX_PROBE_NAME_BYTES`](#max_probe_name_bytes) | constant | Longest `ProbeStream::role` or `ProbeStream::codec` name, in bytes. |
+| [`MAX_PROBE_STREAMS`](#max_probe_streams) | constant | Most streams an `UploadProbe` may list: the tag reader's own limit. |
 | [`MAX_SCAN_BATCH_ROWS`](#max_scan_batch_rows) | constant | Most rows one `Body::ScanResults` batch may carry. |
 | [`MAX_SCAN_PRODUCT_ID_BYTES`](#max_scan_product_id_bytes) | constant | Longest product id a `Body::ScanRemoved` batch may carry. |
 | [`MAX_SCAN_REMOVED_IDS`](#max_scan_removed_ids) | constant | Most product ids one `Body::ScanRemoved` batch may carry (a scan page's own cap). |
@@ -1252,6 +1260,57 @@ One output destination of the shared node that answered an acquire plan
 
 Implements: `Clone`, `Debug`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`
 
+### ProbeStream
+
+```rust
+pub struct ProbeStream {
+    pub track: u32,
+    pub language: Option<String>,
+    pub role: String,
+    pub default: bool,
+    pub codec: Option<String>,
+    pub bitrate_kbps: Option<u32>,
+    pub duration_ms: Option<u64>,
+}
+```
+
+One audio stream of a probed file, as the sender's probe recorded it
+([`UploadProbe::streams`](#uploadprobe)).
+
+Like the rest of the probe it is the sender's word, used only to choose
+between copies; the receiver probes what it stores. Names the receiver
+does not know (a role or codec added later) are kept as stated and read
+as unknown.
+
+**Fields**
+
+- `track`: The container's own id for the stream (an MP4 track id, an Ogg
+  serial number, a Matroska track number; 0 for a container with one
+  stream); distinct within the file.
+- `language`: The stream's language as a code of ASCII letters, digits and `-`
+  (`en`, `es-MX`), at most [`MAX_PROBE_LANGUAGE_BYTES`](#max_probe_language_bytes); absent when
+  the file says none.
+- `role`: What the stream is to a listener: `main`, `dub`, `commentary`,
+  `description` or `other` (a lowercase name of at most
+  [`MAX_PROBE_NAME_BYTES`](#max_probe_name_bytes)).
+- `default`: True for the one stream a player without a track picker plays.
+- `codec`: The audio encoding (`aac`, `opus`, ...), a lowercase name of at most
+  [`MAX_PROBE_NAME_BYTES`](#max_probe_name_bytes); absent when the probe named none.
+- `bitrate_kbps`: The stream's own average bitrate in kilobits per second, 1 to
+  [`MAX_PROBE_BITRATE_KBPS`](#max_probe_bitrate_kbps); absent when the file states none.
+- `duration_ms`: The stream's running time in milliseconds, 1 to
+  [`MAX_PROBE_DURATION_MS`](#max_probe_duration_ms); absent when the file states none.
+
+#### ProbeStream::is_well_formed
+
+```rust
+pub fn is_well_formed(&self) -> bool
+```
+
+True when every field is within its documented shape.
+
+Implements: `Clone`, `Debug`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`
+
 ### RemoteArtifact
 
 ```rust
@@ -1475,6 +1534,7 @@ pub struct UploadProbe {
     pub bitrate_kbps: Option<u32>,
     pub lossless: bool,
     pub source_store: Option<String>,
+    pub streams: Vec<ProbeStream>,
 }
 ```
 
@@ -1494,6 +1554,9 @@ copies of one edition is kept.
 - `lossless`: True for a lossless encoding (FLAC, ALAC).
 - `source_store`: Plain id of the storefront the copy was downloaded from
   ([`crate::is_store_id`](#is_store_id)), when the sender knows it.
+- `streams`: The file's audio streams, in the order the container lists them, at
+  most [`MAX_PROBE_STREAMS`](#max_probe_streams); empty when the sender recorded none (a
+  probe from before streams were recorded, or an older sender).
 
 #### UploadProbe::is_well_formed
 
@@ -1502,8 +1565,26 @@ pub fn is_well_formed(&self) -> bool
 ```
 
 True when the bitrate, if stated, is 1 to
-[`MAX_PROBE_BITRATE_KBPS`](#max_probe_bitrate_kbps) and the storefront, if named, is a store
-id ([`crate::is_store_id`](#is_store_id)).
+[`MAX_PROBE_BITRATE_KBPS`](#max_probe_bitrate_kbps), the storefront, if named, is a store
+id ([`crate::is_store_id`](#is_store_id)), and the streams are at most
+[`MAX_PROBE_STREAMS`](#max_probe_streams) well-formed ones with distinct tracks and at
+most one default.
+
+#### UploadProbe::stream_in
+
+```rust
+pub fn stream_in(&self, language: &str) -> Option<&ProbeStream>
+```
+
+The stream a reader in `language` hears: the first main stream
+whose language has the same primary subtag (case ignored), else
+the first stream in it of any role; `None` when no stream is in
+that language.
+
+##### Arguments
+
+* `language` - A code such as `es` or `es-MX`; only its primary
+  subtag is compared.
 
 Implements: `Clone`, `Debug`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`
 
@@ -3082,7 +3163,7 @@ pub enum Body {
     RequestFinish { job: String, generation: i64, outcome: RequestOutcome },
     WindowBooks { after: WindowCursor },
     WindowPage { works: Vec<WindowWork>, next: Option<WindowCursor> },
-    CopyGrant { store: String, marketplace: String, product_id: String },
+    CopyGrant { store: String, marketplace: String, product_id: String, languages: Vec<String> },
     CopyGranted { copy_id: String, sealed_token: String, expires_in_secs: u64, copy: WindowCopy, files: Vec<CopyFile> },
     PersonPush { records: Vec<PersonRecord> },
     PersonApplied { applied: u32, stale: u32 },
@@ -3525,6 +3606,11 @@ What a frame says, tagged by `type`.
   - `marketplace`: The listing's marketplace; empty (or absent) for a store
     without marketplaces.
   - `product_id`: The listing's product id.
+  - `languages`: The languages the reader keeps, best first
+    ([`crate::copy_languages_problem`](#copy_languages_problem)): a library that wrote the
+    copy once per language lists the first of them it holds
+    instead of the language it plays. Empty (or absent) for the
+    copy as the library plays it.
 - `CopyGranted`: Library → reader: the copy may be downloaded.
   - `copy_id`: Copy id; the files are at `COPIES_PATH<copy_id>/files/<n>`.
   - `sealed_token`: The bearer token for the download endpoint, sealed to the
@@ -4769,6 +4855,16 @@ Why a [`crate::Body::CopyGranted`](#body) is malformed, or `None`: a copy id
 of them the primary audio ([`CopyRole::Audio`](#copyrole)), in a well-formed
 playing order ([`copy_tracks_problem`](#copy_tracks_problem)).
 
+### copy_languages_problem
+
+```rust
+pub fn copy_languages_problem(languages: &[String]) -> Option<&'static str>
+```
+
+Why the languages of a [`crate::Body::CopyGrant`](#body) are malformed, or
+`None`: at most [`MAX_COPY_LANGUAGES`](#max_copy_languages), each a language code
+([`crate::is_probe_language`](#is_probe_language)).
+
 ### copy_offer_problem
 
 ```rust
@@ -4887,6 +4983,15 @@ pub fn is_destination_id(id: &str) -> bool
 ```
 
 True when `id` is a destination id: a short lowercase token.
+
+### is_probe_language
+
+```rust
+pub fn is_probe_language(language: &str) -> bool
+```
+
+True for a stream language: 1 to [`MAX_PROBE_LANGUAGE_BYTES`](#max_probe_language_bytes) ASCII
+letters, digits and `-`, starting with a letter.
 
 ### is_storage_key
 
@@ -6211,6 +6316,15 @@ pub const MAX_COPY_FILE_BYTES: u64 = _;
 
 Largest [`CopyFile::size`](#copyfile) (1 TiB): above any audiobook file.
 
+### MAX_COPY_LANGUAGES
+
+```rust
+pub const MAX_COPY_LANGUAGES: usize = 16;
+```
+
+Most languages one [`crate::Body::CopyGrant`](#body) may name: as many as
+`output.languages` keeps.
+
 ### MAX_COPY_NAME_BYTES
 
 ```rust
@@ -6259,6 +6373,40 @@ pub const MAX_PROBE_BITRATE_KBPS: u32 = 20_000;
 
 Highest bitrate an [`UploadProbe`](#uploadprobe) may state, in kilobits per second:
 above any audiobook encoding, so a forged value cannot win by size alone.
+
+### MAX_PROBE_DURATION_MS
+
+```rust
+pub const MAX_PROBE_DURATION_MS: u64 = _;
+```
+
+Longest running time a [`ProbeStream`](#probestream) may state, in milliseconds
+(1,000 hours): above any audiobook.
+
+### MAX_PROBE_LANGUAGE_BYTES
+
+```rust
+pub const MAX_PROBE_LANGUAGE_BYTES: usize = 35;
+```
+
+Longest [`ProbeStream::language`](#probestream), in bytes: a BCP 47 tag of the
+length the tag reader keeps.
+
+### MAX_PROBE_NAME_BYTES
+
+```rust
+pub const MAX_PROBE_NAME_BYTES: usize = 16;
+```
+
+Longest [`ProbeStream::role`](#probestream) or [`ProbeStream::codec`](#probestream) name, in bytes.
+
+### MAX_PROBE_STREAMS
+
+```rust
+pub const MAX_PROBE_STREAMS: usize = 32;
+```
+
+Most streams an [`UploadProbe`](#uploadprobe) may list: the tag reader's own limit.
 
 ### MAX_SCAN_BATCH_ROWS
 

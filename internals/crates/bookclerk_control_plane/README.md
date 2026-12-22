@@ -1919,6 +1919,7 @@ pub struct CopyListing<'a> {
     pub store: &'a str,
     pub marketplace: &'a str,
     pub product_id: &'a str,
+    pub languages: &'a [String],
 }
 ```
 
@@ -1929,6 +1930,10 @@ The store listing a reader names an edition by.
 - `store`: Store id as the library's page states it (the store's alias).
 - `marketplace`: Lowercase marketplace; empty for a store without marketplaces.
 - `product_id`: The store's product id.
+- `languages`: The languages the asker wants, best first (`output.languages` on a
+  branch); empty for the copy as the library plays it. Only a copy
+  the library wrote once per language is narrowed by them
+  ([`plan_copy`](#plan_copy)).
 
 Implements: `Clone`, `Copy`, `Debug`, `Eq`, `PartialEq`
 
@@ -1939,6 +1944,7 @@ pub struct CopyPlan {
     pub person: i64,
     pub edition_id: String,
     pub copy: WindowCopy,
+    pub language: Option<String>,
     pub destinations: BTreeMap<String, Vec<CopyPlanFile>>,
     /* private fields */
 }
@@ -1951,6 +1957,9 @@ The copy of one edition a holder may take.
 - `person`: The person the copy is for.
 - `edition_id`: The edition.
 - `copy`: What the copy is, as the library's page states it.
+- `language`: The language of the recording the copy lists, when the asker named
+  languages and the library wrote the copy once per language with one
+  of them; `None` for the copy as the library plays it.
 - `destinations`: The edition's files on each destination that holds its primary
   audio, by destination id; each list has the primary audio first,
   then the rest in key order. A file's place in its list is its
@@ -2065,6 +2074,7 @@ pub struct StoredCopyFile {
     pub bitrate_kbps: Option<u32>,
     pub lossless: bool,
     pub source_store: Option<String>,
+    pub streams: Vec<ProbeStream>,
 }
 ```
 
@@ -2081,6 +2091,7 @@ One file of a node's stored copy ([`stored_copy_files`](#stored_copy_files)).
 - `bitrate_kbps`: Average bitrate the probe found, in kilobits per second.
 - `lossless`: True for a lossless encoding the probe found.
 - `source_store`: Plain id of the store the audio was downloaded from, when recorded.
+- `streams`: The audio streams the probe recorded, as an offer lists them.
 
 Implements: `Clone`, `Debug`, `Eq`, `PartialEq`
 

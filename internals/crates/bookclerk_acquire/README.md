@@ -558,6 +558,7 @@ pub struct LibraryCopyListing<'a> {
     pub account_id: &'a str,
     pub marketplace: &'a str,
     pub product_id: &'a str,
+    pub languages: &'a [String],
 }
 ```
 
@@ -571,6 +572,9 @@ The title an acquire wants, as its store lists it.
 - `account_id`: Store account on this install that owns the title.
 - `marketplace`: Lowercase marketplace; empty for a store without marketplaces.
 - `product_id`: The store's product id.
+- `languages`: The languages this install keeps, best first (`output.languages`);
+  empty keeps every language. A library that wrote its copy once per
+  language offers the first of them it holds.
 
 Implements: `Clone`, `Copy`, `Debug`, `Eq`, `PartialEq`
 
