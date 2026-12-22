@@ -43,6 +43,7 @@ See `docs/plugins/README.md`, `docs/adr/plugin-workers-rpc-workerd.md`, and
 | [`LibraryOrigin`](#libraryorigin) | trait | The library as the daemon serves it to a relay plugin: plain requests (`Origin::fetch`) and WebSocket upgrades (`LibraryOrigin::upgrade`). |
 | [`SocketSink`](#socketsink) | trait | Where a plugin instance's socket events go: its guest's `socketHandler`. |
 | [`BucketDestination`](#bucketdestination) | struct | One granted and mapped bucket binding. |
+| [`BucketInstance`](#bucketinstance) | struct | A plugin instance as `bucket_cycle` sees it. |
 | [`HostBuckets`](#hostbuckets) | struct | The bucket bindings one session hands its guest. |
 | [`BucketTarget`](#buckettarget) | struct | Where the operator mapped one `[[buckets]]` binding: a storage destination and the prefix inside it the guest is confined to. |
 | [`GrantedEventConsumer`](#grantedeventconsumer) | struct | One approved event-consumer subscription (structural authority). |
@@ -150,6 +151,7 @@ See `docs/plugins/README.md`, `docs/adr/plugin-workers-rpc-workerd.md`, and
 | [`subscribe_grant_changes`](#subscribe_grant_changes) | function | Subscribes to applied changes, including grant files written by the CLI. |
 | [`unregister_session`](#unregister_session) | function | Drops a previously registered cancel flag from the live set. |
 | [`watch_grants_loop`](#watch_grants_loop) | function | Watch `plugin-grants.json` until the process exits. |
+| [`bucket_cycle`](#bucket_cycle) | function | Finds a loop of bucket mappings that saving `approved` would complete. |
 | [`install_bundled_platform_plugins`](#install_bundled_platform_plugins) | function | Installs bundled platform plugins from beside the running executable into `files_dir`. |
 | [`active_processes_for`](#active_processes_for) | function | Absolute Spec `active_processes` from runtime overhead + extra budget. |
 | [`ai_task_grant`](#ai_task_grant) | function | Grant token for running models of `task` through the `AI` binding. |
@@ -976,6 +978,29 @@ pub fn new(
 A bucket over `destination`, confined to `prefix`.
 
 Implements: `Clone`, `Destination`
+
+### BucketInstance
+
+```rust
+pub struct BucketInstance {
+    pub id: String,
+    pub plugin_key: String,
+    pub declared: Option<BTreeSet<String>>,
+}
+```
+
+A plugin instance as [`bucket_cycle`](#bucket_cycle) sees it.
+
+**Fields**
+
+- `id`: Plugin instance id, as [`crate::BucketTarget::destination`](#buckettarget) names it.
+- `plugin_key`: Canonical plugin key; the grant stored under it applies to the instance.
+- `declared`: Bucket bindings the plugin's installed manifest declares; the grant's
+  others are left from an earlier version and are never handed out.
+  `None` when this node has no manifest for it: every binding of the
+  grant then counts.
+
+Implements: `Clone`, `Debug`, `Eq`, `PartialEq`
 
 ### HostBuckets
 
@@ -6874,6 +6899,36 @@ Watch `plugin-grants.json` until the process exits.
 
 In-process [`notify_grants_changed`](#notify_grants_changed) wakes immediately; CLI writes in
 another process are picked up within [`GRANT_WATCH_INTERVAL`](#grant_watch_interval).
+
+### bucket_cycle
+
+```rust
+pub fn bucket_cycle(
+    grants: &PluginGrantStore,
+    approved: &PluginGrant,
+    instances: &[BucketInstance],
+) -> Option<Vec<String>>
+```
+
+Finds a loop of bucket mappings that saving `approved` would complete.
+
+Every instance of a plugin holds the buckets of that plugin's one grant,
+so each declared, approved and mapped binding leads from each of its
+instances to the binding's destination. An instance mapped to itself is not a loop:
+[`HostBuckets::granted`](#hostbucketsgranted) leaves that binding out.
+
+#### Arguments
+
+* `grants` - The stored grants; the one `approved` replaces is ignored.
+* `approved` - The grant about to be saved.
+* `instances` - Every plugin instance of the library.
+
+#### Returns
+
+The instance ids along a shortest loop, starting with an instance of the
+approved plugin and without repeating it at the end, or `None` when no
+loop passes through that plugin. A loop between other plugins only is
+not reported, since this grant neither makes nor mends it.
 
 ### install_bundled_platform_plugins
 
