@@ -17,6 +17,10 @@ storefront; otherwise the next scan of the account carries the change
 live in memory and are lost on restart, which the next scan also
 covers.
 
+An account whose sign-in a branch keeps cannot be refreshed here: a
+sync that finds it expired has that branch asked for a new one, and
+runs again after each of `KEEPER_RETRIES` until it arrived.
+
 | Item | Kind | Summary |
 | --- | --- | --- |
 | [`SyncReason`](#syncreason) | enum | Why a sync is queued. |

@@ -37,7 +37,7 @@ does not belong to the ASIN.
 | [`FinishedWrite`](#finishedwrite) | struct | One finished mark to save with `PUT stats/events`. |
 | [`PersonalReplyError`](#personalreplyerror) | enum | Why a personal-state reply could not be read at all; a reply that reads but carries odd entries drops those entries instead. |
 | [`parse_audible_time`](#parse_audible_time) | function | Unix milliseconds of an Audible time: RFC 3339 (`2026-12-16T05:10:00Z`, `…00.123+00:00`), an offset without a colon (`…00.123+0000`) or no zone at all (read as UTC), with a `T` or, as `annotations/lastpositions` writes `last_updated` (`2026-12-17 04:00:36.246`), a space between the date and the time. `None` for anything else or a time before 1970. |
-| [`parse_last_positions`](#parse_last_positions) | function | The positions in Audible's `annotations/lastpositions` reply: one per ASIN whose `last_position_heard.status` is `Exists` (any case) and whose `position_ms` is a whole number from 0 to `MAX_PERSONAL_TIMELINE_MS`. An ASIN listed twice keeps its first entry. |
+| [`parse_last_positions`](#parse_last_positions) | function | The positions in Audible's `annotations/lastpositions` reply: one per ASIN whose `last_position_heard.status` is `Exists` (any case), with its `position_ms` when that is a whole number from 0 to `MAX_PERSONAL_TIMELINE_MS`. An ASIN listed twice keeps its first entry. |
 | [`parse_finished_page`](#parse_finished_page) | function | One page of Audible's `stats/status/finished` reply: each entry with an ASIN and a boolean `is_marked_as_finished`, dated by `event_timestamp` (else `update_date`). An ASIN listed twice keeps its latest mark (the later one on a tie). The continuation is the non-empty `continuation_token`, at most `MAX_FINISHED_CONTINUATION_BYTES` of visible ASCII; any other token that is not null or empty marks the page `FinishedPage::unusable_continuation`. |
 | [`parse_user_review`](#parse_user_review) | function | The account holder's review in Audible's `library/reviews/{asin}` reply: the first object in `review_list`, with its `ratings` (`overall_rating`, `performance_rating`, `story_rating`), `title`, `body` and `submission_date`. `None` when the list is empty or its first entry carries no rating and no text. |
 | [`review_request_body`](#review_request_body) | function | The JSON body of `PUT catalog/review`, as the Audible app sends it: the ratings set (1 to `MAX_STAR_RATING`) as `rating_dimensions`, and the title and text only when not empty. Audible has no way to clear a rating here, so a rating outside 1 to `MAX_STAR_RATING` is left out. |
@@ -56,7 +56,7 @@ does not belong to the ASIN.
 ```rust
 pub struct PositionRead {
     pub asin: String,
-    pub position_ms: u64,
+    pub position_ms: Option<u64>,
     pub changed_at_ms: u64,
 }
 ```
@@ -66,7 +66,9 @@ One title's listening position on Audible.
 **Fields**
 
 - `asin`: The title's ASIN, upper-cased.
-- `position_ms`: Milliseconds from the start, at most `MAX_PERSONAL_TIMELINE_MS`.
+- `position_ms`: Milliseconds from the start, at most `MAX_PERSONAL_TIMELINE_MS`;
+  `None` when Audible holds a position that does not read, so nobody
+  takes the title for one never played.
 - `changed_at_ms`: When Audible says the position last changed, unix milliseconds; 0
   when it gave no time that parses.
 
@@ -242,8 +244,9 @@ pub fn parse_last_positions(body: &[u8]) -> Result<Vec<PositionRead>, PersonalRe
 ```
 
 The positions in Audible's `annotations/lastpositions` reply: one per
-ASIN whose `last_position_heard.status` is `Exists` (any case) and whose
-`position_ms` is a whole number from 0 to `MAX_PERSONAL_TIMELINE_MS`.
+ASIN whose `last_position_heard.status` is `Exists` (any case), with its
+`position_ms` when that is a whole number from 0 to
+`MAX_PERSONAL_TIMELINE_MS`.
 An ASIN listed twice keeps its first entry.
 
 #### Arguments

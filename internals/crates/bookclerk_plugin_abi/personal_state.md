@@ -85,6 +85,7 @@ pub enum PersonalStateReplyError {
     Duplicate { index: usize },
     Entry { index: usize, field: PersonalStateField },
     OutcomeText { index: usize },
+    Stop,
     CursorTooLong,
     CursorRepeats,
     CredentialsTooLong,
@@ -109,6 +110,9 @@ is merged.
 - `OutcomeText`: An outcome's `code` or `message` was over
   [`MAX_PERSONAL_OUTCOME_TEXT_BYTES`](#max_personal_outcome_text_bytes).
   - `index`: Position of the outcome in the reply.
+- `Stop`: `stopCode` or `stopMessage` was over
+  [`MAX_PERSONAL_OUTCOME_TEXT_BYTES`](#max_personal_outcome_text_bytes), or a `stopMessage` or
+  `stopRetryAfterMs` came without a `stopCode`.
 - `CursorTooLong`: `nextCursor` or `syncToken` was over [`MAX_SCAN_CURSOR_BYTES`](README.md#max_scan_cursor_bytes).
 - `CursorRepeats`: `nextCursor` named the page the host just asked for, so following it
   would loop.

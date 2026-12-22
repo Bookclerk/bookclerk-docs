@@ -1053,6 +1053,7 @@ Implements: `Clone`, `Copy`, `Debug`, `Default`, `Eq`, `PartialEq`
 pub enum SourceError {
     NoAccounts(String),
     Auth(String),
+    SignInKeptElsewhere(String),
     Api(String),
     RateLimited(Option<Duration>),
     Io(Error),
@@ -1067,6 +1068,9 @@ Errors from content-source auth, scan, or fetch.
 
 - `NoAccounts`: No accounts are configured for this source (safe to skip in multi-source scan).
 - `Auth`: Authentication or credential failure (operator-facing message).
+- `SignInKeptElsewhere`: The sign-in has expired and another install keeps it: that install
+  was asked to refresh it, so the same call may work in a few minutes
+  (operator-facing message).
 - `Api`: Upstream store HTTP / protocol failure (operator-facing message).
 - `RateLimited`: The store asked to be left alone for a while (HTTP 429 or its
   equivalent); the duration is its `Retry-After`, when it sent one.

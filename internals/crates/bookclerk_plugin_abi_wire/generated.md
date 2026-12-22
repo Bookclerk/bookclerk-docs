@@ -5452,6 +5452,9 @@ Implements: `Clone`, `Debug`, `Default`, `Deserialize<'de>`, `Eq`, `PartialEq`, 
 pub struct WritePersonalStateResult {
     pub outcomes: Vec<PersonalWriteOutcome>,
     pub refreshed_credentials: Option<Vec<u8>>,
+    pub stop_code: Option<String>,
+    pub stop_message: Option<String>,
+    pub stop_retry_after_ms: Option<u64>,
 }
 ```
 
@@ -5462,6 +5465,19 @@ Success payload of `ContentSource.writePersonalState`.
 - `outcomes`: One outcome per change, in any order; a change left out is `unknown`.
 - `refreshed_credentials`: New credentials when the guest refreshed the sign-in during the call;
   empty otherwise. At most `maxRefreshedCredentialBytes`.
+  `None` when absent (wire zero value).
+- `stop_code`: Why the store took no more changes part-way through the batch, as a
+  `PluginErrorCode` wire string: `rate_limited` when it asked to slow
+  down, `unauthorized` when it refused the sign-in. Empty when every
+  change was tried. The outcomes still count; the host sends the changes
+  that are neither applied nor refused again, after `stopRetryAfterMs` for
+  `rate_limited`, and ends the sync for any other code. When nothing was
+  saved, fail the call with the error instead.
+  `None` when absent (wire zero value).
+- `stop_message`: Human-readable reason for `stopCode`; never a credential.
+  `None` when absent (wire zero value).
+- `stop_retry_after_ms`: How long the store asked to be left alone, in milliseconds, with a
+  `stopCode` of `rate_limited`; 0 when it did not say.
   `None` when absent (wire zero value).
 
 Implements: `Clone`, `Debug`, `Default`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`

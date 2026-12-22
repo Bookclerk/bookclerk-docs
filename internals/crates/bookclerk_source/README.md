@@ -21,6 +21,7 @@ Product narrative: `docs/plugins/README.md`. Style: `docs/contributing/code-docu
 | [`CredentialRefresh`](#credentialrefresh) | struct | What `ContentSource::refresh_credentials` did. |
 | [`PersonalStateSupport`](#personalstatesupport) | struct | Which parts of an account holder's own state a store reads and writes (the guest's declared `CatalogCapabilities.personalReads` and `personalWrites`). See `docs/adr/store-personal-state.md`. |
 | [`PersonalStateQuery`](#personalstatequery) | struct | One `ContentSource::read_personal_state` request. |
+| [`PersonalWriteReply`](#personalwritereply) | struct | What a store did with one batch of personal-state changes. |
 | [`DownloadOptions`](#downloadoptions) | struct | Options for acquire / fetch packaging and naming. |
 | [`PersonalSyncSummary`](#personalsyncsummary) | struct | What one sync run of one account did. |
 | [`SourceRegistry`](#sourceregistry) | struct | Maps a registry address to an installed `ContentSource`. |
@@ -337,7 +338,7 @@ pub trait ContentSource: Send + Sync {
         scope: &'life1 SourceScope,
         account_id: &'life2 str,
         changes: &'life3 [PersonalStateChange],
-    ) -> Pin<Box<dyn Future<Output = Result<Vec<PersonalWriteOutcome>>> + Send + 'async_trait>>
+    ) -> Pin<Box<dyn Future<Output = Result<PersonalWriteReply>> + Send + 'async_trait>>
     where
         Self: 'async_trait,
         'life0: 'async_trait,
@@ -1101,7 +1102,7 @@ fn write_personal_state<'life0, 'life1, 'life2, 'life3, 'async_trait>(
     scope: &'life1 SourceScope,
     account_id: &'life2 str,
     changes: &'life3 [PersonalStateChange],
-) -> Pin<Box<dyn Future<Output = Result<Vec<PersonalWriteOutcome>>> + Send + 'async_trait>>
+) -> Pin<Box<dyn Future<Output = Result<PersonalWriteReply>> + Send + 'async_trait>>
 where
     Self: 'async_trait,
     'life0: 'async_trait,
@@ -1111,14 +1112,15 @@ where
 ```
 
 Saves `changes` as `account_id`'s holder's own state on the store
-(`writePersonalState`), one outcome per change, validated.
+(`writePersonalState`): one outcome per change, validated, and why
+the store stopped when it stopped part-way.
 
 Default: no outcomes (the store writes no personal state).
 
 ##### Errors
 
 As [`Self::read_personal_state`](#contentsourceread_personal_state); an error applies to the whole
-batch.
+batch, so the store saved none of it.
 
 #### ContentSource::list_deals
 
@@ -1266,6 +1268,26 @@ One [`ContentSource::read_personal_state`](#contentsourceread_personal_state) re
   the same order, with their identifiers. Empty otherwise.
 
 Implements: `Clone`, `Debug`, `Default`, `Eq`, `PartialEq`
+
+### PersonalWriteReply
+
+```rust
+pub struct PersonalWriteReply {
+    pub outcomes: Vec<PersonalWriteOutcome>,
+    pub stop: Option<SourceError>,
+}
+```
+
+What a store did with one batch of personal-state changes.
+
+**Fields**
+
+- `outcomes`: What happened to each change; a change left out was not answered.
+- `stop`: Why the store took no more changes part-way, such as
+  [`SourceError::RateLimited`](../bookclerk_storefront/README.md#sourceerror) with its wait or a refused sign-in;
+  `None` when it tried every change. The outcomes still count.
+
+Implements: `Debug`, `Default`
 
 ### DownloadOptions
 
@@ -1550,7 +1572,8 @@ What one sync run of one account did.
 - `pulled`: Titles where a store value was written here.
 - `pushed`: Titles sent to the store.
 - `applied`: Titles the store applied.
-- `refused`: Titles the store refused (its value comes back on the next pull).
+- `refused`: Titles the store refused. Bookclerk keeps the patron's value and
+  does not send it again until it changes.
 - `failed`: Titles whose write failed (retried on the next run).
 - `skipped`: Why nothing ran, when nothing did.
 

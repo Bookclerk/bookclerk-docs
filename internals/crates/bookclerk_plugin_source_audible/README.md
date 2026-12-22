@@ -696,9 +696,9 @@ ratings and review on Audible. A change naming no ASIN is refused.
 
 #### Errors
 
-`unauthorized` for a missing or foreign credential, when the sign-in
-cannot be used, or when the token expired and another install keeps it
-(before any change was saved).
+`unauthorized` for a missing or foreign credential, or when the sign-in
+cannot be used; `rate_limited` or `unauthorized` when Audible asked to
+slow down or refused the sign-in before any change was answered.
 
 ### rating_scale
 

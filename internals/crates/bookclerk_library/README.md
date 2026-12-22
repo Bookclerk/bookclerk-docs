@@ -519,6 +519,7 @@ the external guest RPC. This crate owns the greenfield schema
 - `store::pacing::DownloadStarter`
 - `store::personal_merge::plan_title`
 - `store::personal_merge::plan_title_on`
+- `store::personal_merge::plan_work_titles`
 - `store::personal_merge::Agreed`
 - `store::personal_merge::CopyTimelineCut`
 - `store::personal_merge::LocalPersonal`
@@ -528,10 +529,12 @@ the external guest RPC. This crate owns the greenfield schema
 - `store::personal_merge::PulledTimes`
 - `store::personal_merge::Ratings`
 - `store::personal_merge::ReadingDates`
+- `store::personal_merge::RefusedValues`
 - `store::personal_merge::Review`
 - `store::personal_merge::Scale`
 - `store::personal_merge::StoreTerms`
 - `store::personal_merge::TitlePlan`
+- `store::personal_merge::TitleSides`
 - `store::personal_request::parse_personal_sync_request`
 - `store::personal_request::parse_review_request`
 - `store::personal_request::parse_work_state_ratings`

@@ -61,6 +61,36 @@ pub fn get_refreshed_credentials(self) -> Result<Reader<'a>>
 pub fn has_refreshed_credentials(&self) -> bool
 ```
 
+#### Reader::get_stop_code
+
+```rust
+pub fn get_stop_code(self) -> Result<Reader<'a>>
+```
+
+#### Reader::has_stop_code
+
+```rust
+pub fn has_stop_code(&self) -> bool
+```
+
+#### Reader::get_stop_message
+
+```rust
+pub fn get_stop_message(self) -> Result<Reader<'a>>
+```
+
+#### Reader::has_stop_message
+
+```rust
+pub fn has_stop_message(&self) -> bool
+```
+
+#### Reader::get_stop_retry_after_ms
+
+```rust
+pub fn get_stop_retry_after_ms(self) -> u64
+```
+
 Implements: `Clone`, `Copy`, `Debug`, `From<Reader<'a>>`, `From<StructReader<'a>>`, `FromPointerReader<'a>`, `HasTypeId`, `Imbue<'a>`, `IntoInternalStructReader<'a>`, `SetterInput<Owned>`
 
 ### Builder
@@ -141,6 +171,66 @@ pub fn init_refreshed_credentials(self, size: u32) -> Builder<'a>
 
 ```rust
 pub fn has_refreshed_credentials(&self) -> bool
+```
+
+#### Builder::get_stop_code
+
+```rust
+pub fn get_stop_code(self) -> Result<Builder<'a>>
+```
+
+#### Builder::set_stop_code
+
+```rust
+pub fn set_stop_code(&mut self, value: impl SetterInput<Owned>)
+```
+
+#### Builder::init_stop_code
+
+```rust
+pub fn init_stop_code(self, size: u32) -> Builder<'a>
+```
+
+#### Builder::has_stop_code
+
+```rust
+pub fn has_stop_code(&self) -> bool
+```
+
+#### Builder::get_stop_message
+
+```rust
+pub fn get_stop_message(self) -> Result<Builder<'a>>
+```
+
+#### Builder::set_stop_message
+
+```rust
+pub fn set_stop_message(&mut self, value: impl SetterInput<Owned>)
+```
+
+#### Builder::init_stop_message
+
+```rust
+pub fn init_stop_message(self, size: u32) -> Builder<'a>
+```
+
+#### Builder::has_stop_message
+
+```rust
+pub fn has_stop_message(&self) -> bool
+```
+
+#### Builder::get_stop_retry_after_ms
+
+```rust
+pub fn get_stop_retry_after_ms(self) -> u64
+```
+
+#### Builder::set_stop_retry_after_ms
+
+```rust
+pub fn set_stop_retry_after_ms(&mut self, value: u64)
 ```
 
 Implements: `From<Builder<'a>>`, `From<StructBuilder<'a>>`, `FromPointerBuilder<'a>`, `HasStructSize`, `HasTypeId`, `ImbueMut<'a>`
