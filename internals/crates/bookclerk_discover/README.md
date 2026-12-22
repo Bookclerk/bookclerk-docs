@@ -173,6 +173,7 @@ See `docs/` Discover / library product docs for operator-facing behavior.
 | [`build_discover_feed`](#build_discover_feed) | function | Partitions scored recommendations into Discover shelves, every title on one shelf (`ShelfLayout::partitioned`); see `build_discover_feed_with`. |
 | [`build_discover_feed_with`](#build_discover_feed_with) | function | Groups scored recommendations into Discover shelves. |
 | [`flatten_feed`](#flatten_feed) | function | Flatten shelves into a unique score-sorted list (CLI / legacy). |
+| [`hidden_shelves`](#hidden_shelves) | function | The ignore entries that hide what a person does not want on Discover. |
 | [`order_shelf`](#order_shelf) | function | Orders `items` (a shelf, best first) by `sort`. Titles that tie, or that lack what `sort` compares, keep the shelf's order. |
 | [`reopen_first_screens`](#reopen_first_screens) | function | Gives the first `FIRST_SCREEN` places of each shelf of `feed` back to titles no earlier shelf opens with, after cards were dropped from the stored shelves (a patron's scope). |
 | [`shelf_is_disabled`](#shelf_is_disabled) | function | Whether `shelf_id` matches an ignore entry (exact, kind prefix, or `from_store`). |
@@ -397,6 +398,7 @@ Implements: `Clone`, `Debug`, `Default`
 pub struct SeedTitle {
     pub seed: ExpandSeed,
     pub categories: Option<String>,
+    pub wished: Option<WishedWork>,
 }
 ```
 
@@ -407,6 +409,8 @@ title on their wishlist.
 
 - `seed`: What the storefront is asked about.
 - `categories`: The seed's genres or subjects, copied onto candidates that lack their own.
+- `wished`: The work a wishlist seed wishes for; `None` for a book, which its
+  own store names by product id, and for a wish no work is known of.
 
 #### SeedTitle::from_book
 
@@ -415,6 +419,26 @@ pub fn from_book(book: &TasteTitle, region: &str) -> Self
 ```
 
 A seed from a library book.
+
+#### SeedTitle::wishing_for
+
+```rust
+pub fn wishing_for(
+    self,
+    work_id: &str,
+    recording: Option<RecordingTrack>,
+    edition_id: Option<String>,
+) -> Self
+```
+
+This seed, of a wish for `work_id`; a blank id leaves it a title to
+search for.
+
+##### Arguments
+
+* `work_id` - The wish's work.
+* `recording` - The kind of recording wished for, when named.
+* `edition_id` - The edition wished for, when named.
 
 #### SeedTitle::from_wish
 
@@ -1877,6 +1901,7 @@ pub struct DiscoverFeed {
     pub shelf_kinds: Vec<ShelfKindInfo>,
     pub state: Option<FeedState>,
     pub computed_at: Option<String>,
+    pub visibility: Option<String>,
 }
 ```
 
@@ -1889,6 +1914,12 @@ Full Discover page payload: ordered shelves of personalized candidates.
 - `state`: Whether these are the caller's current shelves, set by the daemon's
   read of the stored feed. Absent in a stored feed and from the CLI.
 - `computed_at`: RFC 3339 time the shelves were ranked; absent while `state` is `preparing`.
+- `visibility`: Names what the caller may see, set by the daemon's read: it changes
+  when the caller's scope or patron controls may have changed, or
+  whether they see prices. Compare it for equality only. A page that
+  keeps cards on screen replaces them when it differs from the one
+  they were read under. Absent when there was nothing to recommend
+  from, in a stored feed and from the CLI.
 
 #### DiscoverFeed::hide_prices_and_links
 
@@ -2058,6 +2089,7 @@ pub struct ScoringContext {
     pub candidates: Option<String>,
     pub queue: Option<String>,
     pub feeds: Option<String>,
+    pub missing_vectors: Vec<String>,
 }
 ```
 
@@ -2100,6 +2132,11 @@ by an earlier taste, earlier choices or an earlier release's rules.
   store editions it lists. A feed another patron's fetch refreshed
   with new ranks moves it. `None` for a feed stored before feeds
   recorded it, which is then ranked again.
+- `missing_vectors`: Some of the texts that were ranked without a vector, so without
+  similarity to the taste, by their hash (the key their vector is
+  stored under), at most `MISSING_VECTOR_SAMPLE`. Empty when every
+  text the ranking measured had one. A feed that names any is ranked
+  again once their vectors can be had.
 
 #### ScoringContext::of
 
@@ -2112,6 +2149,16 @@ by `choices`, under this release's ranking policy.
 
 An axis's name is not part of the digest, since it moves no score,
 and neither is an axis left at its usual importance.
+
+#### ScoringContext::lacking_vectors
+
+```rust
+pub fn lacking_vectors(self, missing: Vec<String>) -> Self
+```
+
+This context, of a ranking that measured the texts with hashes
+`missing` without a vector; the first `MISSING_VECTOR_SAMPLE` in
+hash order are kept.
 
 #### ScoringContext::listing
 
@@ -5650,6 +5697,25 @@ Flatten shelves into a unique score-sorted list (CLI / legacy).
 #### Returns
 
 Collected results (may be empty).
+
+### hidden_shelves
+
+```rust
+pub fn hidden_shelves(disabled: Vec<String>, excluded_sources: &[String]) -> Vec<String>
+```
+
+The ignore entries that hide what a person does not want on Discover.
+
+#### Arguments
+
+* `disabled` - The shelves they turned off.
+* `excluded_sources` - The stores they leave out of Discover, by
+  storefront id.
+
+#### Returns
+
+`disabled`, and for each left-out store `feed:<store>`, which
+[`shelf_is_disabled`](#shelf_is_disabled) matches to every shelf of that store's feeds.
 
 ### order_shelf
 

@@ -1030,6 +1030,7 @@ newer ones queued) or `ready`. Each shelf carries its first
   - `shelf_kinds` *array of [`ShelfKindInfo`](schemas.md#shelfkindinfo)* — Catalog of shelf kinds for ignore prefs (empty `disabled_shelves` = all on).
   - `state` *[`FeedState`](schemas.md#feedstate) or null* — Whether these are the caller's current shelves, set by the daemon's read of the stored feed. Absent in a stored feed and from the CLI.
   - `computed_at` *string or null* — RFC 3339 time the shelves were ranked; absent while `state` is `preparing`.
+  - `visibility` *string or null* — Names what the caller may see, set by the daemon's read: it changes when the caller's scope or patron controls may have changed, or whether they see prices. Compare it for equality only. A page that keeps cards on screen replaces them when it differs from the one they were read under. Absent when there was nothing to recommend from, in a stored feed and from the CLI.
 - `401` — The caller has no portal identity, or their session ended. Body: string (`text/plain`)
 - `403` — A signed-in user who must enroll a second factor first gets `mfa_enrollment_required`. A library card sent over plain HTTP from another machine gets `transport_insecure`. A library card sent where the node API is not mounted gets `clerk_sign_in_unavailable`. Body: [`ErrorJson`](schemas.md#errorjson) (`application/json`)
   - `error` *string*, **required** — Machine slug (same as [`ErrorBody::code`]).
@@ -1114,7 +1115,8 @@ Status `200`: The caller's stored Discover feed.
     }
   ],
   "state": "ready",
-  "computed_at": "2026-11-06T00:30:00Z"
+  "computed_at": "2026-11-06T00:30:00Z",
+  "visibility": "scope-12:prices"
 }
 ```
 
@@ -1774,6 +1776,14 @@ Schema:
       ],
       "description": "RFC 3339 time the shelves were ranked; absent while `state` is `preparing`.",
       "example": "2026-11-06T00:30:00Z"
+    },
+    "visibility": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "Names what the caller may see, set by the daemon's read: it changes\nwhen the caller's scope or patron controls may have changed, or\nwhether they see prices. Compare it for equality only. A page that\nkeeps cards on screen replaces them when it differs from the one\nthey were read under. Absent when there was nothing to recommend\nfrom, in a stored feed and from the CLI.",
+      "example": "scope-12:prices"
     }
   }
 }

@@ -1432,6 +1432,7 @@ Full Discover page payload: ordered shelves of personalized candidates.
 - `shelf_kinds` *array of [`ShelfKindInfo`](#shelfkindinfo)* — Catalog of shelf kinds for ignore prefs (empty `disabled_shelves` = all on).
 - `state` *[`FeedState`](#feedstate) or null* — Whether these are the caller's current shelves, set by the daemon's read of the stored feed. Absent in a stored feed and from the CLI.
 - `computed_at` *string or null* — RFC 3339 time the shelves were ranked; absent while `state` is `preparing`.
+- `visibility` *string or null* — Names what the caller may see, set by the daemon's read: it changes when the caller's scope or patron controls may have changed, or whether they see prices. Compare it for equality only. A page that keeps cards on screen replaces them when it differs from the one they were read under. Absent when there was nothing to recommend from, in a stored feed and from the CLI.
 
 ## DiscoverShelf
 
@@ -5796,7 +5797,7 @@ One enabled storefront as shown on the portal Accounts page.
 
 JSON body for `GET /sources`.
 
-- `sources` *array of [`SourceInfo`](#sourceinfo)*, **required** — Enabled storefronts the SPA may offer for connect / login; a catalog-only storefront (no sign-in) is left out.
+- `sources` *array of [`SourceInfo`](#sourceinfo)*, **required** — Enabled storefronts the SPA may offer for connect / login. A catalog-only storefront (no sign-in) is listed only when asked for.
 
 ## SplitJson
 

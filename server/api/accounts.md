@@ -681,14 +681,21 @@ A `text/plain` body: a string.
 Lists the deployed content sources (one per plugin, through its default
 instance) with portal auth mode, config options, and brand colors.
 
+Only storefronts an account can be connected to, unless
+`include_catalog_only` is set.
+
 **Access:** No auth layer. Routes that need a caller say so in `security`; the handler checks it.
 
 **Credentials:** none
 
+### Parameters
+
+- `include_catalog_only` (query) *boolean* — Also list catalog-only storefronts (`auth` is `none`): they publish lists and prices but have no account to connect.
+
 ### Responses
 
 - `200` — Deployed content sources. Body: [`SourcesResponse`](schemas.md#sourcesresponse) (`application/json`)
-  - `sources` *array of [`SourceInfo`](schemas.md#sourceinfo)*, **required** — Enabled storefronts the SPA may offer for connect / login; a catalog-only storefront (no sign-in) is left out.
+  - `sources` *array of [`SourceInfo`](schemas.md#sourceinfo)*, **required** — Enabled storefronts the SPA may offer for connect / login. A catalog-only storefront (no sign-in) is listed only when asked for.
 - `504` — The request ran past the API's time budget. Body: string (`text/plain`)
 
 ### Example request
@@ -867,7 +874,7 @@ Schema:
           }
         }
       },
-      "description": "Enabled storefronts the SPA may offer for connect / login; a\ncatalog-only storefront (no sign-in) is left out."
+      "description": "Enabled storefronts the SPA may offer for connect / login. A\ncatalog-only storefront (no sign-in) is listed only when asked for."
     }
   }
 }

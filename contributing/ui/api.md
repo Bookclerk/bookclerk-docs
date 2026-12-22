@@ -1470,6 +1470,15 @@ state?: DiscoverFeedState;
 How current the stored shelves are: `preparing` (none stored yet),
 `refreshing` (newer ones queued) or `ready`.
 
+##### visibility?
+
+```ts
+visibility?: string;
+```
+
+Names what the viewer may see; a read whose value differs from the one
+on screen was made after their scope, controls or prices changed.
+
 ***
 
 ### DiscoverShelf
@@ -13918,10 +13927,17 @@ Object with browser `url` to open.
 ### portalSources()
 
 ```ts
-function portalSources(): Promise<PortalSource[]>;
+function portalSources(options?): Promise<PortalSource[]>;
 ```
 
-Lists connectable storefronts for Accounts.
+Lists storefronts: those Accounts can connect, or every one.
+
+#### Parameters
+
+| Parameter | Type | Description |
+| ------ | ------ | ------ |
+| `options?` | \{ `includeCatalogOnly?`: `boolean`; \} | `includeCatalogOnly` adds storefronts with no sign-in (`auth: "none"`), which publish lists and prices but have nothing to connect. |
+| `options.includeCatalogOnly?` | `boolean` | - |
 
 #### Returns
 

@@ -705,6 +705,7 @@ the external guest RPC. This crate owns the greenfield schema
 - `store::SeedScope`
 - `store::SeenObject`
 - `store::StoreCallHit`
+- `store::StoreCallKind`
 - `store::StoreFeed`
 - `store::StoredCandidate`
 - `store::StoredDiscoverTaste`
