@@ -314,6 +314,7 @@ See `docs/plugins/README.md`, `docs/adr/plugin-workers-rpc-workerd.md`, and
 | [`set_webhook_public_origin`](#set_webhook_public_origin) | function | Sets the origin webhook URLs are built on. |
 | [`webhook_public_origin`](#webhook_public_origin) | function | The origin webhook URLs are built on, when one is set. |
 | [`SessionShutdown`](#sessionshutdown) | type alias | Shutdown hook invoked the moment a live session is fenced. |
+| [`ErrorDetails`](#errordetails) | type alias | A guest error's structured detail object (`PluginError.details`). |
 | [`Result`](#result) | type alias | Result alias for `PluginError`. |
 | [`GuestDatabaseFactory`](#guestdatabasefactory) | type alias | Send-safe constructor for a per-binding `bookclerk_plugin_sdk::GuestDatabase`. |
 | [`SettingDestinationMap`](#settingdestinationmap) | type alias | Per setting key, the destinations a plugin's instances name now. |
@@ -6124,15 +6125,15 @@ pub enum PluginError {
     InstanceSelection(String),
     Conflict(String),
     NotFound(String),
-    Unavailable(String),
+    Unavailable { message: String, details: Option<ErrorDetails> },
     Io(Error),
     Json(Error),
     Toml(Error),
     Manifest(Error),
     Other(Error),
-    RateLimited { message: String, retry_after: Option<Duration> },
+    RateLimited { message: String, retry_after: Option<Duration>, details: Option<ErrorDetails> },
     RefreshKeptElsewhere(String),
-    Abi { code: String, message: String, details: Option<Map<String, Value>> },
+    Abi { code: String, message: String, details: Option<ErrorDetails> },
 }
 ```
 
@@ -6149,6 +6150,8 @@ Failures from discovery, RPC, consent, or plugin adapters.
 - `NotFound`: A plugin, version, or row the request names does not exist.
 - `Unavailable`: Backend or plugin transport is temporarily unreachable; retry the same
   idempotency key when the caller still holds consume-once material.
+  - `message`: Operator-facing explanation.
+  - `details`: The guest's structured detail object, when it sent one.
 - `Io`: Filesystem or process I/O failure.
 - `Json`: JSON encode/decode failure on the RPC wire or grant file.
 - `Toml`: TOML decode failure (settings tables, legacy paths).
@@ -6158,6 +6161,8 @@ Failures from discovery, RPC, consent, or plugin adapters.
   `retry_after` is how long it said, when it did.
   - `message`: Operator-facing explanation (which backend, which call).
   - `retry_after`: How long the backend asked to be left alone, when it said.
+  - `details`: The guest's structured detail object as it came
+    (`retryAfterMs` included), when it sent one.
 - `RefreshKeptElsewhere`: A single-keeper storefront refused an expired sign-in it was told
   another install keeps (ABI `unauthorized`, `details.reason =
   "refresh_kept_elsewhere"`): it did not refresh it at the store.
@@ -6239,8 +6244,8 @@ Maps a guest ABI error like [`Self::from_abi`](#pluginerrorfrom_abi), keeping it
 
 ##### Returns
 
-[`Self::Unavailable`](#pluginerror) for `unavailable` (which carries no details),
-otherwise [`Self::Abi`](#pluginerror) with the wire code, message and details.
+[`Self::Unavailable`](#pluginerror) for `unavailable`, otherwise [`Self::Abi`](#pluginerror) with
+the wire code; both keep the message and details.
 
 #### PluginError::is_ambiguous_transport
 
@@ -9464,6 +9469,14 @@ pub type SessionShutdown = Arc<dyn Fn() + Send + Sync>;
 ```
 
 Shutdown hook invoked the moment a live session is fenced.
+
+### ErrorDetails
+
+```rust
+pub type ErrorDetails = Map<String, Value>;
+```
+
+A guest error's structured detail object (`PluginError.details`).
 
 ### Result
 

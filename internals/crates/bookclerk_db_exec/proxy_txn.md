@@ -131,6 +131,28 @@ pub fn deadline_expired(&self) -> bool
 
 True when an armed deadline has elapsed.
 
+#### ExecBudget::interrupted
+
+```rust
+pub fn interrupted(&self) -> bool
+```
+
+True when the running statement's result has nowhere to go or no time
+left: the deadline has elapsed, or the streamed read it feeds was
+dropped. An engine's progress handler stops the statement on it.
+
+#### ExecBudget::streamed_reader_gone
+
+```rust
+pub fn streamed_reader_gone(&self) -> bool
+```
+
+True while a query still holds the page sink
+([`Self::set_row_pages`](#execbudgetset_row_pages)) of a streamed read that was dropped.
+
+`false` again once that query has ended and let go of the sink, so a
+later statement of the request (its `ROLLBACK`) is not stopped.
+
 #### ExecBudget::cancelled
 
 ```rust

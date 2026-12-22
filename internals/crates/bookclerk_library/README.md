@@ -984,7 +984,7 @@ pub trait AtomicTxnBackend: Send + Sync {
         plugin_id: &'life4 str,
         resource_class: &'life5 str,
         max_in_flight: u32,
-    ) -> Pin<Box<dyn Future<Output = Result<Option<EventDeliveryRecord>>> + Send + 'async_trait>>
+    ) -> Pin<Box<dyn Future<Output = Result<Option<EventDeliveryFence>>> + Send + 'async_trait>>
     where
         Self: 'async_trait,
         'life0: 'async_trait,
@@ -1316,7 +1316,7 @@ fn claim_event_delivery<'life0, 'life1, 'life2, 'life3, 'life4, 'life5, 'async_t
     plugin_id: &'life4 str,
     resource_class: &'life5 str,
     max_in_flight: u32,
-) -> Pin<Box<dyn Future<Output = Result<Option<EventDeliveryRecord>>> + Send + 'async_trait>>
+) -> Pin<Box<dyn Future<Output = Result<Option<EventDeliveryFence>>> + Send + 'async_trait>>
 where
     Self: 'async_trait,
     'life0: 'async_trait,
@@ -1328,6 +1328,9 @@ where
 ```
 
 CAS-claim one pending delivery after the host has filtered eligibility.
+
+Answers the claim's fence only; the caller reads the row back by it,
+so the receipt stays small whatever the delivery carries.
 
 Implemented by: `NamedAtomicBackend<R>`
 

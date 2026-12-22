@@ -108,6 +108,7 @@ RPC). Product spawn requires `plugin.toml` `api_version = 3`. There is no
 | [`UnresolvedExecuteRequest`](#unresolvedexecuterequest) | struct | Source SQL that has not been host-canonicalized. |
 | [`PluginMigration`](#pluginmigration) | struct | One plugin-owned migration application in registration order. |
 | [`HostAdapterDatabaseSessionClient`](#hostadapterdatabasesessionclient) | struct | Host-side client for the host-private envelope `execute` on an open adapter session capability. |
+| [`ReplySizeMeter`](#replysizemeter) | struct | Counts the encoded size of an execute reply fed to it part by part: the operation id, each statement's columns and rows, then the timing. |
 | [`RpcFeature`](#rpcfeature) | struct | Known RPC feature names. |
 | [`StreamCopyHandler`](#streamcopyhandler) | struct | Default `JobRunner` for the stream-copy vertical slice. |
 | [`StreamCopySpec`](#streamcopyspec) | struct | JSON body for a `stream_copy` `JobInvocation`. |
@@ -605,6 +606,7 @@ RPC). Product spawn requires `plugin.toml` `api_version = 3`. There is no
 - [`db_stream::encode_execute_stream`](db_stream.md#encode_execute_stream)
 - [`db_stream::encode_execute_stream_error`](db_stream.md#encode_execute_stream_error)
 - [`db_stream::encode_rows_frames`](db_stream.md#encode_rows_frames)
+- [`db_stream::ExecuteFrameMeter`](db_stream.md#executeframemeter)
 - [`db_stream::ExecuteStream`](db_stream.md#executestream)
 - [`db_stream::ExecuteStreamBody`](db_stream.md#executestreambody)
 - [`db_stream::ExecuteStreamDecoder`](db_stream.md#executestreamdecoder)
@@ -5232,6 +5234,73 @@ pub fn from_session_client(client: Client) -> Self
 Casts a public adapter session capability to the host-private interface.
 
 Implements: `HostAdapterDatabaseSession`
+
+### ReplySizeMeter
+
+```rust
+pub struct ReplySizeMeter {
+    /* private fields */
+}
+```
+
+Counts the encoded size of an execute reply fed to it part by part: the
+operation id, each statement's columns and rows, then the timing.
+
+After every part the sizes are those of the reply made of the parts so
+far (with an empty timing until [`Self::end`](#replysizemeterend)), exactly as the encoders
+would measure it. A size never shrinks as parts are added, so a size
+past a cap means the whole reply is past it too.
+
+#### ReplySizeMeter::new
+
+```rust
+pub fn new(operation_id: &str) -> Self
+```
+
+Starts a reply that echoes `operation_id`.
+
+#### ReplySizeMeter::statement
+
+```rust
+pub fn statement(&mut self, columns: &[DbColumn])
+```
+
+Opens the next statement result, with `columns` and no rows yet.
+
+#### ReplySizeMeter::rows
+
+```rust
+pub fn rows(&mut self, rows: &[DbRow])
+```
+
+Adds `rows` to the open statement.
+
+#### ReplySizeMeter::end
+
+```rust
+pub fn end(&mut self, timing: &DbTiming)
+```
+
+Ends the reply with `timing`.
+
+#### ReplySizeMeter::statement_bytes
+
+```rust
+pub fn statement_bytes(&self) -> u64
+```
+
+Bytes of the open statement's encoding
+([`crate::encoded_statement_result_bytes`](#encoded_statement_result_bytes)).
+
+#### ReplySizeMeter::reply_bytes
+
+```rust
+pub fn reply_bytes(&self) -> u64
+```
+
+Bytes of the reply's encoding ([`crate::encoded_execute_reply_bytes`](#encoded_execute_reply_bytes)).
+
+Implements: `Clone`, `Debug`
 
 ### RpcFeature
 

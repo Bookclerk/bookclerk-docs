@@ -17,6 +17,7 @@ state machine over the same bytes.
 | Item | Kind | Summary |
 | --- | --- | --- |
 | [`ExecuteStreamLimits`](#executestreamlimits) | struct | What a receiver lets a streamed reply grow to. |
+| [`ExecuteFrameMeter`](#executeframemeter) | struct | Reads the length of each frame of a stream from its header as the bytes pass by, holding none of them, so a relay can account for a wide frame before the rest of it arrives. |
 | [`ExecuteStreamDecoder`](#executestreamdecoder) | struct | Sans-IO decoder of a streamed execute reply: feed it bytes in any split, then take the reassembled `ExecuteReply`. |
 | [`ExecuteStream`](#executestream) | struct | A streamed execute reply in flight: the frames, either inline or behind a reader, before the receiver reassembles them. |
 | [`ExecuteStreamFrame`](#executestreamframe) | enum | One frame of a streamed execute reply, in Rust terms. |
@@ -71,6 +72,54 @@ budget plus one eighth for frame headers and one window of slack. A
 `0` budget accepts one window.
 
 Implements: `Clone`, `Copy`, `Debug`, `Eq`, `PartialEq`
+
+### ExecuteFrameMeter
+
+```rust
+pub struct ExecuteFrameMeter {
+    /* private fields */
+}
+```
+
+Reads the length of each frame of a stream from its header as the bytes
+pass by, holding none of them, so a relay can account for a wide frame
+before the rest of it arrives.
+
+It follows the bytes [`ExecuteStreamDecoder`](#executestreamdecoder) accepts: at a header the
+decoder refuses (several segments, or a frame past the budget's ceiling)
+it stops, because the stream ends there.
+
+#### ExecuteFrameMeter::new
+
+```rust
+pub fn new(limits: ExecuteStreamLimits) -> Self
+```
+
+A meter for a stream held to `limits`.
+
+#### ExecuteFrameMeter::open_frame
+
+```rust
+pub fn open_frame(&self) -> Option<u64>
+```
+
+Whole length of the frame whose header has arrived and whose end has
+not, or `None` between frames.
+
+#### ExecuteFrameMeter::push
+
+```rust
+pub fn push(&mut self, bytes: &[u8]) -> Option<u64>
+```
+
+Follows the next bytes of the stream.
+
+##### Returns
+
+The length in bytes of the widest frame whose header these bytes
+completed, or `None` when they completed none.
+
+Implements: `Clone`, `Debug`
 
 ### ExecuteStreamDecoder
 
