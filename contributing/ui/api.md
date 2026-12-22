@@ -10950,6 +10950,16 @@ Resolves when elevation is cleared.
 
 ***
 
+### SIGN\_OUT\_FAILED
+
+```ts
+const SIGN_OUT_FAILED: "Could not sign out, so you may still be signed in. Try again in a moment." = "Could not sign out, so you may still be signed in. Try again in a moment.";
+```
+
+What a page says when [signOut](#signout) failed.
+
+***
+
 ### TASTE\_CHARTS
 
 ```ts
@@ -13745,7 +13755,11 @@ Clears the portal / user session cookie.
 
 `Promise`\<`void`\>
 
-Resolves when logout finishes (best-effort).
+Resolves when the library answered that the sign-out is done.
+
+#### Throws
+
+When the library answers anything else.
 
 ***
 
@@ -14981,23 +14995,31 @@ The taste after the change.
 ### signOut()
 
 ```ts
-function signOut(role?): Promise<void>;
+function signOut(): Promise<void>;
 ```
 
-Signs out regardless of operator vs user/portal session, after the
-work registered with [beforeSignOut](#beforesignout).
+Signs out of every session this browser holds, after the work
+registered with [beforeSignOut](#beforesignout).
 
-#### Parameters
+The library decides what there is to end, not the role on the page:
+while the operator or an elevated Owner impersonates someone, that role
+is the impersonated person's, and the operator session must end too.
 
-| Parameter | Type | Description |
-| ------ | ------ | ------ |
-| `role?` | [`AuthRole`](#authrole) | Current session role; portal roles use portal logout. |
+The library refuses that only when no operator session is left: the user
+session ended meanwhile, or could not be checked. The user session's own
+sign-out, which needs no such check, then clears its cookie.
 
 #### Returns
 
 `Promise`\<`void`\>
 
-Resolves when logout completes.
+Resolves when the library answered that the sign-out is done.
+
+#### Throws
+
+When it did not: the browser may still be signed in, so the page
+  says so ([SIGN\_OUT\_FAILED](#sign_out_failed)) rather than show the sign-in
+  screen.
 
 ***
 
