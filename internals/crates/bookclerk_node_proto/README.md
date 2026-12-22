@@ -62,8 +62,8 @@ questions and wakes the branch, which pulls them with
 [`Body::CatalogQuestions`](#body) and answers with [`Body::CatalogFound`](#body).
 
 A branch Owner's own state (listening progress, bookmarks, finished
-marks, ratings, tags, follows, taste exclusions) follows them to the
-library: the branch pushes [`PersonRecord`](#personrecord)s with [`Body::PersonPush`](#body)
+marks, reading status, ratings, reviews, tags, follows, taste
+exclusions) follows them to the library: the branch pushes [`PersonRecord`](#personrecord)s with [`Body::PersonPush`](#body)
 and pulls the library's with [`Body::PersonPull`](#body), versioned so that
 links of any shape converge.
 
@@ -157,6 +157,8 @@ bytes.
 | [`PersonRecord`](#personrecord) | struct | One record of a person's state and its version. |
 | [`Present`](#present) | struct | A record that is present without settings (a taste exclusion). |
 | [`ProgressState`](#progressstate) | struct | How far the person has listened to an edition. |
+| [`ReviewState`](#reviewstate) | struct | The person's own review of a work. |
+| [`TitleChangeTimes`](#titlechangetimes) | struct | When the fields of a `TitleState` last changed, in milliseconds since the Unix epoch, each at most the record's own version time; `None` for a field with no known change. A receiver keeps them with the fields, so its store sync orders them against the store's changes as the sender's would. |
 | [`TitleState`](#titlestate) | struct | The person's own state for a work. |
 | [`WishState`](#wishstate) | struct | An open wish for a work: its title and people, so a library that does not know the book yet can still place the wish. |
 | [`BranchRequest`](#branchrequest) | struct | One request a branch claimed: "send this library that book". |
@@ -192,6 +194,7 @@ bytes.
 | [`PersonBatchError`](#personbatcherror) | enum | Why a batch arrives broken. |
 | [`PersonKind`](#personkind) | enum | The kind of a record, as `person_records.kind` stores it. |
 | [`PersonState`](#personstate) | enum | What one record is about and its state, tagged by `kind`. A `state` of `None` is a tombstone. |
+| [`ReadingStatus`](#readingstatus) | enum | Where the person is with a work. |
 | [`RequestOutcome`](#requestoutcome) | enum | What a branch did with a claimed request. |
 | [`SealError`](#sealerror) | enum | Why a sealed box could not be made or opened. |
 | [`ConnectionType`](#connectiontype) | enum | How a joining install connects to a library. |
@@ -263,10 +266,12 @@ bytes.
 | [`questions_problem`](#questions_problem) | function | Why a list of questions is malformed, or `None`: at most `MAX_LOOKUP_WORKS` well-formed questions, each about a different work. |
 | [`parse_patron_link_callback`](#parse_patron_link_callback) | function | Reads a `POST /api/me/linked-libraries/callback` body. |
 | [`parse_patron_link_library`](#parse_patron_link_library) | function | Reads a `POST /api/me/linked-libraries/start` or `/unlink` body. |
+| [`is_calendar_day`](#is_calendar_day) | function | True for a real calendar day written `YYYY-MM-DD` (years 0001 to 9999). |
 | [`is_catalog_id`](#is_catalog_id) | function | True for a global catalog id of the given type letter in its canonical spelling: the letter, then 26 upper-case Crockford base32 characters whose value fits 128 bits (the first character is `0` to `7`). |
 | [`is_hlc_origin`](#is_hlc_origin) | function | True for an origin: 1 to `MAX_HLC_ORIGIN_BYTES` ASCII letters, digits, `-` and `_`. |
+| [`is_language_code`](#is_language_code) | function | True for a language as positions name it: a normalized primary code of two or three lower-case ASCII letters (`en`). |
 | [`parse_person_records`](#parse_person_records) | function | Parses a serialized record list (the `records` of a `crate::Body::PersonPush` or `crate::Body::PersonRecords`) and checks it with `person_records_problem`. Sans-IO: the receiver of a frame and the `person_records` fuzz target run the same code. |
-| [`person_records_problem`](#person_records_problem) | function | Why a batch of records is refused, or `None` when it holds: at most `MAX_PERSON_RECORDS` records, each well formed with a version whose origin is well formed and whose time leads `now_ms` by at most `MAX_HLC_LEAD_MS`, and no person, kind and key named twice. |
+| [`person_records_problem`](#person_records_problem) | function | Why a batch of records is refused, or `None` when it holds: at most `MAX_PERSON_RECORDS` records, each well formed with a version whose origin is well formed and whose time leads `now_ms` by at most `MAX_HLC_LEAD_MS`, no field changed later than its record's version, and no person, kind and key named twice. |
 | [`claimed_problem`](#claimed_problem) | function | Why a list of claimed requests is malformed, or `None`: at most `MAX_CLAIMED_REQUESTS` well-formed requests, each for a different job. |
 | [`finish_problem`](#finish_problem) | function | The problem with a `requests.finish {job, generation}` a library received, or `None` when both are ones it could have handed out. |
 | [`is_request_job`](#is_request_job) | function | True for a request's job id: 1 to `MAX_REQUEST_JOB_BYTES` ASCII letters, digits, `-` and `_`. |
@@ -409,6 +414,8 @@ bytes.
 | [`MAX_PERSON_TAG_BYTES`](#max_person_tag_bytes) | constant | Longest tag, in bytes. |
 | [`MAX_RATING_TENTHS`](#max_rating_tenths) | constant | Highest rating, in tenths of a star (five stars). |
 | [`MAX_REF_IDENTIFIERS`](#max_ref_identifiers) | constant | Most identifiers one `ItemRef` or `EntityRef` carries. |
+| [`MAX_REVIEW_TEXT_BYTES`](#max_review_text_bytes) | constant | Longest review text, in bytes. A page of the clerk socket (60 KiB) holds one such review even when JSON escapes every byte of it. |
+| [`MAX_REVIEW_TITLE_BYTES`](#max_review_title_bytes) | constant | Longest review headline, in bytes. |
 | [`MAX_WISH_AUTHORS`](#max_wish_authors) | constant | Most people a wish names. |
 | [`MAX_WISH_AUTHOR_BYTES`](#max_wish_author_bytes) | constant | Most bytes of one person a wish names. |
 | [`MAX_WISH_TITLE_BYTES`](#max_wish_title_bytes) | constant | Most bytes of a wished title. |
@@ -2157,6 +2164,7 @@ pub struct ProgressState {
     pub position_ms: u64,
     pub duration_ms: Option<u64>,
     pub finished: bool,
+    pub language: Option<String>,
 }
 ```
 
@@ -2167,8 +2175,70 @@ How far the person has listened to an edition.
 - `position_ms`: Position on the edition's timeline, in milliseconds.
 - `duration_ms`: The runtime the last player reported, in milliseconds.
 - `finished`: Whether they reached its end.
+- `language`: The language of the recording the position was measured on
+  ([`is_language_code`](#is_language_code)), for files that hold a stream per language;
+  `None` when the files have one stream or the player chose none.
 
-Implements: `Clone`, `Copy`, `Debug`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`
+Implements: `Clone`, `Debug`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`
+
+### ReviewState
+
+```rust
+pub struct ReviewState {
+    pub title: Option<String>,
+    pub text: String,
+    pub post_to_store: bool,
+    pub changed_at_ms: Option<u64>,
+}
+```
+
+The person's own review of a work.
+
+**Fields**
+
+- `title`: The headline, at most [`MAX_REVIEW_TITLE_BYTES`](#max_review_title_bytes), when it has one.
+- `text`: The text, never empty, at most [`MAX_REVIEW_TEXT_BYTES`](#max_review_text_bytes); may hold
+  line breaks and tabs.
+- `post_to_store`: Whether the person lets the store sync post it on their store
+  account.
+- `changed_at_ms`: When the text last changed, in milliseconds since the Unix epoch, at
+  most the record's own version time; `None` when not known.
+
+Implements: `Clone`, `Debug`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`
+
+### TitleChangeTimes
+
+```rust
+pub struct TitleChangeTimes {
+    pub finished: Option<u64>,
+    pub ratings: Option<u64>,
+    pub reading_status: Option<u64>,
+    pub reading_dates: Option<u64>,
+}
+```
+
+When the fields of a [`TitleState`](#titlestate) last changed, in milliseconds since
+the Unix epoch, each at most the record's own version time; `None` for a
+field with no known change. A receiver keeps them with the fields, so
+its store sync orders them against the store's changes as the sender's
+would.
+
+**Fields**
+
+- `finished`: The finished flag.
+- `ratings`: The ratings.
+- `reading_status`: The reading status.
+- `reading_dates`: The days started and finished.
+
+#### TitleChangeTimes::is_empty
+
+```rust
+pub fn is_empty(&self) -> bool
+```
+
+True when no field has a known change time.
+
+Implements: `Clone`, `Copy`, `Debug`, `Default`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`
 
 ### TitleState
 
@@ -2179,6 +2249,10 @@ pub struct TitleState {
     pub rating_performance: Option<u16>,
     pub rating_story: Option<u16>,
     pub tags: Vec<String>,
+    pub reading_status: Option<ReadingStatus>,
+    pub started_on: Option<String>,
+    pub finished_on: Option<String>,
+    pub changed_at_ms: TitleChangeTimes,
 }
 ```
 
@@ -2191,6 +2265,10 @@ The person's own state for a work.
 - `rating_performance`: Performance rating, in tenths of a star.
 - `rating_story`: Story rating, in tenths of a star.
 - `tags`: The person's tags, at most [`MAX_PERSON_TAGS`](#max_person_tags).
+- `reading_status`: Reading status, or `None` when the work is on no shelf.
+- `started_on`: The day they started it ([`is_calendar_day`](#is_calendar_day)).
+- `finished_on`: The day they finished it ([`is_calendar_day`](#is_calendar_day)).
+- `changed_at_ms`: When the fields last changed.
 
 Implements: `Clone`, `Debug`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`
 
@@ -3766,6 +3844,7 @@ pub enum PersonKind {
     Wish,
     Held,
     Notified,
+    Review,
 }
 ```
 
@@ -3781,11 +3860,12 @@ The kind of a record, as `person_records.kind` stores it.
 - `Wish`: [`PersonState::Wish`](#personstate).
 - `Held`: [`PersonState::Held`](#personstate).
 - `Notified`: [`PersonState::Notified`](#personstate).
+- `Review`: [`PersonState::Review`](#personstate).
 
 #### PersonKind::ALL
 
 ```rust
-pub const ALL: [Self; 8] = _
+pub const ALL: [Self; 9] = _
 ```
 
 Every kind.
@@ -3815,6 +3895,7 @@ pub enum PersonState {
     Progress { edition: ItemRef, state: Option<ProgressState> },
     Bookmark { edition: ItemRef, bookmark: String, state: Option<BookmarkState> },
     TitleState { work: ItemRef, state: Option<TitleState> },
+    Review { work: ItemRef, state: Option<ReviewState> },
     Follow { entity: EntityRef, state: Option<FollowState> },
     Exclusion { work: ItemRef, state: Option<Present> },
     Held { work: ItemRef, state: Option<Present> },
@@ -3835,9 +3916,13 @@ What one record is about and its state, tagged by `kind`. A `state` of
   - `edition`: The edition.
   - `bookmark`: The bookmark's own id, the same on every install.
   - `state`: The bookmark, or `None` once deleted.
-- `TitleState`: Finished flag, ratings and tags for a work (`user_title_state`).
+- `TitleState`: Finished flag, reading status and dates, ratings and tags for a work
+  (`user_title_state`).
   - `work`: The work.
   - `state`: The state, or `None` once cleared.
+- `Review`: The person's own review of a work (`user_reviews`).
+  - `work`: The work.
+  - `state`: The review, or `None` once removed.
 - `Follow`: A series, author or narrator followed (`patron_follows`).
   - `entity`: What is followed.
   - `state`: The follow, or `None` once unfollowed.
@@ -3890,10 +3975,42 @@ pub fn problem(&self) -> Option<&'static str>
 ```
 
 Why a receiver would refuse the record (a reference, position,
-title, rating or tag past its limits), or `None`. A sender checks
-its own records with it, so one bad row cannot stall a link.
+language, title, rating, tag, day or review past its limits), or
+`None`. A sender checks its own records with it, so one bad row cannot stall a link.
+
+#### PersonState::cap_change_times
+
+```rust
+pub fn cap_change_times(&mut self, max_ms: u64)
+```
+
+Lowers every field change time past `max_ms` to it: a record's
+fields cannot have changed after its version, and
+[`person_records_problem`](#person_records_problem) refuses one that says so.
 
 Implements: `Clone`, `Debug`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`
+
+### ReadingStatus
+
+```rust
+pub enum ReadingStatus {
+    WantToRead,
+    Reading,
+    Read,
+    DidNotFinish,
+}
+```
+
+Where the person is with a work.
+
+**Variants**
+
+- `WantToRead`: Wants to read it.
+- `Reading`: Reading or listening now.
+- `Read`: Read it.
+- `DidNotFinish`: Stopped without finishing.
+
+Implements: `Clone`, `Copy`, `Debug`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`
 
 ### RequestOutcome
 
@@ -5028,6 +5145,14 @@ The trimmed library id when the body is at most
 `library_id`, written once, and that id is a library id
 ([`is_library_id`](#is_library_id)) once trimmed; otherwise `None`.
 
+### is_calendar_day
+
+```rust
+pub fn is_calendar_day(day: &str) -> bool
+```
+
+True for a real calendar day written `YYYY-MM-DD` (years 0001 to 9999).
+
 ### is_catalog_id
 
 ```rust
@@ -5046,6 +5171,15 @@ pub fn is_hlc_origin(origin: &str) -> bool
 
 True for an origin: 1 to [`MAX_HLC_ORIGIN_BYTES`](#max_hlc_origin_bytes) ASCII letters, digits,
 `-` and `_`.
+
+### is_language_code
+
+```rust
+pub fn is_language_code(code: &str) -> bool
+```
+
+True for a language as positions name it: a normalized primary code of
+two or three lower-case ASCII letters (`en`).
 
 ### parse_person_records
 
@@ -5077,7 +5211,8 @@ pub fn person_records_problem(
 Why a batch of records is refused, or `None` when it holds: at most
 [`MAX_PERSON_RECORDS`](#max_person_records) records, each well formed with a version whose
 origin is well formed and whose time leads `now_ms` by at most
-[`MAX_HLC_LEAD_MS`](#max_hlc_lead_ms), and no person, kind and key named twice.
+[`MAX_HLC_LEAD_MS`](#max_hlc_lead_ms), no field changed later than its record's version,
+and no person, kind and key named twice.
 
 ### claimed_problem
 
@@ -6529,6 +6664,23 @@ pub const MAX_REF_IDENTIFIERS: usize = 8;
 ```
 
 Most identifiers one [`ItemRef`](#itemref) or [`EntityRef`](#entityref) carries.
+
+### MAX_REVIEW_TEXT_BYTES
+
+```rust
+pub const MAX_REVIEW_TEXT_BYTES: usize = 8192;
+```
+
+Longest review text, in bytes. A page of the clerk socket (60 KiB)
+holds one such review even when JSON escapes every byte of it.
+
+### MAX_REVIEW_TITLE_BYTES
+
+```rust
+pub const MAX_REVIEW_TITLE_BYTES: usize = 256;
+```
+
+Longest review headline, in bytes.
 
 ### MAX_WISH_AUTHORS
 
