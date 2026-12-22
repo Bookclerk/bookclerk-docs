@@ -23,7 +23,7 @@ See `docs/adr/desktop-window-identity.md`.
 | [`WindowJar`](#windowjar) | struct | The session cookies the window holds: never sent to the page, added to each request instead of anything the page sent. |
 | [`mint`](#mint) | function | Mints a window session for `user_id`: a portal session labelled **Desktop app on `<computer>`** in the patron's session list, lasting `DESKTOP_SESSION_TTL`. |
 | [`patron`](#patron) | function | The patron a window session signs in as, when it still can: the session exists and has not expired, and its patron exists and is not disabled. |
-| [`end`](#end) | function | Ends a session the window no longer uses (best effort). |
+| [`end`](#end) | function | Ends a session the window no longer uses. Best effort: a failure is logged, and the session then lasts until it expires. |
 | [`remembered`](#remembered) | function | The patron session this branch's window last signed in with. |
 | [`remember`](#remember) | function | Seals `session` as the one this branch's window signs in with, replacing any other. |
 | [`forget`](#forget) | function | Forgets the session this branch's window signs in with. |
@@ -73,6 +73,7 @@ pub struct WindowJar {
     pub portal: Option<String>,
     pub operator: Option<String>,
     pub operator_until: Option<Instant>,
+    pub set_aside: Option<String>,
 }
 ```
 
@@ -86,6 +87,9 @@ each request instead of anything the page sent.
   while the patron is elevated.
 - `operator_until`: When the operator cookie's `Max-Age` runs out; `None` for a cookie
   with no `Max-Age`, which lasts until the window closes.
+- `set_aside`: The patron's own portal session token while the window impersonates
+  a user and [`Self::portal`](#windowjar) holds one of that user's. Never sent;
+  put back when impersonation stops, and ended on sign-out.
 
 #### WindowJar::cookie_header
 
@@ -186,7 +190,8 @@ not taken for an ended session.
 pub async fn end(library: &LibraryStore, session: &WindowSession)
 ```
 
-Ends a session the window no longer uses (best effort).
+Ends a session the window no longer uses. Best effort: a failure is
+logged, and the session then lasts until it expires.
 
 #### Arguments
 

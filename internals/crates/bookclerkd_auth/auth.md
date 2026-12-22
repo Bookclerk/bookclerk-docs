@@ -996,8 +996,9 @@ End elevation by revoking the elevated operator session cookie.
 ```rust
 pub async fn impersonate(
     __arg0: State<Arc<AppState>>,
+    window: Option<Extension<WindowRequest>>,
     headers: HeaderMap,
-    __arg2: Json<ImpersonateRequest>,
+    __arg3: Json<ImpersonateRequest>,
 ) -> Result<Response, CallerRefusal>
 ```
 

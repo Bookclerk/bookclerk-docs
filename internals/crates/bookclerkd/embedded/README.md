@@ -29,8 +29,9 @@ added.
 **The kept session.** A sign-in in the window (a response that sets the
 patron's portal session while no elevation is active) seals the session
 for the next launch; creating the library's first Owner in the window
-signs the window in as that Owner; signing out forgets it. Elevating,
-impersonating and ending either never touch it. The router sees every
+signs the window in as that Owner; signing out ends and forgets it, also
+while impersonating. Elevating, impersonating and ending either never
+touch it. The router sees every
 request as coming from [`EMBEDDED_ORIGIN`](../../bookclerk_window_policy/README.md#embedded_origin), a loopback origin, so a join
 or a library card sign-in asks the library to send the window back there.
 

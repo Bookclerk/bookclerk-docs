@@ -4158,7 +4158,7 @@ Operator (or elevated) session starts impersonating a User.
 
 ### Responses
 
-- `200` — The session now acts as the user. Body: [`ImpersonationStarted`](schemas.md#impersonationstarted) (`application/json`)
+- `200` — The session now acts as the user. The portal session cookie is set to one of theirs, and the portal session the request carried has ended. Body: [`ImpersonationStarted`](schemas.md#impersonationstarted) (`application/json`)
   - `ok` *boolean*, **required** — Always `true` on this success path.
   - `impersonating` *[`AuthMeImpersonating`](schemas.md#authmeimpersonating)*, **required** — The user the session now acts as.
 - `400` — Operator auth is off. As `text/plain`, when the body is not syntactically valid JSON. Body: [`ApiError`](schemas.md#apierror) (`application/json`); string (`text/plain`)
@@ -4241,7 +4241,7 @@ println!("{} {}", response.status(), response.text().await?);
 
 ### Example response
 
-Status `200`: The session now acts as the user.
+Status `200`: The session now acts as the user. The portal session cookie is set to one of theirs, and the portal session the request carried has ended.
 
 ```json
 {
