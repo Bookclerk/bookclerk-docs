@@ -7521,8 +7521,8 @@ Omitted when absent (wire zero value).
 external: boolean;
 ```
 
-When true, use external / paste-redirect OAuth instead of a local
-callback server.
+When true, the operator pastes the store's redirect URL back instead of
+the host serving the sign-in.
 
 ##### extra
 
@@ -7608,7 +7608,7 @@ to `external`.
 timeoutSecs?: number;
 ```
 
-Seconds to wait for OAuth callback capture; guest default when 0.
+Seconds a browser sign-in may take to complete; guest default when 0.
 Omitted when absent (wire zero value).
 
 ***

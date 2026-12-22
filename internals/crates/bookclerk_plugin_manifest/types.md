@@ -2073,9 +2073,8 @@ diagnostics still map `mode = "outbound"` to
 [`JailNetworkNeed::Outbound`](#jailnetworkneed). Fetch hostname allowlists (`domains`)
 remain workerd-only. `[oauth]` changes nothing here: browser sign-in is
 served by the host and handed to the guest's `loginRequest`, so no guest
-binds a listener. Only a workerd guest reports
-[`JailNetworkNeed::Listen`](#jailnetworkneed), for its loopback bridge to the Cloudflare
-child.
+binds a listener. A workerd guest reports [`JailNetworkNeed::None`]: its
+egress leaves as tunnels the host checks, so its jail needs no IP reach.
 
 ##### Returns
 
@@ -2567,7 +2566,6 @@ Implements: `Clone`, `Copy`, `Debug`, `Default`, `Deserialize<'de>`, `Eq`, `Hash
 pub enum JailNetworkNeed {
     None,
     Outbound,
-    Listen,
 }
 ```
 
@@ -2579,11 +2577,9 @@ workerd.
 
 **Variants**
 
-- `None`: No IP sockets (`mode = "deny"` on native).
+- `None`: No IP sockets: `mode = "deny"` on native, and every workerd guest.
 - `Outbound`: Native `outbound`, with or without `[oauth]`: coarse jail outbound (no
   hostname filter) and no listener.
-- `Listen`: Any workerd guest: loopback listen/connect to its Cloudflare child.
-  Native guests never get it; browser sign-in needs no guest listener.
 
 Implements: `Clone`, `Copy`, `Debug`, `Eq`, `PartialEq`
 

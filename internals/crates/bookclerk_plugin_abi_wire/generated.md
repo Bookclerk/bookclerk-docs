@@ -1237,12 +1237,12 @@ There is no files-dir root or library DB path -- only `pluginDataDir`.
 - `callback_public_base`: Unused: hosts leave it empty since browser sign-in moved to `signIn`,
   and guests ignore it. Kept so the ordinals stay append-only.
   `None` when absent (wire zero value).
-- `external`: When true, use external / paste-redirect OAuth instead of a local
-  callback server.
+- `external`: When true, the operator pastes the store's redirect URL back instead of
+  the host serving the sign-in.
 - `response_url`: Pre-supplied OAuth redirect URL (paste flow).
   `None` when absent (wire zero value).
 - `show_qr`: Prefer QR output when the guest supports it.
-- `timeout_secs`: Seconds to wait for OAuth callback capture; guest default when 0.
+- `timeout_secs`: Seconds a browser sign-in may take to complete; guest default when 0.
   `None` when absent (wire zero value).
 - `extra`: Store-specific knobs as `application/json`; guests may ignore unknowns.
 - `sign_in`: Where the host serves this browser sign-in, on `loginStart` only. Its

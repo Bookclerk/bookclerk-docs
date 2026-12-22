@@ -215,7 +215,7 @@ NOTIFY?: NotifyBinding;
 OAUTH?: unknown;
 ```
 
-`[oauth]` loopback helper; surface reserved.
+`[oauth]` browser sign-in: the host serves it, so the surface is reserved.
 
 ##### ORIGIN?
 

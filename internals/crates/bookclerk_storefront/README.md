@@ -581,10 +581,11 @@ Options for interactive / CLI login.
 - `force`: When true, overwrite an existing credential blob for the same account.
 - `sign_in`: Where the host serves a browser sign-in on the library's own origin;
   `None` when it cannot serve one (the CLI, a password login).
-- `external`: External / paste-redirect OAuth instead of a local callback server.
+- `external`: The operator pastes the store's redirect URL back instead of the host
+  serving the sign-in.
 - `response_url`: Pre-supplied OAuth redirect URL (with [`Self::external`](#loginoptions)).
 - `show_qr`: Emit a terminal QR for the authorize URL when the source supports it.
-- `timeout_secs`: Seconds to wait for OAuth callback capture (source-defined default when `None`).
+- `timeout_secs`: Seconds a browser sign-in may take to complete (source-defined default when `None`).
 - `extra`: Store-specific knobs (`audible_username`, `ascii_qr`, …). Guests may ignore unknowns.
 
 Implements: `Clone`, `Debug`, `Default`, `From<LoginParams>`
