@@ -7,7 +7,8 @@ interface in `crates/bookclerk-plugin-abi/schema/plugin.capnp`. Field
 names are the schema names (camelCase). Cap'n Proto unions become
 discriminated `{ kind, value }` unions; `Void` members carry no
 `value`. `Int64` is `bigint` (exact SQL integers); `UInt64` counters,
-sizes, and unix-millisecond timestamps are `number`. `Data` is
+sizes, and unix-millisecond timestamps are `number`, and the ones
+marked `$exact` (nanosecond timestamps) `bigint`. `Data` is
 `Uint8Array`. Interfaces are capabilities: their methods return
 promises and the wire codecs carry them through a transport cap table.
 
@@ -10247,7 +10248,7 @@ How the body is encoded: the plugin's `[observability] encoding`.
 ##### firstTimeUnixNano
 
 ```ts
-firstTimeUnixNano: number;
+firstTimeUnixNano: bigint;
 ```
 
 Time of the batch's oldest record (a log's time, a span's start, a
@@ -10256,7 +10257,7 @@ data point's time), in nanoseconds since the Unix epoch.
 ##### lastTimeUnixNano
 
 ```ts
-lastTimeUnixNano: number;
+lastTimeUnixNano: bigint;
 ```
 
 Time of the batch's newest record, in nanoseconds since the Unix epoch.
@@ -10481,7 +10482,7 @@ What `ObservabilityDestination.hotRows` asks a local store for.
 ##### endTimeUnixNano
 
 ```ts
-endTimeUnixNano: number;
+endTimeUnixNano: bigint;
 ```
 
 Record time wanted up to (exclusive), in nanoseconds since the Unix
@@ -10499,7 +10500,7 @@ most `maxObservabilityHotRowsBytes`.
 ##### startTimeUnixNano
 
 ```ts
-startTimeUnixNano: number;
+startTimeUnixNano: bigint;
 ```
 
 Oldest record time wanted, in nanoseconds since the Unix epoch.
@@ -10566,6 +10567,26 @@ The table (`logs`, `spans` or `metrics`).
 
 ***
 
+### ObservabilityPagedOutFiles
+
+The files a store wrote its rows to for one query.
+
+#### Properties
+
+##### keys
+
+```ts
+keys: string[];
+```
+
+Their keys, at most `maxObservabilityHotSkipKeys`, each 1 to 1,024
+visible ASCII bytes (no space, quote or backslash), and together at
+most `maxBytes`. An `observabilityHotRowsAfter` mark names every file
+its writer wrote from a sequence number on. A file merged since is
+named by what named the files it covers.
+
+***
+
 ### ObservabilityPartial
 
 Some records of a batch were refused for good (OTLP partial success).
@@ -10600,7 +10621,7 @@ One read-only query of a local store's logs, spans and metrics.
 ##### endTimeUnixNano
 
 ```ts
-endTimeUnixNano: number;
+endTimeUnixNano: bigint;
 ```
 
 Record time the query reads up to (exclusive), in nanoseconds since the
@@ -10622,6 +10643,19 @@ maxRows: number;
 ```
 
 Most rows to answer, 1 to `maxObservabilityQueryRows`.
+
+##### pagedOutKeys
+
+```ts
+pagedOutKeys: string[];
+```
+
+Files other nodes' stores wrote for this query instead of handing their
+rows over (`ObservabilityHotReply.pagedOutFiles`), spelled as there; at
+most `maxObservabilityQueryPagedOutKeys`. The store reads them after
+everything else and leaves out those that pass what one query may read,
+naming them in `ObservabilityRows.omittedKeys`, rather than refuse the
+query as it does for any other file.
 
 ##### skipKeys
 
@@ -10645,7 +10679,7 @@ One SQL `SELECT` (or `WITH ... SELECT`) over the `logs`, `spans` and
 ##### startTimeUnixNano
 
 ```ts
-startTimeUnixNano: number;
+startTimeUnixNano: bigint;
 ```
 
 Oldest record time the query reads, in nanoseconds since the Unix
@@ -10694,6 +10728,16 @@ columns: string[];
 ```
 
 Column names in result order, at most `maxObservabilityQueryColumns`.
+
+##### omittedKeys
+
+```ts
+omittedKeys: string[];
+```
+
+The entries of `ObservabilityQuery.pagedOutKeys` whose files the store
+left out, wholly or in part, because the query would have read too
+much; the host names the nodes that wrote them partial.
 
 ##### rows
 
@@ -16883,6 +16927,10 @@ type ObservabilityHotReply =
   | {
   kind: "err";
   value: PluginError;
+}
+  | {
+  kind: "pagedOutFiles";
+  value: ObservabilityPagedOutFiles;
 };
 ```
 

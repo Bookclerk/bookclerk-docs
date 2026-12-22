@@ -1661,6 +1661,17 @@ each).
 
 ***
 
+### MAX\_OBSERVABILITY\_QUERY\_PAGED\_OUT\_KEYS
+
+```ts
+const MAX_OBSERVABILITY_QUERY_PAGED_OUT_KEYS: 512;
+```
+
+Most `ObservabilityQuery.pagedOutKeys` (32 stores' `pagedOutFiles`), and
+so most `ObservabilityRows.omittedKeys`.
+
+***
+
 ### MAX\_OBSERVABILITY\_QUERY\_REPLY\_BYTES
 
 ```ts
@@ -2468,7 +2479,9 @@ const OBSERVABILITY_HOT_ROWS_AFTER: "after:";
 
 The `ObservabilityHotRows.skipKeys` prefix that names files a replica
 writes after it answered: `after:<writer as 16 hex digits>-<sequence>`
-skips that writer's unmerged files with this sequence or a later one.
+skips that writer's files with this sequence or a later one. In
+`ObservabilityPagedOutFiles.keys` it names the same files as the ones the
+replica wrote its rows to.
 
 ***
 

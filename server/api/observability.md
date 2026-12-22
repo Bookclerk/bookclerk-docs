@@ -26,7 +26,7 @@ Back to the [web API reference](README.md).
 
 - `200` — The rows the store answered. Body: [`ObservabilityQueryResponse`](schemas.md#observabilityqueryresponse) (`application/json`)
   - `store` *string*, **required** — The store that answered, by destination name.
-  - `partial` *array of [`PartialNode`](schemas.md#partialnode)*, **required** — Other nodes whose last minutes (the rows their stores had not yet written to files) the answer lacks: they did not answer in time, could not, or run another Bookclerk version. Node `*` means the other replicas could not be listed, so none was asked. Empty when every eligible node's contribution was available.
+  - `partial` *array of [`PartialNode`](schemas.md#partialnode)*, **required** — Other nodes whose last minutes (the rows their stores had not yet written to files) the answer lacks: they did not answer in time, could not, run another Bookclerk version, or sent rows that did not fit what the query could still read after the store's own files and the other nodes' rows. Node `*` means the other replicas could not be listed, so none was asked. Empty when every eligible node's contribution was available.
 - `400` — The SQL does not parse or plan, is not read-only, names a table the store does not keep, the range is not RFC 3339, or the range holds too many files. As `text/plain`, when the body is not syntactically valid JSON. Body: [`ErrorMessage`](schemas.md#errormessage) (`application/json`); string (`text/plain`)
   - `error` *string*, **required** — What went wrong, as the handler describes it.
 - `401` — The caller is not signed in, or the credential is wrong. Body: [`ApiError`](schemas.md#apierror) (`application/json`)
@@ -207,7 +207,7 @@ Schema:
               }
             }
           },
-          "description": "Other nodes whose last minutes (the rows their stores had not yet\nwritten to files) the answer lacks: they did not answer in time,\ncould not, or run another Bookclerk version. Node `*` means the\nother replicas could not be listed, so none was asked. Empty when\nevery eligible node's contribution was available."
+          "description": "Other nodes whose last minutes (the rows their stores had not yet\nwritten to files) the answer lacks: they did not answer in time,\ncould not, run another Bookclerk version, or sent rows that did not\nfit what the query could still read after the store's own files and\nthe other nodes' rows. Node `*` means the other replicas could not\nbe listed, so none was asked. Empty when every eligible node's contribution was available."
         }
       }
     }

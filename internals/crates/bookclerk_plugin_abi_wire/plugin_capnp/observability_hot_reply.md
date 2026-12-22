@@ -52,6 +52,12 @@ pub fn has_rows(&self) -> bool
 pub fn has_err(&self) -> bool
 ```
 
+#### Reader::has_paged_out_files
+
+```rust
+pub fn has_paged_out_files(&self) -> bool
+```
+
 #### Reader::which
 
 ```rust
@@ -134,6 +140,24 @@ pub fn init_err(self) -> Builder<'a>
 pub fn has_err(&self) -> bool
 ```
 
+#### Builder::set_paged_out_files
+
+```rust
+pub fn set_paged_out_files(&mut self, value: Reader<'_>) -> Result<()>
+```
+
+#### Builder::init_paged_out_files
+
+```rust
+pub fn init_paged_out_files(self) -> Builder<'a>
+```
+
+#### Builder::has_paged_out_files
+
+```rust
+pub fn has_paged_out_files(&self) -> bool
+```
+
 #### Builder::which
 
 ```rust
@@ -157,10 +181,11 @@ Implements: `FromTypelessPipeline`
 ### Which
 
 ```rust
-pub enum Which<A0, A1> {
+pub enum Which<A0, A1, A2> {
     Rows(A0),
     PagedOut(()),
     Err(A1),
+    PagedOutFiles(A2),
 }
 ```
 
@@ -169,11 +194,11 @@ pub enum Which<A0, A1> {
 ### WhichReader
 
 ```rust
-pub type WhichReader<'a> = Which<Result<Reader<'a>>, Result<Reader<'a>>>;
+pub type WhichReader<'a> = Which<Result<Reader<'a>>, Result<Reader<'a>>, Result<Reader<'a>>>;
 ```
 
 ### WhichBuilder
 
 ```rust
-pub type WhichBuilder<'a> = Which<Result<Builder<'a>>, Result<Builder<'a>>>;
+pub type WhichBuilder<'a> = Which<Result<Builder<'a>>, Result<Builder<'a>>, Result<Builder<'a>>>;
 ```

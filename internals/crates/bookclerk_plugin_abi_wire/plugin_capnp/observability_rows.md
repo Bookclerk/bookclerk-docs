@@ -67,6 +67,18 @@ pub fn has_rows(&self) -> bool
 pub fn get_truncated(self) -> bool
 ```
 
+#### Reader::get_omitted_keys
+
+```rust
+pub fn get_omitted_keys(self) -> Result<Reader<'a>>
+```
+
+#### Reader::has_omitted_keys
+
+```rust
+pub fn has_omitted_keys(&self) -> bool
+```
+
 Implements: `Clone`, `Copy`, `Debug`, `From<Reader<'a>>`, `From<StructReader<'a>>`, `FromPointerReader<'a>`, `HasTypeId`, `Imbue<'a>`, `IntoInternalStructReader<'a>`, `SetterInput<Owned>`
 
 ### Builder
@@ -159,6 +171,30 @@ pub fn get_truncated(self) -> bool
 
 ```rust
 pub fn set_truncated(&mut self, value: bool)
+```
+
+#### Builder::get_omitted_keys
+
+```rust
+pub fn get_omitted_keys(self) -> Result<Builder<'a>>
+```
+
+#### Builder::set_omitted_keys
+
+```rust
+pub fn set_omitted_keys(&mut self, value: impl SetterInput<Owned>) -> Result<()>
+```
+
+#### Builder::init_omitted_keys
+
+```rust
+pub fn init_omitted_keys(self, size: u32) -> Builder<'a>
+```
+
+#### Builder::has_omitted_keys
+
+```rust
+pub fn has_omitted_keys(&self) -> bool
 ```
 
 Implements: `From<Builder<'a>>`, `From<StructBuilder<'a>>`, `FromPointerBuilder<'a>`, `HasStructSize`, `HasTypeId`, `ImbueMut<'a>`

@@ -183,6 +183,7 @@ the capnpc builders and readers. `$optional` scalars are `Option<T>`
 | [`ObservabilityHotRequest`](#observabilityhotrequest) | struct | What `ObservabilityDestination.hotRows` asks a local store for. |
 | [`ObservabilityHotTable`](#observabilityhottable) | struct | One table's rows, as one zstd-compressed Parquet file in the table's columns. |
 | [`ObservabilityHotRows`](#observabilityhotrows) | struct | The rows a store held in memory. |
+| [`ObservabilityPagedOutFiles`](#observabilitypagedoutfiles) | struct | The files a store wrote its rows to for one query. |
 | [`ObservabilityRows`](#observabilityrows) | struct | The rows a query answered. |
 | [`PersonalFields`](#personalfields) | struct | Which parts of an account holder's own state a call or capability covers. |
 | [`ReadPersonalStateParams`](#readpersonalstateparams) | struct | Params of `ContentSource.readPersonalState`. |
@@ -700,6 +701,8 @@ the capnpc builders and readers. `$optional` scalars are `Option<T>`
 | [`read_observability_hot_rows`](#read_observability_hot_rows) | function | Decode a `ObservabilityHotRows` from a Cap'n Proto reader. |
 | [`write_observability_hot_reply`](#write_observability_hot_reply) | function | Encode a `ObservabilityHotReply` union. |
 | [`read_observability_hot_reply`](#read_observability_hot_reply) | function | Decode a `ObservabilityHotReply` union. |
+| [`write_observability_paged_out_files`](#write_observability_paged_out_files) | function | Encode a `ObservabilityPagedOutFiles` onto a Cap'n Proto builder. |
+| [`read_observability_paged_out_files`](#read_observability_paged_out_files) | function | Decode a `ObservabilityPagedOutFiles` from a Cap'n Proto reader. |
 | [`write_observability_rows`](#write_observability_rows) | function | Encode a `ObservabilityRows` onto a Cap'n Proto builder. |
 | [`read_observability_rows`](#read_observability_rows) | function | Decode a `ObservabilityRows` from a Cap'n Proto reader. |
 | [`write_observability_query_reply`](#write_observability_query_reply) | function | Encode a `ObservabilityQueryReply` union from a typed result. |
@@ -5061,6 +5064,7 @@ pub struct ObservabilityQuery {
     pub max_rows: u32,
     pub extra_rows: Vec<ObservabilityHotTable>,
     pub skip_keys: Vec<String>,
+    pub paged_out_keys: Vec<String>,
 }
 ```
 
@@ -5080,6 +5084,12 @@ One read-only query of a local store's logs, spans and metrics.
 - `skip_keys`: Files the store skips because `extraRows` already holds their rows
   (other stores' page-outs in flight); at most
   `maxObservabilityQuerySkipKeys`.
+- `paged_out_keys`: Files other nodes' stores wrote for this query instead of handing their
+  rows over (`ObservabilityHotReply.pagedOutFiles`), spelled as there; at
+  most `maxObservabilityQueryPagedOutKeys`. The store reads them after
+  everything else and leaves out those that pass what one query may read,
+  naming them in `ObservabilityRows.omittedKeys`, rather than refuse the
+  query as it does for any other file.
 
 Implements: `Clone`, `Debug`, `Default`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`
 
@@ -5147,6 +5157,26 @@ The rows a store held in memory.
 
 Implements: `Clone`, `Debug`, `Default`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`
 
+### ObservabilityPagedOutFiles
+
+```rust
+pub struct ObservabilityPagedOutFiles {
+    pub keys: Vec<String>,
+}
+```
+
+The files a store wrote its rows to for one query.
+
+**Fields**
+
+- `keys`: Their keys, at most `maxObservabilityHotSkipKeys`, each 1 to 1,024
+  visible ASCII bytes (no space, quote or backslash), and together at
+  most `maxBytes`. An `observabilityHotRowsAfter` mark names every file
+  its writer wrote from a sequence number on. A file merged since is
+  named by what named the files it covers.
+
+Implements: `Clone`, `Debug`, `Default`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`
+
 ### ObservabilityRows
 
 ```rust
@@ -5154,6 +5184,7 @@ pub struct ObservabilityRows {
     pub columns: Vec<String>,
     pub rows: Vec<u8>,
     pub truncated: bool,
+    pub omitted_keys: Vec<String>,
 }
 ```
 
@@ -5167,6 +5198,9 @@ The rows a query answered.
   `maxObservabilityQueryReplyBytes`.
 - `truncated`: Whether rows were left out (more matched than `maxRows`, or the rows
   did not fit `maxObservabilityQueryReplyBytes`).
+- `omitted_keys`: The entries of `ObservabilityQuery.pagedOutKeys` whose files the store
+  left out, wholly or in part, because the query would have read too
+  much; the host names the nodes that wrote them partial.
 
 Implements: `Clone`, `Debug`, `Default`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`
 
@@ -7207,6 +7241,7 @@ pub enum ObservabilityHotReply {
     Rows(ObservabilityHotRows),
     PagedOut,
     Err(PluginError),
+    PagedOutFiles(ObservabilityPagedOutFiles),
 }
 ```
 
@@ -7216,9 +7251,12 @@ What `ObservabilityDestination.hotRows` answered.
 
 - `Rows`: The rows in memory.
 - `PagedOut`: The rows did not fit `maxBytes`, so the store wrote them to its
-  files, where the asking store reads them.
+  files, where the asking store reads them like any other file. A store
+  that can name those files answers `pagedOutFiles` instead.
 - `Err`: Why the store could not answer (`unsupported` for a destination that
   is not a store).
+- `PagedOutFiles`: As `pagedOut`, with the files named, so the asking store can leave
+  them out when they pass what its query may read.
 
 Implements: `Clone`, `Debug`, `Default`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`
 
@@ -13109,6 +13147,35 @@ Decode a `ObservabilityHotReply` union.
 Returns a Cap'n Proto error when the discriminant names no known arm or a
 field is malformed. A default (all-zero) union reads as its first arm.
 
+### write_observability_paged_out_files
+
+```rust
+pub fn write_observability_paged_out_files(
+    b: Builder<'_>,
+    v: &ObservabilityPagedOutFiles,
+) -> Result<()>
+```
+
+Encode a [`ObservabilityPagedOutFiles`](#observabilitypagedoutfiles) onto a Cap'n Proto builder.
+
+#### Errors
+
+Returns a Cap'n Proto error when a list is too long or a nested field cannot be encoded.
+
+### read_observability_paged_out_files
+
+```rust
+pub fn read_observability_paged_out_files(
+    r: Reader<'_>,
+) -> Result<ObservabilityPagedOutFiles>
+```
+
+Decode a [`ObservabilityPagedOutFiles`](#observabilitypagedoutfiles) from a Cap'n Proto reader.
+
+#### Errors
+
+Returns a Cap'n Proto error when a text field is not UTF-8 or a pointer is malformed.
+
 ### write_observability_rows
 
 ```rust
@@ -13482,7 +13549,7 @@ when the decoded value does not survive `write_*` then `read_*` intact.
 ### READ_ANY_COUNT
 
 ```rust
-pub const READ_ANY_COUNT: u8 = 242;
+pub const READ_ANY_COUNT: u8 = 243;
 ```
 
 Number of root structs [`read_any_message`](#read_any_message) can decode; selectors are

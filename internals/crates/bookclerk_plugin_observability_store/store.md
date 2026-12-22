@@ -15,10 +15,10 @@ deletes files past retention once an hour.
 | [`MaintenanceReport`](#maintenancereport) | struct | What one maintenance pass did. |
 | [`StoreEntrypoint`](#storeentrypoint) | struct | The `observabilityDestination` entrypoint over a store. |
 | [`now_ms`](#now_ms) | function | Milliseconds since the Unix epoch now. |
-| [`new_writer_id`](#new_writer_id) | function | A fresh writer id for this process's file keys: 64 random bits, so two replicas that start in the same instant still write and mark their files apart. The bits come from the standard library's per-process hash keys, which it seeds from the operating system's random source. |
+| [`random_id`](#random_id) | function | A fresh id for file keys: 64 random bits, so two replicas that start in the same instant still write and mark their files apart (a writer's id), and no two attempts at a merge write the same key. The bits come from the standard library's per-process hash keys, which it seeds from the operating system's random source. |
 | [`spawn_ticker`](#spawn_ticker) | function | Runs `Store::tick` every `TICK` until the store is dropped. |
 | [`TICK`](#tick) | constant | How often the background tick runs. |
-| [`MAX_QUERY_FILE_BYTES`](#max_query_file_bytes) | constant | Most compressed file bytes one query may read. |
+| [`MAX_QUERY_FILE_BYTES`](#max_query_file_bytes) | constant | Most compressed file bytes one query may read. Files another replica wrote its rows to for this query are left out when they would pass it; any other file refuses the query. |
 | [`MAX_MERGE_DECODED_BYTES`](#max_merge_decoded_bytes) | constant | Most decoded bytes of rows one merge may hold, and so the most one written file decodes to: the merge holds them twice (as read and merged), so this is half of the largest query budget. A query's own budget is the `query_memory_mib` setting (compressed files can expand many times over, and DataFusion's memory cap does not count its inputs). |
 | [`QUERY_DEADLINE`](#query_deadline) | constant | Longest a query may run, inside the host's 30-second call deadline, so a runaway query stops rather than hold up the batches behind it. |
 
@@ -142,7 +142,7 @@ Hands over the rows held in memory for `request` at `now`, as one
 Parquet file per table, with the keys of files being written whose
 rows they hold. When they do not fit `max_bytes` (or too many files
 are in flight) the store pages the tables out instead and answers
-[`ObservabilityHotReply::PagedOut`](../bookclerk_plugin_abi_wire/generated.md#observabilityhotreply).
+[`ObservabilityHotReply::PagedOutFiles`](../bookclerk_plugin_abi_wire/generated.md#observabilityhotreply), naming the files.
 
 ##### Errors
 
@@ -209,16 +209,17 @@ pub fn now_ms() -> u64
 
 Milliseconds since the Unix epoch now.
 
-### new_writer_id
+### random_id
 
 ```rust
-pub fn new_writer_id() -> u64
+pub fn random_id() -> u64
 ```
 
-A fresh writer id for this process's file keys: 64 random bits, so two
-replicas that start in the same instant still write and mark their files
-apart. The bits come from the standard library's per-process hash keys,
-which it seeds from the operating system's random source.
+A fresh id for file keys: 64 random bits, so two replicas that start in
+the same instant still write and mark their files apart (a writer's id),
+and no two attempts at a merge write the same key. The bits come from
+the standard library's per-process hash keys, which it seeds from the
+operating system's random source.
 
 ### spawn_ticker
 
@@ -244,7 +245,9 @@ How often the background tick runs.
 pub const MAX_QUERY_FILE_BYTES: u64 = _;
 ```
 
-Most compressed file bytes one query may read.
+Most compressed file bytes one query may read. Files another replica
+wrote its rows to for this query are left out when they would pass it;
+any other file refuses the query.
 
 ### MAX_MERGE_DECODED_BYTES
 

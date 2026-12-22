@@ -4,12 +4,19 @@ Parquet files in the store's bucket: their keys, contents and ranges.
 
 A file holds the rows of one table from one hour, written zstd
 compressed, under
-`<table>/<yyyy>/<mm>/<dd>/<hh>/<first>-<last>-<writer>-<seq>-<bytes>[-<level>[p]].parquet`,
+`<table>/<yyyy>/<mm>/<dd>/<hh>/<first>-<last>-<writer>-<seq>-<bytes>[-<level><merge>[p]].parquet`,
 where `first` and `last` are the oldest and newest row times in
 nanoseconds (20 digits, so keys sort by time), `writer` and `seq`
 keep two processes' files apart and `bytes` is the file's length. A
-query lists only the days it reads and skips files whose range misses
-it, so the store needs no index.
+merged file also names its level and `merge`, a random id of 16
+hexadecimal digits, new for every attempt. A query lists only the days
+it reads and skips files whose range misses it, so the store needs no
+index.
+
+No key is ever written twice: a page-out takes a new sequence number
+for every file it tries to write and a merge a new id. So an object a
+listing showed as short is still that object when it is deleted, never
+a whole one another store has put in its place.
 
 Buckets have no rename, so a write that stops short can leave an object
 under its final key. Its listed size then differs from the length its
@@ -40,24 +47,27 @@ the old files has finished. Everything here is sans-IO.
 | [`Coverage`](#coverage) | struct | Which listed files a query reads and which a merged file covers. |
 | [`FileError`](#fileerror) | enum | Why a file could not be written or read. |
 | [`Level`](#level) | enum | How far a file's rows were merged; later levels win a tie. |
-| [`file_key`](#file_key) | function | The key of a file of `rows` written by `writer` as its `seq`th, at `level`, `bytes` long. |
-| [`pending_key`](#pending_key) | function | The pending key of the merged file whose final key is `key`: its level followed by `p` (`FileName::pending`). |
+| [`file_key`](#file_key) | function | The key of a file of `rows` written by `writer` as its `seq`th, at `level`, `bytes` long. `merge` is the id of the attempt that writes a merged file; a raw file's key does not name it. |
+| [`pending_key`](#pending_key) | function | The pending key of the merged file whose final key is `key`: its level and merge id followed by `p` (`FileName::pending`). |
 | [`parse_key`](#parse_key) | function | Reads a file's key; `None` for a key the store did not write. |
-| [`live_files`](#live_files) | function | Splits `names` into the files to read and the files merged files cover: within one writer and hour, the merged file with the highest rank (sequence number, then level, then the earliest first time, the latest last time and the length) covers every other file ranked lower, so of two merged files with the same sequence number and level only one is read. A pending merge covers nothing (callers leave it out anyway, as incomplete). |
+| [`covered_first`](#covered_first) | function | Orders two files of one writer and hour so that every file comes after all the files it covers (`covers`). |
+| [`live_files`](#live_files) | function | Splits `names` into the files to read and the files merged files cover: within one writer and hour, the merged file with the highest rank (sequence number, then level, then the earliest first time, the latest last time, the length and the merge id) covers every other file ranked lower, so of two merged files with the same sequence number and level only one is read. A pending merge covers nothing (callers leave it out anyway, as incomplete). |
 | [`covers`](#covers) | function | Whether `merged` covers `other`: both are of one writer, table and hour, and `merged` is a merged file that ranks higher (`live_files`). |
 | [`day_prefixes`](#day_prefixes) | function | The day folders a query of `[start_ns, end_ns)` lists, oldest first. |
 | [`split_by_hour`](#split_by_hour) | function | Splits batches of one table into one batch per hour, oldest first. |
 | [`split_for_files`](#split_for_files) | function | Splits `batches` into the files a page-out writes: one per hour, and an hour holding more than half of `max_bytes` in memory halved by rows, again and again, until each run of rows holds at most half of it (or is a single row), so every file decodes back to well under `max_bytes` even when a few large rows sit among many small ones. |
 | [`reader_page_bytes`](#reader_page_bytes) | function | The bytes every page of `file` decompresses to, read with the Parquet crate's own page reader rather than `crate::pages`: an independent count the fuzz oracle holds the page check to. `None` when the reader cannot walk the file. |
-| [`declared_pages`](#declared_pages) | function | What the page headers of `file` declare, as `read_parquet` checks it against `budget` before decoding. |
+| [`declared_pages`](#declared_pages) | function | What the page headers of `file` declare, checked against `budget` the way `read_parquet` checks it against `MAX_ROW_GROUP_DECODED_BYTES` before decoding. |
 | [`write_parquet`](#write_parquet) | function | Encodes one batch as a zstd-compressed Parquet file, in row groups of at most `ROW_GROUP_BYTES` of values each, measured row by row (text lengths plus fixed widths; a row larger than that gets a group of its own). |
-| [`read_parquet`](#read_parquet) | function | Decodes a Parquet file of `table`, holding at most `budget` bytes of decoded rows: the page headers are checked against it before anything is decoded (`crate::pages`), batches are kept small enough that one cannot pass it by much (a row of a dictionary page may repeat its largest value), and decoding stops at the first batch that passes it. `budget` is left with what remains. |
-| [`read_parquet_in`](#read_parquet_in) | function | `read_parquet`, keeping only the rows whose time is in `keep` (`[start, end)` in nanoseconds; `None` keeps every row). Row groups whose time statistics lie outside `keep` are not read at all, and the page check covers only the row groups read, so a narrow query over a large file decodes only the row groups that may hold its rows. Each batch is cut to its kept rows before it counts against `budget`, so the query holds only what it keeps (one batch at a time is decoded whole). |
+| [`write_parquet_within`](#write_parquet_within) | function | Encodes `batches` of `table`, taken one at a time, as one Parquet file like `write_parquet`'s, giving up once the file is past `max_bytes`: after each row group, so at most `ROW_GROUP_BYTES` of values (or one larger row) are encoded past the point where the file no longer fits. |
+| [`read_parquet`](#read_parquet) | function | Decodes a Parquet file of `table`, holding at most `budget` bytes of decoded rows: the page headers are checked before anything is decoded (`crate::pages`), each row group against `MAX_ROW_GROUP_DECODED_BYTES`, batches are kept small enough that one cannot pass it by much (a row of a dictionary page may repeat its largest value), and decoding stops at the first batch that passes it. `budget` is left with what remains. |
+| [`read_parquet_in`](#read_parquet_in) | function | `read_parquet`, keeping only the rows whose time is in `keep` (`[start, end)` in nanoseconds; `None` keeps every row). Row groups whose time statistics lie outside `keep` are not read at all, and the page check covers only the row groups read, so a narrow query over a large file decodes only the row groups that may hold its rows. Each batch is cut to its kept rows before it counts against `budget`, so the query holds only what it keeps. What is decoded on the way (one row group's pages and one batch at a time) is bounded by the fixed `MAX_ROW_GROUP_DECODED_BYTES` instead, so a query that has little of its budget left still reads the few rows it needs from a larger group. |
 | [`filter_range`](#filter_range) | function | Keeps the rows of `batch` whose time is in `[start_ns, end_ns)`. |
 | [`row_count`](#row_count) | function | Rows in `batches`, for reports. |
 | [`HOUR_NS`](#hour_ns) | constant | Nanoseconds in one hour. |
 | [`DAY_NS`](#day_ns) | constant | Nanoseconds in one day. |
 | [`ROW_GROUP_BYTES`](#row_group_bytes) | constant | Decoded bytes the store aims to keep one row group of a file under, so a query that reads a few rows of a large hour decodes only the row groups that hold them, within the smallest `query_memory_mib`. |
+| [`MAX_ROW_GROUP_DECODED_BYTES`](#max_row_group_decoded_bytes) | constant | Most decoded bytes the page headers of one row group may declare: room for a group of `ROW_GROUP_BYTES` whose largest row is several times that. It bounds what the reader may reserve for any one file, whatever is left of the caller's budget, which only the rows it keeps count against. |
 
 ## Structs
 
@@ -71,6 +81,7 @@ pub struct FileName {
     pub writer: u64,
     pub seq: u64,
     pub level: Level,
+    pub merge: u64,
     pub bytes: u64,
     pub pending: bool,
 }
@@ -87,6 +98,7 @@ What a file's key says about it.
 - `seq`: The file's sequence number within its writer; a merged file takes
   the highest number it covers.
 - `level`: How far its rows were merged.
+- `merge`: The id of the attempt that wrote a merged file; 0 for a raw one.
 - `bytes`: The file's length in bytes, as written.
 - `pending`: Whether this is a merge written under its pending key, before the
   store checked that it missed no file: never complete.
@@ -243,12 +255,14 @@ pub fn file_key(
     writer: u64,
     seq: u64,
     level: Level,
+    merge: u64,
     bytes: u64,
 ) -> String
 ```
 
 The key of a file of `rows` written by `writer` as its `seq`th, at
-`level`, `bytes` long.
+`level`, `bytes` long. `merge` is the id of the attempt that writes a
+merged file; a raw file's key does not name it.
 
 ### pending_key
 
@@ -257,7 +271,7 @@ pub fn pending_key(key: &str) -> Option<String>
 ```
 
 The pending key of the merged file whose final key is `key`: its level
-followed by `p` ([`FileName::pending`](#filename)).
+and merge id followed by `p` ([`FileName::pending`](#filename)).
 
 #### Returns
 
@@ -271,6 +285,15 @@ pub fn parse_key(key: &str) -> Option<FileName>
 
 Reads a file's key; `None` for a key the store did not write.
 
+### covered_first
+
+```rust
+pub fn covered_first(a: &FileName, b: &FileName) -> Ordering
+```
+
+Orders two files of one writer and hour so that every file comes after
+all the files it covers ([`covers`](#covers)).
+
 ### live_files
 
 ```rust
@@ -280,7 +303,7 @@ pub fn live_files(names: &[FileName]) -> Coverage
 Splits `names` into the files to read and the files merged files
 cover: within one writer and hour, the merged file with the highest
 rank (sequence number, then level, then the earliest first time, the
-latest last time and the length) covers every other file ranked lower,
+latest last time, the length and the merge id) covers every other file ranked lower,
 so of two merged files with the same sequence number and level only one
 is read. A pending merge covers nothing (callers leave it out anyway,
 as incomplete).
@@ -357,8 +380,9 @@ what the headers declare, which that check has already bounded.
 pub fn declared_pages(file: &Bytes, budget: usize) -> Result<DeclaredPages, FileError>
 ```
 
-What the page headers of `file` declare, as [`read_parquet`](#read_parquet) checks it
-against `budget` before decoding.
+What the page headers of `file` declare, checked against `budget` the
+way [`read_parquet`](#read_parquet) checks it against [`MAX_ROW_GROUP_DECODED_BYTES`](#max_row_group_decoded_bytes)
+before decoding.
 
 #### Errors
 
@@ -380,6 +404,30 @@ own).
 
 [`FileError::Parquet`](#fileerror) when the writer fails.
 
+### write_parquet_within
+
+```rust
+pub fn write_parquet_within(
+    table: Table,
+    batches: impl IntoIterator<Item = Result<RecordBatch, FileError>>,
+    max_bytes: usize,
+) -> Result<Option<Vec<u8>>, FileError>
+```
+
+Encodes `batches` of `table`, taken one at a time, as one Parquet file
+like [`write_parquet`](#write_parquet)'s, giving up once the file is past `max_bytes`:
+after each row group, so at most [`ROW_GROUP_BYTES`](#row_group_bytes) of values (or one
+larger row) are encoded past the point where the file no longer fits.
+
+#### Returns
+
+The file, or `None` when it would be longer than `max_bytes`.
+
+#### Errors
+
+[`FileError::Parquet`](#fileerror) when the writer fails, and the first error
+`batches` answers.
+
 ### read_parquet
 
 ```rust
@@ -392,8 +440,9 @@ pub fn read_parquet(
 ```
 
 Decodes a Parquet file of `table`, holding at most `budget` bytes of
-decoded rows: the page headers are checked against it before anything
-is decoded ([`crate::pages`](pages.md)), batches are kept small enough that one
+decoded rows: the page headers are checked before anything is decoded
+([`crate::pages`](pages.md)), each row group against
+[`MAX_ROW_GROUP_DECODED_BYTES`](#max_row_group_decoded_bytes), batches are kept small enough that one
 cannot pass it by much (a row of a dictionary page may repeat its
 largest value), and decoding stops at the first batch that passes it.
 `budget` is left with what remains.
@@ -428,8 +477,10 @@ whose time statistics lie outside `keep` are not read at all, and the
 page check covers only the row groups read, so a narrow query over a
 large file decodes only the row groups that may hold its rows. Each
 batch is cut to its kept rows before it counts against `budget`, so
-the query holds only what it keeps (one batch at a time is decoded
-whole).
+the query holds only what it keeps. What is decoded on the way (one
+row group's pages and one batch at a time) is bounded by the fixed
+[`MAX_ROW_GROUP_DECODED_BYTES`](#max_row_group_decoded_bytes) instead, so a query that has little of
+its budget left still reads the few rows it needs from a larger group.
 
 #### Errors
 
@@ -487,3 +538,15 @@ pub const ROW_GROUP_BYTES: usize = _;
 Decoded bytes the store aims to keep one row group of a file under, so
 a query that reads a few rows of a large hour decodes only the row
 groups that hold them, within the smallest `query_memory_mib`.
+
+### MAX_ROW_GROUP_DECODED_BYTES
+
+```rust
+pub const MAX_ROW_GROUP_DECODED_BYTES: usize = _;
+```
+
+Most decoded bytes the page headers of one row group may declare: room
+for a group of [`ROW_GROUP_BYTES`](#row_group_bytes) whose largest row is several times
+that. It bounds what the reader may reserve for any one file, whatever
+is left of the caller's budget, which only the rows it keeps count
+against.

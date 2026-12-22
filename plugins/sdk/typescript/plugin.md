@@ -4387,7 +4387,8 @@ hotRows(_request): Promise<ObservabilityHotReply>;
 
 Hands over the rows a local store holds in memory, for a query another
 node's store runs (`{ kind: "rows", value }`), or writes them to the
-store's files and answers `{ kind: "pagedOut" }` when they do not fit
+store's files and answers `{ kind: "pagedOutFiles", value: { keys } }`
+(or `{ kind: "pagedOut" }`, which names no file) when they do not fit
 `request.maxBytes`. Other destinations keep this default, which
 answers `unsupported`.
 
@@ -4401,7 +4402,8 @@ answers `unsupported`.
 
 `Promise`\<[`ObservabilityHotReply`](generated.md#observabilityhotreply)\>
 
-The rows as one Parquet file per table, or `pagedOut`.
+The rows as one Parquet file per table, or the files they
+  were written to.
 
 ##### logs()
 
@@ -4457,14 +4459,14 @@ which answers `unsupported`.
 
 | Parameter | Type | Description |
 | ------ | ------ | ------ |
-| `_request` | [`ObservabilityQuery`](generated.md#observabilityquery) | The SQL, the time range it reads and the row cap. |
+| `_request` | [`ObservabilityQuery`](generated.md#observabilityquery) | The SQL, the time range it reads (nanoseconds, as `bigint`) and the row cap, with what other nodes' stores handed over. |
 
 ###### Returns
 
 `Promise`\<[`ObservabilityRows`](generated.md#observabilityrows)\>
 
-The column names, the rows as a JSON array of arrays, and
-  whether rows were left out.
+The column names, the rows as a JSON array of arrays, whether
+  rows were left out, and which of `pagedOutKeys` were not read.
 
 ##### tail()
 

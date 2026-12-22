@@ -452,6 +452,8 @@ is `bytes`. Interfaces are `Protocol` classes with `async` methods.
 | [`ObservabilityHotReplyRows`](#observabilityhotreplyrows) | class | `ObservabilityHotReply` member `rows`. |
 | [`ObservabilityHotReplyPagedOut`](#observabilityhotreplypagedout) | class | `ObservabilityHotReply` member `pagedOut`. |
 | [`ObservabilityHotReplyErr`](#observabilityhotreplyerr) | class | `ObservabilityHotReply` member `err`. |
+| [`ObservabilityHotReplyPagedOutFiles`](#observabilityhotreplypagedoutfiles) | class | `ObservabilityHotReply` member `pagedOutFiles`. |
+| [`ObservabilityPagedOutFiles`](#observabilitypagedoutfiles) | class | The files a store wrote its rows to for one query. |
 | [`ObservabilityRows`](#observabilityrows) | class | The rows a query answered. |
 | [`ObservabilityQueryReplyOk`](#observabilityqueryreplyok) | class | `ObservabilityQueryReply` member `ok`. |
 | [`ObservabilityQueryReplyErr`](#observabilityqueryreplyerr) | class | `ObservabilityQueryReply` member `err`. |
@@ -9086,6 +9088,7 @@ One read-only query of a local store's logs, spans and metrics.
 - `maxRows`: Most rows to answer, 1 to `maxObservabilityQueryRows`.
 - `extraRows`: Rows other nodes' stores hold in memory (`hotRows` answers), read as part of their tables; at most `maxObservabilityQueryExtraTables`.
 - `skipKeys`: Files the store skips because `extraRows` already holds their rows (other stores' page-outs in flight); at most `maxObservabilityQuerySkipKeys`.
+- `pagedOutKeys`: Files other nodes' stores wrote for this query instead of handing their rows over (`ObservabilityHotReply.pagedOutFiles`), spelled as there; at most `maxObservabilityQueryPagedOutKeys`. The store reads them after everything else and leaves out those that pass what one query may read, naming them in `ObservabilityRows.omittedKeys`, rather than refuse the query as it does for any other file.
 
 ### ObservabilityHotRequest
 
@@ -9153,7 +9156,8 @@ class ObservabilityHotReplyPagedOut(TypedDict)
 `ObservabilityHotReply` member `pagedOut`.
 
 The rows did not fit `maxBytes`, so the store wrote them to its
-files, where the asking store reads them.
+files, where the asking store reads them like any other file. A store
+that can name those files answers `pagedOutFiles` instead.
 
 **Attributes**
 
@@ -9175,6 +9179,34 @@ is not a store).
 - `kind`: Always `"err"`.
 - `value`: Why the store could not answer (`unsupported` for a destination that is not a store).
 
+### ObservabilityHotReplyPagedOutFiles
+
+```python
+class ObservabilityHotReplyPagedOutFiles(TypedDict)
+```
+
+`ObservabilityHotReply` member `pagedOutFiles`.
+
+As `pagedOut`, with the files named, so the asking store can leave
+them out when they pass what its query may read.
+
+**Attributes**
+
+- `kind`: Always `"pagedOutFiles"`.
+- `value`: As `pagedOut`, with the files named, so the asking store can leave them out when they pass what its query may read.
+
+### ObservabilityPagedOutFiles
+
+```python
+class ObservabilityPagedOutFiles(TypedDict)
+```
+
+The files a store wrote its rows to for one query.
+
+**Attributes**
+
+- `keys`: Their keys, at most `maxObservabilityHotSkipKeys`, each 1 to 1,024 visible ASCII bytes (no space, quote or backslash), and together at most `maxBytes`. An `observabilityHotRowsAfter` mark names every file its writer wrote from a sequence number on. A file merged since is named by what named the files it covers.
+
 ### ObservabilityRows
 
 ```python
@@ -9188,6 +9220,7 @@ The rows a query answered.
 - `columns`: Column names in result order, at most `maxObservabilityQueryColumns`.
 - `rows`: The rows as one UTF-8 JSON array of arrays, one value per column (a string, number, boolean or null), at most `maxObservabilityQueryReplyBytes`.
 - `truncated`: Whether rows were left out (more matched than `maxRows`, or the rows did not fit `maxObservabilityQueryReplyBytes`).
+- `omittedKeys`: The entries of `ObservabilityQuery.pagedOutKeys` whose files the store left out, wholly or in part, because the query would have read too much; the host names the nodes that wrote them partial.
 
 ### ObservabilityQueryReplyOk
 

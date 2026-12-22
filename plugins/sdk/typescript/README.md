@@ -9732,6 +9732,12 @@ Re-exports [ObservabilityOutcome](generated.md#observabilityoutcome)
 
 ***
 
+### ObservabilityPagedOutFiles
+
+Re-exports [ObservabilityPagedOutFiles](generated.md#observabilitypagedoutfiles)
+
+***
+
 ### ObservabilityPartial
 
 Re-exports [ObservabilityPartial](generated.md#observabilitypartial)

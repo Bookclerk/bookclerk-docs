@@ -21,7 +21,7 @@ long.
 | [`node_id`](#node_id) | function | This node's id, or `None` when the identity file cannot be read. |
 | [`consumer_id`](#consumer_id) | function | Catalog id this node claims its own queue's deliveries under. |
 | [`upsert_catalog_row`](#upsert_catalog_row) | function | Heartbeats this node's consumer row: one subscription to `node.<node_id>`. |
-| [`run_node_delivery`](#run_node_delivery) | function | Handles one claimed delivery for this node's consumer: wake the matching reconciler and ack. A body that is not a `NodeMessage` is dead-lettered (a newer node may publish a type this one does not know; the backstop pass still converges). |
+| [`run_node_delivery`](#run_node_delivery) | function | Handles one claimed delivery for this node's consumer: wake the matching reconciler and ack. A body that is not a `NodeMessage` is dead-lettered (a newer node may publish a type this one does not know; the backstop pass still converges). A message whose payload the outbox has since cleared is expired: reconciliation read it before the clear and dispatched it after, and what it carried was only useful in flight. |
 | [`spawn_woken_loop`](#spawn_woken_loop) | function | Runs `pass` now, then again after each wakeup or `RECONCILE_BACKSTOP`, as the background service `service`, each pass in a root span of its own. |
 | [`deployment_wait`](#deployment_wait) | function | `deployment_wakeup` as a `WakeFuture`. |
 | [`config_wait`](#config_wait) | function | `config_wakeup` as a `WakeFuture`. |
@@ -117,7 +117,9 @@ pub async fn run_node_delivery(
 Handles one claimed delivery for this node's consumer: wake the matching
 reconciler and ack. A body that is not a `NodeMessage` is dead-lettered
 (a newer node may publish a type this one does not know; the backstop
-pass still converges).
+pass still converges). A message whose payload the outbox has since
+cleared is expired: reconciliation read it before the clear and
+dispatched it after, and what it carried was only useful in flight.
 
 ### spawn_woken_loop
 

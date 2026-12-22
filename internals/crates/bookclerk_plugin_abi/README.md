@@ -319,6 +319,7 @@ RPC). Product spawn requires `plugin.toml` `api_version = 3`. There is no
 | [`MAX_OBSERVABILITY_MESSAGE_BYTES`](#max_observability_message_bytes) | constant | Longest message in an observability outcome, in UTF-8 bytes. |
 | [`MAX_OBSERVABILITY_QUERY_COLUMNS`](#max_observability_query_columns) | constant | Most columns one observability query answer carries. |
 | [`MAX_OBSERVABILITY_QUERY_EXTRA_TABLES`](#max_observability_query_extra_tables) | constant | Most `extraRows` entries one observability query carries. |
+| [`MAX_OBSERVABILITY_QUERY_PAGED_OUT_KEYS`](#max_observability_query_paged_out_keys) | constant | Most `pagedOutKeys` one observability query carries, and most `omittedKeys` its answer names. |
 | [`MAX_OBSERVABILITY_QUERY_REPLY_BYTES`](#max_observability_query_reply_bytes) | constant | Largest JSON rows body of one observability query answer, in bytes. |
 | [`MAX_OBSERVABILITY_QUERY_ROWS`](#max_observability_query_rows) | constant | Most rows one observability query answer carries. |
 | [`MAX_OBSERVABILITY_QUERY_SKIP_KEYS`](#max_observability_query_skip_keys) | constant | Most `skipKeys` one observability query carries. |
@@ -3842,8 +3843,8 @@ where
 ```
 
 Hands over the rows a local store holds in memory, or writes them to
-its files and answers [`ObservabilityHotReply::PagedOut`](../bookclerk_plugin_abi_wire/generated.md#observabilityhotreply) when they
-do not fit `request.max_bytes`; a destination that is not a store
+its files and answers [`ObservabilityHotReply::PagedOutFiles`](../bookclerk_plugin_abi_wire/generated.md#observabilityhotreply) when
+they do not fit `request.max_bytes`; a destination that is not a store
 keeps this default. An `Err` travels as
 [`ObservabilityHotReply::Err`](../bookclerk_plugin_abi_wire/generated.md#observabilityhotreply).
 
@@ -9509,6 +9510,15 @@ pub const MAX_OBSERVABILITY_QUERY_EXTRA_TABLES: u32 = crate::plugin_capnp::MAX_O
 ```
 
 Most `extraRows` entries one observability query carries.
+
+### MAX_OBSERVABILITY_QUERY_PAGED_OUT_KEYS
+
+```rust
+pub const MAX_OBSERVABILITY_QUERY_PAGED_OUT_KEYS: u32 = crate::plugin_capnp::MAX_OBSERVABILITY_QUERY_PAGED_OUT_KEYS;
+```
+
+Most `pagedOutKeys` one observability query carries, and most
+`omittedKeys` its answer names.
 
 ### MAX_OBSERVABILITY_QUERY_REPLY_BYTES
 

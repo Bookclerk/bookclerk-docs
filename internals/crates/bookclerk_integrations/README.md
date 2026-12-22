@@ -237,6 +237,7 @@ pub trait Integration: Send + Sync {
     fn observability_query<'life0, 'async_trait>(
         &'life0 self,
         _request: ObservabilityQuery,
+        _until: Instant,
     ) -> Pin<Box<dyn Future<Output = Result<Result<CheckedQueryRows, PluginError>>> + Send + 'async_trait>>
     where
         Self: 'async_trait,
@@ -244,6 +245,7 @@ pub trait Integration: Send + Sync {
     fn observability_hot_rows<'life0, 'async_trait>(
         &'life0 self,
         _request: ObservabilityHotRequest,
+        _until: Instant,
     ) -> Pin<Box<dyn Future<Output = Result<Result<CheckedHotRows, PluginError>>> + Send + 'async_trait>>
     where
         Self: 'async_trait,
@@ -865,6 +867,7 @@ start or its session ended). The default returns
 fn observability_query<'life0, 'async_trait>(
     &'life0 self,
     _request: ObservabilityQuery,
+    _until: Instant,
 ) -> Pin<Box<dyn Future<Output = Result<Result<CheckedQueryRows, PluginError>>> + Send + 'async_trait>>
 where
     Self: 'async_trait,
@@ -879,6 +882,14 @@ The outer result is whether the call could be made; the inner one
 is the store's answer, already checked against the ABI's shape and
 size limits ([`bookclerk_plugin_abi::observability::checked_query_rows`](../bookclerk_plugin_abi/observability.md#checked_query_rows)).
 
+##### Arguments
+
+* `request` - The query.
+* `until` - When the caller stops waiting. The call to the store
+  ends then too (or at the ABI's own call deadline, when that is
+  sooner), so it does not hold the store's session for an answer
+  nobody reads.
+
 ##### Errors
 
 Returns an error when the call cannot be made (the guest did not
@@ -891,6 +902,7 @@ start or its session ended). The default returns
 fn observability_hot_rows<'life0, 'async_trait>(
     &'life0 self,
     _request: ObservabilityHotRequest,
+    _until: Instant,
 ) -> Pin<Box<dyn Future<Output = Result<Result<CheckedHotRows, PluginError>>> + Send + 'async_trait>>
 where
     Self: 'async_trait,
@@ -905,6 +917,12 @@ The outer result is whether the call could be made; the inner one
 is the store's answer, already checked
 ([`bookclerk_plugin_abi::observability::checked_hot_rows`](../bookclerk_plugin_abi/observability.md#checked_hot_rows)), or its
 error.
+
+##### Arguments
+
+* `request` - The tables, the range and the byte cap.
+* `until` - When the caller stops waiting, as for
+  [`Self::observability_query`](#integrationobservability_query).
 
 ##### Errors
 

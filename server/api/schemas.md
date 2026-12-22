@@ -3252,7 +3252,7 @@ Body of `POST /api/observability/query`.
 Includes every field of [`QueryAnswer`](#queryanswer).
 
 - `store` *string*, **required** — The store that answered, by destination name.
-- `partial` *array of [`PartialNode`](#partialnode)*, **required** — Other nodes whose last minutes (the rows their stores had not yet written to files) the answer lacks: they did not answer in time, could not, or run another Bookclerk version. Node `*` means the other replicas could not be listed, so none was asked. Empty when every eligible node's contribution was available.
+- `partial` *array of [`PartialNode`](#partialnode)*, **required** — Other nodes whose last minutes (the rows their stores had not yet written to files) the answer lacks: they did not answer in time, could not, run another Bookclerk version, or sent rows that did not fit what the query could still read after the store's own files and the other nodes' rows. Node `*` means the other replicas could not be listed, so none was asked. Empty when every eligible node's contribution was available.
 
 ## ObservabilitySettingsV1
 

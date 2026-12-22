@@ -112,6 +112,7 @@ Included at crate root because `capnpc` emits `crate::plugin_capnp` paths.
 | [`MAX_OBSERVABILITY_HOT_SKIP_KEYS`](#max_observability_hot_skip_keys) | constant |  |
 | [`MAX_OBSERVABILITY_QUERY_EXTRA_TABLES`](#max_observability_query_extra_tables) | constant |  |
 | [`MAX_OBSERVABILITY_QUERY_SKIP_KEYS`](#max_observability_query_skip_keys) | constant |  |
+| [`MAX_OBSERVABILITY_QUERY_PAGED_OUT_KEYS`](#max_observability_query_paged_out_keys) | constant |  |
 | [`MAX_DATA_POINT_BLOBS`](#max_data_point_blobs) | constant |  |
 | [`MAX_DATA_POINT_DOUBLES`](#max_data_point_doubles) | constant |  |
 | [`MAX_DATA_POINT_INDEXES`](#max_data_point_indexes) | constant |  |
@@ -234,6 +235,7 @@ Included at crate root because `capnpc` emits `crate::plugin_capnp` paths.
 - [`changes_page`](changes_page.md)
 - [`plugin_describe`](plugin_describe.md)
 - [`optional`](optional.md)
+- [`exact`](exact.md)
 - [`oidc_client_template`](oidc_client_template.md)
 - [`oidc_clients_ok`](oidc_clients_ok.md)
 - [`oidc_clients_reply`](oidc_clients_reply.md)
@@ -558,6 +560,7 @@ Included at crate root because `capnpc` emits `crate::plugin_capnp` paths.
 - [`observability_hot_table`](observability_hot_table.md)
 - [`observability_hot_rows`](observability_hot_rows.md)
 - [`observability_hot_reply`](observability_hot_reply.md)
+- [`observability_paged_out_files`](observability_paged_out_files.md)
 - [`observability_rows`](observability_rows.md)
 - [`observability_query_reply`](observability_query_reply.md)
 - [`personal_fields`](personal_fields.md)
@@ -1655,6 +1658,12 @@ pub const MAX_OBSERVABILITY_QUERY_EXTRA_TABLES: u32 = 96;
 
 ```rust
 pub const MAX_OBSERVABILITY_QUERY_SKIP_KEYS: u32 = 512;
+```
+
+### MAX_OBSERVABILITY_QUERY_PAGED_OUT_KEYS
+
+```rust
+pub const MAX_OBSERVABILITY_QUERY_PAGED_OUT_KEYS: u32 = 512;
 ```
 
 ### MAX_DATA_POINT_BLOBS

@@ -91,6 +91,18 @@ pub fn get_skip_keys(self) -> Result<Reader<'a>>
 pub fn has_skip_keys(&self) -> bool
 ```
 
+#### Reader::get_paged_out_keys
+
+```rust
+pub fn get_paged_out_keys(self) -> Result<Reader<'a>>
+```
+
+#### Reader::has_paged_out_keys
+
+```rust
+pub fn has_paged_out_keys(&self) -> bool
+```
+
 Implements: `Clone`, `Copy`, `Debug`, `From<Reader<'a>>`, `From<StructReader<'a>>`, `FromPointerReader<'a>`, `HasTypeId`, `Imbue<'a>`, `IntoInternalStructReader<'a>`, `SetterInput<Owned>`
 
 ### Builder
@@ -231,6 +243,30 @@ pub fn init_skip_keys(self, size: u32) -> Builder<'a>
 
 ```rust
 pub fn has_skip_keys(&self) -> bool
+```
+
+#### Builder::get_paged_out_keys
+
+```rust
+pub fn get_paged_out_keys(self) -> Result<Builder<'a>>
+```
+
+#### Builder::set_paged_out_keys
+
+```rust
+pub fn set_paged_out_keys(&mut self, value: impl SetterInput<Owned>) -> Result<()>
+```
+
+#### Builder::init_paged_out_keys
+
+```rust
+pub fn init_paged_out_keys(self, size: u32) -> Builder<'a>
+```
+
+#### Builder::has_paged_out_keys
+
+```rust
+pub fn has_paged_out_keys(&self) -> bool
 ```
 
 Implements: `From<Builder<'a>>`, `From<StructBuilder<'a>>`, `FromPointerBuilder<'a>`, `HasStructSize`, `HasTypeId`, `ImbueMut<'a>`

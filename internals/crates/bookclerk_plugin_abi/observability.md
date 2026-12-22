@@ -28,8 +28,8 @@ success, as the OTLP specification asks.
 | [`OBSERVABILITY_STORE_TABLES`](#observability_store_tables) | constant | The tables a local store keeps, as `hotRows` names them. |
 | [`DATA_POINT_EVENT`](#data_point_event) | constant | The event name of every log record in a `dataPoints` batch: one record is one custom data point, its time the point's, its attributes `bookclerk.plugin`, `bookclerk.dataset`, `index1`, `blob1` onwards, `double1` onwards and `_sample_interval`. |
 | [`EXTRA_ROWS_REFUSED`](#extra_rows_refused) | constant | How a store's `invalid_params` message starts when it cannot read the `extraRows` another replica handed over. The host then asks again without them and names the replicas that sent them partial. |
-| [`HOT_ROWS_AFTER_PREFIX`](#hot_rows_after_prefix) | constant | The skip-key prefix that names files a replica writes after it answered `hotRows`: `after:<writer as 16 hex digits>-<sequence>` asks the reader to skip that writer's unmerged files with this sequence or a later one, which hold rows the answer already carries. |
-| [`MAX_OBSERVABILITY_HOT_SKIP_KEY_BYTES`](#max_observability_hot_skip_key_bytes) | constant | Longest key one `hotRows` answer may ask a query to skip, in bytes. |
+| [`HOT_ROWS_AFTER_PREFIX`](#hot_rows_after_prefix) | constant | The skip-key prefix that names files a replica writes after it answered `hotRows`: `after:<writer as 16 hex digits>-<sequence>` asks the reader to skip that writer's files with this sequence or a later one, which hold rows the answer already carries. Among the keys of a `pagedOutFiles` answer it names those files as the ones the replica wrote its rows to. |
+| [`MAX_OBSERVABILITY_HOT_SKIP_KEY_BYTES`](#max_observability_hot_skip_key_bytes) | constant | Longest key one `hotRows` answer may name, in bytes. |
 
 ## Structs
 
@@ -40,6 +40,7 @@ pub struct CheckedQueryRows {
     pub columns: Vec<String>,
     pub rows: Vec<Vec<QueryCell>>,
     pub truncated: bool,
+    pub omitted_keys: Vec<String>,
 }
 ```
 
@@ -54,6 +55,9 @@ per column.
 - `rows`: The rows, at most the requested `max_rows`.
 - `truncated`: Whether the store left rows out, or the host cut the answer to
   `max_rows`.
+- `omitted_keys`: The entries of the query's `pagedOutKeys` whose files the store left
+  out, spelled like a skip key. The plugin says so: an entry the
+  query did not send means nothing.
 
 Implements: `Clone`, `Debug`, `PartialEq`
 
@@ -119,6 +123,7 @@ pub enum QueryReplyError {
     TooLarge(usize),
     Shape,
     Width(usize),
+    OmittedKeys,
 }
 ```
 
@@ -131,6 +136,7 @@ Why a store's query answer was refused.
 - `TooLarge`: The rows body is larger than the ABI allows.
 - `Shape`: The rows body is not a JSON array of arrays of scalars.
 - `Width`: A row has a different number of cells than there are columns.
+- `OmittedKeys`: More omitted keys than a query may carry, or one no query carries.
 
 Implements: `Clone`, `Debug`, `Display`, `Eq`, `Error`, `PartialEq`
 
@@ -139,7 +145,7 @@ Implements: `Clone`, `Debug`, `Display`, `Eq`, `Error`, `PartialEq`
 ```rust
 pub enum CheckedHotRows {
     Rows { tables: Vec<ObservabilityHotTable>, skip_keys: Vec<String> },
-    PagedOut,
+    PagedOut { keys: Vec<String> },
 }
 ```
 
@@ -154,6 +160,8 @@ A `hotRows` answer after the host's checks.
     quote or backslash), 1 to [`MAX_OBSERVABILITY_HOT_SKIP_KEY_BYTES`](#max_observability_hot_skip_key_bytes)
     bytes each.
 - `PagedOut`: The store wrote its rows to its files instead.
+  - `keys`: The files it wrote them to, spelled like `skip_keys`; empty when
+    the store did not name them.
 
 Implements: `Clone`, `Debug`, `Eq`, `PartialEq`
 
@@ -177,9 +185,9 @@ Why a `hotRows` answer was refused.
 - `Store`: The store answered with an error.
 - `Table`: A table the store does not keep, or one named twice.
 - `NotParquet`: A table's bytes are not a Parquet file.
-- `TooLarge`: More Parquet and skip-key bytes than were asked for.
-- `SkipKeys`: Too many keys to skip.
-- `SkipKey`: A key to skip that is empty, too long, not visible ASCII (a space
+- `TooLarge`: More bytes, Parquet and keys together, than were asked for.
+- `SkipKeys`: Too many keys, to skip or of files written.
+- `SkipKey`: A key, to skip or of a file written, that is empty, too long, not visible ASCII (a space
   counts as not), or holds a quote or backslash.
 
 Implements: `Clone`, `Debug`, `Display`, `Eq`, `Error`, `PartialEq`
@@ -418,8 +426,10 @@ pub const HOT_ROWS_AFTER_PREFIX: &str = crate::plugin_capnp::OBSERVABILITY_HOT_R
 
 The skip-key prefix that names files a replica writes after it
 answered `hotRows`: `after:<writer as 16 hex digits>-<sequence>` asks
-the reader to skip that writer's unmerged files with this sequence or
-a later one, which hold rows the answer already carries.
+the reader to skip that writer's files with this sequence or
+a later one, which hold rows the answer already carries. Among the keys
+of a `pagedOutFiles` answer it names those files as the ones the
+replica wrote its rows to.
 
 ### MAX_OBSERVABILITY_HOT_SKIP_KEY_BYTES
 
@@ -427,4 +437,4 @@ a later one, which hold rows the answer already carries.
 pub const MAX_OBSERVABILITY_HOT_SKIP_KEY_BYTES: usize = 1024;
 ```
 
-Longest key one `hotRows` answer may ask a query to skip, in bytes.
+Longest key one `hotRows` answer may name, in bytes.
