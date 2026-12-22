@@ -7,6 +7,9 @@ the reader.
 | Item | Kind | Summary |
 | --- | --- | --- |
 | [`FixtureTrack`](#fixturetrack) | struct | One audio track of `multitrack_m4b`. |
+| [`MkaTrack`](#mkatrack) | struct | One audio track of `matroska_audio`. |
+| [`MkaChapter`](#mkachapter) | struct | One chapter of `matroska_audio`: its start, the track UIDs it is tied to (none for every track) and its titles with their languages. |
+| [`MkaFile`](#mkafile) | struct | What `matroska_audio` writes. |
 | [`mp4_box`](#mp4_box) | function | A box of `kind` around `body`. |
 | [`tagged_m4b`](#tagged_m4b) | function | An M4B: ftyp, an mdat with fake audio and two chapter samples, then moov with an audio track, a text chapter track, chpl and ilst. |
 | [`tagged_m4b_with_audio_config`](#tagged_m4b_with_audio_config) | function | `tagged_m4b` whose `mp4a` sample entry carries `asc` as its MPEG-4 `AudioSpecificConfig` (stereo, 44.1 kHz in the entry itself). |
@@ -20,6 +23,12 @@ the reader.
 | [`ogg_page`](#ogg_page) | function | One Ogg page of stream `serial` with header flags `flags` and granule position `granule`, holding `packets` laced in order. A packet whose length is a multiple of 255 ends with a zero lacing value unless it is the page's last and exactly fills the table (so it continues). |
 | [`tagged_ogg_opus`](#tagged_ogg_opus) | function | An Ogg Opus file: 10 s of (silent, empty) audio past a 312-sample pre-skip, a title, two chapters and a PNG cover as a `METADATA_BLOCK_PICTURE` comment. |
 | [`two_language_ogg_opus`](#two_language_ogg_opus) | function | An Ogg file multiplexing two Opus streams, English then German (each naming its `LANGUAGE`), with a Skeleton-like stream of another kind between them that the reader skips. The English stream lasts 10 s and the German one 12 s, both past a 312-sample pre-skip. |
+| [`ebml`](#ebml) | function | One EBML element: `id` (as the Matroska specification writes it, marker bits included) around `body`, with an eight-byte size. |
+| [`ebml_uint`](#ebml_uint) | function | An unsigned integer EBML element. |
+| [`ebml_str`](#ebml_str) | function | A string EBML element. |
+| [`ebml_float`](#ebml_float) | function | An eight-byte float EBML element. |
+| [`matroska_audio`](#matroska_audio) | function | A Matroska file with one cluster of fake audio, built from `file`. |
+| [`two_language_matroska`](#two_language_matroska) | function | A two-language Matroska audiobook: English (default, original) and Spanish Opus tracks, three chapters titled in both languages with a fourth tied to the Spanish track alone, book tags, per-track statistics, and a JPEG cover; tags and cover after the audio. |
 
 ## Structs
 
@@ -52,6 +61,114 @@ One audio track of [`multitrack_m4b`](#multitrack_m4b).
 - `dash_role`: A `udta/kind` MPEG-DASH role value, when the track carries one.
 - `duration_ms`: The `tkhd` duration in the movie's 1 kHz timescale.
 - `btrt_bits`: The average bitrate a `btrt` box states, when there is one.
+
+Implements: `Clone`, `Debug`
+
+### MkaTrack
+
+```rust
+pub struct MkaTrack {
+    pub number: u64,
+    pub uid: u64,
+    pub language: Option<&'static str>,
+    pub bcp47: Option<&'static str>,
+    pub name: Option<&'static str>,
+    pub default: Option<bool>,
+    pub original: Option<bool>,
+    pub commentary: bool,
+    pub codec_id: &'static str,
+    pub private: Vec<u8>,
+    pub rate_hz: f64,
+    pub channels: u64,
+    pub stats: Option<(&'static str, &'static str)>,
+}
+```
+
+One audio track of [`matroska_audio`](#matroska_audio).
+
+**Fields**
+
+- `number`: `TrackNumber`.
+- `uid`: `TrackUID`.
+- `language`: `Language` (ISO 639-2); `None` leaves it out (`eng` by default).
+- `bcp47`: `LanguageBCP47`, when written.
+- `name`: `Name`, when written.
+- `default`: `FlagDefault`; `None` leaves it out (default 1).
+- `original`: `FlagOriginal`, when written.
+- `commentary`: `FlagCommentary`, when written.
+- `codec_id`: `CodecID`.
+- `private`: `CodecPrivate`, when written.
+- `rate_hz`: Sampling frequency and channels.
+- `channels`: Channels.
+- `stats`: The `BPS` and `DURATION` statistics tags, when written.
+
+#### MkaTrack::opus
+
+```rust
+pub fn opus(number: u64, language: &'static str) -> Self
+```
+
+A stereo 48 kHz Opus track `number` (`uid` = `number` × 1000) in
+`language`.
+
+Implements: `Clone`, `Debug`
+
+### MkaChapter
+
+```rust
+pub struct MkaChapter {
+    pub start_ms: u64,
+    pub tracks: Vec<u64>,
+    pub titles: Vec<(&'static str, &'static str)>,
+}
+```
+
+One chapter of [`matroska_audio`]: its start, the track UIDs it is tied
+to (none for every track) and its titles with their languages.
+
+**Fields**
+
+- `start_ms`: Start in milliseconds.
+- `tracks`: `ChapterTrackUID`s.
+- `titles`: (`ChapString`, language) pairs: a three-letter code is written as
+  `ChapLanguage`, any other tag as `ChapLanguageBCP47` alone.
+
+Implements: `Clone`, `Debug`
+
+### MkaFile
+
+```rust
+pub struct MkaFile {
+    pub doc_type: &'static str,
+    pub title: Option<&'static str>,
+    pub duration_ms: f64,
+    pub tracks: Vec<MkaTrack>,
+    pub chapters: Vec<MkaChapter>,
+    pub tags: Vec<(&'static str, &'static str)>,
+    pub cover: Option<(&'static str, &'static str, Vec<u8>)>,
+    pub tail_metadata: bool,
+    pub split_tags: bool,
+    pub extra_tags: usize,
+}
+```
+
+What [`matroska_audio`](#matroska_audio) writes.
+
+**Fields**
+
+- `doc_type`: `DocType`: `matroska` or `webm`.
+- `title`: The segment's title.
+- `duration_ms`: Duration in milliseconds.
+- `tracks`: Audio tracks, in order.
+- `chapters`: Chapters of one default edition.
+- `tags`: Book-level (target 50) simple tags.
+- `cover`: An attached cover: file name, media type and bytes.
+- `tail_metadata`: Write `Tags` and `Attachments` after the cluster, found through the
+  `SeekHead` (as mkvmerge does with tags), rather than before it.
+- `split_tags`: Write the tracks' statistics in a `Tags` element of their own,
+  after the book's, rather than in the same one.
+- `extra_tags`: How many further `Tags` elements, each holding an empty tag, to
+  write beside the others.
 
 Implements: `Clone`, `Debug`
 
@@ -235,3 +352,63 @@ the German one 12 s, both past a 312-sample pre-skip.
 #### Panics
 
 Never: the fixed sizes all fit their fields.
+
+### ebml
+
+```rust
+pub fn ebml(id: u32, body: &[u8]) -> Vec<u8>
+```
+
+One EBML element: `id` (as the Matroska specification writes it,
+marker bits included) around `body`, with an eight-byte size.
+
+#### Panics
+
+Never: ids are at most four bytes and sizes fit eight.
+
+### ebml_uint
+
+```rust
+pub fn ebml_uint(id: u32, value: u64) -> Vec<u8>
+```
+
+An unsigned integer EBML element.
+
+### ebml_str
+
+```rust
+pub fn ebml_str(id: u32, value: &str) -> Vec<u8>
+```
+
+A string EBML element.
+
+### ebml_float
+
+```rust
+pub fn ebml_float(id: u32, value: f64) -> Vec<u8>
+```
+
+An eight-byte float EBML element.
+
+### matroska_audio
+
+```rust
+pub fn matroska_audio(file: &MkaFile) -> Vec<u8>
+```
+
+A Matroska file with one cluster of fake audio, built from `file`.
+
+#### Panics
+
+Never: the fixed sizes all fit their fields.
+
+### two_language_matroska
+
+```rust
+pub fn two_language_matroska() -> Vec<u8>
+```
+
+A two-language Matroska audiobook: English (default, original) and
+Spanish Opus tracks, three chapters titled in both languages with a
+fourth tied to the Spanish track alone, book tags, per-track
+statistics, and a JPEG cover; tags and cover after the audio.

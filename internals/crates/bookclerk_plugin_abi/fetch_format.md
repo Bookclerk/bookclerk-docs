@@ -16,7 +16,7 @@ target drives the same code the drain runs.
 | [`extension_for`](#extension_for) | function | The extension for a file the guest says is `content_type`, from a fixed list; `None` for a type the list does not hold, or none. |
 | [`sniff_extension`](#sniff_extension) | function | The extension a file's first bytes show, for a file the guest gave no known content type; `None` when they match no format on the list. |
 | [`FETCHED_EXTENSIONS`](#fetched_extensions) | constant | Every extension the host names drained files with: what acquire reads a fetched file's format from. |
-| [`SNIFF_HEAD_BYTES`](#sniff_head_bytes) | constant | How many of a file's first bytes `sniff_extension` looks at; bytes past it never change the answer. |
+| [`SNIFF_HEAD_BYTES`](#sniff_head_bytes) | constant | How many of a file's first bytes `sniff_extension` looks at; bytes past it never change the answer. Room for a whole EBML header, whose `DocType` follows at most a few small elements in any muxer's output (WebM's is about 31 bytes). |
 
 ## Functions
 
@@ -79,8 +79,10 @@ fetched file's format from.
 ### SNIFF_HEAD_BYTES
 
 ```rust
-pub const SNIFF_HEAD_BYTES: usize = 40;
+pub const SNIFF_HEAD_BYTES: usize = 64;
 ```
 
 How many of a file's first bytes [`sniff_extension`](#sniff_extension) looks at; bytes past
-it never change the answer.
+it never change the answer. Room for a whole EBML header, whose
+`DocType` follows at most a few small elements in any muxer's output
+(WebM's is about 31 bytes).

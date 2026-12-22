@@ -9,7 +9,9 @@ language it plays, each of its tracks is served as the single-stream
 view of that language's stream ([`crate::stream_views`](stream_views.md)), and the
 listener's position is measured on that language's timeline. A copy
 with one stream per file plays as it always did, in no language in
-particular.
+particular, and so does a copy with a file of several streams in a
+container that has no single-stream view yet (Matroska, WebM): it plays
+that file's default stream.
 
 | Item | Kind | Summary |
 | --- | --- | --- |
@@ -132,7 +134,10 @@ pub fn chapter_language(
 The chapter timeline `language` plays on: the edition's own when it
 is the edition's language, or, when the edition's is unknown, the
 language of the first file's default stream (which the edition's
-chapters were measured on).
+chapters were measured on). With no language, a copy that holds a
+file of several streams but offers no choice (a Matroska or WebM
+file, served whole) plays its default stream, so it plays that
+stream's language's chapters.
 
 Implements: `Clone`, `Debug`, `Default`
 

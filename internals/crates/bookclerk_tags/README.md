@@ -214,7 +214,8 @@ nothing is decoded to find them.
   NUL.
 - `role`: What the stream is for.
 - `is_default`: True for the one stream a player should start with: the enabled
-  MP4 track, else the first.
+  MP4 track, the first enabled Matroska track flagged default, else
+  the first.
 - `alt_group`: The MP4 alternate group the stream belongs to: streams in one group
   are alternatives. `None` when the file states none (group 0).
 - `codec`: How the stream is encoded, when the container names an encoding the
@@ -617,6 +618,7 @@ pub enum ChapterSource {
     Mp4Nero,
     Id3Chap,
     VorbisComment,
+    Matroska,
 }
 ```
 
@@ -628,6 +630,7 @@ Which structure a file's chapters were read from.
 - `Mp4Nero`: A Nero `chpl` box, read when there is no chapter track.
 - `Id3Chap`: ID3v2 `CHAP` frames.
 - `VorbisComment`: Vorbis `CHAPTERnnn` / `CHAPTERnnnNAME` comments.
+- `Matroska`: Matroska `Chapters`: the default ordinary edition.
 
 Implements: `Clone`, `Copy`, `Debug`, `Deserialize<'de>`, `Eq`, `Hash`, `PartialEq`, `Serialize`
 
@@ -639,6 +642,8 @@ pub enum Container {
     Mp3,
     Flac,
     Ogg,
+    Matroska,
+    Webm,
 }
 ```
 
@@ -653,6 +658,10 @@ The container formats the reader understands.
 - `Flac`: FLAC: Vorbis comments, pictures and `STREAMINFO`.
 - `Ogg`: Ogg (`.opus`, `.ogg`, `.oga`) holding Opus or Vorbis: the stream's
   comment header and the last page's granule position.
+- `Matroska`: Matroska (`.mka`, `.mkv`): the segment's tracks, chapters, tags and
+  attached cover.
+- `Webm`: WebM (`.webm`), the Matroska subset browsers play: read as
+  Matroska.
 
 #### Container::content_type
 

@@ -20,7 +20,7 @@ AMR. The daemon serves the same report at
 | [`decodes`](#decodes) | function | True when the worker decodes audio encoded as `codec`. |
 | [`reads_content_type`](#reads_content_type) | function | True when the worker opens files of media type `content_type` (compared without case or parameters). |
 | [`capabilities`](#capabilities-1) | function | The report for this build. |
-| [`READABLE_CONTENT_TYPES`](#readable_content_types) | constant | Media types of whole files the worker opens: MP4 (`.m4a`/`.m4b`, AAC, ALAC or E-AC-3), MPEG audio layers I–III, FLAC, ADTS AAC, WAV, AIFF, Core Audio Format, Ogg (Opus or Vorbis), and through FFmpeg WMA (ASF), raw AC-3 and E-AC-3, and AMR (raw or in 3GP). The container is still sniffed from the bytes when the file is opened; this list only says which kinds are worth sending. |
+| [`READABLE_CONTENT_TYPES`](#readable_content_types) | constant | Media types of whole files the worker opens: MP4 (`.m4a`/`.m4b`, AAC, ALAC or E-AC-3), MPEG audio layers I–III, FLAC, ADTS AAC, WAV, AIFF, Core Audio Format, Ogg (Opus or Vorbis), Matroska and WebM (their default audio track), and through FFmpeg WMA (ASF), raw AC-3 and E-AC-3, and AMR (raw or in 3GP). The container is still sniffed from the bytes when the file is opened; this list only says which kinds are worth sending. |
 | [`OUTPUT_ENCODINGS`](#output_encodings) | constant | What the worker produces from decoded audio. |
 
 ## Structs
@@ -128,8 +128,9 @@ pub const READABLE_CONTENT_TYPES: &[&str] = _;
 
 Media types of whole files the worker opens: MP4 (`.m4a`/`.m4b`, AAC,
 ALAC or E-AC-3), MPEG audio layers I–III, FLAC, ADTS AAC, WAV, AIFF,
-Core Audio Format, Ogg (Opus or Vorbis), and through FFmpeg WMA (ASF),
-raw AC-3 and E-AC-3, and AMR (raw or in 3GP). The container is still
+Core Audio Format, Ogg (Opus or Vorbis), Matroska and WebM (their
+default audio track), and through FFmpeg WMA (ASF), raw AC-3 and
+E-AC-3, and AMR (raw or in 3GP). The container is still
 sniffed from the bytes when the file is opened; this list only says
 which kinds are worth sending.
 

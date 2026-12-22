@@ -1532,5 +1532,6 @@ Audio extensions considered acquired media for storage matching.
 
 Includes default remux/encode outputs (`m4b` / `mp3` / `m4a` / `opus`) plus plain
 passthrough containers Chirp / GraphicAudio may store under noop/`as_is`
-output (`flac` / `aac` / `ogg` / `oga`). Keep aligned with
+output (`flac` / `aac` / `ogg` / `oga`), and Matroska (`mka` / `mkv` /
+`webm`) a store or an upload may deliver. Keep aligned with
 `bookclerk_source::media` sniffing and GraphicAudio ZIP audio filters.
