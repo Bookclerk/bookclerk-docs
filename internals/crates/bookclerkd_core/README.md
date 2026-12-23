@@ -64,6 +64,7 @@ registers it on the state as [`hooks::DaemonHooks`](hooks.md#daemonhooks) instea
 - [`samples`](samples.md): The sample service behind the book sample routes: it signs store sample URLs into same-origin paths and keeps encoded samples in `cache/samples/` (`SampleService`). The routes, and what they promise, are documented on the daemon module that serves them.
 - [`second_factor`](second_factor.md): The second-factor policy every library session layer applies: whether the host requires a passkey or TOTP, and whether a user who has not enrolled one yet may use a route. Enrollment itself lives in the daemon's `totp` and `passkeys` modules.
 - [`single_flight`](single_flight.md): Coalesces identical reads that are in flight at the same moment.
+- [`store_sync`](store_sync.md): Store sync's host consumer of a patron's reading and wishlist events, and the job it queues (`docs/adr/store-personal-state.md`).
 - [`taste_profiles`](taste_profiles.md): The taste profiles a node keeps for the subjects asked about lately (`ProfileCache`, held by `crate::work_vectors::WorkVectors`). The taste radar that reads and fills it lives in the daemon.
 - [`work_vectors`](work_vectors.md): This node's in-memory index of the library's work vectors.
 - [`test_support`](test_support.md): Test support shared with the daemon crates' test suites (the `test-support` feature): a bootstrapped daemon state without the daemon's hooks, the lock that keeps the process data key stable, and a portal session cookie. Never enabled by product builds.

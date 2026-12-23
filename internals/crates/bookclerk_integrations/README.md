@@ -2066,7 +2066,7 @@ one.
 
 When the sync changes what Discover reads from any stored row (see
 `TasteState`: who the row belongs to, which work it is about, and how far
-they got), publishes one `listening_synced`; a sync that changes nothing
+they got), publishes one `progress_synced`; a sync that changes nothing
 Discover reads queues no refresh.
 
 #### Arguments
@@ -2084,7 +2084,7 @@ to a work (reports of one row merge).
 
 Returns an error when a store read or write fails. Batches written
 before the failure stay, so a failed write still publishes
-`listening_synced` (naming no identity: everyone refreshes).
+`progress_synced` (naming no identity: everyone refreshes).
 
 ### clerk_store_router
 

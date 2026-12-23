@@ -4211,7 +4211,7 @@ What one record is about and its state, tagged by `kind`. A `state` of
 
 **Variants**
 
-- `Progress`: Listening progress in one edition (`playback_progress`).
+- `Progress`: Listening progress in one edition (`edition_progress`).
   - `edition`: The edition.
   - `state`: The progress, or `None` once forgotten.
 - `Bookmark`: One bookmark in one edition (`bookmarks`).

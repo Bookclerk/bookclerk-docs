@@ -80,6 +80,32 @@ stays in `bookclerk-library`. See `docs/internals/architecture.md`.
 - `error::LibraryError`
 - `error::Missing`
 - `error::Result`
+- [`host_events::acquire_event_type`](host_events.md#acquire_event_type)
+- [`host_events::BOOK_ACQUIRED`](host_events.md#book_acquired)
+- [`host_events::BOOK_ACQUIRE_FAILED`](host_events.md#book_acquire_failed)
+- [`host_events::BOOK_ACQUIRE_RESET`](host_events.md#book_acquire_reset)
+- [`host_events::BOOK_DOWNLOAD_STARTED`](host_events.md#book_download_started)
+- [`host_events::BOOK_QUEUED`](host_events.md#book_queued)
+- [`host_events::FOLLOW_ADDED`](host_events.md#follow_added)
+- [`host_events::FOLLOW_REMOVED`](host_events.md#follow_removed)
+- [`host_events::FOLLOW_UPDATED`](host_events.md#follow_updated)
+- [`host_events::HOLDING_ACCESS_ENDED`](host_events.md#holding_access_ended)
+- [`host_events::HOLDING_ACCESS_RESTORED`](host_events.md#holding_access_restored)
+- [`host_events::HOLDING_ADDED`](host_events.md#holding_added)
+- [`host_events::HOLDING_REMOVED`](host_events.md#holding_removed)
+- [`host_events::INGEST_BATCH_FINISHED`](host_events.md#ingest_batch_finished)
+- [`host_events::PROGRESS_FINISHED`](host_events.md#progress_finished)
+- [`host_events::PROGRESS_STARTED`](host_events.md#progress_started)
+- [`host_events::PROGRESS_SYNCED`](host_events.md#progress_synced)
+- [`host_events::PROGRESS_UPDATED`](host_events.md#progress_updated)
+- [`host_events::RATING_REMOVED`](host_events.md#rating_removed)
+- [`host_events::RATING_SAVED`](host_events.md#rating_saved)
+- [`host_events::READING_STATUS_CHANGED`](host_events.md#reading_status_changed)
+- [`host_events::REVIEW_REMOVED`](host_events.md#review_removed)
+- [`host_events::REVIEW_SAVED`](host_events.md#review_saved)
+- [`host_events::WISHLIST_ADDED`](host_events.md#wishlist_added)
+- [`host_events::WISHLIST_REMOVED`](host_events.md#wishlist_removed)
+- [`host_events::WISHLIST_UPDATED`](host_events.md#wishlist_updated)
 - `host_schema::apply_host_schema`
 - `host_schema::apply_host_schema_with_batch`
 - `host_schema::apply_host_schema_with_batch_opts`
@@ -207,16 +233,12 @@ stays in `bookclerk-library`. See `docs/internals/architecture.md`.
 - `models::WishlistStoreEdition`
 - `models::WorkRecord`
 - `models::CORE_EVENTS_QUEUE`
-- `models::EDITION_ACQUIRE_CHANGED`
 - `models::EVENT_DELIVERY_DEFAULT_RETENTION_SECS`
 - `models::EVENT_DELIVERY_MAX_ATTEMPTS`
 - `models::EVENT_RESOURCE_CLASS_NETWORK`
 - `models::EVENT_SUBSCRIBER_HEARTBEAT_TTL_SECS`
-- `models::FOLLOW_CHANGED`
 - `models::HOST_CONSUMER_PREFIX`
-- `models::INGEST_BATCH_FINISHED`
 - `models::JOB_PAYLOAD_VERSION`
-- `models::LISTENING_SYNCED`
 - `models::MAX_QUEUE_NAME_LEN`
 - `models::MAX_QUEUE_WISHERS`
 - `models::NODE_QUEUE_PREFIX`
@@ -224,7 +246,6 @@ stays in `bookclerk-library`. See `docs/internals/architecture.md`.
 - `models::QUEUE_CONTENT_TYPE_BYTES`
 - `models::QUEUE_CONTENT_TYPE_JSON`
 - `models::QUEUE_CONTENT_TYPE_TEXT`
-- `models::WISHLIST_CHANGED`
 - `plugin_databases::PluginDatabaseRecord`
 - [`proxy_txn::consume_begin_injection`](../bookclerk_db_exec/proxy_txn.md#consume_begin_injection)
 - [`proxy_txn::consume_commit_injection`](../bookclerk_db_exec/proxy_txn.md#consume_commit_injection)
@@ -281,6 +302,7 @@ stays in `bookclerk-library`. See `docs/internals/architecture.md`.
 - [`column_read`](column_read.md): Column reads that stay correct on the host's proxied store connection.
 - [`commit_signal`](commit_signal.md): Post-commit signals: in-process wake-ups for the host's background workers when a write they care about commits.
 - [`entities`](entities/README.md): SeaORM entities mirroring the greenfield schema in `crate::migrations`.
+- [`host_events`](host_events.md): Names of the domain events only the host publishes about books, people and their reading.
 - [`library_link`](library_link.md): Named-atomic parameters for writing a resolved listing.
 - [`migrations`](migrations.md): Host library schema: frozen plan steps plus the unreleased development pack.
 - [`proxy_txn`](proxy_txn.md): Fail-closed transaction injects re-exported from `bookclerk_db_exec`.

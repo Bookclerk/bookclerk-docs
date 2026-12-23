@@ -70,6 +70,7 @@ at the record boundary and uses these entities (`Entity::find`,
 - [`edition_files`](edition_files.md): SeaORM entity for `edition_files`: every file key an acquire or a host upload wrote, per output destination, and the edition it belongs to (library data model ADR, `docs/adr/library-data-model.md`, section 3). Written by the acquire pipeline (`crate::LibraryStore::record_edition_file`) and by `control_plane::uploads`, which refuses an upload a key another edition holds and deletes an aborted upload's copy only while the key is still its own.
 - [`edition_identifiers`](edition_identifiers.md): SeaORM entity for the `edition_identifiers` table (composite primary key).
 - [`edition_lookups`](edition_lookups.md): SeaORM entity for the `edition_lookups` table.
+- [`edition_progress`](edition_progress.md): SeaORM entity for `edition_progress`: how far one person has listened to one edition. Written by `crate::LibraryStore`'s playback methods (`store::playback`).
 - [`editions`](editions.md): SeaORM entity for the `editions` table (text primary key).
 - [`email_verifications`](email_verifications.md): SeaORM entity for `email_verifications`: the live verification link of one user's email address, stored as a hash.
 - [`embeddings`](embeddings.md): SeaORM entity for the `embeddings` table.
@@ -134,7 +135,6 @@ at the record boundary and uses these entities (`Entity::find`,
 - [`person_notified_works`](person_notified_works.md): SeaORM entity for the `person_notified_works` table (composite primary key).
 - [`person_outbox`](person_outbox.md): SeaORM entity for `person_outbox`: records of a person's own state waiting to go out on one link (`store::person_records`).
 - [`person_records`](person_records.md): SeaORM entity for `person_records`: the newest version of each record of a person's own state this install holds (`store::person_records`).
-- [`playback_progress`](playback_progress.md): SeaORM entity for `playback_progress`: how far one person has listened to one edition. Written by `crate::LibraryStore`'s playback methods (`store::playback`).
 - [`playback_sessions`](playback_sessions.md): SeaORM entity for `playback_sessions`: one stretch of listening by one person on one player. A session is also the leave to stream the edition's files from one destination, checked afresh on every request (`control_plane::copies::authorize_playback`).
 - [`player_card_tokens`](player_card_tokens.md): SeaORM entity for `player_card_tokens`: the access and refresh tokens of player library cards, by SHA-256 (`store::player_cards`).
 - [`player_cards`](player_cards.md): SeaORM entity for `player_cards`: how a player library card (a `player` row of `portal_sessions`) was signed in to (`store::player_cards`).

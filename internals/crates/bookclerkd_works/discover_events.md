@@ -2,9 +2,11 @@
 
 Discover's host consumer of taste events.
 
-Stored shelves go stale when someone's taste changes: a wish is added or
-dropped (`wishlist_changed`), a listening sync shows someone started or
-finished a book (`listening_synced`), or the household acquires a book
+Stored shelves go stale when someone's taste changes: a wish is added,
+refined or dropped (`wishlist_*`), a patron follows a series or person
+(`follow_*`), finishes a book (`progress_finished`) or rates one
+(`rating_*`), a listening sync shows someone started or finished a book
+(`progress_synced`), or the household acquires a book
 (`book_acquired`). The daemon registers one library-wide consumer,
 [`DISCOVER_CONSUMER_ID`](#discover_consumer_id), on the durable outbox for those types, and each
 delivery queues the Discover jobs the change affects, each claimable only
@@ -126,7 +128,7 @@ slow fetch (a store's 20 s deadline plus the ranking).
 ### TASTE_EVENT_TYPES
 
 ```rust
-pub const TASTE_EVENT_TYPES: [&str; 6] = _;
+pub const TASTE_EVENT_TYPES: [&str; 13] = _;
 ```
 
 The event types that change what Discover shows someone.
@@ -135,4 +137,5 @@ A holding added or removed changes which works the household holds,
 so it moves seeds and owned titles like an acquire does.
 
 A follow changes only the follower's seeds and their "From what you
-follow" row.
+follow" row, and a finished or rated book only the seeds of the patron
+who read it.

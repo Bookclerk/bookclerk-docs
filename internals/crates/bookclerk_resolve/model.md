@@ -574,8 +574,8 @@ A `core.events` outbox event the link publishes.
   - `listing_id`: The listing.
   - `holder`: The holder.
 - `HoldingAccessChanged`: The store started or ended a holder's access to a listing it still
-  holds (`holding_access_changed`), such as a membership title
-  leaving the catalog.
+  holds (`holding_access_restored`, `holding_access_ended`), such as a
+  membership title leaving the catalog.
   - `listing_id`: The listing.
   - `holder`: The holder.
   - `access`: The access the holding has now.

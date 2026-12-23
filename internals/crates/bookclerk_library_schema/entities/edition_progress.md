@@ -1,6 +1,6 @@
-# bookclerk_library_schema::entities::playback_progress
+# bookclerk_library_schema::entities::edition_progress
 
-SeaORM entity for `playback_progress`: how far one person has listened
+SeaORM entity for `edition_progress`: how far one person has listened
 to one edition. Written by `crate::LibraryStore`'s playback methods
 (`store::playback`).
 

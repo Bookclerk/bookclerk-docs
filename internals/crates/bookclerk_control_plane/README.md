@@ -402,7 +402,7 @@ them does.
 | [`parse_upload_manifest`](#parse_upload_manifest) | function | Parses a `POST /api/uploads` body into the batch's members, checking every path with the archive path policy. Sans-IO: the `upload_manifest` fuzz target drives this same function. |
 | [`parse_upload_offset`](#parse_upload_offset) | function | Parses an `Upload-Offset` header: plain ASCII digits (no sign, space or leading `+`), at most 19 of them, and no larger than `i64::MAX`. |
 | [`patron_holding_id`](#patron_holding_id) | function | The id of the patron holding `user_id` has of `listing_id`, if any. |
-| [`record_ingest_acquired`](#record_ingest_acquired) | function | Marks an edition acquired by a patron holding after the ingest job wrote its files, and publishes `edition_acquire_changed` so the library's page index picks the book up. |
+| [`record_ingest_acquired`](#record_ingest_acquired) | function | Marks an edition acquired by a patron holding after the ingest job wrote its files, and publishes `book_acquired` in the same batch, as a store download does. |
 | [`record_received`](#record_received) | function | Records that `received` bytes of a member are staged, and that the batch was active now. |
 | [`review_items`](#review_items) | function | Members stored for review, oldest batch first, after `after` (a `(batch id, member)` cursor), at most one result page. |
 | [`set_member_outcomes`](#set_member_outcomes) | function | Records outcomes the job decided, as many per host batch as the database plugin admits (see `write_member_rows`), while the batch is running. |
@@ -449,6 +449,7 @@ them does.
 | [`claim_routed_job`](#claim_routed_job) | function | Claims the best ready job this node can run, under the library semaphores. |
 | [`class_semaphore`](#class_semaphore) | function | Name of the library semaphore for one resource class. |
 | [`common_deployment_nodes`](#common_deployment_nodes) | function | Nodes where every instance in `requires` has a deployment that should run. |
+| [`deployed_on_database_node`](#deployed_on_database_node) | function | True when `instance` has a deployment that should run on a node that holds the library database, whether or not it is up right now. |
 | [`instance_running_on_database_node`](#instance_running_on_database_node) | function | True when some live node that holds the library database runs `instance`: it has a deployment there that should run, the node's last observation says the guest is up (`running` or `healthy`), and the node's heartbeat is current (`super::node_status::NodeStatus::is_live`). A node holds the database when it is a shared branch (`super::NodeKind::Shared`) or has no `nodes` row (a worker in this process); a branch with its own database does not. |
 | [`instance_semaphore`](#instance_semaphore) | function | Name of the library semaphore for one plugin instance. |
 | [`job_permit_holder_prefix`](#job_permit_holder_prefix) | function | The holder prefix of the semaphore permits a routed claim of `job_id` by `owner` takes when the claim runs at lease `generation`: `<owner>/<job_id>/g<generation>/`. |
@@ -620,7 +621,7 @@ them does.
 | [`strip_install_state`](#strip_install_state) | function | Removes this install's own state from the library so that copies of it can start as installs of their own. |
 | [`accounts_owned_by`](#accounts_owned_by) | function | Store accounts linked to `user_id` through any of the user's identities. |
 | [`acquire_titles_of_editions`](#acquire_titles_of_editions) | function | The library titles an acquire by edition queues: for each edition, one title (`books.uuid`) that sells it in an account `requester` may acquire for, and in `account` when one is named. |
-| [`claimant_may_run`](#claimant_may_run) | function | True when a `claimant` may run `job` at all, whatever it is trusted with: a forced, PDF-only, paced or convert acquire runs only on a node that holds the library database, since the host acquire path does none of them (a convert reads the edition's recorded files; a paced acquire checks and records the account's pace in the library database before each download, `crate::pacing`). An interlibrary request (`JobKind::BranchRequest`) is never run through the routed claim: only its branch claims it, over `requests.claim` (`super::claim_branch_requests`). An ingest batch and a notification send run only on a node that holds the library database, as does a chapter alignment, which records claims in it. |
+| [`claimant_may_run`](#claimant_may_run) | function | True when a `claimant` may run `job` at all, whatever it is trusted with: a forced, PDF-only, paced or convert acquire runs only on a node that holds the library database, since the host acquire path does none of them (a convert reads the edition's recorded files; a paced acquire checks and records the account's pace in the library database before each download, `crate::pacing`). An interlibrary request (`JobKind::BranchRequest`) is never run through the routed claim: only its branch claims it, over `requests.claim` (`super::claim_branch_requests`). An ingest batch and a notification send run only on a node that holds the library database, as do a chapter alignment, which records claims in it, and a store sync, which reads and writes a patron's reading state there. |
 | [`handoff_routed_job`](#handoff_routed_job) | function | Re-checks a claimed job just before its secrets are handed to the claiming node. |
 | [`job_for_node_owner`](#job_for_node_owner) | function | True when every store account `job` touches belongs to the user who owns `node_id`: the job is the branch owner's own work (`bookclerk_node_proto::WorkJob::for_node_owner`). |
 | [`job_item_accounts`](#job_item_accounts) | function | The store accounts a scan or acquire touches: its items. |
@@ -10917,11 +10918,13 @@ pub async fn record_ingest_acquired(
 ```
 
 Marks an edition acquired by a patron holding after the ingest job
-wrote its files, and publishes `edition_acquire_changed` so the
-library's page index picks the book up.
+wrote its files, and publishes `book_acquired` in the same batch, as a
+store download does.
 
 The holding must still hold the edition; an edition another live
-holding already acquired keeps that holding's files.
+holding already acquired keeps that holding's files. A write that only
+repeats an arrival already announced (the job ran again) publishes
+nothing.
 
 #### Returns
 
@@ -10929,7 +10932,7 @@ holding already acquired keeps that holding's files.
 
 #### Errors
 
-Returns the write error.
+Returns the read or write error.
 
 ### record_received
 
@@ -11796,6 +11799,26 @@ pub async fn common_deployment_nodes(
 ```
 
 Nodes where every instance in `requires` has a deployment that should run.
+
+#### Errors
+
+Returns an error when a read fails.
+
+### deployed_on_database_node
+
+```rust
+pub async fn deployed_on_database_node(
+    store: &LibraryStore,
+    instance: &str,
+) -> Result<bool>
+```
+
+True when `instance` has a deployment that should run on a node that
+holds the library database, whether or not it is up right now.
+
+A job that requires `instance` and runs only where the database is (a
+store sync) can be claimed sooner or later only then: a branch with its
+own database never claims it. An unparsable id is deployed nowhere.
 
 #### Errors
 
@@ -15242,8 +15265,9 @@ database before each download, `crate::pacing`). An
 interlibrary request (`JobKind::BranchRequest`) is never run through
 the routed claim: only its branch claims it, over `requests.claim`
 (`super::claim_branch_requests`). An ingest batch and a notification
-send run only on a node that holds the library database, as does a
-chapter alignment, which records claims in it.
+send run only on a node that holds the library database, as do a
+chapter alignment, which records claims in it, and a store sync, which
+reads and writes a patron's reading state there.
 
 ### handoff_routed_job
 

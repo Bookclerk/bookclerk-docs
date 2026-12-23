@@ -13,8 +13,8 @@ keep it current:
   id, so the catalog collapses them into one subscriber and each event
   is handled once in the library. An edition event refreshes the
   edition's work, a holding event the work of its listing, and
-  `book_acquired` the work of its edition, and
-  `edition_acquire_changed` the work of its edition.
+  an acquire event (`book_acquired`, `book_queued` and the rest) the
+  work of its edition.
 - **Rebuild job.** When the library has no finished build of
   `bookclerk_library::LIBRARY_INDEX_LAYOUT` (a new library, a database
   copied to another backend, a new layout), the heartbeat queues one
@@ -111,7 +111,7 @@ collides with a plugin's deliveries.
 ### INDEX_EVENT_TYPES
 
 ```rust
-pub const INDEX_EVENT_TYPES: [&str; 7] = _;
+pub const INDEX_EVENT_TYPES: [&str; 11] = _;
 ```
 
 The event types that change a work's row.
