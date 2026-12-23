@@ -2235,6 +2235,46 @@ Most `locks` (and most `skipLockedStatements`) on one
 
 ***
 
+### MAX\_WANTED\_TITLE\_AUTHOR\_BYTES
+
+```ts
+const MAX_WANTED_TITLE_AUTHOR_BYTES: 256;
+```
+
+Maximum bytes of one author's name on a `WantedTitle`.
+
+***
+
+### MAX\_WANTED\_TITLE\_AUTHORS
+
+```ts
+const MAX_WANTED_TITLE_AUTHORS: 16;
+```
+
+Maximum authors on one `WantedTitle`.
+
+***
+
+### MAX\_WANTED\_TITLE\_BYTES
+
+```ts
+const MAX_WANTED_TITLE_BYTES: 2048;
+```
+
+Maximum bytes of a wanted title's name, and of its cover URL.
+
+***
+
+### MAX\_WANTED\_TITLES
+
+```ts
+const MAX_WANTED_TITLES: 50;
+```
+
+Maximum titles on one page of `ContentSource.listWantedTitles`.
+
+***
+
 ### MAX\_WEBHOOK\_BODY\_BYTES
 
 ```ts

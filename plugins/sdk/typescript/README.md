@@ -9060,6 +9060,12 @@ Re-exports [ListSeriesParams](generated.md#listseriesparams)
 
 ***
 
+### ListWantedTitlesParams
+
+Re-exports [ListWantedTitlesParams](generated.md#listwantedtitlesparams)
+
+***
+
 ### LoginCompleteParams
 
 Re-exports [LoginCompleteParams](generated.md#logincompleteparams)
@@ -10857,6 +10863,24 @@ Re-exports [unpackEmbeddingVectors](plugin.md#unpackembeddingvectors)
 ### UserRelationsReply
 
 Re-exports [UserRelationsReply](generated.md#userrelationsreply)
+
+***
+
+### WantedTitle
+
+Re-exports [WantedTitle](generated.md#wantedtitle)
+
+***
+
+### WantedTitles
+
+Re-exports [WantedTitles](generated.md#wantedtitles-1)
+
+***
+
+### WantedTitlesReply
+
+Re-exports [WantedTitlesReply](generated.md#wantedtitlesreply)
 
 ***
 

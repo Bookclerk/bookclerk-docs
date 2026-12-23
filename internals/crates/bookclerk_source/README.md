@@ -424,6 +424,18 @@ pub trait ContentSource: Send + Sync {
         'life1: 'async_trait,
         'life2: 'async_trait,
         'life3: 'async_trait,;
+    fn list_wanted_titles<'life0, 'life1, 'life2, 'life3, 'async_trait>(
+        &'life0 self,
+        scope: &'life1 SourceScope,
+        account_id: &'life2 str,
+        cursor: &'life3 str,
+    ) -> Pin<Box<dyn Future<Output = Result<Option<WantedTitles>>> + Send + 'async_trait>>
+    where
+        Self: 'async_trait,
+        'life0: 'async_trait,
+        'life1: 'async_trait,
+        'life2: 'async_trait,
+        'life3: 'async_trait,;
     fn list_deals<'life0, 'async_trait>(
         &'life0 self,
         limit: usize,
@@ -1201,6 +1213,41 @@ Default: no outcomes (the store writes no personal state).
 As [`Self::read_personal_state`](#contentsourceread_personal_state); an error applies to the whole
 batch, so the store saved none of it.
 
+#### ContentSource::list_wanted_titles
+
+```rust
+fn list_wanted_titles<'life0, 'life1, 'life2, 'life3, 'async_trait>(
+    &'life0 self,
+    scope: &'life1 SourceScope,
+    account_id: &'life2 str,
+    cursor: &'life3 str,
+) -> Pin<Box<dyn Future<Output = Result<Option<WantedTitles>>> + Send + 'async_trait>>
+where
+    Self: 'async_trait,
+    'life0: 'async_trait,
+    'life1: 'async_trait,
+    'life2: 'async_trait,
+    'life3: 'async_trait,
+```
+
+One page of the titles `account_id`'s holder wants to read
+(`listWantedTitles`), validated.
+
+##### Arguments
+
+* `scope` - The storefront's scope over the library.
+* `account_id` - The store account.
+* `cursor` - Cursor from the previous page; empty for the first.
+
+##### Returns
+
+The page, or `None` when the store lists none or the account has no
+sign-in here. Default: `None`.
+
+##### Errors
+
+As [`Self::read_personal_state`](#contentsourceread_personal_state).
+
 #### ContentSource::list_deals
 
 ```rust
@@ -1294,6 +1341,7 @@ pub struct PersonalStateSupport {
     pub writes: PersonalFields,
     pub matching: PersonalMatch,
     pub rating_scale: RatingScale,
+    pub wanted_titles: bool,
 }
 ```
 
@@ -1307,6 +1355,8 @@ Which parts of an account holder's own state a store reads and writes
 - `writes`: Fields `writePersonalState` saves.
 - `matching`: How the store names titles: by product id or by identifiers.
 - `rating_scale`: The scale the store rates on.
+- `wanted_titles`: Whether the store lists the titles the account holder wants to read
+  (`CatalogCapabilities.wantedTitles`).
 
 #### PersonalStateSupport::any
 
@@ -1314,7 +1364,8 @@ Which parts of an account holder's own state a store reads and writes
 pub fn any(&self) -> bool
 ```
 
-Whether the store reads or writes any field at all.
+Whether the store syncs anything at all: it reads or writes a field,
+or lists the titles the account holder wants.
 
 Implements: `Clone`, `Debug`, `Default`, `Eq`, `PartialEq`
 
@@ -1636,6 +1687,8 @@ pub struct PersonalSyncSummary {
     pub applied: usize,
     pub refused: usize,
     pub failed: usize,
+    pub wished: usize,
+    pub unwished: usize,
     pub skipped: Option<&'static str>,
 }
 ```
@@ -1651,6 +1704,10 @@ What one sync run of one account did.
 - `refused`: Titles the store refused. Bookclerk keeps the patron's value and
   does not send it again until it changes.
 - `failed`: Titles whose write failed (retried on the next run).
+- `wished`: Titles of the store's want-to-read list put on the patron's
+  wishlist.
+- `unwished`: Titles taken off the patron's wishlist because they left the
+  store's want-to-read list.
 - `skipped`: Why nothing ran, when nothing did.
 
 Implements: `Clone`, `Debug`, `Default`, `Eq`, `PartialEq`

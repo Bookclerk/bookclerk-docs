@@ -72,6 +72,10 @@ Included at crate root because `capnpc` emits `crate::plugin_capnp` paths.
 | [`MAX_REVIEW_TEXT_BYTES`](#max_review_text_bytes) | constant |  |
 | [`MAX_PERSONAL_TITLE_IDENTIFIERS`](#max_personal_title_identifiers) | constant |  |
 | [`MAX_PERSONAL_STORE_REF_BYTES`](#max_personal_store_ref_bytes) | constant |  |
+| [`MAX_WANTED_TITLES`](#max_wanted_titles) | constant |  |
+| [`MAX_WANTED_TITLE_BYTES`](#max_wanted_title_bytes) | constant |  |
+| [`MAX_WANTED_TITLE_AUTHORS`](#max_wanted_title_authors) | constant |  |
+| [`MAX_WANTED_TITLE_AUTHOR_BYTES`](#max_wanted_title_author_bytes) | constant |  |
 | [`MAX_REFRESHED_CREDENTIAL_BYTES`](#max_refreshed_credential_bytes) | constant |  |
 | [`MAX_EVENT_CURSOR_BYTES`](#max_event_cursor_bytes) | constant |  |
 | [`MAX_IDENTIFIER_BYTES`](#max_identifier_bytes) | constant |  |
@@ -568,6 +572,10 @@ Included at crate root because `capnpc` emits `crate::plugin_capnp` paths.
 - [`personal_state_entry`](personal_state_entry.md)
 - [`read_personal_state_result`](read_personal_state_result.md)
 - [`read_personal_state_reply`](read_personal_state_reply.md)
+- [`list_wanted_titles_params`](list_wanted_titles_params.md)
+- [`wanted_title`](wanted_title.md)
+- [`wanted_titles`](wanted_titles.md)
+- [`wanted_titles_reply`](wanted_titles_reply.md)
 - [`personal_state_change`](personal_state_change.md)
 - [`write_personal_state_params`](write_personal_state_params.md)
 - [`personal_write_outcome`](personal_write_outcome.md)
@@ -1418,6 +1426,30 @@ pub const MAX_PERSONAL_TITLE_IDENTIFIERS: u32 = 16;
 
 ```rust
 pub const MAX_PERSONAL_STORE_REF_BYTES: u32 = 256;
+```
+
+### MAX_WANTED_TITLES
+
+```rust
+pub const MAX_WANTED_TITLES: u32 = 50;
+```
+
+### MAX_WANTED_TITLE_BYTES
+
+```rust
+pub const MAX_WANTED_TITLE_BYTES: u32 = 2048;
+```
+
+### MAX_WANTED_TITLE_AUTHORS
+
+```rust
+pub const MAX_WANTED_TITLE_AUTHORS: u32 = 16;
+```
+
+### MAX_WANTED_TITLE_AUTHOR_BYTES
+
+```rust
+pub const MAX_WANTED_TITLE_AUTHOR_BYTES: u32 = 256;
 ```
 
 ### MAX_REFRESHED_CREDENTIAL_BYTES

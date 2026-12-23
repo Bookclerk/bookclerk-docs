@@ -189,6 +189,9 @@ the capnpc builders and readers. `$optional` scalars are `Option<T>`
 | [`ReadPersonalStateParams`](#readpersonalstateparams) | struct | Params of `ContentSource.readPersonalState`. |
 | [`PersonalStateEntry`](#personalstateentry) | struct | One title's own state for the account holder on the store. Every change time is unix milliseconds (UTC) when the store said when the value last changed, and 0 when it did not (the host then treats a changed value as changed when it read it). |
 | [`ReadPersonalStateResult`](#readpersonalstateresult) | struct | Success payload of `ContentSource.readPersonalState`. |
+| [`ListWantedTitlesParams`](#listwantedtitlesparams) | struct | Params of `ContentSource.listWantedTitles`. |
+| [`WantedTitle`](#wantedtitle) | struct | One title the account holder wants to read, with what the host needs to find it in the library or to wish for it. |
+| [`WantedTitles`](#wantedtitles) | struct | Success payload of `ContentSource.listWantedTitles`. |
 | [`PersonalStateChange`](#personalstatechange) | struct | One title's change in `ContentSource.writePersonalState`. |
 | [`WritePersonalStateParams`](#writepersonalstateparams) | struct | Params of `ContentSource.writePersonalState`. |
 | [`PersonalWriteOutcome`](#personalwriteoutcome) | struct | The outcome of one change of `ContentSource.writePersonalState`. |
@@ -717,6 +720,14 @@ the capnpc builders and readers. `$optional` scalars are `Option<T>`
 | [`read_read_personal_state_result`](#read_read_personal_state_result) | function | Decode a `ReadPersonalStateResult` from a Cap'n Proto reader. |
 | [`write_read_personal_state_reply`](#write_read_personal_state_reply) | function | Encode a `ReadPersonalStateReply` union from a typed result. |
 | [`read_read_personal_state_reply`](#read_read_personal_state_reply) | function | Decode a `ReadPersonalStateReply` union into a typed result. |
+| [`write_list_wanted_titles_params`](#write_list_wanted_titles_params) | function | Encode a `ListWantedTitlesParams` onto a Cap'n Proto builder. |
+| [`read_list_wanted_titles_params`](#read_list_wanted_titles_params) | function | Decode a `ListWantedTitlesParams` from a Cap'n Proto reader. |
+| [`write_wanted_title`](#write_wanted_title) | function | Encode a `WantedTitle` onto a Cap'n Proto builder. |
+| [`read_wanted_title`](#read_wanted_title) | function | Decode a `WantedTitle` from a Cap'n Proto reader. |
+| [`write_wanted_titles`](#write_wanted_titles) | function | Encode a `WantedTitles` onto a Cap'n Proto builder. |
+| [`read_wanted_titles`](#read_wanted_titles) | function | Decode a `WantedTitles` from a Cap'n Proto reader. |
+| [`write_wanted_titles_reply`](#write_wanted_titles_reply) | function | Encode a `WantedTitlesReply` union from a typed result. |
+| [`read_wanted_titles_reply`](#read_wanted_titles_reply) | function | Decode a `WantedTitlesReply` union into a typed result. |
 | [`write_personal_state_change`](#write_personal_state_change) | function | Encode a `PersonalStateChange` onto a Cap'n Proto builder. |
 | [`read_personal_state_change`](#read_personal_state_change) | function | Decode a `PersonalStateChange` from a Cap'n Proto reader. |
 | [`write_write_personal_state_params`](#write_write_personal_state_params) | function | Encode a `WritePersonalStateParams` onto a Cap'n Proto builder. |
@@ -814,6 +825,7 @@ pub struct CatalogCapabilities {
     pub personal_writes: PersonalFields,
     pub personal_match: PersonalMatch,
     pub rating_scale: RatingScale,
+    pub wanted_titles: bool,
 }
 ```
 
@@ -867,6 +879,9 @@ false, so a guest that says nothing keeps the plain behaviour.
 - `rating_scale`: The scale the store rates on. The host keeps a patron's own rating in
   half stars and converts at the boundary
   (`docs/adr/store-personal-state.md`). The default is whole stars.
+- `wanted_titles`: True when `listWantedTitles` answers: the store keeps a list of titles
+  the account holder wants to read. The host asks only stores that
+  declare it.
 
 Implements: `Clone`, `Debug`, `Default`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`
 
@@ -5381,6 +5396,87 @@ Success payload of `ContentSource.readPersonalState`.
   `maxScanCursorBytes`.
 - `sync_token`: Opaque token for the next delta read, returned on the last page of a
   delta or full read; empty when the store has none. At most
+  `maxScanCursorBytes`.
+- `refreshed_credentials`: New credentials when the guest refreshed the sign-in during the call;
+  empty otherwise. At most `maxRefreshedCredentialBytes`.
+  `None` when absent (wire zero value).
+
+Implements: `Clone`, `Debug`, `Default`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`
+
+### ListWantedTitlesParams
+
+```rust
+pub struct ListWantedTitlesParams {
+    pub account_id: String,
+    pub credential: AccountCredential,
+    pub cursor: String,
+}
+```
+
+Params of `ContentSource.listWantedTitles`.
+
+**Fields**
+
+- `account_id`: Account whose holder's list is read; always one of the plugin's
+  connected accounts.
+- `credential`: Host-loaded credential blob for `accountId`.
+- `cursor`: Opaque position from the previous reply's `nextCursor`; empty on the
+  first page. At most `maxScanCursorBytes`.
+
+Implements: `Clone`, `Debug`, `Default`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`
+
+### WantedTitle
+
+```rust
+pub struct WantedTitle {
+    pub store_ref: String,
+    pub title: String,
+    pub authors: Vec<String>,
+    pub identifiers: Vec<Identifier>,
+    pub other_identifiers: Vec<Identifier>,
+    pub cover_url: Option<String>,
+}
+```
+
+One title the account holder wants to read, with what the host needs to
+find it in the library or to wish for it.
+
+**Fields**
+
+- `store_ref`: The store's own reference for the title (for example its book id), the
+  same on every read and unique in the list. At most
+  `maxPersonalStoreRefBytes`.
+- `title`: The title's name, never blank; at most `maxWantedTitleBytes`.
+- `authors`: The authors' names, first author first; at most `maxWantedTitleAuthors`
+  of `maxWantedTitleAuthorBytes` each.
+- `identifiers`: Identifiers of the work itself and of its audiobook editions, the best
+  first; at most `maxPersonalTitleIdentifiers`. A wish names the first
+  ISBN and the first ASIN.
+- `other_identifiers`: Identifiers of the work's other editions (print, ebook), used only to
+  find the work in the library; at most `maxPersonalTitleIdentifiers`.
+- `cover_url`: An `https` URL of the cover, when known; at most `maxWantedTitleBytes`.
+  `None` when absent (wire zero value).
+
+Implements: `Clone`, `Debug`, `Default`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`
+
+### WantedTitles
+
+```rust
+pub struct WantedTitles {
+    pub titles: Vec<WantedTitle>,
+    pub next_cursor: String,
+    pub refreshed_credentials: Option<Vec<u8>>,
+}
+```
+
+Success payload of `ContentSource.listWantedTitles`.
+
+**Fields**
+
+- `titles`: The page's titles, at most `maxWantedTitles`. Leave out a title that is
+  no longer wanted; the whole list, over all pages, is what the account
+  holder wants now.
+- `next_cursor`: Opaque cursor for the next page; empty on the last page. At most
   `maxScanCursorBytes`.
 - `refreshed_credentials`: New credentials when the guest refreshed the sign-in during the call;
   empty otherwise. At most `maxRefreshedCredentialBytes`.
@@ -13385,6 +13481,111 @@ Decode a `ReadPersonalStateReply` union into a typed result.
 Returns a Cap'n Proto error when the discriminant names no known arm or a
 field is malformed. A default (all-zero) union reads as its first arm.
 
+### write_list_wanted_titles_params
+
+```rust
+pub fn write_list_wanted_titles_params(
+    b: Builder<'_>,
+    v: &ListWantedTitlesParams,
+) -> Result<()>
+```
+
+Encode a [`ListWantedTitlesParams`](#listwantedtitlesparams) onto a Cap'n Proto builder.
+
+#### Errors
+
+Returns a Cap'n Proto error when a list is too long or a nested field cannot be encoded.
+
+### read_list_wanted_titles_params
+
+```rust
+pub fn read_list_wanted_titles_params(r: Reader<'_>) -> Result<ListWantedTitlesParams>
+```
+
+Decode a [`ListWantedTitlesParams`](#listwantedtitlesparams) from a Cap'n Proto reader.
+
+#### Errors
+
+Returns a Cap'n Proto error when a text field is not UTF-8 or a pointer is malformed.
+
+### write_wanted_title
+
+```rust
+pub fn write_wanted_title(b: Builder<'_>, v: &WantedTitle) -> Result<()>
+```
+
+Encode a [`WantedTitle`](#wantedtitle) onto a Cap'n Proto builder.
+
+#### Errors
+
+Returns a Cap'n Proto error when a list is too long or a nested field cannot be encoded.
+
+### read_wanted_title
+
+```rust
+pub fn read_wanted_title(r: Reader<'_>) -> Result<WantedTitle>
+```
+
+Decode a [`WantedTitle`](#wantedtitle) from a Cap'n Proto reader.
+
+#### Errors
+
+Returns a Cap'n Proto error when a text field is not UTF-8 or a pointer is malformed.
+
+### write_wanted_titles
+
+```rust
+pub fn write_wanted_titles(b: Builder<'_>, v: &WantedTitles) -> Result<()>
+```
+
+Encode a [`WantedTitles`](#wantedtitles) onto a Cap'n Proto builder.
+
+#### Errors
+
+Returns a Cap'n Proto error when a list is too long or a nested field cannot be encoded.
+
+### read_wanted_titles
+
+```rust
+pub fn read_wanted_titles(r: Reader<'_>) -> Result<WantedTitles>
+```
+
+Decode a [`WantedTitles`](#wantedtitles) from a Cap'n Proto reader.
+
+#### Errors
+
+Returns a Cap'n Proto error when a text field is not UTF-8 or a pointer is malformed.
+
+### write_wanted_titles_reply
+
+```rust
+pub fn write_wanted_titles_reply(
+    b: Builder<'_>,
+    v: &Result<WantedTitles, PluginError>,
+) -> Result<()>
+```
+
+Encode a `WantedTitlesReply` union from a typed result.
+
+#### Errors
+
+Returns a Cap'n Proto error when a nested field cannot be encoded.
+
+### read_wanted_titles_reply
+
+```rust
+pub fn read_wanted_titles_reply(
+    r: Reader<'_>,
+) -> Result<Result<WantedTitles, PluginError>>
+```
+
+Decode a `WantedTitlesReply` union into a typed result.
+
+#### Errors
+
+Returns a Cap'n Proto error when the discriminant names no known arm or a
+field is malformed. A default (all-zero) union reads as its first arm.
+
 ### write_personal_state_change
 
 ```rust
@@ -13572,7 +13773,7 @@ when the decoded value does not survive `write_*` then `read_*` intact.
 ### READ_ANY_COUNT
 
 ```rust
-pub const READ_ANY_COUNT: u8 = 243;
+pub const READ_ANY_COUNT: u8 = 247;
 ```
 
 Number of root structs [`read_any_message`](#read_any_message) can decode; selectors are

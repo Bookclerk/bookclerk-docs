@@ -463,6 +463,11 @@ is `bytes`. Interfaces are `Protocol` classes with `async` methods.
 | [`ReadPersonalStateResult`](#readpersonalstateresult) | class | Success payload of `ContentSource.readPersonalState`. |
 | [`ReadPersonalStateReplyOk`](#readpersonalstatereplyok) | class | `ReadPersonalStateReply` member `ok`. |
 | [`ReadPersonalStateReplyErr`](#readpersonalstatereplyerr) | class | `ReadPersonalStateReply` member `err`. |
+| [`ListWantedTitlesParams`](#listwantedtitlesparams) | class | Params of `ContentSource.listWantedTitles`. |
+| [`WantedTitle`](#wantedtitle) | class | One title the account holder wants to read, with what the host needs to find it in the library or to wish for it. |
+| [`WantedTitles`](#wantedtitles) | class | Success payload of `ContentSource.listWantedTitles`. |
+| [`WantedTitlesReplyOk`](#wantedtitlesreplyok) | class | `WantedTitlesReply` member `ok`. |
+| [`WantedTitlesReplyErr`](#wantedtitlesreplyerr) | class | `WantedTitlesReply` member `err`. |
 | [`PersonalStateChange`](#personalstatechange) | class | One title's change in `ContentSource.writePersonalState`. |
 | [`WritePersonalStateParams`](#writepersonalstateparams) | class | Params of `ContentSource.writePersonalState`. |
 | [`PersonalWriteOutcome`](#personalwriteoutcome) | class | The outcome of one change of `ContentSource.writePersonalState`. |
@@ -694,6 +699,7 @@ is `bytes`. Interfaces are `Protocol` classes with `async` methods.
 | [`ObservabilityHotReply`](#observabilityhotreply) | constant | What `ObservabilityDestination.hotRows` answered. |
 | [`ObservabilityQueryReply`](#observabilityqueryreply) | constant | What a query answered. |
 | [`ReadPersonalStateReply`](#readpersonalstatereply) | constant | Result union of `ContentSource.readPersonalState`. |
+| [`WantedTitlesReply`](#wantedtitlesreply) | constant | Result union of `ContentSource.listWantedTitles`. |
 | [`WritePersonalStateReply`](#writepersonalstatereply) | constant | Result union of `ContentSource.writePersonalState`. |
 | [`FetchTitleReply`](#fetchtitlereply) | constant | Result union of `ContentSource.fetchTitle`. |
 | [`DbValue`](#dbvalue) | constant | One typed SQL cell or bind parameter. |
@@ -4131,6 +4137,26 @@ and only for the fields declared there; the SDK default answers
 
 `WritePersonalStateReply`
 
+#### ContentSource.list_wanted_titles
+
+```python
+async def list_wanted_titles(self, params: ListWantedTitlesParams) -> WantedTitlesReply
+```
+
+List the titles the account holder wants to read, a page at a time: the
+host keeps the list and that patron's wishlist the same
+(`docs/adr/store-personal-state.md`). Asked only of a store that
+declares `CatalogCapabilities.wantedTitles`; the SDK default answers
+`unsupported`.
+
+**Args**
+
+- `params`: Account, credential, page.
+
+**Returns**
+
+`WantedTitlesReply`
+
 ### RemoteLibrary
 
 ```python
@@ -4796,6 +4822,7 @@ false, so a guest that says nothing keeps the plain behaviour.
 - `personalWrites`: The parts of a patron's own state `writePersonalState` saves on the store. All false (the default) means the host never sends changes.
 - `personalMatch`: How the host names the titles it asks about: by the product ids the account's scan listed (the default), or, for a store that keeps a patron's shelves without selling them, by the identifiers of the patron's titles in the library (`ReadPersonalStateParams.titles`).
 - `ratingScale`: The scale the store rates on. The host keeps a patron's own rating in half stars and converts at the boundary (`docs/adr/store-personal- state.md`). The default is whole stars.
+- `wantedTitles`: True when `listWantedTitles` answers: the store keeps a list of titles the account holder wants to read. The host asks only stores that declare it.
 
 ### RatingScale
 
@@ -9369,6 +9396,82 @@ Typed failure; `code` is a `PluginErrorCode` wire string.
 - `kind`: Always `"err"`.
 - `value`: Typed failure; `code` is a `PluginErrorCode` wire string.
 
+### ListWantedTitlesParams
+
+```python
+class ListWantedTitlesParams(TypedDict)
+```
+
+Params of `ContentSource.listWantedTitles`.
+
+**Attributes**
+
+- `accountId`: Account whose holder's list is read; always one of the plugin's connected accounts.
+- `credential`: Host-loaded credential blob for `accountId`.
+- `cursor`: Opaque position from the previous reply's `nextCursor`; empty on the first page. At most `maxScanCursorBytes`.
+
+### WantedTitle
+
+```python
+class WantedTitle(TypedDict)
+```
+
+One title the account holder wants to read, with what the host needs to
+find it in the library or to wish for it.
+
+**Attributes**
+
+- `storeRef`: The store's own reference for the title (for example its book id), the same on every read and unique in the list. At most `maxPersonalStoreRefBytes`.
+- `title`: The title's name, never blank; at most `maxWantedTitleBytes`.
+- `authors`: The authors' names, first author first; at most `maxWantedTitleAuthors` of `maxWantedTitleAuthorBytes` each.
+- `identifiers`: Identifiers of the work itself and of its audiobook editions, the best first; at most `maxPersonalTitleIdentifiers`. A wish names the first ISBN and the first ASIN.
+- `otherIdentifiers`: Identifiers of the work's other editions (print, ebook), used only to find the work in the library; at most `maxPersonalTitleIdentifiers`.
+- `coverUrl`: An `https` URL of the cover, when known; at most `maxWantedTitleBytes`. Omitted when absent (wire zero value).
+
+### WantedTitles
+
+```python
+class WantedTitles(TypedDict)
+```
+
+Success payload of `ContentSource.listWantedTitles`.
+
+**Attributes**
+
+- `titles`: The page's titles, at most `maxWantedTitles`. Leave out a title that is no longer wanted; the whole list, over all pages, is what the account holder wants now.
+- `nextCursor`: Opaque cursor for the next page; empty on the last page. At most `maxScanCursorBytes`.
+- `refreshedCredentials`: New credentials when the guest refreshed the sign-in during the call; empty otherwise. At most `maxRefreshedCredentialBytes`. Omitted when absent (wire zero value).
+
+### WantedTitlesReplyOk
+
+```python
+class WantedTitlesReplyOk(TypedDict)
+```
+
+`WantedTitlesReply` member `ok`.
+
+Success: titles and paging.
+
+**Attributes**
+
+- `kind`: Always `"ok"`.
+- `value`: Success: titles and paging.
+
+### WantedTitlesReplyErr
+
+```python
+class WantedTitlesReplyErr(TypedDict)
+```
+
+`WantedTitlesReply` member `err`.
+
+Typed failure; `code` is a `PluginErrorCode` wire string.
+
+**Attributes**
+
+- `kind`: Always `"err"`.
+- `value`: Typed failure; `code` is a `PluginErrorCode` wire string.
+
 ### PersonalStateChange
 
 ```python
@@ -12495,6 +12598,14 @@ ReadPersonalStateReply = Union[ReadPersonalStateReplyOk, ReadPersonalStateReplyE
 ```
 
 Result union of `ContentSource.readPersonalState`.
+
+### WantedTitlesReply
+
+```python
+WantedTitlesReply = Union[WantedTitlesReplyOk, WantedTitlesReplyErr]
+```
+
+Result union of `ContentSource.listWantedTitles`.
 
 ### WritePersonalStateReply
 

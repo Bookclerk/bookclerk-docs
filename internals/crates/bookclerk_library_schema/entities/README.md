@@ -175,6 +175,7 @@ at the record boundary and uses these entities (`Entity::find`,
 - [`store_listings`](store_listings.md): SeaORM entity for the `store_listings` table (text primary key).
 - [`store_personal_baseline`](store_personal_baseline.md): SeaORM entity for the `store_personal_baseline` table.
 - [`store_personal_sync`](store_personal_sync.md): SeaORM entity for the `store_personal_sync` table.
+- [`store_wanted_titles`](store_wanted_titles.md): SeaORM entity for the `store_wanted_titles` table.
 - [`taste_row_marks`](taste_row_marks.md): SeaORM entity for `taste_row_marks`: held works whose taste row a write asked to refresh and no refresh has caught up with yet.
 - [`taste_work_row_parts`](taste_work_row_parts.md): SeaORM entity for `taste_work_row_parts`: the later pieces of a `taste_work_rows` title too wide for one piece the database plugin carries.
 - [`taste_work_rows`](taste_work_rows.md): SeaORM entity for `taste_work_rows`: what Discover reads of each work for a taste, kept current work by work.

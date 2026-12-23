@@ -1632,6 +1632,16 @@ seriesListing: boolean;
 True when `listSeries` answers the books of a series by the store's own
 series id. The host fills series from this store's ids only when set.
 
+##### wantedTitles
+
+```ts
+wantedTitles: boolean;
+```
+
+True when `listWantedTitles` answers: the store keeps a list of titles
+the account holder wants to read. The host asks only stores that
+declare it.
+
 ***
 
 ### CatalogDetail
@@ -2589,6 +2599,30 @@ answers `unsupported`.
 `Promise`\<[`EntityListingReply`](#entitylistingreply)\>
 
 [EntityListingReply](#entitylistingreply)
+
+##### listWantedTitles()
+
+```ts
+listWantedTitles(params): Promise<WantedTitlesReply>;
+```
+
+List the titles the account holder wants to read, a page at a time: the
+host keeps the list and that patron's wishlist the same
+(`docs/adr/store-personal-state.md`). Asked only of a store that
+declares `CatalogCapabilities.wantedTitles`; the SDK default answers
+`unsupported`.
+
+###### Parameters
+
+| Parameter | Type | Description |
+| ------ | ------ | ------ |
+| `params` | [`ListWantedTitlesParams`](#listwantedtitlesparams) | Account, credential, page. |
+
+###### Returns
+
+`Promise`\<[`WantedTitlesReply`](#wantedtitlesreply)\>
+
+[WantedTitlesReply](#wantedtitlesreply)
 
 ##### login()
 
@@ -7450,6 +7484,40 @@ storeSeriesId: string;
 
 The store's own id for the series, as its `SeriesEntry.storeSeriesId`
 gave it; never empty.
+
+***
+
+### ListWantedTitlesParams
+
+Params of `ContentSource.listWantedTitles`.
+
+#### Properties
+
+##### accountId
+
+```ts
+accountId: string;
+```
+
+Account whose holder's list is read; always one of the plugin's
+connected accounts.
+
+##### credential
+
+```ts
+credential: AccountCredential;
+```
+
+Host-loaded credential blob for `accountId`.
+
+##### cursor
+
+```ts
+cursor: string;
+```
+
+Opaque position from the previous reply's `nextCursor`; empty on the
+first page. At most `maxScanCursorBytes`.
 
 ***
 
@@ -15266,6 +15334,107 @@ empty, `.` or `..` segment.
 
 ***
 
+### WantedTitle
+
+One title the account holder wants to read, with what the host needs to
+find it in the library or to wish for it.
+
+#### Properties
+
+##### authors
+
+```ts
+authors: string[];
+```
+
+The authors' names, first author first; at most `maxWantedTitleAuthors`
+of `maxWantedTitleAuthorBytes` each.
+
+##### coverUrl?
+
+```ts
+coverUrl?: string;
+```
+
+An `https` URL of the cover, when known; at most `maxWantedTitleBytes`.
+Omitted when absent (wire zero value).
+
+##### identifiers
+
+```ts
+identifiers: Identifier[];
+```
+
+Identifiers of the work itself and of its audiobook editions, the best
+first; at most `maxPersonalTitleIdentifiers`. A wish names the first
+ISBN and the first ASIN.
+
+##### otherIdentifiers
+
+```ts
+otherIdentifiers: Identifier[];
+```
+
+Identifiers of the work's other editions (print, ebook), used only to
+find the work in the library; at most `maxPersonalTitleIdentifiers`.
+
+##### storeRef
+
+```ts
+storeRef: string;
+```
+
+The store's own reference for the title (for example its book id), the
+same on every read and unique in the list. At most
+`maxPersonalStoreRefBytes`.
+
+##### title
+
+```ts
+title: string;
+```
+
+The title's name, never blank; at most `maxWantedTitleBytes`.
+
+***
+
+### WantedTitles
+
+Success payload of `ContentSource.listWantedTitles`.
+
+#### Properties
+
+##### nextCursor
+
+```ts
+nextCursor: string;
+```
+
+Opaque cursor for the next page; empty on the last page. At most
+`maxScanCursorBytes`.
+
+##### refreshedCredentials?
+
+```ts
+refreshedCredentials?: Uint8Array<ArrayBufferLike>;
+```
+
+New credentials when the guest refreshed the sign-in during the call;
+empty otherwise. At most `maxRefreshedCredentialBytes`.
+Omitted when absent (wire zero value).
+
+##### titles
+
+```ts
+titles: WantedTitle[];
+```
+
+The page's titles, at most `maxWantedTitles`. Leave out a title that is
+no longer wanted; the whole list, over all pages, is what the account
+holder wants now.
+
+***
+
 ### WebhookAckRequest
 
 Arguments of `Webhooks.ack`.
@@ -17651,6 +17820,24 @@ type UserRelationsReply =
 ```
 
 Result union of `AdapterDatabaseSession.listUserRelations`.
+
+***
+
+### WantedTitlesReply
+
+```ts
+type WantedTitlesReply = 
+  | {
+  kind: "ok";
+  value: WantedTitles;
+}
+  | {
+  kind: "err";
+  value: PluginError;
+};
+```
+
+Result union of `ContentSource.listWantedTitles`.
 
 ***
 

@@ -751,6 +751,15 @@ RPC). Product spawn requires `plugin.toml` `api_version = 3`. There is no
 - [`settings_schema::MAX_TABLE_COLUMNS`](settings_schema.md#max_table_columns)
 - [`settings_schema::MAX_TABLE_ROWS`](settings_schema.md#max_table_rows)
 - [`settings_schema::SETTINGS_SCHEMA_VERSION`](settings_schema.md#settings_schema_version)
+- [`wanted_titles::decode_wanted_titles_bytes`](wanted_titles.md#decode_wanted_titles_bytes)
+- [`wanted_titles::encode_wanted_titles_bytes`](wanted_titles.md#encode_wanted_titles_bytes)
+- [`wanted_titles::validate_wanted_titles`](wanted_titles.md#validate_wanted_titles)
+- [`wanted_titles::WantedField`](wanted_titles.md#wantedfield)
+- [`wanted_titles::WantedTitlesError`](wanted_titles.md#wantedtitleserror)
+- [`wanted_titles::MAX_WANTED_TITLES`](wanted_titles.md#max_wanted_titles)
+- [`wanted_titles::MAX_WANTED_TITLE_AUTHORS`](wanted_titles.md#max_wanted_title_authors)
+- [`wanted_titles::MAX_WANTED_TITLE_AUTHOR_BYTES`](wanted_titles.md#max_wanted_title_author_bytes)
+- [`wanted_titles::MAX_WANTED_TITLE_BYTES`](wanted_titles.md#max_wanted_title_bytes)
 - [`generated::*`](../bookclerk_plugin_abi_wire/generated.md)
 - [`kind::OutputLocalContextDto`](kind.md#outputlocalcontextdto)
 
@@ -789,6 +798,7 @@ RPC). Product spawn requires `plugin.toml` `api_version = 3`. There is no
 - [`sign_in`](sign_in.md): Sans-IO rules for the browser sign-in the host serves on the library's own origin (`SignInOffer`, `ContentSource.loginRequest`).
 - [`sockets`](sockets.md): Sans-IO checks for host-brokered sockets (`Bindings.sockets`).
 - [`tail`](tail.md): Tail items: the body of an `ObservabilityDestination.tail` batch.
+- [`wanted_titles`](wanted_titles.md): Validation of `ContentSource.listWantedTitles` replies before the host turns an account holder's want-to-read list into wishes.
 - [`webhooks`](webhooks.md): Sans-IO checks for host-served inbound webhooks (`Bindings.webhooks`).
 
 ## Traits
@@ -1831,6 +1841,13 @@ pub trait ContentSource {
     where
         Self: 'async_trait,
         'life0: 'async_trait,;
+    fn list_wanted_titles<'life0, 'async_trait>(
+        &'life0 self,
+        _params: ListWantedTitlesParams,
+    ) -> Pin<Box<dyn Future<Output = Result<WantedTitles>> + 'async_trait>>
+    where
+        Self: 'async_trait,
+        'life0: 'async_trait,;
     fn quality_offers<'life0, 'async_trait>(
         &'life0 self,
         _params: QualityOffersParams,
@@ -2249,6 +2266,28 @@ outcomes it has with `stop_code` (and `stop_message`,
 The default answers `unsupported`; a failure of the whole call (bad
 sign-in, store down) before any change was answered is an error, a
 refusal of one title is its outcome.
+
+#### ContentSource::list_wanted_titles
+
+```rust
+fn list_wanted_titles<'life0, 'async_trait>(
+    &'life0 self,
+    _params: ListWantedTitlesParams,
+) -> Pin<Box<dyn Future<Output = Result<WantedTitles>> + 'async_trait>>
+where
+    Self: 'async_trait,
+    'life0: 'async_trait,
+```
+
+One page of the titles the account holder wants to read. The host
+keeps the list and that patron's wishlist the same,
+and asks only when the guest declares
+`CatalogCapabilities.wanted_titles`. Every page must be of one list:
+a title missing from all of them reads as no longer wanted.
+
+##### Errors
+
+The default answers `unsupported`.
 
 #### ContentSource::quality_offers
 

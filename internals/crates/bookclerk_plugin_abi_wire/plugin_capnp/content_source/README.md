@@ -54,6 +54,8 @@
 | [`ReadPersonalStateResults`](#readpersonalstateresults) | type alias |  |
 | [`WritePersonalStateParams`](#writepersonalstateparams) | type alias |  |
 | [`WritePersonalStateResults`](#writepersonalstateresults) | type alias |  |
+| [`ListWantedTitlesParams`](#listwantedtitlesparams) | type alias |  |
+| [`ListWantedTitlesResults`](#listwantedtitlesresults) | type alias |  |
 
 ## Modules
 
@@ -105,6 +107,8 @@
 - [`read_personal_state_results`](read_personal_state_results.md)
 - [`write_personal_state_params`](write_personal_state_params.md)
 - [`write_personal_state_results`](write_personal_state_results.md)
+- [`list_wanted_titles_params`](list_wanted_titles_params.md)
+- [`list_wanted_titles_results`](list_wanted_titles_results.md)
 
 ## Traits
 
@@ -231,6 +235,11 @@ pub trait Server: 'static {
         self: Rc<Self>,
         _: WritePersonalStateParams,
         _: WritePersonalStateResults,
+    ) -> impl Future<Output = Result<(), Error>> + 'static;
+    fn list_wanted_titles(
+        self: Rc<Self>,
+        _: ListWantedTitlesParams,
+        _: ListWantedTitlesResults,
     ) -> impl Future<Output = Result<(), Error>> + 'static;
 }
 ```
@@ -472,6 +481,16 @@ fn write_personal_state(
     self: Rc<Self>,
     _: WritePersonalStateParams,
     _: WritePersonalStateResults,
+) -> impl Future<Output = Result<(), Error>> + 'static
+```
+
+#### Server::list_wanted_titles
+
+```rust
+fn list_wanted_titles(
+    self: Rc<Self>,
+    _: ListWantedTitlesParams,
+    _: ListWantedTitlesResults,
 ) -> impl Future<Output = Result<(), Error>> + 'static
 ```
 
@@ -938,6 +957,25 @@ Creates a request with an allocation hint for its first segment.
 Use the estimated size of the params struct and its contents (as returned by
 `total_size()`), excluding RPC overhead. The message can grow beyond the hint.
 
+#### Client::list_wanted_titles_request
+
+```rust
+pub fn list_wanted_titles_request(&self) -> Request<Owned, Owned>
+```
+
+#### Client::list_wanted_titles_request_with_size_hint
+
+```rust
+pub fn list_wanted_titles_request_with_size_hint(
+    &self,
+    size_hint: MessageSize,
+) -> Request<Owned, Owned>
+```
+
+Creates a request with an allocation hint for its first segment.
+Use the estimated size of the params struct and its contents (as returned by
+`total_size()`), excluding RPC overhead. The message can grow beyond the hint.
+
 Implements: `Clone`, `FromClientHook`, `FromPointerBuilder<'a>`, `FromPointerReader<'a>`, `FromServer<_S>`, `HasTypeId`, `SetterInput<Owned>`
 
 ### Owned
@@ -1257,4 +1295,16 @@ pub type WritePersonalStateParams = Params<Owned>;
 
 ```rust
 pub type WritePersonalStateResults = Results<Owned>;
+```
+
+### ListWantedTitlesParams
+
+```rust
+pub type ListWantedTitlesParams = Params<Owned>;
+```
+
+### ListWantedTitlesResults
+
+```rust
+pub type ListWantedTitlesResults = Results<Owned>;
 ```

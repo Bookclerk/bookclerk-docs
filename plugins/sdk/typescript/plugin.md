@@ -6481,6 +6481,31 @@ unsupported.
 
 The page's books in series order, the series' profile and the next page.
 
+##### listWantedTitles()
+
+```ts
+listWantedTitles(_params): Promise<WantedTitles>;
+```
+
+One page of the titles the account holder wants to read, for a store
+whose `describe()` declares `catalog.wantedTitles`. The host keeps
+the list and that patron's wishlist the same. All pages
+together are the whole list: a title missing from every page reads as
+no longer wanted, so throw rather than leave out titles that could not
+be read. The default rejects as unsupported.
+
+###### Parameters
+
+| Parameter | Type | Description |
+| ------ | ------ | ------ |
+| `_params` | [`ListWantedTitlesParams`](generated.md#listwantedtitlesparams) | Account, credentials and the page's cursor. |
+
+###### Returns
+
+`Promise`\<[`WantedTitles`](generated.md#wantedtitles-1)\>
+
+The page's titles with their identifiers, and the next cursor.
+
 ##### login()
 
 ```ts

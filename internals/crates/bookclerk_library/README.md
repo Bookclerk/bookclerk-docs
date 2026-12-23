@@ -640,6 +640,10 @@ the external guest RPC. This crate owns the greenfield schema
 - `store::usage::usage_day`
 - `store::user_title_state::FieldEdit`
 - `store::user_title_state::UserStateEdit`
+- `store::wanted_titles::LinkedWish`
+- `store::wanted_titles::WantedLink`
+- `store::wanted_titles::WantedTitleOutcome`
+- `store::wanted_titles::WishToList`
 - `store::wish_satisfied`
 - `store::work_split::parse_work_split_request`
 - `store::work_split::SplitOutcome`

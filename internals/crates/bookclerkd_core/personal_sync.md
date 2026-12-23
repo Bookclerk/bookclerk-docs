@@ -4,8 +4,8 @@ Store personal-state sync after a patron's change
 (`docs/adr/store-personal-state.md`).
 
 A scan of a store account syncs every title it holds. Between scans,
-a patron's change to a work (a rating, a review, a finish, where they
-stopped listening) syncs that work's titles on the accounts linked to
+a patron's change to a work (a rating, a review, a finish, a wish, where
+they stopped listening) syncs that work's titles on the accounts linked to
 them: a change waits [`EDIT_DELAY`](#edit_delay) so a burst of edits or a listening
 session's position reports fold into one sync, a pause or close waits
 [`CLOSE_DELAY`](#close_delay), and opening a book to play pulls at once, so the
@@ -46,7 +46,8 @@ Why a sync is queued.
 
 **Variants**
 
-- `Edit`: The patron edited the work's state (rating, review, finished).
+- `Edit`: The patron edited the work's state (rating, review, finished), or
+  wished for it or took the wish back.
 - `Listening`: A listening session reported a position.
 - `Close`: A listening session paused or ended.
 
