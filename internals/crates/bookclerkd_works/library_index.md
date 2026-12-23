@@ -13,7 +13,7 @@ keep it current:
   id, so the catalog collapses them into one subscriber and each event
   is handled once in the library. An edition event refreshes the
   edition's work, a holding event the work of its listing, and
-  `book_acquired` the work of its edition (or title), and
+  `book_acquired` the work of its edition, and
   `edition_acquire_changed` the work of its edition.
 - **Rebuild job.** When the library has no finished build of
   `bookclerk_library::LIBRARY_INDEX_LAYOUT` (a new library, a database
