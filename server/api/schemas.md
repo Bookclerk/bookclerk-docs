@@ -2919,6 +2919,7 @@ One axis of the caller's taste, with their choices for it.
 - `importance_factor` *number (float)*, **required** — [`Self::importance`] as the factor a ranking applies: 0.5 for less, 1 for usual, 1.5 for more.
 - `pull` *number (float)*, **required** — What a ranking multiplies a book's fit on this axis by: half, and half of [`Self::strength`], times [`Self::importance_factor`], so from above 0.25 to 1.5. A book ranks by the axis where its fit times this is largest.
 - `strength` *number (float)*, **required** — How much the axis weighs in the caller's taste when shelves are ranked, 0 to 1: 1 for the axis whose works weigh most. It says how strong the interest is, not how well any book fits it.
+- `share` *number (float)*, **required** — How much of the caller's taste the axis carries, 0 to 1: 1 for the heaviest axis, and for the others the square root of their weight (all their works' weights together) over its. It grows with the axis's books, where [`Self::strength`] is how much each weighs on average; the page's weight bar shows it.
 - `confidence` *number (float)*, **required** — How far the axis can be trusted as a lasting interest, 0 to below 1: two equally weighted works give 0.5 and eight give 0.8.
 - `books` *integer*, **required** — How many books and wishes make the axis. At least 0.
 - `provenance` *[`AxisProvenance`](#axisprovenance)*, **required** — Whose works make the axis.
@@ -2933,6 +2934,7 @@ as one axis.
 - `id` *string*, **required** — What identifies the group: the radar's axis id for it.
 - `name` *string*, **required** — What the profile calls the group. A caller who may not see the work it is named after gets a name that does not carry its title.
 - `axes` *array of string*, **required** — The ids of its interests in [`MyTaste::axes`], heaviest first.
+- `share` *number (float)*, **required** — How much of the caller's taste the group carries, 0 to 1, as the radar says it: 1 for the heaviest group, and for the others the square root of their weight over its.
 
 ## NamedRef
 
@@ -4907,41 +4909,53 @@ Compact wisher shown on the global queue (avatar + label).
 
 ## RadarAxis
 
-One axis of a radar, with the book placed on it: a broad group of the
-caller's fine interests ([`bookclerk_discover::ProfileGroup`]), or one
-interest when the taste has no more than a radar draws. The numbers
-are those of the group's interest the book adds most to (`interest`).
+One spoke of a radar, with the book placed on it: one of the caller's
+fine interests, or one of the book's genres no spoke drawn stands
+for (`picked` `genre`).
 
-- `id` *string*, **required** — What identifies the axis in the caller's profile, and across revisions of it while the interest it is made of (for a broad group, its heaviest interest) keeps its id: `gr_` and ten hex digits for a broad group (any taste of more than six interests, even a group of one), an interest's `ax_` id otherwise.
-- `interest` *string*, **required** — The id of the fine interest of the axis the book adds most to, as My Taste lists it: the one whose numbers are given.
-- `interest_name` *string*, **required** — What that interest is called, as My Taste names it.
-- `interests` *integer*, **required** — How many fine interests the axis joins, 1 or more. At least 0.
+- `id` *string*, **required** — What identifies the spoke: the interest's `ax_` id, stable across revisions of the caller's profile while the interest keeps it, or for a genre spoke `genre:` and the genre's path in lower case.
+- `interest` *string*, **required** — The same as `id`: the fine interest whose numbers are given.
+- `interest_name` *string*, **required** — What that interest is called, as My Taste names it: the same as `name`.
+- `interests` *integer*, **required** — How many fine interests the spoke is: 1, or 0 for a genre spoke. At least 0.
 - `name` *string*, **required** — What the axis's works have in common and the caller's other works lack: a genre, a series, a phrase their descriptions share, or "Like" and the title of the work at its middle, or the name the caller gave the axis on their My Taste page. A caller who may not see the work it is named after gets a name that does not carry its title.
 - `score` *number (float)*, **required** — How well the book fits the axis, 0 to 1: 0 is no closer than books that have nothing to do with it, 1 as close as the axis's own works sit to each other. A low score says little similarity was found, not that the caller would dislike the book.
+- `position` *number (float)*, **required** — Where the book sits on the axis's scale before `score` clamps it to 0 to 1: 0 where a fit starts, 1 as close as the axis's own works, below 0 the further the book's closeness falls below where a fit starts. What the radar draws the book's shape with, so a book that fits one axis still shows which of the others it leans towards; nothing is ranked by it. On a spoke it is lifted by half the share of the interest's weight that carries the book's genres, so a book filed with the interest's works moves out along it even where its text reads unlike them. 1 on a genre spoke.
 - `importance_factor` *number (float)*, **required** — What the caller asked of the axis, as the factor a ranking applies: 0.5 for less, 1 for usual, 1.5 for more.
 - `contribution` *number (float)*, **required** — What the axis adds to the book's place on the caller's shelves: `score` times the axis's pull (half, and half of its strength) times `importance_factor`, so from 0 to 1.5. A ranking takes the largest over the axes (`ranked_by`); `score` alone is the raw fit.
 - `strength` *number (float)*, **required** — How much the axis weighs in the caller's taste when shelves are ranked, 0 to 1: 1 for the axis whose works weigh most. A property of the caller's taste, not of the book: a book that fits an axis in full need not reach its strength, and the two together are no measure of a match.
+- `share` *number (float)*, **required** — How much of the caller's taste the spoke carries: the square root of the interest's part of the taste over the heaviest interest's, so the heaviest interest is 1. Each of the caller's works counts in full in the interest it belongs to and is lent a little to the others that carry its genres, and an interest's part is the sum of those shares by the works' weights. It grows with the spoke's books, where `strength` is how much each weighs on average; the radar draws and words the taste's shape from it. A property of the taste, not of the book, except on a genre spoke (`picked` `genre`): there it is the weight of the caller's works that carry the genre, leaving out the book itself, so the book shown can change it; it may pass 1 where those works outweigh the heaviest interest.
+- `book_share` *number (float)*, **required** — How much of the book the spoke carries, on the same scale as `share` so the two compare directly: the book is shared out over the caller's interests by how well it fits each (its position with the genre lift, from 0 to 1, cubed) and over its genre spokes (1 each), and its part here goes through the transform the taste's does (over the heaviest interest's part of the whole taste, square root), then drawn with as much area as the taste's `share` over the spokes drawn and times how near the book comes to the taste at all (its highest lifted position, 0 to 1), so a book unlike the taste draws small. A book that is all of one interest reaches past a taste that is partly of it; one that fits nothing is 0 on every spoke. At most 1, the rim.
 - `confidence` *number (float)*, **required** — How far the axis can be trusted as a lasting interest, 0 to below 1: two equally weighted works give 0.5 and eight give 0.8. Told to the reader; it does not change the score.
 - `books` *integer*, **required** — How many books and wishes make the axis, over all of its interests. At least 0.
 - `provenance` *[`AxisProvenance`](#axisprovenance)*, **required** — Whose works make the axis.
 - `examples` *array of [`RadarExample`](#radarexample)*, **required** — The works of `interest` nearest the book asked about that the caller may see, nearest first, without that book itself.
+- `picked` *[`RadarPick`](#radarpick)*, **required** — Why the spoke is on this radar: `taste` for the parts that weigh most in the caller's taste, on every book's radar; `book` for an interest shown for this book that those do not show (the one it ranks by, one carrying its genres even where it misses, or one it sits above 0 on); `genre` for a genre of the book's no spoke drawn stands for.
 
 ## RadarExample
 
 One of the works on an axis.
 
 - `work_id` *string*, **required** — The work.
-- `title` *string*, **required** — Its display title.
+- `title` *string*, **required** — Its title proper: the display title without the subtitle its cover edition records ("Path of Daggers", not "Path of Daggers: Book Eight of The Wheel of Time").
+- `subtitle` *string or null* — The subtitle taken off `title`, when the work's display title carried its cover edition's subtitle.
+- `cover_path` *string or null* — Same-origin path of the work's cover, when the caller may see the work in the library and it has one.
+- `held` *boolean*, **required** — Whether the library holds the work where the caller may see it, so its details can be opened; a wish for a book the library does not have is not.
 - `evidence` *array of [`Evidence`](#evidence)*, **required** — Why the work is part of the caller's taste. `household` alone marks a work that is the library's and not the caller's own.
+
+## RadarPick
+
+Why a spoke is on a book's radar.
+
+Type: one of `taste`, `book`, `genre`
 
 ## RadarRequest
 
 Body of `POST /api/discover/taste/radar`: a library work by id, or a
-store title by what is known of it, or both for a store title the
-caller wished for: its wish's work, and its text for while that work
-has no vector.
+store title by what is known of it, or both for a store title whose
+work is known: that work, and its text for while that work has no
+vector or the caller may not see it.
 
-- `work_id` *string or null* — The library work to place. When set, the other fields are read only while the work has no vector yet, as the store title they describe, and only when its text fields take at most 16,384 bytes together; otherwise the work waits for its own vector.
+- `work_id` *string or null* — The library work to place. When set, the other fields are read as the store title they describe only when its text fields take at most 16,384 bytes together, and then: to measure the book while the work has no vector yet, while the library knows it by its title alone and they name a genre, a series or a synopsis, or when the caller may not see it and their taste holds no wish for it; and `genres` to pick spokes while neither the work nor a wish for it has genres. Otherwise the work waits for its own vector, or is refused.
 - `title` *string or null* — Display title of a store title; required without `work_id`.
 - `authors` *string or null* — Its authors, as one comma-separated line.
 - `series` *string or null* — Its series names, as one comma-separated line.
@@ -5961,8 +5975,8 @@ Type: one of `less`, `usual`, `more`
 Answer of `POST /api/discover/taste/radar`.
 
 - `state` *[`RadarState`](#radarstate)*, **required** — `ready` when `axes` places the book; otherwise why it is empty.
-- `profile_revision` *string or null* — The revision of the caller's taste profile the book was measured against. A book's scores are the same wherever they are shown while this stays; absent unless `state` is `ready`.
-- `axes` *array of [`RadarAxis`](#radaraxis)*, **required** — One to six axes, the one that weighs most in the caller's taste first: the broad groups of a taste of more than six interests. Empty unless `state` is `ready`.
+- `profile_revision` *string or null* — The revision of the caller's taste profile the book was measured against. A book's scores are the same wherever they are shown while this stays, for the same request: a work known by its title alone may be measured by the listing text sent with it, so its id sent alone can score otherwise. Absent unless `state` is `ready`.
+- `axes` *array of [`RadarAxis`](#radaraxis)*, **required** — One to six spokes, each one interest or one of the book's genres. Four show the parts that weigh most in the caller's taste (`picked` `taste`): its broad groups shared out by weight, each group's spokes its interests that carry the book's genres first, then its heaviest. Then what the book is that those leave out (`picked` `book`): the interest it ranks by, interests that carry its genres wherever the book sits on them; up to two of its genres no spoke drawn stands for (`picked` `genre`); then interests where its `position` is above 0. An interest named after one work is a spoke only while the caller finished or rated that work, or when it is the one the book ranks by (`ranked_by` always names a spoke). Spokes of one broad group sit together, the heaviest group's first, genre spokes last. Empty unless `state` is `ready`.
 - `ranked_by` *string or null* — The id of the axis the book ranks by on the caller's shelves: the one of the largest `contribution`, which need not be the one of the largest `score`. Absent when the book fits no axis.
 
 ## TasteSettingsBody

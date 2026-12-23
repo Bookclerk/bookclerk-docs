@@ -3617,6 +3617,15 @@ renamed: boolean;
 
 Whether `name` is the viewer's own.
 
+##### share
+
+```ts
+share: number;
+```
+
+How much of the viewer's taste the axis carries, 0 to 1: 1 for the
+heaviest axis, the square root of their weight over its for the others.
+
 ##### strength
 
 ```ts
@@ -3664,6 +3673,14 @@ name: string;
 ```
 
 What the profile calls the group.
+
+##### share
+
+```ts
+share: number;
+```
+
+How much of the viewer's taste the group carries, 0 to 1, as the radar says it.
 
 ***
 
@@ -8362,7 +8379,9 @@ profile_revision: string | null;
 
 The revision of the viewer's taste profile the book was measured
 against; a book scores the same wherever it is shown while this
-stays. Absent unless `state` is `ready`.
+stays, for the same query (a work known by its title alone may be
+measured by the listing text sent with it). Absent unless `state` is
+`ready`.
 
 ##### ranked\_by?
 
@@ -8392,6 +8411,21 @@ the viewer's interests, or one interest when the taste has six or fewer.
 Its numbers are those of the group's interest the book adds most to.
 
 #### Properties
+
+##### book\_share
+
+```ts
+book_share: number;
+```
+
+How much of the book the spoke carries, on the same scale as `share`
+so the two compare directly: the book shared out over the viewer's
+interests by how well it fits each and over its genre spokes, scaled
+as the taste's parts are, then drawn with as much area as the
+taste's `share` over the spokes drawn and times how near the book
+comes to the taste at all, so a book unlike it draws small. At most 1, the rim: a book that is all of one
+interest reaches past a taste that is partly of it. The radar draws
+the book's shape from it.
 
 ##### books
 
@@ -8477,6 +8511,32 @@ What the axis's works share and the viewer's other works lack: a
 genre, a series, a phrase from their descriptions, or "Like" and a
 title.
 
+##### picked
+
+```ts
+picked: "taste" | "book" | "genre";
+```
+
+Why the spoke is on this radar: `taste` for the parts that weigh most
+in the viewer's taste, on every book's radar; `book` for an interest
+shown for this book that those do not show (the one it ranks by, one
+carrying its genres even where it misses, or one it sits above 0 on);
+`genre` for a genre of the book's no spoke drawn stands for, with no
+examples, the book on it in full and `share` how much of the taste
+carries it.
+
+##### position
+
+```ts
+position: number;
+```
+
+Where the book sits on the axis's scale before `score` clamps it: 0
+where a fit starts, 1 as close as the axis's own works, below 0 the
+further it is from the axis than books that do not fit it, lifted on
+an interest by half the share of it that carries the book's genres.
+Nothing is ranked by it.
+
 ##### provenance
 
 ```ts
@@ -8495,6 +8555,19 @@ How well the book fits the axis, 0 to 1: 0 is no closer than books
 that have nothing to do with it, 1 as close as the axis's own works
 sit to each other. A low score says little similarity was found, not
 that the viewer would dislike the book.
+
+##### share
+
+```ts
+share: number;
+```
+
+How much of the viewer's taste the spoke carries: the square root of
+the interest's part of the taste over the heaviest interest's (so the
+heaviest is 1), each of the viewer's works counted in the interest it
+belongs to and lent a little to others that carry its genres.
+It grows with the spoke's books, where `strength` is how much each
+weighs on average; the radar draws the taste's shape from it.
 
 ##### strength
 
@@ -8515,6 +8588,14 @@ One of the works on a radar axis.
 
 #### Properties
 
+##### cover\_path?
+
+```ts
+cover_path?: string;
+```
+
+Same-origin path of the work's cover, when it has one.
+
 ##### evidence
 
 ```ts
@@ -8523,13 +8604,31 @@ evidence: TasteEvidence[];
 
 Why the work is part of the viewer's taste.
 
+##### held
+
+```ts
+held: boolean;
+```
+
+Whether the library holds the work, so its details can be opened.
+
+##### subtitle?
+
+```ts
+subtitle?: string;
+```
+
+The subtitle taken off `title`, when there was one.
+
 ##### title
 
 ```ts
 title: string;
 ```
 
-Its display title.
+Its title proper: the display title without the subtitle its cover
+edition records ("Path of Daggers", not "Path of Daggers: Book Eight
+of The Wheel of Time").
 
 ##### work\_id
 
@@ -8594,7 +8693,9 @@ work_id?: string | null;
 ```
 
 The library work; when set, the other fields are read only while it has
-no vector yet (a wished store title sends its wish's work and its text).
+no vector yet, while the library knows it by its title alone, or when the
+viewer may not see it (a store title sends the work it is known to be and
+its text), and `genres` while neither the work nor a wish for it has any.
 
 ***
 

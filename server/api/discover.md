@@ -7393,7 +7393,7 @@ Send `work_id` for a library work, or what is known of a store title.
 
 `application/json`: [`RadarRequest`](schemas.md#radarrequest)
 
-- `work_id` *string or null* — The library work to place. When set, the other fields are read only while the work has no vector yet, as the store title they describe, and only when its text fields take at most 16,384 bytes together; otherwise the work waits for its own vector.
+- `work_id` *string or null* — The library work to place. When set, the other fields are read as the store title they describe only when its text fields take at most 16,384 bytes together, and then: to measure the book while the work has no vector yet, while the library knows it by its title alone and they name a genre, a series or a synopsis, or when the caller may not see it and their taste holds no wish for it; and `genres` to pick spokes while neither the work nor a wish for it has genres. Otherwise the work waits for its own vector, or is refused.
 - `title` *string or null* — Display title of a store title; required without `work_id`.
 - `authors` *string or null* — Its authors, as one comma-separated line.
 - `series` *string or null* — Its series names, as one comma-separated line.
@@ -7404,8 +7404,8 @@ Send `work_id` for a library work, or what is known of a store title.
 
 - `200` — The radar, or why it has no axes. Body: [`TasteRadar`](schemas.md#tasteradar) (`application/json`)
   - `state` *[`RadarState`](schemas.md#radarstate)*, **required** — `ready` when `axes` places the book; otherwise why it is empty.
-  - `profile_revision` *string or null* — The revision of the caller's taste profile the book was measured against. A book's scores are the same wherever they are shown while this stays; absent unless `state` is `ready`.
-  - `axes` *array of [`RadarAxis`](schemas.md#radaraxis)*, **required** — One to six axes, the one that weighs most in the caller's taste first: the broad groups of a taste of more than six interests. Empty unless `state` is `ready`.
+  - `profile_revision` *string or null* — The revision of the caller's taste profile the book was measured against. A book's scores are the same wherever they are shown while this stays, for the same request: a work known by its title alone may be measured by the listing text sent with it, so its id sent alone can score otherwise. Absent unless `state` is `ready`.
+  - `axes` *array of [`RadarAxis`](schemas.md#radaraxis)*, **required** — One to six spokes, each one interest or one of the book's genres. Four show the parts that weigh most in the caller's taste (`picked` `taste`): its broad groups shared out by weight, each group's spokes its interests that carry the book's genres first, then its heaviest. Then what the book is that those leave out (`picked` `book`): the interest it ranks by, interests that carry its genres wherever the book sits on them; up to two of its genres no spoke drawn stands for (`picked` `genre`); then interests where its `position` is above 0. An interest named after one work is a spoke only while the caller finished or rated that work, or when it is the one the book ranks by (`ranked_by` always names a spoke). Spokes of one broad group sit together, the heaviest group's first, genre spokes last. Empty unless `state` is `ready`.
   - `ranked_by` *string or null* — The id of the axis the book ranks by on the caller's shelves: the one of the largest `contribution`, which need not be the one of the largest `score`. Absent when the book fits no axis.
 - `400` — Neither a work nor a title was sent, or the title's fields are too long. As `text/plain`, when the body is not syntactically valid JSON. Body: [`ErrorMessage`](schemas.md#errormessage) (`application/json`); string (`text/plain`)
   - `error` *string*, **required** — What went wrong, as the handler describes it.
@@ -7486,12 +7486,15 @@ Status `200`: The radar, or why it has no axes.
       "id": "ax_3f9c1d2e4a",
       "interest": "ax_3f9c1d2e4a",
       "interest_name": "Cosy mysteries",
-      "interests": 3,
+      "interests": 1,
       "name": "Science Fiction",
       "score": 0.72,
+      "position": -0.35,
       "importance_factor": 1.0,
       "contribution": 0.61,
       "strength": 0.82,
+      "share": 0.71,
+      "book_share": 0.9,
       "confidence": 0.8,
       "books": 9,
       "provenance": "own",
@@ -7499,9 +7502,11 @@ Status `200`: The radar, or why it has no axes.
         {
           "work_id": "7c1d2e3f-4a5b-4c6d-8e7f-9a0b1c2d3e4f",
           "title": "The Dispossessed",
+          "held": true,
           "evidence": []
         }
-      ]
+      ],
+      "picked": "taste"
     }
   ],
   "ranked_by": "ax_3f9c1d2e4a"
@@ -7535,14 +7540,14 @@ Schema:
         "string",
         "null"
       ],
-      "description": "The revision of the caller's taste profile the book was measured\nagainst. A book's scores are the same wherever they are shown\nwhile this stays; absent unless `state` is `ready`.",
+      "description": "The revision of the caller's taste profile the book was measured\nagainst. A book's scores are the same wherever they are shown\nwhile this stays, for the same request: a work known by its title\nalone may be measured by the listing text sent with it, so its id\nsent alone can score otherwise. Absent unless `state` is `ready`.",
       "example": "9f2c4e6a8b0d1f35"
     },
     "axes": {
       "type": "array",
       "items": {
         "type": "object",
-        "description": "One axis of a radar, with the book placed on it: a broad group of the\ncaller's fine interests ([`bookclerk_discover::ProfileGroup`]), or one\ninterest when the taste has no more than a radar draws. The numbers\nare those of the group's interest the book adds most to (`interest`).",
+        "description": "One spoke of a radar, with the book placed on it: one of the caller's\nfine interests, or one of the book's genres no spoke drawn stands\nfor (`picked` `genre`).",
         "required": [
           "id",
           "interest",
@@ -7550,34 +7555,38 @@ Schema:
           "interests",
           "name",
           "score",
+          "position",
           "importance_factor",
           "contribution",
           "strength",
+          "share",
+          "book_share",
           "confidence",
           "books",
           "provenance",
-          "examples"
+          "examples",
+          "picked"
         ],
         "properties": {
           "id": {
             "type": "string",
-            "description": "What identifies the axis in the caller's profile, and across\nrevisions of it while the interest it is made of (for a broad\ngroup, its heaviest interest) keeps its id: `gr_` and ten hex\ndigits for a broad group (any taste of more than six interests,\neven a group of one), an interest's `ax_` id otherwise.",
+            "description": "What identifies the spoke: the interest's `ax_` id, stable across\nrevisions of the caller's profile while the interest keeps it, or\nfor a genre spoke `genre:` and the genre's path in lower case.",
             "example": "ax_3f9c1d2e4a"
           },
           "interest": {
             "type": "string",
-            "description": "The id of the fine interest of the axis the book adds most to, as\nMy Taste lists it: the one whose numbers are given.",
+            "description": "The same as `id`: the fine interest whose numbers are given.",
             "example": "ax_3f9c1d2e4a"
           },
           "interest_name": {
             "type": "string",
-            "description": "What that interest is called, as My Taste names it.",
+            "description": "What that interest is called, as My Taste names it: the same as\n`name`.",
             "example": "Cosy mysteries"
           },
           "interests": {
             "type": "integer",
-            "description": "How many fine interests the axis joins, 1 or more.",
-            "example": 3,
+            "description": "How many fine interests the spoke is: 1, or 0 for a genre spoke.",
+            "example": 1,
             "minimum": 0
           },
           "name": {
@@ -7590,6 +7599,12 @@ Schema:
             "format": "float",
             "description": "How well the book fits the axis, 0 to 1: 0 is no closer than\nbooks that have nothing to do with it, 1 as close as the axis's\nown works sit to each other. A low score says little similarity\nwas found, not that the caller would dislike the book.",
             "example": 0.72
+          },
+          "position": {
+            "type": "number",
+            "format": "float",
+            "description": "Where the book sits on the axis's scale before `score` clamps it\nto 0 to 1: 0 where a fit starts, 1 as close as the axis's own\nworks, below 0 the further the book's closeness falls below where\na fit starts. What the radar draws the book's shape with, so\na book that fits one axis still shows which of the others it leans\ntowards; nothing is ranked by it. On a spoke it is lifted by half\nthe share of the interest's weight that carries the book's genres,\nso a book filed with the interest's works moves out along it even\nwhere its text reads unlike them. 1 on a genre spoke.",
+            "example": -0.35
           },
           "importance_factor": {
             "type": "number",
@@ -7608,6 +7623,18 @@ Schema:
             "format": "float",
             "description": "How much the axis weighs in the caller's taste when shelves are\nranked, 0 to 1: 1 for the axis whose works weigh most. A property\nof the caller's taste, not of the book: a book that fits an axis\nin full need not reach its strength, and the two together are no\nmeasure of a match.",
             "example": 0.82
+          },
+          "share": {
+            "type": "number",
+            "format": "float",
+            "description": "How much of the caller's taste the spoke carries: the square root\nof the interest's part of the taste over the heaviest interest's,\nso the heaviest interest is 1. Each of the caller's works counts in\nfull in the interest it belongs to and is lent a little to the\nothers that carry its genres, and an interest's\npart is the sum of those shares by the works' weights. It grows\nwith the spoke's books, where `strength` is how much each weighs\non average; the radar draws and words the taste's shape from it. A\nproperty of the taste, not of the book, except on a genre spoke\n(`picked` `genre`): there it is the weight of the caller's works\nthat carry the genre, leaving out the book itself, so the book\nshown can change it; it may pass 1 where those works outweigh the\nheaviest interest.",
+            "example": 0.71
+          },
+          "book_share": {
+            "type": "number",
+            "format": "float",
+            "description": "How much of the book the spoke carries, on the same scale as\n`share` so the two compare directly: the book is shared out over\nthe caller's interests by how well it fits each (its position with\nthe genre lift, from 0 to 1, cubed) and over its genre spokes (1\neach), and its part here goes through the transform the taste's\ndoes (over the heaviest interest's part of the whole taste, square\nroot), then drawn with as much area as the taste's `share` over\nthe spokes drawn and times how near the book comes to the taste at\nall (its highest lifted position, 0 to 1), so a book unlike the\ntaste draws small. A book that is all of one interest reaches past a taste\nthat is partly of it; one that fits nothing is 0 on every spoke.\nAt most 1, the rim.",
+            "example": 0.9
           },
           "confidence": {
             "type": "number",
@@ -7638,6 +7665,7 @@ Schema:
               "required": [
                 "work_id",
                 "title",
+                "held",
                 "evidence"
               ],
               "properties": {
@@ -7648,8 +7676,29 @@ Schema:
                 },
                 "title": {
                   "type": "string",
-                  "description": "Its display title.",
+                  "description": "Its title proper: the display title without the subtitle its\ncover edition records (\"Path of Daggers\", not \"Path of Daggers:\nBook Eight of The Wheel of Time\").",
                   "example": "The Dispossessed"
+                },
+                "subtitle": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "The subtitle taken off `title`, when the work's display title\ncarried its cover edition's subtitle.",
+                  "example": "An Ambiguous Utopia"
+                },
+                "cover_path": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "Same-origin path of the work's cover, when the caller may see the\nwork in the library and it has one.",
+                  "example": "/api/covers/eyJ1IjoiaHR0cHM6Ly9pbWFnZXMuZXhhbXBsZS5jb20vYy5qcGcifQ"
+                },
+                "held": {
+                  "type": "boolean",
+                  "description": "Whether the library holds the work where the caller may see it, so\nits details can be opened; a wish for a book the library does not\nhave is not.",
+                  "example": true
                 },
                 "evidence": {
                   "type": "array",
@@ -7670,10 +7719,19 @@ Schema:
               }
             },
             "description": "The works of `interest` nearest the book asked about that the\ncaller may see, nearest first, without that book itself."
+          },
+          "picked": {
+            "type": "string",
+            "description": "Why the spoke is on this radar: `taste` for the parts that weigh\nmost in the caller's taste, on every book's radar; `book` for an\ninterest shown for this book that those do not show (the one it\nranks by, one carrying its genres even where it misses, or one it\nsits above 0 on); `genre` for a genre of the book's no spoke drawn\nstands for.",
+            "enum": [
+              "taste",
+              "book",
+              "genre"
+            ]
           }
         }
       },
-      "description": "One to six axes, the one that weighs most in the caller's taste\nfirst: the broad groups of a taste of more than six interests.\nEmpty unless `state` is `ready`."
+      "description": "One to six spokes, each one interest or one of the book's genres.\nFour show the parts that weigh most in the caller's taste\n(`picked` `taste`): its broad groups shared out by weight, each\ngroup's spokes its interests that carry the book's genres first,\nthen its heaviest. Then what the book is that those leave out\n(`picked` `book`): the interest it ranks by, interests that carry\nits genres wherever the book sits on them; up to two of its genres\nno spoke drawn stands for (`picked` `genre`); then interests where\nits `position` is above 0. An\ninterest named after one work is a spoke only while the caller\nfinished or rated that work, or when it is the one the book ranks\nby (`ranked_by` always names a spoke). Spokes of one broad group sit\ntogether, the heaviest group's first, genre spokes last. Empty\nunless `state` is `ready`."
     },
     "ranked_by": {
       "type": [
@@ -8018,6 +8076,7 @@ Status `200`: The caller's taste, or why there is none to show.
       "importance_factor": 1.5,
       "pull": 1.35,
       "strength": 0.82,
+      "share": 0.71,
       "confidence": 0.8,
       "books": 9,
       "provenance": "own",
@@ -8038,7 +8097,8 @@ Status `200`: The caller's taste, or why there is none to show.
       "axes": [
         "ax_3f9c1d2e4a",
         "ax_7b2e9f0c1d"
-      ]
+      ],
+      "share": 0.71
     }
   ],
   "unplaced": 2,
@@ -8130,6 +8190,7 @@ Schema:
           "importance_factor",
           "pull",
           "strength",
+          "share",
           "confidence",
           "books",
           "provenance",
@@ -8183,6 +8244,12 @@ Schema:
             "format": "float",
             "description": "How much the axis weighs in the caller's taste when shelves are\nranked, 0 to 1: 1 for the axis whose works weigh most. It says how\nstrong the interest is, not how well any book fits it.",
             "example": 0.82
+          },
+          "share": {
+            "type": "number",
+            "format": "float",
+            "description": "How much of the caller's taste the axis carries, 0 to 1: 1 for the\nheaviest axis, and for the others the square root of their weight\n(all their works' weights together) over its. It grows with the\naxis's books, where [`Self::strength`] is how much each weighs on\naverage; the page's weight bar shows it.",
+            "example": 0.71
           },
           "confidence": {
             "type": "number",
@@ -8263,7 +8330,8 @@ Schema:
         "required": [
           "id",
           "name",
-          "axes"
+          "axes",
+          "share"
         ],
         "properties": {
           "id": {
@@ -8286,6 +8354,12 @@ Schema:
               "ax_3f9c1d2e4a",
               "ax_7b2e9f0c1d"
             ]
+          },
+          "share": {
+            "type": "number",
+            "format": "float",
+            "description": "How much of the caller's taste the group carries, 0 to 1, as the\nradar says it: 1 for the heaviest group, and for the others the\nsquare root of their weight over its.",
+            "example": 0.71
           }
         }
       },
@@ -8610,6 +8684,7 @@ Status `200`: The caller's taste after the change.
       "importance_factor": 1.5,
       "pull": 1.35,
       "strength": 0.82,
+      "share": 0.71,
       "confidence": 0.8,
       "books": 9,
       "provenance": "own",
@@ -8630,7 +8705,8 @@ Status `200`: The caller's taste after the change.
       "axes": [
         "ax_3f9c1d2e4a",
         "ax_7b2e9f0c1d"
-      ]
+      ],
+      "share": 0.71
     }
   ],
   "unplaced": 2,
@@ -8722,6 +8798,7 @@ Schema:
           "importance_factor",
           "pull",
           "strength",
+          "share",
           "confidence",
           "books",
           "provenance",
@@ -8775,6 +8852,12 @@ Schema:
             "format": "float",
             "description": "How much the axis weighs in the caller's taste when shelves are\nranked, 0 to 1: 1 for the axis whose works weigh most. It says how\nstrong the interest is, not how well any book fits it.",
             "example": 0.82
+          },
+          "share": {
+            "type": "number",
+            "format": "float",
+            "description": "How much of the caller's taste the axis carries, 0 to 1: 1 for the\nheaviest axis, and for the others the square root of their weight\n(all their works' weights together) over its. It grows with the\naxis's books, where [`Self::strength`] is how much each weighs on\naverage; the page's weight bar shows it.",
+            "example": 0.71
           },
           "confidence": {
             "type": "number",
@@ -8855,7 +8938,8 @@ Schema:
         "required": [
           "id",
           "name",
-          "axes"
+          "axes",
+          "share"
         ],
         "properties": {
           "id": {
@@ -8878,6 +8962,12 @@ Schema:
               "ax_3f9c1d2e4a",
               "ax_7b2e9f0c1d"
             ]
+          },
+          "share": {
+            "type": "number",
+            "format": "float",
+            "description": "How much of the caller's taste the group carries, 0 to 1, as the\nradar says it: 1 for the heaviest group, and for the others the\nsquare root of their weight over its.",
+            "example": 0.71
           }
         }
       },
@@ -9251,6 +9341,7 @@ Status `200`: The caller's taste after the change.
       "importance_factor": 1.5,
       "pull": 1.35,
       "strength": 0.82,
+      "share": 0.71,
       "confidence": 0.8,
       "books": 9,
       "provenance": "own",
@@ -9271,7 +9362,8 @@ Status `200`: The caller's taste after the change.
       "axes": [
         "ax_3f9c1d2e4a",
         "ax_7b2e9f0c1d"
-      ]
+      ],
+      "share": 0.71
     }
   ],
   "unplaced": 2,
@@ -9363,6 +9455,7 @@ Schema:
           "importance_factor",
           "pull",
           "strength",
+          "share",
           "confidence",
           "books",
           "provenance",
@@ -9416,6 +9509,12 @@ Schema:
             "format": "float",
             "description": "How much the axis weighs in the caller's taste when shelves are\nranked, 0 to 1: 1 for the axis whose works weigh most. It says how\nstrong the interest is, not how well any book fits it.",
             "example": 0.82
+          },
+          "share": {
+            "type": "number",
+            "format": "float",
+            "description": "How much of the caller's taste the axis carries, 0 to 1: 1 for the\nheaviest axis, and for the others the square root of their weight\n(all their works' weights together) over its. It grows with the\naxis's books, where [`Self::strength`] is how much each weighs on\naverage; the page's weight bar shows it.",
+            "example": 0.71
           },
           "confidence": {
             "type": "number",
@@ -9496,7 +9595,8 @@ Schema:
         "required": [
           "id",
           "name",
-          "axes"
+          "axes",
+          "share"
         ],
         "properties": {
           "id": {
@@ -9519,6 +9619,12 @@ Schema:
               "ax_3f9c1d2e4a",
               "ax_7b2e9f0c1d"
             ]
+          },
+          "share": {
+            "type": "number",
+            "format": "float",
+            "description": "How much of the caller's taste the group carries, 0 to 1, as the\nradar says it: 1 for the heaviest group, and for the others the\nsquare root of their weight over its.",
+            "example": 0.71
           }
         }
       },
@@ -9918,6 +10024,7 @@ Status `200`: The caller's taste after the change.
       "importance_factor": 1.5,
       "pull": 1.35,
       "strength": 0.82,
+      "share": 0.71,
       "confidence": 0.8,
       "books": 9,
       "provenance": "own",
@@ -9938,7 +10045,8 @@ Status `200`: The caller's taste after the change.
       "axes": [
         "ax_3f9c1d2e4a",
         "ax_7b2e9f0c1d"
-      ]
+      ],
+      "share": 0.71
     }
   ],
   "unplaced": 2,
@@ -10030,6 +10138,7 @@ Schema:
           "importance_factor",
           "pull",
           "strength",
+          "share",
           "confidence",
           "books",
           "provenance",
@@ -10083,6 +10192,12 @@ Schema:
             "format": "float",
             "description": "How much the axis weighs in the caller's taste when shelves are\nranked, 0 to 1: 1 for the axis whose works weigh most. It says how\nstrong the interest is, not how well any book fits it.",
             "example": 0.82
+          },
+          "share": {
+            "type": "number",
+            "format": "float",
+            "description": "How much of the caller's taste the axis carries, 0 to 1: 1 for the\nheaviest axis, and for the others the square root of their weight\n(all their works' weights together) over its. It grows with the\naxis's books, where [`Self::strength`] is how much each weighs on\naverage; the page's weight bar shows it.",
+            "example": 0.71
           },
           "confidence": {
             "type": "number",
@@ -10163,7 +10278,8 @@ Schema:
         "required": [
           "id",
           "name",
-          "axes"
+          "axes",
+          "share"
         ],
         "properties": {
           "id": {
@@ -10186,6 +10302,12 @@ Schema:
               "ax_3f9c1d2e4a",
               "ax_7b2e9f0c1d"
             ]
+          },
+          "share": {
+            "type": "number",
+            "format": "float",
+            "description": "How much of the caller's taste the group carries, 0 to 1, as the\nradar says it: 1 for the heaviest group, and for the others the\nsquare root of their weight over its.",
+            "example": 0.71
           }
         }
       },
@@ -10552,6 +10674,7 @@ Status `200`: The caller's taste after the change.
       "importance_factor": 1.5,
       "pull": 1.35,
       "strength": 0.82,
+      "share": 0.71,
       "confidence": 0.8,
       "books": 9,
       "provenance": "own",
@@ -10572,7 +10695,8 @@ Status `200`: The caller's taste after the change.
       "axes": [
         "ax_3f9c1d2e4a",
         "ax_7b2e9f0c1d"
-      ]
+      ],
+      "share": 0.71
     }
   ],
   "unplaced": 2,
@@ -10664,6 +10788,7 @@ Schema:
           "importance_factor",
           "pull",
           "strength",
+          "share",
           "confidence",
           "books",
           "provenance",
@@ -10717,6 +10842,12 @@ Schema:
             "format": "float",
             "description": "How much the axis weighs in the caller's taste when shelves are\nranked, 0 to 1: 1 for the axis whose works weigh most. It says how\nstrong the interest is, not how well any book fits it.",
             "example": 0.82
+          },
+          "share": {
+            "type": "number",
+            "format": "float",
+            "description": "How much of the caller's taste the axis carries, 0 to 1: 1 for the\nheaviest axis, and for the others the square root of their weight\n(all their works' weights together) over its. It grows with the\naxis's books, where [`Self::strength`] is how much each weighs on\naverage; the page's weight bar shows it.",
+            "example": 0.71
           },
           "confidence": {
             "type": "number",
@@ -10797,7 +10928,8 @@ Schema:
         "required": [
           "id",
           "name",
-          "axes"
+          "axes",
+          "share"
         ],
         "properties": {
           "id": {
@@ -10820,6 +10952,12 @@ Schema:
               "ax_3f9c1d2e4a",
               "ax_7b2e9f0c1d"
             ]
+          },
+          "share": {
+            "type": "number",
+            "format": "float",
+            "description": "How much of the caller's taste the group carries, 0 to 1, as the\nradar says it: 1 for the heaviest group, and for the others the\nsquare root of their weight over its.",
+            "example": 0.71
           }
         }
       },
@@ -11154,6 +11292,7 @@ Status `200`: The caller's taste after the reset.
       "importance_factor": 1.5,
       "pull": 1.35,
       "strength": 0.82,
+      "share": 0.71,
       "confidence": 0.8,
       "books": 9,
       "provenance": "own",
@@ -11174,7 +11313,8 @@ Status `200`: The caller's taste after the reset.
       "axes": [
         "ax_3f9c1d2e4a",
         "ax_7b2e9f0c1d"
-      ]
+      ],
+      "share": 0.71
     }
   ],
   "unplaced": 2,
@@ -11266,6 +11406,7 @@ Schema:
           "importance_factor",
           "pull",
           "strength",
+          "share",
           "confidence",
           "books",
           "provenance",
@@ -11319,6 +11460,12 @@ Schema:
             "format": "float",
             "description": "How much the axis weighs in the caller's taste when shelves are\nranked, 0 to 1: 1 for the axis whose works weigh most. It says how\nstrong the interest is, not how well any book fits it.",
             "example": 0.82
+          },
+          "share": {
+            "type": "number",
+            "format": "float",
+            "description": "How much of the caller's taste the axis carries, 0 to 1: 1 for the\nheaviest axis, and for the others the square root of their weight\n(all their works' weights together) over its. It grows with the\naxis's books, where [`Self::strength`] is how much each weighs on\naverage; the page's weight bar shows it.",
+            "example": 0.71
           },
           "confidence": {
             "type": "number",
@@ -11399,7 +11546,8 @@ Schema:
         "required": [
           "id",
           "name",
-          "axes"
+          "axes",
+          "share"
         ],
         "properties": {
           "id": {
@@ -11422,6 +11570,12 @@ Schema:
               "ax_3f9c1d2e4a",
               "ax_7b2e9f0c1d"
             ]
+          },
+          "share": {
+            "type": "number",
+            "format": "float",
+            "description": "How much of the caller's taste the group carries, 0 to 1, as the\nradar says it: 1 for the heaviest group, and for the others the\nsquare root of their weight over its.",
+            "example": 0.71
           }
         }
       },

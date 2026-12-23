@@ -59,6 +59,7 @@ See `docs/` Discover / library product docs for operator-facing behavior.
 | [`AxisBook`](#axisbook) | struct | What is known of a work when axes are named. |
 | [`AxisScale`](#axisscale) | struct | One axis as a book is measured against it. |
 | [`AxisSeed`](#axisseed) | struct | One seed work as it is grouped. |
+| [`GenreRung`](#genrerung) | struct | One genre label a work carries, as a radar or a name reads it. |
 | [`AxisCalibration`](#axiscalibration) | struct | What an axis's scale was measured from. |
 | [`AxisDraft`](#axisdraft) | struct | One group of seed works before it is an axis. |
 | [`AxisFit`](#axisfit) | struct | A book placed on one axis. |
@@ -110,6 +111,7 @@ See `docs/` Discover / library product docs for operator-facing behavior.
 | [`embed_dirty_works`](#embed_dirty_works) | function | Embed works whose text hash changed (or are missing) in the embedder's space, and drop the vectors of works that no longer exist. |
 | [`embed_dirty_works_from`](#embed_dirty_works_from) | function | `embed_dirty_works`, going on after the work a pass that met its deadline stopped at. |
 | [`embed_text`](#embed_text) | function | The text embedded for a book: each known field on its own line. |
+| [`fill_from_listings`](#fill_from_listings) | function | Adds, for each of `works` with no synopsis of its own or from its wish, what its pooled store listings say: the first synopsis among them in listing id order, with their categories and series where neither the work nor its wish names any. |
 | [`is_stand_in`](#is_stand_in) | function | Whether `space` is the stand-in's: hash vectors that carry no meaning. |
 | [`open_embedder`](#open_embedder) | function | Opens the embedder the host uses while no plugin serves text embeddings. |
 | [`prune_vectors`](#prune_vectors) | function | Removes vectors nobody reads any more: text vectors unused for `TEXT_VECTOR_MAX_AGE` and, once a model's space serves, the vectors of every other space not written for `OLD_SPACE_MAX_AGE`. |
@@ -180,9 +182,12 @@ See `docs/` Discover / library product docs for operator-facing behavior.
 | [`shelf_kind_catalog`](#shelf_kind_catalog) | function | Shelf kinds Discover can emit (for config / UI ignore lists). |
 | [`axis_centroid`](#axis_centroid) | function | Where a group of works points: the weighted mean of their vectors, each first scaled to length 1 so a long vector counts no more than a short one. Not unit length itself. |
 | [`cluster`](#cluster) | function | Splits the seed works of a taste into groups that sit together in the embedding space. |
+| [`genre_paths`](#genre_paths) | function | Every rung of every ladder of a work's genre line as a path (the rung above it, " > ", its key; its key alone at the top), each once, without the rungs that say only that it is a book or fiction. What a radar matches a book's `narrowest_genres` against. |
+| [`genre_rungs`](#genre_rungs) | function | The genre labels of a work's genre line that say what it is about, each once, with the rungs above each (`GenreRung`). Labels that say only that it is a book or fiction ("Fiction", "Literary Fiction") are left out. |
 | [`name_axes`](#name_axes) | function | Names each group of a taste by what its works share and the person's other works lack. |
+| [`narrowest_genres`](#narrowest_genres) | function | The narrowest of a work's genre labels: the last kept rung of each of its ladders, each once, in the order the line names them, with `above` the rungs over it in that ladder. |
 | [`taste_fit`](#taste_fit) | function | How well a book fits a whole taste, from its fit on each axis: its best one. |
-| [`broad_split`](#broad_split) | function | Joins fine interests into broad groups: the merge step on where they point, the split of `BROAD_LEAST` (3) to `MAX_TASTE_AXES` groups that holds together best (the silhouette, an interest alone counting 0). Three interests or fewer are each a group. |
+| [`broad_split`](#broad_split) | function | Joins fine interests into broad groups: the merge step on where they point, then, of its splits into up to `MAX_TASTE_AXES` groups with each group lighter than one in twenty of the weight folded into the group it is most like, the one of at least `BROAD_LEAST` (3) groups that holds together best (the silhouette, an interest alone counting 0). When no split keeps three groups of that weight, the splits are taken unfolded. Three interests or fewer are each a group. |
 | [`interests`](#interests) | function | Splits the seed works of a taste into fine interests. |
 | [`stored_profile`](#stored_profile) | function | The profile stored with `subject`'s taste. |
 | [`vector_stamp`](#vector_stamp) | function | A short stamp of one vector: 12 hex characters of the SHA-256 of its components' bytes. Two vectors with the same stamp are the same vector; a work embedded again from changed text has another. |
@@ -2362,6 +2367,24 @@ How well a book at cosine `closeness` to the axis fits it: 0 when it
 is no closer than a book that does not fit, 1 when it is as close
 as the axis's own.
 
+#### AxisScale::position
+
+```rust
+pub fn position(&self, closeness: f32) -> f32
+```
+
+Where a book at cosine `closeness` sits on the axis's scale before
+[`Self::fit`](#axisscalefit) clamps it: 0 where a fit starts, 1 as close as the
+axis's own works, below 0 the further the book sits from the
+axis than books that do not fit it, and above 1 closer than its
+own. Drawn by the taste radar, so a book that fits one axis still
+shows which of the others it leans towards; nothing is ranked by
+it.
+
+##### Returns
+
+The position, or 0 when it is not a finite number.
+
 Implements: `Clone`, `Debug`, `PartialEq`
 
 ### AxisSeed
@@ -2394,6 +2417,36 @@ One seed work as it is grouped.
   more ([`age`](#axisseed)) without making it new.
 
 Implements: `Clone`, `Debug`
+
+### GenreRung
+
+```rust
+pub struct GenreRung {
+    pub label: String,
+    pub key: String,
+    pub above: Vec<String>,
+}
+```
+
+One genre label a work carries, as a radar or a name reads it.
+
+**Fields**
+
+- `label`: The label as shown, in title case.
+- `key`: The label in lower case: what two works' labels are compared by.
+- `above`: The keys of the rungs above it in any of the work's ladders,
+  broadest first, without those that say only that it is a book.
+
+#### GenreRung::path
+
+```rust
+pub fn path(&self) -> String
+```
+
+Where the rung sits, as genres are matched: the rung above it, " >
+", and its key ([`genre_paths`](#genre_paths)).
+
+Implements: `Clone`, `Debug`, `Eq`, `PartialEq`
 
 ### AxisCalibration
 
@@ -2821,6 +2874,7 @@ pub struct SemanticProfile {
     pub revision: String,
     pub space: ProfileSpace,
     pub calibration_version: u32,
+    pub grouping: u32,
     pub reference: Option<String>,
     pub axes: Vec<ProfileAxis>,
     pub groups: Vec<ProfileGroup>,
@@ -2839,6 +2893,8 @@ A subject's taste profile in one embedding space.
   database.
 - `space`: The space its vectors and scales belong to.
 - `calibration_version`: [`CALIBRATION_VERSION`](#calibration_version) when written.
+- `grouping`: The grouping version (`PROFILE_GROUPING`) when written; 0 for a
+  profile written before profiles carried it.
 - `reference`: The background the axes were measured against
   ([`Reference::id`](#reference)); `None` when the scales come from the taste's
   own works alone, as every install's do.
@@ -2900,6 +2956,37 @@ pub fn broad_groups(&self) -> Vec<ProfileGroup>
 The broad groups a radar draws: [`Self::groups`](#semanticprofile), or each axis a
 group of its own (with the axis's id and name) when the profile
 has no more axes than a radar draws.
+
+#### SemanticProfile::axis_shares
+
+```rust
+pub fn axis_shares(&self) -> Vec<f32>
+```
+
+How much of the taste each axis carries, in the order of
+[`Self::axes`](#semanticprofile), 0 to 1: the square root of its weight (the sum of
+its works' weights, [`ProfileAxis::mass`](#profileaxis)) over the heaviest
+axis's, so 1 for the heaviest. Unlike [`ProfileAxis::strength`](#profileaxis),
+which is how much each of its works weighs on average, it grows
+with the axis's works: nine wished books do not outweigh two
+hundred on the shelves.
+
+#### SemanticProfile::group_shares
+
+```rust
+pub fn group_shares(&self, groups: &[ProfileGroup]) -> Vec<f32>
+```
+
+[`Self::axis_shares`](#semanticprofileaxis_shares) for broad groups: each group's weight is the
+sum of its axes', over the heaviest group's.
+
+##### Arguments
+
+* `groups` - The groups, as [`Self::broad_groups`](#semanticprofilebroad_groups) gives them.
+
+##### Returns
+
+One share per group, in the order of `groups`.
 
 #### SemanticProfile::empty
 
@@ -2986,6 +3073,15 @@ pub fn is_settled(&self) -> bool
 Whether at least half of the taste's seed works had a vector when
 the profile was built. One built while the library was still
 being embedded is built again.
+
+#### SemanticProfile::is_current_grouping
+
+```rust
+pub fn is_current_grouping(&self) -> bool
+```
+
+Whether this release groups works as the profile was grouped. One
+grouped another way still serves a ranking, but is built again.
 
 #### SemanticProfile::serves
 
@@ -3106,6 +3202,36 @@ Scaling a vector does not change its fit.
 ##### Errors
 
 As [`Self::fit_known`](#semanticprofilefit_known).
+
+#### SemanticProfile::fit_known_by_listing
+
+```rust
+pub fn fit_known_by_listing(
+    &self,
+    space: &VectorSpace,
+    listing: &[f32],
+    work_id: &str,
+    built: &[f32],
+    stamp: &str,
+) -> Result<BookFit, FitUnavailable>
+```
+
+The fit of a library work the library knows by little more than
+its title, read from a store listing's text instead: `listing` is
+what is measured, while the work is found in the profile by its id
+and its own vector (`built`, stored with `stamp`), as
+[`Self::fit_known_stamped`](#semanticprofilefit_known_stamped) finds it.
+
+The share a member has of its axis is that of `built`, so `built`
+is what is taken out of the axis before `listing` is measured
+against the rest: taking `listing` out would move the axis where
+no work put it.
+
+##### Errors
+
+As [`Self::fit_known`]: a work on an axis whose vector was
+embedded again since the build has no fit until the profile is
+built again.
 
 Implements: `Clone`, `Debug`, `Deserialize<'de>`, `PartialEq`, `Serialize`
 
@@ -4231,6 +4357,38 @@ by the seeds' authors among the ten best
 
 Narrators are always left out: who reads a book says little about what
 it is.
+
+### fill_from_listings
+
+```rust
+pub async fn fill_from_listings(
+    library: &LibraryStore,
+    works: &[WorkRecord],
+    wished: &mut HashMap<String, WishText>,
+) -> Result<()>
+```
+
+Adds, for each of `works` with no synopsis of its own or from its wish,
+what its pooled store listings say: the first synopsis among them in
+listing id order, with their categories and series where neither the
+work nor its wish names any.
+
+A work the catalog adds from a store's series or author shelf is kept
+with a title and credits only, while the listing it came from has the
+store's whole synopsis; without it such a work is embedded from its
+title and lands far from books of its kind. What names the taste's
+interests and reads their genres (`AxisBook::of_wished`) reads the
+same filled text, so such a work is placed and named as it is embedded.
+
+#### Arguments
+
+* `library` - The library the listings are read from.
+* `works` - The works being embedded.
+* `wished` - What wishes know of them, by work id; filled in place.
+
+#### Errors
+
+Returns the database error.
 
 ### is_stand_in
 
@@ -5876,6 +6034,37 @@ The groups as positions in `seeds`, the group with the most weight
 first and each group's heaviest work first. Empty when fewer than
 [`AXIS_MIN_WORKS`](#axis_min_works) works have a vector.
 
+### genre_paths
+
+```rust
+pub fn genre_paths(genres: &str) -> Vec<String>
+```
+
+Every rung of every ladder of a work's genre line as a path (the
+rung above it, " > ", its key; its key alone at the top), each once,
+without the rungs that say only that it is a book or fiction. What
+a radar matches a book's [`narrowest_genres`](#narrowest_genres) against.
+
+#### Arguments
+
+* `genres` - As [`genre_rungs`](#genre_rungs) takes it.
+
+### genre_rungs
+
+```rust
+pub fn genre_rungs(genres: &str) -> Vec<GenreRung>
+```
+
+The genre labels of a work's genre line that say what it is about,
+each once, with the rungs above each ([`GenreRung`](#genrerung)). Labels that say
+only that it is a book or fiction ("Fiction", "Literary Fiction") are
+left out.
+
+#### Arguments
+
+* `genres` - The work's genres, categories or subjects as one line:
+  ladders split by `;`, rungs by `>`, or labels split by commas.
+
 ### name_axes
 
 ```rust
@@ -5895,7 +6084,14 @@ half of the group's weight; the most distinctive names the group, a genre or ser
 winning over a phrase unless the phrase is clearly more distinctive
 (`PHRASE_HANDICAP`), and among names about as distinctive as the best
 the one with the most words, so a longer phrase wins over the shorter
-one inside it. A group with nothing distinctive enough is named after its first
+one inside it. A genre that qualifies, and that the person's other
+works carry at least as much as the group's do, gives way to a
+narrower genre under it in a store's ladder that qualifies too and
+carries at least `NARROWER_NAME_SHARE` of its weight in the group,
+so an axis of technothrillers is "Technothrillers" and not the
+"Thriller & Suspense" a store files every thriller under, while an
+axis of most of the person's mysteries keeps "Mystery, Thriller &
+Suspense". A group with nothing distinctive enough is named after its first
 work, "Like *title*". No two groups share a name.
 
 #### Arguments
@@ -5907,6 +6103,20 @@ work, "Like *title*". No two groups share a name.
 #### Returns
 
 One name for each group, in the order of `groups`.
+
+### narrowest_genres
+
+```rust
+pub fn narrowest_genres(genres: &str) -> Vec<GenreRung>
+```
+
+The narrowest of a work's genre labels: the last kept rung of each of
+its ladders, each once, in the order the line names them, with
+`above` the rungs over it in that ladder.
+
+#### Arguments
+
+* `genres` - As [`genre_rungs`](#genre_rungs) takes it.
 
 ### taste_fit
 
@@ -5933,16 +6143,22 @@ book that fully fits the small one.
 ### broad_split
 
 ```rust
-pub fn broad_split(centres: &[Vec<f32>]) -> Vec<usize>
+pub fn broad_split(centres: &[Vec<f32>], masses: &[f64]) -> Vec<usize>
 ```
 
 Joins fine interests into broad groups: the merge step on where they
-point, the split of `BROAD_LEAST` (3) to [`MAX_TASTE_AXES`](#max_taste_axes) groups that
-holds together best (the silhouette, an interest alone counting 0). Three interests or fewer are each a group.
+point, then, of its splits into up to [`MAX_TASTE_AXES`](#max_taste_axes) groups with
+each group lighter than one in twenty of the weight folded into
+the group it is most like, the one of at least `BROAD_LEAST` (3)
+groups that holds together best (the silhouette, an interest alone
+counting 0). When no split keeps three groups of that weight, the
+splits are taken unfolded. Three interests or fewer are each a group.
 
 #### Arguments
 
 * `centres` - Where each fine interest points, any length.
+* `masses` - How much each interest weighs, in the order of
+  `centres`; an interest without one weighs nothing.
 
 #### Returns
 
