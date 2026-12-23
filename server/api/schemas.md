@@ -919,6 +919,12 @@ JSON body for `POST /api/config/clerk/sign-out`.
 - `library_id` *string*, **required** — The library id.
 - `library_signed_out` *boolean*, **required** — Whether the library ended the card's session too. False when it could not be reached (or the card had already ended): the session then stays in the person's session list there until it idles out or they revoke it.
 
+## ClerkSignInPage
+
+Answer of `POST` [`CLERK_STORE_SIGN_IN_PATH`].
+
+- `path` *string*, **required** — The one-use path to open on the library's origin ([`is_sign_in_page_path`]).
+
 ## ClerkSignOutBody
 
 `POST /api/config/clerk/sign-out` body.
@@ -942,6 +948,79 @@ JSON body for `POST /api/config/clerk/start`.
 - `library` *[`InspectedLibraryView`](#inspectedlibraryview)*, **required** — What the library said about itself.
 - `clerk_name` *string*, **required** — The name this install signs in as.
 - `expires_in_secs` *integer (int64)*, **required** — Seconds the pending sign-in stays valid. At least 0.
+
+## ClerkStore
+
+One store the library can connect accounts of.
+
+- `id` *string*, **required** — The store's id ([`is_store_id`]).
+- `name` *string*, **required** — The store's name.
+- `auth` *[`ClerkStoreAuth`](#clerkstoreauth)*, **required** — How a person signs in to it.
+- `signing_in` *boolean*, **required** — Whether the card's person has a browser sign-in to it open now.
+
+## ClerkStoreAccount
+
+One store account of the card's person.
+
+- `store` *string*, **required** — The store's id.
+- `account_id` *string*, **required** — The account's id at the store.
+- `label` *string or null* — The account's label, when it has one.
+- `active` *boolean*, **required** — Whether the library can use the account now; false once its sign-in ended, until the person signs in again.
+
+## ClerkStoreAuth
+
+How a person signs in to a store.
+
+Type: one of `browser`, `password`
+
+## ClerkStorePassword
+
+Body of `POST` [`CLERK_STORE_PASSWORD_PATH`]. Its `Debug` prints neither
+the email nor the password, and the password is zeroized when dropped.
+
+- `store` *string*, **required** — The store to sign in to.
+- `email` *string*, **required** — The account's email or user name at the store.
+- `password` *string*, **required** — The account's password at the store; never logged.
+
+## ClerkStorePasswordBody
+
+`POST /api/config/clerk/stores/password` body. Its `Debug` prints
+neither the email nor the password.
+
+- `library_id` *string*, **required** — The library that connects the account: one this install holds an active card for.
+- `store` *string*, **required** — The store to sign in to.
+- `email` *string*, **required** — The account's email or user name at the store.
+- `password` *string*, **required** — The account's password at the store; sent to the library over its verified connection, never stored or logged here.
+
+## ClerkStores
+
+The stores a clerk may connect accounts of, and the accounts its card's
+person has there.
+
+- `may_connect` *boolean*, **required** — Whether the library's administrator lets the person connect accounts.
+- `stores` *array of [`ClerkStore`](#clerkstore)*, **required** — The stores, at most [`MAX_CLERK_STORES`].
+- `accounts` *array of [`ClerkStoreAccount`](#clerkstoreaccount)*, **required** — The person's accounts, at most [`MAX_CLERK_STORE_ACCOUNTS`].
+
+## ClerkStoreSignIn
+
+Body of `POST` [`CLERK_STORE_SIGN_IN_PATH`].
+
+- `store` *string*, **required** — The store to sign in to.
+- `app` *boolean*, **required** — Whether the clerk is an app that `bookclerk://` links open: the last page then offers the way back to it.
+
+## ClerkStoreSignInBody
+
+`POST /api/config/clerk/stores/sign-in` body.
+
+- `library_id` *string*, **required** — The library that connects the account: one this install holds an active card for.
+- `store` *string*, **required** — The store to sign in to, by the id `GET /api/config/clerk/stores` lists.
+- `app` *boolean*, **required** — Whether the caller is the desktop app, which `bookclerk://` links open: the last page then has a link back to it.
+
+## ClerkStoreSignInPage
+
+`POST /api/config/clerk/stores/sign-in` answer.
+
+- `url` *string*, **required** — The page to open in the system browser. It works once, within two minutes.
 
 ## ClerkTokenAnswer
 
@@ -3227,7 +3306,7 @@ padding.
 
 JSON body of an OAuth start: the browser login URL to open.
 
-- `url` *string*, **required** — The store's login page, bound to this sign-in.
+- `url` *string*, **required** — The store's login page, bound to this sign-in. Started from the desktop app's window, it is an address on this computer for the system browser that works once, within two minutes.
 
 ## ObservabilityDomainResponse
 

@@ -6609,7 +6609,8 @@ Answers one browser request of a sign-in started by
 The host serves `params.signIn.path` (from `loginStart`'s
 [LoginParams](generated.md#loginparams)) on the library's own origin and hands every request
 under it here; answer with the page, a redirect under that path or to
-the provider's `https://` page, or the "you can close this tab" page.
+the provider's `https://` page, or the "you can close this tab" page
+with `finished` set, which the host replaces with its own.
 
 ###### Parameters
 

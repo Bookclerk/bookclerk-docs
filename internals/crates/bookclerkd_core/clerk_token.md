@@ -17,5 +17,7 @@ that check a session themselves, and never as a cookie:
    puts the header back, so the group's auth layer and its handlers
    resolve the session through `clerk_token_from_headers`.
 
-Every other route sees a request with no credential and refuses it as
-signed out.
+Routes that take nothing but a card read the held token themselves: the
+clerk socket, the sign-out, and the store sign-in routes behind
+`admit_store_card`. Every other route sees a request with no
+credential and refuses it as signed out.

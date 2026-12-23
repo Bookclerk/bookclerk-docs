@@ -1354,6 +1354,7 @@ pub struct SignInResponse {
     pub status: u16,
     pub headers: Vec<OriginHeader>,
     pub body: Vec<u8>,
+    pub finished: bool,
 }
 ```
 
@@ -1368,6 +1369,11 @@ The guest's answer to one `SignInRequest`.
   `cache-control`, and sets its own security headers: the page runs in a
   sandbox with no access to the library's origin, and sets no cookies.
 - `body`: Response body, at most `maxSignInResponseBodyBytes`.
+- `finished`: True when this answer ends the browser's part: the guest holds what
+  `loginComplete` needs. The host then serves its own finish page in place
+  of `headers` and `body`, so a person who came from a Bookclerk app finds
+  the way back to it. A guest still sends its "you can close this tab"
+  page, for hosts that do not know this field.
 
 Implements: `Clone`, `Debug`, `Default`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`
 

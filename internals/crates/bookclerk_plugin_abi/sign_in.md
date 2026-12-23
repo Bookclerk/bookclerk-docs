@@ -30,6 +30,7 @@ pub struct ServedSignIn {
     pub status: u16,
     pub headers: Vec<OriginHeader>,
     pub body: Vec<u8>,
+    pub finished: bool,
 }
 ```
 
@@ -41,6 +42,8 @@ The part of a guest's [`SignInResponse`](../bookclerk_plugin_abi_wire/generated.
 - `headers`: The kept fields (`content-type`, `location`), names lowercase; the
   host adds [`SIGN_IN_SECURITY_HEADERS`](#sign_in_security_headers) after them.
 - `body`: The body, at most `maxSignInResponseBodyBytes`.
+- `finished`: Whether the browser's part is over; the host then serves its own
+  finish page rather than `headers` and `body`.
 
 Implements: `Clone`, `Debug`, `Eq`, `PartialEq`
 
@@ -141,7 +144,7 @@ serves.
 
 #### Returns
 
-The status, the kept headers and the body.
+The status, the kept headers, the body and whether the sign-in is over.
 
 #### Errors
 

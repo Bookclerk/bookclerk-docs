@@ -857,6 +857,7 @@ pub struct SignInHttpResponse {
     pub status: u16,
     pub headers: Vec<(String, String)>,
     pub body: Vec<u8>,
+    pub finished: bool,
 }
 ```
 
@@ -868,6 +869,8 @@ filters its headers.
 - `status`: HTTP status code.
 - `headers`: Header fields as the storefront sent them.
 - `body`: Response body.
+- `finished`: True when the browser has nothing left to do: the host then serves
+  its own finish page in place of `headers` and `body`.
 
 Implements: `Clone`, `Debug`, `Default`, `Eq`, `PartialEq`
 

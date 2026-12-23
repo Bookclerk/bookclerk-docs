@@ -93,7 +93,9 @@ it as a node: a clerk ([`CLERK_CLIENT_ID`](#clerk_client_id), [`ClerkTokenAnswer
 whose session token travels as `Authorization: Bookclerk-Clerk`
 ([`parse_clerk_authorization`](#parse_clerk_authorization)). With it the clerk holds the clerk
 socket at [`CLERK_CONNECT_PATH`](#clerk_connect_path) ([`ClerkFrame`](#clerkframe), [`LibraryFrame`](#libraryframe)):
-changed topics and pages of the library's books, never work.
+changed topics and pages of the library's books, never work. The card
+also lets the clerk start the person's store sign-ins on the library
+([`CLERK_STORES_PATH`](#clerk_stores_path), [`ClerkStores`](#clerkstores)).
 
 This crate is pure: no I/O, no clock, no randomness. The daemon (owner)
 and the host client share it so both sides sign and check the same
@@ -116,6 +118,12 @@ bytes.
 | [`StoredClerkCode`](#storedclerkcode) | struct | What the library stored with an approved code, as the token exchange checks it. |
 | [`ClerkCopy`](#clerkcopy) | struct | What a `copy.granted` frame carries. |
 | [`CopyToken`](#copytoken) | struct | A copy token as a clerk socket frame carries it: the bearer of the download endpoint (`crate::COPY_AUTH_SCHEME`). Its `Debug` prints no token, and the text is zeroized when dropped. |
+| [`ClerkSignInPage`](#clerksigninpage) | struct | Answer of `POST` `CLERK_STORE_SIGN_IN_PATH`. |
+| [`ClerkStore`](#clerkstore) | struct | One store the library can connect accounts of. |
+| [`ClerkStoreAccount`](#clerkstoreaccount) | struct | One store account of the card's person. |
+| [`ClerkStorePassword`](#clerkstorepassword) | struct | Body of `POST` `CLERK_STORE_PASSWORD_PATH`. Its `Debug` prints neither the email nor the password, and the password is zeroized when dropped. |
+| [`ClerkStoreSignIn`](#clerkstoresignin) | struct | Body of `POST` `CLERK_STORE_SIGN_IN_PATH`. |
+| [`ClerkStores`](#clerkstores) | struct | The stores a clerk may connect accounts of, and the accounts its card's person has there. |
 | [`CopyFile`](#copyfile) | struct | One file of a copy (`crate::Body::CopyGranted`). |
 | [`CopyGrantedFrame`](#copygrantedframe) | struct | The fields of a `crate::Body::CopyGranted`, borrowed for `copy_granted_problem`. |
 | [`OfferedChapter`](#offeredchapter) | struct | One chapter of an offered copy (`OfferedFile::chapters`). |
@@ -180,6 +188,7 @@ bytes.
 | [`ClerkSocketError`](#clerksocketerror) | enum | Why the library did not answer a `books` or `copy.grant` frame. |
 | [`ClerkTopic`](#clerktopic) | enum | Something a clerk hears about on the socket. Each names the routes to read again; the socket itself carries no row data. |
 | [`LibraryFrame`](#libraryframe) | enum | A frame from a library to a clerk. |
+| [`ClerkStoreAuth`](#clerkstoreauth) | enum | How a person signs in to a store. |
 | [`CopyAnswer`](#copyanswer) | enum | What the head of a download's answer says follows it (`parse_copy_answer`). |
 | [`CopyRange`](#copyrange) | enum | What a download's `Range` header asks for (`parse_copy_range`). |
 | [`CopyRole`](#copyrole) | enum | What a file of a copy is, as the library recorded it when it wrote the file. |
@@ -235,6 +244,12 @@ bytes.
 | [`is_topic_name`](#is_topic_name) | function | True when `name` could be a topic name: 1 to `MAX_CLERK_TOPIC_BYTES` bytes of lowercase ASCII letters, digits, `_` and `.`. |
 | [`parse_clerk_frame`](#parse_clerk_frame) | function | Reads a frame a clerk sent: at most `MAX_CLERK_FRAME_BYTES`, one JSON object with `v` (1), a known `type`, and exactly that type's fields, each once (a field written as `null` counts as absent). |
 | [`parse_library_frame`](#parse_library_frame) | function | Reads a frame a library sent: at most `crate::MAX_FRAME_BYTES`, one JSON object with `v` (1), a known `type`, and exactly that type's fields, each once. |
+| [`is_clerk_store_text`](#is_clerk_store_text) | function | True for text a clerk shows: 1 to `MAX_CLERK_STORE_TEXT_BYTES` bytes with no control characters. |
+| [`is_sign_in_page_path`](#is_sign_in_page_path) | function | True for the path of a sign-in page: `STORE_SIGN_IN_MOUNT`, `/` and `SIGN_IN_TOKEN_LEN` lowercase hexadecimal digits, and nothing after. |
+| [`parse_clerk_sign_in_page`](#parse_clerk_sign_in_page) | function | Reads a library's `POST` `CLERK_STORE_SIGN_IN_PATH` answer on the clerk: at most `MAX_CLERK_STORES_BYTES` of one JSON object with one `path`, passing `is_sign_in_page_path`. Other keys are ignored. |
+| [`parse_clerk_store_password`](#parse_clerk_store_password) | function | Reads a clerk's `POST` `CLERK_STORE_PASSWORD_PATH` body on the library: at most `MAX_CLERK_STORE_REQUEST_BYTES` of one JSON object with exactly the fields of `ClerkStorePassword`, each once, passing `ClerkStorePassword::is_valid`. |
+| [`parse_clerk_store_sign_in`](#parse_clerk_store_sign_in) | function | Reads a clerk's `POST` `CLERK_STORE_SIGN_IN_PATH` body on the library: at most `MAX_CLERK_STORE_REQUEST_BYTES` of one JSON object with exactly the fields of `ClerkStoreSignIn`, each once, passing `ClerkStoreSignIn::is_valid`. |
+| [`parse_clerk_stores`](#parse_clerk_stores) | function | Reads a library's `GET` `CLERK_STORES_PATH` answer on the clerk. |
 | [`catalog_offer_problem`](#catalog_offer_problem) | function | Why a `crate::Body::CatalogOffer` is malformed, or `None`: a well-formed catalog reference (`CatalogRef::is_well_formed`), and well-formed files, as `copy_offer_problem` wants them. |
 | [`copy_answer_head_end`](#copy_answer_head_end) | function | Finds where the head of a download's answer ends in the bytes received so far, however the library's writes were cut into reads. |
 | [`copy_grant_problem`](#copy_grant_problem) | function | Why a `crate::Body::CopyGrant` is malformed, or `None`: a store id, a marketplace (empty when the store has none) and a product id. |
@@ -359,6 +374,17 @@ bytes.
 | [`MAX_CLERK_PERSON_BYTES`](#max_clerk_person_bytes) | constant | Most bytes of records (their JSON) a clerk puts in one `person.push`. |
 | [`MAX_CLERK_TOPICS`](#max_clerk_topics) | constant | Most topic names one `hello` or `changed` frame may carry, known or not. |
 | [`MAX_CLERK_TOPIC_BYTES`](#max_clerk_topic_bytes) | constant | Longest topic name, in bytes. |
+| [`CLERK_STORES_PATH`](#clerk_stores_path) | constant | Lists the library's stores and the person's accounts on them. |
+| [`CLERK_STORE_PASSWORD_PATH`](#clerk_store_password_path) | constant | Signs in to a store that takes an email and a password. |
+| [`CLERK_STORE_SIGN_IN_PATH`](#clerk_store_sign_in_path) | constant | Starts a browser sign-in to a store. |
+| [`MAX_CLERK_STORES`](#max_clerk_stores) | constant | Most stores one `ClerkStores` lists. |
+| [`MAX_CLERK_STORES_BYTES`](#max_clerk_stores_bytes) | constant | Largest `ClerkStores` or `ClerkSignInPage` body, in bytes. |
+| [`MAX_CLERK_STORE_ACCOUNTS`](#max_clerk_store_accounts) | constant | Most connected accounts one `ClerkStores` lists. |
+| [`MAX_CLERK_STORE_CREDENTIAL_BYTES`](#max_clerk_store_credential_bytes) | constant | Longest email or password in a `ClerkStorePassword`, in bytes. |
+| [`MAX_CLERK_STORE_REQUEST_BYTES`](#max_clerk_store_request_bytes) | constant | Largest `ClerkStoreSignIn` or `ClerkStorePassword` body, in bytes: room for every field at its limit, each character escaped. |
+| [`MAX_CLERK_STORE_TEXT_BYTES`](#max_clerk_store_text_bytes) | constant | Longest store name, account id or account label, in bytes. |
+| [`SIGN_IN_TOKEN_LEN`](#sign_in_token_len) | constant | Length of the token that ends a sign-in page's path, in characters. |
+| [`STORE_SIGN_IN_MOUNT`](#store_sign_in_mount) | constant | Where a library serves browser sign-ins; a sign-in page's path is this, `/` and `SIGN_IN_TOKEN_LEN` lowercase hexadecimal digits. |
 | [`COPIES_PATH`](#copies_path) | constant | Path prefix of the download endpoint: the files of copy `<copy_id>` are at `COPIES_PATH<copy_id>/files/<n>`. |
 | [`COPY_AUTH_SCHEME`](#copy_auth_scheme) | constant | `Authorization` scheme of the download endpoint. |
 | [`MAX_CHAPTER_TITLE_BYTES`](#max_chapter_title_bytes) | constant | Longest `OfferedChapter::title`, in bytes. |
@@ -932,6 +958,147 @@ pub fn expose(&self) -> &str
 The token text, for the `Authorization` header.
 
 Implements: `Clone`, `Debug`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`
+
+### ClerkSignInPage
+
+```rust
+pub struct ClerkSignInPage {
+    pub path: String,
+}
+```
+
+Answer of `POST` [`CLERK_STORE_SIGN_IN_PATH`](#clerk_store_sign_in_path).
+
+**Fields**
+
+- `path`: The one-use path to open on the library's origin
+  ([`is_sign_in_page_path`](#is_sign_in_page_path)).
+
+Implements: `Clone`, `ComposeSchema`, `Debug`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`, `ToSchema`
+
+### ClerkStore
+
+```rust
+pub struct ClerkStore {
+    pub id: String,
+    pub name: String,
+    pub auth: ClerkStoreAuth,
+    pub signing_in: bool,
+}
+```
+
+One store the library can connect accounts of.
+
+**Fields**
+
+- `id`: The store's id ([`is_store_id`](#is_store_id)).
+- `name`: The store's name.
+- `auth`: How a person signs in to it.
+- `signing_in`: Whether the card's person has a browser sign-in to it open now.
+
+Implements: `Clone`, `ComposeSchema`, `Debug`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`, `ToSchema`
+
+### ClerkStoreAccount
+
+```rust
+pub struct ClerkStoreAccount {
+    pub store: String,
+    pub account_id: String,
+    pub label: Option<String>,
+    pub active: bool,
+}
+```
+
+One store account of the card's person.
+
+**Fields**
+
+- `store`: The store's id.
+- `account_id`: The account's id at the store.
+- `label`: The account's label, when it has one.
+- `active`: Whether the library can use the account now; false once its sign-in
+  ended, until the person signs in again.
+
+Implements: `Clone`, `ComposeSchema`, `Debug`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`, `ToSchema`
+
+### ClerkStorePassword
+
+```rust
+pub struct ClerkStorePassword {
+    pub store: String,
+    pub email: String,
+    pub password: Zeroizing<String>,
+}
+```
+
+Body of `POST` [`CLERK_STORE_PASSWORD_PATH`](#clerk_store_password_path). Its `Debug` prints neither
+the email nor the password, and the password is zeroized when dropped.
+
+**Fields**
+
+- `store`: The store to sign in to.
+- `email`: The account's email or user name at the store.
+- `password`: The account's password at the store; never logged.
+
+#### ClerkStorePassword::is_valid
+
+```rust
+pub fn is_valid(&self) -> bool
+```
+
+True when `store` is a store id ([`is_store_id`](#is_store_id)) and the email and
+the password are each 1 to [`MAX_CLERK_STORE_CREDENTIAL_BYTES`](#max_clerk_store_credential_bytes)
+bytes.
+
+Implements: `Clone`, `ComposeSchema`, `Debug`, `Deserialize<'de>`, `Serialize`, `ToSchema`
+
+### ClerkStoreSignIn
+
+```rust
+pub struct ClerkStoreSignIn {
+    pub store: String,
+    pub app: bool,
+}
+```
+
+Body of `POST` [`CLERK_STORE_SIGN_IN_PATH`](#clerk_store_sign_in_path).
+
+**Fields**
+
+- `store`: The store to sign in to.
+- `app`: Whether the clerk is an app that `bookclerk://` links open: the last
+  page then offers the way back to it.
+
+#### ClerkStoreSignIn::is_valid
+
+```rust
+pub fn is_valid(&self) -> bool
+```
+
+True when `store` is a store id ([`is_store_id`](#is_store_id)).
+
+Implements: `Clone`, `ComposeSchema`, `Debug`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`, `ToSchema`
+
+### ClerkStores
+
+```rust
+pub struct ClerkStores {
+    pub may_connect: bool,
+    pub stores: Vec<ClerkStore>,
+    pub accounts: Vec<ClerkStoreAccount>,
+}
+```
+
+The stores a clerk may connect accounts of, and the accounts its card's
+person has there.
+
+**Fields**
+
+- `may_connect`: Whether the library's administrator lets the person connect accounts.
+- `stores`: The stores, at most [`MAX_CLERK_STORES`](#max_clerk_stores).
+- `accounts`: The person's accounts, at most [`MAX_CLERK_STORE_ACCOUNTS`](#max_clerk_store_accounts).
+
+Implements: `Clone`, `ComposeSchema`, `Debug`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`, `ToSchema`
 
 ### CopyFile
 
@@ -3054,6 +3221,24 @@ The frame's JSON text, as a library sends it.
 
 Implements: `Clone`, `Debug`, `Eq`, `PartialEq`
 
+### ClerkStoreAuth
+
+```rust
+pub enum ClerkStoreAuth {
+    Browser,
+    Password,
+}
+```
+
+How a person signs in to a store.
+
+**Variants**
+
+- `Browser`: On the store's own page, in the browser.
+- `Password`: With an email and a password the library passes to the store.
+
+Implements: `Clone`, `ComposeSchema`, `Copy`, `Debug`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`, `ToSchema`
+
 ### CopyAnswer
 
 ```rust
@@ -4821,6 +5006,103 @@ each once.
 
 The frame, or `None` when it breaks any rule.
 
+### is_clerk_store_text
+
+```rust
+pub fn is_clerk_store_text(text: &str) -> bool
+```
+
+True for text a clerk shows: 1 to [`MAX_CLERK_STORE_TEXT_BYTES`](#max_clerk_store_text_bytes) bytes
+with no control characters.
+
+### is_sign_in_page_path
+
+```rust
+pub fn is_sign_in_page_path(path: &str) -> bool
+```
+
+True for the path of a sign-in page: [`STORE_SIGN_IN_MOUNT`](#store_sign_in_mount), `/` and
+[`SIGN_IN_TOKEN_LEN`](#sign_in_token_len) lowercase hexadecimal digits, and nothing after.
+
+### parse_clerk_sign_in_page
+
+```rust
+pub fn parse_clerk_sign_in_page(body: &[u8]) -> Option<ClerkSignInPage>
+```
+
+Reads a library's `POST` [`CLERK_STORE_SIGN_IN_PATH`](#clerk_store_sign_in_path) answer on the
+clerk: at most [`MAX_CLERK_STORES_BYTES`](#max_clerk_stores_bytes) of one JSON object with one
+`path`, passing [`is_sign_in_page_path`](#is_sign_in_page_path). Other keys are ignored.
+
+#### Arguments
+
+* `body` - The answer's bytes.
+
+#### Returns
+
+The page, or `None` when the answer breaks any rule.
+
+### parse_clerk_store_password
+
+```rust
+pub fn parse_clerk_store_password(body: &[u8]) -> Option<ClerkStorePassword>
+```
+
+Reads a clerk's `POST` [`CLERK_STORE_PASSWORD_PATH`](#clerk_store_password_path) body on the library:
+at most [`MAX_CLERK_STORE_REQUEST_BYTES`](#max_clerk_store_request_bytes) of one JSON object with exactly
+the fields of [`ClerkStorePassword`](#clerkstorepassword), each once, passing
+[`ClerkStorePassword::is_valid`](#clerkstorepasswordis_valid).
+
+#### Arguments
+
+* `body` - The request's bytes.
+
+#### Returns
+
+The request, or `None` when the body breaks any rule.
+
+### parse_clerk_store_sign_in
+
+```rust
+pub fn parse_clerk_store_sign_in(body: &[u8]) -> Option<ClerkStoreSignIn>
+```
+
+Reads a clerk's `POST` [`CLERK_STORE_SIGN_IN_PATH`](#clerk_store_sign_in_path) body on the library:
+at most [`MAX_CLERK_STORE_REQUEST_BYTES`](#max_clerk_store_request_bytes) of one JSON object with exactly
+the fields of [`ClerkStoreSignIn`](#clerkstoresignin), each once, passing
+[`ClerkStoreSignIn::is_valid`](#clerkstoresigninis_valid).
+
+#### Arguments
+
+* `body` - The request's bytes.
+
+#### Returns
+
+The request, or `None` when the body breaks any rule.
+
+### parse_clerk_stores
+
+```rust
+pub fn parse_clerk_stores(body: &[u8]) -> Option<ClerkStores>
+```
+
+Reads a library's `GET` [`CLERK_STORES_PATH`](#clerk_stores_path) answer on the clerk.
+
+The body is at most [`MAX_CLERK_STORES_BYTES`](#max_clerk_stores_bytes) of one JSON object with
+the fields of [`ClerkStores`](#clerkstores), none written twice: at most
+[`MAX_CLERK_STORES`](#max_clerk_stores) stores with distinct ids ([`is_store_id`](#is_store_id)) and at
+most [`MAX_CLERK_STORE_ACCOUNTS`](#max_clerk_store_accounts) accounts, every name, account id and
+label passing [`is_clerk_store_text`](#is_clerk_store_text). Keys it does not know are
+ignored, so a newer library can add to the answer.
+
+#### Arguments
+
+* `body` - The answer's bytes.
+
+#### Returns
+
+The stores, or `None` when the answer breaks any rule.
+
 ### catalog_offer_problem
 
 ```rust
@@ -6318,6 +6600,96 @@ pub const MAX_CLERK_TOPIC_BYTES: usize = 32;
 
 Longest topic name, in bytes.
 
+### CLERK_STORES_PATH
+
+```rust
+pub const CLERK_STORES_PATH: &str = "/api/clerk/v1/stores";
+```
+
+Lists the library's stores and the person's accounts on them.
+
+### CLERK_STORE_PASSWORD_PATH
+
+```rust
+pub const CLERK_STORE_PASSWORD_PATH: &str = "/api/clerk/v1/stores/password";
+```
+
+Signs in to a store that takes an email and a password.
+
+### CLERK_STORE_SIGN_IN_PATH
+
+```rust
+pub const CLERK_STORE_SIGN_IN_PATH: &str = "/api/clerk/v1/stores/sign-in";
+```
+
+Starts a browser sign-in to a store.
+
+### MAX_CLERK_STORES
+
+```rust
+pub const MAX_CLERK_STORES: usize = 64;
+```
+
+Most stores one [`ClerkStores`](#clerkstores) lists.
+
+### MAX_CLERK_STORES_BYTES
+
+```rust
+pub const MAX_CLERK_STORES_BYTES: usize = _;
+```
+
+Largest [`ClerkStores`](#clerkstores) or [`ClerkSignInPage`](#clerksigninpage) body, in bytes.
+
+### MAX_CLERK_STORE_ACCOUNTS
+
+```rust
+pub const MAX_CLERK_STORE_ACCOUNTS: usize = 128;
+```
+
+Most connected accounts one [`ClerkStores`](#clerkstores) lists.
+
+### MAX_CLERK_STORE_CREDENTIAL_BYTES
+
+```rust
+pub const MAX_CLERK_STORE_CREDENTIAL_BYTES: usize = 1024;
+```
+
+Longest email or password in a [`ClerkStorePassword`](#clerkstorepassword), in bytes.
+
+### MAX_CLERK_STORE_REQUEST_BYTES
+
+```rust
+pub const MAX_CLERK_STORE_REQUEST_BYTES: usize = _;
+```
+
+Largest [`ClerkStoreSignIn`](#clerkstoresignin) or [`ClerkStorePassword`](#clerkstorepassword) body, in bytes:
+room for every field at its limit, each character escaped.
+
+### MAX_CLERK_STORE_TEXT_BYTES
+
+```rust
+pub const MAX_CLERK_STORE_TEXT_BYTES: usize = 256;
+```
+
+Longest store name, account id or account label, in bytes.
+
+### SIGN_IN_TOKEN_LEN
+
+```rust
+pub const SIGN_IN_TOKEN_LEN: usize = 32;
+```
+
+Length of the token that ends a sign-in page's path, in characters.
+
+### STORE_SIGN_IN_MOUNT
+
+```rust
+pub const STORE_SIGN_IN_MOUNT: &str = "/api/portal/sign-in";
+```
+
+Where a library serves browser sign-ins; a sign-in page's path is this,
+`/` and [`SIGN_IN_TOKEN_LEN`](#sign_in_token_len) lowercase hexadecimal digits.
+
 ### COPIES_PATH
 
 ```rust
@@ -7106,7 +7478,7 @@ Length of a challenge nonce.
 ### BRANCH_API_PATHS
 
 ```rust
-pub const BRANCH_API_PATHS: [&str; 13] = _;
+pub const BRANCH_API_PATHS: [&str; 14] = _;
 ```
 
 API paths [`TunnelExposure::Branches`](#tunnelexposure) serves. Each also covers the paths

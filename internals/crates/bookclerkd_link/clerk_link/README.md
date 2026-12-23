@@ -61,6 +61,7 @@ out, and restarts the set on the new store after a database swap.
 - [`patrons`](patrons.md): Patron API for patron links: Settings → Account → Linked libraries on a branch (`docs/adr/person-state.md`).
 - [`person`](person.md): On a clerk: keeping the card's person's own state in step with the library (`docs/adr/person-state.md`).
 - [`requests`](requests.md): On a clerk: asking a library this install holds a card for to get a copy of a book, from one of its branches or by downloading it on one of its own store accounts.
+- [`stores`](stores.md): On a clerk: connecting store accounts on a library this install holds a card for.
 
 ## Structs
 

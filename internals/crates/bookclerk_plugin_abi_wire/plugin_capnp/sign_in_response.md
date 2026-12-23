@@ -67,6 +67,12 @@ pub fn get_body(self) -> Result<Reader<'a>>
 pub fn has_body(&self) -> bool
 ```
 
+#### Reader::get_finished
+
+```rust
+pub fn get_finished(self) -> bool
+```
+
 Implements: `Clone`, `Copy`, `Debug`, `From<Reader<'a>>`, `From<StructReader<'a>>`, `FromPointerReader<'a>`, `HasTypeId`, `Imbue<'a>`, `IntoInternalStructReader<'a>`, `SetterInput<Owned>`
 
 ### Builder
@@ -159,6 +165,18 @@ pub fn init_body(self, size: u32) -> Builder<'a>
 
 ```rust
 pub fn has_body(&self) -> bool
+```
+
+#### Builder::get_finished
+
+```rust
+pub fn get_finished(self) -> bool
+```
+
+#### Builder::set_finished
+
+```rust
+pub fn set_finished(&mut self, value: bool)
 ```
 
 Implements: `From<Builder<'a>>`, `From<StructBuilder<'a>>`, `FromPointerBuilder<'a>`, `HasStructSize`, `HasTypeId`, `ImbueMut<'a>`

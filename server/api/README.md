@@ -21,7 +21,7 @@ Each route lists the credentials it accepts and who may call it. The credentials
 
 | Name | Kind | Description |
 | --- | --- | --- |
-| `clerkToken` | header `Authorization` | A library card (`POST /api/clerk/v1/token`), as `Authorization: Bookclerk-Clerk <token>`. Accepted only on routes any library session may use, over TLS except on loopback. A patron link's token (scope `person:sync`) is accepted only on the clerk socket and `POST /api/clerk/v1/sign-out`. |
+| `clerkToken` | header `Authorization` | A library card (`POST /api/clerk/v1/token`), as `Authorization: Bookclerk-Clerk <token>`. Accepted only on routes any library session may use and on `/api/clerk/v1`, over TLS except on loopback. A patron link's token (scope `person:sync`) is accepted only on the clerk socket and `POST /api/clerk/v1/sign-out`. |
 | `copyToken` | header `Authorization` | The token of a copy grant, as `Authorization: Bookclerk-Copy <token>`. |
 | `nodeSignature` | header `Authorization` | A node's signed request, as `Authorization: Bookclerk-Node <node_id> <issued_at> <signature>` with the node's identity key. |
 | `oidcAccessToken` | HTTP bearer | An access token from this daemon's OIDC token endpoint (`POST /oidc/token`), as `Authorization: Bearer <token>`. |
@@ -465,6 +465,9 @@ Live configuration domains and reloads.
 | [`POST /api/config/clerk/callback`](configuration.md#post-apiconfigclerkcallback) | `POST /api/config/clerk/callback`: redeems the library's code with the sign-in's verifier, seals the card and starts reading the person's books. The pending sign-in is ended whatever the outcome; a failed one is started again. |
 | [`POST /api/config/clerk/sign-out`](configuration.md#post-apiconfigclerksign-out) | `POST /api/config/clerk/sign-out`: ends a library card at the library when it can be reached, then drops the card, the books read with it, and the library from the list here whatever the library answered. |
 | [`POST /api/config/clerk/request`](configuration.md#post-apiconfigclerkrequest) | `POST /api/config/clerk/request`: asks a library this install holds a card for, with the card, to get a copy of a book: from one of its branches (`from` `branch`) or by downloading it on one of its own store accounts (`from` `library`). |
+| [`GET /api/config/clerk/stores`](configuration.md#get-apiconfigclerkstores) | `GET /api/config/clerk/stores`: the stores a library this install holds a card for can connect accounts of, and the accounts the card's person has there. The library is asked each time; nothing is kept here. |
+| [`POST /api/config/clerk/stores/sign-in`](configuration.md#post-apiconfigclerkstoressign-in) | `POST /api/config/clerk/stores/sign-in`: starts a browser sign-in to a store on a library this install holds a card for, and answers the page to open in the system browser. |
+| [`POST /api/config/clerk/stores/password`](configuration.md#post-apiconfigclerkstorespassword) | `POST /api/config/clerk/stores/password`: connects an account of a store that takes an email and a password, on a library this install holds a card for. |
 | [`GET /api/config/branch-enrollment`](configuration.md#get-apiconfigbranch-enrollment) | `GET /api/config/branch-enrollment`: whether branch nodes may enroll. |
 | [`PUT /api/config/branch-enrollment`](configuration.md#put-apiconfigbranch-enrollment) | `PUT /api/config/branch-enrollment`: turn branch enrollment on or off. The operator may always; a user only while the stored role is an active Owner. |
 | [`GET /api/config/master-key`](configuration.md#get-apiconfigmaster-key) | `GET /api/config/master-key`. |
@@ -490,20 +493,23 @@ Store accounts a library user connects (the Accounts page).
 | [`POST /api/portal/sources/{source}/connections/{account_id}/revoke`](accounts.md#post-apiportalsourcessourceconnectionsaccount_idrevoke) | Marks a store account revoked, signs it out, deletes its stored credentials, then unlinks it. |
 | [`POST /api/portal/sources/{source}/connections/{account_id}/pace`](accounts.md#post-apiportalsourcessourceconnectionsaccount_idpace) | Changes how fast Bookclerk downloads from one of the caller's store accounts when it starts the downloads itself, and returns the result. |
 | [`POST /api/portal/sources/{source}/connections/{account_id}/personal-sync`](accounts.md#post-apiportalsourcessourceconnectionsaccount_idpersonal-sync) | Turns the sync of the caller's own listening position, finished flags, ratings and reviews with one of their store accounts on or off. |
-| [`GET /api/portal/sign-in/{token}`](accounts.md#get-apiportalsign-intoken) | Serves the sign-in page at the token's own path. |
+| [`GET /api/portal/sign-in/{token}`](accounts.md#get-apiportalsign-intoken) | Serves the sign-in page at the token's own path, or, for the one-use path a clerk opened, leads the browser to where its sign-in starts. |
 | [`POST /api/portal/sign-in/{token}`](accounts.md#post-apiportalsign-intoken) | Takes a form the sign-in page posted to the token's own path. |
 | [`GET /api/portal/sign-in/{token}/{rest}`](accounts.md#get-apiportalsign-intokenrest) | Serves a page under the token's path (`rest` may span several segments). |
 | [`POST /api/portal/sign-in/{token}/{rest}`](accounts.md#post-apiportalsign-intokenrest) | Takes a form a sign-in page posted under the token's path. |
 
 ### [Clerk sign-in](clerk-sign-in.md)
 
-A clerk's sign-in as a person: redeem an approved code for a session token.
+A clerk's sign-in as a person: redeem an approved code for a session token, and connect the person's store accounts with it.
 
 | Route | Summary |
 | --- | --- |
 | [`POST /api/clerk/v1/token`](clerk-sign-in.md#post-apiclerkv1token) | `POST /api/clerk/v1/token`: redeem an approved clerk sign-in for a session token. The code is spent by any attempt, matching or not. |
 | [`POST /api/clerk/v1/sign-out`](clerk-sign-in.md#post-apiclerkv1sign-out) | `POST /api/clerk/v1/sign-out`: ends the session of the `Authorization: Bookclerk-Clerk` token sent, a library card's or a patron link's. An unknown or already ended token is answered the same, so the caller learns nothing about other tokens. |
 | [`GET /api/clerk/v1/connect`](clerk-sign-in.md#get-apiclerkv1connect) | `GET /api/clerk/v1/connect`: upgrade to the clerk socket after the transport check and the library card. |
+| [`GET /api/clerk/v1/stores`](clerk-sign-in.md#get-apiclerkv1stores) | Lists the stores the library can connect accounts of and the accounts the card's person has there, for a clerk's Accounts page. |
+| [`POST /api/clerk/v1/stores/sign-in`](clerk-sign-in.md#post-apiclerkv1storessign-in) | Starts a browser sign-in to a store for the card's person. |
+| [`POST /api/clerk/v1/stores/password`](clerk-sign-in.md#post-apiclerkv1storespassword) | Signs in to a store that takes an email and a password, for the card's person, and links the account to them. |
 
 ### [Node protocol](node-protocol.md)
 

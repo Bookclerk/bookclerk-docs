@@ -24,6 +24,8 @@ window does:
   join (this install becomes a branch), a library card (this install
   signs in as a clerk) or a patron link (the window's patron links their
   own account on a library the branch joined).
+- [`browser_url`]: the addresses a page may have the system browser open
+  (a clerk's store sign-in, a library's own page).
 - [`sign_in_ttl`]: how long that sign-in stays open, from the start
   route's answer.
 - [`media_controls`]: which requests from the Linux session bus to the
@@ -38,6 +40,7 @@ window does:
 | [`refusal`](#refusal-1) | function | Refuses requests from other origins and paths the window must not reach. |
 | [`classify_navigation`](#classify_navigation) | function | Where the window may go. |
 | [`live_refusal`](#live_refusal) | function | Decides whether a page may start the window's live updates, which carry the operator's feed. |
+| [`browser_url`](#browser_url) | function | The address the system browser may be asked to open for `raw`. |
 | [`sign_in_ttl`](#sign_in_ttl) | function | How long the window may show the library's sign-in, from a successful start route's JSON answer (a join's or a library card's). |
 | [`rewrite_request_headers`](#rewrite_request_headers) | function | The headers the router sees for an embedded request: the page's own, less credentials, origins and forwarding headers, plus `Host`, `Origin` (`EMBEDDED_ORIGIN`) and the window's own credential. |
 | [`EMBEDDED_HOST`](#embedded_host) | constant | The `Host` every embedded request is routed under. |
@@ -52,6 +55,7 @@ window does:
 | [`LIVE_PATH`](#live_path) | constant | The live WebSocket's path, which a custom scheme cannot carry. The same value as `bookclerkd`'s `live::LIVE_PATH` (a test there checks). |
 | [`MAX_SIGN_IN_SECS`](#max_sign_in_secs) | constant | Longest sign-in a start route may open, in seconds, whatever its answer says. |
 | [`MAIN_WINDOW_LABEL`](#main_window_label) | constant | The label of the desktop app's one window, the only webview the `live` command answers. |
+| [`MAX_BROWSER_URL_BYTES`](#max_browser_url_bytes) | constant | Longest address the system browser is asked to open, in bytes. |
 
 ## Modules
 
@@ -208,6 +212,27 @@ the operator's feed.
 `None` when the main window's app page called; otherwise why it was
 refused. A wrong webview wins over a foreign page.
 
+### browser_url
+
+```rust
+pub fn browser_url(raw: &str) -> Option<String>
+```
+
+The address the system browser may be asked to open for `raw`.
+
+The system starts whatever program handles an address's scheme, and may
+pass it on a command line, so only web pages pass: absolute `https`
+addresses, and `http` ones on this computer (a library or branch served
+here). A user name, password, control character or space is refused.
+
+#### Arguments
+
+* `raw` - The address the page gave.
+
+#### Returns
+
+The address in its normal form, or `None` when it must not be opened.
+
 ### sign_in_ttl
 
 ```rust
@@ -357,3 +382,11 @@ pub const MAIN_WINDOW_LABEL: &str = "main";
 
 The label of the desktop app's one window, the only webview the `live`
 command answers.
+
+### MAX_BROWSER_URL_BYTES
+
+```rust
+pub const MAX_BROWSER_URL_BYTES: usize = 2048;
+```
+
+Longest address the system browser is asked to open, in bytes.

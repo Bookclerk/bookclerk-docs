@@ -1481,6 +1481,7 @@
     "internals/crates/bookclerkd_link/clerk_link/patrons",
     "internals/crates/bookclerkd_link/clerk_link/person",
     "internals/crates/bookclerkd_link/clerk_link/requests",
+    "internals/crates/bookclerkd_link/clerk_link/stores",
     "internals/crates/bookclerkd_link/library_link/api",
     "internals/crates/bookclerkd_link/library_link/catalog_lookup",
     "internals/crates/bookclerkd_link/library_link/catalog_sync",

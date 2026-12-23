@@ -12,6 +12,7 @@ First-party adapters (e.g. Audiobookshelf) live in
 | [`AiRouter`](#airouter) | struct | Routes model runs to the deployed model plugins. |
 | [`RoutedModel`](#routedmodel) | struct | One model a deployed plugin serves, as the router lists it. |
 | [`Brand`](#brand) | struct | Visual identity for a store or integration in the portal UI. |
+| [`CardIdentity`](#cardidentity) | struct | The portal identity of the library card a request came with. The daemon adds it once it has checked the card; the routes here answer 500 without it, never a request with no card. |
 | [`ConnectedAccount`](#connectedaccount) | struct | A store account a sign-in connected. |
 | [`PortalState`](#portalstate) | struct | Shared state for portal handlers. |
 | [`RawSignInTarget`](#rawsignintarget) | struct | The request target as the browser sent it, before the daemon trims a trailing slash. The daemon puts it on requests under `SIGN_IN_MOUNT`; without it the handler uses the routed URI. |
@@ -31,10 +32,13 @@ First-party adapters (e.g. Audiobookshelf) live in
 | [`SyncListeningProviderResult`](#synclisteningproviderresult) | struct | Per-integration outcome from `crate::IntegrationRegistry::sync_listening_progress_all`. |
 | [`SyncListeningSummary`](#synclisteningsummary) | struct | Result of syncing listening progress across one or more integrations. |
 | [`IntegrationError`](#integrationerror) | enum | Errors from outbound integrations and the connect portal. |
+| [`SignInBrowser`](#signinbrowser) | enum | Where the person who starts a sign-in has a browser that can open it. |
 | [`MediaBodyEvent`](#mediabodyevent) | enum | What a `mediaDownload` plugin streaming one body to the host (`crate::Integration::stream_media`) has sent so far. The bytes are untrusted, as in `FetchedMedia`. |
 | [`from_config`](#from_config) | function | Construct an empty registry (no in-process adapters). |
 | [`register_builtins`](#register_builtins) | function | Register first-party integrations into an existing registry. |
 | [`upsert_listening_snapshots`](#upsert_listening_snapshots) | function | Upsert provider-agnostic listening snapshots into `listening_progress`. |
+| [`clerk_store_router`](#clerk_store_router) | function | The clerk store routes with their state, ready to nest. |
+| [`clerk_store_routes`](#clerk_store_routes) | function | The clerk store routes, before state: the daemon nests them at `CLERK_STORES_MOUNT` behind its library card check and lists them in its OpenAPI document. |
 | [`mint_for_external_user`](#mint_for_external_user) | function | Mint a claim ticket for an external user (daemon watcher / CLI). |
 | [`portal_identity_from_headers`](#portal_identity_from_headers) | function | Resolve a portal identity from the request cookie, if present and valid. |
 | [`portal_spa_router`](#portal_spa_router) | function | The SPA Accounts / claim routes with their state, ready to nest. |
@@ -51,11 +55,13 @@ First-party adapters (e.g. Audiobookshelf) live in
 | [`ticket_portal_url`](#ticket_portal_url) | function | Build a shareable SPA claim URL when `public_origin` is configured. |
 | [`Result`](#result) | type alias | Result alias for this crate. |
 | [`ImageSrc`](#imagesrc) | type alias | See `PortalState::image_src`. |
+| [`SignInBrowserHook`](#signinbrowserhook) | type alias | See `PortalState::sign_in_browser`. It runs inside the request it answers for. |
 | [`SignInEndHook`](#signinendhook) | type alias | See `PortalState::on_sign_in_end`. The account is `None` when a browser sign-in failed, ran out of time or was not allowed to connect. |
 | [`ExternalUserAccepted`](#externaluseraccepted) | type alias | Future an `OnExternalUser` hook returns: it resolves once the user is durably accepted (its claim ticket minted), or with the failure. |
 | [`OnExternalUser`](#onexternaluser) | type alias | Daemon hook for an observed external user (claim minting). |
 | [`AI_LIST_TIMEOUT`](#ai_list_timeout) | constant | Longest a model plugin may take to list its models. Listing loads no model, so this mostly covers waking a sleeping plugin. |
 | [`AI_RUN_TIMEOUT`](#ai_run_timeout) | constant | Longest one model run may take before the router gives up on it. A full batch on the largest first-party model on one slow core fits; a caller with a shorter deadline passes its own. |
+| [`CLERK_STORES_MOUNT`](#clerk_stores_mount) | constant | Where the daemon nests `clerk_store_routes`. |
 | [`SIGN_IN_MOUNT`](#sign_in_mount) | constant | Where browser sign-ins are served on the library's origin; each one is `{SIGN_IN_MOUNT}/{token}`. |
 | [`MAX_REGISTERED_INTEGRATIONS`](#max_registered_integrations) | constant | Hard ceiling on registered integrations (plugin discovery is user-influenced). |
 
@@ -1247,6 +1253,18 @@ Favicon URL for `<img src>`.
 
 Implements: `Clone`, `Copy`, `Debug`, `From<SourceBrand>`, `Serialize`
 
+### CardIdentity
+
+```rust
+pub struct CardIdentity(pub i64);
+```
+
+The portal identity of the library card a request came with. The daemon
+adds it once it has checked the card; the routes here answer 500 without
+it, never a request with no card.
+
+Implements: `Clone`, `Copy`, `Debug`, `Eq`, `PartialEq`
+
 ### ConnectedAccount
 
 ```rust
@@ -1276,6 +1294,7 @@ pub struct PortalState {
     pub image_src: ImageSrc,
     pub sign_ins: SignInRoutes,
     pub on_sign_in_end: SignInEndHook,
+    pub sign_in_browser: SignInBrowserHook,
 }
 ```
 
@@ -1293,6 +1312,7 @@ Shared state for portal handlers.
 - `sign_ins`: Browser sign-ins served on the library's origin, by token.
 - `on_sign_in_end`: Runs when a store sign-in ends, connected or not; the daemon tells
   the open pages and scans a connected account.
+- `sign_in_browser`: Says where the request being answered can have a sign-in opened.
 
 Implements: `Clone`
 
@@ -1921,6 +1941,29 @@ Updated `Self` for chaining.
 
 Implements: `Debug`, `Display`, `Error`, `From<ConfigError>`, `From<Error>`, `From<KeyError>`, `From<LibraryError>`
 
+### SignInBrowser
+
+```rust
+pub enum SignInBrowser {
+    Here,
+    System(String),
+    Unreachable,
+}
+```
+
+Where the person who starts a sign-in has a browser that can open it.
+
+**Variants**
+
+- `Here`: The request came from a browser already on the library's address.
+- `System`: The request came from the desktop app's window, which shows no
+  store's page: the system browser opens it on this origin, such as
+  `http://localhost:8787`.
+- `Unreachable`: The request came from the desktop app's window, and the app serves
+  no address on this computer for a browser to open.
+
+Implements: `Clone`, `Debug`, `Eq`, `PartialEq`
+
 ### MediaBodyEvent
 
 ```rust
@@ -2042,6 +2085,33 @@ to a work (reports of one row merge).
 Returns an error when a store read or write fails. Batches written
 before the failure stay, so a failed write still publishes
 `listening_synced` (naming no identity: everyone refreshes).
+
+### clerk_store_router
+
+```rust
+pub fn clerk_store_router(state: PortalState) -> Router
+```
+
+The clerk store routes with their state, ready to nest.
+
+#### Arguments
+
+* `state` - Shared portal state; the sign-ins it holds must be the ones
+  the portal routes serve.
+
+### clerk_store_routes
+
+```rust
+pub fn clerk_store_routes() -> OpenApiRouter<PortalState>
+```
+
+The clerk store routes, before state: the daemon nests them at
+[`CLERK_STORES_MOUNT`](#clerk_stores_mount) behind its library card check and lists them in
+its OpenAPI document.
+
+#### Returns
+
+The routes, relative to their mount point.
 
 ### mint_for_external_user
 
@@ -2354,6 +2424,15 @@ pub type ImageSrc = Arc<dyn Fn(&str) -> Option<String> + Send + Sync>;
 
 See [`PortalState::image_src`](#portalstate).
 
+### SignInBrowserHook
+
+```rust
+pub type SignInBrowserHook = Arc<dyn Fn() -> Pin<Box<dyn Future<Output = SignInBrowser> + Send>> + Send + Sync>;
+```
+
+See [`PortalState::sign_in_browser`](#portalstate). It runs inside the request it
+answers for.
+
 ### SignInEndHook
 
 ```rust
@@ -2405,10 +2484,18 @@ Longest one model run may take before the router gives up on it. A
 full batch on the largest first-party model on one slow core fits; a
 caller with a shorter deadline passes its own.
 
+### CLERK_STORES_MOUNT
+
+```rust
+pub const CLERK_STORES_MOUNT: &str = "/api/clerk/v1";
+```
+
+Where the daemon nests [`clerk_store_routes`](#clerk_store_routes).
+
 ### SIGN_IN_MOUNT
 
 ```rust
-pub const SIGN_IN_MOUNT: &str = "/api/portal/sign-in";
+pub const SIGN_IN_MOUNT: &str = bookclerk_node_proto::STORE_SIGN_IN_MOUNT;
 ```
 
 Where browser sign-ins are served on the library's origin; each one is
