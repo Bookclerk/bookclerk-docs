@@ -365,6 +365,9 @@ pub fn build_packages(root: &Path, release: bool, packages: &[String]) -> Result
 
 Runs `cargo build [-p …]` for the selected packages; inherits stdio and fails on non-zero exit.
 
+A fat-LTO release build of both hosts runs in two steps, so that
+`bookclerkd`, the largest link, runs on its own.
+
 #### Arguments
 
 * `root` - Cargo workspace root directory.
