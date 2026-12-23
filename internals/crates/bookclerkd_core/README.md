@@ -35,8 +35,9 @@ registers it on the state as [`hooks::DaemonHooks`](hooks.md#daemonhooks) instea
 - [`covers`](covers.md): Same-origin cover images: `GET /api/covers/{token}/{size}`.
 - [`cross_origin`](cross_origin.md): Cross-origin and browser-hardening headers for every response the daemon sends.
 - [`csrf`](csrf.md): CSRF Origin checks for cookie-authenticated mutating `/api/*` requests.
+- [`cut_off`](cut_off.md): Connections a listener can end from its side.
 - [`discover_options`](discover_options.md): The Discover ranking options built from the live `[discovery]` config, shared by the Discover jobs and the request-queue ranking job.
-- [`embedded`](embedded.md): What the desktop window's in-process host marks on the requests it routes (`WindowRequest`); the host itself lives in the daemon's `embedded` module.
+- [`embedded`](embedded.md): What the desktop window's in-process host marks on the requests it routes (`WindowRequest`, `as_window`); the host itself lives in the daemon's `embedded` module.
 - [`event_worker`](event_worker.md): What the event worker shares with the event consumers and the control plane: the catalog lease kept on `crate::api::AppState`, the membership-change wake, and the spans batched deliveries trace in. The dispatcher and the catalog upkeep stay in the daemon.
 - [`hooks`](hooks.md): Behavior that lives above this crate, which code here and in the feature crates reaches through the state (`DaemonHooks`).
 - [`http_error`](http_error.md): Branded HTTP error responses (HTML or JSON) for the daemon control plane.

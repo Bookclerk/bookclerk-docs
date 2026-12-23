@@ -35,8 +35,7 @@ pub struct AppState {
     pub tray: RwLock<Option<SharedTrayConfig>>,
     pub tray_handoff: Mutex<Option<TrayHandoffTicket>>,
     pub deployment_runtime: OnceLock<Arc<LiveDeploymentRuntime>>,
-    pub node_api_tls_bound: OnceLock<SocketAddr>,
-    pub in_window: OnceLock<()>,
+    pub node_api_tls_bound: Mutex<Option<SocketAddr>>,
     pub library_swaps: Sender<u64>,
     pub catalog_lease: Mutex<CatalogLease>,
     pub covers: Arc<CoverService>,
@@ -85,13 +84,9 @@ Shared daemon state.
 - `tray`: Optional tray handle so reload can refresh token / auth_enabled / listen.
 - `tray_handoff`: Single-use tray Open Bookclerk ticket (hash + deadline). Replaced on prepare; restart clears it.
 - `deployment_runtime`: Guest sessions for deployed instances. One map for the process lifetime.
-- `node_api_tls_bound`: Where the node API's TLS listener is bound, once it is. That listener
-  is bound at startup and outlives config reloads, so a reload that
+- `node_api_tls_bound`: Where the node API's TLS listener is bound, while it is. That listener
+  starts with the server and outlives config reloads, so a reload that
   turns auth off is checked against it as well as the new config.
-- `in_window`: Set once when the host runs inside the desktop window
-  (`crate::embedded`), which binds no socket: every request then comes
-  from the person at this computer, and playback keeps their listening
-  state as the library's Owner (see `crate::playback`).
 - `library_swaps`: Counts replacements of [`Self::library`](#appstate); the library-link and clerk
   supervisors restart their host clients when it changes. Reload refuses
   a different database target, so the daemon does not bump it today.

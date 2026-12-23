@@ -88,7 +88,7 @@ Wraps `app` so every connection's addresses reach its handlers.
 
 The make-service to hand to `axum::serve`.
 
-Implements: `Clone`, `Service<IncomingStream<'_, TcpListener>>`
+Implements: `Clone`, `Service<IncomingStream<'_, CutListener>>`
 
 ### ConnAddrsService
 

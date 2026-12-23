@@ -3,8 +3,9 @@
 `bookclerkd` — long-running scan / acquire daemon with HTTP control plane.
 
 The library holds the whole host. The `bookclerkd` binary runs it behind
-the HTTP listeners ([`run`](#run)); the desktop window runs the same host with
-no listener and hands it requests in-process ([`embedded`](embedded/README.md)).
+the HTTP listeners ([`run`](#run)); the desktop window runs the same host and
+hands it requests in-process, and serves the same listeners only while
+this computer is a branch ([`embedded`](embedded/README.md)).
 
 | Item | Kind | Summary |
 | --- | --- | --- |
@@ -16,7 +17,7 @@ no listener and hands it requests in-process ([`embedded`](embedded/README.md)).
 
 ## Modules
 
-- [`embedded`](embedded/README.md): The host embedded in a desktop window, with no listener.
+- [`embedded`](embedded/README.md): The host embedded in a desktop window.
 
 ## Structs
 

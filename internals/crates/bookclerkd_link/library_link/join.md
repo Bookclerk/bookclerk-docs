@@ -91,6 +91,7 @@ operator-only. Answers carrying a URL with `state` are
 | [`WindowQuery`](#windowquery) | struct | Optional bounded selection for linked works. |
 | [`WindowBooks`](#windowbooks) | struct | JSON body for `GET /api/config/join/window`. |
 | [`JoinCompleted`](#joincompleted) | enum | JSON body once a join completed: as a branch, or as a shared branch. |
+| [`InstallKind`](#installkind) | enum | What this install is set up as. |
 | [`get_join_status`](#get_join_status) | function | `GET /api/config/join`. |
 | [`post_join_inspect`](#post_join_inspect) | function | `POST /api/config/join/inspect`. |
 | [`post_join_start`](#post_join_start) | function | `POST /api/config/join/start`. |
@@ -597,6 +598,54 @@ JSON body once a join completed: as a branch, or as a shared branch.
 - `SharedBranch`: Joined as a shared branch: this install restarts as a shared node of the library.
 
 Implements: `ComposeSchema`, `Debug`, `Serialize`, `ToSchema`
+
+### InstallKind
+
+```rust
+pub enum InstallKind {
+    Fresh,
+    Clerk,
+    Branch,
+}
+```
+
+What this install is set up as.
+
+**Variants**
+
+- `Fresh`: Nobody set it up yet: no Owner or Administrator, no library joined
+  and no library card.
+- `Clerk`: A client of other libraries only: it holds a library card, and
+  nothing of its own.
+- `Branch`: A branch: a library of its own, or a branch of another one.
+
+#### InstallKind::of
+
+```rust
+pub fn of(has_owner: bool, joined: bool, holds_card: bool) -> Self
+```
+
+The kind of an install with what the arguments say it has.
+
+##### Arguments
+
+* `has_owner` - An Owner or Administrator exists here.
+* `joined` - It is a branch of another library.
+* `holds_card` - It holds a library card.
+
+#### InstallKind::read
+
+```rust
+pub async fn read(library: &LibraryStore) -> Result<Self>
+```
+
+Reads what the install over `library` is set up as.
+
+##### Errors
+
+Returns an error when the library database cannot be read.
+
+Implements: `Clone`, `Copy`, `Debug`, `Eq`, `PartialEq`
 
 ## Functions
 

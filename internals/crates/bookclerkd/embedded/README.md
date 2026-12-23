@@ -1,10 +1,12 @@
 # bookclerkd::embedded
 
-The host embedded in a desktop window, with no listener.
+The host embedded in a desktop window.
 
 [`EmbeddedHost::start`](#embeddedhoststart) runs the same host `bookclerkd` runs (control
-plane, plugin deployments, jobs, events, scheduler, library links) but
-binds no socket: not `daemon.listen`, not the node API's TLS listener.
+plane, plugin deployments, jobs, events, scheduler, library links). While
+this computer is a branch it also serves `daemon.listen`, as `bookclerkd`
+does (`branch_server`); before setup, and as a clerk, it binds no socket.
+The window itself never uses a port.
 The window's webview loads the SPA over its own custom scheme, and the
 shell passes each request to [`EmbeddedHost::handle`](#embeddedhosthandle), which calls the
 router in-process.
@@ -67,7 +69,7 @@ the page over its own channel.
 | Item | Kind | Summary |
 | --- | --- | --- |
 | [`EmbeddedOptions`](#embeddedoptions) | struct | Where the embedded host reads its files and configuration, as `bookclerkd`'s `--bookclerk-files` and `--config` do. |
-| [`EmbeddedHost`](#embeddedhost) | struct | A running host with no listener, answering requests handed to it. |
+| [`EmbeddedHost`](#embeddedhost) | struct | A running host, answering requests handed to it. |
 | [`MAX_RESPONSE_BYTES`](#max_response_bytes) | constant | Largest response body the window receives. Larger answers (none of the web app's routes produce one) become `502 Bad Gateway`. |
 | [`RESPONSE_TIMEOUT`](#response_timeout) | constant | Longest a single request may take before it is answered with `504 Gateway Timeout`. A route that streams without end (none should be reachable here) would otherwise hold the request forever. |
 
@@ -118,7 +120,7 @@ pub struct EmbeddedHost {
 }
 ```
 
-A running host with no listener, answering requests handed to it.
+A running host, answering requests handed to it.
 
 #### EmbeddedHost::start
 
@@ -228,8 +230,9 @@ refuses it, or the worker cannot decode it.
 pub async fn shutdown(&self)
 ```
 
-Stops the integration watchers and every plugin guest before the
-process exits, as `bookclerkd` does on shutdown.
+Closes the branch's server, then stops the integration watchers and
+every plugin guest before the process exits, as `bookclerkd` does on
+shutdown.
 
 Implements: `Debug`
 

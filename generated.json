@@ -1415,6 +1415,7 @@
     "internals/crates/bookclerkd_core/covers",
     "internals/crates/bookclerkd_core/cross_origin",
     "internals/crates/bookclerkd_core/csrf",
+    "internals/crates/bookclerkd_core/cut_off",
     "internals/crates/bookclerkd_core/discover_options",
     "internals/crates/bookclerkd_core/embedded",
     "internals/crates/bookclerkd_core/event_worker",

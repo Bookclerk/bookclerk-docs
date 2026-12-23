@@ -30,7 +30,7 @@ configuration: changing it needs a daemon restart.
 
 | Item | Kind | Summary |
 | --- | --- | --- |
-| [`NodeApiTls`](#nodeapitls) | struct | The started (or refused) TLS listener. |
+| [`NodeApiTls`](#nodeapitls) | struct | The started (or refused) TLS listener. Dropping it leaves the listener running, for the life of the process. |
 | [`start`](#start) | function | `start_with` serving only the node API routes (tests). |
 | [`start_with`](#start_with) | function | Starts the TLS listener the configured mode needs, serving `web` (the daemon's whole router, which mounts the node API too) or, given none, only the node API routes. Never fails: a mode that cannot start reports `NodeApiStatus::Failed` and the node API stays unmounted. |
 
@@ -47,15 +47,28 @@ configuration: changing it needs a daemon restart.
 pub struct NodeApiTls {
     pub gate: NodeApiGate,
     pub local: Option<SocketAddr>,
+    /* private fields */
 }
 ```
 
-The started (or refused) TLS listener.
+The started (or refused) TLS listener. Dropping it leaves the listener
+running, for the life of the process.
 
 **Fields**
 
 - `gate`: Mount state for every listener.
 - `local`: Bound address, when the listener is up.
+
+#### NodeApiTls::stop
+
+```rust
+pub async fn stop(self, state: &AppState, drain: Duration)
+```
+
+Closes the TLS listener and stops renewing its certificate, for a
+desktop app that is no longer a branch. Requests in flight have
+`drain` to finish; what is still open then is cut off. Without a
+listener it does nothing.
 
 Implements: `Debug`
 
