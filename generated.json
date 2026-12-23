@@ -1296,6 +1296,7 @@
     "internals/crates/bookclerk_plugin_manifest/README",
     "internals/crates/bookclerk_plugin_manifest/address",
     "internals/crates/bookclerk_plugin_manifest/cron",
+    "internals/crates/bookclerk_plugin_manifest/description",
     "internals/crates/bookclerk_plugin_manifest/egress",
     "internals/crates/bookclerk_plugin_manifest/error",
     "internals/crates/bookclerk_plugin_manifest/fmt",

@@ -6254,6 +6254,14 @@ deployment?: PluginDeploymentView;
 
 This node's deployment of the instance, when one exists.
 
+##### description?
+
+```ts
+description?: string;
+```
+
+What the plugin is for, from its installed manifest.
+
 ##### display\_name?
 
 ```ts

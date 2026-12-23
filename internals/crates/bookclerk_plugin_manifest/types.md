@@ -1471,6 +1471,7 @@ pub struct PluginManifest {
     pub api_version: u32,
     pub id: String,
     pub name: Option<String>,
+    pub description: Option<String>,
     pub version: Option<String>,
     pub logo: Option<String>,
     pub runtime: PluginRuntimeKind,
@@ -1528,12 +1529,15 @@ rejected.
 - native requires `command`; workerd requires `[workerd]` with date + main
 - `domains` forbidden on native (use `tcp` for mediated sockets); required for workerd + outbound
 - optional `logo` must pass [`crate::validate_logo`](logo.md#validate_logo)
+- optional `description` must pass [`crate::validate_description`](description.md#validate_description)
 
 **Fields**
 
 - `api_version`: ABI / schema version. Must equal [`bookclerk_plugin_abi::PRODUCT_API_VERSION`](../bookclerk_plugin_abi/README.md#product_api_version).
 - `id`: Display / CLI alias (`[a-z0-9_]{2,32}` grammar). Not a privilege.
 - `name`: Optional human-readable display name for Settings / Accounts UI.
+- `description`: One plain sentence saying what the plugin is for, shown under its name
+  in Settings. Validated by [`crate::validate_description`](description.md#validate_description) when present.
 - `version`: Package version. Required for enrollment and `bookclerk plugin check`
   and must be semver: the host pins the `[[settings]]` schema with it
   (see [`Self::package_version`](#pluginmanifestpackage_version)).
@@ -2034,8 +2038,8 @@ order; empty for a notifier.
 pub fn validate(&self) -> Result<()>
 ```
 
-Checks id grammar, `api_version`, logo, runtime-specific required
-fields, and network domain rules (native forbid / workerd outbound
+Checks id grammar, `api_version`, logo, description, runtime-specific
+required fields, and network domain rules (native forbid / workerd outbound
 require / IDNA).
 
 ##### Returns

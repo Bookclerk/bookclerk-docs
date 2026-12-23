@@ -101,6 +101,7 @@ Status `200`: The settings.
       "plugin_key": "platform:bookclerk/bookclerk-plugin-source-libro#libro",
       "provenance": "platform_bundled",
       "logo": "/api/images/aHR0cHM6Ly93d3cuZ29vZ2xlLmNvbS9zMi9mYXZpY29ucz9kb21haW49bGlicm8uZm0mc3o9MTI4.N14rqh66Bok9-eCqJKBNoQ",
+      "description": "Buys and downloads audiobooks from your Libro.fm account.",
       "settings": [
         {
           "key": "container",
@@ -250,6 +251,14 @@ Schema:
             ],
             "description": "Same-origin logo for Settings list rows: the plugin's embedded logo,\nor a 128 px copy of the remote logo its manifest names.",
             "example": "/api/images/aHR0cHM6Ly93d3cuZ29vZ2xlLmNvbS9zMi9mYXZpY29ucz9kb21haW49bGlicm8uZm0mc3o9MTI4.N14rqh66Bok9-eCqJKBNoQ"
+          },
+          "description": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "What the plugin is for, as its installed manifest says; absent when\nthe manifest has no description or the plugin is not on this node.",
+            "example": "Buys and downloads audiobooks from your Libro.fm account."
           },
           "settings": {
             "type": "array",
@@ -1141,6 +1150,7 @@ Status `200`: The settings after the change.
       "plugin_key": "platform:bookclerk/bookclerk-plugin-source-libro#libro",
       "provenance": "platform_bundled",
       "logo": "/api/images/aHR0cHM6Ly93d3cuZ29vZ2xlLmNvbS9zMi9mYXZpY29ucz9kb21haW49bGlicm8uZm0mc3o9MTI4.N14rqh66Bok9-eCqJKBNoQ",
+      "description": "Buys and downloads audiobooks from your Libro.fm account.",
       "settings": [
         {
           "key": "container",
@@ -1290,6 +1300,14 @@ Schema:
             ],
             "description": "Same-origin logo for Settings list rows: the plugin's embedded logo,\nor a 128 px copy of the remote logo its manifest names.",
             "example": "/api/images/aHR0cHM6Ly93d3cuZ29vZ2xlLmNvbS9zMi9mYXZpY29ucz9kb21haW49bGlicm8uZm0mc3o9MTI4.N14rqh66Bok9-eCqJKBNoQ"
+          },
+          "description": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "What the plugin is for, as its installed manifest says; absent when\nthe manifest has no description or the plugin is not on this node.",
+            "example": "Buys and downloads audiobooks from your Libro.fm account."
           },
           "settings": {
             "type": "array",

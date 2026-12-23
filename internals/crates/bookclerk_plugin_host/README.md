@@ -152,7 +152,7 @@ See `docs/plugins/README.md`, `docs/adr/plugin-workers-rpc-workerd.md`, and
 | [`unregister_session`](#unregister_session) | function | Drops a previously registered cancel flag from the live set. |
 | [`watch_grants_loop`](#watch_grants_loop) | function | Watch `plugin-grants.json` until the process exits. |
 | [`bucket_cycle`](#bucket_cycle) | function | Finds a loop of bucket mappings that saving `approved` would complete. |
-| [`install_bundled_platform_plugins`](#install_bundled_platform_plugins) | function | Installs bundled platform plugins from beside the running executable into `files_dir`. |
+| [`install_bundled_platform_plugins`](#install_bundled_platform_plugins) | function | Installs bundled platform plugins from beside the running executable into the files directory. |
 | [`active_processes_for`](#active_processes_for) | function | Absolute Spec `active_processes` from runtime overhead + extra budget. |
 | [`ai_task_grant`](#ai_task_grant) | function | Grant token for running models of `task` through the `AI` binding. |
 | [`bucket_grant`](#bucket_grant) | function | Grant token for the `[[buckets]]` binding `binding`. |
@@ -189,7 +189,7 @@ See `docs/plugins/README.md`, `docs/adr/plugin-workers-rpc-workerd.md`, and
 | [`host_file_grant`](#host_file_grant) | function | Grant token for reading the `[capabilities.host_files]` path `path`. |
 | [`host_overlay_config_digest`](#host_overlay_config_digest) | function | SHA-256 of host config that participates in implied network overlays. |
 | [`inject_workerd_grant_env`](#inject_workerd_grant_env) | function | Injects effective-grant overrides for `bookclerk-workerd` into a guest command. |
-| [`is_platform_envelope`](#is_platform_envelope) | function | True when `grant` stays inside the platform installer envelope (deny network, only `config` / `work_fs` bindings): the request a Bookclerk platform plugin may receive without the operator being asked. |
+| [`is_platform_envelope`](#is_platform_envelope) | function | True when `grant` stays inside the platform installer envelope: only `config` / `work_fs` bindings, and no network beyond what the host's own table allows the platform plugin the grant names (`bookclerk_plugin_catalog::PlatformNetwork`). That is the request a Bookclerk platform plugin may receive without the operator being asked. |
 | [`jail_process_overhead`](#jail_process_overhead) | function | Fixed payload occupancy for the launcher / primary guest tree. |
 | [`network_compatible`](#network_compatible) | function | Returns true when a stored network mode can satisfy a requested network mode. |
 | [`node_logical_cpus`](#node_logical_cpus) | function | Logical CPUs visible to this process (at least 1). |
@@ -294,7 +294,7 @@ See `docs/plugins/README.md`, `docs/adr/plugin-workers-rpc-workerd.md`, and
 | [`remote_consent`](#remote_consent) | function | The consent an operator gives to `requested` with `narrowing` applied. |
 | [`remote_consent_state`](#remote_consent_state) | function | Evaluates a stored consent row's grants: the current request (`requested_json`), the request as reviewed and the consent (both `None` while unapproved). |
 | [`remote_consent_view`](#remote_consent_view) | function | The one JSON view of a consent row, shared by the operator API and the CLI so both answer the same fields: the request (version, grant, the archive this host would fetch, and its `request_digest`), the approval (`approved_version`, `grant`, `approved_at`, `approved_by`), `revoked_at`, `updated_at`, the `state` (`remote_row_consent_state`), and `pending`, what the request asks for beyond the approval (`remote_row_changes`). A stored grant that does not parse shows as `null`. |
-| [`remote_platform_auto_approval`](#remote_platform_auto_approval) | function | True when a platform plugin's request may be approved without asking: the key is a Bookclerk platform key, this host's own install of that key (`local`, from this host's provenance check) is platform-bundled with the same payload digest as the owner's artifact, the request stays inside the platform envelope (deny network, only `config` / `work_fs`), and it asks for no larger budget (memory, disk, CPU, processes, workerd CPU time and subrequests) than this host gives its own install. A request with a larger budget waits for this host's operator. |
+| [`remote_platform_auto_approval`](#remote_platform_auto_approval) | function | True when a platform plugin's request may be approved without asking: the key is a Bookclerk platform key, this host's own install of that key (`local`, from this host's provenance check) is platform-bundled with the same payload digest as the owner's artifact, the request stays inside the platform envelope (`crate::consent::is_platform_envelope`), and it asks for no larger budget (memory, disk, CPU, processes, workerd CPU time and subrequests) than this host gives its own install. A request with a larger budget waits for this host's operator. |
 | [`remote_request_changes`](#remote_request_changes) | function | Operator-facing lines naming what `requested` asks for beyond `reviewed`. |
 | [`remote_request_within`](#remote_request_within) | function | True when `requested` asks for nothing outside `reviewed`: the same plugin, every capability set a subset, network no wider (outbound only if reviewed outbound), undeclared redirects only if reviewed, and no larger budget. |
 | [`remote_row_changes`](#remote_row_changes) | function | `remote_request_changes` for a stored consent row: what the owner's current request asks for beyond the request the operator approved. |
@@ -7031,13 +7031,13 @@ not reported, since this grant neither makes nor mends it.
 ### install_bundled_platform_plugins
 
 ```rust
-pub async fn install_bundled_platform_plugins(files_dir: &Path)
+pub async fn install_bundled_platform_plugins(config: &Config)
 ```
 
-Installs bundled platform plugins from beside the running executable into `files_dir`.
+Installs bundled platform plugins from beside the running executable into the files directory.
 
 A no-op when no `plugins/` directory sits beside the executable (development
-builds) or this process already tried `files_dir`. The hashing and copying
+builds) or this process already tried that files directory. The hashing and copying
 run on the blocking pool. Failures are logged and do not stop startup:
 discovery then reports the missing or untrusted plugin the same way it
 would without a bundle.
@@ -7048,7 +7048,9 @@ files directory must not run while this process holds that lock.
 
 #### Arguments
 
-* `files_dir` - Host `$BOOKCLERK_FILES_DIR` that owns `plugins/` and the install ledger.
+* `config` - Host configuration: its files directory owns `plugins/` and
+  the install ledger, and its plugin search folders are checked for plugins
+  that already use a bundled plugin's name.
 
 ### active_processes_for
 
@@ -7250,7 +7252,9 @@ pub fn grant_within_ceiling(existing: &PluginGrant, requested: &PluginGrant) -> 
 True when an existing grant stays within the manifest request surface.
 
 Used for **platform auto-grants** (installer envelope). Operator approvals
-are not limited to this subset — see [`validate_approved_grant`](#validate_approved_grant).
+are not limited to this subset — see [`validate_approved_grant`](#validate_approved_grant). A domain
+is inside the surface when a requested pattern covers it, so an operator
+may narrow `*` to named hosts, or when the operator added it.
 
 ### granted_buckets
 
@@ -7377,9 +7381,11 @@ cannot fall back to the full manifest allowlist.
 pub fn is_platform_envelope(grant: &PluginGrant) -> bool
 ```
 
-True when `grant` stays inside the platform installer envelope (deny
-network, only `config` / `work_fs` bindings): the request a Bookclerk
-platform plugin may receive without the operator being asked.
+True when `grant` stays inside the platform installer envelope: only
+`config` / `work_fs` bindings, and no network beyond what the host's own
+table allows the platform plugin the grant names
+([`bookclerk_plugin_catalog::PlatformNetwork`](../bookclerk_plugin_catalog/README.md#platformnetwork)). That is the request a
+Bookclerk platform plugin may receive without the operator being asked.
 
 ### jail_process_overhead
 
@@ -9247,7 +9253,7 @@ True when a platform plugin's request may be approved without asking:
 the key is a Bookclerk platform key, this host's own install of that key
 (`local`, from this host's provenance check) is platform-bundled with
 the same payload digest as the owner's artifact, the request stays
-inside the platform envelope (deny network, only `config` / `work_fs`),
+inside the platform envelope ([`crate::consent::is_platform_envelope`](#is_platform_envelope)),
 and it asks for no larger budget (memory, disk, CPU, processes, workerd
 CPU time and subrequests) than this host gives its own install. A
 request with a larger budget waits for this host's operator.

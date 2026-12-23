@@ -4579,6 +4579,7 @@ Settings UI group for one discovered or loaded plugin.
 - `plugin_key` *string or null* — Provenance-qualified PluginKey when this row came from a discovered install.
 - `provenance` *string or null* — Host-evaluated provenance (`platform_bundled`, `verified_staged`, `installed`, …).
 - `logo` *string or null* — Same-origin logo for Settings list rows: the plugin's embedded logo, or a 128 px copy of the remote logo its manifest names.
+- `description` *string or null* — What the plugin is for, as its installed manifest says; absent when the manifest has no description or the plugin is not on this node.
 - `settings` *array of [`PluginSettingOption`](#pluginsettingoption)*, **required** — Editable options for this plugin, including `.enabled`.
 - `plugin_instance_id` *string or null* — Plugin instance this group edits; absent for a bootstrap database adapter.
 - `display_name` *string or null* — Operator-facing instance name, when the operator set one.

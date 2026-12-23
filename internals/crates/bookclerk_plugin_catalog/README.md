@@ -44,6 +44,7 @@ See `docs/plugins/registry.md`.
 | [`BundledSyncAction`](#bundledsyncaction) | enum | What `sync_bundled_platform` did for one platform artifact. |
 | [`RegistrySource`](#registrysource) | enum | Where a package was discovered / will be fetched from. |
 | [`CatalogError`](#catalogerror) | enum | Failures from discovery, manifest validation, download, or installation. |
+| [`PlatformNetwork`](#platformnetwork) | enum | Network access a platform package may receive without the operator being asked. Host-controlled: a package that asks for more than its row allows is refused, whatever its manifest says. |
 | [`PluginProvenance`](#pluginprovenance) | enum | How Bookclerk established (or lost) trust in an installed tree. |
 | [`ProvenanceScheme`](#provenancescheme) | enum | Provenance scheme in a canonical `PluginKey`. |
 | [`PluginKind`](#pluginkind) | enum | Which Bookclerk surface a plugin implements. |
@@ -65,6 +66,7 @@ See `docs/plugins/registry.md`.
 | [`is_first_party_destination`](#is_first_party_destination) | function | True when `key` names a host-controlled first-party destination (`local`). |
 | [`is_platform_plugin_key`](#is_platform_plugin_key) | function | True when `key` is a known Bookclerk platform `PluginKey`. |
 | [`platform_artifact`](#platform_artifact) | function | Looks up a known platform artifact by package name + manifest id. |
+| [`platform_artifact_for_key`](#platform_artifact_for_key) | function | The platform artifact `key` names, if it is a known Bookclerk platform `PluginKey`. |
 | [`fetch_artifact`](#fetch_artifact) | function | Fetches an artifact URL (`file://` or local path, or HTTPS/localhost HTTP bounded by `MAX_DOWNLOAD_BYTES` and `DOWNLOAD_TIMEOUT`) into `dest`, refusing oversized bodies. |
 | [`record_install`](#record_install) | function | Records (or updates) a host-verified install in the files-dir ledger. |
 | [`restore_ledger_entry`](#restore_ledger_entry) | function | Restores `previous` for `plugin_key`, or deletes the row when `previous` is `None`. |
@@ -471,6 +473,7 @@ pub struct PlatformArtifact {
     pub manifest_id: &'static str,
     pub allowed_entrypoints: &'static [&'static str],
     pub allowed_bindings: &'static [&'static str],
+    pub network: PlatformNetwork,
 }
 ```
 
@@ -478,10 +481,12 @@ One Bookclerk-shipped platform package.
 
 **Fields**
 
-- `package_name`: Cargo package name staged by `install-platform`.
-- `manifest_id`: Manifest alias (`sqlite`, `local`).
+- `package_name`: Package name staged by `install-platform`: the Cargo package, or the
+  `package.json` name of a TypeScript guest.
+- `manifest_id`: Manifest alias (`sqlite`, `local`, `embedder`, `media_download`, `metadata_files`).
 - `allowed_entrypoints`: Entrypoints the installer envelope permits.
 - `allowed_bindings`: Host bindings the installer envelope permits.
+- `network`: Network access the installer envelope permits.
 
 #### PlatformArtifact::plugin_key
 
@@ -1808,7 +1813,8 @@ What [`sync_bundled_platform`](#sync_bundled_platform) did for one platform arti
 - `Installed`: The files directory had no tree for this PluginKey; the bundled copy was installed.
 - `Updated`: An untrusted or different tree was replaced by the bundled copy.
 - `Current`: The installed tree is trusted and byte-identical to the bundled copy.
-- `AliasOccupied`: Another directory under `$FILES_DIR/plugins` claims this alias; nothing was touched.
+- `AliasOccupied`: Another directory under `$FILES_DIR/plugins` or another plugin search
+  folder claims this alias; nothing was touched.
   - `path`: The occupying directory.
 - `Failed`: This artifact could not be checked or installed; the others were still synced.
   - `reason`: Operator-facing reason.
@@ -1900,6 +1906,28 @@ pub fn is_receipt_not_found(&self) -> bool
 True when this error is a genuinely missing install receipt.
 
 Implements: `Debug`, `Display`, `Error`, `From<Error>`, `From<ParseError>`
+
+### PlatformNetwork
+
+```rust
+pub enum PlatformNetwork {
+    Denied,
+    AnyPublicWebsite,
+}
+```
+
+Network access a platform package may receive without the operator being
+asked. Host-controlled: a package that asks for more than its row allows
+is refused, whatever its manifest says.
+
+**Variants**
+
+- `Denied`: No network at all.
+- `AnyPublicWebsite`: HTTP(S) to any public website (the `*` domain grant), and nothing
+  else: no raw TCP and no address ranges, so IP literals and private,
+  loopback and metadata addresses stay refused.
+
+Implements: `Clone`, `Copy`, `Debug`, `Eq`, `PartialEq`
 
 ### PluginProvenance
 
@@ -2107,7 +2135,11 @@ Bundled plugin directory for the host executable at `exe`, when it exists.
 ### sync_bundled_platform
 
 ```rust
-pub fn sync_bundled_platform(bundle: &Path, files_dir: &Path) -> Result<Vec<BundledSync>>
+pub fn sync_bundled_platform(
+    bundle: &Path,
+    files_dir: &Path,
+    search_dirs: &[PathBuf],
+) -> Result<Vec<BundledSync>>
 ```
 
 Installs bundled platform plugins from `bundle` into `files_dir`.
@@ -2125,6 +2157,9 @@ that lock.
 
 * `bundle` - Directory holding `<PluginKey fs-id>/plugin.toml` trees.
 * `files_dir` - Host `$BOOKCLERK_FILES_DIR` that owns `install-ledger.json`.
+* `search_dirs` - Every folder this host discovers plugins in. A plugin
+  there that already uses a bundled plugin's alias keeps it: two plugins
+  with one alias stop discovery, and with it the library database.
 
 #### Returns
 
@@ -2350,6 +2385,15 @@ pub fn platform_artifact(
 ```
 
 Looks up a known platform artifact by package name + manifest id.
+
+### platform_artifact_for_key
+
+```rust
+pub fn platform_artifact_for_key(key: &PluginKey) -> Option<&'static PlatformArtifact>
+```
+
+The platform artifact `key` names, if it is a known Bookclerk platform
+[`PluginKey`](#pluginkey).
 
 ### fetch_artifact
 

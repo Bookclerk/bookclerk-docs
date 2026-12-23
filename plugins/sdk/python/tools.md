@@ -22,6 +22,7 @@ See `docs/plugins/README.md` for manifest fields and runtime requirements.
 | [`validate_module_declarations`](#validate_module_declarations) | function | Check main and `[[modules]]` extensions. |
 | [`module_load_key`](#module_load_key) | function | Relative key a modules-directory walk uses for a `[[modules]]` path. |
 | [`workerd_module_is_embedded`](#workerd_module_is_embedded) | function | True when the walk embeds this filename. |
+| [`validate_description`](#validate_description) | function | Validate a `plugin.toml` `description` value. |
 | [`validate_logo`](#validate_logo) | function | Classify and validate a `plugin.toml` logo value. |
 | [`validate_plugin_id`](#validate_plugin_id) | function | Validate a plugin id against the strict `[a-z0-9_]{2,32}` grammar. |
 | [`own_user_agent_host_ascii`](#own_user_agent_host_ascii) | function | Normalize an own-agent host to the form the host's policy holds. |
@@ -47,6 +48,7 @@ See `docs/plugins/README.md` for manifest fields and runtime requirements.
 | [`MAX_KV_NAMESPACE_VALUE_BYTES`](#max_kv_namespace_value_bytes) | constant | Largest `max_value_bytes` a `[[kv_namespaces]]` row may declare (1 MiB). |
 | [`MAX_KV_NAMESPACE_KEYS`](#max_kv_namespace_keys) | constant | Largest `max_keys` a `[[kv_namespaces]]` row may declare. |
 | [`LOGO_EXTENSIONS`](#logo_extensions) | constant | Allowed file extensions for embedded `plugin.toml` logo paths. |
+| [`MAX_DESCRIPTION_CHARS`](#max_description_chars) | constant | Longest `plugin.toml` `description`, in Unicode code points. |
 | [`MAX_OWN_USER_AGENT_HOSTS`](#max_own_user_agent_hosts) | constant | Most hosts one `[capabilities.network.own_user_agent]` table may list. |
 | [`MAX_OWN_USER_AGENT_REASON_CHARS`](#max_own_user_agent_reason_chars) | constant | Longest `own_user_agent.reason`, in characters. |
 | [`MAX_HOST_ENV_NAMES`](#max_host_env_names) | constant | Most variables one `[capabilities.host_env]` table may list. |
@@ -254,6 +256,24 @@ True when the walk embeds this filename.
 **Returns**
 
 Whether the extension is `.js`, `.mjs`, `.py`, `.wasm`, or `.json`.
+
+### validate_description
+
+```python
+def validate_description(raw: str) -> None
+```
+
+Validate a `plugin.toml` `description` value.
+
+Mirrors Rust `validate_description`: one line of plain text.
+
+**Args**
+
+- `raw`: Raw `description` string from the manifest.
+
+**Raises**
+
+- `ValueError`: If the text has a line break or another control character, is blank, or is too long.
 
 ### validate_logo
 
@@ -682,6 +702,14 @@ LOGO_EXTENSIONS = ('.png', '.jpg', '.jpeg', '.gif', '.webp', '.svg', '.ico')
 ```
 
 Allowed file extensions for embedded `plugin.toml` logo paths.
+
+### MAX_DESCRIPTION_CHARS
+
+```python
+MAX_DESCRIPTION_CHARS = 300
+```
+
+Longest `plugin.toml` `description`, in Unicode code points.
 
 ### MAX_OWN_USER_AGENT_HOSTS
 

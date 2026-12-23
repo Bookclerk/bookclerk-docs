@@ -70,7 +70,6 @@ never verify a signature.
 | [`VISITOR_NAME`](#visitor_name) | constant | Display name of the demo visitor. |
 | [`VISITOR_PASSWORD_ENV`](#visitor_password_env) | constant | The environment variable that carries the demo visitor's password to the seed. The bake (`packaging/demo/bake-seed.sh`) sets it for the seed run only; without it the seed adds no visitor and the Worker bootstraps the Owner at boot instead. |
 | [`STOREFRONTS`](#storefronts) | constant | Every storefront Sam has an account at, in the order the accounts are added. |
-| [`EXTRA_PLUGINS`](#extra_plugins) | constant | Plugins the demo runs besides the storefronts, by manifest id: what the demo Worker enables as optional (`OPTIONAL_PLUGINS` in `tools/demo/src/lifecycle.ts`). The seed enables them too, so a baked image already has them, and one missing from the image is skipped. |
 | [`OBSERVABILITY_STORE`](#observability_store) | constant | The observability store's manifest id. Only the bake enables it (the Worker does not: without `STORE_SETTINGS` it would wait for a bucket the demo has no destination for), so a demo built without it runs as before. |
 | [`STORE_SETTINGS`](#store_settings) | constant | Settings the demo's store runs with, sized for a 1 GiB container that lives 30 minutes: records stay in memory (the demo has no storage destination, so acquire stays impossible), 8 MiB per signal, no file cache, and a query holds at most 32 MiB of records. |
 | [`SAMPLE_BRANCH`](#sample_branch) | constant | Node id of Sam's offline branch. |
@@ -659,17 +658,6 @@ pub const STOREFRONTS: [Storefront; 4] = _;
 ```
 
 Every storefront Sam has an account at, in the order the accounts are added.
-
-### EXTRA_PLUGINS
-
-```rust
-pub const EXTRA_PLUGINS: [&str; 1] = _;
-```
-
-Plugins the demo runs besides the storefronts, by manifest id: what the
-demo Worker enables as optional (`OPTIONAL_PLUGINS` in
-`tools/demo/src/lifecycle.ts`). The seed enables them too, so a baked
-image already has them, and one missing from the image is skipped.
 
 ### OBSERVABILITY_STORE
 

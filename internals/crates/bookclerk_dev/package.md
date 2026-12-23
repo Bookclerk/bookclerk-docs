@@ -10,7 +10,7 @@ Release packaging aligned with `docs/plugins/registry.md` artifact naming.
 | [`uses_zip_archive`](#uses_zip_archive) | function | Whether archives for this Bookclerk target (or rustc triple) use `.zip`. |
 | [`package_plugins`](#package_plugins) | function | Packages discovered plugin guests into the release artifacts directory. |
 | [`package_hosts`](#package_hosts) | function | Packages host binaries (`bookclerk`, `bookclerkd`, helpers) into artifacts. |
-| [`package_platform`](#package_platform) | function | Packages platform-only guests (sqlite / local) into artifacts. |
+| [`package_platform`](#package_platform) | function | Packages platform guests (sqlite, local, embedder, media_download, metadata_files) into artifacts. |
 | [`stage_desktop_runtime`](#stage_desktop_runtime) | function | Stages the host runtime the desktop app's packages carry. |
 | [`tauri_build_command`](#tauri_build_command) | function | The `cargo tauri build` call that bundles the desktop app with the packaging configs, run in the desktop crate. |
 | [`DESKTOP_RUNTIME_STAGE`](#desktop_runtime_stage) | constant | Where `stage_desktop_runtime` puts the desktop app's runtime, under `target/`. `crates/bookclerk-desktop/tauri.packaging.json` bundles this folder as the app's `runtime/` resource. |
@@ -127,7 +127,7 @@ Panics when an internal invariant does not hold.
 pub fn package_platform(root: &Path, out_dir: &Path, version: &str) -> Result<()>
 ```
 
-Packages platform-only guests (sqlite / local) into artifacts.
+Packages platform guests (sqlite, local, embedder, media_download, metadata_files) into artifacts.
 
 #### Arguments
 
