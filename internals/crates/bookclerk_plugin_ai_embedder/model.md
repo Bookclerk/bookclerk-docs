@@ -5,13 +5,14 @@ A model directory: what is in it, and the model loaded from it.
 [`inspect`](#inspect) is cheap: it reads `model.json` and looks at file sizes, so
 the plugin can list its models without loading one. [`load`](#load) reads and
 verifies every file against the SHA-256 the description lists, then
-builds the tokenizer, the row packs and the graph.
+builds the tokenizer and the graph. The token rows stay on disk
+([`RowFile`](rows.md#rowfile)).
 
 | Item | Kind | Summary |
 | --- | --- | --- |
 | [`Listing`](#listing) | struct | What `inspect` found in a model directory. |
 | [`Embedding`](#embedding) | struct | One text's vector and whether a pack was missing for it. |
-| [`LoadedModel`](#loadedmodel) | struct | A model in memory. |
+| [`LoadedModel`](#loadedmodel) | struct | A model ready to run: the tokenizer and the graph in memory, the token rows read from disk as texts need them. |
 | [`ModelError`](#modelerror) | enum | Why a model directory could not be listed, loaded or run. |
 | [`inspect`](#inspect) | function | Looks at a model directory without loading the model. |
 | [`load`](#load) | function | Loads the model a listing describes. |
@@ -73,7 +74,8 @@ pub struct LoadedModel {
 }
 ```
 
-A model in memory.
+A model ready to run: the tokenizer and the graph in memory, the token
+rows read from disk as texts need them.
 
 #### LoadedModel::revision
 
@@ -106,7 +108,8 @@ Embeds one text.
 
 ##### Errors
 
-When the tokenizer or the graph fails, or the output is not finite.
+When the tokenizer or the graph fails, a row cannot be read, or the
+output is not finite.
 
 Implements: `Debug`
 

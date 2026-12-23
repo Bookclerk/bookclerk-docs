@@ -1253,6 +1253,7 @@
     "internals/crates/bookclerk_plugin_ai_embedder/engine",
     "internals/crates/bookclerk_plugin_ai_embedder/model",
     "internals/crates/bookclerk_plugin_ai_embedder/plugin",
+    "internals/crates/bookclerk_plugin_ai_embedder/rows",
     "internals/crates/bookclerk_plugin_ai_embedder/text",
     "internals/crates/bookclerk_plugin_catalog/README",
     "internals/crates/bookclerk_plugin_catalog/model_fetch_testing",

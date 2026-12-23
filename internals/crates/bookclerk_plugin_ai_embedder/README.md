@@ -12,8 +12,8 @@ A run goes through three modules:
 
 1. [`text`](text.md) turns a text into the model's token ids with the whole
    vocabulary (`bookclerk-sentencepiece`).
-2. [`model`](model.md) looks each token's table rows up in the row packs on disk
-   (`bookclerk-model-pack`) and spells a token whose row is missing with
+2. [`model`](model.md) reads each token's table rows from the row packs on disk
+   ([`rows`](rows.md), `bookclerk-model-pack`) and spells a token whose row is missing with
    smaller pieces.
 3. [`engine`](engine.md) runs the cut ONNX graph on those rows with the pinned ONNX
    Runtime shared library that sits beside the plugin's executable.
@@ -32,6 +32,7 @@ The layout of a model directory is described in
 - [`engine`](engine.md): Running a cut graph with ONNX Runtime.
 - [`model`](model.md): A model directory: what is in it, and the model loaded from it.
 - [`plugin`](plugin.md): The plugin's `ai` entrypoint over the model directories on disk.
+- [`rows`](rows.md): Row packs left on disk: a row is read when a text needs it.
 - [`text`](text.md): From a text to the model's token ids.
 
 ## Constants

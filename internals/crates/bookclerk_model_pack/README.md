@@ -16,10 +16,11 @@ parts. One model directory holds:
 | language rows (`<tag>.rows`) | The other rows the texts of one language use. |
 
 The model plugin tokenizes with the whole vocabulary, looks each token's
-row up in the row packs it has, and passes only those rows to the
-graph. Token ids for a text are therefore the published model's own ids
-whichever packs are present, and the output for a text whose rows are
-all present is bit-identical to the published model's.
+row up in the row packs it has, reads only those rows from disk and
+passes them to the graph. Token ids for a text are therefore the
+published model's own ids whichever packs are present, and the output
+for a text whose rows are all present is bit-identical to the published
+model's.
 
 Everything here is sans-IO: functions take bytes and return validated
 values, so the plugin, the pack builder's tests and the fuzzers run the
@@ -35,11 +36,12 @@ same code. See `docs/internals/model-packs.md`.
 | [`Sha256Hex`](#sha256hex) | struct | A SHA-256 digest as 64 lowercase hexadecimal characters. |
 | [`TableSpec`](#tablespec) | struct | One token table the graph takes as an input: `[tokens, width]`. |
 | [`TokenizerSpec`](#tokenizerspec) | struct | The tokenizer and how a text is framed for the model. |
-| [`Rows`](#rows) | struct | A checked row pack held in memory. |
+| [`RowIndex`](#rowindex) | struct | Where a row pack keeps each token's row: its checked header and id column, without the rows. |
 | [`Element`](#element) | enum | Element type of a token table. |
 | [`Pooling`](#pooling) | enum | How the graph's output becomes one vector per text. |
 | [`PackError`](#packerror) | enum | Why a model directory's file was refused. |
 | [`file_matches`](#file_matches) | function | Whether a file on disk has a given length and SHA-256, read in pieces so its size never matters to memory. |
+| [`reader_matches`](#reader_matches) | function | Whether what `reader` gives until its end has a given length and SHA-256, read in pieces so its size never matters to memory. |
 | [`encode_rows`](#encode_rows) | function | Writes a row pack. |
 | [`revision`](#revision) | function | The revision of a loaded model: a digest of its description, which lists the digest of every file, and of the languages loaded. |
 | [`MANIFEST_FILE`](#manifest_file) | constant | Name of the model description inside a model directory. |
@@ -353,37 +355,68 @@ The tokenizer and how a text is framed for the model.
 
 Implements: `Clone`, `Debug`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`
 
-### Rows
+### RowIndex
 
 ```rust
-pub struct Rows {
+pub struct RowIndex {
     /* private fields */
 }
 ```
 
-A checked row pack held in memory.
+Where a row pack keeps each token's row: its checked header and id
+column, without the rows.
 
-Built by [`Rows::parse`](#rowsparse); afterwards every lookup is a binary search
-over the id column and cannot fail on the pack's content.
+The rows are most of a pack (100 MB of bekko-a8m's), and a text needs a
+few hundred of them, so the reader keeps only this index in memory and
+reads a row from the file when a text needs it. Reading a pack takes two
+steps: [`RowIndex::head_bytes`](#rowindexhead_bytes) says how much of the file comes before
+the rows, and [`RowIndex::parse`](#rowindexparse) checks that part against the file's
+length. Afterwards [`RowIndex::offset`](#rowindexoffset) is a binary search that cannot
+fail on the pack's content.
 
-#### Rows::parse
+#### RowIndex::head_bytes
 
 ```rust
-pub fn parse(bytes: Vec<u8>, row_bytes: usize) -> Result<Self, PackError>
+pub fn head_bytes(start: &[u8], row_bytes: usize) -> Result<usize, PackError>
 ```
 
-Checks a row pack and takes ownership of it.
+Bytes at the start of a pack that [`RowIndex::parse`](#rowindexparse) needs: the
+header and the token ids.
 
 ##### Arguments
 
-* `bytes` - The whole file.
+* `start` - The file's first [`ROWS_HEADER_BYTES`](#rows_header_bytes) bytes, or more.
+* `row_bytes` - Bytes per row the model's tables add up to.
+
+##### Returns
+
+At most 16 MB, whatever the header says.
+
+##### Errors
+
+The first rule of the header's layout the file breaks; see
+[`PackError`](#packerror).
+
+#### RowIndex::parse
+
+```rust
+pub fn parse(head: &[u8], file_bytes: u64, row_bytes: usize) -> Result<Self, PackError>
+```
+
+Checks everything in a pack but the rows themselves.
+
+##### Arguments
+
+* `head` - The start of the file, [`RowIndex::head_bytes`](#rowindexhead_bytes) long;
+  anything after that is not read.
+* `file_bytes` - Length of the whole file.
 * `row_bytes` - Bytes per row the model's tables add up to.
 
 ##### Errors
 
 The first rule of the layout the file breaks; see [`PackError`](#packerror).
 
-#### Rows::len
+#### RowIndex::len
 
 ```rust
 pub fn len(&self) -> usize
@@ -391,7 +424,7 @@ pub fn len(&self) -> usize
 
 Rows in the pack.
 
-#### Rows::is_empty
+#### RowIndex::is_empty
 
 ```rust
 pub fn is_empty(&self) -> bool
@@ -399,7 +432,7 @@ pub fn is_empty(&self) -> bool
 
 Whether the pack has no rows.
 
-#### Rows::row_bytes
+#### RowIndex::row_bytes
 
 ```rust
 pub fn row_bytes(&self) -> usize
@@ -407,21 +440,21 @@ pub fn row_bytes(&self) -> usize
 
 Bytes per row.
 
-#### Rows::ids
+#### RowIndex::ids
 
 ```rust
-pub fn ids(&self) -> impl Iterator<Item = u32> + '_
+pub fn ids(&self) -> &[u32]
 ```
 
 The token ids in the pack, ascending.
 
-#### Rows::row
+#### RowIndex::offset
 
 ```rust
-pub fn row(&self, id: u32) -> Option<&[u8]>
+pub fn offset(&self, id: u32) -> Option<u64>
 ```
 
-The row of token `id`.
+Where the row of token `id` starts in the file.
 
 ##### Arguments
 
@@ -429,8 +462,8 @@ The row of token `id`.
 
 ##### Returns
 
-The row's [`Rows::row_bytes`](#rowsrow_bytes) bytes, or `None` when the pack does not
-hold the token.
+The offset of the row's [`RowIndex::row_bytes`](#rowindexrow_bytes) bytes from the start
+of the file, or `None` when the pack does not hold the token.
 
 Implements: `Clone`, `Debug`, `Eq`, `PartialEq`
 
@@ -544,6 +577,25 @@ so its size never matters to memory.
 
 False when the file cannot be read or either differs.
 
+### reader_matches
+
+```rust
+pub fn reader_matches(reader: impl Read, bytes: u64, sha256: &Sha256Hex) -> bool
+```
+
+Whether what `reader` gives until its end has a given length and
+SHA-256, read in pieces so its size never matters to memory.
+
+#### Arguments
+
+* `reader` - The content, from its start.
+* `bytes` - The length it must have.
+* `sha256` - The digest it must have.
+
+#### Returns
+
+False when reading fails or either differs.
+
 ### encode_rows
 
 ```rust
@@ -559,7 +611,7 @@ Writes a row pack.
 
 #### Returns
 
-The file, which [`Rows::parse`](#rowsparse) accepts.
+The file, which [`RowIndex::parse`](#rowindexparse) accepts.
 
 #### Errors
 
