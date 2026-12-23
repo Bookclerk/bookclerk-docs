@@ -9231,7 +9231,9 @@ Store ids hidden in Discover. Empty = all sources including future.
 discover_language: string | null;
 ```
 
-`null` / omitted = browser language; `__all__` = no hard filter.
+For search and the Discover shelves. `null` / omitted = browser language in
+search and the languages the viewer listens in on the shelves (English when
+none is known); `__all__` = no filter.
 
 ##### discover\_sort
 

@@ -4011,7 +4011,7 @@ Loads preferences for the caller with a 3s timeout, creating defaults when missi
   - `disabled_shelves` *array of string*, **required** — Lowercased Discover shelf ids the user has hidden.
   - `discover_sort` *string*, **required** — Discover sort key (`relevance`, `popularity`, …).
   - `discover_sort_dir` *string*, **required** — Discover sort direction (`asc` or `desc`).
-  - `discover_language` *string or null* — `null` = use browser language on the client.
+  - `discover_language` *string or null* — Language of catalog search and the Discover shelves (`en`), or `__all__` for every language. `null` = the browser's language in search, and the languages the caller listens in on the shelves (English when none is known).
   - `discover_excluded_sources` *array of string*, **required** — Lowercased store ids hidden from Discover results.
   - `theme` *string*, **required** — Appearance preference (`system`, `light`, or `dark`).
   - `taste_chart` *[`TasteChart`](schemas.md#tastechart)*, **required** — The chart My Taste draws the taste as.
@@ -4135,7 +4135,7 @@ Schema:
         "string",
         "null"
       ],
-      "description": "`null` = use browser language on the client.",
+      "description": "Language of catalog search and the Discover shelves (`en`), or\n`__all__` for every language. `null` = the browser's language in\nsearch, and the languages the caller listens in on the shelves\n(English when none is known).",
       "example": "en"
     },
     "discover_excluded_sources": {
@@ -4298,7 +4298,7 @@ Merges a preferences PATCH onto the caller’s stored row and writes it back.
 - `disabled_shelves` *array of string or null* — Replacement hidden-shelf list when set.
 - `discover_sort` *string or null* — Replacement Discover sort key when set.
 - `discover_sort_dir` *string or null* — Replacement Discover sort direction when set.
-- `discover_language` *string or null* — Present with a value sets the language; present as `null` clears it to the browser's; left out leaves it unchanged.
+- `discover_language` *string or null* — Language of catalog search and the Discover shelves. Present with a value (a code, or `__all__` for every language) sets it; present as `null` clears it, so search uses the browser's and the shelves the languages the caller listens in (English when none is known); left out leaves it unchanged.
 - `discover_excluded_sources` *array of string or null* — Replacement excluded-store list when set.
 - `theme` *string or null* — Replacement appearance preference when set (`system`, `light`, `dark`).
 - `taste_chart` *[`TasteChart`](schemas.md#tastechart) or null* — Replacement chart for My Taste when set.
@@ -4310,7 +4310,7 @@ Merges a preferences PATCH onto the caller’s stored row and writes it back.
   - `disabled_shelves` *array of string*, **required** — Lowercased Discover shelf ids the user has hidden.
   - `discover_sort` *string*, **required** — Discover sort key (`relevance`, `popularity`, …).
   - `discover_sort_dir` *string*, **required** — Discover sort direction (`asc` or `desc`).
-  - `discover_language` *string or null* — `null` = use browser language on the client.
+  - `discover_language` *string or null* — Language of catalog search and the Discover shelves (`en`), or `__all__` for every language. `null` = the browser's language in search, and the languages the caller listens in on the shelves (English when none is known).
   - `discover_excluded_sources` *array of string*, **required** — Lowercased store ids hidden from Discover results.
   - `theme` *string*, **required** — Appearance preference (`system`, `light`, or `dark`).
   - `taste_chart` *[`TasteChart`](schemas.md#tastechart)*, **required** — The chart My Taste draws the taste as.
@@ -4448,7 +4448,7 @@ Schema:
         "string",
         "null"
       ],
-      "description": "`null` = use browser language on the client.",
+      "description": "Language of catalog search and the Discover shelves (`en`), or\n`__all__` for every language. `null` = the browser's language in\nsearch, and the languages the caller listens in on the shelves\n(English when none is known).",
       "example": "en"
     },
     "discover_excluded_sources": {

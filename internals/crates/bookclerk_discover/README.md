@@ -215,7 +215,7 @@ See `docs/` Discover / library product docs for operator-facing behavior.
 | [`FEED_CALL_MAX_AGE`](#feed_call_max_age) | constant | How long a store feed's cached answer is kept: the longest refresh interval honoured (30 days) plus the shelf grace (48 hours), so pruning never drops an answer Discover may still reuse or show. The sum is checked in a test. |
 | [`HOUSEHOLD_BLEND_WEIGHT`](#household_blend_weight-1) | constant | The most a household book counts in a member's taste while it blends in, relative to one of their own (`household_blend_weight`). |
 | [`OWN_TASTE_THRESHOLD`](#own_taste_threshold) | constant | Books and listens of their own a subject needs before the household's books stop blending into their taste. |
-| [`RANKING_POLICY_VERSION`](#ranking_policy_version) | constant | Version of the rules a ranking scores by beside the profile: how evidence becomes seed weights, the library's share, what a low rating does and what a candidate's genres add. Part of a taste's input digest, so a release that weighs evidence another way builds every taste again. |
+| [`RANKING_POLICY_VERSION`](#ranking_policy_version) | constant | Version of the rules a ranking scores by beside the profile: how evidence becomes seed weights, the library's share, what a low rating does, what a candidate's genres add and which languages the reader listens in. Part of a taste's input digest, so a release that weighs evidence another way builds every taste again. |
 | [`STARTER_GENRES`](#starter_genres) | constant | Genres browsed for a thin taste, in the order the stores are asked (the call budget may stop before the end). |
 | [`STARTER_GENRE_MIN_SEEDS`](#starter_genre_min_seeds) | constant | Seeds below which a fetch also browses each store's `STARTER_GENRES`, so a new library still gets shelves. |
 | [`STORE_CALL_MAX_AGE`](#store_call_max_age) | constant | How long a cached storefront answer is reused (the daily refresh). |
@@ -1392,6 +1392,7 @@ pub struct SubjectTaste {
     pub wished_at: HashMap<String, DateTime<Utc>>,
     pub linked_sources: HashSet<String>,
     pub owned: OwnedIdentities,
+    /* private fields */
 }
 ```
 
@@ -1642,6 +1643,7 @@ pub struct RecommendOptions {
     pub storefront_max_remote_calls: usize,
     pub exclude_graphicaudio_series_sets: bool,
     pub disabled_shelves: Vec<String>,
+    pub discover_language: Option<String>,
     pub embeddings_enabled: bool,
 }
 ```
@@ -1667,6 +1669,10 @@ Tunables for [`recommend`](#recommend).
 - `exclude_graphicaudio_series_sets`: Drop GraphicAudio Magento series-set SKUs from discovery candidates.
 - `disabled_shelves`: Shelf kinds / ids to hide (`finish_series`, `author`, `genre`, `from_store`, …).
   Empty = offer every shelf Discover can build.
+- `discover_language`: The preferred language as saved (a code, or `__all__` for every
+  language); `None` detects the languages from the taste. Read by the
+  ranking that uses no stored taste ([`recommend_feed`](#recommend_feed)); a stored
+  taste takes it from its subject's preferences.
 - `embeddings_enabled`: When false, skip embedding similarity and use heuristic ranking only.
 
 Implements: `Clone`, `Debug`, `Default`
@@ -5019,6 +5025,7 @@ their taste is no part of it, and with the library's books turned off
 (`LibraryStore::taste_choices`) nothing of the household's stands in. With no signal of their own
 at all (a new member, or a visitor who has connected no store yet), and
 always for the operator, the household library is used as it stands.
+The language they chose in Preferences, if any, comes with it.
 
 #### Arguments
 
@@ -6473,12 +6480,13 @@ books stop blending into their taste.
 ### RANKING_POLICY_VERSION
 
 ```rust
-pub const RANKING_POLICY_VERSION: u32 = 2;
+pub const RANKING_POLICY_VERSION: u32 = 3;
 ```
 
 Version of the rules a ranking scores by beside the profile: how
 evidence becomes seed weights, the library's share, what a low rating
-does and what a candidate's genres add. Part of a taste's input digest, so a release that weighs
+does, what a candidate's genres add and which languages the reader
+listens in. Part of a taste's input digest, so a release that weighs
 evidence another way builds every taste again.
 
 ### STARTER_GENRES
