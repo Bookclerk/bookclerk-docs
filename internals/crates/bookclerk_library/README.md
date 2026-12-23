@@ -560,6 +560,7 @@ the external guest RPC. This crate owns the greenfield schema
 - `store::playback::reaches_end`
 - `store::playback::Bookmark`
 - `store::playback::NewPlaybackSession`
+- `store::playback::OfflineListening`
 - `store::playback::PlaybackChange`
 - `store::playback::PlaybackEdition`
 - `store::playback::PlaybackEvent`
@@ -570,6 +571,7 @@ the external guest RPC. This crate owns the greenfield schema
 - `store::playback::PlaybackSync`
 - `store::playback::PlayedCopy`
 - `store::playback::PlayerKind`
+- `store::playback::PositionCopy`
 - `store::playback::ProgressCursor`
 - `store::playback::MAX_BOOKMARKS_PER_EDITION`
 - `store::playback::MAX_BOOKMARK_TITLE_BYTES`
