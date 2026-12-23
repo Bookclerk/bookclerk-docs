@@ -2,7 +2,7 @@
 
 In-process system tray for `bookclerkd` (opens the web UI in a browser).
 
-- Linux: StatusNotifierItem via `ksni` (no GTK/WebKit)
+- Linux: a StatusNotifierItem served over `zbus` (no GTK/WebKit)
 - Windows / macOS: `tray-icon` with default features disabled (no GTK)
 
 | Item | Kind | Summary |
@@ -11,6 +11,10 @@ In-process system tray for `bookclerkd` (opens the web UI in a browser).
 | [`run_blocking`](#run_blocking) | function | Run the tray on the current thread until the user chooses Quit tray. |
 | [`spawn`](#spawn) | function | Start the tray on a dedicated OS thread (safe beside the Tokio HTTP runtime). |
 | [`SharedTrayConfig`](#sharedtrayconfig) | type alias | Shared tray config so the daemon can refresh `base_url` after listen rebinds. |
+
+## Modules
+
+- [`menu`](menu.md): The tray menu, and how it answers a panel's requests.
 
 ## Structs
 

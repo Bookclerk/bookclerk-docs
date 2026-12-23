@@ -26,6 +26,8 @@ window does:
   own account on a library the branch joined).
 - [`sign_in_ttl`]: how long that sign-in stays open, from the start
   route's answer.
+- [`media_controls`]: which requests from the Linux session bus to the
+  window's media controls reach the player.
 
 | Item | Kind | Summary |
 | --- | --- | --- |
@@ -50,6 +52,10 @@ window does:
 | [`LIVE_PATH`](#live_path) | constant | The live WebSocket's path, which a custom scheme cannot carry. The same value as `bookclerkd`'s `live::LIVE_PATH` (a test there checks). |
 | [`MAX_SIGN_IN_SECS`](#max_sign_in_secs) | constant | Longest sign-in a start route may open, in seconds, whatever its answer says. |
 | [`MAIN_WINDOW_LABEL`](#main_window_label) | constant | The label of the desktop app's one window, the only webview the `live` command answers. |
+
+## Modules
+
+- [`media_controls`](media_controls.md): Which requests to the desktop's media controls reach the player.
 
 ## Enums
 
