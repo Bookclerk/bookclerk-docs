@@ -63,7 +63,7 @@ at the record boundary and uses these entities (`Entity::find`,
 - [`domain_events`](domain_events.md): SeaORM entity for the durable `domain_events` outbox.
 - [`edition_acquisitions`](edition_acquisitions.md): SeaORM entity for `edition_acquisitions`: each edition's acquire state.
 - [`edition_chapters`](edition_chapters.md): SeaORM entity for `edition_chapters`: the chapter list an edition's claims resolved to, per language (`store::chapters`).
-- [`edition_copies`](edition_copies.md): SeaORM entity for `edition_copies`: each edition's copy at each output destination and where it stands (storage destinations ADR, `docs/adr/storage-destinations.md`, decision 3).
+- [`edition_copies`](edition_copies.md): SeaORM entity for `edition_copies`: each edition's copies at each output destination and where each stands (storage destinations ADR, `docs/adr/storage-destinations.md`, decision 3).
 - [`edition_enrich_attempts`](edition_enrich_attempts.md): SeaORM entity for the `edition_enrich_attempts` table (composite primary key).
 - [`edition_evidence_checks`](edition_evidence_checks.md): SeaORM entity for `edition_evidence_checks`: what a book's own files said against what the acquire expected (`store::evidence_checks`).
 - [`edition_file_streams`](edition_file_streams.md): SeaORM entity for `edition_file_streams`: each audio stream a probe found in one stored file (`edition_files`), so a file that carries several languages or qualities keeps all of them (`docs/adr/audio-streams.md`). Written with the file's probe, in one batch, by `crate::LibraryStore::set_edition_file_probe` and its siblings; read back with the file only when `Model::probed_at` matches the file row's.

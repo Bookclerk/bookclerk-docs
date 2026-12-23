@@ -24,7 +24,7 @@ content-source plugins; this crate never sees license keys. See
 | [`AcquireMetadata`](#acquiremetadata) | struct | The deployed metadata providers an acquire asks for the plain-audio overlay (catalog tags, cover and chapter layout of an enriched ASIN), and what turns the overlay's cover URL into an image. |
 | [`AcquireRequest`](#acquirerequest) | struct | Request to acquire a single title. |
 | [`AcquireResult`](#acquireresult) | struct | Result after a successful acquire. |
-| [`CopyOutcome`](#copyoutcome) | struct | What one destination ended up with in one acquire. |
+| [`CopyOutcome`](#copyoutcome) | struct | What one destination ended up with of one copy in one acquire. |
 | [`CopyAudio`](#copyaudio) | struct | One audio file of a stored copy, read to local disk, in play order. |
 | [`PreparedAlignment`](#preparedalignment) | struct | A provider layout placed on the timeline of a specific copy. Preparing it requires durations; only recording it needs the audio. |
 | [`RealignTarget`](#realigntarget) | struct | The edition a copy belongs to and how its provider is asked. |
@@ -34,7 +34,7 @@ content-source plugins; this crate never sees license keys. See
 | [`ScanCheckpoint`](#scancheckpoint) | struct | Versioned scan progress stored in the job payload checkpoint. |
 | [`StoreAccess`](#storeaccess) | enum | Whether an acquire may ask the title's store for what its stored copies lack. |
 | [`AcquireError`](#acquireerror) | enum | Failures from the acquire / convert / reconcile pipeline. |
-| [`CopyResult`](#copyresult) | enum | Whether a destination holds an acquire's audio. |
+| [`CopyResult`](#copyresult) | enum | Whether a destination holds one copy of an acquire's audio. |
 | [`RealignOutcome`](#realignoutcome) | enum | What `realign_copy` did. |
 | [`from_store`](#from_store) | function | True when the library downloaded its copy from `store`, the store this install's title belongs to. A copy whose store the library does not know is never taken, and one from another store only replaces the install's own download when it is the better copy. |
 | [`match_storage_to_library`](#match_storage_to_library) | function | List audio in storage, probe metadata (no body download), match to library. |
@@ -940,8 +940,8 @@ Result after a successful acquire.
   a joined library replaced afterwards), 2 when that library copy then
   failed packaging and the store was asked again. Download pacing
   counts each against the account (`bookclerk_library::pacing`).
-- `copies`: Each destination this acquire wrote or found the audio on, and the
-  ones whose writes failed; recorded as the edition's copies
+- `copies`: Each copy this acquire wrote or found on a destination, and the ones
+  whose writes failed; recorded as the edition's copies
   (`edition_copies`) once the acquire returns. Empty when nothing was
   written or checked per destination (an edition already stored
   everywhere, or a companion PDF).
@@ -953,15 +953,21 @@ Implements: `Clone`, `Debug`, `Deserialize<'de>`, `Serialize`
 ```rust
 pub struct CopyOutcome {
     pub destination: DestinationId,
+    pub copy: Option<OutputCopy>,
+    pub language: Option<String>,
     pub result: CopyResult,
 }
 ```
 
-What one destination ended up with in one acquire.
+What one destination ended up with of one copy in one acquire.
 
 **Fields**
 
 - `destination`: The destination's id.
+- `copy`: The output copy (`output.copies`, or the main output's); `None` when
+  the audio is of no known one.
+- `language`: The language the copy was made in, when it is made once per language
+  (normalized, `en`).
 - `result`: Whether the destination now holds the audio.
 
 Implements: `Clone`, `Debug`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`
@@ -1298,12 +1304,12 @@ pub enum CopyResult {
 }
 ```
 
-Whether a destination holds an acquire's audio.
+Whether a destination holds one copy of an acquire's audio.
 
 **Variants**
 
 - `Stored`: The destination holds the complete files.
-  - `key`: The edition's primary audio key there.
+  - `key`: The copy's primary audio key there.
 - `Failed`: The destination's writes failed; the copy is retried later.
   - `error`: The last write's error.
 
