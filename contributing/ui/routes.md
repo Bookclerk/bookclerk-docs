@@ -671,7 +671,7 @@ own history entry instead of reopening from the next Observability link.
 | Parameter | Type | Default value | Description |
 | ------ | ------ | ------ | ------ |
 | `view` | [`AppView`](api.md#appview) | `undefined` | View to reflect in the path. |
-| `mode?` | `"replace"` \| `"push"` | `"push"` | History `push` (default) or `replace`. |
+| `mode?` | `"push"` \| `"replace"` | `"push"` | History `push` (default) or `replace`. |
 
 #### Returns
 
