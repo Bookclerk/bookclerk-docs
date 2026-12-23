@@ -215,6 +215,29 @@ another resolved concept sits below are left out.
 The record's most specific concepts, in first-matched order, each
 once.
 
+#### Vocabulary::settled_concepts
+
+```rust
+pub fn settled_concepts(&self, paths: &[Vec<LabelPiece<'_>>]) -> Vec<&Concept>
+```
+
+Resolves a record's genre label paths as [`Self::record_concepts`](#vocabularyrecord_concepts)
+does, and lets one path settle what another leaves open.
+
+A composite label ("Science Fiction & Fantasy") names each of its
+members. When another label of the record names one of them, or a
+concept below it, that is the one the record means, and the members
+only the composite named are left out.
+
+##### Arguments
+
+* `paths` - The record's label paths, each broadest first.
+
+##### Returns
+
+The record's most specific concepts, in first-matched order, each
+once.
+
 #### Vocabulary::with_ancestors
 
 ```rust
@@ -391,6 +414,25 @@ Lists a concept's direct children.
 ##### Returns
 
 The children in vocabulary file order; empty for a leaf or an
+unknown id.
+
+#### Vocabulary::label_keys
+
+```rust
+pub fn label_keys(&self, id: &ConceptId) -> Vec<&str>
+```
+
+Lists the lookup keys whose label names a concept: its own label and
+aliases, and the composite aliases it is one of the targets of.
+Aliases that name it only below one parent are left out.
+
+##### Arguments
+
+* `id` - The concept's id.
+
+##### Returns
+
+The keys as [`crate::label_key`](#label_key) writes them, sorted; empty for an
 unknown id.
 
 #### Vocabulary::thema_heading

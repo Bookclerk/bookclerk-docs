@@ -494,6 +494,7 @@ pub struct StorefrontCandidate {
     pub expression_id: Option<String>,
     pub store_url: Option<String>,
     pub publisher_votes: Vec<String>,
+    pub genre_texts: Vec<String>,
 }
 ```
 
@@ -548,6 +549,10 @@ A purchase candidate discovered from a storefront catalog (not owned locally).
   entry per listing that named one, in arrival order. Empty until a
   second listing merges in; [`Self::publisher`](#storefrontcandidate) is then the name most
   of them agree on (see `merge_candidate_metadata`). Never sent.
+- `genre_texts`: The genre text of each store listing merged into this row, each
+  distinct one once. Empty until a second listing merges in, since
+  [`Self::categories`](#storefrontcandidate) then keeps the longest alone and one store may
+  say what another leaves out ("Children's Audiobooks"). Never sent.
 
 Implements: `Clone`, `Debug`, `Deserialize<'de>`, `Serialize`
 
@@ -1748,7 +1753,8 @@ One ranked recommendation (typically an unowned storefront title).
   Kept only while a feed is built, not stored or served.
 - `off_taste`: Whether only a genre the stores were browsed by brought the card
   here, and the subject's taste, measured by meaning, holds nothing
-  like it. Such a card stays off the "Popular in" and
+  like it; or it is for children, the taste holds next to no
+  children's books, and nobody follows its series or author. Such a card stays off the "Popular in" and
   "Picked for you on" shelves; a store's own list still shows it.
   Kept only while a feed is built, not stored or served.
 - `wish_fits`: How close the card is by meaning to each of the subject's wished
@@ -5676,7 +5682,8 @@ shelves took, and no series is capped. Every title not wished appears on the
 shelf of the store where it costs the subject least (member price on
 stores they have an account with, list price elsewhere, its own store
 when no price is known), but for one [`Recommendation::off_taste`](#recommendation),
-which only a feed shelf shows.
+which only a feed shelf and the rows about a series or person the
+subject has show.
 
 Headings hold still: the authors, narrator, genres and wishes the last
 feed showed (`previous`, its shelf ids) keep their shelves while they
@@ -6480,7 +6487,7 @@ books stop blending into their taste.
 ### RANKING_POLICY_VERSION
 
 ```rust
-pub const RANKING_POLICY_VERSION: u32 = 3;
+pub const RANKING_POLICY_VERSION: u32 = 4;
 ```
 
 Version of the rules a ranking scores by beside the profile: how

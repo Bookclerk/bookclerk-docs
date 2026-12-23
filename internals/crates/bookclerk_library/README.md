@@ -408,11 +408,13 @@ the external guest RPC. This crate owns the greenfield schema
 - `store::library_index::LIBRARY_INDEX_LAYOUT`
 - `store::taste_rows::TASTE_ROWS_LAYOUT`
 - `store::work_detail::genre_concepts_of`
+- `store::work_detail::readership_of`
 - `store::work_detail::EditionDetail`
 - `store::work_detail::EditionIdentifier`
 - `store::work_detail::EditionListing`
 - `store::work_detail::HoldingHolder`
 - `store::work_detail::ListingHolding`
+- `store::work_detail::Readership`
 - `store::work_detail::StoreGenres`
 - `store::work_detail::WorkDetail`
 - `store::work_detail::WorkGenre`
@@ -503,6 +505,7 @@ the external guest RPC. This crate owns the greenfield schema
 - `store::evidence_checks::MAX_EVIDENCE_SOURCE_ID_BYTES`
 - `store::evidence_checks::MAX_REVIEW_PAGE`
 - `store::fallback_work_key`
+- `store::genre_listings::GenreListing`
 - `store::group_by_track`
 - `store::inject_dispatch_page_failures`
 - `store::library_model::call_number`
