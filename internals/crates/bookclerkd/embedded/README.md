@@ -81,6 +81,8 @@ the page over its own channel.
 - [`bookclerk_window_policy::APP_ORIGINS`](../../bookclerk_window_policy/README.md#app_origins)
 - [`bookclerk_window_policy::EMBEDDED_ORIGIN`](../../bookclerk_window_policy/README.md#embedded_origin)
 - [`bookclerk_window_policy::MAIN_WINDOW_LABEL`](../../bookclerk_window_policy/README.md#main_window_label)
+- [`crate::restart::is_requested` as `restart_is_requested`](../../bookclerkd_core/restart.md#is_requested)
+- [`crate::restart::requested` as `restart_requested`](../../bookclerkd_core/restart.md#requested)
 - [`bookclerk_media::PcmHeader`](../../bookclerk_media/pcm_wire.md#pcmheader)
 - [`bookclerk_media::PcmStream`](../../bookclerk_media/README.md#pcmstream)
 - `track::TrackError`
@@ -148,6 +150,29 @@ The running host.
 Returns an error when the configuration cannot be loaded or the host
 cannot start (an interrupted shared branch join, a control plane that does
 not open, or operator auth that cannot be built).
+
+#### EmbeddedHost::branch
+
+```rust
+pub fn branch(&self) -> Receiver<Option<bool>>
+```
+
+Whether this computer is a branch, for the shell: a branch outlives
+its window.
+
+##### Returns
+
+A receiver holding the last answer (`None` until the first look at
+the install) that changes when the install becomes or stops being a
+branch.
+
+#### EmbeddedHost::files_dir
+
+```rust
+pub async fn files_dir(&self) -> PathBuf
+```
+
+The files directory this host runs on.
 
 #### EmbeddedHost::handle
 

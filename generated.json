@@ -1361,6 +1361,7 @@
     "internals/crates/bookclerk_tls/ureq",
     "internals/crates/bookclerk_tray/README",
     "internals/crates/bookclerk_tray/menu",
+    "internals/crates/bookclerk_tray/sni",
     "internals/crates/bookclerk_window_policy/README",
     "internals/crates/bookclerk_window_policy/media_controls",
     "internals/crates/bookclerk_workerd/README",

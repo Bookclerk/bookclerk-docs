@@ -8,13 +8,17 @@ In-process system tray for `bookclerkd` (opens the web UI in a browser).
 | Item | Kind | Summary |
 | --- | --- | --- |
 | [`TrayConfig`](#trayconfig) | struct | Configuration for the in-process tray (no child `bookclerkd` process). |
+| [`IconRgba`](#iconrgba) | struct | The packaged tray icon as tightly packed RGBA pixels. |
+| [`tray_icon`](#tray_icon) | function | Decodes the packaged tray PNG into a StatusNotifierItem ARGB icon. |
+| [`icon_rgba`](#icon_rgba) | function | Decodes the packaged tray icon, for a shell that shows a tray of its own. |
 | [`run_blocking`](#run_blocking) | function | Run the tray on the current thread until the user chooses Quit tray. |
 | [`spawn`](#spawn) | function | Start the tray on a dedicated OS thread (safe beside the Tokio HTTP runtime). |
 | [`SharedTrayConfig`](#sharedtrayconfig) | type alias | Shared tray config so the daemon can refresh `base_url` after listen rebinds. |
 
 ## Modules
 
-- [`menu`](menu.md): The tray menu, and how it answers a panel's requests.
+- [`menu`](menu.md): A tray's menu, and how it answers a panel's requests.
+- [`sni`](sni.md): A StatusNotifierItem and its menu, served on the session D-Bus.
 
 ## Structs
 
@@ -122,7 +126,47 @@ Overrides the daemon HTTP base URL used for subsequent calls.
 
 Implements: `Clone`, `Debug`
 
+### IconRgba
+
+```rust
+pub struct IconRgba {
+    pub width: u32,
+    pub height: u32,
+    pub pixels: Vec<u8>,
+}
+```
+
+The packaged tray icon as tightly packed RGBA pixels.
+
+**Fields**
+
+- `width`: Pixels per row.
+- `height`: Number of rows.
+- `pixels`: Four bytes a pixel, row by row from the top left.
+
+Implements: `Clone`, `Debug`
+
 ## Functions
+
+### tray_icon
+
+```rust
+pub fn tray_icon() -> Icon
+```
+
+Decodes the packaged tray PNG into a StatusNotifierItem ARGB icon.
+
+#### Returns
+
+The icon with its size and ARGB pixel bytes.
+
+### icon_rgba
+
+```rust
+pub fn icon_rgba() -> IconRgba
+```
+
+Decodes the packaged tray icon, for a shell that shows a tray of its own.
 
 ### run_blocking
 
