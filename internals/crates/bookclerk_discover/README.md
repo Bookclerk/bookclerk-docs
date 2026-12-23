@@ -215,7 +215,7 @@ See `docs/` Discover / library product docs for operator-facing behavior.
 | [`FEED_CALL_MAX_AGE`](#feed_call_max_age) | constant | How long a store feed's cached answer is kept: the longest refresh interval honoured (30 days) plus the shelf grace (48 hours), so pruning never drops an answer Discover may still reuse or show. The sum is checked in a test. |
 | [`HOUSEHOLD_BLEND_WEIGHT`](#household_blend_weight-1) | constant | The most a household book counts in a member's taste while it blends in, relative to one of their own (`household_blend_weight`). |
 | [`OWN_TASTE_THRESHOLD`](#own_taste_threshold) | constant | Books and listens of their own a subject needs before the household's books stop blending into their taste. |
-| [`RANKING_POLICY_VERSION`](#ranking_policy_version) | constant | Version of the rules a ranking scores by beside the profile: how evidence becomes seed weights, the library's share, what a low rating does, what a candidate's genres add and which languages the reader listens in. Part of a taste's input digest, so a release that weighs evidence another way builds every taste again. |
+| [`RANKING_POLICY_VERSION`](#ranking_policy_version) | constant | Version of the rules a ranking scores by beside the profile: how evidence becomes seed weights, the library's share, what a low rating does, what a candidate's genres add, which languages the reader listens in and how a dramatisation counts. Part of a taste's input digest, so a release that weighs evidence another way builds every taste again. |
 | [`STARTER_GENRES`](#starter_genres) | constant | Genres browsed for a thin taste, in the order the stores are asked (the call budget may stop before the end). |
 | [`STARTER_GENRE_MIN_SEEDS`](#starter_genre_min_seeds) | constant | Seeds below which a fetch also browses each store's `STARTER_GENRES`, so a new library still gets shelves. |
 | [`STORE_CALL_MAX_AGE`](#store_call_max_age) | constant | How long a cached storefront answer is reused (the daily refresh). |
@@ -488,6 +488,7 @@ pub struct StorefrontCandidate {
     pub rating_overall: Option<f64>,
     pub rating_count: Option<i64>,
     pub is_abridged: Option<bool>,
+    pub is_dramatised: bool,
     pub is_explicit: Option<bool>,
     pub store_rank: Option<u32>,
     pub work_id: Option<String>,
@@ -531,6 +532,9 @@ A purchase candidate discovered from a storefront catalog (not owned locally).
 - `rating_overall`: Community overall rating when a storefront provided one.
 - `rating_count`: Number of ratings backing [`Self::rating_overall`](#storefrontcandidate) when known.
 - `is_abridged`: Abridged flag when the storefront provided one.
+- `is_dramatised`: Whether the edition is a dramatisation: its store or the shared
+  listing pool types it as one, or its title, subtitle or
+  narrators say so.
 - `is_explicit`: Whether the storefront marks the edition explicit (adult) content;
   `None` when it did not say.
 - `store_rank`: The storefront's own 1-based search rank for this hit (its declared
@@ -1691,6 +1695,8 @@ pub struct Recommendation {
     pub taste_points: f64,
     pub taste_axis: Option<usize>,
     pub off_taste: bool,
+    pub passed_over: bool,
+    pub yields: bool,
     pub wish_fits: Vec<(String, f32)>,
     pub title: String,
     pub authors: Option<String>,
@@ -1756,6 +1762,15 @@ One ranked recommendation (typically an unowned storefront title).
   like it; or it is for children, the taste holds next to no
   children's books, and nobody follows its series or author. Such a card stays off the "Popular in" and
   "Picked for you on" shelves; a store's own list still shows it.
+  Kept only while a feed is built, not stored or served.
+- `passed_over`: Whether the card is a dramatisation and the subject passes those
+  over. It then stays off every shelf an [`Self::off_taste`](#recommendation) card
+  stays off, and off the "Because you like" genre shelves and
+  "Similar to your books and wishes".
+  Kept only while a feed is built, not stored or served.
+- `yields`: Whether the card is a dramatisation that gives the work's card to a
+  narration whatever their scores: the subject passes dramatisations
+  over, or holds the card's series as narrated.
   Kept only while a feed is built, not stored or served.
 - `wish_fits`: How close the card is by meaning to each of the subject's wished
   works the ranking was given: `(work id, cosine)`, in the order of
@@ -5683,7 +5698,8 @@ shelf of the store where it costs the subject least (member price on
 stores they have an account with, list price elsewhere, its own store
 when no price is known), but for one [`Recommendation::off_taste`](#recommendation),
 which only a feed shelf and the rows about a series or person the
-subject has show.
+subject has show, or [`Recommendation::passed_over`](#recommendation), which the genre
+shelves and the similar titles leave out too.
 
 Headings hold still: the authors, narrator, genres and wishes the last
 feed showed (`previous`, its shelf ids) keep their shelves while they
@@ -6487,14 +6503,14 @@ books stop blending into their taste.
 ### RANKING_POLICY_VERSION
 
 ```rust
-pub const RANKING_POLICY_VERSION: u32 = 4;
+pub const RANKING_POLICY_VERSION: u32 = 5;
 ```
 
 Version of the rules a ranking scores by beside the profile: how
 evidence becomes seed weights, the library's share, what a low rating
-does, what a candidate's genres add and which languages the reader
-listens in. Part of a taste's input digest, so a release that weighs
-evidence another way builds every taste again.
+does, what a candidate's genres add, which languages the reader listens
+in and how a dramatisation counts. Part of a taste's input digest, so a
+release that weighs evidence another way builds every taste again.
 
 ### STARTER_GENRES
 

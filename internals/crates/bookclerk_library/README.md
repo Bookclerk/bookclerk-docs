@@ -252,6 +252,7 @@ the external guest RPC. This crate owns the greenfield schema
 - `models::EventSubscriberNodeRecord`
 - `models::EventWakeGrant`
 - `models::GlobalQueueEntry`
+- `models::HeldAs`
 - `models::JobClaimCursor`
 - `models::JobClaimPage`
 - `models::JobFence`
