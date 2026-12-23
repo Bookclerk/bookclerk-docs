@@ -47,7 +47,7 @@ Inbound webhooks for plugins, outside operator auth: the URL token is the creden
 
 | Route | Summary |
 | --- | --- |
-| [`POST /hooks/{token}/{name}`](webhooks.md#post-hookstokenname) | Stores one inbound webhook request for a plugin instance. |
+| [`POST /hooks/{token}/{name}`](webhooks.md#post-hookstokenname) | Takes one inbound webhook request for a plugin instance. |
 
 ### [Spec](spec.md)
 

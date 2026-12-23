@@ -5,7 +5,7 @@
 
 The isolate holds a sockets-only grant token minted at `open`; each call
 names its operation in the path (`connect`, `send`, `close`,
-`attachment`, `list`) and carries that operation's fields as JSON. Binary
+`attachment`, `list`, `heartbeat`) and carries that operation's fields as JSON. Binary
 frames and attachments travel as base64. Every request is checked with the
 same `bookclerk_plugin_abi::sockets` rules the host applies again when it
 serves `Sockets`, so a malformed call fails here with a typed error and
@@ -19,8 +19,10 @@ fuzz target drive the code the bridge runs.
 | [`RouteSend`](#routesend) | struct | `POST /sockets/send` body. |
 | [`RouteClose`](#routeclose) | struct | `POST /sockets/close` body. |
 | [`RouteAttachment`](#routeattachment) | struct | `POST /sockets/attachment` body. |
+| [`RouteHeartbeat`](#routeheartbeat) | struct | `POST /sockets/heartbeat` body. |
 | [`RouteList`](#routelist) | struct | `POST /sockets/list` body: an empty object. |
 | [`RouteFrame`](#routeframe) | enum | One message as the route carries it: `{"text": "..."}` or `{"binary": "<base64>"}`. |
+| [`RouteFrameMatch`](#routeframematch) | enum | One heartbeat matcher as the route carries it: `{"exact": <frame>}` or `{"json": "<JSON object text>"}`. |
 | [`SocketCall`](#socketcall) | enum | One checked `env.SOCKETS` call, ready for the host's `Sockets` stub. |
 | [`SocketReply`](#socketreply) | enum | What the host answered one `SocketCall` with. |
 | [`parse_socket_call`](#parse_socket_call) | function | Parses and checks one `POST /sockets/<op>` call. |
@@ -135,6 +137,30 @@ pub struct RouteAttachment {
 
 Implements: `Clone`, `Debug`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`
 
+### RouteHeartbeat
+
+```rust
+pub struct RouteHeartbeat {
+    pub socket: String,
+    pub interval_ms: u32,
+    pub frame: Option<RouteFrame>,
+    pub acks: Vec<RouteFrameMatch>,
+    pub requests: Vec<RouteFrameMatch>,
+}
+```
+
+`POST /sockets/heartbeat` body.
+
+**Fields**
+
+- `socket`: Socket id.
+- `interval_ms`: Time between beats in milliseconds; zero stops the heartbeat.
+- `frame`: Frame to send; absent only when stopping.
+- `acks`: Frames that acknowledge a beat.
+- `requests`: Frames by which the server asks for a beat at once.
+
+Implements: `Clone`, `Debug`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`
+
 ### RouteList
 
 ```rust
@@ -166,6 +192,25 @@ One message as the route carries it: `{"text": "..."}` or
 
 Implements: `Clone`, `Debug`, `Deserialize<'de>`, `Eq`, `From<RouteFrame>`, `From<SocketFrame>`, `PartialEq`, `Serialize`
 
+### RouteFrameMatch
+
+```rust
+pub enum RouteFrameMatch {
+    Exact(RouteFrame),
+    Json(String),
+}
+```
+
+One heartbeat matcher as the route carries it: `{"exact": <frame>}` or
+`{"json": "<JSON object text>"}`.
+
+**Variants**
+
+- `Exact`: The same frame, byte for byte.
+- `Json`: Top-level members a JSON text frame must carry, as JSON text.
+
+Implements: `Clone`, `Debug`, `Deserialize<'de>`, `Eq`, `From<RouteFrameMatch>`, `From<SocketFrameMatch>`, `PartialEq`, `Serialize`
+
 ### SocketCall
 
 ```rust
@@ -175,6 +220,7 @@ pub enum SocketCall {
     Close { socket: String, code: u16, reason: String },
     SetAttachment { socket: String, attachment: Vec<u8> },
     List,
+    SetHeartbeat { socket: String, heartbeat: SocketHeartbeat },
 }
 ```
 
@@ -194,6 +240,9 @@ One checked `env.SOCKETS` call, ready for the host's `Sockets` stub.
   - `socket`: Socket id.
   - `attachment`: New attachment.
 - `List`: `Sockets.list`.
+- `SetHeartbeat`: `Sockets.setHeartbeat`.
+  - `socket`: Socket id.
+  - `heartbeat`: The heartbeat, or the default (a zero interval) to stop.
 
 Implements: `Clone`, `Debug`, `Eq`, `PartialEq`
 
@@ -212,7 +261,7 @@ What the host answered one [`SocketCall`](#socketcall) with.
 **Variants**
 
 - `Connected`: `connect` opened this socket.
-- `Done`: `send`, `close` or `attachment` finished.
+- `Done`: `send`, `close`, `attachment` or `heartbeat` finished.
 - `Listed`: `list` found these open sockets, oldest first.
 
 Implements: `Clone`, `Debug`, `Eq`, `PartialEq`
@@ -277,7 +326,7 @@ bound each field once decoded; this only bounds the read.
 ### SOCKET_ROUTE_OPS
 
 ```rust
-pub const SOCKET_ROUTE_OPS: [&str; 5] = _;
+pub const SOCKET_ROUTE_OPS: [&str; 6] = _;
 ```
 
 Operations the route serves, in path spelling.

@@ -16,6 +16,8 @@
 | [`SetAttachmentResults`](#setattachmentresults) | type alias |  |
 | [`ListParams`](#listparams) | type alias |  |
 | [`ListResults`](#listresults) | type alias |  |
+| [`SetHeartbeatParams`](#setheartbeatparams) | type alias |  |
+| [`SetHeartbeatResults`](#setheartbeatresults) | type alias |  |
 
 ## Modules
 
@@ -29,6 +31,8 @@
 - [`set_attachment_results`](set_attachment_results.md)
 - [`list_params`](list_params.md)
 - [`list_results`](list_results.md)
+- [`set_heartbeat_params`](set_heartbeat_params.md)
+- [`set_heartbeat_results`](set_heartbeat_results.md)
 
 ## Traits
 
@@ -60,6 +64,11 @@ pub trait Server: 'static {
         self: Rc<Self>,
         _: ListParams,
         _: ListResults,
+    ) -> impl Future<Output = Result<(), Error>> + 'static;
+    fn set_heartbeat(
+        self: Rc<Self>,
+        _: SetHeartbeatParams,
+        _: SetHeartbeatResults,
     ) -> impl Future<Output = Result<(), Error>> + 'static;
 }
 ```
@@ -111,6 +120,16 @@ fn list(
     self: Rc<Self>,
     _: ListParams,
     _: ListResults,
+) -> impl Future<Output = Result<(), Error>> + 'static
+```
+
+#### Server::set_heartbeat
+
+```rust
+fn set_heartbeat(
+    self: Rc<Self>,
+    _: SetHeartbeatParams,
+    _: SetHeartbeatResults,
 ) -> impl Future<Output = Result<(), Error>> + 'static
 ```
 
@@ -213,6 +232,25 @@ Creates a request with an allocation hint for its first segment.
 Use the estimated size of the params struct and its contents (as returned by
 `total_size()`), excluding RPC overhead. The message can grow beyond the hint.
 
+#### Client::set_heartbeat_request
+
+```rust
+pub fn set_heartbeat_request(&self) -> Request<Owned, Owned>
+```
+
+#### Client::set_heartbeat_request_with_size_hint
+
+```rust
+pub fn set_heartbeat_request_with_size_hint(
+    &self,
+    size_hint: MessageSize,
+) -> Request<Owned, Owned>
+```
+
+Creates a request with an allocation hint for its first segment.
+Use the estimated size of the params struct and its contents (as returned by
+`total_size()`), excluding RPC overhead. The message can grow beyond the hint.
+
 Implements: `Clone`, `FromClientHook`, `FromPointerBuilder<'a>`, `FromPointerReader<'a>`, `FromServer<_S>`, `HasTypeId`, `SetterInput<Owned>`
 
 ### Owned
@@ -304,4 +342,16 @@ pub type ListParams = Params<Owned>;
 
 ```rust
 pub type ListResults = Results<Owned>;
+```
+
+### SetHeartbeatParams
+
+```rust
+pub type SetHeartbeatParams = Params<Owned>;
+```
+
+### SetHeartbeatResults
+
+```rust
+pub type SetHeartbeatResults = Results<Owned>;
 ```

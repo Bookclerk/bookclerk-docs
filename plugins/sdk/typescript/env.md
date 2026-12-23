@@ -493,6 +493,84 @@ stored as JSON and must encode to at most `MAX_SOCKET_ATTACHMENT_BYTES`.
 
 PluginError `payload_too_large` when it does not fit.
 
+##### setHeartbeat()
+
+```ts
+setHeartbeat(heartbeat): Promise<void>;
+```
+
+Have the host send a message on a timer while the plugin sleeps, for a
+server that expects heartbeats from its client. Calling it again
+replaces the message; a heartbeat whose interval stays the same keeps
+its timer, so a plugin can update a sequence number in the message each
+time it handles one.
+
+###### Parameters
+
+| Parameter | Type | Description |
+| ------ | ------ | ------ |
+| `heartbeat` | [`SocketHeartbeatOptions`](#socketheartbeatoptions) \| `null` | What to send and when, or `null` to stop. |
+
+###### Returns
+
+`Promise`\<`void`\>
+
+###### Throws
+
+PluginError `not_found` when the socket has closed,
+  `invalid_params` for a `tls://` stream or a value out of range.
+
+***
+
+### IncomingWebhookRequest
+
+One verified request for a `[[webhooks]]` row with `respond = true`, the
+argument of the default entrypoint's `webhookRequest(request)`.
+
+#### Properties
+
+##### body
+
+```ts
+body: Uint8Array;
+```
+
+Request body as received.
+
+##### deadline
+
+```ts
+deadline: Date;
+```
+
+When the host stops waiting and answers the sender with 504. Work that
+takes longer belongs in a queue or a job.
+
+##### headers
+
+```ts
+headers: Record<string, string>;
+```
+
+Kept request headers, lowercase names: those the `[[webhooks]]` row
+lists, plus `content-type`.
+
+##### name
+
+```ts
+name: string;
+```
+
+`[[webhooks]]` name.
+
+##### timestamp
+
+```ts
+timestamp: Date;
+```
+
+When the host received the request.
+
 ***
 
 ### KvListKeyBinding
@@ -1200,6 +1278,54 @@ of DER.
 
 ***
 
+### SocketHeartbeatOptions
+
+Argument of [HostWebSocket.setHeartbeat](#setheartbeat).
+
+#### Properties
+
+##### acks?
+
+```ts
+acks?: SocketMessageMatch[];
+```
+
+Messages that acknowledge a beat, at most
+`MAX_SOCKET_HEARTBEAT_MATCHES`. They do not wake the plugin. When a beat
+is due and none arrived since the last one, the host drops the
+connection without a close message and `webSocketClose` gets code 1006.
+Left out, no acknowledgement is expected.
+
+##### intervalMs
+
+```ts
+intervalMs: number;
+```
+
+Time between beats, `MIN_SOCKET_HEARTBEAT_MS` to
+`MAX_SOCKET_HEARTBEAT_MS`. The first beat goes out at a random point of
+the first interval.
+
+##### message
+
+```ts
+message: SocketSendData;
+```
+
+Message the host sends at each beat.
+
+##### requests?
+
+```ts
+requests?: SocketMessageMatch[];
+```
+
+Messages by which the server asks for a beat at once, at most
+`MAX_SOCKET_HEARTBEAT_MATCHES`. The host answers with `message` and does
+not wake the plugin.
+
+***
+
 ### SocketsBinding
 
 `SOCKETS` binding (`[sockets]`, renamed by `binding = "..."`): outbound
@@ -1698,6 +1824,23 @@ type SocketMessageData = string | ArrayBuffer;
 
 A message that arrived on a host-brokered socket: text as a string, binary
 as an `ArrayBuffer` (as Workers delivers to `webSocketMessage`).
+
+***
+
+### SocketMessageMatch
+
+```ts
+type SocketMessageMatch = 
+  | SocketSendData
+  | {
+  json: Record<string, unknown>;
+};
+```
+
+Which messages from the server a heartbeat recognizes: one exact message
+(same kind, same bytes), or a text message that is a JSON object with
+every member of `json`, each equal, whatever other members it has.
+Only messages of at most 256 bytes are compared.
 
 ***
 

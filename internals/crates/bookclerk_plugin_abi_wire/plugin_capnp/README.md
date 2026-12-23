@@ -145,6 +145,9 @@ Included at crate root because `capnpc` emits `crate::plugin_capnp` paths.
 | [`MAX_ORIGIN_SOCKETS_PER_INSTANCE`](#max_origin_sockets_per_instance) | constant |  |
 | [`MAX_SOCKET_AUTO_RESPONSES`](#max_socket_auto_responses) | constant |  |
 | [`MAX_SOCKET_AUTO_RESPONSE_BYTES`](#max_socket_auto_response_bytes) | constant |  |
+| [`MIN_SOCKET_HEARTBEAT_MS`](#min_socket_heartbeat_ms) | constant |  |
+| [`MAX_SOCKET_HEARTBEAT_MS`](#max_socket_heartbeat_ms) | constant |  |
+| [`MAX_SOCKET_HEARTBEAT_MATCHES`](#max_socket_heartbeat_matches) | constant |  |
 | [`MAX_SOCKET_TRUST_ANCHORS`](#max_socket_trust_anchors) | constant |  |
 | [`MAX_SOCKET_TRUST_ANCHOR_BYTES`](#max_socket_trust_anchor_bytes) | constant |  |
 | [`MAX_SOCKET_SERVER_NAME_BYTES`](#max_socket_server_name_bytes) | constant |  |
@@ -168,6 +171,8 @@ Included at crate root because `capnpc` emits `crate::plugin_capnp` paths.
 | [`MAX_WEBHOOK_HEADERS`](#max_webhook_headers) | constant |  |
 | [`MAX_WEBHOOK_NAME_BYTES`](#max_webhook_name_bytes) | constant |  |
 | [`MAX_WEBHOOK_HEADER_VALUE_BYTES`](#max_webhook_header_value_bytes) | constant |  |
+| [`MAX_WEBHOOK_RESPONSE_BYTES`](#max_webhook_response_bytes) | constant |  |
+| [`MAX_WEBHOOK_RESPONSE_MS`](#max_webhook_response_ms) | constant |  |
 | [`MAX_PROVISION_TOKEN_BYTES`](#max_provision_token_bytes) | constant |  |
 | [`MAX_PROVISION_SECRET_BYTES`](#max_provision_secret_bytes) | constant |  |
 | [`MAX_PROVISION_SECRETS`](#max_provision_secrets) | constant |  |
@@ -516,6 +521,8 @@ Included at crate root because `capnpc` emits `crate::plugin_capnp` paths.
 - [`socket_frame`](socket_frame.md)
 - [`socket_header`](socket_header.md)
 - [`socket_auto_response`](socket_auto_response.md)
+- [`socket_frame_match`](socket_frame_match.md)
+- [`socket_heartbeat`](socket_heartbeat.md)
 - [`socket_connect_request`](socket_connect_request.md)
 - [`socket_info`](socket_info.md)
 - [`socket_connect_reply`](socket_connect_reply.md)
@@ -543,6 +550,9 @@ Included at crate root because `capnpc` emits `crate::plugin_capnp` paths.
 - [`ingress_health_reply`](ingress_health_reply.md)
 - [`webhook_ack_request`](webhook_ack_request.md)
 - [`webhook_delivered`](webhook_delivered.md)
+- [`webhook_request`](webhook_request.md)
+- [`webhook_response`](webhook_response.md)
+- [`webhook_respond_reply`](webhook_respond_reply.md)
 - [`provision_grant`](provision_grant.md)
 - [`provision_request`](provision_request.md)
 - [`provisioned_secret`](provisioned_secret.md)
@@ -1866,6 +1876,24 @@ pub const MAX_SOCKET_AUTO_RESPONSES: u32 = 4;
 pub const MAX_SOCKET_AUTO_RESPONSE_BYTES: u32 = 256;
 ```
 
+### MIN_SOCKET_HEARTBEAT_MS
+
+```rust
+pub const MIN_SOCKET_HEARTBEAT_MS: u32 = 1000;
+```
+
+### MAX_SOCKET_HEARTBEAT_MS
+
+```rust
+pub const MAX_SOCKET_HEARTBEAT_MS: u32 = 3600000;
+```
+
+### MAX_SOCKET_HEARTBEAT_MATCHES
+
+```rust
+pub const MAX_SOCKET_HEARTBEAT_MATCHES: u32 = 4;
+```
+
 ### MAX_SOCKET_TRUST_ANCHORS
 
 ```rust
@@ -2002,6 +2030,18 @@ pub const MAX_WEBHOOK_NAME_BYTES: u32 = 32;
 
 ```rust
 pub const MAX_WEBHOOK_HEADER_VALUE_BYTES: u32 = 8192;
+```
+
+### MAX_WEBHOOK_RESPONSE_BYTES
+
+```rust
+pub const MAX_WEBHOOK_RESPONSE_BYTES: u32 = 262144;
+```
+
+### MAX_WEBHOOK_RESPONSE_MS
+
+```rust
+pub const MAX_WEBHOOK_RESPONSE_MS: u32 = 10000;
 ```
 
 ### MAX_PROVISION_TOKEN_BYTES

@@ -3,8 +3,8 @@
 The socket broker's bookkeeping, without I/O.
 
 [`SocketTable`](#sockettable) holds every socket one plugin instance has open through
-the broker: its id, URL, negotiated subprotocol, attachment and declared
-heartbeat pairs. The broker's network code (`socket_broker`) asks it what
+the broker: its id, URL, negotiated subprotocol, attachment, declared
+heartbeat pairs and the heartbeat the broker sends. The broker's network code (`socket_broker`) asks it what
 to do with each frame the remote side sends and each request the guest
 makes, so the decisions the fuzz target checks are the ones the broker
 acts on.
@@ -118,10 +118,11 @@ True when a pending socket was removed; open sockets are left alone
 #### SocketTable::inbound
 
 ```rust
-pub fn inbound(&self, socket: &str, frame: SocketFrame) -> Inbound
+pub fn inbound(&mut self, socket: &str, frame: SocketFrame) -> Inbound
 ```
 
-Decides what to do with a data frame the remote side sent.
+Decides what to do with a data frame the remote side sent, and
+records it when it acknowledges a beat.
 
 #### SocketTable::outbound
 
@@ -166,6 +167,60 @@ Replaces an open socket's attachment.
 The attachment check's refusal, or `not_found` when the socket is
 not open.
 
+#### SocketTable::set_heartbeat
+
+```rust
+pub fn set_heartbeat(
+    &mut self,
+    socket: &str,
+    heartbeat: SocketHeartbeat,
+    now: Duration,
+    draw: u32,
+) -> Result<()>
+```
+
+Sets, replaces or stops the heartbeat the broker sends on an open
+WebSocket.
+
+##### Arguments
+
+* `socket` - The socket.
+* `heartbeat` - What to send; a zero interval stops the heartbeat,
+  and the interval already running keeps its timer.
+* `now` - The current time, on the clock [`Self::beat`](#sockettablebeat) gets.
+* `draw` - Any random number, placing the first beat.
+
+##### Errors
+
+The heartbeat check's refusal, `not_found` when the socket is not
+open, or `invalid_params` for a `tls://` stream.
+
+#### SocketTable::next_beat
+
+```rust
+pub fn next_beat(&self, socket: &str) -> Option<Duration>
+```
+
+When an open socket's next beat is due; `None` without a heartbeat.
+
+#### SocketTable::beat
+
+```rust
+pub fn beat(&mut self, socket: &str, now: Duration, reading: bool) -> Beat
+```
+
+Takes the beat due on an open socket at `now`; `reading` says
+whether the broker is reading the socket (see [`Heartbeat::beat`](socket_heartbeat.md#heartbeatbeat)).
+
+#### SocketTable::missed_reading
+
+```rust
+pub fn missed_reading(&mut self, socket: &str)
+```
+
+Records that the broker stopped reading an open socket for a while,
+so a missing acknowledgement is not held against it.
+
 #### SocketTable::closed
 
 ```rust
@@ -209,6 +264,7 @@ Implements: `Clone`, `Debug`
 ```rust
 pub enum Inbound {
     Reply(SocketFrame),
+    Acknowledged,
     Deliver(SocketMessage),
     TooBig,
     Ignore,
@@ -219,7 +275,9 @@ What the broker does with one data frame the remote side sent.
 
 **Variants**
 
-- `Reply`: A declared heartbeat: send this frame back and do not wake the guest.
+- `Reply`: A declared heartbeat, or the server asking for a beat: send this
+  frame back and do not wake the guest.
+- `Acknowledged`: The frame acknowledged a beat the broker sent: do nothing.
 - `Deliver`: Wake the guest and hand it this message.
 - `TooBig`: The frame is over `MAX_SOCKET_FRAME_BYTES`: close the socket with
   [`CLOSE_TOO_BIG`](#close_too_big).

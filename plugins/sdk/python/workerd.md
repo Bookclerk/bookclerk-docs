@@ -31,6 +31,7 @@ Outside the isolate (authoring / unit tests), lightweight stubs stand in for
 | [`EventMessage`](#eventmessage) | class | One delivered domain event. |
 | [`GuestDatabase`](#guestdatabase) | class | Host-granted SQL transport behind a named `[[databases]]` binding. |
 | [`HostWebSocket`](#hostwebsocket) | class | One host-held WebSocket, shaped like a hibernatable Workers `WebSocket`. |
+| [`IncomingWebhookRequest`](#incomingwebhookrequest) | class | One verified request for a `[[webhooks]]` row with `respond = true`. |
 | [`JobController`](#jobcontroller) | class | Everything one job invocation may touch. |
 | [`Bucket`](#bucket) | class | `[[buckets]]` binding (`env.<BINDING>`): R2-bucket-shaped object storage. |
 | [`MetricsDataset`](#metricsdataset) | class | `[[metrics.datasets]]` binding (`env.<BINDING>`), shaped like Workers Analytics Engine. |
@@ -53,9 +54,11 @@ Outside the isolate (authoring / unit tests), lightweight stubs stand in for
 | [`QueueMessage`](#queuemessage) | class | One delivered queue message (`QueueMessage` struct), Workers `Message`-shaped. |
 | [`RemoteLibraryEntrypoint`](#remotelibraryentrypoint) | class | `remoteLibrary` entrypoint: lifecycle, rescan, listening sync, user polling. |
 | [`ScheduledController`](#scheduledcontroller) | class | One `[triggers] crons` fire, as `scheduled(controller)` receives it. |
+| [`SocketHeartbeat`](#socketheartbeat) | class | A message the host sends on a timer while the guest sleeps. |
 | [`SocketsBinding`](#socketsbinding) | class | `[sockets]` binding (`env.SOCKETS`): dial host-held WebSockets. |
 | [`StorageEntrypoint`](#storageentrypoint) | class | `storage` entrypoint (`Destination` interface): an object store the host writes to. |
 | [`StorefrontEntrypoint`](#storefrontentrypoint) | class | `storefront` entrypoint (`ContentSource` interface). |
+| [`WebhookAnswer`](#webhookanswer) | class | What `webhook_request` returns, sent back to the sender. |
 | [`WebhookMessage`](#webhookmessage) | class | One stored webhook request, leased to this pull. |
 | [`WebhookPullResult`](#webhookpullresult) | class | One pull's leased requests. |
 | [`WebhooksBinding`](#webhooksbinding) | class | `[[webhooks]]` binding (`env.WEBHOOKS`). |
@@ -675,6 +678,26 @@ Adapter dispatch: the host stored requests, to `webhook_delivered(name, waiting)
 Without a handler the call is acknowledged and ignored; the plugin
 pulls on its own schedule.
 
+#### BookclerkEntrypoint.bookclerkWebhookRequest
+
+```python
+async def bookclerkWebhookRequest(self, context: Any=None, wire: Any=None) -> Any
+```
+
+Adapter dispatch: answer one verified request, to `webhook_request(request)`.
+
+Serves `[[webhooks]]` rows with `respond = true`. The handler gets an
+[`IncomingWebhookRequest`](#incomingwebhookrequest) and returns a [`WebhookAnswer`](#webhookanswer).
+Raising, or defining no handler, answers the sender with 503.
+
+**Returns**
+
+The wire `WebhookResponse`.
+
+**Raises**
+
+- `PluginError`: `unsupported` when the author defines no handler.
+
 #### BookclerkEntrypoint.bookclerkJob
 
 ```python
@@ -1135,6 +1158,23 @@ Store a JSON value with the socket, handed back with every message.
 
 - `value`: JSON-serializable value of at most `MAX_SOCKET_ATTACHMENT_BYTES` encoded bytes; `None` clears it.
 
+#### HostWebSocket.set_heartbeat
+
+```python
+async def set_heartbeat(self, heartbeat: SocketHeartbeat | None) -> None
+```
+
+Have the host send a message on a timer while the guest sleeps.
+
+For a server that expects heartbeats from its client. Calling it again
+replaces the message; a heartbeat whose interval stays the same keeps
+its timer, so a guest can update a sequence number in the message each
+time it handles one.
+
+**Args**
+
+- `heartbeat`: What to send and when, or `None` to stop.
+
 #### HostWebSocket.deserialize_attachment
 
 ```python
@@ -1142,6 +1182,23 @@ def deserialize_attachment(self) -> Any
 ```
 
 The stored attachment value, or `None` when none is set.
+
+### IncomingWebhookRequest
+
+```python
+@dataclass(frozen=True)
+class IncomingWebhookRequest
+```
+
+One verified request for a `[[webhooks]]` row with `respond = true`.
+
+**Attributes**
+
+- `name`: The `[[webhooks]]` row.
+- `timestamp`: When the host received the request.
+- `deadline`: When the host stops waiting and answers the sender with 504. Work that takes longer belongs in a queue or a job.
+- `headers`: Kept request headers, lowercase names: those the row lists, plus `content-type`.
+- `body`: Request body as received.
 
 ### JobController
 
@@ -2546,6 +2603,28 @@ Builds the controller from a wire `ScheduledController`.
 
 The controller with every field present.
 
+### SocketHeartbeat
+
+```python
+@dataclass(frozen=True)
+class SocketHeartbeat
+```
+
+A message the host sends on a timer while the guest sleeps.
+
+A matcher in `acks` or `requests` is one exact message (`str` or
+bytes), or a `dict`: it then matches a text message that is a JSON object
+with every one of these members, each equal, whatever other members it has.
+Only messages of at most 256 bytes are compared, and none of the matched
+ones wakes the guest.
+
+**Attributes**
+
+- `message`: What the host sends at each beat.
+- `interval_ms`: Time between beats, `MIN_SOCKET_HEARTBEAT_MS` to `MAX_SOCKET_HEARTBEAT_MS`. The first beat goes out at a random point of the first interval.
+- `acks`: Messages that acknowledge a beat, at most `MAX_SOCKET_HEARTBEAT_MATCHES`. When a beat is due and none arrived since the last one, the host drops the connection without a close message and `web_socket_close` gets code 1006. Empty expects no acknowledgement.
+- `requests`: Messages by which the server asks for a beat at once, at most `MAX_SOCKET_HEARTBEAT_MATCHES`.
+
 ### SocketsBinding
 
 ```python
@@ -3110,6 +3189,21 @@ async def diagnose(self)
 ```
 
 Operator-facing diagnostic lines (list of strings).
+
+### WebhookAnswer
+
+```python
+@dataclass(frozen=True)
+class WebhookAnswer
+```
+
+What `webhook_request` returns, sent back to the sender.
+
+**Attributes**
+
+- `status`: HTTP status, 200 to 299 or 400 to 599.
+- `body`: `bytes` as they are, `str` as UTF-8 text, a `dict` or `list` as JSON, or `None` for none; at most `MAX_WEBHOOK_RESPONSE_BYTES`.
+- `content_type`: JSON, plain text or XML. Left out, it follows the body: `application/json` for JSON, `text/plain` for text. Bytes need one.
 
 ### WebhookMessage
 

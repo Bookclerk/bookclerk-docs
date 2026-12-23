@@ -6,10 +6,12 @@ Back to the [web API reference](README.md).
 
 ## `POST /hooks/{token}/{name}`
 
-Stores one inbound webhook request for a plugin instance.
+Takes one inbound webhook request for a plugin instance.
 
 The token is the credential; a row with a signing rule also needs a
-valid signature. The reply body never says more than the status.
+valid signature. The request is stored for the plugin, or, for a row
+with `respond = true`, answered by the plugin itself. A refusal's body
+never says more than its status.
 
 **Access:** No auth layer. Routes that need a caller say so in `security`; the handler checks it.
 
@@ -28,12 +30,13 @@ The request body, kept as sent, at most the row's `max_body_bytes`.
 
 ### Responses
 
+- `200` — The plugin's own answer, for a row with `respond = true`. The plugin picks any status from 200 to 299 or 400 to 599; its body is JSON, plain text or XML. Body: [`BinaryBody`](schemas.md#binarybody) (`*/*`)
 - `204` — Stored; the plugin reads it on its next pull. No body.
 - `400` — A kept header repeats, is too long or holds a control character. Body: [`ApiError`](schemas.md#apierror) (`application/json`)
   - `error` *string*, **required** — Stable machine slug.
   - `message` *string* — Explanation for people.
   - `status` *integer* — The HTTP status, repeated.
-- `401` — The signature is missing or does not match. Body: [`ApiError`](schemas.md#apierror) (`application/json`)
+- `401` — The signature is missing or does not match, or its timestamp is stale. Body: [`ApiError`](schemas.md#apierror) (`application/json`)
   - `error` *string*, **required** — Stable machine slug.
   - `message` *string* — Explanation for people.
   - `status` *integer* — The HTTP status, repeated.
@@ -49,7 +52,11 @@ The request body, kept as sent, at most the row's `max_body_bytes`.
   - `error` *string*, **required** — Stable machine slug.
   - `message` *string* — Explanation for people.
   - `status` *integer* — The HTTP status, repeated.
-- `503` — The webhook cannot take requests now: webhooks are off, the signing secret is not set, this node does not run the instance, the library is unavailable, or the instance already holds its cap of waiting requests. Retry later. Body: [`ApiError`](schemas.md#apierror) (`application/json`)
+- `503` — The webhook cannot take requests now: webhooks are off, the signing key is not set, this node does not run the instance, the library is unavailable, the instance already holds its cap of waiting requests, or the plugin that should answer failed. Retry later. Body: [`ApiError`](schemas.md#apierror) (`application/json`)
+  - `error` *string*, **required** — Stable machine slug.
+  - `message` *string* — Explanation for people.
+  - `status` *integer* — The HTTP status, repeated.
+- `504` — The plugin did not answer within the row's `response_timeout_ms`. Body: [`ApiError`](schemas.md#apierror) (`application/json`)
   - `error` *string*, **required** — Stable machine slug.
   - `message` *string* — Explanation for people.
   - `status` *integer* — The HTTP status, repeated.
@@ -105,6 +112,12 @@ println!("{} {}", response.status(), response.text().await?);
 
 ### Example response
 
+Status `200`: The plugin's own answer, for a row with `respond = true`. The plugin picks any status from 200 to 299 or 400 to 599; its body is JSON, plain text or XML. The body is binary (`*/*`).
+
+Schema:
+
+A `*/*` body: binary bytes.
+
 Status `204`: Stored; the plugin reads it on its next pull. No body.
 
 Status `400`: A kept header repeats, is too long or holds a control character.
@@ -152,7 +165,7 @@ Schema:
 }
 ```
 
-Status `401`: The signature is missing or does not match.
+Status `401`: The signature is missing or does not match, or its timestamp is stale.
 
 ```json
 {
@@ -332,13 +345,58 @@ Schema:
 }
 ```
 
-Status `503`: The webhook cannot take requests now: webhooks are off, the signing secret is not set, this node does not run the instance, the library is unavailable, or the instance already holds its cap of waiting requests. Retry later.
+Status `503`: The webhook cannot take requests now: webhooks are off, the signing key is not set, this node does not run the instance, the library is unavailable, the instance already holds its cap of waiting requests, or the plugin that should answer failed. Retry later.
 
 ```json
 {
   "error": "service_unavailable",
   "message": "The Bookclerk daemon is not ready to handle this request.",
   "status": 503
+}
+```
+
+Schema:
+
+```json
+{
+  "type": "object",
+  "description": "An error. `error` is a stable slug; bodies the error middleware writes also carry `message` and `status`, and some routes add fields of their own.",
+  "required": [
+    "error"
+  ],
+  "properties": {
+    "error": {
+      "type": "string",
+      "description": "Stable machine slug.",
+      "examples": [
+        "not_found"
+      ]
+    },
+    "message": {
+      "type": "string",
+      "description": "Explanation for people.",
+      "examples": [
+        "That page or resource was not found."
+      ]
+    },
+    "status": {
+      "type": "integer",
+      "description": "The HTTP status, repeated.",
+      "examples": [
+        404
+      ]
+    }
+  }
+}
+```
+
+Status `504`: The plugin did not answer within the row's `response_timeout_ms`.
+
+```json
+{
+  "error": "gateway_timeout",
+  "message": "The upstream request timed out.",
+  "status": 504
 }
 ```
 

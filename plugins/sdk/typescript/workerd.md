@@ -1574,6 +1574,12 @@ Re-exports [IdentifierScheme](abi.md#identifierscheme)
 
 ***
 
+### IncomingWebhookRequest
+
+Re-exports [IncomingWebhookRequest](env.md#incomingwebhookrequest)
+
+***
+
 ### IngressEntrypoint
 
 Re-exports [IngressEntrypoint](plugin.md#ingressentrypoint)
@@ -3230,9 +3236,21 @@ Re-exports [SocketConnectOptions](env.md#socketconnectoptions)
 
 ***
 
+### SocketHeartbeatOptions
+
+Re-exports [SocketHeartbeatOptions](env.md#socketheartbeatoptions)
+
+***
+
 ### SocketMessageData
 
 Re-exports [SocketMessageData](env.md#socketmessagedata)
+
+***
+
+### SocketMessageMatch
+
+Re-exports [SocketMessageMatch](env.md#socketmessagematch)
 
 ***
 

@@ -22,6 +22,10 @@ manner of hibernatable Workers WebSockets:
   the peer ending the stream is a clean close (1000);
 - heartbeat frames the guest declared at connect are answered here and
   never wake the guest ([`SocketTable::inbound`](socket_table.md#sockettableinbound));
+- a heartbeat the guest sets (`Sockets::set_heartbeat`) is sent here on
+  its own timer; a beat the server never acknowledged drops the
+  connection, which the guest hears as a 1006 close
+  ([`crate::socket_heartbeat`](socket_heartbeat.md));
 - other messages queue per socket and reach the host one at a time; the
   broker stops reading a socket whose queue is full, and keeps answering
   heartbeats otherwise while a delivery waits for the guest to wake;

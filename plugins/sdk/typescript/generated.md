@@ -14834,6 +14834,58 @@ Header value. May carry a credential: the host never logs it.
 
 ***
 
+### SocketHeartbeat
+
+A heartbeat the broker sends on a timer (`Sockets.setHeartbeat`).
+
+The first beat goes out after a random part of the interval, then one every
+interval. Setting a heartbeat again with the same interval replaces what is
+sent and keeps the timer, so a guest may update a sequence number after
+each message; a different interval starts the timer again.
+
+#### Properties
+
+##### acks
+
+```ts
+acks: SocketFrameMatch[];
+```
+
+Frames that acknowledge a beat, at most `maxSocketHeartbeatMatches`. The
+broker keeps them from the guest. With any here, a beat still
+unacknowledged when the next one is due ends the socket: the broker drops
+the connection and `closed` reports 1006. Empty checks nothing.
+
+##### frame
+
+```ts
+frame: SocketFrame;
+```
+
+Frame to send, 1 to `maxSocketAutoResponseBytes` bytes. Ignored when
+`intervalMs` is zero.
+
+##### intervalMs
+
+```ts
+intervalMs: number;
+```
+
+Time between beats, `minSocketHeartbeatMs` to `maxSocketHeartbeatMs`;
+zero stops the heartbeat.
+
+##### requests
+
+```ts
+requests: SocketFrameMatch[];
+```
+
+Frames by which the server asks for a beat at once, at most
+`maxSocketHeartbeatMatches`. The broker answers with `frame`, keeps them
+from the guest and leaves the timer alone.
+
+***
+
 ### SocketInfo
 
 One open host-brokered socket.
@@ -14952,7 +15004,8 @@ instance dials it under the plugin's network grant and keeps it open while
 the guest sleeps, in the manner of hibernatable Workers WebSockets. Each
 incoming message wakes the guest and arrives on
 `Entrypoints.socketHandler`. Heartbeat pairs declared at connect are
-answered by the broker without waking the guest.
+answered by the broker without waking the guest, and a heartbeat set with
+`setHeartbeat` is sent by the broker on its own timer.
 
 #### Methods
 
@@ -15051,6 +15104,29 @@ Replace the attachment the host keeps for a socket.
 | ------ | ------ | ------ |
 | `socket` | `string` | Socket id. |
 | `attachment` | `Uint8Array` | Opaque bytes, at most `maxSocketAttachmentBytes`. |
+
+###### Returns
+
+`Promise`\<[`EmptyReply`](#emptyreply)\>
+
+[EmptyReply](#emptyreply)
+
+##### setHeartbeat()
+
+```ts
+setHeartbeat(socket, heartbeat): Promise<EmptyReply>;
+```
+
+Set, replace or stop the heartbeat the broker sends on a socket while the
+guest sleeps. A WebSocket only: a `tls://` stream and a socket into the
+library (`Origin.connect`) refuse it.
+
+###### Parameters
+
+| Parameter | Type | Description |
+| ------ | ------ | ------ |
+| `socket` | `string` | Socket id. |
+| `heartbeat` | [`SocketHeartbeat`](#socketheartbeat) | What to send, how often, and what answers it. |
 
 ###### Returns
 
@@ -15566,6 +15642,29 @@ The host stored deliveries for one webhook; the guest pulls them.
 
 [EmptyReply](#emptyreply)
 
+##### respond()
+
+```ts
+respond(request): Promise<WebhookRespondReply>;
+```
+
+Answer one request to a webhook whose row sets `respond`. The host has
+checked the request's size, rate and signature, holds the caller's
+connection open and sends back what the guest returns; it does not store
+the request, so nothing is offered again when this fails.
+
+###### Parameters
+
+| Parameter | Type | Description |
+| ------ | ------ | ------ |
+| `request` | [`WebhookRequest`](#webhookrequest) | The request, and when the host stops waiting. |
+
+###### Returns
+
+`Promise`\<[`WebhookRespondReply`](#webhookrespondreply)\>
+
+[WebhookRespondReply](#webhookrespondreply)
+
 ***
 
 ### WebhookHeader
@@ -15648,6 +15747,90 @@ visibilityTimeoutMs: number;
 
 How long leased deliveries stay hidden from the next pull, in
 milliseconds, at most `maxWebhookVisibilityMs`; zero means one minute.
+
+***
+
+### WebhookRequest
+
+Argument of `WebhookHandler.respond`.
+
+#### Properties
+
+##### body
+
+```ts
+body: Uint8Array;
+```
+
+Request body as received, at most the row's `max_body_bytes`.
+
+##### deadlineUnixMs
+
+```ts
+deadlineUnixMs: number;
+```
+
+When the host stops waiting for the answer, in Unix milliseconds.
+
+##### headers
+
+```ts
+headers: WebhookHeader[];
+```
+
+Kept request headers, in the order the row names them.
+
+##### name
+
+```ts
+name: string;
+```
+
+`[[webhooks]]` name.
+
+##### receivedAtUnixMs
+
+```ts
+receivedAtUnixMs: number;
+```
+
+When the host received the request, in Unix milliseconds.
+
+***
+
+### WebhookResponse
+
+What the host sends back to a webhook's caller. The host adds headers that
+keep a browser from running or sniffing it, since the route shares the
+library's origin.
+
+#### Properties
+
+##### body
+
+```ts
+body: Uint8Array;
+```
+
+Response body, at most `maxWebhookResponseBytes`; empty for status 204.
+
+##### contentType?
+
+```ts
+contentType?: string;
+```
+
+`application/json`, `text/plain`, `application/xml` or `text/xml`, with
+at most a `charset=utf-8` parameter. Empty only without a body.
+Omitted when absent (wire zero value).
+
+##### status
+
+```ts
+status: number;
+```
+
+HTTP status, 200 to 299 or 400 to 599.
 
 ***
 
@@ -17671,6 +17854,25 @@ One WebSocket message, or one chunk of a `tls://` stream (always
 
 ***
 
+### SocketFrameMatch
+
+```ts
+type SocketFrameMatch = 
+  | {
+  kind: "exact";
+  value: SocketFrame;
+}
+  | {
+  kind: "json";
+  value: string;
+};
+```
+
+How the broker recognizes one incoming frame of at most
+`maxSocketAutoResponseBytes`; a longer frame never matches.
+
+***
+
 ### SocketListReply
 
 ```ts
@@ -17856,6 +18058,24 @@ type WebhookPullReply =
 ```
 
 Result union of `Webhooks.pull`.
+
+***
+
+### WebhookRespondReply
+
+```ts
+type WebhookRespondReply = 
+  | {
+  kind: "ok";
+  value: WebhookResponse;
+}
+  | {
+  kind: "err";
+  value: PluginError;
+};
+```
+
+Result union of `WebhookHandler.respond`.
 
 ***
 

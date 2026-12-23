@@ -1117,6 +1117,33 @@ Adapter dispatch for `WebhookHandler.delivered`. Without a
 
 Resolves when the author's handler completes.
 
+##### bookclerkWebhookRequest()
+
+```ts
+bookclerkWebhookRequest(context, wire): Promise<WebhookResponse>;
+```
+
+**`Internal`**
+
+Adapter dispatch for `WebhookHandler.respond`.
+
+###### Parameters
+
+| Parameter | Type | Description |
+| ------ | ------ | ------ |
+| `context` | [`GrantedContext`](#grantedcontext) | Granted bindings for this invocation. |
+| `wire` | `Partial`\<[`WebhookRequest`](generated.md#webhookrequest)\> | Wire `WebhookRequest`. |
+
+###### Returns
+
+`Promise`\<[`WebhookResponse`](generated.md#webhookresponse)\>
+
+Wire `WebhookResponse`.
+
+###### Throws
+
+PluginError `unsupported` without a `webhookRequest` handler.
+
 ##### databaseMigrations()?
 
 ```ts
@@ -1292,6 +1319,30 @@ schedule.
 ###### Returns
 
 `void` \| `Promise`\<`void`\>
+
+##### webhookRequest()?
+
+```ts
+webhookRequest?(request): Response | Promise<Response>;
+```
+
+`[[webhooks]]` handler for a row with `respond = true`: answer one
+verified request. The host starts the plugin when it sleeps and sends the
+response's status, body and `content-type` back to the sender; other
+headers are dropped. The status must be 200 to 299 or 400 to 599, and the
+type JSON, plain text or XML. Throwing, or not implementing this, answers
+the sender with 503. The host does not store the request, and a sender
+may repeat one.
+
+###### Parameters
+
+| Parameter | Type |
+| ------ | ------ |
+| `request` | [`IncomingWebhookRequest`](env.md#incomingwebhookrequest) |
+
+###### Returns
+
+`Response` \| `Promise`\<`Response`\>
 
 ##### webSocketClose()?
 
@@ -8989,6 +9040,7 @@ type AuthorStub = Pick<BookclerkEntrypoint,
   | "bookclerkSocketMessage"
   | "bookclerkSocketClosed"
   | "bookclerkWebhookDelivered"
+  | "bookclerkWebhookRequest"
   | "bookclerkJob"
   | "bookclerkDatabaseMigrations"
 | "bookclerkShutdown">;

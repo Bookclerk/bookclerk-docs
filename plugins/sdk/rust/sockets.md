@@ -6,19 +6,21 @@ A plugin that declares `[sockets]` (with `capabilities.network.mode =
 "outbound"`) receives [`Sockets`] on [`Bindings::sockets`](crate::Bindings)
 and exports a [`SocketHandler`](../../../internals/crates/bookclerk_plugin_abi/README.md#sockethandler) on
 [`Entrypoints::socket_handler`](../../../internals/crates/bookclerk_plugin_abi/README.md#entrypoints). The host's broker holds
-each connection, answers declared heartbeats itself and wakes the handler
-once per message, so the plugin process may sleep between messages: the
-model of hibernatable Workers WebSockets.
+each connection, answers declared requests itself, sends a declared
+heartbeat on a timer and wakes the handler once per other message, so the
+plugin process may sleep between messages: the model of hibernatable
+Workers WebSockets.
 
 [`HostWebSocket`](#hostwebsocket) wraps one socket id with the same surface the
 TypeScript and Python SDKs give their handlers (`send`, `close`,
-`serialize_attachment`, `deserialize_attachment`). Attachments are stored
+`set_heartbeat`, `serialize_attachment`, `deserialize_attachment`). Attachments are stored
 as UTF-8 JSON so a socket opened by one SDK reads the same in another.
 
 | Item | Kind | Summary |
 | --- | --- | --- |
 | [`HostWebSocket`](#hostwebsocket) | struct | One host-held socket, named by its id, over the plugin's `Sockets` grant. |
 | [`text_heartbeat`](#text_heartbeat) | function | A text heartbeat pair: when `request` arrives the broker sends `response` without waking the guest (for example Socket.io's `"2"` ping and `"3"` pong). |
+| [`json_match`](#json_match) | function | Matches a text message that is a JSON object with these members, whatever other members it has, for `SocketHeartbeat::acks` and `SocketHeartbeat::requests`. |
 | [`encode_attachment`](#encode_attachment) | function | Encodes an attachment value as the host stores it: UTF-8 JSON. |
 | [`decode_attachment`](#decode_attachment) | function | Decodes stored attachment bytes. |
 
@@ -28,8 +30,10 @@ as UTF-8 JSON so a socket opened by one SDK reads the same in another.
 - [`bookclerk_plugin_abi::SocketClosed`](../../../internals/crates/bookclerk_plugin_abi_wire/generated.md#socketclosed)
 - [`bookclerk_plugin_abi::SocketConnectRequest`](../../../internals/crates/bookclerk_plugin_abi_wire/generated.md#socketconnectrequest)
 - [`bookclerk_plugin_abi::SocketFrame`](../../../internals/crates/bookclerk_plugin_abi_wire/generated.md#socketframe)
+- [`bookclerk_plugin_abi::SocketFrameMatch`](../../../internals/crates/bookclerk_plugin_abi_wire/generated.md#socketframematch)
 - [`bookclerk_plugin_abi::SocketHandler`](../../../internals/crates/bookclerk_plugin_abi/README.md#sockethandler)
 - [`bookclerk_plugin_abi::SocketHeader`](../../../internals/crates/bookclerk_plugin_abi_wire/generated.md#socketheader)
+- [`bookclerk_plugin_abi::SocketHeartbeat`](../../../internals/crates/bookclerk_plugin_abi_wire/generated.md#socketheartbeat)
 - [`bookclerk_plugin_abi::SocketInfo`](../../../internals/crates/bookclerk_plugin_abi_wire/generated.md#socketinfo)
 - [`bookclerk_plugin_abi::SocketMessage`](../../../internals/crates/bookclerk_plugin_abi_wire/generated.md#socketmessage)
 - [`bookclerk_plugin_abi::SocketMessageOk`](../../../internals/crates/bookclerk_plugin_abi_wire/generated.md#socketmessageok)
@@ -40,7 +44,10 @@ as UTF-8 JSON so a socket opened by one SDK reads the same in another.
 - [`bookclerk_plugin_abi::MAX_SOCKET_AUTO_RESPONSE_BYTES`](../../../internals/crates/bookclerk_plugin_abi/README.md#max_socket_auto_response_bytes)
 - [`bookclerk_plugin_abi::MAX_SOCKET_FRAME_BYTES`](../../../internals/crates/bookclerk_plugin_abi/README.md#max_socket_frame_bytes)
 - [`bookclerk_plugin_abi::MAX_SOCKET_HEADERS`](../../../internals/crates/bookclerk_plugin_abi/README.md#max_socket_headers)
+- [`bookclerk_plugin_abi::MAX_SOCKET_HEARTBEAT_MATCHES`](../../../internals/crates/bookclerk_plugin_abi/README.md#max_socket_heartbeat_matches)
+- [`bookclerk_plugin_abi::MAX_SOCKET_HEARTBEAT_MS`](../../../internals/crates/bookclerk_plugin_abi/README.md#max_socket_heartbeat_ms)
 - [`bookclerk_plugin_abi::MAX_SOCKET_URL_BYTES`](../../../internals/crates/bookclerk_plugin_abi/README.md#max_socket_url_bytes)
+- [`bookclerk_plugin_abi::MIN_SOCKET_HEARTBEAT_MS`](../../../internals/crates/bookclerk_plugin_abi/README.md#min_socket_heartbeat_ms)
 
 ## Structs
 
@@ -186,6 +193,31 @@ Closes the socket.
 
 Returns `invalid_params` for a code a peer may not send.
 
+#### HostWebSocket::set_heartbeat
+
+```rust
+pub async fn set_heartbeat(
+    &self,
+    heartbeat: Option<SocketHeartbeat>,
+) -> Result<(), PluginError>
+```
+
+Has the host send a message on a timer while the plugin sleeps, for a
+server that expects heartbeats from its client.
+
+Calling it again replaces the message; a heartbeat whose interval stays
+the same keeps its timer, so a plugin can update a sequence number in
+the message each time it handles one.
+
+##### Arguments
+
+* `heartbeat` - What to send and when, or `None` to stop.
+
+##### Errors
+
+Returns `not_found` when the socket is closed and `invalid_params` for
+a `tls://` stream or a value out of range.
+
 #### HostWebSocket::serialize_attachment
 
 ```rust
@@ -238,6 +270,24 @@ without waking the guest (for example Socket.io's `"2"` ping and `"3"` pong).
 #### Returns
 
 The pair for `SocketConnectRequest::auto_responses`.
+
+### json_match
+
+```rust
+pub fn json_match(members: &Map<String, Value>) -> SocketFrameMatch
+```
+
+Matches a text message that is a JSON object with these members, whatever
+other members it has, for `SocketHeartbeat::acks` and
+`SocketHeartbeat::requests`.
+
+#### Arguments
+
+* `members` - Members the message must have, each with an equal value.
+
+#### Returns
+
+The matcher.
 
 ### encode_attachment
 

@@ -149,6 +149,7 @@ the capnpc builders and readers. `$optional` scalars are `Option<T>`
 | [`AiRunOk`](#airunok) | struct | Success payload of a model run. |
 | [`SocketHeader`](#socketheader) | struct | One request header on `Sockets.connect`. |
 | [`SocketAutoResponse`](#socketautoresponse) | struct | A heartbeat the broker answers itself: when `request` arrives byte for byte, it sends `response` and does not wake the guest. |
+| [`SocketHeartbeat`](#socketheartbeat) | struct | A heartbeat the broker sends on a timer (`Sockets.setHeartbeat`). |
 | [`SocketConnectRequest`](#socketconnectrequest) | struct | Arguments of `Sockets.connect`. |
 | [`SocketInfo`](#socketinfo) | struct | One open host-brokered socket. |
 | [`SocketList`](#socketlist) | struct | Success payload of `Sockets.list`. |
@@ -167,6 +168,8 @@ the capnpc builders and readers. `$optional` scalars are `Option<T>`
 | [`IngressHealth`](#ingresshealth) | struct | Success payload of `Ingress.health`. |
 | [`WebhookAckRequest`](#webhookackrequest) | struct | Arguments of `Webhooks.ack`. |
 | [`WebhookDelivered`](#webhookdelivered) | struct | Argument of `WebhookHandler.delivered`. |
+| [`WebhookRequest`](#webhookrequest) | struct | Argument of `WebhookHandler.respond`. |
+| [`WebhookResponse`](#webhookresponse) | struct | What the host sends back to a webhook's caller. The host adds headers that keep a browser from running or sniffing it, since the route shares the library's origin. |
 | [`ProvisionGrant`](#provisiongrant) | struct | A short-lived credential for one guided setup run. The host never stores or logs it; the plugin uses it only during the call. |
 | [`ProvisionRequest`](#provisionrequest) | struct | Arguments of `Provisioning.provision`. |
 | [`ProvisionedSecret`](#provisionedsecret) | struct | One credential a guided setup returns for the host to seal. |
@@ -240,6 +243,7 @@ the capnpc builders and readers. `$optional` scalars are `Option<T>`
 | [`QueueResult`](#queueresult) | enum | Per-message outcome inside a `QueueConsumer.queue` batch reply. |
 | [`DataPointValue`](#datapointvalue) | enum | One blob or index of a `DataPoint`. |
 | [`SocketFrame`](#socketframe) | enum | One WebSocket message, or one chunk of a `tls://` stream (always `binary`). |
+| [`SocketFrameMatch`](#socketframematch) | enum | How the broker recognizes one incoming frame of at most `maxSocketAutoResponseBytes`; a longer frame never matches. |
 | [`OriginConnected`](#originconnected) | enum | Success payload of `Origin.connect`. |
 | [`ObservabilityOutcome`](#observabilityoutcome) | enum | What became of one batch. |
 | [`ObservabilityHotReply`](#observabilityhotreply) | enum | What `ObservabilityDestination.hotRows` answered. |
@@ -608,6 +612,10 @@ the capnpc builders and readers. `$optional` scalars are `Option<T>`
 | [`read_socket_header`](#read_socket_header) | function | Decode a `SocketHeader` from a Cap'n Proto reader. |
 | [`write_socket_auto_response`](#write_socket_auto_response) | function | Encode a `SocketAutoResponse` onto a Cap'n Proto builder. |
 | [`read_socket_auto_response`](#read_socket_auto_response) | function | Decode a `SocketAutoResponse` from a Cap'n Proto reader. |
+| [`write_socket_frame_match`](#write_socket_frame_match) | function | Encode a `SocketFrameMatch` union. |
+| [`read_socket_frame_match`](#read_socket_frame_match) | function | Decode a `SocketFrameMatch` union. |
+| [`write_socket_heartbeat`](#write_socket_heartbeat) | function | Encode a `SocketHeartbeat` onto a Cap'n Proto builder. |
+| [`read_socket_heartbeat`](#read_socket_heartbeat) | function | Decode a `SocketHeartbeat` from a Cap'n Proto reader. |
 | [`write_socket_connect_request`](#write_socket_connect_request) | function | Encode a `SocketConnectRequest` onto a Cap'n Proto builder. |
 | [`read_socket_connect_request`](#read_socket_connect_request) | function | Decode a `SocketConnectRequest` from a Cap'n Proto reader. |
 | [`write_socket_info`](#write_socket_info) | function | Encode a `SocketInfo` onto a Cap'n Proto builder. |
@@ -662,6 +670,12 @@ the capnpc builders and readers. `$optional` scalars are `Option<T>`
 | [`read_webhook_ack_request`](#read_webhook_ack_request) | function | Decode a `WebhookAckRequest` from a Cap'n Proto reader. |
 | [`write_webhook_delivered`](#write_webhook_delivered) | function | Encode a `WebhookDelivered` onto a Cap'n Proto builder. |
 | [`read_webhook_delivered`](#read_webhook_delivered) | function | Decode a `WebhookDelivered` from a Cap'n Proto reader. |
+| [`write_webhook_request`](#write_webhook_request) | function | Encode a `WebhookRequest` onto a Cap'n Proto builder. |
+| [`read_webhook_request`](#read_webhook_request) | function | Decode a `WebhookRequest` from a Cap'n Proto reader. |
+| [`write_webhook_response`](#write_webhook_response) | function | Encode a `WebhookResponse` onto a Cap'n Proto builder. |
+| [`read_webhook_response`](#read_webhook_response) | function | Decode a `WebhookResponse` from a Cap'n Proto reader. |
+| [`write_webhook_respond_reply`](#write_webhook_respond_reply) | function | Encode a `WebhookRespondReply` union from a typed result. |
+| [`read_webhook_respond_reply`](#read_webhook_respond_reply) | function | Decode a `WebhookRespondReply` union into a typed result. |
 | [`write_provision_grant`](#write_provision_grant) | function | Encode a `ProvisionGrant` onto a Cap'n Proto builder. |
 | [`read_provision_grant`](#read_provision_grant) | function | Decode a `ProvisionGrant` from a Cap'n Proto reader. |
 | [`write_provision_request`](#write_provision_request) | function | Encode a `ProvisionRequest` onto a Cap'n Proto builder. |
@@ -4420,6 +4434,40 @@ it sends `response` and does not wake the guest.
 
 Implements: `Clone`, `Debug`, `Default`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`
 
+### SocketHeartbeat
+
+```rust
+pub struct SocketHeartbeat {
+    pub frame: SocketFrame,
+    pub interval_ms: u32,
+    pub acks: Vec<SocketFrameMatch>,
+    pub requests: Vec<SocketFrameMatch>,
+}
+```
+
+A heartbeat the broker sends on a timer (`Sockets.setHeartbeat`).
+
+The first beat goes out after a random part of the interval, then one every
+interval. Setting a heartbeat again with the same interval replaces what is
+sent and keeps the timer, so a guest may update a sequence number after
+each message; a different interval starts the timer again.
+
+**Fields**
+
+- `frame`: Frame to send, 1 to `maxSocketAutoResponseBytes` bytes. Ignored when
+  `intervalMs` is zero.
+- `interval_ms`: Time between beats, `minSocketHeartbeatMs` to `maxSocketHeartbeatMs`;
+  zero stops the heartbeat.
+- `acks`: Frames that acknowledge a beat, at most `maxSocketHeartbeatMatches`. The
+  broker keeps them from the guest. With any here, a beat still
+  unacknowledged when the next one is due ends the socket: the broker drops
+  the connection and `closed` reports 1006. Empty checks nothing.
+- `requests`: Frames by which the server asks for a beat at once, at most
+  `maxSocketHeartbeatMatches`. The broker answers with `frame`, keeps them
+  from the guest and leaves the timer alone.
+
+Implements: `Clone`, `Debug`, `Default`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`
+
 ### SocketConnectRequest
 
 ```rust
@@ -4809,6 +4857,54 @@ Argument of `WebhookHandler.delivered`.
 
 - `name`: `\[\[webhooks\]\]` name.
 - `waiting`: Deliveries waiting for this webhook when the host called.
+
+Implements: `Clone`, `Debug`, `Default`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`
+
+### WebhookRequest
+
+```rust
+pub struct WebhookRequest {
+    pub name: String,
+    pub received_at_unix_ms: u64,
+    pub deadline_unix_ms: u64,
+    pub headers: Vec<WebhookHeader>,
+    pub body: Vec<u8>,
+}
+```
+
+Argument of `WebhookHandler.respond`.
+
+**Fields**
+
+- `name`: `\[\[webhooks\]\]` name.
+- `received_at_unix_ms`: When the host received the request, in Unix milliseconds.
+- `deadline_unix_ms`: When the host stops waiting for the answer, in Unix milliseconds.
+- `headers`: Kept request headers, in the order the row names them.
+- `body`: Request body as received, at most the row's `max_body_bytes`.
+
+Implements: `Clone`, `Debug`, `Default`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`
+
+### WebhookResponse
+
+```rust
+pub struct WebhookResponse {
+    pub status: u16,
+    pub content_type: Option<String>,
+    pub body: Vec<u8>,
+}
+```
+
+What the host sends back to a webhook's caller. The host adds headers that
+keep a browser from running or sniffing it, since the route shares the
+library's origin.
+
+**Fields**
+
+- `status`: HTTP status, 200 to 299 or 400 to 599.
+- `content_type`: `application/json`, `text/plain`, `application/xml` or `text/xml`, with
+  at most a `charset=utf-8` parameter. Empty only without a body.
+  `None` when absent (wire zero value).
+- `body`: Response body, at most `maxWebhookResponseBytes`; empty for status 204.
 
 Implements: `Clone`, `Debug`, `Default`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`
 
@@ -7306,6 +7402,28 @@ One WebSocket message, or one chunk of a `tls://` stream (always
 
 - `Text`: Text message, UTF-8.
 - `Binary`: Binary message.
+
+Implements: `Clone`, `Debug`, `Default`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`
+
+### SocketFrameMatch
+
+```rust
+pub enum SocketFrameMatch {
+    Exact(SocketFrame),
+    Json(String),
+}
+```
+
+How the broker recognizes one incoming frame of at most
+`maxSocketAutoResponseBytes`; a longer frame never matches.
+
+**Variants**
+
+- `Exact`: The same frame, byte for byte.
+- `Json`: A JSON object, as text. A text frame matches when it is a JSON object
+  whose top-level members include every member given here with an equal
+  value, whatever else it holds: `{"type":"pong"}` matches
+  `{"type":"pong","at":1700000000}`.
 
 Implements: `Clone`, `Debug`, `Default`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`
 
@@ -12032,6 +12150,55 @@ Decode a [`SocketAutoResponse`](#socketautoresponse) from a Cap'n Proto reader.
 
 Returns a Cap'n Proto error when a text field is not UTF-8 or a pointer is malformed.
 
+### write_socket_frame_match
+
+```rust
+pub fn write_socket_frame_match(b: Builder<'_>, v: &SocketFrameMatch) -> Result<()>
+```
+
+Encode a `SocketFrameMatch` union.
+
+#### Errors
+
+Returns a Cap'n Proto error when a nested field cannot be encoded.
+
+### read_socket_frame_match
+
+```rust
+pub fn read_socket_frame_match(r: Reader<'_>) -> Result<SocketFrameMatch>
+```
+
+Decode a `SocketFrameMatch` union.
+
+#### Errors
+
+Returns a Cap'n Proto error when the discriminant names no known arm or a
+field is malformed. A default (all-zero) union reads as its first arm.
+
+### write_socket_heartbeat
+
+```rust
+pub fn write_socket_heartbeat(b: Builder<'_>, v: &SocketHeartbeat) -> Result<()>
+```
+
+Encode a [`SocketHeartbeat`](#socketheartbeat) onto a Cap'n Proto builder.
+
+#### Errors
+
+Returns a Cap'n Proto error when a list is too long or a nested field cannot be encoded.
+
+### read_socket_heartbeat
+
+```rust
+pub fn read_socket_heartbeat(r: Reader<'_>) -> Result<SocketHeartbeat>
+```
+
+Decode a [`SocketHeartbeat`](#socketheartbeat) from a Cap'n Proto reader.
+
+#### Errors
+
+Returns a Cap'n Proto error when a text field is not UTF-8 or a pointer is malformed.
+
 ### write_socket_connect_request
 
 ```rust
@@ -12725,6 +12892,84 @@ Decode a [`WebhookDelivered`](#webhookdelivered) from a Cap'n Proto reader.
 #### Errors
 
 Returns a Cap'n Proto error when a text field is not UTF-8 or a pointer is malformed.
+
+### write_webhook_request
+
+```rust
+pub fn write_webhook_request(b: Builder<'_>, v: &WebhookRequest) -> Result<()>
+```
+
+Encode a [`WebhookRequest`](#webhookrequest) onto a Cap'n Proto builder.
+
+#### Errors
+
+Returns a Cap'n Proto error when a list is too long or a nested field cannot be encoded.
+
+### read_webhook_request
+
+```rust
+pub fn read_webhook_request(r: Reader<'_>) -> Result<WebhookRequest>
+```
+
+Decode a [`WebhookRequest`](#webhookrequest) from a Cap'n Proto reader.
+
+#### Errors
+
+Returns a Cap'n Proto error when a text field is not UTF-8 or a pointer is malformed.
+
+### write_webhook_response
+
+```rust
+pub fn write_webhook_response(b: Builder<'_>, v: &WebhookResponse) -> Result<()>
+```
+
+Encode a [`WebhookResponse`](#webhookresponse) onto a Cap'n Proto builder.
+
+#### Errors
+
+Returns a Cap'n Proto error when a list is too long or a nested field cannot be encoded.
+
+### read_webhook_response
+
+```rust
+pub fn read_webhook_response(r: Reader<'_>) -> Result<WebhookResponse>
+```
+
+Decode a [`WebhookResponse`](#webhookresponse) from a Cap'n Proto reader.
+
+#### Errors
+
+Returns a Cap'n Proto error when a text field is not UTF-8 or a pointer is malformed.
+
+### write_webhook_respond_reply
+
+```rust
+pub fn write_webhook_respond_reply(
+    b: Builder<'_>,
+    v: &Result<WebhookResponse, PluginError>,
+) -> Result<()>
+```
+
+Encode a `WebhookRespondReply` union from a typed result.
+
+#### Errors
+
+Returns a Cap'n Proto error when a nested field cannot be encoded.
+
+### read_webhook_respond_reply
+
+```rust
+pub fn read_webhook_respond_reply(
+    r: Reader<'_>,
+) -> Result<Result<WebhookResponse, PluginError>>
+```
+
+Decode a `WebhookRespondReply` union into a typed result.
+
+#### Errors
+
+Returns a Cap'n Proto error when the discriminant names no known arm or a
+field is malformed. A default (all-zero) union reads as its first arm.
 
 ### write_provision_grant
 
@@ -13724,7 +13969,7 @@ field is malformed. A default (all-zero) union reads as its first arm.
 ### read_any_message
 
 ```rust
-pub fn read_any_message(selector: u8, bytes: &[u8]) -> Result<()>
+pub fn read_any_message(selector: u16, bytes: &[u8]) -> Result<()>
 ```
 
 Decodes `bytes` as an unpacked single-segment Cap'n Proto message whose
@@ -13744,7 +13989,7 @@ failure for a selector at or past [`READ_ANY_COUNT`](#read_any_count).
 ### roundtrip_any_message
 
 ```rust
-pub fn roundtrip_any_message(selector: u8, bytes: &[u8]) -> Result<(), RoundTripFailure>
+pub fn roundtrip_any_message(selector: u16, bytes: &[u8]) -> Result<(), RoundTripFailure>
 ```
 
 Decodes `bytes` as the struct `selector` names (as [`read_any_message`](#read_any_message)
@@ -13773,7 +14018,7 @@ when the decoded value does not survive `write_*` then `read_*` intact.
 ### READ_ANY_COUNT
 
 ```rust
-pub const READ_ANY_COUNT: u8 = 247;
+pub const READ_ANY_COUNT: u16 = 252;
 ```
 
 Number of root structs [`read_any_message`](#read_any_message) can decode; selectors are

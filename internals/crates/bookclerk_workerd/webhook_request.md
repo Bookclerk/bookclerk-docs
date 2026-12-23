@@ -14,7 +14,8 @@ It lives beside the isolate routes so the fuzz build needs no host crate.
 2. [`WebhookRateLimiter`]: at most the row's `rate_per_minute` requests
    per instance and webhook, as a token bucket.
 3. [`verify_webhook_request`]: the body fits, the signature rule holds
-   (HMAC-SHA256 compared in constant time), and the kept headers are
+   (HMAC-SHA256 compared in constant time, or a strictly verified
+   Ed25519 signature with a fresh timestamp), and the kept headers are
    picked out and checked.
 
 | Item | Kind | Summary |
@@ -90,6 +91,7 @@ pub enum WebhookRefusal {
     BadRequest,
     BadSignature,
     Unavailable,
+    TimedOut,
 }
 ```
 
@@ -103,9 +105,12 @@ the reply body never says more than the status does.
 - `RateLimited`: The instance's webhook is over its request rate (429).
 - `PayloadTooLarge`: The body is larger than the row allows (413).
 - `BadRequest`: A header is malformed or repeated where it must appear once (400).
-- `BadSignature`: The signature is missing or does not match (401).
-- `Unavailable`: The webhook cannot take requests now: its signing secret is not set,
-  webhooks are turned off, or the instance's waiting cap is full (503).
+- `BadSignature`: The signature is missing or does not match, or the signed timestamp
+  is stale (401).
+- `Unavailable`: The webhook cannot take requests now: its signing key is not set,
+  webhooks are turned off, the instance's waiting cap is full, or the
+  plugin that should answer failed or could not start (503).
+- `TimedOut`: The plugin did not answer a `respond` webhook in time (504).
 
 #### WebhookRefusal::status
 
@@ -148,9 +153,10 @@ row's `max_body_bytes`.
 ```rust
 pub fn verify_webhook_request(
     row: &WebhookManifest,
-    secret: Option<&[u8]>,
+    key: Option<&[u8]>,
     headers: &[(String, Vec<u8>)],
     body: &[u8],
+    now_ms: i64,
 ) -> Result<Vec<WebhookHeader>, WebhookRefusal>
 ```
 
@@ -160,10 +166,11 @@ the delivery keeps.
 #### Arguments
 
 * `row` - The webhook's manifest row.
-* `secret` - The signing secret the row's rule names, when it has one
-  and the operator set it.
+* `key` - The value of the setting the row's rule names (a shared secret
+  or a public key), when it names one and the operator set it.
 * `headers` - Raw request headers as `(name, value)` pairs.
 * `body` - The request body.
+* `now_ms` - Current time in Unix milliseconds, for signed timestamps.
 
 #### Returns
 
@@ -173,6 +180,6 @@ row's `headers` in the order it lists them. Absent headers are skipped.
 #### Errors
 
 [`WebhookRefusal::PayloadTooLarge`](#webhookrefusal) for a body over `max_body_bytes`;
-the `check_hmac` refusals for a signed row; and
+the `check_hmac` or `check_ed25519` refusals for a signed row; and
 [`WebhookRefusal::BadRequest`](#webhookrefusal) for a kept header that repeats, is over
 the value cap or holds a control character.

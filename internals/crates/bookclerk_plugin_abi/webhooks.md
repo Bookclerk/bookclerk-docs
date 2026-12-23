@@ -17,10 +17,13 @@ code the host runs.
 | [`check_webhook_pull`](#check_webhook_pull) | function | Checks a `Webhooks.pull` request and resolves its visibility timeout. |
 | [`check_webhook_ack`](#check_webhook_ack) | function | Checks a `Webhooks.ack` request. |
 | [`check_webhook_delivery`](#check_webhook_delivery) | function | Checks one delivery the host is about to hand a guest (or a guest received). |
+| [`check_webhook_request`](#check_webhook_request) | function | Checks a request the host is about to hand a guest to answer (or a guest received). |
+| [`check_webhook_response`](#check_webhook_response) | function | Checks the response a guest answers a webhook request with. |
 | [`check_webhook_page`](#check_webhook_page) | function | Checks a pull page against the request it answers. |
 | [`check_webhook_delivered`](#check_webhook_delivered) | function | Checks a `WebhookHandler.delivered` event. |
 | [`MAX_WEBHOOK_HEADER_NAME_BYTES`](#max_webhook_header_name_bytes) | constant | Longest header name a delivery may carry, in bytes. |
 | [`DEFAULT_WEBHOOK_VISIBILITY_MS`](#default_webhook_visibility_ms) | constant | Visibility timeout a pull uses when the guest passes zero, in milliseconds (one minute). |
+| [`WEBHOOK_RESPONSE_TYPES`](#webhook_response_types) | constant | Media types a `WebhookResponse` may carry. HTML and SVG are left out because the webhook route shares the library's origin. XML can still name scripts, so the route must also send a policy that lets none run. |
 
 ## Structs
 
@@ -139,6 +142,36 @@ than `maxWebhookHeaders + 1` headers (the row's own plus
 `content-type`); `payload_too_large` for a body over
 `maxWebhookBodyBytes`.
 
+### check_webhook_request
+
+```rust
+pub fn check_webhook_request(request: &WebhookRequest) -> Result<()>
+```
+
+Checks a request the host is about to hand a guest to answer (or a guest
+received).
+
+#### Errors
+
+Returns `invalid_params` for a malformed name or header, or more than
+`maxWebhookHeaders + 1` headers; `payload_too_large` for a body over
+`maxWebhookBodyBytes`.
+
+### check_webhook_response
+
+```rust
+pub fn check_webhook_response(response: &WebhookResponse) -> Result<()>
+```
+
+Checks the response a guest answers a webhook request with.
+
+#### Errors
+
+Returns `invalid_params` for a status outside 200 to 299 and 400 to 599,
+a body on status 204 or 205, a body without a content type, or a content
+type outside [`WEBHOOK_RESPONSE_TYPES`](#webhook_response_types); `payload_too_large` for a body
+over `maxWebhookResponseBytes`.
+
 ### check_webhook_page
 
 ```rust
@@ -187,3 +220,13 @@ pub const DEFAULT_WEBHOOK_VISIBILITY_MS: u32 = 60_000;
 
 Visibility timeout a pull uses when the guest passes zero, in
 milliseconds (one minute).
+
+### WEBHOOK_RESPONSE_TYPES
+
+```rust
+pub const WEBHOOK_RESPONSE_TYPES: [&str; 4] = _;
+```
+
+Media types a [`WebhookResponse`](../bookclerk_plugin_abi_wire/generated.md#webhookresponse) may carry. HTML and SVG are left out
+because the webhook route shares the library's origin. XML can still name
+scripts, so the route must also send a policy that lets none run.

@@ -185,12 +185,14 @@ A plugin that declares `[sockets]` (see
 [Pushed sockets](../../abi.md#pushed-sockets-sockets)) receives `Sockets`
 on `Bindings::sockets` in `open` and may return a `SocketHandler` on
 `Entrypoints::socket_handler`. The host holds each connection, answers the
-declared heartbeats and calls the handler once per message, so the plugin
+declared requests, sends a declared heartbeat and calls the handler once per message, so the plugin
 process may sleep in between. The `sockets` module wraps one socket id
-in `HostWebSocket` (`send_text`, `close`, `serialize_attachment`,
+in `HostWebSocket` (`send_text`, `close`, `set_heartbeat`, `serialize_attachment`,
 `deserialize_attachment`), the same surface the TypeScript and Python
-SDKs give their handlers, and `text_heartbeat("2", "3")` builds a
-heartbeat pair. Attachments are JSON of at most 2 KiB, so a socket reads
+SDKs give their handlers, and `text_heartbeat("2", "3")` builds an
+automatic reply. `set_heartbeat` takes a `SocketHeartbeat` the host sends
+on a timer, with `json_match` for the acknowledgements it expects.
+Attachments are JSON of at most 2 KiB, so a socket reads
 the same from every SDK. `SocketHandler::message` returns a `SocketMessageOk`; a remote
 library sets `poll_events` when a message announced a new user, and the
 host calls `poll_events` right away instead of at its next scheduled
@@ -205,7 +207,10 @@ A plugin that declares `[[webhooks]]` (see
 `Webhooks` on `Bindings::webhooks` in `open` (`url`, `pull` and `ack`,
 with `WebhookPullRequest` and `WebhookAckRequest`), and may return a
 `WebhookHandler` on `Entrypoints::webhook_handler`, whose `delivered` the
-host calls on a running guest once a request is stored. The SDK re-exports
+host calls on a running guest once a request is stored. For a row with
+`respond = true` the host starts a sleeping guest and calls the handler's
+`respond` with a `WebhookRequest`; the `WebhookResponse` it returns goes to
+the sender (see [Answering a webhook](../../abi.md#answering-a-webhook)). The SDK re-exports
 these types and the `MAX_WEBHOOK_PULL_BATCH` and
 `MAX_WEBHOOK_VISIBILITY_MS` limits. `bookclerk_plugin_abi::webhooks` has the checks the host applies, so a
 plugin can validate a pull before sending it.
@@ -455,8 +460,10 @@ submodules unless you need module-level docs.
 - [`sockets::SocketClosed`](../../../internals/crates/bookclerk_plugin_abi_wire/generated.md#socketclosed)
 - [`sockets::SocketConnectRequest`](../../../internals/crates/bookclerk_plugin_abi_wire/generated.md#socketconnectrequest)
 - [`sockets::SocketFrame`](../../../internals/crates/bookclerk_plugin_abi_wire/generated.md#socketframe)
+- [`sockets::SocketFrameMatch`](../../../internals/crates/bookclerk_plugin_abi_wire/generated.md#socketframematch)
 - [`sockets::SocketHandler`](../../../internals/crates/bookclerk_plugin_abi/README.md#sockethandler)
 - [`sockets::SocketHeader`](../../../internals/crates/bookclerk_plugin_abi_wire/generated.md#socketheader)
+- [`sockets::SocketHeartbeat`](../../../internals/crates/bookclerk_plugin_abi_wire/generated.md#socketheartbeat)
 - [`sockets::SocketInfo`](../../../internals/crates/bookclerk_plugin_abi_wire/generated.md#socketinfo)
 - [`sockets::SocketMessage`](../../../internals/crates/bookclerk_plugin_abi_wire/generated.md#socketmessage)
 - [`sockets::Sockets`](../../../internals/crates/bookclerk_plugin_abi/README.md#sockets)
@@ -806,8 +813,11 @@ submodules unless you need module-level docs.
 - [`bookclerk_plugin_abi::WebhookHeader`](../../../internals/crates/bookclerk_plugin_abi_wire/generated.md#webhookheader)
 - [`bookclerk_plugin_abi::WebhookPullPage`](../../../internals/crates/bookclerk_plugin_abi_wire/generated.md#webhookpullpage)
 - [`bookclerk_plugin_abi::WebhookPullRequest`](../../../internals/crates/bookclerk_plugin_abi_wire/generated.md#webhookpullrequest)
+- [`bookclerk_plugin_abi::WebhookRequest`](../../../internals/crates/bookclerk_plugin_abi_wire/generated.md#webhookrequest)
+- [`bookclerk_plugin_abi::WebhookResponse`](../../../internals/crates/bookclerk_plugin_abi_wire/generated.md#webhookresponse)
 - [`bookclerk_plugin_abi::Webhooks`](../../../internals/crates/bookclerk_plugin_abi/README.md#webhooks)
 - [`bookclerk_plugin_abi::MAX_WEBHOOK_PULL_BATCH`](../../../internals/crates/bookclerk_plugin_abi/README.md#max_webhook_pull_batch)
+- [`bookclerk_plugin_abi::MAX_WEBHOOK_RESPONSE_BYTES`](../../../internals/crates/bookclerk_plugin_abi/README.md#max_webhook_response_bytes)
 - [`bookclerk_plugin_abi::MAX_WEBHOOK_VISIBILITY_MS`](../../../internals/crates/bookclerk_plugin_abi/README.md#max_webhook_visibility_ms)
 - [`otlp::otlp_outcome`](otlp.md#otlp_outcome)
 - [`otlp::outcome_from_network_error`](otlp.md#outcome_from_network_error)

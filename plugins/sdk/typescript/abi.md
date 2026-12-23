@@ -2133,6 +2133,26 @@ Most request headers, and separately subprotocols, on one `Sockets.connect`.
 
 ***
 
+### MAX\_SOCKET\_HEARTBEAT\_MATCHES
+
+```ts
+const MAX_SOCKET_HEARTBEAT_MATCHES: 4;
+```
+
+Most matchers in `SocketHeartbeat.acks`, and separately in its `requests`.
+
+***
+
+### MAX\_SOCKET\_HEARTBEAT\_MS
+
+```ts
+const MAX_SOCKET_HEARTBEAT_MS: 3600000;
+```
+
+Longest `SocketHeartbeat.intervalMs`, in milliseconds (one hour).
+
+***
+
 ### MAX\_SOCKET\_SERVER\_NAME\_BYTES
 
 ```ts
@@ -2337,6 +2357,27 @@ Most deliveries one `Webhooks.pull` returns.
 
 ***
 
+### MAX\_WEBHOOK\_RESPONSE\_BYTES
+
+```ts
+const MAX_WEBHOOK_RESPONSE_BYTES: 262144;
+```
+
+Largest `WebhookResponse.body`, in bytes.
+
+***
+
+### MAX\_WEBHOOK\_RESPONSE\_MS
+
+```ts
+const MAX_WEBHOOK_RESPONSE_MS: 10000;
+```
+
+Longest a `[[webhooks]]` row may give its plugin to answer a request, in
+milliseconds.
+
+***
+
 ### MAX\_WEBHOOK\_VISIBILITY\_MS
 
 ```ts
@@ -2385,6 +2426,16 @@ const METRICS_TEMPORALITYS: readonly ["cumulative", "delta"];
 Aggregation temporality of the sums and histograms in a metrics batch.
 
 Ordinal-ordered `MetricsTemporality` wire names (index = Cap'n Proto ordinal).
+
+***
+
+### MIN\_SOCKET\_HEARTBEAT\_MS
+
+```ts
+const MIN_SOCKET_HEARTBEAT_MS: 1000;
+```
+
+Shortest `SocketHeartbeat.intervalMs`, in milliseconds (one second).
 
 ***
 

@@ -100,7 +100,7 @@ RPC). Product spawn requires `plugin.toml` `api_version = 3`. There is no
 | [`SocketHandler`](#sockethandler) | trait | `[sockets]` handler: what arrives on host-brokered sockets. |
 | [`Sockets`](#sockets) | trait | Host-brokered outbound WebSockets granted on `Bindings::sockets`. |
 | [`Source`](#source) | trait | Source capability that can open a named object as a stream. |
-| [`WebhookHandler`](#webhookhandler) | trait | `[[webhooks]]` handler: told when the host stored deliveries. |
+| [`WebhookHandler`](#webhookhandler) | trait | `[[webhooks]]` handler: told when the host stored deliveries, and asked to answer requests to a row that sets `respond`. |
 | [`Webhooks`](#webhooks) | trait | Host-served inbound webhooks granted on `Bindings::webhooks`. |
 | [`GuestReceiptPersist`](#guestreceiptpersist) | struct | Host-stamped hint for adapters to persist guest replay payload before COMMIT. |
 | [`AdapterExecuteRequest`](#adapterexecuterequest) | struct | Adapter execute payload: canonical SQL, structured proofs, optional receipt. |
@@ -244,7 +244,7 @@ RPC). Product spawn requires `plugin.toml` `api_version = 3`. There is no
 | [`pull_byte_source_to_writer`](#pull_byte_source_to_writer) | function | Pulls `source` into `writer` using bounded windows. |
 | [`read_delete_if_match`](#read_delete_if_match) | function | Reads the exact object key and provider identity for a conditional deletion. Both fields must be present as nonempty UTF-8. The delegate receives their original contents, including quotes and other provider-specific syntax. |
 | [`roundtrip_event_read_message`](#roundtrip_event_read_message) | function | Decodes one unpacked single-segment `EventReadRequest` or `EventReadPage` message with the codec the RPC server and client use, then checks `read(write(v)) == v`. The fuzz target and its replay test drive this, so they reach the same bounds checks a peer's bytes do. |
-| [`roundtrip_socket_message`](#roundtrip_socket_message) | function | Decodes one unpacked single-segment `SocketConnectRequest` or `SocketMessage` with the codec the RPC server and client use, then checks `read(write(v)) == v`. The `socket_request` fuzz target and its replay test drive this, so they reach the same decoder a peer's bytes do; the caller then applies `crate::sockets` checks to the value. |
+| [`roundtrip_socket_message`](#roundtrip_socket_message) | function | Decodes one unpacked single-segment `SocketConnectRequest`, `SocketMessage` or `SocketHeartbeat` with the codec the RPC server and client use, then checks `read(write(v)) == v`. The `socket_request` fuzz target and its replay test drive this, so they reach the same decoder a peer's bytes do; the caller then applies `crate::sockets` checks to the value. |
 | [`roundtrip_webhook_message`](#roundtrip_webhook_message) | function | Decodes one unpacked single-segment webhook message with the codec the RPC server and client use, then checks `read(write(v)) == v`. The `webhook_rpc` fuzz target and its replay test drive this, so they reach the same decoder a peer's bytes do; the caller then applies the `crate::webhooks` checks to the value. |
 | [`serve_plugin`](#serve_plugin) | function | Serves `plugin` as the bootstrap object on a two-party vat over `reader`/`writer`. |
 | [`serve_plugin_stdio`](#serve_plugin_stdio) | function | Serves `plugin` on stdin/stdout. Must run on a current-thread runtime + `LocalSet`. |
@@ -355,6 +355,8 @@ RPC). Product spawn requires `plugin.toml` `api_version = 3`. There is no
 | [`MAX_SOCKET_AUTO_RESPONSE_BYTES`](#max_socket_auto_response_bytes) | constant | Largest heartbeat request or response frame, in bytes. |
 | [`MAX_SOCKET_FRAME_BYTES`](#max_socket_frame_bytes) | constant | Largest WebSocket message `Sockets.send` accepts or `SocketHandler.message` delivers, in bytes. |
 | [`MAX_SOCKET_HEADERS`](#max_socket_headers) | constant | Most request headers, and separately subprotocols, on one `Sockets.connect`. |
+| [`MAX_SOCKET_HEARTBEAT_MATCHES`](#max_socket_heartbeat_matches) | constant | Most matchers in `crate::SocketHeartbeat::acks`, and separately in `crate::SocketHeartbeat::requests`. |
+| [`MAX_SOCKET_HEARTBEAT_MS`](#max_socket_heartbeat_ms) | constant | Longest `crate::SocketHeartbeat::interval_ms`, in milliseconds. |
 | [`MAX_SOCKET_SERVER_NAME_BYTES`](#max_socket_server_name_bytes) | constant | Longest server name a `tls://` `Sockets.connect` may send as SNI, in bytes (a DNS name's limit). |
 | [`MAX_SOCKET_TRUST_ANCHORS`](#max_socket_trust_anchors) | constant | Most trust anchors one `tls://` `Sockets.connect` may supply. |
 | [`MAX_SOCKET_TRUST_ANCHOR_BYTES`](#max_socket_trust_anchor_bytes) | constant | Largest DER certificate a `tls://` `Sockets.connect` may supply as a trust anchor, in bytes. |
@@ -366,7 +368,10 @@ RPC). Product spawn requires `plugin.toml` `api_version = 3`. There is no
 | [`MAX_WEBHOOK_LEASE_ID_BYTES`](#max_webhook_lease_id_bytes) | constant | Longest `WebhookDelivery.leaseId`, in bytes. |
 | [`MAX_WEBHOOK_NAME_BYTES`](#max_webhook_name_bytes) | constant | Longest `[[webhooks]]` name, in bytes. |
 | [`MAX_WEBHOOK_PULL_BATCH`](#max_webhook_pull_batch) | constant | Most deliveries one `Webhooks.pull` returns. |
+| [`MAX_WEBHOOK_RESPONSE_BYTES`](#max_webhook_response_bytes) | constant | Largest `crate::WebhookResponse::body`, in bytes. |
+| [`MAX_WEBHOOK_RESPONSE_MS`](#max_webhook_response_ms) | constant | Longest a `[[webhooks]]` row may give its plugin to answer a request, in milliseconds. |
 | [`MAX_WEBHOOK_VISIBILITY_MS`](#max_webhook_visibility_ms) | constant | Longest `Webhooks.pull` visibility timeout, in milliseconds (12 hours). |
+| [`MIN_SOCKET_HEARTBEAT_MS`](#min_socket_heartbeat_ms) | constant | Shortest `crate::SocketHeartbeat::interval_ms`, in milliseconds. |
 | [`OBSERVABILITY_CALL_DEADLINE_MS`](#observability_call_deadline_ms) | constant | Longest one observability destination handler call may run, in milliseconds. |
 | [`PRODUCT_API_VERSION`](#product_api_version) | constant | Product ABI version (`apiVersion` / `plugin.toml` `api_version`). |
 | [`PURCHASE_HINTS_BUDGET`](#purchase_hints_budget) | constant | How long the default `ContentSource::purchase_hints` keeps starting one-title lookups before answering with what it has. Well under the host's 10 s batch deadline, so even a slow last lookup lands before it and a store without a bulk endpoint still returns the titles it priced. |
@@ -4749,6 +4754,14 @@ pub trait Sockets {
     where
         Self: 'async_trait,
         'life0: 'async_trait,;
+    fn set_heartbeat<'life0, 'async_trait>(
+        &'life0 self,
+        socket: String,
+        heartbeat: SocketHeartbeat,
+    ) -> Pin<Box<dyn Future<Output = Result<()>> + 'async_trait>>
+    where
+        Self: 'async_trait,
+        'life0: 'async_trait,;
 }
 ```
 
@@ -4833,6 +4846,22 @@ where
 
 The instance's open sockets, oldest first.
 
+#### Sockets::set_heartbeat
+
+```rust
+fn set_heartbeat<'life0, 'async_trait>(
+    &'life0 self,
+    socket: String,
+    heartbeat: SocketHeartbeat,
+) -> Pin<Box<dyn Future<Output = Result<()>> + 'async_trait>>
+where
+    Self: 'async_trait,
+    'life0: 'async_trait,
+```
+
+Sets, replaces or (with a zero interval) stops the heartbeat the
+broker sends on a socket while the guest sleeps.
+
 Implemented by: `SocketsClient`
 
 ### Source
@@ -4880,10 +4909,18 @@ pub trait WebhookHandler {
     where
         Self: 'async_trait,
         'life0: 'async_trait,;
+    fn respond<'life0, 'async_trait>(
+        &'life0 self,
+        _request: WebhookRequest,
+    ) -> Pin<Box<dyn Future<Output = Result<WebhookResponse>> + 'async_trait>>
+    where
+        Self: 'async_trait,
+        'life0: 'async_trait,;
 }
 ```
 
-`[[webhooks]]` handler: told when the host stored deliveries.
+`[[webhooks]]` handler: told when the host stored deliveries, and asked
+to answer requests to a row that sets `respond`.
 
 #### WebhookHandler::delivered
 
@@ -4900,6 +4937,22 @@ where
 The host stored deliveries for one webhook; the guest pulls them
 through [`Bindings::webhooks`](#bindings). The default ignores the call, and the
 plugin reads deliveries on its own schedule.
+
+#### WebhookHandler::respond
+
+```rust
+fn respond<'life0, 'async_trait>(
+    &'life0 self,
+    _request: WebhookRequest,
+) -> Pin<Box<dyn Future<Output = Result<WebhookResponse>> + 'async_trait>>
+where
+    Self: 'async_trait,
+    'life0: 'async_trait,
+```
+
+Answers one checked request to a webhook whose row sets `respond`,
+before `WebhookRequest::deadline_unix_ms`. The host sends the
+response to the waiting caller and stores nothing.
 
 Implemented by: `WebhookHandlerClient`
 
@@ -7785,6 +7838,7 @@ Implements: `Clone`, `Debug`, `Eq`, `PartialEq`
 pub enum SocketCodec {
     ConnectRequest,
     Message,
+    Heartbeat,
 }
 ```
 
@@ -7795,6 +7849,8 @@ Which socket Cap'n Proto struct [`roundtrip_socket_message`](#roundtrip_socket_m
 - `ConnectRequest`: `SocketConnectRequest`, which the host decodes from a guest.
 - `Message`: `SocketMessage`, which a guest decodes from the host (and the host
   decodes from the broker before delivery).
+- `Heartbeat`: `SocketHeartbeat`, which the host decodes from a guest and the broker
+  from the host.
 
 Implements: `Clone`, `Copy`, `Debug`, `Eq`, `PartialEq`
 
@@ -7804,6 +7860,7 @@ Implements: `Clone`, `Copy`, `Debug`, `Eq`, `PartialEq`
 pub enum SocketWireMessage {
     ConnectRequest(SocketConnectRequest),
     Message(SocketMessage),
+    Heartbeat(SocketHeartbeat),
 }
 ```
 
@@ -7813,6 +7870,7 @@ A value [`roundtrip_socket_message`](#roundtrip_socket_message) decoded.
 
 - `ConnectRequest`: A decoded `SocketConnectRequest`.
 - `Message`: A decoded `SocketMessage`.
+- `Heartbeat`: A decoded `SocketHeartbeat`.
 
 Implements: `Clone`, `Debug`, `Eq`, `PartialEq`
 
@@ -7823,6 +7881,8 @@ pub enum WebhookCodec {
     PullRequest,
     AckRequest,
     Delivery,
+    Request,
+    Response,
 }
 ```
 
@@ -7833,6 +7893,8 @@ Which webhook Cap'n Proto struct [`roundtrip_webhook_message`](#roundtrip_webhoo
 - `PullRequest`: `WebhookPullRequest`, which the host decodes from a guest.
 - `AckRequest`: `WebhookAckRequest`, which the host decodes from a guest.
 - `Delivery`: `WebhookDelivery`, which a guest decodes from the host.
+- `Request`: `WebhookRequest`, which a guest decodes from the host.
+- `Response`: `WebhookResponse`, which the host decodes from a guest.
 
 Implements: `Clone`, `Copy`, `Debug`, `Eq`, `PartialEq`
 
@@ -7843,6 +7905,8 @@ pub enum WebhookWireMessage {
     PullRequest(WebhookPullRequest),
     AckRequest(WebhookAckRequest),
     Delivery(WebhookDelivery),
+    Request(WebhookRequest),
+    Response(WebhookResponse),
 }
 ```
 
@@ -7853,6 +7917,8 @@ A value [`roundtrip_webhook_message`](#roundtrip_webhook_message) decoded.
 - `PullRequest`: A decoded `WebhookPullRequest`.
 - `AckRequest`: A decoded `WebhookAckRequest`.
 - `Delivery`: A decoded `WebhookDelivery`.
+- `Request`: A decoded `WebhookRequest`.
+- `Response`: A decoded `WebhookResponse`.
 
 Implements: `Clone`, `Debug`, `Eq`, `PartialEq`
 
@@ -8768,8 +8834,8 @@ pub fn roundtrip_socket_message(
 ) -> Result<SocketWireMessage, RoundTripFailure>
 ```
 
-Decodes one unpacked single-segment `SocketConnectRequest` or
-`SocketMessage` with the codec the RPC server and client use, then checks
+Decodes one unpacked single-segment `SocketConnectRequest`,
+`SocketMessage` or `SocketHeartbeat` with the codec the RPC server and client use, then checks
 `read(write(v)) == v`. The `socket_request` fuzz target and its replay
 test drive this, so they reach the same decoder a peer's bytes do; the
 caller then applies [`crate::sockets`](sockets.md) checks to the value.
@@ -9856,6 +9922,23 @@ pub const MAX_SOCKET_HEADERS: u32 = crate::plugin_capnp::MAX_SOCKET_HEADERS;
 Most request headers, and separately subprotocols, on one
 `Sockets.connect`.
 
+### MAX_SOCKET_HEARTBEAT_MATCHES
+
+```rust
+pub const MAX_SOCKET_HEARTBEAT_MATCHES: u32 = crate::plugin_capnp::MAX_SOCKET_HEARTBEAT_MATCHES;
+```
+
+Most matchers in `crate::SocketHeartbeat::acks`, and separately in
+`crate::SocketHeartbeat::requests`.
+
+### MAX_SOCKET_HEARTBEAT_MS
+
+```rust
+pub const MAX_SOCKET_HEARTBEAT_MS: u32 = crate::plugin_capnp::MAX_SOCKET_HEARTBEAT_MS;
+```
+
+Longest `crate::SocketHeartbeat::interval_ms`, in milliseconds.
+
 ### MAX_SOCKET_SERVER_NAME_BYTES
 
 ```rust
@@ -9946,6 +10029,23 @@ pub const MAX_WEBHOOK_PULL_BATCH: u32 = crate::plugin_capnp::MAX_WEBHOOK_PULL_BA
 
 Most deliveries one `Webhooks.pull` returns.
 
+### MAX_WEBHOOK_RESPONSE_BYTES
+
+```rust
+pub const MAX_WEBHOOK_RESPONSE_BYTES: u32 = crate::plugin_capnp::MAX_WEBHOOK_RESPONSE_BYTES;
+```
+
+Largest `crate::WebhookResponse::body`, in bytes.
+
+### MAX_WEBHOOK_RESPONSE_MS
+
+```rust
+pub const MAX_WEBHOOK_RESPONSE_MS: u32 = crate::plugin_capnp::MAX_WEBHOOK_RESPONSE_MS;
+```
+
+Longest a `[[webhooks]]` row may give its plugin to answer a request, in
+milliseconds.
+
 ### MAX_WEBHOOK_VISIBILITY_MS
 
 ```rust
@@ -9953,6 +10053,14 @@ pub const MAX_WEBHOOK_VISIBILITY_MS: u32 = crate::plugin_capnp::MAX_WEBHOOK_VISI
 ```
 
 Longest `Webhooks.pull` visibility timeout, in milliseconds (12 hours).
+
+### MIN_SOCKET_HEARTBEAT_MS
+
+```rust
+pub const MIN_SOCKET_HEARTBEAT_MS: u32 = crate::plugin_capnp::MIN_SOCKET_HEARTBEAT_MS;
+```
+
+Shortest `crate::SocketHeartbeat::interval_ms`, in milliseconds.
 
 ### OBSERVABILITY_CALL_DEADLINE_MS
 

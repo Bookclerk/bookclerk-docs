@@ -387,6 +387,9 @@ is `bytes`. Interfaces are `Protocol` classes with `async` methods.
 | [`SocketFrameBinary`](#socketframebinary) | class | `SocketFrame` member `binary`. |
 | [`SocketHeader`](#socketheader) | class | One request header on `Sockets.connect`. |
 | [`SocketAutoResponse`](#socketautoresponse) | class | A heartbeat the broker answers itself: when `request` arrives byte for byte, it sends `response` and does not wake the guest. |
+| [`SocketFrameMatchExact`](#socketframematchexact) | class | `SocketFrameMatch` member `exact`. |
+| [`SocketFrameMatchJson`](#socketframematchjson) | class | `SocketFrameMatch` member `json`. |
+| [`SocketHeartbeat`](#socketheartbeat) | class | A heartbeat the broker sends on a timer (`Sockets.setHeartbeat`). |
 | [`SocketConnectRequest`](#socketconnectrequest) | class | Arguments of `Sockets.connect`. |
 | [`SocketInfo`](#socketinfo) | class | One open host-brokered socket. |
 | [`SocketConnectReplyOk`](#socketconnectreplyok) | class | `SocketConnectReply` member `ok`. |
@@ -423,6 +426,10 @@ is `bytes`. Interfaces are `Protocol` classes with `async` methods.
 | [`IngressHealthReplyErr`](#ingresshealthreplyerr) | class | `IngressHealthReply` member `err`. |
 | [`WebhookAckRequest`](#webhookackrequest) | class | Arguments of `Webhooks.ack`. |
 | [`WebhookDelivered`](#webhookdelivered) | class | Argument of `WebhookHandler.delivered`. |
+| [`WebhookRequest`](#webhookrequest) | class | Argument of `WebhookHandler.respond`. |
+| [`WebhookResponse`](#webhookresponse) | class | What the host sends back to a webhook's caller. The host adds headers that keep a browser from running or sniffing it, since the route shares the library's origin. |
+| [`WebhookRespondReplyOk`](#webhookrespondreplyok) | class | `WebhookRespondReply` member `ok`. |
+| [`WebhookRespondReplyErr`](#webhookrespondreplyerr) | class | `WebhookRespondReply` member `err`. |
 | [`ProvisionGrant`](#provisiongrant) | class | A short-lived credential for one guided setup run. The host never stores or logs it; the plugin uses it only during the call. |
 | [`ProvisionRequest`](#provisionrequest) | class | Arguments of `Provisioning.provision`. |
 | [`ProvisionedSecret`](#provisionedsecret) | class | One credential a guided setup returns for the host to seal. |
@@ -683,6 +690,7 @@ is `bytes`. Interfaces are `Protocol` classes with `async` methods.
 | [`AiModelsReply`](#aimodelsreply) | constant | Result union of `AiModels.models`. |
 | [`AiRunReply`](#airunreply) | constant | Result union of `AiModels.run` and `AiRunner.run`. A model the plugin does not serve is `not_found`; an input for another task is `invalid_params`; a caller without the grant gets `forbidden`. |
 | [`SocketFrame`](#socketframe) | constant | One WebSocket message, or one chunk of a `tls://` stream (always `binary`). |
+| [`SocketFrameMatch`](#socketframematch) | constant | How the broker recognizes one incoming frame of at most `maxSocketAutoResponseBytes`; a longer frame never matches. |
 | [`SocketConnectReply`](#socketconnectreply) | constant | Result union of `Sockets.connect`. |
 | [`SocketListReply`](#socketlistreply) | constant | Result union of `Sockets.list`. |
 | [`SocketMessageReply`](#socketmessagereply) | constant | Reply of `SocketHandler.message`. |
@@ -692,6 +700,7 @@ is `bytes`. Interfaces are `Protocol` classes with `async` methods.
 | [`WebhookUrlReply`](#webhookurlreply) | constant | Result union of `Webhooks.url`. |
 | [`WebhookPullReply`](#webhookpullreply) | constant | Result union of `Webhooks.pull`. |
 | [`IngressHealthReply`](#ingresshealthreply) | constant | Result union of `Ingress.health`. |
+| [`WebhookRespondReply`](#webhookrespondreply) | constant | Result union of `WebhookHandler.respond`. |
 | [`ProvisionReply`](#provisionreply) | constant | Result union of `Provisioning.provision`. |
 | [`RefreshCredentialsReply`](#refreshcredentialsreply) | constant | Result union of `ContentSource.refreshCredentials`. |
 | [`ObservabilityOutcome`](#observabilityoutcome) | constant | What became of one batch. |
@@ -3206,7 +3215,8 @@ instance dials it under the plugin's network grant and keeps it open while
 the guest sleeps, in the manner of hibernatable Workers WebSockets. Each
 incoming message wakes the guest and arrives on
 `Entrypoints.socketHandler`. Heartbeat pairs declared at connect are
-answered by the broker without waking the guest.
+answered by the broker without waking the guest, and a heartbeat set with
+`setHeartbeat` is sent by the broker on its own timer.
 
 #### Sockets.connect
 
@@ -3287,6 +3297,25 @@ The instance's open sockets, for a guest that just woke.
 **Returns**
 
 `SocketListReply`
+
+#### Sockets.set_heartbeat
+
+```python
+async def set_heartbeat(self, socket: str, heartbeat: SocketHeartbeat) -> EmptyReply
+```
+
+Set, replace or stop the heartbeat the broker sends on a socket while the
+guest sleeps. A WebSocket only: a `tls://` stream and a socket into the
+library (`Origin.connect`) refuse it.
+
+**Args**
+
+- `socket`: Socket id.
+- `heartbeat`: What to send, how often, and what answers it.
+
+**Returns**
+
+`EmptyReply`
 
 ### SocketHandler
 
@@ -3714,6 +3743,25 @@ The host stored deliveries for one webhook; the guest pulls them.
 **Returns**
 
 `EmptyReply`
+
+#### WebhookHandler.respond
+
+```python
+async def respond(self, request: WebhookRequest) -> WebhookRespondReply
+```
+
+Answer one request to a webhook whose row sets `respond`. The host has
+checked the request's size, rate and signature, holds the caller's
+connection open and sends back what the guest returns; it does not store
+the request, so nothing is offered again when this fails.
+
+**Args**
+
+- `request`: The request, and when the host stops waiting.
+
+**Returns**
+
+`WebhookRespondReply`
 
 ### ContentSource
 
@@ -8252,6 +8300,59 @@ it sends `response` and does not wake the guest.
 - `request`: Frame to match, at most `maxSocketAutoResponseBytes`.
 - `response`: Frame to send back, at most `maxSocketAutoResponseBytes`.
 
+### SocketFrameMatchExact
+
+```python
+class SocketFrameMatchExact(TypedDict)
+```
+
+`SocketFrameMatch` member `exact`.
+
+The same frame, byte for byte.
+
+**Attributes**
+
+- `kind`: Always `"exact"`.
+- `value`: The same frame, byte for byte.
+
+### SocketFrameMatchJson
+
+```python
+class SocketFrameMatchJson(TypedDict)
+```
+
+`SocketFrameMatch` member `json`.
+
+A JSON object, as text. A text frame matches when it is a JSON object
+whose top-level members include every member given here with an equal
+value, whatever else it holds: `{"type":"pong"}` matches
+`{"type":"pong","at":1700000000}`.
+
+**Attributes**
+
+- `kind`: Always `"json"`.
+- `value`: A JSON object, as text. A text frame matches when it is a JSON object whose top-level members include every member given here with an equal value, whatever else it holds: `{"type":"pong"}` matches `{"type":"pong","at":1700000000}`.
+
+### SocketHeartbeat
+
+```python
+class SocketHeartbeat(TypedDict)
+```
+
+A heartbeat the broker sends on a timer (`Sockets.setHeartbeat`).
+
+The first beat goes out after a random part of the interval, then one every
+interval. Setting a heartbeat again with the same interval replaces what is
+sent and keeps the timer, so a guest may update a sequence number after
+each message; a different interval starts the timer again.
+
+**Attributes**
+
+- `frame`: Frame to send, 1 to `maxSocketAutoResponseBytes` bytes. Ignored when `intervalMs` is zero.
+- `intervalMs`: Time between beats, `minSocketHeartbeatMs` to `maxSocketHeartbeatMs`; zero stops the heartbeat.
+- `acks`: Frames that acknowledge a beat, at most `maxSocketHeartbeatMatches`. The broker keeps them from the guest. With any here, a beat still unacknowledged when the next one is due ends the socket: the broker drops the connection and `closed` reports 1006. Empty checks nothing.
+- `requests`: Frames by which the server asks for a beat at once, at most `maxSocketHeartbeatMatches`. The broker answers with `frame`, keeps them from the guest and leaves the timer alone.
+
 ### SocketConnectRequest
 
 ```python
@@ -8779,6 +8880,69 @@ Argument of `WebhookHandler.delivered`.
 
 - `name`: `[[webhooks]]` name.
 - `waiting`: Deliveries waiting for this webhook when the host called.
+
+### WebhookRequest
+
+```python
+class WebhookRequest(TypedDict)
+```
+
+Argument of `WebhookHandler.respond`.
+
+**Attributes**
+
+- `name`: `[[webhooks]]` name.
+- `receivedAtUnixMs`: When the host received the request, in Unix milliseconds.
+- `deadlineUnixMs`: When the host stops waiting for the answer, in Unix milliseconds.
+- `headers`: Kept request headers, in the order the row names them.
+- `body`: Request body as received, at most the row's `max_body_bytes`.
+
+### WebhookResponse
+
+```python
+class WebhookResponse(TypedDict)
+```
+
+What the host sends back to a webhook's caller. The host adds headers that
+keep a browser from running or sniffing it, since the route shares the
+library's origin.
+
+**Attributes**
+
+- `status`: HTTP status, 200 to 299 or 400 to 599.
+- `contentType`: `application/json`, `text/plain`, `application/xml` or `text/xml`, with at most a `charset=utf-8` parameter. Empty only without a body. Omitted when absent (wire zero value).
+- `body`: Response body, at most `maxWebhookResponseBytes`; empty for status 204.
+
+### WebhookRespondReplyOk
+
+```python
+class WebhookRespondReplyOk(TypedDict)
+```
+
+`WebhookRespondReply` member `ok`.
+
+Success: the response to send.
+
+**Attributes**
+
+- `kind`: Always `"ok"`.
+- `value`: Success: the response to send.
+
+### WebhookRespondReplyErr
+
+```python
+class WebhookRespondReplyErr(TypedDict)
+```
+
+`WebhookRespondReply` member `err`.
+
+Typed failure; `code` is a `PluginErrorCode` wire string. The caller
+gets status 503 and none of the message.
+
+**Attributes**
+
+- `kind`: Always `"err"`.
+- `value`: Typed failure; `code` is a `PluginErrorCode` wire string. The caller gets status 503 and none of the message.
 
 ### ProvisionGrant
 
@@ -12471,6 +12635,15 @@ SocketFrame = Union[SocketFrameText, SocketFrameBinary]
 One WebSocket message, or one chunk of a `tls://` stream (always
 `binary`).
 
+### SocketFrameMatch
+
+```python
+SocketFrameMatch = Union[SocketFrameMatchExact, SocketFrameMatchJson]
+```
+
+How the broker recognizes one incoming frame of at most
+`maxSocketAutoResponseBytes`; a longer frame never matches.
+
 ### SocketConnectReply
 
 ```python
@@ -12542,6 +12715,14 @@ IngressHealthReply = Union[IngressHealthReplyOk, IngressHealthReplyErr]
 ```
 
 Result union of `Ingress.health`.
+
+### WebhookRespondReply
+
+```python
+WebhookRespondReply = Union[WebhookRespondReplyOk, WebhookRespondReplyErr]
+```
+
+Result union of `WebhookHandler.respond`.
 
 ### ProvisionReply
 

@@ -28,6 +28,8 @@ the unit tests drive the code the broker runs.
 | [`check_socket_frame_for`](#check_socket_frame_for) | function | Checks a frame the guest sends on a socket of `scheme`: a `tls://` stream carries bytes only. |
 | [`check_auto_responses`](#check_auto_responses) | function | Checks declared heartbeat pairs: at most `maxSocketAutoResponses`, each frame non-empty and at most `maxSocketAutoResponseBytes`. |
 | [`auto_response_for`](#auto_response_for) | function | The reply the broker sends for an incoming frame, when it matches a declared heartbeat exactly (same kind, same bytes). |
+| [`check_socket_heartbeat`](#check_socket_heartbeat) | function | Checks a heartbeat the guest asked the broker to send. |
+| [`matches_heartbeat_frame`](#matches_heartbeat_frame) | function | Whether an incoming frame matches any of `matchers` (`SocketHeartbeat::acks` or `SocketHeartbeat::requests`). |
 | [`MAX_SOCKET_CLOSE_REASON_BYTES`](#max_socket_close_reason_bytes) | constant | Longest close reason a WebSocket close frame can carry, in UTF-8 bytes. |
 | [`SOCKET_CLOSE_NORMAL`](#socket_close_normal) | constant | Close code the broker sends when the guest passes zero. |
 | [`SOCKET_CLOSE_ABNORMAL`](#socket_close_abnormal) | constant | Close code reported when a connection dropped without a close frame. |
@@ -300,6 +302,38 @@ declared heartbeat exactly (same kind, same bytes).
 
 The declared response of the first matching pair, or `None` when the
 frame is for the guest.
+
+### check_socket_heartbeat
+
+```rust
+pub fn check_socket_heartbeat(heartbeat: &SocketHeartbeat) -> Result<()>
+```
+
+Checks a heartbeat the guest asked the broker to send.
+
+A zero interval stops the heartbeat, so nothing else in it is checked.
+
+#### Errors
+
+Returns `invalid_params` for an interval outside
+`minSocketHeartbeatMs..=maxSocketHeartbeatMs`, a frame that is empty or
+over `maxSocketAutoResponseBytes`, more than `maxSocketHeartbeatMatches`
+matchers in either list, or a matcher that is empty, too long, or a JSON
+one that is not an object with members.
+
+### matches_heartbeat_frame
+
+```rust
+pub fn matches_heartbeat_frame(frame: &SocketFrame, matchers: &[SocketFrameMatch]) -> bool
+```
+
+Whether an incoming frame matches any of `matchers`
+(`SocketHeartbeat::acks` or `SocketHeartbeat::requests`).
+
+#### Returns
+
+False for every frame over `maxSocketAutoResponseBytes`, which is never
+parsed, so a server's large messages cost nothing here.
 
 ## Constants
 

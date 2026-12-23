@@ -469,6 +469,13 @@ pub trait OnDemandStatus: Send + Sync {
     fn guest_pid(&self) -> Option<u32>;
     fn wakes(&self) -> u64;
     fn idle_timeout(&self) -> Duration;
+    fn respond_webhook<'life0, 'async_trait>(
+        &'life0 self,
+        request: WebhookRequest,
+    ) -> Pin<Box<dyn Future<Output = Result<WebhookResponse>> + Send + 'async_trait>>
+    where
+        Self: 'async_trait,
+        'life0: 'async_trait,;
 }
 ```
 
@@ -530,6 +537,26 @@ fn idle_timeout(&self) -> Duration
 ```
 
 Idle time after which the guest is stopped.
+
+#### OnDemandStatus::respond_webhook
+
+```rust
+fn respond_webhook<'life0, 'async_trait>(
+    &'life0 self,
+    request: WebhookRequest,
+) -> Pin<Box<dyn Future<Output = Result<WebhookResponse>> + Send + 'async_trait>>
+where
+    Self: 'async_trait,
+    'life0: 'async_trait,
+```
+
+Has the guest's `webhookHandler` answer one verified request,
+starting the guest when it sleeps.
+
+##### Errors
+
+Returns an error when the proxy is retired, the guest cannot start,
+or its handler is missing or fails.
 
 Implemented by: `OnDemandIntegration`, `OnDemandSource`, `OnDemandStorage`
 
@@ -1920,7 +1947,8 @@ pub fn webhook_endpoint(
 ```
 
 The `[[webhooks]]` row `name` of the instance this node runs, with
-the row's signing secret when it names one and the operator set it.
+the value of the setting its signature rule names (a shared secret or
+a public key) when it names one and the operator set it.
 
 ##### Returns
 
@@ -1938,6 +1966,35 @@ Tells the instance's resident guest that requests wait for webhook
 
 A sleeping on-demand guest is not started: it pulls on its next call,
 and a storage guest's feed is read on its next sync pass.
+
+#### LiveDeploymentRuntime::respond_webhook
+
+```rust
+pub async fn respond_webhook(
+    &self,
+    plugin_instance_id: &str,
+    request: WebhookRequest,
+    timeout: Duration,
+) -> Result<WebhookResponse, WebhookRefusal>
+```
+
+Has the instance's guest answer one verified request for a
+`respond = true` webhook, starting the guest when it sleeps.
+
+A guest that starts too slowly for this request still finishes
+starting, so the sender's next try finds it running.
+
+##### Arguments
+
+* `plugin_instance_id` - The instance the webhook belongs to.
+* `request` - The verified request.
+* `timeout` - Longest the sender waits, the start included.
+
+##### Errors
+
+[`WebhookRefusal::Unavailable`](../bookclerk_workerd/webhook_request.md#webhookrefusal) when this node runs no such guest, it
+cannot start, or its handler is missing or fails;
+[`WebhookRefusal::TimedOut`](../bookclerk_workerd/webhook_request.md#webhookrefusal) when no answer came in `timeout`.
 
 Implements: `DeploymentRuntime`
 
@@ -4783,6 +4840,30 @@ one of its webhooks.
 Returns a plugin error when the guest did not export `webhookHandler`
 or its handler failed.
 
+#### PluginSession::respond_webhook
+
+```rust
+pub async fn respond_webhook(&self, request: WebhookRequest) -> Result<WebhookResponse>
+```
+
+Has the guest's `webhookHandler` entrypoint answer one verified
+request, for a `[[webhooks]]` row with `respond = true`.
+
+The call runs beside the session's queue, so a long job, copy or
+queue batch does not use up the sender's time, and a slow answer
+holds nothing else back. Dropping the returned future cancels it.
+
+##### Returns
+
+The checked response the sender gets.
+
+##### Errors
+
+Returns a plugin error when the guest did not export
+`webhookHandler`, its handler failed, or its response breaks the
+contract's bounds, and without calling the guest when the operator's
+grant lacks the `webhooks` token.
+
 #### PluginSession::deliver_socket_event
 
 ```rust
@@ -5898,6 +5979,23 @@ Replaces a socket's attachment.
 
 `not_found` when the socket is not open; the broker's refusal.
 
+#### SocketBroker::set_heartbeat
+
+```rust
+pub async fn set_heartbeat(
+    &self,
+    socket: String,
+    heartbeat: SocketHeartbeat,
+) -> AbiResult<()>
+```
+
+Sets, replaces or stops the heartbeat the broker sends on a socket.
+
+##### Errors
+
+`not_found` when the socket is not open; `invalid_params` for a
+socket into the library, which needs none; the broker's refusal.
+
 #### SocketBroker::list
 
 ```rust
@@ -6078,7 +6176,7 @@ Implements: `Clone`, `Webhooks`
 ```rust
 pub struct WebhookEndpoint {
     pub row: WebhookManifest,
-    pub secret: Option<Zeroizing<Vec<u8>>>,
+    pub key: Option<Zeroizing<Vec<u8>>>,
 }
 ```
 
@@ -6088,8 +6186,8 @@ instance this node runs.
 **Fields**
 
 - `row`: The manifest's `[[webhooks]]` row.
-- `secret`: The row's signing secret, when its rule names one and the operator
-  set it.
+- `key`: The value of the setting the row's rule names (a shared secret or a
+  public key), when it names one and the operator set it.
 
 Implements: `Clone`, `Debug`
 

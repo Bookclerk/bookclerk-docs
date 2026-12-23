@@ -59,6 +59,7 @@ See `docs/plugins/README.md` for jail / workerd isolation requirements.
 - [`pin`](pin.md): Pinned Cloudflare `workerd` release metadata shared with `bookclerk-dev`.
 - [`python_snapshot`](python_snapshot.md): Python start-up snapshots for workerd isolates.
 - [`socket_broker`](socket_broker.md): The socket broker: holds a plugin instance's WebSockets and raw TLS streams while its guest sleeps.
+- [`socket_heartbeat`](socket_heartbeat.md): The timer of one heartbeat the socket broker sends, without I/O.
 - [`socket_proxy`](socket_proxy.md): Host-mediated TCP proxy for native-behind-workerd guests.
 - [`socket_table`](socket_table.md): The socket broker's bookkeeping, without I/O.
 - [`state_sweep`](state_sweep.md): Removes isolate state directories that a killed launcher left behind.
