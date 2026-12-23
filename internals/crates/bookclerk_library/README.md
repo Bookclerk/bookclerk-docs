@@ -13,12 +13,17 @@ the external guest RPC. This crate owns the greenfield schema
 | --- | --- | --- |
 | [`AtomicTxnBackend`](#atomictxnbackend) | trait | Backend that runs `crate::LibraryStore` named security operations as a single guest atomic batch. |
 | [`NamedAtomicRunner`](#namedatomicrunner) | trait | Runs one compiled named plan as a single atomic batch. |
+| [`PlayingPosition`](#playingposition) | struct | Where an audio file plays among the files its writer wrote for one destination, from 1. |
 | [`BackendMigrateOptions`](#backendmigrateoptions) | struct | Options for a backend-to-backend library copy. |
 | [`BackendMigrateSummary`](#backendmigratesummary) | struct | Per-table row counts copied (or that would be copied in dry-run mode). |
 | [`ConsumeCallId`](#consumecallid) | struct | One request's identity for a consume-once op, reused by every retry of that request and never shared between requests. |
 | [`InProcessSqlite`](#inprocesssqlite) | struct | Runs compiled named plans on a local SeaORM SQLite connection. |
 | [`NamedAtomicBackend`](#namedatomicbackend) | struct | An `AtomicTxnBackend` that compiles every named operation and hands the plan to a `NamedAtomicRunner`. |
 | [`SessionClientInfo`](#sessionclientinfo) | struct | Parsed client presentation for a session row. |
+| [`compare_numbered`](#compare_numbered) | function | Compares two names as a person reads them: a run of ASCII digits in both is compared by its value, everything else byte by byte, so `Part 2` comes before `Part 10`. Names equal that way (`01`, `1`) are compared byte by byte, so only equal names compare equal. |
+| [`numbered_before`](#numbered_before) | function | True when `b` follows `a` by a number: the first place the two names differ is a run of digits in both, and `b`'s is the larger value. False when they differ first in anything else, which says nothing of the order they play in. |
+| [`order_is_recorded`](#order_is_recorded) | function | True when every file of one copy has a recorded position and no two share one, so the positions alone say how it plays. |
+| [`sort_in_playing_order`](#sort_in_playing_order) | function | Puts the audio files of one copy on one destination in playing order: by recorded position when every file has its own (`order_is_recorded`), else by storage key with runs of digits compared as numbers (`compare_numbered`). |
 | [`migrate_library_backend`](#migrate_library_backend) | function | Preview a copy between the supplied stores. |
 | [`preview_backend_migration`](#preview_backend_migration) | function | Counts the rows a backend copy would read, without opening the destination. |
 | [`db_atomic_operation_id`](#db_atomic_operation_id) | function | Caller-owned idempotency key for an atomic attempt. |
@@ -623,6 +628,7 @@ the external guest RPC. This crate owns the greenfield schema
 - `store::scan_state::FULL_PASS_INTERVAL`
 - `store::scan_state::RESUME_CURSOR_TTL`
 - `store::set_dispatch_chunk_for_test`
+- `store::sort_audio_files`
 - `store::store_entities::FillTarget`
 - `store::store_entities::RelationKind`
 - `store::store_entities::StoreEntityKey`
@@ -1396,6 +1402,39 @@ Implemented by: `InProcessSqlite`, `ProfileAtomic`
 
 ## Structs
 
+### PlayingPosition
+
+```rust
+pub struct PlayingPosition(/* private */);
+```
+
+Where an audio file plays among the files its writer wrote for one
+destination, from 1.
+
+Only the order of positions means anything: a copy's first file need
+not be 1 (each language of a copy made once per language continues the
+count of the one before).
+
+#### PlayingPosition::from_index
+
+```rust
+pub fn from_index(index: usize) -> Option<Self>
+```
+
+The position of the file at `index`, counted from 0, in a list in
+playing order; `None` past what a row can hold.
+
+#### PlayingPosition::from_stored
+
+```rust
+pub fn from_stored(stored: Option<i64>) -> Option<Self>
+```
+
+The position a row holds; `None` when it holds none, or a value no
+writer stores.
+
+Implements: `Clone`, `Copy`, `Debug`, `Eq`, `Hash`, `Ord`, `PartialEq`, `PartialOrd`
+
 ### BackendMigrateOptions
 
 ```rust
@@ -1537,6 +1576,64 @@ Parsed client presentation for a session row.
 Implements: `Clone`, `Debug`, `Eq`, `PartialEq`
 
 ## Functions
+
+### compare_numbered
+
+```rust
+pub fn compare_numbered(a: &str, b: &str) -> Ordering
+```
+
+Compares two names as a person reads them: a run of ASCII digits in
+both is compared by its value, everything else byte by byte, so
+`Part 2` comes before `Part 10`. Names equal that way (`01`, `1`) are
+compared byte by byte, so only equal names compare equal.
+
+### numbered_before
+
+```rust
+pub fn numbered_before(a: &str, b: &str) -> bool
+```
+
+True when `b` follows `a` by a number: the first place the two names
+differ is a run of digits in both, and `b`'s is the larger value. False
+when they differ first in anything else, which says nothing of the order
+they play in.
+
+### order_is_recorded
+
+```rust
+pub fn order_is_recorded(
+    positions: impl IntoIterator<Item = Option<PlayingPosition>>,
+) -> bool
+```
+
+True when every file of one copy has a recorded position and no two
+share one, so the positions alone say how it plays.
+
+#### Arguments
+
+* `positions` - Each file's recorded position.
+
+### sort_in_playing_order
+
+```rust
+pub fn sort_in_playing_order<T>(
+    files: &mut [T],
+    position: impl Fn(&T) -> Option<PlayingPosition>,
+    key: impl Fn(&T) -> &str,
+)
+```
+
+Puts the audio files of one copy on one destination in playing order:
+by recorded position when every file has its own
+([`order_is_recorded`](#order_is_recorded)), else by storage key with runs of digits
+compared as numbers ([`compare_numbered`](#compare_numbered)).
+
+#### Arguments
+
+* `files` - The copy's audio files, in any order.
+* `position` - A file's recorded position.
+* `key` - A file's storage key.
 
 ### migrate_library_backend
 

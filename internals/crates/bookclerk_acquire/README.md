@@ -133,6 +133,8 @@ pub trait LibraryCopy: Send + Sync {
     fn files(&self) -> &[LibraryCopyFile];
     fn stored_here(&self) -> bool;
     fn timeline_cut(&self) -> Option<CopyTimelineCut>;
+    fn stands_without_record(&self) -> bool;
+    fn store_chapters(&self) -> &[(String, u64)];
     fn fetch_file<'life0, 'life1, 'async_trait>(
         &'life0 self,
         index: usize,
@@ -208,6 +210,29 @@ fn timeline_cut(&self) -> Option<CopyTimelineCut>
 
 How much of its store's timeline the copy's audio leaves out, when
 that is recorded. `None` (unknown) unless an implementation says so.
+
+#### LibraryCopy::stands_without_record
+
+```rust
+fn stands_without_record(&self) -> bool
+```
+
+True when the copy is taken even though it lists no catalog record
+and an output keeps one (`save_metadata_json`): the store cannot
+send it, or whoever offers the copy already weighed that. `false`
+unless an implementation says so, which leaves such a title to its
+store.
+
+#### LibraryCopy::store_chapters
+
+```rust
+fn store_chapters(&self) -> &[(String, u64)]
+```
+
+The chapters the copy's store listed for its audio, as (title,
+start in milliseconds on the whole copy's timeline), when its holder
+sends them beside the files. Used only for audio that embeds no
+chapters of its own. None unless an implementation says so.
 
 #### LibraryCopy::fetch_file
 

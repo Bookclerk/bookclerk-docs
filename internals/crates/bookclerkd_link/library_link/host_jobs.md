@@ -404,6 +404,8 @@ pub struct AcquiredTitle {
     pub pdf_key: Option<String>,
     pub keys: Vec<Vec<String>>,
     pub copy: Vec<OutboxCopyFile>,
+    pub playing: Vec<String>,
+    pub chapters: ListedChapters,
 }
 ```
 
@@ -422,6 +424,10 @@ What acquiring one title left in its outbox.
   delivered with that copy's companion files when packaging encoded it
   again. Empty when it was not recorded, and the title is then
   uploaded.
+- `playing`: The audio keys the acquire recorded on the primary destination, in
+  playing order.
+- `chapters`: The chapters the store listed for the title, which an offer carries
+  beside the files.
 
 Implements: `Clone`, `Debug`
 

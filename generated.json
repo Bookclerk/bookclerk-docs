@@ -1479,6 +1479,7 @@
     "internals/crates/bookclerkd_link/library_link/join",
     "internals/crates/bookclerkd_link/library_link/keeper",
     "internals/crates/bookclerkd_link/library_link/linked_feed",
+    "internals/crates/bookclerkd_link/library_link/offered_chapters",
     "internals/crates/bookclerkd_link/library_link/person_sync",
     "internals/crates/bookclerkd_link/library_link/requests",
     "internals/crates/bookclerkd_link/library_link/window",

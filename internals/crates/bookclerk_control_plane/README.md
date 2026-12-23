@@ -1963,7 +1963,8 @@ The copy of one edition a holder may take.
   of them; `None` for the copy as the library plays it.
 - `destinations`: The edition's files on each destination that holds its primary
   audio, by destination id; each list has the primary audio first,
-  then the rest in key order. A file's place in its list is its
+  then its other audio files in playing order, then the rest in key
+  order. A file's place in its list is its
   download index.
 
 Implements: `Clone`, `Debug`, `Eq`, `PartialEq`
@@ -1974,6 +1975,7 @@ Implements: `Clone`, `Debug`, `Eq`, `PartialEq`
 pub struct CopyPlanFile {
     pub key: String,
     pub file: CopyFile,
+    pub position: Option<PlayingPosition>,
 }
 ```
 
@@ -1984,6 +1986,7 @@ One file of a planned copy, on one destination.
 - `key`: Storage key on the destination.
 - `file`: The file as the answer frame lists it, its size not yet known
   (zero): the daemon reads sizes from the destination.
+- `position`: Where the file plays, when its writer recorded it.
 
 Implements: `Clone`, `Debug`, `Eq`, `PartialEq`
 
@@ -2026,7 +2029,7 @@ What a person may play of one edition ([`plan_playback`](#plan_playback)).
 - `edition_id`: The edition.
 - `destinations`: The edition's tracks on each destination that holds its primary
   audio, by destination id: the primary audio first, then its other
-  parts in key order. A track's place in its list is its stream
+  parts in playing order. A track's place in its list is its stream
   index. Chapter files of a title also stored whole are left out,
   since they repeat the primary audio.
 
@@ -2071,6 +2074,7 @@ pub struct StoredCopyFile {
     pub name: String,
     pub role: FileRole,
     pub track: Option<u32>,
+    pub position: Option<PlayingPosition>,
     pub content_type: Option<String>,
     pub bitrate_kbps: Option<u32>,
     pub lossless: bool,
@@ -2088,6 +2092,9 @@ One file of a node's stored copy ([`stored_copy_files`](#stored_copy_files)).
 - `role`: What the file is; the edition's primary audio is `FileRole::Audio`
   and every other audio file a `FileRole::Part`.
 - `track`: Where the file plays, from 1, for the primary audio and parts.
+- `position`: The place its writer recorded for it among the audio files it wrote
+  there; the order [`Self::track`](#storedcopyfile) counts in is sure when every audio
+  file has one ([`bookclerk_library::order_is_recorded`](../bookclerk_library/README.md#order_is_recorded)).
 - `content_type`: Media type the probe found, for probed audio.
 - `bitrate_kbps`: Average bitrate the probe found, in kilobits per second.
 - `lossless`: True for a lossless encoding the probe found.
@@ -3833,6 +3840,7 @@ pub struct LinkImport<'a> {
     pub primary_key: &'a str,
     pub pdf_key: Option<&'a str>,
     pub files: &'a [(&'a str, &'a str)],
+    pub playing: &'a [String],
 }
 ```
 
@@ -3847,6 +3855,8 @@ One title the library committed, as the branch kept it.
 - `pdf_key`: Storage key of the companion PDF, when one was acquired.
 - `files`: Every file of the copy: `(destination id, storage key)`, where the
   destination id is this install's (`local`, `s3`).
+- `playing`: The copy's audio keys in playing order, the same on every
+  destination of the copy.
 
 Implements: `Clone`, `Copy`, `Debug`
 

@@ -118,6 +118,7 @@ bytes.
 | [`CopyToken`](#copytoken) | struct | A copy token as a clerk socket frame carries it: the bearer of the download endpoint (`crate::COPY_AUTH_SCHEME`). Its `Debug` prints no token, and the text is zeroized when dropped. |
 | [`CopyFile`](#copyfile) | struct | One file of a copy (`crate::Body::CopyGranted`). |
 | [`CopyGrantedFrame`](#copygrantedframe) | struct | The fields of a `crate::Body::CopyGranted`, borrowed for `copy_granted_problem`. |
+| [`OfferedChapter`](#offeredchapter) | struct | One chapter of an offered copy (`OfferedFile::chapters`). |
 | [`OfferedFile`](#offeredfile) | struct | One file of a copy a branch offers its library (`crate::Body::CopyOffer`, `crate::Body::CatalogOffer`): what the file is, as the branch's own acquire recorded it, and the digest the library checks the streamed bytes against. |
 | [`AcquireTarget`](#acquiretarget) | struct | One title an acquire job should fetch on a host (`Body::AcquireTargets`). |
 | [`CallNumber`](#callnumber) | struct | A title's short call number as the owner names it: 1 to `MAX_CALL_NUMBER_BYTES` ASCII letters and digits, so it is safe in any storage key segment. Deserializing anything else fails, which refuses the whole frame. |
@@ -239,9 +240,10 @@ bytes.
 | [`copy_grant_problem`](#copy_grant_problem) | function | Why a `crate::Body::CopyGrant` is malformed, or `None`: a store id, a marketplace (empty when the store has none) and a product id. |
 | [`copy_granted_problem`](#copy_granted_problem) | function | Why a `crate::Body::CopyGranted` is malformed, or `None`: a copy id (`is_copy_id`), a non-empty sealed token of base64url text, a life of 1 to `MAX_COPY_TOKEN_SECS` seconds, a well-formed copy, and 1 to `MAX_COPY_FILES` well-formed files with distinct names, exactly one of them the primary audio (`CopyRole::Audio`), in a well-formed playing order (`copy_tracks_problem`). |
 | [`copy_languages_problem`](#copy_languages_problem) | function | Why the languages of a `crate::Body::CopyGrant` are malformed, or `None`: at most `MAX_COPY_LANGUAGES`, each a language code (`crate::is_probe_language`). |
-| [`copy_offer_problem`](#copy_offer_problem) | function | Why a `crate::Body::CopyOffer` is malformed, or `None`: a non-empty holding id of at most 128 bytes with no control character, and well-formed files: 1 to `crate::MAX_UPLOAD_FILES` of them (`OfferedFile::is_well_formed`) with distinct names, exactly one the primary audio, in a well-formed playing order. |
+| [`copy_offer_problem`](#copy_offer_problem) | function | Why a `crate::Body::CopyOffer` is malformed, or `None`: a non-empty holding id of at most 128 bytes with no control character, and well-formed files: 1 to `crate::MAX_UPLOAD_FILES` of them (`OfferedFile::is_well_formed`) with distinct names, exactly one the primary audio, in a well-formed playing order, with well-formed chapters if any (`offered_chapters_problem`). |
 | [`copy_tracks_problem`](#copy_tracks_problem) | function | Why the playing order of `files` is malformed, or `None`. |
 | [`is_copy_id`](#is_copy_id) | function | True for a copy id: a lowercase hyphenated UUID. |
+| [`offered_chapters_problem`](#offered_chapters_problem) | function | Why an offer's chapter list is malformed, or `None`: at most `MAX_OFFERED_CHAPTERS` chapters whose titles have at most `MAX_OFFERED_CHAPTER_BYTES` together, each well-formed (`OfferedChapter`), none starting before the one listed before it. An empty list is well-formed. |
 | [`parse_copy_answer`](#parse_copy_answer) | function | Reads the head of the answer to a download of a file of `size` bytes that asked for the bytes from `asked_from` on (0 for the whole file). |
 | [`parse_copy_range`](#parse_copy_range) | function | Reads the `Range` header of a download of a file of `size` bytes. |
 | [`deployments_page_problem`](#deployments_page_problem) | function | Why a branch would refuse one `deployments` page answering `deployments.list {after}`, or `None` when it takes it: every entry's deployment id sorts byte-wise after `after` and after the entry before it (so no deployment is listed twice), and `next`, when present, sorts after `after` and is not before the last entry. A page that breaks this would let a library keep a branch paging forever or list a deployment twice, so the branch drops the whole listing and retries. |
@@ -359,12 +361,15 @@ bytes.
 | [`MAX_CLERK_TOPIC_BYTES`](#max_clerk_topic_bytes) | constant | Longest topic name, in bytes. |
 | [`COPIES_PATH`](#copies_path) | constant | Path prefix of the download endpoint: the files of copy `<copy_id>` are at `COPIES_PATH<copy_id>/files/<n>`. |
 | [`COPY_AUTH_SCHEME`](#copy_auth_scheme) | constant | `Authorization` scheme of the download endpoint. |
+| [`MAX_CHAPTER_TITLE_BYTES`](#max_chapter_title_bytes) | constant | Longest `OfferedChapter::title`, in bytes. |
 | [`MAX_COPY_ANSWER_HEAD_BYTES`](#max_copy_answer_head_bytes) | constant | Longest head of a download's answer a reader takes, in bytes: the status line and headers, before the blank line. |
 | [`MAX_COPY_FILES`](#max_copy_files) | constant | Most files one `crate::Body::CopyGranted` may list. |
 | [`MAX_COPY_FILE_BYTES`](#max_copy_file_bytes) | constant | Largest `CopyFile::size` (1 TiB): above any audiobook file. |
 | [`MAX_COPY_LANGUAGES`](#max_copy_languages) | constant | Most languages one `crate::Body::CopyGrant` may name: as many as `output.languages` keeps. |
 | [`MAX_COPY_NAME_BYTES`](#max_copy_name_bytes) | constant | Longest `CopyFile::name`, in bytes. |
 | [`MAX_COPY_TOKEN_SECS`](#max_copy_token_secs) | constant | Longest a copy token may be stated to live, in seconds (one day). |
+| [`MAX_OFFERED_CHAPTERS`](#max_offered_chapters) | constant | Most chapters an offer lists, as many as a library's chapter list holds. |
+| [`MAX_OFFERED_CHAPTER_BYTES`](#max_offered_chapter_bytes) | constant | Most bytes the titles of an offer's chapters have together, so the list never crowds the files out of a frame (`crate::MAX_FRAME_BYTES`). |
 | [`ITEM_JOB`](#item_job) | constant | Work item kind for jobs. |
 | [`MAX_CALL_NUMBER_BYTES`](#max_call_number_bytes) | constant | Longest call number (see `CallNumber`). |
 | [`MAX_DESTINATION_ID_BYTES`](#max_destination_id_bytes) | constant | Longest destination id. |
@@ -999,6 +1004,26 @@ The fields of a [`crate::Body::CopyGranted`](#body), borrowed for
 
 Implements: `Clone`, `Copy`, `Debug`
 
+### OfferedChapter
+
+```rust
+pub struct OfferedChapter {
+    pub title: String,
+    pub start_ms: u64,
+}
+```
+
+One chapter of an offered copy ([`OfferedFile::chapters`](#offeredfile)).
+
+**Fields**
+
+- `title`: The chapter's title: 1 to [`MAX_CHAPTER_TITLE_BYTES`](#max_chapter_title_bytes) bytes, not
+  blank, no control characters.
+- `start_ms`: Where it starts, in milliseconds from the start of the copy's audio
+  (its parts end to end), at most [`crate::MAX_PROBE_DURATION_MS`](#max_probe_duration_ms).
+
+Implements: `Clone`, `Debug`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`
+
 ### OfferedFile
 
 ```rust
@@ -1010,6 +1035,7 @@ pub struct OfferedFile {
     pub content_type: Option<String>,
     pub probe: Option<UploadProbe>,
     pub track: Option<u32>,
+    pub chapters: Vec<OfferedChapter>,
 }
 ```
 
@@ -1035,6 +1061,11 @@ store download (see `docs/adr/copy-sources.md`).
 - `probe`: What the branch's probe found in an audio file.
 - `track`: Where the file plays in the copy, from 1, under the rules of
   [`CopyFile::track`](#copyfile) ([`copy_tracks_problem`](#copy_tracks_problem)).
+- `chapters`: On the primary audio only: the chapters its store listed, for the
+  whole copy, under the rules of [`offered_chapters_problem`](#offered_chapters_problem). The
+  library uses them when the audio embeds none of its own (a branch
+  that keeps the store's files untouched sends such audio). Empty when
+  the branch knows none.
 
 #### OfferedFile::as_copy_file
 
@@ -4875,7 +4906,8 @@ Why a [`crate::Body::CopyOffer`](#body) is malformed, or `None`: a non-empty
 holding id of at most 128 bytes with no control character, and
 well-formed files: 1 to [`crate::MAX_UPLOAD_FILES`](#max_upload_files) of them
 ([`OfferedFile::is_well_formed`](#offeredfileis_well_formed)) with distinct names, exactly one the
-primary audio, in a well-formed playing order.
+primary audio, in a well-formed playing order, with well-formed chapters
+if any ([`offered_chapters_problem`](#offered_chapters_problem)).
 
 ### copy_tracks_problem
 
@@ -4898,6 +4930,18 @@ pub fn is_copy_id(id: &str) -> bool
 ```
 
 True for a copy id: a lowercase hyphenated UUID.
+
+### offered_chapters_problem
+
+```rust
+pub fn offered_chapters_problem(chapters: &[OfferedChapter]) -> Option<&'static str>
+```
+
+Why an offer's chapter list is malformed, or `None`: at most
+[`MAX_OFFERED_CHAPTERS`](#max_offered_chapters) chapters whose titles have at most
+[`MAX_OFFERED_CHAPTER_BYTES`](#max_offered_chapter_bytes) together, each well-formed
+([`OfferedChapter`](#offeredchapter)), none starting before the one listed before it. An
+empty list is well-formed.
 
 ### parse_copy_answer
 
@@ -6291,6 +6335,14 @@ pub const COPY_AUTH_SCHEME: &str = "Bookclerk-Copy";
 
 `Authorization` scheme of the download endpoint.
 
+### MAX_CHAPTER_TITLE_BYTES
+
+```rust
+pub const MAX_CHAPTER_TITLE_BYTES: usize = 512;
+```
+
+Longest [`OfferedChapter::title`](#offeredchapter), in bytes.
+
 ### MAX_COPY_ANSWER_HEAD_BYTES
 
 ```rust
@@ -6340,6 +6392,23 @@ pub const MAX_COPY_TOKEN_SECS: u64 = _;
 ```
 
 Longest a copy token may be stated to live, in seconds (one day).
+
+### MAX_OFFERED_CHAPTERS
+
+```rust
+pub const MAX_OFFERED_CHAPTERS: usize = 2000;
+```
+
+Most chapters an offer lists, as many as a library's chapter list holds.
+
+### MAX_OFFERED_CHAPTER_BYTES
+
+```rust
+pub const MAX_OFFERED_CHAPTER_BYTES: usize = _;
+```
+
+Most bytes the titles of an offer's chapters have together, so the list
+never crowds the files out of a frame ([`crate::MAX_FRAME_BYTES`](#max_frame_bytes)).
 
 ### ITEM_JOB
 
