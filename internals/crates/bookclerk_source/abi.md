@@ -9,7 +9,7 @@ library rows a scan record becomes (`NewBook`, `ScannedTitle`).
 
 | Item | Kind | Summary |
 | --- | --- | --- |
-| [`scanned_title`](#scanned_title) | function | The title a scan record describes: its scan fields, its listing and the store's synopsis. |
+| [`scanned_title`](#scanned_title) | function | The title a scan record describes: its scan fields, its listing, and the store's synopsis and cover. |
 | [`scan_book_to_new`](#scan_book_to_new) | function | Maps a guest scan row onto the `NewBook` fields the library records for a title (its account, store text and, when the structured listing is refused, the listing they describe), forcing `source` to the plugin id so a guest can never claim another storefront's titles. The owning `plugin_key` is stamped by the `bookclerk_library::SourceScope` on write. |
 | [`offered_stream`](#offered_stream) | function | The stream a store's quality offer names, as the upgrade rule compares it (`bookclerk_library::quality::is_upgrade`). |
 
@@ -25,8 +25,8 @@ library rows a scan record becomes (`NewBook`, `ScannedTitle`).
 pub fn scanned_title(plugin_id: &str, book: ScanBook) -> Option<ScannedTitle>
 ```
 
-The title a scan record describes: its scan fields, its listing and the
-store's synopsis.
+The title a scan record describes: its scan fields, its listing, and the
+store's synopsis and cover.
 
 The listing is `None` when the record fails listing validation (the
 library then derives the title's listing from its scan fields); see

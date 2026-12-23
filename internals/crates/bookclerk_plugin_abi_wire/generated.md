@@ -1660,6 +1660,7 @@ pub struct ScanBook {
     pub description: Option<String>,
     pub entitlement: ScanEntitlement,
     pub access: HoldingAccess,
+    pub cover_url: Option<String>,
 }
 ```
 
@@ -1706,6 +1707,12 @@ editions, maps the record onto one flat library row.
   keeps a title listed after its terms end (a membership title that left
   the catalog) reports `ended`: the host keeps the title in the library
   and acquires it only while access is `available` or unspecified.
+- `cover_url`: The store's cover image of the title, an absolute `https` URL, when
+  known. The host keeps it on the listing and downloads it through a media
+  downloader only when a page shows it; a client never sees the URL. Send
+  an address that stays the same between scans: one that changes every
+  time makes the title read as changed on every delta scan.
+  `None` when absent (wire zero value).
 
 Implements: `Clone`, `Debug`, `Default`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`
 

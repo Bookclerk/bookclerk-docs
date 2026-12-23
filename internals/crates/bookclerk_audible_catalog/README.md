@@ -38,6 +38,7 @@ library stack.
 | [`normalize_review_body`](#normalize_review_body) | function | Normalize review text for clients: decode HTML entities and preserve Audible guided questionnaire JSON (`[{ type, question, id, answer }, …]`) so the UI can render Q&A sections. Unrelated JSON arrays are left unchanged. |
 | [`parse_catalog_products`](#parse_catalog_products) | function | Parses one Audible catalog answer into its titles, without any I/O. |
 | [`parse_series_listing`](#parse_series_listing) | function | Reads a series product reply (`product`) into its text and books. |
+| [`product_cover_url`](#product_cover_url) | function | The cover URL of a catalog product or library item: its `product_images` entry (keys are pixel sizes as strings) closest to 500 px. |
 | [`public_http_client`](#public_http_client) | function | Shared HTTP client for public metadata calls. |
 | [`region_tld`](#region_tld) | function | Map marketplace / region code to Audible API TLD (AudioBookshelf `regionMap`). |
 | [`resolve_genre_category_id`](#resolve_genre_category_id) | function | Map a genre display name to an Audible `category_id` under the Genres root. |
@@ -688,6 +689,24 @@ Children are the `relationships` whose `relationship_to_product` is
 #### Returns
 
 The series, or `None` when the product is not a series with books.
+
+### product_cover_url
+
+```rust
+pub fn product_cover_url(p: &Value) -> Option<String>
+```
+
+The cover URL of a catalog product or library item: its `product_images`
+entry (keys are pixel sizes as strings) closest to 500 px.
+
+#### Arguments
+
+* `p` - The product or item, as Audible returned it with the `media`
+  response group.
+
+#### Returns
+
+`None` when it names no image.
 
 ### public_http_client
 

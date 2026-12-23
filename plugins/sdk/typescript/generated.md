@@ -13782,6 +13782,19 @@ accountId: string;
 
 Account that owns this library entry.
 
+##### coverUrl?
+
+```ts
+coverUrl?: string;
+```
+
+The store's cover image of the title, an absolute `https` URL, when
+known. The host keeps it on the listing and downloads it through a media
+downloader only when a page shows it; a client never sees the URL. Send
+an address that stays the same between scans: one that changes every
+time makes the title read as changed on every delta scan.
+Omitted when absent (wire zero value).
+
 ##### credits
 
 ```ts
