@@ -24,6 +24,10 @@ joined by `/`, none empty, `.` or `..`, none holding `\` or a control
 character. So no key the guest sends can name an object outside its
 prefix, whatever the destination does with the joined key.
 
+A key also may not have a segment ending in [`RESERVED_KEY_SUFFIX`]: a
+local destination keeps its own record of an object under such a name,
+so the guest can neither write one nor see it listed.
+
 | Item | Kind | Summary |
 | --- | --- | --- |
 | [`BucketPrefix`](#bucketprefix) | struct | The prefix of a storage destination a bucket binding is confined to. |
@@ -32,6 +36,7 @@ prefix, whatever the destination does with the joined key.
 | [`list_prefix`](#list_prefix) | function | Parses the prefix a guest sent to `list`. |
 | [`MAX_BUCKET_KEY_BYTES`](#max_bucket_key_bytes) | constant | Longest key a guest may send, in UTF-8 bytes (R2's object-key limit). |
 | [`MAX_BUCKET_PREFIX_BYTES`](#max_bucket_prefix_bytes) | constant | Longest prefix an operator may set, in UTF-8 bytes, trailing `/` included. |
+| [`RESERVED_KEY_SUFFIX`](#reserved_key_suffix) | constant | End of the names a destination keeps for itself: a local one writes the digest and dates of `<key>` to `<key>.bookclerk-meta.json` beside it. |
 
 ## Structs
 
@@ -66,8 +71,9 @@ The prefix, stored with exactly one trailing `/`.
 ##### Errors
 
 Returns `invalid_params` when the prefix is empty, longer than
-[`MAX_BUCKET_PREFIX_BYTES`](#max_bucket_prefix_bytes) with its `/`, starts with `/`, or has a
-segment [`BucketKey::parse`](#bucketkeyparse) would refuse.
+[`MAX_BUCKET_PREFIX_BYTES`](#max_bucket_prefix_bytes) with its `/`, starts with `/`, or has an
+empty or dot segment or one holding a backslash or a control
+character. [`RESERVED_KEY_SUFFIX`](#reserved_key_suffix) is reserved in keys only.
 
 #### BucketPrefix::as_str
 
@@ -109,9 +115,10 @@ The guest key for a key the backend listed or returned.
 ##### Returns
 
 The key relative to this prefix, or `None` when `stored` is not under
-the prefix or what follows it is not a valid guest key. The host
-leaves such an object out rather than show the guest a name outside
-its prefix.
+the prefix or what follows it is not a valid guest key, such as a
+record the destination keeps ([`RESERVED_KEY_SUFFIX`](#reserved_key_suffix)). The host
+leaves such an object out rather than show the guest a name it could
+not use.
 
 Implements: `Clone`, `Debug`, `Display`, `Eq`, `Hash`, `Ord`, `PartialEq`, `PartialOrd`
 
@@ -123,8 +130,8 @@ pub struct BucketKey(/* private */);
 
 A key a guest names inside its bucket, checked.
 
-One or more valid segments joined by `/`, at most
-[`MAX_BUCKET_KEY_BYTES`](#max_bucket_key_bytes) bytes.
+One or more valid segments joined by `/`, none reserved
+([`RESERVED_KEY_SUFFIX`](#reserved_key_suffix)), at most [`MAX_BUCKET_KEY_BYTES`](#max_bucket_key_bytes) bytes.
 
 #### BucketKey::parse
 
@@ -139,7 +146,8 @@ Parses a key the guest sent.
 Returns `invalid_params` when the key is empty, longer than
 [`MAX_BUCKET_KEY_BYTES`](#max_bucket_key_bytes), or has an empty or dot segment or one
 holding a backslash or a control character (so a leading or trailing
-`/` and `//` are refused too).
+`/` and `//` are refused too), or one ending in
+[`RESERVED_KEY_SUFFIX`](#reserved_key_suffix).
 
 #### BucketKey::as_str
 
@@ -214,3 +222,16 @@ pub const MAX_BUCKET_PREFIX_BYTES: usize = 512;
 
 Longest prefix an operator may set, in UTF-8 bytes, trailing `/`
 included.
+
+### RESERVED_KEY_SUFFIX
+
+```rust
+pub const RESERVED_KEY_SUFFIX: &str = ".bookclerk-meta.json";
+```
+
+End of the names a destination keeps for itself: a local one writes the
+digest and dates of `<key>` to `<key>.bookclerk-meta.json` beside it.
+
+Compared without regard to ASCII case or to dots and spaces after it:
+the file systems of macOS and Windows take both cases for one file, and
+Windows drops dots and spaces at the end of a name.
