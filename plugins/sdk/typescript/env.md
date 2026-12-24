@@ -1413,6 +1413,10 @@ One handle per open socket.
 `WORK_FS` binding: host-granted object storage for durable plugin files.
 Same surface as the `storage` entrypoint the host calls on storage plugins.
 
+#### Extended by
+
+- [`TestBucket`](testkit.md#testbucket)
+
 #### Methods
 
 ##### delete()

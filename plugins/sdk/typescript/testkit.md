@@ -170,6 +170,245 @@ key: string;
 
 ***
 
+### TestBucket
+
+A `[[buckets]]` binding held in memory, with test controls.
+
+#### Extends
+
+- [`StorageBinding`](env.md#storagebinding)
+
+#### Methods
+
+##### delete()
+
+```ts
+delete(key): Promise<void>;
+```
+
+Remove an object; missing keys are not an error.
+
+###### Parameters
+
+| Parameter | Type | Description |
+| ------ | ------ | ------ |
+| `key` | `string` | Object key. |
+
+###### Returns
+
+`Promise`\<`void`\>
+
+Resolves when the delete is durable.
+
+###### Inherited from
+
+[`StorageBinding`](env.md#storagebinding).[`delete`](env.md#delete-1)
+
+##### failNext()
+
+```ts
+failNext(op, error): void;
+```
+
+Make the next call of `op` reject with `error` instead of running, such
+as `unavailable` for a destination that is not deployed.
+
+###### Parameters
+
+| Parameter | Type | Description |
+| ------ | ------ | ------ |
+| `op` | [`TestBucketOperation`](#testbucketoperation) | The operation. |
+| `error` | [`PluginError`](README.md#pluginerror) | What it rejects with. |
+
+###### Returns
+
+`void`
+
+##### get()
+
+```ts
+get(key, options?): Promise<{
+  body: ReadableStream<Uint8Array<ArrayBufferLike>>;
+  meta: {
+     key: string;
+     size: number;
+  };
+}>;
+```
+
+Stream an object (optionally a byte range).
+
+###### Parameters
+
+| Parameter | Type | Description |
+| ------ | ------ | ------ |
+| `key` | `string` | Object key. |
+| `options?` | \{ `range?`: \{ `length?`: `number`; `offset`: `number`; \}; \} | Optional byte range. |
+| `options.range?` | \{ `length?`: `number`; `offset`: `number`; \} | - |
+| `options.range.length?` | `number` | - |
+| `options.range.offset` | `number` | - |
+
+###### Returns
+
+`Promise`\<\{
+  `body`: `ReadableStream`\<`Uint8Array`\<`ArrayBufferLike`\>\>;
+  `meta`: \{
+     `key`: `string`;
+     `size`: `number`;
+  \};
+\}\>
+
+Metadata and the body stream.
+
+###### Inherited from
+
+[`StorageBinding`](env.md#storagebinding).[`get`](env.md#get-1)
+
+##### head()
+
+```ts
+head(key): Promise<
+  | {
+  contentType?: string;
+  etag?: string;
+  key: string;
+  size: number;
+}
+| null>;
+```
+
+Object metadata without the body.
+
+###### Parameters
+
+| Parameter | Type | Description |
+| ------ | ------ | ------ |
+| `key` | `string` | Object key. |
+
+###### Returns
+
+`Promise`\<
+  \| \{
+  `contentType?`: `string`;
+  `etag?`: `string`;
+  `key`: `string`;
+  `size`: `number`;
+\}
+  \| `null`\>
+
+Metadata, or `null` when the key does not exist.
+
+###### Inherited from
+
+[`StorageBinding`](env.md#storagebinding).[`head`](env.md#head)
+
+##### list()
+
+```ts
+list(options): Promise<{
+  nextCursor?: string;
+  objects: object[];
+}>;
+```
+
+One page of keys under `prefix`.
+
+###### Parameters
+
+| Parameter | Type | Description |
+| ------ | ------ | ------ |
+| `options` | \{ `cursor?`: `string`; `limit?`: `number`; `prefix?`: `string`; \} | Prefix, continuation cursor, and page size. |
+| `options.cursor?` | `string` | - |
+| `options.limit?` | `number` | - |
+| `options.prefix?` | `string` | - |
+
+###### Returns
+
+`Promise`\<\{
+  `nextCursor?`: `string`;
+  `objects`: `object`[];
+\}\>
+
+Objects plus the cursor for the next page, when any.
+
+###### Inherited from
+
+[`StorageBinding`](env.md#storagebinding).[`list`](env.md#list-1)
+
+##### put()
+
+```ts
+put(
+   key, 
+   body, 
+   options?
+): Promise<{
+  bytesWritten: number;
+  key: string;
+}>;
+```
+
+Write an object from a stream.
+
+###### Parameters
+
+| Parameter | Type | Description |
+| ------ | ------ | ------ |
+| `key` | `string` | Object key. |
+| `body` | `ReadableStream`\<`Uint8Array`\<`ArrayBufferLike`\>\> | Body bytes. |
+| `options?` | \{ `contentLength?`: `number`; `contentType?`: `string`; \} | Content type and length hints. |
+| `options.contentLength?` | `number` | - |
+| `options.contentType?` | `string` | - |
+
+###### Returns
+
+`Promise`\<\{
+  `bytesWritten`: `number`;
+  `key`: `string`;
+\}\>
+
+Key and bytes written.
+
+###### Inherited from
+
+[`StorageBinding`](env.md#storagebinding).[`put`](env.md#put-1)
+
+##### snapshot()
+
+```ts
+snapshot(): Map<string, Uint8Array<ArrayBufferLike>>;
+```
+
+Every object's bytes, for assertions.
+
+###### Returns
+
+`Map`\<`string`, `Uint8Array`\<`ArrayBufferLike`\>\>
+
+Key to a copy of its bytes, in key order.
+
+***
+
+### TestBucketOptions
+
+Options for [createTestBucket](#createtestbucket).
+
+#### Properties
+
+##### now?
+
+```ts
+now?: () => number;
+```
+
+Clock in milliseconds since the Unix epoch (default `Date.now`).
+
+###### Returns
+
+`number`
+
+***
+
 ### TestConnect()
 
 The fake `connect()`, plus what it saw.
@@ -1041,6 +1280,16 @@ cannot reach.
 
 ## Type Aliases
 
+### TestBucketOperation
+
+```ts
+type TestBucketOperation = "head" | "list" | "get" | "put" | "delete";
+```
+
+Operations a test can make fail once with [TestBucket.failNext](#failnext).
+
+***
+
 ### TestDatabaseProfile
 
 ```ts
@@ -1057,7 +1306,7 @@ One of [TEST\_DATABASE\_PROFILES](#test_database_profiles).
 type TestKvOperation = "get" | "put" | "delete" | "list";
 ```
 
-Operations a test can make fail once with [TestKv.failNext](#failnext).
+Operations a test can make fail once with [TestKv.failNext](#failnext-1).
 
 ## Variables
 
@@ -1070,6 +1319,61 @@ const TEST_DATABASE_PROFILES: readonly ["first-party", "minimum"];
 The capability profiles the kit enforces, in the order conformance runs report them.
 
 ## Functions
+
+### createTestBucket()
+
+```ts
+function createTestBucket(options?): TestBucket;
+```
+
+Creates an in-memory bucket that answers as the host's does.
+
+A list cursor is opaque and stands for the last key of its page: once
+that key is deleted the cursor answers `invalid_cursor`, as on a
+local-disk destination, so a plugin that deletes while it lists has to
+start over.
+
+#### Parameters
+
+| Parameter | Type | Description |
+| ------ | ------ | ------ |
+| `options?` | [`TestBucketOptions`](#testbucketoptions) | The clock. |
+
+#### Returns
+
+[`TestBucket`](#testbucket)
+
+The binding.
+
+***
+
+### createTestBuckets()
+
+```ts
+function createTestBuckets(pluginToml, options?): Record<string, TestBucket>;
+```
+
+Creates an empty [TestBucket](#testbucket) for each `[[buckets]]` row of a
+manifest, ready to spread into a test's `env`.
+
+#### Parameters
+
+| Parameter | Type | Description |
+| ------ | ------ | ------ |
+| `pluginToml` | `string` | The text of the plugin's `plugin.toml`. |
+| `options?` | [`TestBucketOptions`](#testbucketoptions) | Options every bucket gets. |
+
+#### Returns
+
+`Record`\<`string`, [`TestBucket`](#testbucket)\>
+
+The buckets by binding name; empty when the manifest declares none.
+
+#### Throws
+
+When the host would refuse the manifest.
+
+***
 
 ### createTestConnect()
 

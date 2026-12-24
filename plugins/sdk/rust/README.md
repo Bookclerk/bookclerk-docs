@@ -53,6 +53,24 @@ tests open the same binding with `bookclerk_db_testkit::BindingDatabase`
 under `bookclerk_db_testkit::selected_profile()`, so `bookclerk-plugin test .`
 runs them under every profile (see
 [Testing against the limits](../../database-limits.md#testing-against-the-limits)).
+
+A `[[buckets]]` binding is taken with `Bindings::take_named_bucket` and
+used through the `Destination` trait. In tests,
+`bookclerk_plugin_sdk::testkit::test_buckets` makes an in-memory
+`TestBucket` for each `[[buckets]]` row, with the host's key rules and
+refusals:
+
+```rust
+let buckets = test_buckets(include_str!("../plugin.toml"))?;
+let mut bindings = Bindings::from_values(BindingValues::default());
+bindings.buckets = buckets.iter().map(|(name, b)| b.binding(name)).collect();
+// Open the plugin with `bindings`, then check what it stored.
+assert!(buckets["FILES"].snapshot().contains_key("logs/a.parquet"));
+```
+
+`fail_next(op, error)` makes one call fail; see
+[Testing with buckets](../../abi.md#testing-with-buckets).
+
 A storefront's `scan` can hand its paging to `scan_page(&params, fetch)`,
 which slices the store's own pages into replies the host accepts; see
 [Paged scans](../../abi.md#paged-scans).
@@ -274,6 +292,7 @@ points are:
 | Workerd / Wasm guests | [`workerd`](workerd.md) + npm `@bookclerk/plugin-sdk` |
 | ABI DTOs / method names | [`protocol`](protocol.md) (re-exports `bookclerk-plugin-abi`) |
 | Database guest session / atomic execution | feature `db` → [`database_adapter`](database_adapter/README.md) |
+| In-memory `[[buckets]]` bindings for a plugin's tests | [`testkit::TestBucket`](testkit.md#testbucket) |
 | Author CLI (`check` / `fmt` / `sync-embed` / `package` / `smoke`) | separate crate `bookclerk-plugin-tools` (`cargo plugin`) |
 
 Crate-root `pub use` items are the stable import surface for guests
@@ -840,6 +859,7 @@ submodules unless you need module-level docs.
 - [`resume`](resume.md): Sans-IO decisions for resuming an interrupted HTTP download.
 - [`sockets`](sockets.md): Host-brokered WebSockets (`[sockets]`) for native guests.
 - [`tail`](tail.md): Helpers for tail consumers: destinations the library's `tail_consumers` name, which receive every finished request, job, event delivery, service pass and plugin call with the logs and exceptions recorded while it ran, after redaction.
+- [`testkit`](testkit.md): In-memory stand-ins for host bindings, for a plugin's own tests.
 - [`workerd`](workerd.md): Workerd guest bridge — same `crate::PluginWorker` contract as native.
 - [`methods`](methods.md): Role capability method name constants (camelCase wire strings).
 

@@ -323,6 +323,22 @@ bindings that apply the host's limits and error codes:
 `retried` and `mark_missed` let a test check how a plugin settles its
 leases. `fail_next(op, error)` makes one KV call fail.
 
+`create_test_buckets()` reads the `[[buckets]]` rows of a `plugin.toml` and
+returns an in-memory `TestBucket` for each, by binding name:
+
+```python
+from pathlib import Path
+from bookclerk_plugin_sdk.testkit import create_test_buckets
+
+buckets = create_test_buckets(Path("plugin.toml").read_text())
+env = {**buckets}  # env["FILES"] for `binding = "FILES"`
+assert buckets["FILES"].snapshot() == {}  # key to bytes, what the plugin stored
+```
+
+A `TestBucket` takes the same calls as a granted `Bucket` and gives the
+answers in [Testing with buckets](../../abi.md#testing-with-buckets).
+`fail_next(op, error)` makes one call fail.
+
 ## Author tools
 
 ```bash
@@ -389,6 +405,7 @@ module, and what the package itself exports.
 | [`bookclerk_plugin_sdk.tcp`](tcp.md) | TCP sockets for workerd plugins, with `start_tls` that works under Bookclerk. |
 | [`bookclerk_plugin_sdk.testkit`](testkit.md) | Contract conformance test kit: a plugin database binding like the host's. |
 | [`bookclerk_plugin_sdk.testkit_bindings`](testkit_bindings.md) | In-memory `KV` and `WEBHOOKS` bindings for plugin tests. |
+| [`bookclerk_plugin_sdk.testkit_bucket`](testkit_bucket.md) | In-memory `[[buckets]]` bindings for plugin tests. |
 | [`bookclerk_plugin_sdk.testkit_fetch`](testkit_fetch.md) | A fake host drain for storefront tests. |
 | [`bookclerk_plugin_sdk.testkit_tcp`](testkit_tcp.md) | An in-memory `connect()` for plugin tests: a scripted server behind a fake relay. |
 | [`bookclerk_plugin_sdk.tools`](tools.md) | check / fmt / types / package / sync-embed — mirrors Rust/TS author tools. |
