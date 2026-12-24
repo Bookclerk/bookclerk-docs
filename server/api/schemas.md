@@ -362,6 +362,13 @@ rather than a JSON array.
 
 Type: binary
 
+## BiographyBody
+
+`PUT /api/contributors/{id}/biography` body: the biography an
+Administrator writes.
+
+- `text` *string*, **required** — The biography as plain text; paragraphs are separated by a blank line. At most 32,768 bytes once trimmed.
+
 ## BoardRow
 
 One patron's place on the leaderboard.
@@ -1835,6 +1842,7 @@ One tile of a Library browse list.
 - `name` *string*, **required** — Display name.
 - `works` *integer (int64)*, **required** — Held works it names that the caller may see. At least 0.
 - `cover_path` *string or null* — Same-origin path of one of those works' covers.
+- `picture_path` *string or null* — Same-origin path of the person's picture; absent for a series, and for a person no source has a picture of.
 - `taste_match` *[`MatchPercent`](#matchpercent) or null* — How well the held works it names go with the caller's taste together, 0 to 100: the average of the matches known among those the caller may see; absent when fewer than two are.
 
 ## ErrorAnswer
@@ -2438,7 +2446,7 @@ Snapshot of one queued or running control-plane job.
 
 Kind of durable daemon work stored in the `jobs` table.
 
-Type: one of `scan`, `acquire`, `listen_sync`, `integration_scan`, `plugin_copy`, `plugin_scheduled`, `discover_candidates`, `discover_feed`, `discover_request_queue`, `intake_drain`, `catalog_fill`, `follow_check`, `discover_embed`, `cache_sweep`, `search_index_rebuild`, `library_index_rebuild`, `branch_request`, `ingest_batch`, `notify_send`, `chapter_align`, `file_probe`, `edition_lookup`, `passage_lookup`, `personal_sync`, `invalid`
+Type: one of `scan`, `acquire`, `listen_sync`, `integration_scan`, `plugin_copy`, `plugin_scheduled`, `discover_candidates`, `discover_feed`, `discover_request_queue`, `intake_drain`, `catalog_fill`, `follow_check`, `discover_embed`, `cache_sweep`, `search_index_rebuild`, `library_index_rebuild`, `branch_request`, `ingest_batch`, `notify_send`, `chapter_align`, `file_probe`, `edition_lookup`, `passage_lookup`, `person_lookup`, `personal_sync`, `invalid`
 
 ## JobState
 
@@ -4319,6 +4327,17 @@ What a patron may do, as apps read it.
 - `accessExplicitContent` *boolean*, **required** — Always true: scope, not an explicit flag, decides visibility.
 - `selectedTagsNotAccessible` *boolean*, **required** — Always false.
 
+## PersonAboutJson
+
+Who a person is: the biography and picture to show, each from the first
+source that has one. This library's own biography comes first, then a
+store's, then the metadata providers' by plugin key.
+
+- `biography` *[`PersonBiographyJson`](#personbiographyjson) or null* — The biography; absent when no source has one.
+- `picture` *[`PersonPictureJson`](#personpicturejson) or null* — The picture; absent when no source has one.
+- `filling` *boolean*, **required** — True while a lookup queued for this page has not finished: read the page again when the caller's jobs change.
+- `editable` *boolean*, **required** — True when the caller may write this library's own biography (`PUT /api/contributors/{id}/biography`).
+
 ## PersonalSyncRequestBody
 
 Body of the personal-sync route.
@@ -4337,6 +4356,23 @@ Accounts page (`docs/adr/store-personal-state.md`).
 - `pushed_at` *string or null* — When the last push finished (RFC 3339).
 - `last_error` *string or null* — Why the last sync failed, when it did.
 
+## PersonBiographyJson
+
+The biography a person page shows.
+
+- `text` *string*, **required** — The biography as plain text; a blank line separates paragraphs.
+- `source` *[`PersonCreditJson`](#personcreditjson) or null* — Where it came from; absent for one this library wrote.
+
+## PersonCreditJson
+
+Where a biography or picture came from, for its credit line.
+
+- `provider` *string*, **required** — PluginKey of the store or metadata provider that gave it.
+- `name` *string or null* — Who wrote or publishes it, as the provider names them; absent for a store's own text, which goes by the store's name.
+- `url` *string or null* — The page it was read from. A store's page is absent for a caller who may not see store links.
+- `credit` *string or null* — Who made the picture, when the source says; show it with the picture.
+- `licence` *string or null* — The licence it is shared under: an SPDX identifier for a biography, a plain name for a picture.
+
 ## PersonPageJson
 
 `GET /api/contributors/{id}`.
@@ -4345,6 +4381,7 @@ Accounts page (`docs/adr/store-personal-state.md`).
 - `name` *string*, **required** — Display name.
 - `role` *[`RoleParam`](#roleparam)*, **required** — The role the page lists books in.
 - `store` *[`StoreTextJson`](#storetextjson)*, **required** — What a store says about the person.
+- `about` *[`PersonAboutJson`](#personaboutjson)*, **required** — Their biography and picture, with where each came from.
 - `held` *array of [`WorkSummaryJson`](#worksummaryjson)*, **required** — Their books the library holds, by title.
 - `series` *array of [`PersonSeriesJson`](#personseriesjson)*, **required** — The series of their books, by name.
 - `others` *array of [`Recommendation`](#recommendation)*, **required** — Their other books the pool knows, newest first.
@@ -4352,6 +4389,13 @@ Accounts page (`docs/adr/store-personal-state.md`).
 - `genres` *array of [`GenreRowJson`](#genrerowjson)*, **required** — On a narrator page, the top genres of `others`.
 - `follow` *[`Follow`](#follow) or null* — The caller's follow of the person in this role; absent when they do not follow them.
 - `taste_match` *[`MatchPercent`](#matchpercent) or null* — How well the person's books go with the caller's taste together, 0 to 100: the average of the matches known among `held` and `others`; absent when fewer than two are.
+
+## PersonPictureJson
+
+The picture a person page shows.
+
+- `image_path` *string*, **required** — Same-origin path of the picture.
+- `source` *[`PersonCreditJson`](#personcreditjson)*, **required** — Where it came from.
 
 ## PersonSeriesJson
 

@@ -18,6 +18,8 @@
 | [`EditionsResults`](#editionsresults) | type alias |  |
 | [`PassagesParams`](#passagesparams) | type alias |  |
 | [`PassagesResults`](#passagesresults) | type alias |  |
+| [`PersonParams`](#personparams) | type alias |  |
+| [`PersonResults`](#personresults) | type alias |  |
 
 ## Modules
 
@@ -33,6 +35,8 @@
 - [`editions_results`](editions_results.md)
 - [`passages_params`](passages_params.md)
 - [`passages_results`](passages_results.md)
+- [`person_params`](person_params.md)
+- [`person_results`](person_results.md)
 
 ## Traits
 
@@ -69,6 +73,11 @@ pub trait Server: 'static {
         self: Rc<Self>,
         _: PassagesParams,
         _: PassagesResults,
+    ) -> impl Future<Output = Result<(), Error>> + 'static;
+    fn person(
+        self: Rc<Self>,
+        _: PersonParams,
+        _: PersonResults,
     ) -> impl Future<Output = Result<(), Error>> + 'static;
 }
 ```
@@ -130,6 +139,16 @@ fn passages(
     self: Rc<Self>,
     _: PassagesParams,
     _: PassagesResults,
+) -> impl Future<Output = Result<(), Error>> + 'static
+```
+
+#### Server::person
+
+```rust
+fn person(
+    self: Rc<Self>,
+    _: PersonParams,
+    _: PersonResults,
 ) -> impl Future<Output = Result<(), Error>> + 'static
 ```
 
@@ -257,6 +276,25 @@ Creates a request with an allocation hint for its first segment.
 Use the estimated size of the params struct and its contents (as returned by
 `total_size()`), excluding RPC overhead. The message can grow beyond the hint.
 
+#### Client::person_request
+
+```rust
+pub fn person_request(&self) -> Request<Owned, Owned>
+```
+
+#### Client::person_request_with_size_hint
+
+```rust
+pub fn person_request_with_size_hint(
+    &self,
+    size_hint: MessageSize,
+) -> Request<Owned, Owned>
+```
+
+Creates a request with an allocation hint for its first segment.
+Use the estimated size of the params struct and its contents (as returned by
+`total_size()`), excluding RPC overhead. The message can grow beyond the hint.
+
 Implements: `Clone`, `FromClientHook`, `FromPointerBuilder<'a>`, `FromPointerReader<'a>`, `FromServer<_S>`, `HasTypeId`, `SetterInput<Owned>`
 
 ### Owned
@@ -360,4 +398,16 @@ pub type PassagesParams = Params<Owned>;
 
 ```rust
 pub type PassagesResults = Results<Owned>;
+```
+
+### PersonParams
+
+```rust
+pub type PersonParams = Params<Owned>;
+```
+
+### PersonResults
+
+```rust
+pub type PersonResults = Results<Owned>;
 ```

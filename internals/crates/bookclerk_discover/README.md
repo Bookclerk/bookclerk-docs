@@ -39,6 +39,7 @@ See `docs/` Discover / library product docs for operator-facing behavior.
 | [`LinkedFeed`](#linkedfeed) | struct | A person's feed as shared over one link. |
 | [`MetadataEnrichOptions`](#metadataenrichoptions) | struct | Pacing for one enrichment run. |
 | [`PassageBatch`](#passagebatch) | struct | What one passage batch did. |
+| [`PersonBatch`](#personbatch) | struct | What one batch of person lookups did. |
 | [`FetchReport`](#fetchreport) | struct | What one candidate fetch did. |
 | [`OwnedIdentities`](#ownedidentities) | struct | Identifiers of every title the library holds, used to keep titles the library already has out of a subject's candidates and feed. |
 | [`RankReport`](#rankreport) | struct | What one ranking did. |
@@ -151,6 +152,7 @@ See `docs/` Discover / library product docs for operator-facing behavior.
 | [`enrich_books_from_metadata`](#enrich_books_from_metadata) | function | Fills missing description, subjects, cover and language from the deployed metadata providers. |
 | [`look_up_due_passages`](#look_up_due_passages) | function | Looks up one batch of due works (at most `PASSAGE_BATCH_WORKS`). |
 | [`passage_languages`](#passage_languages) | function | The languages a work's summary is asked in, most preferred first: the work's own languages, then the languages the embedder's model was loaded for, then English, each once by its primary subtag. |
+| [`look_up_due_people`](#look_up_due_people) | function | Looks up one batch of due people (at most `PERSON_BATCH`). |
 | [`drop_hidden_seed_shelves`](#drop_hidden_seed_shelves) | function | Drops each shelf of `feed` whose heading is named only from works `scope` now hides. |
 | [`feed_standing`](#feed_standing) | function | How `feed` stands now (`FeedStanding`): two small reads, made on each read of a feed, so a feed ranked before a change is seen as such whether or not the event that should have ranked it again arrived. |
 | [`fetch_allocated_subject_candidates`](#fetch_allocated_subject_candidates) | function | Fetches a subject with the caller's durable allowance for each store. Synchronous callers can omit the plan to divide their in-process limit. |
@@ -224,6 +226,7 @@ See `docs/` Discover / library product docs for operator-facing behavior.
 | [`DEFAULT_MAX_REQUESTS_PER_RUN`](#default_max_requests_per_run) | constant | Default cap on provider asks in one run. |
 | [`METADATA_ENRICH_SOURCE_PREFIX`](#metadata_enrich_source_prefix) | constant | `enrich_source` prefix marking a title filled by a metadata provider; the provider's plugin key follows it. |
 | [`PASSAGE_BATCH_WORKS`](#passage_batch_works) | constant | Works one batch asks about. Providers answer one work per call, and the `wikipedia` plugin paces its own requests, so a batch is a few minutes at most. |
+| [`PERSON_BATCH`](#person_batch) | constant | People one batch asks about. Providers answer one person per call and pace their own requests, so a batch is a few minutes at most. |
 | [`FEED_CALL_MAX_AGE`](#feed_call_max_age) | constant | How long a store feed's cached answer is kept: the longest refresh interval honoured (30 days) plus the shelf grace (48 hours), so pruning never drops an answer Discover may still reuse or show. The sum is checked in a test. |
 | [`HOUSEHOLD_BLEND_WEIGHT`](#household_blend_weight-1) | constant | The most a household book counts in a member's taste while it blends in, relative to one of their own (`household_blend_weight`). |
 | [`OWN_TASTE_THRESHOLD`](#own_taste_threshold) | constant | Books and listens of their own a subject needs before the household's books stop blending into their taste. |
@@ -1379,6 +1382,32 @@ What one passage batch did.
 - `paused`: Set when a provider asked to be called less often: how long it
   asked for. The batch stopped at that work, the works not answered
   stay due, and the caller asks no further batch until then.
+
+Implements: `Clone`, `Copy`, `Debug`, `Default`, `Eq`, `PartialEq`
+
+### PersonBatch
+
+```rust
+pub struct PersonBatch {
+    pub asked: usize,
+    pub found: usize,
+    pub none: usize,
+    pub failed: usize,
+    pub paused: Option<Duration>,
+}
+```
+
+What one batch of person lookups did.
+
+**Fields**
+
+- `asked`: People asked about.
+- `found`: People a provider knows a biography or picture of.
+- `none`: People every provider answered about and none knows.
+- `failed`: People a provider failed on; asked about again after a backoff, with
+  what the other providers said kept.
+- `paused`: Set when a provider asked to be called less often: how long it asked
+  for. The batch stopped at that person and the rest stay due.
 
 Implements: `Clone`, `Copy`, `Debug`, `Default`, `Eq`, `PartialEq`
 
@@ -5267,6 +5296,37 @@ loaded for, then English, each once by its primary subtag.
 
 At most [`MAX_PASSAGE_LANGUAGES`](../bookclerk_plugin_abi/metadata_passages.md#max_passage_languages) tags the ABI accepts.
 
+### look_up_due_people
+
+```rust
+pub async fn look_up_due_people(
+    library: &LibraryStore,
+    providers: &dyn MetadataProviders,
+    now: DateTime<Utc>,
+) -> Result<Option<PersonBatch>, DiscoverError>
+```
+
+Looks up one batch of due people (at most [`PERSON_BATCH`](#person_batch)).
+
+#### Arguments
+
+* `library` - The library whose people are read and whose profiles are
+  written.
+* `providers` - The deployed metadata providers.
+* `now` - The time due people are judged against and answers recorded
+  at.
+
+#### Returns
+
+`None` when no provider is deployed or nobody is due; otherwise what the
+batch did.
+
+#### Errors
+
+Returns the library error of reading or recording. A provider that
+fails only marks the person failed; one that asks to be called less
+often ends the batch, see [`PersonBatch::paused`](#personbatch).
+
 ### drop_hidden_seed_shelves
 
 ```rust
@@ -6894,6 +6954,15 @@ pub const PASSAGE_BATCH_WORKS: u64 = 8;
 Works one batch asks about. Providers answer one work per call, and the
 `wikipedia` plugin paces its own requests, so a batch is a few minutes
 at most.
+
+### PERSON_BATCH
+
+```rust
+pub const PERSON_BATCH: u64 = 8;
+```
+
+People one batch asks about. Providers answer one person per call and
+pace their own requests, so a batch is a few minutes at most.
 
 ### FEED_CALL_MAX_AGE
 

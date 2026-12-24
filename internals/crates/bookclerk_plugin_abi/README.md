@@ -711,6 +711,20 @@ RPC). Product spawn requires `plugin.toml` `api_version = 3`. There is no
 - [`metadata_passages::MAX_PASSAGE_FIELD_BYTES`](metadata_passages.md#max_passage_field_bytes)
 - [`metadata_passages::MAX_PASSAGE_IDS`](metadata_passages.md#max_passage_ids)
 - [`metadata_passages::MAX_PASSAGE_LANGUAGES`](metadata_passages.md#max_passage_languages)
+- [`metadata_person::decode_metadata_person_bytes`](metadata_person.md#decode_metadata_person_bytes)
+- [`metadata_person::encode_metadata_person_bytes`](metadata_person.md#encode_metadata_person_bytes)
+- [`metadata_person::validate_metadata_person`](metadata_person.md#validate_metadata_person)
+- [`metadata_person::validate_metadata_person_params`](metadata_person.md#validate_metadata_person_params)
+- [`metadata_person::PersonField`](metadata_person.md#personfield)
+- [`metadata_person::PersonList`](metadata_person.md#personlist)
+- [`metadata_person::PersonReplyError`](metadata_person.md#personreplyerror)
+- [`metadata_person::MAX_BIOGRAPHY_BYTES`](metadata_person.md#max_biography_bytes)
+- [`metadata_person::MAX_PERSON_ENTRIES`](metadata_person.md#max_person_entries)
+- [`metadata_person::MAX_PERSON_FIELD_BYTES`](metadata_person.md#max_person_field_bytes)
+- [`metadata_person::MAX_PERSON_IDS`](metadata_person.md#max_person_ids)
+- [`metadata_person::MAX_PERSON_LABEL_BYTES`](metadata_person.md#max_person_label_bytes)
+- [`metadata_person::MAX_PERSON_LANGUAGES`](metadata_person.md#max_person_languages)
+- [`metadata_person::MAX_PERSON_WORK_IDS`](metadata_person.md#max_person_work_ids)
 - [`network_grant::NetworkGrant`](network_grant.md#networkgrant)
 - [`network_grant::SettingGrantState`](network_grant.md#settinggrantstate)
 - [`network_grant::SettingNetworkGrant`](network_grant.md#settingnetworkgrant)
@@ -797,6 +811,7 @@ RPC). Product spawn requires `plugin.toml` `api_version = 3`. There is no
 - [`metadata_editions`](metadata_editions.md): Validation of `MetadataProvider.editions` replies before the host records a work or its editions from them.
 - [`metadata_files`](metadata_files.md): The checks the host runs on what a `metadataFiles` plugin returns and on what it sends one.
 - [`metadata_passages`](metadata_passages.md): Validation of `MetadataProvider.passages` replies before the host embeds a passage into a work's narrative vector.
+- [`metadata_person`](metadata_person.md): Validation of `MetadataProvider.person` replies before the host keeps a biography or picture of an author or narrator.
 - [`methods`](methods/README.md): Role capability method names (camelCase on the wire).
 - [`metrics_datasets`](metrics_datasets.md): Custom metrics datasets: the limits on a `[[metrics.datasets]]` binding's data points and the checks that apply them.
 - [`network_grant`](network_grant.md): The network grant a guest sees at `open` (`Bindings.network`).
@@ -3450,6 +3465,13 @@ pub trait MetadataProvider {
     where
         Self: 'async_trait,
         'life0: 'async_trait,;
+    fn person<'life0, 'async_trait>(
+        &'life0 self,
+        _params: MetadataPersonParams,
+    ) -> Pin<Box<dyn Future<Output = Result<MetadataPerson>> + 'async_trait>>
+    where
+        Self: 'async_trait,
+        'life0: 'async_trait,;
 }
 ```
 
@@ -3557,6 +3579,27 @@ with its title, source URL, revision and licence.
 ##### Errors
 
 The default answers `unsupported`; the host then asks no further.
+
+#### MetadataProvider::person
+
+```rust
+fn person<'life0, 'async_trait>(
+    &'life0 self,
+    _params: MetadataPersonParams,
+) -> Pin<Box<dyn Future<Output = Result<MetadataPerson>> + 'async_trait>>
+where
+    Self: 'async_trait,
+    'life0: 'async_trait,
+```
+
+Biographies and pictures of the author or narrator `params` names,
+found by the person's own ids or through their works, each with the
+source and licence its credit line needs.
+
+##### Errors
+
+The default answers `unsupported`; the host then treats the provider
+as knowing no people.
 
 Implemented by: `MetadataProviderClient`
 

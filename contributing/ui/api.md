@@ -1974,6 +1974,14 @@ Display name.
 
 [`EntityLink`](#entitylink).[`name`](#name-1)
 
+##### picture\_path?
+
+```ts
+picture_path?: string;
+```
+
+Same-origin path of the person's picture; absent for a series.
+
 ##### taste\_match?
 
 ```ts
@@ -4902,11 +4910,139 @@ The user recovering.
 
 ***
 
+### PersonAbout
+
+Who an author or narrator is, each part from the first source that has one.
+
+#### Properties
+
+##### biography?
+
+```ts
+biography?: object;
+```
+
+The biography; absent when no source has one.
+
+###### source?
+
+```ts
+source?: PersonCredit;
+```
+
+Where it came from; absent for one this library wrote.
+
+###### text
+
+```ts
+text: string;
+```
+
+Plain text; a blank line separates paragraphs.
+
+##### editable
+
+```ts
+editable: boolean;
+```
+
+True when the caller may write this library's own biography.
+
+##### filling
+
+```ts
+filling: boolean;
+```
+
+True while a lookup queued for this page runs: read it again when jobs change.
+
+##### picture?
+
+```ts
+picture?: object;
+```
+
+The picture; absent when no source has one.
+
+###### image\_path
+
+```ts
+image_path: string;
+```
+
+Same-origin path of the picture; see [coverSrc](#coversrc).
+
+###### source
+
+```ts
+source: PersonCredit;
+```
+
+Where it came from.
+
+***
+
+### PersonCredit
+
+Where a biography or picture came from, for its credit line.
+
+#### Properties
+
+##### credit?
+
+```ts
+credit?: string;
+```
+
+The person to credit for it, such as a photographer.
+
+##### licence?
+
+```ts
+licence?: string;
+```
+
+The licence it may be used under, such as `CC-BY-SA-4.0`.
+
+##### name?
+
+```ts
+name?: string;
+```
+
+Who publishes it, such as `Wikipedia`; absent for a store's own.
+
+##### provider
+
+```ts
+provider: string;
+```
+
+Plugin key of the store or metadata provider that gave it.
+
+##### url?
+
+```ts
+url?: string;
+```
+
+The page it is from; absent for a patron who may not see store links.
+
+***
+
 ### PersonPage
 
 `GET /api/contributors/{id}`.
 
 #### Properties
+
+##### about
+
+```ts
+about: PersonAbout;
+```
+
+Their biography and picture, with where each came from.
 
 ##### collaborators
 
@@ -14883,6 +15019,29 @@ The new codes, shown this once.
 
 ***
 
+### removeBiography()
+
+```ts
+function removeBiography(id): Promise<void>;
+```
+
+Removes this library's own biography of an author or narrator, so their
+page shows what the stores and metadata sources say again.
+
+#### Parameters
+
+| Parameter | Type | Description |
+| ------ | ------ | ------ |
+| `id` | `string` | The person's id. |
+
+#### Returns
+
+`Promise`\<`void`\>
+
+Resolves when it is gone.
+
+***
+
 ### removeFollow()
 
 ```ts
@@ -15178,6 +15337,30 @@ plaintext is returned once.
 `Promise`\<[`OidcAsClient`](#oidcasclient)\>
 
 Client row including the new plaintext secret once.
+
+***
+
+### saveBiography()
+
+```ts
+function saveBiography(id, text): Promise<void>;
+```
+
+Writes this library's own biography of an author or narrator, which their
+page shows before any other source's.
+
+#### Parameters
+
+| Parameter | Type | Description |
+| ------ | ------ | ------ |
+| `id` | `string` | The person's id. |
+| `text` | `string` | The biography, as plain text. |
+
+#### Returns
+
+`Promise`\<`void`\>
+
+Resolves when it is saved.
 
 ***
 

@@ -29,6 +29,7 @@ under *Daemon crates*), never on a crate after it.
 - [`library_works`](library_works.md): The library's works: `GET /api/library/works` pages the page index (`library_work_rows`), `GET /api/library/works/{id}` reads one work with its editions, store listings, holdings and the caller's own state, `PUT /api/library/works/{id}/state` changes the caller's own finished flag, ratings and tags, `GET /api/library/works/facets/{facet}` lists the values a page can be filtered by, and `GET /api/library/editions/{id}/cover` serves the cover an acquire wrote beside an edition's file.
 - [`my_taste`](my_taste.md): My Taste: a patron's own view of their taste profile, and what they say about it.
 - [`passage_lookup`](passage_lookup.md): The `passage_lookup` job: reads works' plot summaries from the metadata providers' `MetadataProvider.passages` and embeds them into the works' narrative vectors, a batch at a time (see `docs/adr/storefront-feeds.md`, *Plot summaries*).
+- [`person_lookup`](person_lookup.md): The `person_lookup` job: reads the biographies and pictures of authors and narrators from the metadata providers' `MetadataProvider.person`, a batch at a time (see `docs/internals/discovery.md`, *Biographies and pictures*).
 - [`routes`](routes.md): The HTTP routes this crate serves, by who may call them.
 - [`search_index`](search_index.md): This node's full-text works search index, kept current by library events.
 - [`search_rerank`](search_rerank.md): Store search results ordered with their meaning.

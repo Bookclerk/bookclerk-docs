@@ -2150,6 +2150,18 @@ Re-exports [MetadataPassagesParams](generated.md#metadatapassagesparams)
 
 ***
 
+### MetadataPerson
+
+Re-exports [MetadataPerson](generated.md#metadataperson)
+
+***
+
+### MetadataPersonParams
+
+Re-exports [MetadataPersonParams](generated.md#metadatapersonparams)
+
+***
+
 ### MetadataRecord
 
 Re-exports [MetadataRecord](generated.md#metadatarecord)
@@ -2717,6 +2729,24 @@ Re-exports [PersonalWriteOutcome](generated.md#personalwriteoutcome)
 ### PersonalWriteStatus
 
 Re-exports [PersonalWriteStatus](abi.md#personalwritestatus)
+
+***
+
+### PersonBiography
+
+Re-exports [PersonBiography](generated.md#personbiography)
+
+***
+
+### PersonId
+
+Re-exports [PersonId](generated.md#personid)
+
+***
+
+### PersonPicture
+
+Re-exports [PersonPicture](generated.md#personpicture)
 
 ***
 

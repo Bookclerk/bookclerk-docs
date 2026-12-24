@@ -326,6 +326,13 @@ is `bytes`. Interfaces are `Protocol` classes with `async` methods.
 | [`MetadataPassages`](#metadatapassages) | class | Success payload of `MetadataProvider.passages`. |
 | [`MetadataPassagesReplyOk`](#metadatapassagesreplyok) | class | `MetadataPassagesReply` member `ok`. |
 | [`MetadataPassagesReplyErr`](#metadatapassagesreplyerr) | class | `MetadataPassagesReply` member `err`. |
+| [`PersonId`](#personid) | class | One id a store or catalog gives a person. |
+| [`MetadataPersonParams`](#metadatapersonparams) | class | Params of `MetadataProvider.person`. |
+| [`PersonBiography`](#personbiography) | class | One biography of a person, with what its credit line needs. |
+| [`PersonPicture`](#personpicture) | class | One picture of a person, with what its credit line needs. |
+| [`MetadataPerson`](#metadataperson) | class | Success payload of `MetadataProvider.person`. |
+| [`MetadataPersonReplyOk`](#metadatapersonreplyok) | class | `MetadataPersonReply` member `ok`. |
+| [`MetadataPersonReplyErr`](#metadatapersonreplyerr) | class | `MetadataPersonReply` member `err`. |
 | [`MediaDownloadParams`](#mediadownloadparams) | class | Params of `MediaDownloader.downloadMedia`. |
 | [`DownloadCondition`](#downloadcondition) | class | Validators the host already holds for one URL, sent as conditional request headers so an unchanged image costs a `304` instead of its body. |
 | [`DownloadResult`](#downloadresult) | class | What happened to one requested URL. |
@@ -683,6 +690,7 @@ is `bytes`. Interfaces are `Protocol` classes with `async` methods.
 | [`MetadataChaptersReply`](#metadatachaptersreply) | constant | Result union of `MetadataProvider.chapters`. |
 | [`MetadataEditionsReply`](#metadataeditionsreply) | constant | Result union of `MetadataProvider.editions`. |
 | [`MetadataPassagesReply`](#metadatapassagesreply) | constant | Result union of `MetadataProvider.passages`. |
+| [`MetadataPersonReply`](#metadatapersonreply) | constant | Result union of `MetadataProvider.person`. |
 | [`DownloadResultsReply`](#downloadresultsreply) | constant | Result union of `MediaDownloader.downloadMedia`. |
 | [`MetadataFileParseReply`](#metadatafileparsereply) | constant | Result union of `MetadataFiles.parse`. A file the dialect cannot read is `invalid_params`, so the host records it as unreadable and moves on. |
 | [`MetadataFileRenderReply`](#metadatafilerenderreply) | constant | Result union of `MetadataFiles.render`. |
@@ -4539,6 +4547,27 @@ provider that does not answer it keeps the default `unsupported`.
 
 `MetadataPassagesReply`
 
+#### MetadataProvider.person
+
+```python
+async def person(self, params: MetadataPersonParams) -> MetadataPersonReply
+```
+
+A biography and a picture of one author or narrator, found by the
+person's own ids or through the works credited to them. A name alone
+answers only where the source leaves one person it can be
+(docs/adr/entity-identity.md). The host keeps each with its source and
+licence for the credit line. A provider that does not answer it keeps
+the default `unsupported`.
+
+**Args**
+
+- `params`: The person's name, roles, ids and works, and the languages wanted.
+
+**Returns**
+
+`MetadataPersonReply`
+
 ### MediaDownloader
 
 ```python
@@ -7419,6 +7448,112 @@ class MetadataPassagesReplyErr(TypedDict)
 ```
 
 `MetadataPassagesReply` member `err`.
+
+Typed failure; `code` is a `PluginErrorCode` wire string.
+
+**Attributes**
+
+- `kind`: Always `"err"`.
+- `value`: Typed failure; `code` is a `PluginErrorCode` wire string.
+
+### PersonId
+
+```python
+class PersonId(TypedDict)
+```
+
+One id a store or catalog gives a person.
+
+**Attributes**
+
+- `source`: Key of the plugin that issued the id (`audible`), as the host records it; a provider uses the issuers it knows and ignores the rest.
+- `value`: The id as the issuer prints it (an Audible author ASIN); never empty.
+- `marketplace`: Marketplace the id is scoped to; absent for global ids. Omitted when absent (wire zero value).
+
+### MetadataPersonParams
+
+```python
+class MetadataPersonParams(TypedDict)
+```
+
+Params of `MetadataProvider.person`.
+
+**Attributes**
+
+- `name`: The person's name as the library shows it, 1 to `maxPersonFieldBytes` bytes.
+- `roles`: What the person does in the library (`author`, `narrator`, or both); never empty.
+- `ids`: Ids stores and catalogs give the person, at most `maxPersonIds`; empty when none is known.
+- `workIdentifiers`: Identifiers of works credited to the person and of their editions, at most `maxPersonWorkIds`. A provider may follow a work to its author or narrator and accept the one whose name this is.
+- `languages`: Language tags the library reads, most preferred first, at most `maxPersonLanguages`. Empty means any language.
+
+### PersonBiography
+
+```python
+class PersonBiography(TypedDict)
+```
+
+One biography of a person, with what its credit line needs.
+
+**Attributes**
+
+- `language`: Language tag of the text; one of the asked languages when any were asked.
+- `text`: Plain text without markup, 1 to `maxBiographyBytes` bytes; a blank line separates paragraphs.
+- `sourceName`: Name of the source, as a reader knows it (`Wikipedia`); 1 to `maxPersonLabelBytes` bytes.
+- `sourceUrl`: `https://` address of the page the text comes from; absent when the source has no page for the person. Omitted when absent (wire zero value).
+- `revision`: The source's id of the page version the text was read from; absent when the source keeps none. Omitted when absent (wire zero value).
+- `licence`: SPDX identifier of the text's licence, such as `CC-BY-SA-4.0`; absent when the source states none. Omitted when absent (wire zero value).
+
+### PersonPicture
+
+```python
+class PersonPicture(TypedDict)
+```
+
+One picture of a person, with what its credit line needs.
+
+**Attributes**
+
+- `imageUrl`: `https://` address of the image; the host downloads and re-encodes it.
+- `sourceName`: Name of the source, as a reader knows it (`Wikimedia Commons`); 1 to `maxPersonLabelBytes` bytes.
+- `sourceUrl`: `https://` address of the page that describes the image; absent when there is none. Omitted when absent (wire zero value).
+- `credit`: Who made the image, as plain text; absent when the source does not say. Omitted when absent (wire zero value).
+- `licence`: The image's licence as a reader knows it (`CC BY-SA 4.0`, `Public domain`), at most `maxPersonLabelBytes` bytes; absent when the source states none. Omitted when absent (wire zero value).
+
+### MetadataPerson
+
+```python
+class MetadataPerson(TypedDict)
+```
+
+Success payload of `MetadataProvider.person`.
+
+**Attributes**
+
+- `biographies`: Biographies, at most `maxPersonEntries`, best first; empty when the provider found none.
+- `pictures`: Pictures, at most `maxPersonEntries`, best first; empty when the provider found none.
+
+### MetadataPersonReplyOk
+
+```python
+class MetadataPersonReplyOk(TypedDict)
+```
+
+`MetadataPersonReply` member `ok`.
+
+Success: what the provider found.
+
+**Attributes**
+
+- `kind`: Always `"ok"`.
+- `value`: Success: what the provider found.
+
+### MetadataPersonReplyErr
+
+```python
+class MetadataPersonReplyErr(TypedDict)
+```
+
+`MetadataPersonReply` member `err`.
 
 Typed failure; `code` is a `PluginErrorCode` wire string.
 
@@ -12637,6 +12772,14 @@ MetadataPassagesReply = Union[MetadataPassagesReplyOk, MetadataPassagesReplyErr]
 ```
 
 Result union of `MetadataProvider.passages`.
+
+### MetadataPersonReply
+
+```python
+MetadataPersonReply = Union[MetadataPersonReplyOk, MetadataPersonReplyErr]
+```
+
+Result union of `MetadataProvider.person`.
 
 ### DownloadResultsReply
 

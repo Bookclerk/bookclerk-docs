@@ -199,6 +199,13 @@ Included at crate root because `capnpc` emits `crate::plugin_capnp` paths.
 | [`MAX_PASSAGES`](#max_passages) | constant |  |
 | [`MAX_PASSAGE_BYTES`](#max_passage_bytes) | constant |  |
 | [`MAX_PASSAGE_FIELD_BYTES`](#max_passage_field_bytes) | constant |  |
+| [`MAX_PERSON_IDS`](#max_person_ids) | constant |  |
+| [`MAX_PERSON_WORK_IDS`](#max_person_work_ids) | constant |  |
+| [`MAX_PERSON_LANGUAGES`](#max_person_languages) | constant |  |
+| [`MAX_PERSON_ENTRIES`](#max_person_entries) | constant |  |
+| [`MAX_BIOGRAPHY_BYTES`](#max_biography_bytes) | constant |  |
+| [`MAX_PERSON_FIELD_BYTES`](#max_person_field_bytes) | constant |  |
+| [`MAX_PERSON_LABEL_BYTES`](#max_person_label_bytes) | constant |  |
 | [`MAX_PLUGIN_MIGRATION_OPS`](#max_plugin_migration_ops) | constant |  |
 | [`MAX_PLUGIN_MIGRATION_TOTAL_OPS`](#max_plugin_migration_total_ops) | constant |  |
 | [`MAX_PLUGIN_MIGRATION_REGISTRATION_BYTES`](#max_plugin_migration_registration_bytes) | constant |  |
@@ -473,6 +480,12 @@ Included at crate root because `capnpc` emits `crate::plugin_capnp` paths.
 - [`metadata_passage`](metadata_passage.md)
 - [`metadata_passages`](metadata_passages.md)
 - [`metadata_passages_reply`](metadata_passages_reply.md)
+- [`person_id`](person_id.md)
+- [`metadata_person_params`](metadata_person_params.md)
+- [`person_biography`](person_biography.md)
+- [`person_picture`](person_picture.md)
+- [`metadata_person`](metadata_person.md)
+- [`metadata_person_reply`](metadata_person_reply.md)
 - [`media_download_params`](media_download_params.md)
 - [`download_condition`](download_condition.md)
 - [`download_result`](download_result.md)
@@ -2202,6 +2215,48 @@ pub const MAX_PASSAGE_BYTES: u32 = 65536;
 
 ```rust
 pub const MAX_PASSAGE_FIELD_BYTES: u32 = 2048;
+```
+
+### MAX_PERSON_IDS
+
+```rust
+pub const MAX_PERSON_IDS: u32 = 16;
+```
+
+### MAX_PERSON_WORK_IDS
+
+```rust
+pub const MAX_PERSON_WORK_IDS: u32 = 32;
+```
+
+### MAX_PERSON_LANGUAGES
+
+```rust
+pub const MAX_PERSON_LANGUAGES: u32 = 8;
+```
+
+### MAX_PERSON_ENTRIES
+
+```rust
+pub const MAX_PERSON_ENTRIES: u32 = 8;
+```
+
+### MAX_BIOGRAPHY_BYTES
+
+```rust
+pub const MAX_BIOGRAPHY_BYTES: u32 = 32768;
+```
+
+### MAX_PERSON_FIELD_BYTES
+
+```rust
+pub const MAX_PERSON_FIELD_BYTES: u32 = 2048;
+```
+
+### MAX_PERSON_LABEL_BYTES
+
+```rust
+pub const MAX_PERSON_LABEL_BYTES: u32 = 128;
 ```
 
 ### MAX_PLUGIN_MIGRATION_OPS

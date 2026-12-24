@@ -19,6 +19,7 @@ library stack.
 | [`CatalogRating`](#catalograting) | struct | Community ratings from a single Audible catalog product (`response_groups=rating`). |
 | [`CatalogReview`](#catalogreview) | struct | One customer review from Audible's public catalog reviews endpoint. |
 | [`CatalogReviewsPage`](#catalogreviewspage) | struct | One page of helpful Audible customer reviews (public; no account). |
+| [`ContributorProfile`](#contributorprofile) | struct | What Audible says about an author itself. |
 | [`GenreRung`](#genrerung) | struct | One rung of an Audible genre ladder. |
 | [`SeriesListing`](#serieslisting) | struct | A series as Audible's catalog lists it: its own text and its books. |
 | [`CatalogError`](#catalogerror) | enum | Failures talking to the public Audible catalog. |
@@ -29,6 +30,7 @@ library stack.
 | [`fetch_audible_catalog_rating`](#fetch_audible_catalog_rating) | function | Fetch Audible community ratings for one ASIN (public catalog; no account). |
 | [`fetch_audible_catalog_reviews`](#fetch_audible_catalog_reviews) | function | Fetch a short list of helpful Audible customer reviews (public; no account). |
 | [`fetch_audible_catalog_reviews_page`](#fetch_audible_catalog_reviews_page) | function | Paginated Audible catalog reviews (`page` is 1-based). |
+| [`fetch_contributor`](#fetch_contributor) | function | What Audible says about the author `author_asin` names. |
 | [`fetch_products_by_asins`](#fetch_products_by_asins) | function | Looks titles up by ASIN in the public catalog, with their genre ladders and audio sample. |
 | [`fetch_series_listing`](#fetch_series_listing) | function | The series `series_asin` names, with its books in series order. |
 | [`genre_ladders`](#genre_ladders) | function | Reads a product's or library item's `category_ladders` whole. |
@@ -37,9 +39,11 @@ library stack.
 | [`normalize_region`](#normalize_region) | function | Normalize a marketplace string to an Audible / Audnexus `region` value. |
 | [`normalize_review_body`](#normalize_review_body) | function | Normalize review text for clients: decode HTML entities and preserve Audible guided questionnaire JSON (`[{ type, question, id, answer }, …]`) so the UI can render Q&A sections. Unrelated JSON arrays are left unchanged. |
 | [`parse_catalog_products`](#parse_catalog_products) | function | Parses one Audible catalog answer into its titles, without any I/O. |
+| [`parse_contributor`](#parse_contributor) | function | Reads a contributor reply (`contributor`) into the author's profile. |
 | [`parse_series_listing`](#parse_series_listing) | function | Reads a series product reply (`product`) into its text and books. |
 | [`product_cover_url`](#product_cover_url) | function | The cover URL of a catalog product or library item: its `product_images` entry (keys are pixel sizes as strings) closest to 500 px. |
 | [`public_http_client`](#public_http_client) | function | Shared HTTP client for public metadata calls. |
+| [`region_locale`](#region_locale) | function | The locale a marketplace's own pages use, which the contributor reply needs to pick the biography's language. |
 | [`region_tld`](#region_tld) | function | Map marketplace / region code to Audible API TLD (AudioBookshelf `regionMap`). |
 | [`resolve_genre_category_id`](#resolve_genre_category_id) | function | Map a genre display name to an Audible `category_id` under the Genres root. |
 | [`search_catalog_asins`](#search_catalog_asins) | function | Search the public Audible catalog by title/author; returns ASINs (relevance order). |
@@ -232,6 +236,27 @@ One page of helpful Audible customer reviews (public; no account).
 - `sort_by`: Remote sort key for reviews (`most_helpful`, `most_recent`, …).
 
 Implements: `Clone`, `Debug`, `Eq`, `PartialEq`
+
+### ContributorProfile
+
+```rust
+pub struct ContributorProfile {
+    pub name: Option<String>,
+    pub biography: Option<String>,
+    pub image_url: Option<String>,
+}
+```
+
+What Audible says about an author itself.
+
+**Fields**
+
+- `name`: The author's name as Audible prints it in the asked locale.
+- `biography`: The author's biography as plain text; blank lines separate
+  paragraphs.
+- `image_url`: Absolute `https` address of the author's photo.
+
+Implements: `Clone`, `Debug`, `Default`, `Eq`, `PartialEq`
 
 ### GenreRung
 
@@ -496,6 +521,34 @@ On success, the inner `CatalogReviewsPage` value.
 
 Returns an error when the underlying I/O, parse, network, or store operation fails.
 
+### fetch_contributor
+
+```rust
+pub async fn fetch_contributor(
+    http: &Client,
+    origin: &str,
+    region: &str,
+    author_asin: &str,
+) -> Result<Option<ContributorProfile>>
+```
+
+What Audible says about the author `author_asin` names.
+
+#### Arguments
+
+* `http` - Public catalog client.
+* `origin` - Catalog origin for the marketplace ([`catalog_origin`](#catalog_origin)).
+* `region` - Marketplace, which picks the biography's language.
+* `author_asin` - Audible's ASIN for the author.
+
+#### Returns
+
+`None` when the ASIN is invalid or Audible does not know it.
+
+#### Errors
+
+Returns the request or parse error.
+
 ### fetch_products_by_asins
 
 ```rust
@@ -670,6 +723,26 @@ The titles of the list, in the store's order.
 
 Returns [`CatalogError::Http`](#catalogerror) when the body is not JSON.
 
+### parse_contributor
+
+```rust
+pub fn parse_contributor(contributor: &Value) -> ContributorProfile
+```
+
+Reads a contributor reply (`contributor`) into the author's profile.
+
+The biography keeps its line breaks as `\n`, at most one blank line in a
+row, and drops other control characters. The photo is kept only when it
+looks like an absolute `https` URL.
+
+#### Arguments
+
+* `contributor` - The `contributor` object of the reply.
+
+#### Returns
+
+The profile; every field is absent when the reply has none of them.
+
 ### parse_series_listing
 
 ```rust
@@ -729,6 +802,19 @@ On success, the inner `Client` value.
 #### Errors
 
 Returns an error when the underlying I/O, parse, network, or store operation fails.
+
+### region_locale
+
+```rust
+pub fn region_locale(region: &str) -> &'static str
+```
+
+The locale a marketplace's own pages use, which the contributor reply
+needs to pick the biography's language.
+
+#### Arguments
+
+* `region` - Marketplace / region code (`us`, `uk`, …).
 
 ### region_tld
 

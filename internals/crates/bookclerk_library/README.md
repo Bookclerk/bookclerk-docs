@@ -832,6 +832,15 @@ the external guest RPC. This crate owns the greenfield schema
 - `store::LINKED_FEED_EVERY`
 - `store::LINKED_SOURCE_PREFIX`
 - `store::LINKED_STORE_PREFIX`
+- `store::parse_biography_request`
+- `store::BiographyBody`
+- `store::BiographyText`
+- `store::PersonProfile`
+- `store::PersonStoreId`
+- `store::PersonToLookUp`
+- `store::WrittenBiography`
+- `store::MAX_WRITTEN_BIOGRAPHY_BYTES`
+- `store::PERSON_REFRESH`
 - `store::parse_follow_request`
 - `store::parse_series_wish_request`
 - `store::FollowEntityId`

@@ -282,6 +282,8 @@ Recommendations, catalog search and title metadata.
 | Route | Summary |
 | --- | --- |
 | [`POST /api/discover/sync-listening`](discover.md#post-apidiscoversync-listening) | Enqueues a listening-progress sync; 400 when no capable integrations are loaded. |
+| [`PUT /api/contributors/{id}/biography`](discover.md#put-apicontributorsidbiography) | Writes this library's own biography of an author or narrator. |
+| [`DELETE /api/contributors/{id}/biography`](discover.md#delete-apicontributorsidbiography) | Removes this library's own biography of an author or narrator, so their page shows what the stores and metadata providers say again. |
 | [`GET /api/discover/status`](discover.md#get-apidiscoverstatus) | Reports whether the caller's Discover shelves are stored yet, so provisioning can wait for a new visitor's shelves before sending them in. |
 | [`POST /api/discover/refresh`](discover.md#post-apidiscoverrefresh) | Queues a storefront fetch and ranking for the caller's shelves now, as the Discover page's Refresh button asks. Unchanged store calls answer from the day's cache, so a refresh is cheap; a fetch already waiting absorbs the request. |
 | [`GET /api/discover/recommendations`](discover.md#get-apidiscoverrecommendations) | Returns the caller's stored Discover shelves; never builds them on the request. |

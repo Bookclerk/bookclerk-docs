@@ -479,6 +479,627 @@ Schema:
 
 A `text/plain` body: a string.
 
+## `PUT /api/contributors/{id}/biography`
+
+Writes this library's own biography of an author or narrator.
+
+The person's page shows it instead of what the stores and metadata
+providers say. Only the operator, an Owner, or an Administrator whom an
+Owner lets fix the catalog may call it.
+
+**Access:** The operator, a signed-in Owner, or a signed-in Administrator whose switch for it is on.
+
+**Credentials:** `operatorToken` or `operatorSession` or `portalSession`
+
+### Parameters
+
+- `id` (path) *string*, **required** — The person's id, as their page gives it.
+
+### Request body
+
+`application/json`: [`BiographyBody`](schemas.md#biographybody)
+
+- `text` *string*, **required** — The biography as plain text; paragraphs are separated by a blank line. At most 32,768 bytes once trimmed.
+
+### Responses
+
+- `204` — The biography is saved. No body.
+- `400` — The text is blank, too long or has control characters. As `text/plain`, when the body is not syntactically valid JSON. Body: [`ErrorMessage`](schemas.md#errormessage) (`application/json`); string (`text/plain`)
+  - `error` *string*, **required** — What went wrong, as the handler describes it.
+- `401` — No one is signed in. Body: [`ErrorMessage`](schemas.md#errormessage) (`application/json`)
+  - `error` *string*, **required** — What went wrong, as the handler describes it.
+- `403` — The caller is not an Administrator, or an Owner turned off fixing the catalog for them. A signed-in user who must enroll a second factor first gets `mfa_enrollment_required`. A write sent with a session cookie but without a matching `Origin` or `Referer` is refused. Body: [`ErrorMessage`](schemas.md#errormessage) or [`ErrorJson`](schemas.md#errorjson) (`application/json`)
+- `404` — No such person. Body: [`ErrorMessage`](schemas.md#errormessage) (`application/json`)
+  - `error` *string*, **required** — What went wrong, as the handler describes it.
+- `413` — The body is larger than 2 MB. Body: string (`text/plain`)
+- `415` — The request did not declare a JSON body. Body: string (`text/plain`)
+- `422` — The JSON does not fit the body: a missing field, a wrong type or an unknown shape. Body: string (`text/plain`)
+- `500` — The biography could not be saved. Body: [`ErrorMessage`](schemas.md#errormessage) (`application/json`)
+  - `error` *string*, **required** — What went wrong, as the handler describes it.
+- `503` — The sign-in could not be checked because the library did not answer in time (`session_check_unavailable`). The response carries `Retry-After`; ask again rather than treating the caller as signed out. Body: [`ErrorJson`](schemas.md#errorjson) (`application/json`)
+  - `error` *string*, **required** — Machine slug (same as [`ErrorBody::code`]).
+  - `message` *string*, **required** — Operator-facing explanation.
+  - `status` *integer (int32)*, **required** — Numeric HTTP status (duplicates the response status for clients). At least 0.
+- `504` — The request ran past the API's time budget. Body: string (`text/plain`)
+
+### Example request
+
+```console
+$ curl 'http://127.0.0.1:8787/api/contributors/<id>/biography' \
+    -X PUT \
+    -H 'Authorization: Bearer <operatorToken>' \
+    -H 'Content-Type: application/json' \
+    -d '{"text": "James S. A. Corey is the pen name of Daniel Abraham and Ty Franck."}'
+```
+
+```powershell
+Invoke-RestMethod -Uri 'http://127.0.0.1:8787/api/contributors/<id>/biography' `
+    -Method Put `
+    -Headers @{ Authorization = 'Bearer <operatorToken>' } `
+    -ContentType 'application/json' `
+    -Body '{"text": "James S. A. Corey is the pen name of Daniel Abraham and Ty Franck."}'
+```
+
+```python
+import requests
+
+response = requests.put(
+    "http://127.0.0.1:8787/api/contributors/<id>/biography",
+    headers={"Authorization": "Bearer <operatorToken>"},
+    json={"text": "James S. A. Corey is the pen name of Daniel Abraham and Ty Franck."},
+)
+print(response.status_code, response.text)
+```
+
+```javascript
+const response = await fetch("http://127.0.0.1:8787/api/contributors/<id>/biography", {
+  method: "PUT",
+  headers: { Authorization: "Bearer <operatorToken>", "Content-Type": "application/json" },
+  body: JSON.stringify({"text": "James S. A. Corey is the pen name of Daniel Abraham and Ty Franck."}),
+});
+console.log(response.status, await response.text());
+```
+
+```rust
+let client = reqwest::Client::new();
+let response = client
+    .put("http://127.0.0.1:8787/api/contributors/<id>/biography")
+    .header("Authorization", "Bearer <operatorToken>")
+    .json(&serde_json::json!({"text": "James S. A. Corey is the pen name of Daniel Abraham and Ty Franck."}))
+    .send()
+    .await?;
+println!("{} {}", response.status(), response.text().await?);
+```
+
+### Example response
+
+Status `204`: The biography is saved. No body.
+
+Status `400`: The text is blank, too long or has control characters. As `text/plain`, when the body is not syntactically valid JSON.
+
+```json
+{
+  "error": "a biography needs some text"
+}
+```
+
+Schema:
+
+```json
+{
+  "type": "object",
+  "description": "JSON error object with a single `error` message, written by handlers\nthat report a library or plugin error in their own words.",
+  "required": [
+    "error"
+  ],
+  "properties": {
+    "error": {
+      "type": "string",
+      "description": "What went wrong, as the handler describes it.",
+      "example": "plugin instance 3f9c2b7e-1d4a-4c8e-9b2f-6a7d8e9f0a1b not found"
+    }
+  }
+}
+```
+
+Status `401`: No one is signed in.
+
+```json
+{
+  "error": "sign in first"
+}
+```
+
+Schema:
+
+```json
+{
+  "type": "object",
+  "description": "JSON error object with a single `error` message, written by handlers\nthat report a library or plugin error in their own words.",
+  "required": [
+    "error"
+  ],
+  "properties": {
+    "error": {
+      "type": "string",
+      "description": "What went wrong, as the handler describes it.",
+      "example": "plugin instance 3f9c2b7e-1d4a-4c8e-9b2f-6a7d8e9f0a1b not found"
+    }
+  }
+}
+```
+
+Status `403`: The caller is not an Administrator, or an Owner turned off fixing the catalog for them. A signed-in user who must enroll a second factor first gets `mfa_enrollment_required`. A write sent with a session cookie but without a matching `Origin` or `Referer` is refused.
+
+```json
+{
+  "error": "mfa_enrollment_required",
+  "message": "This server requires a passkey or authenticator app. Set one up to continue, or log out and finish later.",
+  "status": 403
+}
+```
+
+Schema:
+
+```json
+{
+  "anyOf": [
+    {
+      "type": "object",
+      "description": "JSON error object with a single `error` message, written by handlers\nthat report a library or plugin error in their own words.",
+      "required": [
+        "error"
+      ],
+      "properties": {
+        "error": {
+          "type": "string",
+          "description": "What went wrong, as the handler describes it.",
+          "example": "plugin instance 3f9c2b7e-1d4a-4c8e-9b2f-6a7d8e9f0a1b not found"
+        }
+      }
+    },
+    {
+      "type": "object",
+      "description": "JSON error object (`error`, `message`, numeric `status`) for API clients.",
+      "required": [
+        "error",
+        "message",
+        "status"
+      ],
+      "properties": {
+        "error": {
+          "type": "string",
+          "description": "Machine slug (same as [`ErrorBody::code`]).",
+          "example": "not_found"
+        },
+        "message": {
+          "type": "string",
+          "description": "Operator-facing explanation.",
+          "example": "That page or resource was not found."
+        },
+        "status": {
+          "type": "integer",
+          "format": "int32",
+          "description": "Numeric HTTP status (duplicates the response status for clients).",
+          "example": 404,
+          "minimum": 0
+        }
+      }
+    }
+  ]
+}
+```
+
+Status `404`: No such person.
+
+```json
+{
+  "error": "person not found"
+}
+```
+
+Schema:
+
+```json
+{
+  "type": "object",
+  "description": "JSON error object with a single `error` message, written by handlers\nthat report a library or plugin error in their own words.",
+  "required": [
+    "error"
+  ],
+  "properties": {
+    "error": {
+      "type": "string",
+      "description": "What went wrong, as the handler describes it.",
+      "example": "plugin instance 3f9c2b7e-1d4a-4c8e-9b2f-6a7d8e9f0a1b not found"
+    }
+  }
+}
+```
+
+Status `413`: The body is larger than 2 MB.
+
+```text
+Failed to buffer the request body: length limit exceeded
+```
+
+Schema:
+
+A `text/plain` body: a string.
+
+Status `415`: The request did not declare a JSON body.
+
+```text
+Expected request with `Content-Type: application/json`
+```
+
+Schema:
+
+A `text/plain` body: a string.
+
+Status `422`: The JSON does not fit the body: a missing field, a wrong type or an unknown shape.
+
+```text
+Failed to deserialize the JSON body into the target type: missing field `text` at line 1 column 2
+```
+
+Schema:
+
+A `text/plain` body: a string.
+
+Status `500`: The biography could not be saved.
+
+```json
+{
+  "error": "the biography could not be saved"
+}
+```
+
+Schema:
+
+```json
+{
+  "type": "object",
+  "description": "JSON error object with a single `error` message, written by handlers\nthat report a library or plugin error in their own words.",
+  "required": [
+    "error"
+  ],
+  "properties": {
+    "error": {
+      "type": "string",
+      "description": "What went wrong, as the handler describes it.",
+      "example": "plugin instance 3f9c2b7e-1d4a-4c8e-9b2f-6a7d8e9f0a1b not found"
+    }
+  }
+}
+```
+
+Status `503`: The sign-in could not be checked because the library did not answer in time (`session_check_unavailable`). The response carries `Retry-After`; ask again rather than treating the caller as signed out.
+
+```json
+{
+  "error": "session_check_unavailable",
+  "message": "Your sign-in could not be checked yet. Try again in a moment.",
+  "status": 503
+}
+```
+
+Schema:
+
+```json
+{
+  "type": "object",
+  "description": "JSON error object (`error`, `message`, numeric `status`) for API clients.",
+  "required": [
+    "error",
+    "message",
+    "status"
+  ],
+  "properties": {
+    "error": {
+      "type": "string",
+      "description": "Machine slug (same as [`ErrorBody::code`]).",
+      "example": "not_found"
+    },
+    "message": {
+      "type": "string",
+      "description": "Operator-facing explanation.",
+      "example": "That page or resource was not found."
+    },
+    "status": {
+      "type": "integer",
+      "format": "int32",
+      "description": "Numeric HTTP status (duplicates the response status for clients).",
+      "example": 404,
+      "minimum": 0
+    }
+  }
+}
+```
+
+Status `504`: The request ran past the API's time budget.
+
+```text
+request timed out
+```
+
+Schema:
+
+A `text/plain` body: a string.
+
+## `DELETE /api/contributors/{id}/biography`
+
+Removes this library's own biography of an author or narrator, so their
+page shows what the stores and metadata providers say again.
+
+Also answers 204 when there was none. Only the operator, an Owner, or an
+Administrator whom an Owner lets fix the catalog may call it.
+
+**Access:** The operator, a signed-in Owner, or a signed-in Administrator whose switch for it is on.
+
+**Credentials:** `operatorToken` or `operatorSession` or `portalSession`
+
+### Parameters
+
+- `id` (path) *string*, **required** — The person's id, as their page gives it.
+
+### Responses
+
+- `204` — This library has no biography of its own for the person. No body.
+- `401` — No one is signed in. Body: [`ErrorMessage`](schemas.md#errormessage) (`application/json`)
+  - `error` *string*, **required** — What went wrong, as the handler describes it.
+- `403` — The caller is not an Administrator, or an Owner turned off fixing the catalog for them. A signed-in user who must enroll a second factor first gets `mfa_enrollment_required`. A write sent with a session cookie but without a matching `Origin` or `Referer` is refused. Body: [`ErrorMessage`](schemas.md#errormessage) or [`ErrorJson`](schemas.md#errorjson) (`application/json`)
+- `404` — No such person. Body: [`ErrorMessage`](schemas.md#errormessage) (`application/json`)
+  - `error` *string*, **required** — What went wrong, as the handler describes it.
+- `500` — The biography could not be removed. Body: [`ErrorMessage`](schemas.md#errormessage) (`application/json`)
+  - `error` *string*, **required** — What went wrong, as the handler describes it.
+- `503` — The sign-in could not be checked because the library did not answer in time (`session_check_unavailable`). The response carries `Retry-After`; ask again rather than treating the caller as signed out. Body: [`ErrorJson`](schemas.md#errorjson) (`application/json`)
+  - `error` *string*, **required** — Machine slug (same as [`ErrorBody::code`]).
+  - `message` *string*, **required** — Operator-facing explanation.
+  - `status` *integer (int32)*, **required** — Numeric HTTP status (duplicates the response status for clients). At least 0.
+- `504` — The request ran past the API's time budget. Body: string (`text/plain`)
+
+### Example request
+
+```console
+$ curl 'http://127.0.0.1:8787/api/contributors/<id>/biography' \
+    -X DELETE \
+    -H 'Authorization: Bearer <operatorToken>'
+```
+
+```powershell
+Invoke-RestMethod -Uri 'http://127.0.0.1:8787/api/contributors/<id>/biography' `
+    -Method Delete `
+    -Headers @{ Authorization = 'Bearer <operatorToken>' }
+```
+
+```python
+import requests
+
+response = requests.delete(
+    "http://127.0.0.1:8787/api/contributors/<id>/biography",
+    headers={"Authorization": "Bearer <operatorToken>"},
+)
+print(response.status_code, response.text)
+```
+
+```javascript
+const response = await fetch("http://127.0.0.1:8787/api/contributors/<id>/biography", {
+  method: "DELETE",
+  headers: { Authorization: "Bearer <operatorToken>" },
+});
+console.log(response.status, await response.text());
+```
+
+```rust
+let client = reqwest::Client::new();
+let response = client
+    .delete("http://127.0.0.1:8787/api/contributors/<id>/biography")
+    .header("Authorization", "Bearer <operatorToken>")
+    .send()
+    .await?;
+println!("{} {}", response.status(), response.text().await?);
+```
+
+### Example response
+
+Status `204`: This library has no biography of its own for the person. No body.
+
+Status `401`: No one is signed in.
+
+```json
+{
+  "error": "sign in first"
+}
+```
+
+Schema:
+
+```json
+{
+  "type": "object",
+  "description": "JSON error object with a single `error` message, written by handlers\nthat report a library or plugin error in their own words.",
+  "required": [
+    "error"
+  ],
+  "properties": {
+    "error": {
+      "type": "string",
+      "description": "What went wrong, as the handler describes it.",
+      "example": "plugin instance 3f9c2b7e-1d4a-4c8e-9b2f-6a7d8e9f0a1b not found"
+    }
+  }
+}
+```
+
+Status `403`: The caller is not an Administrator, or an Owner turned off fixing the catalog for them. A signed-in user who must enroll a second factor first gets `mfa_enrollment_required`. A write sent with a session cookie but without a matching `Origin` or `Referer` is refused.
+
+```json
+{
+  "error": "mfa_enrollment_required",
+  "message": "This server requires a passkey or authenticator app. Set one up to continue, or log out and finish later.",
+  "status": 403
+}
+```
+
+Schema:
+
+```json
+{
+  "anyOf": [
+    {
+      "type": "object",
+      "description": "JSON error object with a single `error` message, written by handlers\nthat report a library or plugin error in their own words.",
+      "required": [
+        "error"
+      ],
+      "properties": {
+        "error": {
+          "type": "string",
+          "description": "What went wrong, as the handler describes it.",
+          "example": "plugin instance 3f9c2b7e-1d4a-4c8e-9b2f-6a7d8e9f0a1b not found"
+        }
+      }
+    },
+    {
+      "type": "object",
+      "description": "JSON error object (`error`, `message`, numeric `status`) for API clients.",
+      "required": [
+        "error",
+        "message",
+        "status"
+      ],
+      "properties": {
+        "error": {
+          "type": "string",
+          "description": "Machine slug (same as [`ErrorBody::code`]).",
+          "example": "not_found"
+        },
+        "message": {
+          "type": "string",
+          "description": "Operator-facing explanation.",
+          "example": "That page or resource was not found."
+        },
+        "status": {
+          "type": "integer",
+          "format": "int32",
+          "description": "Numeric HTTP status (duplicates the response status for clients).",
+          "example": 404,
+          "minimum": 0
+        }
+      }
+    }
+  ]
+}
+```
+
+Status `404`: No such person.
+
+```json
+{
+  "error": "person not found"
+}
+```
+
+Schema:
+
+```json
+{
+  "type": "object",
+  "description": "JSON error object with a single `error` message, written by handlers\nthat report a library or plugin error in their own words.",
+  "required": [
+    "error"
+  ],
+  "properties": {
+    "error": {
+      "type": "string",
+      "description": "What went wrong, as the handler describes it.",
+      "example": "plugin instance 3f9c2b7e-1d4a-4c8e-9b2f-6a7d8e9f0a1b not found"
+    }
+  }
+}
+```
+
+Status `500`: The biography could not be removed.
+
+```json
+{
+  "error": "the biography could not be saved"
+}
+```
+
+Schema:
+
+```json
+{
+  "type": "object",
+  "description": "JSON error object with a single `error` message, written by handlers\nthat report a library or plugin error in their own words.",
+  "required": [
+    "error"
+  ],
+  "properties": {
+    "error": {
+      "type": "string",
+      "description": "What went wrong, as the handler describes it.",
+      "example": "plugin instance 3f9c2b7e-1d4a-4c8e-9b2f-6a7d8e9f0a1b not found"
+    }
+  }
+}
+```
+
+Status `503`: The sign-in could not be checked because the library did not answer in time (`session_check_unavailable`). The response carries `Retry-After`; ask again rather than treating the caller as signed out.
+
+```json
+{
+  "error": "session_check_unavailable",
+  "message": "Your sign-in could not be checked yet. Try again in a moment.",
+  "status": 503
+}
+```
+
+Schema:
+
+```json
+{
+  "type": "object",
+  "description": "JSON error object (`error`, `message`, numeric `status`) for API clients.",
+  "required": [
+    "error",
+    "message",
+    "status"
+  ],
+  "properties": {
+    "error": {
+      "type": "string",
+      "description": "Machine slug (same as [`ErrorBody::code`]).",
+      "example": "not_found"
+    },
+    "message": {
+      "type": "string",
+      "description": "Operator-facing explanation.",
+      "example": "That page or resource was not found."
+    },
+    "status": {
+      "type": "integer",
+      "format": "int32",
+      "description": "Numeric HTTP status (duplicates the response status for clients).",
+      "example": 404,
+      "minimum": 0
+    }
+  }
+}
+```
+
+Status `504`: The request ran past the API's time budget.
+
+```text
+request timed out
+```
+
+Schema:
+
+A `text/plain` body: a string.
+
 ## `GET /api/discover/status`
 
 Reports whether the caller's Discover shelves are stored yet, so
@@ -15714,7 +16335,9 @@ their other books the pool knows and, on an author page, the narrators
 they work with (on a narrator page, the top genres of their books).
 
 Reads stored data only. When the person's store text is missing or more
-than a week old, a catalog fill is queued and `store.filling` is true.
+than a week old, a catalog fill is queued and `store.filling` is true;
+when the metadata providers were never asked about them, or more than a
+month ago, a person lookup is queued and `about.filling` is true.
 
 **Access:** The operator, or any library session, including a library card (refused with 403 `transport_insecure` off loopback without TLS, or `clerk_sign_in_unavailable` where remote installs are not served).
 
@@ -15732,6 +16355,7 @@ than a week old, a catalog fill is queued and `store.filling` is true.
   - `name` *string*, **required** — Display name.
   - `role` *[`RoleParam`](schemas.md#roleparam)*, **required** — The role the page lists books in.
   - `store` *[`StoreTextJson`](schemas.md#storetextjson)*, **required** — What a store says about the person.
+  - `about` *[`PersonAboutJson`](schemas.md#personaboutjson)*, **required** — Their biography and picture, with where each came from.
   - `held` *array of [`WorkSummaryJson`](schemas.md#worksummaryjson)*, **required** — Their books the library holds, by title.
   - `series` *array of [`PersonSeriesJson`](schemas.md#personseriesjson)*, **required** — The series of their books, by name.
   - `others` *array of [`Recommendation`](schemas.md#recommendation)*, **required** — Their other books the pool knows, newest first.
@@ -15810,6 +16434,30 @@ Status `200`: The person page.
     "page_url": "https://www.audible.com/series/B0123",
     "book_count": 9,
     "filling": false
+  },
+  "about": {
+    "biography": {
+      "text": "James S. A. Corey is the pen name of Daniel Abraham and Ty Franck.",
+      "source": {
+        "provider": "wikipedia",
+        "name": "Wikipedia",
+        "url": "https://en.wikipedia.org/w/index.php?title=James_S._A._Corey&oldid=1",
+        "credit": "Gage Skidmore",
+        "licence": "CC-BY-SA-4.0"
+      }
+    },
+    "picture": {
+      "image_path": "/api/covers/eyJ1IjoiaHR0cHM6Ly9pbWFnZXMuZXhhbXBsZS5jb20vYy5qcGcifQ",
+      "source": {
+        "provider": "wikipedia",
+        "name": "Wikipedia",
+        "url": "https://en.wikipedia.org/w/index.php?title=James_S._A._Corey&oldid=1",
+        "credit": "Gage Skidmore",
+        "licence": "CC-BY-SA-4.0"
+      }
+    },
+    "filling": false,
+    "editable": true
   },
   "held": [
     {
@@ -15965,6 +16613,7 @@ Schema:
     "name",
     "role",
     "store",
+    "about",
     "held",
     "series",
     "others",
@@ -16035,6 +16684,168 @@ Schema:
           "type": "boolean",
           "description": "True while a catalog fill queued for this page has not finished:\nread the page again when the caller's jobs change.",
           "example": false
+        }
+      }
+    },
+    "about": {
+      "type": "object",
+      "description": "Their biography and picture, with where each came from.",
+      "required": [
+        "filling",
+        "editable"
+      ],
+      "properties": {
+        "biography": {
+          "oneOf": [
+            {
+              "type": "object",
+              "description": "The biography; absent when no source has one.",
+              "required": [
+                "text"
+              ],
+              "properties": {
+                "text": {
+                  "type": "string",
+                  "description": "The biography as plain text; a blank line separates paragraphs.",
+                  "example": "James S. A. Corey is the pen name of Daniel Abraham and Ty Franck."
+                },
+                "source": {
+                  "oneOf": [
+                    {
+                      "type": "object",
+                      "description": "Where it came from; absent for one this library wrote.",
+                      "required": [
+                        "provider"
+                      ],
+                      "properties": {
+                        "provider": {
+                          "type": "string",
+                          "description": "PluginKey of the store or metadata provider that gave it.",
+                          "example": "wikipedia"
+                        },
+                        "name": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "description": "Who wrote or publishes it, as the provider names them; absent for a\nstore's own text, which goes by the store's name.",
+                          "example": "Wikipedia"
+                        },
+                        "url": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "description": "The page it was read from. A store's page is absent for a caller\nwho may not see store links.",
+                          "example": "https://en.wikipedia.org/w/index.php?title=James_S._A._Corey&oldid=1"
+                        },
+                        "credit": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "description": "Who made the picture, when the source says; show it with the\npicture.",
+                          "example": "Gage Skidmore"
+                        },
+                        "licence": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "description": "The licence it is shared under: an SPDX identifier for a biography,\na plain name for a picture.",
+                          "example": "CC-BY-SA-4.0"
+                        }
+                      }
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              }
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "picture": {
+          "oneOf": [
+            {
+              "type": "object",
+              "description": "The picture; absent when no source has one.",
+              "required": [
+                "image_path",
+                "source"
+              ],
+              "properties": {
+                "image_path": {
+                  "type": "string",
+                  "description": "Same-origin path of the picture.",
+                  "example": "/api/covers/eyJ1IjoiaHR0cHM6Ly9pbWFnZXMuZXhhbXBsZS5jb20vYy5qcGcifQ"
+                },
+                "source": {
+                  "type": "object",
+                  "description": "Where it came from.",
+                  "required": [
+                    "provider"
+                  ],
+                  "properties": {
+                    "provider": {
+                      "type": "string",
+                      "description": "PluginKey of the store or metadata provider that gave it.",
+                      "example": "wikipedia"
+                    },
+                    "name": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "description": "Who wrote or publishes it, as the provider names them; absent for a\nstore's own text, which goes by the store's name.",
+                      "example": "Wikipedia"
+                    },
+                    "url": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "description": "The page it was read from. A store's page is absent for a caller\nwho may not see store links.",
+                      "example": "https://en.wikipedia.org/w/index.php?title=James_S._A._Corey&oldid=1"
+                    },
+                    "credit": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "description": "Who made the picture, when the source says; show it with the\npicture.",
+                      "example": "Gage Skidmore"
+                    },
+                    "licence": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "description": "The licence it is shared under: an SPDX identifier for a biography,\na plain name for a picture.",
+                      "example": "CC-BY-SA-4.0"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "filling": {
+          "type": "boolean",
+          "description": "True while a lookup queued for this page has not finished: read the\npage again when the caller's jobs change.",
+          "example": false
+        },
+        "editable": {
+          "type": "boolean",
+          "description": "True when the caller may write this library's own biography\n(`PUT /api/contributors/{id}/biography`).",
+          "example": true
         }
       }
     },

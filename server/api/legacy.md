@@ -1251,6 +1251,7 @@ Schema:
           "file_probe",
           "edition_lookup",
           "passage_lookup",
+          "person_lookup",
           "personal_sync",
           "invalid"
         ]

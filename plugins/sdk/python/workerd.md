@@ -1794,6 +1794,22 @@ The host embeds the text into the work's narrative vector and keeps
 the text with its address, revision and licence
 (`MetadataPassagesParams` → `MetadataPassages`).
 
+#### MetadataEntrypoint.person
+
+```python
+async def person(self, _params: abi.MetadataPersonParams) -> abi.MetadataPerson
+```
+
+Biographies and pictures of one author or narrator.
+
+Find the person by their own `ids` or by following
+`workIdentifiers` to the author or narrator with this name; a name
+alone answers only where one person is left it can be. Answer
+biographies only in `languages` (any when empty), as plain text,
+and give each entry the source name and licence its credit line
+needs. Return both lists, empty when the person is not known
+(`MetadataPersonParams` → `MetadataPerson`).
+
 ### NamedEntrypoint
 
 ```python

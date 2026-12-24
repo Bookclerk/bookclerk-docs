@@ -6161,7 +6161,7 @@ One power an Administrator may be allowed or refused.
 - `RunJobs`: Cancel jobs; retry, acknowledge, cancel or resume event deliveries;
   run a listening sync. Off, the Administrator still watches jobs and
   queues.
-- `FixCatalog`: Pin listings, split works and resolve conflicts.
+- `FixCatalog`: Pin listings, split works, resolve conflicts and write biographies.
 - `InviteBranches`: Mint enrollment links for their own new nodes. Nodes they already
   own keep running.
 - `ApproveRequests`: Approve interlibrary requests from branches and Members. Off,

@@ -9429,6 +9429,24 @@ Re-exports [MetadataPassagesReply](generated.md#metadatapassagesreply)
 
 ***
 
+### MetadataPerson
+
+Re-exports [MetadataPerson](generated.md#metadataperson)
+
+***
+
+### MetadataPersonParams
+
+Re-exports [MetadataPersonParams](generated.md#metadatapersonparams)
+
+***
+
+### MetadataPersonReply
+
+Re-exports [MetadataPersonReply](generated.md#metadatapersonreply)
+
+***
+
 ### MetadataProvider
 
 Re-exports [MetadataProvider](generated.md#metadataprovider)
@@ -10032,6 +10050,24 @@ Re-exports [PersonalWriteOutcome](generated.md#personalwriteoutcome)
 ### PersonalWriteStatus
 
 Re-exports [PersonalWriteStatus](abi.md#personalwritestatus)
+
+***
+
+### PersonBiography
+
+Re-exports [PersonBiography](generated.md#personbiography)
+
+***
+
+### PersonId
+
+Re-exports [PersonId](generated.md#personid)
+
+***
+
+### PersonPicture
+
+Re-exports [PersonPicture](generated.md#personpicture)
 
 ***
 

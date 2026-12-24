@@ -113,6 +113,11 @@ the capnpc builders and readers. `$optional` scalars are `Option<T>`
 | [`MetadataPassagesParams`](#metadatapassagesparams) | struct | Params of `MetadataProvider.passages`. |
 | [`MetadataPassage`](#metadatapassage) | struct | One passage of free-licensed text about a work, with what its licence needs to credit it. |
 | [`MetadataPassages`](#metadatapassages) | struct | Success payload of `MetadataProvider.passages`. |
+| [`PersonId`](#personid) | struct | One id a store or catalog gives a person. |
+| [`MetadataPersonParams`](#metadatapersonparams) | struct | Params of `MetadataProvider.person`. |
+| [`PersonBiography`](#personbiography) | struct | One biography of a person, with what its credit line needs. |
+| [`PersonPicture`](#personpicture) | struct | One picture of a person, with what its credit line needs. |
+| [`MetadataPerson`](#metadataperson) | struct | Success payload of `MetadataProvider.person`. |
 | [`MediaDownloadParams`](#mediadownloadparams) | struct | Params of `MediaDownloader.downloadMedia`. |
 | [`DownloadCondition`](#downloadcondition) | struct | Validators the host already holds for one URL, sent as conditional request headers so an unchanged image costs a `304` instead of its body. |
 | [`DownloadResult`](#downloadresult) | struct | What happened to one requested URL. |
@@ -519,6 +524,18 @@ the capnpc builders and readers. `$optional` scalars are `Option<T>`
 | [`read_metadata_passages`](#read_metadata_passages) | function | Decode a `MetadataPassages` from a Cap'n Proto reader. |
 | [`write_metadata_passages_reply`](#write_metadata_passages_reply) | function | Encode a `MetadataPassagesReply` union from a typed result. |
 | [`read_metadata_passages_reply`](#read_metadata_passages_reply) | function | Decode a `MetadataPassagesReply` union into a typed result. |
+| [`write_person_id`](#write_person_id) | function | Encode a `PersonId` onto a Cap'n Proto builder. |
+| [`read_person_id`](#read_person_id) | function | Decode a `PersonId` from a Cap'n Proto reader. |
+| [`write_metadata_person_params`](#write_metadata_person_params) | function | Encode a `MetadataPersonParams` onto a Cap'n Proto builder. |
+| [`read_metadata_person_params`](#read_metadata_person_params) | function | Decode a `MetadataPersonParams` from a Cap'n Proto reader. |
+| [`write_person_biography`](#write_person_biography) | function | Encode a `PersonBiography` onto a Cap'n Proto builder. |
+| [`read_person_biography`](#read_person_biography) | function | Decode a `PersonBiography` from a Cap'n Proto reader. |
+| [`write_person_picture`](#write_person_picture) | function | Encode a `PersonPicture` onto a Cap'n Proto builder. |
+| [`read_person_picture`](#read_person_picture) | function | Decode a `PersonPicture` from a Cap'n Proto reader. |
+| [`write_metadata_person`](#write_metadata_person) | function | Encode a `MetadataPerson` onto a Cap'n Proto builder. |
+| [`read_metadata_person`](#read_metadata_person) | function | Decode a `MetadataPerson` from a Cap'n Proto reader. |
+| [`write_metadata_person_reply`](#write_metadata_person_reply) | function | Encode a `MetadataPersonReply` union from a typed result. |
+| [`read_metadata_person_reply`](#read_metadata_person_reply) | function | Decode a `MetadataPersonReply` union into a typed result. |
 | [`write_media_download_params`](#write_media_download_params) | function | Encode a `MediaDownloadParams` onto a Cap'n Proto builder. |
 | [`read_media_download_params`](#read_media_download_params) | function | Decode a `MediaDownloadParams` from a Cap'n Proto reader. |
 | [`write_download_condition`](#write_download_condition) | function | Encode a `DownloadCondition` onto a Cap'n Proto builder. |
@@ -3585,6 +3602,144 @@ Success payload of `MetadataProvider.passages`.
 
 - `passages`: Passages about the work, at most `maxPassages`, best first; empty when
   the provider found none.
+
+Implements: `Clone`, `Debug`, `Default`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`
+
+### PersonId
+
+```rust
+pub struct PersonId {
+    pub source: String,
+    pub value: String,
+    pub marketplace: Option<String>,
+}
+```
+
+One id a store or catalog gives a person.
+
+**Fields**
+
+- `source`: Key of the plugin that issued the id (`audible`), as the host records it;
+  a provider uses the issuers it knows and ignores the rest.
+- `value`: The id as the issuer prints it (an Audible author ASIN); never empty.
+- `marketplace`: Marketplace the id is scoped to; absent for global ids.
+  `None` when absent (wire zero value).
+
+Implements: `Clone`, `Debug`, `Default`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`
+
+### MetadataPersonParams
+
+```rust
+pub struct MetadataPersonParams {
+    pub name: String,
+    pub roles: Vec<CreditRole>,
+    pub ids: Vec<PersonId>,
+    pub work_identifiers: Vec<Identifier>,
+    pub languages: Vec<String>,
+}
+```
+
+Params of `MetadataProvider.person`.
+
+**Fields**
+
+- `name`: The person's name as the library shows it, 1 to `maxPersonFieldBytes`
+  bytes.
+- `roles`: What the person does in the library (`author`, `narrator`, or both);
+  never empty.
+- `ids`: Ids stores and catalogs give the person, at most `maxPersonIds`; empty
+  when none is known.
+- `work_identifiers`: Identifiers of works credited to the person and of their editions, at
+  most `maxPersonWorkIds`. A provider may follow a work to its author or
+  narrator and accept the one whose name this is.
+- `languages`: Language tags the library reads, most preferred first, at most
+  `maxPersonLanguages`. Empty means any language.
+
+Implements: `Clone`, `Debug`, `Default`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`
+
+### PersonBiography
+
+```rust
+pub struct PersonBiography {
+    pub language: String,
+    pub text: String,
+    pub source_name: String,
+    pub source_url: Option<String>,
+    pub revision: Option<String>,
+    pub licence: Option<String>,
+}
+```
+
+One biography of a person, with what its credit line needs.
+
+**Fields**
+
+- `language`: Language tag of the text; one of the asked languages when any were
+  asked.
+- `text`: Plain text without markup, 1 to `maxBiographyBytes` bytes; a blank line
+  separates paragraphs.
+- `source_name`: Name of the source, as a reader knows it (`Wikipedia`); 1 to
+  `maxPersonLabelBytes` bytes.
+- `source_url`: `https://` address of the page the text comes from; absent when the
+  source has no page for the person.
+  `None` when absent (wire zero value).
+- `revision`: The source's id of the page version the text was read from; absent when
+  the source keeps none.
+  `None` when absent (wire zero value).
+- `licence`: SPDX identifier of the text's licence, such as `CC-BY-SA-4.0`; absent
+  when the source states none.
+  `None` when absent (wire zero value).
+
+Implements: `Clone`, `Debug`, `Default`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`
+
+### PersonPicture
+
+```rust
+pub struct PersonPicture {
+    pub image_url: String,
+    pub source_name: String,
+    pub source_url: Option<String>,
+    pub credit: Option<String>,
+    pub licence: Option<String>,
+}
+```
+
+One picture of a person, with what its credit line needs.
+
+**Fields**
+
+- `image_url`: `https://` address of the image; the host downloads and re-encodes it.
+- `source_name`: Name of the source, as a reader knows it (`Wikimedia Commons`); 1 to
+  `maxPersonLabelBytes` bytes.
+- `source_url`: `https://` address of the page that describes the image; absent when
+  there is none.
+  `None` when absent (wire zero value).
+- `credit`: Who made the image, as plain text; absent when the source does not say.
+  `None` when absent (wire zero value).
+- `licence`: The image's licence as a reader knows it (`CC BY-SA 4.0`, `Public
+  domain`), at most `maxPersonLabelBytes` bytes; absent when the source
+  states none.
+  `None` when absent (wire zero value).
+
+Implements: `Clone`, `Debug`, `Default`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`
+
+### MetadataPerson
+
+```rust
+pub struct MetadataPerson {
+    pub biographies: Vec<PersonBiography>,
+    pub pictures: Vec<PersonPicture>,
+}
+```
+
+Success payload of `MetadataProvider.person`.
+
+**Fields**
+
+- `biographies`: Biographies, at most `maxPersonEntries`, best first; empty when the
+  provider found none.
+- `pictures`: Pictures, at most `maxPersonEntries`, best first; empty when the
+  provider found none.
 
 Implements: `Clone`, `Debug`, `Default`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`
 
@@ -10997,6 +11152,159 @@ Decode a `MetadataPassagesReply` union into a typed result.
 Returns a Cap'n Proto error when the discriminant names no known arm or a
 field is malformed. A default (all-zero) union reads as its first arm.
 
+### write_person_id
+
+```rust
+pub fn write_person_id(b: Builder<'_>, v: &PersonId) -> Result<()>
+```
+
+Encode a [`PersonId`](#personid) onto a Cap'n Proto builder.
+
+#### Errors
+
+Returns a Cap'n Proto error when a list is too long or a nested field cannot be encoded.
+
+### read_person_id
+
+```rust
+pub fn read_person_id(r: Reader<'_>) -> Result<PersonId>
+```
+
+Decode a [`PersonId`](#personid) from a Cap'n Proto reader.
+
+#### Errors
+
+Returns a Cap'n Proto error when a text field is not UTF-8 or a pointer is malformed.
+
+### write_metadata_person_params
+
+```rust
+pub fn write_metadata_person_params(
+    b: Builder<'_>,
+    v: &MetadataPersonParams,
+) -> Result<()>
+```
+
+Encode a [`MetadataPersonParams`](#metadatapersonparams) onto a Cap'n Proto builder.
+
+#### Errors
+
+Returns a Cap'n Proto error when a list is too long or a nested field cannot be encoded.
+
+### read_metadata_person_params
+
+```rust
+pub fn read_metadata_person_params(r: Reader<'_>) -> Result<MetadataPersonParams>
+```
+
+Decode a [`MetadataPersonParams`](#metadatapersonparams) from a Cap'n Proto reader.
+
+#### Errors
+
+Returns a Cap'n Proto error when a text field is not UTF-8 or a pointer is malformed.
+
+### write_person_biography
+
+```rust
+pub fn write_person_biography(b: Builder<'_>, v: &PersonBiography) -> Result<()>
+```
+
+Encode a [`PersonBiography`](#personbiography) onto a Cap'n Proto builder.
+
+#### Errors
+
+Returns a Cap'n Proto error when a list is too long or a nested field cannot be encoded.
+
+### read_person_biography
+
+```rust
+pub fn read_person_biography(r: Reader<'_>) -> Result<PersonBiography>
+```
+
+Decode a [`PersonBiography`](#personbiography) from a Cap'n Proto reader.
+
+#### Errors
+
+Returns a Cap'n Proto error when a text field is not UTF-8 or a pointer is malformed.
+
+### write_person_picture
+
+```rust
+pub fn write_person_picture(b: Builder<'_>, v: &PersonPicture) -> Result<()>
+```
+
+Encode a [`PersonPicture`](#personpicture) onto a Cap'n Proto builder.
+
+#### Errors
+
+Returns a Cap'n Proto error when a list is too long or a nested field cannot be encoded.
+
+### read_person_picture
+
+```rust
+pub fn read_person_picture(r: Reader<'_>) -> Result<PersonPicture>
+```
+
+Decode a [`PersonPicture`](#personpicture) from a Cap'n Proto reader.
+
+#### Errors
+
+Returns a Cap'n Proto error when a text field is not UTF-8 or a pointer is malformed.
+
+### write_metadata_person
+
+```rust
+pub fn write_metadata_person(b: Builder<'_>, v: &MetadataPerson) -> Result<()>
+```
+
+Encode a [`MetadataPerson`](#metadataperson) onto a Cap'n Proto builder.
+
+#### Errors
+
+Returns a Cap'n Proto error when a list is too long or a nested field cannot be encoded.
+
+### read_metadata_person
+
+```rust
+pub fn read_metadata_person(r: Reader<'_>) -> Result<MetadataPerson>
+```
+
+Decode a [`MetadataPerson`](#metadataperson) from a Cap'n Proto reader.
+
+#### Errors
+
+Returns a Cap'n Proto error when a text field is not UTF-8 or a pointer is malformed.
+
+### write_metadata_person_reply
+
+```rust
+pub fn write_metadata_person_reply(
+    b: Builder<'_>,
+    v: &Result<MetadataPerson, PluginError>,
+) -> Result<()>
+```
+
+Encode a `MetadataPersonReply` union from a typed result.
+
+#### Errors
+
+Returns a Cap'n Proto error when a nested field cannot be encoded.
+
+### read_metadata_person_reply
+
+```rust
+pub fn read_metadata_person_reply(
+    r: Reader<'_>,
+) -> Result<Result<MetadataPerson, PluginError>>
+```
+
+Decode a `MetadataPersonReply` union into a typed result.
+
+#### Errors
+
+Returns a Cap'n Proto error when the discriminant names no known arm or a
+field is malformed. A default (all-zero) union reads as its first arm.
+
 ### write_media_download_params
 
 ```rust
@@ -14214,7 +14522,7 @@ when the decoded value does not survive `write_*` then `read_*` intact.
 ### READ_ANY_COUNT
 
 ```rust
-pub const READ_ANY_COUNT: u16 = 256;
+pub const READ_ANY_COUNT: u16 = 262;
 ```
 
 Number of root structs [`read_any_message`](#read_any_message) can decode; selectors are

@@ -205,6 +205,13 @@ pub trait Integration: Send + Sync {
     where
         Self: 'async_trait,
         'life0: 'async_trait,;
+    fn metadata_person<'life0, 'async_trait>(
+        &'life0 self,
+        _params: MetadataPersonParams,
+    ) -> Pin<Box<dyn Future<Output = Result<Option<MetadataPerson>>> + Send + 'async_trait>>
+    where
+        Self: 'async_trait,
+        'life0: 'async_trait,;
     fn metadata_unsupported(&self) -> IntegrationError;
     fn supports_media_download(&self) -> bool;
     fn download_media<'life0, 'async_trait>(
@@ -693,6 +700,28 @@ where
 
 Free-licensed text about one work (`MetadataProvider.passages`),
 already checked against `params`.
+
+##### Returns
+
+`None` when the provider does not answer the method (its plugin
+keeps the SDK's `unsupported` default), which is not a failure.
+
+Default: `None`.
+
+#### Integration::metadata_person
+
+```rust
+fn metadata_person<'life0, 'async_trait>(
+    &'life0 self,
+    _params: MetadataPersonParams,
+) -> Pin<Box<dyn Future<Output = Result<Option<MetadataPerson>>> + Send + 'async_trait>>
+where
+    Self: 'async_trait,
+    'life0: 'async_trait,
+```
+
+Biographies and pictures of one author or narrator
+(`MetadataProvider.person`), already checked against `params`.
 
 ##### Returns
 

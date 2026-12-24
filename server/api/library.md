@@ -30601,6 +30601,7 @@ Status `200`: One page of series.
       "name": "The Expanse",
       "works": 4,
       "cover_path": "/api/covers/eyJ1IjoiaHR0cHM6Ly9pbWFnZXMuZXhhbXBsZS5jb20vYy5qcGcifQ",
+      "picture_path": "/api/covers/eyJ1IjoiaHR0cHM6Ly9pbWFnZXMuZXhhbXBsZS5jb20vYS5qcGcifQ",
       "taste_match": 83
     }
   ],
@@ -30653,6 +30654,14 @@ Schema:
             ],
             "description": "Same-origin path of one of those works' covers.",
             "example": "/api/covers/eyJ1IjoiaHR0cHM6Ly9pbWFnZXMuZXhhbXBsZS5jb20vYy5qcGcifQ"
+          },
+          "picture_path": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Same-origin path of the person's picture; absent for a series, and\nfor a person no source has a picture of.",
+            "example": "/api/covers/eyJ1IjoiaHR0cHM6Ly9pbWFnZXMuZXhhbXBsZS5jb20vYS5qcGcifQ"
           },
           "taste_match": {
             "oneOf": [
@@ -30947,6 +30956,7 @@ Status `200`: One page of authors.
       "name": "The Expanse",
       "works": 4,
       "cover_path": "/api/covers/eyJ1IjoiaHR0cHM6Ly9pbWFnZXMuZXhhbXBsZS5jb20vYy5qcGcifQ",
+      "picture_path": "/api/covers/eyJ1IjoiaHR0cHM6Ly9pbWFnZXMuZXhhbXBsZS5jb20vYS5qcGcifQ",
       "taste_match": 83
     }
   ],
@@ -30999,6 +31009,14 @@ Schema:
             ],
             "description": "Same-origin path of one of those works' covers.",
             "example": "/api/covers/eyJ1IjoiaHR0cHM6Ly9pbWFnZXMuZXhhbXBsZS5jb20vYy5qcGcifQ"
+          },
+          "picture_path": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Same-origin path of the person's picture; absent for a series, and\nfor a person no source has a picture of.",
+            "example": "/api/covers/eyJ1IjoiaHR0cHM6Ly9pbWFnZXMuZXhhbXBsZS5jb20vYS5qcGcifQ"
           },
           "taste_match": {
             "oneOf": [
@@ -31293,6 +31311,7 @@ Status `200`: One page of narrators.
       "name": "The Expanse",
       "works": 4,
       "cover_path": "/api/covers/eyJ1IjoiaHR0cHM6Ly9pbWFnZXMuZXhhbXBsZS5jb20vYy5qcGcifQ",
+      "picture_path": "/api/covers/eyJ1IjoiaHR0cHM6Ly9pbWFnZXMuZXhhbXBsZS5jb20vYS5qcGcifQ",
       "taste_match": 83
     }
   ],
@@ -31345,6 +31364,14 @@ Schema:
             ],
             "description": "Same-origin path of one of those works' covers.",
             "example": "/api/covers/eyJ1IjoiaHR0cHM6Ly9pbWFnZXMuZXhhbXBsZS5jb20vYy5qcGcifQ"
+          },
+          "picture_path": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Same-origin path of the person's picture; absent for a series, and\nfor a person no source has a picture of.",
+            "example": "/api/covers/eyJ1IjoiaHR0cHM6Ly9pbWFnZXMuZXhhbXBsZS5jb20vYS5qcGcifQ"
           },
           "taste_match": {
             "oneOf": [

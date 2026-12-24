@@ -8821,6 +8821,95 @@ most `maxPassageLanguages`. Empty means any language.
 
 ***
 
+### MetadataPerson
+
+Success payload of `MetadataProvider.person`.
+
+#### Properties
+
+##### biographies
+
+```ts
+biographies: PersonBiography[];
+```
+
+Biographies, at most `maxPersonEntries`, best first; empty when the
+provider found none.
+
+##### pictures
+
+```ts
+pictures: PersonPicture[];
+```
+
+Pictures, at most `maxPersonEntries`, best first; empty when the
+provider found none.
+
+***
+
+### MetadataPersonParams
+
+Params of `MetadataProvider.person`.
+
+#### Properties
+
+##### ids
+
+```ts
+ids: PersonId[];
+```
+
+Ids stores and catalogs give the person, at most `maxPersonIds`; empty
+when none is known.
+
+##### languages
+
+```ts
+languages: string[];
+```
+
+Language tags the library reads, most preferred first, at most
+`maxPersonLanguages`. Empty means any language.
+
+##### name
+
+```ts
+name: string;
+```
+
+The person's name as the library shows it, 1 to `maxPersonFieldBytes`
+bytes.
+
+##### roles
+
+```ts
+roles: (
+  | "author"
+  | "narrator"
+  | "translator"
+  | "editor"
+  | "illustrator"
+  | "publisher"
+  | "host"
+  | "cast"
+  | "adaptor")[];
+```
+
+What the person does in the library (`author`, `narrator`, or both);
+never empty.
+
+##### workIdentifiers
+
+```ts
+workIdentifiers: Identifier[];
+```
+
+Identifiers of works credited to the person and of their editions, at
+most `maxPersonWorkIds`. A provider may follow a work to its author or
+narrator and accept the one whose name this is.
+
+***
+
 ### MetadataProvider
 
 `metadata` entrypoint: bibliographic lookups against a public catalog
@@ -8931,6 +9020,31 @@ provider that does not answer it keeps the default `unsupported`.
 `Promise`\<[`MetadataPassagesReply`](#metadatapassagesreply)\>
 
 [MetadataPassagesReply](#metadatapassagesreply)
+
+##### person()
+
+```ts
+person(params): Promise<MetadataPersonReply>;
+```
+
+A biography and a picture of one author or narrator, found by the
+person's own ids or through the works credited to them. A name alone
+answers only where the source leaves one person it can be
+(docs/adr/entity-identity.md). The host keeps each with its source and
+licence for the credit line. A provider that does not answer it keeps
+the default `unsupported`.
+
+###### Parameters
+
+| Parameter | Type | Description |
+| ------ | ------ | ------ |
+| `params` | [`MetadataPersonParams`](#metadatapersonparams) | The person's name, roles, ids and works, and the languages wanted. |
+
+###### Returns
+
+`Promise`\<[`MetadataPersonReply`](#metadatapersonreply)\>
+
+[MetadataPersonReply](#metadatapersonreply)
 
 ##### search()
 
@@ -11657,6 +11771,160 @@ status: "unknown" | "failed" | "applied" | "refused";
 ```
 
 What happened.
+
+***
+
+### PersonBiography
+
+One biography of a person, with what its credit line needs.
+
+#### Properties
+
+##### language
+
+```ts
+language: string;
+```
+
+Language tag of the text; one of the asked languages when any were
+asked.
+
+##### licence?
+
+```ts
+licence?: string;
+```
+
+SPDX identifier of the text's licence, such as `CC-BY-SA-4.0`; absent
+when the source states none.
+Omitted when absent (wire zero value).
+
+##### revision?
+
+```ts
+revision?: string;
+```
+
+The source's id of the page version the text was read from; absent when
+the source keeps none.
+Omitted when absent (wire zero value).
+
+##### sourceName
+
+```ts
+sourceName: string;
+```
+
+Name of the source, as a reader knows it (`Wikipedia`); 1 to
+`maxPersonLabelBytes` bytes.
+
+##### sourceUrl?
+
+```ts
+sourceUrl?: string;
+```
+
+`https://` address of the page the text comes from; absent when the
+source has no page for the person.
+Omitted when absent (wire zero value).
+
+##### text
+
+```ts
+text: string;
+```
+
+Plain text without markup, 1 to `maxBiographyBytes` bytes; a blank line
+separates paragraphs.
+
+***
+
+### PersonId
+
+One id a store or catalog gives a person.
+
+#### Properties
+
+##### marketplace?
+
+```ts
+marketplace?: string;
+```
+
+Marketplace the id is scoped to; absent for global ids.
+Omitted when absent (wire zero value).
+
+##### source
+
+```ts
+source: string;
+```
+
+Key of the plugin that issued the id (`audible`), as the host records it;
+a provider uses the issuers it knows and ignores the rest.
+
+##### value
+
+```ts
+value: string;
+```
+
+The id as the issuer prints it (an Audible author ASIN); never empty.
+
+***
+
+### PersonPicture
+
+One picture of a person, with what its credit line needs.
+
+#### Properties
+
+##### credit?
+
+```ts
+credit?: string;
+```
+
+Who made the image, as plain text; absent when the source does not say.
+Omitted when absent (wire zero value).
+
+##### imageUrl
+
+```ts
+imageUrl: string;
+```
+
+`https://` address of the image; the host downloads and re-encodes it.
+
+##### licence?
+
+```ts
+licence?: string;
+```
+
+The image's licence as a reader knows it (`CC BY-SA 4.0`, `Public
+domain`), at most `maxPersonLabelBytes` bytes; absent when the source
+states none.
+Omitted when absent (wire zero value).
+
+##### sourceName
+
+```ts
+sourceName: string;
+```
+
+Name of the source, as a reader knows it (`Wikimedia Commons`); 1 to
+`maxPersonLabelBytes` bytes.
+
+##### sourceUrl?
+
+```ts
+sourceUrl?: string;
+```
+
+`https://` address of the page that describes the image; absent when
+there is none.
+Omitted when absent (wire zero value).
 
 ***
 
@@ -17337,6 +17605,24 @@ type MetadataPassagesReply =
 ```
 
 Result union of `MetadataProvider.passages`.
+
+***
+
+### MetadataPersonReply
+
+```ts
+type MetadataPersonReply = 
+  | {
+  kind: "ok";
+  value: MetadataPerson;
+}
+  | {
+  kind: "err";
+  value: PluginError;
+};
+```
+
+Result union of `MetadataProvider.person`.
 
 ***
 

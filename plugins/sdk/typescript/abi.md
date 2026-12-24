@@ -1043,6 +1043,16 @@ Maximum keys or key pairs in one `Destination.moveMany`, `deleteMany` or
 
 ***
 
+### MAX\_BIOGRAPHY\_BYTES
+
+```ts
+const MAX_BIOGRAPHY_BYTES: 32768;
+```
+
+Longest biography text, in UTF-8 bytes.
+
+***
+
 ### MAX\_CHANGES\_CURSOR\_BYTES
 
 ```ts
@@ -1828,6 +1838,69 @@ const MAX_PASSAGES: 8;
 ```
 
 Most passages one `MetadataProvider.passages` reply carries.
+
+***
+
+### MAX\_PERSON\_ENTRIES
+
+```ts
+const MAX_PERSON_ENTRIES: 8;
+```
+
+Most biographies, and most pictures, one `MetadataProvider.person` reply
+carries.
+
+***
+
+### MAX\_PERSON\_FIELD\_BYTES
+
+```ts
+const MAX_PERSON_FIELD_BYTES: 2048;
+```
+
+Longest address, revision, title, name or credit in a
+`MetadataProvider.person` call or reply, in UTF-8 bytes.
+
+***
+
+### MAX\_PERSON\_IDS
+
+```ts
+const MAX_PERSON_IDS: 16;
+```
+
+Most `PersonId` entries one `MetadataProvider.person` call sends.
+
+***
+
+### MAX\_PERSON\_LABEL\_BYTES
+
+```ts
+const MAX_PERSON_LABEL_BYTES: 128;
+```
+
+Longest `PersonBiography.sourceName`, `PersonPicture.sourceName` and
+`PersonPicture.licence`, in UTF-8 bytes.
+
+***
+
+### MAX\_PERSON\_LANGUAGES
+
+```ts
+const MAX_PERSON_LANGUAGES: 8;
+```
+
+Most language tags one `MetadataProvider.person` call asks for.
+
+***
+
+### MAX\_PERSON\_WORK\_IDS
+
+```ts
+const MAX_PERSON_WORK_IDS: 32;
+```
+
+Most work identifiers one `MetadataProvider.person` call sends.
 
 ***
 

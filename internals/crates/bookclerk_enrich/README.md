@@ -23,9 +23,11 @@ plain audio that lacks Audible brand intro/outro.
 | [`MetadataAnswer`](#metadataanswer) | struct | What every deployed provider answered for one lookup or search. |
 | [`NoMetadataProviders`](#nometadataproviders) | struct | No providers: every answer is empty. For callers with no plugin host. |
 | [`PassagesAnswer`](#passagesanswer) | struct | What every deployed provider answered for one `passages` call. |
+| [`PersonAnswer`](#personanswer) | struct | What every deployed provider answered for one `person` call. |
 | [`ProvidedChapters`](#providedchapters) | struct | A chapter layout and the provider plugin that returned it. |
 | [`ProvidedEditionGroup`](#providededitiongroup) | struct | One work placement and the provider plugin that returned it. |
 | [`ProvidedPassage`](#providedpassage) | struct | One passage of text about a work and the provider plugin that returned it. |
+| [`ProvidedPerson`](#providedperson) | struct | What one provider plugin knows about an author or narrator. |
 | [`ProvidedRecord`](#providedrecord) | struct | One record and the provider plugin that returned it. |
 | [`ProviderFailure`](#providerfailure) | struct | A provider call that failed, so its records are missing from the answer. |
 | [`EnrichError`](#enricherror) | enum | Errors from public-catalog enrichment and match scoring. |
@@ -135,6 +137,16 @@ pub trait MetadataProviders: Send + Sync {
         Self: 'async_trait,
         'life0: 'async_trait,
         'life1: 'async_trait,;
+    fn person<'life0, 'life1, 'life2, 'async_trait>(
+        &'life0 self,
+        _providers: &'life1 [String],
+        _params: &'life2 MetadataPersonParams,
+    ) -> Pin<Box<dyn Future<Output = PersonAnswer> + Send + 'async_trait>>
+    where
+        Self: 'async_trait,
+        'life0: 'async_trait,
+        'life1: 'async_trait,
+        'life2: 'async_trait,;
 }
 ```
 
@@ -273,6 +285,35 @@ encyclopedia plot summary.
 ##### Returns
 
 Every answering provider's passages plus the providers that failed.
+The default answers nothing, for host views with no providers.
+
+#### MetadataProviders::person
+
+```rust
+fn person<'life0, 'life1, 'life2, 'async_trait>(
+    &'life0 self,
+    _providers: &'life1 [String],
+    _params: &'life2 MetadataPersonParams,
+) -> Pin<Box<dyn Future<Output = PersonAnswer> + Send + 'async_trait>>
+where
+    Self: 'async_trait,
+    'life0: 'async_trait,
+    'life1: 'async_trait,
+    'life2: 'async_trait,
+```
+
+Biographies and pictures of one author or narrator.
+
+##### Arguments
+
+* `providers` - PluginKeys of the providers to ask; the others are
+  left alone.
+* `params` - The person's name, roles, ids and works, and the
+  languages wanted.
+
+##### Returns
+
+What each answering provider knows plus the providers that failed.
 The default answers nothing, for host views with no providers.
 
 Implemented by: `NoMetadataProviders`
@@ -504,6 +545,26 @@ What every deployed provider answered for one `passages` call.
 
 Implements: `Clone`, `Debug`, `Default`, `Eq`, `PartialEq`
 
+### PersonAnswer
+
+```rust
+pub struct PersonAnswer {
+    pub people: Vec<ProvidedPerson>,
+    pub failures: Vec<ProviderFailure>,
+}
+```
+
+What every deployed provider answered for one `person` call.
+
+**Fields**
+
+- `people`: One entry per provider that answered, in provider order, "not
+  known" included. A provider that does not answer the method at all
+  has neither an entry here nor a failure.
+- `failures`: Providers whose call failed; what they know is still open.
+
+Implements: `Clone`, `Debug`, `Default`, `Eq`, `PartialEq`
+
 ### ProvidedChapters
 
 ```rust
@@ -557,6 +618,25 @@ it.
 
 - `provider`: PluginKey of the provider that answered.
 - `passage`: The passage, already checked against the request.
+
+Implements: `Clone`, `Debug`, `Eq`, `PartialEq`
+
+### ProvidedPerson
+
+```rust
+pub struct ProvidedPerson {
+    pub provider: String,
+    pub person: MetadataPerson,
+}
+```
+
+What one provider plugin knows about an author or narrator.
+
+**Fields**
+
+- `provider`: PluginKey of the provider that answered.
+- `person`: Its biographies and pictures, already checked against the request;
+  both lists are empty when it does not know the person.
 
 Implements: `Clone`, `Debug`, `Eq`, `PartialEq`
 
