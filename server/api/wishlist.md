@@ -42,6 +42,7 @@ Lists open wishlist rows for the caller (portal identity or operator-owned).
   - `published_at` *string or null* — Publication date string from the storefront or enrichment.
   - `genres` *string or null* — Merged genre / category list for display.
   - `language` *string or null* — BCP-47 or storefront language code when known.
+  - `taste_match` *[`MatchPercent`](schemas.md#matchpercent) or null* — How well the book goes with the caller's taste, 0 to 100, as its shelves rank it; absent when that is not known. Set when the row is served, never stored.
   - `store_editions` *array of [`WishlistStoreEdition`](schemas.md#wishliststoreedition)* — Distinct storefront editions contributing to this wishlist item.
   - `purchase_hints` *array of [`WishlistPurchaseHint`](schemas.md#wishlistpurchasehint)* — Purchase URLs and prices observed per storefront.
   - `created_at` *string (date-time)*, **required** — RFC 3339 timestamp when the row was inserted.
@@ -171,6 +172,7 @@ Status `200`: The caller's open requests.
     "published_at": "2005-06-21",
     "genres": "Science Fiction, Classics",
     "language": "en",
+    "taste_match": 83,
     "store_editions": [
       {
         "source": "libro",
@@ -694,6 +696,21 @@ Schema:
         "description": "BCP-47 or storefront language code when known.",
         "example": "en"
       },
+      "taste_match": {
+        "oneOf": [
+          {
+            "type": "integer",
+            "format": "int32",
+            "description": "How well the book goes with the caller's taste, 0 to 100, as its\nshelves rank it; absent when that is not known. Set when the row is\nserved, never stored.",
+            "example": 83,
+            "maximum": 100,
+            "minimum": 0
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
       "store_editions": {
         "type": "array",
         "items": {
@@ -1046,6 +1063,7 @@ Creates a wishlist / title-request row for the authenticated caller.
   - `published_at` *string or null* — Publication date string from the storefront or enrichment.
   - `genres` *string or null* — Merged genre / category list for display.
   - `language` *string or null* — BCP-47 or storefront language code when known.
+  - `taste_match` *[`MatchPercent`](schemas.md#matchpercent) or null* — How well the book goes with the caller's taste, 0 to 100, as its shelves rank it; absent when that is not known. Set when the row is served, never stored.
   - `store_editions` *array of [`WishlistStoreEdition`](schemas.md#wishliststoreedition)* — Distinct storefront editions contributing to this wishlist item.
   - `purchase_hints` *array of [`WishlistPurchaseHint`](schemas.md#wishlistpurchasehint)* — Purchase URLs and prices observed per storefront.
   - `created_at` *string (date-time)*, **required** — RFC 3339 timestamp when the row was inserted.
@@ -1188,6 +1206,7 @@ Status `202`: The wish is saved with the card's own text and identifiers; its st
   "published_at": "2005-06-21",
   "genres": "Science Fiction, Classics",
   "language": "en",
+  "taste_match": 83,
   "store_editions": [
     {
       "source": "libro",
@@ -1707,6 +1726,21 @@ Schema:
       ],
       "description": "BCP-47 or storefront language code when known.",
       "example": "en"
+    },
+    "taste_match": {
+      "oneOf": [
+        {
+          "type": "integer",
+          "format": "int32",
+          "description": "How well the book goes with the caller's taste, 0 to 100, as its\nshelves rank it; absent when that is not known. Set when the row is\nserved, never stored.",
+          "example": 83,
+          "maximum": 100,
+          "minimum": 0
+        },
+        {
+          "type": "null"
+        }
+      ]
     },
     "store_editions": {
       "type": "array",
@@ -2080,6 +2114,7 @@ Cancels an open wishlist item the caller owns; others get 403.
   - `published_at` *string or null* — Publication date string from the storefront or enrichment.
   - `genres` *string or null* — Merged genre / category list for display.
   - `language` *string or null* — BCP-47 or storefront language code when known.
+  - `taste_match` *[`MatchPercent`](schemas.md#matchpercent) or null* — How well the book goes with the caller's taste, 0 to 100, as its shelves rank it; absent when that is not known. Set when the row is served, never stored.
   - `store_editions` *array of [`WishlistStoreEdition`](schemas.md#wishliststoreedition)* — Distinct storefront editions contributing to this wishlist item.
   - `purchase_hints` *array of [`WishlistPurchaseHint`](schemas.md#wishlistpurchasehint)* — Purchase URLs and prices observed per storefront.
   - `created_at` *string (date-time)*, **required** — RFC 3339 timestamp when the row was inserted.
@@ -2213,6 +2248,7 @@ Status `200`: The cancelled request.
   "published_at": "2005-06-21",
   "genres": "Science Fiction, Classics",
   "language": "en",
+  "taste_match": 83,
   "store_editions": [
     {
       "source": "libro",
@@ -2733,6 +2769,21 @@ Schema:
       "description": "BCP-47 or storefront language code when known.",
       "example": "en"
     },
+    "taste_match": {
+      "oneOf": [
+        {
+          "type": "integer",
+          "format": "int32",
+          "description": "How well the book goes with the caller's taste, 0 to 100, as its\nshelves rank it; absent when that is not known. Set when the row is\nserved, never stored.",
+          "example": 83,
+          "maximum": 100,
+          "minimum": 0
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
     "store_editions": {
       "type": "array",
       "items": {
@@ -3052,7 +3103,8 @@ when a taste event says it may have moved; this route joins that stored
 ranking with the open requests and the live wish counts, so it reads no
 books, listening history or embedder. When an entry has no stored ranking
 yet, or the ranking is older than a day, the route queues a pass and
-answers with what it has.
+answers with what it has. Each entry also carries how well it matches
+the caller's own taste, which changes nothing of the order.
 
 **Access:** The operator, or any library session, including a library card (refused with 403 `transport_insecure` off loopback without TLS, or `clerk_sign_in_unavailable` where remote installs are not served).
 
@@ -3072,6 +3124,7 @@ answers with what it has.
   - `isbn` *string or null* — Canonical ISBN-13 (or ISBN-10 normalized) when published.
   - `cover_url` *string or null* — HTTPS URL for cover art when the catalog exposes one.
   - `cover_path` *string or null* — Same-origin path of this cover's processed images, set by the daemon when `cover_url` is an `https` URL. Append `/128` (thumbnail), `/360` (card) or `/full`, so a client can show covers without loading `cover_url` from another site.
+  - `taste_match` *[`MatchPercent`](schemas.md#matchpercent) or null* — How well the book goes with the caller's taste, 0 to 100, as their shelves rank it; absent when that is not known. Set when the queue is served, never stored.
   - `wish_count` *integer (int64)*, **required** — Number of distinct users who wishlisted this title.
   - `wishers` *array of [`QueueWisher`](schemas.md#queuewisher)* — Distinct people who have this title on an open wishlist.
   - `sample_uuids` *array of string*, **required** — Sample Bookclerk user UUIDs who requested this title (privacy-capped).
@@ -3156,6 +3209,7 @@ Status `200`: Open requests, ranked.
     "isbn": "9780441478125",
     "cover_url": "https://images.example.com/covers/9780441478125.jpg",
     "cover_path": "/api/covers/aHR0cHM6Ly9pbWFnZXMuZXhhbXBsZS5jb20vYy5qcGc.q2fW1n4bJm0Rg9xV3kTzPA",
+    "taste_match": 83,
     "wish_count": 3,
     "wishers": [
       {
@@ -3313,6 +3367,21 @@ Schema:
         ],
         "description": "Same-origin path of this cover's processed images, set by the daemon\nwhen `cover_url` is an `https` URL. Append `/128`\n(thumbnail), `/360` (card) or `/full`, so a client can show covers\nwithout loading `cover_url` from another site.",
         "example": "/api/covers/aHR0cHM6Ly9pbWFnZXMuZXhhbXBsZS5jb20vYy5qcGc.q2fW1n4bJm0Rg9xV3kTzPA"
+      },
+      "taste_match": {
+        "oneOf": [
+          {
+            "type": "integer",
+            "format": "int32",
+            "description": "How well the book goes with the caller's taste, 0 to 100, as their\nshelves rank it; absent when that is not known. Set when the queue\nis served, never stored.",
+            "example": 83,
+            "maximum": 100,
+            "minimum": 0
+          },
+          {
+            "type": "null"
+          }
+        ]
       },
       "wish_count": {
         "type": "integer",

@@ -1564,6 +1564,7 @@
     "internals/crates/bookclerkd_works/search_index",
     "internals/crates/bookclerkd_works/search_rerank",
     "internals/crates/bookclerkd_works/similar_entities",
+    "internals/crates/bookclerkd_works/taste_match",
     "internals/crates/bookclerkd_works/taste_radar",
     "internals/crates/bookclerkd_works/wish_intake",
     "internals/crates/bookclerkd_works/work_tags",

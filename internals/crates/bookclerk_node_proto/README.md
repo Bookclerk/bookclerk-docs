@@ -252,6 +252,7 @@ bytes.
 | [`parse_clerk_stores`](#parse_clerk_stores) | function | Reads a library's `GET` `CLERK_STORES_PATH` answer on the clerk. |
 | [`catalog_offer_problem`](#catalog_offer_problem) | function | Why a `crate::Body::CatalogOffer` is malformed, or `None`: a well-formed catalog reference (`CatalogRef::is_well_formed`), and well-formed files, as `copy_offer_problem` wants them. |
 | [`copy_answer_head_end`](#copy_answer_head_end) | function | Finds where the head of a download's answer ends in the bytes received so far, however the library's writes were cut into reads. |
+| [`copy_grant_languages`](#copy_grant_languages) | function | The languages of `kept` a `copy.grant` can carry (`copy_languages_problem`), in order: a code the frame would be refused for is left out rather than losing the whole request. |
 | [`copy_grant_problem`](#copy_grant_problem) | function | Why a `crate::Body::CopyGrant` is malformed, or `None`: a store id, a marketplace (empty when the store has none) and a product id. |
 | [`copy_granted_problem`](#copy_granted_problem) | function | Why a `crate::Body::CopyGranted` is malformed, or `None`: a copy id (`is_copy_id`), a non-empty sealed token of base64url text, a life of 1 to `MAX_COPY_TOKEN_SECS` seconds, a well-formed copy, and 1 to `MAX_COPY_FILES` well-formed files with distinct names, exactly one of them the primary audio (`CopyRole::Audio`), in a well-formed playing order (`copy_tracks_problem`). |
 | [`copy_languages_problem`](#copy_languages_problem) | function | Why the languages of a `crate::Body::CopyGrant` are malformed, or `None`: at most `MAX_COPY_LANGUAGES`, each a language code (`crate::is_probe_language`). |
@@ -3055,7 +3056,7 @@ Implements: `Clone`, `ComposeSchema`, `Copy`, `Debug`, `Deserialize<'de>`, `Eq`,
 ```rust
 pub enum ClerkFrame {
     Books { after: WindowCursor },
-    CopyGrant { store: String, marketplace: String, product_id: String },
+    CopyGrant { store: String, marketplace: String, product_id: String, languages: Vec<String> },
     PersonPush { clerk: String, records: Vec<PersonRecord> },
     PersonPull { clerk: String, cursor: u64 },
     DiscoverFeed { clerk: String, cards: Vec<LinkedCard> },
@@ -3075,6 +3076,10 @@ A frame from a clerk to a library.
   - `marketplace`: The listing's marketplace; empty for a store without
     marketplaces.
   - `product_id`: The listing's product id.
+  - `languages`: The languages the clerk keeps, best first
+    ([`crate::copy_languages_problem`](#copy_languages_problem)): a library that wrote the
+    copy once per language lists the first of them it holds.
+    Empty for the copy as the library plays it.
 - `PersonPush`: `person.push`: records of the card's person's own state.
   - `clerk`: The clerk install ([`is_clerk_id`](#is_clerk_id)).
   - `records`: At most [`MAX_PERSON_RECORDS`](#max_person_records) records.
@@ -4959,7 +4964,8 @@ each once (a field written as `null` counts as absent).
 
 - `books`: `after`, a string [`WindowCursor`](#windowcursor).
 - `copy.grant`: `store`, `product_id` and, for a store with
-  marketplaces, `marketplace`, passing [`copy_grant_problem`](#copy_grant_problem).
+  marketplaces, `marketplace`, passing [`copy_grant_problem`](#copy_grant_problem); and
+  `languages`, when stated, passing [`copy_languages_problem`](#copy_languages_problem).
 - `person.push`: `clerk` ([`is_clerk_id`](#is_clerk_id)) and `records`, at most
   [`MAX_PERSON_RECORDS`](#max_person_records); the library checks each record with
   [`crate::person_records_problem`](#person_records_problem) against its clock.
@@ -5145,6 +5151,16 @@ the blank line has not arrived yet and still may.
 
 Returns a short reason when the head would be longer than
 [`MAX_COPY_ANSWER_HEAD_BYTES`](#max_copy_answer_head_bytes).
+
+### copy_grant_languages
+
+```rust
+pub fn copy_grant_languages(kept: &[String]) -> Vec<String>
+```
+
+The languages of `kept` a `copy.grant` can carry
+([`copy_languages_problem`](#copy_languages_problem)), in order: a code the frame would be refused
+for is left out rather than losing the whole request.
 
 ### copy_grant_problem
 

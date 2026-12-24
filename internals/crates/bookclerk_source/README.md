@@ -1073,9 +1073,12 @@ where
 ```
 
 Refreshes `account_id`'s stored sign-in now when its access token
-expires within `within`, storing what the store handed back, as the
-install that keeps a single-keeper account does ahead of expiry
+expires within `within`, storing what the store handed back
 (`ContentSource.refreshCredentials`).
+
+The caller holds the account's refresh lease
+(`bookclerk_plugin_host::RefreshLease`), which keeps two refreshes
+from presenting one rotating refresh token twice.
 
 Default: `Ok(None)` (the storefront cannot refresh on request).
 
@@ -2049,8 +2052,10 @@ Two refreshes of one account at once both read the same old sign-in;
 the second result no longer matches the stored one and is thrown away,
 and a store whose refresh tokens are single-use may revoke the sign-in
 when the old one is presented twice. A branch keeping an account for two
-libraries and a metadata provider looking up as the account share this
-lock, so they take turns.
+libraries, a metadata provider looking up as the account, and the scans
+and downloads of this process share this lock, so they take turns. It is
+the process half of `bookclerk_plugin_host::RefreshLease`; a library
+lease is the half other nodes see.
 
 ### revoke_credentials_default
 

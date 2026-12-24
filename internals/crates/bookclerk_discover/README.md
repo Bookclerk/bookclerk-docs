@@ -147,6 +147,7 @@ See `docs/` Discover / library product docs for operator-facing behavior.
 | [`known_for`](#known_for) | function | What `own` is known for. |
 | [`join_search_library_copies`](#join_search_library_copies) | function | Sets `in_library`, `library_work_id` and `library_languages` on every hit of a catalog search page. |
 | [`linked_feed_for`](#linked_feed_for) | function | The person's stored feed on this install, as the cards it shares with the install `receiver` over a link. |
+| [`match_percent`](#match_percent) | function | The percent a fit is shown as. |
 | [`enrich_books_from_metadata`](#enrich_books_from_metadata) | function | Fills missing description, subjects, cover and language from the deployed metadata providers. |
 | [`look_up_due_passages`](#look_up_due_passages) | function | Looks up one batch of due works (at most `PASSAGE_BATCH_WORKS`). |
 | [`passage_languages`](#passage_languages) | function | The languages a work's summary is asked in, most preferred first: the work's own languages, then the languages the embedder's model was loaded for, then English, each once by its primary subtag. |
@@ -650,6 +651,7 @@ pub struct CatalogSearchHit {
     pub isbn: Option<String>,
     pub cover_url: Option<String>,
     pub cover_path: Option<String>,
+    pub taste_match: Option<MatchPercent>,
     pub store_editions: Vec<StoreEdition>,
     pub sources: Vec<String>,
     pub subtitle: Option<String>,
@@ -689,6 +691,9 @@ One autocomplete / results-page hit (possibly spanning multiple storefronts).
   when `cover_url` is an `https` URL. Append `/128`
   (thumbnail), `/360` (card) or `/full`, so a client can show covers
   without loading `cover_url` from another site.
+- `taste_match`: How well the book goes with the caller's taste, 0 to 100, as its
+  shelves rank it; absent when that is not known. Set when the result is
+  served, never stored.
 - `store_editions`: Per-storefront edition ids that collapsed into this work card.
 - `sources`: Storefronts that matched (deduped source ids).
 - `subtitle`: Optional subtitle when the catalog distinguishes it from the title.
@@ -1692,6 +1697,7 @@ pub struct RankedQueueEntry {
     pub isbn: Option<String>,
     pub cover_url: Option<String>,
     pub cover_path: Option<String>,
+    pub taste_match: Option<MatchPercent>,
     pub wish_count: i64,
     pub wishers: Vec<QueueWisher>,
     pub sample_uuids: Vec<String>,
@@ -1732,6 +1738,9 @@ heavy wish-count weight (shared order; not per-viewer personalized).
   when `cover_url` is an `https` URL. Append `/128`
   (thumbnail), `/360` (card) or `/full`, so a client can show covers
   without loading `cover_url` from another site.
+- `taste_match`: How well the book goes with the caller's taste, 0 to 100, as their
+  shelves rank it; absent when that is not known. Set when the queue
+  is served, never stored.
 - `wish_count`: Number of distinct users who wishlisted this title.
 - `wishers`: Distinct people who have this title on an open wishlist.
 - `sample_uuids`: Sample Bookclerk user UUIDs who requested this title (privacy-capped).
@@ -1828,6 +1837,7 @@ pub struct Recommendation {
     pub work_key: String,
     pub cover_url: Option<String>,
     pub cover_path: Option<String>,
+    pub taste_match: Option<MatchPercent>,
     pub subtitle: Option<String>,
     pub description: Option<String>,
     pub publisher: Option<String>,
@@ -1924,6 +1934,9 @@ One ranked recommendation (typically an unowned storefront title).
   when `cover_url` is an `https` URL. Append `/128`
   (thumbnail), `/360` (card) or `/full`, so a client can show covers
   without loading `cover_url` from another site.
+- `taste_match`: How well the book goes with the caller's taste, 0 to 100, as its
+  shelves rank it; absent when that is not known. Set when the card is
+  served, never stored.
 - `subtitle`: Optional bibliographic extras from storefront catalog / Audnexus.
 - `description`: Publisher or storefront synopsis; may be truncated for embeddings.
 - `publisher`: Publisher imprint as reported by the catalog.
@@ -5146,6 +5159,25 @@ any other card stays here.
 #### Errors
 
 Returns the library read error.
+
+### match_percent
+
+```rust
+pub fn match_percent(fit: f32) -> MatchPercent
+```
+
+The percent a fit is shown as.
+
+A fit past 1 (an interest the person asked for more of) is still 100%.
+
+#### Arguments
+
+* `fit` - A book's fit to the taste as a whole
+  ([`crate::BookFit::aggregate`](#bookfit)).
+
+#### Returns
+
+The nearest whole percent; 0 for a fit that is not a number.
 
 ### enrich_books_from_metadata
 

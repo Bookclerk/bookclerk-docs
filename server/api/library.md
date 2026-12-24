@@ -20645,7 +20645,7 @@ by default.
 - `after` (query) *string* — Opaque cursor from the preceding page in the same order.
 - `limit` (query) *integer* — Most entries in a page, clamped to 1–200. Defaults to 40 in paged requests.
 - `work_ids` (query) *string* — Select attachments for up to 200 distinct, comma-separated local work ids. Empty fields are skipped. With zero ids the response contains links alone. This mode ignores paging and filters and omits the cursor.
-- `sort` (query) *one of `title`, `author`, `added`, `series`, `purchased`, `length`* — Library ordering for the keyset, default title.
+- `sort` (query) *one of `title`, `author`, `added`, `series`, `purchased`, `length`, `for_you`* — Library ordering for the keyset, default title.
 - `q` (query) *string* — Match all search terms before paging. Double quotes group a phrase. Fields include title, author, narrator, series, asin and isbn. Ignored for attachments.
 - `library_id` (query) *string* — Limit pages to entries held by this linked library.
 - `host` (query) *string* — Limit pages to entries at this URL authority (the UI's host filter).
@@ -28007,16 +28007,15 @@ match come best first; pass `next_cursor` back with the same `q`.
 
 ### Parameters
 
-- `q` (query) *string* — Search text (Lucene-style); matches titles, authors, narrators, series and store ids. Works then come best match first and `sort` is not used.
-- `search` (query) *one of `words`, `meaning`* — How `q` is matched (default `words`). `meaning` needs the library's embedding model on the node that answers and the library embedded with it (`GET /api/library/works/meaning` says whether it is ready); `q` is then plain text, not a Lucene query.
-- `sort` (query) *one of `title`, `author`, `added`, `series`, `purchased`, `length`* — Order of the page (default `title`).
+- `q` (query) *string* — Search text. It finds works by their titles, authors, narrators, series and store ids, forgiving case, accents, punctuation and small typing mistakes, and, when `GET /api/library/works/meaning` says so, by what they are about. `author:`, `narrator:`, `series:`, `title:`, `asin:` and `isbn:` look in one place, quotes keep words together, `-word` leaves out and `OR` takes either side; no text is refused. Works then come best match of the text first and `sort` is not used.
+- `sort` (query) *one of `title`, `author`, `added`, `series`, `purchased`, `length`, `for_you`* — Order of the page (default `title`).
 - `media_kind` (query) *one of `audio`, `ebook`, `print`* — Only works with an edition on this carrier.
 - `kind` (query) *one of `book`, `podcast`* — Only works of this kind.
 - `status` (query) *one of `not_acquired`, `queued`, `downloading`, `acquired`, `error`* — Only works whose furthest acquire state is this one.
 - `account` (query) *string* — Only works held by this store account id.
 - `facet` (query) *one of `author`, `narrator`, `series`, `genre`, `publisher`, `source`, `tag`, `library_tag`, `collection`, `progress`, `status`, `media_kind`, `kind`* — Only works with `value` under this facet. Values match ignoring case; `tag` and `progress` read the caller's own state.
 - `value` (query) *string* — The value `facet` must have, as `GET /api/library/works/facets/{facet}` lists it (or a stage of `progress`).
-- `filters` (query) *string* — Several filters at once: a JSON object from facet to values, as `facet` and `value` take them. A work passes when it has any of the values of every facet named; an empty list does not filter. At most 40 values in all, beside the other filters; a `genre` listing several labels (`Fiction, Fantasy`) counts once for each.
+- `filters` (query) *string* — Several filters at once: a JSON object from facet to values, as `facet` and `value` take them. A work passes when it has any of the values of every facet named; an empty list does not filter. At most 40 values in all, beside the other filters; a `genre` listing several labels (`Fiction, Fantasy`) counts once for each. `match` takes `60` or `80`: only works whose `taste_match` is at least that, none for a caller with no taste yet.
 - `cursor` (query) *string* — `next_cursor` of the previous page, under the same `sort` (or the same `q`).
 - `since` (query) *string* — Opaque revision of a previous browse. An empty value requests an initial revision. With a cursor, the response contains the continuation page and its current revision when available.
 - `limit` (query) *integer (int64)* — Page size, clamped to 1–200 (default 40).
@@ -28029,7 +28028,7 @@ match come best first; pass `next_cursor` back with the same `q`.
   - `works` *array of [`WorkSummaryJson`](schemas.md#worksummaryjson)*, **required** — The works, in the requested order.
   - `next_cursor` *string or null* — Pass as `cursor` for the next page; absent on the last page.
   - `total` *integer (int64) or null* — How many works pass the filters in all. Sent with the first page of a browse and with a list of changes; a search (`q`) and a continuation have none. At least 0.
-- `400` — A filter, the query or the cursor is invalid. Body: [`ErrorMessage`](schemas.md#errormessage) (`application/json`)
+- `400` — A filter or the cursor is invalid. Body: [`ErrorMessage`](schemas.md#errormessage) (`application/json`)
   - `error` *string*, **required** — What went wrong, as the handler describes it.
 - `401` — The caller is not signed in, or the credential is wrong. Body: [`ApiError`](schemas.md#apierror) (`application/json`)
   - `error` *string*, **required** — Stable machine slug.
@@ -28041,7 +28040,7 @@ match come best first; pass `next_cursor` back with the same `q`.
   - `status` *integer (int32)*, **required** — Numeric HTTP status (duplicates the response status for clients). At least 0.
 - `500` — The library could not be read. Body: [`ErrorMessage`](schemas.md#errormessage) (`application/json`)
   - `error` *string*, **required** — What went wrong, as the handler describes it.
-- `503` — A search (`q`) arrived before the node's works search index was first built; that answer carries no `Retry-After`. When the sign-in could not be checked because the library did not answer in time, the answer is `session_check_unavailable` instead, with `Retry-After`; ask again rather than treating the caller as signed out. Body: [`ErrorMessage`](schemas.md#errormessage) or [`ErrorJson`](schemas.md#errorjson) (`application/json`)
+- `503` — A search (`q`) arrived before the node's works search index was first built, or its next page needs the embedding model and the model did not answer; those answers carry no `Retry-After`. When the sign-in could not be checked because the library did not answer in time, the answer is `session_check_unavailable` instead, with `Retry-After`; ask again rather than treating the caller as signed out. Body: [`ErrorMessage`](schemas.md#errormessage) or [`ErrorJson`](schemas.md#errorjson) (`application/json`)
 - `504` — The request ran past the API's time budget. Body: string (`text/plain`)
 
 ### Example request
@@ -28124,7 +28123,8 @@ Status `200`: A page of works.
         "is_started": true,
         "position_ms": 5400000,
         "duration_ms": 40920000
-      }
+      },
+      "taste_match": 83
     }
   ],
   "next_cursor": "eyJzb3J0IjoidGl0bGUiLCJrZXkiOiJsZWZ0IGhhbmQiLCJ3b3JrX2lkIjoiMGI4ZiJ9",
@@ -28374,6 +28374,21 @@ Schema:
                 "type": "null"
               }
             ]
+          },
+          "taste_match": {
+            "oneOf": [
+              {
+                "type": "integer",
+                "format": "int32",
+                "description": "How well the work goes with the caller's taste, 0 to 100, as their\nshelves rank it; absent when that is not known.",
+                "example": 83,
+                "maximum": 100,
+                "minimum": 0
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         }
       },
@@ -28401,7 +28416,7 @@ Schema:
 }
 ```
 
-Status `400`: A filter, the query or the cursor is invalid.
+Status `400`: A filter or the cursor is invalid.
 
 ```json
 {
@@ -28543,7 +28558,7 @@ Schema:
 }
 ```
 
-Status `503`: A search (`q`) arrived before the node's works search index was first built; that answer carries no `Retry-After`. When the sign-in could not be checked because the library did not answer in time, the answer is `session_check_unavailable` instead, with `Retry-After`; ask again rather than treating the caller as signed out.
+Status `503`: A search (`q`) arrived before the node's works search index was first built, or its next page needs the embedding model and the model did not answer; those answers carry no `Retry-After`. When the sign-in could not be checked because the library did not answer in time, the answer is `session_check_unavailable` instead, with `Retry-After`; ask again rather than treating the caller as signed out.
 
 ```json
 {
@@ -28626,7 +28641,7 @@ that answers: it needs the library's embedding model there.
 ### Responses
 
 - `200` — What is ready. Body: [`MeaningStatus`](schemas.md#meaningstatus) (`application/json`)
-  - `search` *[`MeaningState`](schemas.md#meaningstate)*, **required** — Whether `search=meaning` answers on this node.
+  - `search` *[`MeaningState`](schemas.md#meaningstate)*, **required** — Whether a search (`q`) also finds works by what they are about on this node; until it does, a search goes by its words.
   - `similar` *[`MeaningState`](schemas.md#meaningstate)*, **required** — Whether `GET /api/library/works/{id}/similar` lists works.
 - `401` — The caller is not signed in, or the credential is wrong. Body: [`ApiError`](schemas.md#apierror) (`application/json`)
   - `error` *string*, **required** — Stable machine slug.
@@ -28707,7 +28722,7 @@ Schema:
   "properties": {
     "search": {
       "type": "string",
-      "description": "Whether `search=meaning` answers on this node.",
+      "description": "Whether a search (`q`) also finds works by what they are about on\nthis node; until it does, a search goes by its words.",
       "enum": [
         "ready",
         "no_model",
@@ -29012,7 +29027,8 @@ Status `200`: The similar works, or why there are none.
         "is_started": true,
         "position_ms": 5400000,
         "duration_ms": 40920000
-      }
+      },
+      "taste_match": 83
     }
   ]
 }
@@ -29244,6 +29260,21 @@ Schema:
                     "minimum": 0
                   }
                 }
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "taste_match": {
+            "oneOf": [
+              {
+                "type": "integer",
+                "format": "int32",
+                "description": "How well the work goes with the caller's taste, 0 to 100, as their\nshelves rank it; absent when that is not known.",
+                "example": 83,
+                "maximum": 100,
+                "minimum": 0
               },
               {
                 "type": "null"
@@ -29481,6 +29512,7 @@ own state.
   - `can_edit_state` *boolean*, **required** — Whether the caller can keep their own state for the work (`PUT /api/library/works/{id}/state`): false when the session has no library user, such as the operator token.
   - `genres` *array of [`WorkGenreJson`](schemas.md#workgenrejson)*, **required** — The genre vocabulary concepts the work's labels resolve to, most specific only.
   - `store_genres` *array of [`StoreGenresJson`](schemas.md#storegenresjson)*, **required** — The genre labels each source gave, as stored ("What the stores say"): the work's own metadata first, then each store listing.
+  - `taste_match` *[`MatchPercent`](schemas.md#matchpercent) or null* — How well the work goes with the caller's taste, 0 to 100, as their shelves rank it; absent when that is not known.
 - `401` — The caller is not signed in, or the credential is wrong. Body: [`ApiError`](schemas.md#apierror) (`application/json`)
   - `error` *string*, **required** — Stable machine slug.
   - `message` *string* — Explanation for people.
@@ -29621,7 +29653,8 @@ Status `200`: The work.
         "Science Fiction & Fantasy > Fantasy > Epic"
       ]
     }
-  ]
+  ],
+  "taste_match": 83
 }
 ```
 
@@ -30267,6 +30300,21 @@ Schema:
         }
       },
       "description": "The genre labels each source gave, as stored (\"What the stores\nsay\"): the work's own metadata first, then each store listing."
+    },
+    "taste_match": {
+      "oneOf": [
+        {
+          "type": "integer",
+          "format": "int32",
+          "description": "How well the work goes with the caller's taste, 0 to 100, as their\nshelves rank it; absent when that is not known.",
+          "example": 83,
+          "maximum": 100,
+          "minimum": 0
+        },
+        {
+          "type": "null"
+        }
+      ]
     }
   }
 }
@@ -30552,7 +30600,8 @@ Status `200`: One page of series.
       "id": "ser_923b1b33f6d5e7adca185a308b05436c",
       "name": "The Expanse",
       "works": 4,
-      "cover_path": "/api/covers/eyJ1IjoiaHR0cHM6Ly9pbWFnZXMuZXhhbXBsZS5jb20vYy5qcGcifQ"
+      "cover_path": "/api/covers/eyJ1IjoiaHR0cHM6Ly9pbWFnZXMuZXhhbXBsZS5jb20vYy5qcGcifQ",
+      "taste_match": 83
     }
   ],
   "next_cursor": "eyJuYW1lX2tleSI6ImR1bmUiLCJpZCI6InNlcl8xIn0"
@@ -30604,6 +30653,21 @@ Schema:
             ],
             "description": "Same-origin path of one of those works' covers.",
             "example": "/api/covers/eyJ1IjoiaHR0cHM6Ly9pbWFnZXMuZXhhbXBsZS5jb20vYy5qcGcifQ"
+          },
+          "taste_match": {
+            "oneOf": [
+              {
+                "type": "integer",
+                "format": "int32",
+                "description": "How well the held works it names go with the caller's taste together, 0 to 100:\nthe average of the matches known among those the caller may see; absent\nwhen fewer than two are.",
+                "example": 83,
+                "maximum": 100,
+                "minimum": 0
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         }
       },
@@ -30882,7 +30946,8 @@ Status `200`: One page of authors.
       "id": "ser_923b1b33f6d5e7adca185a308b05436c",
       "name": "The Expanse",
       "works": 4,
-      "cover_path": "/api/covers/eyJ1IjoiaHR0cHM6Ly9pbWFnZXMuZXhhbXBsZS5jb20vYy5qcGcifQ"
+      "cover_path": "/api/covers/eyJ1IjoiaHR0cHM6Ly9pbWFnZXMuZXhhbXBsZS5jb20vYy5qcGcifQ",
+      "taste_match": 83
     }
   ],
   "next_cursor": "eyJuYW1lX2tleSI6ImR1bmUiLCJpZCI6InNlcl8xIn0"
@@ -30934,6 +30999,21 @@ Schema:
             ],
             "description": "Same-origin path of one of those works' covers.",
             "example": "/api/covers/eyJ1IjoiaHR0cHM6Ly9pbWFnZXMuZXhhbXBsZS5jb20vYy5qcGcifQ"
+          },
+          "taste_match": {
+            "oneOf": [
+              {
+                "type": "integer",
+                "format": "int32",
+                "description": "How well the held works it names go with the caller's taste together, 0 to 100:\nthe average of the matches known among those the caller may see; absent\nwhen fewer than two are.",
+                "example": 83,
+                "maximum": 100,
+                "minimum": 0
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         }
       },
@@ -31212,7 +31292,8 @@ Status `200`: One page of narrators.
       "id": "ser_923b1b33f6d5e7adca185a308b05436c",
       "name": "The Expanse",
       "works": 4,
-      "cover_path": "/api/covers/eyJ1IjoiaHR0cHM6Ly9pbWFnZXMuZXhhbXBsZS5jb20vYy5qcGcifQ"
+      "cover_path": "/api/covers/eyJ1IjoiaHR0cHM6Ly9pbWFnZXMuZXhhbXBsZS5jb20vYy5qcGcifQ",
+      "taste_match": 83
     }
   ],
   "next_cursor": "eyJuYW1lX2tleSI6ImR1bmUiLCJpZCI6InNlcl8xIn0"
@@ -31264,6 +31345,21 @@ Schema:
             ],
             "description": "Same-origin path of one of those works' covers.",
             "example": "/api/covers/eyJ1IjoiaHR0cHM6Ly9pbWFnZXMuZXhhbXBsZS5jb20vYy5qcGcifQ"
+          },
+          "taste_match": {
+            "oneOf": [
+              {
+                "type": "integer",
+                "format": "int32",
+                "description": "How well the held works it names go with the caller's taste together, 0 to 100:\nthe average of the matches known among those the caller may see; absent\nwhen fewer than two are.",
+                "example": 83,
+                "maximum": 100,
+                "minimum": 0
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         }
       },

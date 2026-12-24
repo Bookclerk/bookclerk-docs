@@ -1498,6 +1498,21 @@ Schema:
                   "description": "Same-origin path of this cover's processed images, set by the daemon\nwhen `cover_url` is an `https` URL. Append `/128`\n(thumbnail), `/360` (card) or `/full`, so a client can show covers\nwithout loading `cover_url` from another site.",
                   "example": "/api/covers/aHR0cHM6Ly9pbWFnZXMuZXhhbXBsZS5jb20vYy5qcGc.q2fW1n4bJm0Rg9xV3kTzPA"
                 },
+                "taste_match": {
+                  "oneOf": [
+                    {
+                      "type": "integer",
+                      "format": "int32",
+                      "description": "How well the book goes with the caller's taste, 0 to 100, as its\nshelves rank it; absent when that is not known. Set when the card is\nserved, never stored.",
+                      "example": 83,
+                      "maximum": 100,
+                      "minimum": 0
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
                 "subtitle": {
                   "type": [
                     "string",
@@ -2033,6 +2048,7 @@ Status `200`: One page of the shelf.
         "work_key": "isbn:9780441478125",
         "cover_url": "https://images.example.com/covers/9780441478125.jpg",
         "cover_path": "/api/covers/aHR0cHM6Ly9pbWFnZXMuZXhhbXBsZS5jb20vYy5qcGc.q2fW1n4bJm0Rg9xV3kTzPA",
+        "taste_match": 83,
         "subtitle": "A Hainish Novel",
         "description": "An envoy to the planet Gethen must win the trust of a people who have no fixed gender.",
         "publisher": "Blackstone Publishing",
@@ -2432,6 +2448,21 @@ Schema:
                 ],
                 "description": "Same-origin path of this cover's processed images, set by the daemon\nwhen `cover_url` is an `https` URL. Append `/128`\n(thumbnail), `/360` (card) or `/full`, so a client can show covers\nwithout loading `cover_url` from another site.",
                 "example": "/api/covers/aHR0cHM6Ly9pbWFnZXMuZXhhbXBsZS5jb20vYy5qcGc.q2fW1n4bJm0Rg9xV3kTzPA"
+              },
+              "taste_match": {
+                "oneOf": [
+                  {
+                    "type": "integer",
+                    "format": "int32",
+                    "description": "How well the book goes with the caller's taste, 0 to 100, as its\nshelves rank it; absent when that is not known. Set when the card is\nserved, never stored.",
+                    "example": 83,
+                    "maximum": 100,
+                    "minimum": 0
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
               },
               "subtitle": {
                 "type": [
@@ -3937,7 +3968,8 @@ narrators, series, genres and explicit flag are checked against it.
 - `limit` (query) *integer* — Alias for [`Self::page_size`] (typeahead / legacy).
 - `page_size` (query) *integer* — Page size (1–48); falls back to `limit` then 24.
 - `cursor` (query) *string* — Opaque cursor from a previous [`bookclerk_discover::CatalogSearchPage`].
-- `sort` (query) *string* — `relevance` / `popularity` / `rating` / `title` / `author` / `price` / `length`.
+- `sort` (query) *string* — `relevance` / `popularity` / `rating` / `title` / `author` / `price` / `length`, or `for_you`: each page of the stores' own order put in the order the caller's shelves would rank it, results whose match is not known last. It orders one page at a time, as the stores give them.
+- `min_match` (query) *string* — `60` or `80`: leave out results whose `taste_match` is lower or not known. A page may then hold fewer than `page_size`, or none, while `has_more` is true.
 - `sort_dir` (query) *string* — `asc` / `desc` (defaults per sort when omitted).
 - `region` (query) *string* — Storefront region code (default `us`).
 - `field` (query) *string* — Optional facet scope: `author` / `narrator` / `series` / `genre`.
@@ -3965,7 +3997,7 @@ narrators, series, genres and explicit flag are checked against it.
   - `next_cursor` *string or null* — Opaque cursor for the next page; omit or `None` when exhausted.
   - `sort` *string*, **required** — Sort field applied to the merged result set.
   - `sort_dir` *string* — Ascending or descending order for [`Self::sort`].
-- `400` — The query is malformed or too large. Body: string (`text/plain`)
+- `400` — The query is malformed or too large, or `min_match` is neither 60 nor 80. Body: string (`text/plain`)
 - `401` — The caller's session ended. Body: string (`text/plain`)
 - `403` — A signed-in user who must enroll a second factor first gets `mfa_enrollment_required`. A library card sent over plain HTTP from another machine gets `transport_insecure`. A library card sent where the node API is not mounted gets `clerk_sign_in_unavailable`. Body: [`ErrorJson`](schemas.md#errorjson) (`application/json`)
   - `error` *string*, **required** — Machine slug (same as [`ErrorBody::code`]).
@@ -4035,6 +4067,7 @@ Status `200`: A page of catalog results.
       "isbn": "9780441478125",
       "cover_url": "https://images.example.com/covers/9780441478125.jpg",
       "cover_path": "/api/covers/aHR0cHM6Ly9pbWFnZXMuZXhhbXBsZS5jb20vYy5qcGc.q2fW1n4bJm0Rg9xV3kTzPA",
+      "taste_match": 83,
       "store_editions": [
         {
           "source": "libro",
@@ -4185,6 +4218,21 @@ Schema:
             ],
             "description": "Same-origin path of this cover's processed images, set by the daemon\nwhen `cover_url` is an `https` URL. Append `/128`\n(thumbnail), `/360` (card) or `/full`, so a client can show covers\nwithout loading `cover_url` from another site.",
             "example": "/api/covers/aHR0cHM6Ly9pbWFnZXMuZXhhbXBsZS5jb20vYy5qcGc.q2fW1n4bJm0Rg9xV3kTzPA"
+          },
+          "taste_match": {
+            "oneOf": [
+              {
+                "type": "integer",
+                "format": "int32",
+                "description": "How well the book goes with the caller's taste, 0 to 100, as its\nshelves rank it; absent when that is not known. Set when the result is\nserved, never stored.",
+                "example": 83,
+                "maximum": 100,
+                "minimum": 0
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "store_editions": {
             "type": "array",
@@ -4535,7 +4583,7 @@ Schema:
 }
 ```
 
-Status `400`: The query is malformed or too large.
+Status `400`: The query is malformed or too large, or `min_match` is neither 60 nor 80.
 
 ```text
 catalog query must be 256 bytes or fewer
@@ -7965,6 +8013,358 @@ Schema:
       }
     }
   ]
+}
+```
+
+Status `504`: The request ran past the API's time budget.
+
+```text
+request timed out
+```
+
+Schema:
+
+A `text/plain` body: a string.
+
+## `POST /api/discover/taste/matches`
+
+Says how well each book of a list matches the caller's taste.
+
+For the books a list shows without a `taste_match`: store results
+never seen before have none until their text is embedded. The ones not
+known yet are embedded here within a few seconds; `pending` says that
+more will be known shortly. A book scores the same as on a shelf, on
+its page and in the Library.
+
+**Access:** The operator, or any library session, including a library card (refused with 403 `transport_insecure` off loopback without TLS, or `clerk_sign_in_unavailable` where remote installs are not served).
+
+**Credentials:** `operatorToken` or `operatorSession` or `portalSession` or `clerkToken`
+
+### Request body
+
+`application/json`: [`MatchesRequest`](schemas.md#matchesrequest)
+
+- `books` *array of [`RadarRequest`](schemas.md#radarrequest)*, **required** — At most 48 books, answered in this order. One that names neither a work nor a title, or whose text is too long for a radar, has no known match; the others are still answered.
+
+### Responses
+
+- `200` — Each book's match, in the order asked. Body: [`TasteMatches`](schemas.md#tastematches) (`application/json`)
+  - `matches` *array of integer (int32) or null*, **required** — Each book's match with the caller's taste, 0 to 100, in the order asked; `null` where it is not known.
+  - `pending` *boolean*, **required** — Whether some of the unknown ones are still being measured: ask again in a few seconds. `false` when the rest stay unknown.
+- `400` — More than 48 books were sent. As `text/plain`, when the body is not syntactically valid JSON. Body: [`ErrorMessage`](schemas.md#errormessage) (`application/json`); string (`text/plain`)
+  - `error` *string*, **required** — What went wrong, as the handler describes it.
+- `401` — The caller's session ended. Body: [`ErrorMessage`](schemas.md#errormessage) (`application/json`)
+  - `error` *string*, **required** — What went wrong, as the handler describes it.
+- `403` — A signed-in user who must enroll a second factor first gets `mfa_enrollment_required`. A library card sent over plain HTTP from another machine gets `transport_insecure`. A library card sent where the node API is not mounted gets `clerk_sign_in_unavailable`. A write sent with a session cookie but without a matching `Origin` or `Referer` is refused. Body: [`ErrorJson`](schemas.md#errorjson) (`application/json`)
+  - `error` *string*, **required** — Machine slug (same as [`ErrorBody::code`]).
+  - `message` *string*, **required** — Operator-facing explanation.
+  - `status` *integer (int32)*, **required** — Numeric HTTP status (duplicates the response status for clients). At least 0.
+- `413` — The body is larger than 2 MB. Body: string (`text/plain`)
+- `415` — The request did not declare a JSON body. Body: string (`text/plain`)
+- `422` — The body is not a list of books. Body: string (`text/plain`)
+- `500` — The library could not be read. Body: [`ErrorMessage`](schemas.md#errormessage) (`application/json`)
+  - `error` *string*, **required** — What went wrong, as the handler describes it.
+- `503` — The sign-in could not be checked because the library did not answer in time (`session_check_unavailable`). The response carries `Retry-After`; ask again rather than treating the caller as signed out. Body: [`ErrorJson`](schemas.md#errorjson) (`application/json`)
+  - `error` *string*, **required** — Machine slug (same as [`ErrorBody::code`]).
+  - `message` *string*, **required** — Operator-facing explanation.
+  - `status` *integer (int32)*, **required** — Numeric HTTP status (duplicates the response status for clients). At least 0.
+- `504` — The request ran past the API's time budget. Body: string (`text/plain`)
+
+### Example request
+
+```console
+$ curl 'http://127.0.0.1:8787/api/discover/taste/matches' \
+    -X POST \
+    -H 'Authorization: Bearer <operatorToken>' \
+    -H 'Content-Type: application/json' \
+    -d '{"books": [{}]}'
+```
+
+```powershell
+Invoke-RestMethod -Uri 'http://127.0.0.1:8787/api/discover/taste/matches' `
+    -Method Post `
+    -Headers @{ Authorization = 'Bearer <operatorToken>' } `
+    -ContentType 'application/json' `
+    -Body '{"books": [{}]}'
+```
+
+```python
+import requests
+
+response = requests.post(
+    "http://127.0.0.1:8787/api/discover/taste/matches",
+    headers={"Authorization": "Bearer <operatorToken>"},
+    json={"books": [{}]},
+)
+print(response.status_code, response.text)
+```
+
+```javascript
+const response = await fetch("http://127.0.0.1:8787/api/discover/taste/matches", {
+  method: "POST",
+  headers: { Authorization: "Bearer <operatorToken>", "Content-Type": "application/json" },
+  body: JSON.stringify({"books": [{}]}),
+});
+console.log(response.status, await response.text());
+```
+
+```rust
+let client = reqwest::Client::new();
+let response = client
+    .post("http://127.0.0.1:8787/api/discover/taste/matches")
+    .header("Authorization", "Bearer <operatorToken>")
+    .json(&serde_json::json!({"books": [{}]}))
+    .send()
+    .await?;
+println!("{} {}", response.status(), response.text().await?);
+```
+
+### Example response
+
+Status `200`: Each book's match, in the order asked.
+
+```json
+{
+  "matches": [
+    83,
+    null,
+    41
+  ],
+  "pending": false
+}
+```
+
+Schema:
+
+```json
+{
+  "type": "object",
+  "description": "Answer of `POST /api/discover/taste/matches`.",
+  "required": [
+    "matches",
+    "pending"
+  ],
+  "properties": {
+    "matches": {
+      "type": "array",
+      "items": {
+        "type": [
+          "integer",
+          "null"
+        ],
+        "format": "int32",
+        "minimum": 0
+      },
+      "description": "Each book's match with the caller's taste, 0 to 100, in the order\nasked; `null` where it is not known.",
+      "example": [
+        83,
+        null,
+        41
+      ]
+    },
+    "pending": {
+      "type": "boolean",
+      "description": "Whether some of the unknown ones are still being measured: ask\nagain in a few seconds. `false` when the rest stay unknown.",
+      "example": false
+    }
+  }
+}
+```
+
+Status `400`: More than 48 books were sent. As `text/plain`, when the body is not syntactically valid JSON.
+
+```json
+{
+  "error": "at most 48 books are matched at once"
+}
+```
+
+Schema:
+
+```json
+{
+  "type": "object",
+  "description": "JSON error object with a single `error` message, written by handlers\nthat report a library or plugin error in their own words.",
+  "required": [
+    "error"
+  ],
+  "properties": {
+    "error": {
+      "type": "string",
+      "description": "What went wrong, as the handler describes it.",
+      "example": "plugin instance 3f9c2b7e-1d4a-4c8e-9b2f-6a7d8e9f0a1b not found"
+    }
+  }
+}
+```
+
+Status `401`: The caller's session ended.
+
+```json
+{
+  "error": "sign in again"
+}
+```
+
+Schema:
+
+```json
+{
+  "type": "object",
+  "description": "JSON error object with a single `error` message, written by handlers\nthat report a library or plugin error in their own words.",
+  "required": [
+    "error"
+  ],
+  "properties": {
+    "error": {
+      "type": "string",
+      "description": "What went wrong, as the handler describes it.",
+      "example": "plugin instance 3f9c2b7e-1d4a-4c8e-9b2f-6a7d8e9f0a1b not found"
+    }
+  }
+}
+```
+
+Status `403`: A signed-in user who must enroll a second factor first gets `mfa_enrollment_required`. A library card sent over plain HTTP from another machine gets `transport_insecure`. A library card sent where the node API is not mounted gets `clerk_sign_in_unavailable`. A write sent with a session cookie but without a matching `Origin` or `Referer` is refused.
+
+```json
+{
+  "error": "clerk_sign_in_unavailable",
+  "message": "This library does not accept clerks on this address.",
+  "status": 403
+}
+```
+
+Schema:
+
+```json
+{
+  "type": "object",
+  "description": "JSON error object (`error`, `message`, numeric `status`) for API clients.",
+  "required": [
+    "error",
+    "message",
+    "status"
+  ],
+  "properties": {
+    "error": {
+      "type": "string",
+      "description": "Machine slug (same as [`ErrorBody::code`]).",
+      "example": "not_found"
+    },
+    "message": {
+      "type": "string",
+      "description": "Operator-facing explanation.",
+      "example": "That page or resource was not found."
+    },
+    "status": {
+      "type": "integer",
+      "format": "int32",
+      "description": "Numeric HTTP status (duplicates the response status for clients).",
+      "example": 404,
+      "minimum": 0
+    }
+  }
+}
+```
+
+Status `413`: The body is larger than 2 MB.
+
+```text
+Failed to buffer the request body: length limit exceeded
+```
+
+Schema:
+
+A `text/plain` body: a string.
+
+Status `415`: The request did not declare a JSON body.
+
+```text
+Expected request with `Content-Type: application/json`
+```
+
+Schema:
+
+A `text/plain` body: a string.
+
+Status `422`: The body is not a list of books.
+
+```text
+Failed to deserialize the JSON body into the target type: missing field `books` at line 1 column 2
+```
+
+Schema:
+
+A `text/plain` body: a string.
+
+Status `500`: The library could not be read.
+
+```json
+{
+  "error": "the library could not be read"
+}
+```
+
+Schema:
+
+```json
+{
+  "type": "object",
+  "description": "JSON error object with a single `error` message, written by handlers\nthat report a library or plugin error in their own words.",
+  "required": [
+    "error"
+  ],
+  "properties": {
+    "error": {
+      "type": "string",
+      "description": "What went wrong, as the handler describes it.",
+      "example": "plugin instance 3f9c2b7e-1d4a-4c8e-9b2f-6a7d8e9f0a1b not found"
+    }
+  }
+}
+```
+
+Status `503`: The sign-in could not be checked because the library did not answer in time (`session_check_unavailable`). The response carries `Retry-After`; ask again rather than treating the caller as signed out.
+
+```json
+{
+  "error": "session_check_unavailable",
+  "message": "Your sign-in could not be checked yet. Try again in a moment.",
+  "status": 503
+}
+```
+
+Schema:
+
+```json
+{
+  "type": "object",
+  "description": "JSON error object (`error`, `message`, numeric `status`) for API clients.",
+  "required": [
+    "error",
+    "message",
+    "status"
+  ],
+  "properties": {
+    "error": {
+      "type": "string",
+      "description": "Machine slug (same as [`ErrorBody::code`]).",
+      "example": "not_found"
+    },
+    "message": {
+      "type": "string",
+      "description": "Operator-facing explanation.",
+      "example": "That page or resource was not found."
+    },
+    "status": {
+      "type": "integer",
+      "format": "int32",
+      "description": "Numeric HTTP status (duplicates the response status for clients).",
+      "example": 404,
+      "minimum": 0
+    }
+  }
 }
 ```
 
@@ -11819,6 +12219,7 @@ read the page again when the caller's jobs change.
   - `held` *integer*, **required** — How many of `entries` the library holds (in the shown track). At least 0.
   - `missing` *[`MissingPrice`](schemas.md#missingprice) or null* — What the entries the library lacks cost together, from each one's cheapest store; absent when none has a price, or for a caller who may not see prices.
   - `follow` *[`Follow`](schemas.md#follow) or null* — The caller's follow of the series (and the track it keeps wishing in); absent when they do not follow it.
+  - `taste_match` *[`MatchPercent`](schemas.md#matchpercent) or null* — How well the series' books go with the caller's taste together, 0 to 100: the average of the matches known among `entries`; absent when fewer than two are.
 - `401` — The session ended. Body: [`ErrorMessage`](schemas.md#errormessage) (`application/json`)
   - `error` *string*, **required** — What went wrong, as the handler describes it.
 - `403` — A signed-in user who must enroll a second factor first gets `mfa_enrollment_required`. A library card sent over plain HTTP from another machine gets `transport_insecure`. A library card sent where the node API is not mounted gets `clerk_sign_in_unavailable`. Body: [`ErrorJson`](schemas.md#errorjson) (`application/json`)
@@ -11938,7 +12339,8 @@ Status `200`: The series page.
         "listening": {
           "is_finished": false,
           "is_started": true
-        }
+        },
+        "taste_match": 83
       },
       "card": {
         "work_id": "5b7e2c1d-8a4f-4e3b-9c6d-2f1a0b9e8d7c",
@@ -11976,6 +12378,7 @@ Status `200`: The series page.
         "work_key": "isbn:9780441478125",
         "cover_url": "https://images.example.com/covers/9780441478125.jpg",
         "cover_path": "/api/covers/aHR0cHM6Ly9pbWFnZXMuZXhhbXBsZS5jb20vYy5qcGc.q2fW1n4bJm0Rg9xV3kTzPA",
+        "taste_match": 83,
         "subtitle": "A Hainish Novel",
         "description": "An envoy to the planet Gethen must win the trust of a people who have no fixed gender.",
         "publisher": "Blackstone Publishing",
@@ -12008,7 +12411,8 @@ Status `200`: The series page.
     "notify": true,
     "wish_track": "narration:full:en",
     "created_at": "2026-12-07T12:00:00Z"
-  }
+  },
+  "taste_match": 83
 }
 ```
 
@@ -12419,6 +12823,21 @@ Schema:
                         "type": "null"
                       }
                     ]
+                  },
+                  "taste_match": {
+                    "oneOf": [
+                      {
+                        "type": "integer",
+                        "format": "int32",
+                        "description": "How well the work goes with the caller's taste, 0 to 100, as their\nshelves rank it; absent when that is not known.",
+                        "example": 83,
+                        "maximum": 100,
+                        "minimum": 0
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
                   }
                 }
               },
@@ -12766,6 +13185,21 @@ Schema:
                     "description": "Same-origin path of this cover's processed images, set by the daemon\nwhen `cover_url` is an `https` URL. Append `/128`\n(thumbnail), `/360` (card) or `/full`, so a client can show covers\nwithout loading `cover_url` from another site.",
                     "example": "/api/covers/aHR0cHM6Ly9pbWFnZXMuZXhhbXBsZS5jb20vYy5qcGc.q2fW1n4bJm0Rg9xV3kTzPA"
                   },
+                  "taste_match": {
+                    "oneOf": [
+                      {
+                        "type": "integer",
+                        "format": "int32",
+                        "description": "How well the book goes with the caller's taste, 0 to 100, as its\nshelves rank it; absent when that is not known. Set when the card is\nserved, never stored.",
+                        "example": 83,
+                        "maximum": 100,
+                        "minimum": 0
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
                   "subtitle": {
                     "type": [
                       "string",
@@ -13111,6 +13545,21 @@ Schema:
           "type": "null"
         }
       ]
+    },
+    "taste_match": {
+      "oneOf": [
+        {
+          "type": "integer",
+          "format": "int32",
+          "description": "How well the series' books go with the caller's taste together, 0 to 100:\nthe average of the matches known among `entries`; absent\nwhen fewer than two are.",
+          "example": 83,
+          "maximum": 100,
+          "minimum": 0
+        },
+        {
+          "type": "null"
+        }
+      ]
     }
   }
 }
@@ -13417,6 +13866,7 @@ Status `200`: What it is known for, and the similar series or why there are none
       "image_path": "/api/covers/eyJ1IjoiaHR0cHM6Ly9pbWFnZXMuZXhhbXBsZS5jb20vYy5qcGcifQ",
       "books": 6,
       "held": 2,
+      "taste_match": 78,
       "covers": [
         {
           "work_id": "0b8f6a52-3c1d-4e2f-9a7b-6c5d4e3f2a1b",
@@ -13610,6 +14060,16 @@ Schema:
             "type": "integer",
             "description": "How many of those the library holds.",
             "example": 2,
+            "minimum": 0
+          },
+          "taste_match": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "description": "How well its books match the caller's taste, 0 to 100: the average\nof those of them with a known match; absent with fewer than two.",
+            "example": 78,
             "minimum": 0
           },
           "covers": {
@@ -15278,6 +15738,7 @@ than a week old, a catalog fill is queued and `store.filling` is true.
   - `collaborators` *array of [`CollaboratorJson`](schemas.md#collaboratorjson)*, **required** — On an author page, the narrators of their books, most books first.
   - `genres` *array of [`GenreRowJson`](schemas.md#genrerowjson)*, **required** — On a narrator page, the top genres of `others`.
   - `follow` *[`Follow`](schemas.md#follow) or null* — The caller's follow of the person in this role; absent when they do not follow them.
+  - `taste_match` *[`MatchPercent`](schemas.md#matchpercent) or null* — How well the person's books go with the caller's taste together, 0 to 100: the average of the matches known among `held` and `others`; absent when fewer than two are.
 - `400` — `role` is neither `author` nor `narrator`. Body: string (`text/plain`)
 - `401` — The session ended. Body: [`ErrorMessage`](schemas.md#errormessage) (`application/json`)
   - `error` *string*, **required** — What went wrong, as the handler describes it.
@@ -15381,7 +15842,8 @@ Status `200`: The person page.
         "is_started": true,
         "position_ms": 5400000,
         "duration_ms": 40920000
-      }
+      },
+      "taste_match": 83
     }
   ],
   "series": [
@@ -15440,6 +15902,7 @@ Status `200`: The person page.
       "work_key": "isbn:9780441478125",
       "cover_url": "https://images.example.com/covers/9780441478125.jpg",
       "cover_path": "/api/covers/aHR0cHM6Ly9pbWFnZXMuZXhhbXBsZS5jb20vYy5qcGc.q2fW1n4bJm0Rg9xV3kTzPA",
+      "taste_match": 83,
       "subtitle": "A Hainish Novel",
       "description": "An envoy to the planet Gethen must win the trust of a people who have no fixed gender.",
       "publisher": "Blackstone Publishing",
@@ -15486,7 +15949,8 @@ Status `200`: The person page.
     "notify": true,
     "wish_track": "narration:full:en",
     "created_at": "2026-12-07T12:00:00Z"
-  }
+  },
+  "taste_match": 83
 }
 ```
 
@@ -15780,6 +16244,21 @@ Schema:
                     "minimum": 0
                   }
                 }
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "taste_match": {
+            "oneOf": [
+              {
+                "type": "integer",
+                "format": "int32",
+                "description": "How well the work goes with the caller's taste, 0 to 100, as their\nshelves rank it; absent when that is not known.",
+                "example": 83,
+                "maximum": 100,
+                "minimum": 0
               },
               {
                 "type": "null"
@@ -16167,6 +16646,21 @@ Schema:
             "description": "Same-origin path of this cover's processed images, set by the daemon\nwhen `cover_url` is an `https` URL. Append `/128`\n(thumbnail), `/360` (card) or `/full`, so a client can show covers\nwithout loading `cover_url` from another site.",
             "example": "/api/covers/aHR0cHM6Ly9pbWFnZXMuZXhhbXBsZS5jb20vYy5qcGc.q2fW1n4bJm0Rg9xV3kTzPA"
           },
+          "taste_match": {
+            "oneOf": [
+              {
+                "type": "integer",
+                "format": "int32",
+                "description": "How well the book goes with the caller's taste, 0 to 100, as its\nshelves rank it; absent when that is not known. Set when the card is\nserved, never stored.",
+                "example": 83,
+                "maximum": 100,
+                "minimum": 0
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "subtitle": {
             "type": [
               "string",
@@ -16504,6 +16998,21 @@ Schema:
           "type": "null"
         }
       ]
+    },
+    "taste_match": {
+      "oneOf": [
+        {
+          "type": "integer",
+          "format": "int32",
+          "description": "How well the person's books go with the caller's taste together, 0 to 100:\nthe average of the matches known among `held` and `others`; absent\nwhen fewer than two are.",
+          "example": 83,
+          "maximum": 100,
+          "minimum": 0
+        },
+        {
+          "type": "null"
+        }
+      ]
     }
   }
 }
@@ -16819,6 +17328,7 @@ Status `200`: What their books are known for, and the similar people or why ther
       "image_path": "/api/covers/eyJ1IjoiaHR0cHM6Ly9pbWFnZXMuZXhhbXBsZS5jb20vYy5qcGcifQ",
       "books": 6,
       "held": 2,
+      "taste_match": 78,
       "covers": [
         {
           "work_id": "0b8f6a52-3c1d-4e2f-9a7b-6c5d4e3f2a1b",
@@ -17012,6 +17522,16 @@ Schema:
             "type": "integer",
             "description": "How many of those the library holds.",
             "example": 2,
+            "minimum": 0
+          },
+          "taste_match": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "description": "How well its books match the caller's taste, 0 to 100: the average\nof those of them with a known match; absent with fewer than two.",
+            "example": 78,
             "minimum": 0
           },
           "covers": {

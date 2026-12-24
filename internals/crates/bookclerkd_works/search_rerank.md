@@ -12,10 +12,11 @@ it.
 
 What was searched for comes first: the taste never passes a better
 match of the query. A result's fit to the taste is the one its shelf
-card and its radar show: it is read from the vector stored for the
-text a candidate is embedded from (`taste_text`), measured against
-the searcher's stored profile. No model is asked for it. A result
-with no such vector has no known fit and keeps the store's order.
+card and its radar show (`crate::taste_match::book_fits`): it is read
+from the work's own vector, or the one stored for the text a candidate
+is embedded from, measured against the searcher's stored profile. No
+model is asked for it. A result with no such vector has no known fit
+and keeps the store's order.
 
 A result is embedded from its title, authors and series alone: a search
 page carries little else, and short texts keep a page of new results

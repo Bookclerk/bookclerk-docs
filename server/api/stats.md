@@ -248,7 +248,8 @@ Status `200`: The caller's listening.
         "is_started": true,
         "position_ms": 5400000,
         "duration_ms": 40920000
-      }
+      },
+      "taste_match": 83
     }
   ]
 }
@@ -1032,6 +1033,21 @@ Schema:
                 "type": "null"
               }
             ]
+          },
+          "taste_match": {
+            "oneOf": [
+              {
+                "type": "integer",
+                "format": "int32",
+                "description": "How well the work goes with the caller's taste, 0 to 100, as their\nshelves rank it; absent when that is not known.",
+                "example": 83,
+                "maximum": 100,
+                "minimum": 0
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         }
       },
@@ -1501,7 +1517,8 @@ Status `200`: The patrons' listening, or why there is none to show.
         "is_started": true,
         "position_ms": 5400000,
         "duration_ms": 40920000
-      }
+      },
+      "taste_match": 83
     }
   ]
 }
@@ -2369,6 +2386,21 @@ Schema:
                 "type": "null"
               }
             ]
+          },
+          "taste_match": {
+            "oneOf": [
+              {
+                "type": "integer",
+                "format": "int32",
+                "description": "How well the work goes with the caller's taste, 0 to 100, as their\nshelves rank it; absent when that is not known.",
+                "example": 83,
+                "maximum": 100,
+                "minimum": 0
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         }
       },
@@ -2842,7 +2874,8 @@ Status `200`: What the library holds.
         "is_started": true,
         "position_ms": 5400000,
         "duration_ms": 40920000
-      }
+      },
+      "taste_match": 83
     }
   ]
 }
@@ -3441,6 +3474,21 @@ Schema:
                     "minimum": 0
                   }
                 }
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "taste_match": {
+            "oneOf": [
+              {
+                "type": "integer",
+                "format": "int32",
+                "description": "How well the work goes with the caller's taste, 0 to 100, as their\nshelves rank it; absent when that is not known.",
+                "example": 83,
+                "maximum": 100,
+                "minimum": 0
               },
               {
                 "type": "null"

@@ -12,6 +12,6 @@ there is no approximate index and no engine-specific vector type.
 The matrix is rebuilt from the table when the space's row count or its
 newest write changed (`WorkVectors::current` looks at most every
 `REVALIDATE_EVERY`; the `discover_embed` job of this node asks for a
-look at once when it ends). Search by meaning and "more like this" in
+look at once when it ends). The Library's search and "more like this" in
 `crate::library_works` read it. See `docs/internals/discovery.md`,
-*Searching by meaning*.
+*Searching by meaning*, and `docs/internals/library-search.md`.

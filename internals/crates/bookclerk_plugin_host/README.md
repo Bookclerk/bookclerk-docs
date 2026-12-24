@@ -74,6 +74,7 @@ See `docs/plugins/README.md`, `docs/adr/plugin-workers-rpc-workerd.md`, and
 | [`HandedPass`](#handedpass) | struct | How one account's pass of a handed scan ended. |
 | [`HandedScan`](#handedscan) | struct | What a scan with handed credentials found (`ExternalSource::scan_handed`). |
 | [`LiveBindingUnits`](#livebindingunits) | struct | Where each plugin database binding lives on the active adapter, read from the live `plugin_databases` registry before a library restore replaces it. |
+| [`RefreshLease`](#refreshlease) | struct | The right to refresh one account's sign-in, held from reading it until the renewed one is stored. |
 | [`HostControlPlane`](#hostcontrolplane) | struct | Open control plane for this process. |
 | [`NodeEnrollment`](#nodeenrollment) | struct | Result of `enroll_node`: the bootstrap half of a host control plane. |
 | [`PresentDeployment`](#presentdeployment) | struct | A deployment the database wants present on this node, joined with the instance row and the local install it will run. |
@@ -3017,6 +3018,61 @@ here instead.
 
 Implements: `Clone`, `Debug`, `Default`
 
+### RefreshLease
+
+```rust
+pub struct RefreshLease {
+    /* private fields */
+}
+```
+
+The right to refresh one account's sign-in, held from reading it until
+the renewed one is stored.
+
+It is the account's process-wide lock
+([`bookclerk_source::account_refresh_lock`](../bookclerk_source/README.md#account_refresh_lock)) plus a library lease, since
+the nodes of one library share its accounts. Renewed while it is held;
+give it back with [`Self::release`](#refreshleaserelease). A lease that is only dropped (its
+task panicked) expires on its own.
+
+#### RefreshLease::take
+
+```rust
+pub async fn take(
+    store: &LibraryStore,
+    plugin_key: &str,
+    account_id: &str,
+) -> Result<Option<Self>>
+```
+
+Takes the account's lease, waiting up to two and a half minutes for
+other refreshes of it, in this process and on other nodes, to end.
+
+##### Arguments
+
+* `store` - The library the account belongs to.
+* `plugin_key` - The storefront's PluginKey.
+* `account_id` - The account.
+
+##### Returns
+
+`None` when another refresh still runs after the wait.
+
+##### Errors
+
+Returns an error when the lease cannot be read or written.
+
+#### RefreshLease::release
+
+```rust
+pub async fn release(self)
+```
+
+Gives the lease back, so the next refresh need not wait for it to
+expire. A failure is logged; the lease then expires on its own.
+
+Implements: `Debug`, `Drop`
+
 ### HostControlPlane
 
 ```rust
@@ -4656,6 +4712,33 @@ The session runs its calls one after another. A call that waits for
 other calls of the same plugin to finish, such as `loginComplete`
 waiting for the `loginRequest` calls of a browser sign-in, would
 deadlock there, so this one starts on the vat and the queue moves on.
+
+##### Errors
+
+Returns a plugin error when the guest did not export `storefront` or
+the method fails.
+
+#### PluginSession::storefront_beside_queue
+
+```rust
+pub async fn storefront_beside_queue<T, F, Fut>(&self, call: F) -> Result<T>
+where
+    T: Send + 'static,
+    F: FnOnce(Box<dyn ContentSource>) -> Fut + Send + 'static,
+    Fut: Future<Output = Result<T, PluginError>> + 'static,
+```
+
+One typed `storefront` method that never waits for the call the
+session is running, for work that must start soon: a sign-in refresh
+holds its account's lease, and the running call may be another
+account's long download.
+
+Unlike [`Self::storefront_detached`](#pluginsessionstorefront_detached), which waits for its turn before
+it starts, this one starts at once on the entrypoints already open.
+Only a guest that must be opened first (nothing is open yet, or an
+approved host value changed) makes it wait for the loop, ahead of the
+queue. The call is skipped when the returned future was dropped
+before it started.
 
 ##### Errors
 

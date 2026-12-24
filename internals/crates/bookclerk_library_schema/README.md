@@ -201,6 +201,7 @@ stays in `bookclerk-library`. See `docs/internals/architecture.md`.
 - `models::JobTrigger`
 - `models::LibraryLayout`
 - `models::ListeningProgressRecord`
+- `models::MatchPercent`
 - `models::OidcClientRecord`
 - `models::OperatorSessionRecord`
 - `models::PendingWakeProgress`

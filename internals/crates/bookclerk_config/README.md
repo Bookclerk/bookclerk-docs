@@ -175,6 +175,7 @@ Product narrative: `docs/server/configuration.md`, `docs/server/diagnostics.md`.
 | [`resolve_files_dir`](#resolve_files_dir) | function | Resolve the Bookclerk files directory. |
 | [`parse_destination_filter`](#parse_destination_filter) | function | Parses a destination filter from its raw JSON bytes, sans IO, the way the web API reads it: the strict JSON shape, then trimmed (`DestinationFilter::normalized`) and checked (`DestinationFilter::validate`). |
 | [`detect_distro`](#detect_distro) | function | Best-effort OS distribution string (e.g. `Ubuntu 24.04.1 LTS`). |
+| [`host_name`](#host_name) | function | This machine's host name as the operating system reports it. |
 | [`node_limits`](#node_limits) | function | This process's cgroup v2 CPU and memory limits, or `None` when it has neither (or the platform has no cgroups). |
 | [`host_cpu_rate_max`](#host_cpu_rate_max) | function | Host CPU rate ceiling in one-core percent units (`logical_cpus × 100`). |
 | [`node_logical_cpus`](#node_logical_cpus) | function | Logical CPUs visible to this process (at least 1). |
@@ -5490,6 +5491,23 @@ pub fn detect_distro() -> Option<String>
 ```
 
 Best-effort OS distribution string (e.g. `Ubuntu 24.04.1 LTS`).
+
+### host_name
+
+```rust
+pub fn host_name() -> Option<String>
+```
+
+This machine's host name as the operating system reports it.
+
+Asked of the system rather than read from `HOSTNAME` or `COMPUTERNAME`:
+a service often starts without them, and Bookclerk's own settings are
+the only variables without a platform contract it reads
+(`docs/server/configuration.md`, "Platform variables").
+
+#### Returns
+
+`None` when the name is empty or not UTF-8.
 
 ### node_limits
 

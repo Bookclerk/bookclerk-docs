@@ -707,6 +707,7 @@ One autocomplete / results-page hit (possibly spanning multiple storefronts).
 - `isbn` *string or null* — Canonical ISBN-13 (or ISBN-10 normalized) when published.
 - `cover_url` *string or null* — HTTPS URL for cover art when the catalog exposes one.
 - `cover_path` *string or null* — Same-origin path of this cover's processed images, set by the daemon when `cover_url` is an `https` URL. Append `/128` (thumbnail), `/360` (card) or `/full`, so a client can show covers without loading `cover_url` from another site.
+- `taste_match` *[`MatchPercent`](#matchpercent) or null* — How well the book goes with the caller's taste, 0 to 100, as its shelves rank it; absent when that is not known. Set when the result is served, never stored.
 - `store_editions` *array of [`StoreEdition`](#storeedition)*, **required** — Per-storefront edition ids that collapsed into this work card.
 - `sources` *array of string*, **required** — Storefronts that matched (deduped source ids).
 - `subtitle` *string or null* — Optional subtitle when the catalog distinguishes it from the title.
@@ -1834,6 +1835,7 @@ One tile of a Library browse list.
 - `name` *string*, **required** — Display name.
 - `works` *integer (int64)*, **required** — Held works it names that the caller may see. At least 0.
 - `cover_path` *string or null* — Same-origin path of one of those works' covers.
+- `taste_match` *[`MatchPercent`](#matchpercent) or null* — How well the held works it names go with the caller's taste together, 0 to 100: the average of the matches known among those the caller may see; absent when fewer than two are.
 
 ## ErrorAnswer
 
@@ -3017,6 +3019,25 @@ Where this install keeps its key.
 
 Type: one of `file`, `password_file`, `keychain`, `systemd_creds`
 
+## MatchesRequest
+
+Body of `POST /api/discover/taste/matches`: the books of a list whose
+match with the caller's taste is asked for, each as a radar names one.
+
+- `books` *array of [`RadarRequest`](#radarrequest)*, **required** — At most 48 books, answered in this order. One that names neither a work nor a title, or whose text is too long for a radar, has no known match; the others are still answered.
+
+## MatchPercent
+
+How well a book goes with a person's taste, as the percent shown beside
+it: 0 to 100.
+
+Absent wherever the match is not known (no taste yet, no embedding
+model, a book that has no vector). Unknown is never 0.
+
+Type: integer (int32)
+
+Constraints: at least 0; at most 100
+
 ## MeaningState
 
 Whether a way of reading the library by meaning can be used now.
@@ -3027,7 +3048,7 @@ Type: one of `ready`, `no_model`, `embedding`
 
 Answer of `GET /api/library/works/meaning`.
 
-- `search` *[`MeaningState`](#meaningstate)*, **required** — Whether `search=meaning` answers on this node.
+- `search` *[`MeaningState`](#meaningstate)*, **required** — Whether a search (`q`) also finds works by what they are about on this node; until it does, a search goes by its words.
 - `similar` *[`MeaningState`](#meaningstate)*, **required** — Whether `GET /api/library/works/{id}/similar` lists works.
 
 ## MediaCapabilitiesJson
@@ -4149,6 +4170,7 @@ body names besides these are ignored.
 - `theme` *string or null* — Replacement appearance preference when set (`system`, `light`, `dark`).
 - `taste_chart` *[`TasteChart`](#tastechart) or null* — Replacement chart for My Taste when set.
 - `library_layout` *[`LibraryLayout`](#librarylayout) or null* — Replacement Library layout when set.
+- `show_taste_match` *boolean or null* — Whether books show how well they match the caller's taste, when set.
 
 ## PatchProfileRequest
 
@@ -4329,6 +4351,7 @@ Accounts page (`docs/adr/store-personal-state.md`).
 - `collaborators` *array of [`CollaboratorJson`](#collaboratorjson)*, **required** — On an author page, the narrators of their books, most books first.
 - `genres` *array of [`GenreRowJson`](#genrerowjson)*, **required** — On a narrator page, the top genres of `others`.
 - `follow` *[`Follow`](#follow) or null* — The caller's follow of the person in this role; absent when they do not follow them.
+- `taste_match` *[`MatchPercent`](#matchpercent) or null* — How well the person's books go with the caller's taste together, 0 to 100: the average of the matches known among `held` and `others`; absent when fewer than two are.
 
 ## PersonSeriesJson
 
@@ -5002,6 +5025,7 @@ Normalized Discover/library preferences for the authenticated subject.
 - `theme` *string*, **required** — Appearance preference (`system`, `light`, or `dark`).
 - `taste_chart` *[`TasteChart`](#tastechart)*, **required** — The chart My Taste draws the taste as.
 - `library_layout` *[`LibraryLayout`](#librarylayout)*, **required** — How the Library shows its titles.
+- `show_taste_match` *boolean*, **required** — Whether the web app shows how well books match the caller's taste. `taste_match` is sent either way.
 
 ## ProfileChanged
 
@@ -5358,6 +5382,7 @@ heavy wish-count weight (shared order; not per-viewer personalized).
 - `isbn` *string or null* — Canonical ISBN-13 (or ISBN-10 normalized) when published.
 - `cover_url` *string or null* — HTTPS URL for cover art when the catalog exposes one.
 - `cover_path` *string or null* — Same-origin path of this cover's processed images, set by the daemon when `cover_url` is an `https` URL. Append `/128` (thumbnail), `/360` (card) or `/full`, so a client can show covers without loading `cover_url` from another site.
+- `taste_match` *[`MatchPercent`](#matchpercent) or null* — How well the book goes with the caller's taste, 0 to 100, as their shelves rank it; absent when that is not known. Set when the queue is served, never stored.
 - `wish_count` *integer (int64)*, **required** — Number of distinct users who wishlisted this title.
 - `wishers` *array of [`QueueWisher`](#queuewisher)* — Distinct people who have this title on an open wishlist.
 - `sample_uuids` *array of string*, **required** — Sample Bookclerk user UUIDs who requested this title (privacy-capped).
@@ -5429,6 +5454,7 @@ One ranked recommendation (typically an unowned storefront title).
 - `work_key` *string* — Stable bibliographic key for wishlist / merge (`isbn:` / `asin:` / `soft:`…).
 - `cover_url` *string or null* — Cover art URL when known from a storefront catalog hit or wishlist row.
 - `cover_path` *string or null* — Same-origin path of this cover's processed images, set by the daemon when `cover_url` is an `https` URL. Append `/128` (thumbnail), `/360` (card) or `/full`, so a client can show covers without loading `cover_url` from another site.
+- `taste_match` *[`MatchPercent`](#matchpercent) or null* — How well the book goes with the caller's taste, 0 to 100, as its shelves rank it; absent when that is not known. Set when the card is served, never stored.
 - `subtitle` *string or null* — Optional bibliographic extras from storefront catalog / Audnexus.
 - `description` *string or null* — Publisher or storefront synopsis; may be truncated for embeddings.
 - `publisher` *string or null* — Publisher imprint as reported by the catalog.
@@ -5897,6 +5923,7 @@ A page of series.
 - `held` *integer*, **required** — How many of `entries` the library holds (in the shown track). At least 0.
 - `missing` *[`MissingPrice`](#missingprice) or null* — What the entries the library lacks cost together, from each one's cheapest store; absent when none has a price, or for a caller who may not see prices.
 - `follow` *[`Follow`](#follow) or null* — The caller's follow of the series (and the track it keeps wishing in); absent when they do not follow it.
+- `taste_match` *[`MatchPercent`](#matchpercent) or null* — How well the series' books go with the caller's taste together, 0 to 100: the average of the matches known among `entries`; absent when fewer than two are.
 
 ## SeriesProgress
 
@@ -6234,6 +6261,7 @@ A series or person like the one asked about.
 - `image_path` *string or null* — Path of a person's picture on this server; absent for a series and when no store has one.
 - `books` *integer*, **required** — Its books the caller may see, in the library and at the stores. At least 0.
 - `held` *integer*, **required** — How many of those the library holds. At least 0.
+- `taste_match` *integer (int32) or null* — How well its books match the caller's taste, 0 to 100: the average of those of them with a known match; absent with fewer than two. At least 0.
 - `covers` *array of [`SimilarCoverJson`](#similarcoverjson)*, **required** — Up to five of its books for their covers: a series' in reading order, a person's with the library's own first.
 - `shared` *array of string*, **required** — Genres and themes both are known for, at most three: why they are alike. Empty when they are only close in meaning.
 
@@ -6472,6 +6500,13 @@ How much a patron wants one axis of their taste to count.
 
 Type: one of `less`, `usual`, `more`
 
+## TasteMatches
+
+Answer of `POST /api/discover/taste/matches`.
+
+- `matches` *array of integer (int32) or null*, **required** — Each book's match with the caller's taste, 0 to 100, in the order asked; `null` where it is not known.
+- `pending` *boolean*, **required** — Whether some of the unknown ones are still being measured: ask again in a few seconds. `false` when the rest stay unknown.
+
 ## TasteRadar
 
 Answer of `POST /api/discover/taste/radar`.
@@ -6601,6 +6636,7 @@ Personal wishlist row (also contributes to the shared global queue while open).
 - `published_at` *string or null* — Publication date string from the storefront or enrichment.
 - `genres` *string or null* — Merged genre / category list for display.
 - `language` *string or null* — BCP-47 or storefront language code when known.
+- `taste_match` *[`MatchPercent`](#matchpercent) or null* — How well the book goes with the caller's taste, 0 to 100, as its shelves rank it; absent when that is not known. Set when the row is served, never stored.
 - `store_editions` *array of [`WishlistStoreEdition`](#wishliststoreedition)* — Distinct storefront editions contributing to this wishlist item.
 - `purchase_hints` *array of [`WishlistPurchaseHint`](#wishlistpurchasehint)* — Purchase URLs and prices observed per storefront.
 - `created_at` *string (date-time)*, **required** — RFC 3339 timestamp when the row was inserted.
@@ -7198,6 +7234,7 @@ Storefront edition key for wishlist / queue payloads.
 - `can_edit_state` *boolean*, **required** — Whether the caller can keep their own state for the work (`PUT /api/library/works/{id}/state`): false when the session has no library user, such as the operator token.
 - `genres` *array of [`WorkGenreJson`](#workgenrejson)*, **required** — The genre vocabulary concepts the work's labels resolve to, most specific only.
 - `store_genres` *array of [`StoreGenresJson`](#storegenresjson)*, **required** — The genre labels each source gave, as stored ("What the stores say"): the work's own metadata first, then each store listing.
+- `taste_match` *[`MatchPercent`](#matchpercent) or null* — How well the work goes with the caller's taste, 0 to 100, as their shelves rank it; absent when that is not known.
 
 ## WorkEntitiesJson
 
@@ -7307,6 +7344,7 @@ One work in a page of `GET /api/library/works`.
 - `narrators` *array of string*, **required** — Narrators of the work's editions, by name.
 - `stores` *array of string*, **required** — The stores the work is held through: the id of the deployed storefront (what store names and icons are looked up by), or the plugin key of one that is not deployed on this node.
 - `listening` *[`WorkListeningJson`](#worklisteningjson) or null* — How far the caller is in the work; absent when they have not started it, and for a caller with no listening of their own.
+- `taste_match` *[`MatchPercent`](#matchpercent) or null* — How well the work goes with the caller's taste, 0 to 100, as their shelves rank it; absent when that is not known.
 
 ## WorkTag
 

@@ -816,6 +816,14 @@ store_editions: StoreEdition[];
 subtitle?: string | null;
 ```
 
+##### taste\_match?
+
+```ts
+taste_match?: number;
+```
+
+How well it matches the viewer's taste, 0 to 100; absent when not known.
+
 ##### title
 
 ```ts
@@ -1966,6 +1974,15 @@ Display name.
 
 [`EntityLink`](#entitylink).[`name`](#name-1)
 
+##### taste\_match?
+
+```ts
+taste_match?: number;
+```
+
+The average match of its books with the viewer's taste, 0 to 100;
+absent when fewer than two are known.
+
 ##### works
 
 ```ts
@@ -2438,6 +2455,14 @@ store_editions?: StoreEdition[];
 ```ts
 subtitle?: string | null;
 ```
+
+##### taste\_match?
+
+```ts
+taste_match?: number;
+```
+
+How well it matches the viewer's taste, 0 to 100; absent when not known.
 
 ##### taste\_score?
 
@@ -3373,7 +3398,7 @@ What `GET /api/library/works/meaning` reports.
 search: MeaningState;
 ```
 
-Whether a works search with `search: "meaning"` answers.
+Whether a works search also finds books by what they are about.
 
 ##### similar
 
@@ -4974,6 +4999,15 @@ store: EntityStoreText;
 ```
 
 What a store says about them.
+
+##### taste\_match?
+
+```ts
+taste_match?: number;
+```
+
+The average match of its books with the viewer's taste, 0 to 100;
+absent when fewer than two are known.
 
 ***
 
@@ -7282,6 +7316,14 @@ store_editions?: StoreEdition[];
 subtitle?: string | null;
 ```
 
+##### taste\_match?
+
+```ts
+taste_match?: number;
+```
+
+How well it matches the viewer's taste, 0 to 100; absent when not known.
+
 ##### title
 
 ```ts
@@ -7977,6 +8019,15 @@ store: EntityStoreText;
 ```
 
 What a store says about it.
+
+##### taste\_match?
+
+```ts
+taste_match?: number;
+```
+
+The average match of its books with the viewer's taste, 0 to 100;
+absent when fewer than two are known.
 
 ##### track?
 
@@ -9069,6 +9120,14 @@ store_editions?: StoreEdition[];
 subtitle?: string | null;
 ```
 
+##### taste\_match?
+
+```ts
+taste_match?: number;
+```
+
+How well it matches the viewer's taste, 0 to 100; absent when not known.
+
 ##### title
 
 ```ts
@@ -9364,6 +9423,14 @@ library_layout: LibraryLayout;
 
 How the Library shows its titles.
 
+##### show\_taste\_match
+
+```ts
+show_taste_match: boolean;
+```
+
+Whether books show how well they match the viewer's taste.
+
 ##### taste\_chart
 
 ```ts
@@ -9524,6 +9591,14 @@ store_genres?: StoreGenres[];
 ```
 
 The genre labels each source gave ("What the stores say").
+
+##### taste\_match?
+
+```ts
+taste_match?: number;
+```
+
+How well it matches the viewer's taste, 0 to 100; absent when not known.
 
 ##### title
 
@@ -9788,14 +9863,6 @@ q?: string;
 ```
 
 Search text; matches come best first and `sort` is ignored.
-
-##### search?
-
-```ts
-search?: WorkSearchMode;
-```
-
-How `q` is matched; `words` when omitted. Only sent with `q`.
 
 ##### since?
 
@@ -10144,6 +10211,14 @@ stores?: string[];
 ```
 
 Ids of the stores the work is held through (`audible`, `libro`, ...).
+
+##### taste\_match?
+
+```ts
+taste_match?: number;
+```
+
+How well it matches the caller's taste, 0 to 100; absent when not known.
 
 ##### title
 
@@ -10511,6 +10586,16 @@ type ExpressionKind = "text" | "narration" | "dramatisation" | "graphic" | "orig
 ```
 
 How an expression renders its work.
+
+***
+
+### FixedFacet
+
+```ts
+type FixedFacet = "progress" | "match";
+```
+
+The facets whose values are fixed, so the server lists none.
 
 ***
 
@@ -11127,13 +11212,15 @@ type WorkFacet =
   | "progress"
   | "status"
   | "media_kind"
-  | "kind";
+  | "kind"
+  | "match";
 ```
 
 What `facet` and `value` filter works by: a value list of the page index
 (`library_tag` is a library tag everyone sees), the caller's own tags
 (`tag`), their progress (see [ListeningStage](#listeningstage)), the acquire state,
-the format, or book or podcast.
+the format, book or podcast, or the lowest match with the caller's taste
+(`match`: `60` or `80`, a percentage).
 
 ***
 
@@ -11144,17 +11231,6 @@ type WorkKind = "book" | "podcast";
 ```
 
 What a work is: a book, or a podcast (its show).
-
-***
-
-### WorkSearchMode
-
-```ts
-type WorkSearchMode = "words" | "meaning";
-```
-
-How a works search reads `q`: by its words, or by what it means (which
-needs the library's embedding model; see [fetchMeaningStatus](#fetchmeaningstatus)).
 
 ***
 
@@ -11173,10 +11249,19 @@ works in no series.
 ### WorkSort
 
 ```ts
-type WorkSort = "title" | "author" | "series" | "purchased" | "added" | "length";
+type WorkSort = 
+  | "for_you"
+  | "title"
+  | "author"
+  | "series"
+  | "purchased"
+  | "added"
+  | "length";
 ```
 
 How `/api/library/works` orders a page (ignored while searching).
+`for_you` puts the best matches with the caller's taste first and works
+whose match is not known last.
 
 ***
 
@@ -12220,7 +12305,7 @@ Fetches one page of a facet's values across the library's held works.
 
 | Parameter | Type | Description |
 | ------ | ------ | ------ |
-| `facet` | \| `"source"` \| `"tag"` \| `"kind"` \| `"status"` \| `"author"` \| `"series"` \| `"narrator"` \| `"genre"` \| `"publisher"` \| `"library_tag"` \| `"collection"` \| `"media_kind"` | The facet (not `progress`, whose values are fixed). |
+| `facet` | \| `"source"` \| `"tag"` \| `"kind"` \| `"status"` \| `"author"` \| `"series"` \| `"narrator"` \| `"genre"` \| `"publisher"` \| `"library_tag"` \| `"collection"` \| `"media_kind"` | The facet (not one of [FixedFacet](#fixedfacet)). |
 | `cursor?` | `string` | The previous page's `next_cursor`; omitted for the first. |
 
 #### Returns
@@ -13858,7 +13943,7 @@ Partially updates the signed-in user's preferences.
 
 | Parameter | Type | Description |
 | ------ | ------ | ------ |
-| `body` | \{ `default_view?`: [`AppView`](#appview); `disabled_shelves?`: `string`[]; `discover_excluded_sources?`: `string`[]; `discover_language?`: `string` \| `null`; `discover_sort?`: [`CatalogSearchSort`](#catalogsearchsort); `discover_sort_dir?`: `"desc"` \| `"asc"`; `library_layout?`: [`LibraryLayout`](#librarylayout); `taste_chart?`: [`TasteChart`](#tastechart); `theme?`: `ThemePreference`; \} | Fields to patch (`discover_language: null` clears to browser default). |
+| `body` | \{ `default_view?`: [`AppView`](#appview); `disabled_shelves?`: `string`[]; `discover_excluded_sources?`: `string`[]; `discover_language?`: `string` \| `null`; `discover_sort?`: [`CatalogSearchSort`](#catalogsearchsort); `discover_sort_dir?`: `"desc"` \| `"asc"`; `library_layout?`: [`LibraryLayout`](#librarylayout); `show_taste_match?`: `boolean`; `taste_chart?`: [`TasteChart`](#tastechart); `theme?`: `ThemePreference`; \} | Fields to patch (`discover_language: null` clears to browser default). |
 | `body.default_view?` | [`AppView`](#appview) | - |
 | `body.disabled_shelves?` | `string`[] | - |
 | `body.discover_excluded_sources?` | `string`[] | - |
@@ -13866,6 +13951,7 @@ Partially updates the signed-in user's preferences.
 | `body.discover_sort?` | [`CatalogSearchSort`](#catalogsearchsort) | - |
 | `body.discover_sort_dir?` | `"desc"` \| `"asc"` | - |
 | `body.library_layout?` | [`LibraryLayout`](#librarylayout) | - |
+| `body.show_taste_match?` | `boolean` | - |
 | `body.taste_chart?` | [`TasteChart`](#tastechart) | - |
 | `body.theme?` | `ThemePreference` | - |
 

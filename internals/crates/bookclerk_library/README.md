@@ -292,6 +292,7 @@ the external guest RPC. This crate owns the greenfield schema
 - `models::JobTrigger`
 - `models::LibraryLayout`
 - `models::ListeningProgressRecord`
+- `models::MatchPercent`
 - `models::OidcClientRecord`
 - `models::OperatorSessionRecord`
 - `models::PendingWakeProgress`
@@ -519,6 +520,8 @@ the external guest RPC. This crate owns the greenfield schema
 - `store::entity_pages::PersonRole`
 - `store::entity_pages::SeriesEntryRow`
 - `store::entity_pages::SeriesPageRows`
+- `store::entity_pages::TastePageCursor`
+- `store::entity_pages::TastePageCursorError`
 - `store::entity_pages::MAX_BROWSE_CURSOR_BYTES`
 - `store::entity_pages::MAX_BROWSE_CURSOR_FIELD_BYTES`
 - `store::event_outbox::deliver_after_for`
@@ -848,15 +851,20 @@ the external guest RPC. This crate owns the greenfield schema
 - `store::StatsSettingsBody`
 - `store::MAX_SHARED_GOAL_HOURS`
 - `store::parse_taste_axis_request`
+- `store::parse_taste_matches_request`
 - `store::parse_taste_radar_request`
 - `store::parse_taste_settings_request`
 - `store::AxisChoiceBody`
+- `store::MatchesRequest`
 - `store::RadarBook`
 - `store::RadarRequest`
 - `store::TasteSettingsBody`
+- `store::MAX_MATCH_BOOKS`
 - `store::MAX_RADAR_TITLE_BYTES`
 - `store::parse_works_filters`
+- `store::ByTaste`
 - `store::ListeningStage`
+- `store::MatchFloor`
 - `store::WorkListening`
 - `store::WorkRowNames`
 - `store::WorksFilters`

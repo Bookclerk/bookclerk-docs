@@ -296,6 +296,7 @@ Recommendations, catalog search and title metadata.
 | [`GET /api/images/{token}`](discover.md#get-apiimagestoken) | Serves a signed image that is not a cover as a 128 px JPEG. |
 | [`GET /api/stores/{id}/icon`](discover.md#get-apistoresidicon) | Serves a storefront's or integration's icon as a 128 px JPEG through the cover service. |
 | [`POST /api/discover/taste/radar`](discover.md#post-apidiscovertasteradar) | Places one book on the caller's taste radar. |
+| [`POST /api/discover/taste/matches`](discover.md#post-apidiscovertastematches) | Says how well each book of a list matches the caller's taste. |
 | [`GET /api/discover/taste`](discover.md#get-apidiscovertaste) | Shows the caller's taste: the axes of their taste profile with the works that make each, how much each weighs, and their choices for it. |
 | [`PATCH /api/discover/taste`](discover.md#patch-apidiscovertaste) | Sets whether the library's shelves may stand in for the caller's taste while they have few books of their own. A change builds the taste again. |
 | [`PATCH /api/discover/taste/axes/{axis_id}`](discover.md#patch-apidiscovertasteaxesaxis_id) | Renames one axis of the caller's taste or sets how much it should count. The axis must be on the caller's current profile. A name is shown at once; how much an axis counts reaches the shelves at their next ranking. |
