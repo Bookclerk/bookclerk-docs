@@ -30600,7 +30600,9 @@ Status `200`: One page of series.
       "id": "ser_923b1b33f6d5e7adca185a308b05436c",
       "name": "The Expanse",
       "works": 4,
-      "cover_path": "/api/covers/eyJ1IjoiaHR0cHM6Ly9pbWFnZXMuZXhhbXBsZS5jb20vYy5qcGcifQ",
+      "cover_paths": [
+        "/api/covers/eyJ1IjoiaHR0cHM6Ly9pbWFnZXMuZXhhbXBsZS5jb20vYy5qcGcifQ"
+      ],
       "picture_path": "/api/covers/eyJ1IjoiaHR0cHM6Ly9pbWFnZXMuZXhhbXBsZS5jb20vYS5qcGcifQ",
       "taste_match": 83
     }
@@ -30627,7 +30629,8 @@ Schema:
         "required": [
           "id",
           "name",
-          "works"
+          "works",
+          "cover_paths"
         ],
         "properties": {
           "id": {
@@ -30647,13 +30650,15 @@ Schema:
             "example": 4,
             "minimum": 0
           },
-          "cover_path": {
-            "type": [
-              "string",
-              "null"
-            ],
-            "description": "Same-origin path of one of those works' covers.",
-            "example": "/api/covers/eyJ1IjoiaHR0cHM6Ly9pbWFnZXMuZXhhbXBsZS5jb20vYy5qcGcifQ"
+          "cover_paths": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Same-origin paths of the covers of up to three of those works; empty\nwhen none has one.",
+            "example": [
+              "/api/covers/eyJ1IjoiaHR0cHM6Ly9pbWFnZXMuZXhhbXBsZS5jb20vYy5qcGcifQ"
+            ]
           },
           "picture_path": {
             "type": [
@@ -30955,7 +30960,9 @@ Status `200`: One page of authors.
       "id": "ser_923b1b33f6d5e7adca185a308b05436c",
       "name": "The Expanse",
       "works": 4,
-      "cover_path": "/api/covers/eyJ1IjoiaHR0cHM6Ly9pbWFnZXMuZXhhbXBsZS5jb20vYy5qcGcifQ",
+      "cover_paths": [
+        "/api/covers/eyJ1IjoiaHR0cHM6Ly9pbWFnZXMuZXhhbXBsZS5jb20vYy5qcGcifQ"
+      ],
       "picture_path": "/api/covers/eyJ1IjoiaHR0cHM6Ly9pbWFnZXMuZXhhbXBsZS5jb20vYS5qcGcifQ",
       "taste_match": 83
     }
@@ -30982,7 +30989,8 @@ Schema:
         "required": [
           "id",
           "name",
-          "works"
+          "works",
+          "cover_paths"
         ],
         "properties": {
           "id": {
@@ -31002,13 +31010,15 @@ Schema:
             "example": 4,
             "minimum": 0
           },
-          "cover_path": {
-            "type": [
-              "string",
-              "null"
-            ],
-            "description": "Same-origin path of one of those works' covers.",
-            "example": "/api/covers/eyJ1IjoiaHR0cHM6Ly9pbWFnZXMuZXhhbXBsZS5jb20vYy5qcGcifQ"
+          "cover_paths": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Same-origin paths of the covers of up to three of those works; empty\nwhen none has one.",
+            "example": [
+              "/api/covers/eyJ1IjoiaHR0cHM6Ly9pbWFnZXMuZXhhbXBsZS5jb20vYy5qcGcifQ"
+            ]
           },
           "picture_path": {
             "type": [
@@ -31310,7 +31320,9 @@ Status `200`: One page of narrators.
       "id": "ser_923b1b33f6d5e7adca185a308b05436c",
       "name": "The Expanse",
       "works": 4,
-      "cover_path": "/api/covers/eyJ1IjoiaHR0cHM6Ly9pbWFnZXMuZXhhbXBsZS5jb20vYy5qcGcifQ",
+      "cover_paths": [
+        "/api/covers/eyJ1IjoiaHR0cHM6Ly9pbWFnZXMuZXhhbXBsZS5jb20vYy5qcGcifQ"
+      ],
       "picture_path": "/api/covers/eyJ1IjoiaHR0cHM6Ly9pbWFnZXMuZXhhbXBsZS5jb20vYS5qcGcifQ",
       "taste_match": 83
     }
@@ -31337,7 +31349,8 @@ Schema:
         "required": [
           "id",
           "name",
-          "works"
+          "works",
+          "cover_paths"
         ],
         "properties": {
           "id": {
@@ -31357,13 +31370,15 @@ Schema:
             "example": 4,
             "minimum": 0
           },
-          "cover_path": {
-            "type": [
-              "string",
-              "null"
-            ],
-            "description": "Same-origin path of one of those works' covers.",
-            "example": "/api/covers/eyJ1IjoiaHR0cHM6Ly9pbWFnZXMuZXhhbXBsZS5jb20vYy5qcGcifQ"
+          "cover_paths": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Same-origin paths of the covers of up to three of those works; empty\nwhen none has one.",
+            "example": [
+              "/api/covers/eyJ1IjoiaHR0cHM6Ly9pbWFnZXMuZXhhbXBsZS5jb20vYy5qcGcifQ"
+            ]
           },
           "picture_path": {
             "type": [

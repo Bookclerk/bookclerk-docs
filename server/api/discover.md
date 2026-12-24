@@ -12833,6 +12833,7 @@ read the page again when the caller's jobs change.
   - `id` *string*, **required** — The series' id: the one asked for, or the one it merged into.
   - `name` *string*, **required** — Display name.
   - `authors` *array of [`EntityLinkJson`](schemas.md#entitylinkjson)*, **required** — The series' authors, most books first.
+  - `narrators` *array of [`EntityLinkJson`](schemas.md#entitylinkjson)*, **required** — Who reads its books, most books first, at most 24.
   - `store` *[`StoreTextJson`](schemas.md#storetextjson)*, **required** — What a store says about the series.
   - `tracks` *array of [`SeriesTrackJson`](schemas.md#seriestrackjson)*, **required** — The kinds of recording the series exists in (narrated, dramatised, abridged, another language), by key; one per tab.
   - `track` *string or null* — The `key` of the track `entries` show; absent when the series has no recordings to split.
@@ -12910,10 +12911,17 @@ Status `200`: The series page.
       "name": "The Expanse"
     }
   ],
+  "narrators": [
+    {
+      "id": "ser_923b1b33f6d5e7adca185a308b05436c",
+      "name": "The Expanse"
+    }
+  ],
   "store": {
     "description": "Humanity has colonized the solar system.",
     "image_path": "/api/covers/eyJ1IjoiaHR0cHM6Ly9pbWFnZXMuZXhhbXBsZS5jb20vYy5qcGcifQ",
     "page_url": "https://www.audible.com/series/B0123",
+    "source": "audible",
     "book_count": 9,
     "filling": false
   },
@@ -13047,6 +13055,7 @@ Schema:
     "id",
     "name",
     "authors",
+    "narrators",
     "store",
     "tracks",
     "entries",
@@ -13087,6 +13096,30 @@ Schema:
       },
       "description": "The series' authors, most books first."
     },
+    "narrators": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "description": "A series or person, as a page links to it.",
+        "required": [
+          "id",
+          "name"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The library's id for the series or person.",
+            "example": "ser_923b1b33f6d5e7adca185a308b05436c"
+          },
+          "name": {
+            "type": "string",
+            "description": "Display name.",
+            "example": "The Expanse"
+          }
+        }
+      },
+      "description": "Who reads its books, most books first, at most 24."
+    },
     "store": {
       "type": "object",
       "description": "What a store says about the series.",
@@ -13117,6 +13150,14 @@ Schema:
           ],
           "description": "The store's own page; absent for a caller who may not see store\nlinks.",
           "example": "https://www.audible.com/series/B0123"
+        },
+        "source": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "PluginKey of the store the text and the page are from; absent when no\nstore has said anything yet.",
+          "example": "audible"
         },
         "book_count": {
           "type": [
@@ -14668,7 +14709,7 @@ Schema:
               "string",
               "null"
             ],
-            "description": "Path of a person's picture on this server; absent for a series and\nwhen no store has one.",
+            "description": "Path of a person's picture on this server; absent for a series and\nwhen no source has one.",
             "example": "/api/covers/eyJ1IjoiaHR0cHM6Ly9pbWFnZXMuZXhhbXBsZS5jb20vYy5qcGcifQ"
           },
           "books": {
@@ -16332,7 +16373,8 @@ A `text/plain` body: a string.
 
 Reads an author or narrator page: their held books, their series,
 their other books the pool knows and, on an author page, the narrators
-they work with (on a narrator page, the top genres of their books).
+they work with (on a narrator page, the authors they read and the top
+genres of their books).
 
 Reads stored data only. When the person's store text is missing or more
 than a week old, a catalog fill is queued and `store.filling` is true;
@@ -16359,7 +16401,7 @@ month ago, a person lookup is queued and `about.filling` is true.
   - `held` *array of [`WorkSummaryJson`](schemas.md#worksummaryjson)*, **required** — Their books the library holds, by title.
   - `series` *array of [`PersonSeriesJson`](schemas.md#personseriesjson)*, **required** — The series of their books, by name.
   - `others` *array of [`Recommendation`](schemas.md#recommendation)*, **required** — Their other books the pool knows, newest first.
-  - `collaborators` *array of [`CollaboratorJson`](schemas.md#collaboratorjson)*, **required** — On an author page, the narrators of their books, most books first.
+  - `collaborators` *array of [`CollaboratorJson`](schemas.md#collaboratorjson)*, **required** — Who they make books with, most books first, without themselves: on an author page the narrators of their books, on a narrator page the authors they read.
   - `genres` *array of [`GenreRowJson`](schemas.md#genrerowjson)*, **required** — On a narrator page, the top genres of `others`.
   - `follow` *[`Follow`](schemas.md#follow) or null* — The caller's follow of the person in this role; absent when they do not follow them.
   - `taste_match` *[`MatchPercent`](schemas.md#matchpercent) or null* — How well the person's books go with the caller's taste together, 0 to 100: the average of the matches known among `held` and `others`; absent when fewer than two are.
@@ -16432,6 +16474,7 @@ Status `200`: The person page.
     "description": "Humanity has colonized the solar system.",
     "image_path": "/api/covers/eyJ1IjoiaHR0cHM6Ly9pbWFnZXMuZXhhbXBsZS5jb20vYy5qcGcifQ",
     "page_url": "https://www.audible.com/series/B0123",
+    "source": "audible",
     "book_count": 9,
     "filling": false
   },
@@ -16669,6 +16712,14 @@ Schema:
           ],
           "description": "The store's own page; absent for a caller who may not see store\nlinks.",
           "example": "https://www.audible.com/series/B0123"
+        },
+        "source": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "PluginKey of the store the text and the page are from; absent when no\nstore has said anything yet.",
+          "example": "audible"
         },
         "book_count": {
           "type": [
@@ -17722,7 +17773,7 @@ Schema:
           }
         }
       },
-      "description": "On an author page, the narrators of their books, most books first."
+      "description": "Who they make books with, most books first, without themselves: on an\nauthor page the narrators of their books, on a narrator page the\nauthors they read."
     },
     "genres": {
       "type": "array",
@@ -18320,7 +18371,7 @@ Schema:
               "string",
               "null"
             ],
-            "description": "Path of a person's picture on this server; absent for a series and\nwhen no store has one.",
+            "description": "Path of a person's picture on this server; absent for a series and\nwhen no source has one.",
             "example": "/api/covers/eyJ1IjoiaHR0cHM6Ly9pbWFnZXMuZXhhbXBsZS5jb20vYy5qcGcifQ"
           },
           "books": {

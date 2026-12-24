@@ -311,7 +311,7 @@ Recommendations, catalog search and title metadata.
 | [`PUT /api/follows/{kind}/{id}`](discover.md#put-apifollowskindid) | Follows a series, author or narrator, or changes how. |
 | [`DELETE /api/follows/{kind}/{id}`](discover.md#delete-apifollowskindid) | Stops following a series, author or narrator. |
 | [`POST /api/series/{id}/wish`](discover.md#post-apiseriesidwish) | Wishes for a whole series, and keeps wishing. |
-| [`GET /api/contributors/{id}`](discover.md#get-apicontributorsid) | Reads an author or narrator page: their held books, their series, their other books the pool knows and, on an author page, the narrators they work with (on a narrator page, the top genres of their books). |
+| [`GET /api/contributors/{id}`](discover.md#get-apicontributorsid) | Reads an author or narrator page: their held books, their series, their other books the pool knows and, on an author page, the narrators they work with (on a narrator page, the authors they read and the top genres of their books). |
 | [`GET /api/contributors/{id}/similar`](discover.md#get-apicontributorsidsimilar) | Lists the authors or narrators most like one, and what their books are known for. |
 | [`GET /api/works/{work_id}/entities`](discover.md#get-apiworkswork_identities) | Reads the series, authors and narrators of one work, so a card or a title can link its names to their pages. |
 | [`GET /api/samples/{token}`](discover.md#get-apisamplestoken) | Plays a storefront's sample of a title. |

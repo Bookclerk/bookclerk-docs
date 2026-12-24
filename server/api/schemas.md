@@ -1841,7 +1841,7 @@ One tile of a Library browse list.
 - `id` *string*, **required** — The series' or person's id.
 - `name` *string*, **required** — Display name.
 - `works` *integer (int64)*, **required** — Held works it names that the caller may see. At least 0.
-- `cover_path` *string or null* — Same-origin path of one of those works' covers.
+- `cover_paths` *array of string*, **required** — Same-origin paths of the covers of up to three of those works; empty when none has one.
 - `picture_path` *string or null* — Same-origin path of the person's picture; absent for a series, and for a person no source has a picture of.
 - `taste_match` *[`MatchPercent`](#matchpercent) or null* — How well the held works it names go with the caller's taste together, 0 to 100: the average of the matches known among those the caller may see; absent when fewer than two are.
 
@@ -4419,7 +4419,7 @@ Where a biography or picture came from, for its credit line.
 - `held` *array of [`WorkSummaryJson`](#worksummaryjson)*, **required** — Their books the library holds, by title.
 - `series` *array of [`PersonSeriesJson`](#personseriesjson)*, **required** — The series of their books, by name.
 - `others` *array of [`Recommendation`](#recommendation)*, **required** — Their other books the pool knows, newest first.
-- `collaborators` *array of [`CollaboratorJson`](#collaboratorjson)*, **required** — On an author page, the narrators of their books, most books first.
+- `collaborators` *array of [`CollaboratorJson`](#collaboratorjson)*, **required** — Who they make books with, most books first, without themselves: on an author page the narrators of their books, on a narrator page the authors they read.
 - `genres` *array of [`GenreRowJson`](#genrerowjson)*, **required** — On a narrator page, the top genres of `others`.
 - `follow` *[`Follow`](#follow) or null* — The caller's follow of the person in this role; absent when they do not follow them.
 - `taste_match` *[`MatchPercent`](#matchpercent) or null* — How well the person's books go with the caller's taste together, 0 to 100: the average of the matches known among `held` and `others`; absent when fewer than two are.
@@ -5994,6 +5994,7 @@ A page of series.
 - `id` *string*, **required** — The series' id: the one asked for, or the one it merged into.
 - `name` *string*, **required** — Display name.
 - `authors` *array of [`EntityLinkJson`](#entitylinkjson)*, **required** — The series' authors, most books first.
+- `narrators` *array of [`EntityLinkJson`](#entitylinkjson)*, **required** — Who reads its books, most books first, at most 24.
 - `store` *[`StoreTextJson`](#storetextjson)*, **required** — What a store says about the series.
 - `tracks` *array of [`SeriesTrackJson`](#seriestrackjson)*, **required** — The kinds of recording the series exists in (narrated, dramatised, abridged, another language), by key; one per tab.
 - `track` *string or null* — The `key` of the track `entries` show; absent when the series has no recordings to split.
@@ -6336,7 +6337,7 @@ A series or person like the one asked about.
 - `id` *string*, **required** — The id its page is opened with.
 - `name` *string*, **required** — Display name.
 - `authors` *array of [`EntityLinkJson`](#entitylinkjson)*, **required** — A series' authors, most books first; empty for a person.
-- `image_path` *string or null* — Path of a person's picture on this server; absent for a series and when no store has one.
+- `image_path` *string or null* — Path of a person's picture on this server; absent for a series and when no source has one.
 - `books` *integer*, **required** — Its books the caller may see, in the library and at the stores. At least 0.
 - `held` *integer*, **required** — How many of those the library holds. At least 0.
 - `taste_match` *integer (int32) or null* — How well its books match the caller's taste, 0 to 100: the average of those of them with a known match; absent with fewer than two. At least 0.
@@ -6527,6 +6528,7 @@ What a store says about a series or person.
 - `description` *string or null* — The store's description or biography, whole.
 - `image_path` *string or null* — Same-origin path of the store's image (a series cover or a photo).
 - `page_url` *string or null* — The store's own page; absent for a caller who may not see store links.
+- `source` *string or null* — PluginKey of the store the text and the page are from; absent when no store has said anything yet.
 - `book_count` *integer (int32) or null* — How many books the store lists in the series (or by the person). At least 0.
 - `filling` *boolean*, **required** — True while a catalog fill queued for this page has not finished: read the page again when the caller's jobs change.
 

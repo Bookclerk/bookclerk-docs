@@ -1863,6 +1863,7 @@ A series or person a page links to.
 - [`PersonSeries`](#personseries)
 - [`Collaborator`](#collaborator)
 - [`EntityTile`](#entitytile)
+- [`SimilarEntity`](#similarentity)
 
 #### Properties
 
@@ -1930,6 +1931,14 @@ page_url?: string;
 
 The store's own page; absent for a patron who may not see store links.
 
+##### source?
+
+```ts
+source?: string;
+```
+
+Id of the store the text and the page are from; absent when none has any.
+
 ***
 
 ### EntityTile
@@ -1942,13 +1951,13 @@ One tile of a Library browse list.
 
 #### Properties
 
-##### cover\_path?
+##### cover\_paths
 
 ```ts
-cover_path?: string;
+cover_paths: string[];
 ```
 
-Same-origin path of one of those works' covers.
+Same-origin paths of the covers of up to three of those works.
 
 ##### id
 
@@ -5183,7 +5192,7 @@ Their biography and picture, with where each came from.
 collaborators: Collaborator[];
 ```
 
-On an author page, the narrators of their books.
+On an author page the narrators of their books, on a narrator page the authors they read.
 
 ##### follow?
 
@@ -8281,6 +8290,14 @@ name: string;
 
 Display name.
 
+##### narrators
+
+```ts
+narrators: EntityLink[];
+```
+
+Who reads its books, most books first.
+
 ##### store
 
 ```ts
@@ -8454,6 +8471,38 @@ value: string;
 
 ***
 
+### SharedLabel
+
+A genre or theme the books of a page share.
+
+#### Properties
+
+##### id?
+
+```ts
+id?: string;
+```
+
+Genre id, as the Library's genre filter takes it; absent for a theme.
+
+##### label
+
+```ts
+label: string;
+```
+
+The words to show.
+
+##### work\_ids
+
+```ts
+work_ids: string[];
+```
+
+The page's books that carry it.
+
+***
+
 ### ShelfKindInfo
 
 Shelf kind id/label for preference toggles.
@@ -8471,6 +8520,183 @@ id: string;
 ```ts
 label: string;
 ```
+
+***
+
+### SimilarCover
+
+One book of a similar series or person, for its cover.
+
+#### Properties
+
+##### cover\_path?
+
+```ts
+cover_path?: string;
+```
+
+Same-origin path of its cover; absent without one.
+
+##### title
+
+```ts
+title: string;
+```
+
+Its title.
+
+##### work\_id
+
+```ts
+work_id: string;
+```
+
+The book's work.
+
+***
+
+### SimilarEntities
+
+What a series or person is known for, and the ones most like it.
+
+#### Properties
+
+##### known\_for
+
+```ts
+known_for: object;
+```
+
+The genres and themes its books share, best first.
+
+###### genres
+
+```ts
+genres: SharedLabel[];
+```
+
+###### themes
+
+```ts
+themes: SharedLabel[];
+```
+
+##### pending
+
+```ts
+pending: boolean;
+```
+
+Whether asking again in a few seconds may list more.
+
+##### similar
+
+```ts
+similar: SimilarEntity[];
+```
+
+The most alike, closest first.
+
+##### state
+
+```ts
+state: "ready" | "no_model" | "embedding";
+```
+
+`ready` when `similar` was looked up; otherwise why it is empty.
+
+***
+
+### SimilarEntity
+
+A series or person like the one a page is about.
+
+#### Extends
+
+- [`EntityLink`](#entitylink)
+
+#### Properties
+
+##### authors
+
+```ts
+authors: EntityLink[];
+```
+
+A series' authors; empty for a person.
+
+##### books
+
+```ts
+books: number;
+```
+
+Its books the caller may see, in the library and at the stores.
+
+##### covers
+
+```ts
+covers: SimilarCover[];
+```
+
+Up to five of its books for their covers.
+
+##### held
+
+```ts
+held: number;
+```
+
+How many of those the library holds.
+
+##### id
+
+```ts
+id: string;
+```
+
+The library's id for the series or person.
+
+###### Inherited from
+
+[`EntityLink`](#entitylink).[`id`](#id-5)
+
+##### image\_path?
+
+```ts
+image_path?: string;
+```
+
+Same-origin path of a person's picture; absent for a series.
+
+##### name
+
+```ts
+name: string;
+```
+
+Display name.
+
+###### Inherited from
+
+[`EntityLink`](#entitylink).[`name`](#name-1)
+
+##### shared
+
+```ts
+shared: string[];
+```
+
+Genres and themes both share, at most three.
+
+##### taste\_match?
+
+```ts
+taste_match?: number;
+```
+
+The average match of its books with the viewer's taste, 0 to 100;
+absent when fewer than two are known.
 
 ***
 
@@ -13054,6 +13280,30 @@ Public sign-in picker (operator-token availability, SSO, integration logins).
 \}\>
 
 Whether SPA operator-token login is offered, plus IdP and integration buttons.
+
+***
+
+### fetchSimilarEntities()
+
+```ts
+function fetchSimilarEntities(kind, id): Promise<SimilarEntities>;
+```
+
+Reads what a series, author or narrator is known for and who or what is
+most like it. Slower than the page itself, so ask once that is shown.
+
+#### Parameters
+
+| Parameter | Type | Description |
+| ------ | ------ | ------ |
+| `kind` | [`EntityKind`](#entitykind) | The kind of page. |
+| `id` | `string` | The series' or person's id. |
+
+#### Returns
+
+`Promise`\<[`SimilarEntities`](#similarentities)\>
+
+The answer.
 
 ***
 
