@@ -878,8 +878,30 @@ grant; this wrapper converts Python values into the JS values it expects.
 #### EventsBinding.__init__
 
 ```python
-def __init__(self, stub: Any) -> None
+def __init__(self, stub: Any, scopes: Sequence[str]=()) -> None
 ```
+
+#### EventsBinding.granted
+
+```python
+def granted(self, scope: str) -> bool
+```
+
+Say whether an Administrator approved a consent scope.
+
+Lets the plugin turn off what it cannot do without the scope. Asks
+nothing of the host, which enforces the scopes either way.
+`EVENTS` itself is absent when no event scope was approved.
+
+**Args**
+
+- `scope`: Scope name, such as `activity.progress.identity:read`.
+
+**Returns**
+
+`True` when the scope is approved, by name or, for one limited
+to a publisher (`plugins.price_dropped@<plugin key>:read`),
+through the one for every publisher.
 
 #### EventsBinding.publish
 
@@ -4230,7 +4252,7 @@ D1-shaped binding whose terminal methods route through the transport.
 ### transport_events
 
 ```python
-def transport_events(stub: Any) -> EventsBinding
+def transport_events(stub: Any, scopes: Sequence[str]=()) -> EventsBinding
 ```
 
 Wrap the adapter's granted events stub as an [`EventsBinding`](#eventsbinding).
@@ -4238,6 +4260,7 @@ Wrap the adapter's granted events stub as an [`EventsBinding`](#eventsbinding).
 **Args**
 
 - `stub`: `SettledTransport` JS stub from the granted context.
+- `scopes`: Approved consent scopes, for [`EventsBinding.granted`](#eventsbindinggranted).
 
 **Returns**
 

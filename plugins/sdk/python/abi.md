@@ -1231,6 +1231,7 @@ the binding.
 - `hostFiles`: `HOST_FILES`: the contents of the `[capabilities.host_files]` files the operator approved, read by the host at open. `key` is the path as the manifest writes it (a granted folder contributes the regular UTF-8 files directly inside it, as `<folder>/<file>`). Unreadable, non-UTF-8 or oversized files are left out; see `maxHostFileBytes`, `maxHostFilesTotalBytes` and `maxHostFileEntries`. Sorted by `key`; empty when none is declared or approved.
 - `buckets`: Named `[[buckets]]` bindings: each is the part of one storage destination under the prefix the operator chose for it. Keys are relative to that prefix; the host refuses keys that would leave it, and serves only `head`, `list`, `get`, `put` (not staged) and `delete` (every other `Destination` method answers `unsupported`). Empty when the manifest declares none or the operator has not mapped a binding.
 - `metricsDatasets`: Named `[[metrics.datasets]]` bindings: each writes custom metrics data points into one dataset (Workers Analytics Engine's `writeDataPoint`). Empty when the manifest declares none or the operator did not grant the binding.
+- `scopes`: Consent scopes the operator approved, each as plugin.toml's rows ask for it (`activity.progress.identity:read`), so a guest can turn a feature off when the scope it needs was refused (`env.EVENTS.granted(scope)`). The host enforces them either way. Sorted; empty when none is approved.
 
 ### HostValue
 

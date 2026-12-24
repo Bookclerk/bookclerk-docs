@@ -32,6 +32,7 @@ registers it on the state as [`hooks::DaemonHooks`](hooks.md#daemonhooks) instea
 - [`catalog_lookup`](catalog_lookup.md): On a library: asking the branches that joined it which of the works its people are looking at they can supply (`control_plane::catalog_lookup`).
 - [`clerk_token`](clerk_token.md): Where a library card is accepted.
 - [`config_authority`](config_authority.md): How a library error answers over HTTP (`events_error`), shared by the control-plane handlers in every daemon crate.
+- [`consent_scopes`](consent_scopes.md): How the web API shows the consent scopes of a plugin request.
 - [`covers`](covers.md): Same-origin cover images: `GET /api/covers/{token}/{size}`.
 - [`cross_origin`](cross_origin.md): Cross-origin and browser-hardening headers for every response the daemon sends.
 - [`csrf`](csrf.md): CSRF Origin checks for cookie-authenticated mutating `/api/*` requests.

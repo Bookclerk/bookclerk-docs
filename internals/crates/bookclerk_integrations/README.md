@@ -1596,6 +1596,8 @@ pub struct EventSubscription {
     pub resource_class: String,
     pub filter: Option<Value>,
     pub message_retention_secs: Option<u32>,
+    pub identity: bool,
+    pub from: Vec<String>,
 }
 ```
 
@@ -1610,6 +1612,9 @@ Declared durable `onEvent` subscription (mirrors `plugin.toml`).
 - `filter`: Optional host-owned payload object filter (top-level key equality).
 - `message_retention_secs`: Seconds a due delivery may wait unleased before the host expires it;
   `None` uses the host default.
+- `identity`: Whether the integration may learn who an event is about; its filter
+  is matched without that otherwise.
+- `from`: Plugin keys whose events are accepted; empty accepts any publisher.
 
 #### EventSubscription::new
 

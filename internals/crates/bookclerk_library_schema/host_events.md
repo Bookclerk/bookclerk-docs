@@ -13,6 +13,8 @@ TypeScript and Python SDKs check manifests against.
 | Item | Kind | Summary |
 | --- | --- | --- |
 | [`acquire_event_type`](#acquire_event_type) | function | The event a book's change to acquire state `status` publishes. |
+| [`identity_fields`](#identity_fields) | function | The top-level payload keys of an event that say who it is about: the patron, the store account or the holder. |
+| [`payload_without_identity`](#payload_without_identity) | function | An event's payload without who it is about. |
 | [`BOOK_QUEUED`](#book_queued) | constant | A book is waiting to be downloaded. |
 | [`BOOK_DOWNLOAD_STARTED`](#book_download_started) | constant | The download of a book began. |
 | [`BOOK_ACQUIRED`](#book_acquired) | constant | A book's files are in the library, from a store, an upload or a storage intake. Published once per arrival: a write that repeats one already announced publishes nothing. |
@@ -41,6 +43,7 @@ TypeScript and Python SDKs check manifests against.
 | [`REVIEW_REMOVED`](#review_removed) | constant | A patron deleted their review of a book. |
 | [`INGEST_BATCH_FINISHED`](#ingest_batch_finished) | constant | An upload or storage intake batch reached a final state (payload `batchId`, `state`, `source`, `intakeInstance`, `detail`). |
 | [`ALL`](#all) | constant | Every event type above, in the order the documentation lists them. |
+| [`PLUGIN_EVENT_IDENTITY_KEY`](#plugin_event_identity_key) | constant | Top-level payload key a plugin puts everything under that says who its own event is about. |
 
 ## Functions
 
@@ -51,6 +54,49 @@ pub const fn acquire_event_type(status: AcquireStatus) -> &'static str
 ```
 
 The event a book's change to acquire state `status` publishes.
+
+### identity_fields
+
+```rust
+pub fn identity_fields(event_type: &str) -> &'static [&'static str]
+```
+
+The top-level payload keys of an event that say who it is about: the
+patron, the store account or the holder.
+
+A subscriber without the event's `.identity` consent scope gets the event
+without them ([`payload_without_identity`](#payload_without_identity)). A type that is not in
+[`ALL`](#all) is a plugin's own event, which names people only under
+[`PLUGIN_EVENT_IDENTITY_KEY`](#plugin_event_identity_key).
+
+### payload_without_identity
+
+```rust
+pub fn payload_without_identity(
+    event_type: &str,
+    account_id: &str,
+    payload: &str,
+) -> String
+```
+
+An event's payload without who it is about.
+
+Removes the [`identity_fields`](#identity_fields) and hides `account_id` in free text. The
+keys are gone rather than `null`, so a plugin can tell "not allowed" from
+"nobody".
+
+#### Arguments
+
+* `event_type` - The event's type.
+* `account_id` - The account on the event's envelope; may be empty.
+* `payload` - The payload as stored.
+
+#### Returns
+
+The payload to hand on. A plugin's own event whose payload is an array, a
+string or a number has no key that names anyone and is handed on as it
+is. A host event that is no JSON object, or text that is no JSON, cannot
+be read for names and becomes an empty object.
 
 ## Constants
 
@@ -290,3 +336,12 @@ pub const ALL: [&str; 27] = _;
 ```
 
 Every event type above, in the order the documentation lists them.
+
+### PLUGIN_EVENT_IDENTITY_KEY
+
+```rust
+pub const PLUGIN_EVENT_IDENTITY_KEY: &str = "identity";
+```
+
+Top-level payload key a plugin puts everything under that says who its
+own event is about.

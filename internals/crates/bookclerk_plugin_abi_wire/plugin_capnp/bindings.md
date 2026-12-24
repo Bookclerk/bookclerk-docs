@@ -265,6 +265,18 @@ pub fn get_metrics_datasets(self) -> Result<Reader<'a, Owned>>
 pub fn has_metrics_datasets(&self) -> bool
 ```
 
+#### Reader::get_scopes
+
+```rust
+pub fn get_scopes(self) -> Result<Reader<'a>>
+```
+
+#### Reader::has_scopes
+
+```rust
+pub fn has_scopes(&self) -> bool
+```
+
 Implements: `Clone`, `Copy`, `Debug`, `From<Reader<'a>>`, `From<StructReader<'a>>`, `FromPointerReader<'a>`, `HasTypeId`, `Imbue<'a>`, `IntoInternalStructReader<'a>`, `SetterInput<Owned>`
 
 ### Builder
@@ -705,6 +717,30 @@ pub fn init_metrics_datasets(self, size: u32) -> Builder<'a, Owned>
 
 ```rust
 pub fn has_metrics_datasets(&self) -> bool
+```
+
+#### Builder::get_scopes
+
+```rust
+pub fn get_scopes(self) -> Result<Builder<'a>>
+```
+
+#### Builder::set_scopes
+
+```rust
+pub fn set_scopes(&mut self, value: impl SetterInput<Owned>) -> Result<()>
+```
+
+#### Builder::init_scopes
+
+```rust
+pub fn init_scopes(self, size: u32) -> Builder<'a>
+```
+
+#### Builder::has_scopes
+
+```rust
+pub fn has_scopes(&self) -> bool
 ```
 
 Implements: `From<Builder<'a>>`, `From<StructBuilder<'a>>`, `FromPointerBuilder<'a>`, `HasStructSize`, `HasTypeId`, `ImbueMut<'a>`

@@ -461,8 +461,8 @@ Plugin packages, instances, consent and deployment.
 | [`DELETE /api/config/plugins/{key}`](plugins.md#delete-apiconfigpluginskey) | `DELETE /api/config/plugins/{key}`: uninstall the plugin (active version cleared, placements dropped, every deployment `absent`). |
 | [`PUT /api/config/plugins/{key}/active`](plugins.md#put-apiconfigpluginskeyactive) | `PUT /api/config/plugins/{key}/active`: activate, update, or roll back. |
 | [`POST /api/config/plugins/{key}/versions/{version}/approve`](plugins.md#post-apiconfigpluginskeyversionsversionapprove) | `POST /api/config/plugins/{key}/versions/{version}/approve`: record the version's requested consent as approved for every node. |
-| [`GET /api/plugins/{id}/consent`](plugins.md#get-apipluginsidconsent) | Loads the consent dialog for one plugin, including coverage against the stored grant. |
-| [`POST /api/plugins/{id}/consent`](plugins.md#post-apipluginsidconsent) | Persists an approved plugin grant after validating operator overrides. |
+| [`GET /api/plugins/{id}/consent`](plugins.md#get-apipluginsidconsent) | Loads the consent dialog for one plugin, including coverage against the grant its guests run under. |
+| [`POST /api/plugins/{id}/consent`](plugins.md#post-apipluginsidconsent) | Persists an approved plugin grant after validating operator overrides. For a library-installed plugin, that is the active version's grant, which applies on every node. |
 | [`GET /api/plugins/{kind}/{id}/logo`](plugins.md#get-apipluginskindidlogo) | Serve an embedded `plugin.toml` `logo` file from under the plugin install root. |
 
 ### [Configuration](configuration.md)

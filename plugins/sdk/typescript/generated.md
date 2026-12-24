@@ -1295,6 +1295,17 @@ Named `[[queues.producers]]` bindings: one host-served producer per
 binding, each sending into the queue the row names. Empty when the
 manifest declares none.
 
+##### scopes
+
+```ts
+scopes: string[];
+```
+
+Consent scopes the operator approved, each as plugin.toml's rows ask for
+it (`activity.progress.identity:read`), so a guest can turn a feature off
+when the scope it needs was refused (`env.EVENTS.granted(scope)`). The
+host enforces them either way. Sorted; empty when none is approved.
+
 ##### secrets
 
 ```ts

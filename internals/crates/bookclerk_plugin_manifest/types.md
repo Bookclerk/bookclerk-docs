@@ -141,6 +141,7 @@ Semantic rules that cannot be expressed in serde alone live in
 | [`MAX_QUEUE_RETRY_DELAY_SECS`](#max_queue_retry_delay_secs) | constant | Largest `retry_delay` (seconds) a consumer may declare: 12 hours. |
 | [`MIN_MESSAGE_RETENTION_SECS`](#min_message_retention_secs) | constant | Smallest `message_retention_period` (seconds) an event or queue consumer may declare: one minute, as in Cloudflare Queues. |
 | [`MAX_MESSAGE_RETENTION_SECS`](#max_message_retention_secs) | constant | Largest `message_retention_period` (seconds) an event or queue consumer may declare: 14 days, as in Cloudflare Queues. The host also caps it at `events.retention_days`. |
+| [`MAX_EVENT_PUBLISHERS`](#max_event_publishers) | constant | Most publishers one `[[events.consumers]]` row may name in `from`. |
 
 ## Re-exports
 
@@ -1165,6 +1166,10 @@ pub struct EventConsumer {
     pub filter: Option<Value>,
     pub max_retries: Option<u32>,
     pub message_retention_period: Option<u32>,
+    pub required: bool,
+    pub identity: Option<IdentityRequest>,
+    pub reason: Option<String>,
+    pub from: Vec<String>,
 }
 ```
 
@@ -1183,6 +1188,24 @@ default entrypoint's `event(batch)` handler.
   the host expires it (Cloudflare Queues' message retention period).
   `None` uses the host default; the value is
   [`MIN_MESSAGE_RETENTION_SECS`](#min_message_retention_secs)`..=`[`MAX_MESSAGE_RETENTION_SECS`](#max_message_retention_secs).
+- `required`: Whether the plugin cannot be enabled when an Administrator refuses
+  the event's scope. Needs a [`Self::reason`](#eventconsumer).
+- `identity`: Whether the plugin asks to learn who the event is about: the patron,
+  the store account or the holder. Without it the host leaves those
+  fields out.
+- `reason`: Why the plugin wants the event, shown on the consent screen: one line
+  of at most [`MAX_OWN_USER_AGENT_REASON_CHARS`](#max_own_user_agent_reason_chars) characters.
+- `from`: Plugin keys (`platform:bookclerk/source-chirp`) to accept the event
+  from; empty accepts any publisher. Only for events plugins publish.
+
+#### EventConsumer::areas
+
+```rust
+pub fn areas(&self) -> Vec<ScopeArea>
+```
+
+The scopes a delivery of this row needs one of: one for a host event
+or an unrestricted plugin event, one per publisher for `from`.
 
 Implements: `Clone`, `Debug`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`
 
@@ -1192,6 +1215,8 @@ Implements: `Clone`, `Debug`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`
 pub struct EventProducer {
     pub event_type: String,
     pub binding: String,
+    pub required: bool,
+    pub reason: Option<String>,
 }
 ```
 
@@ -1202,6 +1227,18 @@ through its `EVENTS` binding.
 
 - `event_type`: Event type the plugin publishes (snake_case).
 - `binding`: Publisher binding name on `env` (default `EVENTS`).
+- `required`: Whether the plugin cannot be enabled when an Administrator refuses to
+  let it publish the event. Needs a [`Self::reason`](#eventproducer).
+- `reason`: Why the plugin publishes the event, shown on the consent screen: one
+  line of at most [`MAX_OWN_USER_AGENT_REASON_CHARS`](#max_own_user_agent_reason_chars) characters.
+
+#### EventProducer::scope
+
+```rust
+pub fn scope(&self) -> Scope
+```
+
+The scope to publish this row's event.
 
 #### EventProducer::binding_name
 
@@ -1625,6 +1662,24 @@ rejected.
 - `cli`: Optional CLI schema advertised to `bookclerk plugins <id>` (from
   `bookclerk-plugin-abi::CliSchema`). Requires the `Cli` entrypoint.
 - `oidc`: Optional Bookclerk-as-IdP client templates (`[[oidc.clients]]`).
+
+#### PluginManifest::requires_every_scope
+
+```rust
+pub fn requires_every_scope(&self) -> bool
+```
+
+Whether the manifest asks for more than one thing in `[events]` and
+says it cannot run without any of them, which leaves an Administrator
+nothing to turn down. `bookclerk-plugin check` warns about it.
+
+#### PluginManifest::scope_requests
+
+```rust
+pub fn scope_requests(&self) -> Vec<ScopeRequest>
+```
+
+Every scope the manifest's rows ask for, in scope order.
 
 #### PluginManifest::media_support
 
@@ -3264,3 +3319,11 @@ pub const MAX_MESSAGE_RETENTION_SECS: u32 = 1_209_600;
 Largest `message_retention_period` (seconds) an event or queue consumer
 may declare: 14 days, as in Cloudflare Queues. The host also caps it at
 `events.retention_days`.
+
+### MAX_EVENT_PUBLISHERS
+
+```rust
+pub const MAX_EVENT_PUBLISHERS: usize = 16;
+```
+
+Most publishers one `[[events.consumers]]` row may name in `from`.

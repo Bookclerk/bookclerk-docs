@@ -1045,6 +1045,70 @@ True for the node serving this request.
 
 ***
 
+### ConsentScope
+
+One consent scope a plugin asks for.
+
+#### Properties
+
+##### events
+
+```ts
+events: string[];
+```
+
+Event types the scope lets through.
+
+##### extends?
+
+```ts
+extends?: string;
+```
+
+The scope this one adds who the event is about to.
+
+##### reasons
+
+```ts
+reasons: string[];
+```
+
+The plugin author's reasons, from `plugin.toml`.
+
+##### required
+
+```ts
+required: boolean;
+```
+
+True when the plugin cannot run without it.
+
+##### scope
+
+```ts
+scope: string;
+```
+
+The scope's name, sent back to approve it (`activity.progress:read`).
+
+##### sensitive
+
+```ts
+sensitive: boolean;
+```
+
+True when it covers what patrons do, or names someone.
+
+##### sentence
+
+```ts
+sentence: string;
+```
+
+What it allows, starting with a verb.
+
+***
+
 ### DefaultScope
 
 The library's default scope as `GET`/`PUT /api/users/default-scope` report it.
@@ -5632,6 +5696,14 @@ runtime: string;
 
 Guest runtime: `native` or `workerd`.
 
+##### scopes?
+
+```ts
+scopes?: ConsentScope[];
+```
+
+What the request's consent scopes mean, one row per scope.
+
 ##### setting\_destinations?
 
 ```ts
@@ -5761,38 +5833,6 @@ storage destination and the prefix inside it the plugin is confined to.
 
 ```ts
 compatibilityFlags: string[];
-```
-
-##### consumers?
-
-```ts
-consumers?: object[];
-```
-
-Approved event-consumer subscriptions (type + schemas + suspend + filter).
-
-###### eventType
-
-```ts
-eventType: string;
-```
-
-###### filter?
-
-```ts
-filter?: string | null;
-```
-
-###### schemaVersions
-
-```ts
-schemaVersions: number[];
-```
-
-###### supportsSuspend
-
-```ts
-supportsSuspend: boolean;
 ```
 
 ##### cpuCores?
@@ -5986,13 +6026,22 @@ pluginId: string;
 pluginKey?: string;
 ```
 
-##### producers
+##### refusedScopes?
 
 ```ts
-producers: string[];
+refusedScopes?: string[];
 ```
 
-Event types the operator approved the plugin to publish.
+Scopes an Administrator reviewed and turned down.
+
+##### scopes
+
+```ts
+scopes: string[];
+```
+
+Consent scopes: which events it may receive and send, and whether it
+learns who they are about.
 
 ##### subrequests?
 
@@ -7736,6 +7785,15 @@ deny_own_user_agent_hosts?: string[];
 
 Requested hosts refused the plugin's own User-Agent; they get Bookclerk's agent.
 
+##### deny\_scopes?
+
+```ts
+deny_scopes?: string[];
+```
+
+Consent scopes to refuse; never one the plugin needs. Left out, the ones
+refused in the last approval stay refused.
+
 ##### library\_id
 
 ```ts
@@ -7873,6 +7931,14 @@ requested_grant: RemoteGrantView | null;
 
 What that version asks for; `null` when the stored request does not parse.
 
+##### requested\_scopes?
+
+```ts
+requested_scopes?: ConsentScope[];
+```
+
+What the request's consent scopes mean, one row per scope.
+
 ##### requested\_version
 
 ```ts
@@ -7947,14 +8013,6 @@ compatibilityFlags?: string[];
 ```
 
 workerd compatibility flags the isolate runs with.
-
-##### consumers?
-
-```ts
-consumers?: unknown[];
-```
-
-Events and queues it consumes (shape owned by the host).
 
 ##### cpuMs?
 
@@ -8076,13 +8134,13 @@ pluginId?: string;
 
 Display alias from `plugin.toml` (not security authoritative).
 
-##### producers?
+##### scopes?
 
 ```ts
-producers?: string[];
+scopes?: string[];
 ```
 
-Event types it may publish and queue bindings it may send to.
+Consent scopes: which events it receives and sends, and whether by name.
 
 ##### subrequests?
 
@@ -11936,7 +11994,8 @@ function approvePluginConsent(
    id, 
    grant?, 
    pluginKey?, 
-   settingDestinations?
+   settingDestinations?, 
+   turnOff?
 ): Promise<PluginConsentResponse>;
 ```
 
@@ -11947,7 +12006,7 @@ Approves network consent for a plugin.
 | Parameter | Type | Description |
 | ------ | ------ | ------ |
 | `id` | `string` | Display alias from Settings. |
-| `grant?` | \{ `addressCidrs?`: `string`[]; `allowUndeclaredPublicRedirects?`: `boolean`; `bindings`: `string`[]; `bucketTargets?`: `Record`\<`string`, [`BucketTarget`](#buckettarget)\>; `compatibilityFlags`: `string`[]; `cpuCores?`: `number`; `cpuMs?`: `number`; `diskMib?`: `number`; `domains`: `string`[]; `extraProcesses?`: `number`; `hostFileTargets?`: `Record`\<`string`, `string`\>; `memoryMib?`: `number`; `networkMode`: `string`; `ownUserAgentHosts?`: `string`[]; `subrequests?`: `number`; `tcp?`: `object`[]; \} | Operator-approved grant overlay; omitted fields keep defaults. |
+| `grant?` | \{ `addressCidrs?`: `string`[]; `allowUndeclaredPublicRedirects?`: `boolean`; `bindings`: `string`[]; `bucketTargets?`: `Record`\<`string`, [`BucketTarget`](#buckettarget)\>; `compatibilityFlags`: `string`[]; `cpuCores?`: `number`; `cpuMs?`: `number`; `diskMib?`: `number`; `domains`: `string`[]; `extraProcesses?`: `number`; `hostFileTargets?`: `Record`\<`string`, `string`\>; `memoryMib?`: `number`; `networkMode`: `string`; `ownUserAgentHosts?`: `string`[]; `scopes?`: `string`[]; `subrequests?`: `number`; `tcp?`: `object`[]; \} | Operator-approved grant overlay; omitted fields keep defaults. |
 | `grant.addressCidrs?` | `string`[] | - |
 | `grant.allowUndeclaredPublicRedirects?` | `boolean` | - |
 | `grant.bindings` | `string`[] | - |
@@ -11962,10 +12021,12 @@ Approves network consent for a plugin.
 | `grant.memoryMib?` | `number` | - |
 | `grant.networkMode` | `string` | - |
 | `grant.ownUserAgentHosts?` | `string`[] | - |
+| `grant.scopes?` | `string`[] | Scopes to approve; a requested one left out is refused. |
 | `grant.subrequests?` | `number` | - |
 | `grant.tcp?` | `object`[] | - |
 | `pluginKey?` | `string` | Provenance-qualified PluginKey when the alias is ambiguous. |
 | `settingDestinations?` | [`PluginSettingDestinationApproval`](#pluginsettingdestinationapproval)[] | Setting destinations to approve; one left out stays pending, and omitting the list keeps earlier approvals that a setting still names. |
+| `turnOff?` | `boolean` | Accept that `scopes` leaves out one the plugin needs, which turns the plugin off; without it the server refuses such an approval. |
 
 #### Returns
 

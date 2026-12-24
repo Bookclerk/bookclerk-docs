@@ -153,6 +153,7 @@ An error. `error` is a stable slug; bodies the error middleware writes also carr
 - `deny_domains` *array of string* — Domains to take out of the request. No duplicates.
 - `deny_bindings` *array of string* — Bindings to take out of the request. No duplicates.
 - `deny_own_user_agent_hosts` *array of string* — Requested hosts to refuse the plugin's own User-Agent on; requests to them carry Bookclerk's agent instead. No duplicates.
+- `deny_scopes` *array of string or null* — Requested consent scopes to refuse. One the plugin cannot run without is not accepted here; leave the plugin unapproved instead. Left out, the scopes refused in this host's last approval of the plugin stay refused; an empty list approves every requested scope.
 - `deny_network` *boolean* — Deny all network access.
 
 ## AssertionFinish
@@ -1214,6 +1215,18 @@ The user a branch consent is for.
 JSON body after a branch consent was answered.
 
 - `redirect` *string*, **required** — Where to send the browser: the branch's callback with a code, or with `error=access_denied`.
+
+## ConsentScopeView
+
+One consent scope a plugin asks for, as the consent screens show it.
+
+- `scope` *string*, **required** — The scope's name, sent back to approve it.
+- `sentence` *string*, **required** — What it allows, as a sentence that starts with a verb.
+- `sensitive` *boolean*, **required** — True when it covers what patrons do, or names someone.
+- `required` *boolean*, **required** — True when the plugin cannot run without it.
+- `extends` *string or null* — The scope this one adds who the event is about to; approving it needs that one too. Absent for a scope that names nobody.
+- `reasons` *array of string*, **required** — The plugin author's reasons, from `plugin.toml`.
+- `events` *array of string*, **required** — Event types the scope lets through.
 
 ## ControlChanges
 
@@ -4645,6 +4658,7 @@ Body for `POST /api/plugins/{id}/consent`.
 - `approve` *boolean*, **required** — Must be true; a false value is rejected with 400.
 - `grant` *[`PluginGrantOverride`](#plugingrantoverride) or null* — Optional operator overrides applied on top of the manifest request.
 - `setting_destinations` *array of [`PluginSettingDestinationApproval`](#pluginsettingdestinationapproval)* — Setting destinations to approve, from the response's `setting_destinations`. An approved destination stays approved while a setting still names it; one left out stays pending, and one no setting names any more is withdrawn.
+- `turn_off` *boolean* — Accept an approval that leaves out a scope the plugin cannot run without: the plugin is turned off on every node. Without it such an approval is refused with `required_scope`.
 
 ## PluginConsentBrand
 
@@ -4694,6 +4708,7 @@ Consent dialog payload for one plugin.
 - `provenance` *string*, **required** — Host-evaluated provenance label.
 - `runtime` *string*, **required** — Guest runtime (`native` or `workerd`) — drives which controls are enforceable.
 - `request` *[`PluginGrantView`](#plugingrantview)*, **required** — Manifest-derived grant the plugin is asking for.
+- `scopes` *array of [`ConsentScopeView`](#consentscopeview)*, **required** — What the request's consent scopes mean, one row per scope.
 - `covered` *boolean*, **required** — True when an existing on-disk grant already satisfies the request.
 - `summary` *array of string*, **required** — Operator-facing bullet list of requested capabilities.
 - `existing` *[`PluginGrantView`](#plugingrantview) or null* — Previously approved grant, when one is stored.
@@ -4738,7 +4753,8 @@ Operator-supplied grant fields that replace matching request values.
 - `addressCidrs` *array of string or null* — Override address-space CIDRs when set.
 - `allowUndeclaredPublicRedirects` *boolean or null* — Override undeclared-public-redirect permission when set.
 - `ownUserAgentHosts` *array of string or null* — Override the hosts that keep the plugin's own `User-Agent` when set. Each entry must be one the request lists; leaving one out sends the host's agent there instead.
-- `bindings` *array of string or null* — Override approved bindings when set. Entries are host binding names (`config`, `secrets`, `plugin_kv`, `work_fs`, `oauth`) and the manifest tokens the consent request lists (`database:<NAME>`, `queue:<BINDING>`, `queue_consumer:<queue>`, `cron:<schedule>`). A manifest token must match one in the request exactly; leaving one out narrows the grant.
+- `scopes` *array of string or null* — The consent scopes to approve, each one the request lists; one left out is refused and not asked again. When absent, every requested scope is approved except those refused before.
+- `bindings` *array of string or null* — Override approved bindings when set. Entries are host binding names (`config`, `secrets`, `plugin_kv`, `work_fs`, `oauth`) and the manifest tokens the consent request lists (`database:<NAME>`, `queue:<BINDING>`, `queue_consumer:<queue>`, `cron:<schedule>`, `webhook_respond:<name>`). A manifest token must match one in the request exactly; leaving one out narrows the grant.
 - `hostFileTargets` *map of string to string or null* — Point approved `host_file:<path>` paths elsewhere when set: manifest path to an absolute path on the computer that runs the plugin, read in its place without the plugin knowing. An empty value reads the manifest path again. A target inside a protected folder is refused. Left out, the stored targets stay.
 - `bucketTargets` *map of string to [`BucketTargetView`](#buckettargetview) or null* — Map approved `bucket:<BINDING>` bindings when set: binding name to a storage destination (plugin instance id) and a non-empty prefix inside it. A binding left out is approved but not handed to the plugin. Left out, the stored targets stay for the bindings still approved.
 - `compatibilityFlags` *array of string or null* — Override compatibility flags when set.
@@ -4756,8 +4772,8 @@ Operator-facing grant JSON: CPU as cores (not Spec percent).
 - `pluginKey` *string*, **required** — Canonical provenance-qualified PluginKey.
 - `pluginId` *string*, **required** — Plugin id this grant applies to.
 - `entrypoints` *array of string*, **required** — Exported entrypoints the operator approved (`storefront`, `cli`, …).
-- `producers` *array of string*, **required** — Event types the operator approved the plugin to publish.
-- `consumers` *array of object*, **required** — Approved event-consumer subscriptions.
+- `scopes` *array of string*, **required** — Consent scopes: which events the plugin may receive and publish, and whether it learns who they are about.
+- `refusedScopes` *array of string* — Scopes an Administrator reviewed and refused; they are not pending.
 - `jobs` *array of string*, **required** — Approved job trigger types.
 - `networkMode` *string*, **required** — Approved egress mode (`deny` or `outbound`).
 - `domains` *array of string*, **required** — Hostnames the operator approved for egress.
@@ -4993,6 +5009,13 @@ Settings UI group for one discovered or loaded plugin.
 - `plugin_key` *string*, **required** — Canonical plugin key.
 - `uninstalled` *boolean*, **required** — True when an active-version pointer existed and was cleared.
 - `deployments_undeployed` *integer*, **required** — Deployment rows switched to `absent` across the plugin's instances. At least 0.
+
+## PluginVersionApproval
+
+Body for `POST /api/config/plugins/{key}/versions/{version}/approve`.
+
+- `refuse_scopes` *array of string* — Consent scopes to refuse, such as `activity.progress.identity:read`, besides the ones refused in the plugin's earlier approval. Never one the plugin cannot run without.
+- `reset` *boolean* — Forgets the scopes refused in the plugin's earlier approval, so that only `refuse_scopes` is left out.
 
 ## PluginVersionApproved
 
@@ -5680,6 +5703,7 @@ An owner library's request to run a plugin on this install, and what the operato
 - `plugin_key` *string*, **required** — Canonical plugin key.
 - `requested_version` *string*, **required** — Version the owner deploys here now.
 - `requested_grant` *any JSON*, **required** — A plugin grant document (the plugin host's `PluginGrant`): the plugin key, the entrypoints, network mode and domains, and the bindings it may use; `null` when nothing was approved.
+- `requested_scopes` *array of [`ConsentScopeView`](#consentscopeview)*, **required** — What the request's consent scopes mean, one row per scope.
 - `requested_artifact` *[`RequestedArtifact`](#requestedartifact)*, **required** — The archive the owner deploys to this install.
 - `request_digest` *string*, **required** — Digest of the request as a whole; an approval names it so a changed request is not approved by mistake.
 - `approved_version` *string or null* — Version this install's operator approved, when any.

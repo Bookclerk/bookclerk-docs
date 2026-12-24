@@ -7239,6 +7239,18 @@ queues?: Record<string, string>;
 
 `[[queues.producers]]` binding → queue-only bearer for `/queues/send`.
 
+##### scopes?
+
+```ts
+scopes?: string[];
+```
+
+Approved consent scopes, behind `env.EVENTS.granted(scope)`.
+
+###### Inherited from
+
+[`GrantedContext`](#grantedcontext).[`scopes`](#scopes-1)
+
 ##### secrets?
 
 ```ts
@@ -7617,6 +7629,14 @@ queues?: NamedQueue[];
 ```
 
 `[[queues.producers]]` bindings, when granted.
+
+##### scopes?
+
+```ts
+scopes?: string[];
+```
+
+Approved consent scopes, behind `env.EVENTS.granted(scope)`.
 
 ##### secrets?
 
@@ -8147,6 +8167,18 @@ queues?: NamedQueue[];
 ###### Inherited from
 
 [`GrantedContext`](#grantedcontext).[`queues`](#queues-1)
+
+##### scopes?
+
+```ts
+scopes?: string[];
+```
+
+Approved consent scopes, behind `env.EVENTS.granted(scope)`.
+
+###### Inherited from
+
+[`GrantedContext`](#grantedcontext).[`scopes`](#scopes-1)
 
 ##### secrets?
 

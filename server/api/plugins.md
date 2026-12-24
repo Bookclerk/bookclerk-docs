@@ -10116,6 +10116,15 @@ version's requested consent as approved for every node.
 - `key` (path) *string*, **required** — Plugin key.
 - `version` (path) *string*, **required** — Semver version.
 
+### Request body
+
+What to leave out; no body approves everything but the scopes refused before. Optional.
+
+`application/json`: [`PluginVersionApproval`](schemas.md#pluginversionapproval) or null
+
+- `refuse_scopes` *array of string* — Consent scopes to refuse, such as `activity.progress.identity:read`, besides the ones refused in the plugin's earlier approval. Never one the plugin cannot run without.
+- `reset` *boolean* — Forgets the scopes refused in the plugin's earlier approval, so that only `refuse_scopes` is left out.
+
 ### Responses
 
 - `200` — The version's grant was approved. Body: [`PluginVersionApproved`](schemas.md#pluginversionapproved) (`application/json`)
@@ -10123,7 +10132,7 @@ version's requested consent as approved for every node.
   - `version` *string*, **required** — Semver version whose grant was approved.
   - `approved` *boolean*, **required** — Always true: a version that cannot be approved is an error instead.
   - `grant` *object*, **required** — The grant document, as the consent store keeps it: approved entrypoints, event producers and consumers, jobs, the network mode with the effective, manifest, operator-added and operator-denied domains, TCP targets and CIDRs, host bindings, compatibility flags, resource budgets and the approval time.
-- `400` — The version's manifest does not parse. Body: [`ErrorMessage`](schemas.md#errormessage) (`application/json`)
+- `400` — The version's manifest does not parse, or a scope to refuse is not asked for or is one the plugin cannot run without. As `text/plain`, when the body is not syntactically valid JSON. Body: [`ErrorMessage`](schemas.md#errormessage) (`application/json`); string (`text/plain`)
   - `error` *string*, **required** — What went wrong, as the handler describes it.
 - `401` — The caller is not signed in, or the credential is wrong. Body: [`ApiError`](schemas.md#apierror) (`application/json`)
   - `error` *string*, **required** — Stable machine slug.
@@ -10135,6 +10144,9 @@ version's requested consent as approved for every node.
   - `status` *integer* — The HTTP status, repeated.
 - `404` — No such plugin or version. Body: [`ErrorMessage`](schemas.md#errormessage) (`application/json`)
   - `error` *string*, **required** — What went wrong, as the handler describes it.
+- `413` — The body is larger than 2 MB. Body: string (`text/plain`)
+- `415` — The request declared a `Content-Type` other than JSON; one without the header is read as having no body. Body: string (`text/plain`)
+- `422` — The JSON does not fit the body: a missing field, a wrong type or an unknown shape. Body: string (`text/plain`)
 - `500` — The configuration could not be read or written. Body: [`ErrorMessage`](schemas.md#errormessage) (`application/json`)
   - `error` *string*, **required** — What went wrong, as the handler describes it.
 - `503` — The sign-in could not be checked because the library did not answer in time (`session_check_unavailable`). The response carries `Retry-After`; ask again rather than treating the caller as signed out. Body: [`ErrorJson`](schemas.md#errorjson) (`application/json`)
@@ -10148,13 +10160,17 @@ version's requested consent as approved for every node.
 ```console
 $ curl 'http://127.0.0.1:8787/api/config/plugins/<key>/versions/<version>/approve' \
     -X POST \
-    -H 'Authorization: Bearer <operatorToken>'
+    -H 'Authorization: Bearer <operatorToken>' \
+    -H 'Content-Type: application/json' \
+    -d '{}'
 ```
 
 ```powershell
 Invoke-RestMethod -Uri 'http://127.0.0.1:8787/api/config/plugins/<key>/versions/<version>/approve' `
     -Method Post `
-    -Headers @{ Authorization = 'Bearer <operatorToken>' }
+    -Headers @{ Authorization = 'Bearer <operatorToken>' } `
+    -ContentType 'application/json' `
+    -Body '{}'
 ```
 
 ```python
@@ -10163,6 +10179,7 @@ import requests
 response = requests.post(
     "http://127.0.0.1:8787/api/config/plugins/<key>/versions/<version>/approve",
     headers={"Authorization": "Bearer <operatorToken>"},
+    json={},
 )
 print(response.status_code, response.text)
 ```
@@ -10170,7 +10187,8 @@ print(response.status_code, response.text)
 ```javascript
 const response = await fetch("http://127.0.0.1:8787/api/config/plugins/<key>/versions/<version>/approve", {
   method: "POST",
-  headers: { Authorization: "Bearer <operatorToken>" },
+  headers: { Authorization: "Bearer <operatorToken>", "Content-Type": "application/json" },
+  body: JSON.stringify({}),
 });
 console.log(response.status, await response.text());
 ```
@@ -10180,6 +10198,7 @@ let client = reqwest::Client::new();
 let response = client
     .post("http://127.0.0.1:8787/api/config/plugins/<key>/versions/<version>/approve")
     .header("Authorization", "Bearer <operatorToken>")
+    .json(&serde_json::json!({}))
     .send()
     .await?;
 println!("{} {}", response.status(), response.text().await?);
@@ -10203,7 +10222,6 @@ Status `200`: The version's grant was approved.
       "secrets"
     ],
     "compatibilityFlags": [],
-    "consumers": [],
     "cpuRatePercent": 80,
     "diskMib": 512,
     "domains": [],
@@ -10233,8 +10251,8 @@ Status `200`: The version's grant was approved.
     "ownUserAgentHosts": [],
     "pluginId": "libro",
     "pluginKey": "cargo:https://crates.io#bookclerk-plugin-source-libro",
-    "producers": [],
     "schemaVersion": 2,
+    "scopes": [],
     "tcp": [
       {
         "host": "*.libro.fm",
@@ -10288,7 +10306,6 @@ Schema:
             "secrets"
           ],
           "compatibilityFlags": [],
-          "consumers": [],
           "cpuRatePercent": 80,
           "diskMib": 512,
           "domains": [],
@@ -10318,8 +10335,8 @@ Schema:
           "ownUserAgentHosts": [],
           "pluginId": "libro",
           "pluginKey": "cargo:https://crates.io#bookclerk-plugin-source-libro",
-          "producers": [],
           "schemaVersion": 2,
+          "scopes": [],
           "tcp": [
             {
               "host": "*.libro.fm",
@@ -10335,7 +10352,7 @@ Schema:
 }
 ```
 
-Status `400`: The version's manifest does not parse.
+Status `400`: The version's manifest does not parse, or a scope to refuse is not asked for or is one the plugin cannot run without. As `text/plain`, when the body is not syntactically valid JSON.
 
 ```json
 {
@@ -10479,6 +10496,36 @@ Schema:
 }
 ```
 
+Status `413`: The body is larger than 2 MB.
+
+```text
+Failed to buffer the request body: length limit exceeded
+```
+
+Schema:
+
+A `text/plain` body: a string.
+
+Status `415`: The request declared a `Content-Type` other than JSON; one without the header is read as having no body.
+
+```text
+Expected request with `Content-Type: application/json`
+```
+
+Schema:
+
+A `text/plain` body: a string.
+
+Status `422`: The JSON does not fit the body: a missing field, a wrong type or an unknown shape.
+
+```text
+Failed to deserialize the JSON body into the target type: reset: invalid type: integer `1`, expected a boolean at line 1 column 10
+```
+
+Schema:
+
+A `text/plain` body: a string.
+
 Status `500`: The configuration could not be read or written.
 
 ```json
@@ -10561,7 +10608,8 @@ A `text/plain` body: a string.
 
 ## `GET /api/plugins/{id}/consent`
 
-Loads the consent dialog for one plugin, including coverage against the stored grant.
+Loads the consent dialog for one plugin, including coverage against the
+grant its guests run under.
 
 **Access:** The operator (token or session) only.
 
@@ -10580,6 +10628,7 @@ Loads the consent dialog for one plugin, including coverage against the stored g
   - `provenance` *string*, **required** — Host-evaluated provenance label.
   - `runtime` *string*, **required** — Guest runtime (`native` or `workerd`) — drives which controls are enforceable.
   - `request` *[`PluginGrantView`](schemas.md#plugingrantview)*, **required** — Manifest-derived grant the plugin is asking for.
+  - `scopes` *array of [`ConsentScopeView`](schemas.md#consentscopeview)*, **required** — What the request's consent scopes mean, one row per scope.
   - `covered` *boolean*, **required** — True when an existing on-disk grant already satisfies the request.
   - `summary` *array of string*, **required** — Operator-facing bullet list of requested capabilities.
   - `existing` *[`PluginGrantView`](schemas.md#plugingrantview) or null* — Previously approved grant, when one is stored.
@@ -10666,17 +10715,12 @@ Status `200`: What the plugin asks for and what is granted.
     "entrypoints": [
       "storefront"
     ],
-    "producers": [
-      "book_acquired"
+    "scopes": [
+      "activity.progress:read",
+      "library.downloads:read"
     ],
-    "consumers": [
-      {
-        "eventType": "book_acquired",
-        "schemaVersions": [
-          1
-        ],
-        "supportsSuspend": false
-      }
+    "refusedScopes": [
+      "activity.progress.identity:read"
     ],
     "jobs": [
       "stream_copy"
@@ -10763,6 +10807,22 @@ Status `200`: What the plugin asks for and what is granted.
     "cpuCores": 1.0,
     "extraProcesses": 4
   },
+  "scopes": [
+    {
+      "scope": "activity.progress:read",
+      "sentence": "Know which books are started, finished or shelved, and how far along they are",
+      "sensitive": true,
+      "required": false,
+      "extends": "activity.progress:read",
+      "reasons": [
+        "Marks the book finished on your player."
+      ],
+      "events": [
+        "progress_finished",
+        "progress_updated"
+      ]
+    }
+  ],
   "covered": false,
   "summary": [
     "Plugin: libro (entrypoints: storefront)",
@@ -10776,17 +10836,12 @@ Status `200`: What the plugin asks for and what is granted.
     "entrypoints": [
       "storefront"
     ],
-    "producers": [
-      "book_acquired"
+    "scopes": [
+      "activity.progress:read",
+      "library.downloads:read"
     ],
-    "consumers": [
-      {
-        "eventType": "book_acquired",
-        "schemaVersions": [
-          1
-        ],
-        "supportsSuspend": false
-      }
+    "refusedScopes": [
+      "activity.progress.identity:read"
     ],
     "jobs": [
       "stream_copy"
@@ -10960,6 +11015,7 @@ Schema:
     "provenance",
     "runtime",
     "request",
+    "scopes",
     "covered",
     "summary",
     "limits",
@@ -10994,8 +11050,7 @@ Schema:
         "pluginKey",
         "pluginId",
         "entrypoints",
-        "producers",
-        "consumers",
+        "scopes",
         "jobs",
         "networkMode",
         "domains",
@@ -11036,30 +11091,25 @@ Schema:
             "storefront"
           ]
         },
-        "producers": {
+        "scopes": {
           "type": "array",
           "items": {
             "type": "string"
           },
-          "description": "Event types the operator approved the plugin to publish.",
+          "description": "Consent scopes: which events the plugin may receive and publish, and\nwhether it learns who they are about.",
           "example": [
-            "book_acquired"
+            "activity.progress:read",
+            "library.downloads:read"
           ]
         },
-        "consumers": {
+        "refusedScopes": {
           "type": "array",
           "items": {
-            "type": "object"
+            "type": "string"
           },
-          "description": "Approved event-consumer subscriptions.",
+          "description": "Scopes an Administrator reviewed and refused; they are not pending.",
           "example": [
-            {
-              "eventType": "book_acquired",
-              "schemaVersions": [
-                1
-              ],
-              "supportsSuspend": false
-            }
+            "activity.progress.identity:read"
           ]
         },
         "jobs": {
@@ -11444,6 +11494,73 @@ Schema:
         }
       }
     },
+    "scopes": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "description": "One consent scope a plugin asks for, as the consent screens show it.",
+        "required": [
+          "scope",
+          "sentence",
+          "sensitive",
+          "required",
+          "reasons",
+          "events"
+        ],
+        "properties": {
+          "scope": {
+            "type": "string",
+            "description": "The scope's name, sent back to approve it.",
+            "example": "activity.progress:read"
+          },
+          "sentence": {
+            "type": "string",
+            "description": "What it allows, as a sentence that starts with a verb.",
+            "example": "Know which books are started, finished or shelved, and how far along they are"
+          },
+          "sensitive": {
+            "type": "boolean",
+            "description": "True when it covers what patrons do, or names someone.",
+            "example": true
+          },
+          "required": {
+            "type": "boolean",
+            "description": "True when the plugin cannot run without it.",
+            "example": false
+          },
+          "extends": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The scope this one adds who the event is about to; approving it\nneeds that one too. Absent for a scope that names nobody.",
+            "example": "activity.progress:read"
+          },
+          "reasons": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The plugin author's reasons, from `plugin.toml`.",
+            "example": [
+              "Marks the book finished on your player."
+            ]
+          },
+          "events": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Event types the scope lets through.",
+            "example": [
+              "progress_finished",
+              "progress_updated"
+            ]
+          }
+        }
+      },
+      "description": "What the request's consent scopes mean, one row per scope."
+    },
     "covered": {
       "type": "boolean",
       "description": "True when an existing on-disk grant already satisfies the request.",
@@ -11471,8 +11588,7 @@ Schema:
             "pluginKey",
             "pluginId",
             "entrypoints",
-            "producers",
-            "consumers",
+            "scopes",
             "jobs",
             "networkMode",
             "domains",
@@ -11513,30 +11629,25 @@ Schema:
                 "storefront"
               ]
             },
-            "producers": {
+            "scopes": {
               "type": "array",
               "items": {
                 "type": "string"
               },
-              "description": "Event types the operator approved the plugin to publish.",
+              "description": "Consent scopes: which events the plugin may receive and publish, and\nwhether it learns who they are about.",
               "example": [
-                "book_acquired"
+                "activity.progress:read",
+                "library.downloads:read"
               ]
             },
-            "consumers": {
+            "refusedScopes": {
               "type": "array",
               "items": {
-                "type": "object"
+                "type": "string"
               },
-              "description": "Approved event-consumer subscriptions.",
+              "description": "Scopes an Administrator reviewed and refused; they are not pending.",
               "example": [
-                {
-                  "eventType": "book_acquired",
-                  "schemaVersions": [
-                    1
-                  ],
-                  "supportsSuspend": false
-                }
+                "activity.progress.identity:read"
               ]
             },
             "jobs": {
@@ -12535,6 +12646,8 @@ A `text/plain` body: a string.
 ## `POST /api/plugins/{id}/consent`
 
 Persists an approved plugin grant after validating operator overrides.
+For a library-installed plugin, that is the active version's grant, which
+applies on every node.
 
 **Access:** The operator (token or session) only.
 
@@ -12552,6 +12665,7 @@ Persists an approved plugin grant after validating operator overrides.
 - `approve` *boolean*, **required** — Must be true; a false value is rejected with 400.
 - `grant` *[`PluginGrantOverride`](schemas.md#plugingrantoverride) or null* — Optional operator overrides applied on top of the manifest request.
 - `setting_destinations` *array of [`PluginSettingDestinationApproval`](schemas.md#pluginsettingdestinationapproval)* — Setting destinations to approve, from the response's `setting_destinations`. An approved destination stays approved while a setting still names it; one left out stays pending, and one no setting names any more is withdrawn.
+- `turn_off` *boolean* — Accept an approval that leaves out a scope the plugin cannot run without: the plugin is turned off on every node. Without it such an approval is refused with `required_scope`.
 
 ### Responses
 
@@ -12561,6 +12675,7 @@ Persists an approved plugin grant after validating operator overrides.
   - `provenance` *string*, **required** — Host-evaluated provenance label.
   - `runtime` *string*, **required** — Guest runtime (`native` or `workerd`) — drives which controls are enforceable.
   - `request` *[`PluginGrantView`](schemas.md#plugingrantview)*, **required** — Manifest-derived grant the plugin is asking for.
+  - `scopes` *array of [`ConsentScopeView`](schemas.md#consentscopeview)*, **required** — What the request's consent scopes mean, one row per scope.
   - `covered` *boolean*, **required** — True when an existing on-disk grant already satisfies the request.
   - `summary` *array of string*, **required** — Operator-facing bullet list of requested capabilities.
   - `existing` *[`PluginGrantView`](schemas.md#plugingrantview) or null* — Previously approved grant, when one is stored.
@@ -12570,7 +12685,7 @@ Persists an approved plugin grant after validating operator overrides.
   - `host_user_agent` *string*, **required** — The `User-Agent` this host sends for the plugin's requests, except to the request's `ownUserAgentHosts`.
   - `setting_destinations` *array of [`PluginSettingDestinationView`](schemas.md#pluginsettingdestinationview)*, **required** — The destination each network setting (`network = "fetch"` or `"tcp"`) names on each instance, and whether it is approved. Empty when the plugin declares no network setting. A `pending` row is not reachable until it is approved; `covered` is false while one is.
   - `bucket_destinations` *array of [`BucketDestinationOption`](schemas.md#bucketdestinationoption)* — The storage destinations deployed on this node, for mapping the request's `bucket:<BINDING>` bindings. Empty when the plugin declares no `[[buckets]]`.
-- `400` — An override is not allowed. As `text/plain`, when the body is not syntactically valid JSON. Body: [`ErrorJson`](schemas.md#errorjson) (`application/json`); string (`text/plain`)
+- `400` — An override is not allowed, or the approval leaves out a scope the plugin cannot run without (`required_scope`). As `text/plain`, when the body is not syntactically valid JSON. Body: [`ErrorJson`](schemas.md#errorjson) (`application/json`); string (`text/plain`)
   - `error` *string*, **required** — Machine slug (same as [`ErrorBody::code`]).
   - `message` *string*, **required** — Operator-facing explanation.
   - `status` *integer (int32)*, **required** — Numeric HTTP status (duplicates the response status for clients). At least 0.
@@ -12668,17 +12783,12 @@ Status `200`: The grant was stored.
     "entrypoints": [
       "storefront"
     ],
-    "producers": [
-      "book_acquired"
+    "scopes": [
+      "activity.progress:read",
+      "library.downloads:read"
     ],
-    "consumers": [
-      {
-        "eventType": "book_acquired",
-        "schemaVersions": [
-          1
-        ],
-        "supportsSuspend": false
-      }
+    "refusedScopes": [
+      "activity.progress.identity:read"
     ],
     "jobs": [
       "stream_copy"
@@ -12765,6 +12875,22 @@ Status `200`: The grant was stored.
     "cpuCores": 1.0,
     "extraProcesses": 4
   },
+  "scopes": [
+    {
+      "scope": "activity.progress:read",
+      "sentence": "Know which books are started, finished or shelved, and how far along they are",
+      "sensitive": true,
+      "required": false,
+      "extends": "activity.progress:read",
+      "reasons": [
+        "Marks the book finished on your player."
+      ],
+      "events": [
+        "progress_finished",
+        "progress_updated"
+      ]
+    }
+  ],
   "covered": false,
   "summary": [
     "Plugin: libro (entrypoints: storefront)",
@@ -12778,17 +12904,12 @@ Status `200`: The grant was stored.
     "entrypoints": [
       "storefront"
     ],
-    "producers": [
-      "book_acquired"
+    "scopes": [
+      "activity.progress:read",
+      "library.downloads:read"
     ],
-    "consumers": [
-      {
-        "eventType": "book_acquired",
-        "schemaVersions": [
-          1
-        ],
-        "supportsSuspend": false
-      }
+    "refusedScopes": [
+      "activity.progress.identity:read"
     ],
     "jobs": [
       "stream_copy"
@@ -12962,6 +13083,7 @@ Schema:
     "provenance",
     "runtime",
     "request",
+    "scopes",
     "covered",
     "summary",
     "limits",
@@ -12996,8 +13118,7 @@ Schema:
         "pluginKey",
         "pluginId",
         "entrypoints",
-        "producers",
-        "consumers",
+        "scopes",
         "jobs",
         "networkMode",
         "domains",
@@ -13038,30 +13159,25 @@ Schema:
             "storefront"
           ]
         },
-        "producers": {
+        "scopes": {
           "type": "array",
           "items": {
             "type": "string"
           },
-          "description": "Event types the operator approved the plugin to publish.",
+          "description": "Consent scopes: which events the plugin may receive and publish, and\nwhether it learns who they are about.",
           "example": [
-            "book_acquired"
+            "activity.progress:read",
+            "library.downloads:read"
           ]
         },
-        "consumers": {
+        "refusedScopes": {
           "type": "array",
           "items": {
-            "type": "object"
+            "type": "string"
           },
-          "description": "Approved event-consumer subscriptions.",
+          "description": "Scopes an Administrator reviewed and refused; they are not pending.",
           "example": [
-            {
-              "eventType": "book_acquired",
-              "schemaVersions": [
-                1
-              ],
-              "supportsSuspend": false
-            }
+            "activity.progress.identity:read"
           ]
         },
         "jobs": {
@@ -13446,6 +13562,73 @@ Schema:
         }
       }
     },
+    "scopes": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "description": "One consent scope a plugin asks for, as the consent screens show it.",
+        "required": [
+          "scope",
+          "sentence",
+          "sensitive",
+          "required",
+          "reasons",
+          "events"
+        ],
+        "properties": {
+          "scope": {
+            "type": "string",
+            "description": "The scope's name, sent back to approve it.",
+            "example": "activity.progress:read"
+          },
+          "sentence": {
+            "type": "string",
+            "description": "What it allows, as a sentence that starts with a verb.",
+            "example": "Know which books are started, finished or shelved, and how far along they are"
+          },
+          "sensitive": {
+            "type": "boolean",
+            "description": "True when it covers what patrons do, or names someone.",
+            "example": true
+          },
+          "required": {
+            "type": "boolean",
+            "description": "True when the plugin cannot run without it.",
+            "example": false
+          },
+          "extends": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The scope this one adds who the event is about to; approving it\nneeds that one too. Absent for a scope that names nobody.",
+            "example": "activity.progress:read"
+          },
+          "reasons": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The plugin author's reasons, from `plugin.toml`.",
+            "example": [
+              "Marks the book finished on your player."
+            ]
+          },
+          "events": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Event types the scope lets through.",
+            "example": [
+              "progress_finished",
+              "progress_updated"
+            ]
+          }
+        }
+      },
+      "description": "What the request's consent scopes mean, one row per scope."
+    },
     "covered": {
       "type": "boolean",
       "description": "True when an existing on-disk grant already satisfies the request.",
@@ -13473,8 +13656,7 @@ Schema:
             "pluginKey",
             "pluginId",
             "entrypoints",
-            "producers",
-            "consumers",
+            "scopes",
             "jobs",
             "networkMode",
             "domains",
@@ -13515,30 +13697,25 @@ Schema:
                 "storefront"
               ]
             },
-            "producers": {
+            "scopes": {
               "type": "array",
               "items": {
                 "type": "string"
               },
-              "description": "Event types the operator approved the plugin to publish.",
+              "description": "Consent scopes: which events the plugin may receive and publish, and\nwhether it learns who they are about.",
               "example": [
-                "book_acquired"
+                "activity.progress:read",
+                "library.downloads:read"
               ]
             },
-            "consumers": {
+            "refusedScopes": {
               "type": "array",
               "items": {
-                "type": "object"
+                "type": "string"
               },
-              "description": "Approved event-consumer subscriptions.",
+              "description": "Scopes an Administrator reviewed and refused; they are not pending.",
               "example": [
-                {
-                  "eventType": "book_acquired",
-                  "schemaVersions": [
-                    1
-                  ],
-                  "supportsSuspend": false
-                }
+                "activity.progress.identity:read"
               ]
             },
             "jobs": {
@@ -14305,12 +14482,12 @@ Schema:
 }
 ```
 
-Status `400`: An override is not allowed. As `text/plain`, when the body is not syntactically valid JSON.
+Status `400`: An override is not allowed, or the approval leaves out a scope the plugin cannot run without (`required_scope`). As `text/plain`, when the body is not syntactically valid JSON.
 
 ```json
 {
-  "error": "bad_request",
-  "message": "The request could not be understood.",
+  "error": "required_scope",
+  "message": "The plugin cannot run without this: Know which books are downloaded or uploaded, and when. Allow it, or turn the plugin off.",
   "status": 400
 }
 ```

@@ -46,7 +46,6 @@ See `docs/plugins/README.md`, `docs/adr/plugin-workers-rpc-workerd.md`, and
 | [`BucketInstance`](#bucketinstance) | struct | A plugin instance as `bucket_cycle` sees it. |
 | [`HostBuckets`](#hostbuckets) | struct | The bucket bindings one session hands its guest. |
 | [`BucketTarget`](#buckettarget) | struct | Where the operator mapped one `[[buckets]]` binding: a storage destination and the prefix inside it the guest is confined to. |
-| [`GrantedEventConsumer`](#grantedeventconsumer) | struct | One approved event-consumer subscription (structural authority). |
 | [`PendingStructural`](#pendingstructural) | struct | Newly requested capabilities awaiting operator consent: structural ones, and network destinations wider than the stored grant. |
 | [`PluginGrant`](#plugingrant) | struct | One approved grant snapshot for a provenance-qualified plugin. |
 | [`PluginGrantStore`](#plugingrantstore) | struct | On-disk grant store. |
@@ -157,11 +156,9 @@ See `docs/plugins/README.md`, `docs/adr/plugin-workers-rpc-workerd.md`, and
 | [`active_processes_for`](#active_processes_for) | function | Absolute Spec `active_processes` from runtime overhead + extra budget. |
 | [`ai_task_grant`](#ai_task_grant) | function | Grant token for running models of `task` through the `AI` binding. |
 | [`bucket_grant`](#bucket_grant) | function | Grant token for the `[[buckets]]` binding `binding`. |
-| [`canonical_event_filter`](#canonical_event_filter) | function | Minified JSON for an event filter; `null` / missing → `None`. |
 | [`consent_request`](#consent_request) | function | Build the consent request surface from a manifest and its PluginKey. |
 | [`consent_request_alias`](#consent_request_alias) | function | Build the consent request surface from a manifest (alias only; tests). |
 | [`consent_summary`](#consent_summary) | function | Human-readable consent lines for CLI/UI. |
-| [`consumers_cover`](#consumers_cover) | function | True when every requested consumer is covered by some approved consumer. |
 | [`cores_to_percent`](#cores_to_percent) | function | Convert cores to Spec/config percent-of-one-core, rounded to 0.01 core. |
 | [`cron_grant`](#cron_grant) | function | Grant token for firing the normalized cron schedule `cron`. |
 | [`database_binding_name`](#database_binding_name) | function | The binding name when a grant entry is a named database binding. |
@@ -178,12 +175,12 @@ See `docs/plugins/README.md`, `docs/adr/plugin-workers-rpc-workerd.md`, and
 | [`grant_revision`](#grant_revision) | function | Canonical SHA-256 of a grant's security-relevant fields (not presentation). |
 | [`grant_within_ceiling`](#grant_within_ceiling) | function | True when an existing grant stays within the manifest request surface. |
 | [`granted_buckets`](#granted_buckets) | function | Approved `[[buckets]]` bindings on a grant, in name order. |
-| [`granted_consumers_from_manifest`](#granted_consumers_from_manifest) | function | Consumers declared by `plugin.toml` as structural grant entries. |
 | [`granted_database_bindings`](#granted_database_bindings) | function | Consented database binding names on a grant, in manifest-set order. |
 | [`granted_host_env`](#granted_host_env) | function | Approved `[capabilities.host_env]` names on a grant, in name order. |
 | [`granted_host_files`](#granted_host_files) | function | Approved `[capabilities.host_files]` paths on a grant, in path order. |
 | [`granted_jobs_from_manifest`](#granted_jobs_from_manifest) | function | Job trigger types declared by `[triggers].jobs`. |
 | [`granted_queue_consumers`](#granted_queue_consumers) | function | Consented queue consumer names on a grant. |
+| [`granted_webhook_responders`](#granted_webhook_responders) | function | Approved `[[webhooks]]` rows the plugin answers itself, in name order. |
 | [`host_cpu_cores_max`](#host_cpu_cores_max) | function | Host max jail CPU in cores (`logical_cpus` as a 2 d.p. float). |
 | [`host_cpu_rate_max`](#host_cpu_rate_max) | function | Host CPU rate ceiling in one-core percent units (`logical_cpus × 100`). |
 | [`host_env_grant`](#host_env_grant) | function | Grant token for reading the `[capabilities.host_env]` name `name`. |
@@ -192,6 +189,7 @@ See `docs/plugins/README.md`, `docs/adr/plugin-workers-rpc-workerd.md`, and
 | [`inject_workerd_grant_env`](#inject_workerd_grant_env) | function | Injects effective-grant overrides for `bookclerk-workerd` into a guest command. |
 | [`is_platform_envelope`](#is_platform_envelope) | function | True when `grant` stays inside the platform installer envelope: only `config` / `work_fs` bindings, and no network beyond what the host's own table allows the platform plugin the grant names (`bookclerk_plugin_catalog::PlatformNetwork`). That is the request a Bookclerk platform plugin may receive without the operator being asked. |
 | [`jail_process_overhead`](#jail_process_overhead) | function | Fixed payload occupancy for the launcher / primary guest tree. |
+| [`missing_required_scopes`](#missing_required_scopes) | function | The scopes the plugin in `requested` cannot run without that `approved` does not cover, in scope order. |
 | [`network_compatible`](#network_compatible) | function | Returns true when a stored network mode can satisfy a requested network mode. |
 | [`node_logical_cpus`](#node_logical_cpus) | function | Logical CPUs visible to this process (at least 1). |
 | [`overlay_host_implied_network`](#overlay_host_implied_network) | function | Overlay TCP + CIDR implied by host configuration (not persisted). |
@@ -200,7 +198,9 @@ See `docs/plugins/README.md`, `docs/adr/plugin-workers-rpc-workerd.md`, and
 | [`queue_consumer_grant`](#queue_consumer_grant) | function | Grant token for consuming `queue`. |
 | [`queue_producer_grant`](#queue_producer_grant) | function | Grant token for sending through the `[[queues.producers]]` binding `binding`. |
 | [`reapprove_grant`](#reapprove_grant) | function | Re-approves the current request on top of a stored grant, keeping the operator's earlier answers. |
+| [`reasked_scopes`](#reasked_scopes) | function | The scopes a new approval of `requested` grants when it says nothing about single scopes: all of them, except optional ones refused in `existing`. |
 | [`reconcile_host_overlay_authority`](#reconcile_host_overlay_authority) | function | Recomputes effective overlay authority and fences sessions that no longer match. |
+| [`refuse_scopes`](#refuse_scopes) | function | Takes scopes out of an approval of `requested`. |
 | [`require_binding`](#require_binding) | function | Fail closed when a delivery site needs a binding the covering grant lacks. |
 | [`require_grant`](#require_grant) | function | Require an operator grant before enable **or** every external spawn. |
 | [`spawn_config_for_grant`](#spawn_config_for_grant) | function | Spawn `config` payload: non-empty settings only when the grant includes `config`. |
@@ -211,6 +211,7 @@ See `docs/plugins/README.md`, `docs/adr/plugin-workers-rpc-workerd.md`, and
 | [`validate_described_media`](#validate_described_media) | function | Checks the `media` a guest's `describe()` returns against its manifest. |
 | [`validated_bucket_targets`](#validated_bucket_targets) | function | Checks the operator's bucket targets against the approved bindings. |
 | [`validated_host_file_targets`](#validated_host_file_targets) | function | Checks the operator's host file targets against the approved bindings. |
+| [`webhook_respond_grant`](#webhook_respond_grant) | function | Grant token for answering requests to the `[[webhooks]]` row `name`. |
 | [`windows_session_active_processes`](#windows_session_active_processes) | function | Windows outer session Job active-process cap: baseline 5 plus `extra`. |
 | [`search_crates_io`](#search_crates_io) | function | Search crates.io for Bookclerk plugins. |
 | [`load_authorized_local_packages`](#load_authorized_local_packages) | function | Loads operator-placed archives under `$FILES_DIR/plugin-packages/<name>/`. |
@@ -238,8 +239,8 @@ See `docs/plugins/README.md`, `docs/adr/plugin-workers-rpc-workerd.md`, and
 | [`enroll_one`](#enroll_one) | function | Enrolls one discovered plugin. See the module docs for the steps. |
 | [`has_covering_grant`](#has_covering_grant) | function | True when the operator already consented to this plugin, or it is a verified platform guest that grants itself on first spawn. |
 | [`is_bootstrap_only`](#is_bootstrap_only) | function | True when the plugin is a database adapter and nothing else: those stay bootstrap (`[database]` in `config.toml`) in this phase. |
-| [`granted_event_subscriptions`](#granted_event_subscriptions) | function | Keeps the catalog rows an operator grant admits. |
-| [`manifest_event_subscriptions`](#manifest_event_subscriptions) | function | Catalog rows for a manifest's `[[events.consumers]]` declarations, before consent narrows them. |
+| [`granted_event_subscriptions`](#granted_event_subscriptions) | function | The catalog rows of a manifest's `[[events.consumers]]` that the approved scopes let through, each saying whether it may learn who its events are about. |
+| [`without_identity`](#without_identity) | function | Removes who `event` is about: the payload keys that name someone, the account, and the correlation and causation ids, which can repeat them. |
 | [`backup_adapter_id`](#backup_adapter_id) | function | Adapter id recorded on a backup (diagnostic; restore is capability-driven). |
 | [`capture_live_binding_units`](#capture_live_binding_units) | function | Reads where each binding lives on `ext`'s adapter, before a library restore replaces the registry. |
 | [`database_connect_bindings`](#database_connect_bindings) | function | Builds the `bookclerk_plugin_sdk::BindingValues` for the adapter's `PluginWorker.open` (then `databaseAdapter.openSession`). |
@@ -259,8 +260,10 @@ See `docs/plugins/README.md`, `docs/adr/plugin-workers-rpc-workerd.md`, and
 | [`resolve_host_path`](#resolve_host_path) | function | The folder a `HostPath` names on this host, or `None` when it names a folder this operating system does not have (a Windows drive on Linux, `/` on Windows, a user folder that is not set up). |
 | [`state_files`](#state_files) | function | Bookclerk's state where the configuration actually keeps it: the configuration file, the database with its SQLite sidecars, the search index and the log folder, which `PROTECTED_FILES_DIR_ENTRIES` covers only under their default names. |
 | [`add_package_version`](#add_package_version) | function | Verifies `package`, records a `PluginVersion`, and moves the active pointer per `VersionRequest::activate`. |
+| [`approve_version_request`](#approve_version_request) | function | The grant a new approval records on `version`: what its manifest requests, without the scopes the operator refuses. |
+| [`earlier_version_grant`](#earlier_version_grant) | function | The approval a new one of `version` follows: the version's own, or for a version nobody approved yet the newest among the plugin's other versions. |
 | [`enroll_version`](#enroll_version) | function | Creates the default instance of a installed plugin with its schema defaults, as enrollment does for a host-local plugin. Idempotent. |
-| [`grant_covers_version`](#grant_covers_version) | function | True when `grant` still covers everything `version` requests, so an update may carry an earlier approval forward. A widened request needs a fresh `plugins approve`. |
+| [`grant_covers_version`](#grant_covers_version) | function | True when `grant` still covers everything `version` requests, so an update may carry an earlier approval forward. A widened request, or a new scope the version cannot run without, needs a fresh `plugins approve`. |
 | [`host_artifact`](#host_artifact) | function | The version artifact this node runs. |
 | [`install_plugin_key`](#install_plugin_key) | function | The plugin key an install installs under. |
 | [`install_version`](#install_version) | function | Installs an operator's package as a version, carries an earlier approval forward when it still covers the new version (or approves when asked), and enrolls the plugin's default instance. |
@@ -292,6 +295,7 @@ See `docs/plugins/README.md`, `docs/adr/plugin-workers-rpc-workerd.md`, and
 | [`validate_plugin_id`](#validate_plugin_id) | function | Validate plugin id segment used in crate names and `plugin.toml`. |
 | [`approve_remote_request`](#approve_remote_request) | function | Approves the request recorded from `library_id` for `plugin_key`, exactly as it was reviewed: `reviewed_digest` must be the recorded request's digest (`bookclerk_control_plane::RemotePluginConsent::request_digest`, shown with the request), and the consent is that request minus `narrowing` (`remote_consent`). The write is a compare-and-swap on the recorded request, so a request that changed after it was read is refused rather than approved unseen. |
 | [`narrow_remote_grant`](#narrow_remote_grant) | function | The grant a guest runs with: `requested ∩ consent`. |
+| [`remembered_scope_denials`](#remembered_scope_denials) | function | The scopes `row`'s request asks for that this host turned down in its last approval of the plugin, for a caller that approves again without asking about each scope. One the plugin now needs is not among them, so its approval is asked for anew. |
 | [`remote_consent`](#remote_consent) | function | The consent an operator gives to `requested` with `narrowing` applied. |
 | [`remote_consent_state`](#remote_consent_state) | function | Evaluates a stored consent row's grants: the current request (`requested_json`), the request as reviewed and the consent (both `None` while unapproved). |
 | [`remote_consent_view`](#remote_consent_view) | function | The one JSON view of a consent row, shared by the operator API and the CLI so both answer the same fields: the request (version, grant, the archive this host would fetch, and its `request_digest`), the approval (`approved_version`, `grant`, `approved_at`, `approved_by`), `revoked_at`, `updated_at`, the `state` (`remote_row_consent_state`), and `pending`, what the request asks for beyond the approval (`remote_row_changes`). A stored grant that does not parse shows as `null`. |
@@ -344,6 +348,7 @@ See `docs/plugins/README.md`, `docs/adr/plugin-workers-rpc-workerd.md`, and
 | [`PLUGIN_STATE_BUDGET_MIB_MAX`](#plugin_state_budget_mib_max) | constant | Host hard cap for per-plugin disk budget overrides (MiB). |
 | [`QUEUE_CONSUMER_BINDING_PREFIX`](#queue_consumer_binding_prefix) | constant | Grant `bindings` entry prefix for one `[[queues.consumers]]` row (`queue_consumer:<queue>`): the host may deliver that queue to the plugin. |
 | [`QUEUE_PRODUCER_BINDING_PREFIX`](#queue_producer_binding_prefix) | constant | Grant `bindings` entry prefix for one `[[queues.producers]]` binding (`queue:<BINDING>`): the plugin may send through that `env` binding. |
+| [`WEBHOOK_RESPOND_BINDING_PREFIX`](#webhook_respond_binding_prefix) | constant | Grant `bindings` entry prefix for one `[[webhooks]]` row with `respond = true` (`webhook_respond:<name>`): the plugin may answer the outside service that calls that address, not only learn of the call. |
 | [`WINDOWS_SESSION_PROCESS_BASELINE`](#windows_session_process_baseline) | constant | Windows outer session Job processes before the granted extra budget. |
 | [`WORKERD_GRANT_CPU_MS_ENV`](#workerd_grant_cpu_ms_env) | constant | Grant CPU budget (ms) for workerd logging / limit narrowing. |
 | [`WORKERD_GRANT_DOMAINS_ENV`](#workerd_grant_domains_env) | constant | Comma-separated grant domain allowlist for workerd egress. |
@@ -415,11 +420,15 @@ See `docs/plugins/README.md`, `docs/adr/plugin-workers-rpc-workerd.md`, and
 - [`bookclerk_plugin_catalog::host_bookclerk_target`](../bookclerk_plugin_catalog/README.md#host_bookclerk_target)
 - [`bookclerk_plugin_manifest::derive_setting_destination`](../bookclerk_plugin_manifest/setting_network.md#derive_setting_destination)
 - [`bookclerk_plugin_manifest::DestinationScope`](../bookclerk_plugin_manifest/setting_network.md#destinationscope)
+- [`bookclerk_plugin_manifest::Scope`](../bookclerk_plugin_manifest/scope.md#scope)
+- [`bookclerk_plugin_manifest::ScopeRequest`](../bookclerk_plugin_manifest/scope.md#scoperequest)
 - [`bookclerk_plugin_manifest::SettingDestination`](../bookclerk_plugin_manifest/setting_network.md#settingdestination)
 - [`bookclerk_plugin_manifest::TcpGrant`](../bookclerk_plugin_manifest/egress.md#tcpgrant)
 - [`bookclerk_plugin_sdk::JobCheckpoint`](../bookclerk_plugin_abi/README.md#jobcheckpoint)
 - [`bookclerk_plugin_sdk::JobInvocationLease`](../bookclerk_plugin_abi/README.md#jobinvocationlease)
 - [`bookclerk_plugin_sdk::JobOutcome`](../bookclerk_plugin_abi/README.md#joboutcome)
+- [`consent::scope_granted`](../bookclerk_plugin_manifest/scope.md#scope_granted)
+- [`consent::EventAccess`](../bookclerk_plugin_manifest/scope.md#eventaccess)
 - [`consent::MAX_HOST_FILE_TARGET_LEN`](../bookclerk_plugin_manifest/host_paths.md#max_host_file_target_len)
 - [`manifest::embedded_logo_api_path`](../bookclerk_plugin_manifest/logo.md#embedded_logo_api_path)
 - [`manifest::entrypoint_family`](../bookclerk_plugin_manifest/types.md#entrypoint_family)
@@ -625,6 +634,14 @@ pub trait DeploymentRuntime: Send + Sync {
         Self: 'async_trait,
         'life0: 'async_trait,
         'life1: 'async_trait,;
+    fn guest_grant_revision<'life0, 'life1, 'async_trait>(
+        &'life0 self,
+        plugin_instance_id: &'life1 str,
+    ) -> Pin<Box<dyn Future<Output = Option<String>> + Send + 'async_trait>>
+    where
+        Self: 'async_trait,
+        'life0: 'async_trait,
+        'life1: 'async_trait,;
     fn retire_instance<'life0, 'life1, 'async_trait>(
         &'life0 self,
         plugin_instance_id: &'life1 str,
@@ -693,6 +710,24 @@ where
 ```
 
 Tree the running guest for `plugin_instance_id` was spawned from.
+
+`None` (the default) means unknown and never forces a respawn.
+
+#### DeploymentRuntime::guest_grant_revision
+
+```rust
+fn guest_grant_revision<'life0, 'life1, 'async_trait>(
+    &'life0 self,
+    plugin_instance_id: &'life1 str,
+) -> Pin<Box<dyn Future<Output = Option<String>> + Send + 'async_trait>>
+where
+    Self: 'async_trait,
+    'life0: 'async_trait,
+    'life1: 'async_trait,
+```
+
+[`crate::grant_revision`](#grant_revision) of the approval the running guest for
+`plugin_instance_id` was started under.
 
 `None` (the default) means unknown and never forces a respawn.
 
@@ -1089,65 +1124,12 @@ destination and the prefix inside it the guest is confined to.
 
 Implements: `Clone`, `Debug`, `Deserialize<'de>`, `Eq`, `Ord`, `PartialEq`, `PartialOrd`, `Serialize`
 
-### GrantedEventConsumer
-
-```rust
-pub struct GrantedEventConsumer {
-    pub event_type: String,
-    pub schema_versions: Vec<u32>,
-    pub supports_suspend: bool,
-    pub filter: Option<String>,
-}
-```
-
-One approved event-consumer subscription (structural authority).
-
-Identity includes the event type plus the security-relevant subscription
-properties that change what the plugin receives: schema versions, suspend
-support, and the host-owned payload filter. Operational knobs
-(`resource_class`, `max_retries`) are **not** part of authority.
-
-**Fields**
-
-- `event_type`: Versioned event type (`book_acquired`, …).
-- `schema_versions`: Schema versions this grant may deliver (sorted, unique).
-- `supports_suspend`: Whether `EventResult::Suspended` is authorized for this type.
-- `filter`: Canonical JSON of the host-owned payload filter, when present.
-
-#### GrantedEventConsumer::from_manifest
-
-```rust
-pub fn from_manifest(consumer: &EventConsumer) -> Self
-```
-
-Structural consumer snapshot from a `[[events.consumers]]` row.
-
-#### GrantedEventConsumer::covers
-
-```rust
-pub fn covers(&self, requested: &Self) -> bool
-```
-
-True when `requested` is the same type with equal-or-narrower schemas,
-equal-or-narrower suspend, and the same filter.
-
-#### GrantedEventConsumer::intersect
-
-```rust
-pub fn intersect(&self, requested: &Self) -> Option<Self>
-```
-
-Intersection used when a stored grant already covers the current manifest.
-
-Implements: `Clone`, `Debug`, `Deserialize<'de>`, `Eq`, `Ord`, `PartialEq`, `PartialOrd`, `Serialize`
-
 ### PendingStructural
 
 ```rust
 pub struct PendingStructural {
     pub entrypoints: BTreeSet<String>,
-    pub producers: BTreeSet<String>,
-    pub consumers: BTreeSet<GrantedEventConsumer>,
+    pub scopes: BTreeSet<Scope>,
     pub jobs: BTreeSet<String>,
     pub bindings: BTreeSet<String>,
     pub compatibility_flags: BTreeSet<String>,
@@ -1165,8 +1147,8 @@ and network destinations wider than the stored grant.
 **Fields**
 
 - `entrypoints`: Entrypoints declared by the current manifest but not granted.
-- `producers`: Event producers declared by the current manifest but not granted.
-- `consumers`: Event consumers declared by the current manifest but not granted.
+- `scopes`: Scopes the current manifest asks for that were neither approved nor
+  refused, and required ones even when refused.
 - `jobs`: Job triggers declared by the current manifest but not granted.
 - `bindings`: Host / database bindings declared by the current manifest but not granted.
 - `compatibility_flags`: Compatibility flags declared by the current manifest but not granted.
@@ -1206,8 +1188,9 @@ pub struct PluginGrant {
     pub plugin_key: String,
     pub plugin_id: String,
     pub entrypoints: BTreeSet<String>,
-    pub producers: BTreeSet<String>,
-    pub consumers: BTreeSet<GrantedEventConsumer>,
+    pub scopes: BTreeSet<Scope>,
+    pub refused_scopes: BTreeSet<Scope>,
+    pub scope_requests: Vec<ScopeRequest>,
     pub jobs: BTreeSet<String>,
     pub network_mode: String,
     pub domains: BTreeSet<String>,
@@ -1255,14 +1238,26 @@ One approved grant snapshot for a provenance-qualified plugin.
   
   `0` (or omitted JSON) is a legacy document. Empty structural sets
   approve nothing at every version; a newer manifest cannot acquire
-  entrypoints, producers, consumers, jobs, or bindings by request alone.
+  entrypoints, scopes, jobs, or bindings by request alone.
 - `plugin_key`: Canonical [`bookclerk_plugin_catalog::PluginKey`](../bookclerk_plugin_catalog/README.md#pluginkey).
 - `plugin_id`: Display / CLI alias from `plugin.toml` (not security authoritative).
 - `entrypoints`: Approved named entrypoints (wire names: `storefront`, `storage`,
   `databaseAdapter`, `remoteLibrary`, `cli`, `oidc`, `metadata`, `covers`,
   `metadataFiles`, `notifier`, `ai`).
-- `producers`: Approved event types the plugin may publish through its events binding.
-- `consumers`: Approved event-consumer subscriptions (type + schema + suspend + filter).
+- `scopes`: Approved consent scopes: which events the plugin may receive and
+  publish, and whether it learns who they are about.
+  
+  This is the whole authority for events. A manifest row whose scope is
+  not here is not delivered, and adding a row under an approved scope
+  asks for nothing new.
+- `refused_scopes`: Scopes an Administrator reviewed and left unticked.
+  
+  They are not pending (the question was answered), and they grant
+  nothing. Not part of any revision.
+- `scope_requests`: What the manifest says about each scope it asks for: whether the
+  plugin needs it, why, and for which events. Shown on the consent
+  form, and checked so that a required scope is never left out of an
+  approval. It grants nothing.
 - `jobs`: Approved `[triggers].jobs` types the plugin may handle.
 - `network_mode`: Approved network mode: `deny` or `outbound`.
 - `domains`: Approved initial outbound domain patterns (**workerd** allowlist).
@@ -1381,13 +1376,45 @@ One approved grant snapshot for a provenance-qualified plugin.
   [`Self::setting_destinations`](#plugingrant) (part of the grant revision), and a
   changed value changes the instance's configuration revision.
 
-#### PluginGrant::allows_event_consumer
+#### PluginGrant::allows_scope
 
 ```rust
-pub fn allows_event_consumer(&self, event_type: &str, schema_version: u32) -> bool
+pub fn allows_scope(&self, scope: &Scope) -> bool
 ```
 
-True when this grant authorizes delivering `event_type` at `schema_version`.
+True when this grant approves `scope`, on its own or through a wider
+one.
+
+#### PluginGrant::event_access
+
+```rust
+pub fn event_access(&self, event_type: &str, source: &str) -> Option<EventAccess>
+```
+
+Whether the plugin may receive an event of `event_type` that `source`
+published, and whether it learns who the event is about.
+
+An `.identity` scope covers the events whose rows asked for it, which
+are the ones the consent screen listed. Another event of the same
+area stays without names.
+
+##### Arguments
+
+* `event_type` - The event's type.
+* `source` - Plugin key on the event's envelope.
+
+##### Returns
+
+`None` when no approved scope covers the event.
+
+#### PluginGrant::allows_publish
+
+```rust
+pub fn allows_publish(&self, event_type: &str) -> bool
+```
+
+True when this grant authorizes publishing the plugin event
+`event_type`.
 
 #### PluginGrant::allows_queue_consumer
 
@@ -1404,6 +1431,15 @@ pub fn allows_cron(&self, cron: &str) -> bool
 ```
 
 True when this grant authorizes firing the normalized cron `cron`.
+
+#### PluginGrant::allows_webhook_respond
+
+```rust
+pub fn allows_webhook_respond(&self, name: &str) -> bool
+```
+
+True when this grant lets the plugin answer requests to the webhook
+`name`.
 
 #### PluginGrant::allows_queue_producer
 
@@ -1768,6 +1804,7 @@ pub struct DeploymentSpawn {
     pub secrets: ExtensibleConfig,
     pub config_revision: i64,
     pub installed: Option<Arc<PluginVersion>>,
+    pub grant_revision: String,
 }
 ```
 
@@ -1783,6 +1820,8 @@ Spawn request after config resolution.
 - `config_revision`: Document revision the spawn applies.
 - `installed`: Installed version the tree was materialized from; `None` for a
   host-local tree.
+- `grant_revision`: [`crate::grant_revision`](#grant_revision) of the approval the guest starts under. The
+  reconciler replaces a guest whose approval has changed since.
 
 Implements: `Clone`, `Debug`
 
@@ -1920,6 +1959,24 @@ pub fn opened_config_json(&self, plugin_instance_id: &str) -> Option<Value>
 ```
 
 `CONFIG` JSON the live `open` call delivered for `plugin_instance_id`.
+
+##### Panics
+
+Panics when the deployment guest lock is poisoned.
+
+#### LiveDeploymentRuntime::running_version
+
+```rust
+pub fn running_version(&self, plugin_instance_id: &str) -> Option<String>
+```
+
+Installed version the guest for `plugin_instance_id` runs, which stays
+an older one while the active version waits for approval.
+
+##### Returns
+
+`None` when this process runs no guest for the instance, or runs it
+from a host-local tree.
 
 ##### Panics
 
@@ -2212,13 +2269,13 @@ pub fn new(
     store: LibraryStore,
     plugin_id: &str,
     declared: impl IntoIterator<Item = String>,
-    granted: &BTreeSet<String>,
+    grant: &PluginGrant,
     readers: EventReaders,
 ) -> Option<Self>
 ```
 
-Builds the outbox hook for `plugin_id`, or `None` when the plugin
-neither publishes a consented producer nor consumes a consented
+Builds the outbox hook for `plugin_id`, or `None` when `grant` lets
+the plugin neither publish one of its `declared` producers nor read a
 subscription (the guest then sees no `EVENTS` binding).
 
 #### EventOutbox::publisher
@@ -2246,7 +2303,8 @@ What an `EVENTS` binding may read back from the outbox.
 
 **Fields**
 
-- `subscriptions`: Consented `[[events.consumers]]` subscriptions (manifest ∩ grant).
+- `subscriptions`: Subscriptions the approved scopes let through
+  ([`granted_event_subscriptions`](#granted_event_subscriptions)).
 - `retention_days`: `[events].retention_days`: reads never go further back.
 - `settle_secs`: Seconds an event must age before a read returns it
   (`bookclerk_library::EVENT_STREAM_SETTLE_SECS` in a session), so a
@@ -4174,6 +4232,7 @@ pub struct RemoteNarrowing {
     pub deny_domains: BTreeSet<String>,
     pub deny_bindings: BTreeSet<String>,
     pub deny_own_user_agent_hosts: BTreeSet<String>,
+    pub deny_scopes: BTreeSet<Scope>,
     pub deny_network: bool,
 }
 ```
@@ -4186,6 +4245,8 @@ What a host operator takes out of an owner plugin's request.
 - `deny_bindings`: Host bindings to deny (`secrets`, `oauth`, `kv`, ...).
 - `deny_own_user_agent_hosts`: Requested own-agent hosts to refuse: requests to them carry
   Bookclerk's agent. The hosts stay reachable.
+- `deny_scopes`: Requested consent scopes to refuse. A scope the plugin needs cannot
+  be refused; leave the plugin unapproved instead.
 - `deny_network`: Turn outbound network off altogether.
 
 Implements: `Clone`, `Debug`, `Default`, `Eq`, `PartialEq`
@@ -4945,7 +5006,7 @@ The checked response the sender gets.
 Returns a plugin error when the guest did not export
 `webhookHandler`, its handler failed, or its response breaks the
 contract's bounds, and without calling the guest when the operator's
-grant lacks the `webhooks` token.
+grant lacks the `webhooks` token or the one to answer this webhook.
 
 #### PluginSession::deliver_socket_event
 
@@ -5015,12 +5076,17 @@ pub async fn deliver_events(
 Delivers one ordered event batch to the guest `eventConsumer` trigger
 (`EventConsumer.event`), aborted when `cancel` is set (fence loss).
 
+Every event passes the approved scopes here, whoever queued it: one
+they do not cover is refused, and one they cover without identity
+loses who it is about ([`crate::event_publisher::without_identity`](#without_identity)).
+
 Returns exactly one [`EventResult`](../bookclerk_plugin_abi/README.md#eventresult) per input event.
 
 ##### Errors
 
-Returns a plugin error when the guest did not export an event
-consumer, the RPC fails, or the delivery is cancelled.
+Returns a plugin error when no approved scope covers an event, the
+guest did not export an event consumer, the RPC fails, or the delivery
+is cancelled.
 
 #### PluginSession::deliver_queue
 
@@ -6739,8 +6805,8 @@ How this host stands on one owner plugin's request.
 - `Consented`: Approved and the request is within what was reviewed: the guest
   runs with this grant.
 - `Pending`: Never approved (or revoked): waiting for the host's operator.
-- `NeedsReapproval`: Approved once, but the request now asks for more than was reviewed
-  or names another archive.
+- `NeedsReapproval`: Approved once, but the request now asks for more than was reviewed,
+  cannot run without a scope this host denied, or names another archive.
 - `Invalid`: The request or the stored approval does not parse; nothing runs.
 
 #### RemoteConsentState::grant
@@ -7159,14 +7225,6 @@ pub fn bucket_grant(binding: &str) -> String
 
 Grant token for the `[[buckets]]` binding `binding`.
 
-### canonical_event_filter
-
-```rust
-pub fn canonical_event_filter(filter: &Option<Value>) -> Option<String>
-```
-
-Minified JSON for an event filter; `null` / missing → `None`.
-
 ### consent_request
 
 ```rust
@@ -7190,17 +7248,6 @@ pub fn consent_summary(grant: &PluginGrant) -> Vec<String>
 ```
 
 Human-readable consent lines for CLI/UI.
-
-### consumers_cover
-
-```rust
-pub fn consumers_cover(
-    existing: &BTreeSet<GrantedEventConsumer>,
-    requested: &BTreeSet<GrantedEventConsumer>,
-) -> bool
-```
-
-True when every requested consumer is covered by some approved consumer.
 
 ### cores_to_percent
 
@@ -7347,16 +7394,6 @@ pub fn granted_buckets(grant: &PluginGrant) -> Vec<String>
 
 Approved `[[buckets]]` bindings on a grant, in name order.
 
-### granted_consumers_from_manifest
-
-```rust
-pub fn granted_consumers_from_manifest(
-    manifest: &PluginManifest,
-) -> BTreeSet<GrantedEventConsumer>
-```
-
-Consumers declared by `plugin.toml` as structural grant entries.
-
 ### granted_database_bindings
 
 ```rust
@@ -7396,6 +7433,14 @@ pub fn granted_queue_consumers(grant: &PluginGrant) -> Vec<String>
 ```
 
 Consented queue consumer names on a grant.
+
+### granted_webhook_responders
+
+```rust
+pub fn granted_webhook_responders(grant: &PluginGrant) -> Vec<String>
+```
+
+Approved `[[webhooks]]` rows the plugin answers itself, in name order.
 
 ### host_cpu_cores_max
 
@@ -7483,6 +7528,23 @@ Native behind workerd: those two plus the native guest (3). Direct native
 (diagnostic transport): the guest (1). The Windows outer Job adds the two
 jail supervisors on top of the native-behind payload; see
 [`WINDOWS_SESSION_PROCESS_BASELINE`](#windows_session_process_baseline).
+
+### missing_required_scopes
+
+```rust
+pub fn missing_required_scopes(
+    approved: &BTreeSet<Scope>,
+    requested: &PluginGrant,
+) -> BTreeSet<Scope>
+```
+
+The scopes the plugin in `requested` cannot run without that `approved`
+does not cover, in scope order.
+
+#### Arguments
+
+* `approved` - The scopes an Administrator approved.
+* `requested` - The request of the current manifest.
 
 ### network_compatible
 
@@ -7592,8 +7654,10 @@ operator's earlier answers.
 This is what accepting the web consent dialog unchanged does, for a
 caller with no dialog (`bookclerk plugins approve`):
 
-- Structural capabilities (entrypoints, producers, consumers, jobs,
-  bindings, compatibility flags) are what the current version declares.
+- Structural capabilities (entrypoints, jobs, bindings, compatibility
+  flags) are what the current version declares.
+- Scopes are the ones it asks for, minus the optional ones an
+  Administrator refused.
 - Network destinations are the request's, minus the destinations the
   operator denied, plus the ones they added (`operator_denied_*` /
   `operator_added_*`, rebuilt for legacy grants as [`effective_grant`](#effective_grant)
@@ -7622,6 +7686,15 @@ The normalized grant to store.
 Returns [`PluginError`](#pluginerror) when the draft fails [`validate_approved_grant`](#validate_approved_grant)
 (for example a stored addition is no longer a valid pattern).
 
+### reasked_scopes
+
+```rust
+pub fn reasked_scopes(existing: &PluginGrant, requested: &PluginGrant) -> BTreeSet<Scope>
+```
+
+The scopes a new approval of `requested` grants when it says nothing about
+single scopes: all of them, except optional ones refused in `existing`.
+
 ### reconcile_host_overlay_authority
 
 ```rust
@@ -7636,6 +7709,30 @@ grant watcher cannot see them. Config reload must call this.
 A revision mismatch fences that session only. Several vats may share one
 PluginKey with different effective revisions, and cancelling the key would
 kill a sibling whose authority did not change.
+
+### refuse_scopes
+
+```rust
+pub fn refuse_scopes(
+    grant: PluginGrant,
+    requested: &PluginGrant,
+    refused: &BTreeSet<Scope>,
+) -> Result<PluginGrant>
+```
+
+Takes scopes out of an approval of `requested`.
+
+#### Arguments
+
+* `grant` - The approval so far.
+* `requested` - The request it answers.
+* `refused` - Scopes to refuse. Refusing a scope also refuses the
+  `.identity` one that extends it.
+
+#### Errors
+
+Returns an error when the request does not ask for one of them, or the
+plugin cannot run without one.
 
 ### require_binding
 
@@ -7668,7 +7765,8 @@ Effective [`PluginGrant`](#plugingrant) (operator approval, host-normalized).
 
 #### Errors
 
-Returns [`PluginError`](#pluginerror) when no grant exists for the plugin id.
+Returns [`PluginError`](#pluginerror) when no grant exists for the plugin id, or the
+grant leaves out a scope the plugin cannot run without.
 
 ### spawn_config_for_grant
 
@@ -7702,7 +7800,7 @@ pub fn validate_approved_grant(
 Validates and normalizes an operator-supplied grant against host hard caps.
 
 The manifest `baseline` supplies identity defaults and suggested values.
-Operators may **narrow** structural capabilities (entrypoints, producers,
+Operators may **narrow** structural capabilities (entrypoints, scopes,
 host bindings, flags) and **widen or narrow** network destinations.
 Inventing a structural capability the package did not declare is rejected.
 Workerd / disk limits clamp to host maximums.
@@ -7742,8 +7840,10 @@ covering grant.
 The guest's typed [`PluginCapabilities`](../bookclerk_plugin_abi_wire/generated.md#plugincapabilities) must not widen what
 `plugin.toml` declares: no extra entrypoints, event consumers, producers,
 job types, database bindings, or named bindings. Every advertised
-entrypoint and producer must also be present in the operator grant, and
-OAuth storefronts need the `oauth` binding.
+entrypoint must also be present in the operator grant, and OAuth
+storefronts need the `oauth` binding. Events are not checked against the
+grant: a guest describes everything it can handle, and the host delivers
+and accepts only what the approved scopes let through.
 
 #### Arguments
 
@@ -7867,6 +7967,14 @@ Returns an error for a target whose path is not an approved
 inside a protected system folder on its face. The resolved path is
 checked against every protected folder by the caller, which knows the
 host's files directory, and again on every read.
+
+### webhook_respond_grant
+
+```rust
+pub fn webhook_respond_grant(name: &str) -> String
+```
+
+Grant token for answering requests to the `[[webhooks]]` row `name`.
 
 ### windows_session_active_processes
 
@@ -8317,27 +8425,26 @@ bootstrap (`[database]` in `config.toml`) in this phase.
 
 ```rust
 pub fn granted_event_subscriptions(
-    catalog: &[EventCatalogSubscription],
-    admitted: &BTreeSet<GrantedEventConsumer>,
+    manifest: &PluginManifest,
+    grant: &PluginGrant,
 ) -> Vec<EventCatalogSubscription>
 ```
 
-Keeps the catalog rows an operator grant admits.
+The catalog rows of a manifest's `[[events.consumers]]` that the approved
+scopes let through, each saying whether it may learn who its events are
+about.
 
-A row is admitted when a granted consumer has its type, covers all its
-schema versions, and carries the same canonical filter; suspend support
-is kept only when both sides allow it.
+A row that names its publishers keeps the approved ones, and becomes two
+rows when only some of them may name people.
 
-### manifest_event_subscriptions
+### without_identity
 
 ```rust
-pub fn manifest_event_subscriptions(
-    manifest: &PluginManifest,
-) -> Vec<EventCatalogSubscription>
+pub fn without_identity(event: DomainEvent) -> DomainEvent
 ```
 
-Catalog rows for a manifest's `[[events.consumers]]` declarations, before
-consent narrows them.
+Removes who `event` is about: the payload keys that name someone, the
+account, and the correlation and causation ids, which can repeat them.
 
 ### backup_adapter_id
 
@@ -8677,6 +8784,47 @@ Returns an error for a platform key (platform guests ship with the
 host), a malformed or yanked package, a digest mismatch, a tree that
 disagrees with the package, or a library write failure.
 
+### approve_version_request
+
+```rust
+pub fn approve_version_request(
+    version: &PluginVersion,
+    earlier: Option<&PluginGrant>,
+    refused: &BTreeSet<Scope>,
+) -> Result<PluginGrant>
+```
+
+The grant a new approval records on `version`: what its manifest requests,
+without the scopes the operator refuses.
+
+#### Arguments
+
+* `version` - The installed version.
+* `earlier` - The approval this one follows ([`earlier_version_grant`](#earlier_version_grant));
+  an optional scope it refused is refused again. `None` starts afresh.
+* `refused` - Scopes to refuse now.
+
+#### Errors
+
+Returns an error when the recorded manifest or key does not parse, or a
+scope to refuse is one the plugin does not ask for or cannot run without.
+
+### earlier_version_grant
+
+```rust
+pub async fn earlier_version_grant(
+    store: &LibraryStore,
+    version: &PluginVersion,
+) -> Result<Option<PluginGrant>>
+```
+
+The approval a new one of `version` follows: the version's own, or for a
+version nobody approved yet the newest among the plugin's other versions.
+
+#### Errors
+
+Returns an error when the version rows cannot be read.
+
 ### enroll_version
 
 ```rust
@@ -8701,8 +8849,8 @@ pub fn grant_covers_version(grant: &PluginGrant, version: &PluginVersion) -> boo
 ```
 
 True when `grant` still covers everything `version` requests, so an
-update may carry an earlier approval forward. A widened request needs a
-fresh `plugins approve`.
+update may carry an earlier approval forward. A widened request, or a new
+scope the version cannot run without, needs a fresh `plugins approve`.
 
 ### host_artifact
 
@@ -9276,6 +9424,17 @@ allow; budgets take the smaller. Destinations the request asks for but
 the result lacks are recorded as operator denials, so the spawn path's
 manifest re-evaluation ([`crate::effective_grant`](#effective_grant)) keeps them out.
 
+### remembered_scope_denials
+
+```rust
+pub fn remembered_scope_denials(row: &RemotePluginConsent) -> BTreeSet<Scope>
+```
+
+The scopes `row`'s request asks for that this host turned down in its
+last approval of the plugin, for a caller that approves again without
+asking about each scope. One the plugin now needs is not among them, so
+its approval is asked for anew.
+
 ### remote_consent
 
 ```rust
@@ -9389,7 +9548,7 @@ pub fn remote_row_changes(row: &RemotePluginConsent) -> Vec<String>
 current request asks for beyond the request the operator approved.
 
 Empty when nothing was approved yet (the whole request is new), when
-the request stays within the approval, or when either grant does not
+the request stays within the approval and runs with what it left, or when either grant does not
 parse (the row's state already says `invalid_grant`).
 
 ### remote_row_consent_state
@@ -9957,6 +10116,16 @@ pub const QUEUE_PRODUCER_BINDING_PREFIX: &str = "queue:";
 
 Grant `bindings` entry prefix for one `[[queues.producers]]` binding
 (`queue:<BINDING>`): the plugin may send through that `env` binding.
+
+### WEBHOOK_RESPOND_BINDING_PREFIX
+
+```rust
+pub const WEBHOOK_RESPOND_BINDING_PREFIX: &str = "webhook_respond:";
+```
+
+Grant `bindings` entry prefix for one `[[webhooks]]` row with
+`respond = true` (`webhook_respond:<name>`): the plugin may answer the
+outside service that calls that address, not only learn of the call.
 
 ### WINDOWS_SESSION_PROCESS_BASELINE
 

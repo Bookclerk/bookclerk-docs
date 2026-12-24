@@ -268,6 +268,35 @@ granted producer; reading needs a granted consumer.
 
 #### Methods
 
+##### granted()
+
+```ts
+granted(scope): boolean;
+```
+
+Whether an Administrator approved a consent scope, so the plugin can
+turn off what it cannot do without it. Asks nothing of the host, which
+enforces the scopes either way. `EVENTS` itself is absent when no event
+scope was approved.
+
+###### Parameters
+
+| Parameter | Type | Description |
+| ------ | ------ | ------ |
+| `scope` | `string` | Scope name, such as `activity.progress.identity:read`. |
+
+###### Returns
+
+`boolean`
+
+`true` when the scope is approved.
+
+###### Example
+
+```ts
+const named = env.EVENTS?.granted("activity.progress.identity:read") ?? false;
+```
+
 ##### publish()
 
 ```ts

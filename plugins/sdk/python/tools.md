@@ -50,7 +50,9 @@ See `docs/plugins/README.md` for manifest fields and runtime requirements.
 | [`LOGO_EXTENSIONS`](#logo_extensions) | constant | Allowed file extensions for embedded `plugin.toml` logo paths. |
 | [`MAX_DESCRIPTION_CHARS`](#max_description_chars) | constant | Longest `plugin.toml` `description`, in Unicode code points. |
 | [`MAX_OWN_USER_AGENT_HOSTS`](#max_own_user_agent_hosts) | constant | Most hosts one `[capabilities.network.own_user_agent]` table may list. |
-| [`MAX_OWN_USER_AGENT_REASON_CHARS`](#max_own_user_agent_reason_chars) | constant | Longest `own_user_agent.reason`, in characters. |
+| [`MAX_OWN_USER_AGENT_REASON_CHARS`](#max_own_user_agent_reason_chars) | constant |  |
+| [`MAX_EVENT_PUBLISHERS`](#max_event_publishers) | constant |  |
+| [`MAX_PUBLISHER_KEY_BYTES`](#max_publisher_key_bytes) | constant |  |
 | [`MAX_HOST_ENV_NAMES`](#max_host_env_names) | constant | Most variables one `[capabilities.host_env]` table may list. |
 | [`MAX_HOST_ENV_NAME_LEN`](#max_host_env_name_len) | constant | Longest `host_env` variable name, in bytes. |
 | [`MAX_HOST_FILE_PATHS`](#max_host_file_paths) | constant | Most paths one `[capabilities.host_files]` table may list. |
@@ -725,7 +727,17 @@ Most hosts one `[capabilities.network.own_user_agent]` table may list.
 MAX_OWN_USER_AGENT_REASON_CHARS = 300
 ```
 
-Longest `own_user_agent.reason`, in characters.
+### MAX_EVENT_PUBLISHERS
+
+```python
+MAX_EVENT_PUBLISHERS = 16
+```
+
+### MAX_PUBLISHER_KEY_BYTES
+
+```python
+MAX_PUBLISHER_KEY_BYTES = 512
+```
 
 ### MAX_HOST_ENV_NAMES
 

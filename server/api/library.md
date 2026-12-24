@@ -2428,7 +2428,6 @@ Status `200`: Pending and granted library consents.
           "secrets"
         ],
         "compatibilityFlags": [],
-        "consumers": [],
         "domains": [
           "api.libro.fm",
           "cdn.libro.fm"
@@ -2452,10 +2451,27 @@ Status `200`: Pending and granted library consents.
         "operatorDeniedTcp": [],
         "pluginId": "libro",
         "pluginKey": "bookclerk:source-libro",
-        "producers": [],
         "schemaVersion": 2,
+        "scopes": [
+          "library.downloads:read"
+        ],
         "tcp": []
       },
+      "requested_scopes": [
+        {
+          "scope": "activity.progress:read",
+          "sentence": "Know which books are started, finished or shelved, and how far along they are",
+          "sensitive": true,
+          "required": false,
+          "reasons": [
+            "Marks the book finished on your player."
+          ],
+          "events": [
+            "progress_finished",
+            "progress_updated"
+          ]
+        }
+      ],
       "requested_artifact": {
         "url": "https://books.example.com/api/plugins/artifacts/9c1e4f7a",
         "archive_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
@@ -2472,7 +2488,6 @@ Status `200`: Pending and granted library consents.
           "secrets"
         ],
         "compatibilityFlags": [],
-        "consumers": [],
         "domains": [
           "api.libro.fm",
           "cdn.libro.fm"
@@ -2496,8 +2511,10 @@ Status `200`: Pending and granted library consents.
         "operatorDeniedTcp": [],
         "pluginId": "libro",
         "pluginKey": "bookclerk:source-libro",
-        "producers": [],
         "schemaVersion": 2,
+        "scopes": [
+          "library.downloads:read"
+        ],
         "tcp": []
       },
       "approved_at": "2026-10-29T10:12:00Z",
@@ -2646,6 +2663,7 @@ Schema:
           "plugin_key",
           "requested_version",
           "requested_grant",
+          "requested_scopes",
           "requested_artifact",
           "request_digest",
           "grant",
@@ -2681,7 +2699,6 @@ Schema:
                   "secrets"
                 ],
                 "compatibilityFlags": [],
-                "consumers": [],
                 "domains": [
                   "api.libro.fm",
                   "cdn.libro.fm"
@@ -2705,11 +2722,80 @@ Schema:
                 "operatorDeniedTcp": [],
                 "pluginId": "libro",
                 "pluginKey": "bookclerk:source-libro",
-                "producers": [],
                 "schemaVersion": 2,
+                "scopes": [
+                  "library.downloads:read"
+                ],
                 "tcp": []
               }
             ]
+          },
+          "requested_scopes": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "description": "One consent scope a plugin asks for, as the consent screens show it.",
+              "required": [
+                "scope",
+                "sentence",
+                "sensitive",
+                "required",
+                "reasons",
+                "events"
+              ],
+              "properties": {
+                "scope": {
+                  "type": "string",
+                  "description": "The scope's name, sent back to approve it.",
+                  "example": "activity.progress:read"
+                },
+                "sentence": {
+                  "type": "string",
+                  "description": "What it allows, as a sentence that starts with a verb.",
+                  "example": "Know which books are started, finished or shelved, and how far along they are"
+                },
+                "sensitive": {
+                  "type": "boolean",
+                  "description": "True when it covers what patrons do, or names someone.",
+                  "example": true
+                },
+                "required": {
+                  "type": "boolean",
+                  "description": "True when the plugin cannot run without it.",
+                  "example": false
+                },
+                "extends": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "The scope this one adds who the event is about to; approving it\nneeds that one too. Absent for a scope that names nobody.",
+                  "example": "activity.progress:read"
+                },
+                "reasons": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "description": "The plugin author's reasons, from `plugin.toml`.",
+                  "example": [
+                    "Marks the book finished on your player."
+                  ]
+                },
+                "events": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "description": "Event types the scope lets through.",
+                  "example": [
+                    "progress_finished",
+                    "progress_updated"
+                  ]
+                }
+              }
+            },
+            "description": "What the request's consent scopes mean, one row per scope."
           },
           "requested_artifact": {
             "type": "object",
@@ -2762,7 +2848,6 @@ Schema:
                   "secrets"
                 ],
                 "compatibilityFlags": [],
-                "consumers": [],
                 "domains": [
                   "api.libro.fm",
                   "cdn.libro.fm"
@@ -2786,8 +2871,10 @@ Schema:
                 "operatorDeniedTcp": [],
                 "pluginId": "libro",
                 "pluginKey": "bookclerk:source-libro",
-                "producers": [],
                 "schemaVersion": 2,
+                "scopes": [
+                  "library.downloads:read"
+                ],
                 "tcp": []
               }
             ]
@@ -4256,6 +4343,7 @@ A `text/plain` body: a string.
 - `deny_domains` *array of string* — Domains to take out of the request. No duplicates.
 - `deny_bindings` *array of string* — Bindings to take out of the request. No duplicates.
 - `deny_own_user_agent_hosts` *array of string* — Requested hosts to refuse the plugin's own User-Agent on; requests to them carry Bookclerk's agent instead. No duplicates.
+- `deny_scopes` *array of string or null* — Requested consent scopes to refuse. One the plugin cannot run without is not accepted here; leave the plugin unapproved instead. Left out, the scopes refused in this host's last approval of the plugin stay refused; an empty list approves every requested scope.
 - `deny_network` *boolean* — Deny all network access.
 
 ### Responses
@@ -4353,7 +4441,6 @@ Status `200`: The consent was granted.
         "secrets"
       ],
       "compatibilityFlags": [],
-      "consumers": [],
       "domains": [
         "api.libro.fm",
         "cdn.libro.fm"
@@ -4377,10 +4464,28 @@ Status `200`: The consent was granted.
       "operatorDeniedTcp": [],
       "pluginId": "libro",
       "pluginKey": "bookclerk:source-libro",
-      "producers": [],
       "schemaVersion": 2,
+      "scopes": [
+        "library.downloads:read"
+      ],
       "tcp": []
     },
+    "requested_scopes": [
+      {
+        "scope": "activity.progress:read",
+        "sentence": "Know which books are started, finished or shelved, and how far along they are",
+        "sensitive": true,
+        "required": false,
+        "extends": "activity.progress:read",
+        "reasons": [
+          "Marks the book finished on your player."
+        ],
+        "events": [
+          "progress_finished",
+          "progress_updated"
+        ]
+      }
+    ],
     "requested_artifact": {
       "url": "https://books.example.com/api/plugins/artifacts/9c1e4f7a",
       "archive_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
@@ -4397,7 +4502,6 @@ Status `200`: The consent was granted.
         "secrets"
       ],
       "compatibilityFlags": [],
-      "consumers": [],
       "domains": [
         "api.libro.fm",
         "cdn.libro.fm"
@@ -4421,8 +4525,10 @@ Status `200`: The consent was granted.
       "operatorDeniedTcp": [],
       "pluginId": "libro",
       "pluginKey": "bookclerk:source-libro",
-      "producers": [],
       "schemaVersion": 2,
+      "scopes": [
+        "library.downloads:read"
+      ],
       "tcp": []
     },
     "approved_at": "2026-10-29T10:12:00Z",
@@ -4456,6 +4562,7 @@ Schema:
         "plugin_key",
         "requested_version",
         "requested_grant",
+        "requested_scopes",
         "requested_artifact",
         "request_digest",
         "grant",
@@ -4491,7 +4598,6 @@ Schema:
                 "secrets"
               ],
               "compatibilityFlags": [],
-              "consumers": [],
               "domains": [
                 "api.libro.fm",
                 "cdn.libro.fm"
@@ -4515,11 +4621,80 @@ Schema:
               "operatorDeniedTcp": [],
               "pluginId": "libro",
               "pluginKey": "bookclerk:source-libro",
-              "producers": [],
               "schemaVersion": 2,
+              "scopes": [
+                "library.downloads:read"
+              ],
               "tcp": []
             }
           ]
+        },
+        "requested_scopes": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "description": "One consent scope a plugin asks for, as the consent screens show it.",
+            "required": [
+              "scope",
+              "sentence",
+              "sensitive",
+              "required",
+              "reasons",
+              "events"
+            ],
+            "properties": {
+              "scope": {
+                "type": "string",
+                "description": "The scope's name, sent back to approve it.",
+                "example": "activity.progress:read"
+              },
+              "sentence": {
+                "type": "string",
+                "description": "What it allows, as a sentence that starts with a verb.",
+                "example": "Know which books are started, finished or shelved, and how far along they are"
+              },
+              "sensitive": {
+                "type": "boolean",
+                "description": "True when it covers what patrons do, or names someone.",
+                "example": true
+              },
+              "required": {
+                "type": "boolean",
+                "description": "True when the plugin cannot run without it.",
+                "example": false
+              },
+              "extends": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "The scope this one adds who the event is about to; approving it\nneeds that one too. Absent for a scope that names nobody.",
+                "example": "activity.progress:read"
+              },
+              "reasons": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "description": "The plugin author's reasons, from `plugin.toml`.",
+                "example": [
+                  "Marks the book finished on your player."
+                ]
+              },
+              "events": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "description": "Event types the scope lets through.",
+                "example": [
+                  "progress_finished",
+                  "progress_updated"
+                ]
+              }
+            }
+          },
+          "description": "What the request's consent scopes mean, one row per scope."
         },
         "requested_artifact": {
           "type": "object",
@@ -4572,7 +4747,6 @@ Schema:
                 "secrets"
               ],
               "compatibilityFlags": [],
-              "consumers": [],
               "domains": [
                 "api.libro.fm",
                 "cdn.libro.fm"
@@ -4596,8 +4770,10 @@ Schema:
               "operatorDeniedTcp": [],
               "pluginId": "libro",
               "pluginKey": "bookclerk:source-libro",
-              "producers": [],
               "schemaVersion": 2,
+              "scopes": [
+                "library.downloads:read"
+              ],
               "tcp": []
             }
           ]
@@ -5061,7 +5237,6 @@ Status `200`: The consent was revoked.
         "secrets"
       ],
       "compatibilityFlags": [],
-      "consumers": [],
       "domains": [
         "api.libro.fm",
         "cdn.libro.fm"
@@ -5085,10 +5260,28 @@ Status `200`: The consent was revoked.
       "operatorDeniedTcp": [],
       "pluginId": "libro",
       "pluginKey": "bookclerk:source-libro",
-      "producers": [],
       "schemaVersion": 2,
+      "scopes": [
+        "library.downloads:read"
+      ],
       "tcp": []
     },
+    "requested_scopes": [
+      {
+        "scope": "activity.progress:read",
+        "sentence": "Know which books are started, finished or shelved, and how far along they are",
+        "sensitive": true,
+        "required": false,
+        "extends": "activity.progress:read",
+        "reasons": [
+          "Marks the book finished on your player."
+        ],
+        "events": [
+          "progress_finished",
+          "progress_updated"
+        ]
+      }
+    ],
     "requested_artifact": {
       "url": "https://books.example.com/api/plugins/artifacts/9c1e4f7a",
       "archive_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
@@ -5105,7 +5298,6 @@ Status `200`: The consent was revoked.
         "secrets"
       ],
       "compatibilityFlags": [],
-      "consumers": [],
       "domains": [
         "api.libro.fm",
         "cdn.libro.fm"
@@ -5129,8 +5321,10 @@ Status `200`: The consent was revoked.
       "operatorDeniedTcp": [],
       "pluginId": "libro",
       "pluginKey": "bookclerk:source-libro",
-      "producers": [],
       "schemaVersion": 2,
+      "scopes": [
+        "library.downloads:read"
+      ],
       "tcp": []
     },
     "approved_at": "2026-10-29T10:12:00Z",
@@ -5164,6 +5358,7 @@ Schema:
         "plugin_key",
         "requested_version",
         "requested_grant",
+        "requested_scopes",
         "requested_artifact",
         "request_digest",
         "grant",
@@ -5199,7 +5394,6 @@ Schema:
                 "secrets"
               ],
               "compatibilityFlags": [],
-              "consumers": [],
               "domains": [
                 "api.libro.fm",
                 "cdn.libro.fm"
@@ -5223,11 +5417,80 @@ Schema:
               "operatorDeniedTcp": [],
               "pluginId": "libro",
               "pluginKey": "bookclerk:source-libro",
-              "producers": [],
               "schemaVersion": 2,
+              "scopes": [
+                "library.downloads:read"
+              ],
               "tcp": []
             }
           ]
+        },
+        "requested_scopes": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "description": "One consent scope a plugin asks for, as the consent screens show it.",
+            "required": [
+              "scope",
+              "sentence",
+              "sensitive",
+              "required",
+              "reasons",
+              "events"
+            ],
+            "properties": {
+              "scope": {
+                "type": "string",
+                "description": "The scope's name, sent back to approve it.",
+                "example": "activity.progress:read"
+              },
+              "sentence": {
+                "type": "string",
+                "description": "What it allows, as a sentence that starts with a verb.",
+                "example": "Know which books are started, finished or shelved, and how far along they are"
+              },
+              "sensitive": {
+                "type": "boolean",
+                "description": "True when it covers what patrons do, or names someone.",
+                "example": true
+              },
+              "required": {
+                "type": "boolean",
+                "description": "True when the plugin cannot run without it.",
+                "example": false
+              },
+              "extends": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "The scope this one adds who the event is about to; approving it\nneeds that one too. Absent for a scope that names nobody.",
+                "example": "activity.progress:read"
+              },
+              "reasons": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "description": "The plugin author's reasons, from `plugin.toml`.",
+                "example": [
+                  "Marks the book finished on your player."
+                ]
+              },
+              "events": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "description": "Event types the scope lets through.",
+                "example": [
+                  "progress_finished",
+                  "progress_updated"
+                ]
+              }
+            }
+          },
+          "description": "What the request's consent scopes mean, one row per scope."
         },
         "requested_artifact": {
           "type": "object",
@@ -5280,7 +5543,6 @@ Schema:
                 "secrets"
               ],
               "compatibilityFlags": [],
-              "consumers": [],
               "domains": [
                 "api.libro.fm",
                 "cdn.libro.fm"
@@ -5304,8 +5566,10 @@ Schema:
               "operatorDeniedTcp": [],
               "pluginId": "libro",
               "pluginKey": "bookclerk:source-libro",
-              "producers": [],
               "schemaVersion": 2,
+              "scopes": [
+                "library.downloads:read"
+              ],
               "tcp": []
             }
           ]

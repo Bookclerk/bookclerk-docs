@@ -101,6 +101,7 @@ pub struct RemoteConsentView {
     pub plugin_key: String,
     pub requested_version: String,
     pub requested_grant: Value,
+    pub requested_scopes: Vec<ConsentScopeView>,
     pub requested_artifact: RequestedArtifact,
     pub request_digest: String,
     pub approved_version: Option<String>,
@@ -122,6 +123,7 @@ An owner library's request to run a plugin on this install, and what the operato
 - `plugin_key`: Canonical plugin key.
 - `requested_version`: Version the owner deploys here now.
 - `requested_grant`: The owner's approved grant for that version.
+- `requested_scopes`: What the request's consent scopes mean, one row per scope.
 - `requested_artifact`: The archive the owner deploys to this install.
 - `request_digest`: Digest of the request as a whole; an approval names it so a changed request is not approved by mistake.
 - `approved_version`: Version this install's operator approved, when any.

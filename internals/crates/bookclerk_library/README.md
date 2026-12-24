@@ -242,6 +242,7 @@ the external guest RPC. This crate owns the greenfield schema
 - `models::content_kind_to_classic`
 - `models::event_filter_matches`
 - `models::event_matches_wake_grants`
+- `models::event_may_wake`
 - `models::intersect_event_filters`
 - `models::is_downloadable`
 - [`models::is_episode`](../bookclerk_storefront/content_kind.md#is_episode)
@@ -271,6 +272,7 @@ the external guest RPC. This crate owns the greenfield schema
 - `models::EventDeliveryFence`
 - `models::EventDeliveryMetrics`
 - `models::EventDeliveryRecord`
+- `models::EventFacts`
 - `models::EventStreamPage`
 - `models::EventStreamRead`
 - `models::EventStreamStart`
