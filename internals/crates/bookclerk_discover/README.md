@@ -70,6 +70,7 @@ See `docs/` Discover / library product docs for operator-facing behavior.
 | [`ProfileSeed`](#profileseed) | struct | One seed work of a taste as a profile is built from it. |
 | [`ProfileSpace`](#profilespace) | struct | Everything that decides what a vector means: two vectors are compared only when all of it is the same. |
 | [`Reference`](#reference) | struct | A background of books to measure a taste's axes against, in one space: an axis then ends where nine tenths of them are left behind. |
+| [`RowInterest`](#rowinterest) | struct | The interest a ranked book stands for in a row (`varied_order`). |
 | [`SeedCoverage`](#seedcoverage) | struct | How many of a taste's seed works a profile could use. |
 | [`SemanticProfile`](#semanticprofile) | struct | A subject's taste profile in one embedding space. |
 | [`Spread`](#spread) | struct | How a set of cosines to one axis is spread. |
@@ -220,7 +221,7 @@ See `docs/` Discover / library product docs for operator-facing behavior.
 | [`FEED_CALL_MAX_AGE`](#feed_call_max_age) | constant | How long a store feed's cached answer is kept: the longest refresh interval honoured (30 days) plus the shelf grace (48 hours), so pruning never drops an answer Discover may still reuse or show. The sum is checked in a test. |
 | [`HOUSEHOLD_BLEND_WEIGHT`](#household_blend_weight-1) | constant | The most a household book counts in a member's taste while it blends in, relative to one of their own (`household_blend_weight`). |
 | [`OWN_TASTE_THRESHOLD`](#own_taste_threshold) | constant | Books and listens of their own a subject needs before the household's books stop blending into their taste. |
-| [`RANKING_POLICY_VERSION`](#ranking_policy_version) | constant | Version of the rules a ranking scores by beside the profile: how evidence becomes seed weights, the library's share, what a low rating does, what a candidate's genres add, which languages the reader listens in and how a dramatisation counts. Part of a taste's input digest, so a release that weighs evidence another way builds every taste again. |
+| [`RANKING_POLICY_VERSION`](#ranking_policy_version) | constant | Version of the rules a ranking scores by beside the profile: how evidence becomes seed weights, the library's share, what a low rating does, what a candidate's genres add, which languages the reader listens in, how a dramatisation counts and how a shelf's row is shared between interests. Part of a taste's input digest, so a release that weighs evidence another way builds every taste again. |
 | [`STARTER_GENRES`](#starter_genres) | constant | Genres browsed for a thin taste, in the order the stores are asked (the call budget may stop before the end). |
 | [`STARTER_GENRE_MIN_SEEDS`](#starter_genre_min_seeds) | constant | Seeds below which a fetch also browses each store's `STARTER_GENRES`, so a new library still gets shelves. |
 | [`STORE_CALL_MAX_AGE`](#store_call_max_age) | constant | How long a cached storefront answer is reused (the daily refresh). |
@@ -1698,7 +1699,7 @@ pub struct Recommendation {
     pub work_id: Option<String>,
     pub expression_id: Option<String>,
     pub taste_points: f64,
-    pub taste_axis: Option<usize>,
+    pub taste_interest: Option<RowInterest>,
     pub off_taste: bool,
     pub passed_over: bool,
     pub yields: bool,
@@ -1758,9 +1759,10 @@ One ranked recommendation (typically an unowned storefront title).
   "Similar to your books and wishes" shelf is ordered by it, so that
   shelf shows what the taste is about and not who wrote or read it.
   Kept only while a feed is built, not stored or served.
-- `taste_axis`: The position, in the subject's taste profile, of the axis the card
-  fits best, when it fits one. The "Similar to your books and
-  wishes" shelf uses it so that one interest does not fill the row.
+- `taste_interest`: The interest of the subject's taste profile the card ranks by, when
+  it fits one. The "Similar to your books and wishes" shelf and the
+  store shelves share their rows out by it, so each interest has about
+  as much of a row as it has of the taste.
   Kept only while a feed is built, not stored or served.
 - `off_taste`: Whether only a genre the stores were browsed by brought the card
   here, and the subject's taste, measured by meaning, holds nothing
@@ -2675,6 +2677,15 @@ pub fn learned_pull(&self) -> f32
 The pull the evidence alone gives the axis, from above 0.5 to 1:
 [`Self::pull`](#profileaxispull) before the person's importance.
 
+#### ProfileAxis::row_interest
+
+```rust
+pub fn row_interest(&self, at: usize) -> RowInterest
+```
+
+The axis, the `at`th of its profile, as a row of books is shared by
+(`varied_order`).
+
 #### ProfileAxis::support
 
 ```rust
@@ -2848,6 +2859,29 @@ corpus of invented books or against real ones
 - `vectors`: One vector for each of its books.
 
 Implements: `Clone`, `Debug`, `PartialEq`
+
+### RowInterest
+
+```rust
+pub struct RowInterest {
+    pub axis: usize,
+    pub weight: f64,
+    pub pull: f32,
+}
+```
+
+The interest a ranked book stands for in a row (`varied_order`).
+
+**Fields**
+
+- `axis`: The position of the interest in its profile's axes.
+- `weight`: How much of the taste the interest is: the summed weight of its
+  works, which the radar draws its size by, times what the person
+  asked of it. Only its size beside the other interests' matters.
+- `pull`: What the book's score was multiplied by for the interest
+  ([`ProfileAxis::pull`](#profileaxispull)).
+
+Implements: `Clone`, `Copy`, `Debug`, `PartialEq`
 
 ### SeedCoverage
 
@@ -6719,13 +6753,14 @@ books stop blending into their taste.
 ### RANKING_POLICY_VERSION
 
 ```rust
-pub const RANKING_POLICY_VERSION: u32 = 5;
+pub const RANKING_POLICY_VERSION: u32 = 6;
 ```
 
 Version of the rules a ranking scores by beside the profile: how
 evidence becomes seed weights, the library's share, what a low rating
 does, what a candidate's genres add, which languages the reader listens
-in and how a dramatisation counts. Part of a taste's input digest, so a
+in, how a dramatisation counts and how a shelf's row is shared between
+interests. Part of a taste's input digest, so a
 release that weighs evidence another way builds every taste again.
 
 ### STARTER_GENRES
