@@ -890,7 +890,7 @@ false, so a guest that says nothing keeps the plain behaviour.
 - `detail_by_product_id`: True when `catalogDetail` resolves this store's own `productId` (an id
   its search, expand or deals hits gave) to a full bibliographic record.
   Catalog search then asks this store to fill lean result rows it listed
-  itself, and title dialogs ask it for the editions it listed. A store
+  itself, and a book's page asks it for the editions it listed. A store
   that leaves it false is never woken for a detail lookup by product id.
 - `quality_offers`: True when `qualityOffers` answers which audio quality an account would
   download for a title. The host's quality-upgrade check asks only stores

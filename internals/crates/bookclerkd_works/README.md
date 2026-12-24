@@ -15,6 +15,7 @@ under *Daemon crates*), never on a crate after it.
 
 ## Modules
 
+- [`book_pages`](book_pages.md): What a book's own page reads when the library does not hold the book: its store card, by work or by a store's product id, and how each store and book site rates it.
 - [`catalog_fill`](catalog_fill.md): Catalog fill: list the series and people of the books the library holds or wishes for, through each storefront that lists them, so their pages show every book the stores sell and the stores' own text.
 - [`collections`](collections.md): The library's collections: `GET`/`PUT /api/library/collections`.
 - [`discover_events`](discover_events.md): Discover's host consumer of taste events.

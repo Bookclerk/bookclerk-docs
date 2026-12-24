@@ -4208,6 +4208,7 @@ JSON body after a password was set.
 `PATCH /api/sharing/library` and `PATCH /api/sharing/me` body.
 
 - `places` *boolean or null* — Whether places in a book are shown; left out or `null`, it keeps its value.
+- `reviews` *boolean or null* — Whether written reviews are shown; left out or `null`, it keeps its value.
 - `stats` *boolean or null* — Whether listening is shown on the Stats page; left out or `null`, it keeps its value.
 
 ## PatchPreferencesBody
@@ -4286,6 +4287,42 @@ One other patron in the book.
 - `patron` *[`QueueWisher`](#queuewisher)*, **required** — Who, with what their picture is made from.
 - `place` *[`PlaceJson`](#placejson)*, **required** — How far they are.
 
+## PatronRatingJson
+
+The mean of the stars the reviews' writers gave. Each score is absent
+unless at least three of them gave it.
+
+- `overall` *number (double) or null* — Mean overall rating, absent when fewer than three writers gave one.
+- `performance` *number (double) or null* — Mean narration rating, absent when fewer than three writers gave one.
+- `story` *number (double) or null* — Mean story rating, absent when fewer than three writers gave one.
+- `rating_count` *integer*, **required** — How many writers `overall` averages; 0 while it is absent. At least 0.
+- `performance_count` *integer*, **required** — How many writers `performance` averages; 0 while it is absent. At least 0.
+- `story_count` *integer*, **required** — How many writers `story` averages; 0 while it is absent. At least 0.
+
+## PatronReviewJson
+
+One patron's review, as other patrons read it.
+
+- `author` *[`QueueWisher`](#queuewisher)*, **required** — Who wrote it: a display name, when they set one, and a picture.
+- `title` *string or null* — Its headline.
+- `text` *string*, **required** — Its text, plain.
+- `rating_overall` *number (double) or null* — The writer's overall rating, 0.5 to 5.
+- `rating_performance` *number (double) or null* — The writer's narration rating, 0.5 to 5.
+- `rating_story` *number (double) or null* — The writer's story rating, 0.5 to 5.
+- `written_at` *string*, **required** — When the text last changed (RFC 3339).
+
+## PatronReviewsJson
+
+`GET /api/works/{work_id}/reviews` answer.
+
+- `enabled` *boolean*, **required** — Whether the library shows patrons each other's reviews; when false, nobody's are listed.
+- `sharing` *boolean*, **required** — Whether the caller shows the others theirs; when false, nobody's are listed. True for the operator, who has none.
+- `reviews` *array of [`PatronReviewJson`](#patronreviewjson)*, **required** — This page's reviews, the newest first.
+- `total` *integer*, **required** — All of the book's patron reviews but the caller's own. At least 0.
+- `rating` *[`PatronRatingJson`](#patronratingjson)*, **required** — The stars of all of them.
+- `page` *integer*, **required** — The 1-based page this is. At least 0.
+- `has_more` *boolean*, **required** — Whether a further page has more.
+
 ## PatronScope
 
 Which part of the library a patron sees.
@@ -4306,6 +4343,7 @@ A patron's notification settings.
 What the library lets its patrons see of each other.
 
 - `places` *boolean* — Whether the player shows where the other patrons are in a book.
+- `reviews` *boolean* — Whether a book's page shows the reviews the other patrons wrote.
 - `stats` *boolean* — Whether the Stats page shows the patrons' listening to each other.
 
 ## PatronStats
@@ -6281,6 +6319,7 @@ JSON body after `POST /api/config/join/sharing`.
 What patrons see of each other.
 
 - `places` *[`SharedJson`](#sharedjson)*, **required** — Each other's place in a book.
+- `reviews` *[`SharedJson`](#sharedjson)*, **required** — The reviews they wrote.
 - `stats` *[`SharedJson`](#sharedjson)*, **required** — Each other's listening on the Stats page.
 
 ## SharingSettings
@@ -6411,6 +6450,18 @@ One enabled storefront as shown on the portal Accounts page.
 - `config_options` *array of [`SourceConfigOptionInfo`](#sourceconfigoptioninfo)* — Store-specific knobs the SPA can present (omitted when empty).
 - `brand` *[`BrandInfo`](#brandinfo)*, **required** — Storefront colors and logo href for the Accounts UI.
 
+## SourceRating
+
+How one store or book site rates a title.
+
+- `source` *string*, **required** — The storefront or metadata provider: its plugin id, which also names its icon (`/api/stores/{id}/icon`).
+- `name` *string or null* — The plugin's display name, when it is deployed here.
+- `overall` *number (double)*, **required** — Mean overall rating, above 0 and at most 5.
+- `performance` *number (double) or null* — Mean narration rating, when the source splits its ratings.
+- `story` *number (double) or null* — Mean story rating, when the source splits its ratings.
+- `rating_count` *integer (int64)*, **required** — How many people rated it; at least 1.
+- `review_count` *integer (int64) or null* — How many wrote a review, when the source says.
+
 ## SourcesResponse
 
 JSON body for `GET /sources`.
@@ -6518,6 +6569,14 @@ feed's state and its listings (storage destinations ADR, decision 5).
 - `listing_in_progress` *boolean*, **required** — True while a listing is in progress (it continues on the next pass).
 - `listing_error` *string or null* — Why the last listing failed or its removals were held back.
 - `objects` *integer (int64)*, **required** — Files the destination held after the last listing or feed page. At least 0.
+
+## StoreBookJson
+
+The card of a book the stores sell.
+
+- `held` *boolean*, **required** — Whether the library holds the card's work (`card.work_id`), so the book has a library page (`GET /api/library/works/{id}`).
+- `recording_held` *boolean*, **required** — Whether the library holds the kind of recording the address names: false for a dramatised edition of a book held only as a narration, which can still be wished for. An address that names a work, or a recording whose kind is not known, answers the same as `held`.
+- `card` *[`Recommendation`](#recommendation)*, **required** — The book as the stores list it, with the prices they gave.
 
 ## StoredReportView
 
@@ -6710,6 +6769,12 @@ Query for public title metadata (Audnexus / Audible catalog).
 - `length_minutes` *integer (int64) or null* — Audiobook runtime in whole minutes when known.
 - `region` *string* — Marketplace / region code (`us`, `uk`, …) for catalog lookups.
 - `store_editions` *array of [`StoreEdition`](#storeedition)* — Store editions that listed this title (the search hit's or card's `store_editions`), at most 16. A sparse record is filled from each of these stores that declared `detailByProductId`, by the product id it gave the title, before the stores that declared `detailByIsbn` are asked by ISBN.
+
+## TitleRatings
+
+The ratings of one title, one per source, the most rated first.
+
+- `sources` *array of [`SourceRating`](#sourcerating)*, **required** — Each source that rates the title and says how many people did.
 
 ## TitleRequestRecord
 

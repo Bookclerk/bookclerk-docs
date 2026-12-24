@@ -105,6 +105,15 @@ pub trait MetadataProviders: Send + Sync {
         Self: 'async_trait,
         'life0: 'async_trait,
         'life1: 'async_trait,;
+    fn lookup_within<'life0, 'life1, 'async_trait>(
+        &'life0 self,
+        params: &'life1 MetadataLookupParams,
+        limit: Duration,
+    ) -> Pin<Box<dyn Future<Output = MetadataAnswer> + Send + 'async_trait>>
+    where
+        Self: 'async_trait,
+        'life0: 'async_trait,
+        'life1: 'async_trait,;
     fn search<'life0, 'life1, 'async_trait>(
         &'life0 self,
         params: &'life1 MetadataSearchParams,
@@ -189,6 +198,36 @@ Records for a set of identifiers.
 ##### Returns
 
 Every provider's records plus the providers that failed.
+
+#### MetadataProviders::lookup_within
+
+```rust
+fn lookup_within<'life0, 'life1, 'async_trait>(
+    &'life0 self,
+    params: &'life1 MetadataLookupParams,
+    limit: Duration,
+) -> Pin<Box<dyn Future<Output = MetadataAnswer> + Send + 'async_trait>>
+where
+    Self: 'async_trait,
+    'life0: 'async_trait,
+    'life1: 'async_trait,
+```
+
+Records for a set of identifiers, for a caller that cannot wait: the
+providers are asked together and each has `limit` to itself, so one
+that is slow loses only its own records.
+
+##### Arguments
+
+* `params` - As for [`MetadataProviders::lookup`](#metadataproviderslookup).
+* `limit` - Longest each provider may take.
+
+##### Returns
+
+The records of the providers that answered in time, in provider
+order; the late ones are among the failures. The default asks through
+[`MetadataProviders::lookup`](#metadataproviderslookup), so a set that cannot tell its providers
+apart is late as a whole.
 
 #### MetadataProviders::search
 

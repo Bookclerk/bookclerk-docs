@@ -294,6 +294,7 @@ Recommendations, catalog search and title metadata.
 | [`POST /api/discover/title-meta`](discover.md#post-apidiscovertitle-meta) | Resolves Audnexus-style title metadata for one query. |
 | [`POST /api/discover/title-meta/batch`](discover.md#post-apidiscovertitle-metabatch) | Resolves up to 24 title-metadata queries without failing the whole batch on one error. |
 | [`POST /api/discover/title-reviews`](discover.md#post-apidiscovertitle-reviews) | Fetches Audnexus reviews for an ASIN; rejects an empty ASIN with 400. |
+| [`GET /api/works/{work_id}/reviews`](discover.md#get-apiworkswork_idreviews) | Reads what the library's other patrons wrote about a book. |
 | [`GET /api/covers/{token}/{size}`](discover.md#get-apicoverstokensize) | Serves one size of a cover the API linked to. |
 | [`GET /api/images/{token}`](discover.md#get-apiimagestoken) | Serves a signed image that is not a cover as a 128 px JPEG. |
 | [`GET /api/stores/{id}/icon`](discover.md#get-apistoresidicon) | Serves a storefront's or integration's icon as a 128 px JPEG through the cover service. |
@@ -314,6 +315,9 @@ Recommendations, catalog search and title metadata.
 | [`GET /api/contributors/{id}`](discover.md#get-apicontributorsid) | Reads an author or narrator page: their held books, their series, their other books the pool knows and, on an author page, the narrators they work with (on a narrator page, the authors they read and the top genres of their books). |
 | [`GET /api/contributors/{id}/similar`](discover.md#get-apicontributorsidsimilar) | Lists the authors or narrators most like one, and what their books are known for. |
 | [`GET /api/works/{work_id}/entities`](discover.md#get-apiworkswork_identities) | Reads the series, authors and narrators of one work, so a card or a title can link its names to their pages. |
+| [`GET /api/works/{work_id}/card`](discover.md#get-apiworkswork_idcard) | Reads how the stores list a work, from the shared listing pool; no store is asked. |
+| [`GET /api/store-books/{store}/{product_id}`](discover.md#get-apistore-booksstoreproduct_id) | Reads one store's product as a book: from the shared listing pool, with the other stores' prices for the same recording, or, for a product the pool does not have, from the store itself. |
+| [`POST /api/discover/title-ratings`](discover.md#post-apidiscovertitle-ratings) | Reads how each store and book site rates a title. |
 | [`GET /api/samples/{token}`](discover.md#get-apisamplestoken) | Plays a storefront's sample of a title. |
 | [`POST /api/discover/title-sample`](discover.md#post-apidiscovertitle-sample) | Finds the sample a title's details can play: one cut from the held edition when this node can, else a storefront's. |
 
@@ -421,7 +425,7 @@ Daemon settings and user preferences.
 
 | Route | Summary |
 | --- | --- |
-| [`PATCH /api/sharing/library`](settings.md#patch-apisharinglibrary) | Changes what the library lets its patrons see of each other: with `places` off, the player shows nobody where anybody else is in a book, whatever each patron chose, and with `stats` off the Stats page shows nobody anybody else's listening. A switch left out keeps its value. |
+| [`PATCH /api/sharing/library`](settings.md#patch-apisharinglibrary) | Changes what the library lets its patrons see of each other: with `places` off, the player shows nobody where anybody else is in a book, with `reviews` off a book's page shows nobody's review but the reader's own, and with `stats` off the Stats page shows nobody anybody else's listening, whatever each patron chose. A switch left out keeps its value. |
 | [`GET /api/settings`](settings.md#get-apisettings) | Returns file-backed and runtime-effective Settings plus per-plugin groups. |
 | [`PATCH /api/settings`](settings.md#patch-apisettings) | Validates, writes, and reloads allowlisted Settings keys under `reload_lock`. |
 | [`GET /api/diagnostics/reports`](settings.md#get-apidiagnosticsreports) | Lists the diagnostics reports this install sent, newest first, with the IDs the collector gave them. |
@@ -431,7 +435,7 @@ Daemon settings and user preferences.
 | [`GET /api/preferences`](settings.md#get-apipreferences) | Loads preferences for the caller with a 3s timeout, creating defaults when missing. |
 | [`PATCH /api/preferences`](settings.md#patch-apipreferences) | Merges a preferences PATCH onto the caller’s stored row and writes it back. |
 | [`GET /api/sharing`](settings.md#get-apisharing) | Reads what patrons see of each other: the library's switches, and the caller's own choices. |
-| [`PATCH /api/sharing/me`](settings.md#patch-apisharingme) | Changes what the caller lets the other patrons see of them. Hiding is mutual: with `places` false the others do not see where the caller is in a book, and the caller does not see where they are; with `stats` false neither sees the other's listening, and the caller's is left out of what the patrons add up to. A choice left out keeps its value. |
+| [`PATCH /api/sharing/me`](settings.md#patch-apisharingme) | Changes what the caller lets the other patrons see of them. Hiding is mutual: with `places` false the others do not see where the caller is in a book, and the caller does not see where they are; with `reviews` false the same goes for written reviews; with `stats` false neither sees the other's listening, and the caller's is left out of what the patrons add up to. A choice left out keeps its value. |
 
 ### [Plugins](plugins.md)
 

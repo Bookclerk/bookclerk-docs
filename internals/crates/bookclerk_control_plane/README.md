@@ -4759,6 +4759,7 @@ or cleaned up on this host meanwhile.
 ```rust
 pub struct PatchPatronSharing {
     pub places: Option<bool>,
+    pub reviews: Option<bool>,
     pub stats: Option<bool>,
 }
 ```
@@ -4769,6 +4770,8 @@ pub struct PatchPatronSharing {
 
 - `places`: Whether places in a book are shown; left out or `null`, it keeps
   its value.
+- `reviews`: Whether written reviews are shown; left out or `null`, it keeps its
+  value.
 - `stats`: Whether listening is shown on the Stats page; left out or `null`,
   it keeps its value.
 
@@ -4779,6 +4782,7 @@ Implements: `Clone`, `ComposeSchema`, `Copy`, `Debug`, `Deserialize<'de>`, `Eq`,
 ```rust
 pub struct PatronSharing {
     pub places: bool,
+    pub reviews: bool,
     pub stats: bool,
 }
 ```
@@ -4788,6 +4792,7 @@ What the library lets its patrons see of each other.
 **Fields**
 
 - `places`: Whether the player shows where the other patrons are in a book.
+- `reviews`: Whether a book's page shows the reviews the other patrons wrote.
 - `stats`: Whether the Stats page shows the patrons' listening to each other.
 
 Implements: `Clone`, `ComposeSchema`, `Copy`, `Debug`, `Default`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`, `ToSchema`
@@ -13898,7 +13903,7 @@ the routes read it.
 #### Errors
 
 Returns `LibraryError::Invalid` for bytes that are not one JSON object
-with at most the keys `places` and `stats`, each written once and
+with at most the keys `places`, `reviews` and `stats`, each written once and
 holding a boolean or `null`.
 
 ### patron_sharing

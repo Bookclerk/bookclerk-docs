@@ -87,6 +87,8 @@ See `docs/` Discover / library product docs for operator-facing behavior.
 | [`TitleReview`](#titlereview) | struct | One Audible customer review for the title detail panel. |
 | [`TitleReviewsPage`](#titlereviewspage) | struct | One page of title reviews for infinite scroll. |
 | [`TitleReviewsQuery`](#titlereviewsquery) | struct | Query for a page of Audible customer reviews. |
+| [`SourceRating`](#sourcerating) | struct | How one store or book site rates a title. |
+| [`TitleRatings`](#titleratings) | struct | The ratings of one title, one per source, the most rated first. |
 | [`PooledEdition`](#poolededition) | struct | One store edition a wish names, as placed in the shared pool. |
 | [`FillEnd`](#fillend) | enum | How one target's listing ended. |
 | [`DiscoverError`](#discovererror) | enum | Errors from embeddings, catalog fan-out, and recommendation pipelines. |
@@ -130,6 +132,8 @@ See `docs/` Discover / library product docs for operator-facing behavior.
 | [`vector_to_bytes`](#vector_to_bytes) | function | Encode f32 slice as little-endian bytes. |
 | [`listing_cards`](#listing_cards) | function | The store cards of works from chosen pool listings, one per work. |
 | [`missing_price`](#missing_price) | function | The sum of the cheapest current price of each of `cards`. |
+| [`recording_card`](#recording_card) | function | The store card of the recording one pooled listing sells: that listing and the other stores' listings of the same recording, with their prices. |
+| [`store_product_card`](#store_product_card) | function | The card of one store product the shared pool does not hold, asked of the store itself. |
 | [`work_cards`](#work_cards) | function | The store cards of `work_ids`, one per work that has pool listings. |
 | [`genre_concepts_json`](#genre_concepts_json) | function | The wire form of `genres`, dropping any whose id the bundled vocabulary no longer knows. |
 | [`genre_concepts_of_text`](#genre_concepts_of_text) | function | The concepts a store record's genre text resolves to, as the library resolves a work's (most specific only); empty when it has none. |
@@ -209,6 +213,8 @@ See `docs/` Discover / library product docs for operator-facing behavior.
 | [`resolve_title_reviews`](#resolve_title_reviews) | function | Resolve one page of Audible customer reviews for infinite scroll. |
 | [`resolve_title_sample`](#resolve_title_sample) | function | The public audio sample a storefront offers for a title, for the "Play sample" control of a title's details. |
 | [`title_meta_products`](#title_meta_products) | function | The `(plugin key, product id)` pairs a title-meta query's store editions name, in edition order. |
+| [`plan_title_ratings`](#plan_title_ratings) | function | Turns what the sources answered into the ratings to show. |
+| [`resolve_title_ratings`](#resolve_title_ratings) | function | What each store and book site rates a title. |
 | [`pool_wish_editions`](#pool_wish_editions) | function | Asks each store about the editions a wish names and records the answers in the shared pool. |
 | [`record_wish_member_offers`](#record_wish_member_offers) | function | Stores the member prices `hints` quote for editions already pooled. |
 | [`SharedEmbedder`](#sharedembedder) | type alias | An embedder several rankings share, one call at a time. |
@@ -3722,6 +3728,51 @@ Query for a page of Audible customer reviews.
 
 Implements: `Clone`, `ComposeSchema`, `Debug`, `Deserialize<'de>`, `Serialize`, `ToSchema`
 
+### SourceRating
+
+```rust
+pub struct SourceRating {
+    pub source: String,
+    pub name: Option<String>,
+    pub overall: f64,
+    pub performance: Option<f64>,
+    pub story: Option<f64>,
+    pub rating_count: i64,
+    pub review_count: Option<i64>,
+}
+```
+
+How one store or book site rates a title.
+
+**Fields**
+
+- `source`: The storefront or metadata provider: its plugin id, which also names
+  its icon (`/api/stores/{id}/icon`).
+- `name`: The plugin's display name, when it is deployed here.
+- `overall`: Mean overall rating, above 0 and at most 5.
+- `performance`: Mean narration rating, when the source splits its ratings.
+- `story`: Mean story rating, when the source splits its ratings.
+- `rating_count`: How many people rated it; at least 1.
+- `review_count`: How many wrote a review, when the source says.
+
+Implements: `Clone`, `ComposeSchema`, `Debug`, `PartialEq`, `Serialize`, `ToSchema`
+
+### TitleRatings
+
+```rust
+pub struct TitleRatings {
+    pub sources: Vec<SourceRating>,
+}
+```
+
+The ratings of one title, one per source, the most rated first.
+
+**Fields**
+
+- `sources`: Each source that rates the title and says how many people did.
+
+Implements: `Clone`, `ComposeSchema`, `Debug`, `Default`, `PartialEq`, `Serialize`, `ToSchema`
+
 ### PooledEdition
 
 ```rust
@@ -4816,6 +4867,65 @@ another currency, or not at all, counts as unpriced.
 #### Returns
 
 `None` when no card has a price.
+
+### recording_card
+
+```rust
+pub async fn recording_card(
+    library: &LibraryStore,
+    listing: &CatalogListingRecord,
+    storefront_of: &HashMap<String, String>,
+    now: DateTime<Utc>,
+) -> Result<Option<Recommendation>, DiscoverError>
+```
+
+The store card of the recording one pooled listing sells: that listing
+and the other stores' listings of the same recording, with their prices.
+
+Unlike [`work_cards`](#work_cards), the work's other recordings stay out, so the page
+of a dramatisation never shows the narration's cover or price.
+
+#### Arguments
+
+* `library` - The library holding the pool.
+* `listing` - The listing the page names.
+* `storefront_of` - As for [`work_cards`](#work_cards).
+* `now` - As for [`work_cards`](#work_cards).
+
+#### Returns
+
+The card; `None` when the listing belongs to no work or is gone.
+
+#### Errors
+
+Returns the library read error.
+
+### store_product_card
+
+```rust
+pub async fn store_product_card(
+    store: &dyn ContentSource,
+    product_id: &str,
+    region: &str,
+) -> Option<Recommendation>
+```
+
+The card of one store product the shared pool does not hold, asked of
+the store itself.
+
+Used by the book page of a title found in a live store search, whose
+address names only the store and its product id.
+
+#### Arguments
+
+* `store` - The deployed storefront the address names.
+* `product_id` - The store's own id for the product.
+* `region` - Marketplace the card's store link is for (`us`, `uk`, …).
+
+#### Returns
+
+The card, or `None` when the store has no lookup by product id, does
+not know the product, or did not answer in time (logged).
 
 ### work_cards
 
@@ -6748,6 +6858,56 @@ keeps its id.
 #### Returns
 
 The products, one per usable edition.
+
+### plan_title_ratings
+
+```rust
+pub fn plan_title_ratings(found: Vec<SourceRating>) -> TitleRatings
+```
+
+Turns what the sources answered into the ratings to show.
+
+A rating is kept when its overall score is finite, above 0 and at most
+5, and at least one person gave it. A part score or review count that is
+not usable is dropped alone. The first rating of a source wins, so
+callers list the answer they trust most first.
+
+#### Arguments
+
+* `found` - The answers, best first for each source.
+
+#### Returns
+
+At most sixteen ratings, one per source, the most rated first
+and equals by source id.
+
+### resolve_title_ratings
+
+```rust
+pub async fn resolve_title_ratings(
+    query: &TitleMetaQuery,
+    providers: Arc<dyn MetadataProviders>,
+    sources: Option<&SourceRegistry>,
+) -> TitleRatings
+```
+
+What each store and book site rates a title.
+
+The sources are asked at the same time and share six seconds;
+one that fails or is late is missing from the answer, which is then
+asked again after [`TITLE_META_RETRY_TTL`](#title_meta_retry_ttl) instead of six hours.
+
+#### Arguments
+
+* `query` - The title, already checked
+  ([`crate::check_title_meta_query`](#check_title_meta_query)).
+* `providers` - Deployed metadata providers.
+* `sources` - The deployed storefronts.
+
+#### Returns
+
+The ratings, empty when no source rates the title. A provider is named
+by its PluginKey; the daemon puts its id and name in place.
 
 ### pool_wish_editions
 

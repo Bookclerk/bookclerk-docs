@@ -26,13 +26,13 @@ and more of them rather than stretched ones.
 
 ***
 
-### titleDetailDialogClass
+### proseClass
 
 ```ts
-const titleDetailDialogClass: "w-full max-w-3xl lg:max-w-4xl xl:max-w-5xl" = "w-full max-w-3xl lg:max-w-4xl xl:max-w-5xl";
+const proseClass: "[&_b]:font-semibold [&_strong]:font-semibold [&_p]:mb-2 [&_p:last-child]:mb-0 [&_ul]:my-2 [&_ul]:list-disc [&_ul]:pl-5 [&_ol]:my-2 [&_ol]:list-decimal [&_ol]:pl-5" = "[&_b]:font-semibold [&_strong]:font-semibold [&_p]:mb-2 [&_p:last-child]:mb-0 [&_ul]:my-2 [&_ul]:list-disc [&_ul]:pl-5 [&_ol]:my-2 [&_ol]:list-decimal [&_ol]:pl-5";
 ```
 
-Title detail dialog width classes — wider than form modals for commerce + reviews.
+Text from a store or a site, as `prepareDescriptionHtml` makes it: its paragraphs, lists and bold.
 
 ## Functions
 

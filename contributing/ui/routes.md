@@ -282,6 +282,29 @@ The page a mailed link that verifies an email address opens.
 
 ## Functions
 
+### bookHomeView()
+
+```ts
+function bookHomeView(search?): AppView;
+```
+
+The view a book's page shows as current in the navigation: the one it
+was opened from (`?from=wishlist`), else Discover.
+
+#### Parameters
+
+| Parameter | Type | Default value | Description |
+| ------ | ------ | ------ | ------ |
+| `search?` | `string` | `window.location.search` | Document query string. |
+
+#### Returns
+
+[`AppView`](api.md#appview)
+
+The view.
+
+***
+
 ### dropTicketUnlessInvitePath()
 
 ```ts
@@ -667,6 +690,7 @@ Updates the URL bar without a full reload.
 
 Drops `ticket` and `sso_error` so a claimed invite URL is not kept on
 `/discover?ticket=…` (a refresh of that path would skip the 410 invite page),
+`from`, which only a book's or a person's page has,
 and `trace` on any page but Observability, so an opened trace stays with its
 own history entry instead of reopening from the next Observability link.
 

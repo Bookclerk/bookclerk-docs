@@ -14243,6 +14243,38 @@ The chart, the treemap for anything unknown.
 
 ***
 
+### parseJson()
+
+```ts
+function parseJson<T>(res): Promise<T>;
+```
+
+Reads a JSON answer, or throws what the daemon said.
+
+#### Type Parameters
+
+| Type Parameter |
+| ------ |
+| <a id="type-parameter-t"></a> `T` |
+
+#### Parameters
+
+| Parameter | Type | Description |
+| ------ | ------ | ------ |
+| `res` | `Response` | The response. |
+
+#### Returns
+
+`Promise`\<`T`\>
+
+The decoded body.
+
+#### Throws
+
+ApiError with the status and the daemon's message.
+
+***
+
 ### passkeyElevateBegin()
 
 ```ts

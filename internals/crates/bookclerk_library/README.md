@@ -592,6 +592,7 @@ the external guest RPC. This crate owns the greenfield schema
 - `store::patron_places::PatronShare`
 - `store::patron_places::Telling`
 - `store::patron_places::WorkPlaces`
+- `store::patron_reviews::PatronReview`
 - `store::personal_events::ChangeOrigin`
 - `store::personal_merge::plan_title`
 - `store::personal_merge::plan_title_on`
