@@ -475,6 +475,7 @@ the external guest RPC. This crate owns the greenfield schema
 - `store::chapters::ChapterInput`
 - `store::chapters::ChapterLanguage`
 - `store::chapters::ChapterList`
+- `store::chapters::ChapterListPrune`
 - `store::chapters::ChapterSource`
 - `store::chapters::ChapterSourceKind`
 - `store::chapters::ChapterSpan`
@@ -483,6 +484,7 @@ the external guest RPC. This crate owns the greenfield schema
 - `store::chapters::EditionChapters`
 - `store::chapters::MarkerKind`
 - `store::chapters::ProviderQuality`
+- `store::chapters::CHAPTER_LIST_PRUNE_BATCH`
 - `store::chapters::COPY_RUNTIME_TOLERANCE_MS`
 - `store::chapters::DELIVERY_SOURCE_PREFIX`
 - `store::chapters::MAX_CHAPTERS`
