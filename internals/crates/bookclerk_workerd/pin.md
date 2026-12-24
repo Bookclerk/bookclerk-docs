@@ -106,7 +106,7 @@ On-disk binary name after extracting the gzipped release asset.
 ### BUNDLED_WORKERD_COMPAT_DATE
 
 ```rust
-pub const BUNDLED_WORKERD_COMPAT_DATE: &str = "2026-11-13";
+pub const BUNDLED_WORKERD_COMPAT_DATE: &str = "2026-12-16";
 ```
 
 Newest compatibility date this Bookclerk build claims to understand.
@@ -114,7 +114,7 @@ Newest compatibility date this Bookclerk build claims to understand.
 ### WORKERD_RELEASE_TAG
 
 ```rust
-pub const WORKERD_RELEASE_TAG: &str = "v1.20261113.1";
+pub const WORKERD_RELEASE_TAG: &str = "v1.20261216.1";
 ```
 
 GitHub release tag (includes leading `v`).
@@ -130,7 +130,7 @@ Filename written beside the binary so ensure can skip re-downloads.
 ### PYODIDE_BUNDLE_FILE
 
 ```rust
-pub const PYODIDE_BUNDLE_FILE: &str = "pyodide_0.28.2_2025-01-16_20.capnp.bin";
+pub const PYODIDE_BUNDLE_FILE: &str = "pyodide_0.28.2_2025-01-16_22.capnp.bin";
 ```
 
 Pyodide runtime bundle file the pinned workerd loads for Python isolates.
@@ -138,7 +138,7 @@ Pyodide runtime bundle file the pinned workerd loads for Python isolates.
 ### PYODIDE_BUNDLE_SHA256_HEX
 
 ```rust
-pub const PYODIDE_BUNDLE_SHA256_HEX: &str = "330d40e5bb3762cd54890d09122e173fca689ec420a98a1dd475215724e3df7d";
+pub const PYODIDE_BUNDLE_SHA256_HEX: &str = "ad0dafa91dd0e98f845ccd6298d92b969e6cc208b9648170b596fab7bbe9c8da";
 ```
 
 Expected SHA-256 hex digest of [`PYODIDE_BUNDLE_FILE`](#pyodide_bundle_file).
