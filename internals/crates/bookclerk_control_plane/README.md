@@ -504,6 +504,8 @@ them does.
 | [`books_imported_from_link`](#books_imported_from_link) | function | Every book imported from the library `library_id`, by store identity: the books the catalog sync must not send back to it. Read in keyset pages no larger than the database plugin's `maxResultRows`. |
 | [`import_link_title`](#import_link_title) | function | Imports a title the library committed into this install's own library (see the module docs). |
 | [`record_copy_taken_from_link`](#record_copy_taken_from_link) | function | Records that this install took its copy of `book` from the library `library_id`, so the catalog sync never sends that library a book it provided itself (`books_imported_from_link`). A book already recorded for that library is left as it is; one taken from several libraries is recorded once for each. |
+| [`set_shared_listening_goal`](#set_shared_listening_goal) | function | Sets the hours the library aims for together in a year, or clears them. |
+| [`shared_listening_goal`](#shared_listening_goal) | function | The hours the library aims for together in a year; `None` when nobody set a goal. |
 | [`assigned_member_controls`](#assigned_member_controls) | function | The controls of `user`: the library's default, their overrides, and what applies to them. |
 | [`change_default_member_controls`](#change_default_member_controls) | function | Changes only the named default controls under compare-and-swap: each attempt applies `changes` to the stored default it read, so a concurrent edit of another control is kept rather than overwritten. |
 | [`change_member_control_overrides`](#change_member_control_overrides) | function | Changes only the named overrides of `user_id`, keeping every other override as stored (`change_member_control_overrides_for`). |
@@ -859,6 +861,7 @@ them does.
 - `leases::MIGRATION_LEASE`
 - `leases::RECORD_RETENTION_LEASE`
 - `leases::SESSION_EXPIRY_LEASE`
+- `listening_goal::LISTENING_GOAL_NAMESPACE`
 - `live::changed_topics`
 - `live::live_revisions`
 - `live::LiveRevision`
@@ -4756,6 +4759,7 @@ or cleaned up on this host meanwhile.
 ```rust
 pub struct PatchPatronSharing {
     pub places: Option<bool>,
+    pub stats: Option<bool>,
 }
 ```
 
@@ -4765,6 +4769,8 @@ pub struct PatchPatronSharing {
 
 - `places`: Whether places in a book are shown; left out or `null`, it keeps
   its value.
+- `stats`: Whether listening is shown on the Stats page; left out or `null`,
+  it keeps its value.
 
 Implements: `Clone`, `ComposeSchema`, `Copy`, `Debug`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`, `ToSchema`
 
@@ -4773,6 +4779,7 @@ Implements: `Clone`, `ComposeSchema`, `Copy`, `Debug`, `Deserialize<'de>`, `Eq`,
 ```rust
 pub struct PatronSharing {
     pub places: bool,
+    pub stats: bool,
 }
 ```
 
@@ -4781,6 +4788,7 @@ What the library lets its patrons see of each other.
 **Fields**
 
 - `places`: Whether the player shows where the other patrons are in a book.
+- `stats`: Whether the Stats page shows the patrons' listening to each other.
 
 Implements: `Clone`, `ComposeSchema`, `Copy`, `Debug`, `Default`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`, `ToSchema`
 
@@ -12990,6 +12998,47 @@ libraries is recorded once for each.
 
 Returns an error when the write fails.
 
+### set_shared_listening_goal
+
+```rust
+pub async fn set_shared_listening_goal(
+    store: &LibraryStore,
+    actor: &ConfigActor,
+    hours: Option<u32>,
+) -> Result<bool>
+```
+
+Sets the hours the library aims for together in a year, or clears them.
+
+#### Arguments
+
+* `store` - The library database.
+* `actor` - Who is writing, for authorization and the audit log.
+* `hours` - The goal; `None` for no goal.
+
+#### Returns
+
+Whether the goal changed.
+
+#### Errors
+
+Returns an error when the actor may not write, or
+`LibraryError::Conflict` when the document keeps changing underneath.
+
+### shared_listening_goal
+
+```rust
+pub async fn shared_listening_goal(store: &LibraryStore) -> Result<Option<u32>>
+```
+
+The hours the library aims for together in a year; `None` when nobody
+set a goal.
+
+#### Errors
+
+Returns the read error, or an error when the stored document is invalid
+or of an unknown schema.
+
 ### assigned_member_controls
 
 ```rust
@@ -13849,8 +13898,8 @@ the routes read it.
 #### Errors
 
 Returns `LibraryError::Invalid` for bytes that are not one JSON object
-with at most the key `places`, written once, holding a boolean or
-`null`.
+with at most the keys `places` and `stats`, each written once and
+holding a boolean or `null`.
 
 ### patron_sharing
 

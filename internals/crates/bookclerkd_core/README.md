@@ -54,7 +54,7 @@ registers it on the state as [`hooks::DaemonHooks`](hooks.md#daemonhooks) instea
 - [`openapi`](openapi.md): The OpenAPI pieces route handlers name: who a route group admits (`Access`), the route group types, and shared schemas such as `BinaryBody`. The document itself is assembled in the daemon.
 - [`origin`](origin.md): Public origin used for OIDC issuer, SSO callbacks, and invite URLs.
 - [`patron_scopes`](patron_scopes.md): Patron scope routes: an Administrator reads and sets which part of the library a patron sees and what they may do in it (the member controls), per patron and as the library's default (see `docs/adr/patron-scopes.md`).
-- [`patron_sharing`](patron_sharing.md): The library-wide switch for what patrons may see of each other. Each patron's own choice, and reading both, are beside the player (`bookclerkd-media`), which shows the places.
+- [`patron_sharing`](patron_sharing.md): The library-wide switch for what patrons may see of each other. Each patron's own choice, and reading both, are beside the player and the stats (`bookclerkd-media`), which show what is shared.
 - [`personal_sync`](personal_sync.md): Store personal-state sync after a patron's change (`docs/adr/store-personal-state.md`).
 - [`registry`](registry.md): Source registry access for jobs.
 - [`remote_bindings`](remote_bindings.md): What a branch node knows of the instances a library deployed to it, and the bindings a handed job runs with (H-4 design, step 8).

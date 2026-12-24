@@ -98,7 +98,10 @@ at the record boundary and uses these entities (`Entity::find`,
 - [`link_copy_files`](link_copy_files.md): SeaORM entity for `link_copy_files`: on a branch, the files a host job copied to this install's own destinations for a library it joined (written by `control_plane::link_copies`).
 - [`link_imports`](link_imports.md): SeaORM entity for `link_imports`: on a branch, the branch owner's books acquired for a library it joined and imported into this library as well (written by `control_plane::link_imports`). The catalog sync never sends a library a book recorded here for it.
 - [`link_requests`](link_requests.md): SeaORM entity for `link_requests`: on a branch, the books a library it joined asked for through an interlibrary request (written by `control_plane::branch_requests`). The catalog sync sends that library a book recorded here for it, although the book is a member's.
+- [`listening_history_reads`](listening_history_reads.md): SeaORM entity for `listening_history_reads`: how far each integration's listening history was read.
 - [`listening_progress`](listening_progress.md): SeaORM entity for the `listening_progress` table.
+- [`listening_settings`](listening_settings.md): SeaORM entity for `listening_settings`: what one patron set for their listening stats.
+- [`listening_slots`](listening_slots.md): SeaORM entity for `listening_slots`: how long one person listened in one quarter hour of one session (`crate::store::listening_slots` in the library writes and reads it).
 - [`listing_offers`](listing_offers.md): SeaORM entity for the `listing_offers` table (composite primary key).
 - [`listing_relations`](listing_relations.md): SeaORM entity for the `listing_relations` table (composite primary key): the titles a store relates to one of its listings ("listeners also enjoyed"), as the `catalog_fill` job last read them.
 - [`metadata_claims`](metadata_claims.md): SeaORM entity for `metadata_claims`: one source's value for one field of one subject (`docs/adr/metadata-claims-and-file-sync.md`). Chapters of an edition are the only field so far (`store::chapters`).

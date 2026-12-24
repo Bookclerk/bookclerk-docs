@@ -179,6 +179,9 @@ the capnpc builders and readers. `$optional` scalars are `Option<T>`
 | [`DeprovisionRequest`](#deprovisionrequest) | struct | Arguments of `Provisioning.deprovision`. |
 | [`EventPollParams`](#eventpollparams) | struct | Params of `RemoteLibrary.pollEvents`. |
 | [`EventAckParams`](#eventackparams) | struct | Params of `RemoteLibrary.ackEvents`. |
+| [`ListeningSessionsParams`](#listeningsessionsparams) | struct | Params of `RemoteLibrary.listeningSessions`. |
+| [`ListeningSession`](#listeningsession) | struct | One stretch of listening the remote library recorded. |
+| [`ListeningSessionsResult`](#listeningsessionsresult) | struct | Success payload of `RemoteLibrary.listeningSessions`. |
 | [`ObservabilityBatch`](#observabilitybatch) | struct | One batch of one signal, handed to an `ObservabilityDestination` handler. |
 | [`ObservabilityPartial`](#observabilitypartial) | struct | Some records of a batch were refused for good (OTLP partial success). |
 | [`ObservabilityRetry`](#observabilityretry) | struct | The platform asked for the batch again later. |
@@ -698,6 +701,14 @@ the capnpc builders and readers. `$optional` scalars are `Option<T>`
 | [`read_event_poll_params`](#read_event_poll_params) | function | Decode a `EventPollParams` from a Cap'n Proto reader. |
 | [`write_event_ack_params`](#write_event_ack_params) | function | Encode a `EventAckParams` onto a Cap'n Proto builder. |
 | [`read_event_ack_params`](#read_event_ack_params) | function | Decode a `EventAckParams` from a Cap'n Proto reader. |
+| [`write_listening_sessions_params`](#write_listening_sessions_params) | function | Encode a `ListeningSessionsParams` onto a Cap'n Proto builder. |
+| [`read_listening_sessions_params`](#read_listening_sessions_params) | function | Decode a `ListeningSessionsParams` from a Cap'n Proto reader. |
+| [`write_listening_session`](#write_listening_session) | function | Encode a `ListeningSession` onto a Cap'n Proto builder. |
+| [`read_listening_session`](#read_listening_session) | function | Decode a `ListeningSession` from a Cap'n Proto reader. |
+| [`write_listening_sessions_result`](#write_listening_sessions_result) | function | Encode a `ListeningSessionsResult` onto a Cap'n Proto builder. |
+| [`read_listening_sessions_result`](#read_listening_sessions_result) | function | Decode a `ListeningSessionsResult` from a Cap'n Proto reader. |
+| [`write_listening_sessions_reply`](#write_listening_sessions_reply) | function | Encode a `ListeningSessionsReply` union from a typed result. |
+| [`read_listening_sessions_reply`](#read_listening_sessions_reply) | function | Decode a `ListeningSessionsReply` union into a typed result. |
 | [`write_observability_batch`](#write_observability_batch) | function | Encode a `ObservabilityBatch` onto a Cap'n Proto builder. |
 | [`read_observability_batch`](#read_observability_batch) | function | Decode a `ObservabilityBatch` from a Cap'n Proto reader. |
 | [`write_observability_partial`](#write_observability_partial) | function | Encode a `ObservabilityPartial` onto a Cap'n Proto builder. |
@@ -5094,6 +5105,77 @@ Params of `RemoteLibrary.ackEvents`.
 - `external_user_ids`: `ExternalUser.externalUserId` of each user the host passed on.
 
 Implements: `Clone`, `Debug`, `Default`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`
+
+### ListeningSessionsParams
+
+```rust
+pub struct ListeningSessionsParams {
+    pub cursor: String,
+}
+```
+
+Params of `RemoteLibrary.listeningSessions`.
+
+**Fields**
+
+- `cursor`: The cursor of the last page the host stored, as the guest wrote it.
+  Empty asks from the beginning of the history.
+
+Implements: `Clone`, `Debug`, `Default`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`
+
+### ListeningSession
+
+```rust
+pub struct ListeningSession {
+    pub session_id: String,
+    pub external_user_id: String,
+    pub asin: Option<String>,
+    pub isbn: Option<String>,
+    pub started_at_unix_ms: u64,
+    pub ended_at_unix_ms: u64,
+    pub listened_seconds: f64,
+}
+```
+
+One stretch of listening the remote library recorded.
+
+**Fields**
+
+- `session_id`: Provider-scoped session id. The host stores one session per id: the same
+  id sent again replaces what was stored.
+- `external_user_id`: Provider-scoped user id, as `ListeningProgress.externalUserId` names it.
+- `asin`: Amazon ASIN when known.
+  `None` when absent (wire zero value).
+- `isbn`: ISBN when known. A session with no identifier the library holds is not
+  stored.
+  `None` when absent (wire zero value).
+- `started_at_unix_ms`: When listening began, as unix milliseconds (UTC).
+- `ended_at_unix_ms`: When it last moved on, as unix milliseconds (UTC); never before
+  `startedAtUnixMs`.
+- `listened_seconds`: Time spent listening in between, in seconds; pauses do not count.
+
+Implements: `Clone`, `Debug`, `Default`, `Deserialize<'de>`, `PartialEq`, `Serialize`
+
+### ListeningSessionsResult
+
+```rust
+pub struct ListeningSessionsResult {
+    pub items: Vec<ListeningSession>,
+    pub cursor: String,
+    pub more: bool,
+}
+```
+
+Success payload of `RemoteLibrary.listeningSessions`.
+
+**Fields**
+
+- `items`: Sessions that are new or changed since the cursor; at most `maxListPage`.
+- `cursor`: Opaque position after this page, at most `maxScalarBytes`. The host
+  stores it once the page is written.
+- `more`: True when the host should ask again now with the new cursor.
+
+Implements: `Clone`, `Debug`, `Default`, `Deserialize<'de>`, `PartialEq`, `Serialize`
 
 ### ObservabilityBatch
 
@@ -13257,6 +13339,114 @@ Decode a [`EventAckParams`](#eventackparams) from a Cap'n Proto reader.
 
 Returns a Cap'n Proto error when a text field is not UTF-8 or a pointer is malformed.
 
+### write_listening_sessions_params
+
+```rust
+pub fn write_listening_sessions_params(
+    b: Builder<'_>,
+    v: &ListeningSessionsParams,
+) -> Result<()>
+```
+
+Encode a [`ListeningSessionsParams`](#listeningsessionsparams) onto a Cap'n Proto builder.
+
+#### Errors
+
+Returns a Cap'n Proto error when a list is too long or a nested field cannot be encoded.
+
+### read_listening_sessions_params
+
+```rust
+pub fn read_listening_sessions_params(r: Reader<'_>) -> Result<ListeningSessionsParams>
+```
+
+Decode a [`ListeningSessionsParams`](#listeningsessionsparams) from a Cap'n Proto reader.
+
+#### Errors
+
+Returns a Cap'n Proto error when a text field is not UTF-8 or a pointer is malformed.
+
+### write_listening_session
+
+```rust
+pub fn write_listening_session(b: Builder<'_>, v: &ListeningSession) -> Result<()>
+```
+
+Encode a [`ListeningSession`](#listeningsession) onto a Cap'n Proto builder.
+
+#### Errors
+
+Returns a Cap'n Proto error when a list is too long or a nested field cannot be encoded.
+
+### read_listening_session
+
+```rust
+pub fn read_listening_session(r: Reader<'_>) -> Result<ListeningSession>
+```
+
+Decode a [`ListeningSession`](#listeningsession) from a Cap'n Proto reader.
+
+#### Errors
+
+Returns a Cap'n Proto error when a text field is not UTF-8 or a pointer is malformed.
+
+### write_listening_sessions_result
+
+```rust
+pub fn write_listening_sessions_result(
+    b: Builder<'_>,
+    v: &ListeningSessionsResult,
+) -> Result<()>
+```
+
+Encode a [`ListeningSessionsResult`](#listeningsessionsresult) onto a Cap'n Proto builder.
+
+#### Errors
+
+Returns a Cap'n Proto error when a list is too long or a nested field cannot be encoded.
+
+### read_listening_sessions_result
+
+```rust
+pub fn read_listening_sessions_result(r: Reader<'_>) -> Result<ListeningSessionsResult>
+```
+
+Decode a [`ListeningSessionsResult`](#listeningsessionsresult) from a Cap'n Proto reader.
+
+#### Errors
+
+Returns a Cap'n Proto error when a text field is not UTF-8 or a pointer is malformed.
+
+### write_listening_sessions_reply
+
+```rust
+pub fn write_listening_sessions_reply(
+    b: Builder<'_>,
+    v: &Result<ListeningSessionsResult, PluginError>,
+) -> Result<()>
+```
+
+Encode a `ListeningSessionsReply` union from a typed result.
+
+#### Errors
+
+Returns a Cap'n Proto error when a nested field cannot be encoded.
+
+### read_listening_sessions_reply
+
+```rust
+pub fn read_listening_sessions_reply(
+    r: Reader<'_>,
+) -> Result<Result<ListeningSessionsResult, PluginError>>
+```
+
+Decode a `ListeningSessionsReply` union into a typed result.
+
+#### Errors
+
+Returns a Cap'n Proto error when the discriminant names no known arm or a
+field is malformed. A default (all-zero) union reads as its first arm.
+
 ### write_observability_batch
 
 ```rust
@@ -14024,7 +14214,7 @@ when the decoded value does not survive `write_*` then `read_*` intact.
 ### READ_ANY_COUNT
 
 ```rust
-pub const READ_ANY_COUNT: u16 = 252;
+pub const READ_ANY_COUNT: u16 = 256;
 ```
 
 Number of root structs [`read_any_message`](#read_any_message) can decode; selectors are

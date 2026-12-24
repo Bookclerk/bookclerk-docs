@@ -8,7 +8,8 @@ Back to the [web API reference](README.md).
 
 Changes what the library lets its patrons see of each other: with
 `places` off, the player shows nobody where anybody else is in a book,
-whatever each patron chose. A switch left out keeps its value.
+whatever each patron chose, and with `stats` off the Stats page shows
+nobody anybody else's listening. A switch left out keeps its value.
 
 **Access:** No auth layer. Routes that need a caller say so in `security`; the handler checks it.
 
@@ -19,11 +20,13 @@ whatever each patron chose. A switch left out keeps its value.
 `application/json`: [`PatchPatronSharing`](schemas.md#patchpatronsharing)
 
 - `places` *boolean or null* — Whether places in a book are shown; left out or `null`, it keeps its value.
+- `stats` *boolean or null* — Whether listening is shown on the Stats page; left out or `null`, it keeps its value.
 
 ### Responses
 
 - `200` — The library's switches after the change. Body: [`PatronSharing`](schemas.md#patronsharing) (`application/json`)
   - `places` *boolean* — Whether the player shows where the other patrons are in a book.
+  - `stats` *boolean* — Whether the Stats page shows the patrons' listening to each other.
 - `400` — The body is not syntactically valid JSON. Body: string (`text/plain`)
 - `401` — The caller is not signed in. Body: [`ErrorMessage`](schemas.md#errormessage) (`application/json`)
   - `error` *string*, **required** — What went wrong, as the handler describes it.
@@ -97,7 +100,8 @@ Status `200`: The library's switches after the change.
 
 ```json
 {
-  "places": true
+  "places": true,
+  "stats": true
 }
 ```
 
@@ -111,6 +115,11 @@ Schema:
     "places": {
       "type": "boolean",
       "description": "Whether the player shows where the other patrons are in a book.",
+      "example": true
+    },
+    "stats": {
+      "type": "boolean",
+      "description": "Whether the Stats page shows the patrons' listening to each other.",
       "example": true
     }
   },
@@ -4995,8 +5004,8 @@ A `text/plain` body: a string.
 
 ## `GET /api/sharing`
 
-Reads what patrons see of each other: the library's switch, and the
-caller's own choice.
+Reads what patrons see of each other: the library's switches, and
+the caller's own choices.
 
 **Access:** The operator, or any library session, including a library card (refused with 403 `transport_insecure` off loopback without TLS, or `clerk_sign_in_unavailable` where remote installs are not served).
 
@@ -5004,8 +5013,9 @@ caller's own choice.
 
 ### Responses
 
-- `200` — The library's switch and the caller's choice. Body: [`SharingJson`](schemas.md#sharingjson) (`application/json`)
-  - `places` *[`SharedPlacesJson`](schemas.md#sharedplacesjson)*, **required** — Each other's place in a book.
+- `200` — The library's switches and the caller's choices. Body: [`SharingJson`](schemas.md#sharingjson) (`application/json`)
+  - `places` *[`SharedJson`](schemas.md#sharedjson)*, **required** — Each other's place in a book.
+  - `stats` *[`SharedJson`](schemas.md#sharedjson)*, **required** — Each other's listening on the Stats page.
 - `401` — The session ended. Body: [`ErrorMessage`](schemas.md#errormessage) (`application/json`)
   - `error` *string*, **required** — What went wrong, as the handler describes it.
 - `403` — A signed-in user who must enroll a second factor first gets `mfa_enrollment_required`. A library card sent over plain HTTP from another machine gets `transport_insecure`. A library card sent where the node API is not mounted gets `clerk_sign_in_unavailable`. Body: [`ErrorJson`](schemas.md#errorjson) (`application/json`)
@@ -5061,11 +5071,15 @@ println!("{} {}", response.status(), response.text().await?);
 
 ### Example response
 
-Status `200`: The library's switch and the caller's choice.
+Status `200`: The library's switches and the caller's choices.
 
 ```json
 {
   "places": {
+    "library": true,
+    "me": true
+  },
+  "stats": {
     "library": true,
     "me": true
   }
@@ -5079,7 +5093,8 @@ Schema:
   "type": "object",
   "description": "What patrons see of each other.",
   "required": [
-    "places"
+    "places",
+    "stats"
   ],
   "properties": {
     "places": {
@@ -5091,7 +5106,29 @@ Schema:
       "properties": {
         "library": {
           "type": "boolean",
-          "description": "Whether the library lets patrons see each other's place.",
+          "description": "Whether the library lets patrons see it of each other.",
+          "example": true
+        },
+        "me": {
+          "type": [
+            "boolean",
+            "null"
+          ],
+          "description": "Whether the caller shows theirs; null for an operator, who has\nnone.",
+          "example": true
+        }
+      }
+    },
+    "stats": {
+      "type": "object",
+      "description": "Each other's listening on the Stats page.",
+      "required": [
+        "library"
+      ],
+      "properties": {
+        "library": {
+          "type": "boolean",
+          "description": "Whether the library lets patrons see it of each other.",
           "example": true
         },
         "me": {
@@ -5262,8 +5299,9 @@ A `text/plain` body: a string.
 
 Changes what the caller lets the other patrons see of them. Hiding is
 mutual: with `places` false the others do not see where the caller is
-in a book, and the caller does not see where they are. A choice left
-out keeps its value.
+in a book, and the caller does not see where they are; with `stats`
+false neither sees the other's listening, and the caller's is left out
+of what the patrons add up to. A choice left out keeps its value.
 
 **Access:** The operator, or any library session, including a library card (refused with 403 `transport_insecure` off loopback without TLS, or `clerk_sign_in_unavailable` where remote installs are not served).
 
@@ -5274,11 +5312,13 @@ out keeps its value.
 `application/json`: [`PatchPatronSharing`](schemas.md#patchpatronsharing)
 
 - `places` *boolean or null* — Whether places in a book are shown; left out or `null`, it keeps its value.
+- `stats` *boolean or null* — Whether listening is shown on the Stats page; left out or `null`, it keeps its value.
 
 ### Responses
 
-- `200` — The library's switch and the caller's choice after the change. Body: [`SharingJson`](schemas.md#sharingjson) (`application/json`)
-  - `places` *[`SharedPlacesJson`](schemas.md#sharedplacesjson)*, **required** — Each other's place in a book.
+- `200` — The library's switches and the caller's choices after the change. Body: [`SharingJson`](schemas.md#sharingjson) (`application/json`)
+  - `places` *[`SharedJson`](schemas.md#sharedjson)*, **required** — Each other's place in a book.
+  - `stats` *[`SharedJson`](schemas.md#sharedjson)*, **required** — Each other's listening on the Stats page.
 - `400` — The body is not syntactically valid JSON. Body: string (`text/plain`)
 - `401` — The session ended. Body: [`ErrorMessage`](schemas.md#errormessage) (`application/json`)
   - `error` *string*, **required** — What went wrong, as the handler describes it.
@@ -5345,11 +5385,15 @@ println!("{} {}", response.status(), response.text().await?);
 
 ### Example response
 
-Status `200`: The library's switch and the caller's choice after the change.
+Status `200`: The library's switches and the caller's choices after the change.
 
 ```json
 {
   "places": {
+    "library": true,
+    "me": true
+  },
+  "stats": {
     "library": true,
     "me": true
   }
@@ -5363,7 +5407,8 @@ Schema:
   "type": "object",
   "description": "What patrons see of each other.",
   "required": [
-    "places"
+    "places",
+    "stats"
   ],
   "properties": {
     "places": {
@@ -5375,7 +5420,29 @@ Schema:
       "properties": {
         "library": {
           "type": "boolean",
-          "description": "Whether the library lets patrons see each other's place.",
+          "description": "Whether the library lets patrons see it of each other.",
+          "example": true
+        },
+        "me": {
+          "type": [
+            "boolean",
+            "null"
+          ],
+          "description": "Whether the caller shows theirs; null for an operator, who has\nnone.",
+          "example": true
+        }
+      }
+    },
+    "stats": {
+      "type": "object",
+      "description": "Each other's listening on the Stats page.",
+      "required": [
+        "library"
+      ],
+      "properties": {
+        "library": {
+          "type": "boolean",
+          "description": "Whether the library lets patrons see it of each other.",
           "example": true
         },
         "me": {

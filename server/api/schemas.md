@@ -81,6 +81,13 @@ Generic mutation result with success flag, message, and optional job id.
 - `library_id` *string*, **required** — The library (parent library id) to add the connections to.
 - `accounts` *array of [`AccountRef`](#accountref)*, **required** — The person's accounts to add; 1 to 64.
 
+## AddedMonth
+
+Books added in one month.
+
+- `month` *string*, **required** — The year and month.
+- `works` *integer*, **required** — How many books. At least 0.
+
 ## AddressFieldJson
 
 One field a patron fills in for a personal destination.
@@ -306,6 +313,21 @@ JSON body after the caller's avatar was stored or removed.
 - `has_avatar` *boolean*, **required** — Whether an uploaded picture is stored now.
 - `avatar_source` *string or null* — Present only after an upload, always `upload`; absent after a removal (the stored source is then unchanged unless it was `upload`).
 
+## AwardJson
+
+An award for the last 30 days.
+
+- `kind` *[`AwardKind`](#awardkind)*, **required** — What for.
+- `user_id` *integer (int64)*, **required** — Who has it.
+- `listened_ms` *integer (int64) or null* — Time heard, in milliseconds, for `night_owl` and `longest_sitting`. At least 0.
+- `count` *integer (int32) or null* — How many genres for `explorer`, or days for `on_a_roll`. At least 0.
+
+## AwardKind
+
+What an award is for.
+
+Type: one of `night_owl`, `longest_sitting`, `explorer`, `on_a_roll`
+
 ## AxisChoiceBody
 
 Body of `PATCH /api/discover/taste/axes/{axis_id}`: each field left
@@ -339,6 +361,16 @@ A request body of raw bytes (a file upload), documented as
 rather than a JSON array.
 
 Type: binary
+
+## BoardRow
+
+One patron's place on the leaderboard.
+
+- `user_id` *integer (int64)*, **required** — The patron (`user_id` in `patrons`).
+- `listened_ms` *integer (int64)*, **required** — Time heard in the period, in milliseconds. At least 0.
+- `finished` *integer*, **required** — Books finished in it. At least 0.
+- `longest_run` *integer (int32)*, **required** — The most days in a row with listening in it, by the patron's own days. At least 0.
+- `new_authors` *integer*, **required** — Authors they first heard in it. At least 0.
 
 ## Bookmark
 
@@ -1282,6 +1314,13 @@ Preview the number of source rows available for migration. Send `dry_run: true`.
 - `force` *boolean* — Legacy input. The preview ignores this flag.
 - `apply` *boolean* — Legacy input. The preview ignores this flag and keeps the active database.
 
+## DecadeJson
+
+Books first published in one decade.
+
+- `decade` *integer (int32)*, **required** — Its first year.
+- `works` *integer*, **required** — How many books. At least 0.
+
 ## DefaultAdminControlsJson
 
 The library's default Administrator switches as the switch routes
@@ -1945,6 +1984,13 @@ A page of `GET /api/library/works/facets/{facet}`.
 - `values` *array of [`FacetValueJson`](#facetvaluejson)*, **required** — The values, in order of their lower-cased spelling.
 - `next_cursor` *string or null* — Pass as `cursor` for the next page; absent on the last page.
 
+## FastestJson
+
+The book the caller finished in the fewest days.
+
+- `work_id` *string*, **required** — The book.
+- `days` *integer (int32)*, **required** — Days from the first one it was heard on to the one it was finished on, both included. At least 0.
+
 ## FeedState
 
 How current a stored Discover feed is.
@@ -2060,6 +2106,27 @@ One genre row of a narrator page.
 - `name` *string*, **required** — The genre label.
 - `work_ids` *array of string*, **required** — The works of `others` in it, in their order there.
 
+## GoalBody
+
+A goal as a patron writes it.
+
+- `kind` *[`GoalKind`](#goalkind)*, **required** — What it counts.
+- `target` *integer (int32)*, **required** — How many in a calendar year. At least 1; at most 8784.
+
+## GoalJson
+
+The caller's goal, and how far they are this calendar year.
+
+- `kind` *[`GoalKind`](#goalkind)*, **required** — What it counts.
+- `target` *integer (int32)*, **required** — How many they aim for. At least 0.
+- `done` *integer (int64)*, **required** — How many they have: books finished, or whole hours listened. At least 0.
+
+## GoalKind
+
+What a yearly goal counts.
+
+Type: one of `books`, `hours`
+
 ## GuestReservation
 
 CPU and memory one guest may use at most: its grant's ceilings after the
@@ -2073,6 +2140,35 @@ node's `[plugins.jail]` limits.
 Liveness payload for unauthenticated `GET /health`.
 
 - `status` *string*, **required** — Always `ok` when the process can serve HTTP.
+
+## HeardDay
+
+One day of the calendar.
+
+- `day` *string (date)*, **required** — The day.
+- `listened_ms` *integer (int64)*, **required** — Time heard on it, in milliseconds. At least 0.
+
+## HeardMonth
+
+One month of the history.
+
+- `month` *string*, **required** — The year and month.
+- `listened_ms` *integer (int64)*, **required** — Time heard in it, in milliseconds. At least 0.
+
+## HeardName
+
+One name of a list with what was heard of it.
+
+- `name` *string*, **required** — The author, narrator or genre.
+- `listened_ms` *integer (int64)*, **required** — Time heard, in milliseconds. A book with several authors counts in full for each. At least 0.
+- `works` *integer*, **required** — How many books that was. At least 0.
+
+## HeldName
+
+Something the library holds a number of books of.
+
+- `name` *string*, **required** — The author, narrator, genre or store.
+- `works` *integer (int64)*, **required** — How many books. At least 0.
 
 ## HolderJson
 
@@ -2455,6 +2551,14 @@ The branch a card sign-in left.
 
 - `owner_notified` *boolean*, **required** — Whether the library accepted the leave notice. False when it could not be told: the branch then stays in its list until it is removed there.
 
+## LengthJson
+
+Books of about one length.
+
+- `from_hours` *integer (int64)*, **required** — The hours the shortest of them has, included. At least 0.
+- `to_hours` *integer (int64) or null* — The hours they are all shorter than; absent for the longest group. At least 0.
+- `works` *integer*, **required** — How many books. At least 0.
+
 ## Libraries
 
 `GET /api/libraries`.
@@ -2522,6 +2626,29 @@ A file of an item, in the expanded item's `libraryFiles`.
 - `addedAt` *integer (int64)*, **required** — When the file was stored, in epoch milliseconds.
 - `updatedAt` *integer (int64)*, **required** — When the file was stored, in epoch milliseconds.
 - `fileType` *string*, **required** — Always `audio`.
+
+## LibraryHoldings
+
+Answer of `GET /api/stats/library`.
+
+- `books` *integer*, **required** — How many books the library holds. At least 0.
+- `minutes` *integer (int64)*, **required** — Minutes of audio in them: each counts its longest recording once. At least 0.
+- `added_lately` *integer*, **required** — How many were added in the last 30 days. At least 0.
+- `authors` *integer*, **required** — How many authors wrote them. At least 0.
+- `narrators` *integer*, **required** — How many narrators read them. At least 0.
+- `series` *integer*, **required** — How many series they are from. At least 0.
+- `added` *array of [`AddedMonth`](#addedmonth)*, **required** — Books added in each of the last 12 months, this one last.
+- `genres` *array of [`HeldName`](#heldname)*, **required** — The broad genres with the most books. A book can be in several.
+- `decades` *array of [`DecadeJson`](#decadejson)*, **required** — When the books came out, by decade, in order. Books whose date no source gave are left out, and so are the decades without any.
+- `lengths` *array of [`LengthJson`](#lengthjson)*, **required** — How long the books are. Books of unknown length are left out.
+- `top_authors` *array of [`HeldName`](#heldname)*, **required** — The authors with the most books.
+- `top_narrators` *array of [`HeldName`](#heldname)*, **required** — The narrators with the most books.
+- `sources` *array of [`HeldName`](#heldname)*, **required** — The stores the books came from, by plugin id, the most books first.
+- `longest` *array of string*, **required** — The longest books, the longest first.
+- `newest` *array of string*, **required** — The books added last, the newest first.
+- `open_series` *array of [`OpenSeriesJson`](#openseriesjson)*, **required** — Series to finish: those that lack the fewest books first.
+- `readers` *[`ReadersJson`](#readersjson) or null* — What patrons played and liked of it. Absent while the library or the caller hides patrons' listening, and for the operator.
+- `works` *array of [`WorkSummaryJson`](#worksummaryjson)*, **required** — The works named above, each once.
 
 ## LibraryItem
 
@@ -2734,6 +2861,22 @@ JSON body for `POST /api/me/linked-libraries/start`.
 - `authorize_url` *string*, **required** — The library's sign-in URL to open in the browser.
 - `expires_in_secs` *integer (int64)*, **required** — Seconds the pending link stays valid. At least 0.
 
+## ListenEvent
+
+One of the latest listens.
+
+- `user_id` *integer (int64)*, **required** — The patron.
+- `kind` *[`ListenKind`](#listenkind)*, **required** — What they did.
+- `work_id` *string*, **required** — The book.
+- `at` *string (date-time)*, **required** — When, to the quarter hour, or to the day for a book finished where the library did not see it (RFC 3339).
+
+## ListeningGoal
+
+A patron's goal for a calendar year.
+
+- `kind` *[`GoalKind`](#goalkind)*, **required** — What it counts.
+- `target` *integer (int32)*, **required** — How many, from 1 to [`MAX_GOAL_TARGET`]. At least 1; at most 8784.
+
 ## ListeningStats
 
 `GET /api/me/listening-stats`.
@@ -2744,6 +2887,12 @@ JSON body for `POST /api/me/linked-libraries/start`.
 - `dayOfWeek` *map of string to number (double)*, **required** — Seconds listened per weekday, by English weekday name.
 - `today` *number (double)*, **required** — Seconds listened today.
 - `recentSessions` *array of [`PlaybackSession`](#playbacksession)*, **required** — The most recent sessions.
+
+## ListenKind
+
+What somebody did with a book.
+
+Type: one of `started`, `halfway`, `finished`
 
 ## ListingJson
 
@@ -2768,6 +2917,7 @@ offline.
 - `timeListening` *number (double) or null* — Seconds listened in the session.
 - `duration` *number (double) or null* — The runtime the app measured, in seconds.
 - `updatedAt` *integer (int64) or null* — When the app last updated the session, in epoch milliseconds.
+- `startedAt` *integer (int64) or null* — When the session began, in epoch milliseconds: where its time is placed in the patron's listening stats. Left out, the time counts back from `updatedAt`.
 
 ## LocalSessionsBody
 
@@ -2835,6 +2985,14 @@ The logs signal: invocation logs, custom logs and errors.
 - `targets` *array of string* — Per-target overrides of `level`, each `target=level` (for example `bookclerk_library::jobs=debug`); the longest matching target prefix wins.
 - `persist` *boolean* — Keep logs in the local store when one is deployed.
 - `destinations` *array of string* — Destination names that receive logs.
+
+## LovedJson
+
+A book patrons rated.
+
+- `work_id` *string*, **required** — The book.
+- `rating` *number (double)*, **required** — The mean of the ratings, up to 5.
+- `ratings` *integer*, **required** — How many patrons rated it. At least 0.
 
 ## ManifestFile
 
@@ -2997,11 +3155,42 @@ Where one offered model stands on the answering node.
 
 Type: one of `not_installed`, `checking`, `downloading`, `waiting`, `downloads_off`, `installed`
 
+## MostPlayed
+
+A book several patrons played this year.
+
+- `work_id` *string*, **required** — The book.
+- `patrons` *integer*, **required** — How many patrons. At least 0.
+
 ## MultiDestinationMode
 
 Behavior when some output destinations already have a title and others do not.
 
 Type: one of `sync_missing`, `refetch_missing`, `refetch_all`
+
+## MyStats
+
+Answer of `GET /api/stats/me`.
+
+- `span` *[`SpanJson`](#spanjson)*, **required** — The days the totals are over.
+- `listened_ms` *integer (int64)*, **required** — Time heard, in milliseconds. At least 0.
+- `listened_before_ms` *integer (int64) or null* — The same over the stretch before: as many days, or the same days of last year. Absent for the whole history. At least 0.
+- `finished` *integer*, **required** — How many books they finished. At least 0.
+- `finished_before` *integer or null* — The same over the stretch before. At least 0.
+- `days` *integer (int32)*, **required** — How many days the period has had so far. At least 0.
+- `days_listened` *integer*, **required** — On how many of them they listened for a minute or more. At least 0.
+- `current_run` *[`RunJson`](#runjson) or null* — Days in a row up to today, or up to yesterday while today has none.
+- `calendar` *array of [`HeardDay`](#heardday)*, **required** — The days of the last 53 weeks with listening, in order.
+- `months` *array of [`HeardMonth`](#heardmonth)*, **required** — Every month since the first with listening, those without included.
+- `hours` *array of integer (int64)*, **required** — Time heard in each hour of the day in the period, from midnight: 24 values, in milliseconds.
+- `weekdays` *array of integer (int64)*, **required** — Time heard on each day of the week in the period, from Monday: 7 values, in milliseconds.
+- `goal` *[`GoalJson`](#goaljson) or null* — Their goal for the year; absent when they set none.
+- `authors` *array of [`HeardName`](#heardname)*, **required** — The authors they heard most in the period.
+- `narrators` *array of [`HeardName`](#heardname)*, **required** — The narrators they heard most in the period.
+- `genres` *array of [`HeardName`](#heardname)*, **required** — The broad genres they heard most in the period.
+- `records` *[`RecordsJson`](#recordsjson)*, **required** — Their records over the whole history.
+- `year` *[`YearJson`](#yearjson)*, **required** — Their calendar year.
+- `works` *array of [`WorkSummaryJson`](#worksummaryjson)*, **required** — The works named above, each once.
 
 ## MyTaste
 
@@ -3310,6 +3499,14 @@ Why account mail cannot be sent yet.
 
 Type: one of `not_configured`, `notifier_missing`, `no_public_origin`
 
+## NowPlaying
+
+Somebody listening right now.
+
+- `user_id` *integer (int64)*, **required** — The patron.
+- `work_id` *string*, **required** — The book.
+- `chapter` *integer or null* — The number of the chapter that plays, from 1; absent when the recording has none, or the patron or the caller hides their place in a book. At least 0.
+
 ## OAuthEnrollAnswer
 
 `POST /api/node/v1/enroll/oauth` answer.
@@ -3556,6 +3753,16 @@ document could not be restated as 3.0.3.
 
 - `error` *string*, **required** — Always `openapi_v30_unavailable`.
 - `message` *string*, **required** — What to do: the daemon log names the form that could not be restated.
+
+## OpenSeriesJson
+
+A series the library holds some books of but not all.
+
+- `series_id` *string*, **required** — The series.
+- `name` *string*, **required** — Its name.
+- `work_id` *string*, **required** — One of its books the library holds, for its cover.
+- `held` *integer (int64)*, **required** — How many of its books the library holds. At least 0.
+- `known` *integer (int64)*, **required** — How many books it is known to have. At least 0.
 
 ## OpenSessionBody
 
@@ -3925,6 +4132,7 @@ JSON body after a password was set.
 `PATCH /api/sharing/library` and `PATCH /api/sharing/me` body.
 
 - `places` *boolean or null* — Whether places in a book are shown; left out or `null`, it keeps its value.
+- `stats` *boolean or null* — Whether listening is shown on the Stats page; left out or `null`, it keeps its value.
 
 ## PatchPreferencesBody
 
@@ -4021,6 +4229,29 @@ A patron's notification settings.
 What the library lets its patrons see of each other.
 
 - `places` *boolean* — Whether the player shows where the other patrons are in a book.
+- `stats` *boolean* — Whether the Stats page shows the patrons' listening to each other.
+
+## PatronStats
+
+Answer of `GET /api/stats/patrons`.
+
+- `state` *[`PatronStatsState`](#patronstatsstate)*, **required** — Whether patrons are listed, and why not.
+- `notice` *boolean*, **required** — Whether to tell the caller that patrons see each other's listening: true until they have answered.
+- `span` *[`SpanJson`](#spanjson)*, **required** — The days the leaderboard is over.
+- `patrons` *array of [`QueueWisher`](#queuewisher)*, **required** — The patrons who show their listening, the caller included.
+- `board` *array of [`BoardRow`](#boardrow)*, **required** — How each of them did in the period, the most time heard first.
+- `now` *array of [`NowPlaying`](#nowplaying)*, **required** — Who is listening right now.
+- `latest` *array of [`ListenEvent`](#listenevent)*, **required** — The latest listens of the last 30 days, the newest first.
+- `awards` *array of [`AwardJson`](#awardjson)*, **required** — Awards for the last 30 days; one nobody earned is left out.
+- `together` *array of [`TogetherJson`](#togetherjson)*, **required** — Books the caller is in the middle of together with others.
+- `year` *[`SharedYear`](#sharedyear)*, **required** — This calendar year, over all of them.
+- `works` *array of [`WorkSummaryJson`](#worksummaryjson)*, **required** — The works named above, each once.
+
+## PatronStatsState
+
+Why an answer holds patrons or none.
+
+Type: one of `on`, `hidden`, `off`
 
 ## PatronTypeJson
 
@@ -5142,6 +5373,14 @@ Body of `POST /api/me/notifications/inbox/read`.
 
 - `notification_id` *string or null* — One notification to mark read; absent or `null` marks the whole inbox read.
 
+## ReadersJson
+
+What the patrons who show their listening did with the shelves.
+
+- `played` *integer*, **required** — How many of the books at least one of them played or finished. At least 0.
+- `waiting` *array of string*, **required** — Up to 12 books none of them has, the newest first.
+- `loved` *array of [`LovedJson`](#lovedjson)*, **required** — The books they rated highest, from 4 up, of those at least three of them rated.
+
 ## ReadingStatusJson
 
 Where a patron is with a work, the shelves a reading tracker keeps.
@@ -5224,6 +5463,15 @@ A track with no language matches a track of any language
 - `kind` *[`RecordingKind`](#recordingkind)*, **required** — How the recording realises the work.
 - `abridged` *boolean*, **required** — True for an abridged recording.
 - `language` *string or null* — The recording's language, in the resolver's one spelling per language (`en`); absent when no store said.
+
+## RecordsJson
+
+The caller's records over their whole history.
+
+- `sitting` *[`SittingJson`](#sittingjson) or null* — The longest sitting.
+- `fastest` *[`FastestJson`](#fastestjson) or null* — The fastest finish, of the books at least half of which was heard where the library saw it.
+- `longest_work_id` *string or null* — The longest book they finished.
+- `run` *[`RunJson`](#runjson) or null* — The most days in a row.
 
 ## RecoveryApproved
 
@@ -5501,6 +5749,13 @@ Every routing rule, by type.
 Whether a [`ScopeRule`] lets matching books in or keeps them out.
 
 Type: one of `include`, `exclude`
+
+## RunJson
+
+Days in a row with listening on each.
+
+- `from` *string (date)*, **required** — The first of them.
+- `days` *integer (int32)*, **required** — How many. At least 0.
 
 ## SampleFormatJson
 
@@ -5838,6 +6093,25 @@ JSON body once this install joined a library as a shared branch.
 - `master_key_wrapped` *boolean*, **required** — Whether the shared master key was wrapped with this install's password.
 - `restarting` *boolean*, **required** — Always `true`: the daemon restarts as a shared node right after answering.
 
+## SharedGoalBody
+
+Body of `PUT /api/stats/goal`: what the library aims for together.
+
+- `hours` *integer (int32) or null*, **required** — Hours of listening in a calendar year, over every patron who shares theirs; `null` to have no shared goal. At least 1; at most 1000000.
+
+## SharedGoalJson
+
+The library's shared goal.
+
+- `hours` *integer (int32) or null* — Hours of listening in a calendar year; absent with no goal. At least 0.
+
+## SharedJson
+
+Whether one thing patrons may see of each other is shown.
+
+- `library` *boolean*, **required** — Whether the library lets patrons see it of each other.
+- `me` *boolean or null* — Whether the caller shows theirs; null for an operator, who has none.
+
 ## SharedNodeRemoved
 
 `DELETE /api/config/nodes/{node_id}` body.
@@ -5845,12 +6119,13 @@ JSON body once this install joined a library as a shared branch.
 - `node_id` *string*, **required** — Id of the node that was removed, trimmed.
 - `removed` *boolean*, **required** — Always true: a refused removal is an error status instead.
 
-## SharedPlacesJson
+## SharedYear
 
-Whether places in a book are shown.
+What the listed patrons add up to this calendar year.
 
-- `library` *boolean*, **required** — Whether the library lets patrons see each other's place.
-- `me` *boolean or null* — Whether the caller shows theirs; null for an operator, who has none.
+- `listened_ms` *integer (int64)*, **required** — Time heard, in milliseconds. At least 0.
+- `goal_hours` *integer (int32) or null* — The hours the library aims for in the year; absent with no goal. At least 0.
+- `most_played` *array of [`MostPlayed`](#mostplayed)*, **required** — The books the most patrons played, of those more than one did.
 
 ## SharingBody
 
@@ -5875,7 +6150,8 @@ JSON body after `POST /api/config/join/sharing`.
 
 What patrons see of each other.
 
-- `places` *[`SharedPlacesJson`](#sharedplacesjson)*, **required** — Each other's place in a book.
+- `places` *[`SharedJson`](#sharedjson)*, **required** — Each other's place in a book.
+- `stats` *[`SharedJson`](#sharedjson)*, **required** — Each other's listening on the Stats page.
 
 ## SharingSettings
 
@@ -5968,6 +6244,15 @@ Answer of `GET /api/library/works/{id}/similar`.
 - `state` *[`MeaningState`](#meaningstate)*, **required** — `ready` when `works` was looked up; otherwise why it is empty.
 - `works` *array of [`WorkSummaryJson`](#worksummaryjson)*, **required** — The held works most like the one asked about, most alike first. Empty when the work has no vector yet.
 
+## SittingJson
+
+The caller's longest sitting: quarter hours in a row, each with
+listening in it.
+
+- `started_at` *string (date-time)*, **required** — When it began, to the quarter hour (RFC 3339).
+- `listened_ms` *integer (int64)*, **required** — Time heard in it, in milliseconds. At least 0.
+- `work_id` *string or null* — The book most of it went to; absent when the caller may not see it or the library no longer has it.
+
 ## SourceConfigOptionInfo
 
 One storefront config option (key, label, allowed values).
@@ -6001,6 +6286,15 @@ JSON body for `GET /sources`.
 
 - `sources` *array of [`SourceInfo`](#sourceinfo)*, **required** — Enabled storefronts the SPA may offer for connect / login. A catalog-only storefront (no sign-in) is listed only when asked for.
 
+## SpanJson
+
+A stretch of days as the answers write it.
+
+- `period` *[`StatsPeriod`](#statsperiod)*, **required** — What was asked for.
+- `from` *string (date) or null* — Its first day; for the whole history the first day anything was heard or added, absent when nothing was.
+- `to` *string (date)*, **required** — Its last day: today where the reader is.
+- `time_zone` *string*, **required** — IANA name of the zone the days are counted in.
+
 ## SplitJson
 
 The result of a split.
@@ -6017,6 +6311,28 @@ The result of a split.
 - `fingerprint` *string or null* — The fingerprint the operator confirmed (self-signed libraries).
 - `branch_name` *string or null* — The name to join as (default: this machine's name).
 - `shared_branch` *boolean* — Offer to join as a shared branch (a shared node that shares the library's database): only an empty install may, and its data is replaced.
+
+## StatsPeriod
+
+The stretch of time a stats page covers, in the reader's own days.
+
+Type: one of `week`, `month`, `year`, `all`
+
+## StatsSettingsBody
+
+Body of `PATCH /api/stats/settings`: each field left out stays as it is.
+
+- `time_zone` *string or null* — IANA name of the zone the caller's days are counted in, as their browser reports it.
+- `goal` *[`GoalBody`](#goalbody) or null* — Their goal for the year; `null` to have none.
+- `notice_seen` *boolean or null* — `true` once they answered the note that patrons see each other's listening; `false` changes nothing.
+
+## StatsSettingsJson
+
+What a patron set for their stats.
+
+- `time_zone` *string or null* — IANA name of the zone their days are counted in when others see them; absent until a browser has reported one.
+- `goal` *[`ListeningGoal`](#listeninggoal) or null* — Their goal for the year.
+- `notice_seen` *boolean*, **required** — Whether they answered the note that patrons see each other's listening.
 
 ## Status
 
@@ -6377,6 +6693,14 @@ sees it, and the edition this library holds of it, when it holds one.
 Includes every field of [`TitleMetaQuery`](#titlemetaquery).
 
 - `edition_id` *string or null* — The library edition the caller would hear a sample of (an `id` in a work's `editions`); the stores are asked only when this node cannot cut a sample from it.
+
+## TogetherJson
+
+A book the caller and others are in the middle of.
+
+- `work_id` *string*, **required** — The book.
+- `edition_id` *string*, **required** — The edition the caller plays, which the places are counted in.
+- `places` *[`EditionPatronsJson`](#editionpatronsjson)*, **required** — How far each of them is, and which chapters are safe to talk about.
 
 ## TokenError
 
@@ -7009,3 +7333,13 @@ A work's library tags.
 Where a library tag came from (`work_tags.source`).
 
 Type: one of `admin`, `sidecar`
+
+## YearJson
+
+The caller's calendar year so far.
+
+- `year` *integer (int32)*, **required** — The year.
+- `listened_ms` *integer (int64)*, **required** — Time heard in it, in milliseconds. At least 0.
+- `finished` *integer*, **required** — How many books they finished in it. At least 0.
+- `work_ids` *array of string*, **required** — Up to 100 of those the caller may see, the last finished first.
+- `run` *[`RunJson`](#runjson) or null* — The most days in a row in it.

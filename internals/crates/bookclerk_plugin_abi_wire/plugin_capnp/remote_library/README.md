@@ -22,6 +22,8 @@
 | [`PollEventsResults`](#polleventsresults) | type alias |  |
 | [`AckEventsParams`](#ackeventsparams) | type alias |  |
 | [`AckEventsResults`](#ackeventsresults) | type alias |  |
+| [`ListeningSessionsParams`](#listeningsessionsparams) | type alias |  |
+| [`ListeningSessionsResults`](#listeningsessionsresults) | type alias |  |
 
 ## Modules
 
@@ -41,6 +43,8 @@
 - [`poll_events_results`](poll_events_results.md)
 - [`ack_events_params`](ack_events_params.md)
 - [`ack_events_results`](ack_events_results.md)
+- [`listening_sessions_params`](listening_sessions_params.md)
+- [`listening_sessions_results`](listening_sessions_results.md)
 
 ## Traits
 
@@ -87,6 +91,11 @@ pub trait Server: 'static {
         self: Rc<Self>,
         _: AckEventsParams,
         _: AckEventsResults,
+    ) -> impl Future<Output = Result<(), Error>> + 'static;
+    fn listening_sessions(
+        self: Rc<Self>,
+        _: ListeningSessionsParams,
+        _: ListeningSessionsResults,
     ) -> impl Future<Output = Result<(), Error>> + 'static;
 }
 ```
@@ -168,6 +177,16 @@ fn ack_events(
     self: Rc<Self>,
     _: AckEventsParams,
     _: AckEventsResults,
+) -> impl Future<Output = Result<(), Error>> + 'static
+```
+
+#### Server::listening_sessions
+
+```rust
+fn listening_sessions(
+    self: Rc<Self>,
+    _: ListeningSessionsParams,
+    _: ListeningSessionsResults,
 ) -> impl Future<Output = Result<(), Error>> + 'static
 ```
 
@@ -330,6 +349,25 @@ Creates a request with an allocation hint for its first segment.
 Use the estimated size of the params struct and its contents (as returned by
 `total_size()`), excluding RPC overhead. The message can grow beyond the hint.
 
+#### Client::listening_sessions_request
+
+```rust
+pub fn listening_sessions_request(&self) -> Request<Owned, Owned>
+```
+
+#### Client::listening_sessions_request_with_size_hint
+
+```rust
+pub fn listening_sessions_request_with_size_hint(
+    &self,
+    size_hint: MessageSize,
+) -> Request<Owned, Owned>
+```
+
+Creates a request with an allocation hint for its first segment.
+Use the estimated size of the params struct and its contents (as returned by
+`total_size()`), excluding RPC overhead. The message can grow beyond the hint.
+
 Implements: `Clone`, `FromClientHook`, `FromPointerBuilder<'a>`, `FromPointerReader<'a>`, `FromServer<_S>`, `HasTypeId`, `SetterInput<Owned>`
 
 ### Owned
@@ -457,4 +495,16 @@ pub type AckEventsParams = Params<Owned>;
 
 ```rust
 pub type AckEventsResults = Results<Owned>;
+```
+
+### ListeningSessionsParams
+
+```rust
+pub type ListeningSessionsParams = Params<Owned>;
+```
+
+### ListeningSessionsResults
+
+```rust
+pub type ListeningSessionsResults = Results<Owned>;
 ```

@@ -33,6 +33,7 @@ drift tests. Flat `UPPER_SNAKE` aliases live under [`names`](names.md).
 - [`ack_events`](ack_events.md): Acknowledge users a `poll_events` reply handed over.
 - [`scan_library`](scan_library.md): Trigger an integration library scan against a remote server (e.g. ABS).
 - [`sync_listening`](sync_listening.md): Pull listening-progress snapshots; host upserts tagged with the plugin id.
+- [`listening_sessions`](listening_sessions.md): Read the listening sessions the remote library recorded, a page at a time.
 - [`authenticate_user`](authenticate_user.md): Validate a username/password against a remote IdP (Cap'n Proto `Oidc.authenticateUser`) and return an external user.
 - [`lookup`](lookup.md): Edition records for a set of identifiers (Cap'n Proto `MetadataProvider.lookup`).
 - [`search`](search.md): Edition records matching a title and author (Cap'n Proto `MetadataProvider.search`).

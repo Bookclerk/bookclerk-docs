@@ -263,6 +263,18 @@ Play sessions, audio streams, listening progress and bookmarks.
 | [`PUT /api/playback/bookmarks/{id}`](playback.md#put-apiplaybackbookmarksid) | Changes one of the caller's bookmarks. |
 | [`DELETE /api/playback/bookmarks/{id}`](playback.md#delete-apiplaybackbookmarksid) | Removes one of the caller's bookmarks. |
 
+### [Stats](stats.md)
+
+What patrons listened to and what the library holds, added up, and the goals set for it.
+
+| Route | Summary |
+| --- | --- |
+| [`GET /api/stats/me`](stats.md#get-apistatsme) | Shows the caller's own listening: totals, streaks, a calendar, when they listen, who they hear most, their goal and their records. It covers everything the library recorded, players' offline sessions and an Audiobookshelf server's included. |
+| [`GET /api/stats/patrons`](stats.md#get-apistatspatrons) | Shows the patrons' listening to each other: who listens now, a leaderboard, the latest listens, awards, books read together and what everyone adds up to this year. Only patrons who show their listening are in it, by name or in a total, and a caller who hides theirs, or a library that turned it off, gets nobody (`state`). |
+| [`GET /api/stats/library`](stats.md#get-apistatslibrary) | Shows what the library holds: how much, when it was added, its genres, people and lengths, and which series it could finish. A patron's answer covers the books they may see. The period does not change it. |
+| [`PATCH /api/stats/settings`](stats.md#patch-apistatssettings) | Changes what the caller set for their stats: the zone their days are counted in, their goal for the year, and whether they answered the note about sharing. A field left out stays as it is. |
+| [`PUT /api/stats/goal`](stats.md#put-apistatsgoal) | Sets how many hours the library's patrons aim to listen to together in a calendar year, or clears it. Only the operator, an Owner, or an Administrator whom an Owner lets set patron limits may call it. |
+
 ### [Discover](discover.md)
 
 Recommendations, catalog search and title metadata.
@@ -406,7 +418,7 @@ Daemon settings and user preferences.
 
 | Route | Summary |
 | --- | --- |
-| [`PATCH /api/sharing/library`](settings.md#patch-apisharinglibrary) | Changes what the library lets its patrons see of each other: with `places` off, the player shows nobody where anybody else is in a book, whatever each patron chose. A switch left out keeps its value. |
+| [`PATCH /api/sharing/library`](settings.md#patch-apisharinglibrary) | Changes what the library lets its patrons see of each other: with `places` off, the player shows nobody where anybody else is in a book, whatever each patron chose, and with `stats` off the Stats page shows nobody anybody else's listening. A switch left out keeps its value. |
 | [`GET /api/settings`](settings.md#get-apisettings) | Returns file-backed and runtime-effective Settings plus per-plugin groups. |
 | [`PATCH /api/settings`](settings.md#patch-apisettings) | Validates, writes, and reloads allowlisted Settings keys under `reload_lock`. |
 | [`GET /api/diagnostics/reports`](settings.md#get-apidiagnosticsreports) | Lists the diagnostics reports this install sent, newest first, with the IDs the collector gave them. |
@@ -415,8 +427,8 @@ Daemon settings and user preferences.
 | [`POST /api/database/migrate`](settings.md#post-apidatabasemigrate) | Previews the source row counts for a backend migration. |
 | [`GET /api/preferences`](settings.md#get-apipreferences) | Loads preferences for the caller with a 3s timeout, creating defaults when missing. |
 | [`PATCH /api/preferences`](settings.md#patch-apipreferences) | Merges a preferences PATCH onto the caller’s stored row and writes it back. |
-| [`GET /api/sharing`](settings.md#get-apisharing) | Reads what patrons see of each other: the library's switch, and the caller's own choice. |
-| [`PATCH /api/sharing/me`](settings.md#patch-apisharingme) | Changes what the caller lets the other patrons see of them. Hiding is mutual: with `places` false the others do not see where the caller is in a book, and the caller does not see where they are. A choice left out keeps its value. |
+| [`GET /api/sharing`](settings.md#get-apisharing) | Reads what patrons see of each other: the library's switches, and the caller's own choices. |
+| [`PATCH /api/sharing/me`](settings.md#patch-apisharingme) | Changes what the caller lets the other patrons see of them. Hiding is mutual: with `places` false the others do not see where the caller is in a book, and the caller does not see where they are; with `stats` false neither sees the other's listening, and the caller's is left out of what the patrons add up to. A choice left out keeps its value. |
 
 ### [Plugins](plugins.md)
 

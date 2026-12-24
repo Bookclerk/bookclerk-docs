@@ -1772,6 +1772,24 @@ Re-exports [ListeningProgress](generated.md#listeningprogress)
 
 ***
 
+### ListeningSession
+
+Re-exports [ListeningSession](generated.md#listeningsession)
+
+***
+
+### ListeningSessionsParams
+
+Re-exports [ListeningSessionsParams](generated.md#listeningsessionsparams)
+
+***
+
+### ListeningSessionsResult
+
+Re-exports [ListeningSessionsResult](generated.md#listeningsessionsresult)
+
+***
+
 ### ListOptions
 
 Re-exports [ListOptions](plugin.md#listoptions)

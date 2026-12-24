@@ -28,6 +28,7 @@ a crate after it. Codecs run only in the confined media worker
 - [`player`](player.md): The player API at `/player` (`docs/adr/player-api.md`): the routes audiobook player apps written for an Audiobookshelf server call, served by the host from its playback core and library store.
 - [`routes`](routes.md): The HTTP routes this crate serves, by who may call them.
 - [`samples`](samples.md): Book samples: a few minutes of a book to hear from its details, which never count as listening (`docs/adr/book-samples.md`).
+- [`stats`](stats/README.md): Listening and library stats: what the Stats page shows.
 - [`stored_files`](stored_files.md): Streaming a stored file to a reader: the answer of a copy download (`node_api::copies`) and of a play session's track (`playback`).
 - [`stream_views`](stream_views.md): Single-stream views of stored MP4s: one language of a file that holds several, served to a player as a file of its own (`docs/adr/audio-streams.md`, decision 5).
 - [`uploads`](uploads.md): Uploads: a patron adds books by sending files, folders or archives.

@@ -27,6 +27,8 @@ First-party adapters (e.g. Audiobookshelf) live in
 | [`CoverHeaders`](#coverheaders) | struct | The caching headers an image server sent with one answer, verbatim as the `media_download` plugin passed them on (each at most the ABI's `maxDownloadHeaderBytes`); `None` for a header it did not send. |
 | [`ExternalUser`](#externaluser) | struct | External user resolved via integration credential login or watcher. |
 | [`FetchedMedia`](#fetchedmedia) | struct | One image a `media_download` plugin downloaded, or why it could not. |
+| [`HistoryPage`](#historypage) | struct | One page of an integration's listening history. |
+| [`HistorySession`](#historysession) | struct | One stretch of listening an integration's server recorded. |
 | [`IntegrationHealth`](#integrationhealth-1) | struct | Health snapshot for one integration. |
 | [`ListeningProgressSnapshot`](#listeningprogresssnapshot) | struct | One listening / progress row from any integration (ABS, plugins, …). |
 | [`SyncListeningProviderResult`](#synclisteningproviderresult) | struct | Per-integration outcome from `crate::IntegrationRegistry::sync_listening_progress_all`. |
@@ -36,6 +38,7 @@ First-party adapters (e.g. Audiobookshelf) live in
 | [`MediaBodyEvent`](#mediabodyevent) | enum | What a `mediaDownload` plugin streaming one body to the host (`crate::Integration::stream_media`) has sent so far. The bytes are untrusted, as in `FetchedMedia`. |
 | [`from_config`](#from_config) | function | Construct an empty registry (no in-process adapters). |
 | [`register_builtins`](#register_builtins) | function | Register first-party integrations into an existing registry. |
+| [`import_listening_history`](#import_listening_history) | function | Reads what is new in an integration's listening history into the hours the stats count (`LibraryStore::record_history_sessions`). |
 | [`upsert_listening_snapshots`](#upsert_listening_snapshots) | function | Upsert provider-agnostic listening snapshots into `listening_progress`. |
 | [`clerk_store_router`](#clerk_store_router) | function | The clerk store routes with their state, ready to nest. |
 | [`clerk_store_routes`](#clerk_store_routes) | function | The clerk store routes, before state: the daemon nests them at `CLERK_STORES_MOUNT` behind its library card check and lists them in its OpenAPI document. |
@@ -1774,6 +1777,54 @@ sniff, decode and re-encode it before storing or serving it.
 
 Implements: `Clone`, `Debug`, `Default`, `Eq`, `PartialEq`
 
+### HistoryPage
+
+```rust
+pub struct HistoryPage {
+    pub sessions: Vec<HistorySession>,
+    pub cursor: String,
+    pub more: bool,
+}
+```
+
+One page of an integration's listening history.
+
+**Fields**
+
+- `sessions`: The sessions that could be read.
+- `cursor`: The plugin's mark after them, to ask from next.
+- `more`: Whether more is waiting right now.
+
+Implements: `Clone`, `Debug`, `Default`, `Eq`, `PartialEq`
+
+### HistorySession
+
+```rust
+pub struct HistorySession {
+    pub session_id: String,
+    pub external_user_id: String,
+    pub asin: Option<String>,
+    pub isbn: Option<String>,
+    pub started_at: DateTime<Utc>,
+    pub ended_at: DateTime<Utc>,
+    pub listened: PlaybackMs,
+}
+```
+
+One stretch of listening an integration's server recorded.
+
+**Fields**
+
+- `session_id`: The server's id for the session.
+- `external_user_id`: The server's id for the listener.
+- `asin`: Amazon ASIN of the book when known.
+- `isbn`: ISBN of the book when known.
+- `started_at`: When listening began.
+- `ended_at`: When it last moved on.
+- `listened`: Time spent listening in between.
+
+Implements: `Clone`, `Debug`, `Eq`, `PartialEq`
+
 ### IntegrationHealth
 
 ```rust
@@ -2038,6 +2089,42 @@ The successful result value for this operation.
 #### Errors
 
 Returns an error when the underlying I/O, parse, network, or store operation fails.
+
+### import_listening_history
+
+```rust
+pub async fn import_listening_history<F, Fut>(
+    library: &LibraryStore,
+    provider: &str,
+    page: F,
+) -> Result<usize>
+where
+    F: FnMut(String) -> Fut,
+    Fut: Future<Output = Result<Option<HistoryPage>>>,
+```
+
+Reads what is new in an integration's listening history into the hours
+the stats count (`LibraryStore::record_history_sessions`).
+
+A session is stored when its listener is linked to a patron and an
+identifier names a book in the library, by the same matching as
+[`upsert_listening_snapshots`](#upsert_listening_snapshots). The plugin's cursor is kept after each
+page, so a failure loses nothing that was stored.
+
+#### Arguments
+
+* `library` - Open library store.
+* `provider` - Integration id.
+* `page` - Asks the plugin for the page after a cursor; `None` when the
+  plugin keeps no history.
+
+#### Returns
+
+How many sessions were written; unchanged ones are not counted.
+
+#### Errors
+
+Returns the plugin's failure or a store failure.
 
 ### upsert_listening_snapshots
 

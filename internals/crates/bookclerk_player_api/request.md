@@ -148,6 +148,7 @@ pub struct LocalSession {
     pub listened_ms: u64,
     pub duration_ms: Option<u64>,
     pub updated_at_ms: Option<i64>,
+    pub started_at_ms: Option<i64>,
 }
 ```
 
@@ -162,6 +163,7 @@ A session a player kept while offline, sent later
 - `listened_ms`: Time listened in it (`timeListening`).
 - `duration_ms`: The recording's runtime as the player knew it.
 - `updated_at_ms`: When it was last reported, epoch milliseconds (`updatedAt`).
+- `started_at_ms`: When it began, epoch milliseconds (`startedAt`).
 
 Implements: `Clone`, `Debug`, `Eq`, `PartialEq`
 

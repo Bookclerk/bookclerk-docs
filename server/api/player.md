@@ -32856,6 +32856,7 @@ An offline session.
 - `timeListening` *number (double) or null* — Seconds listened in the session.
 - `duration` *number (double) or null* — The runtime the app measured, in seconds.
 - `updatedAt` *integer (int64) or null* — When the app last updated the session, in epoch milliseconds.
+- `startedAt` *integer (int64) or null* — When the session began, in epoch milliseconds: where its time is placed in the patron's listening stats. Left out, the time counts back from `updatedAt`.
 
 ### Responses
 
@@ -37337,7 +37338,7 @@ Sums the patron's listening, by item and by day.
 
 ### Responses
 
-- `200` — Listening totals over the patron's latest 1000 sessions. Body: [`ListeningStats`](schemas.md#listeningstats) (`application/json`)
+- `200` — Listening totals over the patron's whole history, by the days of their time zone. Body: [`ListeningStats`](schemas.md#listeningstats) (`application/json`)
   - `totalTime` *number (double)*, **required** — Seconds listened in all.
   - `items` *map of string to [`ItemListening`](schemas.md#itemlistening)*, **required** — Seconds listened per item, by item id.
   - `days` *map of string to number (double)*, **required** — Seconds listened per day, by `YYYY-MM-DD`.
@@ -37390,7 +37391,7 @@ println!("{} {}", response.status(), response.text().await?);
 
 ### Example response
 
-Status `200`: Listening totals over the patron's latest 1000 sessions.
+Status `200`: Listening totals over the patron's whole history, by the days of their time zone.
 
 ```json
 {

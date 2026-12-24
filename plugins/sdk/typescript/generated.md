@@ -7344,6 +7344,125 @@ Omitted when absent (wire zero value).
 
 ***
 
+### ListeningSession
+
+One stretch of listening the remote library recorded.
+
+#### Properties
+
+##### asin?
+
+```ts
+asin?: string;
+```
+
+Amazon ASIN when known.
+Omitted when absent (wire zero value).
+
+##### endedAtUnixMs
+
+```ts
+endedAtUnixMs: number;
+```
+
+When it last moved on, as unix milliseconds (UTC); never before
+`startedAtUnixMs`.
+
+##### externalUserId
+
+```ts
+externalUserId: string;
+```
+
+Provider-scoped user id, as `ListeningProgress.externalUserId` names it.
+
+##### isbn?
+
+```ts
+isbn?: string;
+```
+
+ISBN when known. A session with no identifier the library holds is not
+stored.
+Omitted when absent (wire zero value).
+
+##### listenedSeconds
+
+```ts
+listenedSeconds: number;
+```
+
+Time spent listening in between, in seconds; pauses do not count.
+
+##### sessionId
+
+```ts
+sessionId: string;
+```
+
+Provider-scoped session id. The host stores one session per id: the same
+id sent again replaces what was stored.
+
+##### startedAtUnixMs
+
+```ts
+startedAtUnixMs: number;
+```
+
+When listening began, as unix milliseconds (UTC).
+
+***
+
+### ListeningSessionsParams
+
+Params of `RemoteLibrary.listeningSessions`.
+
+#### Properties
+
+##### cursor
+
+```ts
+cursor: string;
+```
+
+The cursor of the last page the host stored, as the guest wrote it.
+Empty asks from the beginning of the history.
+
+***
+
+### ListeningSessionsResult
+
+Success payload of `RemoteLibrary.listeningSessions`.
+
+#### Properties
+
+##### cursor
+
+```ts
+cursor: string;
+```
+
+Opaque position after this page, at most `maxScalarBytes`. The host
+stores it once the page is written.
+
+##### items
+
+```ts
+items: ListeningSession[];
+```
+
+Sessions that are new or changed since the cursor; at most `maxListPage`.
+
+##### more
+
+```ts
+more: boolean;
+```
+
+True when the host should ask again now with the new cursor.
+
+***
+
 ### ListOptions
 
 Paging options for `Destination.list`.
@@ -13534,6 +13653,30 @@ Liveness / readiness probe.
 
 [HealthReply](#healthreply)
 
+##### listeningSessions()
+
+```ts
+listeningSessions(params): Promise<ListeningSessionsReply>;
+```
+
+The listening sessions the remote library recorded, a page at a time,
+for the hours on the Stats page. The host keeps the returned cursor and
+sends it back, so each call hands over what is new or changed since. A
+remote library that keeps no sessions leaves this out; the SDK default
+answers `unsupported`.
+
+###### Parameters
+
+| Parameter | Type | Description |
+| ------ | ------ | ------ |
+| `params` | [`ListeningSessionsParams`](#listeningsessionsparams) | Where the last page ended. |
+
+###### Returns
+
+`Promise`\<[`ListeningSessionsReply`](#listeningsessionsreply)\>
+
+[ListeningSessionsReply](#listeningsessionsreply)
+
 ##### pollEvents()
 
 ```ts
@@ -17031,6 +17174,24 @@ type KvPutReply =
 ```
 
 Result union of `KvNamespace.put`.
+
+***
+
+### ListeningSessionsReply
+
+```ts
+type ListeningSessionsReply = 
+  | {
+  kind: "ok";
+  value: ListeningSessionsResult;
+}
+  | {
+  kind: "err";
+  value: PluginError;
+};
+```
+
+Result union of `RemoteLibrary.listeningSessions`.
 
 ***
 

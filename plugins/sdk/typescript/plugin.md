@@ -5525,6 +5525,30 @@ Reports whether the remote library session is usable.
 
 Health flag plus detail.
 
+##### listeningSessions()
+
+```ts
+listeningSessions(_params): Promise<ListeningSessionsResult>;
+```
+
+One page of the listening sessions the remote library recorded: what is
+new or changed since `params.cursor`, which the host stores and sends
+back. A session sent again under its id replaces the stored one. Leave
+this out when the remote library keeps no sessions.
+
+###### Parameters
+
+| Parameter | Type | Description |
+| ------ | ------ | ------ |
+| `_params` | [`ListeningSessionsParams`](generated.md#listeningsessionsparams) | The cursor of the last page the host stored; empty to begin. |
+
+###### Returns
+
+`Promise`\<[`ListeningSessionsResult`](generated.md#listeningsessionsresult)\>
+
+The sessions, the cursor after them, and whether to ask again
+  now.
+
 ##### pollEvents()
 
 ```ts

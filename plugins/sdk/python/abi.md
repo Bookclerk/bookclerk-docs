@@ -443,6 +443,11 @@ is `bytes`. Interfaces are `Protocol` classes with `async` methods.
 | [`DeprovisionRequest`](#deprovisionrequest) | class | Arguments of `Provisioning.deprovision`. |
 | [`EventPollParams`](#eventpollparams) | class | Params of `RemoteLibrary.pollEvents`. |
 | [`EventAckParams`](#eventackparams) | class | Params of `RemoteLibrary.ackEvents`. |
+| [`ListeningSessionsParams`](#listeningsessionsparams) | class | Params of `RemoteLibrary.listeningSessions`. |
+| [`ListeningSession`](#listeningsession) | class | One stretch of listening the remote library recorded. |
+| [`ListeningSessionsResult`](#listeningsessionsresult) | class | Success payload of `RemoteLibrary.listeningSessions`. |
+| [`ListeningSessionsReplyOk`](#listeningsessionsreplyok) | class | `ListeningSessionsReply` member `ok`. |
+| [`ListeningSessionsReplyErr`](#listeningsessionsreplyerr) | class | `ListeningSessionsReply` member `err`. |
 | [`ObservabilityBatch`](#observabilitybatch) | class | One batch of one signal, handed to an `ObservabilityDestination` handler. |
 | [`ObservabilityPartial`](#observabilitypartial) | class | Some records of a batch were refused for good (OTLP partial success). |
 | [`ObservabilityRetry`](#observabilityretry) | class | The platform asked for the batch again later. |
@@ -703,6 +708,7 @@ is `bytes`. Interfaces are `Protocol` classes with `async` methods.
 | [`WebhookRespondReply`](#webhookrespondreply) | constant | Result union of `WebhookHandler.respond`. |
 | [`ProvisionReply`](#provisionreply) | constant | Result union of `Provisioning.provision`. |
 | [`RefreshCredentialsReply`](#refreshcredentialsreply) | constant | Result union of `ContentSource.refreshCredentials`. |
+| [`ListeningSessionsReply`](#listeningsessionsreply) | constant | Result union of `RemoteLibrary.listeningSessions`. |
 | [`ObservabilityOutcome`](#observabilityoutcome) | constant | What became of one batch. |
 | [`ObservabilityReply`](#observabilityreply) | constant | Result union of the `ObservabilityDestination` handlers. |
 | [`ObservabilityHotReply`](#observabilityhotreply) | constant | What `ObservabilityDestination.hotRows` answered. |
@@ -4325,6 +4331,29 @@ them on, so the guest stops returning them.
 **Returns**
 
 `EmptyReply`
+
+#### RemoteLibrary.listening_sessions
+
+```python
+async def listening_sessions(
+    self,
+    params: ListeningSessionsParams,
+) -> ListeningSessionsReply
+```
+
+The listening sessions the remote library recorded, a page at a time,
+for the hours on the Stats page. The host keeps the returned cursor and
+sends it back, so each call hands over what is new or changed since. A
+remote library that keeps no sessions leaves this out; the SDK default
+answers `unsupported`.
+
+**Args**
+
+- `params`: Where the last page ended.
+
+**Returns**
+
+`ListeningSessionsReply`
 
 ### PluginCli
 
@@ -9125,6 +9154,80 @@ Params of `RemoteLibrary.ackEvents`.
 
 - `externalUserIds`: `ExternalUser.externalUserId` of each user the host passed on.
 
+### ListeningSessionsParams
+
+```python
+class ListeningSessionsParams(TypedDict)
+```
+
+Params of `RemoteLibrary.listeningSessions`.
+
+**Attributes**
+
+- `cursor`: The cursor of the last page the host stored, as the guest wrote it. Empty asks from the beginning of the history.
+
+### ListeningSession
+
+```python
+class ListeningSession(TypedDict)
+```
+
+One stretch of listening the remote library recorded.
+
+**Attributes**
+
+- `sessionId`: Provider-scoped session id. The host stores one session per id: the same id sent again replaces what was stored.
+- `externalUserId`: Provider-scoped user id, as `ListeningProgress.externalUserId` names it.
+- `asin`: Amazon ASIN when known. Omitted when absent (wire zero value).
+- `isbn`: ISBN when known. A session with no identifier the library holds is not stored. Omitted when absent (wire zero value).
+- `startedAtUnixMs`: When listening began, as unix milliseconds (UTC).
+- `endedAtUnixMs`: When it last moved on, as unix milliseconds (UTC); never before `startedAtUnixMs`.
+- `listenedSeconds`: Time spent listening in between, in seconds; pauses do not count.
+
+### ListeningSessionsResult
+
+```python
+class ListeningSessionsResult(TypedDict)
+```
+
+Success payload of `RemoteLibrary.listeningSessions`.
+
+**Attributes**
+
+- `items`: Sessions that are new or changed since the cursor; at most `maxListPage`.
+- `cursor`: Opaque position after this page, at most `maxScalarBytes`. The host stores it once the page is written.
+- `more`: True when the host should ask again now with the new cursor.
+
+### ListeningSessionsReplyOk
+
+```python
+class ListeningSessionsReplyOk(TypedDict)
+```
+
+`ListeningSessionsReply` member `ok`.
+
+Success: one page of sessions.
+
+**Attributes**
+
+- `kind`: Always `"ok"`.
+- `value`: Success: one page of sessions.
+
+### ListeningSessionsReplyErr
+
+```python
+class ListeningSessionsReplyErr(TypedDict)
+```
+
+`ListeningSessionsReply` member `err`.
+
+Typed failure; `code` is a `PluginErrorCode` wire string.
+
+**Attributes**
+
+- `kind`: Always `"err"`.
+- `value`: Typed failure; `code` is a `PluginErrorCode` wire string.
+
 ### ObservabilityBatch
 
 ```python
@@ -12740,6 +12843,14 @@ RefreshCredentialsReply = Union[RefreshCredentialsReplyOk, RefreshCredentialsRep
 ```
 
 Result union of `ContentSource.refreshCredentials`.
+
+### ListeningSessionsReply
+
+```python
+ListeningSessionsReply = Union[ListeningSessionsReplyOk, ListeningSessionsReplyErr]
+```
+
+Result union of `RemoteLibrary.listeningSessions`.
 
 ### ObservabilityOutcome
 

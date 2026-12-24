@@ -664,6 +664,14 @@ RPC). Product spawn requires `plugin.toml` `api_version = 3`. There is no
 - [`host_values::MAX_HOST_FILES_TOTAL_BYTES`](host_values.md#max_host_files_total_bytes)
 - [`host_values::MAX_HOST_FILE_BYTES`](host_values.md#max_host_file_bytes)
 - [`host_values::MAX_HOST_FILE_ENTRIES`](host_values.md#max_host_file_entries)
+- [`listening_history::decode_listening_sessions_bytes`](listening_history.md#decode_listening_sessions_bytes)
+- [`listening_history::encode_listening_sessions_bytes`](listening_history.md#encode_listening_sessions_bytes)
+- [`listening_history::read_listening_history`](listening_history.md#read_listening_history)
+- [`listening_history::HeardPage`](listening_history.md#heardpage)
+- [`listening_history::HeardSession`](listening_history.md#heardsession)
+- [`listening_history::MAX_LISTENING_IDENTIFIER_BYTES`](listening_history.md#max_listening_identifier_bytes)
+- [`listening_history::MAX_LISTENING_ID_BYTES`](listening_history.md#max_listening_id_bytes)
+- [`listening_history::MAX_LISTENING_TIME_MS`](listening_history.md#max_listening_time_ms)
 - [`media::check_record_kinds`](media.md#check_record_kinds)
 - [`media::decode_plain_fetch_bytes`](media.md#decode_plain_fetch_bytes)
 - [`media::encode_plain_fetch_bytes`](media.md#encode_plain_fetch_bytes)
@@ -784,6 +792,7 @@ RPC). Product spawn requires `plugin.toml` `api_version = 3`. There is no
 - [`fetch_stream`](fetch_stream.md): Streamed `fetchTitle` results: each fetched file travels as metadata plus a lazy `ByteSource` body, which the host drains into its own work folder.
 - [`host_values`](host_values.md): Read-only host values a guest sees at `open`: `HOST_ENV` (`Bindings.hostEnv`) and `HOST_FILES` (`Bindings.hostFiles`).
 - [`kind`](kind.md): Output-plugin configuration DTOs carried as `application/json` inside `crate::ExtensibleConfig` (`Bindings.config` for the `storage` entrypoint).
+- [`listening_history`](listening_history.md): What the host takes from a `RemoteLibrary.listeningSessions` reply.
 - [`media`](media.md): The media a plugin declares it works with, and the checks the host runs against that declaration.
 - [`metadata_editions`](metadata_editions.md): Validation of `MetadataProvider.editions` replies before the host records a work or its editions from them.
 - [`metadata_files`](metadata_files.md): The checks the host runs on what a `metadataFiles` plugin returns and on what it sends one.
@@ -4486,6 +4495,13 @@ pub trait RemoteLibrary {
     where
         Self: 'async_trait,
         'life0: 'async_trait,;
+    fn listening_sessions<'life0, 'async_trait>(
+        &'life0 self,
+        _params: ListeningSessionsParams,
+    ) -> Pin<Box<dyn Future<Output = Result<ListeningSessionsResult>> + 'async_trait>>
+    where
+        Self: 'async_trait,
+        'life0: 'async_trait,;
 }
 ```
 
@@ -4606,6 +4622,23 @@ where
 Acknowledges users a [`Self::poll_events`](#remotelibrarypoll_events) reply handed over; stop
 returning them. The default does nothing, which suits a guest that
 treats every returned user as delivered.
+
+#### RemoteLibrary::listening_sessions
+
+```rust
+fn listening_sessions<'life0, 'async_trait>(
+    &'life0 self,
+    _params: ListeningSessionsParams,
+) -> Pin<Box<dyn Future<Output = Result<ListeningSessionsResult>> + 'async_trait>>
+where
+    Self: 'async_trait,
+    'life0: 'async_trait,
+```
+
+One page of the listening sessions the remote library recorded: what
+is new or changed since `params.cursor`, which the host stores and
+sends back. A session sent again under its id replaces the stored
+one. Leave it out when the remote library keeps no sessions.
 
 Implemented by: `RemoteLibraryClient`
 
