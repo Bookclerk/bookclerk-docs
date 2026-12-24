@@ -24,7 +24,7 @@ pub struct Model {
     pub work_id: String,
     pub title: Option<String>,
     pub body: String,
-    pub post_to_store: i64,
+    pub post_to_store: Option<i64>,
     pub updated_at: String,
     pub changed_at: Option<String>,
 }
@@ -39,7 +39,8 @@ One patron's own review of one work.
 - `title`: The review's headline, when it has one.
 - `body`: The review's text.
 - `post_to_store`: `1` when the store personal-state sync may post it on the patron's
-  linked store account, else `0`.
+  linked store account, `0` when they said no, `None` (not posted
+  either) while they never chose for this work.
 - `updated_at`: RFC 3339 time of the last write.
 - `changed_at`: RFC 3339 time the text last changed: the write's time, or the
   store's change time for a review the store sync pulled. `None` on a
@@ -97,7 +98,7 @@ pub struct ActiveModel {
     pub work_id: ActiveValue<String>,
     pub title: ActiveValue<Option<String>>,
     pub body: ActiveValue<String>,
-    pub post_to_store: ActiveValue<i64>,
+    pub post_to_store: ActiveValue<Option<i64>>,
     pub updated_at: ActiveValue<String>,
     pub changed_at: ActiveValue<Option<String>>,
 }

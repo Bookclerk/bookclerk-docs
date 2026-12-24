@@ -2471,7 +2471,7 @@ Implements: `Clone`, `Debug`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`
 pub struct ReviewState {
     pub title: Option<String>,
     pub text: String,
-    pub post_to_store: bool,
+    pub post_to_store: Option<bool>,
     pub changed_at_ms: Option<u64>,
 }
 ```
@@ -2484,7 +2484,8 @@ The person's own review of a work.
 - `text`: The text, never empty, at most [`MAX_REVIEW_TEXT_BYTES`](#max_review_text_bytes); may hold
   line breaks and tabs.
 - `post_to_store`: Whether the person lets the store sync post it on their store
-  account.
+  account; `None` when they made no choice for this work, so the
+  receiver keeps the one it has (off when it has none).
 - `changed_at_ms`: When the text last changed, in milliseconds since the Unix epoch, at
   most the record's own version time; `None` when not known.
 
