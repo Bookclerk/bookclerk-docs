@@ -23,6 +23,8 @@ Deprecated alias of `GET /api/status`.
   - `pending` *integer (int64)*, **required** — Held works still needing acquire (`not_acquired`).
   - `error` *integer (int64)*, **required** — Held works stuck in `error` after a failed acquire.
   - `in_progress` *integer (int64)*, **required** — Held works currently `queued` or `downloading`.
+  - `failed_jobs` *integer*, **required** — Failed scans and downloads nothing has made up for since: the jobs `GET /api/jobs` lists with a `retry` and without `superseded`. At least 0.
+  - `active_scans` *integer (int64)*, **required** — Store scans waiting or running. At least 0.
   - `listen` *string*, **required** — Comma-joined `daemon.listen` addresses from live config.
   - `storage_backend` *string*, **required** — Comma-joined enabled destination plugin ids, or `none`.
   - `auth_enabled` *boolean*, **required** — Whether the live auth middleware requires operator credentials.
@@ -95,6 +97,8 @@ Status `200`: Library counts and daemon state.
   "pending": 27,
   "error": 1,
   "in_progress": 4,
+  "failed_jobs": 0,
+  "active_scans": 1,
   "listen": "127.0.0.1:8787,[::1]:8787",
   "storage_backend": "local",
   "auth_enabled": true,
@@ -127,6 +131,8 @@ Schema:
     "pending",
     "error",
     "in_progress",
+    "failed_jobs",
+    "active_scans",
     "listen",
     "storage_backend",
     "auth_enabled",
@@ -168,6 +174,19 @@ Schema:
       "format": "int64",
       "description": "Held works currently `queued` or `downloading`.",
       "example": 4
+    },
+    "failed_jobs": {
+      "type": "integer",
+      "description": "Failed scans and downloads nothing has made up for since: the jobs\n`GET /api/jobs` lists with a `retry` and without `superseded`.",
+      "example": 0,
+      "minimum": 0
+    },
+    "active_scans": {
+      "type": "integer",
+      "format": "int64",
+      "description": "Store scans waiting or running.",
+      "example": 1,
+      "minimum": 0
     },
     "listen": {
       "type": "string",
@@ -1128,6 +1147,15 @@ Deprecated alias of `GET /api/jobs`.
   - `error_kind` *string or null* — Structured error kind when failed or cancelled.
   - `created_at` *string or null* — RFC 3339 timestamp when the row was inserted.
   - `finished_at` *string or null* — RFC 3339 timestamp when the row reached a terminal state.
+  - `error` *string or null* — Why the last attempt failed, also when `detail` shows progress.
+  - `account` *string or null* — Store account the job is limited to: its id or its label.
+  - `title_id` *string or null* — The title the job was asked for, as it was asked: a store's product id, an ASIN, an ISBN, a holding id or an edition id.
+  - `book` *[`JobBookInfo`](schemas.md#jobbookinfo) or null* — The library's book the job is about, when it names exactly one.
+  - `plugin` *string or null* — Plugin the job runs or fills from.
+  - `convert` *string or null* — The copy an acquire job makes from the stored book instead of downloading it: a format and a quality.
+  - `pdf_only` *boolean* — True for an acquire job that fetches only the companion PDF.
+  - `superseded` *boolean* — True for a failed job whose work was asked for again later, so this failure needs nobody any more.
+  - `retry` *[`JobRetry`](schemas.md#jobretry) or null* — How to ask for a failed scan or acquire again; absent for a job that cannot be repeated this way.
 - `401` — The caller is not signed in, or the credential is wrong. Body: [`ApiError`](schemas.md#apierror) (`application/json`)
   - `error` *string*, **required** — Stable machine slug.
   - `message` *string* — Explanation for people.
@@ -1200,7 +1228,28 @@ Status `200`: Jobs, newest first.
     "max_attempts": 3,
     "error_kind": "cancelled",
     "created_at": "2026-10-29T10:12:00Z",
-    "finished_at": "2026-10-29T10:14:22Z"
+    "finished_at": "2026-10-29T10:14:22Z",
+    "error": "the store stopped answering",
+    "account": "reader@example.com",
+    "title_id": "B0C8HVKW7X",
+    "book": {
+      "work_id": "wrk-the-hound-of-the-baskervilles",
+      "title": "The Hound of the Baskervilles"
+    },
+    "plugin": "audiobookshelf",
+    "convert": "mp3:128k",
+    "pdf_only": false,
+    "superseded": false,
+    "retry": {
+      "action": "scan",
+      "account": "reader@example.com",
+      "plugin_instance_id": "3f9c2b7e-1d4a-4c8e-9b2f-6a7d8e9f0a1b",
+      "titles": [
+        "B0C8HVKW7X"
+      ],
+      "force": false,
+      "pdf_only": false
+    }
   }
 ]
 ```
@@ -1318,6 +1367,143 @@ Schema:
         ],
         "description": "RFC 3339 timestamp when the row reached a terminal state.",
         "example": "2026-10-29T10:14:22Z"
+      },
+      "error": {
+        "type": [
+          "string",
+          "null"
+        ],
+        "description": "Why the last attempt failed, also when `detail` shows progress.",
+        "example": "the store stopped answering"
+      },
+      "account": {
+        "type": [
+          "string",
+          "null"
+        ],
+        "description": "Store account the job is limited to: its id or its label.",
+        "example": "reader@example.com"
+      },
+      "title_id": {
+        "type": [
+          "string",
+          "null"
+        ],
+        "description": "The title the job was asked for, as it was asked: a store's product\nid, an ASIN, an ISBN, a holding id or an edition id.",
+        "example": "B0C8HVKW7X"
+      },
+      "book": {
+        "oneOf": [
+          {
+            "type": "object",
+            "description": "The library's book the job is about, when it names exactly one.",
+            "required": [
+              "work_id",
+              "title"
+            ],
+            "properties": {
+              "work_id": {
+                "type": "string",
+                "description": "The work's id.",
+                "example": "wrk-the-hound-of-the-baskervilles"
+              },
+              "title": {
+                "type": "string",
+                "description": "The work's title.",
+                "example": "The Hound of the Baskervilles"
+              }
+            }
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "plugin": {
+        "type": [
+          "string",
+          "null"
+        ],
+        "description": "Plugin the job runs or fills from.",
+        "example": "audiobookshelf"
+      },
+      "convert": {
+        "type": [
+          "string",
+          "null"
+        ],
+        "description": "The copy an acquire job makes from the stored book instead of\ndownloading it: a format and a quality.",
+        "example": "mp3:128k"
+      },
+      "pdf_only": {
+        "type": "boolean",
+        "description": "True for an acquire job that fetches only the companion PDF.",
+        "example": false
+      },
+      "superseded": {
+        "type": "boolean",
+        "description": "True for a failed job whose work was asked for again later, so this\nfailure needs nobody any more.",
+        "example": false
+      },
+      "retry": {
+        "oneOf": [
+          {
+            "type": "object",
+            "description": "How to ask for a failed scan or acquire again; absent for a job that\ncannot be repeated this way.",
+            "required": [
+              "action"
+            ],
+            "properties": {
+              "action": {
+                "type": "string",
+                "description": "Which route to send it to.",
+                "enum": [
+                  "scan",
+                  "acquire"
+                ]
+              },
+              "account": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "Limit to this store account.",
+                "example": "reader@example.com"
+              },
+              "plugin_instance_id": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "The deployed plugin instance the job was pinned to.",
+                "example": "3f9c2b7e-1d4a-4c8e-9b2f-6a7d8e9f0a1b"
+              },
+              "titles": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "description": "Title ids to acquire; empty for a scan or an acquire of everything.",
+                "example": [
+                  "B0C8HVKW7X"
+                ]
+              },
+              "force": {
+                "type": "boolean",
+                "description": "Re-download titles already acquired.",
+                "example": false
+              },
+              "pdf_only": {
+                "type": "boolean",
+                "description": "Fetch only the companion PDF.",
+                "example": false
+              }
+            }
+          },
+          {
+            "type": "null"
+          }
+        ]
       }
     }
   }

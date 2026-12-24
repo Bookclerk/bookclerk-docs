@@ -376,7 +376,8 @@ A `text/plain` body: a string.
 
 ## `GET /api/events/deliveries`
 
-Returns event deliveries, optionally filtered by `state`.
+Returns event deliveries: the newest 200, the newest 200 in one `state`,
+or the `open` ones.
 
 **Access:** The operator, or a signed-in Administrator, Owner or user allowed to acquire.
 
@@ -385,10 +386,11 @@ Returns event deliveries, optionally filtered by `state`.
 ### Parameters
 
 - `state` (query) *string* — Delivery state (`dead_letter`, `pending`, …).
+- `open` (query) *boolean* — `true` for deliveries that are not finished: the newest 200 dead-lettered ones, then the newest 200 pending or running ones; `state` is then ignored.
 
 ### Responses
 
-- `200` — Deliveries, newest first. Body: array of [`EventDeliveryInfo`](schemas.md#eventdeliveryinfo) (`application/json`)
+- `200` — Deliveries, newest first; with `open`, the dead-lettered ones come before the others. Body: array of [`EventDeliveryInfo`](schemas.md#eventdeliveryinfo) (`application/json`)
   - `id` *string*, **required** — Delivery id (`{event_id}:{plugin_id}`).
   - `eventId` *string*, **required** — Parent event id.
   - `pluginId` *string*, **required** — Subscriber plugin id.
@@ -464,7 +466,7 @@ println!("{} {}", response.status(), response.text().await?);
 
 ### Example response
 
-Status `200`: Deliveries, newest first.
+Status `200`: Deliveries, newest first; with `open`, the dead-lettered ones come before the others.
 
 ```json
 [

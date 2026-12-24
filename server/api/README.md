@@ -337,7 +337,7 @@ Queued and running control-plane jobs.
 | Route | Summary |
 | --- | --- |
 | [`POST /api/local/wake`](jobs.md#post-apilocalwake) | Wakes this daemon's workers for commits a local CLI command made. |
-| [`GET /api/jobs`](jobs.md#get-apijobs) | Returns durable scan/acquire/listen_sync jobs, newest first. |
+| [`GET /api/jobs`](jobs.md#get-apijobs) | Returns the library's jobs, newest first: the newest 100, older ones still waiting or running (at most 500 of each), and older failures nothing has repeated since (at most 200). |
 | [`POST /api/jobs/{id}/cancel`](jobs.md#post-apijobsidcancel) | Cancel a pending job or request cooperative stop of a running job. |
 
 ### [Notifications](notifications.md)
@@ -380,7 +380,7 @@ Domain events and their deliveries.
 | Route | Summary |
 | --- | --- |
 | [`GET /api/events`](events.md#get-apievents) | Returns recent domain-event outbox rows, newest first. |
-| [`GET /api/events/deliveries`](events.md#get-apieventsdeliveries) | Returns event deliveries, optionally filtered by `state`. |
+| [`GET /api/events/deliveries`](events.md#get-apieventsdeliveries) | Returns event deliveries: the newest 200, the newest 200 in one `state`, or the `open` ones. |
 | [`GET /api/queues`](events.md#get-apiqueues) | Returns every queue the outbox or the live catalog knows about, with delivery counters and the consumers subscribed to it. |
 | [`GET /api/queues/{name}`](events.md#get-apiqueuesname) | Returns one queue's counters, consumers, recent messages, and deliveries. |
 | [`POST /api/events/deliveries/{id}/retry`](events.md#post-apieventsdeliveriesidretry) | Re-queue a dead-lettered delivery. |

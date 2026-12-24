@@ -21,6 +21,8 @@ Returns library counts, listen addresses, storage backends, and whether operator
   - `pending` *integer (int64)*, **required** — Held works still needing acquire (`not_acquired`).
   - `error` *integer (int64)*, **required** — Held works stuck in `error` after a failed acquire.
   - `in_progress` *integer (int64)*, **required** — Held works currently `queued` or `downloading`.
+  - `failed_jobs` *integer*, **required** — Failed scans and downloads nothing has made up for since: the jobs `GET /api/jobs` lists with a `retry` and without `superseded`. At least 0.
+  - `active_scans` *integer (int64)*, **required** — Store scans waiting or running. At least 0.
   - `listen` *string*, **required** — Comma-joined `daemon.listen` addresses from live config.
   - `storage_backend` *string*, **required** — Comma-joined enabled destination plugin ids, or `none`.
   - `auth_enabled` *boolean*, **required** — Whether the live auth middleware requires operator credentials.
@@ -94,6 +96,8 @@ Status `200`: Library counts and daemon state.
   "pending": 27,
   "error": 1,
   "in_progress": 4,
+  "failed_jobs": 0,
+  "active_scans": 1,
   "listen": "127.0.0.1:8787,[::1]:8787",
   "storage_backend": "local",
   "auth_enabled": true,
@@ -126,6 +130,8 @@ Schema:
     "pending",
     "error",
     "in_progress",
+    "failed_jobs",
+    "active_scans",
     "listen",
     "storage_backend",
     "auth_enabled",
@@ -167,6 +173,19 @@ Schema:
       "format": "int64",
       "description": "Held works currently `queued` or `downloading`.",
       "example": 4
+    },
+    "failed_jobs": {
+      "type": "integer",
+      "description": "Failed scans and downloads nothing has made up for since: the jobs\n`GET /api/jobs` lists with a `retry` and without `superseded`.",
+      "example": 0,
+      "minimum": 0
+    },
+    "active_scans": {
+      "type": "integer",
+      "format": "int64",
+      "description": "Store scans waiting or running.",
+      "example": 1,
+      "minimum": 0
     },
     "listen": {
       "type": "string",

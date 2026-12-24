@@ -2580,11 +2580,40 @@ Background job row from `/api/jobs`.
 
 #### Properties
 
+##### account?
+
+```ts
+account?: string | null;
+```
+
+The store account it is limited to, by id or label.
+
 ##### attempt\_count?
 
 ```ts
 attempt_count?: number;
 ```
+
+##### book?
+
+```ts
+book?: 
+  | {
+  title: string;
+  work_id: string;
+}
+  | null;
+```
+
+The library's book it is about, when it names exactly one.
+
+##### convert?
+
+```ts
+convert?: string | null;
+```
+
+The copy it makes from the stored book (`mp3:128k`) instead of downloading.
 
 ##### created\_at?
 
@@ -2597,6 +2626,14 @@ created_at?: string | null;
 ```ts
 detail: string | null;
 ```
+
+##### error?
+
+```ts
+error?: string | null;
+```
+
+Why the last try failed, also when `detail` shows progress.
 
 ##### error\_kind?
 
@@ -2628,17 +2665,113 @@ kind: string;
 max_attempts?: number;
 ```
 
+##### pdf\_only?
+
+```ts
+pdf_only?: boolean;
+```
+
+Whether it fetches only the companion PDF.
+
+##### plugin?
+
+```ts
+plugin?: string | null;
+```
+
+The plugin it runs or fills from.
+
 ##### progress?
 
 ```ts
 progress?: string | null;
 ```
 
+##### retry?
+
+```ts
+retry?: JobRetry | null;
+```
+
+How to ask for a failed scan or acquire again, when it can be.
+
 ##### status
 
 ```ts
 status: string;
 ```
+
+##### superseded?
+
+```ts
+superseded?: boolean;
+```
+
+For a failed job: the same work was asked for again later.
+
+##### title\_id?
+
+```ts
+title_id?: string | null;
+```
+
+The title it was asked for, as it was asked: an ASIN, ISBN or other id.
+
+***
+
+### JobRetry
+
+What to send to repeat a failed job: a route, and that route's own fields.
+
+#### Properties
+
+##### account?
+
+```ts
+account?: string | null;
+```
+
+Limits it to this store account.
+
+##### action
+
+```ts
+action: "scan" | "acquire";
+```
+
+`scan` or `acquire`: the library route that repeats it.
+
+##### force
+
+```ts
+force: boolean;
+```
+
+Whether to download titles already acquired.
+
+##### pdf\_only
+
+```ts
+pdf_only: boolean;
+```
+
+Whether to fetch only the companion PDF.
+
+##### plugin\_instance\_id?
+
+```ts
+plugin_instance_id?: string | null;
+```
+
+The plugin instance the job was pinned to.
+
+##### titles
+
+```ts
+titles: string[];
+```
+
+Title ids to acquire; empty for a scan or an acquire of everything.
 
 ***
 
@@ -8383,6 +8516,14 @@ accounts: number;
 acquired: number;
 ```
 
+##### active\_scans
+
+```ts
+active_scans: number;
+```
+
+Store scans waiting or running.
+
 ##### books
 
 ```ts
@@ -8400,6 +8541,14 @@ error: number;
 ```ts
 events?: EventQueueStatus;
 ```
+
+##### failed\_jobs
+
+```ts
+failed_jobs: number;
+```
+
+Failed scans and downloads nothing has made up for since.
 
 ##### in\_progress
 
@@ -10502,6 +10651,7 @@ type AppView =
   | "taste"
   | "status"
   | "observability"
+  | "activity"
   | "settings";
 ```
 
@@ -12410,16 +12560,10 @@ The page; a shelf the stored feed no longer holds is a 404 error.
 ### fetchEventDeliveries()
 
 ```ts
-function fetchEventDeliveries(state?): Promise<EventDeliveryInfo[]>;
+function fetchEventDeliveries(): Promise<EventDeliveryInfo[]>;
 ```
 
-Lists recent event deliveries for the Library strip.
-
-#### Parameters
-
-| Parameter | Type | Description |
-| ------ | ------ | ------ |
-| `state?` | `string` | Optional lifecycle filter (`dead_letter`, `running`, …). |
+Lists the plugin deliveries that are not finished, the stopped ones first.
 
 #### Returns
 
@@ -12498,7 +12642,8 @@ The page, malformed entries dropped.
 function fetchJobs(): Promise<JobInfo[]>;
 ```
 
-Lists recent background jobs for the jobs strip / status polling.
+Lists the library's jobs: recent ones, and older ones that still wait,
+run or need someone.
 
 #### Returns
 
@@ -15258,6 +15403,28 @@ Re-queues a dead-lettered delivery.
 | Parameter | Type | Description |
 | ------ | ------ | ------ |
 | `id` | `string` | Delivery id (`{eventId}:{pluginId}`). |
+
+#### Returns
+
+`Promise`\<[`ActionResponse`](#actionresponse)\>
+
+Action ack from the daemon.
+
+***
+
+### retryJob()
+
+```ts
+function retryJob(retry): Promise<ActionResponse>;
+```
+
+Asks for a failed scan or acquire again.
+
+#### Parameters
+
+| Parameter | Type | Description |
+| ------ | ------ | ------ |
+| `retry` | [`JobRetry`](#jobretry) | The job's `retry`. |
 
 #### Returns
 

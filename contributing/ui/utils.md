@@ -5,7 +5,7 @@
 ### pageHeaderClass
 
 ```ts
-const pageHeaderClass: "sticky top-0 z-10 border-b border-ink/15 bg-bar px-3 py-2.5 sm:px-5" = "sticky top-0 z-10 border-b border-ink/15 bg-bar px-3 py-2.5 sm:px-5";
+const pageHeaderClass: "sticky top-0 z-10 border-b border-ink/15 bg-bar px-3 py-2.5 sm:px-5 short:py-1" = "sticky top-0 z-10 border-b border-ink/15 bg-bar px-3 py-2.5 sm:px-5 short:py-1";
 ```
 
 The bar across the top of every signed-in page, which stays while the page scrolls.
@@ -15,13 +15,14 @@ The bar across the top of every signed-in page, which stays while the page scrol
 ### pageWidthClass
 
 ```ts
-const pageWidthClass: "mx-auto w-full max-w-6xl lg:max-w-7xl xl:max-w-[85rem] 2xl:max-w-[96rem]" = "mx-auto w-full max-w-6xl lg:max-w-7xl xl:max-w-[85rem] 2xl:max-w-[96rem]";
+const pageWidthClass: "w-full" = "w-full";
 ```
 
-Shared content column for SPA headers and mains.
+The width of a page's header and main: the whole window, however wide.
 
-Grows past `max-w-6xl` on large / ultrawide viewports so shelves and tables
-are not trapped in a narrow center gutter.
+No page sits between gutters. From 1440 to 3440 px everything sized in
+`rem` grows with the window (index.css), so a wide one gets larger parts
+and more of them rather than stretched ones.
 
 ***
 

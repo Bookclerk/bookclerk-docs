@@ -2427,6 +2427,13 @@ A page of items: `GET /api/libraries/{id}/items` and the like.
 - `include` *string*, **required** — The include list the app sent, echoed.
 - `offset` *integer (int64)*, **required** — The offset of the first result. At least 0.
 
+## JobBookInfo
+
+The library's book a job is about.
+
+- `work_id` *string*, **required** — The work's id.
+- `title` *string*, **required** — The work's title.
+
 ## JobInfo
 
 Snapshot of one queued or running control-plane job.
@@ -2441,12 +2448,39 @@ Snapshot of one queued or running control-plane job.
 - `error_kind` *string or null* — Structured error kind when failed or cancelled.
 - `created_at` *string or null* — RFC 3339 timestamp when the row was inserted.
 - `finished_at` *string or null* — RFC 3339 timestamp when the row reached a terminal state.
+- `error` *string or null* — Why the last attempt failed, also when `detail` shows progress.
+- `account` *string or null* — Store account the job is limited to: its id or its label.
+- `title_id` *string or null* — The title the job was asked for, as it was asked: a store's product id, an ASIN, an ISBN, a holding id or an edition id.
+- `book` *[`JobBookInfo`](#jobbookinfo) or null* — The library's book the job is about, when it names exactly one.
+- `plugin` *string or null* — Plugin the job runs or fills from.
+- `convert` *string or null* — The copy an acquire job makes from the stored book instead of downloading it: a format and a quality.
+- `pdf_only` *boolean* — True for an acquire job that fetches only the companion PDF.
+- `superseded` *boolean* — True for a failed job whose work was asked for again later, so this failure needs nobody any more.
+- `retry` *[`JobRetry`](#jobretry) or null* — How to ask for a failed scan or acquire again; absent for a job that cannot be repeated this way.
 
 ## JobKind
 
 Kind of durable daemon work stored in the `jobs` table.
 
 Type: one of `scan`, `acquire`, `listen_sync`, `integration_scan`, `plugin_copy`, `plugin_scheduled`, `discover_candidates`, `discover_feed`, `discover_request_queue`, `intake_drain`, `catalog_fill`, `follow_check`, `discover_embed`, `cache_sweep`, `search_index_rebuild`, `library_index_rebuild`, `branch_request`, `ingest_batch`, `notify_send`, `chapter_align`, `file_probe`, `edition_lookup`, `passage_lookup`, `person_lookup`, `personal_sync`, `invalid`
+
+## JobRetry
+
+What to send to repeat a failed job. The fields besides `action` are the
+route's own request fields.
+
+- `action` *[`JobRetryAction`](#jobretryaction)*, **required** — Which route to send it to.
+- `account` *string or null* — Limit to this store account.
+- `plugin_instance_id` *string or null* — The deployed plugin instance the job was pinned to.
+- `titles` *array of string* — Title ids to acquire; empty for a scan or an acquire of everything.
+- `force` *boolean* — Re-download titles already acquired.
+- `pdf_only` *boolean* — Fetch only the companion PDF.
+
+## JobRetryAction
+
+The route that repeats a failed job.
+
+Type: one of `scan`, `acquire`
 
 ## JobState
 
@@ -6427,6 +6461,8 @@ Library and daemon snapshot for `GET /api/status`.
 - `pending` *integer (int64)*, **required** — Held works still needing acquire (`not_acquired`).
 - `error` *integer (int64)*, **required** — Held works stuck in `error` after a failed acquire.
 - `in_progress` *integer (int64)*, **required** — Held works currently `queued` or `downloading`.
+- `failed_jobs` *integer*, **required** — Failed scans and downloads nothing has made up for since: the jobs `GET /api/jobs` lists with a `retry` and without `superseded`. At least 0.
+- `active_scans` *integer (int64)*, **required** — Store scans waiting or running. At least 0.
 - `listen` *string*, **required** — Comma-joined `daemon.listen` addresses from live config.
 - `storage_backend` *string*, **required** — Comma-joined enabled destination plugin ids, or `none`.
 - `auth_enabled` *boolean*, **required** — Whether the live auth middleware requires operator credentials.

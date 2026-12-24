@@ -735,6 +735,7 @@ the external guest RPC. This crate owns the greenfield schema
 - `store::AcquireWriter`
 - `store::AcquiredTitleKey`
 - `store::AcquiredTitleKeyPage`
+- `store::ActivityJob`
 - `store::AudioStream`
 - `store::CandidateRef`
 - `store::CandidateStore`
@@ -770,6 +771,7 @@ the external guest RPC. This crate owns the greenfield schema
 - `store::HeldIdentifiers`
 - `store::HeldTracks`
 - `store::HoldingSelection`
+- `store::JobBook`
 - `store::LibraryStore`
 - `store::LinkedStreams`
 - `store::LostCopies`
