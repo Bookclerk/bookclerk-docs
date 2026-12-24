@@ -4033,6 +4033,7 @@ Loads preferences for the caller with a 3s timeout, creating defaults when missi
   - `discover_excluded_sources` *array of string*, **required** — Lowercased store ids hidden from Discover results.
   - `theme` *string*, **required** — Appearance preference (`system`, `light`, or `dark`).
   - `taste_chart` *[`TasteChart`](schemas.md#tastechart)*, **required** — The chart My Taste draws the taste as.
+  - `library_layout` *[`LibraryLayout`](schemas.md#librarylayout)*, **required** — How the Library shows its titles.
 - `401` — No signed-in caller. Body: string (`text/plain`)
 - `403` — A library card sent over plain HTTP from another machine gets `transport_insecure`. A library card sent where the node API is not mounted gets `clerk_sign_in_unavailable`. Body: [`ErrorJson`](schemas.md#errorjson) (`application/json`)
   - `error` *string*, **required** — Machine slug (same as [`ErrorBody::code`]).
@@ -4102,7 +4103,8 @@ Status `200`: The caller's preferences.
     "chirp"
   ],
   "theme": "system",
-  "taste_chart": "treemap"
+  "taste_chart": "treemap",
+  "library_layout": "shelves"
 }
 ```
 
@@ -4119,7 +4121,8 @@ Schema:
     "discover_sort_dir",
     "discover_excluded_sources",
     "theme",
-    "taste_chart"
+    "taste_chart",
+    "library_layout"
   ],
   "properties": {
     "default_view": {
@@ -4178,6 +4181,15 @@ Schema:
         "treemap",
         "sunburst",
         "bubbles"
+      ]
+    },
+    "library_layout": {
+      "type": "string",
+      "description": "How the Library shows its titles.",
+      "enum": [
+        "shelves",
+        "covers",
+        "list"
       ]
     }
   }
@@ -4320,6 +4332,7 @@ Merges a preferences PATCH onto the caller’s stored row and writes it back.
 - `discover_excluded_sources` *array of string or null* — Replacement excluded-store list when set.
 - `theme` *string or null* — Replacement appearance preference when set (`system`, `light`, `dark`).
 - `taste_chart` *[`TasteChart`](schemas.md#tastechart) or null* — Replacement chart for My Taste when set.
+- `library_layout` *[`LibraryLayout`](schemas.md#librarylayout) or null* — Replacement Library layout when set.
 
 ### Responses
 
@@ -4332,6 +4345,7 @@ Merges a preferences PATCH onto the caller’s stored row and writes it back.
   - `discover_excluded_sources` *array of string*, **required** — Lowercased store ids hidden from Discover results.
   - `theme` *string*, **required** — Appearance preference (`system`, `light`, or `dark`).
   - `taste_chart` *[`TasteChart`](schemas.md#tastechart)*, **required** — The chart My Taste draws the taste as.
+  - `library_layout` *[`LibraryLayout`](schemas.md#librarylayout)*, **required** — How the Library shows its titles.
 - `400` — The body is not syntactically valid JSON. Body: string (`text/plain`)
 - `401` — No signed-in caller. Body: string (`text/plain`)
 - `403` — A library card sent over plain HTTP from another machine gets `transport_insecure`. A library card sent where the node API is not mounted gets `clerk_sign_in_unavailable`. A write sent with a session cookie but without a matching `Origin` or `Referer` is refused. Body: [`ErrorJson`](schemas.md#errorjson) (`application/json`)
@@ -4415,7 +4429,8 @@ Status `200`: The preferences after the change.
     "chirp"
   ],
   "theme": "system",
-  "taste_chart": "treemap"
+  "taste_chart": "treemap",
+  "library_layout": "shelves"
 }
 ```
 
@@ -4432,7 +4447,8 @@ Schema:
     "discover_sort_dir",
     "discover_excluded_sources",
     "theme",
-    "taste_chart"
+    "taste_chart",
+    "library_layout"
   ],
   "properties": {
     "default_view": {
@@ -4491,6 +4507,15 @@ Schema:
         "treemap",
         "sunburst",
         "bubbles"
+      ]
+    },
+    "library_layout": {
+      "type": "string",
+      "description": "How the Library shows its titles.",
+      "enum": [
+        "shelves",
+        "covers",
+        "list"
       ]
     }
   }

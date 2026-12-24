@@ -11928,7 +11928,17 @@ Status `200`: The series page.
         "added_at": "2026-11-14T09:30:00.000000Z",
         "length_minutes": 1212,
         "purchased_at": "2024-03-02T18:04:11Z",
-        "acquirable_editions": 1
+        "acquirable_editions": 1,
+        "narrators": [
+          "George Guidall"
+        ],
+        "stores": [
+          "audible"
+        ],
+        "listening": {
+          "is_finished": false,
+          "is_started": true
+        }
       },
       "card": {
         "work_id": "5b7e2c1d-8a4f-4e3b-9c6d-2f1a0b9e8d7c",
@@ -12212,7 +12222,9 @@ Schema:
                   "edition_count",
                   "holding_count",
                   "added_at",
-                  "acquirable_editions"
+                  "acquirable_editions",
+                  "narrators",
+                  "stores"
                 ],
                 "properties": {
                   "id": {
@@ -12340,6 +12352,73 @@ Schema:
                     "description": "How many held editions an acquire would still queue: neither\nacquired, queued nor downloading. The library offers Acquire while\nit is above 0, even when `acquire_status` is `acquired` (an acquired\naudio edition beside a held ebook, or a second narration).",
                     "example": 1,
                     "minimum": 0
+                  },
+                  "narrators": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    },
+                    "description": "Narrators of the work's editions, by name.",
+                    "example": [
+                      "George Guidall"
+                    ]
+                  },
+                  "stores": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    },
+                    "description": "The stores the work is held through: the id of the deployed\nstorefront (what store names and icons are looked up by), or the\nplugin key of one that is not deployed on this node.",
+                    "example": [
+                      "audible"
+                    ]
+                  },
+                  "listening": {
+                    "oneOf": [
+                      {
+                        "type": "object",
+                        "description": "How far the caller is in the work; absent when they have not\nstarted it, and for a caller with no listening of their own.",
+                        "required": [
+                          "is_finished",
+                          "is_started"
+                        ],
+                        "properties": {
+                          "is_finished": {
+                            "type": "boolean",
+                            "description": "Whether they finished the work: marked so here, or finished in a\nconnected player and not marked unfinished since.",
+                            "example": false
+                          },
+                          "is_started": {
+                            "type": "boolean",
+                            "description": "Whether they have played any of it, here or in a connected player.\nTrue without a `position_ms` when that player only told the share\nof the work they are through.",
+                            "example": true
+                          },
+                          "position_ms": {
+                            "type": [
+                              "integer",
+                              "null"
+                            ],
+                            "format": "int64",
+                            "description": "Milliseconds from the start of the edition they last played to\nwhere they are; absent once they reached its end.",
+                            "example": 5400000,
+                            "minimum": 0
+                          },
+                          "duration_ms": {
+                            "type": [
+                              "integer",
+                              "null"
+                            ],
+                            "format": "int64",
+                            "description": "That edition's runtime in milliseconds, once a player reported it.",
+                            "example": 40920000,
+                            "minimum": 0
+                          }
+                        }
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
                   }
                 }
               },
@@ -14743,7 +14822,19 @@ Status `200`: The person page.
       "added_at": "2026-11-14T09:30:00.000000Z",
       "length_minutes": 1212,
       "purchased_at": "2024-03-02T18:04:11Z",
-      "acquirable_editions": 1
+      "acquirable_editions": 1,
+      "narrators": [
+        "George Guidall"
+      ],
+      "stores": [
+        "audible"
+      ],
+      "listening": {
+        "is_finished": false,
+        "is_started": true,
+        "position_ms": 5400000,
+        "duration_ms": 40920000
+      }
     }
   ],
   "series": [
@@ -14950,7 +15041,9 @@ Schema:
           "edition_count",
           "holding_count",
           "added_at",
-          "acquirable_editions"
+          "acquirable_editions",
+          "narrators",
+          "stores"
         ],
         "properties": {
           "id": {
@@ -15078,6 +15171,73 @@ Schema:
             "description": "How many held editions an acquire would still queue: neither\nacquired, queued nor downloading. The library offers Acquire while\nit is above 0, even when `acquire_status` is `acquired` (an acquired\naudio edition beside a held ebook, or a second narration).",
             "example": 1,
             "minimum": 0
+          },
+          "narrators": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Narrators of the work's editions, by name.",
+            "example": [
+              "George Guidall"
+            ]
+          },
+          "stores": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The stores the work is held through: the id of the deployed\nstorefront (what store names and icons are looked up by), or the\nplugin key of one that is not deployed on this node.",
+            "example": [
+              "audible"
+            ]
+          },
+          "listening": {
+            "oneOf": [
+              {
+                "type": "object",
+                "description": "How far the caller is in the work; absent when they have not\nstarted it, and for a caller with no listening of their own.",
+                "required": [
+                  "is_finished",
+                  "is_started"
+                ],
+                "properties": {
+                  "is_finished": {
+                    "type": "boolean",
+                    "description": "Whether they finished the work: marked so here, or finished in a\nconnected player and not marked unfinished since.",
+                    "example": false
+                  },
+                  "is_started": {
+                    "type": "boolean",
+                    "description": "Whether they have played any of it, here or in a connected player.\nTrue without a `position_ms` when that player only told the share\nof the work they are through.",
+                    "example": true
+                  },
+                  "position_ms": {
+                    "type": [
+                      "integer",
+                      "null"
+                    ],
+                    "format": "int64",
+                    "description": "Milliseconds from the start of the edition they last played to\nwhere they are; absent once they reached its end.",
+                    "example": 5400000,
+                    "minimum": 0
+                  },
+                  "duration_ms": {
+                    "type": [
+                      "integer",
+                      "null"
+                    ],
+                    "format": "int64",
+                    "description": "That edition's runtime in milliseconds, once a player reported it.",
+                    "example": 40920000,
+                    "minimum": 0
+                  }
+                }
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         }
       },

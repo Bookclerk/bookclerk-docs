@@ -199,6 +199,7 @@ stays in `bookclerk-library`. See `docs/internals/architecture.md`.
 - `models::JobState`
 - `models::JobTempPath`
 - `models::JobTrigger`
+- `models::LibraryLayout`
 - `models::ListeningProgressRecord`
 - `models::OidcClientRecord`
 - `models::OperatorSessionRecord`

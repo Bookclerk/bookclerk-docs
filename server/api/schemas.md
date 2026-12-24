@@ -2542,6 +2542,12 @@ JSON body for `POST /api/config/libraries/{library_id}/jobs`.
 
 - `jobs` *array of [`JobStatusEntry`](#jobstatusentry)*, **required** — The owner's state of each job this install may see, in request order.
 
+## LibraryLayout
+
+How a person's Library shows its titles.
+
+Type: one of `shelves`, `covers`, `list`
+
 ## LibraryLinkView
 
 A library this install is a branch of: ids, origin and state, never key material.
@@ -3902,6 +3908,7 @@ body names besides these are ignored.
 - `discover_excluded_sources` *array of string or null* — Replacement excluded-store list when set.
 - `theme` *string or null* — Replacement appearance preference when set (`system`, `light`, `dark`).
 - `taste_chart` *[`TasteChart`](#tastechart) or null* — Replacement chart for My Taste when set.
+- `library_layout` *[`LibraryLayout`](#librarylayout) or null* — Replacement Library layout when set.
 
 ## PatchProfileRequest
 
@@ -4708,6 +4715,7 @@ Normalized Discover/library preferences for the authenticated subject.
 - `discover_excluded_sources` *array of string*, **required** — Lowercased store ids hidden from Discover results.
 - `theme` *string*, **required** — Appearance preference (`system`, `light`, or `dark`).
 - `taste_chart` *[`TasteChart`](#tastechart)*, **required** — The chart My Taste draws the taste as.
+- `library_layout` *[`LibraryLayout`](#librarylayout)*, **required** — How the Library shows its titles.
 
 ## ProfileChanged
 
@@ -6791,6 +6799,15 @@ Book or podcast (`works.kind`).
 
 Type: one of `book`, `podcast`
 
+## WorkListeningJson
+
+How far the caller is in a listed work.
+
+- `is_finished` *boolean*, **required** — Whether they finished the work: marked so here, or finished in a connected player and not marked unfinished since.
+- `is_started` *boolean*, **required** — Whether they have played any of it, here or in a connected player. True without a `position_ms` when that player only told the share of the work they are through.
+- `position_ms` *integer (int64) or null* — Milliseconds from the start of the edition they last played to where they are; absent once they reached its end. At least 0.
+- `duration_ms` *integer (int64) or null* — That edition's runtime in milliseconds, once a player reported it. At least 0.
+
 ## WorkReviewJson
 
 One patron's review of a work.
@@ -6807,6 +6824,7 @@ A page of `GET /api/library/works`.
 - `changed_ids` *array of string or null* — Visible work ids changed since the client's revision. An empty list means the client can keep its rows; absence requires using this fresh page.
 - `works` *array of [`WorkSummaryJson`](#worksummaryjson)*, **required** — The works, in the requested order.
 - `next_cursor` *string or null* — Pass as `cursor` for the next page; absent on the last page.
+- `total` *integer (int64) or null* — How many works pass the filters in all. Sent with the first page of a browse and with a list of changes; a search (`q`) and a continuation have none. At least 0.
 
 ## WorkSplitBody
 
@@ -6864,6 +6882,9 @@ One work in a page of `GET /api/library/works`.
 - `length_minutes` *integer (int64) or null* — Runtime in minutes of the longest held edition, when known. At least 0.
 - `purchased_at` *string or null* — RFC 3339 time of the newest purchase a store reported.
 - `acquirable_editions` *integer (int64)*, **required** — How many held editions an acquire would still queue: neither acquired, queued nor downloading. The library offers Acquire while it is above 0, even when `acquire_status` is `acquired` (an acquired audio edition beside a held ebook, or a second narration). At least 0.
+- `narrators` *array of string*, **required** — Narrators of the work's editions, by name.
+- `stores` *array of string*, **required** — The stores the work is held through: the id of the deployed storefront (what store names and icons are looked up by), or the plugin key of one that is not deployed on this node.
+- `listening` *[`WorkListeningJson`](#worklisteningjson) or null* — How far the caller is in the work; absent when they have not started it, and for a caller with no listening of their own.
 
 ## WorkTag
 

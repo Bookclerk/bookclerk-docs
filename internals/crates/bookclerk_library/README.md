@@ -290,6 +290,7 @@ the external guest RPC. This crate owns the greenfield schema
 - `models::JobState`
 - `models::JobTempPath`
 - `models::JobTrigger`
+- `models::LibraryLayout`
 - `models::ListeningProgressRecord`
 - `models::OidcClientRecord`
 - `models::OperatorSessionRecord`
@@ -314,6 +315,7 @@ the external guest RPC. This crate owns the greenfield schema
 - `models::UserInviteRecord`
 - `models::UserListeningHint`
 - `models::UserPreferences`
+- `models::UserPreferencesEdit`
 - `models::UserPresenceExtras`
 - `models::UserRecord`
 - `models::UserRole`
@@ -806,6 +808,13 @@ the external guest RPC. This crate owns the greenfield schema
 - `store::RadarRequest`
 - `store::TasteSettingsBody`
 - `store::MAX_RADAR_TITLE_BYTES`
+- `store::parse_works_filters`
+- `store::ListeningStage`
+- `store::WorkListening`
+- `store::WorkRowNames`
+- `store::WorksFilters`
+- `store::MAX_WORKS_FILTER_VALUES`
+- `store::MAX_WORKS_FILTER_VALUE_BYTES`
 - `store::passage_backoff`
 - `store::NewVector`
 - `store::PassageWork`

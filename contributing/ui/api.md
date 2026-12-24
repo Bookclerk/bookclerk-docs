@@ -9356,6 +9356,14 @@ discover_sort: CatalogSearchSort;
 discover_sort_dir: "desc" | "asc";
 ```
 
+##### library\_layout
+
+```ts
+library_layout: LibraryLayout;
+```
+
+How the Library shows its titles.
+
 ##### taste\_chart
 
 ```ts
@@ -9591,6 +9599,46 @@ The concept's name.
 
 ***
 
+### WorkListening
+
+How far the caller is in a listed work.
+
+#### Properties
+
+##### duration\_ms?
+
+```ts
+duration_ms?: number;
+```
+
+That edition's runtime, when a player reported it.
+
+##### is\_finished
+
+```ts
+is_finished: boolean;
+```
+
+Whether they finished the work, here or in a connected player.
+
+##### is\_started
+
+```ts
+is_started: boolean;
+```
+
+Whether they have played any of it, here or in a connected player.
+
+##### position\_ms?
+
+```ts
+position_ms?: number;
+```
+
+Where they are in the edition last played; absent once at its end.
+
+***
+
 ### WorkReview
 
 A patron's own review of a work.
@@ -9653,6 +9701,14 @@ revision?: string;
 
 Opaque revision for the same authorized browse query.
 
+##### total?
+
+```ts
+total?: number;
+```
+
+How many works pass the filters; only on a browse's first page.
+
 ##### works
 
 ```ts
@@ -9692,6 +9748,14 @@ facet?: WorkFacet;
 ```
 
 Only works with [WorksQuery.value](#value-6) under this facet.
+
+##### filters?
+
+```ts
+filters?: Partial<Record<WorkFacet, readonly string[]>>;
+```
+
+Several filters at once, beside the others.
 
 ##### kind?
 
@@ -10025,6 +10089,14 @@ length_minutes?: number | null;
 
 Runtime in minutes of the longest held edition, when known.
 
+##### listening?
+
+```ts
+listening?: WorkListening;
+```
+
+How far the caller is in the work; absent when they never started it.
+
 ##### media\_kinds
 
 ```ts
@@ -10032,6 +10104,14 @@ media_kinds: MediaKind[];
 ```
 
 Media kinds the work's editions come in.
+
+##### narrators?
+
+```ts
+narrators?: string[];
+```
+
+Narrators of the work's editions, by name.
 
 ##### purchased\_at?
 
@@ -10056,6 +10136,14 @@ series_position: string | null;
 ```
 
 Position within the series (text, so `1.5` keeps its spelling).
+
+##### stores?
+
+```ts
+stores?: string[];
+```
+
+Ids of the stores the work is held through (`audible`, `libro`, ...).
 
 ##### title
 
@@ -10486,6 +10574,27 @@ How the library holds a catalog search hit: `this_edition` when one of
 the hit's ASIN, ISBN or store products belongs to a held edition,
 `other_edition` when it holds another edition of the book (another
 recording, or this one from another store).
+
+***
+
+### LibraryLayout
+
+```ts
+type LibraryLayout = "shelves" | "covers" | "list";
+```
+
+How the Library shows its titles: rows of covers by theme above every
+title (`shelves`), every title as covers, or every title as a table row.
+
+***
+
+### ListeningStage
+
+```ts
+type ListeningStage = "listening" | "not_started" | "finished" | "not_finished";
+```
+
+Where the caller is in a work, as the `progress` facet names it.
 
 ***
 
@@ -11015,12 +11124,16 @@ type WorkFacet =
   | "tag"
   | "library_tag"
   | "collection"
-  | "progress";
+  | "progress"
+  | "status"
+  | "media_kind"
+  | "kind";
 ```
 
 What `facet` and `value` filter works by: a value list of the page index
 (`library_tag` is a library tag everyone sees), the caller's own tags
-(`tag`), or their progress (`finished` / `not_finished`).
+(`tag`), their progress (see [ListeningStage](#listeningstage)), the acquire state,
+the format, or book or podcast.
 
 ***
 
@@ -11042,6 +11155,18 @@ type WorkSearchMode = "words" | "meaning";
 
 How a works search reads `q`: by its words, or by what it means (which
 needs the library's embedding model; see [fetchMeaningStatus](#fetchmeaningstatus)).
+
+***
+
+### WorksFilters
+
+```ts
+type WorksFilters = Partial<Record<WorkFacet, readonly string[]>>;
+```
+
+Filters a works page applies together, by facet: a work passes when it
+has any of the values of every facet named. An empty series value means
+works in no series.
 
 ***
 
@@ -11091,6 +11216,26 @@ Ends an elevated operator window on a user session.
 `Promise`\<`void`\>
 
 Resolves when elevation is cleared.
+
+***
+
+### LIBRARY\_LAYOUTS
+
+```ts
+const LIBRARY_LAYOUTS: readonly LibraryLayout[];
+```
+
+The Library's layouts, in the order its switcher lists them.
+
+***
+
+### MAX\_WORKS\_FILTER\_VALUES
+
+```ts
+const MAX_WORKS_FILTER_VALUES: 40 = 40;
+```
+
+Most values one [WorksFilters](#worksfilters) may name over all its facets.
 
 ***
 
@@ -12075,7 +12220,7 @@ Fetches one page of a facet's values across the library's held works.
 
 | Parameter | Type | Description |
 | ------ | ------ | ------ |
-| `facet` | \| `"source"` \| `"tag"` \| `"author"` \| `"series"` \| `"narrator"` \| `"genre"` \| `"publisher"` \| `"library_tag"` \| `"collection"` | The facet (not `progress`, whose values are fixed). |
+| `facet` | \| `"source"` \| `"tag"` \| `"kind"` \| `"status"` \| `"author"` \| `"series"` \| `"narrator"` \| `"genre"` \| `"publisher"` \| `"library_tag"` \| `"collection"` \| `"media_kind"` | The facet (not `progress`, whose values are fixed). |
 | `cursor?` | `string` | The previous page's `next_cursor`; omitted for the first. |
 
 #### Returns
@@ -13377,6 +13522,28 @@ True when it has holdings and none of them is still available.
 
 ***
 
+### normalizeLibraryLayout()
+
+```ts
+function normalizeLibraryLayout(raw): LibraryLayout;
+```
+
+The Library layout a stored or sent value names.
+
+#### Parameters
+
+| Parameter | Type | Description |
+| ------ | ------ | ------ |
+| `raw` | `unknown` | The value as the server sent it. |
+
+#### Returns
+
+[`LibraryLayout`](#librarylayout)
+
+The layout, shelves for anything unknown.
+
+***
+
 ### normalizeTasteChart()
 
 ```ts
@@ -13691,13 +13858,14 @@ Partially updates the signed-in user's preferences.
 
 | Parameter | Type | Description |
 | ------ | ------ | ------ |
-| `body` | \{ `default_view?`: [`AppView`](#appview); `disabled_shelves?`: `string`[]; `discover_excluded_sources?`: `string`[]; `discover_language?`: `string` \| `null`; `discover_sort?`: [`CatalogSearchSort`](#catalogsearchsort); `discover_sort_dir?`: `"desc"` \| `"asc"`; `taste_chart?`: [`TasteChart`](#tastechart); `theme?`: `ThemePreference`; \} | Fields to patch (`discover_language: null` clears to browser default). |
+| `body` | \{ `default_view?`: [`AppView`](#appview); `disabled_shelves?`: `string`[]; `discover_excluded_sources?`: `string`[]; `discover_language?`: `string` \| `null`; `discover_sort?`: [`CatalogSearchSort`](#catalogsearchsort); `discover_sort_dir?`: `"desc"` \| `"asc"`; `library_layout?`: [`LibraryLayout`](#librarylayout); `taste_chart?`: [`TasteChart`](#tastechart); `theme?`: `ThemePreference`; \} | Fields to patch (`discover_language: null` clears to browser default). |
 | `body.default_view?` | [`AppView`](#appview) | - |
 | `body.disabled_shelves?` | `string`[] | - |
 | `body.discover_excluded_sources?` | `string`[] | - |
 | `body.discover_language?` | `string` \| `null` | Pass `null` to clear to browser default. |
 | `body.discover_sort?` | [`CatalogSearchSort`](#catalogsearchsort) | - |
 | `body.discover_sort_dir?` | `"desc"` \| `"asc"` | - |
+| `body.library_layout?` | [`LibraryLayout`](#librarylayout) | - |
 | `body.taste_chart?` | [`TasteChart`](#tastechart) | - |
 | `body.theme?` | `ThemePreference` | - |
 

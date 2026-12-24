@@ -28014,8 +28014,9 @@ match come best first; pass `next_cursor` back with the same `q`.
 - `kind` (query) *one of `book`, `podcast`* — Only works of this kind.
 - `status` (query) *one of `not_acquired`, `queued`, `downloading`, `acquired`, `error`* — Only works whose furthest acquire state is this one.
 - `account` (query) *string* — Only works held by this store account id.
-- `facet` (query) *one of `author`, `narrator`, `series`, `genre`, `publisher`, `source`, `tag`, `library_tag`, `collection`, `progress`* — Only works with `value` under this facet. Values match ignoring case; `tag` and `progress` read the caller's own state.
-- `value` (query) *string* — The value `facet` must have, as `GET /api/library/works/facets/{facet}` lists it (or `finished` / `not_finished` for `progress`).
+- `facet` (query) *one of `author`, `narrator`, `series`, `genre`, `publisher`, `source`, `tag`, `library_tag`, `collection`, `progress`, `status`, `media_kind`, `kind`* — Only works with `value` under this facet. Values match ignoring case; `tag` and `progress` read the caller's own state.
+- `value` (query) *string* — The value `facet` must have, as `GET /api/library/works/facets/{facet}` lists it (or a stage of `progress`).
+- `filters` (query) *string* — Several filters at once: a JSON object from facet to values, as `facet` and `value` take them. A work passes when it has any of the values of every facet named; an empty list does not filter. At most 40 values in all, beside the other filters; a `genre` listing several labels (`Fiction, Fantasy`) counts once for each.
 - `cursor` (query) *string* — `next_cursor` of the previous page, under the same `sort` (or the same `q`).
 - `since` (query) *string* — Opaque revision of a previous browse. An empty value requests an initial revision. With a cursor, the response contains the continuation page and its current revision when available.
 - `limit` (query) *integer (int64)* — Page size, clamped to 1–200 (default 40).
@@ -28027,6 +28028,7 @@ match come best first; pass `next_cursor` back with the same `q`.
   - `changed_ids` *array of string or null* — Visible work ids changed since the client's revision. An empty list means the client can keep its rows; absence requires using this fresh page.
   - `works` *array of [`WorkSummaryJson`](schemas.md#worksummaryjson)*, **required** — The works, in the requested order.
   - `next_cursor` *string or null* — Pass as `cursor` for the next page; absent on the last page.
+  - `total` *integer (int64) or null* — How many works pass the filters in all. Sent with the first page of a browse and with a list of changes; a search (`q`) and a continuation have none. At least 0.
 - `400` — A filter, the query or the cursor is invalid. Body: [`ErrorMessage`](schemas.md#errormessage) (`application/json`)
   - `error` *string*, **required** — What went wrong, as the handler describes it.
 - `401` — The caller is not signed in, or the credential is wrong. Body: [`ApiError`](schemas.md#apierror) (`application/json`)
@@ -28110,10 +28112,23 @@ Status `200`: A page of works.
       "added_at": "2026-11-14T09:30:00.000000Z",
       "length_minutes": 1212,
       "purchased_at": "2024-03-02T18:04:11Z",
-      "acquirable_editions": 1
+      "acquirable_editions": 1,
+      "narrators": [
+        "George Guidall"
+      ],
+      "stores": [
+        "audible"
+      ],
+      "listening": {
+        "is_finished": false,
+        "is_started": true,
+        "position_ms": 5400000,
+        "duration_ms": 40920000
+      }
     }
   ],
-  "next_cursor": "eyJzb3J0IjoidGl0bGUiLCJrZXkiOiJsZWZ0IGhhbmQiLCJ3b3JrX2lkIjoiMGI4ZiJ9"
+  "next_cursor": "eyJzb3J0IjoidGl0bGUiLCJrZXkiOiJsZWZ0IGhhbmQiLCJ3b3JrX2lkIjoiMGI4ZiJ9",
+  "total": 312
 }
 ```
 
@@ -28162,7 +28177,9 @@ Schema:
           "edition_count",
           "holding_count",
           "added_at",
-          "acquirable_editions"
+          "acquirable_editions",
+          "narrators",
+          "stores"
         ],
         "properties": {
           "id": {
@@ -28290,6 +28307,73 @@ Schema:
             "description": "How many held editions an acquire would still queue: neither\nacquired, queued nor downloading. The library offers Acquire while\nit is above 0, even when `acquire_status` is `acquired` (an acquired\naudio edition beside a held ebook, or a second narration).",
             "example": 1,
             "minimum": 0
+          },
+          "narrators": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Narrators of the work's editions, by name.",
+            "example": [
+              "George Guidall"
+            ]
+          },
+          "stores": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The stores the work is held through: the id of the deployed\nstorefront (what store names and icons are looked up by), or the\nplugin key of one that is not deployed on this node.",
+            "example": [
+              "audible"
+            ]
+          },
+          "listening": {
+            "oneOf": [
+              {
+                "type": "object",
+                "description": "How far the caller is in the work; absent when they have not\nstarted it, and for a caller with no listening of their own.",
+                "required": [
+                  "is_finished",
+                  "is_started"
+                ],
+                "properties": {
+                  "is_finished": {
+                    "type": "boolean",
+                    "description": "Whether they finished the work: marked so here, or finished in a\nconnected player and not marked unfinished since.",
+                    "example": false
+                  },
+                  "is_started": {
+                    "type": "boolean",
+                    "description": "Whether they have played any of it, here or in a connected player.\nTrue without a `position_ms` when that player only told the share\nof the work they are through.",
+                    "example": true
+                  },
+                  "position_ms": {
+                    "type": [
+                      "integer",
+                      "null"
+                    ],
+                    "format": "int64",
+                    "description": "Milliseconds from the start of the edition they last played to\nwhere they are; absent once they reached its end.",
+                    "example": 5400000,
+                    "minimum": 0
+                  },
+                  "duration_ms": {
+                    "type": [
+                      "integer",
+                      "null"
+                    ],
+                    "format": "int64",
+                    "description": "That edition's runtime in milliseconds, once a player reported it.",
+                    "example": 40920000,
+                    "minimum": 0
+                  }
+                }
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         }
       },
@@ -28302,6 +28386,16 @@ Schema:
       ],
       "description": "Pass as `cursor` for the next page; absent on the last page.",
       "example": "eyJzb3J0IjoidGl0bGUiLCJrZXkiOiJsZWZ0IGhhbmQiLCJ3b3JrX2lkIjoiMGI4ZiJ9"
+    },
+    "total": {
+      "type": [
+        "integer",
+        "null"
+      ],
+      "format": "int64",
+      "description": "How many works pass the filters in all. Sent with the first page of\na browse and with a list of changes; a search (`q`) and a\ncontinuation have none.",
+      "example": 312,
+      "minimum": 0
     }
   }
 }
@@ -28906,7 +29000,19 @@ Status `200`: The similar works, or why there are none.
       "added_at": "2026-11-14T09:30:00.000000Z",
       "length_minutes": 1212,
       "purchased_at": "2024-03-02T18:04:11Z",
-      "acquirable_editions": 1
+      "acquirable_editions": 1,
+      "narrators": [
+        "George Guidall"
+      ],
+      "stores": [
+        "audible"
+      ],
+      "listening": {
+        "is_finished": false,
+        "is_started": true,
+        "position_ms": 5400000,
+        "duration_ms": 40920000
+      }
     }
   ]
 }
@@ -28946,7 +29052,9 @@ Schema:
           "edition_count",
           "holding_count",
           "added_at",
-          "acquirable_editions"
+          "acquirable_editions",
+          "narrators",
+          "stores"
         ],
         "properties": {
           "id": {
@@ -29074,6 +29182,73 @@ Schema:
             "description": "How many held editions an acquire would still queue: neither\nacquired, queued nor downloading. The library offers Acquire while\nit is above 0, even when `acquire_status` is `acquired` (an acquired\naudio edition beside a held ebook, or a second narration).",
             "example": 1,
             "minimum": 0
+          },
+          "narrators": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Narrators of the work's editions, by name.",
+            "example": [
+              "George Guidall"
+            ]
+          },
+          "stores": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The stores the work is held through: the id of the deployed\nstorefront (what store names and icons are looked up by), or the\nplugin key of one that is not deployed on this node.",
+            "example": [
+              "audible"
+            ]
+          },
+          "listening": {
+            "oneOf": [
+              {
+                "type": "object",
+                "description": "How far the caller is in the work; absent when they have not\nstarted it, and for a caller with no listening of their own.",
+                "required": [
+                  "is_finished",
+                  "is_started"
+                ],
+                "properties": {
+                  "is_finished": {
+                    "type": "boolean",
+                    "description": "Whether they finished the work: marked so here, or finished in a\nconnected player and not marked unfinished since.",
+                    "example": false
+                  },
+                  "is_started": {
+                    "type": "boolean",
+                    "description": "Whether they have played any of it, here or in a connected player.\nTrue without a `position_ms` when that player only told the share\nof the work they are through.",
+                    "example": true
+                  },
+                  "position_ms": {
+                    "type": [
+                      "integer",
+                      "null"
+                    ],
+                    "format": "int64",
+                    "description": "Milliseconds from the start of the edition they last played to\nwhere they are; absent once they reached its end.",
+                    "example": 5400000,
+                    "minimum": 0
+                  },
+                  "duration_ms": {
+                    "type": [
+                      "integer",
+                      "null"
+                    ],
+                    "format": "int64",
+                    "description": "That edition's runtime in milliseconds, once a player reported it.",
+                    "example": 40920000,
+                    "minimum": 0
+                  }
+                }
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         }
       },
@@ -31885,7 +32060,7 @@ lists the caller's own tags (none for an operator token).
 
 ### Parameters
 
-- `facet` (path) *one of `author`, `narrator`, `series`, `genre`, `publisher`, `source`, `tag`, `library_tag`, `collection`, `progress`*, **required** — The facet; `progress` has no value list.
+- `facet` (path) *one of `author`, `narrator`, `series`, `genre`, `publisher`, `source`, `tag`, `library_tag`, `collection`, `progress`, `status`, `media_kind`, `kind`*, **required** — The facet; `progress` has no value list.
 - `cursor` (query) *string* — `next_cursor` of the previous page of the same facet.
 - `limit` (query) *integer (int64)* — Page size, clamped to 1–500 (default 200).
 
