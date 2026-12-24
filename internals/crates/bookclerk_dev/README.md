@@ -4,7 +4,7 @@ Dev workflow helpers for building and staging first-party plugin guests.
 
 | Item | Kind | Summary |
 | --- | --- | --- |
-| [`ensure_ui_dist`](#ensure_ui_dist) | function | Rebuilds `ui/dist` when `index.html` is missing or older than SPA sources. |
+| [`ensure_ui_dist`](#ensure_ui_dist) | function | Rebuilds `ui/dist` when `index.html` is missing or older than SPA sources, or the build came without its list of licenses. |
 | [`ensure_workerd_for_profile`](#ensure_workerd_for_profile) | function | Ensure the pinned Cloudflare `workerd` binary is present under `target/<profile>/`. |
 | [`workspace_root`](#workspace_root) | function | Resolves the Cargo workspace root from `CARGO_MANIFEST_DIR` or cwd. |
 | [`default_artifacts`](#default_artifacts) | function | Default directory for packaged release artifacts under the workspace. |
@@ -14,6 +14,7 @@ Dev workflow helpers for building and staging first-party plugin guests.
 
 ## Modules
 
+- [`notices`](notices.md): The license files every Bookclerk package carries (`cargo package-notices`): the project's `LICENSE` and `TRADEMARK.md`, and `THIRD-PARTY-NOTICES.txt`, which names the third-party software in the package with its license texts.
 - [`package`](package.md): Release packaging aligned with `docs/plugins/registry.md` artifact naming.
 - [`plugins`](plugins.md): Directory-driven discovery, build, stage, and platform install for guests.
 - [`server_package`](server_package.md): The server's Debian package (`cargo package-server`): the platform bundle as a systemd service, for a computer without a screen.
@@ -26,7 +27,8 @@ Dev workflow helpers for building and staging first-party plugin guests.
 pub fn ensure_ui_dist(root: &Path) -> Result<()>
 ```
 
-Rebuilds `ui/dist` when `index.html` is missing or older than SPA sources.
+Rebuilds `ui/dist` when `index.html` is missing or older than SPA sources,
+or the build came without its list of licenses.
 
 `cargo dev` previously compiled only Rust crates, so a `git pull` that
 changed `ui/src` still served the previous Vite output from `ui/dist`.

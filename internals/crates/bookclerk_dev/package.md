@@ -162,7 +162,8 @@ config picks it up. The bundle's install ledger and lock are dropped, as
 the container image does: the app's files directory keeps its own. So
 is `bookclerkd`, since the app runs the host in-process. The `bookclerk`
 command stays, beside the helpers it needs; each package puts it on the
-`PATH` where it can. On Windows the script that does so
+`PATH` where it can. The license files name the window's own crates too.
+On Windows the script that does so
 (`packaging/desktop/path.ps1`) goes in too.
 
 #### Arguments

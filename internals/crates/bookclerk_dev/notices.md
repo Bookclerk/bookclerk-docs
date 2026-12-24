@@ -1,0 +1,137 @@
+# bookclerk_dev::notices
+
+The license files every Bookclerk package carries (`cargo package-notices`):
+the project's `LICENSE` and `TRADEMARK.md`, and `THIRD-PARTY-NOTICES.txt`,
+which names the third-party software in the package with its license texts.
+
+The crates come from Cargo's own dependency graph, for the packages and
+features the build used, and their texts from the crates' sources. The npm
+packages in the web app come from its build
+(`WEB_LICENSES`). What no lockfile names is listed by hand in
+`packaging/notices/components.toml`.
+
+| Item | Kind | Summary |
+| --- | --- | --- |
+| [`Contents`](#contents) | struct | The crates one package is built from. |
+| [`write_license_files`](#write_license_files) | function | Writes the license files of a package built from `contents` for this computer's target into `dir`, replacing earlier ones. |
+| [`require_license_files`](#require_license_files) | function | Checks that `dir` holds the license files every package carries. |
+| [`check_notices`](#check_notices) | function | Checks, without building anything, that the notices of every package can be written for every target Bookclerk ships: each crate and component has a license text, and no hand-kept component is left over. |
+
+## Structs
+
+### Contents
+
+```rust
+pub struct Contents {
+    pub packages: Vec<String>,
+    pub features: Vec<String>,
+}
+```
+
+The crates one package is built from.
+
+**Fields**
+
+- `packages`: Cargo packages the build selected with `-p`.
+- `features`: Cargo features it turned on, as `package/feature`.
+
+#### Contents::platform
+
+```rust
+pub fn platform(root: &Path, extra: &[String]) -> Result<Self>
+```
+
+What `cargo package-platform` builds, and `extra` packages with it.
+
+##### Arguments
+
+* `root` - Cargo workspace root directory.
+* `extra` - More Cargo packages, such as the demo's storefronts.
+
+##### Errors
+
+Returns an error when the workspace's packages can't be read.
+
+#### Contents::desktop
+
+```rust
+pub fn desktop(root: &Path) -> Result<Self>
+```
+
+What `cargo package-desktop` builds: the platform and the window.
+
+##### Arguments
+
+* `root` - Cargo workspace root directory.
+
+##### Errors
+
+Returns an error when the workspace's packages can't be read.
+
+Implements: `Clone`, `Debug`, `Eq`, `PartialEq`
+
+## Functions
+
+### write_license_files
+
+```rust
+pub fn write_license_files(
+    root: &Path,
+    dir: &Path,
+    contents: &Contents,
+    version: &str,
+) -> Result<()>
+```
+
+Writes the license files of a package built from `contents` for this
+computer's target into `dir`, replacing earlier ones.
+
+#### Arguments
+
+* `root` - Cargo workspace root directory, with the web app built.
+* `dir` - The package's folder; created when missing.
+* `contents` - What the package was built from.
+* `version` - The package's version, named in the notices.
+
+#### Errors
+
+Returns an error when Cargo fails, a component has no license text, the
+web app wasn't built, `dir` is `root` itself, or a file can't be written.
+
+### require_license_files
+
+```rust
+pub fn require_license_files(dir: &Path) -> Result<()>
+```
+
+Checks that `dir` holds the license files every package carries.
+
+#### Arguments
+
+* `dir` - A package's folder, staged or installed.
+
+#### Errors
+
+Returns an error naming the first file that is missing or empty, or
+notices this tool didn't write.
+
+### check_notices
+
+```rust
+pub fn check_notices(root: &Path) -> Result<()>
+```
+
+Checks, without building anything, that the notices of every package can
+be written for every target Bookclerk ships: each crate and component has
+a license text, and no hand-kept component is left over.
+
+The web app's npm packages are checked only once it is built.
+
+#### Arguments
+
+* `root` - Cargo workspace root directory.
+
+#### Errors
+
+Returns an error naming what has no license text, or a component no
+package contains.
