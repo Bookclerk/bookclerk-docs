@@ -160,8 +160,10 @@ Builds the platform bundle ([`package_platform`]: release helpers,
 leaves the result in `target/desktop-runtime/`, where the packaging
 config picks it up. The bundle's install ledger and lock are dropped, as
 the container image does: the app's files directory keeps its own. So
-are the `bookclerk` and `bookclerkd` binaries: the app runs the host
-in-process, and nothing would put them on the `PATH`.
+is `bookclerkd`, since the app runs the host in-process. The `bookclerk`
+command stays, beside the helpers it needs; each package puts it on the
+`PATH` where it can. On Windows the script that does so
+(`packaging/desktop/path.ps1`) goes in too.
 
 #### Arguments
 

@@ -151,6 +151,7 @@
     "internals/crates/bookclerk_dev/README",
     "internals/crates/bookclerk_dev/package",
     "internals/crates/bookclerk_dev/plugins",
+    "internals/crates/bookclerk_dev/server_package",
     "internals/crates/bookclerk_discover/README",
     "internals/crates/bookclerk_enrich/README",
     "internals/crates/bookclerk_genres/README",

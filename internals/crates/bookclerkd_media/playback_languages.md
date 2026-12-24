@@ -111,6 +111,15 @@ pub fn stream_for(&self, index: usize, language: Option<&str>) -> Option<&AudioS
 The stream track `index` plays in `language`, when its file holds
 more than one: a file with one stream is served whole.
 
+#### CopyLanguages::view_for
+
+```rust
+pub fn view_for(&self, index: usize, language: Option<&str>) -> Option<&AudioStream>
+```
+
+[`Self::stream_for`](#copylanguagesstream_for) when the file has a single-stream view to read
+it through: only an MP4 does.
+
 #### CopyLanguages::duration_ms
 
 ```rust

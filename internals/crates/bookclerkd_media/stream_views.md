@@ -24,6 +24,7 @@ header. The oldest entries go once the cache passes
 | --- | --- | --- |
 | [`ViewKey`](#viewkey) | struct | Which view of which stored file. |
 | [`CachedView`](#cachedview) | struct | A view kept in the cache, with the entry held open: a request that found it reads it to the end even when the cache is trimmed meanwhile (an open file outlives its removal on Unix, and on Windows it cannot be removed while open). |
+| [`ViewFile`](#viewfile) | struct | A view read a range at a time, for the media worker: the header part from the cache, the media part from the destination. |
 | [`ViewError`](#viewerror) | enum | Why a view could not be had. |
 | [`cache_dir`](#cache_dir) | function | The cache directory under `files_dir`. |
 | [`view_of`](#view_of) | function | The view `view` names of a stored file of `size` bytes: the kept one, or a new one the media worker builds and this node keeps. |
@@ -86,6 +87,25 @@ pub fn is_empty(&self) -> bool
 Whether the view holds nothing (never true for a kept view).
 
 Implements: `Clone`, `Debug`, `PartialEq`
+
+### ViewFile
+
+```rust
+pub struct ViewFile {
+    pub view: CachedView,
+    pub stored: StoredFile,
+}
+```
+
+A view read a range at a time, for the media worker: the header part from
+the cache, the media part from the destination.
+
+**Fields**
+
+- `view`: The view.
+- `stored`: The stored file it is a view of.
+
+Implements: `RangeSource`
 
 ## Enums
 

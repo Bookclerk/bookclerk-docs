@@ -9,9 +9,11 @@ never count as listening (`docs/adr/book-samples.md`).
 | `POST /api/discover/title-sample` | Which sample a title's details can play (the held edition's path when this node can cut one, else a storefront's, else none) and the formats it is offered in |
 | `GET /api/samples/{token}?format=` | That storefront sample's audio |
 
-- **Never listening.** No route here opens a play session, reads or
-  writes progress, or publishes an event, so a sample moves no position,
-  marks nothing finished and feeds nothing Discover learns taste from.
+- **Never listening.** No route here opens a play session, writes
+  progress, or publishes an event, so a sample moves no position, marks
+  nothing finished and feeds nothing Discover learns taste from. A copy
+  in several languages is sampled in the language the listener's
+  position is in; nothing else of it is read.
 - **The player's format.** Both kinds of sample are cut and encoded by
   the media worker ([`bookclerk_media::MediaPool::stream_sample`](../bookclerk_media/README.md#mediapoolstream_sample)),
   jailed to no path and no network, in the format the request's
@@ -26,7 +28,9 @@ never count as listening (`docs/adr/book-samples.md`).
   store's announcement), else at its start, and runs
   `SAMPLE_LENGTH_MS`. Anyone who may see the edition may hear it, as
   with streaming; the worker reads the file from the destination one
-  block at a time.
+  block at a time. A file with a stream per language is cut from the
+  stream a player opens it in, through its single-stream view
+  ([`crate::stream_views`](stream_views.md)).
 - **Store samples.** A storefront declares a sample on its catalog
   record (`CatalogHit.sampleUrl`). The title-sample route asks the
   stores that list a title, signs the URL into a same-origin path with

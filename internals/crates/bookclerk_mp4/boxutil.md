@@ -18,6 +18,8 @@ Low-level big-endian readers and MP4 box walking.
 | [`find_child`](#find_child) | function | Finds the first direct child box with FourCC `want` inside parent content. |
 | [`read_full_box_version_flags`](#read_full_box_version_flags) | function | Reads a FullBox version (`u8`) and flags (`u24`) at `offset`. |
 | [`FTYP`](#ftyp) | constant | ISO-BMFF `ftyp` (file type) FourCC. |
+| [`TREF`](#tref) | constant | ISO-BMFF `tref` (track reference) FourCC. |
+| [`CHAP`](#chap) | constant | QuickTime `chap` (chapter track reference, inside `tref`) FourCC. |
 | [`MOOV`](#moov) | constant | ISO-BMFF `moov` (movie metadata) FourCC. |
 | [`MDAT`](#mdat) | constant | ISO-BMFF `mdat` (media data) FourCC. |
 | [`TRAK`](#trak) | constant | ISO-BMFF `trak` (track) FourCC. |
@@ -402,6 +404,22 @@ pub const FTYP: FourCC = _;
 ```
 
 ISO-BMFF `ftyp` (file type) FourCC.
+
+### TREF
+
+```rust
+pub const TREF: FourCC = _;
+```
+
+ISO-BMFF `tref` (track reference) FourCC.
+
+### CHAP
+
+```rust
+pub const CHAP: FourCC = _;
+```
+
+QuickTime `chap` (chapter track reference, inside `tref`) FourCC.
 
 ### MOOV
 

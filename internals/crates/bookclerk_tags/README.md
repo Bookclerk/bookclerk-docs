@@ -389,9 +389,9 @@ field may appear more than once (several artists, several genres).
 - `chapter_source`: Where [`Self::chapters`](#tagrecord) came from; `None` exactly when there are none.
 - `duration`: The running time, when the container states or implies one.
 - `streams`: The audio streams, in container order; at most [`MAX_STREAMS`](#max_streams).
-  MP3 and FLAC files hold exactly one; an MP4 file with no audio
-  track holds none. When there are any, exactly one is the default
-  ([`AudioStream::is_default`](#audiostream)).
+  MP3 and FLAC files hold exactly one; an MP4, Matroska or WebM file
+  with no audio track (a video) holds none. When there are any,
+  exactly one is the default ([`AudioStream::is_default`](#audiostream)).
 - `cover`: The embedded cover picture, when there is one.
 - `region`: Digest of the bytes that hold the metadata.
 - `truncated`: True when entries, chapters or values were cut to fit the limits, so
@@ -405,6 +405,15 @@ pub fn default_stream(&self) -> Option<&AudioStream>
 
 The stream a player starts with ([`AudioStream::is_default`](#audiostream)), or
 `None` for a file with no audio stream.
+
+#### TagRecord::has_audio
+
+```rust
+pub fn has_audio(&self) -> bool
+```
+
+Whether the file holds audio at all: false for an MP4, Matroska or
+WebM file whose tracks are all video, text or pictures.
 
 #### TagRecord::codec
 

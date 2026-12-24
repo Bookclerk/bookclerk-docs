@@ -21,6 +21,7 @@ why the boundary is where it is.
 | [`SampleTransform`](#sampletransform) | trait | Rewrites sample payloads as they stream from input to output. |
 | [`BrandDurations`](#branddurations) | struct | Brand intro/outro durations from Audible `chapter_info`. |
 | [`AudioTrack`](#audiotrack) | struct | Parsed audio track summary (timescale, samples, codec). |
+| [`ChapterTrack`](#chaptertrack) | struct | A chapter `text` track: one title per sample, each lasting as long as its chapter. |
 | [`Mp4File`](#mp4file) | struct | Parsed progressive (non-fragmented) MP4 relevant to remux. |
 | [`Mp4aConfig`](#mp4aconfig) | struct | Clear AAC (`mp4a`) decoder config extracted from a progressive MP4/M4A/M4B. |
 | [`MoovLocation`](#moovlocation) | struct | Where a file's `moov` sits. |
@@ -58,6 +59,8 @@ why the boundary is where it is.
 | [`stream_view`](#stream_view) | function | Builds the single-stream view of the audio track `track_id`. |
 | [`Result`](#result) | type alias | Result alias for this crate's error type. |
 | [`MAX_AUDIO_TRACKS`](#max_audio_tracks) | constant | The most audio tracks `parse_mp4` reads from one file, the first included; later ones are ignored. Matches the tag reader's stream cap, so a remux keeps every stream the library recorded. |
+| [`MAX_CHAPTER_SAMPLES`](#max_chapter_samples) | constant | The most samples (chapters) `parse_mp4` reads from one chapter track; a track with more is left out. Matches the tag reader's chapter cap. |
+| [`MAX_CHAPTER_SAMPLE_BYTES`](#max_chapter_sample_bytes) | constant | The largest chapter title sample `parse_mp4` takes, in bytes; a track with a larger one is left out. Matches the tag reader's cap. |
 | [`RESERVED_MOOV_SLACK`](#reserved_moov_slack) | constant | Slack every `moov` this crate writes carries, as a trailing `free` child. |
 | [`MAX_TOP_LEVEL_BOXES`](#max_top_level_boxes) | constant | Most top-level boxes `TopLevelBox::parse` callers should walk before giving up on finding `moov`. |
 | [`TOP_LEVEL_HEADER_BYTES`](#top_level_header_bytes) | constant | Bytes a caller reads at a top-level box's start to know its kind and size: a 64-bit size takes 16. |
@@ -171,6 +174,8 @@ Implements: `Clone`, `Copy`, `Debug`, `Default`, `Eq`, `PartialEq`
 pub struct AudioTrack {
     pub trak: BoxHeader,
     pub track_id: Option<u32>,
+    pub enabled: bool,
+    pub chapter_track: Option<u32>,
     pub timescale: u32,
     pub duration: u64,
     pub sample_entry_kind: SampleEntryKind,
@@ -187,11 +192,41 @@ Parsed audio track summary (timescale, samples, codec).
 - `track_id`: The track's id from `tkhd`, which other boxes and readers name it
   by (the tag reader's `track_ref`); `None` when the track has no
   readable `tkhd`.
+- `enabled`: Whether `tkhd` marks the track enabled, so a player that is told
+  nothing else plays it; false when it has no readable `tkhd`.
+- `chapter_track`: The id of the chapter track this one names by `tref`/`chap`: the first
+  named that is among [`Mp4File::chapter_tracks`](#mp4file).
 - `timescale`: Media timescale (ticks per second) for this track.
 - `duration`: Track duration in media timescale ticks.
 - `sample_entry_kind`: Codec or encryption FourCC found in the track's sample description.
 - `sample_entry_type_offset`: Absolute file offset of the 4-byte sample-entry type inside stsd.
 - `samples`: Decoded sample table (offsets, sizes, durations) for this track.
+
+Implements: `Debug`
+
+### ChapterTrack
+
+```rust
+pub struct ChapterTrack {
+    pub track_id: u32,
+    pub timescale: u32,
+    pub sample_entry_type_offset: u64,
+    pub samples: Vec<SampleInfo>,
+}
+```
+
+A chapter `text` track: one title per sample, each lasting as long as its
+chapter.
+
+**Fields**
+
+- `track_id`: The track's id from `tkhd`, which `tref`/`chap` names it by; never 0,
+  and never the id of an audio track.
+- `timescale`: Media timescale (ticks per second) for this track; never 0.
+- `sample_entry_type_offset`: Absolute file offset of the 4-byte sample-entry type inside `stsd`.
+- `samples`: The titles' places and times, at most [`MAX_CHAPTER_SAMPLES`](#max_chapter_samples) of at
+  most [`MAX_CHAPTER_SAMPLE_BYTES`](#max_chapter_sample_bytes) each, all inside the file and
+  outside its `moov`.
 
 Implements: `Debug`
 
@@ -210,6 +245,7 @@ pub struct Mp4File {
     pub mvhd_duration: u64,
     pub audio: AudioTrack,
     pub more_audio: Vec<AudioTrack>,
+    pub chapter_tracks: Vec<ChapterTrack>,
     pub moov_bytes: Vec<u8>,
     pub ftyp_bytes: Vec<u8>,
 }
@@ -234,6 +270,11 @@ Parsed progressive (non-fragmented) MP4 relevant to remux.
   language or another quality of the same recording. A track that does
   not parse is left out here (a remux then drops it), and at most
   [`MAX_AUDIO_TRACKS`](#max_audio_tracks) tracks are read in all.
+- `chapter_tracks`: The chapter `text` tracks the audio tracks name
+  ([`AudioTrack::chapter_track`](#audiotrack)), in `moov` order. Read only for a
+  file of several audio tracks, whose languages may each follow a
+  timeline of their own; a remux of one track writes its chapters
+  again from the caller's list.
 - `moov_bytes`: Raw moov bytes (including header) — used when rewriting with patched stsd.
 - `ftyp_bytes`: Raw `ftyp` box bytes (including header) for remux / patch.
 
@@ -926,10 +967,16 @@ every payload through `transform`.
 
 Every audio track is kept (another language, another quality), each one's
 samples written contiguously in `mdat` after the track before it, so a
-reader that wants one stream reads one run of bytes. Tracks of any other
-kind (Audible's chapter `text` track) are dropped; chapters are written
-again after the media. The trim applies to every track in milliseconds,
-and a later track it leaves empty is dropped.
+reader that wants one stream reads one run of bytes. The trim applies to
+every track in milliseconds, and a later track it leaves empty is dropped.
+
+Tracks of any other kind are dropped, the chapter `text` track of the
+main stream (the enabled audio track, else the first) with them: its
+chapters are written again after the media, from the caller's list. When
+several audio tracks are kept, another stream that names a chapter track
+of its own keeps it, cut and rebased by the same trim, since no caller
+has that stream's list to write again; those titles follow the audio in
+`mdat`.
 
 Sample *payloads* are streamed one buffer at a time. Only the retained sizes,
 durations, and read offsets are held in memory; the parsed sample table is
@@ -1160,6 +1207,24 @@ pub const MAX_AUDIO_TRACKS: usize = 32;
 The most audio tracks [`parse_mp4`](#parse_mp4) reads from one file, the first
 included; later ones are ignored. Matches the tag reader's stream cap, so a
 remux keeps every stream the library recorded.
+
+### MAX_CHAPTER_SAMPLES
+
+```rust
+pub const MAX_CHAPTER_SAMPLES: usize = 4096;
+```
+
+The most samples (chapters) [`parse_mp4`](#parse_mp4) reads from one chapter track; a
+track with more is left out. Matches the tag reader's chapter cap.
+
+### MAX_CHAPTER_SAMPLE_BYTES
+
+```rust
+pub const MAX_CHAPTER_SAMPLE_BYTES: u32 = _;
+```
+
+The largest chapter title sample [`parse_mp4`](#parse_mp4) takes, in bytes; a track
+with a larger one is left out. Matches the tag reader's cap.
 
 ### RESERVED_MOOV_SLACK
 

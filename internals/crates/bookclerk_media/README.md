@@ -35,6 +35,7 @@ the worker itself calls.
 | [`FixupRequest`](#fixuprequest) | struct | Request to fix up audiobook metadata after decrypt / download. |
 | [`OpusEncodeOptions`](#opusencodeoptions) | struct | How an Opus copy is encoded. |
 | [`PackageM4bRequest`](#packagem4brequest) | struct | Request to package ordered MP3 parts into one M4B. |
+| [`PackagedM4b`](#packagedm4b) | struct | What packaging wrote. |
 | [`EncodedSample`](#encodedsample) | struct | A short sample of a file, encoded by a worker. |
 | [`PcmStream`](#pcmstream) | struct | Decoded samples of one file from one start position. |
 | [`SampleStream`](#samplestream) | struct | A book sample being cut: the encoded bytes a worker sends, as it encodes them. |
@@ -342,6 +343,9 @@ Request to fix up audiobook metadata after decrypt / download.
 - `replace_chapters`: When true, replace any chapters the file already has (an M4B chapter
   list/track, or MP3 `CHAP`/`CTOC` frames) with [`Self::chapters`](#fixuprequest)
   (used when overlaying Audible chapter trees onto Libro packaged M4Bs).
+  In an M4B of several audio streams the list is the main stream's (the
+  enabled one, else the first); another stream's own chapter track is
+  kept either way.
   When false, preserve existing chapters if the file already has them.
 - `subtitle`: Subtitle / album subtitle when known.
 - `publisher`: Publisher imprint for the publisher tag.
@@ -403,6 +407,29 @@ Request to package ordered MP3 parts into one M4B.
   Parts that cannot be kept together are encoded to AAC as usual.
 
 Implements: `Clone`, `Debug`, `Deserialize<'de>`, `Serialize`
+
+### PackagedM4b
+
+```rust
+pub struct PackagedM4b {
+    pub output: PathBuf,
+    pub chapters: Vec<(String, u64)>,
+    pub track: Option<u32>,
+}
+```
+
+What packaging wrote.
+
+**Fields**
+
+- `output`: The M4B.
+- `chapters`: One chapter per part, as `(title, start_ms)`.
+- `track`: The audio track packaging read from a single part, by the id the
+  part's container gives it (an MP4's `tkhd` id, a Matroska track
+  number: the tag reader's `track_ref`). `None` for several parts, and
+  for a track without a readable id.
+
+Implements: `Clone`, `Debug`, `Eq`, `PartialEq`
 
 ### EncodedSample
 
@@ -805,6 +832,19 @@ Probes the audio file at `path` on this machine.
 [`crate::MediaError::Io`](#mediaerror) when the file cannot be read, and every
 error of [`Self::read_tags`]: the file is not MP4, MP3 or FLAC, or
 isolation is required and no worker was found.
+
+#### MediaPool::is_without_audio
+
+```rust
+pub async fn is_without_audio(&self, path: &Path) -> bool
+```
+
+Whether the file at `path` is an MP4, Matroska or WebM file with no
+audio track: a video such as a trailer, whatever its name says.
+
+The container is told from the file's first bytes and its tracks by
+the tag reader. A file of another kind, or one that cannot be read,
+is not known to be without audio, so the answer is false.
 
 #### MediaPool::stream_view
 
@@ -1247,7 +1287,7 @@ Implements: `Clone`, `Debug`, `Deserialize<'de>`, `Serialize`
 ```rust
 pub enum MediaJobOutput {
     File { output: PathBuf },
-    FileWithChapters { output: PathBuf, chapters: Vec<(String, u64)> },
+    FileWithChapters { output: PathBuf, chapters: Vec<(String, u64)>, track: Option<u32> },
     Chapters { chapters: Vec<(String, u64)> },
     StreamView { output: PathBuf, source_start: u64, source_len: u64 },
     Extracted { report: Box<ExtractReport> },
@@ -1263,6 +1303,8 @@ What a finished job produced.
 - `FileWithChapters`: A written file plus the chapter list that was muxed into it.
   - `output`: Path to the written media file.
   - `chapters`: Chapter titles paired with start offsets in milliseconds.
+  - `track`: The audio track read from a single input, by its container's id
+    ([`crate::PackagedM4b::track`](#packagedm4b)).
 - `Chapters`: Adjusted chapter starts; writes nothing.
   - `chapters`: Chapter titles paired with start offsets in milliseconds.
 - `StreamView`: A single-stream view's header, written to `output`, and the range
@@ -1280,6 +1322,14 @@ pub fn output(&self) -> Option<&Path>
 ```
 
 The written file, when this job produced one.
+
+#### MediaJobOutput::packaged_track
+
+```rust
+pub fn packaged_track(&self) -> Option<u32>
+```
+
+The audio track packaging read from a single part, when it said.
 
 #### MediaJobOutput::chapters
 
@@ -1583,9 +1633,7 @@ error when the output cannot be written.
 ### package_m4b_from_mp3
 
 ```rust
-pub async fn package_m4b_from_mp3(
-    req: PackageM4bRequest,
-) -> Result<(MediaOutcome, Vec<(String, u64)>)>
+pub async fn package_m4b_from_mp3(req: PackageM4bRequest) -> Result<PackagedM4b>
 ```
 
 Decode/remux ordered parts → progressive M4B.
@@ -1593,7 +1641,6 @@ Decode/remux ordered parts → progressive M4B.
 Clear AAC MP4/M4A/M4B parts are remuxed without re-encoding. MP3 parts are
 decoded and encoded to AAC-LC via a streaming path.
 
-Returns the output path plus chapter list `(title, start_ms)`.
 Runs in a confined media worker; see the [crate](#) documentation.
 
 #### Errors

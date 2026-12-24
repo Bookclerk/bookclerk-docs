@@ -8,6 +8,11 @@ proving its decrypt round-trips through [`crate::remux_progressive`](README.md#r
 one that carries its sample entry — and a writer they share is one fewer
 copy of ISO-BMFF layout to keep correct.
 
+| Item | Kind | Summary |
+| --- | --- | --- |
+| [`ProgressiveFixture`](#progressivefixture) | struct | A progressive MP4 with one AAC audio track (or more, see `ProgressiveFixture::more_audio`), described by its samples. |
+| [`OwnChapters`](#ownchapters) | struct | A chapter `text` track of `ProgressiveFixture::own_chapters`. |
+
 ## Structs
 
 ### ProgressiveFixture
@@ -21,6 +26,7 @@ pub struct ProgressiveFixture {
     pub samples_per_chunk: u32,
     pub chapter_track: bool,
     pub more_audio: Vec<Vec<Vec<u8>>>,
+    pub own_chapters: Vec<OwnChapters>,
 }
 ```
 
@@ -41,6 +47,9 @@ A progressive MP4 with one AAC audio track (or more, see
 - `more_audio`: Further audio tracks after the first, each its own list of sample
   payloads, with the first track's timing and sample entry and the
   language `spa`. Their samples follow the first track's in `mdat`.
+- `own_chapters`: Chapter `text` tracks of the audio tracks' own, after the audio (and
+  after [`Self::chapter_track`](#progressivefixture)'s), with ids from 1001 up. Their
+  samples follow everything else in `mdat`.
 
 #### ProgressiveFixture::with_generated_samples
 
@@ -119,6 +128,24 @@ Adds an audio track after the first (see [`Self::more_audio`](#progressivefixtur
 
 Updated `Self` for chaining.
 
+#### ProgressiveFixture::with_own_chapters
+
+```rust
+pub fn with_own_chapters(self, audio: &[usize], chapters: &[(&str, u32)]) -> Self
+```
+
+Adds a chapter `text` track of its own for some of the audio tracks
+(see [`Self::own_chapters`](#progressivefixture)).
+
+##### Arguments
+
+* `audio` - The audio tracks that name it, 0 for the first.
+* `chapters` - Each chapter's title and length in milliseconds.
+
+##### Returns
+
+Updated `Self` for chaining.
+
 #### ProgressiveFixture::duration_ms
 
 ```rust
@@ -152,3 +179,21 @@ Returns an error when the underlying I/O, parse, network, or store operation fai
 Panics when an internal invariant does not hold.
 
 Implements: `Clone`, `Debug`, `Default`
+
+### OwnChapters
+
+```rust
+pub struct OwnChapters {
+    pub audio: Vec<usize>,
+    pub chapters: Vec<(String, u32)>,
+}
+```
+
+A chapter `text` track of [`ProgressiveFixture::own_chapters`](#progressivefixture).
+
+**Fields**
+
+- `audio`: The audio tracks that name it, 0 for the first.
+- `chapters`: Each chapter's title and length in milliseconds, in order.
+
+Implements: `Clone`, `Debug`

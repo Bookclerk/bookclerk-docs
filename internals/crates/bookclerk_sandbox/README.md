@@ -81,6 +81,7 @@ use so a missing jail can never pass silently.
 | [`truncate_utf8`](#truncate_utf8) | function | Copy `text` up to `max_bytes` without splitting a scalar value. |
 | [`canonicalize`](#canonicalize) | function | `std::fs::canonicalize` that also works inside a Windows AppContainer. |
 | [`create_process_path`](#create_process_path) | function | Path passed to `CreateProcess`, `Command`, or a child that parses Win32 paths. |
+| [`current_host_exe`](#current_host_exe) | function | The running executable where it is installed, following a link to it. |
 | [`helper_search_dirs`](#helper_search_dirs) | function | Directories a host searches for a helper it ships beside itself. |
 | [`packaged_runtime_dirs`](#packaged_runtime_dirs) | function | Where an installed desktop app keeps the host's runtime, relative to its executable. |
 | [`require_absolute_or_name`](#require_absolute_or_name) | function | Absolute path with no NUL, or a single PATH lookup name (`cargo`, `python3`). |
@@ -1694,6 +1695,30 @@ filesystem parser treats `?` as the first component and aborts. The prefix
 is removed only after callers have already canonicalized, so the Win32 path
 names the same resolved file. Other platforms return `path` unchanged.
 
+### current_host_exe
+
+```rust
+pub fn current_host_exe() -> Result<PathBuf>
+```
+
+The running executable where it is installed, following a link to it.
+
+A host is often started through a link on the `PATH`, such as
+`/usr/local/bin/bookclerk`, while its helpers sit beside the real file.
+Linux and Windows already report the real file or have no such links;
+macOS reports the path the process was started by. So this resolves the
+path on Unix, and callers look for helpers beside the result
+([`helper_search_dirs`](#helper_search_dirs)).
+
+#### Returns
+
+The executable's real path, or the path the system reports when it can't
+be resolved (a file replaced while it runs).
+
+#### Errors
+
+Returns the error of [`std::env::current_exe`](https://doc.rust-lang.org/stable/std/env/fn.current_exe.html).
+
 ### helper_search_dirs
 
 ```rust
@@ -1718,7 +1743,7 @@ callers still validate any helper they find in them.
 
 #### Arguments
 
-* `exe` - Path of the running executable, usually `std::env::current_exe()`.
+* `exe` - Path of the running executable, usually [`current_host_exe`](#current_host_exe).
 
 #### Returns
 
@@ -1750,7 +1775,7 @@ can already replace the executable. Callers check what they find.
 
 #### Arguments
 
-* `exe` - Path of the running executable, usually `std::env::current_exe()`.
+* `exe` - Path of the running executable, usually [`current_host_exe`](#current_host_exe).
 
 #### Returns
 

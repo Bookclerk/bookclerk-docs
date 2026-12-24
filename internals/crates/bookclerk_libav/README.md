@@ -188,6 +188,7 @@ Implements: `Drop`, `Send`, `Sync`
 
 ```rust
 pub struct Track {
+    pub id: u32,
     pub config: CodecConfig,
     pub time_base: (u32, u32),
     pub duration: Option<u64>,
@@ -199,6 +200,8 @@ The audio track a [`Demuxer`](#demuxer) chose.
 
 **Fields**
 
+- `id`: The container's own id for it: an MP4's `tkhd` id. 0 when it has
+  none that fits.
 - `config`: What a [`Decoder`](#decoder) needs for it.
 - `time_base`: Seconds per timestamp tick: `time_base.0 / time_base.1`, both
   positive.
