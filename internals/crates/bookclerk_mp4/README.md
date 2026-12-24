@@ -782,6 +782,9 @@ pub fn pad_moov_to(moov: &mut Vec<u8>, total: usize) -> Result<()>
 
 Grow `moov` to exactly `total` bytes by appending a `free` child.
 
+Stray bytes after the last child are dropped first, so the `free` child
+starts where a reader looks for it.
+
 #### Errors
 
 [`Mp4Error::NoRoom`](#mp4error) when `moov` is already longer than `total`, or when the
@@ -856,7 +859,8 @@ pub fn strip_trailing_free(moov: &mut Vec<u8>) -> Result<bool>
 Drop a `moov`'s trailing `free` child, if it has one.
 
 Anything appended to `moov` goes after its last child, so the slack has to
-come off before an edit and go back on after it. Returns whether one was
+come off before an edit and go back on after it. Stray bytes after the last
+child come off too, for the same reason. Returns whether a `free` child was
 there to remove.
 
 #### Arguments
