@@ -1681,6 +1681,17 @@ One language an edition's stored audio reads in.
 - `language` *string*, **required** — Normalized language code.
 - `expression_id` *string or null* — The expression the streams in this language read, once linked.
 
+## EditionPatronsJson
+
+Where the patrons are in a book.
+
+- `enabled` *boolean*, **required** — Whether the library lets patrons see each other's place. When false nobody is listed.
+- `sharing` *boolean*, **required** — Whether the caller shows theirs. When false nobody is listed.
+- `chapters` *integer or null* — How many chapters this edition has; null when it has none. At least 0.
+- `you` *[`PlaceJson`](#placejson) or null* — How far the caller is; null before they have started.
+- `safe_chapters` *integer or null* — How many chapters, counted from the first, the caller and everybody listed with a place have heard to the end: what is safe to talk about with all of them. Null when nobody is listed with a place or the edition has no chapters. At least 0.
+- `patrons` *array of [`PatronPlaceJson`](#patronplacejson)*, **required** — The other patrons who have started the book, furthest first; those with no comparable place are last.
+
 ## Elevated
 
 JSON body after a successful Owner elevation.
@@ -3894,6 +3905,12 @@ JSON body after a password was set.
 
 - `changes` *[`ControlOverrides`](#controloverrides)*, **required** — The new default of each control to change; a control left out (or `null`) keeps its stored value.
 
+## PatchPatronSharing
+
+`PATCH /api/sharing/library` and `PATCH /api/sharing/me` body.
+
+- `places` *boolean or null* — Whether places in a book are shown; left out or `null`, it keeps its value.
+
 ## PatchPreferencesBody
 
 A partial preferences update: each field left out (or, but for
@@ -3962,6 +3979,13 @@ One notifier a patron may pick for a type.
 - `name` *string*, **required** — Its name.
 - `default_on` *boolean*, **required** — Whether the type goes there when the patron chose nothing.
 
+## PatronPlaceJson
+
+One other patron in the book.
+
+- `patron` *[`QueueWisher`](#queuewisher)*, **required** — Who, with what their picture is made from.
+- `place` *[`PlaceJson`](#placejson)*, **required** — How far they are.
+
 ## PatronScope
 
 Which part of the library a patron sees.
@@ -3976,6 +4000,12 @@ A patron's notification settings.
 - `types` *array of [`PatronTypeJson`](#patrontypejson)*, **required** — Patron types administrators offer a notifier for.
 - `destinations` *array of [`DestinationJson`](#destinationjson)*, **required** — The patron's own destinations.
 - `notifiers` *array of [`NotifierJson`](#notifierjson)*, **required** — Notifiers the patron can add a destination on.
+
+## PatronSharing
+
+What the library lets its patrons see of each other.
+
+- `places` *boolean* — Whether the player shows where the other patrons are in a book.
 
 ## PatronTypeJson
 
@@ -4093,6 +4123,16 @@ The settings schema pinned for a plugin, as the API renders it.
 - `recorded_at` *string*, **required** — RFC 3339 time of the last pin.
 - `recorded_by_node` *string*, **required** — Node that recorded the last pin.
 - `settings` *array of [`SettingSpec`](#settingspec)*, **required** — Declared settings.
+
+## PlaceJson
+
+How far somebody is in the edition the caller plays.
+
+- `finished` *boolean*, **required** — Whether they finished the book, in any edition or elsewhere.
+- `comparable` *boolean*, **required** — Whether their place can be put on this edition's timeline; the fields below are null when it cannot (an abridged or dramatised edition, or one cut into other chapters).
+- `chapter` *integer or null* — The number of the chapter they are in, from 1; null for one who finished, or when the edition has no chapters. At least 0.
+- `chapters_heard` *integer or null* — How many chapters they have heard to the end, counted from the first; null when the edition has no chapters. At least 0.
+- `position_ms` *integer (int64) or null* — The furthest place they have heard, in milliseconds on this edition's timeline; its end for one who finished, null when that is not known. At least 0.
 
 ## PlacementView
 
@@ -5790,6 +5830,13 @@ JSON body once this install joined a library as a shared branch.
 - `node_id` *string*, **required** — Id of the node that was removed, trimmed.
 - `removed` *boolean*, **required** — Always true: a refused removal is an error status instead.
 
+## SharedPlacesJson
+
+Whether places in a book are shown.
+
+- `library` *boolean*, **required** — Whether the library lets patrons see each other's place.
+- `me` *boolean or null* — Whether the caller shows theirs; null for an operator, who has none.
+
 ## SharingBody
 
 `POST /api/config/join/sharing` body: one library and the settings to
@@ -5808,6 +5855,12 @@ change for it.
 JSON body after `POST /api/config/join/sharing`.
 
 - `library` *[`LibraryLinkView`](#librarylinkview)*, **required** — The link with its settings as stored now.
+
+## SharingJson
+
+What patrons see of each other.
+
+- `places` *[`SharedPlacesJson`](#sharedplacesjson)*, **required** — Each other's place in a book.
 
 ## SharingSettings
 

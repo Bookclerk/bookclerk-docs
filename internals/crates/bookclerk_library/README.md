@@ -550,6 +550,12 @@ the external guest RPC. This crate owns the greenfield schema
 - `store::pacing::AccountPaceState`
 - `store::pacing::DownloadId`
 - `store::pacing::DownloadStarter`
+- `store::patron_places::EditionPlace`
+- `store::patron_places::PatronFace`
+- `store::patron_places::PatronPlace`
+- `store::patron_places::PatronShare`
+- `store::patron_places::Telling`
+- `store::patron_places::WorkPlaces`
 - `store::personal_events::ChangeOrigin`
 - `store::personal_merge::plan_title`
 - `store::personal_merge::plan_title_on`
@@ -587,6 +593,7 @@ the external guest RPC. This crate owns the greenfield schema
 - `store::playback::Bookmark`
 - `store::playback::EditionProgress`
 - `store::playback::EditionProgressEdit`
+- `store::playback::FurthestHeard`
 - `store::playback::NewPlaybackSession`
 - `store::playback::OfflineListening`
 - `store::playback::PlaybackChange`

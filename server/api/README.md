@@ -235,6 +235,7 @@ Books in the library, scans and acquires.
 | [`GET /api/library/works/facets/{facet}`](library.md#get-apilibraryworksfacetsfacet) | Lists the values a facet has across the library's held works, with how many works have each, for the library page's filter menus. `tag` lists the caller's own tags (none for an operator token). |
 | [`GET /api/library/editions/{id}/cover`](library.md#get-apilibraryeditionsidcover) | Serves the JPEG cover written beside an edition's acquired file on this node's local destination. |
 | [`GET /api/library/editions/{id}/playback`](library.md#get-apilibraryeditionsidplayback) | Reads whether and what the caller may play of an edition, with their own progress and bookmarks. |
+| [`GET /api/library/editions/{id}/patrons`](library.md#get-apilibraryeditionsidpatrons) | Reads where the patrons of the library are in the book an edition releases, on that edition's timeline. |
 | [`GET /api/library/editions/{id}/bookmarks`](library.md#get-apilibraryeditionsidbookmarks) | Lists the caller's bookmarks in an edition. |
 | [`POST /api/library/editions/{id}/bookmarks`](library.md#post-apilibraryeditionsidbookmarks) | Adds a bookmark of the caller's in an edition. |
 | [`GET /api/library/editions/{id}/sample`](library.md#get-apilibraryeditionsidsample) | Plays a few minutes of an edition this node holds. |
@@ -403,6 +404,7 @@ Daemon settings and user preferences.
 
 | Route | Summary |
 | --- | --- |
+| [`PATCH /api/sharing/library`](settings.md#patch-apisharinglibrary) | Changes what the library lets its patrons see of each other: with `places` off, the player shows nobody where anybody else is in a book, whatever each patron chose. A switch left out keeps its value. |
 | [`GET /api/settings`](settings.md#get-apisettings) | Returns file-backed and runtime-effective Settings plus per-plugin groups. |
 | [`PATCH /api/settings`](settings.md#patch-apisettings) | Validates, writes, and reloads allowlisted Settings keys under `reload_lock`. |
 | [`GET /api/diagnostics/reports`](settings.md#get-apidiagnosticsreports) | Lists the diagnostics reports this install sent, newest first, with the IDs the collector gave them. |
@@ -411,6 +413,8 @@ Daemon settings and user preferences.
 | [`POST /api/database/migrate`](settings.md#post-apidatabasemigrate) | Previews the source row counts for a backend migration. |
 | [`GET /api/preferences`](settings.md#get-apipreferences) | Loads preferences for the caller with a 3s timeout, creating defaults when missing. |
 | [`PATCH /api/preferences`](settings.md#patch-apipreferences) | Merges a preferences PATCH onto the caller’s stored row and writes it back. |
+| [`GET /api/sharing`](settings.md#get-apisharing) | Reads what patrons see of each other: the library's switch, and the caller's own choice. |
+| [`PATCH /api/sharing/me`](settings.md#patch-apisharingme) | Changes what the caller lets the other patrons see of them. Hiding is mutual: with `places` false the others do not see where the caller is in a book, and the caller does not see where they are. A choice left out keeps its value. |
 
 ### [Plugins](plugins.md)
 

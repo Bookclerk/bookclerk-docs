@@ -128,6 +128,7 @@ at the record boundary and uses these entities (`Entity::find`,
 - [`patron_links`](patron_links.md): SeaORM entity for `patron_links`: on a branch, the patrons who linked their own account on a library this branch joined (written by `control_plane::record_patron_link`).
 - [`patron_scope_keys`](patron_scope_keys.md): SeaORM entity for the `patron_scope_keys` table: the include and exclude values of a patron scope as rows, so the Library filter joins them instead of binding one parameter per rule.
 - [`patron_scopes`](patron_scopes.md): SeaORM entity for the `patron_scopes` table: a Member's own patron scope, set by an Administrator.
+- [`patron_sharing`](patron_sharing.md): SeaORM entity for the `patron_sharing` table: what one patron shows the other patrons of themselves.
 - [`pending_joins`](pending_joins.md): SeaORM entity for `pending_joins`: on a host joining a library, one sign-in in progress (written by `control_plane::create_pending_join`). The PKCE verifier and the node keys are sealed in `encrypted_secrets`, never stored here.
 - [`person_changes`](person_changes.md): SeaORM entity for `person_changes`: local writes to a linked person's state not yet turned into records (`store::person_records`).
 - [`person_held_works`](person_held_works.md): SeaORM entity for the `person_held_works` table (composite primary key).
@@ -135,6 +136,7 @@ at the record boundary and uses these entities (`Entity::find`,
 - [`person_notified_works`](person_notified_works.md): SeaORM entity for the `person_notified_works` table (composite primary key).
 - [`person_outbox`](person_outbox.md): SeaORM entity for `person_outbox`: records of a person's own state waiting to go out on one link (`store::person_records`).
 - [`person_records`](person_records.md): SeaORM entity for `person_records`: the newest version of each record of a person's own state this install holds (`store::person_records`).
+- [`playback_furthest`](playback_furthest.md): SeaORM entity for `playback_furthest`: the furthest place one person has heard in one edition, per language. Written by `crate::LibraryStore`'s playback methods (`store::playback`).
 - [`playback_sessions`](playback_sessions.md): SeaORM entity for `playback_sessions`: one stretch of listening by one person on one player. A session is also the leave to stream the edition's files from one destination, checked afresh on every request (`control_plane::copies::authorize_playback`).
 - [`player_card_tokens`](player_card_tokens.md): SeaORM entity for `player_card_tokens`: the access and refresh tokens of player library cards, by SHA-256 (`store::player_cards`).
 - [`player_cards`](player_cards.md): SeaORM entity for `player_cards`: how a player library card (a `player` row of `portal_sessions`) was signed in to (`store::player_cards`).

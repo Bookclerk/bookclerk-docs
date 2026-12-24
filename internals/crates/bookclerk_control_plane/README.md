@@ -144,6 +144,8 @@ them does.
 | [`NewPatronLink`](#newpatronlink) | struct | What a patron's sign-in returned, to record with `record_patron_link`. |
 | [`PatronLink`](#patronlink) | struct | One patron's link to their account on one library. |
 | [`PatronLinkHold`](#patronlinkhold) | struct | Held while a person pass checks a patron link and writes what crossed on it (`hold_patron_links`): no patron link is recorded, signed out or cleaned up on this host meanwhile. |
+| [`PatchPatronSharing`](#patchpatronsharing) | struct | `PATCH /api/sharing/library` and `PATCH /api/sharing/me` body. |
+| [`PatronSharing`](#patronsharing) | struct | What the library lets its patrons see of each other. |
 | [`NewPendingJoin`](#newpendingjoin) | struct | What a joining daemon records when it starts a sign-in. |
 | [`PendingJoin`](#pendingjoin) | struct | A pending join as stored (no secrets). |
 | [`TakenJoin`](#takenjoin) | struct | A consumed pending join with its secrets. `Debug` prints no secret. |
@@ -547,6 +549,9 @@ them does.
 | [`patron_person_link`](#patron_person_link) | function | The person link a patron link's own state goes over on this branch. |
 | [`record_patron_link`](#record_patron_link) | function | Seals `card` and records the patron's link as active, replacing an earlier link of the same patron to the same library. |
 | [`sign_out_patron_link`](#sign_out_patron_link) | function | Marks the patron link created at `created_at` signed out, deletes its token, and forgets what the patron's state brought here over it. Answers the link as it now stands, or `None` when there is no such link or a newer one replaced it. |
+| [`change_patron_sharing`](#change_patron_sharing) | function | Changes what the library lets its patrons see of each other, under compare-and-swap, creating the document when absent, and tells open players to read again. |
+| [`parse_patron_sharing_patch`](#parse_patron_sharing_patch) | function | Parses the body of a sharing change from its raw bytes, sans IO, the way the routes read it. |
+| [`patron_sharing`](#patron_sharing) | function | What the library lets its patrons see of each other: the stored document, or everything when nobody has changed it. |
 | [`create_pending_join`](#create_pending_join) | function | Records a sign-in in progress: seals `verifier` and `keys` and writes the row under `hash_token(state)`. Expired rows are purged first. |
 | [`finish_pending_join`](#finish_pending_join) | function | Ends the pending join for `state`: deletes its row and sealed material. |
 | [`open_pending_join`](#open_pending_join) | function | Reads the pending join for `state` without consuming it: its facts and unsealed secrets, so a redeem that fails for a reason a retry can fix (the library unreachable, or its answer lost) can be tried again with the same keys. `None` for an unknown, finished or expired state. |
@@ -4745,6 +4750,39 @@ pub struct PatronLinkHold(/* private */);
 Held while a person pass checks a patron link and writes what crossed
 on it ([`hold_patron_links`](#hold_patron_links)): no patron link is recorded, signed out
 or cleaned up on this host meanwhile.
+
+### PatchPatronSharing
+
+```rust
+pub struct PatchPatronSharing {
+    pub places: Option<bool>,
+}
+```
+
+`PATCH /api/sharing/library` and `PATCH /api/sharing/me` body.
+
+**Fields**
+
+- `places`: Whether places in a book are shown; left out or `null`, it keeps
+  its value.
+
+Implements: `Clone`, `ComposeSchema`, `Copy`, `Debug`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`, `ToSchema`
+
+### PatronSharing
+
+```rust
+pub struct PatronSharing {
+    pub places: bool,
+}
+```
+
+What the library lets its patrons see of each other.
+
+**Fields**
+
+- `places`: Whether the player shows where the other patrons are in a book.
+
+Implements: `Clone`, `ComposeSchema`, `Copy`, `Debug`, `Default`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`, `ToSchema`
 
 ### NewPendingJoin
 
@@ -13773,6 +13811,59 @@ the branch leaves the library, and when the patron unlinks.
 #### Errors
 
 Returns the read or write error.
+
+### change_patron_sharing
+
+```rust
+pub async fn change_patron_sharing(
+    store: &LibraryStore,
+    actor: &ConfigActor,
+    change: PatchPatronSharing,
+) -> Result<PatronSharing>
+```
+
+Changes what the library lets its patrons see of each other, under
+compare-and-swap, creating the document when absent, and tells open
+players to read again.
+
+#### Arguments
+
+* `store` - The library database.
+* `actor` - Who is writing, for authorization and the audit log.
+* `change` - The switches to change; one left out keeps its value.
+
+#### Errors
+
+Returns an error when the actor may not write, or
+`LibraryError::Conflict` when the document keeps changing underneath.
+
+### parse_patron_sharing_patch
+
+```rust
+pub fn parse_patron_sharing_patch(body: &[u8]) -> Result<PatchPatronSharing>
+```
+
+Parses the body of a sharing change from its raw bytes, sans IO, the way
+the routes read it.
+
+#### Errors
+
+Returns `LibraryError::Invalid` for bytes that are not one JSON object
+with at most the key `places`, written once, holding a boolean or
+`null`.
+
+### patron_sharing
+
+```rust
+pub async fn patron_sharing(store: &LibraryStore) -> Result<PatronSharing>
+```
+
+What the library lets its patrons see of each other: the stored
+document, or everything when nobody has changed it.
+
+#### Errors
+
+Returns a read or parse error; callers show nobody then.
 
 ### create_pending_join
 

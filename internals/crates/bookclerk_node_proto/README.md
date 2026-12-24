@@ -2444,6 +2444,7 @@ pub struct ProgressState {
     pub duration_ms: Option<u64>,
     pub finished: bool,
     pub language: Option<String>,
+    pub furthest_ms: Option<u64>,
 }
 ```
 
@@ -2457,6 +2458,9 @@ How far the person has listened to an edition.
 - `language`: The language of the recording the position was measured on
   ([`is_language_code`](#is_language_code)), for files that hold a stream per language;
   `None` when the files have one stream or the player chose none.
+- `furthest_ms`: The furthest place they have heard in that language, in milliseconds
+  on the position's timeline; `None` when they have not listened in it,
+  as for a position set by hand.
 
 Implements: `Clone`, `Debug`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`
 

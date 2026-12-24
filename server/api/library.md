@@ -33409,6 +33409,658 @@ Schema:
 
 A `text/plain` body: a string.
 
+## `GET /api/library/editions/{id}/patrons`
+
+Reads where the patrons of the library are in the book an edition
+releases, on that edition's timeline.
+
+Nobody is listed while the library's switch is off or the caller hides
+their own place, and a patron who hides theirs is never listed.
+
+**Access:** The operator, or any library session, including a library card (refused with 403 `transport_insecure` off loopback without TLS, or `clerk_sign_in_unavailable` where remote installs are not served).
+
+**Credentials:** `operatorToken` or `operatorSession` or `portalSession` or `clerkToken`
+
+### Parameters
+
+- `id` (path) *string*, **required** — Edition id (an `id` in a work's `editions`).
+- `language` (query) *string* — The language that plays, 2 or 3 lowercase letters, when the copy offers a choice; the places are then on that language's timeline.
+
+### Responses
+
+- `200` — The caller and the other patrons who have started the book. Body: [`EditionPatronsJson`](schemas.md#editionpatronsjson) (`application/json`)
+  - `enabled` *boolean*, **required** — Whether the library lets patrons see each other's place. When false nobody is listed.
+  - `sharing` *boolean*, **required** — Whether the caller shows theirs. When false nobody is listed.
+  - `chapters` *integer or null* — How many chapters this edition has; null when it has none. At least 0.
+  - `you` *[`PlaceJson`](schemas.md#placejson) or null* — How far the caller is; null before they have started.
+  - `safe_chapters` *integer or null* — How many chapters, counted from the first, the caller and everybody listed with a place have heard to the end: what is safe to talk about with all of them. Null when nobody is listed with a place or the edition has no chapters. At least 0.
+  - `patrons` *array of [`PatronPlaceJson`](schemas.md#patronplacejson)*, **required** — The other patrons who have started the book, furthest first; those with no comparable place are last.
+- `400` — The language is not 2 or 3 lowercase letters. Body: [`ErrorMessage`](schemas.md#errormessage) (`application/json`)
+  - `error` *string*, **required** — What went wrong, as the handler describes it.
+- `401` — The session ended. Body: [`ErrorMessage`](schemas.md#errormessage) (`application/json`)
+  - `error` *string*, **required** — What went wrong, as the handler describes it.
+- `403` — The session has no library user. A signed-in user who must enroll a second factor first gets `mfa_enrollment_required`. A library card sent over plain HTTP from another machine gets `transport_insecure`. A library card sent where the node API is not mounted gets `clerk_sign_in_unavailable`. Body: [`ErrorMessage`](schemas.md#errormessage) or [`ErrorJson`](schemas.md#errorjson) or [`ErrorJson`](schemas.md#errorjson) or [`ErrorJson`](schemas.md#errorjson) (`application/json`)
+- `404` — No such edition. Body: [`ErrorMessage`](schemas.md#errormessage) (`application/json`)
+  - `error` *string*, **required** — What went wrong, as the handler describes it.
+- `500` — The library could not be read. Body: [`ErrorMessage`](schemas.md#errormessage) (`application/json`)
+  - `error` *string*, **required** — What went wrong, as the handler describes it.
+- `503` — The sign-in could not be checked because the library did not answer in time (`session_check_unavailable`). The response carries `Retry-After`; ask again rather than treating the caller as signed out. Body: [`ErrorJson`](schemas.md#errorjson) (`application/json`)
+  - `error` *string*, **required** — Machine slug (same as [`ErrorBody::code`]).
+  - `message` *string*, **required** — Operator-facing explanation.
+  - `status` *integer (int32)*, **required** — Numeric HTTP status (duplicates the response status for clients). At least 0.
+- `504` — The request ran past the API's time budget. Body: string (`text/plain`)
+
+### Example request
+
+```console
+$ curl 'http://127.0.0.1:8787/api/library/editions/<id>/patrons' \
+    -H 'Authorization: Bearer <operatorToken>'
+```
+
+```powershell
+Invoke-RestMethod -Uri 'http://127.0.0.1:8787/api/library/editions/<id>/patrons' `
+    -Headers @{ Authorization = 'Bearer <operatorToken>' }
+```
+
+```python
+import requests
+
+response = requests.get(
+    "http://127.0.0.1:8787/api/library/editions/<id>/patrons",
+    headers={"Authorization": "Bearer <operatorToken>"},
+)
+print(response.status_code, response.text)
+```
+
+```javascript
+const response = await fetch("http://127.0.0.1:8787/api/library/editions/<id>/patrons", {
+  headers: { Authorization: "Bearer <operatorToken>" },
+});
+console.log(response.status, await response.text());
+```
+
+```rust
+let client = reqwest::Client::new();
+let response = client
+    .get("http://127.0.0.1:8787/api/library/editions/<id>/patrons")
+    .header("Authorization", "Bearer <operatorToken>")
+    .send()
+    .await?;
+println!("{} {}", response.status(), response.text().await?);
+```
+
+### Example response
+
+Status `200`: The caller and the other patrons who have started the book.
+
+```json
+{
+  "enabled": true,
+  "sharing": true,
+  "chapters": 34,
+  "you": {
+    "finished": false,
+    "comparable": true,
+    "chapter": 7,
+    "chapters_heard": 6,
+    "position_ms": 8540000
+  },
+  "safe_chapters": 3,
+  "patrons": [
+    {
+      "patron": {
+        "user_id": 7,
+        "identity_id": 7,
+        "display_name": "Dana Reader",
+        "login_name": "dana",
+        "operator": false,
+        "has_avatar": true,
+        "avatar_source": "upload",
+        "gravatar_hash": "84d2a1a1d9ba6a4c2f4b9d0e7a7c6b5f3e2d1c0b9a8f7e6d5c4b3a2918f7e6d5",
+        "picture_url": "https://accounts.example.com/u/dana/picture.png",
+        "picture_path": "/api/images/aHR0cHM6Ly9hY2NvdW50cy5leGFtcGxlLmNvbS91L2RhbmEvcGljdHVyZS5wbmc.N14rqh66Bok9-eCqJKBNoQ"
+      },
+      "place": {
+        "finished": false,
+        "comparable": true,
+        "chapter": 7,
+        "chapters_heard": 6,
+        "position_ms": 8540000
+      }
+    }
+  ]
+}
+```
+
+Schema:
+
+```json
+{
+  "type": "object",
+  "description": "Where the patrons are in a book.",
+  "required": [
+    "enabled",
+    "sharing",
+    "patrons"
+  ],
+  "properties": {
+    "enabled": {
+      "type": "boolean",
+      "description": "Whether the library lets patrons see each other's place. When false\nnobody is listed.",
+      "example": true
+    },
+    "sharing": {
+      "type": "boolean",
+      "description": "Whether the caller shows theirs. When false nobody is listed.",
+      "example": true
+    },
+    "chapters": {
+      "type": [
+        "integer",
+        "null"
+      ],
+      "description": "How many chapters this edition has; null when it has none.",
+      "example": 34,
+      "minimum": 0
+    },
+    "you": {
+      "oneOf": [
+        {
+          "type": "object",
+          "description": "How far the caller is; null before they have started.",
+          "required": [
+            "finished",
+            "comparable"
+          ],
+          "properties": {
+            "finished": {
+              "type": "boolean",
+              "description": "Whether they finished the book, in any edition or elsewhere.",
+              "example": false
+            },
+            "comparable": {
+              "type": "boolean",
+              "description": "Whether their place can be put on this edition's timeline; the\nfields below are null when it cannot (an abridged or dramatised\nedition, or one cut into other chapters).",
+              "example": true
+            },
+            "chapter": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "description": "The number of the chapter they are in, from 1; null for one who\nfinished, or when the edition has no chapters.",
+              "example": 7,
+              "minimum": 0
+            },
+            "chapters_heard": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "description": "How many chapters they have heard to the end, counted from the\nfirst; null when the edition has no chapters.",
+              "example": 6,
+              "minimum": 0
+            },
+            "position_ms": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "format": "int64",
+              "description": "The furthest place they have heard, in milliseconds on this\nedition's timeline; its end for one who finished, null when that is\nnot known.",
+              "example": 8540000,
+              "minimum": 0
+            }
+          }
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "safe_chapters": {
+      "type": [
+        "integer",
+        "null"
+      ],
+      "description": "How many chapters, counted from the first, the caller and everybody\nlisted with a place have heard to the end: what is safe to talk\nabout with all of them. Null when nobody is listed with a place or\nthe edition has no chapters.",
+      "example": 3,
+      "minimum": 0
+    },
+    "patrons": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "description": "One other patron in the book.",
+        "required": [
+          "patron",
+          "place"
+        ],
+        "properties": {
+          "patron": {
+            "type": "object",
+            "description": "Who, with what their picture is made from.",
+            "properties": {
+              "user_id": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "format": "int64",
+                "description": "First-party `users.id` when the portal identity is linked.",
+                "example": 7
+              },
+              "identity_id": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "format": "int64",
+                "description": "Portal identity that created the wish (dedupe for unlinked identities).",
+                "example": 7
+              },
+              "display_name": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "Display name, identity label, or `\"Operator\"`.",
+                "example": "Dana Reader"
+              },
+              "login_name": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "Local login name when the first-party user has one.",
+                "example": "dana"
+              },
+              "operator": {
+                "type": "boolean",
+                "description": "True when the wish came from the operator token (no portal user).",
+                "example": false
+              },
+              "has_avatar": {
+                "type": "boolean",
+                "description": "True when an uploaded avatar file exists (filled by the daemon).",
+                "example": true
+              },
+              "avatar_source": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "Explicit picture choice when the user has set one.",
+                "example": "upload"
+              },
+              "gravatar_hash": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "SHA-256 hex of the contact email for Gravatar.",
+                "example": "84d2a1a1d9ba6a4c2f4b9d0e7a7c6b5f3e2d1c0b9a8f7e6d5c4b3a2918f7e6d5"
+              },
+              "picture_url": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "HTTPS picture from the wishing identity, when any.",
+                "example": "https://accounts.example.com/u/dana/picture.png"
+              },
+              "picture_path": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "Same-origin 128 px copy of `picture_url` for the web app to show\n(filled by the daemon; never stored).",
+                "example": "/api/images/aHR0cHM6Ly9hY2NvdW50cy5leGFtcGxlLmNvbS91L2RhbmEvcGljdHVyZS5wbmc.N14rqh66Bok9-eCqJKBNoQ"
+              }
+            }
+          },
+          "place": {
+            "type": "object",
+            "description": "How far they are.",
+            "required": [
+              "finished",
+              "comparable"
+            ],
+            "properties": {
+              "finished": {
+                "type": "boolean",
+                "description": "Whether they finished the book, in any edition or elsewhere.",
+                "example": false
+              },
+              "comparable": {
+                "type": "boolean",
+                "description": "Whether their place can be put on this edition's timeline; the\nfields below are null when it cannot (an abridged or dramatised\nedition, or one cut into other chapters).",
+                "example": true
+              },
+              "chapter": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "description": "The number of the chapter they are in, from 1; null for one who\nfinished, or when the edition has no chapters.",
+                "example": 7,
+                "minimum": 0
+              },
+              "chapters_heard": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "description": "How many chapters they have heard to the end, counted from the\nfirst; null when the edition has no chapters.",
+                "example": 6,
+                "minimum": 0
+              },
+              "position_ms": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "format": "int64",
+                "description": "The furthest place they have heard, in milliseconds on this\nedition's timeline; its end for one who finished, null when that is\nnot known.",
+                "example": 8540000,
+                "minimum": 0
+              }
+            }
+          }
+        }
+      },
+      "description": "The other patrons who have started the book, furthest first; those\nwith no comparable place are last."
+    }
+  }
+}
+```
+
+Status `400`: The language is not 2 or 3 lowercase letters.
+
+```json
+{
+  "error": "language must be 2 or 3 lowercase letters"
+}
+```
+
+Schema:
+
+```json
+{
+  "type": "object",
+  "description": "JSON error object with a single `error` message, written by handlers\nthat report a library or plugin error in their own words.",
+  "required": [
+    "error"
+  ],
+  "properties": {
+    "error": {
+      "type": "string",
+      "description": "What went wrong, as the handler describes it.",
+      "example": "plugin instance 3f9c2b7e-1d4a-4c8e-9b2f-6a7d8e9f0a1b not found"
+    }
+  }
+}
+```
+
+Status `401`: The session ended.
+
+```json
+{
+  "error": "sign in again"
+}
+```
+
+Schema:
+
+```json
+{
+  "type": "object",
+  "description": "JSON error object with a single `error` message, written by handlers\nthat report a library or plugin error in their own words.",
+  "required": [
+    "error"
+  ],
+  "properties": {
+    "error": {
+      "type": "string",
+      "description": "What went wrong, as the handler describes it.",
+      "example": "plugin instance 3f9c2b7e-1d4a-4c8e-9b2f-6a7d8e9f0a1b not found"
+    }
+  }
+}
+```
+
+Status `403`: The session has no library user. A signed-in user who must enroll a second factor first gets `mfa_enrollment_required`. A library card sent over plain HTTP from another machine gets `transport_insecure`. A library card sent where the node API is not mounted gets `clerk_sign_in_unavailable`.
+
+```json
+{
+  "error": "clerk_sign_in_unavailable",
+  "message": "This library does not accept clerks on this address.",
+  "status": 403
+}
+```
+
+Schema:
+
+```json
+{
+  "anyOf": [
+    {
+      "anyOf": [
+        {
+          "anyOf": [
+            {
+              "type": "object",
+              "description": "JSON error object with a single `error` message, written by handlers\nthat report a library or plugin error in their own words.",
+              "required": [
+                "error"
+              ],
+              "properties": {
+                "error": {
+                  "type": "string",
+                  "description": "What went wrong, as the handler describes it.",
+                  "example": "plugin instance 3f9c2b7e-1d4a-4c8e-9b2f-6a7d8e9f0a1b not found"
+                }
+              }
+            },
+            {
+              "type": "object",
+              "description": "JSON error object (`error`, `message`, numeric `status`) for API clients.",
+              "required": [
+                "error",
+                "message",
+                "status"
+              ],
+              "properties": {
+                "error": {
+                  "type": "string",
+                  "description": "Machine slug (same as [`ErrorBody::code`]).",
+                  "example": "not_found"
+                },
+                "message": {
+                  "type": "string",
+                  "description": "Operator-facing explanation.",
+                  "example": "That page or resource was not found."
+                },
+                "status": {
+                  "type": "integer",
+                  "format": "int32",
+                  "description": "Numeric HTTP status (duplicates the response status for clients).",
+                  "example": 404,
+                  "minimum": 0
+                }
+              }
+            }
+          ]
+        },
+        {
+          "type": "object",
+          "description": "JSON error object (`error`, `message`, numeric `status`) for API clients.",
+          "required": [
+            "error",
+            "message",
+            "status"
+          ],
+          "properties": {
+            "error": {
+              "type": "string",
+              "description": "Machine slug (same as [`ErrorBody::code`]).",
+              "example": "not_found"
+            },
+            "message": {
+              "type": "string",
+              "description": "Operator-facing explanation.",
+              "example": "That page or resource was not found."
+            },
+            "status": {
+              "type": "integer",
+              "format": "int32",
+              "description": "Numeric HTTP status (duplicates the response status for clients).",
+              "example": 404,
+              "minimum": 0
+            }
+          }
+        }
+      ]
+    },
+    {
+      "type": "object",
+      "description": "JSON error object (`error`, `message`, numeric `status`) for API clients.",
+      "required": [
+        "error",
+        "message",
+        "status"
+      ],
+      "properties": {
+        "error": {
+          "type": "string",
+          "description": "Machine slug (same as [`ErrorBody::code`]).",
+          "example": "not_found"
+        },
+        "message": {
+          "type": "string",
+          "description": "Operator-facing explanation.",
+          "example": "That page or resource was not found."
+        },
+        "status": {
+          "type": "integer",
+          "format": "int32",
+          "description": "Numeric HTTP status (duplicates the response status for clients).",
+          "example": 404,
+          "minimum": 0
+        }
+      }
+    }
+  ]
+}
+```
+
+Status `404`: No such edition.
+
+```json
+{
+  "error": "edition 5d2c8e1a-7b3f-4a6e-9c0d-1e2f3a4b5c6d not found"
+}
+```
+
+Schema:
+
+```json
+{
+  "type": "object",
+  "description": "JSON error object with a single `error` message, written by handlers\nthat report a library or plugin error in their own words.",
+  "required": [
+    "error"
+  ],
+  "properties": {
+    "error": {
+      "type": "string",
+      "description": "What went wrong, as the handler describes it.",
+      "example": "plugin instance 3f9c2b7e-1d4a-4c8e-9b2f-6a7d8e9f0a1b not found"
+    }
+  }
+}
+```
+
+Status `500`: The library could not be read.
+
+```json
+{
+  "error": "the library could not be read"
+}
+```
+
+Schema:
+
+```json
+{
+  "type": "object",
+  "description": "JSON error object with a single `error` message, written by handlers\nthat report a library or plugin error in their own words.",
+  "required": [
+    "error"
+  ],
+  "properties": {
+    "error": {
+      "type": "string",
+      "description": "What went wrong, as the handler describes it.",
+      "example": "plugin instance 3f9c2b7e-1d4a-4c8e-9b2f-6a7d8e9f0a1b not found"
+    }
+  }
+}
+```
+
+Status `503`: The sign-in could not be checked because the library did not answer in time (`session_check_unavailable`). The response carries `Retry-After`; ask again rather than treating the caller as signed out.
+
+```json
+{
+  "error": "session_check_unavailable",
+  "message": "Your sign-in could not be checked yet. Try again in a moment.",
+  "status": 503
+}
+```
+
+Schema:
+
+```json
+{
+  "type": "object",
+  "description": "JSON error object (`error`, `message`, numeric `status`) for API clients.",
+  "required": [
+    "error",
+    "message",
+    "status"
+  ],
+  "properties": {
+    "error": {
+      "type": "string",
+      "description": "Machine slug (same as [`ErrorBody::code`]).",
+      "example": "not_found"
+    },
+    "message": {
+      "type": "string",
+      "description": "Operator-facing explanation.",
+      "example": "That page or resource was not found."
+    },
+    "status": {
+      "type": "integer",
+      "format": "int32",
+      "description": "Numeric HTTP status (duplicates the response status for clients).",
+      "example": 404,
+      "minimum": 0
+    }
+  }
+}
+```
+
+Status `504`: The request ran past the API's time budget.
+
+```text
+request timed out
+```
+
+Schema:
+
+A `text/plain` body: a string.
+
 ## `GET /api/library/editions/{id}/bookmarks`
 
 Lists the caller's bookmarks in an edition.
