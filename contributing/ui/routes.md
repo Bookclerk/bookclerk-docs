@@ -656,7 +656,11 @@ Effective [AppView](api.md#appview).
 ### syncUrlToView()
 
 ```ts
-function syncUrlToView(view, mode?): void;
+function syncUrlToView(
+   view, 
+   mode?, 
+   settings?
+): void;
 ```
 
 Updates the URL bar without a full reload.
@@ -672,6 +676,7 @@ own history entry instead of reopening from the next Observability link.
 | ------ | ------ | ------ | ------ |
 | `view` | [`AppView`](api.md#appview) | `undefined` | View to reflect in the path. |
 | `mode?` | `"push"` \| `"replace"` | `"push"` | History `push` (default) or `replace`. |
+| `settings?` | `SettingsRoute` | `undefined` | The Settings page, when `view` is Settings; the page the address already names when omitted. |
 
 #### Returns
 

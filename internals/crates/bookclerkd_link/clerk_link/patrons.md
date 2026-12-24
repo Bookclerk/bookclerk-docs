@@ -1,6 +1,6 @@
 # bookclerkd_link::clerk_link::patrons
 
-Patron API for patron links: Settings → Account → Linked libraries on a
+Patron API for patron links: Settings → Other libraries on a
 branch (`docs/adr/person-state.md`).
 
 The branch's link to a library keeps the state of one person in step:

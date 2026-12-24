@@ -2,7 +2,7 @@
 
 Operator API for joining a library from the web UI, and for leaving one
 (the welcome screen, the Join wizard and its "I have an invite" tab, and
-Settings → Library → Leave library).
+Settings → Branches → Leave library).
 
 - `GET /api/config/join`: whether this is a fresh install (no Owner,
   no Administrator, no library link, no library card), and the links it
@@ -42,7 +42,7 @@ Settings → Library → Leave library).
   branch of, with their sharing and work settings.
 - `POST /api/config/join/sharing` `{library_id, share_books,
   include_branches, work_for_members?, keep_member_copies?,
-  list_members_books?, keep_copies?}`: Settings → Library's "Share this
+  list_members_books?, keep_copies?}`: Settings → Branches' "Share this
   branch's books with *library*" and "Include books from my own
   branches" (the catalog sync reports them to the library at once),
   "Download for other members of *library*" and "Keep copies of other
@@ -98,9 +98,9 @@ operator-only. Answers carrying a URL with `state` are
 | [`post_join_callback`](#post_join_callback) | function | `POST /api/config/join/callback`: redeems the library's code with the sign-in's sealed verifier and keys. The pending sign-in is kept when the redeem fails for a reason a retry can fix (answered as 502 `join_retry`; the page offers Try again with the same code), and ended on success, refusal, or anything else. |
 | [`post_join_invite`](#post_join_invite) | function | `POST /api/config/join/invite`: join with a pasted branch invite. The link is redeemed once and dropped; it is never logged or echoed. A library slower than `REDEEM_TIMEOUT` is answered 504 `join_pending` while the join carries on and starts its client when it lands. |
 | [`post_join_leave`](#post_join_leave) | function | `POST /api/config/join/leave`: Leave library. The leave runs on its own task, so a request cut short (the client gone, or the API deadline) still records it once the library has been told. |
-| [`post_join_capacity`](#post_join_capacity) | function | `POST /api/config/join/capacity`: Settings → Library's job cap for one library this install is a branch of. The operator or an Owner (verified from the stored role); anyone else gets 403. The running link's share changes at once: its claims stop at the new share and its next heartbeat reports the library the new part of the machine. Jobs it already runs finish. |
-| [`get_join_sharing`](#get_join_sharing) | function | `GET /api/config/join/sharing`: Settings → Library for the operator or an Owner: every library this install is a branch of, with its two sharing settings (`{libraries: [...]}`). |
-| [`post_join_sharing`](#post_join_sharing) | function | `POST /api/config/join/sharing`: Settings → Library's sharing and work settings for one library this install is a branch of (the two book-sharing settings, the two work settings, and optionally "List my members' books"). The operator or an Owner (verified from the stored role); anyone else gets 403. |
+| [`post_join_capacity`](#post_join_capacity) | function | `POST /api/config/join/capacity`: Settings → Branches' job cap for one library this install is a branch of. The operator or an Owner (verified from the stored role); anyone else gets 403. The running link's share changes at once: its claims stop at the new share and its next heartbeat reports the library the new part of the machine. Jobs it already runs finish. |
+| [`get_join_sharing`](#get_join_sharing) | function | `GET /api/config/join/sharing`: Settings → Branches for the operator or an Owner: every library this install is a branch of, with its two sharing settings (`{libraries: [...]}`). |
+| [`post_join_sharing`](#post_join_sharing) | function | `POST /api/config/join/sharing`: Settings → Branches' sharing and work settings for one library this install is a branch of (the two book-sharing settings, the two work settings, and optionally "List my members' books"). The operator or an Owner (verified from the stored role); anyone else gets 403. |
 | [`get_join_window`](#get_join_window) | function | `GET /api/config/join/window`: "Books in other libraries" for the operator or an Owner: every book of each library this install is a branch of, or holds a library card for, merged by work, each edition marked when it is this install's person's (`{libraries, cards, books}`). |
 
 ## Structs
@@ -733,7 +733,7 @@ pub async fn post_join_capacity(
 ) -> Response
 ```
 
-`POST /api/config/join/capacity`: Settings → Library's job cap for one
+`POST /api/config/join/capacity`: Settings → Branches' job cap for one
 library this install is a branch of. The operator or an Owner (verified
 from the stored role); anyone else gets 403. The running link's share
 changes at once: its claims stop at the new share and its next
@@ -749,7 +749,7 @@ pub async fn get_join_sharing(
 ) -> Response
 ```
 
-`GET /api/config/join/sharing`: Settings → Library for the operator or
+`GET /api/config/join/sharing`: Settings → Branches for the operator or
 an Owner: every library this install is a branch of, with its two
 sharing settings (`{libraries: [...]}`).
 
@@ -763,7 +763,7 @@ pub async fn post_join_sharing(
 ) -> Response
 ```
 
-`POST /api/config/join/sharing`: Settings → Library's sharing and work
+`POST /api/config/join/sharing`: Settings → Branches' sharing and work
 settings for one library this install is a branch of (the two
 book-sharing settings, the two work settings, and optionally "List my
 members' books"). The operator or

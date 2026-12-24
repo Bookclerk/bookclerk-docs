@@ -80,7 +80,7 @@ held work, and stops that client; the link is not dialed again.
 - [`connections`](connections.md): Store connections across the libraries this install is a branch of ("Accounts on every instance" in the library catalog network ADR).
 - [`consent`](consent.md): Host consent for owner plugins, per library link (H-4 design, section 5; step 8).
 - [`host_jobs`](host_jobs.md): How a host runs a job a library handed it (H-4 step 9).
-- [`join`](join.md): Operator API for joining a library from the web UI, and for leaving one (the welcome screen, the Join wizard and its "I have an invite" tab, and Settings → Library → Leave library).
+- [`join`](join.md): Operator API for joining a library from the web UI, and for leaving one (the welcome screen, the Join wizard and its "I have an invite" tab, and Settings → Branches → Leave library).
 - [`keeper`](keeper.md): A branch keeping its person's single-keeper store accounts fresh in the libraries it shares them with ("one refresh keeper" in the library catalog network ADR; `bookclerk_control_plane::apply_keeper_update` is the library's side).
 - [`linked_feed`](linked_feed.md): On a branch: trading Discover feeds for its Owner with the library it joined (`docs/adr/person-state.md`, *Linked recommendations*).
 - [`offered_chapters`](offered_chapters.md): The chapters a copy offer carries beside its files.

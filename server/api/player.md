@@ -67,7 +67,7 @@ Status `200`: What an app checks before it offers a sign-in.
     "openid"
   ],
   "authFormData": {
-    "authLoginCustomMessage": "Sign in with a player password from Settings, Account, Player apps.",
+    "authLoginCustomMessage": "Sign in with a player password from Settings, Devices and apps, Player apps.",
     "authOpenIDButtonText": "Sign in with the library",
     "authOpenIDAutoLaunch": false
   }
@@ -134,7 +134,7 @@ Schema:
             "null"
           ],
           "description": "A note under the sign-in form: where to get a player password.",
-          "example": "Sign in with a player password from Settings, Account, Player apps."
+          "example": "Sign in with a player password from Settings, Devices and apps, Player apps."
         },
         "authOpenIDButtonText": {
           "type": "string",
@@ -440,7 +440,7 @@ Status `200`: The patron, the card's tokens and settings.
     ],
     "authOpenIDButtonText": "Sign in with the library",
     "authOpenIDAutoLaunch": false,
-    "authLoginCustomMessage": "Sign in with a player password from Settings, Account, Player apps.",
+    "authLoginCustomMessage": "Sign in with a player password from Settings, Devices and apps, Player apps.",
     "timeZone": "UTC"
   },
   "ereaderDevices": [],
@@ -933,7 +933,7 @@ Schema:
             "null"
           ],
           "description": "The sign-in screen's note.",
-          "example": "Sign in with a player password from Settings, Account, Player apps."
+          "example": "Sign in with a player password from Settings, Devices and apps, Player apps."
         },
         "timeZone": {
           "type": "string",
@@ -1175,7 +1175,7 @@ Status `200`: The patron and the card's new tokens.
     ],
     "authOpenIDButtonText": "Sign in with the library",
     "authOpenIDAutoLaunch": false,
-    "authLoginCustomMessage": "Sign in with a player password from Settings, Account, Player apps.",
+    "authLoginCustomMessage": "Sign in with a player password from Settings, Devices and apps, Player apps.",
     "timeZone": "UTC"
   },
   "ereaderDevices": [],
@@ -1668,7 +1668,7 @@ Schema:
             "null"
           ],
           "description": "The sign-in screen's note.",
-          "example": "Sign in with a player password from Settings, Account, Player apps."
+          "example": "Sign in with a player password from Settings, Devices and apps, Player apps."
         },
         "timeZone": {
           "type": "string",
@@ -2063,7 +2063,7 @@ Status `200`: The patron, the card's tokens and settings.
     ],
     "authOpenIDButtonText": "Sign in with the library",
     "authOpenIDAutoLaunch": false,
-    "authLoginCustomMessage": "Sign in with a player password from Settings, Account, Player apps.",
+    "authLoginCustomMessage": "Sign in with a player password from Settings, Devices and apps, Player apps.",
     "timeZone": "UTC"
   },
   "ereaderDevices": [],
@@ -2556,7 +2556,7 @@ Schema:
             "null"
           ],
           "description": "The sign-in screen's note.",
-          "example": "Sign in with a player password from Settings, Account, Player apps."
+          "example": "Sign in with a player password from Settings, Devices and apps, Player apps."
         },
         "timeZone": {
           "type": "string",
@@ -2891,7 +2891,7 @@ Status `200`: The patron and settings; `user.token` is the card's access token.
     ],
     "authOpenIDButtonText": "Sign in with the library",
     "authOpenIDAutoLaunch": false,
-    "authLoginCustomMessage": "Sign in with a player password from Settings, Account, Player apps.",
+    "authLoginCustomMessage": "Sign in with a player password from Settings, Devices and apps, Player apps.",
     "timeZone": "UTC"
   },
   "ereaderDevices": [],
@@ -3384,7 +3384,7 @@ Schema:
             "null"
           ],
           "description": "The sign-in screen's note.",
-          "example": "Sign in with a player password from Settings, Account, Player apps."
+          "example": "Sign in with a player password from Settings, Devices and apps, Player apps."
         },
         "timeZone": {
           "type": "string",

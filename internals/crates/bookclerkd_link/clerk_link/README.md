@@ -3,8 +3,8 @@
 On a clerk: the libraries this install holds a library card for, and
 the books it reads from them for its person.
 
-A clerk signs in to a library as a person ([`api`]: Settings → Library
-→ Library cards) and is not a node of it: it claims no work, runs none
+A clerk signs in to a library as a person ([`api`]: Settings → Other libraries → Library
+cards) and is not a node of it: it claims no work, runs none
 of that library's plugins, and holds a card instead of node keys
 (`bookclerk_control_plane::record_clerk_link`).
 
@@ -56,9 +56,9 @@ out, and restarts the set on the new store after a database swap.
 
 ## Modules
 
-- [`api`](api.md): Operator API for library cards: Settings → Library → Library cards and the "Sign in with a library card" wizard.
+- [`api`](api.md): Operator API for library cards: Settings → Other libraries → Library cards and the "Sign in with a library card" wizard.
 - [`linked_feed`](linked_feed.md): On a clerk: trading Discover feeds for the card's person with the library (`docs/adr/person-state.md`, *Linked recommendations*).
-- [`patrons`](patrons.md): Patron API for patron links: Settings → Account → Linked libraries on a branch (`docs/adr/person-state.md`).
+- [`patrons`](patrons.md): Patron API for patron links: Settings → Other libraries on a branch (`docs/adr/person-state.md`).
 - [`person`](person.md): On a clerk: keeping the card's person's own state in step with the library (`docs/adr/person-state.md`).
 - [`requests`](requests.md): On a clerk: asking a library this install holds a card for to get a copy of a book, from one of its branches or by downloading it on one of its own store accounts.
 - [`stores`](stores.md): On a clerk: connecting store accounts on a library this install holds a card for.

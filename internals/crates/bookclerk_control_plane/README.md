@@ -118,7 +118,7 @@ them does.
 | [`JobCapRequest`](#jobcaprequest) | struct | A validated job cap change: the library it names (trimmed) and its new cap, `None` for an equal share. |
 | [`LibraryLink`](#librarylink) | struct | One library this install enrolled into. |
 | [`LibraryLinkKeys`](#librarylinkkeys) | struct | The node keys of one library link: the Ed25519 signing seed and the X25519 box secret. Zeroized on drop; `Debug` shows only the public keys. |
-| [`LibraryLinkSettings`](#librarylinksettings) | struct | Every setting Settings → Library changes on one link at once; see `set_library_link_settings`. |
+| [`LibraryLinkSettings`](#librarylinksettings) | struct | Every setting Settings → Branches changes on one link at once; see `set_library_link_settings`. |
 | [`LinkJobCap`](#linkjobcap) | struct | The most jobs a branch runs for one library at once, as its operator set it: 0 (runs nothing for that library) to `LinkJobCap::MAX`. |
 | [`NewLibraryLink`](#newlibrarylink) | struct | What enrollment returned, to record with `record_library_link`. |
 | [`SharingBody`](#sharingbody) | struct | `POST /api/config/join/sharing` body: one library and the settings to change for it. |
@@ -3675,7 +3675,7 @@ pub struct LibraryLinkSettings {
 }
 ```
 
-Every setting Settings → Library changes on one link at once; see
+Every setting Settings → Branches changes on one link at once; see
 [`set_library_link_settings`](#set_library_link_settings).
 
 **Fields**

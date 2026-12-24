@@ -4,7 +4,7 @@ On a branch: sharing this library's books with the library it joined
 (branches of branches).
 
 One [`CatalogSync`](#catalogsync) runs beside each link's client. On every welcomed
-connection, every [`SYNC_INTERVAL`](#sync_interval), and when Settings → Library changes
+connection, every [`SYNC_INTERVAL`](#sync_interval), and when Settings → Branches changes
 a setting ([`notify_sharing_changed`](#notify_sharing_changed)), it:
 
 1. sends `catalog.begin` with the link's two settings ("Share this

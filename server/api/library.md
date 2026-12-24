@@ -10090,7 +10090,7 @@ A `text/plain` body: a string.
 ## `GET /api/config/shared-branches`
 
 `GET /api/config/shared-branches`: the shared nodes (this one and its shared branches) for
-Settings → Shared branches, shaped like `GET /api/config/nodes`. The operator or
+Settings → Branches, shaped like `GET /api/config/nodes`. The operator or
 an Owner sees every one (only the operator may remove one, with
 `DELETE /api/config/nodes/{node_id}`); another user only the ones they
 own, which the nodes listing already shows them. Branches are not listed.
@@ -19678,7 +19678,7 @@ A `text/plain` body: a string.
 
 ## `GET /api/config/join/sharing`
 
-`GET /api/config/join/sharing`: Settings → Library for the operator or
+`GET /api/config/join/sharing`: Settings → Branches for the operator or
 an Owner: every library this install is a branch of, with its two
 sharing settings (`{libraries: [...]}`).
 
@@ -20102,7 +20102,7 @@ A `text/plain` body: a string.
 
 ## `POST /api/config/join/sharing`
 
-`POST /api/config/join/sharing`: Settings → Library's sharing and work
+`POST /api/config/join/sharing`: Settings → Branches' sharing and work
 settings for one library this install is a branch of (the two
 book-sharing settings, the two work settings, and optionally "List my
 members' books"). The operator or
@@ -24117,7 +24117,7 @@ A `text/plain` body: a string.
 
 ## `POST /api/config/join/capacity`
 
-`POST /api/config/join/capacity`: Settings → Library's job cap for one
+`POST /api/config/join/capacity`: Settings → Branches' job cap for one
 library this install is a branch of. The operator or an Owner (verified
 from the stored role); anyone else gets 403. The running link's share
 changes at once: its claims stop at the new share and its next
