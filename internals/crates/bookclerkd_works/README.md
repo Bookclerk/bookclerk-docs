@@ -32,6 +32,7 @@ under *Daemon crates*), never on a crate after it.
 - [`routes`](routes.md): The HTTP routes this crate serves, by who may call them.
 - [`search_index`](search_index.md): This node's full-text works search index, kept current by library events.
 - [`search_rerank`](search_rerank.md): Store search results ordered with their meaning.
+- [`similar_entities`](similar_entities.md): What a series, author or narrator is known for, and the ones most like it: `GET /api/series/{id}/similar` and `GET /api/contributors/{id}/similar`.
 - [`taste_radar`](taste_radar.md): The taste radar of one book: `POST /api/discover/taste/radar` says how close a book lands to each part of the caller's taste.
 - [`wish_intake`](wish_intake.md): Batched wish intake: `POST /api/wishlist` saves the wish at once with the text and identifiers its card already carries, and the `intake_drain` job asks the stores about it later, together with every other wish made meanwhile.
 - [`work_tags`](work_tags.md): Library tags on a work: `GET`/`PUT /api/library/works/{id}/tags`.

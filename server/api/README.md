@@ -291,11 +291,13 @@ Recommendations, catalog search and title metadata.
 | [`DELETE /api/discover/taste/exclusions/{work_id}`](discover.md#delete-apidiscovertasteexclusionswork_id) | Takes a work the caller left out back into their taste. Taking back a work that was not left out changes nothing. |
 | [`DELETE /api/discover/taste/choices`](discover.md#delete-apidiscovertastechoices) | Forgets every choice the caller made about their taste: names, weights, works left out and the library setting. The taste is built again when that changes what it is built from. |
 | [`GET /api/series/{id}`](discover.md#get-apiseriesid) | Reads a series page: every entry the caller may see in reading order, held ones from the Library and the rest as store cards, in one kind of recording at a time. |
+| [`GET /api/series/{id}/similar`](discover.md#get-apiseriesidsimilar) | Lists the series most like one, and what it is known for. |
 | [`GET /api/follows`](discover.md#get-apifollows) | Lists what the caller follows. |
 | [`PUT /api/follows/{kind}/{id}`](discover.md#put-apifollowskindid) | Follows a series, author or narrator, or changes how. |
 | [`DELETE /api/follows/{kind}/{id}`](discover.md#delete-apifollowskindid) | Stops following a series, author or narrator. |
 | [`POST /api/series/{id}/wish`](discover.md#post-apiseriesidwish) | Wishes for a whole series, and keeps wishing. |
 | [`GET /api/contributors/{id}`](discover.md#get-apicontributorsid) | Reads an author or narrator page: their held books, their series, their other books the pool knows and, on an author page, the narrators they work with (on a narrator page, the top genres of their books). |
+| [`GET /api/contributors/{id}/similar`](discover.md#get-apicontributorsidsimilar) | Lists the authors or narrators most like one, and what their books are known for. |
 | [`GET /api/works/{work_id}/entities`](discover.md#get-apiworkswork_identities) | Reads the series, authors and narrators of one work, so a card or a title can link its names to their pages. |
 | [`GET /api/samples/{token}`](discover.md#get-apisamplestoken) | Plays a storefront's sample of a title. |
 | [`POST /api/discover/title-sample`](discover.md#post-apidiscovertitle-sample) | Finds the sample a title's details can play: one cut from the held edition when this node can, else a storefront's. |

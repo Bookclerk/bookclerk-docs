@@ -2392,6 +2392,21 @@ JSON body for `GET /api/config/join`.
 - `default_branch_name` *string*, **required** — The name a join is offered under by default (this machine's name).
 - `links` *array of [`LibraryLinkView`](#librarylinkview)*, **required** — Every library this install is a branch of, with whether its client runs.
 
+## KnownFor
+
+What the books of a series or person are known for, best first.
+
+- `genres` *array of [`KnownLabel`](#knownlabel)*, **required** — Genres, at most 4.
+- `themes` *array of [`KnownLabel`](#knownlabel)*, **required** — Themes, at most 6.
+
+## KnownLabel
+
+A genre or theme the books of a series or person are known for.
+
+- `id` *string or null* — The genre concept's id, which `genre` of `GET /api/library/works` takes; absent for a theme read from the books' descriptions.
+- `label` *string*, **required** — The name shown.
+- `work_ids` *array of string*, **required** — The works of the series or person that carry it.
+
 ## LameConfig
 
 LAME encoder tuning (classic `Lame*` settings).
@@ -5915,6 +5930,36 @@ One OIDC identity provider offered on the sign-in page.
 - `id` *string*, **required** — Provider id from `[auth.oidc.providers]`, used in `/api/auth/oidc/{id}/start`.
 - `name` *string*, **required** — Button label.
 - `preset` *string or null* — Known social preset the client may style (`google`, `github`, …), when the provider matches one.
+
+## SimilarCoverJson
+
+A cover of a similar series' or person's books.
+
+- `work_id` *string*, **required** — The library's id of the work.
+- `title` *string*, **required** — The book's title.
+- `cover_path` *string or null* — Path of its cover on this server; absent when there is none.
+
+## SimilarEntitiesJson
+
+What a series or person is known for, and the ones most like it.
+
+- `known_for` *[`KnownFor`](#knownfor)*, **required** — Genres and themes its books share, best first. Given whatever `state` is.
+- `state` *[`MeaningState`](#meaningstate)*, **required** — `ready` when `similar` was looked up; otherwise why it is empty.
+- `pending` *boolean*, **required** — Whether store books are still being read by the model: asking again in a few seconds may list more.
+- `similar` *array of [`SimilarEntityJson`](#similarentityjson)*, **required** — The most alike in the library and at the stores, closest first, at most 12.
+
+## SimilarEntityJson
+
+A series or person like the one asked about.
+
+- `id` *string*, **required** — The id its page is opened with.
+- `name` *string*, **required** — Display name.
+- `authors` *array of [`EntityLinkJson`](#entitylinkjson)*, **required** — A series' authors, most books first; empty for a person.
+- `image_path` *string or null* — Path of a person's picture on this server; absent for a series and when no store has one.
+- `books` *integer*, **required** — Its books the caller may see, in the library and at the stores. At least 0.
+- `held` *integer*, **required** — How many of those the library holds. At least 0.
+- `covers` *array of [`SimilarCoverJson`](#similarcoverjson)*, **required** — Up to five of its books for their covers: a series' in reading order, a person's with the library's own first.
+- `shared` *array of string*, **required** — Genres and themes both are known for, at most three: why they are alike. Empty when they are only close in meaning.
 
 ## SimilarWorks
 

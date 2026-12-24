@@ -13293,6 +13293,553 @@ Schema:
 
 A `text/plain` body: a string.
 
+## `GET /api/series/{id}/similar`
+
+Lists the series most like one, and what it is known for.
+
+Two series are alike when their books are, taken together, as the
+library's embedding model reads them. The library's own series and
+those of store books are listed together, closest first, each with the
+genres and themes both are known for. Only books inside the caller's
+scope count, and a series is never compared by name.
+
+Slower than the series' own page, so ask for it after the page is
+shown.
+
+**Access:** The operator, or any library session, including a library card (refused with 403 `transport_insecure` off loopback without TLS, or `clerk_sign_in_unavailable` where remote installs are not served).
+
+**Credentials:** `operatorToken` or `operatorSession` or `portalSession` or `clerkToken`
+
+### Parameters
+
+- `id` (path) *string*, **required** — The series' id; an id a merge retired reads the series it merged into.
+
+### Responses
+
+- `200` — What it is known for, and the similar series or why there are none. Body: [`SimilarEntitiesJson`](schemas.md#similarentitiesjson) (`application/json`)
+  - `known_for` *[`KnownFor`](schemas.md#knownfor)*, **required** — Genres and themes its books share, best first. Given whatever `state` is.
+  - `state` *[`MeaningState`](schemas.md#meaningstate)*, **required** — `ready` when `similar` was looked up; otherwise why it is empty.
+  - `pending` *boolean*, **required** — Whether store books are still being read by the model: asking again in a few seconds may list more.
+  - `similar` *array of [`SimilarEntityJson`](schemas.md#similarentityjson)*, **required** — The most alike in the library and at the stores, closest first, at most 12.
+- `401` — The session ended. Body: [`ErrorMessage`](schemas.md#errormessage) (`application/json`)
+  - `error` *string*, **required** — What went wrong, as the handler describes it.
+- `403` — A signed-in user who must enroll a second factor first gets `mfa_enrollment_required`. A library card sent over plain HTTP from another machine gets `transport_insecure`. A library card sent where the node API is not mounted gets `clerk_sign_in_unavailable`. Body: [`ErrorJson`](schemas.md#errorjson) (`application/json`)
+  - `error` *string*, **required** — Machine slug (same as [`ErrorBody::code`]).
+  - `message` *string*, **required** — Operator-facing explanation.
+  - `status` *integer (int32)*, **required** — Numeric HTTP status (duplicates the response status for clients). At least 0.
+- `404` — No such series, or the caller's scope hides it. Body: [`ErrorMessage`](schemas.md#errormessage) (`application/json`)
+  - `error` *string*, **required** — What went wrong, as the handler describes it.
+- `500` — The library could not be read. Body: [`ErrorMessage`](schemas.md#errormessage) (`application/json`)
+  - `error` *string*, **required** — What went wrong, as the handler describes it.
+- `503` — The sign-in could not be checked because the library did not answer in time (`session_check_unavailable`). The response carries `Retry-After`; ask again rather than treating the caller as signed out. Body: [`ErrorJson`](schemas.md#errorjson) (`application/json`)
+  - `error` *string*, **required** — Machine slug (same as [`ErrorBody::code`]).
+  - `message` *string*, **required** — Operator-facing explanation.
+  - `status` *integer (int32)*, **required** — Numeric HTTP status (duplicates the response status for clients). At least 0.
+- `504` — The request ran past the API's time budget. Body: string (`text/plain`)
+
+### Example request
+
+```console
+$ curl 'http://127.0.0.1:8787/api/series/<id>/similar' \
+    -H 'Authorization: Bearer <operatorToken>'
+```
+
+```powershell
+Invoke-RestMethod -Uri 'http://127.0.0.1:8787/api/series/<id>/similar' `
+    -Headers @{ Authorization = 'Bearer <operatorToken>' }
+```
+
+```python
+import requests
+
+response = requests.get(
+    "http://127.0.0.1:8787/api/series/<id>/similar",
+    headers={"Authorization": "Bearer <operatorToken>"},
+)
+print(response.status_code, response.text)
+```
+
+```javascript
+const response = await fetch("http://127.0.0.1:8787/api/series/<id>/similar", {
+  headers: { Authorization: "Bearer <operatorToken>" },
+});
+console.log(response.status, await response.text());
+```
+
+```rust
+let client = reqwest::Client::new();
+let response = client
+    .get("http://127.0.0.1:8787/api/series/<id>/similar")
+    .header("Authorization", "Bearer <operatorToken>")
+    .send()
+    .await?;
+println!("{} {}", response.status(), response.text().await?);
+```
+
+### Example response
+
+Status `200`: What it is known for, and the similar series or why there are none.
+
+```json
+{
+  "known_for": {
+    "genres": [
+      {
+        "id": "space-opera",
+        "label": "Space Opera",
+        "work_ids": [
+          "0b8f6a52-3c1d-4e2f-9a7b-6c5d4e3f2a1b"
+        ]
+      }
+    ],
+    "themes": [
+      {
+        "id": "space-opera",
+        "label": "Space Opera",
+        "work_ids": [
+          "0b8f6a52-3c1d-4e2f-9a7b-6c5d4e3f2a1b"
+        ]
+      }
+    ]
+  },
+  "state": "ready",
+  "pending": false,
+  "similar": [
+    {
+      "id": "ser_923b1b33f6d5e7adca185a308b05436c",
+      "name": "Red Rising",
+      "authors": [
+        {
+          "id": "ser_923b1b33f6d5e7adca185a308b05436c",
+          "name": "The Expanse"
+        }
+      ],
+      "image_path": "/api/covers/eyJ1IjoiaHR0cHM6Ly9pbWFnZXMuZXhhbXBsZS5jb20vYy5qcGcifQ",
+      "books": 6,
+      "held": 2,
+      "covers": [
+        {
+          "work_id": "0b8f6a52-3c1d-4e2f-9a7b-6c5d4e3f2a1b",
+          "title": "Leviathan Wakes"
+        }
+      ],
+      "shared": [
+        "Space Opera",
+        "Military Science Fiction"
+      ]
+    }
+  ]
+}
+```
+
+Schema:
+
+```json
+{
+  "type": "object",
+  "description": "What a series or person is known for, and the ones most like it.",
+  "required": [
+    "known_for",
+    "state",
+    "pending",
+    "similar"
+  ],
+  "properties": {
+    "known_for": {
+      "type": "object",
+      "description": "Genres and themes its books share, best first. Given whatever\n`state` is.",
+      "required": [
+        "genres",
+        "themes"
+      ],
+      "properties": {
+        "genres": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "description": "A genre or theme the books of a series or person are known for.",
+            "required": [
+              "label",
+              "work_ids"
+            ],
+            "properties": {
+              "id": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "The genre concept's id, which `genre` of `GET /api/library/works`\ntakes; absent for a theme read from the books' descriptions.",
+                "example": "space-opera"
+              },
+              "label": {
+                "type": "string",
+                "description": "The name shown.",
+                "example": "Space Opera"
+              },
+              "work_ids": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "description": "The works of the series or person that carry it.",
+                "example": [
+                  "0b8f6a52-3c1d-4e2f-9a7b-6c5d4e3f2a1b"
+                ]
+              }
+            }
+          },
+          "description": "Genres, at most 4."
+        },
+        "themes": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "description": "A genre or theme the books of a series or person are known for.",
+            "required": [
+              "label",
+              "work_ids"
+            ],
+            "properties": {
+              "id": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "The genre concept's id, which `genre` of `GET /api/library/works`\ntakes; absent for a theme read from the books' descriptions.",
+                "example": "space-opera"
+              },
+              "label": {
+                "type": "string",
+                "description": "The name shown.",
+                "example": "Space Opera"
+              },
+              "work_ids": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "description": "The works of the series or person that carry it.",
+                "example": [
+                  "0b8f6a52-3c1d-4e2f-9a7b-6c5d4e3f2a1b"
+                ]
+              }
+            }
+          },
+          "description": "Themes, at most 6."
+        }
+      }
+    },
+    "state": {
+      "type": "string",
+      "description": "`ready` when `similar` was looked up; otherwise why it is empty.",
+      "enum": [
+        "ready",
+        "no_model",
+        "embedding"
+      ]
+    },
+    "pending": {
+      "type": "boolean",
+      "description": "Whether store books are still being read by the model: asking again\nin a few seconds may list more.",
+      "example": false
+    },
+    "similar": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "description": "A series or person like the one asked about.",
+        "required": [
+          "id",
+          "name",
+          "authors",
+          "books",
+          "held",
+          "covers",
+          "shared"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The id its page is opened with.",
+            "example": "ser_923b1b33f6d5e7adca185a308b05436c"
+          },
+          "name": {
+            "type": "string",
+            "description": "Display name.",
+            "example": "Red Rising"
+          },
+          "authors": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "description": "A series or person, as a page links to it.",
+              "required": [
+                "id",
+                "name"
+              ],
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "description": "The library's id for the series or person.",
+                  "example": "ser_923b1b33f6d5e7adca185a308b05436c"
+                },
+                "name": {
+                  "type": "string",
+                  "description": "Display name.",
+                  "example": "The Expanse"
+                }
+              }
+            },
+            "description": "A series' authors, most books first; empty for a person."
+          },
+          "image_path": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Path of a person's picture on this server; absent for a series and\nwhen no store has one.",
+            "example": "/api/covers/eyJ1IjoiaHR0cHM6Ly9pbWFnZXMuZXhhbXBsZS5jb20vYy5qcGcifQ"
+          },
+          "books": {
+            "type": "integer",
+            "description": "Its books the caller may see, in the library and at the stores.",
+            "example": 6,
+            "minimum": 0
+          },
+          "held": {
+            "type": "integer",
+            "description": "How many of those the library holds.",
+            "example": 2,
+            "minimum": 0
+          },
+          "covers": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "description": "A cover of a similar series' or person's books.",
+              "required": [
+                "work_id",
+                "title"
+              ],
+              "properties": {
+                "work_id": {
+                  "type": "string",
+                  "description": "The library's id of the work.",
+                  "example": "0b8f6a52-3c1d-4e2f-9a7b-6c5d4e3f2a1b"
+                },
+                "title": {
+                  "type": "string",
+                  "description": "The book's title.",
+                  "example": "Leviathan Wakes"
+                },
+                "cover_path": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "Path of its cover on this server; absent when there is none.",
+                  "example": "/api/covers/eyJ1IjoiaHR0cHM6Ly9pbWFnZXMuZXhhbXBsZS5jb20vYy5qcGcifQ"
+                }
+              }
+            },
+            "description": "Up to five of its books for their covers: a series' in reading\norder, a person's with the library's own first."
+          },
+          "shared": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Genres and themes both are known for, at most three: why they are\nalike. Empty when they are only close in meaning.",
+            "example": [
+              "Space Opera",
+              "Military Science Fiction"
+            ]
+          }
+        }
+      },
+      "description": "The most alike in the library and at the stores, closest first, at\nmost 12."
+    }
+  }
+}
+```
+
+Status `401`: The session ended.
+
+```json
+{
+  "error": "sign in again"
+}
+```
+
+Schema:
+
+```json
+{
+  "type": "object",
+  "description": "JSON error object with a single `error` message, written by handlers\nthat report a library or plugin error in their own words.",
+  "required": [
+    "error"
+  ],
+  "properties": {
+    "error": {
+      "type": "string",
+      "description": "What went wrong, as the handler describes it.",
+      "example": "plugin instance 3f9c2b7e-1d4a-4c8e-9b2f-6a7d8e9f0a1b not found"
+    }
+  }
+}
+```
+
+Status `403`: A signed-in user who must enroll a second factor first gets `mfa_enrollment_required`. A library card sent over plain HTTP from another machine gets `transport_insecure`. A library card sent where the node API is not mounted gets `clerk_sign_in_unavailable`.
+
+```json
+{
+  "error": "clerk_sign_in_unavailable",
+  "message": "This library does not accept clerks on this address.",
+  "status": 403
+}
+```
+
+Schema:
+
+```json
+{
+  "type": "object",
+  "description": "JSON error object (`error`, `message`, numeric `status`) for API clients.",
+  "required": [
+    "error",
+    "message",
+    "status"
+  ],
+  "properties": {
+    "error": {
+      "type": "string",
+      "description": "Machine slug (same as [`ErrorBody::code`]).",
+      "example": "not_found"
+    },
+    "message": {
+      "type": "string",
+      "description": "Operator-facing explanation.",
+      "example": "That page or resource was not found."
+    },
+    "status": {
+      "type": "integer",
+      "format": "int32",
+      "description": "Numeric HTTP status (duplicates the response status for clients).",
+      "example": 404,
+      "minimum": 0
+    }
+  }
+}
+```
+
+Status `404`: No such series, or the caller's scope hides it.
+
+```json
+{
+  "error": "series not found"
+}
+```
+
+Schema:
+
+```json
+{
+  "type": "object",
+  "description": "JSON error object with a single `error` message, written by handlers\nthat report a library or plugin error in their own words.",
+  "required": [
+    "error"
+  ],
+  "properties": {
+    "error": {
+      "type": "string",
+      "description": "What went wrong, as the handler describes it.",
+      "example": "plugin instance 3f9c2b7e-1d4a-4c8e-9b2f-6a7d8e9f0a1b not found"
+    }
+  }
+}
+```
+
+Status `500`: The library could not be read.
+
+```json
+{
+  "error": "the library could not be read"
+}
+```
+
+Schema:
+
+```json
+{
+  "type": "object",
+  "description": "JSON error object with a single `error` message, written by handlers\nthat report a library or plugin error in their own words.",
+  "required": [
+    "error"
+  ],
+  "properties": {
+    "error": {
+      "type": "string",
+      "description": "What went wrong, as the handler describes it.",
+      "example": "plugin instance 3f9c2b7e-1d4a-4c8e-9b2f-6a7d8e9f0a1b not found"
+    }
+  }
+}
+```
+
+Status `503`: The sign-in could not be checked because the library did not answer in time (`session_check_unavailable`). The response carries `Retry-After`; ask again rather than treating the caller as signed out.
+
+```json
+{
+  "error": "session_check_unavailable",
+  "message": "Your sign-in could not be checked yet. Try again in a moment.",
+  "status": 503
+}
+```
+
+Schema:
+
+```json
+{
+  "type": "object",
+  "description": "JSON error object (`error`, `message`, numeric `status`) for API clients.",
+  "required": [
+    "error",
+    "message",
+    "status"
+  ],
+  "properties": {
+    "error": {
+      "type": "string",
+      "description": "Machine slug (same as [`ErrorBody::code`]).",
+      "example": "not_found"
+    },
+    "message": {
+      "type": "string",
+      "description": "Operator-facing explanation.",
+      "example": "That page or resource was not found."
+    },
+    "status": {
+      "type": "integer",
+      "format": "int32",
+      "description": "Numeric HTTP status (duplicates the response status for clients).",
+      "example": 404,
+      "minimum": 0
+    }
+  }
+}
+```
+
+Status `504`: The request ran past the API's time budget.
+
+```text
+request timed out
+```
+
+Schema:
+
+A `text/plain` body: a string.
+
 ## `GET /api/follows`
 
 Lists what the caller follows.
@@ -15957,6 +16504,562 @@ Schema:
           "type": "null"
         }
       ]
+    }
+  }
+}
+```
+
+Status `400`: `role` is neither `author` nor `narrator`.
+
+```text
+Failed to deserialize query string: role: unknown variant `editor`, expected `author` or `narrator`
+```
+
+Schema:
+
+A `text/plain` body: a string.
+
+Status `401`: The session ended.
+
+```json
+{
+  "error": "sign in again"
+}
+```
+
+Schema:
+
+```json
+{
+  "type": "object",
+  "description": "JSON error object with a single `error` message, written by handlers\nthat report a library or plugin error in their own words.",
+  "required": [
+    "error"
+  ],
+  "properties": {
+    "error": {
+      "type": "string",
+      "description": "What went wrong, as the handler describes it.",
+      "example": "plugin instance 3f9c2b7e-1d4a-4c8e-9b2f-6a7d8e9f0a1b not found"
+    }
+  }
+}
+```
+
+Status `403`: A signed-in user who must enroll a second factor first gets `mfa_enrollment_required`. A library card sent over plain HTTP from another machine gets `transport_insecure`. A library card sent where the node API is not mounted gets `clerk_sign_in_unavailable`.
+
+```json
+{
+  "error": "clerk_sign_in_unavailable",
+  "message": "This library does not accept clerks on this address.",
+  "status": 403
+}
+```
+
+Schema:
+
+```json
+{
+  "type": "object",
+  "description": "JSON error object (`error`, `message`, numeric `status`) for API clients.",
+  "required": [
+    "error",
+    "message",
+    "status"
+  ],
+  "properties": {
+    "error": {
+      "type": "string",
+      "description": "Machine slug (same as [`ErrorBody::code`]).",
+      "example": "not_found"
+    },
+    "message": {
+      "type": "string",
+      "description": "Operator-facing explanation.",
+      "example": "That page or resource was not found."
+    },
+    "status": {
+      "type": "integer",
+      "format": "int32",
+      "description": "Numeric HTTP status (duplicates the response status for clients).",
+      "example": 404,
+      "minimum": 0
+    }
+  }
+}
+```
+
+Status `404`: No such person, or the caller's scope hides them.
+
+```json
+{
+  "error": "person not found"
+}
+```
+
+Schema:
+
+```json
+{
+  "type": "object",
+  "description": "JSON error object with a single `error` message, written by handlers\nthat report a library or plugin error in their own words.",
+  "required": [
+    "error"
+  ],
+  "properties": {
+    "error": {
+      "type": "string",
+      "description": "What went wrong, as the handler describes it.",
+      "example": "plugin instance 3f9c2b7e-1d4a-4c8e-9b2f-6a7d8e9f0a1b not found"
+    }
+  }
+}
+```
+
+Status `500`: The library could not be read.
+
+```json
+{
+  "error": "the library could not be read"
+}
+```
+
+Schema:
+
+```json
+{
+  "type": "object",
+  "description": "JSON error object with a single `error` message, written by handlers\nthat report a library or plugin error in their own words.",
+  "required": [
+    "error"
+  ],
+  "properties": {
+    "error": {
+      "type": "string",
+      "description": "What went wrong, as the handler describes it.",
+      "example": "plugin instance 3f9c2b7e-1d4a-4c8e-9b2f-6a7d8e9f0a1b not found"
+    }
+  }
+}
+```
+
+Status `503`: The sign-in could not be checked because the library did not answer in time (`session_check_unavailable`). The response carries `Retry-After`; ask again rather than treating the caller as signed out.
+
+```json
+{
+  "error": "session_check_unavailable",
+  "message": "Your sign-in could not be checked yet. Try again in a moment.",
+  "status": 503
+}
+```
+
+Schema:
+
+```json
+{
+  "type": "object",
+  "description": "JSON error object (`error`, `message`, numeric `status`) for API clients.",
+  "required": [
+    "error",
+    "message",
+    "status"
+  ],
+  "properties": {
+    "error": {
+      "type": "string",
+      "description": "Machine slug (same as [`ErrorBody::code`]).",
+      "example": "not_found"
+    },
+    "message": {
+      "type": "string",
+      "description": "Operator-facing explanation.",
+      "example": "That page or resource was not found."
+    },
+    "status": {
+      "type": "integer",
+      "format": "int32",
+      "description": "Numeric HTTP status (duplicates the response status for clients).",
+      "example": 404,
+      "minimum": 0
+    }
+  }
+}
+```
+
+Status `504`: The request ran past the API's time budget.
+
+```text
+request timed out
+```
+
+Schema:
+
+A `text/plain` body: a string.
+
+## `GET /api/contributors/{id}/similar`
+
+Lists the authors or narrators most like one, and what their books are
+known for.
+
+Two people are alike when the books they wrote (or read) are, taken
+together, as the library's embedding model reads them. Someone most of
+whose books are also this person's is left out. Otherwise as
+`GET /api/series/{id}/similar`.
+
+**Access:** The operator, or any library session, including a library card (refused with 403 `transport_insecure` off loopback without TLS, or `clerk_sign_in_unavailable` where remote installs are not served).
+
+**Credentials:** `operatorToken` or `operatorSession` or `portalSession` or `clerkToken`
+
+### Parameters
+
+- `id` (path) *string*, **required** — The person's id; an id a merge retired reads the person it merged into.
+- `role` (query) *one of `author`, `narrator`* — `author` (default) or `narrator`.
+
+### Responses
+
+- `200` — What their books are known for, and the similar people or why there are none. Body: [`SimilarEntitiesJson`](schemas.md#similarentitiesjson) (`application/json`)
+  - `known_for` *[`KnownFor`](schemas.md#knownfor)*, **required** — Genres and themes its books share, best first. Given whatever `state` is.
+  - `state` *[`MeaningState`](schemas.md#meaningstate)*, **required** — `ready` when `similar` was looked up; otherwise why it is empty.
+  - `pending` *boolean*, **required** — Whether store books are still being read by the model: asking again in a few seconds may list more.
+  - `similar` *array of [`SimilarEntityJson`](schemas.md#similarentityjson)*, **required** — The most alike in the library and at the stores, closest first, at most 12.
+- `400` — `role` is neither `author` nor `narrator`. Body: string (`text/plain`)
+- `401` — The session ended. Body: [`ErrorMessage`](schemas.md#errormessage) (`application/json`)
+  - `error` *string*, **required** — What went wrong, as the handler describes it.
+- `403` — A signed-in user who must enroll a second factor first gets `mfa_enrollment_required`. A library card sent over plain HTTP from another machine gets `transport_insecure`. A library card sent where the node API is not mounted gets `clerk_sign_in_unavailable`. Body: [`ErrorJson`](schemas.md#errorjson) (`application/json`)
+  - `error` *string*, **required** — Machine slug (same as [`ErrorBody::code`]).
+  - `message` *string*, **required** — Operator-facing explanation.
+  - `status` *integer (int32)*, **required** — Numeric HTTP status (duplicates the response status for clients). At least 0.
+- `404` — No such person, or the caller's scope hides them. Body: [`ErrorMessage`](schemas.md#errormessage) (`application/json`)
+  - `error` *string*, **required** — What went wrong, as the handler describes it.
+- `500` — The library could not be read. Body: [`ErrorMessage`](schemas.md#errormessage) (`application/json`)
+  - `error` *string*, **required** — What went wrong, as the handler describes it.
+- `503` — The sign-in could not be checked because the library did not answer in time (`session_check_unavailable`). The response carries `Retry-After`; ask again rather than treating the caller as signed out. Body: [`ErrorJson`](schemas.md#errorjson) (`application/json`)
+  - `error` *string*, **required** — Machine slug (same as [`ErrorBody::code`]).
+  - `message` *string*, **required** — Operator-facing explanation.
+  - `status` *integer (int32)*, **required** — Numeric HTTP status (duplicates the response status for clients). At least 0.
+- `504` — The request ran past the API's time budget. Body: string (`text/plain`)
+
+### Example request
+
+```console
+$ curl 'http://127.0.0.1:8787/api/contributors/<id>/similar' \
+    -H 'Authorization: Bearer <operatorToken>'
+```
+
+```powershell
+Invoke-RestMethod -Uri 'http://127.0.0.1:8787/api/contributors/<id>/similar' `
+    -Headers @{ Authorization = 'Bearer <operatorToken>' }
+```
+
+```python
+import requests
+
+response = requests.get(
+    "http://127.0.0.1:8787/api/contributors/<id>/similar",
+    headers={"Authorization": "Bearer <operatorToken>"},
+)
+print(response.status_code, response.text)
+```
+
+```javascript
+const response = await fetch("http://127.0.0.1:8787/api/contributors/<id>/similar", {
+  headers: { Authorization: "Bearer <operatorToken>" },
+});
+console.log(response.status, await response.text());
+```
+
+```rust
+let client = reqwest::Client::new();
+let response = client
+    .get("http://127.0.0.1:8787/api/contributors/<id>/similar")
+    .header("Authorization", "Bearer <operatorToken>")
+    .send()
+    .await?;
+println!("{} {}", response.status(), response.text().await?);
+```
+
+### Example response
+
+Status `200`: What their books are known for, and the similar people or why there are none.
+
+```json
+{
+  "known_for": {
+    "genres": [
+      {
+        "id": "space-opera",
+        "label": "Space Opera",
+        "work_ids": [
+          "0b8f6a52-3c1d-4e2f-9a7b-6c5d4e3f2a1b"
+        ]
+      }
+    ],
+    "themes": [
+      {
+        "id": "space-opera",
+        "label": "Space Opera",
+        "work_ids": [
+          "0b8f6a52-3c1d-4e2f-9a7b-6c5d4e3f2a1b"
+        ]
+      }
+    ]
+  },
+  "state": "ready",
+  "pending": false,
+  "similar": [
+    {
+      "id": "ser_923b1b33f6d5e7adca185a308b05436c",
+      "name": "Red Rising",
+      "authors": [
+        {
+          "id": "ser_923b1b33f6d5e7adca185a308b05436c",
+          "name": "The Expanse"
+        }
+      ],
+      "image_path": "/api/covers/eyJ1IjoiaHR0cHM6Ly9pbWFnZXMuZXhhbXBsZS5jb20vYy5qcGcifQ",
+      "books": 6,
+      "held": 2,
+      "covers": [
+        {
+          "work_id": "0b8f6a52-3c1d-4e2f-9a7b-6c5d4e3f2a1b",
+          "title": "Leviathan Wakes"
+        }
+      ],
+      "shared": [
+        "Space Opera",
+        "Military Science Fiction"
+      ]
+    }
+  ]
+}
+```
+
+Schema:
+
+```json
+{
+  "type": "object",
+  "description": "What a series or person is known for, and the ones most like it.",
+  "required": [
+    "known_for",
+    "state",
+    "pending",
+    "similar"
+  ],
+  "properties": {
+    "known_for": {
+      "type": "object",
+      "description": "Genres and themes its books share, best first. Given whatever\n`state` is.",
+      "required": [
+        "genres",
+        "themes"
+      ],
+      "properties": {
+        "genres": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "description": "A genre or theme the books of a series or person are known for.",
+            "required": [
+              "label",
+              "work_ids"
+            ],
+            "properties": {
+              "id": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "The genre concept's id, which `genre` of `GET /api/library/works`\ntakes; absent for a theme read from the books' descriptions.",
+                "example": "space-opera"
+              },
+              "label": {
+                "type": "string",
+                "description": "The name shown.",
+                "example": "Space Opera"
+              },
+              "work_ids": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "description": "The works of the series or person that carry it.",
+                "example": [
+                  "0b8f6a52-3c1d-4e2f-9a7b-6c5d4e3f2a1b"
+                ]
+              }
+            }
+          },
+          "description": "Genres, at most 4."
+        },
+        "themes": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "description": "A genre or theme the books of a series or person are known for.",
+            "required": [
+              "label",
+              "work_ids"
+            ],
+            "properties": {
+              "id": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "The genre concept's id, which `genre` of `GET /api/library/works`\ntakes; absent for a theme read from the books' descriptions.",
+                "example": "space-opera"
+              },
+              "label": {
+                "type": "string",
+                "description": "The name shown.",
+                "example": "Space Opera"
+              },
+              "work_ids": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "description": "The works of the series or person that carry it.",
+                "example": [
+                  "0b8f6a52-3c1d-4e2f-9a7b-6c5d4e3f2a1b"
+                ]
+              }
+            }
+          },
+          "description": "Themes, at most 6."
+        }
+      }
+    },
+    "state": {
+      "type": "string",
+      "description": "`ready` when `similar` was looked up; otherwise why it is empty.",
+      "enum": [
+        "ready",
+        "no_model",
+        "embedding"
+      ]
+    },
+    "pending": {
+      "type": "boolean",
+      "description": "Whether store books are still being read by the model: asking again\nin a few seconds may list more.",
+      "example": false
+    },
+    "similar": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "description": "A series or person like the one asked about.",
+        "required": [
+          "id",
+          "name",
+          "authors",
+          "books",
+          "held",
+          "covers",
+          "shared"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The id its page is opened with.",
+            "example": "ser_923b1b33f6d5e7adca185a308b05436c"
+          },
+          "name": {
+            "type": "string",
+            "description": "Display name.",
+            "example": "Red Rising"
+          },
+          "authors": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "description": "A series or person, as a page links to it.",
+              "required": [
+                "id",
+                "name"
+              ],
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "description": "The library's id for the series or person.",
+                  "example": "ser_923b1b33f6d5e7adca185a308b05436c"
+                },
+                "name": {
+                  "type": "string",
+                  "description": "Display name.",
+                  "example": "The Expanse"
+                }
+              }
+            },
+            "description": "A series' authors, most books first; empty for a person."
+          },
+          "image_path": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Path of a person's picture on this server; absent for a series and\nwhen no store has one.",
+            "example": "/api/covers/eyJ1IjoiaHR0cHM6Ly9pbWFnZXMuZXhhbXBsZS5jb20vYy5qcGcifQ"
+          },
+          "books": {
+            "type": "integer",
+            "description": "Its books the caller may see, in the library and at the stores.",
+            "example": 6,
+            "minimum": 0
+          },
+          "held": {
+            "type": "integer",
+            "description": "How many of those the library holds.",
+            "example": 2,
+            "minimum": 0
+          },
+          "covers": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "description": "A cover of a similar series' or person's books.",
+              "required": [
+                "work_id",
+                "title"
+              ],
+              "properties": {
+                "work_id": {
+                  "type": "string",
+                  "description": "The library's id of the work.",
+                  "example": "0b8f6a52-3c1d-4e2f-9a7b-6c5d4e3f2a1b"
+                },
+                "title": {
+                  "type": "string",
+                  "description": "The book's title.",
+                  "example": "Leviathan Wakes"
+                },
+                "cover_path": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "Path of its cover on this server; absent when there is none.",
+                  "example": "/api/covers/eyJ1IjoiaHR0cHM6Ly9pbWFnZXMuZXhhbXBsZS5jb20vYy5qcGcifQ"
+                }
+              }
+            },
+            "description": "Up to five of its books for their covers: a series' in reading\norder, a person's with the library's own first."
+          },
+          "shared": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Genres and themes both are known for, at most three: why they are\nalike. Empty when they are only close in meaning.",
+            "example": [
+              "Space Opera",
+              "Military Science Fiction"
+            ]
+          }
+        }
+      },
+      "description": "The most alike in the library and at the stores, closest first, at\nmost 12."
     }
   }
 }

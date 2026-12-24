@@ -33,6 +33,9 @@ See `docs/` Discover / library product docs for operator-facing behavior.
 | [`GenreConcept`](#genreconcept) | struct | One genre vocabulary concept of a title. |
 | [`StoreEdition`](#storeedition) | struct | One storefront edition of a work (for multi-store purchase links). |
 | [`WorkIdentity`](#workidentity) | struct | Bibliographic identity slice used for merge decisions. |
+| [`KnownFor`](#knownfor) | struct | What the books of a series or person are known for, best first. |
+| [`KnownLabel`](#knownlabel) | struct | A genre or theme the books of a series or person are known for. |
+| [`LabelledBook`](#labelledbook) | struct | One book with the genres and themes it carries. |
 | [`LinkedFeed`](#linkedfeed) | struct | A person's feed as shared over one link. |
 | [`MetadataEnrichOptions`](#metadataenrichoptions) | struct | Pacing for one enrichment run. |
 | [`PassageBatch`](#passagebatch) | struct | What one passage batch did. |
@@ -109,6 +112,7 @@ See `docs/` Discover / library product docs for operator-facing behavior.
 | [`isbn13`](#isbn13) | function | An ISBN as the lookup queue keys it: ISBN-13 without separators. |
 | [`look_up_due_editions`](#look_up_due_editions) | function | Looks up one batch of due ISBNs (at most `MAX_METADATA_EDITION_IDS`). |
 | [`bytes_to_vector`](#bytes_to_vector) | function | Decode little-endian f32 blob. |
+| [`cosine`](#cosine) | function | Cosine similarity for equal-length L2-normalized (or raw) vectors. |
 | [`embed_dirty_works`](#embed_dirty_works) | function | Embed works whose text hash changed (or are missing) in the embedder's space, and drop the vectors of works that no longer exist. |
 | [`embed_dirty_works_from`](#embed_dirty_works_from) | function | `embed_dirty_works`, going on after the work a pass that met its deadline stopped at. |
 | [`embed_text`](#embed_text) | function | The text embedded for a book: each known field on its own line. |
@@ -140,6 +144,7 @@ See `docs/` Discover / library product docs for operator-facing behavior.
 | [`soft_work_key`](#soft_work_key) | function | Soft key from cleaned title + primary author (exact string match only). |
 | [`work_map_key`](#work_map_key) | function | Best stable map key for a recommendation / candidate. |
 | [`works_match`](#works_match) | function | Whether two titles should be treated as the same work. |
+| [`known_for`](#known_for) | function | What `own` is known for. |
 | [`join_search_library_copies`](#join_search_library_copies) | function | Sets `in_library`, `library_work_id` and `library_languages` on every hit of a catalog search page. |
 | [`linked_feed_for`](#linked_feed_for) | function | The person's stored feed on this install, as the cards it shares with the install `receiver` over a link. |
 | [`enrich_books_from_metadata`](#enrich_books_from_metadata) | function | Fills missing description, subjects, cover and language from the deployed metadata providers. |
@@ -1209,6 +1214,102 @@ Sets the optional series position used to avoid merging distinct volumes.
 Updated `Self` for chaining.
 
 Implements: `Clone`, `Copy`, `Debug`
+
+### KnownFor
+
+```rust
+pub struct KnownFor {
+    pub genres: Vec<KnownLabel>,
+    pub themes: Vec<KnownLabel>,
+}
+```
+
+What the books of a series or person are known for, best first.
+
+**Fields**
+
+- `genres`: Genres, at most 4.
+- `themes`: Themes, at most 6.
+
+#### KnownFor::shared_with
+
+```rust
+pub fn shared_with<B: Borrow<LabelledBook>>(
+    &self,
+    books: &[B],
+    most: usize,
+) -> Vec<String>
+```
+
+The genres and themes `books` carry as well, by name: why the two
+are alike.
+
+##### Arguments
+
+* `books` - The books of another series or person.
+* `most` - Most names given.
+
+##### Returns
+
+The names, genres first, each in this order.
+
+Implements: `Clone`, `ComposeSchema`, `Debug`, `Default`, `Eq`, `PartialEq`, `Serialize`, `ToSchema`
+
+### KnownLabel
+
+```rust
+pub struct KnownLabel {
+    pub id: Option<String>,
+    pub label: String,
+    pub work_ids: Vec<String>,
+    /* private fields */
+}
+```
+
+A genre or theme the books of a series or person are known for.
+
+**Fields**
+
+- `id`: The genre concept's id, which `genre` of `GET /api/library/works`
+  takes; absent for a theme read from the books' descriptions.
+- `label`: The name shown.
+- `work_ids`: The works of the series or person that carry it.
+
+Implements: `Clone`, `ComposeSchema`, `Debug`, `Eq`, `PartialEq`, `Serialize`, `ToSchema`
+
+### LabelledBook
+
+```rust
+pub struct LabelledBook {
+    /* private fields */
+}
+```
+
+One book with the genres and themes it carries.
+
+#### LabelledBook::work_id
+
+```rust
+pub fn work_id(&self) -> &str
+```
+
+The library's id of the work.
+
+#### LabelledBook::of
+
+```rust
+pub fn of(work_id: &str, genres: Option<&str>, description: Option<&str>) -> Self
+```
+
+Reads what a book carries.
+
+##### Arguments
+
+* `work_id` - The library's id of the work.
+* `genres` - Its genre text, as stores give it.
+* `description` - Its synopsis; may contain HTML.
+
+Implements: `Clone`, `Debug`
 
 ### LinkedFeed
 
@@ -4292,6 +4393,23 @@ Decode little-endian f32 blob.
 
 Collected results (may be empty).
 
+### cosine
+
+```rust
+pub fn cosine(a: &[f32], b: &[f32]) -> f32
+```
+
+Cosine similarity for equal-length L2-normalized (or raw) vectors.
+
+#### Arguments
+
+* `a` - Left-hand vector.
+* `b` - Right-hand vector.
+
+#### Returns
+
+`f32` result.
+
 ### embed_dirty_works
 
 ```rust
@@ -4937,6 +5055,30 @@ Whether two titles should be treated as the same work.
 #### Returns
 
 `true` when the predicate holds.
+
+### known_for
+
+```rust
+pub fn known_for(
+    own: &[LabelledBook],
+    others: &[LabelledBook],
+    names: &[&str],
+) -> KnownFor
+```
+
+What `own` is known for.
+
+A genre or theme is listed when enough of the books that could carry it
+do; those the other books lack come first. A phrase must also set the
+books apart, or it is only how descriptions are written.
+
+#### Arguments
+
+* `own` - The books of the series or person.
+* `others` - Other books of the library, to tell what is theirs from
+  what most books carry; may be empty.
+* `names` - The series or person and those named with them: a phrase
+  that holds a word of these ("Expanse Novel") is no theme.
 
 ### join_search_library_copies
 
