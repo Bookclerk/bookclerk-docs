@@ -38,5 +38,6 @@ under *Daemon crates*), never on a crate after it.
 - [`taste_match`](taste_match.md): The taste match: how well each book of a list goes with the caller's taste, as one percent.
 - [`taste_radar`](taste_radar.md): The taste radar of one book: `POST /api/discover/taste/radar` says how close a book lands to each part of the caller's taste.
 - [`wish_intake`](wish_intake.md): Batched wish intake: `POST /api/wishlist` saves the wish at once with the text and identifiers its card already carries, and the `intake_drain` job asks the stores about it later, together with every other wish made meanwhile.
+- [`wished_works`](wished_works.md): The wished books the library now holds, as the Wishlist shows them.
 - [`work_tags`](work_tags.md): Library tags on a work: `GET`/`PUT /api/library/works/{id}/tags`.
 - [`test_support`](test_support.md): Test support shared with the daemon's router tests (the `test-support` feature): pause points the tests use to interleave a request with a write. Never enabled by product builds.

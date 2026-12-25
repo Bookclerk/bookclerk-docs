@@ -537,6 +537,7 @@ the external guest RPC. This crate owns the greenfield schema
 - `store::evidence_checks::MAX_EVIDENCE_SOURCE_ID_BYTES`
 - `store::evidence_checks::MAX_REVIEW_PAGE`
 - `store::fallback_work_key`
+- `store::furthest_acquire`
 - `store::genre_listings::GenreListing`
 - `store::group_by_track`
 - `store::inject_dispatch_page_failures`
@@ -612,6 +613,7 @@ the external guest RPC. This crate owns the greenfield schema
 - `store::personal_merge::StoreTerms`
 - `store::personal_merge::TitlePlan`
 - `store::personal_merge::TitleSides`
+- `store::personal_request::parse_account_scan_request`
 - `store::personal_request::parse_personal_sync_request`
 - `store::personal_request::parse_review_request`
 - `store::personal_request::parse_work_state_ratings`
@@ -774,6 +776,7 @@ the external guest RPC. This crate owns the greenfield schema
 - `store::FollowRow`
 - `store::FollowSet`
 - `store::FollowedWorks`
+- `store::HeldEdition`
 - `store::HeldIdentifiers`
 - `store::HeldTracks`
 - `store::HoldingSelection`

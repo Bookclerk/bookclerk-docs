@@ -1,8 +1,8 @@
 # bookclerk_libav
 
-Decoders-only FFmpeg for the audio formats Bookclerk's own decoders do
-not cover: AC-3 and E-AC-3, Windows Media Audio (v1, v2, Pro and
-Lossless) and AMR (narrowband and wideband).
+Decoders-only FFmpeg for AC-3 and E-AC-3, Windows Media Audio (v1, v2,
+Pro and Lossless) and AMR (narrowband and wideband): the reference the
+Rust decoders in `bookclerk-codecs` are compared with in tests.
 
 The build script compiles a pinned FFmpeg release with nothing but
 those decoders, their demuxers (ASF, raw AC-3/E-AC-3, raw AMR and
@@ -10,14 +10,10 @@ ISO-BMFF for 3GP) and the AC-3 parser, and links it statically. A
 small C shim (`src/shim.c`) is the only code that touches FFmpeg's
 structs, so this crate never depends on their layout.
 
-The media worker is the only user: it decodes untrusted files with
-[`Demuxer`](#demuxer) and [`Decoder`](#decoder) inside its confinement, the same as every
-other codec. FFmpeg is LGPL-2.1-or-later in this configuration; see
-`docs/contributing/licensing.md`.
+Nothing ships this crate: it is a dev-dependency. FFmpeg is
+LGPL-2.1-or-later in this configuration.
 
-Unix and Windows (MSVC) only: on other targets the crate is empty, and
-the `libav` feature of `bookclerk-media` that pulls it in stays off
-there.
+Linux only: on other targets the crate is empty.
 
 | Item | Kind | Summary |
 | --- | --- | --- |
@@ -34,10 +30,6 @@ there.
 | [`FFMPEG_VERSION`](#ffmpeg_version) | constant | The FFmpeg release this crate builds, as `configure` names it. |
 | [`MAX_EXTRADATA`](#max_extradata) | constant | Most bytes of codec setup data accepted from a container (1 MiB), matching the shim's own limit. |
 | [`SNIFF_LEN`](#sniff_len) | constant | Bytes `sniff` needs to decide. |
-
-## Modules
-
-- [`fixtures`](fixtures.md): Small audio files in every format this crate decodes, for tests here and in the crates that use it.
 
 ## Traits
 

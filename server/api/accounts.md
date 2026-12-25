@@ -1961,6 +1961,11 @@ Status `200`: Store accounts linked to the caller.
       "label": "Household",
       "connection_status": "active",
       "source_enabled": true,
+      "scan": {
+        "enabled": true,
+        "checked_at": "2026-12-23T15:00:00Z",
+        "title_count": 42
+      },
       "brand": {
         "bg": "#1F4E3D",
         "fg": "#F4F1EA",
@@ -2027,6 +2032,7 @@ Schema:
           "plugin_key",
           "connection_status",
           "source_enabled",
+          "scan",
           "pace"
         ],
         "properties": {
@@ -2062,6 +2068,36 @@ Schema:
             "type": "boolean",
             "description": "Whether `[sources.<id>] enabled` is currently true (new connects blocked when false).",
             "example": true
+          },
+          "scan": {
+            "type": "object",
+            "description": "How the account is checked for new books.",
+            "required": [
+              "enabled",
+              "title_count"
+            ],
+            "properties": {
+              "enabled": {
+                "type": "boolean",
+                "description": "Whether scheduled scans include the account.",
+                "example": true
+              },
+              "checked_at": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "When a scan last read the account to its end (RFC 3339); absent before the first\none.",
+                "example": "2026-12-23T15:00:00Z"
+              },
+              "title_count": {
+                "type": "integer",
+                "format": "int64",
+                "description": "Titles the library holds through the account.",
+                "example": 42,
+                "minimum": 0
+              }
+            }
           },
           "brand": {
             "oneOf": [
@@ -3200,6 +3236,314 @@ Status `400`: The body is not `{"enabled": true|false}`, the account is not link
 ```json
 {
   "error": "invalid input: personal-sync body: invalid type: string \"yes\", expected a boolean at line 1 column 16"
+}
+```
+
+Schema:
+
+```json
+{
+  "type": "object",
+  "description": "JSON body of every portal error response.",
+  "required": [
+    "error"
+  ],
+  "properties": {
+    "error": {
+      "type": "string",
+      "description": "Operator-facing error text (no structured code).",
+      "example": "not signed in"
+    }
+  }
+}
+```
+
+Status `401`: The caller is not signed in, or the portal session expired.
+
+```json
+{
+  "error": "not signed in"
+}
+```
+
+Schema:
+
+```json
+{
+  "type": "object",
+  "description": "JSON body of every portal error response.",
+  "required": [
+    "error"
+  ],
+  "properties": {
+    "error": {
+      "type": "string",
+      "description": "Operator-facing error text (no structured code).",
+      "example": "not signed in"
+    }
+  }
+}
+```
+
+Status `403`: A write sent with a session cookie but without a matching `Origin` or `Referer` is refused.
+
+```json
+{
+  "error": "forbidden",
+  "message": "You do not have access to this resource.",
+  "status": 403
+}
+```
+
+Schema:
+
+```json
+{
+  "type": "object",
+  "description": "An error. `error` is a stable slug; bodies the error middleware writes also carry `message` and `status`, and some routes add fields of their own.",
+  "required": [
+    "error"
+  ],
+  "properties": {
+    "error": {
+      "type": "string",
+      "description": "Stable machine slug.",
+      "examples": [
+        "not_found"
+      ]
+    },
+    "message": {
+      "type": "string",
+      "description": "Explanation for people.",
+      "examples": [
+        "That page or resource was not found."
+      ]
+    },
+    "status": {
+      "type": "integer",
+      "description": "The HTTP status, repeated.",
+      "examples": [
+        404
+      ]
+    }
+  }
+}
+```
+
+Status `413`: The body is longer than 256 bytes.
+
+```json
+{
+  "error": "the body is at most 256 bytes"
+}
+```
+
+Schema:
+
+```json
+{
+  "type": "object",
+  "description": "JSON body of every portal error response.",
+  "required": [
+    "error"
+  ],
+  "properties": {
+    "error": {
+      "type": "string",
+      "description": "Operator-facing error text (no structured code).",
+      "example": "not signed in"
+    }
+  }
+}
+```
+
+Status `415`: The request did not declare an `application/json` body.
+
+```json
+{
+  "error": "the body must be sent as application/json"
+}
+```
+
+Schema:
+
+```json
+{
+  "type": "object",
+  "description": "JSON body of every portal error response.",
+  "required": [
+    "error"
+  ],
+  "properties": {
+    "error": {
+      "type": "string",
+      "description": "Operator-facing error text (no structured code).",
+      "example": "not signed in"
+    }
+  }
+}
+```
+
+Status `504`: The request ran past the API's time budget.
+
+```text
+request timed out
+```
+
+Schema:
+
+A `text/plain` body: a string.
+
+## `POST /api/portal/sources/{source}/connections/{account_id}/scan`
+
+Sets whether one of the caller's own store accounts is checked for new
+books.
+
+An account that is not checked keeps its books and can still be scanned
+by name. Turning the checks on starts no scan; the next scheduled one
+includes the account.
+
+**Access:** No auth layer. Routes that need a caller say so in `security`; the handler checks it.
+
+**Credentials:** `portalSession`
+
+### Parameters
+
+- `source` (path) *string*, **required** — Source plugin id or PluginKey.
+- `account_id` (path) *string*, **required** — Store account id.
+
+### Request body
+
+`application/json`: [`ConnectionScanRequestBody`](schemas.md#connectionscanrequestbody)
+
+- `enabled` *boolean*, **required** — Whether scheduled scans include the account.
+
+### Responses
+
+- `200` — The switch was stored; the account's checks as they now stand. Body: [`ConnectionScanView`](schemas.md#connectionscanview) (`application/json`)
+  - `enabled` *boolean*, **required** — Whether scheduled scans include the account.
+  - `checked_at` *string or null* — When a scan last read the account to its end (RFC 3339); absent before the first one.
+  - `title_count` *integer (int64)*, **required** — Titles the library holds through the account. At least 0.
+- `400` — The body is not `{"enabled": true|false}`, or the account is not linked to this identity or is signed out. Body: [`PortalErrorBody`](schemas.md#portalerrorbody) (`application/json`)
+  - `error` *string*, **required** — Operator-facing error text (no structured code).
+- `401` — The caller is not signed in, or the portal session expired. Body: [`PortalErrorBody`](schemas.md#portalerrorbody) (`application/json`)
+  - `error` *string*, **required** — Operator-facing error text (no structured code).
+- `403` — A write sent with a session cookie but without a matching `Origin` or `Referer` is refused. Body: [`ApiError`](schemas.md#apierror) (`application/json`)
+  - `error` *string*, **required** — Stable machine slug.
+  - `message` *string* — Explanation for people.
+  - `status` *integer* — The HTTP status, repeated.
+- `413` — The body is longer than 256 bytes. Body: [`PortalErrorBody`](schemas.md#portalerrorbody) (`application/json`)
+  - `error` *string*, **required** — Operator-facing error text (no structured code).
+- `415` — The request did not declare an `application/json` body. Body: [`PortalErrorBody`](schemas.md#portalerrorbody) (`application/json`)
+  - `error` *string*, **required** — Operator-facing error text (no structured code).
+- `504` — The request ran past the API's time budget. Body: string (`text/plain`)
+
+### Example request
+
+```console
+$ curl 'http://127.0.0.1:8787/api/portal/sources/<source>/connections/<account_id>/scan' \
+    -X POST \
+    -b 'bookclerk_portal_session=<portalSession>' \
+    -H 'Origin: http://127.0.0.1:8787' \
+    -H 'Content-Type: application/json' \
+    -d '{"enabled": false}'
+```
+
+```powershell
+$session = New-Object Microsoft.PowerShell.Commands.WebRequestSession
+$session.Cookies.Add((New-Object System.Net.Cookie('bookclerk_portal_session', '<portalSession>', '/', '127.0.0.1')))
+Invoke-RestMethod -Uri 'http://127.0.0.1:8787/api/portal/sources/<source>/connections/<account_id>/scan' `
+    -Method Post `
+    -WebSession $session `
+    -Headers @{ Origin = 'http://127.0.0.1:8787' } `
+    -ContentType 'application/json' `
+    -Body '{"enabled": false}'
+```
+
+```python
+import requests
+
+response = requests.post(
+    "http://127.0.0.1:8787/api/portal/sources/<source>/connections/<account_id>/scan",
+    headers={"Cookie": "bookclerk_portal_session=<portalSession>", "Origin": "http://127.0.0.1:8787"},
+    json={"enabled": False},
+)
+print(response.status_code, response.text)
+```
+
+```javascript
+const response = await fetch("http://127.0.0.1:8787/api/portal/sources/<source>/connections/<account_id>/scan", {
+  method: "POST",
+  headers: { Cookie: "bookclerk_portal_session=<portalSession>", Origin: "http://127.0.0.1:8787", "Content-Type": "application/json" },
+  body: JSON.stringify({"enabled": false}),
+});
+console.log(response.status, await response.text());
+```
+
+```rust
+let client = reqwest::Client::new();
+let response = client
+    .post("http://127.0.0.1:8787/api/portal/sources/<source>/connections/<account_id>/scan")
+    .header("Cookie", "bookclerk_portal_session=<portalSession>")
+    .header("Origin", "http://127.0.0.1:8787")
+    .json(&serde_json::json!({"enabled": false}))
+    .send()
+    .await?;
+println!("{} {}", response.status(), response.text().await?);
+```
+
+### Example response
+
+Status `200`: The switch was stored; the account's checks as they now stand.
+
+```json
+{
+  "enabled": true,
+  "checked_at": "2026-12-23T15:00:00Z",
+  "title_count": 42
+}
+```
+
+Schema:
+
+```json
+{
+  "type": "object",
+  "description": "How one store account is checked for new books.",
+  "required": [
+    "enabled",
+    "title_count"
+  ],
+  "properties": {
+    "enabled": {
+      "type": "boolean",
+      "description": "Whether scheduled scans include the account.",
+      "example": true
+    },
+    "checked_at": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "When a scan last read the account to its end (RFC 3339); absent before the first\none.",
+      "example": "2026-12-23T15:00:00Z"
+    },
+    "title_count": {
+      "type": "integer",
+      "format": "int64",
+      "description": "Titles the library holds through the account.",
+      "example": 42,
+      "minimum": 0
+    }
+  }
+}
+```
+
+Status `400`: The body is not `{"enabled": true|false}`, or the account is not linked to this identity or is signed out.
+
+```json
+{
+  "error": "invalid input: scan body: invalid type: string \"yes\", expected a boolean at line 1 column 16"
 }
 ```
 

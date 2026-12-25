@@ -1146,6 +1146,7 @@ One linked store account on the portal Accounts page.
 - `label` *string or null* — Operator-facing account label when the store provided one.
 - `connection_status` *string*, **required** — Connection state (`active`, revoked, …); defaults to `active` if the account row is missing.
 - `source_enabled` *boolean*, **required** — Whether `[sources.<id>] enabled` is currently true (new connects blocked when false).
+- `scan` *[`ConnectionScanView`](#connectionscanview)*, **required** — How the account is checked for new books.
 - `brand` *[`BrandInfo`](#brandinfo) or null* — Storefront or integration brand when a plugin or fallback palette is available.
 - `pace` *[`PaceView`](#paceview)*, **required** — How fast Bookclerk downloads from this account when it starts the downloads itself.
 - `personal_sync` *[`PersonalSyncView`](#personalsyncview) or null* — The patron's own state that syncs with this account; absent when its store syncs none or its plugin is not deployed here.
@@ -1160,6 +1161,20 @@ JSON body after `POST /api/config/join/connections`.
 - `failed` *integer (int64)*, **required** — Accounts that could not be kept there. At least 0.
 - `not_sent` *integer (int64)*, **required** — Accounts not sent: not the person's, not connected, or of a storefront whose sign-ins can't be shared. At least 0.
 - `not_allowed` *boolean*, **required** — The library's operator does not let the person connect store accounts there; nothing was kept.
+
+## ConnectionScanRequestBody
+
+Body of the scan route.
+
+- `enabled` *boolean*, **required** — Whether scheduled scans include the account.
+
+## ConnectionScanView
+
+How one store account is checked for new books.
+
+- `enabled` *boolean*, **required** — Whether scheduled scans include the account.
+- `checked_at` *string or null* — When a scan last read the account to its end (RFC 3339); absent before the first one.
+- `title_count` *integer (int64)*, **required** — Titles the library holds through the account. At least 0.
 
 ## ConnectionsResponse
 
@@ -3132,8 +3147,8 @@ Answer of `GET /api/library/works/meaning`.
 
 The codecs, containers and encodings this build's media worker handles.
 
-- `decodes` *array of string*, **required** — Audio codecs the worker decodes (`aac`, `alac`, `flac`, `mp3`, `opus`, `vorbis`, and `eac3` in builds with the FFmpeg decoders).
-- `reads` *array of string*, **required** — Media types of files the worker opens, compared without case or parameters. Builds with the FFmpeg decoders add WMA, raw AC-3 and E-AC-3, and AMR types.
+- `decodes` *array of string*, **required** — Audio codecs the worker decodes (`aac`, `alac`, `flac`, `mp3`, `opus`, `vorbis` and `eac3`).
+- `reads` *array of string*, **required** — Media types of files the worker opens, compared without case or parameters.
 - `encodes` *array of [`OutputEncodingJson`](#outputencodingjson)*, **required** — Encodings the worker writes.
 
 ## MediaKindJson
@@ -7411,6 +7426,22 @@ How a clerk asks a library for a copy of one edition in [`WindowBooks`].
 
 - `work_id` *string*, **required** — The library's own work id to ask for.
 - `from` *[`ClerkRequestFrom`](#clerkrequestfrom)*, **required** — Where the copy would come from.
+
+## WishArrivalJson
+
+How far a wished recording has come since the library got hold of it.
+
+- `acquire_status` *[`AcquireStatus`](#acquirestatus)*, **required** — How far its download is: the furthest state of its held editions.
+- `play_edition_id` *string or null* — The edition to play, once its audio is stored.
+- `is_started` *boolean*, **required** — Whether the caller has begun or finished it.
+
+## WishJson
+
+One of the caller's open wishes.
+
+Includes every field of [`TitleRequestRecord`](#titlerequestrecord).
+
+- `arrival` *[`WishArrivalJson`](#wisharrivaljson) or null* — How far the wished recording has come, once the library holds one of the kind the wish is for. Absent before that, and for a work outside the caller's patron scope.
 
 ## WishlistPurchaseHint
 

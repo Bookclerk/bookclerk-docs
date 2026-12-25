@@ -163,7 +163,6 @@
     "internals/crates/bookclerk_keystore/README",
     "internals/crates/bookclerk_language/README",
     "internals/crates/bookclerk_libav/README",
-    "internals/crates/bookclerk_libav/fixtures",
     "internals/crates/bookclerk_library/README",
     "internals/crates/bookclerk_library/email",
     "internals/crates/bookclerk_library/notifications",
@@ -1589,6 +1588,7 @@
     "internals/crates/bookclerkd_works/taste_match",
     "internals/crates/bookclerkd_works/taste_radar",
     "internals/crates/bookclerkd_works/wish_intake",
+    "internals/crates/bookclerkd_works/wished_works",
     "internals/crates/bookclerkd_works/work_tags",
     "internals/crates/bookclerkd_works/test_support",
     "internals/crates/README"

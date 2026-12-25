@@ -366,6 +366,32 @@ when it was opened from there (`?from=library`), else Discover.
 
 ***
 
+### invitationAddress()
+
+```ts
+function invitationAddress(pasted): string | null;
+```
+
+This library's page for the invitation in `pasted`, a link someone was sent.
+
+Only the ticket is taken from the link, never its host: the same library can
+be reached under another address, and a pasted link must not lead the browser
+to another site.
+
+#### Parameters
+
+| Parameter | Type | Description |
+| ------ | ------ | ------ |
+| `pasted` | `string` | What was pasted, spaces around it allowed. |
+
+#### Returns
+
+`string` \| `null`
+
+A path on this origin, or null when `pasted` is not an invitation link.
+
+***
+
 ### isAppPath()
 
 ```ts

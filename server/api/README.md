@@ -330,7 +330,7 @@ Titles users have asked for.
 
 | Route | Summary |
 | --- | --- |
-| [`GET /api/wishlist`](wishlist.md#get-apiwishlist) | Lists open wishlist rows for the caller (portal identity or operator-owned). |
+| [`GET /api/wishlist`](wishlist.md#get-apiwishlist) | Lists open wishlist rows for the caller (portal identity or operator-owned), each with how far its book has come once the library holds it. |
 | [`POST /api/wishlist`](wishlist.md#post-apiwishlist) | Creates a wishlist / title-request row for the authenticated caller. |
 | [`DELETE /api/wishlist/{uuid}`](wishlist.md#delete-apiwishlistuuid) | Cancels an open wishlist item the caller owns; others get 403. |
 | [`GET /api/request-queue`](wishlist.md#get-apirequest-queue) | Reads the shared open-request queue from its stored ranking. |
@@ -521,6 +521,7 @@ Store accounts a library user connects (the Accounts page).
 | [`POST /api/portal/sources/{source}/connections/{account_id}/revoke`](accounts.md#post-apiportalsourcessourceconnectionsaccount_idrevoke) | Marks a store account revoked, signs it out, deletes its stored credentials, then unlinks it. |
 | [`POST /api/portal/sources/{source}/connections/{account_id}/pace`](accounts.md#post-apiportalsourcessourceconnectionsaccount_idpace) | Changes how fast Bookclerk downloads from one of the caller's store accounts when it starts the downloads itself, and returns the result. |
 | [`POST /api/portal/sources/{source}/connections/{account_id}/personal-sync`](accounts.md#post-apiportalsourcessourceconnectionsaccount_idpersonal-sync) | Turns the sync of the caller's own listening position, finished flags, ratings and reviews with one of their store accounts on or off. |
+| [`POST /api/portal/sources/{source}/connections/{account_id}/scan`](accounts.md#post-apiportalsourcessourceconnectionsaccount_idscan) | Sets whether one of the caller's own store accounts is checked for new books. |
 | [`GET /api/portal/sign-in/{token}`](accounts.md#get-apiportalsign-intoken) | Serves the sign-in page at the token's own path, or, for the one-use path a clerk opened, leads the browser to where its sign-in starts. |
 | [`POST /api/portal/sign-in/{token}`](accounts.md#post-apiportalsign-intoken) | Takes a form the sign-in page posted to the token's own path. |
 | [`GET /api/portal/sign-in/{token}/{rest}`](accounts.md#get-apiportalsign-intokenrest) | Serves a page under the token's path (`rest` may span several segments). |

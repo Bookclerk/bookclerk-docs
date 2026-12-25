@@ -6859,6 +6859,14 @@ plugin_key: string;
 
 Provenance-qualified PluginKey that owns the account.
 
+##### scan
+
+```ts
+scan: PortalScan;
+```
+
+How the account is checked for new books.
+
 ##### source
 
 ```ts
@@ -7142,6 +7150,38 @@ writes: PersonalSyncField[];
 ```
 
 Fields written to the store (a review only when ticked to post).
+
+***
+
+### PortalScan
+
+How a store account is checked for new books.
+
+#### Properties
+
+##### checked\_at?
+
+```ts
+checked_at?: string | null;
+```
+
+When a scan last read the account (RFC 3339); absent before the first one.
+
+##### enabled
+
+```ts
+enabled: boolean;
+```
+
+Whether scheduled scans include the account.
+
+##### title\_count
+
+```ts
+title_count: number;
+```
+
+Titles the library holds through the account.
 
 ***
 
@@ -9586,6 +9626,10 @@ Wishlist / title-request row from `/api/wishlist`.
 Represents a user ask for a work (and optional acquire queue linkage via
 `resolved_edition_id`, the edition that fulfilled it).
 
+#### Extended by
+
+- [`Wish`](#wish)
+
 #### Properties
 
 ##### asin
@@ -10120,6 +10164,382 @@ version: string;
 
 The version of the patron's scope; a write sends it back as
 `expected_version` and is refused (409) when the scope changed since.
+
+***
+
+### Wish
+
+One of the reader's own open wishes.
+
+#### Extends
+
+- [`TitleRequest`](#titlerequest)
+
+#### Properties
+
+##### arrival?
+
+```ts
+arrival?: WishArrival | null;
+```
+
+How far the wished recording has come, once the library holds one of the
+kind the wish is for and the reader may see it.
+
+##### asin
+
+```ts
+asin: string | null;
+```
+
+###### Inherited from
+
+[`TitleRequest`](#titlerequest).[`asin`](#asin-5)
+
+##### authors
+
+```ts
+authors: string | null;
+```
+
+###### Inherited from
+
+[`TitleRequest`](#titlerequest).[`authors`](#authors-8)
+
+##### cover\_path?
+
+```ts
+cover_path?: string | null;
+```
+
+Same-origin path of this cover's processed images; see [coverSrc](#coversrc).
+
+###### Inherited from
+
+[`TitleRequest`](#titlerequest).[`cover_path`](#cover_path-7)
+
+##### cover\_url?
+
+```ts
+cover_url?: string | null;
+```
+
+###### Inherited from
+
+[`TitleRequest`](#titlerequest).[`cover_url`](#cover_url-4)
+
+##### created\_at
+
+```ts
+created_at: string;
+```
+
+###### Inherited from
+
+[`TitleRequest`](#titlerequest).[`created_at`](#created_at-3)
+
+##### description?
+
+```ts
+description?: string | null;
+```
+
+###### Inherited from
+
+[`TitleRequest`](#titlerequest).[`description`](#description-7)
+
+##### edition\_id?
+
+```ts
+edition_id?: string | null;
+```
+
+Edition the wish named, when its identifiers reached exactly one.
+
+###### Inherited from
+
+[`TitleRequest`](#titlerequest).[`edition_id`](#edition_id)
+
+##### genres?
+
+```ts
+genres?: string | null;
+```
+
+###### Inherited from
+
+[`TitleRequest`](#titlerequest).[`genres`](#genres-5)
+
+##### id
+
+```ts
+id: number;
+```
+
+###### Inherited from
+
+[`TitleRequest`](#titlerequest).[`id`](#id-31)
+
+##### identity\_id
+
+```ts
+identity_id: number | null;
+```
+
+###### Inherited from
+
+[`TitleRequest`](#titlerequest).[`identity_id`](#identity_id-2)
+
+##### isbn
+
+```ts
+isbn: string | null;
+```
+
+###### Inherited from
+
+[`TitleRequest`](#titlerequest).[`isbn`](#isbn-5)
+
+##### language?
+
+```ts
+language?: string | null;
+```
+
+###### Inherited from
+
+[`TitleRequest`](#titlerequest).[`language`](#language-7)
+
+##### length\_minutes?
+
+```ts
+length_minutes?: number | null;
+```
+
+###### Inherited from
+
+[`TitleRequest`](#titlerequest).[`length_minutes`](#length_minutes-4)
+
+##### narrators?
+
+```ts
+narrators?: string | null;
+```
+
+###### Inherited from
+
+[`TitleRequest`](#titlerequest).[`narrators`](#narrators-5)
+
+##### notes
+
+```ts
+notes: string | null;
+```
+
+###### Inherited from
+
+[`TitleRequest`](#titlerequest).[`notes`](#notes)
+
+##### published\_at?
+
+```ts
+published_at?: string | null;
+```
+
+###### Inherited from
+
+[`TitleRequest`](#titlerequest).[`published_at`](#published_at-5)
+
+##### publisher?
+
+```ts
+publisher?: string | null;
+```
+
+###### Inherited from
+
+[`TitleRequest`](#titlerequest).[`publisher`](#publisher-4)
+
+##### purchase\_hints?
+
+```ts
+purchase_hints?: PurchaseHint[];
+```
+
+###### Inherited from
+
+[`TitleRequest`](#titlerequest).[`purchase_hints`](#purchase_hints-3)
+
+##### recording?
+
+```ts
+recording?: RecordingTrack | null;
+```
+
+The kind of recording the wish is for (the edition it named); only a
+holding of that kind satisfies it. Absent when it names no edition.
+
+###### Inherited from
+
+[`TitleRequest`](#titlerequest).[`recording`](#recording-3)
+
+##### resolved\_edition\_id
+
+```ts
+resolved_edition_id: string | null;
+```
+
+###### Inherited from
+
+[`TitleRequest`](#titlerequest).[`resolved_edition_id`](#resolved_edition_id)
+
+##### series?
+
+```ts
+series?: string | null;
+```
+
+###### Inherited from
+
+[`TitleRequest`](#titlerequest).[`series`](#series-6)
+
+##### series\_index?
+
+```ts
+series_index?: string | null;
+```
+
+###### Inherited from
+
+[`TitleRequest`](#titlerequest).[`series_index`](#series_index-4)
+
+##### status
+
+```ts
+status: string;
+```
+
+###### Inherited from
+
+[`TitleRequest`](#titlerequest).[`status`](#status-6)
+
+##### store\_editions?
+
+```ts
+store_editions?: StoreEdition[];
+```
+
+###### Inherited from
+
+[`TitleRequest`](#titlerequest).[`store_editions`](#store_editions-4)
+
+##### subtitle?
+
+```ts
+subtitle?: string | null;
+```
+
+###### Inherited from
+
+[`TitleRequest`](#titlerequest).[`subtitle`](#subtitle-7)
+
+##### taste\_match?
+
+```ts
+taste_match?: number;
+```
+
+How well it matches the viewer's taste, 0 to 100; absent when not known.
+
+###### Inherited from
+
+[`TitleRequest`](#titlerequest).[`taste_match`](#taste_match-7)
+
+##### title
+
+```ts
+title: string;
+```
+
+###### Inherited from
+
+[`TitleRequest`](#titlerequest).[`title`](#title-13)
+
+##### updated\_at
+
+```ts
+updated_at: string;
+```
+
+###### Inherited from
+
+[`TitleRequest`](#titlerequest).[`updated_at`](#updated_at-2)
+
+##### uuid
+
+```ts
+uuid: string;
+```
+
+###### Inherited from
+
+[`TitleRequest`](#titlerequest).[`uuid`](#uuid)
+
+##### work\_id
+
+```ts
+work_id: string;
+```
+
+Library work the wish is for; every wish names one.
+
+###### Inherited from
+
+[`TitleRequest`](#titlerequest).[`work_id`](#work_id-9)
+
+##### work\_key
+
+```ts
+work_key: string;
+```
+
+Bibliographic key derived from the wish's identifiers, for display matching.
+
+###### Inherited from
+
+[`TitleRequest`](#titlerequest).[`work_key`](#work_key-3)
+
+***
+
+### WishArrival
+
+How far a wished recording has come since the library got hold of it.
+
+#### Properties
+
+##### acquire\_status
+
+```ts
+acquire_status: AcquireStatus;
+```
+
+How far its download is.
+
+##### is\_started
+
+```ts
+is_started: boolean;
+```
+
+Whether the reader has begun or finished it.
+
+##### play\_edition\_id?
+
+```ts
+play_edition_id?: string | null;
+```
+
+The edition to play, once its audio is stored.
 
 ***
 
@@ -13599,14 +14019,14 @@ Whether TOTP is confirmed for the current user.
 ### fetchWishlist()
 
 ```ts
-function fetchWishlist(): Promise<TitleRequest[]>;
+function fetchWishlist(): Promise<Wish[]>;
 ```
 
 Loads the current user's wishlist items.
 
 #### Returns
 
-`Promise`\<[`TitleRequest`](#titlerequest)[]\>
+`Promise`\<[`Wish`](#wish)[]\>
 
 Title-request rows.
 
@@ -14934,6 +15354,34 @@ when it starts the downloads itself.
 `Promise`\<[`PortalPace`](#portalpace)\>
 
 The account's pace as it now stands.
+
+***
+
+### portalSetConnectionScan()
+
+```ts
+function portalSetConnectionScan(
+   source, 
+   accountId, 
+   enabled
+): Promise<PortalScan>;
+```
+
+Sets whether one of the caller's store accounts is checked for new books.
+
+#### Parameters
+
+| Parameter | Type | Description |
+| ------ | ------ | ------ |
+| `source` | `string` | Source id or PluginKey from [portalConnections](#portalconnections-1). |
+| `accountId` | `string` | Store account id from [portalConnections](#portalconnections-1). |
+| `enabled` | `boolean` | Whether scheduled scans include the account. |
+
+#### Returns
+
+`Promise`\<[`PortalScan`](#portalscan)\>
+
+The account's checks as they now stand.
 
 ***
 

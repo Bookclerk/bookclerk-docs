@@ -493,8 +493,8 @@ media worker handles.
 ### Responses
 
 - `200` — What the media worker reads and writes. Body: [`MediaCapabilitiesJson`](schemas.md#mediacapabilitiesjson) (`application/json`)
-  - `decodes` *array of string*, **required** — Audio codecs the worker decodes (`aac`, `alac`, `flac`, `mp3`, `opus`, `vorbis`, and `eac3` in builds with the FFmpeg decoders).
-  - `reads` *array of string*, **required** — Media types of files the worker opens, compared without case or parameters. Builds with the FFmpeg decoders add WMA, raw AC-3 and E-AC-3, and AMR types.
+  - `decodes` *array of string*, **required** — Audio codecs the worker decodes (`aac`, `alac`, `flac`, `mp3`, `opus`, `vorbis` and `eac3`).
+  - `reads` *array of string*, **required** — Media types of files the worker opens, compared without case or parameters.
   - `encodes` *array of [`OutputEncodingJson`](schemas.md#outputencodingjson)*, **required** — Encodings the worker writes.
 - `401` — The caller is not signed in, or the credential is wrong. Body: [`ApiError`](schemas.md#apierror) (`application/json`)
   - `error` *string*, **required** — Stable machine slug.
@@ -561,7 +561,8 @@ Status `200`: What the media worker reads and writes.
     "flac",
     "mp3",
     "opus",
-    "vorbis"
+    "vorbis",
+    "eac3"
   ],
   "reads": [
     "audio/mp4",
@@ -603,14 +604,15 @@ Schema:
       "items": {
         "type": "string"
       },
-      "description": "Audio codecs the worker decodes (`aac`, `alac`, `flac`, `mp3`,\n`opus`, `vorbis`, and `eac3` in builds with the FFmpeg decoders).",
+      "description": "Audio codecs the worker decodes (`aac`, `alac`, `flac`, `mp3`,\n`opus`, `vorbis` and `eac3`).",
       "example": [
         "aac",
         "alac",
         "flac",
         "mp3",
         "opus",
-        "vorbis"
+        "vorbis",
+        "eac3"
       ]
     },
     "reads": {
@@ -618,7 +620,7 @@ Schema:
       "items": {
         "type": "string"
       },
-      "description": "Media types of files the worker opens, compared without case or\nparameters. Builds with the FFmpeg decoders add WMA, raw AC-3 and\nE-AC-3, and AMR types.",
+      "description": "Media types of files the worker opens, compared without case or\nparameters.",
       "example": [
         "audio/mp4",
         "audio/mpeg",

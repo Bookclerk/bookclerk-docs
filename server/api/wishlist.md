@@ -6,7 +6,8 @@ Back to the [web API reference](README.md).
 
 ## `GET /api/wishlist`
 
-Lists open wishlist rows for the caller (portal identity or operator-owned).
+Lists open wishlist rows for the caller (portal identity or operator-owned),
+each with how far its book has come once the library holds it.
 
 **Access:** The operator, or any library session, including a library card (refused with 403 `transport_insecure` off loopback without TLS, or `clerk_sign_in_unavailable` where remote installs are not served).
 
@@ -14,39 +15,8 @@ Lists open wishlist rows for the caller (portal identity or operator-owned).
 
 ### Responses
 
-- `200` — The caller's open requests. Body: array of [`TitleRequestRecord`](schemas.md#titlerequestrecord) (`application/json`)
-  - `id` *integer (int64)*, **required** — Surrogate primary key assigned by the database.
-  - `uuid` *string*, **required** — Stable UUID for this row (API / foreign-key identity).
-  - `identity_id` *integer (int64) or null* — Foreign key to `portal_identities.id`.
-  - `title` *string*, **required** — Display title: the title of the wish's work.
-  - `authors` *string or null* — Comma-separated authors: the work's author credits in billing order.
-  - `asin` *string or null* — Amazon ASIN from the wish's storefront sources, when one carries it.
-  - `isbn` *string or null* — ISBN-10/13 from the wish's storefront sources, when one carries it.
-  - `notes` *string or null* — Free-form operator or requester notes.
-  - `status` *[`RequestStatus`](schemas.md#requeststatus)*, **required** — Lifecycle status for the row (user, request, …).
-  - `work_key` *string* — Bibliographic card key (`isbn:…` / `asin:…` / `soft:…`) clients use to match a wish to a catalog card. Derived from the work's title and authors and the sources' identifiers on every read, never stored.
-  - `work_id` *string*, **required** — The work the wish is for; wishes for one work in one kind of recording are one queue entry.
-  - `recording` *[`RecordingTrack`](schemas.md#recordingtrack) or null* — The kind of recording the wish is for: the track of the edition it names. Only a holding of that track satisfies it (owning the narrated book leaves a wish for the dramatised one open). Absent when the wish names no edition, so any recording satisfies it.
-  - `edition_id` *string or null* — The edition the wish named, when the library knows it.
-  - `resolved_edition_id` *string or null* — Edition (`editions.id`) the library holds once the wishlist item is fulfilled.
-  - `cover_url` *string or null* — HTTPS URL for cover art when known.
-  - `cover_path` *string or null* — Same-origin path of this cover's processed images, set by the daemon when `cover_url` is an `https` URL. Append `/128` (thumbnail), `/360` (card) or `/full`, so a client can show covers without loading `cover_url` from another site.
-  - `sources` *array of [`TitleRequestSourceRecord`](schemas.md#titlerequestsourcerecord)* — Per-storefront snapshots (empty for legacy rows).
-  - `description` *string or null* — Blurb / synopsis text (may contain HTML).
-  - `subtitle` *string or null* — Optional subtitle from bibliographic metadata.
-  - `narrators` *string or null* — Comma-separated or JSON narrator list when present.
-  - `series` *string or null* — Series name when the title belongs to a series.
-  - `series_index` *string or null* — Position within the series (storefront string form).
-  - `publisher` *string or null* — Publisher name from metadata enrichment or the storefront.
-  - `length_minutes` *integer (int64) or null* — Runtime in whole minutes when the storefront reports it.
-  - `published_at` *string or null* — Publication date string from the storefront or enrichment.
-  - `genres` *string or null* — Merged genre / category list for display.
-  - `language` *string or null* — BCP-47 or storefront language code when known.
-  - `taste_match` *[`MatchPercent`](schemas.md#matchpercent) or null* — How well the book goes with the caller's taste, 0 to 100, as its shelves rank it; absent when that is not known. Set when the row is served, never stored.
-  - `store_editions` *array of [`WishlistStoreEdition`](schemas.md#wishliststoreedition)* — Distinct storefront editions contributing to this wishlist item.
-  - `purchase_hints` *array of [`WishlistPurchaseHint`](schemas.md#wishlistpurchasehint)* — Purchase URLs and prices observed per storefront.
-  - `created_at` *string (date-time)*, **required** — RFC 3339 timestamp when the row was inserted.
-  - `updated_at` *string (date-time)*, **required** — RFC 3339 timestamp when the row was last modified.
+- `200` — The caller's open requests. Body: array of [`WishJson`](schemas.md#wishjson) (`application/json`)
+  - `arrival` *[`WishArrivalJson`](schemas.md#wisharrivaljson) or null* — How far the wished recording has come, once the library holds one of the kind the wish is for. Absent before that, and for a work outside the caller's patron scope.
 - `401` — No signed-in caller. Body: [`ApiError`](schemas.md#apierror) (`application/json`)
   - `error` *string*, **required** — Stable machine slug.
   - `message` *string* — Explanation for people.
@@ -195,7 +165,12 @@ Status `200`: The caller's open requests.
       }
     ],
     "created_at": "2026-10-29T10:12:00Z",
-    "updated_at": "2026-10-29T10:14:22Z"
+    "updated_at": "2026-10-29T10:14:22Z",
+    "arrival": {
+      "acquire_status": "not_acquired",
+      "play_edition_id": "7c1d2e3f-4a5b-4c6d-8e7f-9a0b1c2d3e4f",
+      "is_started": false
+    }
   }
 ]
 ```
@@ -206,647 +181,698 @@ Schema:
 {
   "type": "array",
   "items": {
-    "type": "object",
-    "description": "Personal wishlist row (also contributes to the shared global queue while open).",
-    "required": [
-      "id",
-      "uuid",
-      "title",
-      "status",
-      "work_id",
-      "created_at",
-      "updated_at"
-    ],
-    "properties": {
-      "id": {
-        "type": "integer",
-        "format": "int64",
-        "description": "Surrogate primary key assigned by the database.",
-        "example": 31
-      },
-      "uuid": {
-        "type": "string",
-        "description": "Stable UUID for this row (API / foreign-key identity).",
-        "example": "7c1e5a2b-3d4f-4e6a-9b8c-0d1e2f3a4b5c"
-      },
-      "identity_id": {
-        "type": [
-          "integer",
-          "null"
+    "allOf": [
+      {
+        "type": "object",
+        "description": "The wish itself.",
+        "required": [
+          "id",
+          "uuid",
+          "title",
+          "status",
+          "work_id",
+          "created_at",
+          "updated_at"
         ],
-        "format": "int64",
-        "description": "Foreign key to `portal_identities.id`.",
-        "example": 7
-      },
-      "title": {
-        "type": "string",
-        "description": "Display title: the title of the wish's work.",
-        "example": "The Left Hand of Darkness"
-      },
-      "authors": {
-        "type": [
-          "string",
-          "null"
-        ],
-        "description": "Comma-separated authors: the work's author credits in billing order.",
-        "example": "Ursula K. Le Guin"
-      },
-      "asin": {
-        "type": [
-          "string",
-          "null"
-        ],
-        "description": "Amazon ASIN from the wish's storefront sources, when one carries it.",
-        "example": "B002V0QK4C"
-      },
-      "isbn": {
-        "type": [
-          "string",
-          "null"
-        ],
-        "description": "ISBN-10/13 from the wish's storefront sources, when one carries it.",
-        "example": "9780441478125"
-      },
-      "notes": {
-        "type": [
-          "string",
-          "null"
-        ],
-        "description": "Free-form operator or requester notes.",
-        "example": "Book club pick for March"
-      },
-      "status": {
-        "type": "string",
-        "description": "Lifecycle status for the row (user, request, …).",
-        "enum": [
-          "open",
-          "cancelled"
-        ]
-      },
-      "work_key": {
-        "type": "string",
-        "description": "Bibliographic card key (`isbn:…` / `asin:…` / `soft:…`) clients use\nto match a wish to a catalog card. Derived from the work's title and\nauthors and the sources' identifiers on every read, never stored.",
-        "example": "isbn:9780441478125"
-      },
-      "work_id": {
-        "type": "string",
-        "description": "The work the wish is for; wishes for one work in one kind of\nrecording are one queue entry.",
-        "example": "7c1e9a2b-3d4f-4e5a-9b6c-8d7e0f1a2b3c"
-      },
-      "recording": {
-        "oneOf": [
-          {
-            "type": "object",
-            "description": "The kind of recording the wish is for: the track of the edition it\nnames. Only a holding of that track satisfies it (owning the\nnarrated book leaves a wish for the dramatised one open). Absent\nwhen the wish names no edition, so any recording satisfies it.",
-            "required": [
-              "kind",
-              "abridged"
-            ],
-            "properties": {
-              "kind": {
-                "type": "string",
-                "description": "How the recording realises the work.",
-                "enum": [
-                  "narration",
-                  "dramatisation",
-                  "original_audio",
-                  "text",
-                  "graphic"
-                ]
-              },
-              "abridged": {
-                "type": "boolean",
-                "description": "True for an abridged recording.",
-                "example": false
-              },
-              "language": {
-                "type": [
-                  "string",
-                  "null"
-                ],
-                "description": "The recording's language, in the resolver's one spelling per\nlanguage (`en`); absent when no store said.",
-                "example": "en"
-              }
-            }
-          },
-          {
-            "type": "null"
-          }
-        ]
-      },
-      "edition_id": {
-        "type": [
-          "string",
-          "null"
-        ],
-        "description": "The edition the wish named, when the library knows it.",
-        "example": "0b8e3f2a-5c1d-5e7f-9a2b-4c6d8e0f1a3b"
-      },
-      "resolved_edition_id": {
-        "type": [
-          "string",
-          "null"
-        ],
-        "description": "Edition (`editions.id`) the library holds once the wishlist item is fulfilled.",
-        "example": "3f2c0d7e-9d4b-4a62-8b1e-6d0f7c2a9b31"
-      },
-      "cover_url": {
-        "type": [
-          "string",
-          "null"
-        ],
-        "description": "HTTPS URL for cover art when known.",
-        "example": "https://images.example.com/covers/9780441478125.jpg"
-      },
-      "cover_path": {
-        "type": [
-          "string",
-          "null"
-        ],
-        "description": "Same-origin path of this cover's processed images, set by the daemon\nwhen `cover_url` is an `https` URL. Append `/128`\n(thumbnail), `/360` (card) or `/full`, so a client can show covers\nwithout loading `cover_url` from another site.",
-        "example": "/api/covers/aHR0cHM6Ly9pbWFnZXMuZXhhbXBsZS5jb20vYy5qcGc.q2fW1n4bJm0Rg9xV3kTzPA"
-      },
-      "sources": {
-        "type": "array",
-        "items": {
-          "type": "object",
-          "description": "Per-storefront catalog/pricing snapshot attached to a wishlist row.",
-          "required": [
-            "id",
-            "title_request_id",
-            "source",
-            "product_id",
-            "created_at",
-            "updated_at"
-          ],
-          "properties": {
-            "id": {
-              "type": "integer",
-              "format": "int64",
-              "description": "Surrogate primary key assigned by the database.",
-              "example": 88
-            },
-            "title_request_id": {
-              "type": "integer",
-              "format": "int64",
-              "description": "Foreign key to `title_requests.id`.",
-              "example": 31
-            },
-            "source": {
-              "type": "string",
-              "description": "Content-source plugin id (`audible`, `libro`, …).",
-              "example": "libro"
-            },
-            "product_id": {
-              "type": "string",
-              "description": "Storefront product id (ASIN, ISBN, UUID, …).",
-              "example": "9780441478125"
-            },
-            "title": {
-              "type": [
-                "string",
-                "null"
-              ],
-              "description": "Display title of the work or edition.",
-              "example": "The Left Hand of Darkness"
-            },
-            "subtitle": {
-              "type": [
-                "string",
-                "null"
-              ],
-              "description": "Optional subtitle from bibliographic metadata.",
-              "example": "A Hainish Novel"
-            },
-            "authors": {
-              "type": [
-                "string",
-                "null"
-              ],
-              "description": "Comma-separated or JSON author list from the storefront.",
-              "example": "Ursula K. Le Guin"
-            },
-            "narrators": {
-              "type": [
-                "string",
-                "null"
-              ],
-              "description": "Comma-separated or JSON narrator list when present.",
-              "example": "George Guidall"
-            },
-            "series": {
-              "type": [
-                "string",
-                "null"
-              ],
-              "description": "Series name when the title belongs to a series.",
-              "example": "Hainish Cycle"
-            },
-            "series_index": {
-              "type": [
-                "string",
-                "null"
-              ],
-              "description": "Position within the series (storefront string form).",
-              "example": "4"
-            },
-            "asin": {
-              "type": [
-                "string",
-                "null"
-              ],
-              "description": "Amazon ASIN when known; otherwise null.",
-              "example": "B002V0QK4C"
-            },
-            "isbn": {
-              "type": [
-                "string",
-                "null"
-              ],
-              "description": "ISBN-10/13 when known; otherwise null.",
-              "example": "9780441478125"
-            },
-            "description": {
-              "type": [
-                "string",
-                "null"
-              ],
-              "description": "Blurb / synopsis text (may contain HTML).",
-              "example": "An envoy to the planet Gethen must win the trust of a people who have no fixed gender."
-            },
-            "publisher": {
-              "type": [
-                "string",
-                "null"
-              ],
-              "description": "Publisher name from metadata enrichment or the storefront.",
-              "example": "Blackstone Publishing"
-            },
-            "length_minutes": {
-              "type": [
-                "integer",
-                "null"
-              ],
-              "format": "int64",
-              "description": "Runtime in whole minutes when the storefront reports it.",
-              "example": 560
-            },
-            "published_at": {
-              "type": [
-                "string",
-                "null"
-              ],
-              "description": "Publication date string from the storefront or enrichment.",
-              "example": "2005-06-21"
-            },
-            "categories": {
-              "type": [
-                "string",
-                "null"
-              ],
-              "description": "Storefront category / genre path list (serialized).",
-              "example": "Science Fiction & Fantasy > Science Fiction"
-            },
-            "language": {
-              "type": [
-                "string",
-                "null"
-              ],
-              "description": "BCP-47 or storefront language code when known.",
-              "example": "en"
-            },
-            "cover_url": {
-              "type": [
-                "string",
-                "null"
-              ],
-              "description": "HTTPS URL for cover art when known.",
-              "example": "https://images.example.com/covers/9780441478125.jpg"
-            },
-            "url": {
-              "type": [
-                "string",
-                "null"
-              ],
-              "description": "Storefront product or purchase URL when known.",
-              "example": "https://libro.fm/audiobooks/9780441478125"
-            },
-            "price_cents": {
-              "type": [
-                "integer",
-                "null"
-              ],
-              "format": "int64",
-              "description": "Observed price in minor currency units, when known.",
-              "example": 2499
-            },
-            "currency": {
-              "type": [
-                "string",
-                "null"
-              ],
-              "description": "ISO 4217 currency code for price fields.",
-              "example": "USD"
-            },
-            "price_label": {
-              "type": [
-                "string",
-                "null"
-              ],
-              "description": "Storefront-formatted price string for display.",
-              "example": "$24.99"
-            },
-            "list_price_cents": {
-              "type": [
-                "integer",
-                "null"
-              ],
-              "format": "int64",
-              "description": "List/MSRP price in minor units, when known.",
-              "example": 2999
-            },
-            "list_price_label": {
-              "type": [
-                "string",
-                "null"
-              ],
-              "description": "Storefront-formatted list price for display.",
-              "example": "$29.99"
-            },
-            "member_price_cents": {
-              "type": [
-                "integer",
-                "null"
-              ],
-              "format": "int64",
-              "description": "Member/subscriber price in minor units, when known.",
-              "example": 1499
-            },
-            "member_price_label": {
-              "type": [
-                "string",
-                "null"
-              ],
-              "description": "Storefront-formatted member price for display.",
-              "example": "$14.99"
-            },
-            "observed_at": {
-              "type": [
-                "string",
-                "null"
-              ],
-              "format": "date-time",
-              "description": "RFC 3339 time when this storefront snapshot was observed.",
-              "example": "2026-10-29T10:12:00Z"
-            },
-            "created_at": {
-              "type": "string",
-              "format": "date-time",
-              "description": "RFC 3339 timestamp when the row was inserted.",
-              "example": "2026-10-29T10:12:00Z"
-            },
-            "updated_at": {
-              "type": "string",
-              "format": "date-time",
-              "description": "RFC 3339 timestamp when the row was last modified.",
-              "example": "2026-10-29T10:14:22Z"
-            }
-          }
-        },
-        "description": "Per-storefront snapshots (empty for legacy rows)."
-      },
-      "description": {
-        "type": [
-          "string",
-          "null"
-        ],
-        "description": "Blurb / synopsis text (may contain HTML).",
-        "example": "An envoy to the planet Gethen must win the trust of a people who have no fixed gender."
-      },
-      "subtitle": {
-        "type": [
-          "string",
-          "null"
-        ],
-        "description": "Optional subtitle from bibliographic metadata.",
-        "example": "A Hainish Novel"
-      },
-      "narrators": {
-        "type": [
-          "string",
-          "null"
-        ],
-        "description": "Comma-separated or JSON narrator list when present.",
-        "example": "George Guidall"
-      },
-      "series": {
-        "type": [
-          "string",
-          "null"
-        ],
-        "description": "Series name when the title belongs to a series.",
-        "example": "Hainish Cycle"
-      },
-      "series_index": {
-        "type": [
-          "string",
-          "null"
-        ],
-        "description": "Position within the series (storefront string form).",
-        "example": "4"
-      },
-      "publisher": {
-        "type": [
-          "string",
-          "null"
-        ],
-        "description": "Publisher name from metadata enrichment or the storefront.",
-        "example": "Blackstone Publishing"
-      },
-      "length_minutes": {
-        "type": [
-          "integer",
-          "null"
-        ],
-        "format": "int64",
-        "description": "Runtime in whole minutes when the storefront reports it.",
-        "example": 560
-      },
-      "published_at": {
-        "type": [
-          "string",
-          "null"
-        ],
-        "description": "Publication date string from the storefront or enrichment.",
-        "example": "2005-06-21"
-      },
-      "genres": {
-        "type": [
-          "string",
-          "null"
-        ],
-        "description": "Merged genre / category list for display.",
-        "example": "Science Fiction, Classics"
-      },
-      "language": {
-        "type": [
-          "string",
-          "null"
-        ],
-        "description": "BCP-47 or storefront language code when known.",
-        "example": "en"
-      },
-      "taste_match": {
-        "oneOf": [
-          {
+        "properties": {
+          "id": {
             "type": "integer",
-            "format": "int32",
-            "description": "How well the book goes with the caller's taste, 0 to 100, as its\nshelves rank it; absent when that is not known. Set when the row is\nserved, never stored.",
-            "example": 83,
-            "maximum": 100,
-            "minimum": 0
+            "format": "int64",
+            "description": "Surrogate primary key assigned by the database.",
+            "example": 31
           },
-          {
-            "type": "null"
+          "uuid": {
+            "type": "string",
+            "description": "Stable UUID for this row (API / foreign-key identity).",
+            "example": "7c1e5a2b-3d4f-4e6a-9b8c-0d1e2f3a4b5c"
+          },
+          "identity_id": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "Foreign key to `portal_identities.id`.",
+            "example": 7
+          },
+          "title": {
+            "type": "string",
+            "description": "Display title: the title of the wish's work.",
+            "example": "The Left Hand of Darkness"
+          },
+          "authors": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Comma-separated authors: the work's author credits in billing order.",
+            "example": "Ursula K. Le Guin"
+          },
+          "asin": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Amazon ASIN from the wish's storefront sources, when one carries it.",
+            "example": "B002V0QK4C"
+          },
+          "isbn": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "ISBN-10/13 from the wish's storefront sources, when one carries it.",
+            "example": "9780441478125"
+          },
+          "notes": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Free-form operator or requester notes.",
+            "example": "Book club pick for March"
+          },
+          "status": {
+            "type": "string",
+            "description": "Lifecycle status for the row (user, request, …).",
+            "enum": [
+              "open",
+              "cancelled"
+            ]
+          },
+          "work_key": {
+            "type": "string",
+            "description": "Bibliographic card key (`isbn:…` / `asin:…` / `soft:…`) clients use\nto match a wish to a catalog card. Derived from the work's title and\nauthors and the sources' identifiers on every read, never stored.",
+            "example": "isbn:9780441478125"
+          },
+          "work_id": {
+            "type": "string",
+            "description": "The work the wish is for; wishes for one work in one kind of\nrecording are one queue entry.",
+            "example": "7c1e9a2b-3d4f-4e5a-9b6c-8d7e0f1a2b3c"
+          },
+          "recording": {
+            "oneOf": [
+              {
+                "type": "object",
+                "description": "The kind of recording the wish is for: the track of the edition it\nnames. Only a holding of that track satisfies it (owning the\nnarrated book leaves a wish for the dramatised one open). Absent\nwhen the wish names no edition, so any recording satisfies it.",
+                "required": [
+                  "kind",
+                  "abridged"
+                ],
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "description": "How the recording realises the work.",
+                    "enum": [
+                      "narration",
+                      "dramatisation",
+                      "original_audio",
+                      "text",
+                      "graphic"
+                    ]
+                  },
+                  "abridged": {
+                    "type": "boolean",
+                    "description": "True for an abridged recording.",
+                    "example": false
+                  },
+                  "language": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "description": "The recording's language, in the resolver's one spelling per\nlanguage (`en`); absent when no store said.",
+                    "example": "en"
+                  }
+                }
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "edition_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The edition the wish named, when the library knows it.",
+            "example": "0b8e3f2a-5c1d-5e7f-9a2b-4c6d8e0f1a3b"
+          },
+          "resolved_edition_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Edition (`editions.id`) the library holds once the wishlist item is fulfilled.",
+            "example": "3f2c0d7e-9d4b-4a62-8b1e-6d0f7c2a9b31"
+          },
+          "cover_url": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "HTTPS URL for cover art when known.",
+            "example": "https://images.example.com/covers/9780441478125.jpg"
+          },
+          "cover_path": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Same-origin path of this cover's processed images, set by the daemon\nwhen `cover_url` is an `https` URL. Append `/128`\n(thumbnail), `/360` (card) or `/full`, so a client can show covers\nwithout loading `cover_url` from another site.",
+            "example": "/api/covers/aHR0cHM6Ly9pbWFnZXMuZXhhbXBsZS5jb20vYy5qcGc.q2fW1n4bJm0Rg9xV3kTzPA"
+          },
+          "sources": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "description": "Per-storefront catalog/pricing snapshot attached to a wishlist row.",
+              "required": [
+                "id",
+                "title_request_id",
+                "source",
+                "product_id",
+                "created_at",
+                "updated_at"
+              ],
+              "properties": {
+                "id": {
+                  "type": "integer",
+                  "format": "int64",
+                  "description": "Surrogate primary key assigned by the database.",
+                  "example": 88
+                },
+                "title_request_id": {
+                  "type": "integer",
+                  "format": "int64",
+                  "description": "Foreign key to `title_requests.id`.",
+                  "example": 31
+                },
+                "source": {
+                  "type": "string",
+                  "description": "Content-source plugin id (`audible`, `libro`, …).",
+                  "example": "libro"
+                },
+                "product_id": {
+                  "type": "string",
+                  "description": "Storefront product id (ASIN, ISBN, UUID, …).",
+                  "example": "9780441478125"
+                },
+                "title": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "Display title of the work or edition.",
+                  "example": "The Left Hand of Darkness"
+                },
+                "subtitle": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "Optional subtitle from bibliographic metadata.",
+                  "example": "A Hainish Novel"
+                },
+                "authors": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "Comma-separated or JSON author list from the storefront.",
+                  "example": "Ursula K. Le Guin"
+                },
+                "narrators": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "Comma-separated or JSON narrator list when present.",
+                  "example": "George Guidall"
+                },
+                "series": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "Series name when the title belongs to a series.",
+                  "example": "Hainish Cycle"
+                },
+                "series_index": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "Position within the series (storefront string form).",
+                  "example": "4"
+                },
+                "asin": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "Amazon ASIN when known; otherwise null.",
+                  "example": "B002V0QK4C"
+                },
+                "isbn": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "ISBN-10/13 when known; otherwise null.",
+                  "example": "9780441478125"
+                },
+                "description": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "Blurb / synopsis text (may contain HTML).",
+                  "example": "An envoy to the planet Gethen must win the trust of a people who have no fixed gender."
+                },
+                "publisher": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "Publisher name from metadata enrichment or the storefront.",
+                  "example": "Blackstone Publishing"
+                },
+                "length_minutes": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ],
+                  "format": "int64",
+                  "description": "Runtime in whole minutes when the storefront reports it.",
+                  "example": 560
+                },
+                "published_at": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "Publication date string from the storefront or enrichment.",
+                  "example": "2005-06-21"
+                },
+                "categories": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "Storefront category / genre path list (serialized).",
+                  "example": "Science Fiction & Fantasy > Science Fiction"
+                },
+                "language": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "BCP-47 or storefront language code when known.",
+                  "example": "en"
+                },
+                "cover_url": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "HTTPS URL for cover art when known.",
+                  "example": "https://images.example.com/covers/9780441478125.jpg"
+                },
+                "url": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "Storefront product or purchase URL when known.",
+                  "example": "https://libro.fm/audiobooks/9780441478125"
+                },
+                "price_cents": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ],
+                  "format": "int64",
+                  "description": "Observed price in minor currency units, when known.",
+                  "example": 2499
+                },
+                "currency": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "ISO 4217 currency code for price fields.",
+                  "example": "USD"
+                },
+                "price_label": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "Storefront-formatted price string for display.",
+                  "example": "$24.99"
+                },
+                "list_price_cents": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ],
+                  "format": "int64",
+                  "description": "List/MSRP price in minor units, when known.",
+                  "example": 2999
+                },
+                "list_price_label": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "Storefront-formatted list price for display.",
+                  "example": "$29.99"
+                },
+                "member_price_cents": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ],
+                  "format": "int64",
+                  "description": "Member/subscriber price in minor units, when known.",
+                  "example": 1499
+                },
+                "member_price_label": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "Storefront-formatted member price for display.",
+                  "example": "$14.99"
+                },
+                "observed_at": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "format": "date-time",
+                  "description": "RFC 3339 time when this storefront snapshot was observed.",
+                  "example": "2026-10-29T10:12:00Z"
+                },
+                "created_at": {
+                  "type": "string",
+                  "format": "date-time",
+                  "description": "RFC 3339 timestamp when the row was inserted.",
+                  "example": "2026-10-29T10:12:00Z"
+                },
+                "updated_at": {
+                  "type": "string",
+                  "format": "date-time",
+                  "description": "RFC 3339 timestamp when the row was last modified.",
+                  "example": "2026-10-29T10:14:22Z"
+                }
+              }
+            },
+            "description": "Per-storefront snapshots (empty for legacy rows)."
+          },
+          "description": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Blurb / synopsis text (may contain HTML).",
+            "example": "An envoy to the planet Gethen must win the trust of a people who have no fixed gender."
+          },
+          "subtitle": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Optional subtitle from bibliographic metadata.",
+            "example": "A Hainish Novel"
+          },
+          "narrators": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Comma-separated or JSON narrator list when present.",
+            "example": "George Guidall"
+          },
+          "series": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Series name when the title belongs to a series.",
+            "example": "Hainish Cycle"
+          },
+          "series_index": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Position within the series (storefront string form).",
+            "example": "4"
+          },
+          "publisher": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Publisher name from metadata enrichment or the storefront.",
+            "example": "Blackstone Publishing"
+          },
+          "length_minutes": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "Runtime in whole minutes when the storefront reports it.",
+            "example": 560
+          },
+          "published_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Publication date string from the storefront or enrichment.",
+            "example": "2005-06-21"
+          },
+          "genres": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Merged genre / category list for display.",
+            "example": "Science Fiction, Classics"
+          },
+          "language": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "BCP-47 or storefront language code when known.",
+            "example": "en"
+          },
+          "taste_match": {
+            "oneOf": [
+              {
+                "type": "integer",
+                "format": "int32",
+                "description": "How well the book goes with the caller's taste, 0 to 100, as its\nshelves rank it; absent when that is not known. Set when the row is\nserved, never stored.",
+                "example": 83,
+                "maximum": 100,
+                "minimum": 0
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "store_editions": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "description": "Storefront edition key for wishlist / queue payloads.",
+              "required": [
+                "source",
+                "product_id"
+              ],
+              "properties": {
+                "source": {
+                  "type": "string",
+                  "description": "Content-source plugin id (`audible`, `libro`, …).",
+                  "example": "libro"
+                },
+                "product_id": {
+                  "type": "string",
+                  "description": "Storefront product id (ASIN, ISBN, UUID, …).",
+                  "example": "9780441478125"
+                }
+              }
+            },
+            "description": "Distinct storefront editions contributing to this wishlist item."
+          },
+          "purchase_hints": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "description": "Snapshotted purchase link/price for a wishlist title.",
+              "required": [
+                "source",
+                "product_id"
+              ],
+              "properties": {
+                "source": {
+                  "type": "string",
+                  "description": "Content-source plugin id (`audible`, `libro`, …).",
+                  "example": "libro"
+                },
+                "product_id": {
+                  "type": "string",
+                  "description": "Storefront product id (ASIN, ISBN, UUID, …).",
+                  "example": "9780441478125"
+                },
+                "title": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "Display title of the work or edition.",
+                  "example": "The Left Hand of Darkness"
+                },
+                "url": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "Storefront product or purchase URL when known.",
+                  "example": "https://libro.fm/audiobooks/9780441478125"
+                },
+                "price_cents": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ],
+                  "format": "int64",
+                  "description": "Observed price in minor currency units, when known.",
+                  "example": 2499
+                },
+                "currency": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "ISO 4217 currency code for price fields.",
+                  "example": "USD"
+                },
+                "price_label": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "Storefront-formatted price string for display.",
+                  "example": "$24.99"
+                },
+                "list_price_cents": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ],
+                  "format": "int64",
+                  "description": "List/MSRP price in minor units, when known.",
+                  "example": 2999
+                },
+                "list_price_label": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "Storefront-formatted list price for display.",
+                  "example": "$29.99"
+                },
+                "member_price_cents": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ],
+                  "format": "int64",
+                  "description": "Member/subscriber price in minor units, when known.",
+                  "example": 1499
+                },
+                "member_price_label": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "Storefront-formatted member price for display.",
+                  "example": "$14.99"
+                }
+              }
+            },
+            "description": "Purchase URLs and prices observed per storefront."
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "RFC 3339 timestamp when the row was inserted.",
+            "example": "2026-10-29T10:12:00Z"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "RFC 3339 timestamp when the row was last modified.",
+            "example": "2026-10-29T10:14:22Z"
           }
-        ]
+        }
       },
-      "store_editions": {
-        "type": "array",
-        "items": {
-          "type": "object",
-          "description": "Storefront edition key for wishlist / queue payloads.",
-          "required": [
-            "source",
-            "product_id"
-          ],
-          "properties": {
-            "source": {
-              "type": "string",
-              "description": "Content-source plugin id (`audible`, `libro`, …).",
-              "example": "libro"
-            },
-            "product_id": {
-              "type": "string",
-              "description": "Storefront product id (ASIN, ISBN, UUID, …).",
-              "example": "9780441478125"
-            }
+      {
+        "type": "object",
+        "properties": {
+          "arrival": {
+            "oneOf": [
+              {
+                "type": "object",
+                "description": "How far the wished recording has come, once the library holds one of\nthe kind the wish is for. Absent before that, and for a work outside\nthe caller's patron scope.",
+                "required": [
+                  "acquire_status",
+                  "is_started"
+                ],
+                "properties": {
+                  "acquire_status": {
+                    "type": "string",
+                    "description": "How far its download is: the furthest state of its held editions.",
+                    "enum": [
+                      "not_acquired",
+                      "queued",
+                      "downloading",
+                      "acquired",
+                      "error"
+                    ]
+                  },
+                  "play_edition_id": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "description": "The edition to play, once its audio is stored.",
+                    "example": "7c1d2e3f-4a5b-4c6d-8e7f-9a0b1c2d3e4f"
+                  },
+                  "is_started": {
+                    "type": "boolean",
+                    "description": "Whether the caller has begun or finished it.",
+                    "example": false
+                  }
+                }
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
-        },
-        "description": "Distinct storefront editions contributing to this wishlist item."
-      },
-      "purchase_hints": {
-        "type": "array",
-        "items": {
-          "type": "object",
-          "description": "Snapshotted purchase link/price for a wishlist title.",
-          "required": [
-            "source",
-            "product_id"
-          ],
-          "properties": {
-            "source": {
-              "type": "string",
-              "description": "Content-source plugin id (`audible`, `libro`, …).",
-              "example": "libro"
-            },
-            "product_id": {
-              "type": "string",
-              "description": "Storefront product id (ASIN, ISBN, UUID, …).",
-              "example": "9780441478125"
-            },
-            "title": {
-              "type": [
-                "string",
-                "null"
-              ],
-              "description": "Display title of the work or edition.",
-              "example": "The Left Hand of Darkness"
-            },
-            "url": {
-              "type": [
-                "string",
-                "null"
-              ],
-              "description": "Storefront product or purchase URL when known.",
-              "example": "https://libro.fm/audiobooks/9780441478125"
-            },
-            "price_cents": {
-              "type": [
-                "integer",
-                "null"
-              ],
-              "format": "int64",
-              "description": "Observed price in minor currency units, when known.",
-              "example": 2499
-            },
-            "currency": {
-              "type": [
-                "string",
-                "null"
-              ],
-              "description": "ISO 4217 currency code for price fields.",
-              "example": "USD"
-            },
-            "price_label": {
-              "type": [
-                "string",
-                "null"
-              ],
-              "description": "Storefront-formatted price string for display.",
-              "example": "$24.99"
-            },
-            "list_price_cents": {
-              "type": [
-                "integer",
-                "null"
-              ],
-              "format": "int64",
-              "description": "List/MSRP price in minor units, when known.",
-              "example": 2999
-            },
-            "list_price_label": {
-              "type": [
-                "string",
-                "null"
-              ],
-              "description": "Storefront-formatted list price for display.",
-              "example": "$29.99"
-            },
-            "member_price_cents": {
-              "type": [
-                "integer",
-                "null"
-              ],
-              "format": "int64",
-              "description": "Member/subscriber price in minor units, when known.",
-              "example": 1499
-            },
-            "member_price_label": {
-              "type": [
-                "string",
-                "null"
-              ],
-              "description": "Storefront-formatted member price for display.",
-              "example": "$14.99"
-            }
-          }
-        },
-        "description": "Purchase URLs and prices observed per storefront."
-      },
-      "created_at": {
-        "type": "string",
-        "format": "date-time",
-        "description": "RFC 3339 timestamp when the row was inserted.",
-        "example": "2026-10-29T10:12:00Z"
-      },
-      "updated_at": {
-        "type": "string",
-        "format": "date-time",
-        "description": "RFC 3339 timestamp when the row was last modified.",
-        "example": "2026-10-29T10:14:22Z"
+        }
       }
-    }
+    ],
+    "description": "One of the caller's open wishes."
   }
 }
 ```

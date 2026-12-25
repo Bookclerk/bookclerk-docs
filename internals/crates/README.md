@@ -51,7 +51,7 @@ The crates the hosts are built from. Not a stable API.
 | [`bookclerk_integrations`](bookclerk_integrations/README.md) | Outbound integration framework (traits, registry, portal, claim tickets) |
 | [`bookclerk_keystore`](bookclerk_keystore/README.md) | OS keychain access for the Bookclerk library key: Keychain Services, Credential Manager and Secret Service |
 | [`bookclerk_language`](bookclerk_language/README.md) | Language codes in one spelling |
-| [`bookclerk_libav`](bookclerk_libav/README.md) | Decoders-only FFmpeg (AC-3/E-AC-3, WMA, AMR) for the confined media worker |
+| [`bookclerk_libav`](bookclerk_libav/README.md) | Decoders-only FFmpeg (AC-3/E-AC-3, WMA, AMR), the reference Bookclerk's decoders are tested against |
 | [`bookclerk_library`](bookclerk_library/README.md) | Library database schema, migrations, and book records |
 | [`bookclerk_library_schema`](bookclerk_library_schema/README.md) | Library database schema, migrations, entities and canonical SQL plans, below the store |
 | [`bookclerk_media`](bookclerk_media/README.md) | Media jobs hosts ask for, and the pool of confined workers that runs them |

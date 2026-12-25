@@ -20,6 +20,7 @@ Style: `docs/contributing/code-documentation.md`. Product narrative:
 | [`OutChannels`](#outchannels) | enum | How many channels the caller wants decoded PCM in. |
 | [`align_chapter_starts`](#align_chapter_starts) | function | Snap chapter starts just before nearby speech onsets (spoken chapter titles). |
 | [`decode_pcm_bytes`](#decode_pcm_bytes) | function | Decodes a whole media file held in memory to PCM, the path the `media_decode` fuzz target and its replay test drive. |
+| [`decode_pcm_bytes_from`](#decode_pcm_bytes_from) | function | As `decode_pcm_bytes`, from a position in the file, as the player and book samples start one. |
 | [`write_output_within_budget`](#write_output_within_budget) | function | Appends `data` only when the result stays within `max`. |
 | [`package_keeping_codec`](#package_keeping_codec) | function | Packages `parts` into one M4B at `output` keeping their audio, with a chapter at the start of each part titled from `titles`. |
 | [`remux_trimmed`](#remux_trimmed) | function | Remux a progressive clear M4B/M4A with an optional media-time trim (chapter split). |
@@ -119,6 +120,39 @@ Decodes a whole media file held in memory to PCM, the path the
 [`MediaError::Native`](../bookclerk_media/README.md#mediaerror) when no known container or audio track is found,
 no decoder handles the codec, the demuxer fails, or the file decodes to
 no PCM at all; or what `on_pcm` returns.
+
+### decode_pcm_bytes_from
+
+```rust
+pub fn decode_pcm_bytes_from<F>(
+    bytes: Vec<u8>,
+    out: OutChannels,
+    start_ms: u64,
+    on_pcm: F,
+) -> Result<(PcmFormat, u64)>
+where
+    F: FnMut(PcmFormat, &[i16]) -> Result<()>,
+```
+
+As [`decode_pcm_bytes`](#decode_pcm_bytes), from a position in the file, as the player and
+book samples start one.
+
+#### Arguments
+
+* `bytes` - The file.
+* `out` - The channel layout wanted.
+* `start_ms` - Where to start, in milliseconds.
+* `on_pcm` - Called once per decoded packet with the stream's layout and
+  that packet's interleaved samples (a whole number of frames).
+
+#### Returns
+
+The layout and the position decoding started at, in milliseconds.
+
+#### Errors
+
+[`MediaError::Native`](../bookclerk_media/README.md#mediaerror) when the file does not open, cannot seek there, or
+fails to demux after that; or what `on_pcm` returns.
 
 ### write_output_within_budget
 
