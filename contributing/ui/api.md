@@ -11442,6 +11442,7 @@ type AppView =
   | "accounts"
   | "wishlist"
   | "taste"
+  | "stats"
   | "status"
   | "observability"
   | "activity"

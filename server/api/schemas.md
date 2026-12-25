@@ -135,6 +135,14 @@ What happens to a drop folder item once it has been ingested.
 
 Type: one of `move`, `delete`, `leave`
 
+## AlikeJson
+
+A patron whose taste is close to the caller's.
+
+- `user_id` *integer (int64)*, **required** — The patron (`user_id` in `patrons`).
+- `alike` *integer (int32)*, **required** — How alike the two tastes are, from 0 to 100. At least 0.
+- `genre` *string or null* — The genre both finished the most books of; absent when there is none with two books or more of each.
+
 ## ApiError
 
 An error. `error` is a stable slug; bodies the error middleware writes also carry `message` and `status`, and some routes add fields of their own.
@@ -2124,6 +2132,13 @@ effect.
 - `value` *string*, **required** — The value: a user id for `patron`, `book` or `podcast` for `media_kind`, a copy format for `format`, a copy quality for `quality`, otherwise 1 to 128 bytes of text.
 - `effect` *[`FilterEffect`](#filtereffect)*, **required** — Include or exclude.
 
+## FittingJson
+
+A book others finished that fits the caller's taste.
+
+- `work_id` *string*, **required** — The book. Its `taste_match` in `works` says how well it fits.
+- `finished_by` *array of integer (int64)*, **required** — The patrons who finished it, the last to do so first.
+
 ## Follow
 
 One follow, as the person sees it.
@@ -2992,7 +3007,8 @@ One of the latest listens.
 - `user_id` *integer (int64)*, **required** — The patron.
 - `kind` *[`ListenKind`](#listenkind)*, **required** — What they did.
 - `work_id` *string*, **required** — The book.
-- `at` *string (date-time)*, **required** — When, to the quarter hour, or to the day for a book finished where the library did not see it (RFC 3339).
+- `at` *string (date-time)*, **required** — When, to the quarter hour (RFC 3339). With a `day` it only puts the event in order: the last they heard of the book that day, or the start of the day.
+- `day` *string (date) or null* — The day by the patron's own calendar, when no more than that is known: they finished the book where the library did not see it.
 
 ## ListeningGoal
 
@@ -3016,7 +3032,7 @@ A patron's goal for a calendar year.
 
 What somebody did with a book.
 
-Type: one of `started`, `halfway`, `finished`
+Type: one of `started`, `halfway`, `finished`, `reviewed`
 
 ## ListingJson
 
@@ -6423,6 +6439,7 @@ What the listed patrons add up to this calendar year.
 
 - `listened_ms` *integer (int64)*, **required** — Time heard, in milliseconds. At least 0.
 - `goal_hours` *integer (int32) or null* — The hours the library aims for in the year; absent with no goal. At least 0.
+- `may_set_goal` *boolean*, **required** — Whether the caller may change that goal (`PUT /api/stats/goal`).
 - `most_played` *array of [`MostPlayed`](#mostplayed)*, **required** — The books the most patrons played, of those more than one did.
 
 ## SharingBody
@@ -6822,6 +6839,16 @@ Answer of `POST /api/discover/taste/radar`.
 Body of `PATCH /api/discover/taste`.
 
 - `library_prior` *[`LibraryPrior`](#libraryprior)*, **required** — Whether the library's shelves may stand in while the caller has few books of their own.
+
+## TasteStats
+
+Answer of `GET /api/stats/taste`.
+
+- `state` *[`PatronStatsState`](#patronstatsstate)*, **required** — Why patrons are listed, or not.
+- `closest` *array of [`AlikeJson`](#alikejson)*, **required** — Up to 3 patrons whose taste has the most in common with the caller's, the closest first.
+- `fitting` *array of [`FittingJson`](#fittingjson)*, **required** — Up to 4 books other patrons finished and the caller has not started, the best match first.
+- `patrons` *array of [`QueueWisher`](#queuewisher)*, **required** — The patrons named above, each once.
+- `works` *array of [`WorkSummaryJson`](#worksummaryjson)*, **required** — The books named above, each once.
 
 ## TasteWork
 

@@ -1664,6 +1664,7 @@
     "internals/crates/bookclerkd_media/stats/readers",
     "internals/crates/bookclerkd_media/stats/settings",
     "internals/crates/bookclerkd_media/stats/shelves",
+    "internals/crates/bookclerkd_media/stats/taste",
     "internals/crates/bookclerkd_node/README",
     "internals/crates/bookclerkd_node/ingress",
     "internals/crates/bookclerkd_node/node_api/README",

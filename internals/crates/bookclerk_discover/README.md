@@ -196,6 +196,7 @@ See `docs/` Discover / library product docs for operator-facing behavior.
 | [`reopen_first_screens`](#reopen_first_screens) | function | Gives the first `FIRST_SCREEN` places of each shelf of `feed` back to titles no earlier shelf opens with, after cards were dropped from the stored shelves (a patron's scope). |
 | [`shelf_is_disabled`](#shelf_is_disabled) | function | Whether `shelf_id` matches an ignore entry (exact, kind prefix, or `from_store`). |
 | [`shelf_kind_catalog`](#shelf_kind_catalog) | function | Shelf kinds Discover can emit (for config / UI ignore lists). |
+| [`taste_alike`](#taste_alike) | function | How alike two tastes are, in percent: 100 for two tastes with the same interests, 0 for two with none in common. |
 | [`axis_centroid`](#axis_centroid) | function | Where a group of works points: the weighted mean of their vectors, each first scaled to length 1 so a long vector counts no more than a short one. Not unit length itself. |
 | [`cluster`](#cluster) | function | Splits the seed works of a taste into groups that sit together in the embedding space. |
 | [`genre_paths`](#genre_paths) | function | Every rung of every ladder of a work's genre line as a path (the rung above it, " > ", its key; its key alone at the top), each once, without the rungs that say only that it is a book or fiction. What a radar matches a book's `narrowest_genres` against. |
@@ -6430,6 +6431,32 @@ pub fn shelf_kind_catalog() -> Vec<ShelfKindInfo>
 ```
 
 Shelf kinds Discover can emit (for config / UI ignore lists).
+
+### taste_alike
+
+```rust
+pub fn taste_alike(one: &SemanticProfile, other: &SemanticProfile) -> Option<MatchPercent>
+```
+
+How alike two tastes are, in percent: 100 for two tastes with the same
+interests, 0 for two with none in common.
+
+Each taste is measured against the other, interest by interest, on the
+scales books are matched by ([`SemanticProfile::fit`](#semanticprofilefit)). What the two fit
+each other is then told as a part of what they fit themselves, since even
+a taste's own interests do not all count in full for it. The order of
+the two does not matter.
+
+#### Arguments
+
+* `one` - A profile as stored, without what its person asked of its
+  interests: that is a wish for the future, not what they like.
+* `other` - The other person's, likewise.
+
+#### Returns
+
+`None` when the tastes are of different embedding spaces, or one of them
+has too few works of its person's own to say who they are.
 
 ### axis_centroid
 

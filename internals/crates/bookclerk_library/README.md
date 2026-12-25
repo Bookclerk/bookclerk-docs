@@ -552,6 +552,7 @@ the external guest RPC. This crate owns the greenfield schema
 - `store::library_stats::FurthestPlace`
 - `store::library_stats::PatronRating`
 - `store::library_stats::PlayingNow`
+- `store::library_stats::ReviewedWork`
 - `store::library_stats::SeriesShelf`
 - `store::library_stats::ShelfWork`
 - `store::library_stats::WorkFacetValue`

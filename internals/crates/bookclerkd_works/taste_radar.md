@@ -8,7 +8,7 @@ The axes are those of the caller's stored taste profile
 grouped by meaning when their taste was last stored, the same profile
 their shelves are ranked against and a search breaks ties with. A
 book's score on an axis is its fit to that axis as the profile
-measures it (`bookclerk_discover::SemanticProfile::fit`), so a book
+measures it ([`bookclerk_discover::SemanticProfile::fit`](../bookclerk_discover/README.md#semanticprofilefit)), so a book
 scores the same here, on a shelf and in a search for one revision of
 the profile. Nothing is measured again per request.
 
