@@ -45,6 +45,9 @@ Included at crate root because `capnpc` emits `crate::plugin_capnp` paths.
 | [`NotifyCheckOutcome`](#notifycheckoutcome) | enum |  |
 | [`AiTask`](#aitask) | enum |  |
 | [`AiTextRole`](#aitextrole) | enum |  |
+| [`ActivityKind`](#activitykind) | enum |  |
+| [`ActivityFollowKind`](#activityfollowkind) | enum |  |
+| [`ActivityOutcome`](#activityoutcome) | enum |  |
 | [`ProvisionGrantKind`](#provisiongrantkind) | enum |  |
 | [`ObservabilitySignal`](#observabilitysignal) | enum |  |
 | [`ObservabilityEncoding`](#observabilityencoding) | enum |  |
@@ -122,6 +125,14 @@ Included at crate root because `capnpc` emits `crate::plugin_capnp` paths.
 | [`MAX_DATA_POINT_INDEXES`](#max_data_point_indexes) | constant |  |
 | [`MAX_DATA_POINT_BLOB_BYTES`](#max_data_point_blob_bytes) | constant |  |
 | [`MAX_DATA_POINT_INDEX_BYTES`](#max_data_point_index_bytes) | constant |  |
+| [`ACTIVITY_CALLS_PER_MINUTE`](#activity_calls_per_minute) | constant |  |
+| [`PATRON_CALLS_PER_MINUTE`](#patron_calls_per_minute) | constant |  |
+| [`MAX_ACTIVITY_PAGE`](#max_activity_page) | constant |  |
+| [`MAX_ACTIVITY_CURSOR_BYTES`](#max_activity_cursor_bytes) | constant |  |
+| [`MAX_ACTIVITY_ID_BYTES`](#max_activity_id_bytes) | constant |  |
+| [`MAX_WISH_TEXT_BYTES`](#max_wish_text_bytes) | constant |  |
+| [`MAX_PATRON_EXTERNAL_ID_BYTES`](#max_patron_external_id_bytes) | constant |  |
+| [`MAX_PATRON_LINK_LABEL_BYTES`](#max_patron_link_label_bytes) | constant |  |
 | [`MAX_DATA_POINTS_PER_INVOCATION`](#max_data_points_per_invocation) | constant |  |
 | [`DATA_POINTS_PER_MINUTE`](#data_points_per_minute) | constant |  |
 | [`MAX_DATASET_SERIES`](#max_dataset_series) | constant |  |
@@ -345,6 +356,8 @@ Included at crate root because `capnpc` emits `crate::plugin_capnp` paths.
 - [`notification_raiser`](notification_raiser/README.md)
 - [`ai_models`](ai_models/README.md)
 - [`ai_runner`](ai_runner/README.md)
+- [`activity`](activity/README.md)
+- [`patrons`](patrons/README.md)
 - [`json_enum`](json_enum.md)
 - [`event_consumer_spec`](event_consumer_spec.md)
 - [`plugin_capabilities`](plugin_capabilities.md)
@@ -531,6 +544,38 @@ Included at crate root because `capnpc` emits `crate::plugin_capnp` paths.
 - [`ai_run_params`](ai_run_params.md)
 - [`ai_run_ok`](ai_run_ok.md)
 - [`ai_run_reply`](ai_run_reply.md)
+- [`book_ref`](book_ref.md)
+- [`wish_add`](wish_add.md)
+- [`activity_follow_ref`](activity_follow_ref.md)
+- [`position_set`](position_set.md)
+- [`finished_set`](finished_set.md)
+- [`reading_status_set`](reading_status_set.md)
+- [`rating_set`](rating_set.md)
+- [`review_set`](review_set.md)
+- [`activity_remove`](activity_remove.md)
+- [`activity_change`](activity_change.md)
+- [`activity_edit`](activity_edit.md)
+- [`activity_changed`](activity_changed.md)
+- [`activity_change_reply`](activity_change_reply.md)
+- [`activity_query`](activity_query.md)
+- [`wish_entry`](wish_entry.md)
+- [`follow_entry`](follow_entry.md)
+- [`progress_entry`](progress_entry.md)
+- [`reading_status_entry`](reading_status_entry.md)
+- [`rating_entry`](rating_entry.md)
+- [`review_entry`](review_entry.md)
+- [`activity_entry`](activity_entry.md)
+- [`activity_page`](activity_page.md)
+- [`activity_list_reply`](activity_list_reply.md)
+- [`patron_list_params`](patron_list_params.md)
+- [`patron_entry`](patron_entry.md)
+- [`patron_page`](patron_page.md)
+- [`patron_list_reply`](patron_list_reply.md)
+- [`patron_link_params`](patron_link_params.md)
+- [`patron_link_url`](patron_link_url.md)
+- [`patron_link_url_reply`](patron_link_url_reply.md)
+- [`patron_linked`](patron_linked.md)
+- [`patron_linked_reply`](patron_linked_reply.md)
 - [`socket_frame`](socket_frame.md)
 - [`socket_header`](socket_header.md)
 - [`socket_auto_response`](socket_auto_response.md)
@@ -1210,6 +1255,45 @@ pub enum AiTextRole {
 
 Implements: `Clone`, `Copy`, `Debug`, `Eq`, `From<AiTextRole>`, `HasTypeId`, `Introspect`, `PartialEq`, `TryFrom<u16>`
 
+### ActivityKind
+
+```rust
+pub enum ActivityKind {
+    Wish = 0,
+    Follow = 1,
+    Progress = 2,
+    ReadingStatus = 3,
+    Rating = 4,
+    Review = 5,
+}
+```
+
+Implements: `Clone`, `Copy`, `Debug`, `Eq`, `From<ActivityKind>`, `HasTypeId`, `Introspect`, `PartialEq`, `TryFrom<u16>`
+
+### ActivityFollowKind
+
+```rust
+pub enum ActivityFollowKind {
+    Series = 0,
+    Author = 1,
+    Narrator = 2,
+}
+```
+
+Implements: `Clone`, `Copy`, `Debug`, `Eq`, `From<ActivityFollowKind>`, `HasTypeId`, `Introspect`, `PartialEq`, `TryFrom<u16>`
+
+### ActivityOutcome
+
+```rust
+pub enum ActivityOutcome {
+    Saved = 0,
+    Unchanged = 1,
+    Outdated = 2,
+}
+```
+
+Implements: `Clone`, `Copy`, `Debug`, `Eq`, `From<ActivityOutcome>`, `HasTypeId`, `Introspect`, `PartialEq`, `TryFrom<u16>`
+
 ### ProvisionGrantKind
 
 ```rust
@@ -1753,6 +1837,54 @@ pub const MAX_DATA_POINT_BLOB_BYTES: u32 = 16384;
 
 ```rust
 pub const MAX_DATA_POINT_INDEX_BYTES: u32 = 96;
+```
+
+### ACTIVITY_CALLS_PER_MINUTE
+
+```rust
+pub const ACTIVITY_CALLS_PER_MINUTE: u32 = 120;
+```
+
+### PATRON_CALLS_PER_MINUTE
+
+```rust
+pub const PATRON_CALLS_PER_MINUTE: u32 = 60;
+```
+
+### MAX_ACTIVITY_PAGE
+
+```rust
+pub const MAX_ACTIVITY_PAGE: u32 = 200;
+```
+
+### MAX_ACTIVITY_CURSOR_BYTES
+
+```rust
+pub const MAX_ACTIVITY_CURSOR_BYTES: u32 = 512;
+```
+
+### MAX_ACTIVITY_ID_BYTES
+
+```rust
+pub const MAX_ACTIVITY_ID_BYTES: u32 = 256;
+```
+
+### MAX_WISH_TEXT_BYTES
+
+```rust
+pub const MAX_WISH_TEXT_BYTES: u32 = 1024;
+```
+
+### MAX_PATRON_EXTERNAL_ID_BYTES
+
+```rust
+pub const MAX_PATRON_EXTERNAL_ID_BYTES: u32 = 256;
+```
+
+### MAX_PATRON_LINK_LABEL_BYTES
+
+```rust
+pub const MAX_PATRON_LINK_LABEL_BYTES: u32 = 128;
 ```
 
 ### MAX_DATA_POINTS_PER_INVOCATION

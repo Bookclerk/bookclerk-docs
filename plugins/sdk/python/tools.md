@@ -30,6 +30,7 @@ See `docs/plugins/README.md` for manifest fields and runtime requirements.
 | [`is_valid_host_env_name`](#is_valid_host_env_name) | function | Return whether `name` may be listed in `[capabilities.host_env]`. |
 | [`is_valid_host_file_path`](#is_valid_host_file_path) | function | Return whether `path` may be listed in `[capabilities.host_files]`. |
 | [`validate_manifest`](#validate_manifest) | function | Validate a parsed `plugin.toml` mapping. |
+| [`binding_scopes`](#binding_scopes) | function | Name the scopes the `[bindings]` rows ask for. |
 | [`check_main_module_source`](#check_main_module_source) | function | Check a workerd main module against the v3 author model. |
 | [`check_plugin`](#check_plugin) | function | Validate a plugin directory and its `plugin.toml`. |
 | [`sync_embed`](#sync_embed) | function | Vendor SDK sources under `modules/` for offline workerd archives. |
@@ -66,6 +67,7 @@ See `docs/plugins/README.md` for manifest fields and runtime requirements.
 | [`PROTECTED_HOME_PATHS`](#protected_home_paths) | constant | Folders under the home folder no plugin may read: other programs' keys. |
 | [`AI_TASK_NAMES`](#ai_task_names) | constant | Model tasks `[ai].serves` and `[ai].calls` may name. |
 | [`ENTRYPOINT_NAMES`](#entrypoint_names) | constant | Entrypoint wire names accepted in `entrypoints`. |
+| [`ACTIVITY_PARTS`](#activity_parts) | constant | The parts of `env.ACTIVITY`, in the order the consent screen shows them. |
 | [`ENTRYPOINT_EXPORT_CLASSES`](#entrypoint_export_classes) | constant | Exported class name the launcher binds for each `entrypoints` wire name. |
 | [`TYPES_OUTPUT_FILE`](#types_output_file) | constant | Default `types` output filename next to `plugin.toml`. |
 | [`MAX_CRON_TRIGGERS`](#max_cron_triggers) | constant | Most `[triggers] crons` entries one manifest may declare. |
@@ -414,6 +416,31 @@ manifest that breaks two rules gets the same first error everywhere.
 **Raises**
 
 - `ValueError`: If required fields, runtime tables, or network capabilities are missing or inconsistent.
+
+### binding_scopes
+
+```python
+def binding_scopes(m: dict[str, Any]) -> list[str]
+```
+
+Name the scopes the `[bindings]` rows ask for.
+
+Asking who entries belong to is not among them.
+
+**Args**
+
+- `m`: A validated manifest.
+
+**Returns**
+
+Scope names such as `activity.wishlist:write`, in manifest order.
+
+**Examples**
+
+```python
+>>> binding_scopes({"bindings": {"patrons": {"access": ["read"]}}})
+['patrons:read']
+```
 
 ### check_main_module_source
 
@@ -842,6 +869,14 @@ ENTRYPOINT_NAMES: tuple[str, ...] = ('storefront', 'storage', 'databaseAdapter',
 ```
 
 Entrypoint wire names accepted in `entrypoints`.
+
+### ACTIVITY_PARTS
+
+```python
+ACTIVITY_PARTS = ('wishlist', 'follows', 'progress', 'ratings', 'reviews')
+```
+
+The parts of `env.ACTIVITY`, in the order the consent screen shows them.
 
 ### ENTRYPOINT_EXPORT_CLASSES
 

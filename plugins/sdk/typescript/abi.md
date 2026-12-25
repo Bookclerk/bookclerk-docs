@@ -12,6 +12,36 @@ Union of `ABRIDGEMENTS` wire names.
 
 ***
 
+### ActivityFollowKind
+
+```ts
+type ActivityFollowKind = typeof ACTIVITY_FOLLOW_KINDS[number];
+```
+
+Union of `ACTIVITY_FOLLOW_KINDS` wire names.
+
+***
+
+### ActivityKind
+
+```ts
+type ActivityKind = typeof ACTIVITY_KINDS[number];
+```
+
+Union of `ACTIVITY_KINDS` wire names.
+
+***
+
+### ActivityOutcome
+
+```ts
+type ActivityOutcome = typeof ACTIVITY_OUTCOMES[number];
+```
+
+Union of `ACTIVITY_OUTCOMES` wire names.
+
+***
+
 ### AiTask
 
 ```ts
@@ -524,6 +554,54 @@ Ordinal-ordered `Abridgement` wire names (index = Cap'n Proto ordinal).
 
 ***
 
+### ACTIVITY\_CALLS\_PER\_MINUTE
+
+```ts
+const ACTIVITY_CALLS_PER_MINUTE: 120;
+```
+
+Most `Activity` calls (lookups and changes together) one plugin session may
+make in a minute; later calls answer `rate_limited`.
+
+***
+
+### ACTIVITY\_FOLLOW\_KINDS
+
+```ts
+const ACTIVITY_FOLLOW_KINDS: readonly ["series", "author", "narrator"];
+```
+
+What a follow follows.
+
+Ordinal-ordered `ActivityFollowKind` wire names (index = Cap'n Proto ordinal).
+
+***
+
+### ACTIVITY\_KINDS
+
+```ts
+const ACTIVITY_KINDS: readonly ["wish", "follow", "progress", "readingStatus", "rating", "review"];
+```
+
+What an `ACTIVITY` entry or change is about. Each kind belongs to one
+consent scope.
+
+Ordinal-ordered `ActivityKind` wire names (index = Cap'n Proto ordinal).
+
+***
+
+### ACTIVITY\_OUTCOMES
+
+```ts
+const ACTIVITY_OUTCOMES: readonly ["saved", "unchanged", "outdated"];
+```
+
+What came of a change.
+
+Ordinal-ordered `ActivityOutcome` wire names (index = Cap'n Proto ordinal).
+
+***
+
 ### AI\_TASKS
 
 ```ts
@@ -957,6 +1035,38 @@ const ISOLATION_REQS: readonly ["atomicBatch", "nestedSavepoint", "consistentSna
 Host → adapter execute. GuestDatabase stays ExecuteRequest-only.
 
 Ordinal-ordered `IsolationReq` wire names (index = Cap'n Proto ordinal).
+
+***
+
+### MAX\_ACTIVITY\_CURSOR\_BYTES
+
+```ts
+const MAX_ACTIVITY_CURSOR_BYTES: 512;
+```
+
+Longest cursor of an `ActivityPage` or `PatronPage`, in UTF-8 bytes.
+
+***
+
+### MAX\_ACTIVITY\_ID\_BYTES
+
+```ts
+const MAX_ACTIVITY_ID_BYTES: 256;
+```
+
+Longest book, series or person identifier in an `Activity` call, in UTF-8
+bytes.
+
+***
+
+### MAX\_ACTIVITY\_PAGE
+
+```ts
+const MAX_ACTIVITY_PAGE: 200;
+```
+
+Most entries in one `ActivityPage` or `PatronPage`; also what a `limit` of 0
+asks for.
 
 ***
 
@@ -1841,6 +1951,26 @@ Most passages one `MetadataProvider.passages` reply carries.
 
 ***
 
+### MAX\_PATRON\_EXTERNAL\_ID\_BYTES
+
+```ts
+const MAX_PATRON_EXTERNAL_ID_BYTES: 256;
+```
+
+Longest `PatronLinkParams.externalId`, in UTF-8 bytes.
+
+***
+
+### MAX\_PATRON\_LINK\_LABEL\_BYTES
+
+```ts
+const MAX_PATRON_LINK_LABEL_BYTES: 128;
+```
+
+Longest `PatronLinkParams.label`, in UTF-8 bytes.
+
+***
+
 ### MAX\_PERSON\_ENTRIES
 
 ```ts
@@ -2461,6 +2591,16 @@ Longest `Webhooks.pull` visibility timeout, in milliseconds (12 hours).
 
 ***
 
+### MAX\_WISH\_TEXT\_BYTES
+
+```ts
+const MAX_WISH_TEXT_BYTES: 1024;
+```
+
+Longest `WishAdd.title` or `WishAdd.authors`, in UTF-8 bytes.
+
+***
+
 ### MEDIA\_KINDS
 
 ```ts
@@ -2696,6 +2836,17 @@ const PASSAGE_KINDS: readonly ["unspecified", "plot"];
 What a passage tells about its work.
 
 Ordinal-ordered `PassageKind` wire names (index = Cap'n Proto ordinal).
+
+***
+
+### PATRON\_CALLS\_PER\_MINUTE
+
+```ts
+const PATRON_CALLS_PER_MINUTE: 60;
+```
+
+Most `Patrons` calls one plugin session may make in a minute; later calls
+answer `rate_limited`.
 
 ***
 

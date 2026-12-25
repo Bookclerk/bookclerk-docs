@@ -20,6 +20,7 @@ See `docs/plugins/README.md` and the crate README.
 | --- | --- | --- |
 | [`MainModuleLanguage`](#mainmodulelanguage) | enum | Source language of a workerd `main_module`, chosen by file extension. |
 | [`TestRunner`](#testrunner) | enum | The test runner a plugin directory's layout names. |
+| [`binding_warnings`](#binding_warnings) | function | Compares the binding calls in `sources` with the manifest. |
 | [`check_main_module_source`](#check_main_module_source) | function | Checks a workerd main module against the api_version 3 author model. |
 | [`check_plugin`](#check_plugin) | function | Validates `plugin.toml` and the on-disk layout under `plugin_dir`. |
 | [`entrypoint_export_class`](#entrypoint_export_class) | function | Exported class name the v3 author model expects for a named entrypoint (`storefront` → `Storefront`, `databaseAdapter` → `DatabaseAdapter`). |
@@ -98,6 +99,27 @@ Short name for reports (`npm`, `pytest`, `cargo`).
 Implements: `Clone`, `Copy`, `Debug`, `Eq`, `PartialEq`
 
 ## Functions
+
+### binding_warnings
+
+```rust
+pub fn binding_warnings(
+    manifest: &PluginManifest,
+    sources: &[(MainModuleLanguage, String)],
+) -> Vec<String>
+```
+
+Compares the binding calls in `sources` with the manifest.
+
+#### Arguments
+
+* `manifest` - The plugin's manifest.
+* `sources` - Its modules, with the language of each.
+
+#### Returns
+
+One warning for each scope a call needs and no row asks for, then one for
+each a row asks for and no call needs.
 
 ### check_main_module_source
 

@@ -161,6 +161,8 @@ is `bytes`. Interfaces are `Protocol` classes with `async` methods.
 | [`NotificationRaiser`](#notificationraiser) | class | `NOTIFY` binding: raises a notification type the plugin declared in `[[notifications.types]]`. The host router applies the administrators' routing and each patron's preferences; the raising plugin never learns where the notification went. |
 | [`AiModels`](#aimodels) | class | `ai` entrypoint: serves models. The plugin lists the models it serves, each with one task, and runs one model on one input. The host routes every call (its own and other plugins' through the `AI` binding) to the deployed plugin that serves the named model; a model plugin never learns who asked. Bulk work arrives as many `run` calls from a host job, each within the per-call caps. |
 | [`AiRunner`](#airunner) | class | `AI` binding: runs a model by name, as `env.AI.run(model, input)` does on Cloudflare Workers. The host checks the caller's `[ai]` grant for the model's task, applies the call's deadline and the caller's budget, and forwards to the serving plugin's `AiModels.run`. |
+| [`Activity`](#activity) | class | `ACTIVITY` binding: looks up and changes what patrons do with books: wishes, follows, progress, reading status, ratings and reviews. The host makes each change as the patron would, within what that patron may see, and publishes the event for it with this plugin as its origin. Each kind belongs to one consent scope (`activity.wishlist`, `activity.follows`, `activity.progress`, `activity.ratings`, `activity.reviews`); a call whose scope the operator did not approve answers `forbidden`. |
+| [`Patrons`](#patrons) | class | `PATRONS` binding: the library's patrons, and links between them and accounts elsewhere. A link is made only by the patron, who opens a one-time address, signs in and confirms, so nobody can claim to be someone else. |
 | [`EventConsumerSpec`](#eventconsumerspec) | class | One declared event consumer: a `[[events.consumers]]` row the default entrypoint's `event(batch)` handler accepts. |
 | [`PluginCapabilities`](#plugincapabilities) | class | Typed capability declaration returned by `describe()`. The host compares it with `plugin.toml` and the operator grant; widening is rejected at spawn. |
 | [`CatalogCapabilities`](#catalogcapabilities) | class | Catalog behaviours a storefront declares in `describe()`. Catalog search reads them instead of special-casing plugin ids; every flag defaults to false, so a guest that says nothing keeps the plain behaviour. |
@@ -390,6 +392,58 @@ is `bytes`. Interfaces are `Protocol` classes with `async` methods.
 | [`AiRunOk`](#airunok) | class | Success payload of a model run. |
 | [`AiRunReplyOk`](#airunreplyok) | class | `AiRunReply` member `ok`. |
 | [`AiRunReplyErr`](#airunreplyerr) | class | `AiRunReply` member `err`. |
+| [`BookRef`](#bookref) | class | Names one book. Exactly one of `workId`, `editionId`, `productId`, `asin` and `isbn` is set; a title never names a book, as two books can share one. |
+| [`WishAdd`](#wishadd) | class | Wishes for a book. The one change that may name a book the library does not know: by `asin`, `isbn` or `productId`, which the host then looks up in the stores. |
+| [`ActivityFollowRef`](#activityfollowref) | class | One followed series or person. |
+| [`PositionSet`](#positionset) | class | Sets how far a patron is in an edition. |
+| [`FinishedSet`](#finishedset) | class | Marks a book finished, or not finished again. |
+| [`ReadingStatusSet`](#readingstatusset) | class | Puts a book on a shelf, or takes it off. |
+| [`RatingSet`](#ratingset) | class | Rates a book in stars: 0.5 to 5 in half steps. A rating left out is kept; at least one is set. |
+| [`ReviewSet`](#reviewset) | class | Writes a patron's review. It stays in the library: a plugin can never turn on "Also post on" for a store. |
+| [`ActivityRemove`](#activityremove) | class | Removes a patron's ratings or review of a book. |
+| [`ActivityChangeAddWish`](#activitychangeaddwish) | class | `ActivityChange` member `addWish`. |
+| [`ActivityChangeRemoveWish`](#activitychangeremovewish) | class | `ActivityChange` member `removeWish`. |
+| [`ActivityChangeAddFollow`](#activitychangeaddfollow) | class | `ActivityChange` member `addFollow`. |
+| [`ActivityChangeRemoveFollow`](#activitychangeremovefollow) | class | `ActivityChange` member `removeFollow`. |
+| [`ActivityChangeSetPosition`](#activitychangesetposition) | class | `ActivityChange` member `setPosition`. |
+| [`ActivityChangeSetFinished`](#activitychangesetfinished) | class | `ActivityChange` member `setFinished`. |
+| [`ActivityChangeSetReadingStatus`](#activitychangesetreadingstatus) | class | `ActivityChange` member `setReadingStatus`. |
+| [`ActivityChangeSetRating`](#activitychangesetrating) | class | `ActivityChange` member `setRating`. |
+| [`ActivityChangeRemoveRating`](#activitychangeremoverating) | class | `ActivityChange` member `removeRating`. |
+| [`ActivityChangeSetReview`](#activitychangesetreview) | class | `ActivityChange` member `setReview`. |
+| [`ActivityChangeRemoveReview`](#activitychangeremovereview) | class | `ActivityChange` member `removeReview`. |
+| [`ActivityEdit`](#activityedit) | class | Params of `Activity.change`. |
+| [`ActivityChanged`](#activitychanged) | class | Success payload of `Activity.change`. |
+| [`ActivityChangeReplyOk`](#activitychangereplyok) | class | `ActivityChangeReply` member `ok`. |
+| [`ActivityChangeReplyErr`](#activitychangereplyerr) | class | `ActivityChangeReply` member `err`. |
+| [`ActivityQuery`](#activityquery) | class | Params of `Activity.list`. |
+| [`WishEntry`](#wishentry) | class | An open wish. |
+| [`FollowEntry`](#followentry) | class | A follow. |
+| [`ProgressEntry`](#progressentry) | class | How far a patron is in one edition. |
+| [`ReadingStatusEntry`](#readingstatusentry) | class | The shelf a book is on for a patron. |
+| [`RatingEntry`](#ratingentry) | class | A patron's ratings of a book, in stars. |
+| [`ReviewEntry`](#reviewentry) | class | That a patron reviewed a book. The words stay in the library. |
+| [`ActivityEntryWish`](#activityentrywish) | class | `ActivityEntry` member `wish`. |
+| [`ActivityEntryFollow`](#activityentryfollow) | class | `ActivityEntry` member `follow`. |
+| [`ActivityEntryProgress`](#activityentryprogress) | class | `ActivityEntry` member `progress`. |
+| [`ActivityEntryReadingStatus`](#activityentryreadingstatus) | class | `ActivityEntry` member `readingStatus`. |
+| [`ActivityEntryRating`](#activityentryrating) | class | `ActivityEntry` member `rating`. |
+| [`ActivityEntryReview`](#activityentryreview) | class | `ActivityEntry` member `review`. |
+| [`ActivityPage`](#activitypage) | class | Success payload of `Activity.list`. |
+| [`ActivityListReplyOk`](#activitylistreplyok) | class | `ActivityListReply` member `ok`. |
+| [`ActivityListReplyErr`](#activitylistreplyerr) | class | `ActivityListReply` member `err`. |
+| [`PatronListParams`](#patronlistparams) | class | Params of `Patrons.list`. |
+| [`PatronEntry`](#patronentry) | class | One patron of the library. |
+| [`PatronPage`](#patronpage) | class | Success payload of `Patrons.list`. |
+| [`PatronListReplyOk`](#patronlistreplyok) | class | `PatronListReply` member `ok`. |
+| [`PatronListReplyErr`](#patronlistreplyerr) | class | `PatronListReply` member `err`. |
+| [`PatronLinkParams`](#patronlinkparams) | class | Params of `Patrons.linkUrl`. |
+| [`PatronLinkUrl`](#patronlinkurl) | class | Success payload of `Patrons.linkUrl`. |
+| [`PatronLinkUrlReplyOk`](#patronlinkurlreplyok) | class | `PatronLinkUrlReply` member `ok`. |
+| [`PatronLinkUrlReplyErr`](#patronlinkurlreplyerr) | class | `PatronLinkUrlReply` member `err`. |
+| [`PatronLinked`](#patronlinked) | class | Success payload of `Patrons.linked`. |
+| [`PatronLinkedReplyOk`](#patronlinkedreplyok) | class | `PatronLinkedReply` member `ok`. |
+| [`PatronLinkedReplyErr`](#patronlinkedreplyerr) | class | `PatronLinkedReply` member `err`. |
 | [`SocketFrameText`](#socketframetext) | class | `SocketFrame` member `text`. |
 | [`SocketFrameBinary`](#socketframebinary) | class | `SocketFrame` member `binary`. |
 | [`SocketHeader`](#socketheader) | class | One request header on `Sockets.connect`. |
@@ -619,6 +673,9 @@ is `bytes`. Interfaces are `Protocol` classes with `async` methods.
 | [`NotifyCheckOutcome`](#notifycheckoutcome) | constant | How one deliverability check or piece of advice came out. |
 | [`AiTask`](#aitask) | constant | What a model does. A model has exactly one task, and the task fixes the shape of `AiRunParams.input` and of the reply. |
 | [`AiTextRole`](#aitextrole) | constant | What a text is to an embedding model. Some models embed a search query differently from the documents it is matched against. |
+| [`ActivityKind`](#activitykind) | constant | What an `ACTIVITY` entry or change is about. Each kind belongs to one consent scope. |
+| [`ActivityFollowKind`](#activityfollowkind) | constant | What a follow follows. |
+| [`ActivityOutcome`](#activityoutcome) | constant | What came of a change. |
 | [`ProvisionGrantKind`](#provisiongrantkind) | constant | What kind of grant the operator gave a guided setup (`ProvisionGrant`). |
 | [`ObservabilitySignal`](#observabilitysignal) | constant | One of the three observability signals, as Cloudflare Workers Observability separates them. |
 | [`ObservabilityEncoding`](#observabilityencoding) | constant | How `ObservabilityBatch.body` is encoded. |
@@ -702,6 +759,13 @@ is `bytes`. Interfaces are `Protocol` classes with `async` methods.
 | [`WriteDataPointsReply`](#writedatapointsreply) | constant | Result union of `MetricsDataset.writeDataPoints`. |
 | [`AiModelsReply`](#aimodelsreply) | constant | Result union of `AiModels.models`. |
 | [`AiRunReply`](#airunreply) | constant | Result union of `AiModels.run` and `AiRunner.run`. A model the plugin does not serve is `not_found`; an input for another task is `invalid_params`; a caller without the grant gets `forbidden`. |
+| [`ActivityChange`](#activitychange) | constant | One change to what a patron does. |
+| [`ActivityChangeReply`](#activitychangereply) | constant | Result union of `Activity.change`. A book, series or person the library does not know, or the patron may not see, is `not_found`, as is an unknown patron; a disabled patron is `forbidden`. |
+| [`ActivityEntry`](#activityentry) | constant | One entry of an `ActivityPage`; its member matches the kind asked for. |
+| [`ActivityListReply`](#activitylistreply) | constant | Result union of `Activity.list`. |
+| [`PatronListReply`](#patronlistreply) | constant | Result union of `Patrons.list`. |
+| [`PatronLinkUrlReply`](#patronlinkurlreply) | constant | Result union of `Patrons.linkUrl`; `unavailable` while the library has no address patrons can open. |
+| [`PatronLinkedReply`](#patronlinkedreply) | constant | Result union of `Patrons.linked`. |
 | [`SocketFrame`](#socketframe) | constant | One WebSocket message, or one chunk of a `tls://` stream (always `binary`). |
 | [`SocketFrameMatch`](#socketframematch) | constant | How the broker recognizes one incoming frame of at most `maxSocketAutoResponseBytes`; a longer frame never matches. |
 | [`SocketConnectReply`](#socketconnectreply) | constant | Result union of `Sockets.connect`. |
@@ -1232,6 +1296,8 @@ the binding.
 - `buckets`: Named `[[buckets]]` bindings: each is the part of one storage destination under the prefix the operator chose for it. Keys are relative to that prefix; the host refuses keys that would leave it, and serves only `head`, `list`, `get`, `put` (not staged) and `delete` (every other `Destination` method answers `unsupported`). Empty when the manifest declares none or the operator has not mapped a binding.
 - `metricsDatasets`: Named `[[metrics.datasets]]` bindings: each writes custom metrics data points into one dataset (Workers Analytics Engine's `writeDataPoint`). Empty when the manifest declares none or the operator did not grant the binding.
 - `scopes`: Consent scopes the operator approved, each as plugin.toml's rows ask for it (`activity.progress.identity:read`), so a guest can turn a feature off when the scope it needs was refused (`env.EVENTS.granted(scope)`). The host enforces them either way. Sorted; empty when none is approved.
+- `activity`: `ACTIVITY`: what patrons do with books, to look up and to change on their behalf; null unless `[bindings.activity.*]` is declared and the operator approved at least one of its scopes. `scopes` says which. Null when the guest does not export this capability.
+- `patrons`: `PATRONS`: the library's patrons, and links between them and accounts elsewhere; null unless `[bindings.patrons]` is declared and the operator approved it. Null when the guest does not export this capability.
 
 ### HostValue
 
@@ -4866,6 +4932,130 @@ Run one model on one input.
 
 `AiRunReply`
 
+### Activity
+
+```python
+class Activity(Protocol)
+```
+
+`ACTIVITY` binding: looks up and changes what patrons do with books: wishes,
+follows, progress, reading status, ratings and reviews. The host makes each
+change as the patron would, within what that patron may see, and publishes
+the event for it with this plugin as its origin. Each kind belongs to one
+consent scope (`activity.wishlist`, `activity.follows`, `activity.progress`,
+`activity.ratings`, `activity.reviews`); a call whose scope the operator did
+not approve answers `forbidden`.
+
+#### Activity.list
+
+```python
+async def list(self, params: ActivityQuery) -> ActivityListReply
+```
+
+Look up entries of one kind. Needs the kind's `:read` scope.
+
+**Args**
+
+- `params`: Kind, filters and page.
+
+**Returns**
+
+`ActivityListReply`
+
+#### Activity.change
+
+```python
+async def change(self, params: ActivityEdit) -> ActivityChangeReply
+```
+
+Make one change for one patron. Needs the kind's `:write` scope. Safe to
+repeat: a value already there answers `unchanged` and publishes nothing.
+
+**Args**
+
+- `params`: The patron and the change.
+
+**Returns**
+
+`ActivityChangeReply`
+
+### Patrons
+
+```python
+class Patrons(Protocol)
+```
+
+`PATRONS` binding: the library's patrons, and links between them and accounts
+elsewhere. A link is made only by the patron, who opens a one-time address,
+signs in and confirms, so nobody can claim to be someone else.
+
+#### Patrons.list
+
+```python
+async def list(self, params: PatronListParams) -> PatronListReply
+```
+
+The library's active patrons by name. Needs `patrons:read`.
+
+**Args**
+
+- `params`: Page.
+
+**Returns**
+
+`PatronListReply`
+
+#### Patrons.link_url
+
+```python
+async def link_url(self, params: PatronLinkParams) -> PatronLinkUrlReply
+```
+
+A one-time address that links an outside account to the patron who opens
+and confirms it. Needs `patrons:write`.
+
+**Args**
+
+- `params`: The outside account.
+
+**Returns**
+
+`PatronLinkUrlReply`
+
+#### Patrons.linked
+
+```python
+async def linked(self, external_id: str) -> PatronLinkedReply
+```
+
+The patron this plugin's outside account is linked to, if any. Needs
+`patrons:write`, as it answers only for this plugin's own links.
+
+**Args**
+
+- `external_id`: `PatronLinkParams.externalId` of the link.
+
+**Returns**
+
+`PatronLinkedReply`
+
+#### Patrons.unlink
+
+```python
+async def unlink(self, external_id: str) -> EmptyReply
+```
+
+Remove this plugin's link of an outside account; removing one that does
+not exist is not an error. Needs `patrons:write`.
+
+**Args**
+
+- `external_id`: `PatronLinkParams.externalId` of the link.
+
+**Returns**
+
+`EmptyReply`
+
 ### EventConsumerSpec
 
 ```python
@@ -8401,6 +8591,780 @@ class AiRunReplyErr(TypedDict)
 ```
 
 `AiRunReply` member `err`.
+
+Typed failure; `code` is a `PluginErrorCode` wire string.
+
+**Attributes**
+
+- `kind`: Always `"err"`.
+- `value`: Typed failure; `code` is a `PluginErrorCode` wire string.
+
+### BookRef
+
+```python
+class BookRef(TypedDict)
+```
+
+Names one book. Exactly one of `workId`, `editionId`, `productId`, `asin` and
+`isbn` is set; a title never names a book, as two books can share one.
+
+**Attributes**
+
+- `workId`: The library's work id, as events carry it. Omitted when absent (wire zero value).
+- `editionId`: The library's edition id, as events carry it. Omitted when absent (wire zero value).
+- `productId`: A store's product id. Omitted when absent (wire zero value).
+- `pluginKey`: With `productId`: plugin key of the store it belongs to (`platform:bookclerk/source-chirp`); absent means the calling plugin. Omitted when absent (wire zero value).
+- `asin`: Audible ASIN of an edition. Omitted when absent (wire zero value).
+- `isbn`: ISBN-10 or ISBN-13 of an edition. One that sits on several works names none of them. Omitted when absent (wire zero value).
+
+### WishAdd
+
+```python
+class WishAdd(TypedDict)
+```
+
+Wishes for a book. The one change that may name a book the library does not
+know: by `asin`, `isbn` or `productId`, which the host then looks up in the
+stores.
+
+**Attributes**
+
+- `book`: The book.
+- `title`: Title to show until the stores answer, at most `maxWishTextBytes`; ignored for a book the library knows. Stores are asked by the book's ids only. Omitted when absent (wire zero value).
+- `authors`: Authors to show until the stores answer, at most `maxWishTextBytes`; ignored for a book the library knows. Omitted when absent (wire zero value).
+
+### ActivityFollowRef
+
+```python
+class ActivityFollowRef(TypedDict)
+```
+
+One followed series or person.
+
+**Attributes**
+
+- `kind`: What it is followed as.
+- `id`: The library's series or person id, as events carry it.
+
+### PositionSet
+
+```python
+class PositionSet(TypedDict)
+```
+
+Sets how far a patron is in an edition.
+
+**Attributes**
+
+- `book`: The book. An edition is the clearest name; for a work, the host takes the edition the patron last played, or else its first.
+- `positionMs`: Milliseconds from the start of the library's copy.
+- `changedAtUnixMs`: When the patron got there; 0 or a time in the future means now. Omitted when absent (wire zero value).
+
+### FinishedSet
+
+```python
+class FinishedSet(TypedDict)
+```
+
+Marks a book finished, or not finished again.
+
+**Attributes**
+
+- `book`: The book.
+- `finished`: Whether the patron finished it.
+- `changedAtUnixMs`: When that changed; 0 or a time in the future means now. Omitted when absent (wire zero value).
+
+### ReadingStatusSet
+
+```python
+class ReadingStatusSet(TypedDict)
+```
+
+Puts a book on a shelf, or takes it off.
+
+**Attributes**
+
+- `book`: The book.
+- `status`: The shelf; `none` takes the book off every shelf, and `unknown` is refused. `read` also marks the book finished.
+- `startedOn`: The day the patron started, `YYYY-MM-DD`; absent keeps the one stored. Omitted when absent (wire zero value).
+- `finishedOn`: The day the patron finished, `YYYY-MM-DD`; absent keeps the one stored. Omitted when absent (wire zero value).
+- `changedAtUnixMs`: When that changed; 0 or a time in the future means now. Omitted when absent (wire zero value).
+
+### RatingSet
+
+```python
+class RatingSet(TypedDict)
+```
+
+Rates a book in stars: 0.5 to 5 in half steps. A rating left out is kept; at
+least one is set.
+
+**Attributes**
+
+- `book`: The book.
+- `overall`: The book overall. Omitted when absent (wire zero value).
+- `performance`: The narration. Omitted when absent (wire zero value).
+- `story`: The story. Omitted when absent (wire zero value).
+- `changedAtUnixMs`: When the patron rated it; 0 or a time in the future means now. Omitted when absent (wire zero value).
+
+### ReviewSet
+
+```python
+class ReviewSet(TypedDict)
+```
+
+Writes a patron's review. It stays in the library: a plugin can never turn
+on "Also post on" for a store.
+
+**Attributes**
+
+- `book`: The book.
+- `title`: Headline, plain text, at most `maxReviewTitleBytes`. Omitted when absent (wire zero value).
+- `text`: The review, plain text, at most `maxReviewTextBytes`.
+- `changedAtUnixMs`: When the patron wrote it; 0 or a time in the future means now. Omitted when absent (wire zero value).
+
+### ActivityRemove
+
+```python
+class ActivityRemove(TypedDict)
+```
+
+Removes a patron's ratings or review of a book.
+
+**Attributes**
+
+- `book`: The book.
+- `changedAtUnixMs`: When it was removed; 0 or a time in the future means now. Omitted when absent (wire zero value).
+
+### ActivityChangeAddWish
+
+```python
+class ActivityChangeAddWish(TypedDict)
+```
+
+`ActivityChange` member `addWish`.
+
+Wish for a book (`activity.wishlist:write`).
+
+**Attributes**
+
+- `kind`: Always `"addWish"`.
+- `value`: Wish for a book (`activity.wishlist:write`).
+
+### ActivityChangeRemoveWish
+
+```python
+class ActivityChangeRemoveWish(TypedDict)
+```
+
+`ActivityChange` member `removeWish`.
+
+Stop wishing for a book (`activity.wishlist:write`).
+
+**Attributes**
+
+- `kind`: Always `"removeWish"`.
+- `value`: Stop wishing for a book (`activity.wishlist:write`).
+
+### ActivityChangeAddFollow
+
+```python
+class ActivityChangeAddFollow(TypedDict)
+```
+
+`ActivityChange` member `addFollow`.
+
+Follow a series, author or narrator (`activity.follows:write`).
+
+**Attributes**
+
+- `kind`: Always `"addFollow"`.
+- `value`: Follow a series, author or narrator (`activity.follows:write`).
+
+### ActivityChangeRemoveFollow
+
+```python
+class ActivityChangeRemoveFollow(TypedDict)
+```
+
+`ActivityChange` member `removeFollow`.
+
+Stop following one (`activity.follows:write`).
+
+**Attributes**
+
+- `kind`: Always `"removeFollow"`.
+- `value`: Stop following one (`activity.follows:write`).
+
+### ActivityChangeSetPosition
+
+```python
+class ActivityChangeSetPosition(TypedDict)
+```
+
+`ActivityChange` member `setPosition`.
+
+Set how far the patron is (`activity.progress:write`).
+
+**Attributes**
+
+- `kind`: Always `"setPosition"`.
+- `value`: Set how far the patron is (`activity.progress:write`).
+
+### ActivityChangeSetFinished
+
+```python
+class ActivityChangeSetFinished(TypedDict)
+```
+
+`ActivityChange` member `setFinished`.
+
+Mark a book finished or not (`activity.progress:write`).
+
+**Attributes**
+
+- `kind`: Always `"setFinished"`.
+- `value`: Mark a book finished or not (`activity.progress:write`).
+
+### ActivityChangeSetReadingStatus
+
+```python
+class ActivityChangeSetReadingStatus(TypedDict)
+```
+
+`ActivityChange` member `setReadingStatus`.
+
+Put a book on a shelf (`activity.progress:write`).
+
+**Attributes**
+
+- `kind`: Always `"setReadingStatus"`.
+- `value`: Put a book on a shelf (`activity.progress:write`).
+
+### ActivityChangeSetRating
+
+```python
+class ActivityChangeSetRating(TypedDict)
+```
+
+`ActivityChange` member `setRating`.
+
+Rate a book (`activity.ratings:write`).
+
+**Attributes**
+
+- `kind`: Always `"setRating"`.
+- `value`: Rate a book (`activity.ratings:write`).
+
+### ActivityChangeRemoveRating
+
+```python
+class ActivityChangeRemoveRating(TypedDict)
+```
+
+`ActivityChange` member `removeRating`.
+
+Remove the ratings of a book (`activity.ratings:write`).
+
+**Attributes**
+
+- `kind`: Always `"removeRating"`.
+- `value`: Remove the ratings of a book (`activity.ratings:write`).
+
+### ActivityChangeSetReview
+
+```python
+class ActivityChangeSetReview(TypedDict)
+```
+
+`ActivityChange` member `setReview`.
+
+Write a review (`activity.reviews:write`).
+
+**Attributes**
+
+- `kind`: Always `"setReview"`.
+- `value`: Write a review (`activity.reviews:write`).
+
+### ActivityChangeRemoveReview
+
+```python
+class ActivityChangeRemoveReview(TypedDict)
+```
+
+`ActivityChange` member `removeReview`.
+
+Remove a review (`activity.reviews:write`).
+
+**Attributes**
+
+- `kind`: Always `"removeReview"`.
+- `value`: Remove a review (`activity.reviews:write`).
+
+### ActivityEdit
+
+```python
+class ActivityEdit(TypedDict)
+```
+
+Params of `Activity.change`.
+
+**Attributes**
+
+- `patronId`: The patron to act for, as events and `Patrons` name them. A patron that is disabled or does not exist is refused.
+- `change`: The change.
+
+### ActivityChanged
+
+```python
+class ActivityChanged(TypedDict)
+```
+
+Success payload of `Activity.change`.
+
+**Attributes**
+
+- `outcome`: What came of it.
+
+### ActivityChangeReplyOk
+
+```python
+class ActivityChangeReplyOk(TypedDict)
+```
+
+`ActivityChangeReply` member `ok`.
+
+What came of the change.
+
+**Attributes**
+
+- `kind`: Always `"ok"`.
+- `value`: What came of the change.
+
+### ActivityChangeReplyErr
+
+```python
+class ActivityChangeReplyErr(TypedDict)
+```
+
+`ActivityChangeReply` member `err`.
+
+Typed failure; `code` is a `PluginErrorCode` wire string.
+
+**Attributes**
+
+- `kind`: Always `"err"`.
+- `value`: Typed failure; `code` is a `PluginErrorCode` wire string.
+
+### ActivityQuery
+
+```python
+class ActivityQuery(TypedDict)
+```
+
+Params of `Activity.list`.
+
+**Attributes**
+
+- `kind`: The kind of entry.
+- `patronId`: Only this patron's entries. Needs the kind's `.identity` scope. Omitted when absent (wire zero value).
+- `workId`: Only entries about this work (`ActivityPage` entries carry the id); not for follows. Omitted when absent (wire zero value).
+- `cursor`: `ActivityPage.cursor` of the page before; absent starts over. Omitted when absent (wire zero value).
+- `limit`: Most entries to return, at most `maxActivityPage`; 0 means that many. Omitted when absent (wire zero value).
+
+### WishEntry
+
+```python
+class WishEntry(TypedDict)
+```
+
+An open wish.
+
+**Attributes**
+
+- `patronId`: Who wishes; absent without `activity.wishlist.identity:read`, and for a wish of the library's own. Omitted when absent (wire zero value).
+- `workId`: The library's work id.
+- `editionId`: The edition wished for, when the wish names one. Omitted when absent (wire zero value).
+- `title`: The book's title.
+- `authors`: Its authors, comma-separated. Omitted when absent (wire zero value).
+- `asin`: Its Audible ASIN. Omitted when absent (wire zero value).
+- `isbn`: Its ISBN. Omitted when absent (wire zero value).
+- `createdAtUnixMs`: When the wish was made.
+
+### FollowEntry
+
+```python
+class FollowEntry(TypedDict)
+```
+
+A follow.
+
+**Attributes**
+
+- `patronId`: Who follows; absent without `activity.follows.identity:read`, and for a follow of the library's own. Omitted when absent (wire zero value).
+- `follow`: What is followed.
+- `name`: Its name.
+- `createdAtUnixMs`: When the follow was made.
+
+### ProgressEntry
+
+```python
+class ProgressEntry(TypedDict)
+```
+
+How far a patron is in one edition.
+
+**Attributes**
+
+- `patronId`: Who; absent without `activity.progress.identity:read`. Omitted when absent (wire zero value).
+- `workId`: The edition's work; absent only while the edition moves between works. Omitted when absent (wire zero value).
+- `editionId`: The edition.
+- `positionMs`: Milliseconds from the start of the library's copy.
+- `durationMs`: The copy's length in milliseconds, when known. Omitted when absent (wire zero value).
+- `finished`: Whether they reached its end.
+- `changedAtUnixMs`: When it last changed.
+
+### ReadingStatusEntry
+
+```python
+class ReadingStatusEntry(TypedDict)
+```
+
+The shelf a book is on for a patron.
+
+**Attributes**
+
+- `patronId`: Who; absent without `activity.progress.identity:read`. Omitted when absent (wire zero value).
+- `workId`: The book.
+- `status`: The shelf; `none` when it is on none.
+- `finished`: Whether they finished the book.
+- `startedOn`: The day they started, `YYYY-MM-DD`. Omitted when absent (wire zero value).
+- `finishedOn`: The day they finished, `YYYY-MM-DD`. Omitted when absent (wire zero value).
+- `changedAtUnixMs`: When any of these last changed.
+
+### RatingEntry
+
+```python
+class RatingEntry(TypedDict)
+```
+
+A patron's ratings of a book, in stars.
+
+**Attributes**
+
+- `patronId`: Who; absent without `activity.ratings.identity:read`. Omitted when absent (wire zero value).
+- `workId`: The book.
+- `overall`: The book overall. Omitted when absent (wire zero value).
+- `performance`: The narration. Omitted when absent (wire zero value).
+- `story`: The story. Omitted when absent (wire zero value).
+- `changedAtUnixMs`: When they last changed.
+
+### ReviewEntry
+
+```python
+class ReviewEntry(TypedDict)
+```
+
+That a patron reviewed a book. The words stay in the library.
+
+**Attributes**
+
+- `patronId`: Who; absent without `activity.reviews.identity:read`. Omitted when absent (wire zero value).
+- `workId`: The book.
+- `changedAtUnixMs`: When the review last changed.
+
+### ActivityEntryWish
+
+```python
+class ActivityEntryWish(TypedDict)
+```
+
+`ActivityEntry` member `wish`.
+
+`ActivityKind.wish`.
+
+**Attributes**
+
+- `kind`: Always `"wish"`.
+- `value`: `ActivityKind.wish`.
+
+### ActivityEntryFollow
+
+```python
+class ActivityEntryFollow(TypedDict)
+```
+
+`ActivityEntry` member `follow`.
+
+`ActivityKind.follow`.
+
+**Attributes**
+
+- `kind`: Always `"follow"`.
+- `value`: `ActivityKind.follow`.
+
+### ActivityEntryProgress
+
+```python
+class ActivityEntryProgress(TypedDict)
+```
+
+`ActivityEntry` member `progress`.
+
+`ActivityKind.progress`.
+
+**Attributes**
+
+- `kind`: Always `"progress"`.
+- `value`: `ActivityKind.progress`.
+
+### ActivityEntryReadingStatus
+
+```python
+class ActivityEntryReadingStatus(TypedDict)
+```
+
+`ActivityEntry` member `readingStatus`.
+
+`ActivityKind.readingStatus`.
+
+**Attributes**
+
+- `kind`: Always `"readingStatus"`.
+- `value`: `ActivityKind.readingStatus`.
+
+### ActivityEntryRating
+
+```python
+class ActivityEntryRating(TypedDict)
+```
+
+`ActivityEntry` member `rating`.
+
+`ActivityKind.rating`.
+
+**Attributes**
+
+- `kind`: Always `"rating"`.
+- `value`: `ActivityKind.rating`.
+
+### ActivityEntryReview
+
+```python
+class ActivityEntryReview(TypedDict)
+```
+
+`ActivityEntry` member `review`.
+
+`ActivityKind.review`.
+
+**Attributes**
+
+- `kind`: Always `"review"`.
+- `value`: `ActivityKind.review`.
+
+### ActivityPage
+
+```python
+class ActivityPage(TypedDict)
+```
+
+Success payload of `Activity.list`.
+
+**Attributes**
+
+- `entries`: The entries, in a stable order that says nothing about who they belong to.
+- `cursor`: Pass it to read the next page; absent on the last one. Omitted when absent (wire zero value).
+
+### ActivityListReplyOk
+
+```python
+class ActivityListReplyOk(TypedDict)
+```
+
+`ActivityListReply` member `ok`.
+
+One page.
+
+**Attributes**
+
+- `kind`: Always `"ok"`.
+- `value`: One page.
+
+### ActivityListReplyErr
+
+```python
+class ActivityListReplyErr(TypedDict)
+```
+
+`ActivityListReply` member `err`.
+
+Typed failure; `code` is a `PluginErrorCode` wire string.
+
+**Attributes**
+
+- `kind`: Always `"err"`.
+- `value`: Typed failure; `code` is a `PluginErrorCode` wire string.
+
+### PatronListParams
+
+```python
+class PatronListParams(TypedDict)
+```
+
+Params of `Patrons.list`.
+
+**Attributes**
+
+- `cursor`: `PatronPage.cursor` of the page before; absent starts over. Omitted when absent (wire zero value).
+- `limit`: Most patrons to return, at most `maxActivityPage`; 0 means that many. Omitted when absent (wire zero value).
+
+### PatronEntry
+
+```python
+class PatronEntry(TypedDict)
+```
+
+One patron of the library.
+
+**Attributes**
+
+- `patronId`: Their id, as events and `Activity` name them.
+- `name`: The name the library shows for them.
+
+### PatronPage
+
+```python
+class PatronPage(TypedDict)
+```
+
+Success payload of `Patrons.list`.
+
+**Attributes**
+
+- `patrons`: Active patrons, in id order.
+- `cursor`: Pass it to read the next page; absent on the last one. Omitted when absent (wire zero value).
+
+### PatronListReplyOk
+
+```python
+class PatronListReplyOk(TypedDict)
+```
+
+`PatronListReply` member `ok`.
+
+One page.
+
+**Attributes**
+
+- `kind`: Always `"ok"`.
+- `value`: One page.
+
+### PatronListReplyErr
+
+```python
+class PatronListReplyErr(TypedDict)
+```
+
+`PatronListReply` member `err`.
+
+Typed failure; `code` is a `PluginErrorCode` wire string.
+
+**Attributes**
+
+- `kind`: Always `"err"`.
+- `value`: Typed failure; `code` is a `PluginErrorCode` wire string.
+
+### PatronLinkParams
+
+```python
+class PatronLinkParams(TypedDict)
+```
+
+Params of `Patrons.linkUrl`.
+
+**Attributes**
+
+- `externalId`: The outside account's own id, such as a Discord user id; at most `maxPatronExternalIdBytes`. The patron never sees it.
+- `label`: How the patron knows that account, such as a user name; at most `maxPatronLinkLabelBytes`. Shown where they confirm.
+
+### PatronLinkUrl
+
+```python
+class PatronLinkUrl(TypedDict)
+```
+
+Success payload of `Patrons.linkUrl`.
+
+**Attributes**
+
+- `url`: The address to hand to the person, privately: whoever opens it first and signs in is linked. It works once.
+- `expiresAtUnixMs`: When it stops working.
+
+### PatronLinkUrlReplyOk
+
+```python
+class PatronLinkUrlReplyOk(TypedDict)
+```
+
+`PatronLinkUrlReply` member `ok`.
+
+The address.
+
+**Attributes**
+
+- `kind`: Always `"ok"`.
+- `value`: The address.
+
+### PatronLinkUrlReplyErr
+
+```python
+class PatronLinkUrlReplyErr(TypedDict)
+```
+
+`PatronLinkUrlReply` member `err`.
+
+Typed failure; `code` is a `PluginErrorCode` wire string.
+
+**Attributes**
+
+- `kind`: Always `"err"`.
+- `value`: Typed failure; `code` is a `PluginErrorCode` wire string.
+
+### PatronLinked
+
+```python
+class PatronLinked(TypedDict)
+```
+
+Success payload of `Patrons.linked`.
+
+**Attributes**
+
+- `patronId`: The linked patron; absent when the account is linked to nobody, or to a patron who is disabled. Omitted when absent (wire zero value).
+
+### PatronLinkedReplyOk
+
+```python
+class PatronLinkedReplyOk(TypedDict)
+```
+
+`PatronLinkedReply` member `ok`.
+
+The link, or none.
+
+**Attributes**
+
+- `kind`: Always `"ok"`.
+- `value`: The link, or none.
+
+### PatronLinkedReplyErr
+
+```python
+class PatronLinkedReplyErr(TypedDict)
+```
+
+`PatronLinkedReply` member `err`.
 
 Typed failure; `code` is a `PluginErrorCode` wire string.
 
@@ -12195,6 +13159,31 @@ AiTextRole = Literal['document', 'query']
 What a text is to an embedding model. Some models embed a search query
 differently from the documents it is matched against.
 
+### ActivityKind
+
+```python
+ActivityKind = Literal['wish', 'follow', 'progress', 'readingStatus', 'rating', 'review']
+```
+
+What an `ACTIVITY` entry or change is about. Each kind belongs to one
+consent scope.
+
+### ActivityFollowKind
+
+```python
+ActivityFollowKind = Literal['series', 'author', 'narrator']
+```
+
+What a follow follows.
+
+### ActivityOutcome
+
+```python
+ActivityOutcome = Literal['saved', 'unchanged', 'outdated']
+```
+
+What came of a change.
+
 ### ProvisionGrantKind
 
 ```python
@@ -12873,6 +13862,65 @@ AiRunReply = Union[AiRunReplyOk, AiRunReplyErr]
 Result union of `AiModels.run` and `AiRunner.run`. A model the plugin
 does not serve is `not_found`; an input for another task is
 `invalid_params`; a caller without the grant gets `forbidden`.
+
+### ActivityChange
+
+```python
+ActivityChange = Union[ActivityChangeAddWish, ActivityChangeRemoveWish, ActivityChangeAddFollo...
+```
+
+One change to what a patron does.
+
+### ActivityChangeReply
+
+```python
+ActivityChangeReply = Union[ActivityChangeReplyOk, ActivityChangeReplyErr]
+```
+
+Result union of `Activity.change`. A book, series or person the library does
+not know, or the patron may not see, is `not_found`, as is an unknown
+patron; a disabled patron is `forbidden`.
+
+### ActivityEntry
+
+```python
+ActivityEntry = Union[ActivityEntryWish, ActivityEntryFollow, ActivityEntryProgress, Activity...
+```
+
+One entry of an `ActivityPage`; its member matches the kind asked for.
+
+### ActivityListReply
+
+```python
+ActivityListReply = Union[ActivityListReplyOk, ActivityListReplyErr]
+```
+
+Result union of `Activity.list`.
+
+### PatronListReply
+
+```python
+PatronListReply = Union[PatronListReplyOk, PatronListReplyErr]
+```
+
+Result union of `Patrons.list`.
+
+### PatronLinkUrlReply
+
+```python
+PatronLinkUrlReply = Union[PatronLinkUrlReplyOk, PatronLinkUrlReplyErr]
+```
+
+Result union of `Patrons.linkUrl`; `unavailable` while the library has no
+address patrons can open.
+
+### PatronLinkedReply
+
+```python
+PatronLinkedReply = Union[PatronLinkedReplyOk, PatronLinkedReplyErr]
+```
+
+Result union of `Patrons.linked`.
 
 ### SocketFrame
 

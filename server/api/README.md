@@ -156,6 +156,10 @@ Library users and their claim tickets.
 | [`POST /api/users/{id}/claim-ticket`](users.md#post-apiusersidclaim-ticket) | Mint a fresh local claim ticket for an active first-party user. |
 | [`POST /api/users/{id}/invite-email`](users.md#post-apiusersidinvite-email) | Mails a user a new invite through account mail. The invite's ticket is minted when the mail is sent and voids the user's other unredeemed tickets, so only the newest invite works. |
 | [`POST /api/users/{id}/reset-password`](users.md#post-apiusersidreset-password) | Invalidate a user's password, revoke sessions, and mint a claim ticket for reset. |
+| [`GET /api/me/connected-services`](users.md#get-apimeconnected-services) | Lists the outside accounts linked to the caller, and what plugins lately changed for them. |
+| [`POST /api/me/connected-services/pending`](users.md#post-apimeconnected-servicespending) | Reads what a link address asks for, without confirming it. |
+| [`POST /api/me/connected-services/confirm`](users.md#post-apimeconnected-servicesconfirm) | Links the outside account of a link address to the caller. The address works once; an account linked to someone else before moves to the caller. |
+| [`POST /api/me/connected-services/remove`](users.md#post-apimeconnected-servicesremove) | Removes one of the caller's links: the plugin no longer knows who that outside account is. What it changed before stays. |
 | [`GET /api/avatars/gravatar/{hash}`](users.md#get-apiavatarsgravatarhash) | Serves a user's Gravatar as a 128 px JPEG through the cover service. |
 | [`GET /api/users/{id}/avatar`](users.md#get-apiusersidavatar) | Serves a stored avatar JPEG for any authenticated household member. |
 | [`GET /api/users/recoveries`](users.md#get-apiusersrecoveries) | Pending recoveries, by user id, with whether the caller may approve or refuse each. |

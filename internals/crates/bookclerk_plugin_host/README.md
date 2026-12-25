@@ -135,6 +135,7 @@ See `docs/plugins/README.md`, `docs/adr/plugin-workers-rpc-workerd.md`, and
 | [`SocketEvent`](#socketevent) | enum | What a socket delivered: a message, or its close. |
 | [`GuestRuntimeKind`](#guestruntimekind) | enum | Process tree the jail will contain, as reported in `crate::ExecutorIdentity`. |
 | [`SpawnTransport`](#spawntransport) | enum | Which transport a spawn uses to reach the guest. |
+| [`set_web_app_origin`](#set_web_app_origin) | function | Sets the origin `env.PATRONS.linkUrl` builds its addresses on. |
 | [`apply_grant_store`](#apply_grant_store) | function | Reconcile every live session against a loaded **persisted** grant store. |
 | [`authority_revision`](#authority_revision) | function | Canonical SHA-256 of security-relevant **effective** authority. |
 | [`fence_plugin_key`](#fence_plugin_key) | function | Fences every live session for `plugin_key` (grant/authority change). |
@@ -325,6 +326,7 @@ See `docs/plugins/README.md`, `docs/adr/plugin-workers-rpc-workerd.md`, and
 | [`Result`](#result) | type alias | Result alias for `PluginError`. |
 | [`GuestDatabaseFactory`](#guestdatabasefactory) | type alias | Send-safe constructor for a per-binding `bookclerk_plugin_sdk::GuestDatabase`. |
 | [`SettingDestinationMap`](#settingdestinationmap) | type alias | Per setting key, the destinations a plugin's instances name now. |
+| [`PATRON_LINK_PATH`](#patron_link_path) | constant | The page of the web app that asks a patron to confirm a link. The token follows as the address's fragment, which browsers never send, so it reaches neither this server's log nor a proxy's. |
 | [`AI_BINDING_RUN_TIMEOUT`](#ai_binding_run_timeout) | constant | Longest one run through the `AI` binding may take. |
 | [`AI_ITEMS_PER_MINUTE`](#ai_items_per_minute) | constant | Input items (texts, for text embeddings) one plugin session may send through `AI` per minute. The budget refills continuously and allows a burst of the whole minute. Work over many items belongs in a job that the host runs against the model plugin itself. |
 | [`GRANT_WATCH_INTERVAL`](#grant_watch_interval) | constant | How often the daemon re-reads `plugin-grants.json` when no in-process notify fires. |
@@ -6970,6 +6972,19 @@ Implements: `Clone`, `Copy`, `Debug`, `Default`, `Eq`, `PartialEq`
 
 ## Functions
 
+### set_web_app_origin
+
+```rust
+pub fn set_web_app_origin(origin: Option<&str>)
+```
+
+Sets the origin `env.PATRONS.linkUrl` builds its addresses on.
+
+#### Arguments
+
+* `origin` - Scheme, host and port; `None` or blank when the library has
+  no public origin, which makes `linkUrl` answer `unavailable`.
+
 ### apply_grant_store
 
 ```rust
@@ -9910,6 +9925,16 @@ pub type SettingDestinationMap = BTreeMap<String, BTreeSet<SettingDestination>>;
 Per setting key, the destinations a plugin's instances name now.
 
 ## Constants
+
+### PATRON_LINK_PATH
+
+```rust
+pub const PATRON_LINK_PATH: &str = "/connected-services/approve";
+```
+
+The page of the web app that asks a patron to confirm a link. The token
+follows as the address's fragment, which browsers never send, so it
+reaches neither this server's log nor a proxy's.
 
 ### AI_BINDING_RUN_TIMEOUT
 

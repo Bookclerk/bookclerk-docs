@@ -261,6 +261,28 @@ returned. Keep returning a user until it is acknowledged, so a reply lost
 on the way to the host does not lose the user. A host older than
 `ackEvents` passes no params; treat each returned user as delivered then.
 
+## What patrons do
+
+A plugin with [`[bindings]`](../../manifest.md#bindings-what-patrons-do) rows
+gets `this.env.ACTIVITY` and `this.env.PATRONS`. Both are optional in the
+generated `Env`, since an Administrator can refuse them:
+
+```ts
+async wish(chatUserId: string, asin: string): Promise<string> {
+  const patronId = await this.env.PATRONS?.linked(chatUserId);
+  if (!patronId) return "Link your library account first.";
+  const wishlist = this.env.ACTIVITY?.wishlist;
+  if (!wishlist) return "This library doesn't let me add wishes.";
+  const outcome = await wishlist.add({ patronId, book: { asin } });
+  return outcome === "saved" ? "Added to your wishlist." : "It is on your wishlist already.";
+}
+```
+
+See [What patrons do](../../abi.md#what-patrons-do-envactivity) for the
+methods, how books are named and what each outcome means, and
+[Patrons and their outside accounts](../../abi.md#patrons-and-their-outside-accounts-envpatrons)
+for linking.
+
 ## Inbound webhooks
 
 A plugin that declares `[[webhooks]]` (see
@@ -1628,6 +1650,97 @@ Whether it matches.
 
 ## Interfaces
 
+### ActivityBinding
+
+`ACTIVITY` binding, present when an Administrator approved any of the
+plugin's `[bindings.activity.*]` rows, or an event row that reads the same
+area. A part is present when reading or changing it is approved.
+
+Every method throws a `PluginError`: `forbidden` for what was not
+approved, `invalid_params` for a malformed call, `not_found` for a book or
+patron the library does not know, `rate_limited` past
+`ACTIVITY_CALLS_PER_MINUTE`, `unavailable` when it is worth trying again.
+
+#### Example
+
+```ts
+const outcome = await env.ACTIVITY?.wishlist?.add({ patronId, book: { asin } });
+```
+
+#### Properties
+
+##### follows?
+
+```ts
+follows?: FollowsActivity;
+```
+
+What patrons follow.
+
+##### progress?
+
+```ts
+progress?: ProgressActivity;
+```
+
+How far patrons are, and their shelves.
+
+##### ratings?
+
+```ts
+ratings?: RatingsActivity;
+```
+
+The stars patrons gave.
+
+##### reviews?
+
+```ts
+reviews?: ReviewsActivity;
+```
+
+Which books patrons reviewed.
+
+##### wishlist?
+
+```ts
+wishlist?: WishlistActivity;
+```
+
+The books patrons wish for.
+
+***
+
+### ActivityEntries
+
+One page of a lookup.
+
+#### Type Parameters
+
+| Type Parameter |
+| ------ |
+| <a id="type-parameter-t"></a> `T` |
+
+#### Properties
+
+##### cursor?
+
+```ts
+cursor?: string;
+```
+
+Pass it to read the next page; absent on the last one.
+
+##### entries
+
+```ts
+entries: T[];
+```
+
+The entries, in an order that says nothing about who they belong to.
+
+***
+
 ### AdapterBatchOptions
 
 Options shared by the batch runners.
@@ -2213,6 +2326,74 @@ Omitted when absent (wire zero value).
 ###### Inherited from
 
 [`FetchedStream`](generated.md#fetchedstream).[`validator`](generated.md#validator)
+
+***
+
+### FollowsActivity
+
+`env.ACTIVITY.follows`: the series, authors and narrators patrons follow.
+
+#### Methods
+
+##### add()
+
+```ts
+add(follow): Promise<"saved" | "unchanged" | "outdated">;
+```
+
+Follows a series, author or narrator (`activity.follows:write`).
+
+###### Parameters
+
+| Parameter | Type | Description |
+| ------ | ------ | ------ |
+| `follow` | [`ForPatron`](#forpatron)\<[`ActivityFollowRef`](generated.md#activityfollowref)\> | The patron and what to follow. |
+
+###### Returns
+
+`Promise`\<`"saved"` \| `"unchanged"` \| `"outdated"`\>
+
+`unchanged` when the patron already follows it.
+
+##### list()
+
+```ts
+list(options?): Promise<ActivityEntries<FollowEntry>>;
+```
+
+Looks up follows (`activity.follows:read`).
+
+###### Parameters
+
+| Parameter | Type | Description |
+| ------ | ------ | ------ |
+| `options?` | [`ActivityListOptions`](#activitylistoptions) | Whose follows, and where to continue; `workId` is refused. |
+
+###### Returns
+
+`Promise`\<[`ActivityEntries`](#activityentries)\<[`FollowEntry`](generated.md#followentry)\>\>
+
+One page.
+
+##### remove()
+
+```ts
+remove(follow): Promise<"saved" | "unchanged" | "outdated">;
+```
+
+Stops following one (`activity.follows:write`).
+
+###### Parameters
+
+| Parameter | Type | Description |
+| ------ | ------ | ------ |
+| `follow` | [`ForPatron`](#forpatron)\<[`ActivityFollowRef`](generated.md#activityfollowref)\> | The patron and what to stop following. |
+
+###### Returns
+
+`Promise`\<`"saved"` \| `"unchanged"` \| `"outdated"`\>
+
+`unchanged` when the patron did not follow it.
 
 ***
 
@@ -3274,6 +3455,214 @@ Comparable event time (text that sorts in time order), or `null`.
 
 ***
 
+### PatronsBinding
+
+`PATRONS` binding, present when an Administrator approved `[bindings.patrons]`.
+
+Each call counts against `PATRON_CALLS_PER_MINUTE`; what is not approved
+throws a `PluginError` `forbidden`.
+
+#### Example
+
+```ts
+const patronId = await env.PATRONS?.linked(discordUserId);
+if (!patronId) {
+  const link = await env.PATRONS?.linkUrl({ externalId: discordUserId, label: "@riley" });
+  // Send link.url to that person, and to nobody else.
+}
+```
+
+#### Methods
+
+##### linked()
+
+```ts
+linked(externalId): Promise<string | undefined>;
+```
+
+Finds the patron an outside account is linked to (`patrons:write`).
+
+###### Parameters
+
+| Parameter | Type | Description |
+| ------ | ------ | ------ |
+| `externalId` | `string` | The outside account's id. |
+
+###### Returns
+
+`Promise`\<`string` \| `undefined`\>
+
+The patron, or `undefined` when it is linked to nobody.
+
+##### linkUrl()
+
+```ts
+linkUrl(params): Promise<PatronLinkUrl>;
+```
+
+Makes a one-time address that links an outside account to the patron who
+opens and confirms it (`patrons:write`).
+
+###### Parameters
+
+| Parameter | Type | Description |
+| ------ | ------ | ------ |
+| `params` | [`PatronLinkParams`](generated.md#patronlinkparams) | The outside account's id, and the name the patron knows it by. |
+
+###### Returns
+
+`Promise`\<[`PatronLinkUrl`](generated.md#patronlinkurl)\>
+
+The address, to be handed to that person alone.
+
+##### list()
+
+```ts
+list(params?): Promise<PatronPage>;
+```
+
+Lists the active patrons by name (`patrons:read`).
+
+###### Parameters
+
+| Parameter | Type | Description |
+| ------ | ------ | ------ |
+| `params?` | [`PatronListParams`](generated.md#patronlistparams) | Where to continue, and how many. |
+
+###### Returns
+
+`Promise`\<[`PatronPage`](generated.md#patronpage)\>
+
+One page.
+
+##### unlink()
+
+```ts
+unlink(externalId): Promise<void>;
+```
+
+Removes the link of an outside account, if there is one (`patrons:write`).
+
+###### Parameters
+
+| Parameter | Type | Description |
+| ------ | ------ | ------ |
+| `externalId` | `string` | The outside account's id. |
+
+###### Returns
+
+`Promise`\<`void`\>
+
+***
+
+### ProgressActivity
+
+`env.ACTIVITY.progress`: how far patrons are, and their shelves.
+
+#### Methods
+
+##### list()
+
+```ts
+list(options?): Promise<ActivityEntries<ProgressEntry>>;
+```
+
+Looks up positions (`activity.progress:read`).
+
+###### Parameters
+
+| Parameter | Type | Description |
+| ------ | ------ | ------ |
+| `options?` | [`ActivityListOptions`](#activitylistoptions) | Which positions, and where to continue. |
+
+###### Returns
+
+`Promise`\<[`ActivityEntries`](#activityentries)\<[`ProgressEntry`](generated.md#progressentry)\>\>
+
+One page.
+
+##### listStatuses()
+
+```ts
+listStatuses(options?): Promise<ActivityEntries<ReadingStatusEntry>>;
+```
+
+Looks up reading statuses (`activity.progress:read`).
+
+###### Parameters
+
+| Parameter | Type | Description |
+| ------ | ------ | ------ |
+| `options?` | [`ActivityListOptions`](#activitylistoptions) | Which statuses, and where to continue. |
+
+###### Returns
+
+`Promise`\<[`ActivityEntries`](#activityentries)\<[`ReadingStatusEntry`](generated.md#readingstatusentry)\>\>
+
+One page.
+
+##### setFinished()
+
+```ts
+setFinished(finished): Promise<"saved" | "unchanged" | "outdated">;
+```
+
+Marks a book finished, or not (`activity.progress:write`).
+
+###### Parameters
+
+| Parameter | Type | Description |
+| ------ | ------ | ------ |
+| `finished` | [`ForPatron`](#forpatron)\<[`FinishedSet`](generated.md#finishedset)\> | The patron, the book and whether it is finished. |
+
+###### Returns
+
+`Promise`\<`"saved"` \| `"unchanged"` \| `"outdated"`\>
+
+`outdated` when the library holds a newer change.
+
+##### setPosition()
+
+```ts
+setPosition(position): Promise<"saved" | "unchanged" | "outdated">;
+```
+
+Sets how far a patron is (`activity.progress:write`).
+
+###### Parameters
+
+| Parameter | Type | Description |
+| ------ | ------ | ------ |
+| `position` | [`ForPatron`](#forpatron)\<[`PositionSet`](generated.md#positionset)\> | The patron, the book and the position. |
+
+###### Returns
+
+`Promise`\<`"saved"` \| `"unchanged"` \| `"outdated"`\>
+
+`outdated` when the library holds a newer position.
+
+##### setStatus()
+
+```ts
+setStatus(status): Promise<"saved" | "unchanged" | "outdated">;
+```
+
+Puts a book on a shelf, or takes it off (`activity.progress:write`).
+
+###### Parameters
+
+| Parameter | Type | Description |
+| ------ | ------ | ------ |
+| `status` | [`ForPatron`](#forpatron)\<[`ReadingStatusSet`](generated.md#readingstatusset)\> | The patron, the book and the shelf. |
+
+###### Returns
+
+`Promise`\<`"saved"` \| `"unchanged"` \| `"outdated"`\>
+
+`outdated` when the library holds a newer change.
+
+***
+
 ### QueueFeedOptions
 
 Options for [QueueFeed](#queuefeed).
@@ -3312,6 +3701,74 @@ stateKey: string;
 
 KV key of the state; name it after the queue, bucket and prefix so a
 changed setting starts a new feed.
+
+***
+
+### RatingsActivity
+
+`env.ACTIVITY.ratings`: the stars patrons gave books.
+
+#### Methods
+
+##### list()
+
+```ts
+list(options?): Promise<ActivityEntries<RatingEntry>>;
+```
+
+Looks up ratings (`activity.ratings:read`).
+
+###### Parameters
+
+| Parameter | Type | Description |
+| ------ | ------ | ------ |
+| `options?` | [`ActivityListOptions`](#activitylistoptions) | Which ratings, and where to continue. |
+
+###### Returns
+
+`Promise`\<[`ActivityEntries`](#activityentries)\<[`RatingEntry`](generated.md#ratingentry)\>\>
+
+One page.
+
+##### remove()
+
+```ts
+remove(rating): Promise<"saved" | "unchanged" | "outdated">;
+```
+
+Removes the ratings of a book (`activity.ratings:write`).
+
+###### Parameters
+
+| Parameter | Type | Description |
+| ------ | ------ | ------ |
+| `rating` | [`ForPatron`](#forpatron)\<[`ActivityRemove`](generated.md#activityremove)\> | The patron and the book. |
+
+###### Returns
+
+`Promise`\<`"saved"` \| `"unchanged"` \| `"outdated"`\>
+
+`unchanged` when there was none.
+
+##### save()
+
+```ts
+save(rating): Promise<"saved" | "unchanged" | "outdated">;
+```
+
+Rates a book (`activity.ratings:write`). A rating left out is kept.
+
+###### Parameters
+
+| Parameter | Type | Description |
+| ------ | ------ | ------ |
+| `rating` | [`ForPatron`](#forpatron)\<[`RatingSet`](generated.md#ratingset)\> | The patron, the book and the stars. |
+
+###### Returns
+
+`Promise`\<`"saved"` \| `"unchanged"` \| `"outdated"`\>
+
+`outdated` when the library holds a newer rating.
 
 ***
 
@@ -3360,6 +3817,74 @@ resource: Record<string, RecordValue>;
 ```
 
 The host's resource attributes (`service.name`, `service.version`, ...).
+
+***
+
+### ReviewsActivity
+
+`env.ACTIVITY.reviews`: which books patrons reviewed.
+
+#### Methods
+
+##### list()
+
+```ts
+list(options?): Promise<ActivityEntries<ReviewEntry>>;
+```
+
+Looks up reviews (`activity.reviews:read`). The text is not handed out.
+
+###### Parameters
+
+| Parameter | Type | Description |
+| ------ | ------ | ------ |
+| `options?` | [`ActivityListOptions`](#activitylistoptions) | Which reviews, and where to continue. |
+
+###### Returns
+
+`Promise`\<[`ActivityEntries`](#activityentries)\<[`ReviewEntry`](generated.md#reviewentry)\>\>
+
+One page.
+
+##### remove()
+
+```ts
+remove(review): Promise<"saved" | "unchanged" | "outdated">;
+```
+
+Removes a review (`activity.reviews:write`).
+
+###### Parameters
+
+| Parameter | Type | Description |
+| ------ | ------ | ------ |
+| `review` | [`ForPatron`](#forpatron)\<[`ActivityRemove`](generated.md#activityremove)\> | The patron and the book. |
+
+###### Returns
+
+`Promise`\<`"saved"` \| `"unchanged"` \| `"outdated"`\>
+
+`unchanged` when there was none.
+
+##### save()
+
+```ts
+save(review): Promise<"saved" | "unchanged" | "outdated">;
+```
+
+Writes a review (`activity.reviews:write`). It stays in the library.
+
+###### Parameters
+
+| Parameter | Type | Description |
+| ------ | ------ | ------ |
+| `review` | [`ForPatron`](#forpatron)\<[`ReviewSet`](generated.md#reviewset)\> | The patron, the book and the text. |
+
+###### Returns
+
+`Promise`\<`"saved"` \| `"unchanged"` \| `"outdated"`\>
+
+`outdated` when the library holds a newer review.
 
 ***
 
@@ -4177,6 +4702,76 @@ The index, at most one.
 
 ***
 
+### WishlistActivity
+
+`env.ACTIVITY.wishlist`: the books patrons wish for.
+
+#### Methods
+
+##### add()
+
+```ts
+add(wish): Promise<"saved" | "unchanged" | "outdated">;
+```
+
+Wishes for a book (`activity.wishlist:write`). A book the library does
+not know is looked up in the stores by its `asin`, `isbn` or
+`productId`.
+
+###### Parameters
+
+| Parameter | Type | Description |
+| ------ | ------ | ------ |
+| `wish` | [`ForPatron`](#forpatron)\<[`WishAdd`](generated.md#wishadd)\> | The patron, the book, and what to show until a store answers. |
+
+###### Returns
+
+`Promise`\<`"saved"` \| `"unchanged"` \| `"outdated"`\>
+
+`unchanged` when the patron already wished for it.
+
+##### list()
+
+```ts
+list(options?): Promise<ActivityEntries<WishEntry>>;
+```
+
+Looks up open wishes (`activity.wishlist:read`).
+
+###### Parameters
+
+| Parameter | Type | Description |
+| ------ | ------ | ------ |
+| `options?` | [`ActivityListOptions`](#activitylistoptions) | Which wishes, and where to continue. |
+
+###### Returns
+
+`Promise`\<[`ActivityEntries`](#activityentries)\<[`WishEntry`](generated.md#wishentry)\>\>
+
+One page.
+
+##### remove()
+
+```ts
+remove(wish): Promise<"saved" | "unchanged" | "outdated">;
+```
+
+Stops wishing for a book (`activity.wishlist:write`).
+
+###### Parameters
+
+| Parameter | Type | Description |
+| ------ | ------ | ------ |
+| `wish` | [`ForPatron`](#forpatron)\<\{ `book`: [`BookRef`](generated.md#bookref); \}\> | The patron and the book. |
+
+###### Returns
+
+`Promise`\<`"saved"` \| `"unchanged"` \| `"outdated"`\>
+
+`unchanged` when there was no such wish.
+
+***
+
 ### WrittenObject
 
 What a write stored.
@@ -4218,6 +4813,16 @@ sha256?: Uint8Array<ArrayBufferLike>;
 SHA-256 of the stored body.
 
 ## Type Aliases
+
+### ActivityListOptions
+
+```ts
+type ActivityListOptions = Omit<ActivityQuery, "kind">;
+```
+
+What to look up on a part of [ActivityBinding](#activitybinding).
+
+***
 
 ### AdapterBatchStatement
 
@@ -4296,6 +4901,28 @@ Fetches one store page.
 `Promise`\<[`StorePage`](#storepage)\>
 
 That store page.
+
+***
+
+### ForPatron
+
+```ts
+type ForPatron<T> = T & object;
+```
+
+A change with the patron it is made for, as events and `env.PATRONS` name them.
+
+#### Type Parameters
+
+| Type Parameter |
+| ------ |
+| <a id="type-parameter-t-1"></a> `T` |
+
+#### Type Declaration
+
+| Name | Type | Description |
+| ------ | ------ | ------ |
+| `patronId` | `string` | The patron to act for. |
 
 ***
 
@@ -7391,6 +8018,90 @@ Re-exports [AccountCredential](generated.md#accountcredential)
 
 ***
 
+### Activity
+
+Re-exports [Activity](generated.md#activity)
+
+***
+
+### ActivityChange
+
+Re-exports [ActivityChange](generated.md#activitychange-1)
+
+***
+
+### ActivityChanged
+
+Re-exports [ActivityChanged](generated.md#activitychanged)
+
+***
+
+### ActivityChangeReply
+
+Re-exports [ActivityChangeReply](generated.md#activitychangereply)
+
+***
+
+### ActivityEdit
+
+Re-exports [ActivityEdit](generated.md#activityedit)
+
+***
+
+### ActivityEntry
+
+Re-exports [ActivityEntry](generated.md#activityentry)
+
+***
+
+### ActivityFollowKind
+
+Re-exports [ActivityFollowKind](abi.md#activityfollowkind)
+
+***
+
+### ActivityFollowRef
+
+Re-exports [ActivityFollowRef](generated.md#activityfollowref)
+
+***
+
+### ActivityKind
+
+Re-exports [ActivityKind](abi.md#activitykind)
+
+***
+
+### ActivityListReply
+
+Re-exports [ActivityListReply](generated.md#activitylistreply)
+
+***
+
+### ActivityOutcome
+
+Re-exports [ActivityOutcome](abi.md#activityoutcome)
+
+***
+
+### ActivityPage
+
+Re-exports [ActivityPage](generated.md#activitypage)
+
+***
+
+### ActivityQuery
+
+Re-exports [ActivityQuery](generated.md#activityquery)
+
+***
+
+### ActivityRemove
+
+Re-exports [ActivityRemove](generated.md#activityremove)
+
+***
+
 ### AdapterDatabaseSession
 
 Re-exports [AdapterDatabaseSession](plugin.md#adapterdatabasesession)
@@ -7580,6 +8291,12 @@ Re-exports [BookclerkEntrypoint](plugin.md#bookclerkentrypoint)
 ### BookclerkEnv
 
 Re-exports [BookclerkEnv](env.md#bookclerkenv)
+
+***
+
+### BookRef
+
+Re-exports [BookRef](generated.md#bookref)
 
 ***
 
@@ -8627,9 +9344,21 @@ Re-exports [FetchTitleReply](generated.md#fetchtitlereply)
 
 ***
 
+### FinishedSet
+
+Re-exports [FinishedSet](generated.md#finishedset)
+
+***
+
 ### FinishedState
 
 Re-exports [FinishedState](abi.md#finishedstate)
+
+***
+
+### FollowEntry
+
+Re-exports [FollowEntry](generated.md#followentry)
 
 ***
 
@@ -10013,6 +10742,66 @@ Re-exports [PassageKind](abi.md#passagekind)
 
 ***
 
+### PatronEntry
+
+Re-exports [PatronEntry](generated.md#patronentry)
+
+***
+
+### PatronLinked
+
+Re-exports [PatronLinked](generated.md#patronlinked)
+
+***
+
+### PatronLinkedReply
+
+Re-exports [PatronLinkedReply](generated.md#patronlinkedreply)
+
+***
+
+### PatronLinkParams
+
+Re-exports [PatronLinkParams](generated.md#patronlinkparams)
+
+***
+
+### PatronLinkUrl
+
+Re-exports [PatronLinkUrl](generated.md#patronlinkurl)
+
+***
+
+### PatronLinkUrlReply
+
+Re-exports [PatronLinkUrlReply](generated.md#patronlinkurlreply)
+
+***
+
+### PatronListParams
+
+Re-exports [PatronListParams](generated.md#patronlistparams)
+
+***
+
+### PatronListReply
+
+Re-exports [PatronListReply](generated.md#patronlistreply)
+
+***
+
+### PatronPage
+
+Re-exports [PatronPage](generated.md#patronpage)
+
+***
+
+### Patrons
+
+Re-exports [Patrons](generated.md#patrons-2)
+
+***
+
 ### PersonalFields
 
 Re-exports [PersonalFields](generated.md#personalfields)
@@ -10151,6 +10940,12 @@ Re-exports [PortalAuthMode](abi.md#portalauthmode)
 
 ***
 
+### PositionSet
+
+Re-exports [PositionSet](generated.md#positionset)
+
+***
+
 ### PreparedStatement
 
 Re-exports [PreparedStatement](db-execute.md#preparedstatement)
@@ -10172,6 +10967,12 @@ Re-exports [PriceLookup](abi.md#pricelookup)
 ### PRODUCT\_API\_VERSION
 
 Re-exports [PRODUCT_API_VERSION](abi.md#product_api_version)
+
+***
+
+### ProgressEntry
+
+Re-exports [ProgressEntry](generated.md#progressentry)
 
 ***
 
@@ -10451,6 +11252,12 @@ Re-exports [QueueSendReply](generated.md#queuesendreply)
 
 ***
 
+### RatingEntry
+
+Re-exports [RatingEntry](generated.md#ratingentry)
+
+***
+
 ### RatingScale
 
 Re-exports [RatingScale](generated.md#ratingscale-1)
@@ -10463,6 +11270,12 @@ Re-exports [RatingScaleKind](abi.md#ratingscalekind)
 
 ***
 
+### RatingSet
+
+Re-exports [RatingSet](generated.md#ratingset)
+
+***
+
 ### ReadFeedParams
 
 Re-exports [ReadFeedParams](generated.md#readfeedparams)
@@ -10472,6 +11285,18 @@ Re-exports [ReadFeedParams](generated.md#readfeedparams)
 ### ReadingStatus
 
 Re-exports [ReadingStatus](abi.md#readingstatus)
+
+***
+
+### ReadingStatusEntry
+
+Re-exports [ReadingStatusEntry](generated.md#readingstatusentry)
+
+***
+
+### ReadingStatusSet
+
+Re-exports [ReadingStatusSet](generated.md#readingstatusset)
 
 ***
 
@@ -10580,6 +11405,18 @@ Re-exports [RetryOptions](plugin.md#retryoptions)
 ### RetryToken
 
 Re-exports [RetryToken](db-execute.md#retrytoken)
+
+***
+
+### ReviewEntry
+
+Re-exports [ReviewEntry](generated.md#reviewentry)
+
+***
+
+### ReviewSet
+
+Re-exports [ReviewSet](generated.md#reviewset)
 
 ***
 
@@ -11150,6 +11987,18 @@ Re-exports [WireEventBatch](plugin.md#wireeventbatch)
 ### WireQueueBatch
 
 Re-exports [WireQueueBatch](plugin.md#wirequeuebatch)
+
+***
+
+### WishAdd
+
+Re-exports [WishAdd](generated.md#wishadd)
+
+***
+
+### WishEntry
+
+Re-exports [WishEntry](generated.md#wishentry)
 
 ***
 

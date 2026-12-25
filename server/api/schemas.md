@@ -1130,6 +1130,23 @@ One page of conflicts.
 - `conflicts` *array of [`ConflictJson`](#conflictjson)*, **required** — The conflicts, by listing.
 - `next_cursor` *string or null* — Pass as `cursor` for the next page; absent on the last page.
 
+## ConnectedAccount
+
+An outside account linked to the caller.
+
+- `plugin_key` *string*, **required** — Provenance-qualified key of the plugin that uses the link.
+- `plugin_name` *string*, **required** — The plugin's name.
+- `external_id` *string*, **required** — The outside account's own id, sent back to remove the link.
+- `label` *string*, **required** — How the plugin named the outside account.
+- `linked_at` *string*, **required** — When the patron confirmed the link (RFC 3339).
+
+## ConnectedServices
+
+`GET /api/me/connected-services` answer.
+
+- `accounts` *array of [`ConnectedAccount`](#connectedaccount)*, **required** — Linked outside accounts, newest first.
+- `changes` *array of [`PluginChangeView`](#pluginchangeview)*, **required** — What plugins changed for the caller in the last 90 days, newest first, at most 100.
+
 ## ConnectionChoice
 
 What the consent page may offer: branch only, or a choice between branch and shared_branch for an Owner.
@@ -2955,6 +2972,12 @@ JSON body for `POST /api/me/linked-libraries/start`.
 - `authorize_url` *string*, **required** — The library's sign-in URL to open in the browser.
 - `expires_in_secs` *integer (int64)*, **required** — Seconds the pending link stays valid. At least 0.
 
+## LinkTokenBody
+
+The token of a link address, from the page's fragment.
+
+- `token` *string*, **required** — What follows `#` in the address.
+
 ## ListenEvent
 
 One of the latest listens.
@@ -4424,6 +4447,15 @@ One patron type and what the patron chose for it.
 - `enabled` *boolean*, **required** — The patron's preference, not a delivery result: `false` keeps the type in the inbox only. `true` when nothing is chosen, in which case the offers' defaults pick where it goes.
 - `destination_ids` *array of string*, **required** — The destinations the patron saved for it, when chosen. These are saved choices, not live targets: routing skips one whose notifier is no longer offered for the type, so check `offers` before showing one as eligible or sending the list back.
 
+## PendingLinkView
+
+What a link address asks the caller to confirm.
+
+- `plugin_key` *string*, **required** — Provenance-qualified key of the plugin that asks.
+- `plugin_name` *string*, **required** — The plugin's name.
+- `label` *string*, **required** — How the plugin names the outside account.
+- `display_name` *string or null* — The signed-in patron the account would be linked to.
+
 ## PendingRecovery
 
 One pending recovery in the administrators' list.
@@ -4745,6 +4777,24 @@ it.
 - `url` *string*, **required** — Where nodes fetch the archive: `https:`, `file:`, or `blob:sha256:<hex>`.
 - `archive_sha256` *string*, **required** — Lowercase hex SHA-256 of the archive bytes.
 - `payload_root_sha256` *string*, **required** — Payload-root digest of the extracted plugin tree.
+
+## PluginChangeKind
+
+A kind of change a plugin made for a patron, as the patron sees it.
+
+Type: one of `add_wish`, `remove_wish`, `add_follow`, `remove_follow`, `set_position`, `set_finished`, `set_reading_status`, `set_rating`, `remove_rating`, `set_review`, `remove_review`
+
+## PluginChangeView
+
+What a plugin changed for the caller; the same change made again counts
+on one entry.
+
+- `plugin_key` *string*, **required** — Provenance-qualified key of the plugin.
+- `plugin_name` *string*, **required** — The plugin's name.
+- `kind` *[`PluginChangeKind`](#pluginchangekind)*, **required** — What it did.
+- `title` *string*, **required** — The book, series or person it did it to, as named then.
+- `changes` *integer (int64)*, **required** — How often it did so.
+- `changed_at` *string*, **required** — When it last did (RFC 3339).
 
 ## PluginConsentApproveRequest
 
@@ -5818,6 +5868,13 @@ An owner library's request to run a plugin on this install, and what the operato
 `POST /api/config/branches/titles/remove` body.
 
 - `node_id` *string or null* — Only this branch's entries; every branch's when absent.
+
+## RemoveLinkBody
+
+Which link to remove.
+
+- `plugin_key` *string*, **required** — The plugin's key, as listed.
+- `external_id` *string*, **required** — The outside account's id, as listed.
 
 ## RenameBody
 

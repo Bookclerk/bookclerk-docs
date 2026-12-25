@@ -7071,6 +7071,26 @@ plus the grant tokens the adapter exchanges for the author's `EVENTS` and
 
 #### Properties
 
+##### activity?
+
+```ts
+activity?: SettledTransport;
+```
+
+`ACTIVITY` and `PATRONS`, when a scope of either is approved.
+
+###### Inherited from
+
+[`GrantedContext`](#grantedcontext).[`activity`](#activity-1)
+
+##### activityToken?
+
+```ts
+activityToken?: string;
+```
+
+Granted-channel bearer for `env.ACTIVITY` and `env.PATRONS`; stripped before dispatch.
+
 ##### ai?
 
 ```ts
@@ -7516,6 +7536,14 @@ author's `env` before dispatching; authors never receive it directly.
 - [`JobRunnerContext`](#jobrunnercontext)
 
 #### Properties
+
+##### activity?
+
+```ts
+activity?: SettledTransport;
+```
+
+`ACTIVITY` and `PATRONS`, when a scope of either is approved.
 
 ##### ai?
 
@@ -7990,6 +8018,18 @@ Job-runner bridge context: the durable job id plus [GrantedContext](#grantedcont
 - [`GrantedContext`](#grantedcontext)
 
 #### Properties
+
+##### activity?
+
+```ts
+activity?: SettledTransport;
+```
+
+`ACTIVITY` and `PATRONS`, when a scope of either is approved.
+
+###### Inherited from
+
+[`GrantedContext`](#grantedcontext).[`activity`](#activity-1)
 
 ##### ai?
 

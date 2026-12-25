@@ -17,6 +17,7 @@ a crate after it.
 - [`admin_controls`](admin_controls.md): Administrator switch routes: an Owner or the operator reads and sets what an Administrator may do, per Administrator and as the library's default (see `docs/adr/owner-and-operator.md`).
 - [`auth`](auth.md): Operator and portal session authentication for the daemon HTTP API.
 - [`branch_authorize`](branch_authorize.md): The authorization request of a joining branch: the query `/oidc/authorize` forwards to the SPA page `/join/approve` for the built-in public client `BRANCH_CLIENT_ID`, how it is parsed and why it may be malformed. The node API's branch enrollment (`bookclerkd::node_api::branch`) serves the flow; the OIDC provider (`crate::oidc`) only checks the request before forwarding it.
+- [`connected_services`](connected_services.md): Connected services: the outside accounts a patron linked to themselves for a plugin, and what plugins lately changed for them.
 - [`local_wake`](local_wake.md): The local wake route: how a `bookclerk` CLI command on this machine tells the daemon that it committed work the daemon's workers wait for.
 - [`master_key_recovery`](master_key_recovery.md): The operator's recovery copy of the library key, from the web app.
 - [`notifications_api`](notifications_api.md): The notifications web API (`docs/server/notifications.md`).

@@ -83,6 +83,7 @@ pub struct GrantedSlot {
     pub metrics_dataset: Option<Rc<dyn MetricsDataset>>,
     pub sockets: Option<Rc<dyn Sockets>>,
     pub webhooks: Option<Rc<dyn Webhooks>>,
+    pub activity: Option<ActivityGrant>,
     pub notify: Option<Rc<dyn NotificationRaiser>>,
     pub origin: Option<Rc<dyn Origin>>,
     pub ai: Option<Rc<dyn AiRunner>>,
@@ -119,6 +120,8 @@ or an `EVENTS` publisher.
 - `metrics_dataset`: Host dataset, when this grant is one `[[metrics.datasets]]` binding.
 - `sockets`: Host socket broker, when this grant is the `SOCKETS` binding.
 - `webhooks`: Host webhook store, when this grant is the `WEBHOOKS` binding.
+- `activity`: Host activity and patron stubs, when this grant is the `ACTIVITY` and
+  `PATRONS` bindings'.
 - `notify`: Host notification router entry, when this grant is the `NOTIFY`
   binding.
 - `origin`: The library, when this grant is a relay ingress plugin's `ORIGIN`
@@ -133,6 +136,15 @@ pub fn origin_only(origin: Rc<dyn Origin>, expires: Instant) -> Self
 
 A grant that only reaches the library over `/origin/fetch` (no
 streams, no database, no events, no KV, no sockets).
+
+#### GrantedSlot::activity_only
+
+```rust
+pub fn activity_only(activity: ActivityGrant, expires: Instant) -> Self
+```
+
+A grant that only reaches what patrons do over `/activity/*` and
+`/patrons/*` (no streams, no database, no events, no KV, no sockets).
 
 #### GrantedSlot::sockets_only
 

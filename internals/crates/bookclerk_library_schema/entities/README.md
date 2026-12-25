@@ -156,6 +156,9 @@ at the record boundary and uses these entities (`Entity::find`,
 - [`plugin_instance_defaults`](plugin_instance_defaults.md): The instance selected for unpinned jobs of a plugin key.
 - [`plugin_instances`](plugin_instances.md): SeaORM entity for a durable plugin instance.
 - [`plugin_kv`](plugin_kv.md): SeaORM entity for the per-plugin durable key/value table `plugin_kv`.
+- [`plugin_patron_changes`](plugin_patron_changes.md): SeaORM entity for the `plugin_patron_changes` table: what a plugin changed for a patron, for the patron to see.
+- [`plugin_patron_link_requests`](plugin_patron_link_requests.md): SeaORM entity for the `plugin_patron_link_requests` table: the one-time address a plugin was given to link an outside account.
+- [`plugin_patron_links`](plugin_patron_links.md): SeaORM entity for the `plugin_patron_links` table: a plugin's outside account and the patron it is linked to.
 - [`plugin_placements`](plugin_placements.md): SeaORM entity for `plugin_placements`: the scheduler's input per instance.
 - [`plugin_schemas`](plugin_schemas.md): SeaORM entity for the `plugin_schemas` table.
 - [`plugin_versions`](plugin_versions.md): SeaORM entity for `plugin_versions`: one installed version of a plugin.
@@ -168,6 +171,7 @@ at the record boundary and uses these entities (`Entity::find`,
 - [`recovery_policy`](recovery_policy.md): SeaORM entity for `recovery_policy`: the library's delayed self-recovery waits, one row (`id = 1`) when an Owner changed them.
 - [`recovery_requests`](recovery_requests.md): SeaORM entity for `recovery_requests`: a user's pending recovery without a second factor (`docs/adr/notifications.md` decision 8).
 - [`remote_plugin_consents`](remote_plugin_consents.md): SeaORM entity for `remote_plugin_consents`: on a branch node, this install's operator consent for each owner plugin a library wants to run here (written by `control_plane::remote_consents`).
+- [`removed_reviews`](removed_reviews.md): SeaORM entity for the `removed_reviews` table: when a patron last took a review back.
 - [`resolution_conflicts`](resolution_conflicts.md): SeaORM entity for the `resolution_conflicts` table (composite primary key).
 - [`resolution_overrides`](resolution_overrides.md): SeaORM entity for the `resolution_overrides` table (composite primary key).
 - [`saved_filters`](saved_filters.md): SeaORM entity for the `saved_filters` table.

@@ -482,6 +482,24 @@ Re-exports [AccountCredential](generated.md#accountcredential)
 
 ***
 
+### ActivityBinding
+
+Re-exports [ActivityBinding](README.md#activitybinding)
+
+***
+
+### ActivityEntries
+
+Re-exports [ActivityEntries](README.md#activityentries)
+
+***
+
+### ActivityListOptions
+
+Re-exports [ActivityListOptions](README.md#activitylistoptions)
+
+***
+
 ### AdapterBatchOptions
 
 Re-exports [AdapterBatchOptions](README.md#adapterbatchoptions)
@@ -1373,6 +1391,18 @@ Re-exports [FetchTitleParams](generated.md#fetchtitleparams)
 ### FinishedState
 
 Re-exports [FinishedState](abi.md#finishedstate)
+
+***
+
+### FollowsActivity
+
+Re-exports [FollowsActivity](README.md#followsactivity)
+
+***
+
+### ForPatron
+
+Re-exports [ForPatron](README.md#forpatron)
 
 ***
 
@@ -2690,6 +2720,12 @@ Re-exports [PassageKind](abi.md#passagekind)
 
 ***
 
+### PatronsBinding
+
+Re-exports [PatronsBinding](README.md#patronsbinding)
+
+***
+
 ### PersonalFields
 
 Re-exports [PersonalFields](generated.md#personalfields)
@@ -2801,6 +2837,12 @@ Re-exports [PricedRecord](generated.md#pricedrecord)
 ### PRODUCT\_API\_VERSION
 
 Re-exports [PRODUCT_API_VERSION](abi.md#product_api_version)
+
+***
+
+### ProgressActivity
+
+Re-exports [ProgressActivity](README.md#progressactivity)
 
 ***
 
@@ -2966,6 +3008,12 @@ Re-exports [QueueSendOptions](env.md#queuesendoptions)
 
 ***
 
+### RatingsActivity
+
+Re-exports [RatingsActivity](README.md#ratingsactivity)
+
+***
+
 ### RatingScale
 
 Re-exports [RatingScale](generated.md#ratingscale-1)
@@ -3119,6 +3167,12 @@ Re-exports [RetryOptions](plugin.md#retryoptions)
 ### RetryToken
 
 Re-exports [RetryToken](db-execute.md#retrytoken)
+
+***
+
+### ReviewsActivity
+
+Re-exports [ReviewsActivity](README.md#reviewsactivity)
 
 ***
 
@@ -3707,6 +3761,12 @@ Re-exports [WireDataPointValue](README.md#wiredatapointvalue)
 ### WireQueueBatch
 
 Re-exports [WireQueueBatch](plugin.md#wirequeuebatch)
+
+***
+
+### WishlistActivity
+
+Re-exports [WishlistActivity](README.md#wishlistactivity)
 
 ***
 

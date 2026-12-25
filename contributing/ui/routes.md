@@ -181,14 +181,16 @@ type JoinPage =
   | "callback"
   | "clerk-callback"
   | "link-callback"
-  | "player-approve";
+  | "player-approve"
+  | "connect-account";
 ```
 
 A page that sign-in flows from other installs own: a branch's consent
 (`approve`), a clerk's consent (`clerk-approve`), the joining install's
 callback (`callback`), this install's library card callback
 (`clerk-callback`), a patron's linked-library callback
-(`link-callback`), or a player app's consent (`player-approve`).
+(`link-callback`), a player app's consent (`player-approve`), or the
+confirmation of an outside account (`connect-account`).
 
 ## Variables
 
@@ -219,6 +221,16 @@ const CLERK_CALLBACK_PATH: "/clerk/callback" = "/clerk/callback";
 ```
 
 Where a library sends the browser back after a library card sign-in.
+
+***
+
+### CONNECT\_ACCOUNT\_PATH
+
+```ts
+const CONNECT_ACCOUNT_PATH: "/connected-services/approve" = "/connected-services/approve";
+```
+
+Where a plugin's link address asks a patron to confirm an outside account.
 
 ***
 
@@ -454,7 +466,8 @@ True for a consent page, which keeps its address across a sign-in.
 
 `boolean`
 
-Whether it is a branch's, a clerk's or a player app's consent page.
+Whether it is a branch's, a clerk's or a player app's consent
+  page, or the one that confirms an outside account.
 
 ***
 
@@ -543,7 +556,7 @@ Which Join a library page this document is, if any.
 [`JoinPage`](#joinpage) \| `null`
 
 `approve`, `clerk-approve`, `callback`, `clerk-callback`,
-  `link-callback`, `player-approve`, or `null`.
+  `link-callback`, `player-approve`, `connect-account`, or `null`.
 
 ***
 

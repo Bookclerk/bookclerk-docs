@@ -50,6 +50,229 @@ expired, fail with `unauthorized` and `details.reason =
 
 ***
 
+### Activity
+
+`ACTIVITY` binding: looks up and changes what patrons do with books: wishes,
+follows, progress, reading status, ratings and reviews. The host makes each
+change as the patron would, within what that patron may see, and publishes
+the event for it with this plugin as its origin. Each kind belongs to one
+consent scope (`activity.wishlist`, `activity.follows`, `activity.progress`,
+`activity.ratings`, `activity.reviews`); a call whose scope the operator did
+not approve answers `forbidden`.
+
+#### Methods
+
+##### change()
+
+```ts
+change(params): Promise<ActivityChangeReply>;
+```
+
+Make one change for one patron. Needs the kind's `:write` scope. Safe to
+repeat: a value already there answers `unchanged` and publishes nothing.
+
+###### Parameters
+
+| Parameter | Type | Description |
+| ------ | ------ | ------ |
+| `params` | [`ActivityEdit`](#activityedit) | The patron and the change. |
+
+###### Returns
+
+`Promise`\<[`ActivityChangeReply`](#activitychangereply)\>
+
+[ActivityChangeReply](#activitychangereply)
+
+##### list()
+
+```ts
+list(params): Promise<ActivityListReply>;
+```
+
+Look up entries of one kind. Needs the kind's `:read` scope.
+
+###### Parameters
+
+| Parameter | Type | Description |
+| ------ | ------ | ------ |
+| `params` | [`ActivityQuery`](#activityquery) | Kind, filters and page. |
+
+###### Returns
+
+`Promise`\<[`ActivityListReply`](#activitylistreply)\>
+
+[ActivityListReply](#activitylistreply)
+
+***
+
+### ActivityChanged
+
+Success payload of `Activity.change`.
+
+#### Properties
+
+##### outcome
+
+```ts
+outcome: "saved" | "unchanged" | "outdated";
+```
+
+What came of it.
+
+***
+
+### ActivityEdit
+
+Params of `Activity.change`.
+
+#### Properties
+
+##### change
+
+```ts
+change: ActivityChange;
+```
+
+The change.
+
+##### patronId
+
+```ts
+patronId: string;
+```
+
+The patron to act for, as events and `Patrons` name them. A patron that is
+disabled or does not exist is refused.
+
+***
+
+### ActivityFollowRef
+
+One followed series or person.
+
+#### Properties
+
+##### id
+
+```ts
+id: string;
+```
+
+The library's series or person id, as events carry it.
+
+##### kind
+
+```ts
+kind: "author" | "narrator" | "series";
+```
+
+What it is followed as.
+
+***
+
+### ActivityPage
+
+Success payload of `Activity.list`.
+
+#### Properties
+
+##### cursor?
+
+```ts
+cursor?: string;
+```
+
+Pass it to read the next page; absent on the last one.
+Omitted when absent (wire zero value).
+
+##### entries
+
+```ts
+entries: ActivityEntry[];
+```
+
+The entries, in a stable order that says nothing about who they belong to.
+
+***
+
+### ActivityQuery
+
+Params of `Activity.list`.
+
+#### Properties
+
+##### cursor?
+
+```ts
+cursor?: string;
+```
+
+`ActivityPage.cursor` of the page before; absent starts over.
+Omitted when absent (wire zero value).
+
+##### kind
+
+```ts
+kind: "rating" | "wish" | "follow" | "progress" | "readingStatus" | "review";
+```
+
+The kind of entry.
+
+##### limit?
+
+```ts
+limit?: number;
+```
+
+Most entries to return, at most `maxActivityPage`; 0 means that many.
+Omitted when absent (wire zero value).
+
+##### patronId?
+
+```ts
+patronId?: string;
+```
+
+Only this patron's entries. Needs the kind's `.identity` scope.
+Omitted when absent (wire zero value).
+
+##### workId?
+
+```ts
+workId?: string;
+```
+
+Only entries about this work (`ActivityPage` entries carry the id); not
+for follows.
+Omitted when absent (wire zero value).
+
+***
+
+### ActivityRemove
+
+Removes a patron's ratings or review of a book.
+
+#### Properties
+
+##### book
+
+```ts
+book: BookRef;
+```
+
+The book.
+
+##### changedAtUnixMs?
+
+```ts
+changedAtUnixMs?: number;
+```
+
+When it was removed; 0 or a time in the future means now.
+Omitted when absent (wire zero value).
+
+***
+
 ### AdapterDatabaseSession
 
 Host ↔ database adapter plugin. Capability negotiation + typed execute only.
@@ -1140,6 +1363,17 @@ the binding.
 
 #### Properties
 
+##### activity?
+
+```ts
+activity?: Activity | null;
+```
+
+`ACTIVITY`: what patrons do with books, to look up and to change on their
+behalf; null unless `[bindings.activity.*]` is declared and the operator
+approved at least one of its scopes. `scopes` says which.
+Null when the guest does not export this capability.
+
 ##### adapter
 
 ```ts
@@ -1285,6 +1519,17 @@ public requests it carries to; null unless the plugin is the library's
 active relay ingress.
 Null when the guest does not export this capability.
 
+##### patrons?
+
+```ts
+patrons?: Patrons | null;
+```
+
+`PATRONS`: the library's patrons, and links between them and accounts
+elsewhere; null unless `[bindings.patrons]` is declared and the operator
+approved it.
+Null when the guest does not export this capability.
+
 ##### queues
 
 ```ts
@@ -1346,6 +1591,71 @@ webhooks?: Webhooks | null;
 deliveries the host stored; null unless `[[webhooks]]` is declared and
 granted.
 Null when the guest does not export this capability.
+
+***
+
+### BookRef
+
+Names one book. Exactly one of `workId`, `editionId`, `productId`, `asin` and
+`isbn` is set; a title never names a book, as two books can share one.
+
+#### Properties
+
+##### asin?
+
+```ts
+asin?: string;
+```
+
+Audible ASIN of an edition.
+Omitted when absent (wire zero value).
+
+##### editionId?
+
+```ts
+editionId?: string;
+```
+
+The library's edition id, as events carry it.
+Omitted when absent (wire zero value).
+
+##### isbn?
+
+```ts
+isbn?: string;
+```
+
+ISBN-10 or ISBN-13 of an edition. One that sits on several works names
+none of them.
+Omitted when absent (wire zero value).
+
+##### pluginKey?
+
+```ts
+pluginKey?: string;
+```
+
+With `productId`: plugin key of the store it belongs to
+(`platform:bookclerk/source-chirp`); absent means the calling plugin.
+Omitted when absent (wire zero value).
+
+##### productId?
+
+```ts
+productId?: string;
+```
+
+A store's product id.
+Omitted when absent (wire zero value).
+
+##### workId?
+
+```ts
+workId?: string;
+```
+
+The library's work id, as events carry it.
+Omitted when absent (wire zero value).
 
 ***
 
@@ -6072,6 +6382,81 @@ titleId: string;
 ```
 
 Library / storefront title id to download.
+
+***
+
+### FinishedSet
+
+Marks a book finished, or not finished again.
+
+#### Properties
+
+##### book
+
+```ts
+book: BookRef;
+```
+
+The book.
+
+##### changedAtUnixMs?
+
+```ts
+changedAtUnixMs?: number;
+```
+
+When that changed; 0 or a time in the future means now.
+Omitted when absent (wire zero value).
+
+##### finished
+
+```ts
+finished: boolean;
+```
+
+Whether the patron finished it.
+
+***
+
+### FollowEntry
+
+A follow.
+
+#### Properties
+
+##### createdAtUnixMs
+
+```ts
+createdAtUnixMs: number;
+```
+
+When the follow was made.
+
+##### follow
+
+```ts
+follow: ActivityFollowRef;
+```
+
+What is followed.
+
+##### name
+
+```ts
+name: string;
+```
+
+Its name.
+
+##### patronId?
+
+```ts
+patronId?: string;
+```
+
+Who follows; absent without `activity.follows.identity:read`, and for a
+follow of the library's own.
+Omitted when absent (wire zero value).
 
 ***
 
@@ -11422,6 +11807,243 @@ HTTP status code, 100 to 599.
 
 ***
 
+### PatronEntry
+
+One patron of the library.
+
+#### Properties
+
+##### name
+
+```ts
+name: string;
+```
+
+The name the library shows for them.
+
+##### patronId
+
+```ts
+patronId: string;
+```
+
+Their id, as events and `Activity` name them.
+
+***
+
+### PatronLinked
+
+Success payload of `Patrons.linked`.
+
+#### Properties
+
+##### patronId?
+
+```ts
+patronId?: string;
+```
+
+The linked patron; absent when the account is linked to nobody, or to a
+patron who is disabled.
+Omitted when absent (wire zero value).
+
+***
+
+### PatronLinkParams
+
+Params of `Patrons.linkUrl`.
+
+#### Properties
+
+##### externalId
+
+```ts
+externalId: string;
+```
+
+The outside account's own id, such as a Discord user id; at most
+`maxPatronExternalIdBytes`. The patron never sees it.
+
+##### label
+
+```ts
+label: string;
+```
+
+How the patron knows that account, such as a user name; at most
+`maxPatronLinkLabelBytes`. Shown where they confirm.
+
+***
+
+### PatronLinkUrl
+
+Success payload of `Patrons.linkUrl`.
+
+#### Properties
+
+##### expiresAtUnixMs
+
+```ts
+expiresAtUnixMs: number;
+```
+
+When it stops working.
+
+##### url
+
+```ts
+url: string;
+```
+
+The address to hand to the person, privately: whoever opens it first and
+signs in is linked. It works once.
+
+***
+
+### PatronListParams
+
+Params of `Patrons.list`.
+
+#### Properties
+
+##### cursor?
+
+```ts
+cursor?: string;
+```
+
+`PatronPage.cursor` of the page before; absent starts over.
+Omitted when absent (wire zero value).
+
+##### limit?
+
+```ts
+limit?: number;
+```
+
+Most patrons to return, at most `maxActivityPage`; 0 means that many.
+Omitted when absent (wire zero value).
+
+***
+
+### PatronPage
+
+Success payload of `Patrons.list`.
+
+#### Properties
+
+##### cursor?
+
+```ts
+cursor?: string;
+```
+
+Pass it to read the next page; absent on the last one.
+Omitted when absent (wire zero value).
+
+##### patrons
+
+```ts
+patrons: PatronEntry[];
+```
+
+Active patrons, in id order.
+
+***
+
+### Patrons
+
+`PATRONS` binding: the library's patrons, and links between them and accounts
+elsewhere. A link is made only by the patron, who opens a one-time address,
+signs in and confirms, so nobody can claim to be someone else.
+
+#### Methods
+
+##### linked()
+
+```ts
+linked(externalId): Promise<PatronLinkedReply>;
+```
+
+The patron this plugin's outside account is linked to, if any. Needs
+`patrons:write`, as it answers only for this plugin's own links.
+
+###### Parameters
+
+| Parameter | Type | Description |
+| ------ | ------ | ------ |
+| `externalId` | `string` | `PatronLinkParams.externalId` of the link. |
+
+###### Returns
+
+`Promise`\<[`PatronLinkedReply`](#patronlinkedreply)\>
+
+[PatronLinkedReply](#patronlinkedreply)
+
+##### linkUrl()
+
+```ts
+linkUrl(params): Promise<PatronLinkUrlReply>;
+```
+
+A one-time address that links an outside account to the patron who opens
+and confirms it. Needs `patrons:write`.
+
+###### Parameters
+
+| Parameter | Type | Description |
+| ------ | ------ | ------ |
+| `params` | [`PatronLinkParams`](#patronlinkparams) | The outside account. |
+
+###### Returns
+
+`Promise`\<[`PatronLinkUrlReply`](#patronlinkurlreply)\>
+
+[PatronLinkUrlReply](#patronlinkurlreply)
+
+##### list()
+
+```ts
+list(params): Promise<PatronListReply>;
+```
+
+The library's active patrons by name. Needs `patrons:read`.
+
+###### Parameters
+
+| Parameter | Type | Description |
+| ------ | ------ | ------ |
+| `params` | [`PatronListParams`](#patronlistparams) | Page. |
+
+###### Returns
+
+`Promise`\<[`PatronListReply`](#patronlistreply)\>
+
+[PatronListReply](#patronlistreply)
+
+##### unlink()
+
+```ts
+unlink(externalId): Promise<EmptyReply>;
+```
+
+Remove this plugin's link of an outside account; removing one that does
+not exist is not an error. Needs `patrons:write`.
+
+###### Parameters
+
+| Parameter | Type | Description |
+| ------ | ------ | ------ |
+| `externalId` | `string` | `PatronLinkParams.externalId` of the link. |
+
+###### Returns
+
+`Promise`\<[`EmptyReply`](#emptyreply)\>
+
+[EmptyReply](#emptyreply)
+
+***
+
 ### PersonalFields
 
 Which parts of an account holder's own state a call or capability covers.
@@ -12578,6 +13200,40 @@ Flush and release resources before the process exits.
 
 ***
 
+### PositionSet
+
+Sets how far a patron is in an edition.
+
+#### Properties
+
+##### book
+
+```ts
+book: BookRef;
+```
+
+The book. An edition is the clearest name; for a work, the host takes the
+edition the patron last played, or else its first.
+
+##### changedAtUnixMs?
+
+```ts
+changedAtUnixMs?: number;
+```
+
+When the patron got there; 0 or a time in the future means now.
+Omitted when absent (wire zero value).
+
+##### positionMs
+
+```ts
+positionMs: number;
+```
+
+Milliseconds from the start of the library's copy.
+
+***
+
 ### PricedRecord
 
 One priced listing returned by a title search.
@@ -12599,6 +13255,73 @@ record: CatalogHit;
 ```
 
 The listing's catalog record: identifiers, credits, kinds, language.
+
+***
+
+### ProgressEntry
+
+How far a patron is in one edition.
+
+#### Properties
+
+##### changedAtUnixMs
+
+```ts
+changedAtUnixMs: number;
+```
+
+When it last changed.
+
+##### durationMs?
+
+```ts
+durationMs?: number;
+```
+
+The copy's length in milliseconds, when known.
+Omitted when absent (wire zero value).
+
+##### editionId
+
+```ts
+editionId: string;
+```
+
+The edition.
+
+##### finished
+
+```ts
+finished: boolean;
+```
+
+Whether they reached its end.
+
+##### patronId?
+
+```ts
+patronId?: string;
+```
+
+Who; absent without `activity.progress.identity:read`.
+Omitted when absent (wire zero value).
+
+##### positionMs
+
+```ts
+positionMs: number;
+```
+
+Milliseconds from the start of the library's copy.
+
+##### workId?
+
+```ts
+workId?: string;
+```
+
+The edition's work; absent only while the edition moves between works.
+Omitted when absent (wire zero value).
 
 ***
 
@@ -13577,6 +14300,66 @@ Outbox row ids in send order.
 
 ***
 
+### RatingEntry
+
+A patron's ratings of a book, in stars.
+
+#### Properties
+
+##### changedAtUnixMs
+
+```ts
+changedAtUnixMs: number;
+```
+
+When they last changed.
+
+##### overall?
+
+```ts
+overall?: number;
+```
+
+The book overall.
+Omitted when absent (wire zero value).
+
+##### patronId?
+
+```ts
+patronId?: string;
+```
+
+Who; absent without `activity.ratings.identity:read`.
+Omitted when absent (wire zero value).
+
+##### performance?
+
+```ts
+performance?: number;
+```
+
+The narration.
+Omitted when absent (wire zero value).
+
+##### story?
+
+```ts
+story?: number;
+```
+
+The story.
+Omitted when absent (wire zero value).
+
+##### workId
+
+```ts
+workId: string;
+```
+
+The book.
+
+***
+
 ### RatingScale
 
 The scale a store rates titles on.
@@ -13612,6 +14395,59 @@ steps: number;
 
 The scale's top step for `points` (2 to 100) and `thumbs` (2 or 3);
 ignored for stars.
+
+***
+
+### RatingSet
+
+Rates a book in stars: 0.5 to 5 in half steps. A rating left out is kept; at
+least one is set.
+
+#### Properties
+
+##### book
+
+```ts
+book: BookRef;
+```
+
+The book.
+
+##### changedAtUnixMs?
+
+```ts
+changedAtUnixMs?: number;
+```
+
+When the patron rated it; 0 or a time in the future means now.
+Omitted when absent (wire zero value).
+
+##### overall?
+
+```ts
+overall?: number;
+```
+
+The book overall.
+Omitted when absent (wire zero value).
+
+##### performance?
+
+```ts
+performance?: number;
+```
+
+The narration.
+Omitted when absent (wire zero value).
+
+##### story?
+
+```ts
+story?: number;
+```
+
+The story.
+Omitted when absent (wire zero value).
 
 ***
 
@@ -13652,6 +14488,125 @@ region: string;
 ```
 
 Region / marketplace code to answer for; empty for the feed's default.
+
+***
+
+### ReadingStatusEntry
+
+The shelf a book is on for a patron.
+
+#### Properties
+
+##### changedAtUnixMs
+
+```ts
+changedAtUnixMs: number;
+```
+
+When any of these last changed.
+
+##### finished
+
+```ts
+finished: boolean;
+```
+
+Whether they finished the book.
+
+##### finishedOn?
+
+```ts
+finishedOn?: string;
+```
+
+The day they finished, `YYYY-MM-DD`.
+Omitted when absent (wire zero value).
+
+##### patronId?
+
+```ts
+patronId?: string;
+```
+
+Who; absent without `activity.progress.identity:read`.
+Omitted when absent (wire zero value).
+
+##### startedOn?
+
+```ts
+startedOn?: string;
+```
+
+The day they started, `YYYY-MM-DD`.
+Omitted when absent (wire zero value).
+
+##### status
+
+```ts
+status: "unknown" | "none" | "wantToRead" | "reading" | "read" | "didNotFinish";
+```
+
+The shelf; `none` when it is on none.
+
+##### workId
+
+```ts
+workId: string;
+```
+
+The book.
+
+***
+
+### ReadingStatusSet
+
+Puts a book on a shelf, or takes it off.
+
+#### Properties
+
+##### book
+
+```ts
+book: BookRef;
+```
+
+The book.
+
+##### changedAtUnixMs?
+
+```ts
+changedAtUnixMs?: number;
+```
+
+When that changed; 0 or a time in the future means now.
+Omitted when absent (wire zero value).
+
+##### finishedOn?
+
+```ts
+finishedOn?: string;
+```
+
+The day the patron finished, `YYYY-MM-DD`; absent keeps the one stored.
+Omitted when absent (wire zero value).
+
+##### startedOn?
+
+```ts
+startedOn?: string;
+```
+
+The day the patron started, `YYYY-MM-DD`; absent keeps the one stored.
+Omitted when absent (wire zero value).
+
+##### status
+
+```ts
+status: "unknown" | "none" | "wantToRead" | "reading" | "read" | "didNotFinish";
+```
+
+The shelf; `none` takes the book off every shelf, and `unknown` is
+refused. `read` also marks the book finished.
 
 ***
 
@@ -14175,6 +15130,82 @@ retryAfterUnixMs: number;
 ```
 
 Earliest retry time; `0` lets the host choose.
+
+***
+
+### ReviewEntry
+
+That a patron reviewed a book. The words stay in the library.
+
+#### Properties
+
+##### changedAtUnixMs
+
+```ts
+changedAtUnixMs: number;
+```
+
+When the review last changed.
+
+##### patronId?
+
+```ts
+patronId?: string;
+```
+
+Who; absent without `activity.reviews.identity:read`.
+Omitted when absent (wire zero value).
+
+##### workId
+
+```ts
+workId: string;
+```
+
+The book.
+
+***
+
+### ReviewSet
+
+Writes a patron's review. It stays in the library: a plugin can never turn
+on "Also post on" for a store.
+
+#### Properties
+
+##### book
+
+```ts
+book: BookRef;
+```
+
+The book.
+
+##### changedAtUnixMs?
+
+```ts
+changedAtUnixMs?: number;
+```
+
+When the patron wrote it; 0 or a time in the future means now.
+Omitted when absent (wire zero value).
+
+##### text
+
+```ts
+text: string;
+```
+
+The review, plain text, at most `maxReviewTextBytes`.
+
+##### title?
+
+```ts
+title?: string;
+```
+
+Headline, plain text, at most `maxReviewTitleBytes`.
+Omitted when absent (wire zero value).
 
 ***
 
@@ -16362,6 +17393,122 @@ Omitted when absent (wire zero value).
 
 ***
 
+### WishAdd
+
+Wishes for a book. The one change that may name a book the library does not
+know: by `asin`, `isbn` or `productId`, which the host then looks up in the
+stores.
+
+#### Properties
+
+##### authors?
+
+```ts
+authors?: string;
+```
+
+Authors to show until the stores answer, at most `maxWishTextBytes`;
+ignored for a book the library knows.
+Omitted when absent (wire zero value).
+
+##### book
+
+```ts
+book: BookRef;
+```
+
+The book.
+
+##### title?
+
+```ts
+title?: string;
+```
+
+Title to show until the stores answer, at most `maxWishTextBytes`; ignored
+for a book the library knows. Stores are asked by the book's ids only.
+Omitted when absent (wire zero value).
+
+***
+
+### WishEntry
+
+An open wish.
+
+#### Properties
+
+##### asin?
+
+```ts
+asin?: string;
+```
+
+Its Audible ASIN.
+Omitted when absent (wire zero value).
+
+##### authors?
+
+```ts
+authors?: string;
+```
+
+Its authors, comma-separated.
+Omitted when absent (wire zero value).
+
+##### createdAtUnixMs
+
+```ts
+createdAtUnixMs: number;
+```
+
+When the wish was made.
+
+##### editionId?
+
+```ts
+editionId?: string;
+```
+
+The edition wished for, when the wish names one.
+Omitted when absent (wire zero value).
+
+##### isbn?
+
+```ts
+isbn?: string;
+```
+
+Its ISBN.
+Omitted when absent (wire zero value).
+
+##### patronId?
+
+```ts
+patronId?: string;
+```
+
+Who wishes; absent without `activity.wishlist.identity:read`, and for a
+wish of the library's own.
+Omitted when absent (wire zero value).
+
+##### title
+
+```ts
+title: string;
+```
+
+The book's title.
+
+##### workId
+
+```ts
+workId: string;
+```
+
+The library's work id.
+
+***
+
 ### WriteOptions
 
 Options for `Destination.put`.
@@ -16520,6 +17667,132 @@ How long the store asked to be left alone, in milliseconds, with a
 Omitted when absent (wire zero value).
 
 ## Type Aliases
+
+### ActivityChange
+
+```ts
+type ActivityChange = 
+  | {
+  kind: "addWish";
+  value: WishAdd;
+}
+  | {
+  kind: "removeWish";
+  value: BookRef;
+}
+  | {
+  kind: "addFollow";
+  value: ActivityFollowRef;
+}
+  | {
+  kind: "removeFollow";
+  value: ActivityFollowRef;
+}
+  | {
+  kind: "setPosition";
+  value: PositionSet;
+}
+  | {
+  kind: "setFinished";
+  value: FinishedSet;
+}
+  | {
+  kind: "setReadingStatus";
+  value: ReadingStatusSet;
+}
+  | {
+  kind: "setRating";
+  value: RatingSet;
+}
+  | {
+  kind: "removeRating";
+  value: ActivityRemove;
+}
+  | {
+  kind: "setReview";
+  value: ReviewSet;
+}
+  | {
+  kind: "removeReview";
+  value: ActivityRemove;
+};
+```
+
+One change to what a patron does.
+
+***
+
+### ActivityChangeReply
+
+```ts
+type ActivityChangeReply = 
+  | {
+  kind: "ok";
+  value: ActivityChanged;
+}
+  | {
+  kind: "err";
+  value: PluginError;
+};
+```
+
+Result union of `Activity.change`. A book, series or person the library does
+not know, or the patron may not see, is `not_found`, as is an unknown
+patron; a disabled patron is `forbidden`.
+
+***
+
+### ActivityEntry
+
+```ts
+type ActivityEntry = 
+  | {
+  kind: "wish";
+  value: WishEntry;
+}
+  | {
+  kind: "follow";
+  value: FollowEntry;
+}
+  | {
+  kind: "progress";
+  value: ProgressEntry;
+}
+  | {
+  kind: "readingStatus";
+  value: ReadingStatusEntry;
+}
+  | {
+  kind: "rating";
+  value: RatingEntry;
+}
+  | {
+  kind: "review";
+  value: ReviewEntry;
+};
+```
+
+One entry of an `ActivityPage`; its member matches the kind asked for.
+
+***
+
+### ActivityListReply
+
+```ts
+type ActivityListReply = 
+  | {
+  kind: "ok";
+  value: ActivityPage;
+}
+  | {
+  kind: "err";
+  value: PluginError;
+};
+```
+
+Result union of `Activity.list`.
+
+***
 
 ### AdapterSessionReply
 
@@ -17975,6 +19248,61 @@ Result union of `Origin.fetch`.
 
 ***
 
+### PatronLinkedReply
+
+```ts
+type PatronLinkedReply = 
+  | {
+  kind: "ok";
+  value: PatronLinked;
+}
+  | {
+  kind: "err";
+  value: PluginError;
+};
+```
+
+Result union of `Patrons.linked`.
+
+***
+
+### PatronLinkUrlReply
+
+```ts
+type PatronLinkUrlReply = 
+  | {
+  kind: "ok";
+  value: PatronLinkUrl;
+}
+  | {
+  kind: "err";
+  value: PluginError;
+};
+```
+
+Result union of `Patrons.linkUrl`; `unavailable` while the library has no
+address patrons can open.
+
+***
+
+### PatronListReply
+
+```ts
+type PatronListReply = 
+  | {
+  kind: "ok";
+  value: PatronPage;
+}
+  | {
+  kind: "err";
+  value: PluginError;
+};
+```
+
+Result union of `Patrons.list`.
+
+***
+
 ### PluginMigrationOp
 
 ```ts
@@ -18606,6 +19934,24 @@ Result union of `ContentSource.writePersonalState`.
 ### Abridgement
 
 Re-exports [Abridgement](abi.md#abridgement)
+
+***
+
+### ActivityFollowKind
+
+Re-exports [ActivityFollowKind](abi.md#activityfollowkind)
+
+***
+
+### ActivityKind
+
+Re-exports [ActivityKind](abi.md#activitykind)
+
+***
+
+### ActivityOutcome
+
+Re-exports [ActivityOutcome](abi.md#activityoutcome)
 
 ***
 

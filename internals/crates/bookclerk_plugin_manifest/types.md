@@ -116,6 +116,8 @@ Semantic rules that cannot be expressed in serde alone live in
 | [`DEFAULT_SOCKETS_BINDING`](#default_sockets_binding) | constant | Default `binding` for `[sockets]`. |
 | [`NOTIFY_BINDING`](#notify_binding) | constant | The `NOTIFY` binding a plugin with `[[notifications.types]]` receives; its name is fixed, so no other binding may take it. |
 | [`AI_BINDING`](#ai_binding) | constant | The `AI` binding a plugin with `[ai].calls` receives; its name is fixed, so no other binding may take it. |
+| [`ACTIVITY_BINDING`](#activity_binding) | constant | The `ACTIVITY` binding a plugin with `[bindings.activity.*]` receives; its name is fixed, so no other binding may take it. |
+| [`PATRONS_BINDING`](#patrons_binding) | constant | The `PATRONS` binding a plugin with `[bindings.patrons]` receives; its name is fixed, so no other binding may take it. |
 | [`DEFAULT_KV_BINDING`](#default_kv_binding) | constant | Default `binding` for `[[kv_namespaces]]`. |
 | [`DEFAULT_EVENTS_BINDING`](#default_events_binding) | constant | Default `binding` for `[[events.producers]]`. |
 | [`CONFIG_BINDING`](#config_binding) | constant | Binding name the host uses for operator config (`[vars]`). |
@@ -1519,6 +1521,7 @@ pub struct PluginManifest {
     pub modules: Vec<ModuleSpec>,
     pub triggers: TriggersManifest,
     pub events: EventsManifest,
+    pub bindings: BindingsManifest,
     pub databases: Vec<DatabaseBindingManifest>,
     pub vars: Option<BTreeMap<String, Value>>,
     pub settings: Vec<SettingSpec>,
@@ -1590,6 +1593,7 @@ rejected.
 - `modules`: Optional module list for workerd packages (`[[modules]]`).
 - `triggers`: Default-entrypoint triggers other than events (`[triggers]`).
 - `events`: Event consumers (triggers) and producers (publish grants).
+- `bindings`: What the plugin looks up and changes for patrons (`[bindings]`).
 - `databases`: Isolated plugin-owned database bindings (`[[databases]]`).
 - `vars`: Operator config binding (`[vars]`). Declares that the guest receives
   `CONFIG`; an empty table is the usual form. Values come from
@@ -1670,7 +1674,7 @@ pub fn requires_every_scope(&self) -> bool
 ```
 
 Whether the manifest asks for more than one thing in `[events]` and
-says it cannot run without any of them, which leaves an Administrator
+`[bindings]` and says it cannot run without any of them, which leaves an Administrator
 nothing to turn down. `bookclerk-plugin check` warns about it.
 
 #### PluginManifest::scope_requests
@@ -3084,6 +3088,24 @@ pub const AI_BINDING: &str = "AI";
 
 The `AI` binding a plugin with `[ai].calls` receives; its name is
 fixed, so no other binding may take it.
+
+### ACTIVITY_BINDING
+
+```rust
+pub const ACTIVITY_BINDING: &str = "ACTIVITY";
+```
+
+The `ACTIVITY` binding a plugin with `[bindings.activity.*]` receives;
+its name is fixed, so no other binding may take it.
+
+### PATRONS_BINDING
+
+```rust
+pub const PATRONS_BINDING: &str = "PATRONS";
+```
+
+The `PATRONS` binding a plugin with `[bindings.patrons]` receives; its
+name is fixed, so no other binding may take it.
 
 ### DEFAULT_KV_BINDING
 

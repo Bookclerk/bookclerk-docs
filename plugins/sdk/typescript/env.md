@@ -138,6 +138,14 @@ renamed `binding = "..."` entries.
 
 #### Properties
 
+##### ACTIVITY?
+
+```ts
+ACTIVITY?: ActivityBinding;
+```
+
+`[bindings.activity.*]`: what patrons did with books.
+
 ##### AI?
 
 ```ts
@@ -225,6 +233,14 @@ ORIGIN?: OriginBinding;
 
 The library a relay `ingress` plugin serves; present only while this
 instance is the active ingress.
+
+##### PATRONS?
+
+```ts
+PATRONS?: PatronsBinding;
+```
+
+`[bindings.patrons]`: who the patrons are.
 
 ##### SECRETS?
 
@@ -1042,8 +1058,8 @@ Alert to open or close; required unless `alertAction` is `none`.
 
 ```ts
 fields?: 
-  | Record<string, string>
-  | NotificationField[];
+  | NotificationField[]
+| Record<string, string>;
 ```
 
 Labelled values shown with the notification, as `{ name, value }` rows or

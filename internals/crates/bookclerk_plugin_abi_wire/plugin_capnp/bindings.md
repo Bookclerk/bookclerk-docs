@@ -277,6 +277,30 @@ pub fn get_scopes(self) -> Result<Reader<'a>>
 pub fn has_scopes(&self) -> bool
 ```
 
+#### Reader::get_activity
+
+```rust
+pub fn get_activity(self) -> Result<Client>
+```
+
+#### Reader::has_activity
+
+```rust
+pub fn has_activity(&self) -> bool
+```
+
+#### Reader::get_patrons
+
+```rust
+pub fn get_patrons(self) -> Result<Client>
+```
+
+#### Reader::has_patrons
+
+```rust
+pub fn has_patrons(&self) -> bool
+```
+
 Implements: `Clone`, `Copy`, `Debug`, `From<Reader<'a>>`, `From<StructReader<'a>>`, `FromPointerReader<'a>`, `HasTypeId`, `Imbue<'a>`, `IntoInternalStructReader<'a>`, `SetterInput<Owned>`
 
 ### Builder
@@ -743,6 +767,42 @@ pub fn init_scopes(self, size: u32) -> Builder<'a>
 pub fn has_scopes(&self) -> bool
 ```
 
+#### Builder::get_activity
+
+```rust
+pub fn get_activity(self) -> Result<Client>
+```
+
+#### Builder::set_activity
+
+```rust
+pub fn set_activity(&mut self, value: Client)
+```
+
+#### Builder::has_activity
+
+```rust
+pub fn has_activity(&self) -> bool
+```
+
+#### Builder::get_patrons
+
+```rust
+pub fn get_patrons(self) -> Result<Client>
+```
+
+#### Builder::set_patrons
+
+```rust
+pub fn set_patrons(&mut self, value: Client)
+```
+
+#### Builder::has_patrons
+
+```rust
+pub fn has_patrons(&self) -> bool
+```
+
 Implements: `From<Builder<'a>>`, `From<StructBuilder<'a>>`, `FromPointerBuilder<'a>`, `HasStructSize`, `HasTypeId`, `ImbueMut<'a>`
 
 ### Pipeline
@@ -823,6 +883,18 @@ pub fn get_ai(&self) -> Client
 
 ```rust
 pub fn get_webhooks(&self) -> Client
+```
+
+#### Pipeline::get_activity
+
+```rust
+pub fn get_activity(&self) -> Client
+```
+
+#### Pipeline::get_patrons
+
+```rust
+pub fn get_patrons(&self) -> Client
 ```
 
 Implements: `FromTypelessPipeline`

@@ -133,7 +133,7 @@ pub fn is_sensitive(&self) -> bool
 ```
 
 Whether the consent screen marks the scope as sensitive: what patrons
-do, and anything that names someone.
+do or have done for them, and anything that names someone.
 
 Implements: `Clone`, `Debug`, `Deserialize<'de>`, `Display`, `Eq`, `From<Scope>`, `FromStr`, `Hash`, `Ord`, `PartialEq`, `PartialOrd`, `Serialize`, `TryFrom<String>`
 
@@ -179,7 +179,8 @@ One scope a manifest asks for, with why.
   share is required when any of them requires it.
 - `reasons`: The author's reasons, one per row that gave one, without repeats and
   in manifest order.
-- `events`: The event types the scope lets through, in name order.
+- `events`: The event types the scope lets through, in name order; none for one
+  only a binding asks for.
 
 Implements: `Clone`, `Debug`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`
 
@@ -197,6 +198,7 @@ pub enum ScopeArea {
     ActivityProgress,
     ActivityRatings,
     ActivityReviews,
+    Patrons,
     Plugins { event: String, from: Option<String> },
 }
 ```
@@ -213,6 +215,7 @@ What a scope is about: one leaf of the scope tree.
 - `ActivityProgress`: `activity.progress`: progress and reading status.
 - `ActivityRatings`: `activity.ratings`: ratings.
 - `ActivityReviews`: `activity.reviews`: that a review exists, never its words.
+- `Patrons`: `patrons`: the patrons by name, and their links to outside accounts.
 - `Plugins`: `plugins.<event>`: an event plugins publish.
   - `event`: Event type (snake_case, not one of the host's).
   - `from`: The one publisher (plugin key) this is limited to; `None` is any
@@ -285,7 +288,7 @@ What a scope allows in its area.
 - `Read`: `:read`: learn about it.
 - `Write`: `:write`: change it, or publish it for `plugins.<event>`.
 
-Implements: `Clone`, `Copy`, `Debug`, `Eq`, `Hash`, `Ord`, `PartialEq`, `PartialOrd`
+Implements: `Clone`, `Copy`, `Debug`, `Deserialize<'de>`, `Eq`, `Hash`, `Ord`, `PartialEq`, `PartialOrd`, `Serialize`
 
 ### EventAccess
 

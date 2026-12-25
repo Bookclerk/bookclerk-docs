@@ -152,6 +152,31 @@ the capnpc builders and readers. `$optional` scalars are `Option<T>`
 | [`AiOutput`](#aioutput) | struct | Output of one model run: one field per `AiTask`, and exactly one is set (the others are null). A new task appends a field. |
 | [`AiRunParams`](#airunparams) | struct | Params of `AiModels.run` and `AiRunner.run`. |
 | [`AiRunOk`](#airunok) | struct | Success payload of a model run. |
+| [`BookRef`](#bookref) | struct | Names one book. Exactly one of `workId`, `editionId`, `productId`, `asin` and `isbn` is set; a title never names a book, as two books can share one. |
+| [`WishAdd`](#wishadd) | struct | Wishes for a book. The one change that may name a book the library does not know: by `asin`, `isbn` or `productId`, which the host then looks up in the stores. |
+| [`ActivityFollowRef`](#activityfollowref) | struct | One followed series or person. |
+| [`PositionSet`](#positionset) | struct | Sets how far a patron is in an edition. |
+| [`FinishedSet`](#finishedset) | struct | Marks a book finished, or not finished again. |
+| [`ReadingStatusSet`](#readingstatusset) | struct | Puts a book on a shelf, or takes it off. |
+| [`RatingSet`](#ratingset) | struct | Rates a book in stars: 0.5 to 5 in half steps. A rating left out is kept; at least one is set. |
+| [`ReviewSet`](#reviewset) | struct | Writes a patron's review. It stays in the library: a plugin can never turn on "Also post on" for a store. |
+| [`ActivityRemove`](#activityremove) | struct | Removes a patron's ratings or review of a book. |
+| [`ActivityEdit`](#activityedit) | struct | Params of `Activity.change`. |
+| [`ActivityChanged`](#activitychanged) | struct | Success payload of `Activity.change`. |
+| [`ActivityQuery`](#activityquery) | struct | Params of `Activity.list`. |
+| [`WishEntry`](#wishentry) | struct | An open wish. |
+| [`FollowEntry`](#followentry) | struct | A follow. |
+| [`ProgressEntry`](#progressentry) | struct | How far a patron is in one edition. |
+| [`ReadingStatusEntry`](#readingstatusentry) | struct | The shelf a book is on for a patron. |
+| [`RatingEntry`](#ratingentry) | struct | A patron's ratings of a book, in stars. |
+| [`ReviewEntry`](#reviewentry) | struct | That a patron reviewed a book. The words stay in the library. |
+| [`ActivityPage`](#activitypage) | struct | Success payload of `Activity.list`. |
+| [`PatronListParams`](#patronlistparams) | struct | Params of `Patrons.list`. |
+| [`PatronEntry`](#patronentry) | struct | One patron of the library. |
+| [`PatronPage`](#patronpage) | struct | Success payload of `Patrons.list`. |
+| [`PatronLinkParams`](#patronlinkparams) | struct | Params of `Patrons.linkUrl`. |
+| [`PatronLinkUrl`](#patronlinkurl) | struct | Success payload of `Patrons.linkUrl`. |
+| [`PatronLinked`](#patronlinked) | struct | Success payload of `Patrons.linked`. |
 | [`SocketHeader`](#socketheader) | struct | One request header on `Sockets.connect`. |
 | [`SocketAutoResponse`](#socketautoresponse) | struct | A heartbeat the broker answers itself: when `request` arrives byte for byte, it sends `response` and does not wake the guest. |
 | [`SocketHeartbeat`](#socketheartbeat) | struct | A heartbeat the broker sends on a timer (`Sockets.setHeartbeat`). |
@@ -242,6 +267,9 @@ the capnpc builders and readers. `$optional` scalars are `Option<T>`
 | [`NotifyCheckOutcome`](#notifycheckoutcome) | enum | How one deliverability check or piece of advice came out. |
 | [`AiTask`](#aitask) | enum | What a model does. A model has exactly one task, and the task fixes the shape of `AiRunParams.input` and of the reply. |
 | [`AiTextRole`](#aitextrole) | enum | What a text is to an embedding model. Some models embed a search query differently from the documents it is matched against. |
+| [`ActivityKind`](#activitykind) | enum | What an `ACTIVITY` entry or change is about. Each kind belongs to one consent scope. |
+| [`ActivityFollowKind`](#activityfollowkind) | enum | What a follow follows. |
+| [`ActivityOutcome`](#activityoutcome) | enum | What came of a change. |
 | [`ProvisionGrantKind`](#provisiongrantkind) | enum | What kind of grant the operator gave a guided setup (`ProvisionGrant`). |
 | [`ObservabilitySignal`](#observabilitysignal) | enum | One of the three observability signals, as Cloudflare Workers Observability separates them. |
 | [`ObservabilityEncoding`](#observabilityencoding) | enum | How `ObservabilityBatch.body` is encoded. |
@@ -250,6 +278,8 @@ the capnpc builders and readers. `$optional` scalars are `Option<T>`
 | [`PersonalWriteStatus`](#personalwritestatus) | enum | What happened to one change of `ContentSource.writePersonalState`. |
 | [`QueueResult`](#queueresult) | enum | Per-message outcome inside a `QueueConsumer.queue` batch reply. |
 | [`DataPointValue`](#datapointvalue) | enum | One blob or index of a `DataPoint`. |
+| [`ActivityChange`](#activitychange) | enum | One change to what a patron does. |
+| [`ActivityEntry`](#activityentry) | enum | One entry of an `ActivityPage`; its member matches the kind asked for. |
 | [`SocketFrame`](#socketframe) | enum | One WebSocket message, or one chunk of a `tls://` stream (always `binary`). |
 | [`SocketFrameMatch`](#socketframematch) | enum | How the broker recognizes one incoming frame of at most `maxSocketAutoResponseBytes`; a longer frame never matches. |
 | [`OriginConnected`](#originconnected) | enum | Success payload of `Origin.connect`. |
@@ -626,6 +656,70 @@ the capnpc builders and readers. `$optional` scalars are `Option<T>`
 | [`read_ai_run_ok`](#read_ai_run_ok) | function | Decode a `AiRunOk` from a Cap'n Proto reader. |
 | [`write_ai_run_reply`](#write_ai_run_reply) | function | Encode a `AiRunReply` union from a typed result. |
 | [`read_ai_run_reply`](#read_ai_run_reply) | function | Decode a `AiRunReply` union into a typed result. |
+| [`write_book_ref`](#write_book_ref) | function | Encode a `BookRef` onto a Cap'n Proto builder. |
+| [`read_book_ref`](#read_book_ref) | function | Decode a `BookRef` from a Cap'n Proto reader. |
+| [`write_wish_add`](#write_wish_add) | function | Encode a `WishAdd` onto a Cap'n Proto builder. |
+| [`read_wish_add`](#read_wish_add) | function | Decode a `WishAdd` from a Cap'n Proto reader. |
+| [`write_activity_follow_ref`](#write_activity_follow_ref) | function | Encode a `ActivityFollowRef` onto a Cap'n Proto builder. |
+| [`read_activity_follow_ref`](#read_activity_follow_ref) | function | Decode a `ActivityFollowRef` from a Cap'n Proto reader. |
+| [`write_position_set`](#write_position_set) | function | Encode a `PositionSet` onto a Cap'n Proto builder. |
+| [`read_position_set`](#read_position_set) | function | Decode a `PositionSet` from a Cap'n Proto reader. |
+| [`write_finished_set`](#write_finished_set) | function | Encode a `FinishedSet` onto a Cap'n Proto builder. |
+| [`read_finished_set`](#read_finished_set) | function | Decode a `FinishedSet` from a Cap'n Proto reader. |
+| [`write_reading_status_set`](#write_reading_status_set) | function | Encode a `ReadingStatusSet` onto a Cap'n Proto builder. |
+| [`read_reading_status_set`](#read_reading_status_set) | function | Decode a `ReadingStatusSet` from a Cap'n Proto reader. |
+| [`write_rating_set`](#write_rating_set) | function | Encode a `RatingSet` onto a Cap'n Proto builder. |
+| [`read_rating_set`](#read_rating_set) | function | Decode a `RatingSet` from a Cap'n Proto reader. |
+| [`write_review_set`](#write_review_set) | function | Encode a `ReviewSet` onto a Cap'n Proto builder. |
+| [`read_review_set`](#read_review_set) | function | Decode a `ReviewSet` from a Cap'n Proto reader. |
+| [`write_activity_remove`](#write_activity_remove) | function | Encode a `ActivityRemove` onto a Cap'n Proto builder. |
+| [`read_activity_remove`](#read_activity_remove) | function | Decode a `ActivityRemove` from a Cap'n Proto reader. |
+| [`write_activity_change`](#write_activity_change) | function | Encode a `ActivityChange` union. |
+| [`read_activity_change`](#read_activity_change) | function | Decode a `ActivityChange` union. |
+| [`write_activity_edit`](#write_activity_edit) | function | Encode a `ActivityEdit` onto a Cap'n Proto builder. |
+| [`read_activity_edit`](#read_activity_edit) | function | Decode a `ActivityEdit` from a Cap'n Proto reader. |
+| [`write_activity_changed`](#write_activity_changed) | function | Encode a `ActivityChanged` onto a Cap'n Proto builder. |
+| [`read_activity_changed`](#read_activity_changed) | function | Decode a `ActivityChanged` from a Cap'n Proto reader. |
+| [`write_activity_change_reply`](#write_activity_change_reply) | function | Encode a `ActivityChangeReply` union from a typed result. |
+| [`read_activity_change_reply`](#read_activity_change_reply) | function | Decode a `ActivityChangeReply` union into a typed result. |
+| [`write_activity_query`](#write_activity_query) | function | Encode a `ActivityQuery` onto a Cap'n Proto builder. |
+| [`read_activity_query`](#read_activity_query) | function | Decode a `ActivityQuery` from a Cap'n Proto reader. |
+| [`write_wish_entry`](#write_wish_entry) | function | Encode a `WishEntry` onto a Cap'n Proto builder. |
+| [`read_wish_entry`](#read_wish_entry) | function | Decode a `WishEntry` from a Cap'n Proto reader. |
+| [`write_follow_entry`](#write_follow_entry) | function | Encode a `FollowEntry` onto a Cap'n Proto builder. |
+| [`read_follow_entry`](#read_follow_entry) | function | Decode a `FollowEntry` from a Cap'n Proto reader. |
+| [`write_progress_entry`](#write_progress_entry) | function | Encode a `ProgressEntry` onto a Cap'n Proto builder. |
+| [`read_progress_entry`](#read_progress_entry) | function | Decode a `ProgressEntry` from a Cap'n Proto reader. |
+| [`write_reading_status_entry`](#write_reading_status_entry) | function | Encode a `ReadingStatusEntry` onto a Cap'n Proto builder. |
+| [`read_reading_status_entry`](#read_reading_status_entry) | function | Decode a `ReadingStatusEntry` from a Cap'n Proto reader. |
+| [`write_rating_entry`](#write_rating_entry) | function | Encode a `RatingEntry` onto a Cap'n Proto builder. |
+| [`read_rating_entry`](#read_rating_entry) | function | Decode a `RatingEntry` from a Cap'n Proto reader. |
+| [`write_review_entry`](#write_review_entry) | function | Encode a `ReviewEntry` onto a Cap'n Proto builder. |
+| [`read_review_entry`](#read_review_entry) | function | Decode a `ReviewEntry` from a Cap'n Proto reader. |
+| [`write_activity_entry`](#write_activity_entry) | function | Encode a `ActivityEntry` union. |
+| [`read_activity_entry`](#read_activity_entry) | function | Decode a `ActivityEntry` union. |
+| [`write_activity_page`](#write_activity_page) | function | Encode a `ActivityPage` onto a Cap'n Proto builder. |
+| [`read_activity_page`](#read_activity_page) | function | Decode a `ActivityPage` from a Cap'n Proto reader. |
+| [`write_activity_list_reply`](#write_activity_list_reply) | function | Encode a `ActivityListReply` union from a typed result. |
+| [`read_activity_list_reply`](#read_activity_list_reply) | function | Decode a `ActivityListReply` union into a typed result. |
+| [`write_patron_list_params`](#write_patron_list_params) | function | Encode a `PatronListParams` onto a Cap'n Proto builder. |
+| [`read_patron_list_params`](#read_patron_list_params) | function | Decode a `PatronListParams` from a Cap'n Proto reader. |
+| [`write_patron_entry`](#write_patron_entry) | function | Encode a `PatronEntry` onto a Cap'n Proto builder. |
+| [`read_patron_entry`](#read_patron_entry) | function | Decode a `PatronEntry` from a Cap'n Proto reader. |
+| [`write_patron_page`](#write_patron_page) | function | Encode a `PatronPage` onto a Cap'n Proto builder. |
+| [`read_patron_page`](#read_patron_page) | function | Decode a `PatronPage` from a Cap'n Proto reader. |
+| [`write_patron_list_reply`](#write_patron_list_reply) | function | Encode a `PatronListReply` union from a typed result. |
+| [`read_patron_list_reply`](#read_patron_list_reply) | function | Decode a `PatronListReply` union into a typed result. |
+| [`write_patron_link_params`](#write_patron_link_params) | function | Encode a `PatronLinkParams` onto a Cap'n Proto builder. |
+| [`read_patron_link_params`](#read_patron_link_params) | function | Decode a `PatronLinkParams` from a Cap'n Proto reader. |
+| [`write_patron_link_url`](#write_patron_link_url) | function | Encode a `PatronLinkUrl` onto a Cap'n Proto builder. |
+| [`read_patron_link_url`](#read_patron_link_url) | function | Decode a `PatronLinkUrl` from a Cap'n Proto reader. |
+| [`write_patron_link_url_reply`](#write_patron_link_url_reply) | function | Encode a `PatronLinkUrlReply` union from a typed result. |
+| [`read_patron_link_url_reply`](#read_patron_link_url_reply) | function | Decode a `PatronLinkUrlReply` union into a typed result. |
+| [`write_patron_linked`](#write_patron_linked) | function | Encode a `PatronLinked` onto a Cap'n Proto builder. |
+| [`read_patron_linked`](#read_patron_linked) | function | Decode a `PatronLinked` from a Cap'n Proto reader. |
+| [`write_patron_linked_reply`](#write_patron_linked_reply) | function | Encode a `PatronLinkedReply` union from a typed result. |
+| [`read_patron_linked_reply`](#read_patron_linked_reply) | function | Decode a `PatronLinkedReply` union into a typed result. |
 | [`write_socket_frame`](#write_socket_frame) | function | Encode a `SocketFrame` union. |
 | [`read_socket_frame`](#read_socket_frame) | function | Decode a `SocketFrame` union. |
 | [`write_socket_header`](#write_socket_header) | function | Encode a `SocketHeader` onto a Cap'n Proto builder. |
@@ -4569,6 +4663,599 @@ Success payload of a model run.
 
 Implements: `Clone`, `Debug`, `Default`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`
 
+### BookRef
+
+```rust
+pub struct BookRef {
+    pub work_id: Option<String>,
+    pub edition_id: Option<String>,
+    pub product_id: Option<String>,
+    pub plugin_key: Option<String>,
+    pub asin: Option<String>,
+    pub isbn: Option<String>,
+}
+```
+
+Names one book. Exactly one of `workId`, `editionId`, `productId`, `asin` and
+`isbn` is set; a title never names a book, as two books can share one.
+
+**Fields**
+
+- `work_id`: The library's work id, as events carry it.
+  `None` when absent (wire zero value).
+- `edition_id`: The library's edition id, as events carry it.
+  `None` when absent (wire zero value).
+- `product_id`: A store's product id.
+  `None` when absent (wire zero value).
+- `plugin_key`: With `productId`: plugin key of the store it belongs to
+  (`platform:bookclerk/source-chirp`); absent means the calling plugin.
+  `None` when absent (wire zero value).
+- `asin`: Audible ASIN of an edition.
+  `None` when absent (wire zero value).
+- `isbn`: ISBN-10 or ISBN-13 of an edition. One that sits on several works names
+  none of them.
+  `None` when absent (wire zero value).
+
+Implements: `Clone`, `Debug`, `Default`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`
+
+### WishAdd
+
+```rust
+pub struct WishAdd {
+    pub book: BookRef,
+    pub title: Option<String>,
+    pub authors: Option<String>,
+}
+```
+
+Wishes for a book. The one change that may name a book the library does not
+know: by `asin`, `isbn` or `productId`, which the host then looks up in the
+stores.
+
+**Fields**
+
+- `book`: The book.
+- `title`: Title to show until the stores answer, at most `maxWishTextBytes`; ignored
+  for a book the library knows. Stores are asked by the book's ids only.
+  `None` when absent (wire zero value).
+- `authors`: Authors to show until the stores answer, at most `maxWishTextBytes`;
+  ignored for a book the library knows.
+  `None` when absent (wire zero value).
+
+Implements: `Clone`, `Debug`, `Default`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`
+
+### ActivityFollowRef
+
+```rust
+pub struct ActivityFollowRef {
+    pub kind: ActivityFollowKind,
+    pub id: String,
+}
+```
+
+One followed series or person.
+
+**Fields**
+
+- `kind`: What it is followed as.
+- `id`: The library's series or person id, as events carry it.
+
+Implements: `Clone`, `Debug`, `Default`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`
+
+### PositionSet
+
+```rust
+pub struct PositionSet {
+    pub book: BookRef,
+    pub position_ms: u64,
+    pub changed_at_unix_ms: Option<u64>,
+}
+```
+
+Sets how far a patron is in an edition.
+
+**Fields**
+
+- `book`: The book. An edition is the clearest name; for a work, the host takes the
+  edition the patron last played, or else its first.
+- `position_ms`: Milliseconds from the start of the library's copy.
+- `changed_at_unix_ms`: When the patron got there; 0 or a time in the future means now.
+  `None` when absent (wire zero value).
+
+Implements: `Clone`, `Debug`, `Default`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`
+
+### FinishedSet
+
+```rust
+pub struct FinishedSet {
+    pub book: BookRef,
+    pub finished: bool,
+    pub changed_at_unix_ms: Option<u64>,
+}
+```
+
+Marks a book finished, or not finished again.
+
+**Fields**
+
+- `book`: The book.
+- `finished`: Whether the patron finished it.
+- `changed_at_unix_ms`: When that changed; 0 or a time in the future means now.
+  `None` when absent (wire zero value).
+
+Implements: `Clone`, `Debug`, `Default`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`
+
+### ReadingStatusSet
+
+```rust
+pub struct ReadingStatusSet {
+    pub book: BookRef,
+    pub status: ReadingStatus,
+    pub started_on: Option<String>,
+    pub finished_on: Option<String>,
+    pub changed_at_unix_ms: Option<u64>,
+}
+```
+
+Puts a book on a shelf, or takes it off.
+
+**Fields**
+
+- `book`: The book.
+- `status`: The shelf; `none` takes the book off every shelf, and `unknown` is
+  refused. `read` also marks the book finished.
+- `started_on`: The day the patron started, `YYYY-MM-DD`; absent keeps the one stored.
+  `None` when absent (wire zero value).
+- `finished_on`: The day the patron finished, `YYYY-MM-DD`; absent keeps the one stored.
+  `None` when absent (wire zero value).
+- `changed_at_unix_ms`: When that changed; 0 or a time in the future means now.
+  `None` when absent (wire zero value).
+
+Implements: `Clone`, `Debug`, `Default`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`
+
+### RatingSet
+
+```rust
+pub struct RatingSet {
+    pub book: BookRef,
+    pub overall: Option<f64>,
+    pub performance: Option<f64>,
+    pub story: Option<f64>,
+    pub changed_at_unix_ms: Option<u64>,
+}
+```
+
+Rates a book in stars: 0.5 to 5 in half steps. A rating left out is kept; at
+least one is set.
+
+**Fields**
+
+- `book`: The book.
+- `overall`: The book overall.
+  `None` when absent (wire zero value).
+- `performance`: The narration.
+  `None` when absent (wire zero value).
+- `story`: The story.
+  `None` when absent (wire zero value).
+- `changed_at_unix_ms`: When the patron rated it; 0 or a time in the future means now.
+  `None` when absent (wire zero value).
+
+Implements: `Clone`, `Debug`, `Default`, `Deserialize<'de>`, `PartialEq`, `Serialize`
+
+### ReviewSet
+
+```rust
+pub struct ReviewSet {
+    pub book: BookRef,
+    pub title: Option<String>,
+    pub text: String,
+    pub changed_at_unix_ms: Option<u64>,
+}
+```
+
+Writes a patron's review. It stays in the library: a plugin can never turn
+on "Also post on" for a store.
+
+**Fields**
+
+- `book`: The book.
+- `title`: Headline, plain text, at most `maxReviewTitleBytes`.
+  `None` when absent (wire zero value).
+- `text`: The review, plain text, at most `maxReviewTextBytes`.
+- `changed_at_unix_ms`: When the patron wrote it; 0 or a time in the future means now.
+  `None` when absent (wire zero value).
+
+Implements: `Clone`, `Debug`, `Default`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`
+
+### ActivityRemove
+
+```rust
+pub struct ActivityRemove {
+    pub book: BookRef,
+    pub changed_at_unix_ms: Option<u64>,
+}
+```
+
+Removes a patron's ratings or review of a book.
+
+**Fields**
+
+- `book`: The book.
+- `changed_at_unix_ms`: When it was removed; 0 or a time in the future means now.
+  `None` when absent (wire zero value).
+
+Implements: `Clone`, `Debug`, `Default`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`
+
+### ActivityEdit
+
+```rust
+pub struct ActivityEdit {
+    pub patron_id: String,
+    pub change: ActivityChange,
+}
+```
+
+Params of `Activity.change`.
+
+**Fields**
+
+- `patron_id`: The patron to act for, as events and `Patrons` name them. A patron that is
+  disabled or does not exist is refused.
+- `change`: The change.
+
+Implements: `Clone`, `Debug`, `Default`, `Deserialize<'de>`, `PartialEq`, `Serialize`
+
+### ActivityChanged
+
+```rust
+pub struct ActivityChanged {
+    pub outcome: ActivityOutcome,
+}
+```
+
+Success payload of `Activity.change`.
+
+**Fields**
+
+- `outcome`: What came of it.
+
+Implements: `Clone`, `Debug`, `Default`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`
+
+### ActivityQuery
+
+```rust
+pub struct ActivityQuery {
+    pub kind: ActivityKind,
+    pub patron_id: Option<String>,
+    pub work_id: Option<String>,
+    pub cursor: Option<String>,
+    pub limit: Option<u32>,
+}
+```
+
+Params of `Activity.list`.
+
+**Fields**
+
+- `kind`: The kind of entry.
+- `patron_id`: Only this patron's entries. Needs the kind's `.identity` scope.
+  `None` when absent (wire zero value).
+- `work_id`: Only entries about this work (`ActivityPage` entries carry the id); not
+  for follows.
+  `None` when absent (wire zero value).
+- `cursor`: `ActivityPage.cursor` of the page before; absent starts over.
+  `None` when absent (wire zero value).
+- `limit`: Most entries to return, at most `maxActivityPage`; 0 means that many.
+  `None` when absent (wire zero value).
+
+Implements: `Clone`, `Debug`, `Default`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`
+
+### WishEntry
+
+```rust
+pub struct WishEntry {
+    pub patron_id: Option<String>,
+    pub work_id: String,
+    pub edition_id: Option<String>,
+    pub title: String,
+    pub authors: Option<String>,
+    pub asin: Option<String>,
+    pub isbn: Option<String>,
+    pub created_at_unix_ms: u64,
+}
+```
+
+An open wish.
+
+**Fields**
+
+- `patron_id`: Who wishes; absent without `activity.wishlist.identity:read`, and for a
+  wish of the library's own.
+  `None` when absent (wire zero value).
+- `work_id`: The library's work id.
+- `edition_id`: The edition wished for, when the wish names one.
+  `None` when absent (wire zero value).
+- `title`: The book's title.
+- `authors`: Its authors, comma-separated.
+  `None` when absent (wire zero value).
+- `asin`: Its Audible ASIN.
+  `None` when absent (wire zero value).
+- `isbn`: Its ISBN.
+  `None` when absent (wire zero value).
+- `created_at_unix_ms`: When the wish was made.
+
+Implements: `Clone`, `Debug`, `Default`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`
+
+### FollowEntry
+
+```rust
+pub struct FollowEntry {
+    pub patron_id: Option<String>,
+    pub follow: ActivityFollowRef,
+    pub name: String,
+    pub created_at_unix_ms: u64,
+}
+```
+
+A follow.
+
+**Fields**
+
+- `patron_id`: Who follows; absent without `activity.follows.identity:read`, and for a
+  follow of the library's own.
+  `None` when absent (wire zero value).
+- `follow`: What is followed.
+- `name`: Its name.
+- `created_at_unix_ms`: When the follow was made.
+
+Implements: `Clone`, `Debug`, `Default`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`
+
+### ProgressEntry
+
+```rust
+pub struct ProgressEntry {
+    pub patron_id: Option<String>,
+    pub work_id: Option<String>,
+    pub edition_id: String,
+    pub position_ms: u64,
+    pub duration_ms: Option<u64>,
+    pub finished: bool,
+    pub changed_at_unix_ms: u64,
+}
+```
+
+How far a patron is in one edition.
+
+**Fields**
+
+- `patron_id`: Who; absent without `activity.progress.identity:read`.
+  `None` when absent (wire zero value).
+- `work_id`: The edition's work; absent only while the edition moves between works.
+  `None` when absent (wire zero value).
+- `edition_id`: The edition.
+- `position_ms`: Milliseconds from the start of the library's copy.
+- `duration_ms`: The copy's length in milliseconds, when known.
+  `None` when absent (wire zero value).
+- `finished`: Whether they reached its end.
+- `changed_at_unix_ms`: When it last changed.
+
+Implements: `Clone`, `Debug`, `Default`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`
+
+### ReadingStatusEntry
+
+```rust
+pub struct ReadingStatusEntry {
+    pub patron_id: Option<String>,
+    pub work_id: String,
+    pub status: ReadingStatus,
+    pub finished: bool,
+    pub started_on: Option<String>,
+    pub finished_on: Option<String>,
+    pub changed_at_unix_ms: u64,
+}
+```
+
+The shelf a book is on for a patron.
+
+**Fields**
+
+- `patron_id`: Who; absent without `activity.progress.identity:read`.
+  `None` when absent (wire zero value).
+- `work_id`: The book.
+- `status`: The shelf; `none` when it is on none.
+- `finished`: Whether they finished the book.
+- `started_on`: The day they started, `YYYY-MM-DD`.
+  `None` when absent (wire zero value).
+- `finished_on`: The day they finished, `YYYY-MM-DD`.
+  `None` when absent (wire zero value).
+- `changed_at_unix_ms`: When any of these last changed.
+
+Implements: `Clone`, `Debug`, `Default`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`
+
+### RatingEntry
+
+```rust
+pub struct RatingEntry {
+    pub patron_id: Option<String>,
+    pub work_id: String,
+    pub overall: Option<f64>,
+    pub performance: Option<f64>,
+    pub story: Option<f64>,
+    pub changed_at_unix_ms: u64,
+}
+```
+
+A patron's ratings of a book, in stars.
+
+**Fields**
+
+- `patron_id`: Who; absent without `activity.ratings.identity:read`.
+  `None` when absent (wire zero value).
+- `work_id`: The book.
+- `overall`: The book overall.
+  `None` when absent (wire zero value).
+- `performance`: The narration.
+  `None` when absent (wire zero value).
+- `story`: The story.
+  `None` when absent (wire zero value).
+- `changed_at_unix_ms`: When they last changed.
+
+Implements: `Clone`, `Debug`, `Default`, `Deserialize<'de>`, `PartialEq`, `Serialize`
+
+### ReviewEntry
+
+```rust
+pub struct ReviewEntry {
+    pub patron_id: Option<String>,
+    pub work_id: String,
+    pub changed_at_unix_ms: u64,
+}
+```
+
+That a patron reviewed a book. The words stay in the library.
+
+**Fields**
+
+- `patron_id`: Who; absent without `activity.reviews.identity:read`.
+  `None` when absent (wire zero value).
+- `work_id`: The book.
+- `changed_at_unix_ms`: When the review last changed.
+
+Implements: `Clone`, `Debug`, `Default`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`
+
+### ActivityPage
+
+```rust
+pub struct ActivityPage {
+    pub entries: Vec<ActivityEntry>,
+    pub cursor: Option<String>,
+}
+```
+
+Success payload of `Activity.list`.
+
+**Fields**
+
+- `entries`: The entries, in a stable order that says nothing about who they belong to.
+- `cursor`: Pass it to read the next page; absent on the last one.
+  `None` when absent (wire zero value).
+
+Implements: `Clone`, `Debug`, `Default`, `Deserialize<'de>`, `PartialEq`, `Serialize`
+
+### PatronListParams
+
+```rust
+pub struct PatronListParams {
+    pub cursor: Option<String>,
+    pub limit: Option<u32>,
+}
+```
+
+Params of `Patrons.list`.
+
+**Fields**
+
+- `cursor`: `PatronPage.cursor` of the page before; absent starts over.
+  `None` when absent (wire zero value).
+- `limit`: Most patrons to return, at most `maxActivityPage`; 0 means that many.
+  `None` when absent (wire zero value).
+
+Implements: `Clone`, `Debug`, `Default`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`
+
+### PatronEntry
+
+```rust
+pub struct PatronEntry {
+    pub patron_id: String,
+    pub name: String,
+}
+```
+
+One patron of the library.
+
+**Fields**
+
+- `patron_id`: Their id, as events and `Activity` name them.
+- `name`: The name the library shows for them.
+
+Implements: `Clone`, `Debug`, `Default`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`
+
+### PatronPage
+
+```rust
+pub struct PatronPage {
+    pub patrons: Vec<PatronEntry>,
+    pub cursor: Option<String>,
+}
+```
+
+Success payload of `Patrons.list`.
+
+**Fields**
+
+- `patrons`: Active patrons, in id order.
+- `cursor`: Pass it to read the next page; absent on the last one.
+  `None` when absent (wire zero value).
+
+Implements: `Clone`, `Debug`, `Default`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`
+
+### PatronLinkParams
+
+```rust
+pub struct PatronLinkParams {
+    pub external_id: String,
+    pub label: String,
+}
+```
+
+Params of `Patrons.linkUrl`.
+
+**Fields**
+
+- `external_id`: The outside account's own id, such as a Discord user id; at most
+  `maxPatronExternalIdBytes`. The patron never sees it.
+- `label`: How the patron knows that account, such as a user name; at most
+  `maxPatronLinkLabelBytes`. Shown where they confirm.
+
+Implements: `Clone`, `Debug`, `Default`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`
+
+### PatronLinkUrl
+
+```rust
+pub struct PatronLinkUrl {
+    pub url: String,
+    pub expires_at_unix_ms: u64,
+}
+```
+
+Success payload of `Patrons.linkUrl`.
+
+**Fields**
+
+- `url`: The address to hand to the person, privately: whoever opens it first and
+  signs in is linked. It works once.
+- `expires_at_unix_ms`: When it stops working.
+
+Implements: `Clone`, `Debug`, `Default`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`
+
+### PatronLinked
+
+```rust
+pub struct PatronLinked {
+    pub patron_id: Option<String>,
+}
+```
+
+Success payload of `Patrons.linked`.
+
+**Fields**
+
+- `patron_id`: The linked patron; absent when the account is linked to nobody, or to a
+  patron who is disabled.
+  `None` when absent (wire zero value).
+
+Implements: `Clone`, `Debug`, `Default`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`
+
 ### SocketHeader
 
 ```rust
@@ -7362,6 +8049,121 @@ Parse a wire name; `None` for unknown strings.
 
 Implements: `Clone`, `Copy`, `Debug`, `Default`, `Deserialize<'de>`, `Eq`, `From<AiTextRole>`, `Hash`, `PartialEq`, `Serialize`
 
+### ActivityKind
+
+```rust
+pub enum ActivityKind {
+    Wish,
+    Follow,
+    Progress,
+    ReadingStatus,
+    Rating,
+    Review,
+}
+```
+
+What an `ACTIVITY` entry or change is about. Each kind belongs to one
+consent scope.
+
+**Variants**
+
+- `Wish`: A wish for a book (`activity.wishlist`).
+- `Follow`: A followed series, author or narrator (`activity.follows`).
+- `Progress`: How far a patron is in an edition (`activity.progress`).
+- `ReadingStatus`: The shelf a book is on, and whether it is finished (`activity.progress`).
+- `Rating`: A patron's ratings of a book (`activity.ratings`).
+- `Review`: That a patron reviewed a book (`activity.reviews`).
+
+#### ActivityKind::wire_name
+
+```rust
+pub fn wire_name(self) -> &'static str
+```
+
+Wire name of this enumerant (matches the TypeScript / Python SDK literal).
+
+#### ActivityKind::from_wire_name
+
+```rust
+pub fn from_wire_name(name: &str) -> Option<Self>
+```
+
+Parse a wire name; `None` for unknown strings.
+
+Implements: `Clone`, `Copy`, `Debug`, `Default`, `Deserialize<'de>`, `Eq`, `From<ActivityKind>`, `Hash`, `PartialEq`, `Serialize`
+
+### ActivityFollowKind
+
+```rust
+pub enum ActivityFollowKind {
+    Series,
+    Author,
+    Narrator,
+}
+```
+
+What a follow follows.
+
+**Variants**
+
+- `Series`: A series.
+- `Author`: A person, as an author.
+- `Narrator`: A person, as a narrator.
+
+#### ActivityFollowKind::wire_name
+
+```rust
+pub fn wire_name(self) -> &'static str
+```
+
+Wire name of this enumerant (matches the TypeScript / Python SDK literal).
+
+#### ActivityFollowKind::from_wire_name
+
+```rust
+pub fn from_wire_name(name: &str) -> Option<Self>
+```
+
+Parse a wire name; `None` for unknown strings.
+
+Implements: `Clone`, `Copy`, `Debug`, `Default`, `Deserialize<'de>`, `Eq`, `From<ActivityFollowKind>`, `Hash`, `PartialEq`, `Serialize`
+
+### ActivityOutcome
+
+```rust
+pub enum ActivityOutcome {
+    Saved,
+    Unchanged,
+    Outdated,
+}
+```
+
+What came of a change.
+
+**Variants**
+
+- `Saved`: The library stored it and published its event.
+- `Unchanged`: The library already held that value.
+- `Outdated`: The library holds a newer change, which stays.
+
+#### ActivityOutcome::wire_name
+
+```rust
+pub fn wire_name(self) -> &'static str
+```
+
+Wire name of this enumerant (matches the TypeScript / Python SDK literal).
+
+#### ActivityOutcome::from_wire_name
+
+```rust
+pub fn from_wire_name(name: &str) -> Option<Self>
+```
+
+Parse a wire name; `None` for unknown strings.
+
+Implements: `Clone`, `Copy`, `Debug`, `Default`, `Deserialize<'de>`, `Eq`, `From<ActivityOutcome>`, `Hash`, `PartialEq`, `Serialize`
+
 ### ProvisionGrantKind
 
 ```rust
@@ -7628,6 +8430,68 @@ One blob or index of a `DataPoint`.
 - `Bytes`: Bytes (JavaScript `ArrayBuffer`).
 
 Implements: `Clone`, `Debug`, `Default`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`
+
+### ActivityChange
+
+```rust
+pub enum ActivityChange {
+    AddWish(WishAdd),
+    RemoveWish(BookRef),
+    AddFollow(ActivityFollowRef),
+    RemoveFollow(ActivityFollowRef),
+    SetPosition(PositionSet),
+    SetFinished(FinishedSet),
+    SetReadingStatus(ReadingStatusSet),
+    SetRating(RatingSet),
+    RemoveRating(ActivityRemove),
+    SetReview(ReviewSet),
+    RemoveReview(ActivityRemove),
+}
+```
+
+One change to what a patron does.
+
+**Variants**
+
+- `AddWish`: Wish for a book (`activity.wishlist:write`).
+- `RemoveWish`: Stop wishing for a book (`activity.wishlist:write`).
+- `AddFollow`: Follow a series, author or narrator (`activity.follows:write`).
+- `RemoveFollow`: Stop following one (`activity.follows:write`).
+- `SetPosition`: Set how far the patron is (`activity.progress:write`).
+- `SetFinished`: Mark a book finished or not (`activity.progress:write`).
+- `SetReadingStatus`: Put a book on a shelf (`activity.progress:write`).
+- `SetRating`: Rate a book (`activity.ratings:write`).
+- `RemoveRating`: Remove the ratings of a book (`activity.ratings:write`).
+- `SetReview`: Write a review (`activity.reviews:write`).
+- `RemoveReview`: Remove a review (`activity.reviews:write`).
+
+Implements: `Clone`, `Debug`, `Default`, `Deserialize<'de>`, `PartialEq`, `Serialize`
+
+### ActivityEntry
+
+```rust
+pub enum ActivityEntry {
+    Wish(WishEntry),
+    Follow(FollowEntry),
+    Progress(ProgressEntry),
+    ReadingStatus(ReadingStatusEntry),
+    Rating(RatingEntry),
+    Review(ReviewEntry),
+}
+```
+
+One entry of an `ActivityPage`; its member matches the kind asked for.
+
+**Variants**
+
+- `Wish`: `ActivityKind.wish`.
+- `Follow`: `ActivityKind.follow`.
+- `Progress`: `ActivityKind.progress`.
+- `ReadingStatus`: `ActivityKind.readingStatus`.
+- `Rating`: `ActivityKind.rating`.
+- `Review`: `ActivityKind.review`.
+
+Implements: `Clone`, `Debug`, `Default`, `Deserialize<'de>`, `PartialEq`, `Serialize`
 
 ### SocketFrame
 
@@ -12473,6 +13337,804 @@ Decode a `AiRunReply` union into a typed result.
 Returns a Cap'n Proto error when the discriminant names no known arm or a
 field is malformed. A default (all-zero) union reads as its first arm.
 
+### write_book_ref
+
+```rust
+pub fn write_book_ref(b: Builder<'_>, v: &BookRef) -> Result<()>
+```
+
+Encode a [`BookRef`](#bookref) onto a Cap'n Proto builder.
+
+#### Errors
+
+Returns a Cap'n Proto error when a list is too long or a nested field cannot be encoded.
+
+### read_book_ref
+
+```rust
+pub fn read_book_ref(r: Reader<'_>) -> Result<BookRef>
+```
+
+Decode a [`BookRef`](#bookref) from a Cap'n Proto reader.
+
+#### Errors
+
+Returns a Cap'n Proto error when a text field is not UTF-8 or a pointer is malformed.
+
+### write_wish_add
+
+```rust
+pub fn write_wish_add(b: Builder<'_>, v: &WishAdd) -> Result<()>
+```
+
+Encode a [`WishAdd`](#wishadd) onto a Cap'n Proto builder.
+
+#### Errors
+
+Returns a Cap'n Proto error when a list is too long or a nested field cannot be encoded.
+
+### read_wish_add
+
+```rust
+pub fn read_wish_add(r: Reader<'_>) -> Result<WishAdd>
+```
+
+Decode a [`WishAdd`](#wishadd) from a Cap'n Proto reader.
+
+#### Errors
+
+Returns a Cap'n Proto error when a text field is not UTF-8 or a pointer is malformed.
+
+### write_activity_follow_ref
+
+```rust
+pub fn write_activity_follow_ref(b: Builder<'_>, v: &ActivityFollowRef) -> Result<()>
+```
+
+Encode a [`ActivityFollowRef`](#activityfollowref) onto a Cap'n Proto builder.
+
+#### Errors
+
+Returns a Cap'n Proto error when a list is too long or a nested field cannot be encoded.
+
+### read_activity_follow_ref
+
+```rust
+pub fn read_activity_follow_ref(r: Reader<'_>) -> Result<ActivityFollowRef>
+```
+
+Decode a [`ActivityFollowRef`](#activityfollowref) from a Cap'n Proto reader.
+
+#### Errors
+
+Returns a Cap'n Proto error when a text field is not UTF-8 or a pointer is malformed.
+
+### write_position_set
+
+```rust
+pub fn write_position_set(b: Builder<'_>, v: &PositionSet) -> Result<()>
+```
+
+Encode a [`PositionSet`](#positionset) onto a Cap'n Proto builder.
+
+#### Errors
+
+Returns a Cap'n Proto error when a list is too long or a nested field cannot be encoded.
+
+### read_position_set
+
+```rust
+pub fn read_position_set(r: Reader<'_>) -> Result<PositionSet>
+```
+
+Decode a [`PositionSet`](#positionset) from a Cap'n Proto reader.
+
+#### Errors
+
+Returns a Cap'n Proto error when a text field is not UTF-8 or a pointer is malformed.
+
+### write_finished_set
+
+```rust
+pub fn write_finished_set(b: Builder<'_>, v: &FinishedSet) -> Result<()>
+```
+
+Encode a [`FinishedSet`](#finishedset) onto a Cap'n Proto builder.
+
+#### Errors
+
+Returns a Cap'n Proto error when a list is too long or a nested field cannot be encoded.
+
+### read_finished_set
+
+```rust
+pub fn read_finished_set(r: Reader<'_>) -> Result<FinishedSet>
+```
+
+Decode a [`FinishedSet`](#finishedset) from a Cap'n Proto reader.
+
+#### Errors
+
+Returns a Cap'n Proto error when a text field is not UTF-8 or a pointer is malformed.
+
+### write_reading_status_set
+
+```rust
+pub fn write_reading_status_set(b: Builder<'_>, v: &ReadingStatusSet) -> Result<()>
+```
+
+Encode a [`ReadingStatusSet`](#readingstatusset) onto a Cap'n Proto builder.
+
+#### Errors
+
+Returns a Cap'n Proto error when a list is too long or a nested field cannot be encoded.
+
+### read_reading_status_set
+
+```rust
+pub fn read_reading_status_set(r: Reader<'_>) -> Result<ReadingStatusSet>
+```
+
+Decode a [`ReadingStatusSet`](#readingstatusset) from a Cap'n Proto reader.
+
+#### Errors
+
+Returns a Cap'n Proto error when a text field is not UTF-8 or a pointer is malformed.
+
+### write_rating_set
+
+```rust
+pub fn write_rating_set(b: Builder<'_>, v: &RatingSet) -> Result<()>
+```
+
+Encode a [`RatingSet`](#ratingset) onto a Cap'n Proto builder.
+
+#### Errors
+
+Returns a Cap'n Proto error when a list is too long or a nested field cannot be encoded.
+
+### read_rating_set
+
+```rust
+pub fn read_rating_set(r: Reader<'_>) -> Result<RatingSet>
+```
+
+Decode a [`RatingSet`](#ratingset) from a Cap'n Proto reader.
+
+#### Errors
+
+Returns a Cap'n Proto error when a text field is not UTF-8 or a pointer is malformed.
+
+### write_review_set
+
+```rust
+pub fn write_review_set(b: Builder<'_>, v: &ReviewSet) -> Result<()>
+```
+
+Encode a [`ReviewSet`](#reviewset) onto a Cap'n Proto builder.
+
+#### Errors
+
+Returns a Cap'n Proto error when a list is too long or a nested field cannot be encoded.
+
+### read_review_set
+
+```rust
+pub fn read_review_set(r: Reader<'_>) -> Result<ReviewSet>
+```
+
+Decode a [`ReviewSet`](#reviewset) from a Cap'n Proto reader.
+
+#### Errors
+
+Returns a Cap'n Proto error when a text field is not UTF-8 or a pointer is malformed.
+
+### write_activity_remove
+
+```rust
+pub fn write_activity_remove(b: Builder<'_>, v: &ActivityRemove) -> Result<()>
+```
+
+Encode a [`ActivityRemove`](#activityremove) onto a Cap'n Proto builder.
+
+#### Errors
+
+Returns a Cap'n Proto error when a list is too long or a nested field cannot be encoded.
+
+### read_activity_remove
+
+```rust
+pub fn read_activity_remove(r: Reader<'_>) -> Result<ActivityRemove>
+```
+
+Decode a [`ActivityRemove`](#activityremove) from a Cap'n Proto reader.
+
+#### Errors
+
+Returns a Cap'n Proto error when a text field is not UTF-8 or a pointer is malformed.
+
+### write_activity_change
+
+```rust
+pub fn write_activity_change(b: Builder<'_>, v: &ActivityChange) -> Result<()>
+```
+
+Encode a `ActivityChange` union.
+
+#### Errors
+
+Returns a Cap'n Proto error when a nested field cannot be encoded.
+
+### read_activity_change
+
+```rust
+pub fn read_activity_change(r: Reader<'_>) -> Result<ActivityChange>
+```
+
+Decode a `ActivityChange` union.
+
+#### Errors
+
+Returns a Cap'n Proto error when the discriminant names no known arm or a
+field is malformed. A default (all-zero) union reads as its first arm.
+
+### write_activity_edit
+
+```rust
+pub fn write_activity_edit(b: Builder<'_>, v: &ActivityEdit) -> Result<()>
+```
+
+Encode a [`ActivityEdit`](#activityedit) onto a Cap'n Proto builder.
+
+#### Errors
+
+Returns a Cap'n Proto error when a list is too long or a nested field cannot be encoded.
+
+### read_activity_edit
+
+```rust
+pub fn read_activity_edit(r: Reader<'_>) -> Result<ActivityEdit>
+```
+
+Decode a [`ActivityEdit`](#activityedit) from a Cap'n Proto reader.
+
+#### Errors
+
+Returns a Cap'n Proto error when a text field is not UTF-8 or a pointer is malformed.
+
+### write_activity_changed
+
+```rust
+pub fn write_activity_changed(b: Builder<'_>, v: &ActivityChanged) -> Result<()>
+```
+
+Encode a [`ActivityChanged`](#activitychanged) onto a Cap'n Proto builder.
+
+#### Errors
+
+Returns a Cap'n Proto error when a list is too long or a nested field cannot be encoded.
+
+### read_activity_changed
+
+```rust
+pub fn read_activity_changed(r: Reader<'_>) -> Result<ActivityChanged>
+```
+
+Decode a [`ActivityChanged`](#activitychanged) from a Cap'n Proto reader.
+
+#### Errors
+
+Returns a Cap'n Proto error when a text field is not UTF-8 or a pointer is malformed.
+
+### write_activity_change_reply
+
+```rust
+pub fn write_activity_change_reply(
+    b: Builder<'_>,
+    v: &Result<ActivityChanged, PluginError>,
+) -> Result<()>
+```
+
+Encode a `ActivityChangeReply` union from a typed result.
+
+#### Errors
+
+Returns a Cap'n Proto error when a nested field cannot be encoded.
+
+### read_activity_change_reply
+
+```rust
+pub fn read_activity_change_reply(
+    r: Reader<'_>,
+) -> Result<Result<ActivityChanged, PluginError>>
+```
+
+Decode a `ActivityChangeReply` union into a typed result.
+
+#### Errors
+
+Returns a Cap'n Proto error when the discriminant names no known arm or a
+field is malformed. A default (all-zero) union reads as its first arm.
+
+### write_activity_query
+
+```rust
+pub fn write_activity_query(b: Builder<'_>, v: &ActivityQuery) -> Result<()>
+```
+
+Encode a [`ActivityQuery`](#activityquery) onto a Cap'n Proto builder.
+
+#### Errors
+
+Returns a Cap'n Proto error when a list is too long or a nested field cannot be encoded.
+
+### read_activity_query
+
+```rust
+pub fn read_activity_query(r: Reader<'_>) -> Result<ActivityQuery>
+```
+
+Decode a [`ActivityQuery`](#activityquery) from a Cap'n Proto reader.
+
+#### Errors
+
+Returns a Cap'n Proto error when a text field is not UTF-8 or a pointer is malformed.
+
+### write_wish_entry
+
+```rust
+pub fn write_wish_entry(b: Builder<'_>, v: &WishEntry) -> Result<()>
+```
+
+Encode a [`WishEntry`](#wishentry) onto a Cap'n Proto builder.
+
+#### Errors
+
+Returns a Cap'n Proto error when a list is too long or a nested field cannot be encoded.
+
+### read_wish_entry
+
+```rust
+pub fn read_wish_entry(r: Reader<'_>) -> Result<WishEntry>
+```
+
+Decode a [`WishEntry`](#wishentry) from a Cap'n Proto reader.
+
+#### Errors
+
+Returns a Cap'n Proto error when a text field is not UTF-8 or a pointer is malformed.
+
+### write_follow_entry
+
+```rust
+pub fn write_follow_entry(b: Builder<'_>, v: &FollowEntry) -> Result<()>
+```
+
+Encode a [`FollowEntry`](#followentry) onto a Cap'n Proto builder.
+
+#### Errors
+
+Returns a Cap'n Proto error when a list is too long or a nested field cannot be encoded.
+
+### read_follow_entry
+
+```rust
+pub fn read_follow_entry(r: Reader<'_>) -> Result<FollowEntry>
+```
+
+Decode a [`FollowEntry`](#followentry) from a Cap'n Proto reader.
+
+#### Errors
+
+Returns a Cap'n Proto error when a text field is not UTF-8 or a pointer is malformed.
+
+### write_progress_entry
+
+```rust
+pub fn write_progress_entry(b: Builder<'_>, v: &ProgressEntry) -> Result<()>
+```
+
+Encode a [`ProgressEntry`](#progressentry) onto a Cap'n Proto builder.
+
+#### Errors
+
+Returns a Cap'n Proto error when a list is too long or a nested field cannot be encoded.
+
+### read_progress_entry
+
+```rust
+pub fn read_progress_entry(r: Reader<'_>) -> Result<ProgressEntry>
+```
+
+Decode a [`ProgressEntry`](#progressentry) from a Cap'n Proto reader.
+
+#### Errors
+
+Returns a Cap'n Proto error when a text field is not UTF-8 or a pointer is malformed.
+
+### write_reading_status_entry
+
+```rust
+pub fn write_reading_status_entry(b: Builder<'_>, v: &ReadingStatusEntry) -> Result<()>
+```
+
+Encode a [`ReadingStatusEntry`](#readingstatusentry) onto a Cap'n Proto builder.
+
+#### Errors
+
+Returns a Cap'n Proto error when a list is too long or a nested field cannot be encoded.
+
+### read_reading_status_entry
+
+```rust
+pub fn read_reading_status_entry(r: Reader<'_>) -> Result<ReadingStatusEntry>
+```
+
+Decode a [`ReadingStatusEntry`](#readingstatusentry) from a Cap'n Proto reader.
+
+#### Errors
+
+Returns a Cap'n Proto error when a text field is not UTF-8 or a pointer is malformed.
+
+### write_rating_entry
+
+```rust
+pub fn write_rating_entry(b: Builder<'_>, v: &RatingEntry) -> Result<()>
+```
+
+Encode a [`RatingEntry`](#ratingentry) onto a Cap'n Proto builder.
+
+#### Errors
+
+Returns a Cap'n Proto error when a list is too long or a nested field cannot be encoded.
+
+### read_rating_entry
+
+```rust
+pub fn read_rating_entry(r: Reader<'_>) -> Result<RatingEntry>
+```
+
+Decode a [`RatingEntry`](#ratingentry) from a Cap'n Proto reader.
+
+#### Errors
+
+Returns a Cap'n Proto error when a text field is not UTF-8 or a pointer is malformed.
+
+### write_review_entry
+
+```rust
+pub fn write_review_entry(b: Builder<'_>, v: &ReviewEntry) -> Result<()>
+```
+
+Encode a [`ReviewEntry`](#reviewentry) onto a Cap'n Proto builder.
+
+#### Errors
+
+Returns a Cap'n Proto error when a list is too long or a nested field cannot be encoded.
+
+### read_review_entry
+
+```rust
+pub fn read_review_entry(r: Reader<'_>) -> Result<ReviewEntry>
+```
+
+Decode a [`ReviewEntry`](#reviewentry) from a Cap'n Proto reader.
+
+#### Errors
+
+Returns a Cap'n Proto error when a text field is not UTF-8 or a pointer is malformed.
+
+### write_activity_entry
+
+```rust
+pub fn write_activity_entry(b: Builder<'_>, v: &ActivityEntry) -> Result<()>
+```
+
+Encode a `ActivityEntry` union.
+
+#### Errors
+
+Returns a Cap'n Proto error when a nested field cannot be encoded.
+
+### read_activity_entry
+
+```rust
+pub fn read_activity_entry(r: Reader<'_>) -> Result<ActivityEntry>
+```
+
+Decode a `ActivityEntry` union.
+
+#### Errors
+
+Returns a Cap'n Proto error when the discriminant names no known arm or a
+field is malformed. A default (all-zero) union reads as its first arm.
+
+### write_activity_page
+
+```rust
+pub fn write_activity_page(b: Builder<'_>, v: &ActivityPage) -> Result<()>
+```
+
+Encode a [`ActivityPage`](#activitypage) onto a Cap'n Proto builder.
+
+#### Errors
+
+Returns a Cap'n Proto error when a list is too long or a nested field cannot be encoded.
+
+### read_activity_page
+
+```rust
+pub fn read_activity_page(r: Reader<'_>) -> Result<ActivityPage>
+```
+
+Decode a [`ActivityPage`](#activitypage) from a Cap'n Proto reader.
+
+#### Errors
+
+Returns a Cap'n Proto error when a text field is not UTF-8 or a pointer is malformed.
+
+### write_activity_list_reply
+
+```rust
+pub fn write_activity_list_reply(
+    b: Builder<'_>,
+    v: &Result<ActivityPage, PluginError>,
+) -> Result<()>
+```
+
+Encode a `ActivityListReply` union from a typed result.
+
+#### Errors
+
+Returns a Cap'n Proto error when a nested field cannot be encoded.
+
+### read_activity_list_reply
+
+```rust
+pub fn read_activity_list_reply(
+    r: Reader<'_>,
+) -> Result<Result<ActivityPage, PluginError>>
+```
+
+Decode a `ActivityListReply` union into a typed result.
+
+#### Errors
+
+Returns a Cap'n Proto error when the discriminant names no known arm or a
+field is malformed. A default (all-zero) union reads as its first arm.
+
+### write_patron_list_params
+
+```rust
+pub fn write_patron_list_params(b: Builder<'_>, v: &PatronListParams) -> Result<()>
+```
+
+Encode a [`PatronListParams`](#patronlistparams) onto a Cap'n Proto builder.
+
+#### Errors
+
+Returns a Cap'n Proto error when a list is too long or a nested field cannot be encoded.
+
+### read_patron_list_params
+
+```rust
+pub fn read_patron_list_params(r: Reader<'_>) -> Result<PatronListParams>
+```
+
+Decode a [`PatronListParams`](#patronlistparams) from a Cap'n Proto reader.
+
+#### Errors
+
+Returns a Cap'n Proto error when a text field is not UTF-8 or a pointer is malformed.
+
+### write_patron_entry
+
+```rust
+pub fn write_patron_entry(b: Builder<'_>, v: &PatronEntry) -> Result<()>
+```
+
+Encode a [`PatronEntry`](#patronentry) onto a Cap'n Proto builder.
+
+#### Errors
+
+Returns a Cap'n Proto error when a list is too long or a nested field cannot be encoded.
+
+### read_patron_entry
+
+```rust
+pub fn read_patron_entry(r: Reader<'_>) -> Result<PatronEntry>
+```
+
+Decode a [`PatronEntry`](#patronentry) from a Cap'n Proto reader.
+
+#### Errors
+
+Returns a Cap'n Proto error when a text field is not UTF-8 or a pointer is malformed.
+
+### write_patron_page
+
+```rust
+pub fn write_patron_page(b: Builder<'_>, v: &PatronPage) -> Result<()>
+```
+
+Encode a [`PatronPage`](#patronpage) onto a Cap'n Proto builder.
+
+#### Errors
+
+Returns a Cap'n Proto error when a list is too long or a nested field cannot be encoded.
+
+### read_patron_page
+
+```rust
+pub fn read_patron_page(r: Reader<'_>) -> Result<PatronPage>
+```
+
+Decode a [`PatronPage`](#patronpage) from a Cap'n Proto reader.
+
+#### Errors
+
+Returns a Cap'n Proto error when a text field is not UTF-8 or a pointer is malformed.
+
+### write_patron_list_reply
+
+```rust
+pub fn write_patron_list_reply(
+    b: Builder<'_>,
+    v: &Result<PatronPage, PluginError>,
+) -> Result<()>
+```
+
+Encode a `PatronListReply` union from a typed result.
+
+#### Errors
+
+Returns a Cap'n Proto error when a nested field cannot be encoded.
+
+### read_patron_list_reply
+
+```rust
+pub fn read_patron_list_reply(r: Reader<'_>) -> Result<Result<PatronPage, PluginError>>
+```
+
+Decode a `PatronListReply` union into a typed result.
+
+#### Errors
+
+Returns a Cap'n Proto error when the discriminant names no known arm or a
+field is malformed. A default (all-zero) union reads as its first arm.
+
+### write_patron_link_params
+
+```rust
+pub fn write_patron_link_params(b: Builder<'_>, v: &PatronLinkParams) -> Result<()>
+```
+
+Encode a [`PatronLinkParams`](#patronlinkparams) onto a Cap'n Proto builder.
+
+#### Errors
+
+Returns a Cap'n Proto error when a list is too long or a nested field cannot be encoded.
+
+### read_patron_link_params
+
+```rust
+pub fn read_patron_link_params(r: Reader<'_>) -> Result<PatronLinkParams>
+```
+
+Decode a [`PatronLinkParams`](#patronlinkparams) from a Cap'n Proto reader.
+
+#### Errors
+
+Returns a Cap'n Proto error when a text field is not UTF-8 or a pointer is malformed.
+
+### write_patron_link_url
+
+```rust
+pub fn write_patron_link_url(b: Builder<'_>, v: &PatronLinkUrl) -> Result<()>
+```
+
+Encode a [`PatronLinkUrl`](#patronlinkurl) onto a Cap'n Proto builder.
+
+#### Errors
+
+Returns a Cap'n Proto error when a list is too long or a nested field cannot be encoded.
+
+### read_patron_link_url
+
+```rust
+pub fn read_patron_link_url(r: Reader<'_>) -> Result<PatronLinkUrl>
+```
+
+Decode a [`PatronLinkUrl`](#patronlinkurl) from a Cap'n Proto reader.
+
+#### Errors
+
+Returns a Cap'n Proto error when a text field is not UTF-8 or a pointer is malformed.
+
+### write_patron_link_url_reply
+
+```rust
+pub fn write_patron_link_url_reply(
+    b: Builder<'_>,
+    v: &Result<PatronLinkUrl, PluginError>,
+) -> Result<()>
+```
+
+Encode a `PatronLinkUrlReply` union from a typed result.
+
+#### Errors
+
+Returns a Cap'n Proto error when a nested field cannot be encoded.
+
+### read_patron_link_url_reply
+
+```rust
+pub fn read_patron_link_url_reply(
+    r: Reader<'_>,
+) -> Result<Result<PatronLinkUrl, PluginError>>
+```
+
+Decode a `PatronLinkUrlReply` union into a typed result.
+
+#### Errors
+
+Returns a Cap'n Proto error when the discriminant names no known arm or a
+field is malformed. A default (all-zero) union reads as its first arm.
+
+### write_patron_linked
+
+```rust
+pub fn write_patron_linked(b: Builder<'_>, v: &PatronLinked) -> Result<()>
+```
+
+Encode a [`PatronLinked`](#patronlinked) onto a Cap'n Proto builder.
+
+#### Errors
+
+Returns a Cap'n Proto error when a list is too long or a nested field cannot be encoded.
+
+### read_patron_linked
+
+```rust
+pub fn read_patron_linked(r: Reader<'_>) -> Result<PatronLinked>
+```
+
+Decode a [`PatronLinked`](#patronlinked) from a Cap'n Proto reader.
+
+#### Errors
+
+Returns a Cap'n Proto error when a text field is not UTF-8 or a pointer is malformed.
+
+### write_patron_linked_reply
+
+```rust
+pub fn write_patron_linked_reply(
+    b: Builder<'_>,
+    v: &Result<PatronLinked, PluginError>,
+) -> Result<()>
+```
+
+Encode a `PatronLinkedReply` union from a typed result.
+
+#### Errors
+
+Returns a Cap'n Proto error when a nested field cannot be encoded.
+
+### read_patron_linked_reply
+
+```rust
+pub fn read_patron_linked_reply(
+    r: Reader<'_>,
+) -> Result<Result<PatronLinked, PluginError>>
+```
+
+Decode a `PatronLinkedReply` union into a typed result.
+
+#### Errors
+
+Returns a Cap'n Proto error when the discriminant names no known arm or a
+field is malformed. A default (all-zero) union reads as its first arm.
+
 ### write_socket_frame
 
 ```rust
@@ -14522,7 +16184,7 @@ when the decoded value does not survive `write_*` then `read_*` intact.
 ### READ_ANY_COUNT
 
 ```rust
-pub const READ_ANY_COUNT: u16 = 262;
+pub const READ_ANY_COUNT: u16 = 294;
 ```
 
 Number of root structs [`read_any_message`](#read_any_message) can decode; selectors are
