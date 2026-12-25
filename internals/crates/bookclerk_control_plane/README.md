@@ -63,6 +63,7 @@ them does.
 | [`CopyPlanFile`](#copyplanfile) | struct | One file of a planned copy, on one destination. |
 | [`OpenedCopy`](#openedcopy) | struct | A grant just opened by `open_copy`. |
 | [`PlaybackPlan`](#playbackplan) | struct | What a person may play of one edition (`plan_playback`). |
+| [`PlaybackRecording`](#playbackrecording) | struct | One language's recording of a copy the library wrote once per language (an MP3 or Opus copy of a delivery with a stream per language). |
 | [`PlaybackTrack`](#playbacktrack) | struct | One audio file a player streams for an edition, on one destination. |
 | [`StoredCopyFile`](#storedcopyfile) | struct | One file of a node's stored copy (`stored_copy_files`). |
 | [`CronCursor`](#croncursor) | struct | One `plugin_cron_cursors` row. |
@@ -2029,6 +2030,7 @@ pub struct PlaybackPlan {
     pub person: i64,
     pub edition_id: String,
     pub destinations: BTreeMap<String, Vec<PlaybackTrack>>,
+    pub recordings: BTreeMap<String, Vec<PlaybackRecording>>,
     /* private fields */
 }
 ```
@@ -2044,6 +2046,10 @@ What a person may play of one edition ([`plan_playback`](#plan_playback)).
   parts in playing order. A track's place in its list is its stream
   index. Chapter files of a title also stored whole are left out,
   since they repeat the primary audio.
+- `recordings`: Per destination whose copy was written once per language, the
+  recordings a listener can choose between, the one `destinations`
+  lists first; at least two, so a destination with no choice is not
+  a key.
 
 #### PlaybackPlan::digest
 
@@ -2053,6 +2059,55 @@ pub fn digest(&self, destination: &str) -> Option<&str>
 
 The digest of the edition's file rows on `destination`, or `None`
 when the destination does not hold the edition.
+
+#### PlaybackPlan::recordings_on
+
+```rust
+pub fn recordings_on(&self, destination: &str) -> &[PlaybackRecording]
+```
+
+The recordings on `destination` a listener can choose between;
+empty when its copy was not written once per language.
+
+#### PlaybackPlan::playing_in
+
+```rust
+pub fn playing_in(
+    &self,
+    destination: &str,
+    language: Option<&str>,
+) -> Option<(&[PlaybackTrack], &str)>
+```
+
+What plays on `destination` in `language`, with its digest: that
+language's recording where the copy has one, else the tracks the
+copy plays by default.
+
+##### Returns
+
+`None` when the destination does not hold the edition.
+
+Implements: `Clone`, `Debug`, `Eq`, `PartialEq`
+
+### PlaybackRecording
+
+```rust
+pub struct PlaybackRecording {
+    pub language: String,
+    pub tracks: Vec<PlaybackTrack>,
+    pub digest: String,
+}
+```
+
+One language's recording of a copy the library wrote once per language
+(an MP3 or Opus copy of a delivery with a stream per language).
+
+**Fields**
+
+- `language`: The language it is in: a normalized code of 2 or 3 lowercase
+  letters (`en`).
+- `tracks`: Its tracks in play order.
+- `digest`: The digest of its file rows, which a play session of it stores.
 
 Implements: `Clone`, `Debug`, `Eq`, `PartialEq`
 
@@ -9597,7 +9652,8 @@ Read afresh on every stream request: the person must still be allowed
 the edition ([`plan_playback`](#plan_playback)), and the edition's files on
 `destination` must be the ones the session's `files_digest` was made
 from, so a replaced file ends the session's streams instead of
-splicing two encodings.
+splicing two encodings. Of a copy written once per language, the
+digest names the language's recording the session plays.
 
 #### Arguments
 

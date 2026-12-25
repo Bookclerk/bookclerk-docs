@@ -2234,6 +2234,7 @@ pub struct BookmarkState {
     pub position_ms: u64,
     pub title: String,
     pub runtime_ms: Option<u64>,
+    pub language: Option<String>,
 }
 ```
 
@@ -2243,9 +2244,14 @@ A place the person marked in an edition.
 
 - `position_ms`: Position on the edition's timeline, in milliseconds.
 - `title`: The person's note, at most [`MAX_BOOKMARK_TITLE_BYTES`](#max_bookmark_title_bytes).
-- `runtime_ms`: The runtime of the recording the position is on, in milliseconds,
-  when the sender knows it. A receiver whose edition runs longer or
-  shorter (beyond the progress tolerance) does not carry the bookmark.
+- `runtime_ms`: The edition's runtime as the sender's catalog states it, in
+  milliseconds, when it does; `language` may name a recording that
+  runs longer or shorter. A receiver whose edition runs longer or
+  shorter than this (beyond the progress tolerance) does not carry the
+  bookmark.
+- `language`: The language of the recording it was marked in
+  ([`is_language_code`](#is_language_code)), for a copy with a choice of languages;
+  `None` otherwise.
 
 Implements: `Clone`, `Debug`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`
 

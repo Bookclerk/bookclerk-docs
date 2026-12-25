@@ -1296,7 +1296,7 @@ Opens a play session for the caller.
   - `duration_ms` *integer (int64) or null* — Runtime in milliseconds when known (see the manifest). At least 0.
   - `tracks` *array of [`TrackJson`](schemas.md#trackjson)*, **required** — The tracks in play order, each with the path to stream it from.
   - `idle_secs` *integer (int64)*, **required** — Seconds without a report after which the session stops streaming and the player opens a new one.
-  - `language` *string or null* — The language the session plays, one of `languages`; null when the files hold one stream each. Read the manifest with this `language` for the chapters it plays.
+  - `language` *string or null* — The language the session plays, one of `languages`; null when there is no choice. Read the manifest with this `language` for the chapters it plays.
   - `languages` *array of string*, **required** — The languages a new session could play instead (see the manifest); empty when there is no choice.
   - `moved_from` *[`LanguageMoveJson`](schemas.md#languagemovejson) or null* — Set when the caller's position was measured in another language: where it was, and whether `position_ms` is that place mapped by chapter or the start of the recording.
 - `400` — The edition id is empty or over 128 bytes, the language is not 2 or 3 lowercase letters, or `preferred_languages` holds more than 8 tags or one over 35 bytes. As `text/plain`, when the body is not syntactically valid JSON. Body: [`ErrorMessage`](schemas.md#errormessage) (`application/json`); string (`text/plain`)
@@ -1508,7 +1508,7 @@ Schema:
         "string",
         "null"
       ],
-      "description": "The language the session plays, one of `languages`; null when the\nfiles hold one stream each. Read the manifest with this `language`\nfor the chapters it plays.",
+      "description": "The language the session plays, one of `languages`; null when there\nis no choice. Read the manifest with this `language`\nfor the chapters it plays.",
       "example": "es"
     },
     "languages": {
@@ -4883,7 +4883,9 @@ A `text/plain` body: a string.
 
 ## `PUT /api/playback/bookmarks/{id}`
 
-Changes one of the caller's bookmarks.
+Changes one of the caller's bookmarks. The answer's place is on the
+timeline of the language the caller plays, or where the bookmark was
+made when it has no counterpart there.
 
 **Access:** The operator, or any library session, including a library card (refused with 403 `transport_insecure` off loopback without TLS, or `clerk_sign_in_unavailable` where remote installs are not served).
 
@@ -4899,16 +4901,18 @@ Changes one of the caller's bookmarks.
 
 - `position_ms` *integer (int64) or null* — The new place, in milliseconds. At least 0.
 - `title` *string or null* — The new note; an empty string clears it.
+- `language` *string or null* — The language `position_ms` is measured in, and the answer's place is to be told in; left out, as for a new bookmark. It alone changes nothing.
 
 ### Responses
 
 - `200` — The bookmark after the change. Body: [`BookmarkJson`](schemas.md#bookmarkjson) (`application/json`)
   - `id` *string*, **required** — Bookmark id.
   - `edition_id` *string*, **required** — The edition it is in.
-  - `position_ms` *integer (int64)*, **required** — The marked place, in milliseconds from the edition's start. At least 0.
+  - `position_ms` *integer (int64)*, **required** — The marked place, in milliseconds from the edition's start, on the timeline of `language`: one made in another language is at the same point of the same chapter. At least 0.
+  - `language` *string or null* — The language `position_ms` is measured in (`en`); null when the edition's copy has no choice of languages.
   - `title` *string*, **required** — The caller's note; may be empty.
   - `created_at` *string*, **required** — When it was made (RFC 3339).
-- `400` — The position is past sixty days, or the title is too long or has control characters. As `text/plain`, when the body is not syntactically valid JSON. Body: [`ErrorMessage`](schemas.md#errormessage) (`application/json`); string (`text/plain`)
+- `400` — The position is past sixty days, the title is too long or has control characters, or the language is not 2 or 3 lowercase letters. As `text/plain`, when the body is not syntactically valid JSON. Body: [`ErrorMessage`](schemas.md#errormessage) (`application/json`); string (`text/plain`)
   - `error` *string*, **required** — What went wrong, as the handler describes it.
 - `401` — The caller is not signed in, or the credential is wrong. Body: [`ApiError`](schemas.md#apierror) (`application/json`)
   - `error` *string*, **required** — Stable machine slug.
@@ -4987,6 +4991,7 @@ Status `200`: The bookmark after the change.
   "id": "9a1b2c3d-4e5f-4a6b-8c7d-0e1f2a3b4c5d",
   "edition_id": "5d2c8e1a-7b3f-4a6e-9c0d-1e2f3a4b5c6d",
   "position_ms": 754000,
+  "language": null,
   "title": "The storm",
   "created_at": "2026-11-19T09:02:41+00:00"
 }
@@ -5019,9 +5024,17 @@ Schema:
     "position_ms": {
       "type": "integer",
       "format": "int64",
-      "description": "The marked place, in milliseconds from the edition's start.",
+      "description": "The marked place, in milliseconds from the edition's start, on the\ntimeline of `language`: one made in another language is at the same\npoint of the same chapter.",
       "example": 754000,
       "minimum": 0
+    },
+    "language": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "The language `position_ms` is measured in (`en`); null when the\nedition's copy has no choice of languages.",
+      "example": null
     },
     "title": {
       "type": "string",
@@ -5037,7 +5050,7 @@ Schema:
 }
 ```
 
-Status `400`: The position is past sixty days, or the title is too long or has control characters. As `text/plain`, when the body is not syntactically valid JSON.
+Status `400`: The position is past sixty days, the title is too long or has control characters, or the language is not 2 or 3 lowercase letters. As `text/plain`, when the body is not syntactically valid JSON.
 
 ```json
 {

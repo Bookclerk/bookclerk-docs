@@ -13,6 +13,11 @@ particular, and so does a copy with a file of several streams in a
 container that has no single-stream view yet (Matroska, WebM): it plays
 that file's default stream.
 
+A copy the library wrote once per language (an MP3 or Opus copy, whose
+format holds one stream) has files of its own for each language
+instead: the listener chooses between those recordings, and a session
+streams the files of the one it plays.
+
 | Item | Kind | Summary |
 | --- | --- | --- |
 | [`CopyLanguages`](#copylanguages) | struct | What one copy's files hold, in play order. |
@@ -49,6 +54,32 @@ probes.
 
 Returns the read error.
 
+#### CopyLanguages::read_plan
+
+```rust
+pub async fn read_plan(
+    library: &LibraryStore,
+    plan: &PlaybackPlan,
+    destination: &str,
+) -> Result<Self, LibraryError>
+```
+
+What `plan` plays on `destination`: [`Self::read`](#copylanguagesread) over its default
+tracks, with the recordings to choose between where the copy there
+was written once per language.
+
+##### Errors
+
+Returns the read error.
+
+#### CopyLanguages::of_plan
+
+```rust
+pub fn of_plan(files: &[ProbedAudioFile], plan: &PlaybackPlan, destination: &str) -> Self
+```
+
+[`Self::read_plan`](#copylanguagesread_plan) over files already read.
+
 #### CopyLanguages::of
 
 ```rust
@@ -56,6 +87,24 @@ pub fn of(files: &[ProbedAudioFile], destination: &str, keys: &[String]) -> Self
 ```
 
 [`Self::read`](#copylanguagesread) over files already read.
+
+#### CopyLanguages::own_keys
+
+```rust
+pub fn own_keys(&self, language: Option<&str>) -> Option<&[String]>
+```
+
+The keys of the files `language` was written in on its own; `None`
+when every language plays from the copy's one set of files.
+
+#### CopyLanguages::written_per_language
+
+```rust
+pub fn written_per_language(&self) -> bool
+```
+
+True for a copy written once per language: which files play depends
+on the language chosen.
 
 #### CopyLanguages::languages
 
@@ -100,7 +149,8 @@ pub fn default_language(&self) -> Option<&str>
 
 The language of the first file's default stream: the one a player
 that picks none hears, and so the one a position recorded with no
-language was measured in.
+language was measured in. Of a copy written once per language, the
+language its default files were written in.
 
 #### CopyLanguages::stream_for
 
@@ -119,6 +169,15 @@ pub fn view_for(&self, index: usize, language: Option<&str>) -> Option<&AudioStr
 
 [`Self::stream_for`](#copylanguagesstream_for) when the file has a single-stream view to read
 it through: only an MP4 does.
+
+#### CopyLanguages::track_ms
+
+```rust
+pub fn track_ms(&self, index: usize, language: &str) -> Option<u64>
+```
+
+How long track `index` plays in `language`, where the copy offers a
+choice of languages and the stream that plays states it.
 
 #### CopyLanguages::duration_ms
 

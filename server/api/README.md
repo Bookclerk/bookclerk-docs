@@ -267,7 +267,7 @@ Play sessions, audio streams, listening progress and bookmarks.
 | [`GET /api/playback/progress`](playback.md#get-apiplaybackprogress) | Lists the caller's progress, most recently played first. |
 | [`PUT /api/playback/progress/{edition_id}`](playback.md#put-apiplaybackprogressedition_id) | Sets the caller's progress in an edition outright: Mark finished, Start over, or a place chosen with no session open. |
 | [`DELETE /api/playback/progress/{edition_id}`](playback.md#delete-apiplaybackprogressedition_id) | Forgets the caller's progress in an edition. The work's finished flag is left as it is. |
-| [`PUT /api/playback/bookmarks/{id}`](playback.md#put-apiplaybackbookmarksid) | Changes one of the caller's bookmarks. |
+| [`PUT /api/playback/bookmarks/{id}`](playback.md#put-apiplaybackbookmarksid) | Changes one of the caller's bookmarks. The answer's place is on the timeline of the language the caller plays, or where the bookmark was made when it has no counterpart there. |
 | [`DELETE /api/playback/bookmarks/{id}`](playback.md#delete-apiplaybackbookmarksid) | Removes one of the caller's bookmarks. |
 
 ### [Stats](stats.md)

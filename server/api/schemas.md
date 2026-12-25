@@ -411,6 +411,7 @@ out keeps its stored value.
 
 - `position_ms` *integer (int64) or null* — The new place, in milliseconds. At least 0.
 - `title` *string or null* — The new note; an empty string clears it.
+- `language` *string or null* — The language `position_ms` is measured in, and the answer's place is to be told in; left out, as for a new bookmark. It alone changes nothing.
 
 ## BookmarkJson
 
@@ -418,7 +419,8 @@ A place the caller marked in an edition.
 
 - `id` *string*, **required** — Bookmark id.
 - `edition_id` *string*, **required** — The edition it is in.
-- `position_ms` *integer (int64)*, **required** — The marked place, in milliseconds from the edition's start. At least 0.
+- `position_ms` *integer (int64)*, **required** — The marked place, in milliseconds from the edition's start, on the timeline of `language`: one made in another language is at the same point of the same chapter. At least 0.
+- `language` *string or null* — The language `position_ms` is measured in (`en`); null when the edition's copy has no choice of languages.
 - `title` *string*, **required** — The caller's note; may be empty.
 - `created_at` *string*, **required** — When it was made (RFC 3339).
 
@@ -426,7 +428,7 @@ A place the caller marked in an edition.
 
 `GET /api/library/editions/{id}/bookmarks` answer.
 
-- `bookmarks` *array of [`BookmarkJson`](#bookmarkjson)*, **required** — The caller's bookmarks in the edition, in timeline order.
+- `bookmarks` *array of [`BookmarkJson`](#bookmarkjson)*, **required** — The caller's bookmarks in the edition, in timeline order, less those with no counterpart in the language listed.
 
 ## BookMedia
 
@@ -3432,6 +3434,7 @@ A narrator with how many items they read.
 
 - `position_ms` *integer (int64)*, **required** — The place to mark, in milliseconds (at most sixty days). At least 0.
 - `title` *string* — A note for it, at most 200 bytes, no control characters; empty when left out.
+- `language` *string or null* — The language `position_ms` was measured in, one of the manifest's `languages`; left out, the one the caller's web player plays the edition in now, else the one a new session would play.
 
 ## NewChannelBody
 
@@ -4662,11 +4665,11 @@ Type: [`ScanPlanResponse`](#scanplanresponse) or [`ActionResponse`](#actionrespo
 - `title` *string*, **required** — The edition's display title.
 - `playable` *boolean*, **required** — True when this node holds a copy the caller may play. False when the library has not acquired the edition, no destination of this node holds it, or the caller may not take it.
 - `duration_ms` *integer (int64) or null* — Runtime in milliseconds: the last player's report when the caller has one, else the catalog's, to the minute; null when neither is known. At least 0.
-- `tracks` *array of [`TrackJson`](#trackjson)*, **required** — The tracks in play order; empty when not playable. A session's answer adds the stream paths.
+- `tracks` *array of [`TrackJson`](#trackjson)*, **required** — The tracks in play order, those of `language` when each language has files of its own; empty when not playable. A session's answer adds the stream paths.
 - `progress` *[`ProgressJson`](#progressjson) or null* — The caller's progress; null before they first play it.
-- `bookmarks` *array of [`BookmarkJson`](#bookmarkjson)*, **required** — The caller's bookmarks, in timeline order.
+- `bookmarks` *array of [`BookmarkJson`](#bookmarkjson)*, **required** — The caller's bookmarks on the timeline of `language`, in timeline order. One made in another language is at the same point of the same chapter, and left out when the two languages' chapters do not match.
 - `chapters` *array of [`ChapterSpan`](#chapterspan)*, **required** — The chapters the edition plays in `language`, in pre-order, each ending where the next starts and the last at `duration_ms`; empty when it has none in that language.
-- `languages` *array of string*, **required** — The languages the caller can choose between (normalized codes, `en`), the files' default first: only when this node's copy holds a stream per language; empty otherwise, and a player shows no choice.
+- `languages` *array of string*, **required** — The languages the caller can choose between (normalized codes, `en`), the files' default first: only when this node's copy holds a stream per language or was written once per language; empty otherwise, and a player shows no choice.
 - `language` *string or null* — The language a session would play and `duration_ms` and `chapters` describe: the `language` asked for, else the one the caller's position is in, else the edition's own, else the files' default. Null when `languages` is empty.
 
 ## PlaybackQueueBody
@@ -6289,7 +6292,7 @@ The device a playback session was opened from.
 - `duration_ms` *integer (int64) or null* — Runtime in milliseconds when known (see the manifest). At least 0.
 - `tracks` *array of [`TrackJson`](#trackjson)*, **required** — The tracks in play order, each with the path to stream it from.
 - `idle_secs` *integer (int64)*, **required** — Seconds without a report after which the session stops streaming and the player opens a new one.
-- `language` *string or null* — The language the session plays, one of `languages`; null when the files hold one stream each. Read the manifest with this `language` for the chapters it plays.
+- `language` *string or null* — The language the session plays, one of `languages`; null when there is no choice. Read the manifest with this `language` for the chapters it plays.
 - `languages` *array of string*, **required** — The languages a new session could play instead (see the manifest); empty when there is no choice.
 - `moved_from` *[`LanguageMoveJson`](#languagemovejson) or null* — Set when the caller's position was measured in another language: where it was, and whether `position_ms` is that place mapped by chapter or the start of the recording.
 

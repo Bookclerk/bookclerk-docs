@@ -647,6 +647,7 @@ the external guest RPC. This crate owns the greenfield schema
 - `store::personal_request::SettledReading`
 - `store::playback::reaches_end`
 - `store::playback::Bookmark`
+- `store::playback::BookmarkPlace`
 - `store::playback::EditionProgress`
 - `store::playback::EditionProgressEdit`
 - `store::playback::FurthestHeard`
