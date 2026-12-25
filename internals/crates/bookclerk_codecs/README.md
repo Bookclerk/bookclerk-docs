@@ -233,7 +233,7 @@ Encodes the audio in `input` to an Ogg Opus file at `output`.
 
 [`MediaError::InputMissing`](../bookclerk_media/README.md#mediaerror) when the input does not exist; what the
 decode front returns for audio it cannot open or decode;
-[`MediaError::Native`](../bookclerk_media/README.md#mediaerror) when libopus refuses a setting or a frame, the
+[`MediaError::Native`](../bookclerk_media/README.md#mediaerror) when the encoder refuses a setting or a frame, the
 input decodes to nothing, or the byte budget would be passed; an I/O
 error when the output cannot be written.
 

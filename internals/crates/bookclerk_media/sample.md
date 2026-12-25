@@ -14,7 +14,7 @@ size from it, so both compute it here.
 | [`mp3_rate_for`](#mp3_rate_for) | function | The fastest sample rate (`MP3_RATES_HZ`) no faster than `hz`, or the slowest when `hz` is below every one. |
 | [`source_bitrate`](#source_bitrate) | function | The bit rate of a source `size` bytes long that runs `duration_ms`, in bit/s; `None` when it states no duration. |
 | [`opus_packets_per_page`](#opus_packets_per_page) | function | Packets of `packet_bytes` on each full Ogg page: a second's worth, or fewer when their lacing values would pass a page's 255. |
-| [`opus_lookahead`](#opus_lookahead) | function | libopus's look-ahead in `Application::Audio` at `rate_hz`, in samples: 6.5 ms. |
+| [`opus_lookahead`](#opus_lookahead) | function | The Opus encoder's look-ahead in `Application::Audio` at `rate_hz`, in samples: 6.5 ms. |
 | [`AAC_FRAME_SAMPLES`](#aac_frame_samples) | constant | Samples per channel in one AAC-LC frame. |
 | [`AAC_ENCODER_DELAY`](#aac_encoder_delay) | constant | Samples per channel FDK-AAC holds back before the first frame that carries audio (its codec delay for AAC-LC). |
 | [`LAME_ENCODER_DELAY`](#lame_encoder_delay) | constant | Samples of silence LAME puts before the audio (its encoder delay), at the stream's rate. |
@@ -303,7 +303,7 @@ fewer when their lacing values would pass a page's 255.
 pub fn opus_lookahead(rate_hz: u32) -> u64
 ```
 
-libopus's look-ahead in `Application::Audio` at `rate_hz`, in samples:
+The Opus encoder's look-ahead in `Application::Audio` at `rate_hz`, in samples:
 6.5 ms.
 
 ## Constants

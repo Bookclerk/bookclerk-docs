@@ -58,7 +58,7 @@ links, so no host binary carries them.
 | [`replace_pool`](#replace_pool) | function | Swap in `pool`, returning the one it replaced. |
 | [`header_boxes`](#header_boxes) | function | Reads a stored MP4's `ftyp` box followed by its `moov` box, found by walking the top-level box headers with ranged reads. Only the headers and those two boxes are read, never the audio. |
 | [`encode_to_mp3`](#encode_to_mp3) | function | Re-encode audio to MP3 via Symphonia + LAME (classic Libation `DecryptToLossy`). |
-| [`encode_to_opus`](#encode_to_opus) | function | Encode audio to Ogg Opus via Symphonia + libopus. |
+| [`encode_to_opus`](#encode_to_opus) | function | Encode audio to Ogg Opus via Symphonia + kodecs-opus. |
 | [`remux_trimmed_async`](#remux_trimmed_async) | function | Copy/trim a progressive M4B/M4A into a new file (chapter split helper). |
 | [`align_chapter_starts_async`](#align_chapter_starts_async) | function | Snap chapter starts to spoken-title onsets by local waveform analysis. |
 | [`Result`](#result) | type alias | Result alias for media packaging and worker operations in this crate. |
@@ -958,7 +958,7 @@ pub enum MediaJob {
 A single codec operation.
 
 These are the CPU-bound paths that decode or encode attacker-influenced
-audio through LAME, FDK-AAC and libopus, all of which are C libraries.
+audio, which no host does itself. LAME, which writes the MP3, is in C.
 
 **Variants**
 
@@ -968,7 +968,7 @@ audio through LAME, FDK-AAC and libopus, all of which are C libraries.
   - `lame`: LAME encoder knobs for this encode.
   - `max_sample_rate`: Optional ceiling for output sample rate in Hz (`None` = leave source).
   - `max_output_bytes`: Hard cap on bytes written to `output`. `None` does not cap the file.
-- `EncodeOpus`: Encode audio to Ogg Opus via Symphonia and libopus.
+- `EncodeOpus`: Encode audio to Ogg Opus via Symphonia and kodecs-opus.
   - `input`: Absolute path of the source audio to encode.
   - `output`: Absolute path where the `.opus` file should be written.
   - `options`: Bitrate and channel choice.
@@ -1398,7 +1398,7 @@ pub async fn encode_to_opus(
 ) -> Result<MediaOutcome>
 ```
 
-Encode audio to Ogg Opus via Symphonia + libopus.
+Encode audio to Ogg Opus via Symphonia + kodecs-opus.
 
 Runs in a confined media worker; see the module documentation.
 

@@ -4226,7 +4226,7 @@ pipeline rejects a job that selects it before downloading.
 - `SplitMp3ByChapter`: One MP3 per chapter (after M4B chapter split).
 - `SplitMp3BySize`: Split MP3 by target file size (see `split_mp3_max_mb`). Not yet
   implemented: the acquire pipeline rejects it before downloading.
-- `Opus`: One Ogg Opus file (libopus, 64 kbit/s, the source's channels up to
+- `Opus`: One Ogg Opus file (kodecs-opus, 64 kbit/s, the source's channels up to
   stereo) with Vorbis comment tags, chapters and cover.
 - `None`: Leave store-delivered media as-is (no remux/transcode/re-encode).
 
