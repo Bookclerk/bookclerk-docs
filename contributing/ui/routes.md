@@ -743,6 +743,8 @@ Drops `ticket` and `sso_error` so a claimed invite URL is not kept on
 `from`, which only a book's or a person's page has,
 and `trace` on any page but Observability, so an opened trace stays with its
 own history entry instead of reopening from the next Observability link.
+The Library's and a store search's own parameters stay only while their
+page does: both have a `q`, which must not follow from one to the other.
 
 #### Parameters
 

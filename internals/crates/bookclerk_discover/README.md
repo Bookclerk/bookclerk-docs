@@ -1694,6 +1694,7 @@ Implements: `Clone`, `ComposeSchema`, `Debug`, `Default`, `Deserialize<'de>`, `S
 pub struct PurchaseHintsResponse {
     pub hints: Vec<PurchaseHint>,
     pub best: Option<PurchaseHint>,
+    pub member_stores: Vec<String>,
     pub incomplete: bool,
 }
 ```
@@ -1704,6 +1705,9 @@ Priced catalog matches for one title, sorted best-first.
 
 - `hints`: Resolved purchase hints for this query.
 - `best`: Lowest-priced hint (or first catalog hit when no prices resolved).
+- `member_stores`: Stores among `hints` the caller has an account at, in lower case: a
+  member price is theirs only there, and elsewhere the list price is.
+  Omitted when there are none.
 - `incomplete`: True when the batch deadline cut this lookup short (the hints are the
   query's trusted seeds alone), or when the hints could not be checked
   against the card's recording in time: a client should not keep the
@@ -4236,6 +4240,7 @@ Returns the library read error.
 ```rust
 pub async fn join_search_branch_availability(
     library: &LibraryStore,
+    scope: Option<&WorkScope>,
     hits: &mut [CatalogSearchHit],
     plugin_key_of: impl Fn(&str) -> Option<String>,
 ) -> Result<(), DiscoverError>
@@ -4243,13 +4248,16 @@ pub async fn join_search_branch_availability(
 
 Sets `available_through` on every hit of a catalog search page.
 
-A hit's work is the work of the first of its store editions the shared
-listing pool holds (an owned, wished or recommended book's listing). A
-hit the pool knows nothing about gets an empty list.
+A hit's works are the works of its store editions the shared listing pool
+holds (an owned, wished or recommended book's listing). The hit gets the
+offers of the first of them that has any and that the caller may see. A
+hit the pool knows nothing about gets an empty list, and so does one
+whose every work the library holds but the caller may not see.
 
 #### Arguments
 
 * `library` - The library whose pool and branch answers are read.
+* `scope` - What the caller may see, or `None` for everything.
 * `hits` - The page's hits.
 * `plugin_key_of` - The PluginKey a storefront id's listings are pooled
   under, or `None` for a source that is not deployed.
@@ -5239,6 +5247,7 @@ books apart, or it is only how descriptions are written.
 ```rust
 pub async fn join_search_library_copies(
     library: &LibraryStore,
+    scope: Option<&WorkScope>,
     hits: &mut [CatalogSearchHit],
     plugin_key_of: impl Fn(&str) -> Option<String>,
 ) -> Result<(), DiscoverError>
@@ -5258,6 +5267,8 @@ languages the library holds it in
 #### Arguments
 
 * `library` - The library whose holdings, pool and resolver are read.
+* `scope` - What the caller may see, or `None` for everything. A held book
+  it hides is marked as one the library does not have.
 * `hits` - The page's hits.
 * `plugin_key_of` - The PluginKey a storefront id's listings are pooled
   under, or `None` for a source that is not deployed.

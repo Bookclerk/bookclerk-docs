@@ -229,6 +229,14 @@ store_editions: StoreEdition[];
 subtitle?: string | null;
 ```
 
+##### taste\_match?
+
+```ts
+taste_match?: number | null;
+```
+
+How well it matches the viewer's taste, 0 to 100; absent when not known.
+
 ##### title
 
 ```ts

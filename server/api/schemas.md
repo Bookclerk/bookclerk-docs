@@ -1607,6 +1607,12 @@ Full Discover page payload: ordered shelves of personalized candidates.
 - `computed_at` *string or null* — RFC 3339 time the shelves were ranked; absent while `state` is `preparing`.
 - `visibility` *string or null* — Names what the caller may see, set by the daemon's read: it changes when the caller's scope or patron controls may have changed, or whether they see prices. Compare it for equality only. A page that keeps cards on screen replaces them when it differs from the one they were read under. Absent when there was nothing to recommend from, in a stored feed and from the CLI.
 
+## DiscoverLayout
+
+How a person's Discover page shows its shelves.
+
+Type: one of `spotlight`, `shelves`
+
 ## DiscoverShelf
 
 One horizontal Discover row (series to finish, more by author, …).
@@ -4295,6 +4301,8 @@ body names besides these are ignored.
 - `theme` *string or null* — Replacement appearance preference when set (`system`, `light`, `dark`).
 - `taste_chart` *[`TasteChart`](#tastechart) or null* — Replacement chart for My Taste when set.
 - `library_layout` *[`LibraryLayout`](#librarylayout) or null* — Replacement Library layout when set.
+- `store_search_layout` *[`StoreSearchLayout`](#storesearchlayout) or null* — Replacement store search layout when set.
+- `discover_layout` *[`DiscoverLayout`](#discoverlayout) or null* — Replacement Discover layout when set.
 - `show_taste_match` *boolean or null* — Whether books show how well they match the caller's taste, when set.
 
 ## PatchProfileRequest
@@ -5275,6 +5283,8 @@ Normalized Discover/library preferences for the authenticated subject.
 - `theme` *string*, **required** — Appearance preference (`system`, `light`, or `dark`).
 - `taste_chart` *[`TasteChart`](#tastechart)*, **required** — The chart My Taste draws the taste as.
 - `library_layout` *[`LibraryLayout`](#librarylayout)*, **required** — How the Library shows its titles.
+- `store_search_layout` *[`StoreSearchLayout`](#storesearchlayout)*, **required** — How store search shows its results.
+- `discover_layout` *[`DiscoverLayout`](#discoverlayout)*, **required** — How Discover shows its shelves.
 - `show_taste_match` *boolean*, **required** — Whether the web app shows how well books match the caller's taste. `taste_match` is sent either way.
 
 ## ProfileChanged
@@ -5407,6 +5417,7 @@ Priced catalog matches for one title, sorted best-first.
 
 - `hints` *array of [`PurchaseHint`](#purchasehint)*, **required** — Resolved purchase hints for this query.
 - `best` *[`PurchaseHint`](#purchasehint) or null* — Lowest-priced hint (or first catalog hit when no prices resolved).
+- `member_stores` *array of string* — Stores among `hints` the caller has an account at, in lower case: a member price is theirs only there, and elsewhere the list price is. Omitted when there are none.
 - `incomplete` *boolean* — True when the batch deadline cut this lookup short (the hints are the query's trusted seeds alone), or when the hints could not be checked against the card's recording in time: a client should not keep the answer and asks again later. Omitted (false) for a finished lookup.
 
 ## PutActiveVersion
@@ -6722,6 +6733,12 @@ The genre labels one source gave a work.
 - `plugin_key` *string or null* — The storefront plugin of the listing; absent for the work's own metadata.
 - `store` *string or null* — The id of the deployed storefront whose plugin is `plugin_key`, when one is deployed on this node.
 - `labels` *array of string*, **required** — Each label path, its pieces joined with `" > "`.
+
+## StoreSearchLayout
+
+How a person's store search shows its results.
+
+Type: one of `covers`, `list`, `prices`
 
 ## StoreTextJson
 

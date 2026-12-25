@@ -7448,6 +7448,15 @@ True when the server's batch deadline cut the lookup short: the hints are
 links without prices, so the answer is not cached and should be asked
 for again later.
 
+##### member\_stores?
+
+```ts
+member_stores?: string[];
+```
+
+Stores among the hints the caller has an account at, in lower case: a
+member price is theirs only there. Absent when there are none.
+
 ***
 
 ### QueueWisher
@@ -10080,6 +10089,14 @@ For search and the Discover shelves. `null` / omitted = browser language in
 search and the languages the viewer listens in on the shelves (English when
 none is known); `__all__` = no filter.
 
+##### discover\_layout
+
+```ts
+discover_layout: DiscoverLayout;
+```
+
+How Discover shows its suggestions.
+
 ##### discover\_sort
 
 ```ts
@@ -10107,6 +10124,14 @@ show_taste_match: boolean;
 ```
 
 Whether books show how well they match the viewer's taste.
+
+##### store\_search\_layout
+
+```ts
+store_search_layout: StoreSearchLayout;
+```
+
+How a store search shows its results.
 
 ##### taste\_chart
 
@@ -11499,6 +11524,14 @@ max_length_minutes?: number;
 min_length_minutes?: number;
 ```
 
+##### min\_match?
+
+```ts
+min_match?: "80" | "60";
+```
+
+Least match with the viewer's taste, a percentage.
+
 ##### min\_rating?
 
 ```ts
@@ -11600,6 +11633,16 @@ type DiscoverFeedState = "ready" | "refreshing" | "preparing";
 ```
 
 How current a stored Discover feed is.
+
+***
+
+### DiscoverLayout
+
+```ts
+type DiscoverLayout = "spotlight" | "shelves";
+```
+
+How Discover shows its suggestions: one book in front of the shelves, or shelves alone.
 
 ***
 
@@ -11976,6 +12019,17 @@ How a See all view orders a shelf's titles.
 
 ***
 
+### StoreSearchLayout
+
+```ts
+type StoreSearchLayout = "covers" | "list" | "prices";
+```
+
+How a store search shows its results: covers, rows that say more about
+each book, or a table of what each store asks for it.
+
+***
+
 ### TasteAxisProvenance
 
 ```ts
@@ -12340,6 +12394,16 @@ How long a change of identity waits for the work registered with
 
 ***
 
+### DISCOVER\_LAYOUTS
+
+```ts
+const DISCOVER_LAYOUTS: readonly DiscoverLayout[];
+```
+
+Every Discover layout, the usual one first.
+
+***
+
 ### endElevate
 
 ```ts
@@ -12385,6 +12449,16 @@ const SIGN_OUT_FAILED: "Could not sign out, so you may still be signed in. Try a
 ```
 
 What a page says when [signOut](#signout) failed.
+
+***
+
+### STORE\_SEARCH\_LAYOUTS
+
+```ts
+const STORE_SEARCH_LAYOUTS: readonly StoreSearchLayout[];
+```
+
+The store search layouts, in the order the switcher lists them.
 
 ***
 
@@ -14040,6 +14114,40 @@ Title-request rows.
 
 ***
 
+### fetchWithTimeout()
+
+```ts
+function fetchWithTimeout(
+   input, 
+   init, 
+   ms, 
+   label
+): Promise<Response>;
+```
+
+Sends a request that gives up after a while.
+
+#### Parameters
+
+| Parameter | Type | Description |
+| ------ | ------ | ------ |
+| `input` | `URL` \| `RequestInfo` | The address. |
+| `init` | `RequestInit` \| `undefined` | The request's options; its own signal is not used. |
+| `ms` | `number` | How long to wait for the answer's headers, in milliseconds. |
+| `label` | `string` | What was asked for, to say in the error. |
+
+#### Returns
+
+`Promise`\<`Response`\>
+
+The answer, whatever its status.
+
+#### Throws
+
+ApiError With status 504 when the time is up.
+
+***
+
 ### fetchWork()
 
 ```ts
@@ -14683,6 +14791,28 @@ True when it has holdings and none of them is still available.
 
 ***
 
+### normalizeDiscoverLayout()
+
+```ts
+function normalizeDiscoverLayout(raw): DiscoverLayout;
+```
+
+Reads a stored Discover layout.
+
+#### Parameters
+
+| Parameter | Type | Description |
+| ------ | ------ | ------ |
+| `raw` | `unknown` | The value the server sent. |
+
+#### Returns
+
+[`DiscoverLayout`](#discoverlayout)
+
+The layout; the usual one for a value this app does not know.
+
+***
+
 ### normalizeLibraryLayout()
 
 ```ts
@@ -14702,6 +14832,28 @@ The Library layout a stored or sent value names.
 [`LibraryLayout`](#librarylayout)
 
 The layout, shelves for anything unknown.
+
+***
+
+### normalizeStoreSearchLayout()
+
+```ts
+function normalizeStoreSearchLayout(raw): StoreSearchLayout;
+```
+
+The store search layout a stored or sent value names.
+
+#### Parameters
+
+| Parameter | Type | Description |
+| ------ | ------ | ------ |
+| `raw` | `unknown` | The value as the server sent it. |
+
+#### Returns
+
+[`StoreSearchLayout`](#storesearchlayout)
+
+The layout, covers for anything unknown.
 
 ***
 
@@ -15051,15 +15203,17 @@ Partially updates the signed-in user's preferences.
 
 | Parameter | Type | Description |
 | ------ | ------ | ------ |
-| `body` | \{ `default_view?`: [`AppView`](#appview); `disabled_shelves?`: `string`[]; `discover_excluded_sources?`: `string`[]; `discover_language?`: `string` \| `null`; `discover_sort?`: [`CatalogSearchSort`](#catalogsearchsort); `discover_sort_dir?`: `"desc"` \| `"asc"`; `library_layout?`: [`LibraryLayout`](#librarylayout); `show_taste_match?`: `boolean`; `taste_chart?`: [`TasteChart`](#tastechart); `theme?`: `ThemePreference`; \} | Fields to patch (`discover_language: null` clears to browser default). |
+| `body` | \{ `default_view?`: [`AppView`](#appview); `disabled_shelves?`: `string`[]; `discover_excluded_sources?`: `string`[]; `discover_language?`: `string` \| `null`; `discover_layout?`: [`DiscoverLayout`](#discoverlayout); `discover_sort?`: [`CatalogSearchSort`](#catalogsearchsort); `discover_sort_dir?`: `"desc"` \| `"asc"`; `library_layout?`: [`LibraryLayout`](#librarylayout); `show_taste_match?`: `boolean`; `store_search_layout?`: [`StoreSearchLayout`](#storesearchlayout); `taste_chart?`: [`TasteChart`](#tastechart); `theme?`: `ThemePreference`; \} | Fields to patch (`discover_language: null` clears to browser default). |
 | `body.default_view?` | [`AppView`](#appview) | - |
 | `body.disabled_shelves?` | `string`[] | - |
 | `body.discover_excluded_sources?` | `string`[] | - |
 | `body.discover_language?` | `string` \| `null` | Pass `null` to clear to browser default. |
+| `body.discover_layout?` | [`DiscoverLayout`](#discoverlayout) | New Discover layout. |
 | `body.discover_sort?` | [`CatalogSearchSort`](#catalogsearchsort) | - |
 | `body.discover_sort_dir?` | `"desc"` \| `"asc"` | - |
 | `body.library_layout?` | [`LibraryLayout`](#librarylayout) | - |
 | `body.show_taste_match?` | `boolean` | - |
+| `body.store_search_layout?` | [`StoreSearchLayout`](#storesearchlayout) | - |
 | `body.taste_chart?` | [`TasteChart`](#tastechart) | - |
 | `body.theme?` | `ThemePreference` | - |
 
@@ -16427,7 +16581,7 @@ than 2 characters. Language defaults to the browser locale unless
 | Parameter | Type | Description |
 | ------ | ------ | ------ |
 | `q` | `string` | Free-text query (minimum 2 characters after trim). |
-| `opts?` | \{ `allLanguages?`: `boolean`; `cursor?`: `string` \| `null`; `field?`: `"author"` \| `"series"` \| `"narrator"` \| `"genre"`; `filters?`: [`CatalogSearchFilters`](#catalogsearchfilters); `lang?`: `string`; `limit?`: `number`; `page_size?`: `number`; `rank?`: `"store"` \| `"meaning"`; `sort?`: [`CatalogSearchSort`](#catalogsearchsort); `sort_dir?`: [`CatalogSortDir`](#catalogsortdir); \} | Pagination cursor, sort, language, and server-side facet filters. |
+| `opts?` | \{ `allLanguages?`: `boolean`; `cursor?`: `string` \| `null`; `field?`: `"author"` \| `"series"` \| `"narrator"` \| `"genre"`; `filters?`: [`CatalogSearchFilters`](#catalogsearchfilters); `lang?`: `string`; `limit?`: `number`; `page_size?`: `number`; `rank?`: `"store"` \| `"meaning"`; `sort?`: `"for_you"` \| [`CatalogSearchSort`](#catalogsearchsort); `sort_dir?`: [`CatalogSortDir`](#catalogsortdir); \} | Pagination cursor, sort, language, and server-side facet filters. |
 | `opts.allLanguages?` | `boolean` | When true, do not hard-filter by language. |
 | `opts.cursor?` | `string` \| `null` | - |
 | `opts.field?` | `"author"` \| `"series"` \| `"narrator"` \| `"genre"` | - |
@@ -16436,7 +16590,7 @@ than 2 characters. Language defaults to the browser locale unless
 | `opts.limit?` | `number` | **Deprecated** use page_size |
 | `opts.page_size?` | `number` | - |
 | `opts.rank?` | `"store"` \| `"meaning"` | `"store"` keeps the stores' order without asking the embedding model, for suggestions shown while the person types. Default: the server orders a relevance page with its meaning when it can. |
-| `opts.sort?` | [`CatalogSearchSort`](#catalogsearchsort) | - |
+| `opts.sort?` | `"for_you"` \| [`CatalogSearchSort`](#catalogsearchsort) | `for_you` puts each page in the order of the viewer's taste. |
 | `opts.sort_dir?` | [`CatalogSortDir`](#catalogsortdir) | - |
 
 #### Returns

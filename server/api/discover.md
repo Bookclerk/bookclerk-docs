@@ -3522,6 +3522,7 @@ Resolves storefront price/availability for one title, forcing server-side prefer
 - `200` — Prices and availability. Body: [`PurchaseHintsResponse`](schemas.md#purchasehintsresponse) (`application/json`)
   - `hints` *array of [`PurchaseHint`](schemas.md#purchasehint)*, **required** — Resolved purchase hints for this query.
   - `best` *[`PurchaseHint`](schemas.md#purchasehint) or null* — Lowest-priced hint (or first catalog hit when no prices resolved).
+  - `member_stores` *array of string* — Stores among `hints` the caller has an account at, in lower case: a member price is theirs only there, and elsewhere the list price is. Omitted when there are none.
   - `incomplete` *boolean* — True when the batch deadline cut this lookup short (the hints are the query's trusted seeds alone), or when the hints could not be checked against the card's recording in time: a client should not keep the answer and asks again later. Omitted (false) for a finished lookup.
 - `400` — The query is malformed or too large. As `text/plain`, when the body is not syntactically valid JSON. Body: string (`text/plain`)
 - `401` — The caller is not signed in, or the credential is wrong. Body: [`ApiError`](schemas.md#apierror) (`application/json`)
@@ -3624,6 +3625,9 @@ Status `200`: Prices and availability.
     "member_price_cents": 1499,
     "member_price_label": "$14.99"
   },
+  "member_stores": [
+    "libro"
+  ],
   "incomplete": false
 }
 ```
@@ -3837,6 +3841,16 @@ Schema:
         {
           "type": "null"
         }
+      ]
+    },
+    "member_stores": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "Stores among `hints` the caller has an account at, in lower case: a\nmember price is theirs only there, and elsewhere the list price is.\nOmitted when there are none.",
+      "example": [
+        "libro"
       ]
     },
     "incomplete": {
@@ -4142,6 +4156,9 @@ Status `200`: One result per query, in order.
         "member_price_cents": 1499,
         "member_price_label": "$14.99"
       },
+      "member_stores": [
+        "libro"
+      ],
       "incomplete": false
     }
   ]
@@ -4366,6 +4383,16 @@ Schema:
               {
                 "type": "null"
               }
+            ]
+          },
+          "member_stores": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Stores among `hints` the caller has an account at, in lower case: a\nmember price is theirs only there, and elsewhere the list price is.\nOmitted when there are none.",
+            "example": [
+              "libro"
             ]
           },
           "incomplete": {

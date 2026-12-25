@@ -174,6 +174,7 @@ stays in `bookclerk-library`. See `docs/internals/architecture.md`.
 - `models::AcquireStatusCounts`
 - `models::BranchRequestTarget`
 - `models::ClaimTicketRecord`
+- `models::DiscoverLayout`
 - `models::DomainEventRecord`
 - `models::EmbeddingRecord`
 - `models::EnqueueJobSpec`
@@ -216,6 +217,7 @@ stays in `bookclerk-library`. See `docs/internals/architecture.md`.
 - `models::ReadingShelf`
 - `models::RequestStatus`
 - `models::SecurityAuditEvent`
+- `models::StoreSearchLayout`
 - `models::StoredPasskey`
 - `models::StorefrontAllowance`
 - `models::TasteChart`

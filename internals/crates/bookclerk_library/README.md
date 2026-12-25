@@ -264,6 +264,7 @@ the external guest RPC. This crate owns the greenfield schema
 - `models::AcquireStatusCounts`
 - `models::BranchRequestTarget`
 - `models::ClaimTicketRecord`
+- `models::DiscoverLayout`
 - `models::DomainEventRecord`
 - `models::EmbeddingRecord`
 - `models::EnqueueJobSpec`
@@ -307,6 +308,7 @@ the external guest RPC. This crate owns the greenfield schema
 - `models::ReadingShelf`
 - `models::RequestStatus`
 - `models::SecurityAuditEvent`
+- `models::StoreSearchLayout`
 - `models::StoredPasskey`
 - `models::StorefrontAllowance`
 - `models::TasteChart`
