@@ -8,7 +8,7 @@ Release packaging aligned with `docs/plugins/registry.md` artifact naming.
 | [`bookclerk_target`](#bookclerk_target) | function | Canonical Bookclerk artifact target for the host (e.g. `linux-x64-gnu`). |
 | [`normalize_bookclerk_target`](#normalize_bookclerk_target) | function | Map a Bookclerk target or legacy rustc triple to a Bookclerk target name. |
 | [`uses_zip_archive`](#uses_zip_archive) | function | Whether archives for this Bookclerk target (or rustc triple) use `.zip`. |
-| [`package_plugins`](#package_plugins) | function | Packages discovered plugin guests into the release artifacts directory. |
+| [`package_plugins`](#package_plugins) | function | Packages discovered plugin guests into the release artifacts directory, each with the license files of what it contains. |
 | [`package_hosts`](#package_hosts) | function | Packages host binaries (`bookclerk`, `bookclerkd`, helpers) into artifacts. |
 | [`package_platform`](#package_platform) | function | Packages platform guests (sqlite, local, embedder, media_download, metadata_files) into artifacts. |
 | [`stage_desktop_runtime`](#stage_desktop_runtime) | function | Stages the host runtime the desktop app's packages carry. |
@@ -75,7 +75,8 @@ Whether archives for this Bookclerk target (or rustc triple) use `.zip`.
 pub fn package_plugins(root: &Path, out_dir: &Path, version: &str) -> Result<()>
 ```
 
-Packages discovered plugin guests into the release artifacts directory.
+Packages discovered plugin guests into the release artifacts directory,
+each with the license files of what it contains.
 
 #### Arguments
 

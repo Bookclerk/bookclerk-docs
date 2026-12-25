@@ -18,6 +18,11 @@ dataset becomes metrics instead:
 A sampled point stands for `sample_interval` written ones, so sums,
 counts and histogram buckets are weighted by it.
 
+A histogram keeps explicit buckets. While a destination asks for
+exponential ones in a temporality
+([`DatasetMetrics::keep_exponential`](#datasetmetricskeep_exponential)), that temporality's histograms
+keep those as well.
+
 Cardinality is bounded: each dataset keeps at most
 [`MAX_DATASET_SERIES`](#max_dataset_series) attribute sets per temporality, the process at
 most [`MAX_TOTAL_SERIES`](#max_total_series) and [`MAX_SERIES_KEY_BYTES`](#max_series_key_bytes) of attribute
@@ -69,6 +74,17 @@ Adds `points` one plugin wrote to `dataset`.
 Whether the dataset just passed a cardinality limit, so the caller
 warns once.
 
+#### DatasetMetrics::keep_exponential
+
+```rust
+pub fn keep_exponential(&self, wanted: impl Fn(TemporalityKind) -> bool)
+```
+
+Chooses the temporalities whose histograms keep exponential buckets
+beside the explicit ones, for [`DatasetSnapshot::request`](#datasetsnapshotrequest) to send.
+A series that began before its temporality was chosen counts from
+its next point.
+
 #### DatasetMetrics::snapshot
 
 ```rust
@@ -102,12 +118,17 @@ Whether the snapshot holds no series.
 #### DatasetSnapshot::request
 
 ```rust
-pub fn request(&self, redaction: Redaction) -> Option<ExportMetricsServiceRequest>
+pub fn request(
+    &self,
+    redaction: Redaction,
+    histograms: HistogramKind,
+) -> Option<ExportMetricsServiceRequest>
 ```
 
 The snapshot as an export request at `redaction`: the reports level
 hides titles, paths and account ids in blob values, as diagnostics
-reports do, and series it makes alike merge.
+reports do, and series it makes alike merge. Histograms are sent
+with the buckets `histograms` names.
 
 ##### Returns
 

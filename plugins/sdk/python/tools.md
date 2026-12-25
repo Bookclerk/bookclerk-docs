@@ -35,6 +35,7 @@ See `docs/plugins/README.md` for manifest fields and runtime requirements.
 | [`check_plugin`](#check_plugin) | function | Validate a plugin directory and its `plugin.toml`. |
 | [`sync_embed`](#sync_embed) | function | Vendor SDK sources under `modules/` for offline workerd archives. |
 | [`fmt_plugin_toml`](#fmt_plugin_toml) | function | Format `plugin.toml` in place, or check that it is already canonical. |
+| [`license_files`](#license_files) | function | List the license files at the top of a plugin directory. |
 | [`package_plugin`](#package_plugin) | function | Pack a plugin into a `.tar.gz` archive and update `SHA256SUMS`. |
 | [`env_properties_for`](#env_properties_for) | function | Compute the `Env` protocol members for a validated manifest. |
 | [`render_env_types`](#render_env_types) | function | Render the `bookclerk_configuration.py` typing stub for a validated manifest. |
@@ -554,6 +555,29 @@ Status string (`ok …` or `wrote …`).
 - `ValueError`: If validation fails or `check_only` finds a drift.
 - `OSError`: If the file cannot be read or written.
 
+### license_files
+
+```python
+def license_files(plugin_dir: Path) -> list[str]
+```
+
+List the license files at the top of a plugin directory.
+
+[`package_plugin`](#package_plugin) puts them in the archive.
+
+**Args**
+
+- `plugin_dir`: Path to the plugin root.
+
+**Returns**
+
+Their names, sorted; empty when the plugin has none.
+
+**Raises**
+
+- `ValueError`: If one of the files is a symlink.
+- `OSError`: If the directory cannot be read.
+
 ### package_plugin
 
 ```python
@@ -561,6 +585,8 @@ def package_plugin(plugin_dir: Path, out_dir: Path) -> Path
 ```
 
 Pack a plugin into a `.tar.gz` archive and update `SHA256SUMS`.
+
+The archive includes the plugin's own license files ([`license_files`](#license_files)).
 
 **Args**
 
@@ -573,7 +599,7 @@ Path to the created `.tar.gz` archive.
 
 **Raises**
 
-- `ValueError`: If the manifest is invalid.
+- `ValueError`: If the manifest is invalid, or the native binary and a license file would have the same name in the archive.
 - `FileNotFoundError`: If a required native binary, modules tree, or logo is missing.
 - `subprocess.CalledProcessError`: If `tar` fails.
 

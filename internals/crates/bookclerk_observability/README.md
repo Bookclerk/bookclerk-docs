@@ -17,6 +17,7 @@ and knows nothing about any platform:
 | [`encode`](encode.md) | OTLP export requests in JSON or protobuf |
 | [`metrics`](metrics.md) | Built-in metrics |
 | [`datasets`](datasets.md) | Custom metrics from plugins' `[[metrics.datasets]]` |
+| [`exponential`](exponential.md) | Exponential histograms for those datasets |
 | [`pipeline`](pipeline.md) | Lanes per destination and signal, batching and sending |
 
 See `docs/adr/observability-destinations.md` and
@@ -39,6 +40,7 @@ See `docs/adr/observability-destinations.md` and
 
 - [`datasets`](datasets.md): Custom metrics: data points plugins write to their `[[metrics.datasets]]` bindings, aggregated into OTLP metrics.
 - [`encode`](encode.md): OTLP export requests and their encodings.
+- [`exponential`](exponential.md): Base-2 exponential histograms for the custom metrics datasets, as the OpenTelemetry SDKs build them.
 - [`metrics`](metrics.md): Built-in metrics, the host's analog of Cloudflare's Workers metrics.
 - [`pipeline`](pipeline.md): The pipeline from the tap to destination plugins.
 - [`plan`](plan.md): The settings document resolved against the destination plugins running on this node.

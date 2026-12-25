@@ -26,6 +26,7 @@ See `docs/plugins/README.md` and the crate README.
 | [`entrypoint_export_class`](#entrypoint_export_class) | function | Exported class name the v3 author model expects for a named entrypoint (`storefront` → `Storefront`, `databaseAdapter` → `DatabaseAdapter`). |
 | [`sync_embed`](#sync_embed) | function | Optionally vendors the workerd JS embed under the plugin modules tree. |
 | [`run_tools_cli`](#run_tools_cli) | function | Runs the authoring CLI (`check` / `fmt` / `sync-embed` / `package` / `smoke` / `test`). |
+| [`license_files`](#license_files) | function | Lists the license files at the top of a plugin directory, which `package_plugin` puts in the archive. |
 | [`package_plugin`](#package_plugin) | function | Packages a plugin directory into `out_dir` as a `.tar.gz` plus `SHA256SUMS`. |
 | [`detect_test_runner`](#detect_test_runner) | function | Picks the test runner from the files in `plugin_dir`. |
 | [`kit_binary`](#kit_binary) | function | Locates the `bookclerk-db-testkit` binary. |
@@ -246,6 +247,28 @@ fn main() -> std::process::ExitCode {
 }
 ```
 
+### license_files
+
+```rust
+pub fn license_files(plugin_dir: &Path) -> Result<Vec<String>>
+```
+
+Lists the license files at the top of a plugin directory, which
+[`package_plugin`](#package_plugin) puts in the archive.
+
+#### Arguments
+
+* `plugin_dir` - Directory containing `plugin.toml`.
+
+#### Returns
+
+Their names, sorted; empty when the plugin has none.
+
+#### Errors
+
+Returns [`SdkError`](../../../plugins/sdk/rust/README.md#sdkerror) when the directory cannot be read or one of the files
+is a symlink.
+
 ### package_plugin
 
 ```rust
@@ -256,7 +279,8 @@ Packages a plugin directory into `out_dir` as a `.tar.gz` plus `SHA256SUMS`.
 
 Native guests include the binary named by `command` (mode `0755` on Unix)
 and name the archive with the host target triple. Workerd guests copy the
-`modules_dir` tree and use a `-workerd` archive stem. Existing
+`modules_dir` tree and use a `-workerd` archive stem. Both include the
+plugin's own [`license_files`](#license_files). Existing
 `SHA256SUMS` lines for the same archive name are replaced.
 
 #### Arguments
@@ -272,7 +296,8 @@ Absolute or relative path to the written `.tar.gz` archive.
 #### Errors
 
 Returns [`SdkError`](../../../plugins/sdk/rust/README.md#sdkerror) when the manifest is invalid, required binaries /
-modules are missing, or archive / checksum I/O fails.
+modules are missing, the native binary and a license file would have the
+same name in the archive, or archive / checksum I/O fails.
 
 ### detect_test_runner
 

@@ -198,6 +198,7 @@ assert_eq!(manifest.id, "echo");
 - [`types::ObservabilitySignalKind`](types.md#observabilitysignalkind)
 - [`types::ObservabilityEncodingKind`](types.md#observabilityencodingkind)
 - [`types::TemporalityKind`](types.md#temporalitykind)
+- [`types::HistogramKind`](types.md#histogramkind)
 - [`types::ObservabilityManifest`](types.md#observabilitymanifest)
 - [`types::MetadataFilesManifest`](types.md#metadatafilesmanifest)
 - [`types::MetadataFileDialectManifest`](types.md#metadatafiledialectmanifest)

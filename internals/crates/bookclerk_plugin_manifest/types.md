@@ -62,6 +62,7 @@ Semantic rules that cannot be expressed in serde alone live in
 | [`ObservabilitySignalKind`](#observabilitysignalkind) | enum | One of the observability signals (`[observability].signals`). |
 | [`ObservabilityEncodingKind`](#observabilityencodingkind) | enum | How a destination wants its batches encoded (`[observability].encoding`). |
 | [`TemporalityKind`](#temporalitykind) | enum | Temporality a destination wants its metric sums and histograms in (`[observability].temporality`). |
+| [`HistogramKind`](#histogramkind) | enum | Buckets a destination wants its metric histograms in (`[observability].histograms`). |
 | [`NotifierDestination`](#notifierdestination) | enum | Kind of destination a notifier sends to (`[notifier].destinations`). |
 | [`NotifierFormat`](#notifierformat) | enum | Body format a notifier renders (`[notifier].formats`). |
 | [`NetworkMode`](#networkmode) | enum | Network mode declared in `[capabilities.network]`. |
@@ -421,6 +422,7 @@ pub struct ObservabilityManifest {
     pub signals: Vec<ObservabilitySignalKind>,
     pub encoding: ObservabilityEncodingKind,
     pub temporality: TemporalityKind,
+    pub histograms: HistogramKind,
     pub max_batch_bytes: u32,
     pub max_batch_records: u32,
     pub max_record_bytes: u32,
@@ -442,6 +444,7 @@ started only when a batch is ready for it.
 - `encoding`: How batch bodies are encoded.
 - `temporality`: The temporality the plugin wants by default for metrics; the
   settings document may choose another per destination.
+- `histograms`: The buckets the plugin wants metric histograms in.
 - `max_batch_bytes`: Largest batch body, in bytes: between
   [`MIN_OBSERVABILITY_BATCH_BYTES`](#min_observability_batch_bytes) and the ABI's 480 KiB cap.
 - `max_batch_records`: Most records in one batch: 1 to
@@ -2533,6 +2536,35 @@ pub fn as_str(self) -> &'static str
 ```
 
 The `plugin.toml` and settings spelling.
+
+Implements: `Clone`, `Copy`, `Debug`, `Default`, `Deserialize<'de>`, `Eq`, `Hash`, `PartialEq`, `Serialize`
+
+### HistogramKind
+
+```rust
+pub enum HistogramKind {
+    Explicit,
+    Exponential,
+}
+```
+
+Buckets a destination wants its metric histograms in
+(`[observability].histograms`).
+
+**Variants**
+
+- `Explicit`: Buckets with fixed bounds the host chooses per metric (the default,
+  which every OTLP backend reads).
+- `Exponential`: OpenTelemetry's base-2 exponential buckets, whose resolution follows
+  the values.
+
+#### HistogramKind::is_explicit
+
+```rust
+pub fn is_explicit(&self) -> bool
+```
+
+True for the default, which serialized manifests leave out.
 
 Implements: `Clone`, `Copy`, `Debug`, `Default`, `Deserialize<'de>`, `Eq`, `Hash`, `PartialEq`, `Serialize`
 

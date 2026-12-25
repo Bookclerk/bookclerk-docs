@@ -403,6 +403,7 @@
     "internals/crates/bookclerk_observability/README",
     "internals/crates/bookclerk_observability/datasets",
     "internals/crates/bookclerk_observability/encode",
+    "internals/crates/bookclerk_observability/exponential",
     "internals/crates/bookclerk_observability/metrics",
     "internals/crates/bookclerk_observability/pipeline",
     "internals/crates/bookclerk_observability/plan",
