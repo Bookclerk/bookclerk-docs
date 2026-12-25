@@ -73,7 +73,7 @@ Product narrative: `docs/plugins/README.md`. Style: `docs/contributing/code-docu
 
 - [`content_kind::is_episode`](content_kind.md#is_episode)
 - [`content_kind::is_podcast_parent`](content_kind.md#is_podcast_parent)
-- [`language::normalize_language`](../bookclerk_resolve/language.md#normalize_language)
+- [`language::normalize_language`](../bookclerk_language/README.md#normalize_language)
 - [`text::decode_html_entities`](text.md#decode_html_entities)
 - [`text::decode_html_entities_cow`](text.md#decode_html_entities_cow)
 - [`text::decode_html_entities_in_place`](text.md#decode_html_entities_in_place)

@@ -14,7 +14,7 @@ that many bytes of body, which start with a one-byte tag:
 | --- | --- | --- |
 | host → worker | `Open` (0) | `size: u64`, `start_ms: u64` |
 | host → worker | `Data` (1) | `offset: u64`, then the span's bytes |
-| host → worker | `Sample` (2) | `size: u64`, `start_ms: u64`, `length_ms: u64`, `codec: u8` ([`SampleCodec::wire`](README.md#samplecodecwire)) |
+| host → worker | `Sample` (2) | `size: u64`, `start_ms: u64`, `length_ms: u64`, `codec: u8` ([`SampleCodec::wire`](sample.md#samplecodecwire)) |
 | worker → host | `Need` (0) | `offset: u64`, `len: u32` |
 | worker → host | `Format` (1) | `sample_rate: u32`, `channels: u8`, `start_ms: u64`, `duration_ms: u64` |
 | worker → host | `Pcm` (2) | interleaved signed 16-bit samples, little-endian |
@@ -51,6 +51,7 @@ host still checks each `Need` against the file it is reading.
 | [`decode_request`](#decode_request) | function | Decodes a request body (the frame without its length prefix). |
 | [`encode_reply`](#encode_reply) | function | Encodes a reply as a whole frame, length prefix included. |
 | [`decode_reply`](#decode_reply) | function | Decodes a reply body (the frame without its length prefix) and checks each field against its limit. |
+| [`MAX_SAMPLE_RATE_HZ`](#max_sample_rate_hz) | constant | Highest sample rate a decoded stream may report, in Hz. Anything above is refused as malformed rather than handed to an encoder. |
 | [`PCM_WORKER_ARG`](#pcm_worker_arg) | constant | First worker argument that selects the PCM decoder. |
 | [`MAX_ERROR_BYTES`](#max_error_bytes) | constant | Longest error message a reply carries, in bytes. |
 | [`MAX_NEED_BYTES`](#max_need_bytes) | constant | Most bytes one `Need` asks for (1 MiB). |
@@ -80,7 +81,7 @@ The layout of the PCM that follows, and where it starts.
 
 **Fields**
 
-- `sample_rate`: Samples per second per channel, in Hz; 1 to [`MAX_SAMPLE_RATE_HZ`](README.md#max_sample_rate_hz).
+- `sample_rate`: Samples per second per channel, in Hz; 1 to [`MAX_SAMPLE_RATE_HZ`](#max_sample_rate_hz).
 - `channels`: Interleaved channels in every `Pcm` frame: 1 or 2.
 - `start_ms`: Where the first sample sits in the file, in milliseconds: the
   asked-for start, or the packet boundary before it.
@@ -166,7 +167,7 @@ Why a frame, or the stream of frames, could not be read.
 - `UnknownCodec`: A `Sample` request names no codec a sample is encoded in.
 - `BadSpan`: A `Need` for no bytes, more than [`MAX_NEED_BYTES`](#max_need_bytes), or a span that
   overflows.
-- `BadFormat`: A `Format` with a rate outside 1 to [`MAX_SAMPLE_RATE_HZ`](README.md#max_sample_rate_hz), a channel
+- `BadFormat`: A `Format` with a rate outside 1 to [`MAX_SAMPLE_RATE_HZ`](#max_sample_rate_hz), a channel
   count other than 1 or 2, or a position or duration over
   [`MAX_POSITION_MS`](#max_position_ms).
 - `BadSamples`: A `Pcm` frame with no samples, more than [`MAX_PCM_SAMPLES`](#max_pcm_samples), or an
@@ -366,6 +367,15 @@ A [`PcmWireError`](#pcmwireerror) for a body that is too large, truncated, has
 trailing bytes or an unknown tag, or carries a field out of bounds.
 
 ## Constants
+
+### MAX_SAMPLE_RATE_HZ
+
+```rust
+pub const MAX_SAMPLE_RATE_HZ: u32 = 768_000;
+```
+
+Highest sample rate a decoded stream may report, in Hz. Anything above
+is refused as malformed rather than handed to an encoder.
 
 ### PCM_WORKER_ARG
 

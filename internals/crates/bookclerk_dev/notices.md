@@ -15,7 +15,7 @@ packages in the web app come from its build
 | [`Contents`](#contents) | struct | The crates one package is built from. |
 | [`write_license_files`](#write_license_files) | function | Writes the license files of a package built from `contents` for this computer's target into `dir`, replacing earlier ones. |
 | [`require_license_files`](#require_license_files) | function | Checks that `dir` holds the license files every package carries. |
-| [`check_notices`](#check_notices) | function | Checks, without building anything, that the notices of every package can be written for every target Bookclerk ships: each crate and component has a license text, and no hand-kept component is left over. |
+| [`check_notices`](#check_notices) | function | Checks, without building anything, that the notices of every package can be written for every target Bookclerk ships: each crate and component has a license text, and no hand-kept component is left over. Checks too that no program links FDK AAC with GPL code that has no exception for it. |
 
 ## Structs
 
@@ -123,7 +123,8 @@ pub fn check_notices(root: &Path) -> Result<()>
 
 Checks, without building anything, that the notices of every package can
 be written for every target Bookclerk ships: each crate and component has
-a license text, and no hand-kept component is left over.
+a license text, and no hand-kept component is left over. Checks too that
+no program links FDK AAC with GPL code that has no exception for it.
 
 The web app's npm packages are checked only once it is built.
 
@@ -133,5 +134,5 @@ The web app's npm packages are checked only once it is built.
 
 #### Errors
 
-Returns an error naming what has no license text, or a component no
-package contains.
+Returns an error naming what has no license text, a component no package
+contains, or a program that mixes FDK AAC with code under the GPL alone.

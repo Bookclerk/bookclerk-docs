@@ -35,6 +35,7 @@ The crates the hosts are built from. Not a stable API.
 | [`bookclerk_acquire`](bookclerk_acquire/README.md) | End-to-end acquire pipeline: license, download, decrypt, store |
 | [`bookclerk_archive`](bookclerk_archive/README.md) | Bounded, sans-IO extraction of uploaded ZIP and tar archives: entry path policy, size and ratio limits, and the report the media worker returns |
 | [`bookclerk_audible_catalog`](bookclerk_audible_catalog/README.md) | Unauthenticated Audible catalog HTTP (search, genres, ratings, reviews) shared by the Audible guest and host enrichment, plus sans-IO parsing of the account holder's own state |
+| [`bookclerk_codecs`](bookclerk_codecs/README.md) | Codecs, muxers and tag writers that run inside the media worker (no DRM) |
 | [`bookclerk_config`](bookclerk_config/README.md) | Bookclerk settings, paths, and naming template config |
 | [`bookclerk_control_plane`](bookclerk_control_plane/README.md) | Database-backed control plane: node identity, enrollment, deployments, branches and typed configuration |
 | [`bookclerk_cover`](bookclerk_cover/README.md) | Cover image pipeline: sniff, decode under limits, resize and re-encode untrusted cover art as JPEG |
@@ -49,10 +50,11 @@ The crates the hosts are built from. Not a stable API.
 | [`bookclerk_intake`](bookclerk_intake/README.md) | Groups a drop folder's listing into items and decides when each has settled, without IO |
 | [`bookclerk_integrations`](bookclerk_integrations/README.md) | Outbound integration framework (traits, registry, portal, claim tickets) |
 | [`bookclerk_keystore`](bookclerk_keystore/README.md) | OS keychain access for the Bookclerk library key: Keychain Services, Credential Manager and Secret Service |
+| [`bookclerk_language`](bookclerk_language/README.md) | Language codes in one spelling |
 | [`bookclerk_libav`](bookclerk_libav/README.md) | Decoders-only FFmpeg (AC-3/E-AC-3, WMA, AMR) for the confined media worker |
 | [`bookclerk_library`](bookclerk_library/README.md) | Library database schema, migrations, and book records |
 | [`bookclerk_library_schema`](bookclerk_library_schema/README.md) | Library database schema, migrations, entities and canonical SQL plans, below the store |
-| [`bookclerk_media`](bookclerk_media/README.md) | Clear-media packaging: remux, metadata fix-up, and MP3 encode (no DRM) |
+| [`bookclerk_media`](bookclerk_media/README.md) | Media jobs hosts ask for, and the pool of confined workers that runs them |
 | [`bookclerk_migrate`](bookclerk_migrate/README.md) | Import/export classic Libation Files and native Bookclerk backups |
 | [`bookclerk_model_pack`](bookclerk_model_pack/README.md) | Layout of an embedding model on disk: the model description, the cut graph, the tokenizer and the token-row packs per language |
 | [`bookclerk_mp4`](bookclerk_mp4/README.md) | ISO-BMFF container plumbing shared by media packaging and store plugins (no cryptography) |

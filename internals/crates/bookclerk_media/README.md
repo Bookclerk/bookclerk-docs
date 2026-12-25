@@ -1,6 +1,7 @@
 # bookclerk_media
 
-Clear-media packaging: remux, metadata fix-up, and MP3 encode.
+Media work a host asks for: packaging, remuxing, metadata fix-up, encoding
+and decoding, run in confined worker processes.
 
 ## Audience
 
@@ -20,17 +21,12 @@ install the pool once at startup with [`init_pool`](#init_pool); anything that s
 that gets a default pool, which still isolates as long as the worker binary
 is installed alongside the host.
 
-The synchronous functions ([`remux_trimmed`](#remux_trimmed), [`align_chapter_starts`](#align_chapter_starts),
-[`package_m4b_from_pcm`](#package_m4b_from_pcm), and the MP4 parsing helpers) run in-process by
-design. They are cheap, take already-parsed input, or are the implementation
-the worker itself calls.
+The codecs themselves are in `bookclerk-codecs`, which only the worker
+links, so no host binary carries them.
 
 | Item | Kind | Summary |
 | --- | --- | --- |
 | [`RangeSource`](#rangesource) | trait | Where a file's bytes come from: a local file, a storage plugin's ranged read, or a buffer in tests. |
-| [`PcmFormat`](#pcmformat) | struct | The PCM layout of a decoded stream. |
-| [`SampleEncoding`](#sampleencoding) | struct | How a sample is encoded: format, rate, channels and bit rate. |
-| [`SampleLayout`](#samplelayout) | struct | How a sample of known length is laid out: exactly `units` frames (MP3, AAC) or packets (Opus) of `unit_bytes` each, plus the format's fixed headers. Both the worker that encodes it and the host that answers with it compute this from the same facts, so the host can state the sample's size before it exists. |
 | [`ChapterAlignOptions`](#chapteralignoptions) | struct | Tunables for silence / speech-onset chapter snapping. |
 | [`FixupRequest`](#fixuprequest) | struct | Request to fix up audiobook metadata after decrypt / download. |
 | [`OpusEncodeOptions`](#opusencodeoptions) | struct | How an Opus copy is encoded. |
@@ -45,28 +41,17 @@ the worker itself calls.
 | [`FileRange`](#filerange) | struct | A file on this machine, read a range at a time. |
 | [`ViewRange`](#viewrange) | struct | Where a view's media lies in the stored file: the bytes a player reads after the view's header. |
 | [`MediaOutcome`](#mediaoutcome) | struct | Outcome of a successful media operation. |
-| [`OutChannels`](#outchannels) | enum | How many channels the caller wants decoded PCM in. |
-| [`SampleCodec`](#samplecodec) | enum | A format a sample is offered in. |
 | [`MediaError`](#mediaerror) | enum | Errors from in-process codecs, MP4 plumbing, and confined media workers. |
 | [`MediaJob`](#mediajob) | enum | A single codec operation. |
 | [`MediaJobOutput`](#mediajoboutput) | enum | What a finished job produced. |
 | [`MediaJobReply`](#mediajobreply) | enum | Wire form of a finished job. `Result` is not `Serialize`, so the worker and the pool exchange this instead. |
 | [`Confinement`](#confinement) | enum | How strictly a worker must be confined before it will process a job. |
-| [`decode_pcm_bytes`](#decode_pcm_bytes) | function | Decodes a whole media file held in memory to PCM, the path the `media_decode` fuzz target and its replay test drive. |
-| [`write_output_within_budget`](#write_output_within_budget) | function | Appends `data` only when the result stays within `max`. |
-| [`source_bitrate`](#source_bitrate) | function | The bit rate of a source `size` bytes long that runs `duration_ms`, in bit/s; `None` when it states no duration. |
 | [`check_archive_report`](#check_archive_report) | function | Checks a worker's report against the limits and the files on disk. |
 | [`extract_archive`](#extract_archive) | function | Expands `input` into the empty folder `output_dir` in a confined media worker, then checks the result. |
-| [`align_chapter_starts`](#align_chapter_starts) | function | Snap chapter starts just before nearby speech onsets (spoken chapter titles). |
 | [`scale_chapters_to_duration`](#scale_chapters_to_duration) | function | Scale rebased chapter starts so they span the probed plain-audio duration. |
 | [`bookclerk_tool_tag`](#bookclerk_tool_tag) | function | `bookclerk <version>` string embedded in encoder / freeform TOOL tags. |
 | [`fixup_audiobook`](#fixup_audiobook) | function | Apply metadata tags, optional cover embed, and optional chapters. |
-| [`package_keeping_codec`](#package_keeping_codec) | function | Packages `parts` into one M4B at `output` keeping their audio, with a chapter at the start of each part titled from `titles`. |
-| [`remux_trimmed`](#remux_trimmed) | function | Remux a progressive clear M4B/M4A with an optional media-time trim (chapter split). |
-| [`encode_to_opus_native`](#encode_to_opus_native) | function | Encodes the audio in `input` to an Ogg Opus file at `output`. |
 | [`package_m4b_from_mp3`](#package_m4b_from_mp3) | function | Decode/remux ordered parts → progressive M4B. |
-| [`package_m4b_from_pcm`](#package_m4b_from_pcm) | function | Encode interleaved PCM to AAC-LC and mux an M4B (test / internal helper). |
-| [`serve_pcm`](#serve_pcm) | function | Serves one PCM decode over `input` and `output` (the worker's stdin and stdout): reads `Open`, then streams `Format`, `Pcm` frames and `End`, or `Failed` when the file cannot be decoded. Opened with `Sample` instead, streams `Format`, `Encoded` frames and `End`. |
 | [`init_pool`](#init_pool) | function | Install the process-wide pool if none is installed yet. |
 | [`init_pool_from_config`](#init_pool_from_config) | function | Build the pool from `[media]` config and install it, logging what it will do. |
 | [`pool`](#pool) | function | The process-wide pool, creating a default one if startup never installed it. |
@@ -77,7 +62,7 @@ the worker itself calls.
 | [`remux_trimmed_async`](#remux_trimmed_async) | function | Copy/trim a progressive M4B/M4A into a new file (chapter split helper). |
 | [`align_chapter_starts_async`](#align_chapter_starts_async) | function | Snap chapter starts to spoken-title onsets by local waveform analysis. |
 | [`Result`](#result) | type alias | Result alias for media packaging and worker operations in this crate. |
-| [`MAX_SAMPLE_RATE_HZ`](#max_sample_rate_hz) | constant | Highest sample rate a decoded stream may report, in Hz. Anything above is refused as malformed rather than handed to an encoder. |
+| [`JobRunner`](#jobrunner) | type alias | Runs one job on the calling thread: `bookclerk_codecs::run`. |
 | [`COVER_THREADS_ENV`](#cover_threads_env) | constant | Environment variable carrying the cover worker's decode thread count. |
 | [`COVER_WORKER_ARG`](#cover_worker_arg) | constant | First worker argument that selects the cover server. |
 | [`BOOKCLERK_TOOL_NAME`](#bookclerk_tool_name) | constant | Product / CLI name written into tool attribution tags. |
@@ -90,6 +75,7 @@ the worker itself calls.
 | [`WORKER_BIN_ENV`](#worker_bin_env) | constant | Environment variable naming the worker binary explicitly. |
 | [`WORKER_BIN_NAME`](#worker_bin_name) | constant | File name of the worker binary when it sits beside the host executable. |
 | [`WORKER_ENFORCEMENT_ENV`](#worker_enforcement_env) | constant | Environment variable the pool sets on each worker to select its failure mode. |
+| [`MAX_STREAM_VIEW_INPUT_BYTES`](#max_stream_view_input_bytes) | constant | Largest `ftyp` and `moov` a stream view reads: a `moov` holds every track's sample tables, a few MiB for a long book. |
 | [`TAG_WORKER_ARG`](#tag_worker_arg) | constant | First worker argument that selects the tag reader. |
 
 ## Re-exports
@@ -110,12 +96,18 @@ the worker itself calls.
 - [`bookclerk_tags::ByteSpan`](../bookclerk_tags/README.md#bytespan)
 - [`bookclerk_tags::TagRecord`](../bookclerk_tags/README.md#tagrecord)
 - [`pcm_wire::PcmHeader`](pcm_wire.md#pcmheader)
+- [`pcm_wire::MAX_SAMPLE_RATE_HZ`](pcm_wire.md#max_sample_rate_hz)
 - [`pcm_wire::PCM_WORKER_ARG`](pcm_wire.md#pcm_worker_arg)
+- [`sample::source_bitrate`](sample.md#source_bitrate)
+- [`sample::SampleCodec`](sample.md#samplecodec)
+- [`sample::SampleEncoding`](sample.md#sampleencoding)
+- [`sample::SampleLayout`](sample.md#samplelayout)
 
 ## Modules
 
 - [`capabilities`](capabilities.md): What this build of the media worker can read and write.
 - [`pcm_wire`](pcm_wire.md): Frames the host and `bookclerk-media-worker pcm` exchange over the worker's stdio.
+- [`sample`](sample.md): What a book sample is encoded as, and the size it comes to (`docs/adr/book-samples.md`).
 
 ## Traits
 
@@ -149,125 +141,6 @@ Any I/O failure; the read of that file then fails.
 Implemented by: `FileRange`
 
 ## Structs
-
-### PcmFormat
-
-```rust
-pub struct PcmFormat {
-    pub sample_rate: u32,
-    pub channels: u16,
-}
-```
-
-The PCM layout of a decoded stream.
-
-**Fields**
-
-- `sample_rate`: Samples per second per channel, in Hz; between 1 and
-  [`MAX_SAMPLE_RATE_HZ`](#max_sample_rate_hz).
-- `channels`: Interleaved channels in every chunk: 1 (mono) or 2 (stereo).
-
-Implements: `Clone`, `Copy`, `Debug`, `Eq`, `PartialEq`
-
-### SampleEncoding
-
-```rust
-pub struct SampleEncoding {
-    pub codec: SampleCodec,
-    pub rate_hz: u32,
-    pub channels: u8,
-    pub bitrate_bps: u32,
-}
-```
-
-How a sample is encoded: format, rate, channels and bit rate.
-
-**Fields**
-
-- `codec`: The format.
-- `rate_hz`: Samples per second per channel, in Hz.
-- `channels`: Channels: 1 or 2.
-- `bitrate_bps`: Constant bit rate, in bit/s.
-
-#### SampleEncoding::for_source
-
-```rust
-pub fn for_source(
-    codec: SampleCodec,
-    source_hz: u32,
-    source_channels: u16,
-    source_bps: Option<u64>,
-) -> Self
-```
-
-The encoding of a sample in `codec` of a source at `source_hz` with
-`source_channels`, whose own bit rate is `source_bps` (see
-[`source_bitrate`](#source_bitrate)): the source's channels up to stereo, the rate
-[`SampleCodec`](#samplecodec) picks for it, and the bit rate nearest the source's
-that the format encodes with frames of one size.
-
-#### SampleEncoding::stated
-
-```rust
-pub fn stated(
-    codec: SampleCodec,
-    rate_hz: u32,
-    channels: u16,
-    source_bps: Option<u64>,
-) -> Option<Self>
-```
-
-The encoding a worker states it uses (its `Format` reply's rate and
-channels) for a source whose own bit rate is `source_bps`, computed
-as [`Self::for_source`](#sampleencodingfor_source) does.
-
-##### Returns
-
-`None` when `codec` is never encoded at that rate or channel count.
-
-Implements: `Clone`, `Copy`, `Debug`, `Eq`, `PartialEq`
-
-### SampleLayout
-
-```rust
-pub struct SampleLayout {
-    /* private fields */
-}
-```
-
-How a sample of known length is laid out: exactly `units` frames (MP3,
-AAC) or packets (Opus) of `unit_bytes` each, plus the format's fixed
-headers. Both the worker that encodes it and the host that answers with
-it compute this from the same facts, so the host can state the sample's
-size before it exists.
-
-#### SampleLayout::of
-
-```rust
-pub fn of(
-    encoding: SampleEncoding,
-    start_ms: u64,
-    duration_ms: Option<u64>,
-    length_ms: u64,
-) -> Option<Self>
-```
-
-The layout of a sample cut from `start_ms` for at most `length_ms`
-of a source the container says runs `duration_ms`, in `encoding`.
-
-##### Returns
-
-The layout; `None` when the source states no duration.
-
-#### SampleLayout::total_bytes
-
-```rust
-pub fn total_bytes(&self) -> u64
-```
-
-The sample's size in bytes.
-
-Implements: `Clone`, `Copy`, `Debug`, `Eq`, `PartialEq`
 
 ### ChapterAlignOptions
 
@@ -537,7 +410,7 @@ pub fn byte_len(&self) -> Option<u64>
 ```
 
 The sample's size in bytes, known before it is encoded when its
-source states a duration ([`SampleLayout`](#samplelayout)); `None` when it
+source states a duration ([`SampleLayout`](sample.md#samplelayout)); `None` when it
 is known only once the stream ends.
 
 #### SampleStream::next_bytes
@@ -597,10 +470,12 @@ misconfigured host still starts and reports the problem through
 #### MediaPool::in_process
 
 ```rust
-pub fn in_process() -> Self
+pub fn in_process(run: JobRunner) -> Self
 ```
 
-A pool that runs every job on a blocking thread in this process.
+A pool that runs every job through `run` on a blocking thread in this
+process, for tests that have no worker binary
+(`bookclerk_codecs::in_process_pool`).
 
 #### MediaPool::capacity
 
@@ -610,13 +485,14 @@ pub fn capacity(&self) -> usize
 
 Maximum jobs this pool will run at once.
 
-#### MediaPool::is_isolated
+#### MediaPool::has_worker
 
 ```rust
-pub fn is_isolated(&self) -> bool
+pub fn has_worker(&self) -> bool
 ```
 
-Whether jobs run in a separate, confined process.
+Whether jobs run in a separate process, which confines itself as
+[`MediaPoolConfig::confinement`](#mediapoolconfig) says.
 
 #### MediaPool::is_refusing
 
@@ -624,8 +500,8 @@ Whether jobs run in a separate, confined process.
 pub fn is_refusing(&self) -> bool
 ```
 
-Whether this pool will refuse every job because isolation is required
-but unavailable.
+Whether this pool will refuse every job because the worker is missing
+or cannot be confined as required.
 
 #### MediaPool::worker_bin
 
@@ -665,8 +541,8 @@ acquire.
 ##### Errors
 
 [`MediaError::Cover`](#mediaerror) when the image is refused or takes longer than
-30 s, [`MediaError::NotIsolated`](#mediaerror) when isolation is required but no
-worker was found, and [`MediaError::Worker`](#mediaerror) when the worker cannot be
+30 s, [`MediaError::NotIsolated`](#mediaerror) when no worker was
+found or it cannot be confined as required, and [`MediaError::Worker`](#mediaerror) when the worker cannot be
 started or dies.
 
 #### MediaPool::read_tags
@@ -695,8 +571,8 @@ by awaiting several calls at once; up to 16 files are read at a time.
 
 [`MediaError::Tags`](#mediaerror) when the file is not an MP4, MP3 or FLAC file or
 is malformed, [`MediaError::Io`](#mediaerror) when `source` fails,
-[`MediaError::NotIsolated`](#mediaerror) when isolation is required but no worker
-was found, and [`MediaError::Worker`](#mediaerror) when the worker cannot be
+[`MediaError::NotIsolated`](#mediaerror) when no worker was found
+or it cannot be confined as required, and [`MediaError::Worker`](#mediaerror) when the worker cannot be
 started, dies, stalls for 30 s, or answers outside the reader's
 limits (the worker is then restarted).
 
@@ -719,8 +595,8 @@ which asks for the byte ranges its demuxer reads; this call fetches
 them from `source`. It does not take a job slot. The stream holds
 at most a few chunks ahead of the player, so a paused player keeps
 the worker waiting rather than decoding the whole book. Seeking is a
-new call; dropping the stream stops its worker. With isolation off,
-playback is refused, never decoded in this process.
+new call; dropping the stream stops its worker. Without a
+worker, playback is refused, never decoded in this process.
 
 ##### Arguments
 
@@ -730,8 +606,8 @@ playback is refused, never decoded in this process.
 
 ##### Errors
 
-[`MediaError::NotIsolated`](#mediaerror) when isolation is off or no worker was
-found, [`MediaError::Native`](#mediaerror) when the file cannot be decoded,
+[`MediaError::NotIsolated`](#mediaerror) when there is no worker or it
+cannot be confined as required, [`MediaError::Native`](#mediaerror) when the file cannot be decoded,
 [`MediaError::Io`](#mediaerror) when `source` fails, and [`MediaError::Worker`](#mediaerror)
 when the worker cannot be started, stalls for 30 s before its
 format, or breaks the protocol.
@@ -760,7 +636,7 @@ does not take a job slot; samples have their own limit, as many at
 once as there are job slots, and a call waits for one. The stream
 holds its slot until it is dropped. The worker decodes only the
 sample's span, and the bytes returned are its encoding, never the
-file's own. With isolation off, samples are refused, never cut in
+file's own. Without a worker, samples are refused, never cut in
 this process.
 
 ##### Arguments
@@ -776,8 +652,8 @@ this process.
 
 ##### Errors
 
-[`MediaError::NotIsolated`](#mediaerror) when isolation is off or no worker was
-found, [`MediaError::Native`](#mediaerror) when the file cannot be opened,
+[`MediaError::NotIsolated`](#mediaerror) when there is no worker or it
+cannot be confined as required, [`MediaError::Native`](#mediaerror) when the file cannot be opened,
 [`MediaError::Io`](#mediaerror) when `source` fails, and [`MediaError::Worker`](#mediaerror)
 when the worker cannot be started, breaks the protocol or states no
 format in time. Later failures (a decode error, more than
@@ -831,7 +707,7 @@ Probes the audio file at `path` on this machine.
 
 [`crate::MediaError::Io`](#mediaerror) when the file cannot be read, and every
 error of [`Self::read_tags`]: the file is not MP4, MP3 or FLAC, or
-isolation is required and no worker was found.
+no worker was found.
 
 #### MediaPool::is_without_audio
 
@@ -1016,94 +892,6 @@ Implements: `Clone`, `Debug`, `From<MediaJobOutput>`
 
 ## Enums
 
-### OutChannels
-
-```rust
-pub enum OutChannels {
-    SourceUpToStereo,
-    Mono,
-}
-```
-
-How many channels the caller wants decoded PCM in.
-
-**Variants**
-
-- `SourceUpToStereo`: The source's own count, folded to stereo when it has more than two.
-- `Mono`: One channel: the average of the source's first two.
-
-Implements: `Clone`, `Copy`, `Debug`, `Eq`, `PartialEq`
-
-### SampleCodec
-
-```rust
-pub enum SampleCodec {
-    Mp3,
-    Opus,
-    Aac,
-}
-```
-
-A format a sample is offered in.
-
-**Variants**
-
-- `Mp3`: MPEG-1/2 Layer III: plays everywhere.
-- `Opus`: Opus in an Ogg stream (RFC 7845): the best sound for its size.
-- `Aac`: AAC-LC in ADTS frames.
-
-#### SampleCodec::PREFERRED
-
-```rust
-pub const PREFERRED: [Self; 3] = _
-```
-
-Every format, in the order a player should prefer them: the best
-sound for the bytes first, the one every player has last.
-
-#### SampleCodec::name
-
-```rust
-pub const fn name(self) -> &'static str
-```
-
-The format's name in a sample URL's `format` parameter.
-
-#### SampleCodec::from_name
-
-```rust
-pub fn from_name(name: &str) -> Option<Self>
-```
-
-The format a `format` parameter names, if any.
-
-#### SampleCodec::content_type
-
-```rust
-pub const fn content_type(self) -> &'static str
-```
-
-The `Content-Type` a sample in this format is served with, which a
-player also tests with `canPlayType`.
-
-#### SampleCodec::wire
-
-```rust
-pub const fn wire(self) -> u8
-```
-
-The format's byte on the worker wire.
-
-#### SampleCodec::from_wire
-
-```rust
-pub const fn from_wire(byte: u8) -> Option<Self>
-```
-
-The format a wire byte names, if any.
-
-Implements: `Clone`, `Copy`, `Debug`, `Eq`, `Hash`, `PartialEq`
-
 ### MediaError
 
 ```rust
@@ -1135,8 +923,8 @@ Errors from in-process codecs, MP4 plumbing, and confined media workers.
   crashed codec is not mistaken for a malformed file.
   - `job`: Which operation was running.
   - `detail`: What went wrong.
-- `NotIsolated`: Isolation is required but unavailable, so the job was refused rather
-  than run unconfined. Separate from [`MediaError::Worker`](#mediaerror) because
+- `NotIsolated`: The worker is missing or can't be confined as required, so the job was
+  refused. Separate from [`MediaError::Worker`](#mediaerror) because
   nothing went wrong at runtime — the host is misconfigured.
   - `job`: Which operation was refused.
   - `detail`: Why isolation is unavailable.
@@ -1264,22 +1052,6 @@ exist, so the destination has to be created before the jail is built.
 
 Propagates directory-creation failures.
 
-#### MediaJob::run
-
-```rust
-pub fn run(self) -> Result<MediaJobOutput>
-```
-
-Execute the job on the calling thread.
-
-This is the entry point the worker binary calls after confining itself.
-It is also used directly when process isolation is turned off.
-
-##### Errors
-
-Returns [`crate::MediaError::InputMissing`](#mediaerror) when a declared input cannot
-be reached, and propagates codec and I/O failures otherwise.
-
 Implements: `Clone`, `Debug`, `Deserialize<'de>`, `Serialize`
 
 ### MediaJobOutput
@@ -1380,8 +1152,8 @@ How strictly a worker must be confined before it will process a job.
   default: a host that cannot sandbox must not silently decode untrusted
   media next to the encryption key.
 - `BestEffort`: Confine where the platform allows and log what did not engage.
-- `Off`: Run jobs on a blocking thread in this process. Intended for development
-  and for the crate's own algorithm tests.
+- `Off`: Run jobs in worker processes without confining them. Intended for
+  development.
 
 #### Confinement::from_env_value
 
@@ -1402,64 +1174,6 @@ The value to pass through [`WORKER_ENFORCEMENT_ENV`](#worker_enforcement_env).
 Implements: `Clone`, `Copy`, `Debug`, `Default`, `Eq`, `PartialEq`
 
 ## Functions
-
-### decode_pcm_bytes
-
-```rust
-pub fn decode_pcm_bytes<F>(
-    bytes: Vec<u8>,
-    out: OutChannels,
-    on_pcm: F,
-) -> Result<PcmFormat>
-where
-    F: FnMut(PcmFormat, &[i16]) -> Result<()>,
-```
-
-Decodes a whole media file held in memory to PCM, the path the
-`media_decode` fuzz target and its replay test drive.
-
-#### Arguments
-
-* `bytes` - The file.
-* `out` - The channel layout wanted.
-* `on_pcm` - Called once per decoded packet with the stream's layout and
-  that packet's interleaved samples (a whole number of frames).
-
-#### Errors
-
-[`MediaError::Native`](#mediaerror) when no known container or audio track is found,
-no decoder handles the codec, the demuxer fails, or the file decodes to
-no PCM at all; or what `on_pcm` returns.
-
-### write_output_within_budget
-
-```rust
-pub fn write_output_within_budget(
-    file: &mut impl Write,
-    data: &[u8],
-    written: &mut u64,
-    max: Option<u64>,
-) -> Result<()>
-```
-
-Appends `data` only when the result stays within `max`.
-
-The failing call writes nothing, so the file length never passes the budget.
-`max == None` does not impose a byte ceiling.
-
-#### Errors
-
-Returns [`MediaError::Native`](#mediaerror) when `written + data.len()` would exceed
-`max`. Returns [`MediaError::Io`](#mediaerror) when the accepted bytes cannot be written.
-
-### source_bitrate
-
-```rust
-pub fn source_bitrate(size: u64, duration_ms: Option<u64>) -> Option<u64>
-```
-
-The bit rate of a source `size` bytes long that runs `duration_ms`, in
-bit/s; `None` when it states no duration.
 
 ### check_archive_report
 
@@ -1505,28 +1219,8 @@ returned as is: the caller discards the folder.
 
 [`MediaError::Archive`](#mediaerror) when `output_dir` is not empty, the input is not
 a recognised archive, or the report does not hold up;
-[`MediaError::NotIsolated`](#mediaerror) when isolation is required and no worker is
-available; worker and I/O failures otherwise.
-
-### align_chapter_starts
-
-```rust
-pub fn align_chapter_starts(
-    path: &Path,
-    chapters: &[(String, u64)],
-    opts: ChapterAlignOptions,
-) -> Vec<(String, u64)>
-```
-
-Snap chapter starts just before nearby speech onsets (spoken chapter titles).
-
-Detects the speech-band onset of the spoken title, then walks backward
-through quiet frames up to `max_lead_in_ms` so the marker precedes the title
-without landing on a prior vocal waveform. Chapters at `0` are left
-unchanged. Failures keep the original timestamp. Results stay monotonic.
-
-Opens the media once and reuses a seek index across chapter windows so a
-long book stays cheap (~tens of seconds of decode total, not a full pass).
+[`MediaError::NotIsolated`](#mediaerror) when no worker is available or it cannot be
+confined as required; worker and I/O failures otherwise.
 
 ### scale_chapters_to_duration
 
@@ -1568,68 +1262,6 @@ Returns [`MediaError::InputMissing`](#mediaerror) when the input does not exist,
 [`MediaError::OutputMissing`](#mediaerror) when the worker reported success but wrote
 nothing, and propagates tag-writing and worker failures otherwise.
 
-### package_keeping_codec
-
-```rust
-pub fn package_keeping_codec(
-    parts: &[PathBuf],
-    output: &Path,
-    titles: &[String],
-) -> Result<Option<Vec<(String, u64)>>>
-```
-
-Packages `parts` into one M4B at `output` keeping their audio, with a
-chapter at the start of each part titled from `titles`.
-
-#### Returns
-
-The chapters `(title, start ms)`, or `None` when the parts cannot be
-kept together and should be transcoded instead.
-
-#### Errors
-
-A read or write error once packaging has started.
-
-### remux_trimmed
-
-```rust
-pub fn remux_trimmed(input: &Path, output: &Path, trim: TrimRange) -> Result<MediaOutcome>
-```
-
-Remux a progressive clear M4B/M4A with an optional media-time trim (chapter split).
-
-#### Errors
-
-Returns an error when the operation fails.
-
-### encode_to_opus_native
-
-```rust
-pub fn encode_to_opus_native(
-    input: &Path,
-    output: &Path,
-    options: OpusEncodeOptions,
-    max_output_bytes: Option<u64>,
-) -> Result<MediaOutcome>
-```
-
-Encodes the audio in `input` to an Ogg Opus file at `output`.
-
-#### Arguments
-
-* `input` - Any file the decode front opens.
-* `output` - Where the `.opus` file is written (replaced if present).
-* `options` - Bitrate and channel choice.
-* `max_output_bytes` - Fail rather than write past this many bytes.
-
-#### Errors
-
-[`MediaError::InputMissing`](#mediaerror) when the input does not exist; what the
-decode front returns for audio it cannot open or decode;
-[`MediaError::Native`](#mediaerror) when libopus refuses a setting or a frame, the
-input decodes to nothing, or the byte budget would be passed; an I/O
-error when the output cannot be written.
-
 ### package_m4b_from_mp3
 
 ```rust
@@ -1647,53 +1279,6 @@ Runs in a confined media worker; see the [crate](#) documentation.
 
 Returns [`MediaError::InputMissing`](#mediaerror) when a part is missing, and propagates
 packaging and worker failures otherwise.
-
-### package_m4b_from_pcm
-
-```rust
-pub fn package_m4b_from_pcm(
-    pcm: &[i16],
-    sample_rate: u32,
-    channels: u16,
-    output: &Path,
-    chapter_boundaries_ms: &[(String, u64)],
-) -> Result<(MediaOutcome, Vec<(String, u64)>)>
-```
-
-Encode interleaved PCM to AAC-LC and mux an M4B (test / internal helper).
-
-Feeds PCM in bounded chunks so callers with large buffers still do not
-duplicate the full stream as AAC access units in memory.
-
-#### Errors
-
-Returns an error when the operation fails.
-
-### serve_pcm
-
-```rust
-pub fn serve_pcm<R, W>(input: R, output: W) -> Result<(), String>
-where
-    R: Read + Send + Sync + 'static,
-    W: Write + Send + Sync + 'static,
-```
-
-Serves one PCM decode over `input` and `output` (the worker's stdin and
-stdout): reads `Open`, then streams `Format`, `Pcm` frames and `End`, or
-`Failed` when the file cannot be decoded. Opened with `Sample` instead,
-streams `Format`, `Encoded` frames and `End`.
-
-#### Arguments
-
-* `input` - Request frames from the host.
-* `output` - Reply frames to the host.
-
-#### Errors
-
-Why the stream broke: the host sent no `Open` or `Sample`, or a pipe
-failed. A file
-that cannot be decoded is not an error here: the host is told with
-`Failed`.
 
 ### init_pool
 
@@ -1853,9 +1438,7 @@ pub async fn align_chapter_starts_async(
 
 Snap chapter starts to spoken-title onsets by local waveform analysis.
 
-The synchronous [`align_chapter_starts`](#align_chapter_starts) decodes audio on the calling
-thread, which on an async runtime blocks a worker for the length of the
-analysis. Prefer this from async code.
+Runs in a confined media worker; see the module documentation.
 
 Analysis never fails the acquire: a decode problem leaves the original
 chapter starts in place, matching the synchronous behaviour.
@@ -1870,16 +1453,18 @@ pub type Result<T> = Result<T, MediaError>;
 
 Result alias for media packaging and worker operations in this crate.
 
-## Constants
-
-### MAX_SAMPLE_RATE_HZ
+### JobRunner
 
 ```rust
-pub const MAX_SAMPLE_RATE_HZ: u32 = 768_000;
+pub type JobRunner = fn(MediaJob) -> Result<MediaJobOutput>;
 ```
 
-Highest sample rate a decoded stream may report, in Hz. Anything above
-is refused as malformed rather than handed to an encoder.
+Runs one job on the calling thread: `bookclerk_codecs::run`.
+
+A host never links the codecs, so only tests have one to pass to
+[`MediaPool::in_process`](#mediapoolin_process).
+
+## Constants
 
 ### COVER_THREADS_ENV
 
@@ -1979,6 +1564,15 @@ pub const WORKER_ENFORCEMENT_ENV: &str = "BOOKCLERK_MEDIA_WORKER_ENFORCEMENT";
 ```
 
 Environment variable the pool sets on each worker to select its failure mode.
+
+### MAX_STREAM_VIEW_INPUT_BYTES
+
+```rust
+pub const MAX_STREAM_VIEW_INPUT_BYTES: u64 = _;
+```
+
+Largest `ftyp` and `moov` a stream view reads: a `moov` holds every
+track's sample tables, a few MiB for a long book.
 
 ### TAG_WORKER_ARG
 

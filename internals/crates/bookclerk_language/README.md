@@ -1,4 +1,4 @@
-# bookclerk_resolve::language
+# bookclerk_language
 
 Language codes: one spelling for the many ways stores write a language.
 

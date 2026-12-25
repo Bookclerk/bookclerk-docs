@@ -481,7 +481,7 @@ pub fn canonical_language(raw: &str) -> String
 
 The one spelling the resolver stores and compares for a language.
 
-A language [`crate::normalize_language`](language.md#normalize_language) recognises becomes its short
+A language [`crate::normalize_language`](../bookclerk_language/README.md#normalize_language) recognises becomes its short
 code (`English`, `eng` and `en-US` are all `en`), so the same recording
 sold by two stores lands in one expression. Anything else is kept,
 lower-cased, rather than dropped: an unrecognised language still only

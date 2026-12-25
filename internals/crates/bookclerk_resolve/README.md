@@ -26,6 +26,7 @@ replay test and the store all drive the same code.
 
 ## Re-exports
 
+- [`bookclerk_language::normalize_language`](../bookclerk_language/README.md#normalize_language)
 - [`identifiers::normalize_identifier`](identifiers.md#normalize_identifier)
 - [`identifiers::IdentifierKey`](identifiers.md#identifierkey)
 - [`kinds::Abridgement`](kinds.md#abridgement)
@@ -41,7 +42,6 @@ replay test and the store all drive the same code.
 - [`labels::clean_series_name`](labels.md#clean_series_name)
 - [`labels::series_key`](labels.md#series_key)
 - [`labels::strip_edition_marker`](labels.md#strip_edition_marker)
-- [`language::normalize_language`](language.md#normalize_language)
 - [`listing::stored_marketplace`](listing.md#stored_marketplace)
 - [`listing::stored_product_id`](listing.md#stored_product_id)
 - [`listing::work_match_key`](listing.md#work_match_key)
@@ -80,7 +80,6 @@ replay test and the store all drive the same code.
 - [`identifiers`](identifiers.md): External identifiers: normalisation and the key they are stored under.
 - [`kinds`](kinds.md): Closed vocabularies of the library data model.
 - [`labels`](labels.md): Store labels that name the same thing in different spellings.
-- [`language`](language.md): Language codes: one spelling for the many ways stores write a language.
 - [`listing`](listing.md): The validated listing a storefront reports, and who holds it.
 - [`memory`](memory.md): An in-memory library that reads snapshots and applies plans.
 - [`model`](model.md): Stored rows the resolver reads, the snapshot of them it is given, and the plan of writes it returns.
