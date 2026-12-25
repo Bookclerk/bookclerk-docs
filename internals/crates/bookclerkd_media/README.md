@@ -31,4 +31,5 @@ a crate after it. Codecs run only in the confined media worker
 - [`stats`](stats/README.md): Listening and library stats: what the Stats page shows.
 - [`stored_files`](stored_files.md): Streaming a stored file to a reader: the answer of a copy download (`node_api::copies`) and of a play session's track (`playback`).
 - [`stream_views`](stream_views.md): Single-stream views of stored MP4s: one language of a file that holds several, served to a player as a file of its own (`docs/adr/audio-streams.md`, decision 5).
+- [`up_next`](up_next.md): What the player's lists read beside the book itself: the books the caller put up next, and the places they have been in an edition (`docs/server/playback.md`).
 - [`uploads`](uploads.md): Uploads: a patron adds books by sending files, folders or archives.

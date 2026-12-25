@@ -354,6 +354,7 @@ Returns file-backed and runtime-effective Settings plus per-plugin groups.
   - `host_cpu_cores_max` *number (double)*, **required** — Host max jail CPU in cores (2 d.p.; equals logical CPU count).
   - `jail_cpu_cores` *number (double) or null* — Optional global per-jail CPU ceiling in cores (from `[plugins.jail]`).
   - `output_revision` *integer (int64) or null* — Revision of the `core.output` document the `output.*` values in `settings` were read from; send it back as `expected_output_revision`. `effective["output.revision"]` is the revision this host has applied, which lags the document until the host's next wakeup.
+  - `output_example` *[`OutputExample`](schemas.md#outputexample) or null* — Where a sample book would be saved under the `output.*` values in `settings`; absent when `core.output` could not be read.
 - `401` — The caller is not signed in, or the credential is wrong. Body: [`ApiError`](schemas.md#apierror) (`application/json`)
   - `error` *string*, **required** — Stable machine slug.
   - `message` *string* — Explanation for people.
@@ -435,6 +436,11 @@ Status `200`: The settings.
       "provenance": "platform_bundled",
       "logo": "/api/images/aHR0cHM6Ly93d3cuZ29vZ2xlLmNvbS9zMi9mYXZpY29ucz9kb21haW49bGlicm8uZm0mc3o9MTI4.N14rqh66Bok9-eCqJKBNoQ",
       "description": "Buys and downloads audiobooks from your Libro.fm account.",
+      "name": "Libro.fm",
+      "version": "0.2.0",
+      "entrypoints": [
+        "storefront"
+      ],
       "settings": [
         {
           "key": "container",
@@ -493,7 +499,15 @@ Status `200`: The settings.
   ],
   "host_cpu_cores_max": 8.0,
   "jail_cpu_cores": 2.0,
-  "output_revision": 7
+  "output_revision": 7,
+  "output_example": {
+    "folders": [
+      "Jules Verne",
+      "Extraordinary Voyages",
+      "6 - Twenty Thousand Leagues Under the Seas"
+    ],
+    "file": "Twenty Thousand Leagues Under the Seas [7Q2MZ4] (en).m4b"
+  }
 }
 ```
 
@@ -592,6 +606,32 @@ Schema:
             ],
             "description": "What the plugin is for, as its installed manifest says; absent when\nthe manifest has no description or the plugin is not on this node.",
             "example": "Buys and downloads audiobooks from your Libro.fm account."
+          },
+          "name": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The plugin's own name, as its installed manifest says; absent when\nthe manifest names none or the plugin is not on this node.",
+            "example": "Libro.fm"
+          },
+          "version": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The installed version; absent when the plugin is not on this node.",
+            "example": "0.2.0"
+          },
+          "entrypoints": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "What the plugin provides, as the wire names of its entrypoints\n(`storefront`, `metadata`, `notifier`, and similar). Left out when the\nplugin is not on this node.",
+            "example": [
+              "storefront"
+            ]
           },
           "settings": {
             "type": "array",
@@ -1167,6 +1207,40 @@ Schema:
       "format": "int64",
       "description": "Revision of the `core.output` document the `output.*` values in\n`settings` were read from; send it back as `expected_output_revision`.\n`effective[\"output.revision\"]` is the revision this host has applied,\nwhich lags the document until the host's next wakeup.",
       "example": 7
+    },
+    "output_example": {
+      "oneOf": [
+        {
+          "type": "object",
+          "description": "Where a sample book would be saved under the `output.*` values in\n`settings`; absent when `core.output` could not be read.",
+          "required": [
+            "folders",
+            "file"
+          ],
+          "properties": {
+            "folders": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "description": "The folders, outermost first. Empty when the naming writes none.",
+              "example": [
+                "Jules Verne",
+                "Extraordinary Voyages",
+                "6 - Twenty Thousand Leagues Under the Seas"
+              ]
+            },
+            "file": {
+              "type": "string",
+              "description": "The audio file's name; the first chapter's for a file per chapter.",
+              "example": "Twenty Thousand Leagues Under the Seas [7Q2MZ4] (en).m4b"
+            }
+          }
+        },
+        {
+          "type": "null"
+        }
+      ]
     }
   }
 }
@@ -1382,6 +1456,7 @@ Validates, writes, and reloads allowlisted Settings keys under `reload_lock`.
   - `host_cpu_cores_max` *number (double)*, **required** — Host max jail CPU in cores (2 d.p.; equals logical CPU count).
   - `jail_cpu_cores` *number (double) or null* — Optional global per-jail CPU ceiling in cores (from `[plugins.jail]`).
   - `output_revision` *integer (int64) or null* — Revision of the `core.output` document the `output.*` values in `settings` were read from; send it back as `expected_output_revision`. `effective["output.revision"]` is the revision this host has applied, which lags the document until the host's next wakeup.
+  - `output_example` *[`OutputExample`](schemas.md#outputexample) or null* — Where a sample book would be saved under the `output.*` values in `settings`; absent when `core.output` could not be read.
 - `400` — A key is unknown or a value is invalid. As `text/plain`, when the body is not syntactically valid JSON. Body: [`ErrorJson`](schemas.md#errorjson) (`application/json`); string (`text/plain`)
   - `error` *string*, **required** — Machine slug (same as [`ErrorBody::code`]).
   - `message` *string*, **required** — Operator-facing explanation.
@@ -1484,6 +1559,11 @@ Status `200`: The settings after the change.
       "provenance": "platform_bundled",
       "logo": "/api/images/aHR0cHM6Ly93d3cuZ29vZ2xlLmNvbS9zMi9mYXZpY29ucz9kb21haW49bGlicm8uZm0mc3o9MTI4.N14rqh66Bok9-eCqJKBNoQ",
       "description": "Buys and downloads audiobooks from your Libro.fm account.",
+      "name": "Libro.fm",
+      "version": "0.2.0",
+      "entrypoints": [
+        "storefront"
+      ],
       "settings": [
         {
           "key": "container",
@@ -1542,7 +1622,15 @@ Status `200`: The settings after the change.
   ],
   "host_cpu_cores_max": 8.0,
   "jail_cpu_cores": 2.0,
-  "output_revision": 7
+  "output_revision": 7,
+  "output_example": {
+    "folders": [
+      "Jules Verne",
+      "Extraordinary Voyages",
+      "6 - Twenty Thousand Leagues Under the Seas"
+    ],
+    "file": "Twenty Thousand Leagues Under the Seas [7Q2MZ4] (en).m4b"
+  }
 }
 ```
 
@@ -1641,6 +1729,32 @@ Schema:
             ],
             "description": "What the plugin is for, as its installed manifest says; absent when\nthe manifest has no description or the plugin is not on this node.",
             "example": "Buys and downloads audiobooks from your Libro.fm account."
+          },
+          "name": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The plugin's own name, as its installed manifest says; absent when\nthe manifest names none or the plugin is not on this node.",
+            "example": "Libro.fm"
+          },
+          "version": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The installed version; absent when the plugin is not on this node.",
+            "example": "0.2.0"
+          },
+          "entrypoints": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "What the plugin provides, as the wire names of its entrypoints\n(`storefront`, `metadata`, `notifier`, and similar). Left out when the\nplugin is not on this node.",
+            "example": [
+              "storefront"
+            ]
           },
           "settings": {
             "type": "array",
@@ -2216,6 +2330,40 @@ Schema:
       "format": "int64",
       "description": "Revision of the `core.output` document the `output.*` values in\n`settings` were read from; send it back as `expected_output_revision`.\n`effective[\"output.revision\"]` is the revision this host has applied,\nwhich lags the document until the host's next wakeup.",
       "example": 7
+    },
+    "output_example": {
+      "oneOf": [
+        {
+          "type": "object",
+          "description": "Where a sample book would be saved under the `output.*` values in\n`settings`; absent when `core.output` could not be read.",
+          "required": [
+            "folders",
+            "file"
+          ],
+          "properties": {
+            "folders": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "description": "The folders, outermost first. Empty when the naming writes none.",
+              "example": [
+                "Jules Verne",
+                "Extraordinary Voyages",
+                "6 - Twenty Thousand Leagues Under the Seas"
+              ]
+            },
+            "file": {
+              "type": "string",
+              "description": "The audio file's name; the first chapter's for a file per chapter.",
+              "example": "Twenty Thousand Leagues Under the Seas [7Q2MZ4] (en).m4b"
+            }
+          }
+        },
+        {
+          "type": "null"
+        }
+      ]
     }
   }
 }

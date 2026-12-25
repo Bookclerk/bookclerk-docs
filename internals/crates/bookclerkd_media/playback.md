@@ -16,6 +16,9 @@ and their bookmarks.
 | `GET`, `POST /api/library/editions/{id}/bookmarks` | The caller's bookmarks in an edition |
 | `PUT`, `DELETE /api/playback/bookmarks/{id}` | Changes or removes one |
 
+What is up next and where the listener has been are
+[`crate::up_next`](up_next.md)'s routes.
+
 Everything here belongs to the signed-in library user: the operator
 token has no user and is answered 403. An edition outside the caller's
 patron scope reads as unknown (404), exactly as on the library's pages.

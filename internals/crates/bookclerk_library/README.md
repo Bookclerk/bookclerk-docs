@@ -647,9 +647,11 @@ the external guest RPC. This crate owns the greenfield schema
 - `store::playback::MAX_BOOKMARK_TITLE_BYTES`
 - `store::playback::MAX_PLAYBACK_MS`
 - `store::playback::MAX_PLAYER_NAME_BYTES`
+- `store::playback_queue::MAX_QUEUED_WORKS`
 - `store::playback_request::parse_bookmark_edit_request`
 - `store::playback_request::parse_new_bookmark_request`
 - `store::playback_request::parse_open_session_request`
+- `store::playback_request::parse_playback_queue_request`
 - `store::playback_request::parse_playback_sync_request`
 - `store::playback_request::parse_progress_cursor`
 - `store::playback_request::parse_progress_edit_request`
@@ -661,6 +663,7 @@ the external guest RPC. This crate owns the greenfield schema
 - `store::playback_request::NewBookmarkRequest`
 - `store::playback_request::OpenSessionBody`
 - `store::playback_request::OpenSessionRequest`
+- `store::playback_request::PlaybackQueueBody`
 - `store::playback_request::PlaybackSyncBody`
 - `store::playback_request::PlayerKindParam`
 - `store::playback_request::ProgressEditBody`

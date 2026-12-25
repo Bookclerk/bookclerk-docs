@@ -236,6 +236,7 @@ Books in the library, scans and acquires.
 | [`GET /api/library/editions/{id}/cover`](library.md#get-apilibraryeditionsidcover) | Serves the JPEG cover written beside an edition's acquired file on this node's local destination. |
 | [`GET /api/library/editions/{id}/playback`](library.md#get-apilibraryeditionsidplayback) | Reads whether and what the caller may play of an edition, with their own progress and bookmarks. |
 | [`GET /api/library/editions/{id}/patrons`](library.md#get-apilibraryeditionsidpatrons) | Reads where the patrons of the library are in the book an edition releases, on that edition's timeline. |
+| [`GET /api/library/editions/{id}/history`](library.md#get-apilibraryeditionsidhistory) | Reads where the caller stopped each time they listened to an edition, to find a lost place again. |
 | [`GET /api/library/editions/{id}/bookmarks`](library.md#get-apilibraryeditionsidbookmarks) | Lists the caller's bookmarks in an edition. |
 | [`POST /api/library/editions/{id}/bookmarks`](library.md#post-apilibraryeditionsidbookmarks) | Adds a bookmark of the caller's in an edition. |
 | [`GET /api/library/editions/{id}/sample`](library.md#get-apilibraryeditionsidsample) | Plays a few minutes of an edition this node holds. |
@@ -253,6 +254,8 @@ Play sessions, audio streams, listening progress and bookmarks.
 
 | Route | Summary |
 | --- | --- |
+| [`GET /api/playback/queue`](playback.md#get-apiplaybackqueue) | Reads the books the caller put up next in the player. |
+| [`PUT /api/playback/queue`](playback.md#put-apiplaybackqueue) | Replaces the books the caller put up next: adding, moving and taking one out all send the whole list. Books the library does not hold, or the caller may not see, are left out of the stored list and the answer. |
 | [`POST /api/playback/sessions`](playback.md#post-apiplaybacksessions) | Opens a play session for the caller. |
 | [`POST /api/playback/sessions/{id}/sync`](playback.md#post-apiplaybacksessionsidsync) | Reports where the caller is in a playing session. |
 | [`POST /api/playback/sessions/{id}/close`](playback.md#post-apiplaybacksessionsidclose) | Sends a session's last report and ends it. |

@@ -2186,6 +2186,28 @@ One name of a list with what was heard of it.
 - `listened_ms` *integer (int64)*, **required** — Time heard, in milliseconds. A book with several authors counts in full for each. At least 0.
 - `works` *integer*, **required** — How many books that was. At least 0.
 
+## HeardOnJson
+
+What a play session was heard on.
+
+Type: one of `web`, `desktop`, `app`
+
+## HeardPlaceJson
+
+A place the caller stopped at.
+
+- `session_id` *string*, **required** — The play session that ended there.
+- `position_ms` *integer (int64)*, **required** — The place, in milliseconds on the timeline that plays now. At least 0.
+- `at` *string*, **required** — RFC 3339 time they were last heard there.
+- `player` *[`HeardOnJson`](#heardonjson)*, **required** — The kind of player.
+- `player_name` *string*, **required** — The player's own name for itself; may be empty.
+
+## HeardPlacesJson
+
+`GET /api/library/editions/{id}/history` answer.
+
+- `places` *array of [`HeardPlaceJson`](#heardplacejson)*, **required** — The places, the latest first, at most 30.
+
 ## HeldName
 
 Something the library holds a number of books of.
@@ -3905,6 +3927,14 @@ One encoding the media worker writes.
 - `name` *string*, **required** — The output format id that selects it (`m4b`, `mp3` or `opus`).
 - `advanced` *boolean*, **required** — True when settings offer it only under their advanced options, because fewer players open it than M4B and MP3.
 
+## OutputExample
+
+Where a sample book would be saved: the folders inside a storage
+destination, then the file.
+
+- `folders` *array of string*, **required** — The folders, outermost first. Empty when the naming writes none.
+- `file` *string*, **required** — The audio file's name; the first chapter's for a file per chapter.
+
 ## OutputFormat
 
 Post-download output formatting. Default is enriched M4B (tags + chapters).
@@ -4567,6 +4597,18 @@ Type: [`ScanPlanResponse`](#scanplanresponse) or [`ActionResponse`](#actionrespo
 - `languages` *array of string*, **required** — The languages the caller can choose between (normalized codes, `en`), the files' default first: only when this node's copy holds a stream per language; empty otherwise, and a player shows no choice.
 - `language` *string or null* — The language a session would play and `duration_ms` and `chapters` describe: the `language` asked for, else the one the caller's position is in, else the edition's own, else the files' default. Null when `languages` is empty.
 
+## PlaybackQueueBody
+
+`PUT /api/playback/queue` body: the whole list of what is up next.
+
+- `works` *array of string*, **required** — The ids of the works, the next one first: at most 50, each once and at most 128 bytes. An empty list clears the queue.
+
+## PlaybackQueueJson
+
+The books up next.
+
+- `works` *array of [`WorkSummaryJson`](#worksummaryjson)*, **required** — The books, the next one first. One the caller may no longer see is left out.
+
 ## PlaybackSession
 
 A playback session, as `POST /api/items/{id}/play` answers.
@@ -5028,6 +5070,9 @@ Settings UI group for one discovered or loaded plugin.
 - `provenance` *string or null* — Host-evaluated provenance (`platform_bundled`, `verified_staged`, `installed`, …).
 - `logo` *string or null* — Same-origin logo for Settings list rows: the plugin's embedded logo, or a 128 px copy of the remote logo its manifest names.
 - `description` *string or null* — What the plugin is for, as its installed manifest says; absent when the manifest has no description or the plugin is not on this node.
+- `name` *string or null* — The plugin's own name, as its installed manifest says; absent when the manifest names none or the plugin is not on this node.
+- `version` *string or null* — The installed version; absent when the plugin is not on this node.
+- `entrypoints` *array of string* — What the plugin provides, as the wire names of its entrypoints (`storefront`, `metadata`, `notifier`, and similar). Left out when the plugin is not on this node.
 - `settings` *array of [`PluginSettingOption`](#pluginsettingoption)*, **required** — Editable options for this plugin, including `.enabled`.
 - `plugin_instance_id` *string or null* — Plugin instance this group edits; absent for a bootstrap database adapter.
 - `display_name` *string or null* — Operator-facing instance name, when the operator set one.
@@ -6221,6 +6266,7 @@ Settings page payload: file values, effective runtime, and plugin groups.
 - `host_cpu_cores_max` *number (double)*, **required** — Host max jail CPU in cores (2 d.p.; equals logical CPU count).
 - `jail_cpu_cores` *number (double) or null* — Optional global per-jail CPU ceiling in cores (from `[plugins.jail]`).
 - `output_revision` *integer (int64) or null* — Revision of the `core.output` document the `output.*` values in `settings` were read from; send it back as `expected_output_revision`. `effective["output.revision"]` is the revision this host has applied, which lags the document until the host's next wakeup.
+- `output_example` *[`OutputExample`](#outputexample) or null* — Where a sample book would be saved under the `output.*` values in `settings`; absent when `core.output` could not be read.
 
 ## SettingsUpdate
 

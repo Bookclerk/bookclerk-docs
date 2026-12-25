@@ -143,6 +143,7 @@ at the record boundary and uses these entities (`Entity::find`,
 - [`person_profiles`](person_profiles.md): SeaORM entity for the `person_profiles` table.
 - [`person_records`](person_records.md): SeaORM entity for `person_records`: the newest version of each record of a person's own state this install holds (`store::person_records`).
 - [`playback_furthest`](playback_furthest.md): SeaORM entity for `playback_furthest`: the furthest place one person has heard in one edition, per language. Written by `crate::LibraryStore`'s playback methods (`store::playback`).
+- [`playback_queue`](playback_queue.md): SeaORM entity for `playback_queue`: the books one person put up next, in the order they want to hear them. Written by `crate::LibraryStore`'s queue methods (`store::playback_queue`).
 - [`playback_sessions`](playback_sessions.md): SeaORM entity for `playback_sessions`: one stretch of listening by one person on one player. A session is also the leave to stream the edition's files from one destination, checked afresh on every request (`control_plane::copies::authorize_playback`).
 - [`player_card_tokens`](player_card_tokens.md): SeaORM entity for `player_card_tokens`: the access and refresh tokens of player library cards, by SHA-256 (`store::player_cards`).
 - [`player_cards`](player_cards.md): SeaORM entity for `player_cards`: how a player library card (a `player` row of `portal_sessions`) was signed in to (`store::player_cards`).

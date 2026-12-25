@@ -5027,6 +5027,30 @@ quality: string;
 
 ***
 
+### OutputExample
+
+Where a sample book would be saved, inside a storage destination.
+
+#### Properties
+
+##### file
+
+```ts
+file: string;
+```
+
+The audio file; the first chapter's when each chapter is a file.
+
+##### folders
+
+```ts
+folders: string[];
+```
+
+Its folders, outermost first.
+
+***
+
 ### PatronScope
 
 Which part of the library a patron sees.
@@ -6631,6 +6655,14 @@ display_name?: string;
 
 Operator-facing instance name, when set.
 
+##### entrypoints?
+
+```ts
+entrypoints?: string[];
+```
+
+What it provides, as entrypoint wire names (`storefront`, `notifier`, …).
+
 ##### family
 
 ```ts
@@ -6668,6 +6700,14 @@ models?: PluginModelsView;
 ```
 
 The models a model plugin offers, as this node has them; absent for other plugins.
+
+##### name?
+
+```ts
+name?: string;
+```
+
+The plugin's own name from its manifest; absent when it is not on this node.
 
 ##### placement?
 
@@ -6722,6 +6762,14 @@ storage_sync?: StorageSyncView;
 ```
 
 How a storage destination follows outside changes; absent until its first sync pass.
+
+##### version?
+
+```ts
+version?: string;
+```
+
+The installed version; absent when the plugin is not on this node.
 
 ***
 
@@ -8482,6 +8530,14 @@ jail_cpu_cores?: number | null;
 ```
 
 Optional global per-jail CPU ceiling in cores.
+
+##### output\_example?
+
+```ts
+output_example?: OutputExample;
+```
+
+Where a sample book would be saved under those `output.*` values; absent with them.
 
 ##### output\_revision?
 

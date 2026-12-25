@@ -4,6 +4,1270 @@ Play sessions, audio streams, listening progress and bookmarks.
 
 Back to the [web API reference](README.md).
 
+## `GET /api/playback/queue`
+
+Reads the books the caller put up next in the player.
+
+**Access:** The operator, or any library session, including a library card (refused with 403 `transport_insecure` off loopback without TLS, or `clerk_sign_in_unavailable` where remote installs are not served).
+
+**Credentials:** `operatorToken` or `operatorSession` or `portalSession` or `clerkToken`
+
+### Responses
+
+- `200` — The books, the next one first. Body: [`PlaybackQueueJson`](schemas.md#playbackqueuejson) (`application/json`)
+  - `works` *array of [`WorkSummaryJson`](schemas.md#worksummaryjson)*, **required** — The books, the next one first. One the caller may no longer see is left out.
+- `401` — The session ended. Body: [`ErrorMessage`](schemas.md#errormessage) (`application/json`)
+  - `error` *string*, **required** — What went wrong, as the handler describes it.
+- `403` — The session has no library user. A signed-in user who must enroll a second factor first gets `mfa_enrollment_required`. A library card sent over plain HTTP from another machine gets `transport_insecure`. A library card sent where the node API is not mounted gets `clerk_sign_in_unavailable`. Body: [`ErrorMessage`](schemas.md#errormessage) or [`ErrorJson`](schemas.md#errorjson) or [`ErrorJson`](schemas.md#errorjson) or [`ErrorJson`](schemas.md#errorjson) (`application/json`)
+- `500` — The library could not be read. Body: [`ErrorMessage`](schemas.md#errormessage) (`application/json`)
+  - `error` *string*, **required** — What went wrong, as the handler describes it.
+- `503` — The sign-in could not be checked because the library did not answer in time (`session_check_unavailable`). The response carries `Retry-After`; ask again rather than treating the caller as signed out. Body: [`ErrorJson`](schemas.md#errorjson) (`application/json`)
+  - `error` *string*, **required** — Machine slug (same as [`ErrorBody::code`]).
+  - `message` *string*, **required** — Operator-facing explanation.
+  - `status` *integer (int32)*, **required** — Numeric HTTP status (duplicates the response status for clients). At least 0.
+- `504` — The request ran past the API's time budget. Body: string (`text/plain`)
+
+### Example request
+
+```console
+$ curl 'http://127.0.0.1:8787/api/playback/queue' \
+    -H 'Authorization: Bearer <operatorToken>'
+```
+
+```powershell
+Invoke-RestMethod -Uri 'http://127.0.0.1:8787/api/playback/queue' `
+    -Headers @{ Authorization = 'Bearer <operatorToken>' }
+```
+
+```python
+import requests
+
+response = requests.get(
+    "http://127.0.0.1:8787/api/playback/queue",
+    headers={"Authorization": "Bearer <operatorToken>"},
+)
+print(response.status_code, response.text)
+```
+
+```javascript
+const response = await fetch("http://127.0.0.1:8787/api/playback/queue", {
+  headers: { Authorization: "Bearer <operatorToken>" },
+});
+console.log(response.status, await response.text());
+```
+
+```rust
+let client = reqwest::Client::new();
+let response = client
+    .get("http://127.0.0.1:8787/api/playback/queue")
+    .header("Authorization", "Bearer <operatorToken>")
+    .send()
+    .await?;
+println!("{} {}", response.status(), response.text().await?);
+```
+
+### Example response
+
+Status `200`: The books, the next one first.
+
+```json
+{
+  "works": [
+    {
+      "id": "0b8f6a52-3c1d-4e2f-9a7b-6c5d4e3f2a1b",
+      "kind": "book",
+      "title": "The Left Hand of Darkness",
+      "authors": "Ursula K. Le Guin",
+      "series": "Hainish Cycle",
+      "series_position": "4",
+      "cover_edition_id": "7c1d2e3f-4a5b-4c6d-8e7f-9a0b1c2d3e4f",
+      "cover_path": "/api/covers/eyJ1IjoiaHR0cHM6Ly9pbWFnZXMuZXhhbXBsZS5jb20vYy5qcGcifQ",
+      "media_kinds": [
+        "audio"
+      ],
+      "acquire_status": "not_acquired",
+      "edition_count": 2,
+      "holding_count": 3,
+      "added_at": "2026-11-14T09:30:00.000000Z",
+      "length_minutes": 1212,
+      "purchased_at": "2024-03-02T18:04:11Z",
+      "acquirable_editions": 1,
+      "narrators": [
+        "George Guidall"
+      ],
+      "stores": [
+        "audible"
+      ],
+      "listening": {
+        "is_finished": false,
+        "is_started": true,
+        "position_ms": 5400000,
+        "duration_ms": 40920000
+      },
+      "taste_match": 83
+    }
+  ]
+}
+```
+
+Schema:
+
+```json
+{
+  "type": "object",
+  "description": "The books up next.",
+  "required": [
+    "works"
+  ],
+  "properties": {
+    "works": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "description": "One work in a page of `GET /api/library/works`.",
+        "required": [
+          "id",
+          "kind",
+          "title",
+          "media_kinds",
+          "acquire_status",
+          "edition_count",
+          "holding_count",
+          "added_at",
+          "acquirable_editions",
+          "narrators",
+          "stores"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Work id.",
+            "example": "0b8f6a52-3c1d-4e2f-9a7b-6c5d4e3f2a1b"
+          },
+          "kind": {
+            "type": "string",
+            "description": "Book or podcast.",
+            "enum": [
+              "book",
+              "podcast"
+            ]
+          },
+          "title": {
+            "type": "string",
+            "description": "Display title.",
+            "example": "The Left Hand of Darkness"
+          },
+          "authors": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Authors (hosts for a podcast), joined for display.",
+            "example": "Ursula K. Le Guin"
+          },
+          "series": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "First series the work belongs to.",
+            "example": "Hainish Cycle"
+          },
+          "series_position": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Position in `series`, as the store gave it.",
+            "example": "4"
+          },
+          "cover_edition_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The edition whose cover the list shows.",
+            "example": "7c1d2e3f-4a5b-4c6d-8e7f-9a0b1c2d3e4f"
+          },
+          "cover_path": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Same-origin path of that cover, when it has one.",
+            "example": "/api/covers/eyJ1IjoiaHR0cHM6Ly9pbWFnZXMuZXhhbXBsZS5jb20vYy5qcGcifQ"
+          },
+          "media_kinds": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "description": "Carrier of an edition (`editions.media_kind`).",
+              "enum": [
+                "audio",
+                "ebook",
+                "print"
+              ]
+            },
+            "description": "Carriers of the work's editions."
+          },
+          "acquire_status": {
+            "type": "string",
+            "description": "The furthest acquire state any edition reached.",
+            "enum": [
+              "not_acquired",
+              "queued",
+              "downloading",
+              "acquired",
+              "error"
+            ]
+          },
+          "edition_count": {
+            "type": "integer",
+            "format": "int64",
+            "description": "How many editions the work has.",
+            "example": 2,
+            "minimum": 0
+          },
+          "holding_count": {
+            "type": "integer",
+            "format": "int64",
+            "description": "How many holdings the work's listings have.",
+            "example": 3,
+            "minimum": 0
+          },
+          "added_at": {
+            "type": "string",
+            "description": "RFC 3339 time of the newest holding.",
+            "example": "2026-11-14T09:30:00.000000Z"
+          },
+          "length_minutes": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "Runtime in minutes of the longest held edition, when known.",
+            "example": 1212,
+            "minimum": 0
+          },
+          "purchased_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "RFC 3339 time of the newest purchase a store reported.",
+            "example": "2024-03-02T18:04:11Z"
+          },
+          "acquirable_editions": {
+            "type": "integer",
+            "format": "int64",
+            "description": "How many held editions an acquire would still queue: neither\nacquired, queued nor downloading. The library offers Acquire while\nit is above 0, even when `acquire_status` is `acquired` (an acquired\naudio edition beside a held ebook, or a second narration).",
+            "example": 1,
+            "minimum": 0
+          },
+          "narrators": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Narrators of the work's editions, by name.",
+            "example": [
+              "George Guidall"
+            ]
+          },
+          "stores": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The stores the work is held through: the id of the deployed\nstorefront (what store names and icons are looked up by), or the\nplugin key of one that is not deployed on this node.",
+            "example": [
+              "audible"
+            ]
+          },
+          "listening": {
+            "oneOf": [
+              {
+                "type": "object",
+                "description": "How far the caller is in the work; absent when they have not\nstarted it, and for a caller with no listening of their own.",
+                "required": [
+                  "is_finished",
+                  "is_started"
+                ],
+                "properties": {
+                  "is_finished": {
+                    "type": "boolean",
+                    "description": "Whether they finished the work: marked so here, or finished in a\nconnected player and not marked unfinished since.",
+                    "example": false
+                  },
+                  "is_started": {
+                    "type": "boolean",
+                    "description": "Whether they have played any of it, here or in a connected player.\nTrue without a `position_ms` when that player only told the share\nof the work they are through.",
+                    "example": true
+                  },
+                  "position_ms": {
+                    "type": [
+                      "integer",
+                      "null"
+                    ],
+                    "format": "int64",
+                    "description": "Milliseconds from the start of the edition they last played to\nwhere they are; absent once they reached its end.",
+                    "example": 5400000,
+                    "minimum": 0
+                  },
+                  "duration_ms": {
+                    "type": [
+                      "integer",
+                      "null"
+                    ],
+                    "format": "int64",
+                    "description": "That edition's runtime in milliseconds, once a player reported it.",
+                    "example": 40920000,
+                    "minimum": 0
+                  }
+                }
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "taste_match": {
+            "oneOf": [
+              {
+                "type": "integer",
+                "format": "int32",
+                "description": "How well the work goes with the caller's taste, 0 to 100, as their\nshelves rank it; absent when that is not known.",
+                "example": 83,
+                "maximum": 100,
+                "minimum": 0
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      },
+      "description": "The books, the next one first. One the caller may no longer see is\nleft out."
+    }
+  }
+}
+```
+
+Status `401`: The session ended.
+
+```json
+{
+  "error": "sign in again"
+}
+```
+
+Schema:
+
+```json
+{
+  "type": "object",
+  "description": "JSON error object with a single `error` message, written by handlers\nthat report a library or plugin error in their own words.",
+  "required": [
+    "error"
+  ],
+  "properties": {
+    "error": {
+      "type": "string",
+      "description": "What went wrong, as the handler describes it.",
+      "example": "plugin instance 3f9c2b7e-1d4a-4c8e-9b2f-6a7d8e9f0a1b not found"
+    }
+  }
+}
+```
+
+Status `403`: The session has no library user. A signed-in user who must enroll a second factor first gets `mfa_enrollment_required`. A library card sent over plain HTTP from another machine gets `transport_insecure`. A library card sent where the node API is not mounted gets `clerk_sign_in_unavailable`.
+
+```json
+{
+  "error": "clerk_sign_in_unavailable",
+  "message": "This library does not accept clerks on this address.",
+  "status": 403
+}
+```
+
+Schema:
+
+```json
+{
+  "anyOf": [
+    {
+      "anyOf": [
+        {
+          "anyOf": [
+            {
+              "type": "object",
+              "description": "JSON error object with a single `error` message, written by handlers\nthat report a library or plugin error in their own words.",
+              "required": [
+                "error"
+              ],
+              "properties": {
+                "error": {
+                  "type": "string",
+                  "description": "What went wrong, as the handler describes it.",
+                  "example": "plugin instance 3f9c2b7e-1d4a-4c8e-9b2f-6a7d8e9f0a1b not found"
+                }
+              }
+            },
+            {
+              "type": "object",
+              "description": "JSON error object (`error`, `message`, numeric `status`) for API clients.",
+              "required": [
+                "error",
+                "message",
+                "status"
+              ],
+              "properties": {
+                "error": {
+                  "type": "string",
+                  "description": "Machine slug (same as [`ErrorBody::code`]).",
+                  "example": "not_found"
+                },
+                "message": {
+                  "type": "string",
+                  "description": "Operator-facing explanation.",
+                  "example": "That page or resource was not found."
+                },
+                "status": {
+                  "type": "integer",
+                  "format": "int32",
+                  "description": "Numeric HTTP status (duplicates the response status for clients).",
+                  "example": 404,
+                  "minimum": 0
+                }
+              }
+            }
+          ]
+        },
+        {
+          "type": "object",
+          "description": "JSON error object (`error`, `message`, numeric `status`) for API clients.",
+          "required": [
+            "error",
+            "message",
+            "status"
+          ],
+          "properties": {
+            "error": {
+              "type": "string",
+              "description": "Machine slug (same as [`ErrorBody::code`]).",
+              "example": "not_found"
+            },
+            "message": {
+              "type": "string",
+              "description": "Operator-facing explanation.",
+              "example": "That page or resource was not found."
+            },
+            "status": {
+              "type": "integer",
+              "format": "int32",
+              "description": "Numeric HTTP status (duplicates the response status for clients).",
+              "example": 404,
+              "minimum": 0
+            }
+          }
+        }
+      ]
+    },
+    {
+      "type": "object",
+      "description": "JSON error object (`error`, `message`, numeric `status`) for API clients.",
+      "required": [
+        "error",
+        "message",
+        "status"
+      ],
+      "properties": {
+        "error": {
+          "type": "string",
+          "description": "Machine slug (same as [`ErrorBody::code`]).",
+          "example": "not_found"
+        },
+        "message": {
+          "type": "string",
+          "description": "Operator-facing explanation.",
+          "example": "That page or resource was not found."
+        },
+        "status": {
+          "type": "integer",
+          "format": "int32",
+          "description": "Numeric HTTP status (duplicates the response status for clients).",
+          "example": 404,
+          "minimum": 0
+        }
+      }
+    }
+  ]
+}
+```
+
+Status `500`: The library could not be read.
+
+```json
+{
+  "error": "the library could not be read"
+}
+```
+
+Schema:
+
+```json
+{
+  "type": "object",
+  "description": "JSON error object with a single `error` message, written by handlers\nthat report a library or plugin error in their own words.",
+  "required": [
+    "error"
+  ],
+  "properties": {
+    "error": {
+      "type": "string",
+      "description": "What went wrong, as the handler describes it.",
+      "example": "plugin instance 3f9c2b7e-1d4a-4c8e-9b2f-6a7d8e9f0a1b not found"
+    }
+  }
+}
+```
+
+Status `503`: The sign-in could not be checked because the library did not answer in time (`session_check_unavailable`). The response carries `Retry-After`; ask again rather than treating the caller as signed out.
+
+```json
+{
+  "error": "session_check_unavailable",
+  "message": "Your sign-in could not be checked yet. Try again in a moment.",
+  "status": 503
+}
+```
+
+Schema:
+
+```json
+{
+  "type": "object",
+  "description": "JSON error object (`error`, `message`, numeric `status`) for API clients.",
+  "required": [
+    "error",
+    "message",
+    "status"
+  ],
+  "properties": {
+    "error": {
+      "type": "string",
+      "description": "Machine slug (same as [`ErrorBody::code`]).",
+      "example": "not_found"
+    },
+    "message": {
+      "type": "string",
+      "description": "Operator-facing explanation.",
+      "example": "That page or resource was not found."
+    },
+    "status": {
+      "type": "integer",
+      "format": "int32",
+      "description": "Numeric HTTP status (duplicates the response status for clients).",
+      "example": 404,
+      "minimum": 0
+    }
+  }
+}
+```
+
+Status `504`: The request ran past the API's time budget.
+
+```text
+request timed out
+```
+
+Schema:
+
+A `text/plain` body: a string.
+
+## `PUT /api/playback/queue`
+
+Replaces the books the caller put up next: adding, moving and taking one
+out all send the whole list. Books the library does not hold, or the
+caller may not see, are left out of the stored list and the answer.
+
+**Access:** The operator, or any library session, including a library card (refused with 403 `transport_insecure` off loopback without TLS, or `clerk_sign_in_unavailable` where remote installs are not served).
+
+**Credentials:** `operatorToken` or `operatorSession` or `portalSession` or `clerkToken`
+
+### Request body
+
+`application/json`: [`PlaybackQueueBody`](schemas.md#playbackqueuebody)
+
+- `works` *array of string*, **required** — The ids of the works, the next one first: at most 50, each once and at most 128 bytes. An empty list clears the queue.
+
+### Responses
+
+- `200` — The books after the change, the next one first. Body: [`PlaybackQueueJson`](schemas.md#playbackqueuejson) (`application/json`)
+  - `works` *array of [`WorkSummaryJson`](schemas.md#worksummaryjson)*, **required** — The books, the next one first. One the caller may no longer see is left out.
+- `400` — The list has over 50 books, names one twice, or has an id that is empty or too long. As `text/plain`, when the body is not syntactically valid JSON. Body: [`ErrorMessage`](schemas.md#errormessage) (`application/json`); string (`text/plain`)
+  - `error` *string*, **required** — What went wrong, as the handler describes it.
+- `401` — The session ended. Body: [`ErrorMessage`](schemas.md#errormessage) (`application/json`)
+  - `error` *string*, **required** — What went wrong, as the handler describes it.
+- `403` — The session has no library user. A signed-in user who must enroll a second factor first gets `mfa_enrollment_required`. A library card sent over plain HTTP from another machine gets `transport_insecure`. A library card sent where the node API is not mounted gets `clerk_sign_in_unavailable`. A write sent with a session cookie but without a matching `Origin` or `Referer` is refused. Body: [`ErrorMessage`](schemas.md#errormessage) or [`ErrorJson`](schemas.md#errorjson) or [`ErrorJson`](schemas.md#errorjson) or [`ErrorJson`](schemas.md#errorjson) (`application/json`)
+- `413` — The body is over 4096 bytes. As `text/plain`, when the body is larger than 2 MB. Body: [`ErrorMessage`](schemas.md#errormessage) (`application/json`); string (`text/plain`)
+  - `error` *string*, **required** — What went wrong, as the handler describes it.
+- `415` — The request did not declare a JSON body. Body: string (`text/plain`)
+- `422` — The JSON does not fit the body: a missing field, a wrong type or an unknown shape. Body: string (`text/plain`)
+- `500` — The library could not be read or written. Body: [`ErrorMessage`](schemas.md#errormessage) (`application/json`)
+  - `error` *string*, **required** — What went wrong, as the handler describes it.
+- `503` — The sign-in could not be checked because the library did not answer in time (`session_check_unavailable`). The response carries `Retry-After`; ask again rather than treating the caller as signed out. Body: [`ErrorJson`](schemas.md#errorjson) (`application/json`)
+  - `error` *string*, **required** — Machine slug (same as [`ErrorBody::code`]).
+  - `message` *string*, **required** — Operator-facing explanation.
+  - `status` *integer (int32)*, **required** — Numeric HTTP status (duplicates the response status for clients). At least 0.
+- `504` — The request ran past the API's time budget. Body: string (`text/plain`)
+
+### Example request
+
+```console
+$ curl 'http://127.0.0.1:8787/api/playback/queue' \
+    -X PUT \
+    -H 'Authorization: Bearer <operatorToken>' \
+    -H 'Content-Type: application/json' \
+    -d '{"works": ["0b8f6a52-3c1d-4e2f-9a7b-6c5d4e3f2a1b"]}'
+```
+
+```powershell
+Invoke-RestMethod -Uri 'http://127.0.0.1:8787/api/playback/queue' `
+    -Method Put `
+    -Headers @{ Authorization = 'Bearer <operatorToken>' } `
+    -ContentType 'application/json' `
+    -Body '{"works": ["0b8f6a52-3c1d-4e2f-9a7b-6c5d4e3f2a1b"]}'
+```
+
+```python
+import requests
+
+response = requests.put(
+    "http://127.0.0.1:8787/api/playback/queue",
+    headers={"Authorization": "Bearer <operatorToken>"},
+    json={"works": ["0b8f6a52-3c1d-4e2f-9a7b-6c5d4e3f2a1b"]},
+)
+print(response.status_code, response.text)
+```
+
+```javascript
+const response = await fetch("http://127.0.0.1:8787/api/playback/queue", {
+  method: "PUT",
+  headers: { Authorization: "Bearer <operatorToken>", "Content-Type": "application/json" },
+  body: JSON.stringify({"works": ["0b8f6a52-3c1d-4e2f-9a7b-6c5d4e3f2a1b"]}),
+});
+console.log(response.status, await response.text());
+```
+
+```rust
+let client = reqwest::Client::new();
+let response = client
+    .put("http://127.0.0.1:8787/api/playback/queue")
+    .header("Authorization", "Bearer <operatorToken>")
+    .json(&serde_json::json!({"works": ["0b8f6a52-3c1d-4e2f-9a7b-6c5d4e3f2a1b"]}))
+    .send()
+    .await?;
+println!("{} {}", response.status(), response.text().await?);
+```
+
+### Example response
+
+Status `200`: The books after the change, the next one first.
+
+```json
+{
+  "works": [
+    {
+      "id": "0b8f6a52-3c1d-4e2f-9a7b-6c5d4e3f2a1b",
+      "kind": "book",
+      "title": "The Left Hand of Darkness",
+      "authors": "Ursula K. Le Guin",
+      "series": "Hainish Cycle",
+      "series_position": "4",
+      "cover_edition_id": "7c1d2e3f-4a5b-4c6d-8e7f-9a0b1c2d3e4f",
+      "cover_path": "/api/covers/eyJ1IjoiaHR0cHM6Ly9pbWFnZXMuZXhhbXBsZS5jb20vYy5qcGcifQ",
+      "media_kinds": [
+        "audio"
+      ],
+      "acquire_status": "not_acquired",
+      "edition_count": 2,
+      "holding_count": 3,
+      "added_at": "2026-11-14T09:30:00.000000Z",
+      "length_minutes": 1212,
+      "purchased_at": "2024-03-02T18:04:11Z",
+      "acquirable_editions": 1,
+      "narrators": [
+        "George Guidall"
+      ],
+      "stores": [
+        "audible"
+      ],
+      "listening": {
+        "is_finished": false,
+        "is_started": true,
+        "position_ms": 5400000,
+        "duration_ms": 40920000
+      },
+      "taste_match": 83
+    }
+  ]
+}
+```
+
+Schema:
+
+```json
+{
+  "type": "object",
+  "description": "The books up next.",
+  "required": [
+    "works"
+  ],
+  "properties": {
+    "works": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "description": "One work in a page of `GET /api/library/works`.",
+        "required": [
+          "id",
+          "kind",
+          "title",
+          "media_kinds",
+          "acquire_status",
+          "edition_count",
+          "holding_count",
+          "added_at",
+          "acquirable_editions",
+          "narrators",
+          "stores"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Work id.",
+            "example": "0b8f6a52-3c1d-4e2f-9a7b-6c5d4e3f2a1b"
+          },
+          "kind": {
+            "type": "string",
+            "description": "Book or podcast.",
+            "enum": [
+              "book",
+              "podcast"
+            ]
+          },
+          "title": {
+            "type": "string",
+            "description": "Display title.",
+            "example": "The Left Hand of Darkness"
+          },
+          "authors": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Authors (hosts for a podcast), joined for display.",
+            "example": "Ursula K. Le Guin"
+          },
+          "series": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "First series the work belongs to.",
+            "example": "Hainish Cycle"
+          },
+          "series_position": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Position in `series`, as the store gave it.",
+            "example": "4"
+          },
+          "cover_edition_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The edition whose cover the list shows.",
+            "example": "7c1d2e3f-4a5b-4c6d-8e7f-9a0b1c2d3e4f"
+          },
+          "cover_path": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Same-origin path of that cover, when it has one.",
+            "example": "/api/covers/eyJ1IjoiaHR0cHM6Ly9pbWFnZXMuZXhhbXBsZS5jb20vYy5qcGcifQ"
+          },
+          "media_kinds": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "description": "Carrier of an edition (`editions.media_kind`).",
+              "enum": [
+                "audio",
+                "ebook",
+                "print"
+              ]
+            },
+            "description": "Carriers of the work's editions."
+          },
+          "acquire_status": {
+            "type": "string",
+            "description": "The furthest acquire state any edition reached.",
+            "enum": [
+              "not_acquired",
+              "queued",
+              "downloading",
+              "acquired",
+              "error"
+            ]
+          },
+          "edition_count": {
+            "type": "integer",
+            "format": "int64",
+            "description": "How many editions the work has.",
+            "example": 2,
+            "minimum": 0
+          },
+          "holding_count": {
+            "type": "integer",
+            "format": "int64",
+            "description": "How many holdings the work's listings have.",
+            "example": 3,
+            "minimum": 0
+          },
+          "added_at": {
+            "type": "string",
+            "description": "RFC 3339 time of the newest holding.",
+            "example": "2026-11-14T09:30:00.000000Z"
+          },
+          "length_minutes": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "Runtime in minutes of the longest held edition, when known.",
+            "example": 1212,
+            "minimum": 0
+          },
+          "purchased_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "RFC 3339 time of the newest purchase a store reported.",
+            "example": "2024-03-02T18:04:11Z"
+          },
+          "acquirable_editions": {
+            "type": "integer",
+            "format": "int64",
+            "description": "How many held editions an acquire would still queue: neither\nacquired, queued nor downloading. The library offers Acquire while\nit is above 0, even when `acquire_status` is `acquired` (an acquired\naudio edition beside a held ebook, or a second narration).",
+            "example": 1,
+            "minimum": 0
+          },
+          "narrators": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Narrators of the work's editions, by name.",
+            "example": [
+              "George Guidall"
+            ]
+          },
+          "stores": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The stores the work is held through: the id of the deployed\nstorefront (what store names and icons are looked up by), or the\nplugin key of one that is not deployed on this node.",
+            "example": [
+              "audible"
+            ]
+          },
+          "listening": {
+            "oneOf": [
+              {
+                "type": "object",
+                "description": "How far the caller is in the work; absent when they have not\nstarted it, and for a caller with no listening of their own.",
+                "required": [
+                  "is_finished",
+                  "is_started"
+                ],
+                "properties": {
+                  "is_finished": {
+                    "type": "boolean",
+                    "description": "Whether they finished the work: marked so here, or finished in a\nconnected player and not marked unfinished since.",
+                    "example": false
+                  },
+                  "is_started": {
+                    "type": "boolean",
+                    "description": "Whether they have played any of it, here or in a connected player.\nTrue without a `position_ms` when that player only told the share\nof the work they are through.",
+                    "example": true
+                  },
+                  "position_ms": {
+                    "type": [
+                      "integer",
+                      "null"
+                    ],
+                    "format": "int64",
+                    "description": "Milliseconds from the start of the edition they last played to\nwhere they are; absent once they reached its end.",
+                    "example": 5400000,
+                    "minimum": 0
+                  },
+                  "duration_ms": {
+                    "type": [
+                      "integer",
+                      "null"
+                    ],
+                    "format": "int64",
+                    "description": "That edition's runtime in milliseconds, once a player reported it.",
+                    "example": 40920000,
+                    "minimum": 0
+                  }
+                }
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "taste_match": {
+            "oneOf": [
+              {
+                "type": "integer",
+                "format": "int32",
+                "description": "How well the work goes with the caller's taste, 0 to 100, as their\nshelves rank it; absent when that is not known.",
+                "example": 83,
+                "maximum": 100,
+                "minimum": 0
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      },
+      "description": "The books, the next one first. One the caller may no longer see is\nleft out."
+    }
+  }
+}
+```
+
+Status `400`: The list has over 50 books, names one twice, or has an id that is empty or too long. As `text/plain`, when the body is not syntactically valid JSON.
+
+```json
+{
+  "error": "a book can be up next only once"
+}
+```
+
+Schema:
+
+```json
+{
+  "type": "object",
+  "description": "JSON error object with a single `error` message, written by handlers\nthat report a library or plugin error in their own words.",
+  "required": [
+    "error"
+  ],
+  "properties": {
+    "error": {
+      "type": "string",
+      "description": "What went wrong, as the handler describes it.",
+      "example": "plugin instance 3f9c2b7e-1d4a-4c8e-9b2f-6a7d8e9f0a1b not found"
+    }
+  }
+}
+```
+
+Status `401`: The session ended.
+
+```json
+{
+  "error": "sign in again"
+}
+```
+
+Schema:
+
+```json
+{
+  "type": "object",
+  "description": "JSON error object with a single `error` message, written by handlers\nthat report a library or plugin error in their own words.",
+  "required": [
+    "error"
+  ],
+  "properties": {
+    "error": {
+      "type": "string",
+      "description": "What went wrong, as the handler describes it.",
+      "example": "plugin instance 3f9c2b7e-1d4a-4c8e-9b2f-6a7d8e9f0a1b not found"
+    }
+  }
+}
+```
+
+Status `403`: The session has no library user. A signed-in user who must enroll a second factor first gets `mfa_enrollment_required`. A library card sent over plain HTTP from another machine gets `transport_insecure`. A library card sent where the node API is not mounted gets `clerk_sign_in_unavailable`. A write sent with a session cookie but without a matching `Origin` or `Referer` is refused.
+
+```json
+{
+  "error": "clerk_sign_in_unavailable",
+  "message": "This library does not accept clerks on this address.",
+  "status": 403
+}
+```
+
+Schema:
+
+```json
+{
+  "anyOf": [
+    {
+      "anyOf": [
+        {
+          "anyOf": [
+            {
+              "type": "object",
+              "description": "JSON error object with a single `error` message, written by handlers\nthat report a library or plugin error in their own words.",
+              "required": [
+                "error"
+              ],
+              "properties": {
+                "error": {
+                  "type": "string",
+                  "description": "What went wrong, as the handler describes it.",
+                  "example": "plugin instance 3f9c2b7e-1d4a-4c8e-9b2f-6a7d8e9f0a1b not found"
+                }
+              }
+            },
+            {
+              "type": "object",
+              "description": "JSON error object (`error`, `message`, numeric `status`) for API clients.",
+              "required": [
+                "error",
+                "message",
+                "status"
+              ],
+              "properties": {
+                "error": {
+                  "type": "string",
+                  "description": "Machine slug (same as [`ErrorBody::code`]).",
+                  "example": "not_found"
+                },
+                "message": {
+                  "type": "string",
+                  "description": "Operator-facing explanation.",
+                  "example": "That page or resource was not found."
+                },
+                "status": {
+                  "type": "integer",
+                  "format": "int32",
+                  "description": "Numeric HTTP status (duplicates the response status for clients).",
+                  "example": 404,
+                  "minimum": 0
+                }
+              }
+            }
+          ]
+        },
+        {
+          "type": "object",
+          "description": "JSON error object (`error`, `message`, numeric `status`) for API clients.",
+          "required": [
+            "error",
+            "message",
+            "status"
+          ],
+          "properties": {
+            "error": {
+              "type": "string",
+              "description": "Machine slug (same as [`ErrorBody::code`]).",
+              "example": "not_found"
+            },
+            "message": {
+              "type": "string",
+              "description": "Operator-facing explanation.",
+              "example": "That page or resource was not found."
+            },
+            "status": {
+              "type": "integer",
+              "format": "int32",
+              "description": "Numeric HTTP status (duplicates the response status for clients).",
+              "example": 404,
+              "minimum": 0
+            }
+          }
+        }
+      ]
+    },
+    {
+      "type": "object",
+      "description": "JSON error object (`error`, `message`, numeric `status`) for API clients.",
+      "required": [
+        "error",
+        "message",
+        "status"
+      ],
+      "properties": {
+        "error": {
+          "type": "string",
+          "description": "Machine slug (same as [`ErrorBody::code`]).",
+          "example": "not_found"
+        },
+        "message": {
+          "type": "string",
+          "description": "Operator-facing explanation.",
+          "example": "That page or resource was not found."
+        },
+        "status": {
+          "type": "integer",
+          "format": "int32",
+          "description": "Numeric HTTP status (duplicates the response status for clients).",
+          "example": 404,
+          "minimum": 0
+        }
+      }
+    }
+  ]
+}
+```
+
+Status `413`: The body is over 4096 bytes. As `text/plain`, when the body is larger than 2 MB.
+
+```json
+{
+  "error": "the body is at most 4096 bytes"
+}
+```
+
+Schema:
+
+```json
+{
+  "type": "object",
+  "description": "JSON error object with a single `error` message, written by handlers\nthat report a library or plugin error in their own words.",
+  "required": [
+    "error"
+  ],
+  "properties": {
+    "error": {
+      "type": "string",
+      "description": "What went wrong, as the handler describes it.",
+      "example": "plugin instance 3f9c2b7e-1d4a-4c8e-9b2f-6a7d8e9f0a1b not found"
+    }
+  }
+}
+```
+
+Status `415`: The request did not declare a JSON body.
+
+```text
+Expected request with `Content-Type: application/json`
+```
+
+Schema:
+
+A `text/plain` body: a string.
+
+Status `422`: The JSON does not fit the body: a missing field, a wrong type or an unknown shape.
+
+```text
+Failed to deserialize the JSON body into the target type: missing field `works` at line 1 column 2
+```
+
+Schema:
+
+A `text/plain` body: a string.
+
+Status `500`: The library could not be read or written.
+
+```json
+{
+  "error": "the listening state could not be written"
+}
+```
+
+Schema:
+
+```json
+{
+  "type": "object",
+  "description": "JSON error object with a single `error` message, written by handlers\nthat report a library or plugin error in their own words.",
+  "required": [
+    "error"
+  ],
+  "properties": {
+    "error": {
+      "type": "string",
+      "description": "What went wrong, as the handler describes it.",
+      "example": "plugin instance 3f9c2b7e-1d4a-4c8e-9b2f-6a7d8e9f0a1b not found"
+    }
+  }
+}
+```
+
+Status `503`: The sign-in could not be checked because the library did not answer in time (`session_check_unavailable`). The response carries `Retry-After`; ask again rather than treating the caller as signed out.
+
+```json
+{
+  "error": "session_check_unavailable",
+  "message": "Your sign-in could not be checked yet. Try again in a moment.",
+  "status": 503
+}
+```
+
+Schema:
+
+```json
+{
+  "type": "object",
+  "description": "JSON error object (`error`, `message`, numeric `status`) for API clients.",
+  "required": [
+    "error",
+    "message",
+    "status"
+  ],
+  "properties": {
+    "error": {
+      "type": "string",
+      "description": "Machine slug (same as [`ErrorBody::code`]).",
+      "example": "not_found"
+    },
+    "message": {
+      "type": "string",
+      "description": "Operator-facing explanation.",
+      "example": "That page or resource was not found."
+    },
+    "status": {
+      "type": "integer",
+      "format": "int32",
+      "description": "Numeric HTTP status (duplicates the response status for clients).",
+      "example": 404,
+      "minimum": 0
+    }
+  }
+}
+```
+
+Status `504`: The request ran past the API's time budget.
+
+```text
+request timed out
+```
+
+Schema:
+
+A `text/plain` body: a string.
+
 ## `POST /api/playback/sessions`
 
 Opens a play session for the caller.
