@@ -62,7 +62,6 @@ The crates the hosts are built from. Not a stable API.
 | [`bookclerk_node_client`](bookclerk_node_client/README.md) | Branch-node client: enrollment, the pinned owner socket, heartbeats, claimed work, token write-back, wakes and resume |
 | [`bookclerk_node_proto`](bookclerk_node_proto/README.md) | Branch-node protocol: node API frames, handshake signatures, key checks, and sealed boxes |
 | [`bookclerk_observability`](bookclerk_observability/README.md) | Observability destinations: the observability settings document, head sampling, per-destination buffers, OTLP batches and built-in metrics |
-| [`bookclerk_onnxruntime`](bookclerk_onnxruntime/README.md) | Pin and fetch of the ONNX Runtime shared library the model plugin loads |
 | [`bookclerk_player_api`](bookclerk_player_api/README.md) | Sans-IO request parsers, response shapes and Socket.io framing of the host's /player API for audiobook player apps |
 | [`bookclerk_player_engine`](bookclerk_player_engine/README.md) | Native playback for the desktop window: speed change, rate conversion and one-track playback over PCM from the media worker |
 | [`bookclerk_plugin_abi_sql`](bookclerk_plugin_abi_sql/README.md) | BookclerkSQL types, grammar and guest admission of the Bookclerk plugin ABI |
@@ -74,7 +73,7 @@ The crates the hosts are built from. Not a stable API.
 | [`bookclerk_scan_delta`](bookclerk_scan_delta/README.md) | Hash-based scan deltas for first-party storefronts with no change feed, kept in the plugin's own database |
 | [`bookclerk_search`](bookclerk_search/README.md) | Full-text search over library works (Tantivy) |
 | [`bookclerk_secrets`](bookclerk_secrets/README.md) | Bookclerk's keys and sealing: master.key, sealed secrets, password and token hashing, the database credential |
-| [`bookclerk_sentencepiece`](bookclerk_sentencepiece/README.md) | Safe wrapper over the SentencePiece Lite tokenizer runtime, built from the pinned sources under third_party/sentencepiece-lite |
+| [`bookclerk_sentencepiece`](bookclerk_sentencepiece/README.md) | SentencePiece BPE tokenizer for models in the SentencePiece Lite format, in safe Rust |
 | [`bookclerk_source`](bookclerk_source/README.md) | Host-side ContentSource trait and source registry; re-exports the storefront types guests share |
 | [`bookclerk_storage`](bookclerk_storage/README.md) | Pluggable storage backends for acquired audiobooks |
 | [`bookclerk_storefront`](bookclerk_storefront/README.md) | Types storefront guests share with the host: DTOs, ABI conversions and listing helpers, with no database, ORM or OpenAPI dependencies |

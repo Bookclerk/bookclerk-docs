@@ -3,10 +3,10 @@
 A model directory: what is in it, and the model loaded from it.
 
 [`inspect`](#inspect) is cheap: it reads `model.json` and looks at file sizes, so
-the plugin can list its models without loading one. [`load`](#load) reads and
-verifies every file against the SHA-256 the description lists, then
-builds the tokenizer and the graph. The token rows stay on disk
-([`RowFile`](rows.md#rowfile)).
+the plugin can list its models without loading one. [`load`](#load) reads the
+graph and the tokenizer, checks them against the SHA-256 the description
+lists and builds both. The token rows stay on disk and are checked as
+they are read ([`RowFile`](rows.md#rowfile)).
 
 | Item | Kind | Summary |
 | --- | --- | --- |
@@ -108,8 +108,8 @@ Embeds one text.
 
 ##### Errors
 
-When the tokenizer or the graph fails, a row cannot be read, or the
-output is not finite.
+When the graph fails, a row cannot be read or was changed, or
+the output is not finite.
 
 Implements: `Debug`
 
@@ -123,6 +123,7 @@ pub enum ModelError {
     Pack(PackError),
     Name { directory: String, model: String },
     Incomplete(String),
+    Damaged(String),
     Text(TextError),
     Engine(EngineError),
     BaseRow(u32),
@@ -142,8 +143,9 @@ Why a model directory could not be listed, loaded or run.
   - `directory`: The directory's name.
   - `model`: `model_id` of its `model.json`.
 - `Incomplete`: A file every text needs is missing or has another length.
-- `Text`: The tokenizer could not be set up or failed on a text.
-- `Engine`: ONNX Runtime could not load or run the graph.
+- `Damaged`: The rows of a pack changed on disk.
+- `Text`: The tokenizer could not be set up.
+- `Engine`: The graph could not be loaded or run.
 - `BaseRow`: The base rows lack a token every text needs.
 - `NotFinite`: The graph gave a number that is not finite.
 
@@ -176,10 +178,7 @@ are missing or have another length than listed.
 ### load
 
 ```rust
-pub fn load(
-    listing: &Listing,
-    environment: &Environment,
-) -> Result<LoadedModel, ModelError>
+pub fn load(listing: &Listing) -> Result<LoadedModel, ModelError>
 ```
 
 Loads the model a listing describes.
@@ -187,10 +186,9 @@ Loads the model a listing describes.
 #### Arguments
 
 * `listing` - What [`inspect`](#inspect) found.
-* `environment` - The process's ONNX Runtime.
 
 #### Errors
 
-When a file changed since the listing or fails its SHA-256, the
-tokenizer or the graph cannot be set up, or the base rows lack a token
-every text needs.
+When a file changed since the listing or fails its SHA-256 (of a row
+pack, its head's), the tokenizer or the graph cannot be set up, or the
+base rows lack a token every text needs.

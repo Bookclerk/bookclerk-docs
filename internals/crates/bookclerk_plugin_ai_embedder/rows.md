@@ -3,9 +3,11 @@
 Row packs left on disk: a row is read when a text needs it.
 
 A published pack holds a row for every token of the vocabulary, 100 MB
-of them, and a text uses a few hundred. [`RowFile`](#rowfile) keeps the pack's id
-column in memory (4 bytes a token) and reads each row from the file at
-the offset the index gives.
+of them, and a text uses a few hundred. [`RowFile`](#rowfile) checks and keeps the
+pack's head in memory (about 7 bytes a token) and reads the block of rows
+that holds a token's when a text needs it, checking the block against its
+digest in the head. So a changed file is noticed without reading all of
+it first.
 
 The rows are read with positioned reads rather than mapped into memory.
 A mapping brings in the pages around each one touched, which measured
@@ -30,11 +32,15 @@ the rows read here.
 #### RowFile::open
 
 ```rust
-pub fn open(dir: &Path, listed: &PackFile, row_bytes: usize) -> Result<Self, ModelError>
+pub fn open(
+    dir: &Path,
+    listed: &RowPackSpec,
+    row_bytes: usize,
+) -> Result<Self, ModelError>
 ```
 
-Opens a listed row pack and checks it: its length and SHA-256
-against the model description, read in pieces, then its layout.
+Opens a listed row pack and checks its length and its head against
+the model description. The rows are checked when they are read.
 
 ##### Arguments
 
@@ -48,30 +54,33 @@ against the model description, read in pieces, then its layout.
 [`ModelError::Pack`](model.md#modelerror) when it is not the file listed or not a row
 pack of this model.
 
-#### RowFile::offset
+#### RowFile::locate
 
 ```rust
-pub fn offset(&self, id: u32) -> Option<u64>
+pub fn locate(&self, id: u32) -> Option<RowPlace>
 ```
 
-Where the row of token `id` starts, or `None` when the pack does not
-hold the token. Reads nothing from disk.
+Where the row of token `id` is, or `None` when the pack does not hold
+the token. Reads nothing from disk.
 
-#### RowFile::read
+#### RowFile::read_block
 
 ```rust
-pub fn read(&self, offset: u64, row: &mut [u8]) -> Result<(), ModelError>
+pub fn read_block(&self, place: &RowPlace, block: &mut Vec<u8>) -> Result<(), ModelError>
 ```
 
-Reads one row.
+Reads and checks the block that holds a row.
 
 ##### Arguments
 
-* `offset` - What [`RowFile::offset`](#rowfileoffset) gave for the token.
-* `row` - Takes the row; as long as the model's rows.
+* `place` - What [`RowFile::locate`](#rowfilelocate) gave for the token.
+* `block` - Takes the block's bytes in place of what it held; the row
+  starts at `RowPlace::row_start`.
 
 ##### Errors
 
-[`ModelError::Io`](model.md#modelerror) when the file cannot be read or ends early.
+[`ModelError::Io`](model.md#modelerror) when the file cannot be read or ends early, and
+[`ModelError::Damaged`](model.md#modelerror) when the block is not the one the pack was
+written with.
 
 Implements: `Debug`

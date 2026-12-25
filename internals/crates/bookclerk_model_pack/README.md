@@ -10,17 +10,15 @@ parts. One model directory holds:
 | File | What it is |
 | --- | --- |
 | `model.json` | The [`PackManifest`]: what the model is and the size and SHA-256 of every other file. |
-| graph (`core.onnx`) | The published ONNX graph with its token tables turned into graph inputs. |
+| graph (`core.onnx`) | The ONNX graph with its token tables turned into graph inputs and its layers' weights rounded to 8 bits. |
 | tokenizer (`tokenizer.spm.fb`) | The whole vocabulary as a SentencePiece Lite model. |
 | base rows (`base.rows`) | Table rows every text needs: special tokens, single characters, bytes. |
 | language rows (`<tag>.rows`) | The other rows the texts of one language use. |
 
 The model plugin tokenizes with the whole vocabulary, looks each token's
-row up in the row packs it has, reads only those rows from disk and
-passes them to the graph. Token ids for a text are therefore the
-published model's own ids whichever packs are present, and the output
-for a text whose rows are all present is bit-identical to the published
-model's.
+row up in the row packs it has, reads and checks only the blocks those
+rows are in and passes the rows to the graph. Token ids for a text are
+therefore the published model's own ids whichever packs are present.
 
 Everything here is sans-IO: functions take bytes and return validated
 values, so the plugin, the pack builder's tests and the fuzzers run the
@@ -33,10 +31,12 @@ same code. See `docs/internals/model-packs.md`.
 | [`PackFile`](#packfile) | struct | One file of a model directory, with what its content must be. |
 | [`PackFileName`](#packfilename) | struct | A file name inside a model directory: 1 to 64 lowercase letters, digits, `.`, `_` and `-`, starting with a letter or digit. |
 | [`PackManifest`](#packmanifest) | struct | `model.json`: one embedding model, cut for row packs. |
+| [`RowPackSpec`](#rowpackspec) | struct | One row pack of a model directory (see `RowIndex` for its layout). |
 | [`Sha256Hex`](#sha256hex) | struct | A SHA-256 digest as 64 lowercase hexadecimal characters. |
 | [`TableSpec`](#tablespec) | struct | One token table the graph takes as an input: `[tokens, width]`. |
 | [`TokenizerSpec`](#tokenizerspec) | struct | The tokenizer and how a text is framed for the model. |
-| [`RowIndex`](#rowindex) | struct | Where a row pack keeps each token's row: its checked header and id column, without the rows. |
+| [`RowIndex`](#rowindex) | struct | Where a row pack keeps each token's row: its checked head, without the rows. |
+| [`RowPlace`](#rowplace) | struct | Where one token's row is: the block to read and the row's place in it. |
 | [`Element`](#element) | enum | Element type of a token table. |
 | [`Pooling`](#pooling) | enum | How the graph's output becomes one vector per text. |
 | [`PackError`](#packerror) | enum | Why a model directory's file was refused. |
@@ -48,10 +48,11 @@ same code. See `docs/internals/model-packs.md`.
 | [`MAX_LANGUAGES`](#max_languages) | constant | Most language packs one model lists. |
 | [`MAX_LITERAL_PIECES`](#max_literal_pieces) | constant | Most literal pieces a tokenizer lists (bekko-a8m has 142). |
 | [`MAX_MANIFEST_BYTES`](#max_manifest_bytes) | constant | Most bytes of `model.json` that are read. |
-| [`MAX_TABLES`](#max_tables) | constant | Most token tables one model has (bekko-a8m has two, Harrier three). |
+| [`MAX_TABLES`](#max_tables) | constant | Most token tables one model has (bekko-a8m has two). |
 | [`PACK_FORMAT`](#pack_format) | constant | Layout version this crate reads and writes (`format` in `model.json`). |
+| [`BLOCK_BYTES`](#block_bytes) | constant | Most bytes one block of rows has, unless a single row is longer. |
 | [`MAX_ROWS`](#max_rows) | constant | Most rows one pack holds. Vocabularies stay well under this (bekko-a8m has 256,000 tokens). |
-| [`MAX_ROW_BYTES`](#max_row_bytes) | constant | Most bytes one row has (bekko-a8m's is 388, Harrier's 410). |
+| [`MAX_ROW_BYTES`](#max_row_bytes) | constant | Most bytes one row has (bekko-a8m's is 388). |
 | [`ROWS_HEADER_BYTES`](#rows_header_bytes) | constant | Bytes before the token ids: the magic and the two counts. |
 | [`ROWS_MAGIC`](#rows_magic) | constant | First eight bytes of every row pack. |
 
@@ -194,8 +195,8 @@ pub struct PackManifest {
     pub graph: GraphSpec,
     pub tokenizer: TokenizerSpec,
     pub tables: Vec<TableSpec>,
-    pub base_rows: PackFile,
-    pub languages: BTreeMap<LanguageTag, PackFile>,
+    pub base_rows: RowPackSpec,
+    pub languages: BTreeMap<LanguageTag, RowPackSpec>,
 }
 ```
 
@@ -268,6 +269,67 @@ pub fn row_bytes(&self) -> usize
 Bytes of one row of a row pack: every table's row, concatenated.
 
 Within 1 to [`MAX_ROW_BYTES`](#max_row_bytes) for a checked description.
+
+Implements: `Clone`, `Debug`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`
+
+### RowPackSpec
+
+```rust
+pub struct RowPackSpec {
+    pub pack: PackFile,
+    pub head_sha256: Sha256Hex,
+}
+```
+
+One row pack of a model directory (see [`RowIndex`](#rowindex) for its layout).
+
+**Fields**
+
+- `pack`: The whole file. Its digest is what a download is checked against.
+- `head_sha256`: SHA-256 of the pack's head: everything before the rows. The head
+  lists a digest of every block of rows, so a reader that checks it
+  can check single blocks later and need not hash the whole file.
+
+#### RowPackSpec::describe
+
+```rust
+pub fn describe(
+    file: PackFileName,
+    content: &[u8],
+    row_bytes: usize,
+) -> Result<Self, PackError>
+```
+
+Describes a row pack under the name `file`.
+
+##### Arguments
+
+* `file` - Its name in the model directory.
+* `content` - The whole pack.
+* `row_bytes` - Bytes per row the model's tables add up to.
+
+##### Errors
+
+When `content` is not a row pack of `row_bytes`-byte rows.
+
+#### RowPackSpec::index
+
+```rust
+pub fn index(&self, head: &[u8], row_bytes: usize) -> Result<RowIndex, PackError>
+```
+
+Checks a pack's head against this entry and reads its index.
+
+##### Arguments
+
+* `head` - The start of the file, exactly
+  [`RowIndex::head_bytes`](#rowindexhead_bytes) long.
+* `row_bytes` - Bytes per row the model's tables add up to.
+
+##### Errors
+
+[`PackError::RowsHead`](#packerror) when it is not the head listed, or the first
+rule of the layout it breaks.
 
 Implements: `Clone`, `Debug`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`
 
@@ -363,34 +425,42 @@ pub struct RowIndex {
 }
 ```
 
-Where a row pack keeps each token's row: its checked header and id
-column, without the rows.
+Where a row pack keeps each token's row: its checked head, without the
+rows.
 
 The rows are most of a pack (100 MB of bekko-a8m's), and a text needs a
 few hundred of them, so the reader keeps only this index in memory and
-reads a row from the file when a text needs it. Reading a pack takes two
-steps: [`RowIndex::head_bytes`](#rowindexhead_bytes) says how much of the file comes before
-the rows, and [`RowIndex::parse`](#rowindexparse) checks that part against the file's
-length. Afterwards [`RowIndex::offset`](#rowindexoffset) is a binary search that cannot
-fail on the pack's content.
+reads a block from the file when a text needs a row of it. Reading a
+pack takes three steps:
+
+1. [`RowIndex::head_bytes`](#rowindexhead_bytes) says how much of the file is the head.
+2. [`crate::RowPackSpec::index`](#rowpackspecindex) checks the head against the model
+   description and gives this index.
+3. [`RowIndex::locate`](#rowindexlocate) says which block holds a token's row, and
+   [`RowIndex::check_block`](#rowindexcheck_block) checks that block after it is read.
 
 #### RowIndex::head_bytes
 
 ```rust
-pub fn head_bytes(start: &[u8], row_bytes: usize) -> Result<usize, PackError>
+pub fn head_bytes(
+    start: &[u8],
+    file_bytes: u64,
+    row_bytes: usize,
+) -> Result<usize, PackError>
 ```
 
 Bytes at the start of a pack that [`RowIndex::parse`](#rowindexparse) needs: the
-header and the token ids.
+header, the token ids and the block digests.
 
 ##### Arguments
 
 * `start` - The file's first [`ROWS_HEADER_BYTES`](#rows_header_bytes) bytes, or more.
+* `file_bytes` - Length of the whole file.
 * `row_bytes` - Bytes per row the model's tables add up to.
 
 ##### Returns
 
-At most 16 MB, whatever the header says.
+At most `file_bytes`, whatever the header says.
 
 ##### Errors
 
@@ -404,6 +474,9 @@ pub fn parse(head: &[u8], file_bytes: u64, row_bytes: usize) -> Result<Self, Pac
 ```
 
 Checks everything in a pack but the rows themselves.
+
+This checks the layout only. [`crate::RowPackSpec::index`](#rowpackspecindex) also
+checks that the head is the one the model description lists.
 
 ##### Arguments
 
@@ -448,13 +521,13 @@ pub fn ids(&self) -> &[u32]
 
 The token ids in the pack, ascending.
 
-#### RowIndex::offset
+#### RowIndex::locate
 
 ```rust
-pub fn offset(&self, id: u32) -> Option<u64>
+pub fn locate(&self, id: u32) -> Option<RowPlace>
 ```
 
-Where the row of token `id` starts in the file.
+Where the row of token `id` is.
 
 ##### Arguments
 
@@ -462,10 +535,50 @@ Where the row of token `id` starts in the file.
 
 ##### Returns
 
-The offset of the row's [`RowIndex::row_bytes`](#rowindexrow_bytes) bytes from the start
-of the file, or `None` when the pack does not hold the token.
+The block that holds the row and the row's place in it, or `None`
+when the pack does not hold the token.
+
+#### RowIndex::check_block
+
+```rust
+pub fn check_block(&self, block: usize, bytes: &[u8]) -> Result<(), PackError>
+```
+
+Checks a block read from the file against the head.
+
+##### Arguments
+
+* `block` - [`RowPlace::block`](#rowplace) of the block.
+* `bytes` - The [`RowPlace::bytes`](#rowplace) bytes at [`RowPlace::offset`](#rowplace).
+
+##### Errors
+
+[`PackError::RowsBlock`](#packerror) when they are not the bytes the pack was
+written with, or the pack has no such block.
 
 Implements: `Clone`, `Debug`, `Eq`, `PartialEq`
+
+### RowPlace
+
+```rust
+pub struct RowPlace {
+    pub block: usize,
+    pub offset: u64,
+    pub bytes: usize,
+    pub row_start: usize,
+}
+```
+
+Where one token's row is: the block to read and the row's place in it.
+
+**Fields**
+
+- `block`: Number of the block in the pack, from 0.
+- `offset`: Where the block starts, in bytes from the start of the file.
+- `bytes`: Bytes in the block.
+- `row_start`: Where the row starts, in bytes from the start of the block.
+
+Implements: `Clone`, `Copy`, `Debug`, `Eq`, `PartialEq`
 
 ## Enums
 
@@ -530,6 +643,8 @@ pub enum PackError {
     RowsWidth { expected: usize, found: usize },
     RowsTooLarge,
     RowsLength,
+    RowsHead(String),
+    RowsBlock(usize),
     RowsOrder,
 }
 ```
@@ -552,6 +667,8 @@ Why a model directory's file was refused.
   - `found`: Row length the pack's header states.
 - `RowsTooLarge`: A row pack's row count or row length is over the limits.
 - `RowsLength`: A row pack's length differs from what its header implies.
+- `RowsHead`: A row pack's head is not the one the model description lists.
+- `RowsBlock`: The numbered block of a row pack is not what the pack's head lists.
 - `RowsOrder`: A row pack's token ids are not strictly ascending.
 
 Implements: `Clone`, `Debug`, `Display`, `Eq`, `Error`, `PartialEq`
@@ -681,15 +798,26 @@ Most bytes of `model.json` that are read.
 pub const MAX_TABLES: usize = 8;
 ```
 
-Most token tables one model has (bekko-a8m has two, Harrier three).
+Most token tables one model has (bekko-a8m has two).
 
 ### PACK_FORMAT
 
 ```rust
-pub const PACK_FORMAT: u32 = 1;
+pub const PACK_FORMAT: u32 = 2;
 ```
 
 Layout version this crate reads and writes (`format` in `model.json`).
+
+### BLOCK_BYTES
+
+```rust
+pub const BLOCK_BYTES: usize = 4096;
+```
+
+Most bytes one block of rows has, unless a single row is longer.
+
+Reading one row reads and hashes its whole block, so a block is about
+the size a disk reads at once.
 
 ### MAX_ROWS
 
@@ -706,7 +834,7 @@ has 256,000 tokens).
 pub const MAX_ROW_BYTES: usize = _;
 ```
 
-Most bytes one row has (bekko-a8m's is 388, Harrier's 410).
+Most bytes one row has (bekko-a8m's is 388).
 
 ### ROWS_HEADER_BYTES
 

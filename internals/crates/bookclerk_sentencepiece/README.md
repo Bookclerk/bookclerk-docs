@@ -1,68 +1,47 @@
 # bookclerk_sentencepiece
 
-Safe wrapper over the SentencePiece Lite tokenizer runtime.
+SentencePiece tokenizer for models in the SentencePiece Lite format.
 
 A tokenizer turns text into the token ids a transformer model was
-trained on. [SentencePiece Lite](https://github.com/google/sentencepiece/tree/master/lite)
-is Google's small C++ runtime for SentencePiece models stored as
-FlatBuffers (`.spm.fb`): it gives the same ids as full SentencePiece and
-needs neither Protocol Buffers nor Abseil.
+trained on. This crate reads the `.spm.fb` file upstream's `spm_to_fb`
+writes (a FlatBuffer with the vocabulary and a few lookup tables made
+ahead of time) and gives the ids SentencePiece gives.
 
-The C++ sources are vendored, unchanged, under
-`third_party/sentencepiece-lite` at the commits its `README.md` pins, and
-are compiled by this crate's build script. They are Apache-2.0; the
-license texts sit beside them.
+It is a Rust port of the part of [SentencePiece Lite](https://github.com/google/sentencepiece/tree/master/lite)
+(Copyright 2026 Google LLC, Apache-2.0, commit
+`b85b750589487f545a752e0dd51df497ade6f4fc`) that the embedding models
+need: byte-pair encoding, with or without byte fallback, for models that
+change nothing in the text but its spaces. Any other model is refused
+with [`TokenizerError::Unsupported`](#tokenizererror).
 
-The runtime parses the model bytes and the text it is given. This crate
-is meant for the jailed model plugin, which is where that parsing
-belongs; a host process must not link it (see
-`docs/adr/ai-models.md`).
+The model bytes stay as they are in the file: loading checks where each
+part is and copies nothing, and every read is checked against the end
+of the file. A damaged model can give wrong ids but cannot make the
+tokenizer panic, loop or give an id outside the vocabulary.
+
+| Module | What it does |
+| --- | --- |
+| `flatbuffer` | Finds fields and vectors in the file |
+| `model` | Checks the file and answers questions about pieces |
+| `trie` | Looks strings up in the file's double-array tries |
+| `bpe` | Merges characters into pieces |
 
 ```rust
 use bookclerk_sentencepiece::Tokenizer;
 
 let model = std::fs::read("tokenizer.spm.fb")?;
 let tokenizer = Tokenizer::from_bytes(model)?;
-let encoding = tokenizer.encode("A detective in Victorian London", 512)?;
-assert!(encoding.ids.len() <= 512);
+let ids = tokenizer.encode("A detective in Victorian London", 512);
+assert!(ids.len() <= 512);
 ```
 
 | Item | Kind | Summary |
 | --- | --- | --- |
-| [`Encoding`](#encoding) | struct | The token ids of one text. |
-| [`Tokenizer`](#tokenizer) | struct | A loaded SentencePiece Lite model. |
-| [`TokenizerError`](#tokenizererror) | enum | Why a tokenizer could not be opened or a text could not be encoded. |
-| [`SpecialPiece`](#specialpiece) | enum | A piece with a fixed role that most models reserve an id for. |
+| [`Tokenizer`](#tokenizer) | struct | A loaded SentencePiece model. |
+| [`TokenizerError`](#tokenizererror) | enum | Why a model could not be opened. |
+| [`WORD_BOUNDARY`](#word_boundary) | constant | The mark SentencePiece writes in place of a space, U+2581. |
 
 ## Structs
-
-### Encoding
-
-```rust
-pub struct Encoding {
-    pub ids: Vec<u32>,
-    pub total: usize,
-}
-```
-
-The token ids of one text.
-
-**Fields**
-
-- `ids`: Token ids in text order, cut to the limit [`Tokenizer::encode`](#tokenizerencode) was
-  given. Each is below [`Tokenizer::vocab_size`](#tokenizervocab_size).
-- `total`: How many ids the whole text encodes to. Greater than `ids.len()`
-  when the text was cut.
-
-#### Encoding::truncated
-
-```rust
-pub fn truncated(&self) -> bool
-```
-
-Whether the text had more tokens than the limit allowed.
-
-Implements: `Clone`, `Debug`, `Eq`, `PartialEq`
 
 ### Tokenizer
 
@@ -72,9 +51,9 @@ pub struct Tokenizer {
 }
 ```
 
-A loaded SentencePiece Lite model.
+A loaded SentencePiece model.
 
-Holds the model bytes for as long as the runtime reads from them.
+Encoding only reads it, so one tokenizer can serve many threads.
 
 #### Tokenizer::from_bytes
 
@@ -86,12 +65,13 @@ Loads a model from the bytes of a `.spm.fb` file.
 
 ##### Arguments
 
-* `model` - The whole file. The runtime verifies the FlatBuffer
-  before using it.
+* `model` - The whole file, kept for as long as the tokenizer lives.
 
 ##### Errors
 
-[`TokenizerError::InvalidModel`](#tokenizererror) when the runtime refuses the bytes.
+[`TokenizerError::InvalidModel`](#tokenizererror) when the bytes are not a model, and
+[`TokenizerError::Unsupported`](#tokenizererror) when the model is of a kind this
+crate does not implement.
 
 #### Tokenizer::vocab_size
 
@@ -101,13 +81,14 @@ pub fn vocab_size(&self) -> usize
 
 Number of pieces in the model; every id is below it.
 
-#### Tokenizer::special_id
+#### Tokenizer::unknown_id
 
 ```rust
-pub fn special_id(&self, piece: SpecialPiece) -> Option<u32>
+pub fn unknown_id(&self) -> Option<u32>
 ```
 
-The id the model reserves for `piece`, or `None` when it has none.
+The id that stands in for text no piece covers, or `None` when the
+model has none.
 
 #### Tokenizer::piece_to_id
 
@@ -119,7 +100,7 @@ The id of the piece whose text is exactly `piece`, or `None` when
 the model has no such piece.
 
 A piece's text is what the model stores: a word-initial piece starts
-with `\u{2581}` (`▁`) and a byte piece reads `<0x41>`.
+with [`WORD_BOUNDARY`](#word_boundary) and a byte piece reads `<0x41>`.
 
 #### Tokenizer::id_to_piece
 
@@ -134,26 +115,26 @@ UTF-8.
 #### Tokenizer::encode
 
 ```rust
-pub fn encode(&self, text: &str, limit: usize) -> Result<Encoding, TokenizerError>
+pub fn encode(&self, text: &str, limit: usize) -> Vec<u32>
 ```
 
-Encodes `text` into token ids, keeping at most `limit` of them.
+Encodes `text` into token ids, keeping the first `limit` of them.
 
 The ids are the model's own: no beginning or end marker is added.
+The text past the limit is not looked at where the model allows it,
+so a long text costs little more than its first part.
 
 ##### Arguments
 
 * `text` - The text to encode.
-* `limit` - The most ids to return; the rest of the text is dropped
-  and [`Encoding::total`](#encoding) says how many there were.
+* `limit` - The most ids to return.
 
-##### Errors
+##### Returns
 
-[`TokenizerError::EncodeFailed`](#tokenizererror) when the runtime fails, and
-[`TokenizerError::IdOutOfRange`](#tokenizererror) when it returns an id outside the
-vocabulary (a model that disagrees with itself).
+At most `limit` ids in text order, each below
+[`Tokenizer::vocab_size`](#tokenizervocab_size).
 
-Implements: `Debug`, `Drop`, `Send`
+Implements: `Debug`
 
 ## Enums
 
@@ -161,40 +142,26 @@ Implements: `Debug`, `Drop`, `Send`
 
 ```rust
 pub enum TokenizerError {
-    InvalidModel,
-    EncodeFailed,
-    IdOutOfRange,
+    InvalidModel(&'static str),
+    Unsupported(&'static str),
 }
 ```
 
-Why a tokenizer could not be opened or a text could not be encoded.
+Why a model could not be opened.
 
 **Variants**
 
-- `InvalidModel`: The bytes are not a SentencePiece Lite model the runtime accepts.
-- `EncodeFailed`: The runtime failed to encode the text.
-- `IdOutOfRange`: The runtime returned a token id outside the model's vocabulary.
+- `InvalidModel`: The bytes are not a SentencePiece Lite model, or its parts disagree.
+- `Unsupported`: The model needs something this tokenizer does not do.
 
 Implements: `Clone`, `Copy`, `Debug`, `Display`, `Eq`, `Error`, `PartialEq`
 
-### SpecialPiece
+## Constants
+
+### WORD_BOUNDARY
 
 ```rust
-pub enum SpecialPiece {
-    Unknown,
-    Begin,
-    End,
-    Padding,
-}
+pub const WORD_BOUNDARY: &str = "\u{2581}";
 ```
 
-A piece with a fixed role that most models reserve an id for.
-
-**Variants**
-
-- `Unknown`: Stands in for text no piece covers.
-- `Begin`: Marks the beginning of a text.
-- `End`: Marks the end of a text.
-- `Padding`: Fills a batch out to one length.
-
-Implements: `Clone`, `Copy`, `Debug`, `Eq`, `Hash`, `PartialEq`
+The mark SentencePiece writes in place of a space, U+2581.

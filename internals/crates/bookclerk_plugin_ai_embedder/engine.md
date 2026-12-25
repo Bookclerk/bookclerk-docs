@@ -1,17 +1,14 @@
 # bookclerk_plugin_ai_embedder::engine
 
-Running a cut graph with ONNX Runtime.
+Running a cut graph with [`rten`](https://docs.rs/rten/latest//rten/index.html), an ONNX runtime written in Rust.
 
-ONNX Runtime is loaded once per process from the shared library beside
-the plugin's executable ([`runtime`](#runtime)). A [`Graph`](#graph) is one model's
-session; [`Graph::run`](#graphrun) takes the table rows of one text's tokens and
-gives the graph's output numbers.
+A [`Graph`](#graph) is one loaded model; [`Graph::run`](#graphrun) takes the table rows of
+one text's tokens and gives the graph's output numbers.
 
 | Item | Kind | Summary |
 | --- | --- | --- |
 | [`Graph`](#graph) | struct | One model's graph, ready to run. |
-| [`EngineError`](#engineerror) | enum | Why the runtime could not be loaded or a graph not run. |
-| [`runtime`](#runtime) | function | Loads ONNX Runtime from `library`, once per process. |
+| [`EngineError`](#engineerror) | enum | Why a graph could not be loaded or not run. |
 
 ## Structs
 
@@ -29,8 +26,7 @@ One model's graph, ready to run.
 
 ```rust
 pub fn load(
-    environment: &Environment,
-    bytes: &[u8],
+    bytes: Vec<u8>,
     spec: &GraphSpec,
     tables: &[TableSpec],
     dimensions: u32,
@@ -41,7 +37,6 @@ Loads a graph.
 
 ##### Arguments
 
-* `environment` - The process's ONNX Runtime ([`runtime`](#runtime)).
 * `bytes` - The graph file, already checked against the model
   description.
 * `spec` - The graph part of the model description.
@@ -50,7 +45,7 @@ Loads a graph.
 
 ##### Errors
 
-[`EngineError::Graph`](#engineerror) when ONNX Runtime refuses the file, and
+[`EngineError::Graph`](#engineerror) when the runtime refuses the file, and
 [`EngineError::MissingName`](#engineerror) when it lacks a named input or output.
 
 #### Graph::run
@@ -74,7 +69,7 @@ over the tokens when the model pools by mean.
 ##### Errors
 
 [`EngineError::Rows`](#engineerror) for no rows or rows of the wrong length,
-[`EngineError::Run`](#engineerror) when ONNX Runtime fails, and
+[`EngineError::Run`](#engineerror) when the runtime fails, and
 [`EngineError::OutputShape`](#engineerror) when the output is not what the model
 description promises.
 
@@ -86,7 +81,6 @@ Implements: `Debug`
 
 ```rust
 pub enum EngineError {
-    Runtime(String),
     Graph(String),
     MissingName { kind: &'static str, name: String },
     Rows,
@@ -95,39 +89,18 @@ pub enum EngineError {
 }
 ```
 
-Why the runtime could not be loaded or a graph not run.
+Why a graph could not be loaded or not run.
 
 **Variants**
 
-- `Runtime`: The ONNX Runtime shared library could not be loaded.
-- `Graph`: The graph file is not a graph ONNX Runtime accepts.
+- `Graph`: The graph file is not a graph the runtime accepts.
 - `MissingName`: The graph lacks an input or output the model description names.
   - `kind`: `input` or `output`.
   - `name`: The name the description gives.
 - `Rows`: The rows passed do not fit the tables.
-- `Run`: ONNX Runtime failed while running the graph.
+- `Run`: The runtime failed while running the graph.
 - `OutputShape`: The output is not the shape the model description promises.
   - `expected`: Numbers the description promises for this text.
   - `found`: Numbers the graph gave.
 
 Implements: `Clone`, `Debug`, `Display`, `Eq`, `Error`, `From<EngineError>`, `PartialEq`
-
-## Functions
-
-### runtime
-
-```rust
-pub fn runtime(library: &Path) -> Result<&'static Environment, EngineError>
-```
-
-Loads ONNX Runtime from `library`, once per process.
-
-#### Arguments
-
-* `library` - Path of the shared library. Later calls return the
-  environment the first call made, whatever path they pass.
-
-#### Errors
-
-[`EngineError::Runtime`](#engineerror) when the library is missing or is not an ONNX
-Runtime build the bindings accept; the failure is remembered.

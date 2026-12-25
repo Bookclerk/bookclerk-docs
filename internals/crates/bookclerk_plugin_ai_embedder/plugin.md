@@ -17,15 +17,15 @@ Root capability of the `embedder` guest.
 #### EmbedderRoot::new
 
 ```rust
-pub fn new(models_dir: Option<PathBuf>, library: Option<PathBuf>) -> Self
+pub fn new(models_dir: Option<PathBuf>) -> Self
 ```
 
-A plugin over explicit locations.
+A plugin over the models in a directory.
 
 ##### Arguments
 
-* `models_dir` - Directory with one directory per model.
-* `library` - The ONNX Runtime shared library.
+* `models_dir` - Directory with one directory per model; `None` for a
+  plugin without any.
 
 #### EmbedderRoot::from_environment
 
@@ -34,6 +34,6 @@ pub fn from_environment() -> Self
 ```
 
 The plugin as the host starts it: models under `models/` in its
-data directory (its `HOME`), ONNX Runtime beside its executable.
+data directory (its `HOME`).
 
 Implements: `Clone`, `Debug`, `PluginWorker`

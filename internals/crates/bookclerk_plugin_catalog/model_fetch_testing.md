@@ -43,7 +43,7 @@ them.
 
 ##### Panics
 
-When the description cannot be written as JSON, which a test
+When the files cannot be described, which a test
 fixture never produces.
 
 #### Pack::offer

@@ -10,7 +10,7 @@ gives for a text are the published model's ids.
 | Item | Kind | Summary |
 | --- | --- | --- |
 | [`TextEncoder`](#textencoder) | struct | A model's tokenizer with the framing its description asks for. |
-| [`TextError`](#texterror) | enum | Why a tokenizer could not be set up or a text not encoded. |
+| [`TextError`](#texterror) | enum | Why a tokenizer could not be set up. |
 | [`Role`](#role) | enum | What a text is to the model; some models put a different prefix before a search query than before a document. |
 
 ## Structs
@@ -69,7 +69,7 @@ the unknown token and the word boundary.
 #### TextEncoder::body_ids
 
 ```rust
-pub fn body_ids(&self, text: &str, role: Role) -> Result<Vec<u32>, TextError>
+pub fn body_ids(&self, text: &str, role: Role) -> Vec<u32>
 ```
 
 The ids of a text, without the framing pieces.
@@ -82,10 +82,6 @@ The ids of a text, without the framing pieces.
 ##### Returns
 
 At most [`TextEncoder::body_limit`](#textencoderbody_limit) ids; a longer text is cut off.
-
-##### Errors
-
-When the tokenizer runtime fails on the text.
 
 #### TextEncoder::frame
 
@@ -137,12 +133,12 @@ pub enum TextError {
 }
 ```
 
-Why a tokenizer could not be set up or a text not encoded.
+Why a tokenizer could not be set up.
 
 **Variants**
 
-- `Tokenizer`: The tokenizer file is not a SentencePiece Lite model, or the
-  runtime failed on a text.
+- `Tokenizer`: The tokenizer file is not a SentencePiece Lite model this plugin
+  reads.
 - `MissingPiece`: The model description names a piece the vocabulary does not have.
 - `NoUnknownPiece`: The vocabulary has no unknown-token piece to fall back on.
 
