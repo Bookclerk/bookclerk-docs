@@ -4531,7 +4531,7 @@ The biography a person page shows.
 Where a biography or picture came from, for its credit line.
 
 - `provider` *string*, **required** — PluginKey of the store or metadata provider that gave it.
-- `name` *string or null* — Who wrote or publishes it, as the provider names them; absent for a store's own text, which goes by the store's name.
+- `name` *string or null* — Who wrote or publishes it, as the provider names them; for a store's own text, the store's name. Absent when that store is no longer registered here.
 - `url` *string or null* — The page it was read from. A store's page is absent for a caller who may not see store links.
 - `credit` *string or null* — Who made the picture, when the source says; show it with the picture.
 - `licence` *string or null* — The licence it is shared under: an SPDX identifier for a biography, a plain name for a picture.
@@ -6730,7 +6730,7 @@ What a store says about a series or person.
 - `description` *string or null* — The store's description or biography, whole.
 - `image_path` *string or null* — Same-origin path of the store's image (a series cover or a photo).
 - `page_url` *string or null* — The store's own page; absent for a caller who may not see store links.
-- `source` *string or null* — PluginKey of the store the text and the page are from; absent when no store has said anything yet.
+- `source` *string or null* — Storefront id of the store the text and the page are from, as a store card's `source` names it, or its PluginKey when that store is no longer registered here; absent when no store has said anything yet.
 - `book_count` *integer (int32) or null* — How many books the store lists in the series (or by the person). At least 0.
 - `filling` *boolean*, **required** — True while a catalog fill queued for this page has not finished: read the page again when the caller's jobs change.
 

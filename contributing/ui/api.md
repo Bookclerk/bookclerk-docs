@@ -5248,7 +5248,7 @@ The licence it may be used under, such as `CC-BY-SA-4.0`.
 name?: string;
 ```
 
-Who publishes it, such as `Wikipedia`; absent for a store's own.
+Who publishes it, such as `Wikipedia` or the store; absent for a store no longer here.
 
 ##### provider
 

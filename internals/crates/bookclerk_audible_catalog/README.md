@@ -30,6 +30,7 @@ library stack.
 | [`fetch_audible_catalog_rating`](#fetch_audible_catalog_rating) | function | Fetch Audible community ratings for one ASIN (public catalog; no account). |
 | [`fetch_audible_catalog_reviews`](#fetch_audible_catalog_reviews) | function | Fetch a short list of helpful Audible customer reviews (public; no account). |
 | [`fetch_audible_catalog_reviews_page`](#fetch_audible_catalog_reviews_page) | function | Paginated Audible catalog reviews (`page` is 1-based). |
+| [`fetch_audible_catalog_reviews_page_at`](#fetch_audible_catalog_reviews_page_at) | function | `fetch_audible_catalog_reviews_page` against the catalog at `origin`. |
 | [`fetch_contributor`](#fetch_contributor) | function | What Audible says about the author `author_asin` names. |
 | [`fetch_products_by_asins`](#fetch_products_by_asins) | function | Looks titles up by ASIN in the public catalog, with their genre ladders and audio sample. |
 | [`fetch_series_listing`](#fetch_series_listing) | function | The series `series_asin` names, with its books in series order. |
@@ -56,6 +57,7 @@ library stack.
 | [`search_catalog_products_ex`](#search_catalog_products_ex) | function | Public catalog search with optional narrator, series ASIN, and/or category filters. |
 | [`search_catalog_products_ex2`](#search_catalog_products_ex2) | function | Like `search_catalog_products_ex` with optional `category_id` and result cap. |
 | [`search_catalog_products_paged`](#search_catalog_products_paged) | function | Paged public catalog search with explicit `products_sort_by` and optional rating. |
+| [`search_catalog_products_paged_at`](#search_catalog_products_paged_at) | function | `search_catalog_products_paged` against the catalog at `origin`. |
 | [`search_catalog_products_rich`](#search_catalog_products_rich) | function | Same as `search_catalog_products` but requests list price / category ladders. |
 | [`search_catalog_storefront`](#search_catalog_storefront) | function | Storefront catalog search (`GET /1.0/catalog/search`) — the same index the Storefront catalog search (`GET /1.0/catalog/search`) — the same index the Audible website uses. |
 | [`search_category_bestsellers_at`](#search_category_bestsellers_at) | function | The best-selling titles filed in one Audible category node, such as a leaf genre (*Alternate History*) a title's ladder ends in. |
@@ -521,6 +523,40 @@ On success, the inner `CatalogReviewsPage` value.
 
 Returns an error when the underlying I/O, parse, network, or store operation fails.
 
+### fetch_audible_catalog_reviews_page_at
+
+```rust
+pub async fn fetch_audible_catalog_reviews_page_at(
+    http: &Client,
+    origin: &str,
+    asin: &str,
+    page: u32,
+    page_size: usize,
+    sort_by: CatalogReviewsSort,
+) -> Result<CatalogReviewsPage>
+```
+
+[`fetch_audible_catalog_reviews_page`](#fetch_audible_catalog_reviews_page) against the catalog at `origin`.
+
+#### Arguments
+
+* `http` - Client from [`public_http_client`](#public_http_client).
+* `origin` - Catalog origin without a trailing slash
+  ([`catalog_origin`](#catalog_origin)).
+* `asin` - The title's ASIN.
+* `page` - 1-based page.
+* `page_size` - Reviews per page (1 to 50).
+* `sort_by` - Order of the reviews.
+
+#### Returns
+
+The page's reviews. Audible names no total, so a full page says more
+follow; the page after the last one is then empty.
+
+#### Errors
+
+Returns an error when the request fails or the answer is not JSON.
+
 ### fetch_contributor
 
 ```rust
@@ -906,7 +942,7 @@ pub async fn search_catalog_by_genre_name(
 
 Resolve an Audible Genres browse-node id for a category display name, then list products.
 
-`page` is 1-based (Audible catalog convention), matching
+`page` is 1-based, matching
 [`search_catalog_products_paged`](#search_catalog_products_paged).
 
 #### Arguments
@@ -1177,7 +1213,7 @@ Paged public catalog search with explicit `products_sort_by` and optional rating
 * `narrator` - String `narrator` for this call.
 * `series_asin` - String `series_asin` for this call.
 * `category_id` - String `category_id` for this call.
-* `page` - Numeric `page` value for this call.
+* `page` - 1-based page of `num_results` titles.
 * `products_sort_by` - String `products_sort_by` for this call.
 * `rich` - Boolean flag `rich`.
 * `num_results` - Numeric `num_results` value for this call.
@@ -1190,6 +1226,43 @@ On success, the inner `Vec<CatalogProduct>` value.
 #### Errors
 
 Returns an error when the underlying I/O, parse, network, or store operation fails.
+
+### search_catalog_products_paged_at
+
+```rust
+pub async fn search_catalog_products_paged_at(
+    http: &Client,
+    origin: &str,
+    title: &str,
+    author: Option<&str>,
+    keywords: Option<&str>,
+    narrator: Option<&str>,
+    series_asin: Option<&str>,
+    category_id: Option<&str>,
+    page: u32,
+    products_sort_by: &str,
+    rich: bool,
+    num_results: usize,
+    with_rating: bool,
+) -> Result<Vec<CatalogProduct>>
+```
+
+[`search_catalog_products_paged`](#search_catalog_products_paged) against the catalog at `origin`.
+
+#### Arguments
+
+* `origin` - Catalog origin without a trailing slash
+  ([`catalog_origin`](#catalog_origin)).
+
+The rest are those of [`search_catalog_products_paged`](#search_catalog_products_paged).
+
+#### Returns
+
+The page's titles in the store's order; none past the last page.
+
+#### Errors
+
+Returns an error when the request fails or the answer is not JSON.
 
 ### search_catalog_products_rich
 

@@ -157,6 +157,7 @@ See `docs/` Discover / library product docs for operator-facing behavior.
 | [`look_up_due_passages`](#look_up_due_passages) | function | Looks up one batch of due works (at most `PASSAGE_BATCH_WORKS`). |
 | [`passage_languages`](#passage_languages) | function | The languages a work's summary is asked in, most preferred first: the work's own languages, then the languages the embedder's model was loaded for, then English, each once by its primary subtag. |
 | [`look_up_due_people`](#look_up_due_people) | function | Looks up one batch of due people (at most `PERSON_BATCH`). |
+| [`catalog_listing`](#catalog_listing) | function | The listing the pool records for one catalog hit. |
 | [`drop_hidden_seed_shelves`](#drop_hidden_seed_shelves) | function | Drops each shelf of `feed` whose heading is named only from works `scope` now hides. |
 | [`feed_standing`](#feed_standing) | function | How `feed` stands now (`FeedStanding`): two small reads, made on each read of a feed, so a feed ranked before a change is seen as such whether or not the event that should have ranked it again arrived. |
 | [`fetch_allocated_subject_candidates`](#fetch_allocated_subject_candidates) | function | Fetches a subject with the caller's durable allowance for each store. Synchronous callers can omit the plan to divide their in-process limit. |
@@ -258,6 +259,7 @@ See `docs/` Discover / library product docs for operator-facing behavior.
 | [`ROW_LEN`](#row_len) | constant | Cards a Discover row shows before its See all tile. |
 | [`SERIES_CAP`](#series_cap) | constant | Most titles of one series on a shelf that is not about series, so one long series cannot crowd the others out. |
 | [`SHELF_DEPTH`](#shelf_depth) | constant | Most items a shelf keeps for its See all page, best first. |
+| [`STORED_FEED_FORMAT`](#stored_feed_format) | constant | Format of the stored feed this release writes and reads. |
 | [`AXIS_MIN_WORKS`](#axis_min_works) | constant | Fewest works on an axis. One book is a book, not a leaning. |
 | [`MAX_AXIS_SEEDS`](#max_axis_seeds) | constant | Most seed works grouped, heaviest first. Bounds the grouping and the stored cell for a library of many thousands of works. |
 | [`MAX_TASTE_AXES`](#max_taste_axes) | constant | Most axes a taste has. More wedges than this are too thin to read on a radar or to touch on a phone. |
@@ -5437,6 +5439,30 @@ Returns the library error of reading or recording. A provider that
 fails only marks the person failed; one that asks to be called less
 often ends the batch, see [`PersonBatch::paused`](#personbatch).
 
+### catalog_listing
+
+```rust
+pub fn catalog_listing(
+    plugin_key: &str,
+    marketplace: &str,
+    hit: &CatalogHit,
+    now: DateTime<Utc>,
+) -> CatalogListing
+```
+
+The listing the pool records for one catalog hit.
+
+A price on the hit (search answers sometimes carry one) is what someone
+without an account pays, so it becomes the listing's `non_member`
+offer, quoted `now`.
+
+#### Arguments
+
+* `plugin_key` - PluginKey of the store that answered.
+* `marketplace` - Marketplace the store was asked about.
+* `hit` - The hit as the store returned it.
+* `now` - When the store answered.
+
 ### drop_hidden_seed_shelves
 
 ```rust
@@ -7354,6 +7380,17 @@ pub const SHELF_DEPTH: usize = 200;
 ```
 
 Most items a shelf keeps for its See all page, best first.
+
+### STORED_FEED_FORMAT
+
+```rust
+pub const STORED_FEED_FORMAT: u32 = 4;
+```
+
+Format of the stored feed this release writes and reads.
+
+A stored feed with another format (or none: the full cards an older
+release stored) does not decode, counts as missing and is ranked again.
 
 ### AXIS_MIN_WORKS
 

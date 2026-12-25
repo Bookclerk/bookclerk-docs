@@ -106,6 +106,7 @@ Product narrative: `docs/server/configuration.md`, `docs/server/diagnostics.md`.
 | [`FilterEffect`](#filtereffect) | enum | Whether a `FilterRule` lets matching books in or keeps them out. |
 | [`FilterField`](#filterfield) | enum | The book field a `FilterRule` matches one value of. |
 | [`PlacementMediaKind`](#placementmediakind) | enum | What a book is, as a destination filter sees it. |
+| [`SessionCgroups`](#sessioncgroups) | enum | `plugins.jail.session_cgroups`: whether the host makes a cgroup for each plugin session on Linux. |
 | [`WebhooksExposure`](#webhooksexposure) | enum | `plugins.webhooks`: whether the public webhook route is open. |
 | [`RelayedLevel`](#relayedlevel) | enum | The level a relayed line is logged at. |
 | [`SubmitReplyError`](#submitreplyerror) | enum | Why a collector reply was refused. |
@@ -2465,6 +2466,7 @@ pub struct PluginsJailConfig {
     pub memory_mib: Option<u64>,
     pub cpu_rate_percent: Option<u32>,
     pub extra_processes: Option<u32>,
+    pub session_cgroups: SessionCgroups,
 }
 ```
 
@@ -2485,6 +2487,7 @@ cumulative Σ ledger or throttle later spawns.
 - `memory_mib`: Soft memory ceiling in mebibytes (mapped to Spec `memory_bytes`).
 - `cpu_rate_percent`: Per-jail CPU rate ceiling (one-core percent units). Defaults to 80.
 - `extra_processes`: Ceiling on **extra** processes/threads beyond launcher overhead. Defaults to 2.
+- `session_cgroups`: Whether each plugin session gets a cgroup of its own on Linux.
 
 #### PluginsJailConfig::clamp
 
@@ -4415,6 +4418,48 @@ The kind of a library title from its content kind label (`book`,
 else is a book.
 
 Implements: `Clone`, `ComposeSchema`, `Copy`, `Debug`, `Eq`, `PartialEq`, `Serialize`, `ToSchema`
+
+### SessionCgroups
+
+```rust
+pub enum SessionCgroups {
+    Auto,
+    Off,
+}
+```
+
+`plugins.jail.session_cgroups`: whether the host makes a cgroup for each
+plugin session on Linux.
+
+The cgroup enforces the memory, CPU and thread ceilings and owns every
+process the session starts. The file, system call and network limits do
+not depend on it.
+
+**Variants**
+
+- `Auto`: Make one, and warn once per process when the system refuses. The
+  default.
+- `Off`: Never try. For a host known to have no delegated cgroup, such as a
+  container that is itself the limit, where the warning says nothing
+  new.
+
+#### SessionCgroups::as_str
+
+```rust
+pub fn as_str(self) -> &'static str
+```
+
+Canonical spelling, as written in `config.toml`.
+
+#### SessionCgroups::parse
+
+```rust
+pub fn parse(value: &str) -> Option<Self>
+```
+
+Parses a config or environment value; `None` when unrecognized.
+
+Implements: `Clone`, `Copy`, `Debug`, `Default`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`
 
 ### WebhooksExposure
 

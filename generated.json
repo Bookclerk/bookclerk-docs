@@ -150,6 +150,7 @@
     "internals/crates/bookclerk_db_testkit_store/sqlite",
     "internals/crates/bookclerk_demo_seed/README",
     "internals/crates/bookclerk_demo_seed/covers",
+    "internals/crates/bookclerk_demo_seed/pages",
     "internals/crates/bookclerk_dev/README",
     "internals/crates/bookclerk_dev/notices",
     "internals/crates/bookclerk_dev/package",

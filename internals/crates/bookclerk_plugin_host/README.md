@@ -130,6 +130,7 @@ See `docs/plugins/README.md`, `docs/adr/plugin-workers-rpc-workerd.md`, and
 | [`ProvisionRunError`](#provisionrunerror) | enum | Why a guided setup run did not produce something to store. |
 | [`RemoteApprovalError`](#remoteapprovalerror) | enum | Why `approve_remote_request` refused, by cause, so a caller (the operator API) can tell "review again" from "fix the input" from "retry later". |
 | [`RemoteConsentState`](#remoteconsentstate) | enum | How this host stands on one owner plugin's request. |
+| [`LookupKind`](#lookupkind) | enum | What a catalog lookup asks a storefront, which decides the lanes it shares (`PluginSession::storefront_lookup`). |
 | [`LocalInbound`](#localinbound) | enum | What the library's side of a `LocalSocket` delivers. |
 | [`LocalOutbound`](#localoutbound) | enum | What the guest asks of the library's side of a `LocalSocket`. |
 | [`SocketEvent`](#socketevent) | enum | What a socket delivered: a message, or its close. |
@@ -4808,6 +4809,32 @@ before it started.
 Returns a plugin error when the guest did not export `storefront` or
 the method fails.
 
+#### PluginSession::storefront_lookup
+
+```rust
+pub async fn storefront_lookup<T, F, Fut>(&self, kind: LookupKind, call: F) -> Result<T>
+where
+    T: Send + 'static,
+    F: FnOnce(Box<dyn ContentSource>) -> Fut + Send + 'static,
+    Fut: Future<Output = Result<T, PluginError>> + 'static,
+```
+
+One typed `storefront` method that only reads the store's public
+catalog for a page someone is looking at: a search, a title's detail
+or its prices.
+
+It runs beside the session's queue
+([`Self::storefront_beside_queue`](#pluginsessionstorefront_beside_queue)), so it waits neither for a scan or
+a download nor, while a lane of its `kind` is free, for the page's
+other lookups; past that, lookups of a kind follow in order. When the returned future is dropped (its deadline passed), the
+guest's call is dropped with it, which tells the guest it is over and
+frees the lane.
+
+##### Errors
+
+Returns a plugin error when the guest did not export `storefront`, the
+session has ended or the method fails.
+
 #### PluginSession::metadata
 
 ```rust
@@ -6828,6 +6855,26 @@ pub fn as_str(&self) -> &'static str
 Stable text for observations and listings.
 
 Implements: `Clone`, `Debug`, `Eq`, `PartialEq`
+
+### LookupKind
+
+```rust
+pub enum LookupKind {
+    Prices,
+    Titles,
+}
+```
+
+What a catalog lookup asks a storefront, which decides the lanes it
+shares ([`PluginSession::storefront_lookup`](#pluginsessionstorefront_lookup)).
+
+**Variants**
+
+- `Prices`: Prices, of a page of titles or of one. A batch may take the guest
+  several seconds and four store requests at a time.
+- `Titles`: A search or one title's detail, usually a single store request.
+
+Implements: `Clone`, `Copy`, `Debug`, `Eq`, `PartialEq`
 
 ### LocalInbound
 

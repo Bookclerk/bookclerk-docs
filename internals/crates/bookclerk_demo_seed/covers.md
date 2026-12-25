@@ -10,10 +10,12 @@ quarter of a CPU. The bake warms those covers instead, in two steps
 (`packaging/demo/bake-seed.sh`):
 
 1. With bookclerkd stopped, `--list-covers <file>` reads the library and
-   writes the cover URLs those pages can show ([`cover_urls`](#cover_urls)): each held
-   work's cover, then the covers of the store listings Discover ranks
-   from (the cached store calls and the stored candidates), then every
-   stored work cover, at most [`MAX_BAKED_COVERS`](#max_baked_covers).
+   writes the picture URLs those pages can show ([`cover_urls`](#cover_urls)), the
+   ones a visitor sees first at the front, at most [`MAX_BAKED_COVERS`]:
+   the first cards of each of the visitor's stored Discover shelves, the
+   held works, the wished books, the pictures of authors and series, the
+   rest of the visitor's shelves, and then whatever else Discover's store
+   listings and the library name.
 2. With bookclerkd running again, `--bake-covers <file> <base-url>` signs
    each URL with the bake's cover key and requests it from bookclerkd
    ([`warm`](#warm)), which downloads and processes it into `cache/covers/`.
@@ -30,7 +32,7 @@ container makes its own.
 | [`parse_list`](#parse_list) | function | The URLs in a list file's text, skipping blank lines. |
 | [`read_key`](#read_key) | function | Reads the cover cache's signing key that bookclerkd made for this bake. |
 | [`warm`](#warm) | function | Requests each cover in `urls` from bookclerkd at `base`, so it downloads and caches them. |
-| [`MAX_BAKED_COVERS`](#max_baked_covers) | constant | Most covers a bake warms. The seeded library and the store calls Discover caches name about 300; the cap keeps a larger seed from growing the image without bound (each cover is three JPEGs, about 100 KiB together). |
+| [`MAX_BAKED_COVERS`](#max_baked_covers) | constant | Most covers a bake warms: room for the library and every card of the visitor's shelves (about 420 together). The store calls Discover caches name over a thousand, so the cap keeps the image from growing with covers nobody lands on (each is three JPEGs, about 180 KiB together). |
 | [`WARM_BUDGET`](#warm_budget) | constant | Longest the whole warm may take; covers not reached by then are left for a container to fetch. |
 
 ## Structs
@@ -74,8 +76,10 @@ duplicates and at most [`MAX_BAKED_COVERS`](#max_baked_covers).
 
 #### Returns
 
-Absolute `https` URLs, in the order: held works' covers (as the Library
-page shows them), covers of the listings Discover's cached store calls
+Absolute `https` URLs, in the order: the first twelve cards of each
+of the visitor's shelves, held works' covers (as the Library page shows
+them), open wishes' covers, author and series pictures, the rest of the
+visitor's shelves, covers of the listings Discover's cached store calls
 and stored candidates name, then any other stored work cover.
 
 #### Errors
@@ -147,13 +151,13 @@ works without it.
 ### MAX_BAKED_COVERS
 
 ```rust
-pub const MAX_BAKED_COVERS: usize = 400;
+pub const MAX_BAKED_COVERS: usize = 500;
 ```
 
-Most covers a bake warms. The seeded library and the store calls
-Discover caches name about 300; the cap keeps a larger seed from
-growing the image without bound (each cover is three JPEGs, about
-100 KiB together).
+Most covers a bake warms: room for the library and every card of the
+visitor's shelves (about 420 together). The store calls Discover caches
+name over a thousand, so the cap keeps the image from growing with
+covers nobody lands on (each is three JPEGs, about 180 KiB together).
 
 ### WARM_BUDGET
 

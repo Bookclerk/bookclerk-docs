@@ -77,6 +77,7 @@ never verify a signature.
 ## Modules
 
 - [`covers`](covers.md): Baking the covers a new demo session shows into the image's cover cache.
+- [`pages`](pages.md): Baking the text and pictures of the pages a visitor opens from a book: its authors and its series.
 
 ## Structs
 
@@ -190,6 +191,7 @@ pub enum Mode {
     BakeFinish,
     ListCovers(PathBuf),
     QueueVisitorFetch,
+    FillPages,
     BakeCovers { list: PathBuf, base: String },
 }
 ```
@@ -210,6 +212,9 @@ What one run of the seed binary does, from its command line.
 - `QueueVisitorFetch`: `--queue-visitor-fetch`: queue the visitor's Discover candidate fetch
   ([`queue_visitor_fetch`](#queue_visitor_fetch)) and print its subject key. Run with
   bookclerkd stopped, after Sam's fetch has finished.
+- `FillPages`: `--fill-pages`: read the store text and pictures of the seeded
+  books' authors and series ([`pages::fill_pages`](pages.md#fill_pages)). Run with
+  bookclerkd stopped, after the seed.
 - `BakeCovers`: `--bake-covers <path> <base-url>`: request each cover listed in the
   path from the bookclerkd at the base URL, so the bake's cover cache
   holds them ([`covers::warm`](covers.md#warm)).
