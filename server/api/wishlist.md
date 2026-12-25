@@ -1058,6 +1058,7 @@ Creates a wishlist / title-request row for the authenticated caller.
 - `published_at` *string or null* — Optional publication date as a display string.
 - `genres` *string or null* — Optional genre list as a single display string.
 - `language` *string or null* — Optional content language code.
+- `queue_entry` *[`QueueEntryRef`](schemas.md#queueentryref) or null* — The request-queue entry this wish joins: its `work_id` and `recording` as `GET /api/request-queue` answered them. The wish then names that entry's work and edition; when the queue no longer shows the entry, the work is found from the title and identifiers.
 
 ### Responses
 

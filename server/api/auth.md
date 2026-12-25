@@ -14260,8 +14260,9 @@ Status `200`: WebAuthn creation options.
   "publicKey": {
     "attestation": "none",
     "authenticatorSelection": {
-      "residentKey": "required",
-      "userVerification": "preferred"
+      "requireResidentKey": false,
+      "residentKey": "preferred",
+      "userVerification": "required"
     },
     "challenge": "k9u2Xo3cZ1Qp7mT4vW8yA2bC5dE6fG7hI8jK9lM0nO1",
     "excludeCredentials": [],
@@ -14311,8 +14312,9 @@ Schema:
         {
           "attestation": "none",
           "authenticatorSelection": {
-            "residentKey": "required",
-            "userVerification": "preferred"
+            "requireResidentKey": false,
+            "residentKey": "preferred",
+            "userVerification": "required"
           },
           "challenge": "k9u2Xo3cZ1Qp7mT4vW8yA2bC5dE6fG7hI8jK9lM0nO1",
           "excludeCredentials": [],
@@ -15566,7 +15568,11 @@ A `text/plain` body: a string.
 
 ## `POST /api/auth/passkeys/login/begin`
 
-Rate-limits and starts passkey login; records a failure on any error.
+Rate-limits and starts passkey sign-in, for a named account or, with no
+`login`, for whichever account the passkey that answers belongs to.
+
+Records a failure on any error. Only a finished sign-in clears the
+client's failures.
 
 **Access:** No auth layer. Routes that need a caller say so in `security`; the handler checks it.
 
@@ -15576,7 +15582,7 @@ Rate-limits and starts passkey login; records a failure on any error.
 
 `application/json`: [`LoginBegin`](schemas.md#loginbegin)
 
-- `login` *string*, **required** — Login name or email looked up before issuing an authentication challenge.
+- `login` *string or null* — Login name or email of the account whose passkeys may answer. Absent or `null` lets any discoverable passkey of this library answer, and the one that does names the account.
 
 ### Responses
 
@@ -15619,14 +15625,14 @@ Rate-limits and starts passkey login; records a failure on any error.
 $ curl 'http://127.0.0.1:8787/api/auth/passkeys/login/begin' \
     -X POST \
     -H 'Content-Type: application/json' \
-    -d '{"login": "dana"}'
+    -d '{}'
 ```
 
 ```powershell
 Invoke-RestMethod -Uri 'http://127.0.0.1:8787/api/auth/passkeys/login/begin' `
     -Method Post `
     -ContentType 'application/json' `
-    -Body '{"login": "dana"}'
+    -Body '{}'
 ```
 
 ```python
@@ -15634,7 +15640,7 @@ import requests
 
 response = requests.post(
     "http://127.0.0.1:8787/api/auth/passkeys/login/begin",
-    json={"login": "dana"},
+    json={},
 )
 print(response.status_code, response.text)
 ```
@@ -15643,7 +15649,7 @@ print(response.status_code, response.text)
 const response = await fetch("http://127.0.0.1:8787/api/auth/passkeys/login/begin", {
   method: "POST",
   headers: { "Content-Type": "application/json" },
-  body: JSON.stringify({"login": "dana"}),
+  body: JSON.stringify({}),
 });
 console.log(response.status, await response.text());
 ```
@@ -15652,7 +15658,7 @@ console.log(response.status, await response.text());
 let client = reqwest::Client::new();
 let response = client
     .post("http://127.0.0.1:8787/api/auth/passkeys/login/begin")
-    .json(&serde_json::json!({"login": "dana"}))
+    .json(&serde_json::json!({}))
     .send()
     .await?;
 println!("{} {}", response.status(), response.text().await?);
@@ -15929,7 +15935,7 @@ A `text/plain` body: a string.
 Status `422`: The JSON does not fit the body: a missing field, a wrong type or an unknown shape.
 
 ```text
-Failed to deserialize the JSON body into the target type: missing field `login` at line 1 column 2
+Failed to deserialize the JSON body into the target type: login: invalid type: integer `1`, expected a string at line 1 column 10
 ```
 
 Schema:
@@ -16038,7 +16044,13 @@ A `text/plain` body: a string.
 
 ## `POST /api/auth/passkeys/login/finish`
 
-Verifies the assertion, updates the credential counter, and issues a portal session.
+Rate-limits and finishes passkey sign-in: verifies the assertion, updates
+the credential counter, and issues a portal session.
+
+A sign-in begun with no `login` reads the account from the assertion's
+user handle, and every way the passkey can fail to be that account's
+answers the same 401. A refused attempt counts toward the client's
+lockout.
 
 **Access:** No auth layer. Routes that need a caller say so in `security`; the handler checks it.
 
@@ -16060,7 +16072,7 @@ Verifies the assertion, updates the credential counter, and issues a portal sess
   - `error` *string*, **required** — Stable machine slug.
   - `message` *string* — Explanation for people.
   - `status` *integer* — The HTTP status, repeated.
-- `401` — The assertion does not verify, or the credential is not one of the challenged user's. Body: [`ApiError`](schemas.md#apierror) (`application/json`)
+- `401` — The assertion does not verify, or the credential is not stored for the challenged user, or, when none was named, for the user its handle names. Body: [`ApiError`](schemas.md#apierror) (`application/json`)
   - `error` *string*, **required** — Stable machine slug.
   - `message` *string* — Explanation for people.
   - `status` *integer* — The HTTP status, repeated.
@@ -16071,6 +16083,10 @@ Verifies the assertion, updates the credential counter, and issues a portal sess
 - `413` — The body is larger than 2 MB. Body: string (`text/plain`)
 - `415` — The request did not declare a JSON body. Body: string (`text/plain`)
 - `422` — The JSON does not fit the body: a missing field, a wrong type or an unknown shape. Body: string (`text/plain`)
+- `429` — Too many failed attempts from this client; try later. Body: [`ApiError`](schemas.md#apierror) (`application/json`)
+  - `error` *string*, **required** — Stable machine slug.
+  - `message` *string* — Explanation for people.
+  - `status` *integer* — The HTTP status, repeated.
 - `500` — The library could not be read or written. Body: [`ApiError`](schemas.md#apierror) (`application/json`)
   - `error` *string*, **required** — Stable machine slug.
   - `message` *string* — Explanation for people.
@@ -16203,7 +16219,7 @@ Schema:
 }
 ```
 
-Status `401`: The assertion does not verify, or the credential is not one of the challenged user's.
+Status `401`: The assertion does not verify, or the credential is not stored for the challenged user, or, when none was named, for the user its handle names.
 
 ```json
 {
@@ -16322,6 +16338,51 @@ Failed to deserialize the JSON body into the target type: missing field `challen
 Schema:
 
 A `text/plain` body: a string.
+
+Status `429`: Too many failed attempts from this client; try later.
+
+```json
+{
+  "error": "too_many_requests",
+  "message": "Too many requests. Try again shortly.",
+  "status": 429
+}
+```
+
+Schema:
+
+```json
+{
+  "type": "object",
+  "description": "An error. `error` is a stable slug; bodies the error middleware writes also carry `message` and `status`, and some routes add fields of their own.",
+  "required": [
+    "error"
+  ],
+  "properties": {
+    "error": {
+      "type": "string",
+      "description": "Stable machine slug.",
+      "examples": [
+        "not_found"
+      ]
+    },
+    "message": {
+      "type": "string",
+      "description": "Explanation for people.",
+      "examples": [
+        "That page or resource was not found."
+      ]
+    },
+    "status": {
+      "type": "integer",
+      "description": "The HTTP status, repeated.",
+      "examples": [
+        404
+      ]
+    }
+  }
+}
+```
 
 Status `500`: The library could not be read or written.
 

@@ -185,6 +185,15 @@ publisher?: string | null;
 purchase_hints?: PurchaseHint[];
 ```
 
+##### queue\_entry?
+
+```ts
+queue_entry?: QueueEntryRef | null;
+```
+
+The request-queue entry the title was read from: a wish for the title
+joins it, and so names its kind of recording.
+
 ##### rating\_overall?
 
 ```ts

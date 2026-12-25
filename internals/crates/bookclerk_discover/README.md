@@ -186,6 +186,7 @@ See `docs/` Discover / library product docs for operator-facing behavior.
 | [`rank_request_queue_taste`](#rank_request_queue_taste) | function | Ranks every entry of the shared request queue against **household** taste, for the `discover_request_queue` job to store. |
 | [`recommend`](#recommend) | function | Build ranked recommendations for the operator (or a specific external user). |
 | [`recommend_feed`](#recommend_feed) | function | Personalized Discover feed (Netflix-style shelves) from the same candidate pool. |
+| [`read_queue_entry`](#read_queue_entry) | function | Finds the entry a client names among those the request queue shows. |
 | [`read_request_queue`](#read_request_queue) | function | Builds the ranked queue from the open requests and the stored ranking. |
 | [`parse_shelf_page_request`](#parse_shelf_page_request) | function | Reads a See all request from its shelf id path part and its query string. |
 | [`build_discover_feed`](#build_discover_feed) | function | Partitions scored recommendations into Discover shelves, every title on one shelf (`ShelfLayout::partitioned`); see `build_discover_feed_with`. |
@@ -6215,6 +6216,35 @@ On success, the inner `crate::shelves::DiscoverFeed` value.
 #### Errors
 
 Returns an error when the underlying I/O, parse, network, or store operation fails.
+
+### read_queue_entry
+
+```rust
+pub async fn read_queue_entry(
+    library: &LibraryStore,
+    named: &QueueEntryRef,
+) -> Result<Option<GlobalQueueEntry>, DiscoverError>
+```
+
+Finds the entry a client names among those the request queue shows.
+
+The queue is shared by everyone who may read it, so a caller may join
+what [`read_request_queue`](#read_request_queue) would show them: an entry with an open wish
+that the stored ranking does not hide as already in the library.
+
+#### Arguments
+
+* `library` - Open library store.
+* `named` - The entry the client names.
+
+#### Returns
+
+The entry as its open wishes stand, or `None` when the queue does not
+show it.
+
+#### Errors
+
+Returns the library read error.
 
 ### read_request_queue
 

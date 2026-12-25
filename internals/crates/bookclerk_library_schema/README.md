@@ -271,6 +271,9 @@ stays in `bookclerk-library`. See `docs/internals/architecture.md`.
 - [`proxy_txn::AtomicInterruptKind`](../bookclerk_db_exec/proxy_txn.md#atomicinterruptkind)
 - [`proxy_txn::AtomicInterruptPhase`](../bookclerk_db_exec/proxy_txn.md#atomicinterruptphase)
 - [`proxy_txn::ExecBudget`](../bookclerk_db_exec/proxy_txn.md#execbudget)
+- `queue_entry_ref::QueueEntryRef`
+- `queue_entry_ref::QueueEntryRefError`
+- `queue_entry_ref::MAX_QUEUE_ENTRY_WORK_ID_BYTES`
 - `recording_track::RecordingKind`
 - `recording_track::RecordingTrack`
 - `typed_atomic_exec::TypedAtomicExec`

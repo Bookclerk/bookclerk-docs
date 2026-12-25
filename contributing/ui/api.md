@@ -11898,6 +11898,17 @@ How a store account's pace is set.
 
 ***
 
+### QueueEntryRef
+
+```ts
+type QueueEntryRef = Pick<GlobalQueueEntry, "work_id" | "recording">;
+```
+
+One entry of the shared request queue, as a wish names it to join it: the
+server then wishes for that entry's work and edition.
+
+***
+
 ### ReadingStatus
 
 ```ts
@@ -12978,7 +12989,7 @@ Adds a title to the current user's wishlist.
 
 | Parameter | Type | Description |
 | ------ | ------ | ------ |
-| `body` | \{ `asin?`: `string`; `authors?`: `string`; `cover_url?`: `string` \| `null`; `description?`: `string` \| `null`; `genres?`: `string` \| `null`; `isbn?`: `string`; `language?`: `string` \| `null`; `length_minutes?`: `number` \| `null`; `narrators?`: `string` \| `null`; `notes?`: `string`; `published_at?`: `string` \| `null`; `publisher?`: `string` \| `null`; `purchase_hints?`: [`PurchaseHint`](#purchasehint)[]; `series?`: `string` \| `null`; `series_index?`: `string` \| `null`; `store_editions?`: [`StoreEdition`](#storeedition)[]; `subtitle?`: `string` \| `null`; `title`: `string`; \} | Title fields and optional catalog enrichment. |
+| `body` | \{ `asin?`: `string`; `authors?`: `string`; `cover_url?`: `string` \| `null`; `description?`: `string` \| `null`; `genres?`: `string` \| `null`; `isbn?`: `string`; `language?`: `string` \| `null`; `length_minutes?`: `number` \| `null`; `narrators?`: `string` \| `null`; `notes?`: `string`; `published_at?`: `string` \| `null`; `publisher?`: `string` \| `null`; `purchase_hints?`: [`PurchaseHint`](#purchasehint)[]; `queue_entry?`: [`QueueEntryRef`](#queueentryref); `series?`: `string` \| `null`; `series_index?`: `string` \| `null`; `store_editions?`: [`StoreEdition`](#storeedition)[]; `subtitle?`: `string` \| `null`; `title`: `string`; \} | Title fields, optional catalog enrichment, and the request queue's entry when the wish joins one. |
 | `body.asin?` | `string` | - |
 | `body.authors?` | `string` | - |
 | `body.cover_url?` | `string` \| `null` | - |
@@ -12992,6 +13003,7 @@ Adds a title to the current user's wishlist.
 | `body.published_at?` | `string` \| `null` | - |
 | `body.publisher?` | `string` \| `null` | - |
 | `body.purchase_hints?` | [`PurchaseHint`](#purchasehint)[] | - |
+| `body.queue_entry?` | [`QueueEntryRef`](#queueentryref) | - |
 | `body.series?` | `string` \| `null` | - |
 | `body.series_index?` | `string` \| `null` | - |
 | `body.store_editions?` | [`StoreEdition`](#storeedition)[] | - |
@@ -14957,19 +14969,19 @@ Finish passkey Owner elevation.
 ### passkeyLoginBegin()
 
 ```ts
-function passkeyLoginBegin(login): Promise<{
+function passkeyLoginBegin(login?): Promise<{
   challenge_id: string;
   publicKey: Record<string, unknown>;
 }>;
 ```
 
-Begin identifier-first passkey login.
+Begins a passkey sign-in.
 
 #### Parameters
 
 | Parameter | Type | Description |
 | ------ | ------ | ------ |
-| `login` | `string` | - |
+| `login?` | `string` | The username or email to sign in as. Without one the browser offers the passkeys it holds for this site, and the one chosen names the account; a passkey the browser can't list needs the username. |
 
 #### Returns
 
@@ -14977,6 +14989,8 @@ Begin identifier-first passkey login.
   `challenge_id`: `string`;
   `publicKey`: `Record`\<`string`, `unknown`\>;
 \}\>
+
+The challenge to answer.
 
 ***
 

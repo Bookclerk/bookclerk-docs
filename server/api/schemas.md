@@ -1355,6 +1355,7 @@ Wishlist / title-request create body from Discover or the portal.
 - `published_at` *string or null* — Optional publication date as a display string.
 - `genres` *string or null* — Optional genre list as a single display string.
 - `language` *string or null* — Optional content language code.
+- `queue_entry` *[`QueueEntryRef`](#queueentryref) or null* — The request-queue entry this wish joins: its `work_id` and `recording` as `GET /api/request-queue` answered them. The wish then names that entry's work and edition; when the queue no longer shows the entry, the work is found from the title and identifiers.
 
 ## CreateUserRequest
 
@@ -3069,9 +3070,9 @@ offline.
 
 ## LoginBegin
 
-Login-name or email used to start a discoverable-less passkey login.
+Whom a passkey sign-in is for: a named account, or nobody yet.
 
-- `login` *string*, **required** — Login name or email looked up before issuing an authentication challenge.
+- `login` *string or null* — Login name or email of the account whose passkeys may answer. Absent or `null` lets any discoverable passkey of this library answer, and the one that does names the account.
 
 ## LoginBody
 
@@ -5557,6 +5558,18 @@ Includes every field of [`QueueInfo`](#queueinfo).
 
 - `messages` *array of [`DomainEventInfo`](#domaineventinfo)*, **required** — Recent messages on the queue, newest first.
 - `deliveries` *array of [`EventDeliveryInfo`](#eventdeliveryinfo)*, **required** — Recent deliveries on the queue, newest first.
+
+## QueueEntryRef
+
+One entry of the shared request queue: its work and the kind of
+recording its wishes name.
+
+The work id is never blank, holds no control character and is at most
+[`MAX_QUEUE_ENTRY_WORK_ID_BYTES`] long. Both fields are written as
+`GET /api/request-queue` spells them.
+
+- `work_id` *string*, **required** — The entry's `work_id`. At most 256 characters.
+- `recording` *[`RecordingTrack`](#recordingtrack) or null* — The entry's `recording`; absent for the entry of wishes that name no kind of recording.
 
 ## QueueInfo
 

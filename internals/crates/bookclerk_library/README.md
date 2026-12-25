@@ -13,6 +13,7 @@ the external guest RPC. This crate owns the greenfield schema
 | --- | --- | --- |
 | [`AtomicTxnBackend`](#atomictxnbackend) | trait | Backend that runs `crate::LibraryStore` named security operations as a single guest atomic batch. |
 | [`NamedAtomicRunner`](#namedatomicrunner) | trait | Runs one compiled named plan as a single atomic batch. |
+| [`ClaimedPasskey`](#claimedpasskey) | struct | The account and passkey an assertion claims to be, unverified. |
 | [`PlayingPosition`](#playingposition) | struct | Where an audio file plays among the files its writer wrote for one destination, from 1. |
 | [`BackendMigrateOptions`](#backendmigrateoptions) | struct | Options for a backend-to-backend library copy. |
 | [`BackendMigrateSummary`](#backendmigratesummary) | struct | Per-table row counts copied (or that would be copied in dry-run mode). |
@@ -20,6 +21,8 @@ the external guest RPC. This crate owns the greenfield schema
 | [`InProcessSqlite`](#inprocesssqlite) | struct | Runs compiled named plans on a local SeaORM SQLite connection. |
 | [`NamedAtomicBackend`](#namedatomicbackend) | struct | An `AtomicTxnBackend` that compiles every named operation and hands the plan to a `NamedAtomicRunner`. |
 | [`SessionClientInfo`](#sessionclientinfo) | struct | Parsed client presentation for a session row. |
+| [`claimed_passkey`](#claimed_passkey) | function | Reads the account and passkey an assertion claims. |
+| [`passkey_user_handle`](#passkey_user_handle) | function | The stable WebAuthn user handle of a user: `bookcler` in ASCII, then the user id as eight big-endian bytes. |
 | [`compare_numbered`](#compare_numbered) | function | Compares two names as a person reads them: a run of ASCII digits in both is compared by its value, everything else byte by byte, so `Part 2` comes before `Part 10`. Names equal that way (`01`, `1`) are compared byte by byte, so only equal names compare equal. |
 | [`numbered_before`](#numbered_before) | function | True when `b` follows `a` by a number: the first place the two names differ is a run of digits in both, and `b`'s is the larger value. False when they differ first in anything else, which says nothing of the order they play in. |
 | [`order_is_recorded`](#order_is_recorded) | function | True when every file of one copy has a recorded position and no two share one, so the positions alone say how it plays. |
@@ -34,6 +37,7 @@ the external guest RPC. This crate owns the greenfield schema
 | [`apply_merged_sources`](#apply_merged_sources) | function | Apply merged bib / editions / hints onto a wishlist row from its source snapshots. |
 | [`pick_better_description`](#pick_better_description) | function | Prefer HTML blurbs over plain text; otherwise the longer string wins. |
 | [`InProcessSqliteAtomic`](#inprocesssqliteatomic) | type alias | The `crate::AtomicTxnBackend` over a local SQLite connection. |
+| [`MAX_CREDENTIAL_ID_BYTES`](#max_credential_id_bytes) | constant | Longest credential id WebAuthn allows, in bytes. |
 | [`LEFT_BEHIND_TABLES`](#left_behind_tables) | constant | Tables the copy leaves behind on purpose, each with the reason. |
 | [`MIGRATION_REQUIRES_EXCLUSIVITY`](#migration_requires_exclusivity) | constant | Explains why a data-copy request cannot safely start on today's adapters. |
 
@@ -45,6 +49,9 @@ the external guest RPC. This crate owns the greenfield schema
 - [`bookclerk_library_schema::entities`](../bookclerk_library_schema/entities/README.md)
 - [`bookclerk_library_schema::library_link`](../bookclerk_library_schema/library_link.md)
 - [`bookclerk_library_schema::migrations`](../bookclerk_library_schema/migrations.md)
+- `bookclerk_library_schema::QueueEntryRef`
+- `bookclerk_library_schema::QueueEntryRefError`
+- `bookclerk_library_schema::MAX_QUEUE_ENTRY_WORK_ID_BYTES`
 - [`bookclerk_secrets::master_key`](../bookclerk_secrets/master_key.md)
 - [`bookclerk_secrets::master_key_recovery`](../bookclerk_secrets/master_key_recovery.md)
 - [`bookclerk_library_schema::proxy_txn`](../bookclerk_library_schema/proxy_txn.md)
@@ -1533,6 +1540,24 @@ Implemented by: `InProcessSqlite`, `ProfileAtomic`
 
 ## Structs
 
+### ClaimedPasskey
+
+```rust
+pub struct ClaimedPasskey {
+    pub user_id: i64,
+    pub credential_id: String,
+}
+```
+
+The account and passkey an assertion claims to be, unverified.
+
+**Fields**
+
+- `user_id`: `users.id` read from the user handle; always positive.
+- `credential_id`: The credential id as it is stored: base64url without padding.
+
+Implements: `Clone`, `Debug`, `Eq`, `PartialEq`
+
 ### PlayingPosition
 
 ```rust
@@ -1707,6 +1732,43 @@ Parsed client presentation for a session row.
 Implements: `Clone`, `Debug`, `Eq`, `PartialEq`
 
 ## Functions
+
+### claimed_passkey
+
+```rust
+pub fn claimed_passkey(
+    user_handle: Option<&[u8]>,
+    credential_id: &[u8],
+) -> Option<ClaimedPasskey>
+```
+
+Reads the account and passkey an assertion claims.
+
+#### Arguments
+
+* `user_handle` - The assertion's `response.userHandle`, when it sent one.
+* `credential_id` - The assertion's raw credential id.
+
+#### Returns
+
+`None` when the handle is missing or not one this library gives out, or
+the credential id is empty or over [`MAX_CREDENTIAL_ID_BYTES`](#max_credential_id_bytes).
+
+### passkey_user_handle
+
+```rust
+pub fn passkey_user_handle(user_id: i64) -> Uuid
+```
+
+The stable WebAuthn user handle of a user: `bookcler` in ASCII, then the
+user id as eight big-endian bytes.
+
+Passkeys keep the handle they were registered with, so this never
+changes.
+
+#### Arguments
+
+* `user_id` - `users.id`.
 
 ### compare_numbered
 
@@ -1922,6 +1984,14 @@ pub type InProcessSqliteAtomic = NamedAtomicBackend<InProcessSqlite>;
 The [`crate::AtomicTxnBackend`](#atomictxnbackend) over a local SQLite connection.
 
 ## Constants
+
+### MAX_CREDENTIAL_ID_BYTES
+
+```rust
+pub const MAX_CREDENTIAL_ID_BYTES: usize = 1023;
+```
+
+Longest credential id WebAuthn allows, in bytes.
 
 ### LEFT_BEHIND_TABLES
 

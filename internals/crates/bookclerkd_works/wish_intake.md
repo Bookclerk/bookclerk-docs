@@ -11,5 +11,6 @@ and admits the library's one `intake_drain` job, claimable two seconds
 later, so a burst of wishes folds into one job. The job looks up each
 wish's store editions and prices, pools what the stores answered,
 points the wish at the work the pool placed it on, writes its store
-rows and announces it. See `docs/internals/discovery.md`, *Batched
-intake*.
+rows and announces it. A wish that joins an entry of the request queue
+names it, and takes that entry's work and edition instead. See
+`docs/internals/discovery.md`, *Batched intake*.
