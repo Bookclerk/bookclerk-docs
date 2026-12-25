@@ -2738,6 +2738,14 @@ kind: string;
 max_attempts?: number;
 ```
 
+##### node\_id?
+
+```ts
+node_id?: string | null;
+```
+
+The branch (node) running it; none while it does not run.
+
 ##### pdf\_only?
 
 ```ts
@@ -3066,7 +3074,7 @@ node_id: string;
 
 ###### Inherited from
 
-[`NodesResponse`](#nodesresponse).[`node_id`](#node_id-6)
+[`NodesResponse`](#nodesresponse).[`node_id`](#node_id-7)
 
 ##### nodes
 

@@ -2519,6 +2519,7 @@ Snapshot of one queued or running control-plane job.
 - `account` *string or null* — Store account the job is limited to: its id or its label.
 - `title_id` *string or null* — The title the job was asked for, as it was asked: a store's product id, an ASIN, an ISBN, a holding id or an edition id.
 - `book` *[`JobBookInfo`](#jobbookinfo) or null* — The library's book the job is about, when it names exactly one.
+- `node_id` *string or null* — The node running the job; absent for a job that is not running.
 - `plugin` *string or null* — Plugin the job runs or fills from.
 - `convert` *string or null* — The copy an acquire job makes from the stored book instead of downloading it: a format and a quality.
 - `pdf_only` *boolean* — True for an acquire job that fetches only the companion PDF.

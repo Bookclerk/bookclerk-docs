@@ -264,6 +264,17 @@ Where a library sends a patron's browser back after they link their account on i
 
 ***
 
+### OBSERVABILITY\_PARAMS
+
+```ts
+const OBSERVABILITY_PARAMS: readonly ["view", "range", "trace", "sql", "signal", "dataset", "measure", "of", "split", "where", "op", "value"];
+```
+
+Every address parameter of the Observability page, which no other page keeps
+(`observabilityAddress.ts` reads and writes them).
+
+***
+
 ### PLAYER\_APPROVE\_PATH
 
 ```ts

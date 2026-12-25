@@ -1151,6 +1151,7 @@ Deprecated alias of `GET /api/jobs`.
   - `account` *string or null* — Store account the job is limited to: its id or its label.
   - `title_id` *string or null* — The title the job was asked for, as it was asked: a store's product id, an ASIN, an ISBN, a holding id or an edition id.
   - `book` *[`JobBookInfo`](schemas.md#jobbookinfo) or null* — The library's book the job is about, when it names exactly one.
+  - `node_id` *string or null* — The node running the job; absent for a job that is not running.
   - `plugin` *string or null* — Plugin the job runs or fills from.
   - `convert` *string or null* — The copy an acquire job makes from the stored book instead of downloading it: a format and a quality.
   - `pdf_only` *boolean* — True for an acquire job that fetches only the companion PDF.
@@ -1236,6 +1237,7 @@ Status `200`: Jobs, newest first.
       "work_id": "wrk-the-hound-of-the-baskervilles",
       "title": "The Hound of the Baskervilles"
     },
+    "node_id": "node-7f3a9c",
     "plugin": "audiobookshelf",
     "convert": "mp3:128k",
     "pdf_only": false,
@@ -1418,6 +1420,14 @@ Schema:
             "type": "null"
           }
         ]
+      },
+      "node_id": {
+        "type": [
+          "string",
+          "null"
+        ],
+        "description": "The node running the job; absent for a job that is not running.",
+        "example": "node-7f3a9c"
       },
       "plugin": {
         "type": [

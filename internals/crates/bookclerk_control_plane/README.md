@@ -595,7 +595,9 @@ them does.
 | [`finish_remote_job`](#finish_remote_job) | function | Completes or fails the job `node_id` holds at `generation`, then gives its semaphore permits back. |
 | [`handed_secret_refs`](#handed_secret_refs) | function | The secret rows handed to `node_id` with `job_id` under lease `generation`, read before the job's finish forgets them. |
 | [`job_secret_refs`](#job_secret_refs) | function | The store-account secrets `job` needs on a Host. |
+| [`lease_owner_node`](#lease_owner_node) | function | The node whose worker holds a job lease. |
 | [`live_remote_job`](#live_remote_job) | function | The job `node_id` holds at `generation`, while that fence is the job's live lease and the node is still trusted with the job; `None` when it is lost. |
+| [`local_lease_owner`](#local_lease_owner) | function | Lease owner of the jobs one worker of `node_id` runs on the library's own database. |
 | [`release_remote_job`](#release_remote_job) | function | Gives back the job `node_id` holds at `generation` without running it: the job returns to `pending`, and its semaphore permits and handoff rows are released. |
 | [`remote_job_fence`](#remote_job_fence) | function | The fence a Host holds for `job_id` at lease generation `generation`. |
 | [`remote_lease_owner`](#remote_lease_owner) | function | Lease owner of every job `node_id` runs over the node API. |
@@ -14708,6 +14710,23 @@ Sorted, without duplicates.
 
 Returns an error when a read fails.
 
+### lease_owner_node
+
+```rust
+pub fn lease_owner_node(owner: &str) -> Option<&str>
+```
+
+The node whose worker holds a job lease.
+
+#### Arguments
+
+* `owner` - The lease owner, as [`remote_lease_owner`](#remote_lease_owner) or
+  [`local_lease_owner`](#local_lease_owner) wrote it.
+
+#### Returns
+
+The node's id, or `None` for an owner that names no node.
+
 ### live_remote_job
 
 ```rust
@@ -14726,6 +14745,21 @@ is lost.
 #### Errors
 
 Returns an error when a read fails.
+
+### local_lease_owner
+
+```rust
+pub fn local_lease_owner(node_id: &str, worker: &str) -> String
+```
+
+Lease owner of the jobs one worker of `node_id` runs on the library's
+own database.
+
+#### Arguments
+
+* `node_id` - The worker's node; empty when it has no identity yet, and
+  then [`lease_owner_node`](#lease_owner_node) names none.
+* `worker` - Names the worker within its process, without a `/`.
 
 ### release_remote_job
 

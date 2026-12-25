@@ -34,6 +34,16 @@ const proseClass: "[&_b]:font-semibold [&_strong]:font-semibold [&_p]:mb-2 [&_p:
 
 Text from a store or a site, as `prepareDescriptionHtml` makes it: its paragraphs, lists and bold.
 
+***
+
+### selectClass
+
+```ts
+const selectClass: "min-h-10 rounded-md border border-ink/15 bg-card-strong px-2.5 text-base text-ink outline-none focus:border-teal focus:ring-2 focus:ring-teal/30 disabled:opacity-60" = "min-h-10 rounded-md border border-ink/15 bg-card-strong px-2.5 text-base text-ink outline-none focus:border-teal focus:ring-2 focus:ring-teal/30 disabled:opacity-60";
+```
+
+A select, in a row, a form or a query.
+
 ## Functions
 
 ### cn()
