@@ -116,6 +116,8 @@ Semantic rules that cannot be expressed in serde alone live in
 | [`DEFAULT_SOCKETS_BINDING`](#default_sockets_binding) | constant | Default `binding` for `[sockets]`. |
 | [`NOTIFY_BINDING`](#notify_binding) | constant | The `NOTIFY` binding a plugin with `[[notifications.types]]` receives; its name is fixed, so no other binding may take it. |
 | [`AI_BINDING`](#ai_binding) | constant | The `AI` binding a plugin with `[ai].calls` receives; its name is fixed, so no other binding may take it. |
+| [`LIBRARY_BINDING`](#library_binding) | constant | `env` name of the `[bindings.library]` binding. |
+| [`DISCOVER_BINDING`](#discover_binding) | constant | `env` name of the `[bindings.discover]` binding. |
 | [`ACTIVITY_BINDING`](#activity_binding) | constant | The `ACTIVITY` binding a plugin with `[bindings.activity.*]` receives; its name is fixed, so no other binding may take it. |
 | [`PATRONS_BINDING`](#patrons_binding) | constant | The `PATRONS` binding a plugin with `[bindings.patrons]` receives; its name is fixed, so no other binding may take it. |
 | [`DEFAULT_KV_BINDING`](#default_kv_binding) | constant | Default `binding` for `[[kv_namespaces]]`. |
@@ -3088,6 +3090,22 @@ pub const AI_BINDING: &str = "AI";
 
 The `AI` binding a plugin with `[ai].calls` receives; its name is
 fixed, so no other binding may take it.
+
+### LIBRARY_BINDING
+
+```rust
+pub const LIBRARY_BINDING: &str = "LIBRARY";
+```
+
+`env` name of the `[bindings.library]` binding.
+
+### DISCOVER_BINDING
+
+```rust
+pub const DISCOVER_BINDING: &str = "DISCOVER";
+```
+
+`env` name of the `[bindings.discover]` binding.
 
 ### ACTIVITY_BINDING
 

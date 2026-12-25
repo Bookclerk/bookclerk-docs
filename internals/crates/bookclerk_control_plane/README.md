@@ -362,6 +362,7 @@ them does.
 | [`set_destination_filter`](#set_destination_filter) | function | Replaces one destination's filter under compare-and-swap, creating the document when absent and retrying a few times on a concurrent edit. |
 | [`parse_download_request`](#parse_download_request) | function | Parses and validates a `POST /api/download-requests` body from its raw bytes, sans IO, the way the route reads it: JSON into `DownloadRequestBody`, then `DownloadRequestBody::validate`. |
 | [`plan_download_request`](#plan_download_request) | function | Plans a download request for `work_id`. |
+| [`plan_edition_download`](#plan_edition_download) | function | Plans a download of one edition, for a caller that named it rather than its work. |
 | [`authorized_enrollment_link`](#authorized_enrollment_link) | function | The link a branch or shared branch sign-in redeems through: its id and secret are derived from the authorization code and the PKCE verifier, so a retry of the same exchange (same code, verifier and keys) finds the same link and answers from its receipt, and a wrong verifier can never redeem it. |
 | [`check_redeem_request`](#check_redeem_request) | function | Checks what a redeem would refuse as malformed before anything is written: its keys (canonical Curve25519 points) and `software_version`. A sign-in's redeem runs this before it spends its code, so a malformed request leaves the code for a corrected retry. |
 | [`enrollment_link_brings_accounts`](#enrollment_link_brings_accounts) | function | Whether the user who approved the sign-in behind `link_id` chose to bring their store connections to the branch (`record_authorized_enrollment_link`). `false` for an unknown link and for every minted invite. |
@@ -10214,6 +10215,26 @@ serve it, as for an acquire the operator starts.
 - `LibraryError::Conflict` when the library already has a copy of an
   edition of the work (the patron can take that one).
 - `LibraryError::Orm` when a read fails.
+
+### plan_edition_download
+
+```rust
+pub async fn plan_edition_download(
+    store: &LibraryStore,
+    edition_id: &str,
+) -> Result<DownloadRequestPlan>
+```
+
+Plans a download of one edition, for a caller that named it rather than
+its work.
+
+#### Arguments
+
+* `edition_id` - This library's edition.
+
+#### Errors
+
+As [`plan_download_request`](#plan_download_request), for the edition alone.
 
 ### authorized_enrollment_link
 

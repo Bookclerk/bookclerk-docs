@@ -232,6 +232,30 @@ the capnpc builders and readers. `$optional` scalars are `Option<T>`
 | [`WritePersonalStateParams`](#writepersonalstateparams) | struct | Params of `ContentSource.writePersonalState`. |
 | [`PersonalWriteOutcome`](#personalwriteoutcome) | struct | The outcome of one change of `ContentSource.writePersonalState`. |
 | [`WritePersonalStateResult`](#writepersonalstateresult) | struct | Success payload of `ContentSource.writePersonalState`. |
+| [`BookSearch`](#booksearch) | struct | Params of `Library.search`. |
+| [`BookSummary`](#booksummary) | struct | A book in a list. |
+| [`BookPage`](#bookpage) | struct | Success payload of `Library.search`. |
+| [`BookLookup`](#booklookup) | struct | Params of `Library.get`. |
+| [`LibraryEdition`](#libraryedition) | struct | One edition of a book. |
+| [`LibraryName`](#libraryname) | struct | A series, author or narrator. |
+| [`LibraryBook`](#librarybook) | struct | Success payload of `Library.get`. |
+| [`NameQuery`](#namequery) | struct | Params of `Library.names`. |
+| [`NamePage`](#namepage) | struct | Success payload of `Library.names`. |
+| [`DownloadQuery`](#downloadquery) | struct | Params of `Library.downloads`. |
+| [`DownloadEntry`](#downloadentry) | struct | The download of one edition. |
+| [`DownloadPage`](#downloadpage) | struct | Success payload of `Library.downloads`. |
+| [`DownloadAsk`](#downloadask) | struct | Params of `Library.requestDownload`. |
+| [`DownloadAsked`](#downloadasked) | struct | Success payload of `Library.requestDownload`. |
+| [`HoldingQuery`](#holdingquery) | struct | Params of `Library.holdings`. |
+| [`HoldingEntry`](#holdingentry) | struct | That someone has an edition. |
+| [`HoldingPage`](#holdingpage) | struct | Success payload of `Library.holdings`. |
+| [`StoreSearch`](#storesearch) | struct | Params of `Discover.search`. |
+| [`StoreListing`](#storelisting) | struct | A store's listing of a book, named as `BookRef` names one. |
+| [`StoreBook`](#storebook) | struct | A book in the stores. |
+| [`StoreBookPage`](#storebookpage) | struct | Success payload of `Discover.search` and `Discover.shelf`. |
+| [`ShelfInfo`](#shelfinfo) | struct | One shelf recommended to a patron. |
+| [`ShelfList`](#shelflist) | struct | Success payload of `Discover.shelves`. |
+| [`ShelfQuery`](#shelfquery) | struct | Params of `Discover.shelf`. |
 | [`Entrypoint`](#entrypoint) | enum | Named entrypoint a plugin exports (Cloudflare Workers named-entrypoint analogue). Each value is a capability the host calls over RPC; triggers on the default entrypoint (`event`, `job`) are declared separately. |
 | [`PersonalMatch`](#personalmatch) | enum | How `readPersonalState` and `writePersonalState` name titles. |
 | [`RatingScaleKind`](#ratingscalekind) | enum | What kind of scale a store rates titles on. |
@@ -276,6 +300,9 @@ the capnpc builders and readers. `$optional` scalars are `Option<T>`
 | [`MetricsTemporality`](#metricstemporality) | enum | Aggregation temporality of the sums and histograms in a metrics batch. |
 | [`FinishedState`](#finishedstate) | enum | Whether the account holder marked a title finished on the store. |
 | [`PersonalWriteStatus`](#personalwritestatus) | enum | What happened to one change of `ContentSource.writePersonalState`. |
+| [`DownloadState`](#downloadstate) | enum | How far the download of an edition is. A download just asked for shows once its account's pace lets it start; until then the edition keeps the state of the attempt before, or has none. |
+| [`DownloadFilter`](#downloadfilter) | enum | Which downloads `Library.downloads` answers. |
+| [`DownloadAskOutcome`](#downloadaskoutcome) | enum | What came of asking for a download. |
 | [`QueueResult`](#queueresult) | enum | Per-message outcome inside a `QueueConsumer.queue` batch reply. |
 | [`DataPointValue`](#datapointvalue) | enum | One blob or index of a `DataPoint`. |
 | [`ActivityChange`](#activitychange) | enum | One change to what a patron does. |
@@ -874,6 +901,70 @@ the capnpc builders and readers. `$optional` scalars are `Option<T>`
 | [`read_write_personal_state_result`](#read_write_personal_state_result) | function | Decode a `WritePersonalStateResult` from a Cap'n Proto reader. |
 | [`write_write_personal_state_reply`](#write_write_personal_state_reply) | function | Encode a `WritePersonalStateReply` union from a typed result. |
 | [`read_write_personal_state_reply`](#read_write_personal_state_reply) | function | Decode a `WritePersonalStateReply` union into a typed result. |
+| [`write_book_search`](#write_book_search) | function | Encode a `BookSearch` onto a Cap'n Proto builder. |
+| [`read_book_search`](#read_book_search) | function | Decode a `BookSearch` from a Cap'n Proto reader. |
+| [`write_book_summary`](#write_book_summary) | function | Encode a `BookSummary` onto a Cap'n Proto builder. |
+| [`read_book_summary`](#read_book_summary) | function | Decode a `BookSummary` from a Cap'n Proto reader. |
+| [`write_book_page`](#write_book_page) | function | Encode a `BookPage` onto a Cap'n Proto builder. |
+| [`read_book_page`](#read_book_page) | function | Decode a `BookPage` from a Cap'n Proto reader. |
+| [`write_book_page_reply`](#write_book_page_reply) | function | Encode a `BookPageReply` union from a typed result. |
+| [`read_book_page_reply`](#read_book_page_reply) | function | Decode a `BookPageReply` union into a typed result. |
+| [`write_book_lookup`](#write_book_lookup) | function | Encode a `BookLookup` onto a Cap'n Proto builder. |
+| [`read_book_lookup`](#read_book_lookup) | function | Decode a `BookLookup` from a Cap'n Proto reader. |
+| [`write_library_edition`](#write_library_edition) | function | Encode a `LibraryEdition` onto a Cap'n Proto builder. |
+| [`read_library_edition`](#read_library_edition) | function | Decode a `LibraryEdition` from a Cap'n Proto reader. |
+| [`write_library_name`](#write_library_name) | function | Encode a `LibraryName` onto a Cap'n Proto builder. |
+| [`read_library_name`](#read_library_name) | function | Decode a `LibraryName` from a Cap'n Proto reader. |
+| [`write_library_book`](#write_library_book) | function | Encode a `LibraryBook` onto a Cap'n Proto builder. |
+| [`read_library_book`](#read_library_book) | function | Decode a `LibraryBook` from a Cap'n Proto reader. |
+| [`write_library_book_reply`](#write_library_book_reply) | function | Encode a `LibraryBookReply` union from a typed result. |
+| [`read_library_book_reply`](#read_library_book_reply) | function | Decode a `LibraryBookReply` union into a typed result. |
+| [`write_name_query`](#write_name_query) | function | Encode a `NameQuery` onto a Cap'n Proto builder. |
+| [`read_name_query`](#read_name_query) | function | Decode a `NameQuery` from a Cap'n Proto reader. |
+| [`write_name_page`](#write_name_page) | function | Encode a `NamePage` onto a Cap'n Proto builder. |
+| [`read_name_page`](#read_name_page) | function | Decode a `NamePage` from a Cap'n Proto reader. |
+| [`write_name_page_reply`](#write_name_page_reply) | function | Encode a `NamePageReply` union from a typed result. |
+| [`read_name_page_reply`](#read_name_page_reply) | function | Decode a `NamePageReply` union into a typed result. |
+| [`write_download_query`](#write_download_query) | function | Encode a `DownloadQuery` onto a Cap'n Proto builder. |
+| [`read_download_query`](#read_download_query) | function | Decode a `DownloadQuery` from a Cap'n Proto reader. |
+| [`write_download_entry`](#write_download_entry) | function | Encode a `DownloadEntry` onto a Cap'n Proto builder. |
+| [`read_download_entry`](#read_download_entry) | function | Decode a `DownloadEntry` from a Cap'n Proto reader. |
+| [`write_download_page`](#write_download_page) | function | Encode a `DownloadPage` onto a Cap'n Proto builder. |
+| [`read_download_page`](#read_download_page) | function | Decode a `DownloadPage` from a Cap'n Proto reader. |
+| [`write_download_page_reply`](#write_download_page_reply) | function | Encode a `DownloadPageReply` union from a typed result. |
+| [`read_download_page_reply`](#read_download_page_reply) | function | Decode a `DownloadPageReply` union into a typed result. |
+| [`write_download_ask`](#write_download_ask) | function | Encode a `DownloadAsk` onto a Cap'n Proto builder. |
+| [`read_download_ask`](#read_download_ask) | function | Decode a `DownloadAsk` from a Cap'n Proto reader. |
+| [`write_download_asked`](#write_download_asked) | function | Encode a `DownloadAsked` onto a Cap'n Proto builder. |
+| [`read_download_asked`](#read_download_asked) | function | Decode a `DownloadAsked` from a Cap'n Proto reader. |
+| [`write_download_ask_reply`](#write_download_ask_reply) | function | Encode a `DownloadAskReply` union from a typed result. |
+| [`read_download_ask_reply`](#read_download_ask_reply) | function | Decode a `DownloadAskReply` union into a typed result. |
+| [`write_holding_query`](#write_holding_query) | function | Encode a `HoldingQuery` onto a Cap'n Proto builder. |
+| [`read_holding_query`](#read_holding_query) | function | Decode a `HoldingQuery` from a Cap'n Proto reader. |
+| [`write_holding_entry`](#write_holding_entry) | function | Encode a `HoldingEntry` onto a Cap'n Proto builder. |
+| [`read_holding_entry`](#read_holding_entry) | function | Decode a `HoldingEntry` from a Cap'n Proto reader. |
+| [`write_holding_page`](#write_holding_page) | function | Encode a `HoldingPage` onto a Cap'n Proto builder. |
+| [`read_holding_page`](#read_holding_page) | function | Decode a `HoldingPage` from a Cap'n Proto reader. |
+| [`write_holding_page_reply`](#write_holding_page_reply) | function | Encode a `HoldingPageReply` union from a typed result. |
+| [`read_holding_page_reply`](#read_holding_page_reply) | function | Decode a `HoldingPageReply` union into a typed result. |
+| [`write_store_search`](#write_store_search) | function | Encode a `StoreSearch` onto a Cap'n Proto builder. |
+| [`read_store_search`](#read_store_search) | function | Decode a `StoreSearch` from a Cap'n Proto reader. |
+| [`write_store_listing`](#write_store_listing) | function | Encode a `StoreListing` onto a Cap'n Proto builder. |
+| [`read_store_listing`](#read_store_listing) | function | Decode a `StoreListing` from a Cap'n Proto reader. |
+| [`write_store_book`](#write_store_book) | function | Encode a `StoreBook` onto a Cap'n Proto builder. |
+| [`read_store_book`](#read_store_book) | function | Decode a `StoreBook` from a Cap'n Proto reader. |
+| [`write_store_book_page`](#write_store_book_page) | function | Encode a `StoreBookPage` onto a Cap'n Proto builder. |
+| [`read_store_book_page`](#read_store_book_page) | function | Decode a `StoreBookPage` from a Cap'n Proto reader. |
+| [`write_store_book_page_reply`](#write_store_book_page_reply) | function | Encode a `StoreBookPageReply` union from a typed result. |
+| [`read_store_book_page_reply`](#read_store_book_page_reply) | function | Decode a `StoreBookPageReply` union into a typed result. |
+| [`write_shelf_info`](#write_shelf_info) | function | Encode a `ShelfInfo` onto a Cap'n Proto builder. |
+| [`read_shelf_info`](#read_shelf_info) | function | Decode a `ShelfInfo` from a Cap'n Proto reader. |
+| [`write_shelf_list`](#write_shelf_list) | function | Encode a `ShelfList` onto a Cap'n Proto builder. |
+| [`read_shelf_list`](#read_shelf_list) | function | Decode a `ShelfList` from a Cap'n Proto reader. |
+| [`write_shelf_list_reply`](#write_shelf_list_reply) | function | Encode a `ShelfListReply` union from a typed result. |
+| [`read_shelf_list_reply`](#read_shelf_list_reply) | function | Decode a `ShelfListReply` union into a typed result. |
+| [`write_shelf_query`](#write_shelf_query) | function | Encode a `ShelfQuery` onto a Cap'n Proto builder. |
+| [`read_shelf_query`](#read_shelf_query) | function | Decode a `ShelfQuery` from a Cap'n Proto reader. |
 | [`read_any_message`](#read_any_message) | function | Decodes `bytes` as an unpacked single-segment Cap'n Proto message whose root is the struct `selector` names, through that struct's `read_*` codec, and drops the result. |
 | [`roundtrip_any_message`](#roundtrip_any_message) | function | Decodes `bytes` as the struct `selector` names (as `read_any_message` does), writes the value back through that struct's `write_*` codec, decodes the result and requires it to equal the first value. |
 | [`READ_ANY_COUNT`](#read_any_count) | constant | Number of root structs `read_any_message` can decode; selectors are `0..READ_ANY_COUNT` in schema order. |
@@ -6611,6 +6702,589 @@ Success payload of `ContentSource.writePersonalState`.
 
 Implements: `Clone`, `Debug`, `Default`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`
 
+### BookSearch
+
+```rust
+pub struct BookSearch {
+    pub query: Option<String>,
+    pub for_patron: Option<String>,
+    pub cursor: Option<String>,
+    pub limit: Option<u32>,
+}
+```
+
+Params of `Library.search`.
+
+**Fields**
+
+- `query`: Words of a title, author, narrator or series, at most
+  `maxSearchTextBytes`; absent walks every book by title.
+  `None` when absent (wire zero value).
+- `for_patron`: Only what this patron may see; a patron that is disabled or does not
+  exist is refused. Absent means everything in the library.
+  `None` when absent (wire zero value).
+- `cursor`: The page's cursor of the call before; absent starts over.
+  `None` when absent (wire zero value).
+- `limit`: Most entries to return, at most `maxActivityPage`; 0 means that many.
+  `None` when absent (wire zero value).
+
+Implements: `Clone`, `Debug`, `Default`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`
+
+### BookSummary
+
+```rust
+pub struct BookSummary {
+    pub work_id: String,
+    pub kind: WorkKind,
+    pub title: String,
+    pub authors: Option<String>,
+    pub series: Option<String>,
+    pub series_position: Option<String>,
+    pub length_minutes: Option<u64>,
+    pub added_at_unix_ms: u64,
+}
+```
+
+A book in a list.
+
+**Fields**
+
+- `work_id`: The library's work id.
+- `kind`: Book or podcast.
+- `title`: Its title.
+- `authors`: Its authors, comma-separated.
+  `None` when absent (wire zero value).
+- `series`: The first series it is in.
+  `None` when absent (wire zero value).
+- `series_position`: Its place in `series`, as the store writes it.
+  `None` when absent (wire zero value).
+- `length_minutes`: Length of the longest edition held, in minutes.
+  `None` when absent (wire zero value).
+- `added_at_unix_ms`: When the library last got a copy of it.
+
+Implements: `Clone`, `Debug`, `Default`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`
+
+### BookPage
+
+```rust
+pub struct BookPage {
+    pub books: Vec<BookSummary>,
+    pub cursor: Option<String>,
+}
+```
+
+Success payload of `Library.search`.
+
+**Fields**
+
+- `books`: The books: the best matches first, or by title without a query.
+- `cursor`: Pass it to read the next page; absent on the last one.
+  `None` when absent (wire zero value).
+
+Implements: `Clone`, `Debug`, `Default`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`
+
+### BookLookup
+
+```rust
+pub struct BookLookup {
+    pub book: BookRef,
+    pub for_patron: Option<String>,
+}
+```
+
+Params of `Library.get`.
+
+**Fields**
+
+- `book`: The book.
+- `for_patron`: Only what this patron may see; a patron that is disabled or does not
+  exist is refused. Absent means everything in the library.
+  `None` when absent (wire zero value).
+
+Implements: `Clone`, `Debug`, `Default`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`
+
+### LibraryEdition
+
+```rust
+pub struct LibraryEdition {
+    pub edition_id: String,
+    pub title: String,
+    pub media_kind: MediaKind,
+    pub language: Option<String>,
+    pub duration_minutes: Option<u64>,
+    pub published_at: Option<String>,
+    pub asin: Option<String>,
+    pub isbn: Option<String>,
+}
+```
+
+One edition of a book.
+
+**Fields**
+
+- `edition_id`: The library's edition id, as events carry it.
+- `title`: Its title.
+- `media_kind`: Audio, ebook or print.
+- `language`: Language as a BCP 47 tag.
+  `None` when absent (wire zero value).
+- `duration_minutes`: Length in minutes.
+  `None` when absent (wire zero value).
+- `published_at`: When it was published, as the store writes it.
+  `None` when absent (wire zero value).
+- `asin`: Its Audible ASIN.
+  `None` when absent (wire zero value).
+- `isbn`: Its ISBN.
+  `None` when absent (wire zero value).
+
+Implements: `Clone`, `Debug`, `Default`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`
+
+### LibraryName
+
+```rust
+pub struct LibraryName {
+    pub kind: ActivityFollowKind,
+    pub id: String,
+    pub name: String,
+}
+```
+
+A series, author or narrator.
+
+**Fields**
+
+- `kind`: What it is.
+- `id`: The library's id for it, as `ActivityFollowRef` takes it.
+- `name`: Its name.
+
+Implements: `Clone`, `Debug`, `Default`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`
+
+### LibraryBook
+
+```rust
+pub struct LibraryBook {
+    pub work_id: String,
+    pub kind: WorkKind,
+    pub title: String,
+    pub description: Option<String>,
+    pub series_position: Option<String>,
+    pub genres: Vec<String>,
+    pub names: Vec<LibraryName>,
+    pub editions: Vec<LibraryEdition>,
+    pub held: bool,
+}
+```
+
+Success payload of `Library.get`.
+
+**Fields**
+
+- `work_id`: The library's work id.
+- `kind`: Book or podcast.
+- `title`: Its title.
+- `description`: What it is about, plain text.
+  `None` when absent (wire zero value).
+- `series_position`: Its place in the first series of `names`, as the store writes it.
+  `None` when absent (wire zero value).
+- `genres`: Its genres, as the library names them.
+- `names`: Its series, authors and narrators.
+- `editions`: Its editions the library knows.
+- `held`: Whether an account, a branch or a patron here has it. The library also
+  knows books it does not have, such as one a patron wishes for.
+
+Implements: `Clone`, `Debug`, `Default`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`
+
+### NameQuery
+
+```rust
+pub struct NameQuery {
+    pub kind: ActivityFollowKind,
+    pub for_patron: Option<String>,
+    pub cursor: Option<String>,
+    pub limit: Option<u32>,
+}
+```
+
+Params of `Library.names`.
+
+**Fields**
+
+- `kind`: Series, authors or narrators.
+- `for_patron`: Only what this patron may see; a patron that is disabled or does not
+  exist is refused. Absent means everything in the library.
+  `None` when absent (wire zero value).
+- `cursor`: The page's cursor of the call before; absent starts over.
+  `None` when absent (wire zero value).
+- `limit`: Most entries to return, at most `maxActivityPage`; 0 means that many.
+  `None` when absent (wire zero value).
+
+Implements: `Clone`, `Debug`, `Default`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`
+
+### NamePage
+
+```rust
+pub struct NamePage {
+    pub names: Vec<LibraryName>,
+    pub cursor: Option<String>,
+}
+```
+
+Success payload of `Library.names`.
+
+**Fields**
+
+- `names`: The entries, by name.
+- `cursor`: Pass it to read the next page; absent on the last one.
+  `None` when absent (wire zero value).
+
+Implements: `Clone`, `Debug`, `Default`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`
+
+### DownloadQuery
+
+```rust
+pub struct DownloadQuery {
+    pub state: DownloadFilter,
+    pub work_id: Option<String>,
+    pub cursor: Option<String>,
+    pub limit: Option<u32>,
+}
+```
+
+Params of `Library.downloads`.
+
+**Fields**
+
+- `state`: Which states.
+- `work_id`: Only the editions of this book.
+  `None` when absent (wire zero value).
+- `cursor`: The page's cursor of the call before; absent starts over.
+  `None` when absent (wire zero value).
+- `limit`: Most entries to return, at most `maxActivityPage`; 0 means that many.
+  `None` when absent (wire zero value).
+
+Implements: `Clone`, `Debug`, `Default`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`
+
+### DownloadEntry
+
+```rust
+pub struct DownloadEntry {
+    pub work_id: Option<String>,
+    pub edition_id: String,
+    pub title: String,
+    pub state: DownloadState,
+    pub changed_at_unix_ms: u64,
+}
+```
+
+The download of one edition.
+
+**Fields**
+
+- `work_id`: The book; absent only while the edition moves between works.
+  `None` when absent (wire zero value).
+- `edition_id`: The edition.
+- `title`: The edition's title.
+- `state`: How far it is.
+- `changed_at_unix_ms`: When that last changed.
+
+Implements: `Clone`, `Debug`, `Default`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`
+
+### DownloadPage
+
+```rust
+pub struct DownloadPage {
+    pub downloads: Vec<DownloadEntry>,
+    pub cursor: Option<String>,
+}
+```
+
+Success payload of `Library.downloads`.
+
+**Fields**
+
+- `downloads`: The downloads, by edition id.
+- `cursor`: Pass it to read the next page; absent on the last one.
+  `None` when absent (wire zero value).
+
+Implements: `Clone`, `Debug`, `Default`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`
+
+### DownloadAsk
+
+```rust
+pub struct DownloadAsk {
+    pub book: BookRef,
+    pub for_patron: Option<String>,
+}
+```
+
+Params of `Library.requestDownload`.
+
+**Fields**
+
+- `book`: The book. For a work, the host takes an edition an account holds.
+- `for_patron`: The patron who asks: only a book they may see, and only while their
+  controls let them ask for books. Absent asks for the library itself.
+  `None` when absent (wire zero value).
+
+Implements: `Clone`, `Debug`, `Default`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`
+
+### DownloadAsked
+
+```rust
+pub struct DownloadAsked {
+    pub outcome: DownloadAskOutcome,
+}
+```
+
+Success payload of `Library.requestDownload`.
+
+**Fields**
+
+- `outcome`: What came of it.
+
+Implements: `Clone`, `Debug`, `Default`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`
+
+### HoldingQuery
+
+```rust
+pub struct HoldingQuery {
+    pub work_id: Option<String>,
+    pub patron_id: Option<String>,
+    pub cursor: Option<String>,
+    pub limit: Option<u32>,
+}
+```
+
+Params of `Library.holdings`.
+
+**Fields**
+
+- `work_id`: Only holdings of this book.
+  `None` when absent (wire zero value).
+- `patron_id`: Only what this patron has. Needs `library.holdings.identity:read`.
+  `None` when absent (wire zero value).
+- `cursor`: The page's cursor of the call before; absent starts over.
+  `None` when absent (wire zero value).
+- `limit`: Most entries to return, at most `maxActivityPage`; 0 means that many.
+  `None` when absent (wire zero value).
+
+Implements: `Clone`, `Debug`, `Default`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`
+
+### HoldingEntry
+
+```rust
+pub struct HoldingEntry {
+    pub patron_id: Option<String>,
+    pub work_id: Option<String>,
+    pub edition_id: String,
+    pub plugin_key: String,
+    pub downloadable: bool,
+    pub added_at_unix_ms: u64,
+}
+```
+
+That someone has an edition.
+
+**Fields**
+
+- `patron_id`: The patron who has it, or whose store account does; absent without
+  `library.holdings.identity:read`, and for a copy of the library's own.
+  `None` when absent (wire zero value).
+- `work_id`: The book; absent only while the edition moves between works.
+  `None` when absent (wire zero value).
+- `edition_id`: The edition.
+- `plugin_key`: Plugin key of the store it comes from.
+- `downloadable`: Whether the store still lets the account download it; false for a copy
+  without a store account, such as an upload.
+- `added_at_unix_ms`: When the library learned of it.
+
+Implements: `Clone`, `Debug`, `Default`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`
+
+### HoldingPage
+
+```rust
+pub struct HoldingPage {
+    pub holdings: Vec<HoldingEntry>,
+    pub cursor: Option<String>,
+}
+```
+
+Success payload of `Library.holdings`.
+
+**Fields**
+
+- `holdings`: The holdings, in an order that says nothing about who they belong to.
+- `cursor`: Pass it to read the next page; absent on the last one.
+  `None` when absent (wire zero value).
+
+Implements: `Clone`, `Debug`, `Default`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`
+
+### StoreSearch
+
+```rust
+pub struct StoreSearch {
+    pub query: String,
+    pub for_patron: Option<String>,
+    pub cursor: Option<String>,
+    pub limit: Option<u32>,
+}
+```
+
+Params of `Discover.search`.
+
+**Fields**
+
+- `query`: What to look for, 2 bytes to `maxSearchTextBytes`.
+- `for_patron`: Only what this patron may see; a patron that is disabled or does not
+  exist is refused. Absent means everything the stores answer.
+  `None` when absent (wire zero value).
+- `cursor`: The page's cursor of the call before; absent starts over.
+  `None` when absent (wire zero value).
+- `limit`: Most entries to return, at most `maxStoreBookPage`; 0 means that many.
+  `None` when absent (wire zero value).
+
+Implements: `Clone`, `Debug`, `Default`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`
+
+### StoreListing
+
+```rust
+pub struct StoreListing {
+    pub plugin_key: String,
+    pub product_id: String,
+}
+```
+
+A store's listing of a book, named as `BookRef` names one.
+
+**Fields**
+
+- `plugin_key`: Plugin key of the store.
+- `product_id`: The store's id of the book.
+
+Implements: `Clone`, `Debug`, `Default`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`
+
+### StoreBook
+
+```rust
+pub struct StoreBook {
+    pub work_id: Option<String>,
+    pub title: String,
+    pub authors: Option<String>,
+    pub narrators: Option<String>,
+    pub series: Option<String>,
+    pub series_position: Option<String>,
+    pub asin: Option<String>,
+    pub isbn: Option<String>,
+    pub length_minutes: Option<u64>,
+    pub listings: Vec<StoreListing>,
+}
+```
+
+A book in the stores.
+
+**Fields**
+
+- `work_id`: The library's work id, when the library knows the book and the plugin
+  has the scope `library.books:read`.
+  `None` when absent (wire zero value).
+- `title`: Its title.
+- `authors`: Its authors, comma-separated.
+  `None` when absent (wire zero value).
+- `narrators`: Its narrators, comma-separated.
+  `None` when absent (wire zero value).
+- `series`: The first series it is in.
+  `None` when absent (wire zero value).
+- `series_position`: Its place in `series`, as the store writes it.
+  `None` when absent (wire zero value).
+- `asin`: Its Audible ASIN.
+  `None` when absent (wire zero value).
+- `isbn`: Its ISBN.
+  `None` when absent (wire zero value).
+- `length_minutes`: Length in minutes.
+  `None` when absent (wire zero value).
+- `listings`: The stores that list it.
+
+Implements: `Clone`, `Debug`, `Default`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`
+
+### StoreBookPage
+
+```rust
+pub struct StoreBookPage {
+    pub books: Vec<StoreBook>,
+    pub cursor: Option<String>,
+}
+```
+
+Success payload of `Discover.search` and `Discover.shelf`.
+
+**Fields**
+
+- `books`: The books, the best first.
+- `cursor`: Pass it to read the next page; absent on the last one.
+  `None` when absent (wire zero value).
+
+Implements: `Clone`, `Debug`, `Default`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`
+
+### ShelfInfo
+
+```rust
+pub struct ShelfInfo {
+    pub shelf_id: String,
+    pub title: String,
+    pub books: u32,
+}
+```
+
+One shelf recommended to a patron.
+
+**Fields**
+
+- `shelf_id`: Its id, as `ShelfQuery.shelfId` takes it.
+- `title`: Its heading.
+- `books`: How many books are on it.
+
+Implements: `Clone`, `Debug`, `Default`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`
+
+### ShelfList
+
+```rust
+pub struct ShelfList {
+    pub shelves: Vec<ShelfInfo>,
+}
+```
+
+Success payload of `Discover.shelves`.
+
+**Fields**
+
+- `shelves`: The shelves, in the order the patron sees them; empty while the library
+  has not worked them out yet.
+
+Implements: `Clone`, `Debug`, `Default`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`
+
+### ShelfQuery
+
+```rust
+pub struct ShelfQuery {
+    pub patron_id: String,
+    pub shelf_id: String,
+    pub cursor: Option<String>,
+    pub limit: Option<u32>,
+}
+```
+
+Params of `Discover.shelf`.
+
+**Fields**
+
+- `patron_id`: Whose shelf. A patron that is disabled or does not exist is refused.
+- `shelf_id`: `ShelfInfo.shelfId` of the shelf.
+- `cursor`: The page's cursor of the call before; absent starts over.
+  `None` when absent (wire zero value).
+- `limit`: Most entries to return, at most `maxStoreBookPage`; 0 means that many.
+  `None` when absent (wire zero value).
+
+Implements: `Clone`, `Debug`, `Default`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`
+
 ## Enums
 
 ### Entrypoint
@@ -8392,6 +9066,120 @@ pub fn from_wire_name(name: &str) -> Option<Self>
 Parse a wire name; `None` for unknown strings.
 
 Implements: `Clone`, `Copy`, `Debug`, `Default`, `Deserialize<'de>`, `Eq`, `From<PersonalWriteStatus>`, `Hash`, `PartialEq`, `Serialize`
+
+### DownloadState
+
+```rust
+pub enum DownloadState {
+    Queued,
+    Downloading,
+    Acquired,
+    Failed,
+}
+```
+
+How far the download of an edition is. A download just asked for shows once
+its account's pace lets it start; until then the edition keeps the state of
+the attempt before, or has none.
+
+**Variants**
+
+- `Queued`: Its turn has come and it waits for its files.
+- `Downloading`: It is being downloaded.
+- `Acquired`: Its files are in the library.
+- `Failed`: The last attempt failed.
+
+#### DownloadState::wire_name
+
+```rust
+pub fn wire_name(self) -> &'static str
+```
+
+Wire name of this enumerant (matches the TypeScript / Python SDK literal).
+
+#### DownloadState::from_wire_name
+
+```rust
+pub fn from_wire_name(name: &str) -> Option<Self>
+```
+
+Parse a wire name; `None` for unknown strings.
+
+Implements: `Clone`, `Copy`, `Debug`, `Default`, `Deserialize<'de>`, `Eq`, `From<DownloadState>`, `Hash`, `PartialEq`, `Serialize`
+
+### DownloadFilter
+
+```rust
+pub enum DownloadFilter {
+    All,
+    Queued,
+    Downloading,
+    Acquired,
+    Failed,
+}
+```
+
+Which downloads `Library.downloads` answers.
+
+**Variants**
+
+- `All`: Every edition a download was ever started for.
+- `Queued`: Only `DownloadState.queued`.
+- `Downloading`: Only `DownloadState.downloading`.
+- `Acquired`: Only `DownloadState.acquired`.
+- `Failed`: Only `DownloadState.failed`.
+
+#### DownloadFilter::wire_name
+
+```rust
+pub fn wire_name(self) -> &'static str
+```
+
+Wire name of this enumerant (matches the TypeScript / Python SDK literal).
+
+#### DownloadFilter::from_wire_name
+
+```rust
+pub fn from_wire_name(name: &str) -> Option<Self>
+```
+
+Parse a wire name; `None` for unknown strings.
+
+Implements: `Clone`, `Copy`, `Debug`, `Default`, `Deserialize<'de>`, `Eq`, `From<DownloadFilter>`, `Hash`, `PartialEq`, `Serialize`
+
+### DownloadAskOutcome
+
+```rust
+pub enum DownloadAskOutcome {
+    Queued,
+    Unchanged,
+}
+```
+
+What came of asking for a download.
+
+**Variants**
+
+- `Queued`: The download waits for its turn.
+- `Unchanged`: The book is downloaded already, or its download was asked for before.
+
+#### DownloadAskOutcome::wire_name
+
+```rust
+pub fn wire_name(self) -> &'static str
+```
+
+Wire name of this enumerant (matches the TypeScript / Python SDK literal).
+
+#### DownloadAskOutcome::from_wire_name
+
+```rust
+pub fn from_wire_name(name: &str) -> Option<Self>
+```
+
+Parse a wire name; `None` for unknown strings.
+
+Implements: `Clone`, `Copy`, `Debug`, `Default`, `Deserialize<'de>`, `Eq`, `From<DownloadAskOutcome>`, `Hash`, `PartialEq`, `Serialize`
 
 ### QueueResult
 
@@ -16132,6 +16920,812 @@ Decode a `WritePersonalStateReply` union into a typed result.
 Returns a Cap'n Proto error when the discriminant names no known arm or a
 field is malformed. A default (all-zero) union reads as its first arm.
 
+### write_book_search
+
+```rust
+pub fn write_book_search(b: Builder<'_>, v: &BookSearch) -> Result<()>
+```
+
+Encode a [`BookSearch`](#booksearch) onto a Cap'n Proto builder.
+
+#### Errors
+
+Returns a Cap'n Proto error when a list is too long or a nested field cannot be encoded.
+
+### read_book_search
+
+```rust
+pub fn read_book_search(r: Reader<'_>) -> Result<BookSearch>
+```
+
+Decode a [`BookSearch`](#booksearch) from a Cap'n Proto reader.
+
+#### Errors
+
+Returns a Cap'n Proto error when a text field is not UTF-8 or a pointer is malformed.
+
+### write_book_summary
+
+```rust
+pub fn write_book_summary(b: Builder<'_>, v: &BookSummary) -> Result<()>
+```
+
+Encode a [`BookSummary`](#booksummary) onto a Cap'n Proto builder.
+
+#### Errors
+
+Returns a Cap'n Proto error when a list is too long or a nested field cannot be encoded.
+
+### read_book_summary
+
+```rust
+pub fn read_book_summary(r: Reader<'_>) -> Result<BookSummary>
+```
+
+Decode a [`BookSummary`](#booksummary) from a Cap'n Proto reader.
+
+#### Errors
+
+Returns a Cap'n Proto error when a text field is not UTF-8 or a pointer is malformed.
+
+### write_book_page
+
+```rust
+pub fn write_book_page(b: Builder<'_>, v: &BookPage) -> Result<()>
+```
+
+Encode a [`BookPage`](#bookpage) onto a Cap'n Proto builder.
+
+#### Errors
+
+Returns a Cap'n Proto error when a list is too long or a nested field cannot be encoded.
+
+### read_book_page
+
+```rust
+pub fn read_book_page(r: Reader<'_>) -> Result<BookPage>
+```
+
+Decode a [`BookPage`](#bookpage) from a Cap'n Proto reader.
+
+#### Errors
+
+Returns a Cap'n Proto error when a text field is not UTF-8 or a pointer is malformed.
+
+### write_book_page_reply
+
+```rust
+pub fn write_book_page_reply(
+    b: Builder<'_>,
+    v: &Result<BookPage, PluginError>,
+) -> Result<()>
+```
+
+Encode a `BookPageReply` union from a typed result.
+
+#### Errors
+
+Returns a Cap'n Proto error when a nested field cannot be encoded.
+
+### read_book_page_reply
+
+```rust
+pub fn read_book_page_reply(r: Reader<'_>) -> Result<Result<BookPage, PluginError>>
+```
+
+Decode a `BookPageReply` union into a typed result.
+
+#### Errors
+
+Returns a Cap'n Proto error when the discriminant names no known arm or a
+field is malformed. A default (all-zero) union reads as its first arm.
+
+### write_book_lookup
+
+```rust
+pub fn write_book_lookup(b: Builder<'_>, v: &BookLookup) -> Result<()>
+```
+
+Encode a [`BookLookup`](#booklookup) onto a Cap'n Proto builder.
+
+#### Errors
+
+Returns a Cap'n Proto error when a list is too long or a nested field cannot be encoded.
+
+### read_book_lookup
+
+```rust
+pub fn read_book_lookup(r: Reader<'_>) -> Result<BookLookup>
+```
+
+Decode a [`BookLookup`](#booklookup) from a Cap'n Proto reader.
+
+#### Errors
+
+Returns a Cap'n Proto error when a text field is not UTF-8 or a pointer is malformed.
+
+### write_library_edition
+
+```rust
+pub fn write_library_edition(b: Builder<'_>, v: &LibraryEdition) -> Result<()>
+```
+
+Encode a [`LibraryEdition`](#libraryedition) onto a Cap'n Proto builder.
+
+#### Errors
+
+Returns a Cap'n Proto error when a list is too long or a nested field cannot be encoded.
+
+### read_library_edition
+
+```rust
+pub fn read_library_edition(r: Reader<'_>) -> Result<LibraryEdition>
+```
+
+Decode a [`LibraryEdition`](#libraryedition) from a Cap'n Proto reader.
+
+#### Errors
+
+Returns a Cap'n Proto error when a text field is not UTF-8 or a pointer is malformed.
+
+### write_library_name
+
+```rust
+pub fn write_library_name(b: Builder<'_>, v: &LibraryName) -> Result<()>
+```
+
+Encode a [`LibraryName`](#libraryname) onto a Cap'n Proto builder.
+
+#### Errors
+
+Returns a Cap'n Proto error when a list is too long or a nested field cannot be encoded.
+
+### read_library_name
+
+```rust
+pub fn read_library_name(r: Reader<'_>) -> Result<LibraryName>
+```
+
+Decode a [`LibraryName`](#libraryname) from a Cap'n Proto reader.
+
+#### Errors
+
+Returns a Cap'n Proto error when a text field is not UTF-8 or a pointer is malformed.
+
+### write_library_book
+
+```rust
+pub fn write_library_book(b: Builder<'_>, v: &LibraryBook) -> Result<()>
+```
+
+Encode a [`LibraryBook`](#librarybook) onto a Cap'n Proto builder.
+
+#### Errors
+
+Returns a Cap'n Proto error when a list is too long or a nested field cannot be encoded.
+
+### read_library_book
+
+```rust
+pub fn read_library_book(r: Reader<'_>) -> Result<LibraryBook>
+```
+
+Decode a [`LibraryBook`](#librarybook) from a Cap'n Proto reader.
+
+#### Errors
+
+Returns a Cap'n Proto error when a text field is not UTF-8 or a pointer is malformed.
+
+### write_library_book_reply
+
+```rust
+pub fn write_library_book_reply(
+    b: Builder<'_>,
+    v: &Result<LibraryBook, PluginError>,
+) -> Result<()>
+```
+
+Encode a `LibraryBookReply` union from a typed result.
+
+#### Errors
+
+Returns a Cap'n Proto error when a nested field cannot be encoded.
+
+### read_library_book_reply
+
+```rust
+pub fn read_library_book_reply(r: Reader<'_>) -> Result<Result<LibraryBook, PluginError>>
+```
+
+Decode a `LibraryBookReply` union into a typed result.
+
+#### Errors
+
+Returns a Cap'n Proto error when the discriminant names no known arm or a
+field is malformed. A default (all-zero) union reads as its first arm.
+
+### write_name_query
+
+```rust
+pub fn write_name_query(b: Builder<'_>, v: &NameQuery) -> Result<()>
+```
+
+Encode a [`NameQuery`](#namequery) onto a Cap'n Proto builder.
+
+#### Errors
+
+Returns a Cap'n Proto error when a list is too long or a nested field cannot be encoded.
+
+### read_name_query
+
+```rust
+pub fn read_name_query(r: Reader<'_>) -> Result<NameQuery>
+```
+
+Decode a [`NameQuery`](#namequery) from a Cap'n Proto reader.
+
+#### Errors
+
+Returns a Cap'n Proto error when a text field is not UTF-8 or a pointer is malformed.
+
+### write_name_page
+
+```rust
+pub fn write_name_page(b: Builder<'_>, v: &NamePage) -> Result<()>
+```
+
+Encode a [`NamePage`](#namepage) onto a Cap'n Proto builder.
+
+#### Errors
+
+Returns a Cap'n Proto error when a list is too long or a nested field cannot be encoded.
+
+### read_name_page
+
+```rust
+pub fn read_name_page(r: Reader<'_>) -> Result<NamePage>
+```
+
+Decode a [`NamePage`](#namepage) from a Cap'n Proto reader.
+
+#### Errors
+
+Returns a Cap'n Proto error when a text field is not UTF-8 or a pointer is malformed.
+
+### write_name_page_reply
+
+```rust
+pub fn write_name_page_reply(
+    b: Builder<'_>,
+    v: &Result<NamePage, PluginError>,
+) -> Result<()>
+```
+
+Encode a `NamePageReply` union from a typed result.
+
+#### Errors
+
+Returns a Cap'n Proto error when a nested field cannot be encoded.
+
+### read_name_page_reply
+
+```rust
+pub fn read_name_page_reply(r: Reader<'_>) -> Result<Result<NamePage, PluginError>>
+```
+
+Decode a `NamePageReply` union into a typed result.
+
+#### Errors
+
+Returns a Cap'n Proto error when the discriminant names no known arm or a
+field is malformed. A default (all-zero) union reads as its first arm.
+
+### write_download_query
+
+```rust
+pub fn write_download_query(b: Builder<'_>, v: &DownloadQuery) -> Result<()>
+```
+
+Encode a [`DownloadQuery`](#downloadquery) onto a Cap'n Proto builder.
+
+#### Errors
+
+Returns a Cap'n Proto error when a list is too long or a nested field cannot be encoded.
+
+### read_download_query
+
+```rust
+pub fn read_download_query(r: Reader<'_>) -> Result<DownloadQuery>
+```
+
+Decode a [`DownloadQuery`](#downloadquery) from a Cap'n Proto reader.
+
+#### Errors
+
+Returns a Cap'n Proto error when a text field is not UTF-8 or a pointer is malformed.
+
+### write_download_entry
+
+```rust
+pub fn write_download_entry(b: Builder<'_>, v: &DownloadEntry) -> Result<()>
+```
+
+Encode a [`DownloadEntry`](#downloadentry) onto a Cap'n Proto builder.
+
+#### Errors
+
+Returns a Cap'n Proto error when a list is too long or a nested field cannot be encoded.
+
+### read_download_entry
+
+```rust
+pub fn read_download_entry(r: Reader<'_>) -> Result<DownloadEntry>
+```
+
+Decode a [`DownloadEntry`](#downloadentry) from a Cap'n Proto reader.
+
+#### Errors
+
+Returns a Cap'n Proto error when a text field is not UTF-8 or a pointer is malformed.
+
+### write_download_page
+
+```rust
+pub fn write_download_page(b: Builder<'_>, v: &DownloadPage) -> Result<()>
+```
+
+Encode a [`DownloadPage`](#downloadpage) onto a Cap'n Proto builder.
+
+#### Errors
+
+Returns a Cap'n Proto error when a list is too long or a nested field cannot be encoded.
+
+### read_download_page
+
+```rust
+pub fn read_download_page(r: Reader<'_>) -> Result<DownloadPage>
+```
+
+Decode a [`DownloadPage`](#downloadpage) from a Cap'n Proto reader.
+
+#### Errors
+
+Returns a Cap'n Proto error when a text field is not UTF-8 or a pointer is malformed.
+
+### write_download_page_reply
+
+```rust
+pub fn write_download_page_reply(
+    b: Builder<'_>,
+    v: &Result<DownloadPage, PluginError>,
+) -> Result<()>
+```
+
+Encode a `DownloadPageReply` union from a typed result.
+
+#### Errors
+
+Returns a Cap'n Proto error when a nested field cannot be encoded.
+
+### read_download_page_reply
+
+```rust
+pub fn read_download_page_reply(
+    r: Reader<'_>,
+) -> Result<Result<DownloadPage, PluginError>>
+```
+
+Decode a `DownloadPageReply` union into a typed result.
+
+#### Errors
+
+Returns a Cap'n Proto error when the discriminant names no known arm or a
+field is malformed. A default (all-zero) union reads as its first arm.
+
+### write_download_ask
+
+```rust
+pub fn write_download_ask(b: Builder<'_>, v: &DownloadAsk) -> Result<()>
+```
+
+Encode a [`DownloadAsk`](#downloadask) onto a Cap'n Proto builder.
+
+#### Errors
+
+Returns a Cap'n Proto error when a list is too long or a nested field cannot be encoded.
+
+### read_download_ask
+
+```rust
+pub fn read_download_ask(r: Reader<'_>) -> Result<DownloadAsk>
+```
+
+Decode a [`DownloadAsk`](#downloadask) from a Cap'n Proto reader.
+
+#### Errors
+
+Returns a Cap'n Proto error when a text field is not UTF-8 or a pointer is malformed.
+
+### write_download_asked
+
+```rust
+pub fn write_download_asked(b: Builder<'_>, v: &DownloadAsked) -> Result<()>
+```
+
+Encode a [`DownloadAsked`](#downloadasked) onto a Cap'n Proto builder.
+
+#### Errors
+
+Returns a Cap'n Proto error when a list is too long or a nested field cannot be encoded.
+
+### read_download_asked
+
+```rust
+pub fn read_download_asked(r: Reader<'_>) -> Result<DownloadAsked>
+```
+
+Decode a [`DownloadAsked`](#downloadasked) from a Cap'n Proto reader.
+
+#### Errors
+
+Returns a Cap'n Proto error when a text field is not UTF-8 or a pointer is malformed.
+
+### write_download_ask_reply
+
+```rust
+pub fn write_download_ask_reply(
+    b: Builder<'_>,
+    v: &Result<DownloadAsked, PluginError>,
+) -> Result<()>
+```
+
+Encode a `DownloadAskReply` union from a typed result.
+
+#### Errors
+
+Returns a Cap'n Proto error when a nested field cannot be encoded.
+
+### read_download_ask_reply
+
+```rust
+pub fn read_download_ask_reply(
+    r: Reader<'_>,
+) -> Result<Result<DownloadAsked, PluginError>>
+```
+
+Decode a `DownloadAskReply` union into a typed result.
+
+#### Errors
+
+Returns a Cap'n Proto error when the discriminant names no known arm or a
+field is malformed. A default (all-zero) union reads as its first arm.
+
+### write_holding_query
+
+```rust
+pub fn write_holding_query(b: Builder<'_>, v: &HoldingQuery) -> Result<()>
+```
+
+Encode a [`HoldingQuery`](#holdingquery) onto a Cap'n Proto builder.
+
+#### Errors
+
+Returns a Cap'n Proto error when a list is too long or a nested field cannot be encoded.
+
+### read_holding_query
+
+```rust
+pub fn read_holding_query(r: Reader<'_>) -> Result<HoldingQuery>
+```
+
+Decode a [`HoldingQuery`](#holdingquery) from a Cap'n Proto reader.
+
+#### Errors
+
+Returns a Cap'n Proto error when a text field is not UTF-8 or a pointer is malformed.
+
+### write_holding_entry
+
+```rust
+pub fn write_holding_entry(b: Builder<'_>, v: &HoldingEntry) -> Result<()>
+```
+
+Encode a [`HoldingEntry`](#holdingentry) onto a Cap'n Proto builder.
+
+#### Errors
+
+Returns a Cap'n Proto error when a list is too long or a nested field cannot be encoded.
+
+### read_holding_entry
+
+```rust
+pub fn read_holding_entry(r: Reader<'_>) -> Result<HoldingEntry>
+```
+
+Decode a [`HoldingEntry`](#holdingentry) from a Cap'n Proto reader.
+
+#### Errors
+
+Returns a Cap'n Proto error when a text field is not UTF-8 or a pointer is malformed.
+
+### write_holding_page
+
+```rust
+pub fn write_holding_page(b: Builder<'_>, v: &HoldingPage) -> Result<()>
+```
+
+Encode a [`HoldingPage`](#holdingpage) onto a Cap'n Proto builder.
+
+#### Errors
+
+Returns a Cap'n Proto error when a list is too long or a nested field cannot be encoded.
+
+### read_holding_page
+
+```rust
+pub fn read_holding_page(r: Reader<'_>) -> Result<HoldingPage>
+```
+
+Decode a [`HoldingPage`](#holdingpage) from a Cap'n Proto reader.
+
+#### Errors
+
+Returns a Cap'n Proto error when a text field is not UTF-8 or a pointer is malformed.
+
+### write_holding_page_reply
+
+```rust
+pub fn write_holding_page_reply(
+    b: Builder<'_>,
+    v: &Result<HoldingPage, PluginError>,
+) -> Result<()>
+```
+
+Encode a `HoldingPageReply` union from a typed result.
+
+#### Errors
+
+Returns a Cap'n Proto error when a nested field cannot be encoded.
+
+### read_holding_page_reply
+
+```rust
+pub fn read_holding_page_reply(r: Reader<'_>) -> Result<Result<HoldingPage, PluginError>>
+```
+
+Decode a `HoldingPageReply` union into a typed result.
+
+#### Errors
+
+Returns a Cap'n Proto error when the discriminant names no known arm or a
+field is malformed. A default (all-zero) union reads as its first arm.
+
+### write_store_search
+
+```rust
+pub fn write_store_search(b: Builder<'_>, v: &StoreSearch) -> Result<()>
+```
+
+Encode a [`StoreSearch`](#storesearch) onto a Cap'n Proto builder.
+
+#### Errors
+
+Returns a Cap'n Proto error when a list is too long or a nested field cannot be encoded.
+
+### read_store_search
+
+```rust
+pub fn read_store_search(r: Reader<'_>) -> Result<StoreSearch>
+```
+
+Decode a [`StoreSearch`](#storesearch) from a Cap'n Proto reader.
+
+#### Errors
+
+Returns a Cap'n Proto error when a text field is not UTF-8 or a pointer is malformed.
+
+### write_store_listing
+
+```rust
+pub fn write_store_listing(b: Builder<'_>, v: &StoreListing) -> Result<()>
+```
+
+Encode a [`StoreListing`](#storelisting) onto a Cap'n Proto builder.
+
+#### Errors
+
+Returns a Cap'n Proto error when a list is too long or a nested field cannot be encoded.
+
+### read_store_listing
+
+```rust
+pub fn read_store_listing(r: Reader<'_>) -> Result<StoreListing>
+```
+
+Decode a [`StoreListing`](#storelisting) from a Cap'n Proto reader.
+
+#### Errors
+
+Returns a Cap'n Proto error when a text field is not UTF-8 or a pointer is malformed.
+
+### write_store_book
+
+```rust
+pub fn write_store_book(b: Builder<'_>, v: &StoreBook) -> Result<()>
+```
+
+Encode a [`StoreBook`](#storebook) onto a Cap'n Proto builder.
+
+#### Errors
+
+Returns a Cap'n Proto error when a list is too long or a nested field cannot be encoded.
+
+### read_store_book
+
+```rust
+pub fn read_store_book(r: Reader<'_>) -> Result<StoreBook>
+```
+
+Decode a [`StoreBook`](#storebook) from a Cap'n Proto reader.
+
+#### Errors
+
+Returns a Cap'n Proto error when a text field is not UTF-8 or a pointer is malformed.
+
+### write_store_book_page
+
+```rust
+pub fn write_store_book_page(b: Builder<'_>, v: &StoreBookPage) -> Result<()>
+```
+
+Encode a [`StoreBookPage`](#storebookpage) onto a Cap'n Proto builder.
+
+#### Errors
+
+Returns a Cap'n Proto error when a list is too long or a nested field cannot be encoded.
+
+### read_store_book_page
+
+```rust
+pub fn read_store_book_page(r: Reader<'_>) -> Result<StoreBookPage>
+```
+
+Decode a [`StoreBookPage`](#storebookpage) from a Cap'n Proto reader.
+
+#### Errors
+
+Returns a Cap'n Proto error when a text field is not UTF-8 or a pointer is malformed.
+
+### write_store_book_page_reply
+
+```rust
+pub fn write_store_book_page_reply(
+    b: Builder<'_>,
+    v: &Result<StoreBookPage, PluginError>,
+) -> Result<()>
+```
+
+Encode a `StoreBookPageReply` union from a typed result.
+
+#### Errors
+
+Returns a Cap'n Proto error when a nested field cannot be encoded.
+
+### read_store_book_page_reply
+
+```rust
+pub fn read_store_book_page_reply(
+    r: Reader<'_>,
+) -> Result<Result<StoreBookPage, PluginError>>
+```
+
+Decode a `StoreBookPageReply` union into a typed result.
+
+#### Errors
+
+Returns a Cap'n Proto error when the discriminant names no known arm or a
+field is malformed. A default (all-zero) union reads as its first arm.
+
+### write_shelf_info
+
+```rust
+pub fn write_shelf_info(b: Builder<'_>, v: &ShelfInfo) -> Result<()>
+```
+
+Encode a [`ShelfInfo`](#shelfinfo) onto a Cap'n Proto builder.
+
+#### Errors
+
+Returns a Cap'n Proto error when a list is too long or a nested field cannot be encoded.
+
+### read_shelf_info
+
+```rust
+pub fn read_shelf_info(r: Reader<'_>) -> Result<ShelfInfo>
+```
+
+Decode a [`ShelfInfo`](#shelfinfo) from a Cap'n Proto reader.
+
+#### Errors
+
+Returns a Cap'n Proto error when a text field is not UTF-8 or a pointer is malformed.
+
+### write_shelf_list
+
+```rust
+pub fn write_shelf_list(b: Builder<'_>, v: &ShelfList) -> Result<()>
+```
+
+Encode a [`ShelfList`](#shelflist) onto a Cap'n Proto builder.
+
+#### Errors
+
+Returns a Cap'n Proto error when a list is too long or a nested field cannot be encoded.
+
+### read_shelf_list
+
+```rust
+pub fn read_shelf_list(r: Reader<'_>) -> Result<ShelfList>
+```
+
+Decode a [`ShelfList`](#shelflist) from a Cap'n Proto reader.
+
+#### Errors
+
+Returns a Cap'n Proto error when a text field is not UTF-8 or a pointer is malformed.
+
+### write_shelf_list_reply
+
+```rust
+pub fn write_shelf_list_reply(
+    b: Builder<'_>,
+    v: &Result<ShelfList, PluginError>,
+) -> Result<()>
+```
+
+Encode a `ShelfListReply` union from a typed result.
+
+#### Errors
+
+Returns a Cap'n Proto error when a nested field cannot be encoded.
+
+### read_shelf_list_reply
+
+```rust
+pub fn read_shelf_list_reply(r: Reader<'_>) -> Result<Result<ShelfList, PluginError>>
+```
+
+Decode a `ShelfListReply` union into a typed result.
+
+#### Errors
+
+Returns a Cap'n Proto error when the discriminant names no known arm or a
+field is malformed. A default (all-zero) union reads as its first arm.
+
+### write_shelf_query
+
+```rust
+pub fn write_shelf_query(b: Builder<'_>, v: &ShelfQuery) -> Result<()>
+```
+
+Encode a [`ShelfQuery`](#shelfquery) onto a Cap'n Proto builder.
+
+#### Errors
+
+Returns a Cap'n Proto error when a list is too long or a nested field cannot be encoded.
+
+### read_shelf_query
+
+```rust
+pub fn read_shelf_query(r: Reader<'_>) -> Result<ShelfQuery>
+```
+
+Decode a [`ShelfQuery`](#shelfquery) from a Cap'n Proto reader.
+
+#### Errors
+
+Returns a Cap'n Proto error when a text field is not UTF-8 or a pointer is malformed.
+
 ### read_any_message
 
 ```rust
@@ -16184,7 +17778,7 @@ when the decoded value does not survive `write_*` then `read_*` intact.
 ### READ_ANY_COUNT
 
 ```rust
-pub const READ_ANY_COUNT: u16 = 294;
+pub const READ_ANY_COUNT: u16 = 326;
 ```
 
 Number of root structs [`read_any_message`](#read_any_message) can decode; selectors are

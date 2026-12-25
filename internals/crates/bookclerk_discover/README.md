@@ -111,6 +111,8 @@ See `docs/` Discover / library product docs for operator-facing behavior.
 | [`fill_target`](#fill_target) | function | Lists `target` through `source`, at most `max_calls` pages, and pools each page's books under the store's plugin key. |
 | [`catalog_search`](#catalog_search) | function | Search every configured storefront catalog and merge by work identity. |
 | [`catalog_search_page`](#catalog_search_page) | function | Paged multi-store catalog browse (filters + sort + cursor). |
+| [`catalog_search_page_from`](#catalog_search_page_from) | function | `catalog_search_page` from a known position. |
+| [`catalog_search_start`](#catalog_search_start) | function | Looks up where a search goes on, for `catalog_search_page_from`. |
 | [`catalog_search_with_field`](#catalog_search_with_field) | function | Like `catalog_search`, optionally scoping storefront queries to a facet (author / narrator / series / genre). When `language` is set it is applied as a hard include filter (unknown/missing language still passes). |
 | [`isbn13`](#isbn13) | function | An ISBN as the lookup queue keys it: ISBN-13 without separators. |
 | [`look_up_due_editions`](#look_up_due_editions) | function | Looks up one batch of due ISBNs (at most `MAX_METADATA_EDITION_IDS`). |
@@ -4405,6 +4407,54 @@ On success, the inner `CatalogSearchPage` value.
 #### Errors
 
 Returns an error when the underlying I/O, parse, network, or store operation fails.
+
+### catalog_search_page_from
+
+```rust
+pub async fn catalog_search_page_from(
+    registry: &SourceRegistry,
+    pool: Option<&LibraryStore>,
+    opts: CatalogSearchPageOpts<'_>,
+    start: CatalogSearchStart,
+) -> Result<CatalogSearchPage, DiscoverError>
+```
+
+[`catalog_search_page`](#catalog_search_page) from a known position.
+
+#### Arguments
+
+* `registry` - As [`catalog_search_page`](#catalog_search_page).
+* `pool` - As [`catalog_search_page`](#catalog_search_page).
+* `opts` - The search; its cursor is not read again.
+* `start` - From [`catalog_search_start`](#catalog_search_start), for the same search.
+
+#### Errors
+
+As [`catalog_search_page`](#catalog_search_page).
+
+### catalog_search_start
+
+```rust
+pub fn catalog_search_start(
+    opts: &CatalogSearchPageOpts<'_>,
+) -> Option<CatalogSearchStart>
+```
+
+Looks up where a search goes on, for [`catalog_search_page_from`](#catalog_search_page_from).
+
+[`catalog_search_page`](#catalog_search_page) starts over for a cursor it does not know, which
+suits a page a person scrolls; a caller that walks pages asks first. The
+answer holds the position itself, so a cursor that expires meanwhile
+changes nothing.
+
+#### Arguments
+
+* `opts` - The search, as [`catalog_search_page_from`](#catalog_search_page_from) will be given it.
+
+#### Returns
+
+The beginning without a cursor, and `None` for a cursor that was not
+handed out for this same search or has expired.
 
 ### catalog_search_with_field
 

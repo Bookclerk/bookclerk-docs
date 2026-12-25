@@ -67,7 +67,7 @@ See `docs/plugins/README.md` for manifest fields and runtime requirements.
 | [`PROTECTED_HOME_PATHS`](#protected_home_paths) | constant | Folders under the home folder no plugin may read: other programs' keys. |
 | [`AI_TASK_NAMES`](#ai_task_names) | constant | Model tasks `[ai].serves` and `[ai].calls` may name. |
 | [`ENTRYPOINT_NAMES`](#entrypoint_names) | constant | Entrypoint wire names accepted in `entrypoints`. |
-| [`ACTIVITY_PARTS`](#activity_parts) | constant | The parts of `env.ACTIVITY`, in the order the consent screen shows them. |
+| [`BINDING_PARTS`](#binding_parts) | constant | Every row `[bindings]` can have, in the order the consent screen shows them. |
 | [`ENTRYPOINT_EXPORT_CLASSES`](#entrypoint_export_classes) | constant | Exported class name the launcher binds for each `entrypoints` wire name. |
 | [`TYPES_OUTPUT_FILE`](#types_output_file) | constant | Default `types` output filename next to `plugin.toml`. |
 | [`MAX_CRON_TRIGGERS`](#max_cron_triggers) | constant | Most `[triggers] crons` entries one manifest may declare. |
@@ -870,13 +870,16 @@ ENTRYPOINT_NAMES: tuple[str, ...] = ('storefront', 'storage', 'databaseAdapter',
 
 Entrypoint wire names accepted in `entrypoints`.
 
-### ACTIVITY_PARTS
+### BINDING_PARTS
 
 ```python
-ACTIVITY_PARTS = ('wishlist', 'follows', 'progress', 'ratings', 'reviews')
+BINDING_PARTS = {'library.books': (False, False), 'library.downloads': (True, False), 'librar...
 ```
 
-The parts of `env.ACTIVITY`, in the order the consent screen shows them.
+Every row `[bindings]` can have, in the order the consent screen shows them.
+
+Each has whether it may list `write`, and whether it may have an
+`identity` table.
 
 ### ENTRYPOINT_EXPORT_CLASSES
 

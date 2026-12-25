@@ -589,6 +589,7 @@ the external guest RPC. This crate owns the greenfield schema
 - `store::pacing::AccountPaceState`
 - `store::pacing::DownloadId`
 - `store::pacing::DownloadStarter`
+- `store::patron_activity::FoundBook`
 - `store::patron_activity::PluginChange`
 - `store::patron_activity::PluginChangeKind`
 - `store::patron_activity::WishProduct`
@@ -710,6 +711,7 @@ the external guest RPC. This crate owns the greenfield schema
 - `store::plugin_kv::KvPutOutcome`
 - `store::plugin_kv::KvWriteSpec`
 - `store::plugin_kv::KV_LIST_DEFAULT_LIMIT`
+- `store::plugin_library::book_summary`
 - `store::retention::RecordPruneStep`
 - `store::retention::AUDIT_RETENTION_DAYS`
 - `store::retention::CONFIGURATION_CHANGE_RETENTION_DAYS`

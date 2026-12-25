@@ -52,6 +52,7 @@ See `docs/plugins/README.md` for jail / workerd isolation requirements.
 - [`granted_activity`](granted_activity.md): `POST /activity/<op>` and `POST /patrons/<op>` on the granted reverse channel: a workerd isolate's `env.ACTIVITY` and `env.PATRONS` calls, parsed and answered over plain byte slices.
 - [`granted_bucket`](granted_bucket.md): `/bucket/<op>` on the granted reverse channel: a workerd isolate's `env.<BUCKET>` calls (`[[buckets]]`), parsed over plain byte slices.
 - [`granted_http`](granted_http.md): Sans-IO HTTP/1.1 parsing for the granted reverse channel.
+- [`granted_library`](granted_library.md): `POST /library/<op>` and `POST /discover/<op>` on the granted reverse channel: a workerd isolate's `env.LIBRARY` and `env.DISCOVER` calls, parsed and answered over plain byte slices.
 - [`granted_metrics`](granted_metrics.md): The `/metrics/write` route body: data points an isolate writes through a `[[metrics.datasets]]` binding, parsed sans-IO so the fuzz target `metrics_data_point` and the route run the same code.
 - [`granted_sockets`](granted_sockets.md): `POST /sockets/<op>` on the granted reverse channel: a workerd isolate's `env.SOCKETS` calls, parsed and answered over plain byte slices.
 - [`granted_webhooks`](granted_webhooks.md): `POST /webhooks/<op>` on the granted reverse channel: a workerd isolate's `env.WEBHOOKS` calls, parsed and answered over plain byte slices.

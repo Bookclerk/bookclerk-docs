@@ -163,6 +163,8 @@ is `bytes`. Interfaces are `Protocol` classes with `async` methods.
 | [`AiRunner`](#airunner) | class | `AI` binding: runs a model by name, as `env.AI.run(model, input)` does on Cloudflare Workers. The host checks the caller's `[ai]` grant for the model's task, applies the call's deadline and the caller's budget, and forwards to the serving plugin's `AiModels.run`. |
 | [`Activity`](#activity) | class | `ACTIVITY` binding: looks up and changes what patrons do with books: wishes, follows, progress, reading status, ratings and reviews. The host makes each change as the patron would, within what that patron may see, and publishes the event for it with this plugin as its origin. Each kind belongs to one consent scope (`activity.wishlist`, `activity.follows`, `activity.progress`, `activity.ratings`, `activity.reviews`); a call whose scope the operator did not approve answers `forbidden`. |
 | [`Patrons`](#patrons) | class | `PATRONS` binding: the library's patrons, and links between them and accounts elsewhere. A link is made only by the patron, who opens a one-time address, signs in and confirms, so nobody can claim to be someone else. |
+| [`Library`](#library) | class | `LIBRARY` binding: looks up the books the library knows, how far their downloads are and who has them, and asks for a download. Each part belongs to one consent scope (`library.books`, `library.downloads`, `library.holdings`); a call whose scope the operator did not approve answers `forbidden`. |
+| [`Discover`](#discover) | class | `DISCOVER` binding: books in the stores the library is connected to, and what the library recommends to a patron. Prices are never part of an answer, as a patron may not be allowed to see them. |
 | [`EventConsumerSpec`](#eventconsumerspec) | class | One declared event consumer: a `[[events.consumers]]` row the default entrypoint's `event(batch)` handler accepts. |
 | [`PluginCapabilities`](#plugincapabilities) | class | Typed capability declaration returned by `describe()`. The host compares it with `plugin.toml` and the operator grant; widening is rejected at spawn. |
 | [`CatalogCapabilities`](#catalogcapabilities) | class | Catalog behaviours a storefront declares in `describe()`. Catalog search reads them instead of special-casing plugin ids; every flag defaults to false, so a guest that says nothing keeps the plain behaviour. |
@@ -547,6 +549,46 @@ is `bytes`. Interfaces are `Protocol` classes with `async` methods.
 | [`WritePersonalStateResult`](#writepersonalstateresult) | class | Success payload of `ContentSource.writePersonalState`. |
 | [`WritePersonalStateReplyOk`](#writepersonalstatereplyok) | class | `WritePersonalStateReply` member `ok`. |
 | [`WritePersonalStateReplyErr`](#writepersonalstatereplyerr) | class | `WritePersonalStateReply` member `err`. |
+| [`BookSearch`](#booksearch) | class | Params of `Library.search`. |
+| [`BookSummary`](#booksummary) | class | A book in a list. |
+| [`BookPage`](#bookpage) | class | Success payload of `Library.search`. |
+| [`BookPageReplyOk`](#bookpagereplyok) | class | `BookPageReply` member `ok`. |
+| [`BookPageReplyErr`](#bookpagereplyerr) | class | `BookPageReply` member `err`. |
+| [`BookLookup`](#booklookup) | class | Params of `Library.get`. |
+| [`LibraryEdition`](#libraryedition) | class | One edition of a book. |
+| [`LibraryName`](#libraryname) | class | A series, author or narrator. |
+| [`LibraryBook`](#librarybook) | class | Success payload of `Library.get`. |
+| [`LibraryBookReplyOk`](#librarybookreplyok) | class | `LibraryBookReply` member `ok`. |
+| [`LibraryBookReplyErr`](#librarybookreplyerr) | class | `LibraryBookReply` member `err`. |
+| [`NameQuery`](#namequery) | class | Params of `Library.names`. |
+| [`NamePage`](#namepage) | class | Success payload of `Library.names`. |
+| [`NamePageReplyOk`](#namepagereplyok) | class | `NamePageReply` member `ok`. |
+| [`NamePageReplyErr`](#namepagereplyerr) | class | `NamePageReply` member `err`. |
+| [`DownloadQuery`](#downloadquery) | class | Params of `Library.downloads`. |
+| [`DownloadEntry`](#downloadentry) | class | The download of one edition. |
+| [`DownloadPage`](#downloadpage) | class | Success payload of `Library.downloads`. |
+| [`DownloadPageReplyOk`](#downloadpagereplyok) | class | `DownloadPageReply` member `ok`. |
+| [`DownloadPageReplyErr`](#downloadpagereplyerr) | class | `DownloadPageReply` member `err`. |
+| [`DownloadAsk`](#downloadask) | class | Params of `Library.requestDownload`. |
+| [`DownloadAsked`](#downloadasked) | class | Success payload of `Library.requestDownload`. |
+| [`DownloadAskReplyOk`](#downloadaskreplyok) | class | `DownloadAskReply` member `ok`. |
+| [`DownloadAskReplyErr`](#downloadaskreplyerr) | class | `DownloadAskReply` member `err`. |
+| [`HoldingQuery`](#holdingquery) | class | Params of `Library.holdings`. |
+| [`HoldingEntry`](#holdingentry) | class | That someone has an edition. |
+| [`HoldingPage`](#holdingpage) | class | Success payload of `Library.holdings`. |
+| [`HoldingPageReplyOk`](#holdingpagereplyok) | class | `HoldingPageReply` member `ok`. |
+| [`HoldingPageReplyErr`](#holdingpagereplyerr) | class | `HoldingPageReply` member `err`. |
+| [`StoreSearch`](#storesearch) | class | Params of `Discover.search`. |
+| [`StoreListing`](#storelisting) | class | A store's listing of a book, named as `BookRef` names one. |
+| [`StoreBook`](#storebook) | class | A book in the stores. |
+| [`StoreBookPage`](#storebookpage) | class | Success payload of `Discover.search` and `Discover.shelf`. |
+| [`StoreBookPageReplyOk`](#storebookpagereplyok) | class | `StoreBookPageReply` member `ok`. |
+| [`StoreBookPageReplyErr`](#storebookpagereplyerr) | class | `StoreBookPageReply` member `err`. |
+| [`ShelfInfo`](#shelfinfo) | class | One shelf recommended to a patron. |
+| [`ShelfList`](#shelflist) | class | Success payload of `Discover.shelves`. |
+| [`ShelfListReplyOk`](#shelflistreplyok) | class | `ShelfListReply` member `ok`. |
+| [`ShelfListReplyErr`](#shelflistreplyerr) | class | `ShelfListReply` member `err`. |
+| [`ShelfQuery`](#shelfquery) | class | Params of `Discover.shelf`. |
 | [`FetchedStream`](#fetchedstream) | class | One file of a fetched title, streamed to the host. The host drains the files one at a time in list order, each to `done`, so a guest holds at most one open transfer. |
 | [`PlainFetch`](#plainfetch) | class | Plain (DRM-free) fetch result. Sources always return decrypted media; DRM guests decrypt before responding. |
 | [`FetchTitleReplyOk`](#fetchtitlereplyok) | class | `FetchTitleReply` member `ok`. |
@@ -682,6 +724,9 @@ is `bytes`. Interfaces are `Protocol` classes with `async` methods.
 | [`MetricsTemporality`](#metricstemporality) | constant | Aggregation temporality of the sums and histograms in a metrics batch. |
 | [`FinishedState`](#finishedstate) | constant | Whether the account holder marked a title finished on the store. |
 | [`PersonalWriteStatus`](#personalwritestatus) | constant | What happened to one change of `ContentSource.writePersonalState`. |
+| [`DownloadState`](#downloadstate) | constant | How far the download of an edition is. A download just asked for shows once its account's pace lets it start; until then the edition keeps the state of the attempt before, or has none. |
+| [`DownloadFilter`](#downloadfilter) | constant | Which downloads `Library.downloads` answers. |
+| [`DownloadAskOutcome`](#downloadaskoutcome) | constant | What came of asking for a download. |
 | [`DbType`](#dbtype) | constant | Universal database cell/parameter domain. Engine-native arrays, enums, unsigned integers, and JSON text sentinels are not baseline ABI values. |
 | [`DbStatementKind`](#dbstatementkind) | constant | How the host classifies a statement for result handling. |
 | [`DbResultSelection`](#dbresultselection) | constant | Which part of a statement's outcome the caller wants back. |
@@ -788,6 +833,14 @@ is `bytes`. Interfaces are `Protocol` classes with `async` methods.
 | [`ReadPersonalStateReply`](#readpersonalstatereply) | constant | Result union of `ContentSource.readPersonalState`. |
 | [`WantedTitlesReply`](#wantedtitlesreply) | constant | Result union of `ContentSource.listWantedTitles`. |
 | [`WritePersonalStateReply`](#writepersonalstatereply) | constant | Result union of `ContentSource.writePersonalState`. |
+| [`BookPageReply`](#bookpagereply) | constant | Result union of `Library.search`. |
+| [`LibraryBookReply`](#librarybookreply) | constant | Result union of `Library.get`. A book the library does not know, or the patron may not see, is `not_found`. |
+| [`NamePageReply`](#namepagereply) | constant | Result union of `Library.names`. |
+| [`DownloadPageReply`](#downloadpagereply) | constant | Result union of `Library.downloads`. |
+| [`DownloadAskReply`](#downloadaskreply) | constant | Result union of `Library.requestDownload`. A book the library does not know, or the patron may not see, is `not_found`; one no account can download with is `forbidden`. |
+| [`HoldingPageReply`](#holdingpagereply) | constant | Result union of `Library.holdings`. |
+| [`StoreBookPageReply`](#storebookpagereply) | constant | Result union of `Discover.search` and `Discover.shelf`. A shelf the patron does not have is `not_found`. |
+| [`ShelfListReply`](#shelflistreply) | constant | Result union of `Discover.shelves`. |
 | [`FetchTitleReply`](#fetchtitlereply) | constant | Result union of `ContentSource.fetchTitle`. |
 | [`DbValue`](#dbvalue) | constant | One typed SQL cell or bind parameter. |
 | [`OptionalColumnReference`](#optionalcolumnreference) | constant | Per-column `REFERENCES` slot in `CreateTableSchema`. |
@@ -1298,6 +1351,8 @@ the binding.
 - `scopes`: Consent scopes the operator approved, each as plugin.toml's rows ask for it (`activity.progress.identity:read`), so a guest can turn a feature off when the scope it needs was refused (`env.EVENTS.granted(scope)`). The host enforces them either way. Sorted; empty when none is approved.
 - `activity`: `ACTIVITY`: what patrons do with books, to look up and to change on their behalf; null unless `[bindings.activity.*]` is declared and the operator approved at least one of its scopes. `scopes` says which. Null when the guest does not export this capability.
 - `patrons`: `PATRONS`: the library's patrons, and links between them and accounts elsewhere; null unless `[bindings.patrons]` is declared and the operator approved it. Null when the guest does not export this capability.
+- `library`: `LIBRARY`: the books the library knows, their downloads and who has them; null unless `[bindings.library.*]` is declared and the operator approved at least one of its scopes. `scopes` says which. Null when the guest does not export this capability.
+- `discover`: `DISCOVER`: books in the stores, and what the library recommends to a patron; null unless `[bindings.discover.*]` is declared and the operator approved at least one of its scopes. Null when the guest does not export this capability.
 
 ### HostValue
 
@@ -5055,6 +5110,176 @@ not exist is not an error. Needs `patrons:write`.
 **Returns**
 
 `EmptyReply`
+
+### Library
+
+```python
+class Library(Protocol)
+```
+
+`LIBRARY` binding: looks up the books the library knows, how far their
+downloads are and who has them, and asks for a download. Each part belongs to
+one consent scope (`library.books`, `library.downloads`,
+`library.holdings`); a call whose scope the operator did not approve answers
+`forbidden`.
+
+#### Library.search
+
+```python
+async def search(self, params: BookSearch) -> BookPageReply
+```
+
+Find books by words, or walk all of them. Needs `library.books:read`.
+
+**Args**
+
+- `params`: Words, whose view, and page.
+
+**Returns**
+
+`BookPageReply`
+
+#### Library.get
+
+```python
+async def get(self, params: BookLookup) -> LibraryBookReply
+```
+
+One book with its editions, series and people. Needs `library.books:read`.
+
+**Args**
+
+- `params`: The book, and whose view.
+
+**Returns**
+
+`LibraryBookReply`
+
+#### Library.names
+
+```python
+async def names(self, params: NameQuery) -> NamePageReply
+```
+
+The series, authors or narrators of the library's books, by name. Their
+ids are what `ActivityFollowRef` takes. Needs `library.books:read`.
+
+**Args**
+
+- `params`: Kind, whose view, and page.
+
+**Returns**
+
+`NamePageReply`
+
+#### Library.downloads
+
+```python
+async def downloads(self, params: DownloadQuery) -> DownloadPageReply
+```
+
+How far the downloads of editions are. Needs `library.downloads:read`.
+
+**Args**
+
+- `params`: Filters and page.
+
+**Returns**
+
+`DownloadPageReply`
+
+#### Library.request_download
+
+```python
+async def request_download(self, params: DownloadAsk) -> DownloadAskReply
+```
+
+Download a book an account of the library holds. Needs
+`library.downloads:write`. Safe to repeat: a book already downloaded or
+waiting answers `unchanged`.
+
+**Args**
+
+- `params`: The book, and for whom.
+
+**Returns**
+
+`DownloadAskReply`
+
+#### Library.holdings
+
+```python
+async def holdings(self, params: HoldingQuery) -> HoldingPageReply
+```
+
+Who has which editions. Needs `library.holdings:read`.
+
+**Args**
+
+- `params`: Filters and page.
+
+**Returns**
+
+`HoldingPageReply`
+
+### Discover
+
+```python
+class Discover(Protocol)
+```
+
+`DISCOVER` binding: books in the stores the library is connected to, and
+what the library recommends to a patron. Prices are never part of an answer,
+as a patron may not be allowed to see them.
+
+#### Discover.search
+
+```python
+async def search(self, params: StoreSearch) -> StoreBookPageReply
+```
+
+Search the stores. Needs `discover.search:read`.
+
+**Args**
+
+- `params`: Words, whose view, and page.
+
+**Returns**
+
+`StoreBookPageReply`
+
+#### Discover.shelves
+
+```python
+async def shelves(self, patron_id: str) -> ShelfListReply
+```
+
+The shelves recommended to a patron, without their books. Needs
+`discover.shelves:read`.
+
+**Args**
+
+- `patron_id`: Whose shelves.
+
+**Returns**
+
+`ShelfListReply`
+
+#### Discover.shelf
+
+```python
+async def shelf(self, params: ShelfQuery) -> StoreBookPageReply
+```
+
+The books on one shelf. Needs `discover.shelves:read`.
+
+**Args**
+
+- `params`: The shelf and the page.
+
+**Returns**
+
+`StoreBookPageReply`
 
 ### EventConsumerSpec
 
@@ -10928,6 +11153,604 @@ Typed failure; `code` is a `PluginErrorCode` wire string.
 - `kind`: Always `"err"`.
 - `value`: Typed failure; `code` is a `PluginErrorCode` wire string.
 
+### BookSearch
+
+```python
+class BookSearch(TypedDict)
+```
+
+Params of `Library.search`.
+
+**Attributes**
+
+- `query`: Words of a title, author, narrator or series, at most `maxSearchTextBytes`; absent walks every book by title. Omitted when absent (wire zero value).
+- `forPatron`: Only what this patron may see; a patron that is disabled or does not exist is refused. Absent means everything in the library. Omitted when absent (wire zero value).
+- `cursor`: The page's cursor of the call before; absent starts over. Omitted when absent (wire zero value).
+- `limit`: Most entries to return, at most `maxActivityPage`; 0 means that many. Omitted when absent (wire zero value).
+
+### BookSummary
+
+```python
+class BookSummary(TypedDict)
+```
+
+A book in a list.
+
+**Attributes**
+
+- `workId`: The library's work id.
+- `kind`: Book or podcast.
+- `title`: Its title.
+- `authors`: Its authors, comma-separated. Omitted when absent (wire zero value).
+- `series`: The first series it is in. Omitted when absent (wire zero value).
+- `seriesPosition`: Its place in `series`, as the store writes it. Omitted when absent (wire zero value).
+- `lengthMinutes`: Length of the longest edition held, in minutes. Omitted when absent (wire zero value).
+- `addedAtUnixMs`: When the library last got a copy of it.
+
+### BookPage
+
+```python
+class BookPage(TypedDict)
+```
+
+Success payload of `Library.search`.
+
+**Attributes**
+
+- `books`: The books: the best matches first, or by title without a query.
+- `cursor`: Pass it to read the next page; absent on the last one. Omitted when absent (wire zero value).
+
+### BookPageReplyOk
+
+```python
+class BookPageReplyOk(TypedDict)
+```
+
+`BookPageReply` member `ok`.
+
+One page.
+
+**Attributes**
+
+- `kind`: Always `"ok"`.
+- `value`: One page.
+
+### BookPageReplyErr
+
+```python
+class BookPageReplyErr(TypedDict)
+```
+
+`BookPageReply` member `err`.
+
+Typed failure; `code` is a `PluginErrorCode` wire string.
+
+**Attributes**
+
+- `kind`: Always `"err"`.
+- `value`: Typed failure; `code` is a `PluginErrorCode` wire string.
+
+### BookLookup
+
+```python
+class BookLookup(TypedDict)
+```
+
+Params of `Library.get`.
+
+**Attributes**
+
+- `book`: The book.
+- `forPatron`: Only what this patron may see; a patron that is disabled or does not exist is refused. Absent means everything in the library. Omitted when absent (wire zero value).
+
+### LibraryEdition
+
+```python
+class LibraryEdition(TypedDict)
+```
+
+One edition of a book.
+
+**Attributes**
+
+- `editionId`: The library's edition id, as events carry it.
+- `title`: Its title.
+- `mediaKind`: Audio, ebook or print.
+- `language`: Language as a BCP 47 tag. Omitted when absent (wire zero value).
+- `durationMinutes`: Length in minutes. Omitted when absent (wire zero value).
+- `publishedAt`: When it was published, as the store writes it. Omitted when absent (wire zero value).
+- `asin`: Its Audible ASIN. Omitted when absent (wire zero value).
+- `isbn`: Its ISBN. Omitted when absent (wire zero value).
+
+### LibraryName
+
+```python
+class LibraryName(TypedDict)
+```
+
+A series, author or narrator.
+
+**Attributes**
+
+- `kind`: What it is.
+- `id`: The library's id for it, as `ActivityFollowRef` takes it.
+- `name`: Its name.
+
+### LibraryBook
+
+```python
+class LibraryBook(TypedDict)
+```
+
+Success payload of `Library.get`.
+
+**Attributes**
+
+- `workId`: The library's work id.
+- `kind`: Book or podcast.
+- `title`: Its title.
+- `description`: What it is about, plain text. Omitted when absent (wire zero value).
+- `seriesPosition`: Its place in the first series of `names`, as the store writes it. Omitted when absent (wire zero value).
+- `genres`: Its genres, as the library names them.
+- `names`: Its series, authors and narrators.
+- `editions`: Its editions the library knows.
+- `held`: Whether an account, a branch or a patron here has it. The library also knows books it does not have, such as one a patron wishes for.
+
+### LibraryBookReplyOk
+
+```python
+class LibraryBookReplyOk(TypedDict)
+```
+
+`LibraryBookReply` member `ok`.
+
+The book.
+
+**Attributes**
+
+- `kind`: Always `"ok"`.
+- `value`: The book.
+
+### LibraryBookReplyErr
+
+```python
+class LibraryBookReplyErr(TypedDict)
+```
+
+`LibraryBookReply` member `err`.
+
+Typed failure; `code` is a `PluginErrorCode` wire string.
+
+**Attributes**
+
+- `kind`: Always `"err"`.
+- `value`: Typed failure; `code` is a `PluginErrorCode` wire string.
+
+### NameQuery
+
+```python
+class NameQuery(TypedDict)
+```
+
+Params of `Library.names`.
+
+**Attributes**
+
+- `kind`: Series, authors or narrators.
+- `forPatron`: Only what this patron may see; a patron that is disabled or does not exist is refused. Absent means everything in the library. Omitted when absent (wire zero value).
+- `cursor`: The page's cursor of the call before; absent starts over. Omitted when absent (wire zero value).
+- `limit`: Most entries to return, at most `maxActivityPage`; 0 means that many. Omitted when absent (wire zero value).
+
+### NamePage
+
+```python
+class NamePage(TypedDict)
+```
+
+Success payload of `Library.names`.
+
+**Attributes**
+
+- `names`: The entries, by name.
+- `cursor`: Pass it to read the next page; absent on the last one. Omitted when absent (wire zero value).
+
+### NamePageReplyOk
+
+```python
+class NamePageReplyOk(TypedDict)
+```
+
+`NamePageReply` member `ok`.
+
+One page.
+
+**Attributes**
+
+- `kind`: Always `"ok"`.
+- `value`: One page.
+
+### NamePageReplyErr
+
+```python
+class NamePageReplyErr(TypedDict)
+```
+
+`NamePageReply` member `err`.
+
+Typed failure; `code` is a `PluginErrorCode` wire string.
+
+**Attributes**
+
+- `kind`: Always `"err"`.
+- `value`: Typed failure; `code` is a `PluginErrorCode` wire string.
+
+### DownloadQuery
+
+```python
+class DownloadQuery(TypedDict)
+```
+
+Params of `Library.downloads`.
+
+**Attributes**
+
+- `state`: Which states.
+- `workId`: Only the editions of this book. Omitted when absent (wire zero value).
+- `cursor`: The page's cursor of the call before; absent starts over. Omitted when absent (wire zero value).
+- `limit`: Most entries to return, at most `maxActivityPage`; 0 means that many. Omitted when absent (wire zero value).
+
+### DownloadEntry
+
+```python
+class DownloadEntry(TypedDict)
+```
+
+The download of one edition.
+
+**Attributes**
+
+- `workId`: The book; absent only while the edition moves between works. Omitted when absent (wire zero value).
+- `editionId`: The edition.
+- `title`: The edition's title.
+- `state`: How far it is.
+- `changedAtUnixMs`: When that last changed.
+
+### DownloadPage
+
+```python
+class DownloadPage(TypedDict)
+```
+
+Success payload of `Library.downloads`.
+
+**Attributes**
+
+- `downloads`: The downloads, by edition id.
+- `cursor`: Pass it to read the next page; absent on the last one. Omitted when absent (wire zero value).
+
+### DownloadPageReplyOk
+
+```python
+class DownloadPageReplyOk(TypedDict)
+```
+
+`DownloadPageReply` member `ok`.
+
+One page.
+
+**Attributes**
+
+- `kind`: Always `"ok"`.
+- `value`: One page.
+
+### DownloadPageReplyErr
+
+```python
+class DownloadPageReplyErr(TypedDict)
+```
+
+`DownloadPageReply` member `err`.
+
+Typed failure; `code` is a `PluginErrorCode` wire string.
+
+**Attributes**
+
+- `kind`: Always `"err"`.
+- `value`: Typed failure; `code` is a `PluginErrorCode` wire string.
+
+### DownloadAsk
+
+```python
+class DownloadAsk(TypedDict)
+```
+
+Params of `Library.requestDownload`.
+
+**Attributes**
+
+- `book`: The book. For a work, the host takes an edition an account holds.
+- `forPatron`: The patron who asks: only a book they may see, and only while their controls let them ask for books. Absent asks for the library itself. Omitted when absent (wire zero value).
+
+### DownloadAsked
+
+```python
+class DownloadAsked(TypedDict)
+```
+
+Success payload of `Library.requestDownload`.
+
+**Attributes**
+
+- `outcome`: What came of it.
+
+### DownloadAskReplyOk
+
+```python
+class DownloadAskReplyOk(TypedDict)
+```
+
+`DownloadAskReply` member `ok`.
+
+What came of it.
+
+**Attributes**
+
+- `kind`: Always `"ok"`.
+- `value`: What came of it.
+
+### DownloadAskReplyErr
+
+```python
+class DownloadAskReplyErr(TypedDict)
+```
+
+`DownloadAskReply` member `err`.
+
+Typed failure; `code` is a `PluginErrorCode` wire string.
+
+**Attributes**
+
+- `kind`: Always `"err"`.
+- `value`: Typed failure; `code` is a `PluginErrorCode` wire string.
+
+### HoldingQuery
+
+```python
+class HoldingQuery(TypedDict)
+```
+
+Params of `Library.holdings`.
+
+**Attributes**
+
+- `workId`: Only holdings of this book. Omitted when absent (wire zero value).
+- `patronId`: Only what this patron has. Needs `library.holdings.identity:read`. Omitted when absent (wire zero value).
+- `cursor`: The page's cursor of the call before; absent starts over. Omitted when absent (wire zero value).
+- `limit`: Most entries to return, at most `maxActivityPage`; 0 means that many. Omitted when absent (wire zero value).
+
+### HoldingEntry
+
+```python
+class HoldingEntry(TypedDict)
+```
+
+That someone has an edition.
+
+**Attributes**
+
+- `patronId`: The patron who has it, or whose store account does; absent without `library.holdings.identity:read`, and for a copy of the library's own. Omitted when absent (wire zero value).
+- `workId`: The book; absent only while the edition moves between works. Omitted when absent (wire zero value).
+- `editionId`: The edition.
+- `pluginKey`: Plugin key of the store it comes from.
+- `downloadable`: Whether the store still lets the account download it; false for a copy without a store account, such as an upload.
+- `addedAtUnixMs`: When the library learned of it.
+
+### HoldingPage
+
+```python
+class HoldingPage(TypedDict)
+```
+
+Success payload of `Library.holdings`.
+
+**Attributes**
+
+- `holdings`: The holdings, in an order that says nothing about who they belong to.
+- `cursor`: Pass it to read the next page; absent on the last one. Omitted when absent (wire zero value).
+
+### HoldingPageReplyOk
+
+```python
+class HoldingPageReplyOk(TypedDict)
+```
+
+`HoldingPageReply` member `ok`.
+
+One page.
+
+**Attributes**
+
+- `kind`: Always `"ok"`.
+- `value`: One page.
+
+### HoldingPageReplyErr
+
+```python
+class HoldingPageReplyErr(TypedDict)
+```
+
+`HoldingPageReply` member `err`.
+
+Typed failure; `code` is a `PluginErrorCode` wire string.
+
+**Attributes**
+
+- `kind`: Always `"err"`.
+- `value`: Typed failure; `code` is a `PluginErrorCode` wire string.
+
+### StoreSearch
+
+```python
+class StoreSearch(TypedDict)
+```
+
+Params of `Discover.search`.
+
+**Attributes**
+
+- `query`: What to look for, 2 bytes to `maxSearchTextBytes`.
+- `forPatron`: Only what this patron may see; a patron that is disabled or does not exist is refused. Absent means everything the stores answer. Omitted when absent (wire zero value).
+- `cursor`: The page's cursor of the call before; absent starts over. Omitted when absent (wire zero value).
+- `limit`: Most entries to return, at most `maxStoreBookPage`; 0 means that many. Omitted when absent (wire zero value).
+
+### StoreListing
+
+```python
+class StoreListing(TypedDict)
+```
+
+A store's listing of a book, named as `BookRef` names one.
+
+**Attributes**
+
+- `pluginKey`: Plugin key of the store.
+- `productId`: The store's id of the book.
+
+### StoreBook
+
+```python
+class StoreBook(TypedDict)
+```
+
+A book in the stores.
+
+**Attributes**
+
+- `workId`: The library's work id, when the library knows the book and the plugin has the scope `library.books:read`. Omitted when absent (wire zero value).
+- `title`: Its title.
+- `authors`: Its authors, comma-separated. Omitted when absent (wire zero value).
+- `narrators`: Its narrators, comma-separated. Omitted when absent (wire zero value).
+- `series`: The first series it is in. Omitted when absent (wire zero value).
+- `seriesPosition`: Its place in `series`, as the store writes it. Omitted when absent (wire zero value).
+- `asin`: Its Audible ASIN. Omitted when absent (wire zero value).
+- `isbn`: Its ISBN. Omitted when absent (wire zero value).
+- `lengthMinutes`: Length in minutes. Omitted when absent (wire zero value).
+- `listings`: The stores that list it.
+
+### StoreBookPage
+
+```python
+class StoreBookPage(TypedDict)
+```
+
+Success payload of `Discover.search` and `Discover.shelf`.
+
+**Attributes**
+
+- `books`: The books, the best first.
+- `cursor`: Pass it to read the next page; absent on the last one. Omitted when absent (wire zero value).
+
+### StoreBookPageReplyOk
+
+```python
+class StoreBookPageReplyOk(TypedDict)
+```
+
+`StoreBookPageReply` member `ok`.
+
+One page.
+
+**Attributes**
+
+- `kind`: Always `"ok"`.
+- `value`: One page.
+
+### StoreBookPageReplyErr
+
+```python
+class StoreBookPageReplyErr(TypedDict)
+```
+
+`StoreBookPageReply` member `err`.
+
+Typed failure; `code` is a `PluginErrorCode` wire string.
+
+**Attributes**
+
+- `kind`: Always `"err"`.
+- `value`: Typed failure; `code` is a `PluginErrorCode` wire string.
+
+### ShelfInfo
+
+```python
+class ShelfInfo(TypedDict)
+```
+
+One shelf recommended to a patron.
+
+**Attributes**
+
+- `shelfId`: Its id, as `ShelfQuery.shelfId` takes it.
+- `title`: Its heading.
+- `books`: How many books are on it.
+
+### ShelfList
+
+```python
+class ShelfList(TypedDict)
+```
+
+Success payload of `Discover.shelves`.
+
+**Attributes**
+
+- `shelves`: The shelves, in the order the patron sees them; empty while the library has not worked them out yet.
+
+### ShelfListReplyOk
+
+```python
+class ShelfListReplyOk(TypedDict)
+```
+
+`ShelfListReply` member `ok`.
+
+The shelves.
+
+**Attributes**
+
+- `kind`: Always `"ok"`.
+- `value`: The shelves.
+
+### ShelfListReplyErr
+
+```python
+class ShelfListReplyErr(TypedDict)
+```
+
+`ShelfListReply` member `err`.
+
+Typed failure; `code` is a `PluginErrorCode` wire string.
+
+**Attributes**
+
+- `kind`: Always `"err"`.
+- `value`: Typed failure; `code` is a `PluginErrorCode` wire string.
+
+### ShelfQuery
+
+```python
+class ShelfQuery(TypedDict)
+```
+
+Params of `Discover.shelf`.
+
+**Attributes**
+
+- `patronId`: Whose shelf. A patron that is disabled or does not exist is refused.
+- `shelfId`: `ShelfInfo.shelfId` of the shelf.
+- `cursor`: The page's cursor of the call before; absent starts over. Omitted when absent (wire zero value).
+- `limit`: Most entries to return, at most `maxStoreBookPage`; 0 means that many. Omitted when absent (wire zero value).
+
 ### FetchedStream
 
 ```python
@@ -13233,6 +14056,32 @@ PersonalWriteStatus = Literal['unknown', 'applied', 'refused', 'failed']
 
 What happened to one change of `ContentSource.writePersonalState`.
 
+### DownloadState
+
+```python
+DownloadState = Literal['queued', 'downloading', 'acquired', 'failed']
+```
+
+How far the download of an edition is. A download just asked for shows once
+its account's pace lets it start; until then the edition keeps the state of
+the attempt before, or has none.
+
+### DownloadFilter
+
+```python
+DownloadFilter = Literal['all', 'queued', 'downloading', 'acquired', 'failed']
+```
+
+Which downloads `Library.downloads` answers.
+
+### DownloadAskOutcome
+
+```python
+DownloadAskOutcome = Literal['queued', 'unchanged']
+```
+
+What came of asking for a download.
+
 ### DbType
 
 ```python
@@ -14099,6 +14948,74 @@ WritePersonalStateReply = Union[WritePersonalStateReplyOk, WritePersonalStateRep
 ```
 
 Result union of `ContentSource.writePersonalState`.
+
+### BookPageReply
+
+```python
+BookPageReply = Union[BookPageReplyOk, BookPageReplyErr]
+```
+
+Result union of `Library.search`.
+
+### LibraryBookReply
+
+```python
+LibraryBookReply = Union[LibraryBookReplyOk, LibraryBookReplyErr]
+```
+
+Result union of `Library.get`. A book the library does not know, or the
+patron may not see, is `not_found`.
+
+### NamePageReply
+
+```python
+NamePageReply = Union[NamePageReplyOk, NamePageReplyErr]
+```
+
+Result union of `Library.names`.
+
+### DownloadPageReply
+
+```python
+DownloadPageReply = Union[DownloadPageReplyOk, DownloadPageReplyErr]
+```
+
+Result union of `Library.downloads`.
+
+### DownloadAskReply
+
+```python
+DownloadAskReply = Union[DownloadAskReplyOk, DownloadAskReplyErr]
+```
+
+Result union of `Library.requestDownload`. A book the library does not know,
+or the patron may not see, is `not_found`; one no account can download with
+is `forbidden`.
+
+### HoldingPageReply
+
+```python
+HoldingPageReply = Union[HoldingPageReplyOk, HoldingPageReplyErr]
+```
+
+Result union of `Library.holdings`.
+
+### StoreBookPageReply
+
+```python
+StoreBookPageReply = Union[StoreBookPageReplyOk, StoreBookPageReplyErr]
+```
+
+Result union of `Discover.search` and `Discover.shelf`. A shelf the patron
+does not have is `not_found`.
+
+### ShelfListReply
+
+```python
+ShelfListReply = Union[ShelfListReplyOk, ShelfListReplyErr]
+```
+
+Result union of `Discover.shelves`.
 
 ### FetchTitleReply
 

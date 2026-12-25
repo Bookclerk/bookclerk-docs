@@ -54,6 +54,9 @@ Included at crate root because `capnpc` emits `crate::plugin_capnp` paths.
 | [`MetricsTemporality`](#metricstemporality) | enum |  |
 | [`FinishedState`](#finishedstate) | enum |  |
 | [`PersonalWriteStatus`](#personalwritestatus) | enum |  |
+| [`DownloadState`](#downloadstate) | enum |  |
+| [`DownloadFilter`](#downloadfilter) | enum |  |
+| [`DownloadAskOutcome`](#downloadaskoutcome) | enum |  |
 | [`DbType`](#dbtype) | enum |  |
 | [`DbStatementKind`](#dbstatementkind) | enum |  |
 | [`DbResultSelection`](#dbresultselection) | enum |  |
@@ -133,6 +136,10 @@ Included at crate root because `capnpc` emits `crate::plugin_capnp` paths.
 | [`MAX_WISH_TEXT_BYTES`](#max_wish_text_bytes) | constant |  |
 | [`MAX_PATRON_EXTERNAL_ID_BYTES`](#max_patron_external_id_bytes) | constant |  |
 | [`MAX_PATRON_LINK_LABEL_BYTES`](#max_patron_link_label_bytes) | constant |  |
+| [`LIBRARY_CALLS_PER_MINUTE`](#library_calls_per_minute) | constant |  |
+| [`DISCOVER_CALLS_PER_MINUTE`](#discover_calls_per_minute) | constant |  |
+| [`MAX_STORE_BOOK_PAGE`](#max_store_book_page) | constant |  |
+| [`MAX_SEARCH_TEXT_BYTES`](#max_search_text_bytes) | constant |  |
 | [`MAX_DATA_POINTS_PER_INVOCATION`](#max_data_points_per_invocation) | constant |  |
 | [`DATA_POINTS_PER_MINUTE`](#data_points_per_minute) | constant |  |
 | [`MAX_DATASET_SERIES`](#max_dataset_series) | constant |  |
@@ -358,6 +365,8 @@ Included at crate root because `capnpc` emits `crate::plugin_capnp` paths.
 - [`ai_runner`](ai_runner/README.md)
 - [`activity`](activity/README.md)
 - [`patrons`](patrons/README.md)
+- [`library`](library/README.md)
+- [`discover`](discover/README.md)
 - [`json_enum`](json_enum.md)
 - [`event_consumer_spec`](event_consumer_spec.md)
 - [`plugin_capabilities`](plugin_capabilities.md)
@@ -653,6 +662,38 @@ Included at crate root because `capnpc` emits `crate::plugin_capnp` paths.
 - [`personal_write_outcome`](personal_write_outcome.md)
 - [`write_personal_state_result`](write_personal_state_result.md)
 - [`write_personal_state_reply`](write_personal_state_reply.md)
+- [`book_search`](book_search.md)
+- [`book_summary`](book_summary.md)
+- [`book_page`](book_page.md)
+- [`book_page_reply`](book_page_reply.md)
+- [`book_lookup`](book_lookup.md)
+- [`library_edition`](library_edition.md)
+- [`library_name`](library_name.md)
+- [`library_book`](library_book.md)
+- [`library_book_reply`](library_book_reply.md)
+- [`name_query`](name_query.md)
+- [`name_page`](name_page.md)
+- [`name_page_reply`](name_page_reply.md)
+- [`download_query`](download_query.md)
+- [`download_entry`](download_entry.md)
+- [`download_page`](download_page.md)
+- [`download_page_reply`](download_page_reply.md)
+- [`download_ask`](download_ask.md)
+- [`download_asked`](download_asked.md)
+- [`download_ask_reply`](download_ask_reply.md)
+- [`holding_query`](holding_query.md)
+- [`holding_entry`](holding_entry.md)
+- [`holding_page`](holding_page.md)
+- [`holding_page_reply`](holding_page_reply.md)
+- [`store_search`](store_search.md)
+- [`store_listing`](store_listing.md)
+- [`store_book`](store_book.md)
+- [`store_book_page`](store_book_page.md)
+- [`store_book_page_reply`](store_book_page_reply.md)
+- [`shelf_info`](shelf_info.md)
+- [`shelf_list`](shelf_list.md)
+- [`shelf_list_reply`](shelf_list_reply.md)
+- [`shelf_query`](shelf_query.md)
 - [`fetched_stream`](fetched_stream.md)
 - [`plain_fetch`](plain_fetch.md)
 - [`fetch_title_reply`](fetch_title_reply.md)
@@ -1368,6 +1409,44 @@ pub enum PersonalWriteStatus {
 
 Implements: `Clone`, `Copy`, `Debug`, `Eq`, `From<PersonalWriteStatus>`, `HasTypeId`, `Introspect`, `PartialEq`, `TryFrom<u16>`
 
+### DownloadState
+
+```rust
+pub enum DownloadState {
+    Queued = 0,
+    Downloading = 1,
+    Acquired = 2,
+    Failed = 3,
+}
+```
+
+Implements: `Clone`, `Copy`, `Debug`, `Eq`, `From<DownloadState>`, `HasTypeId`, `Introspect`, `PartialEq`, `TryFrom<u16>`
+
+### DownloadFilter
+
+```rust
+pub enum DownloadFilter {
+    All = 0,
+    Queued = 1,
+    Downloading = 2,
+    Acquired = 3,
+    Failed = 4,
+}
+```
+
+Implements: `Clone`, `Copy`, `Debug`, `Eq`, `From<DownloadFilter>`, `HasTypeId`, `Introspect`, `PartialEq`, `TryFrom<u16>`
+
+### DownloadAskOutcome
+
+```rust
+pub enum DownloadAskOutcome {
+    Queued = 0,
+    Unchanged = 1,
+}
+```
+
+Implements: `Clone`, `Copy`, `Debug`, `Eq`, `From<DownloadAskOutcome>`, `HasTypeId`, `Introspect`, `PartialEq`, `TryFrom<u16>`
+
 ### DbType
 
 ```rust
@@ -1885,6 +1964,30 @@ pub const MAX_PATRON_EXTERNAL_ID_BYTES: u32 = 256;
 
 ```rust
 pub const MAX_PATRON_LINK_LABEL_BYTES: u32 = 128;
+```
+
+### LIBRARY_CALLS_PER_MINUTE
+
+```rust
+pub const LIBRARY_CALLS_PER_MINUTE: u32 = 120;
+```
+
+### DISCOVER_CALLS_PER_MINUTE
+
+```rust
+pub const DISCOVER_CALLS_PER_MINUTE: u32 = 20;
+```
+
+### MAX_STORE_BOOK_PAGE
+
+```rust
+pub const MAX_STORE_BOOK_PAGE: u32 = 48;
+```
+
+### MAX_SEARCH_TEXT_BYTES
+
+```rust
+pub const MAX_SEARCH_TEXT_BYTES: u32 = 256;
 ```
 
 ### MAX_DATA_POINTS_PER_INVOCATION

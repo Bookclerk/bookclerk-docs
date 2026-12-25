@@ -1010,6 +1010,18 @@ Re-exports [Destination](plugin.md#destination)
 
 ***
 
+### DiscoverBinding
+
+Re-exports [DiscoverBinding](README.md#discoverbinding)
+
+***
+
+### DiscoverShelves
+
+Re-exports [DiscoverShelves](README.md#discovershelves)
+
+***
+
 ### DomainEvent
 
 Re-exports [DomainEvent](generated.md#domainevent)
@@ -1781,6 +1793,30 @@ Re-exports [LeasedMessage](README.md#leasedmessage)
 ### levelName
 
 Re-exports [levelName](README.md#levelname)
+
+***
+
+### LibraryBinding
+
+Re-exports [LibraryBinding](README.md#librarybinding)
+
+***
+
+### LibraryBooks
+
+Re-exports [LibraryBooks](README.md#librarybooks)
+
+***
+
+### LibraryDownloads
+
+Re-exports [LibraryDownloads](README.md#librarydownloads)
+
+***
+
+### LibraryHoldings
+
+Re-exports [LibraryHoldings](README.md#libraryholdings)
 
 ***
 

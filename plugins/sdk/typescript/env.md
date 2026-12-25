@@ -162,6 +162,14 @@ CONFIG?: JsonObject;
 
 `[vars]` plus operator settings, decoded from the granted `CONFIG` payload.
 
+##### DISCOVER?
+
+```ts
+DISCOVER?: DiscoverBinding;
+```
+
+`[bindings.discover.*]`: books in the stores and recommendations.
+
 ##### EVENTS?
 
 ```ts
@@ -198,6 +206,14 @@ KV?: KvNamespaceBinding;
 ```
 
 `[[kv_namespaces]]` durable KV binding (default name).
+
+##### LIBRARY?
+
+```ts
+LIBRARY?: LibraryBinding;
+```
+
+`[bindings.library.*]`: what the library has, and asking for downloads.
 
 ##### NETWORK?
 

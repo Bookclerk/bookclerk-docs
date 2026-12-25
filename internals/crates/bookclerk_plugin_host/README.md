@@ -41,6 +41,7 @@ See `docs/plugins/README.md`, `docs/adr/plugin-workers-rpc-workerd.md`, and
 | [`RefreshedCredentialSink`](#refreshedcredentialsink) | trait | Receives the credentials a guest refreshed while it used credentials an library handed with a job (`ScanPage.refreshedCredentials`, `PlainFetch.refreshedCredentials`), already checked against the ABI bounds. The daemon writes them back to the owner under the job's fence. |
 | [`IngressHost`](#ingresshost) | trait | What the daemon supplies to run the library's ingress. |
 | [`LibraryOrigin`](#libraryorigin) | trait | The library as the daemon serves it to a relay plugin: plain requests (`Origin::fetch`) and WebSocket upgrades (`LibraryOrigin::upgrade`). |
+| [`LibraryServices`](#libraryservices) | trait | What the running host does for the `LIBRARY` and `DISCOVER` bindings. |
 | [`SocketSink`](#socketsink) | trait | Where a plugin instance's socket events go: its guest's `socketHandler`. |
 | [`BucketDestination`](#bucketdestination) | struct | One granted and mapped bucket binding. |
 | [`BucketInstance`](#bucketinstance) | struct | A plugin instance as `bucket_cycle` sees it. |
@@ -87,6 +88,7 @@ See `docs/plugins/README.md`, `docs/adr/plugin-workers-rpc-workerd.md`, and
 | [`PreparedOpen`](#preparedopen) | struct | Bindings passed to `PluginWorker.open`, plus the spawn config table. |
 | [`KvNamespaces`](#kvnamespaces) | struct | Host-owned facts a session needs before it can hand a guest its KV bindings: the library store plus the granted rows. |
 | [`LibraryKvNamespace`](#librarykvnamespace) | struct | `KvNamespace` server for one `(plugin_key, namespace)` on the library. |
+| [`PluginDownload`](#plugindownload) | struct | A download a plugin asks for, once the library found the book. |
 | [`ModelDelivery`](#modeldelivery) | struct | Downloads and tracks the models of this node's model plugins. |
 | [`ModelStatus`](#modelstatus) | struct | One offered model and where it stands on this node. |
 | [`ModelWant`](#modelwant) | struct | What one deployed model plugin should have, as the reconciler saw it at the last spawn. |
@@ -287,6 +289,7 @@ See `docs/plugins/README.md`, `docs/adr/plugin-workers-rpc-workerd.md`, and
 | [`prepared_open_from_resolved`](#prepared_open_from_resolved) | function | Builds open bindings from a deployment's already resolved payloads. |
 | [`guest_reservation`](#guest_reservation) | function | CPU and memory one guest may use at most on this host: its grant's ceilings after `[plugins.jail]`, the numbers its jail enforces. The library scheduler accounts host budgets against these. |
 | [`plugin_data_dir`](#plugin_data_dir) | function | The private directory a plugin keeps state in. |
+| [`set_library_services`](#set_library_services) | function | Installs what the running host does for the `LIBRARY` and `DISCOVER` bindings. Until then the calls that need it answer `unavailable`. |
 | [`activates_on_demand`](#activates_on_demand) | function | True when a deployment of `manifest` may sleep while idle and start on the next call. |
 | [`storefront_activates_on_demand`](#storefront_activates_on_demand) | function | True when a storefront deployment of `manifest` may sleep while idle. |
 | [`storage_activates_on_demand`](#storage_activates_on_demand) | function | True when a storage deployment of `manifest` may sleep while idle. |
@@ -974,6 +977,214 @@ Opens a WebSocket to the library for one checked upgrade request.
 
 `invalid_params` for a request the router cannot take;
 `unavailable` while the library cannot serve.
+
+### LibraryServices
+
+```rust
+pub trait LibraryServices: Send + Sync {
+    fn find_books<'life0, 'life1, 'life2, 'life3, 'async_trait>(
+        &'life0 self,
+        library: &'life1 LibraryStore,
+        query: &'life2 str,
+        scope: Option<WorkScope>,
+        page: CheckedPage<'life3>,
+    ) -> Pin<Box<dyn Future<Output = Result<BookPage, PluginError>> + Send + 'async_trait>>
+    where
+        Self: 'async_trait,
+        'life0: 'async_trait,
+        'life1: 'async_trait,
+        'life2: 'async_trait,
+        'life3: 'async_trait,;
+    fn request_download<'life0, 'life1, 'async_trait>(
+        &'life0 self,
+        library: &'life1 LibraryStore,
+        ask: PluginDownload,
+    ) -> Pin<Box<dyn Future<Output = Result<DownloadAskOutcome, PluginError>> + Send + 'async_trait>>
+    where
+        Self: 'async_trait,
+        'life0: 'async_trait,
+        'life1: 'async_trait,;
+    fn search_stores<'life0, 'life1, 'life2, 'life3, 'async_trait>(
+        &'life0 self,
+        library: &'life1 LibraryStore,
+        query: &'life2 str,
+        scope: Option<WorkScope>,
+        page: CheckedPage<'life3>,
+    ) -> Pin<Box<dyn Future<Output = Result<StoreBookPage, PluginError>> + Send + 'async_trait>>
+    where
+        Self: 'async_trait,
+        'life0: 'async_trait,
+        'life1: 'async_trait,
+        'life2: 'async_trait,
+        'life3: 'async_trait,;
+    fn shelves<'life0, 'life1, 'async_trait>(
+        &'life0 self,
+        library: &'life1 LibraryStore,
+        patron: i64,
+        scope: Option<WorkScope>,
+    ) -> Pin<Box<dyn Future<Output = Result<ShelfList, PluginError>> + Send + 'async_trait>>
+    where
+        Self: 'async_trait,
+        'life0: 'async_trait,
+        'life1: 'async_trait,;
+    fn shelf<'life0, 'life1, 'life2, 'life3, 'async_trait>(
+        &'life0 self,
+        library: &'life1 LibraryStore,
+        patron: i64,
+        scope: Option<WorkScope>,
+        shelf_id: &'life2 str,
+        page: CheckedPage<'life3>,
+    ) -> Pin<Box<dyn Future<Output = Result<StoreBookPage, PluginError>> + Send + 'async_trait>>
+    where
+        Self: 'async_trait,
+        'life0: 'async_trait,
+        'life1: 'async_trait,
+        'life2: 'async_trait,
+        'life3: 'async_trait,;
+}
+```
+
+What the running host does for the `LIBRARY` and `DISCOVER` bindings.
+
+Scopes, budgets and parameters are checked before a call arrives here.
+
+#### LibraryServices::find_books
+
+```rust
+fn find_books<'life0, 'life1, 'life2, 'life3, 'async_trait>(
+    &'life0 self,
+    library: &'life1 LibraryStore,
+    query: &'life2 str,
+    scope: Option<WorkScope>,
+    page: CheckedPage<'life3>,
+) -> Pin<Box<dyn Future<Output = Result<BookPage, PluginError>> + Send + 'async_trait>>
+where
+    Self: 'async_trait,
+    'life0: 'async_trait,
+    'life1: 'async_trait,
+    'life2: 'async_trait,
+    'life3: 'async_trait,
+```
+
+Finds books of the library by words, best first.
+
+##### Arguments
+
+* `library` - The library the plugin runs for.
+* `query` - The words.
+* `scope` - What the answer may show; `None` for everything.
+* `page` - The checked cursor and limit.
+
+##### Errors
+
+`invalid_params` for words that do not parse, `invalid_cursor` for a
+cursor of other words, `unavailable` while the index is not built.
+
+#### LibraryServices::request_download
+
+```rust
+fn request_download<'life0, 'life1, 'async_trait>(
+    &'life0 self,
+    library: &'life1 LibraryStore,
+    ask: PluginDownload,
+) -> Pin<Box<dyn Future<Output = Result<DownloadAskOutcome, PluginError>> + Send + 'async_trait>>
+where
+    Self: 'async_trait,
+    'life0: 'async_trait,
+    'life1: 'async_trait,
+```
+
+Queues a download of a book an account of the library holds.
+
+##### Errors
+
+`forbidden` when the patron may not ask for books or no account can
+download it, `unavailable` when it cannot be queued now.
+
+#### LibraryServices::search_stores
+
+```rust
+fn search_stores<'life0, 'life1, 'life2, 'life3, 'async_trait>(
+    &'life0 self,
+    library: &'life1 LibraryStore,
+    query: &'life2 str,
+    scope: Option<WorkScope>,
+    page: CheckedPage<'life3>,
+) -> Pin<Box<dyn Future<Output = Result<StoreBookPage, PluginError>> + Send + 'async_trait>>
+where
+    Self: 'async_trait,
+    'life0: 'async_trait,
+    'life1: 'async_trait,
+    'life2: 'async_trait,
+    'life3: 'async_trait,
+```
+
+Searches the stores.
+
+##### Arguments
+
+As [`Self::find_books`](#libraryservicesfind_books).
+
+##### Errors
+
+`unavailable` when the stores do not answer in time.
+
+#### LibraryServices::shelves
+
+```rust
+fn shelves<'life0, 'life1, 'async_trait>(
+    &'life0 self,
+    library: &'life1 LibraryStore,
+    patron: i64,
+    scope: Option<WorkScope>,
+) -> Pin<Box<dyn Future<Output = Result<ShelfList, PluginError>> + Send + 'async_trait>>
+where
+    Self: 'async_trait,
+    'life0: 'async_trait,
+    'life1: 'async_trait,
+```
+
+The shelves recommended to a patron.
+
+##### Arguments
+
+* `library` - The library the plugin runs for.
+* `patron` - Whose; an active patron.
+* `scope` - What they may see.
+
+##### Errors
+
+`unavailable` when the library cannot be read.
+
+#### LibraryServices::shelf
+
+```rust
+fn shelf<'life0, 'life1, 'life2, 'life3, 'async_trait>(
+    &'life0 self,
+    library: &'life1 LibraryStore,
+    patron: i64,
+    scope: Option<WorkScope>,
+    shelf_id: &'life2 str,
+    page: CheckedPage<'life3>,
+) -> Pin<Box<dyn Future<Output = Result<StoreBookPage, PluginError>> + Send + 'async_trait>>
+where
+    Self: 'async_trait,
+    'life0: 'async_trait,
+    'life1: 'async_trait,
+    'life2: 'async_trait,
+    'life3: 'async_trait,
+```
+
+The books on one of them, best first.
+
+##### Arguments
+
+As [`Self::shelves`](#libraryservicesshelves), with the shelf's id and the checked page.
+
+##### Errors
+
+`not_found` for a shelf the patron does not have, `invalid_cursor`
+for a cursor this did not answer.
 
 ### SocketSink
 
@@ -3683,6 +3894,27 @@ pub fn namespace(&self) -> &str
 Namespace this binding is scoped to.
 
 Implements: `KvNamespace`
+
+### PluginDownload
+
+```rust
+pub struct PluginDownload {
+    pub plugin_key: String,
+    pub book: FoundBook,
+    pub patron: Option<i64>,
+}
+```
+
+A download a plugin asks for, once the library found the book.
+
+**Fields**
+
+- `plugin_key`: Canonical key of the plugin that asks.
+- `book`: The book, and the edition when the plugin named one.
+- `patron`: The patron it asks for, who may see the book. Whether they may ask
+  for books is still to be checked.
+
+Implements: `Clone`, `Debug`, `Eq`, `PartialEq`
 
 ### ModelDelivery
 
@@ -9282,6 +9514,19 @@ display alias. Invalid keys cannot be constructed.
 #### Errors
 
 Returns an error when the operation fails.
+
+### set_library_services
+
+```rust
+pub fn set_library_services(services: Arc<dyn LibraryServices>)
+```
+
+Installs what the running host does for the `LIBRARY` and `DISCOVER`
+bindings. Until then the calls that need it answer `unavailable`.
+
+#### Arguments
+
+* `services` - The host's services. They replace the ones before.
 
 ### activates_on_demand
 

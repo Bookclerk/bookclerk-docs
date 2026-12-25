@@ -43,7 +43,13 @@ Outside the isolate (authoring / unit tests), lightweight stubs stand in for
 | [`MetadataEntrypoint`](#metadataentrypoint) | class | `metadata` entrypoint: bibliographic lookups against a public catalog. |
 | [`NamedEntrypoint`](#namedentrypoint) | class | Base for named entrypoints. |
 | [`ActivityBinding`](#activitybinding) | class | `ACTIVITY` binding, present when an Administrator approved any part of it. |
+| [`DiscoverBinding`](#discoverbinding) | class | `DISCOVER` binding, present when an Administrator approved any part of it. |
+| [`DiscoverShelves`](#discovershelves) | class | `env.DISCOVER.shelves`: what the library recommends to a patron. |
 | [`FollowsActivity`](#followsactivity) | class | `env.ACTIVITY.follows`: the series, authors and narrators patrons follow. |
+| [`LibraryBinding`](#librarybinding) | class | `LIBRARY` binding, present when an Administrator approved any part of it. |
+| [`LibraryBooks`](#librarybooks) | class | `env.LIBRARY.books`: the books the library has. |
+| [`LibraryDownloads`](#librarydownloads) | class | `env.LIBRARY.downloads`: how far downloads are, and asking for one. |
+| [`LibraryHoldings`](#libraryholdings) | class | `env.LIBRARY.holdings`: who bought or shared which editions. |
 | [`PatronsBinding`](#patronsbinding) | class | `PATRONS` binding, present when an Administrator approved `[bindings.patrons]`. |
 | [`ProgressActivity`](#progressactivity) | class | `env.ACTIVITY.progress`: how far patrons are, and their shelves. |
 | [`RatingsActivity`](#ratingsactivity) | class | `env.ACTIVITY.ratings`: the stars patrons gave books. |
@@ -1931,6 +1937,112 @@ again.
 def __init__(self, stub: Any, scopes: list[str]) -> None
 ```
 
+### DiscoverBinding
+
+```python
+class DiscoverBinding
+```
+
+`DISCOVER` binding, present when an Administrator approved any part of it.
+
+A plugin asks for `[bindings.discover.search]` and
+`[bindings.discover.shelves]`. No answer carries a price. Every method
+raises [`PluginError`](#pluginerror) as [`LibraryBinding`](#librarybinding)'s do, with
+`DISCOVER_CALLS_PER_MINUTE` as its budget.
+
+**Attributes**
+
+- `shelves`: What the library recommends to a patron; `None` when that is not approved.
+
+#### DiscoverBinding.__init__
+
+```python
+def __init__(self, stub: Any, scopes: list[str]) -> None
+```
+
+#### DiscoverBinding.search
+
+```python
+async def search(
+    self,
+    query: str,
+    *,
+    for_patron: str | None=None,
+    cursor: str | None=None,
+    limit: int | None=None,
+) -> abi.StoreBookPage
+```
+
+Search the stores the library is connected to (`discover.search:read`).
+
+**Args**
+
+- `query`: What to look for, at least 2 bytes.
+- `for_patron`: Only what this patron may see.
+- `cursor`: `cursor` of the page before; `None` starts over.
+- `limit`: Most books to return, at most `MAX_STORE_BOOK_PAGE`.
+
+**Returns**
+
+One page, the best first. With `for_patron` it can hold fewer
+books than asked for, or none, while more follow.
+
+### DiscoverShelves
+
+```python
+class DiscoverShelves
+```
+
+`env.DISCOVER.shelves`: what the library recommends to a patron.
+
+#### DiscoverShelves.__init__
+
+```python
+def __init__(self, stub: Any) -> None
+```
+
+#### DiscoverShelves.list
+
+```python
+async def list(self, patron_id: str) -> list[abi.ShelfInfo]
+```
+
+List a patron's shelves in the order they see them.
+
+**Args**
+
+- `patron_id`: Whose.
+
+**Returns**
+
+The shelves; none while the library has not worked them out yet.
+
+#### DiscoverShelves.get
+
+```python
+async def get(
+    self,
+    patron_id: str,
+    shelf_id: str,
+    *,
+    cursor: str | None=None,
+    limit: int | None=None,
+) -> abi.StoreBookPage
+```
+
+List the books on one shelf, the best first.
+
+**Args**
+
+- `patron_id`: Whose shelf.
+- `shelf_id`: `shelfId` of the shelf.
+- `cursor`: `cursor` of the page before; `None` starts over.
+- `limit`: Most books to return, at most `MAX_STORE_BOOK_PAGE`.
+
+**Returns**
+
+One page.
+
 ### FollowsActivity
 
 ```python
@@ -2009,6 +2121,225 @@ Stop following one (`activity.follows:write`).
 **Returns**
 
 `unchanged` when the patron did not follow it.
+
+### LibraryBinding
+
+```python
+class LibraryBinding
+```
+
+`LIBRARY` binding, present when an Administrator approved any part of it.
+
+A plugin asks for each part under `[bindings.library.*]`. A part is
+`None` when neither reading nor changing it is approved. A lookup with
+`for_patron` answers only what that patron may see. Every method
+raises [`PluginError`](#pluginerror): `forbidden` for what was not approved,
+`invalid_params` for a malformed call, `not_found` for a book or
+patron the library does not know, `rate_limited` past
+`LIBRARY_CALLS_PER_MINUTE`, `unavailable` when it is worth trying
+again.
+
+**Attributes**
+
+- `books`: The books the library has.
+- `downloads`: How far downloads are, and asking for one.
+- `holdings`: Who bought or shared which editions.
+
+#### LibraryBinding.__init__
+
+```python
+def __init__(self, stub: Any, scopes: list[str]) -> None
+```
+
+### LibraryBooks
+
+```python
+class LibraryBooks
+```
+
+`env.LIBRARY.books`: the books the library has.
+
+#### LibraryBooks.__init__
+
+```python
+def __init__(self, stub: Any) -> None
+```
+
+#### LibraryBooks.search
+
+```python
+async def search(
+    self,
+    query: str | None=None,
+    *,
+    for_patron: str | None=None,
+    cursor: str | None=None,
+    limit: int | None=None,
+) -> abi.BookPage
+```
+
+Find books by words, the best first, or walk all of them by title.
+
+**Args**
+
+- `query`: Words of a title, author, narrator or series; `None` walks every book.
+- `for_patron`: Only what this patron may see.
+- `cursor`: `cursor` of the page before; `None` starts over.
+- `limit`: Most books to return, at most `MAX_ACTIVITY_PAGE`.
+
+**Returns**
+
+One page.
+
+#### LibraryBooks.get
+
+```python
+async def get(self, book: abi.BookRef, *, for_patron: str | None=None) -> abi.LibraryBook
+```
+
+Read one book with its editions, series and people.
+
+**Args**
+
+- `book`: The book, by exactly one id.
+- `for_patron`: Only if this patron may see it.
+
+**Returns**
+
+The book; an episode answers its podcast.
+
+#### LibraryBooks.names
+
+```python
+async def names(
+    self,
+    kind: abi.ActivityFollowKind,
+    *,
+    for_patron: str | None=None,
+    cursor: str | None=None,
+    limit: int | None=None,
+) -> abi.NamePage
+```
+
+List the series, authors or narrators of the library's books by name.
+
+**Args**
+
+- `kind`: Which: `series`, `author` or `narrator`.
+- `for_patron`: Only those of books this patron may see.
+- `cursor`: `cursor` of the page before; `None` starts over.
+- `limit`: Most names to return, at most `MAX_ACTIVITY_PAGE`.
+
+**Returns**
+
+One page.
+
+### LibraryDownloads
+
+```python
+class LibraryDownloads
+```
+
+`env.LIBRARY.downloads`: how far downloads are, and asking for one.
+
+#### LibraryDownloads.__init__
+
+```python
+def __init__(self, stub: Any) -> None
+```
+
+#### LibraryDownloads.list
+
+```python
+async def list(
+    self,
+    state: abi.DownloadFilter='all',
+    *,
+    work_id: str | None=None,
+    cursor: str | None=None,
+    limit: int | None=None,
+) -> abi.DownloadPage
+```
+
+List downloads (`library.downloads:read`).
+
+**Args**
+
+- `state`: Which states.
+- `work_id`: Only the editions of this book.
+- `cursor`: `cursor` of the page before; `None` starts over.
+- `limit`: Most downloads to return, at most `MAX_ACTIVITY_PAGE`.
+
+**Returns**
+
+One page, in an order that does not say when they were asked for.
+
+#### LibraryDownloads.request
+
+```python
+async def request(
+    self,
+    book: abi.BookRef,
+    *,
+    for_patron: str | None=None,
+) -> abi.DownloadAskOutcome
+```
+
+Ask for a download of a book that a store account here holds.
+
+Needs `library.downloads:write`. It waits its turn like any other.
+
+**Args**
+
+- `book`: The book, by exactly one id.
+- `for_patron`: The patron it is for, within their own limits.
+
+**Returns**
+
+`unchanged` when the library has the book, or was asked before.
+
+### LibraryHoldings
+
+```python
+class LibraryHoldings
+```
+
+`env.LIBRARY.holdings`: who bought or shared which editions.
+
+#### LibraryHoldings.__init__
+
+```python
+def __init__(self, stub: Any) -> None
+```
+
+#### LibraryHoldings.list
+
+```python
+async def list(
+    self,
+    *,
+    work_id: str | None=None,
+    patron_id: str | None=None,
+    cursor: str | None=None,
+    limit: int | None=None,
+) -> abi.HoldingPage
+```
+
+List holdings.
+
+They name patrons only when `library.holdings.identity:read` is
+approved too.
+
+**Args**
+
+- `work_id`: Only holdings of this book.
+- `patron_id`: Only this patron's; needs `library.holdings.identity:read`.
+- `cursor`: `cursor` of the page before; `None` starts over.
+- `limit`: Most holdings to return, at most `MAX_ACTIVITY_PAGE`.
+
+**Returns**
+
+One page, in an order that says nothing about who they belong to.
 
 ### PatronsBinding
 

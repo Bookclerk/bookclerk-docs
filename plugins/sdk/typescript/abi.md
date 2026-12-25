@@ -152,6 +152,36 @@ Union of `DB_TYPES` wire names.
 
 ***
 
+### DownloadAskOutcome
+
+```ts
+type DownloadAskOutcome = typeof DOWNLOAD_ASK_OUTCOMES[number];
+```
+
+Union of `DOWNLOAD_ASK_OUTCOMES` wire names.
+
+***
+
+### DownloadFilter
+
+```ts
+type DownloadFilter = typeof DOWNLOAD_FILTERS[number];
+```
+
+Union of `DOWNLOAD_FILTERS` wire names.
+
+***
+
+### DownloadState
+
+```ts
+type DownloadState = typeof DOWNLOAD_STATES[number];
+```
+
+Union of `DOWNLOAD_STATES` wire names.
+
+***
+
 ### Entrypoint
 
 ```ts
@@ -761,6 +791,56 @@ that read a delivered message need time for it to arrive.
 
 ***
 
+### DISCOVER\_CALLS\_PER\_MINUTE
+
+```ts
+const DISCOVER_CALLS_PER_MINUTE: 20;
+```
+
+Most `Discover` calls one plugin session may make in a minute; later calls
+answer `rate_limited`. Lower than the others because a search asks the
+stores.
+
+***
+
+### DOWNLOAD\_ASK\_OUTCOMES
+
+```ts
+const DOWNLOAD_ASK_OUTCOMES: readonly ["queued", "unchanged"];
+```
+
+What came of asking for a download.
+
+Ordinal-ordered `DownloadAskOutcome` wire names (index = Cap'n Proto ordinal).
+
+***
+
+### DOWNLOAD\_FILTERS
+
+```ts
+const DOWNLOAD_FILTERS: readonly ["all", "queued", "downloading", "acquired", "failed"];
+```
+
+Which downloads `Library.downloads` answers.
+
+Ordinal-ordered `DownloadFilter` wire names (index = Cap'n Proto ordinal).
+
+***
+
+### DOWNLOAD\_STATES
+
+```ts
+const DOWNLOAD_STATES: readonly ["queued", "downloading", "acquired", "failed"];
+```
+
+How far the download of an edition is. A download just asked for shows once
+its account's pace lets it start; until then the edition keeps the state of
+the attempt before, or has none.
+
+Ordinal-ordered `DownloadState` wire names (index = Cap'n Proto ordinal).
+
+***
+
 ### ENTRYPOINTS
 
 ```ts
@@ -1035,6 +1115,17 @@ const ISOLATION_REQS: readonly ["atomicBatch", "nestedSavepoint", "consistentSna
 Host → adapter execute. GuestDatabase stays ExecuteRequest-only.
 
 Ordinal-ordered `IsolationReq` wire names (index = Cap'n Proto ordinal).
+
+***
+
+### LIBRARY\_CALLS\_PER\_MINUTE
+
+```ts
+const LIBRARY_CALLS_PER_MINUTE: 120;
+```
+
+Most `Library` calls one plugin session may make in a minute; later calls
+answer `rate_limited`.
 
 ***
 
@@ -2221,6 +2312,16 @@ Maximum titles, and separately removed product ids, in one `ScanPage`.
 
 ***
 
+### MAX\_SEARCH\_TEXT\_BYTES
+
+```ts
+const MAX_SEARCH_TEXT_BYTES: 256;
+```
+
+Longest `BookSearch.query` or `StoreSearch.query`, in UTF-8 bytes.
+
+***
+
 ### MAX\_SIGN\_IN\_HEADER\_BYTES
 
 ```ts
@@ -2403,6 +2504,16 @@ const MAX_SOCKETS_PER_INSTANCE: 8;
 ```
 
 Most host-brokered sockets one plugin instance may hold open at once.
+
+***
+
+### MAX\_STORE\_BOOK\_PAGE
+
+```ts
+const MAX_STORE_BOOK_PAGE: 48;
+```
+
+Most books in one `StoreBookPage`; also what a `limit` of 0 asks for.
 
 ***
 

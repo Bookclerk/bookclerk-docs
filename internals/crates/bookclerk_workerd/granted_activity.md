@@ -5,7 +5,7 @@ channel: a workerd isolate's `env.ACTIVITY` and `env.PATRONS` calls,
 parsed and answered over plain byte slices.
 
 The isolate holds one grant token minted at `open` that reaches only
-these two. Every request is checked with the same
+these and the calls of [`crate::granted_library`](granted_library.md). Every request is checked with the same
 `bookclerk_plugin_abi::activity` rules the host applies again when it
 serves `Activity` and `Patrons`, so a malformed call fails here with a
 typed error and never reaches the host. Whether the operator approved a
@@ -14,13 +14,13 @@ call's scope is the host's check. Keeping parsing sans-IO lets the
 
 | Item | Kind | Summary |
 | --- | --- | --- |
-| [`ActivityGrant`](#activitygrant) | struct | The host stubs one activity grant reaches; the one the operator approved nothing for is absent. |
+| [`ActivityGrant`](#activitygrant) | struct | The host stubs behind `env.ACTIVITY` and `env.PATRONS`; the one the operator approved nothing for is absent. |
 | [`RouteExternalId`](#routeexternalid) | struct | `POST /patrons/linked` and `POST /patrons/unlink` body. |
 | [`ActivityCall`](#activitycall) | enum | One checked `env.ACTIVITY` or `env.PATRONS` call, ready for the host. |
 | [`ActivityReply`](#activityreply) | enum | What the host answered one `ActivityCall` with. |
 | [`parse_activity_call`](#parse_activity_call) | function | Parses and checks one call. |
 | [`activity_reply_json`](#activity_reply_json) | function | Encodes a host answer as the route's JSON reply body: the answer's own ABI shape, `{"patronId": ...}` for `linked`, and `{}` for `unlink`. |
-| [`MAX_ACTIVITY_ROUTE_BODY_BYTES`](#max_activity_route_body_bytes) | constant | Largest `/activity/*` or `/patrons/*` request body: a review at `maxReviewTextBytes` and `maxReviewTitleBytes` with every character escaped, plus room for the book and the patron. The ABI checks bound each field once decoded; this only bounds the read. |
+| [`MAX_ACTIVITY_ROUTE_BODY_BYTES`](#max_activity_route_body_bytes) | constant | Largest request body of a `[bindings]` call: a review at `maxReviewTextBytes` and `maxReviewTitleBytes` with every character escaped, plus room for the book and the patron. The ABI checks bound each field once decoded; this only bounds the read. |
 | [`ACTIVITY_ROUTE_PATHS`](#activity_route_paths) | constant | Paths the route serves. |
 
 ## Structs
@@ -34,7 +34,7 @@ pub struct ActivityGrant {
 }
 ```
 
-The host stubs one activity grant reaches; the one the operator approved
+The host stubs behind `env.ACTIVITY` and `env.PATRONS`; the one the operator approved
 nothing for is absent.
 
 **Fields**
@@ -161,7 +161,7 @@ Returns the serializer's error, which a well-formed answer never produces.
 pub const MAX_ACTIVITY_ROUTE_BODY_BYTES: u32 = _;
 ```
 
-Largest `/activity/*` or `/patrons/*` request body: a review at
+Largest request body of a `[bindings]` call: a review at
 `maxReviewTextBytes` and `maxReviewTitleBytes` with every character
 escaped, plus room for the book and the patron. The ABI checks bound each
 field once decoded; this only bounds the read.

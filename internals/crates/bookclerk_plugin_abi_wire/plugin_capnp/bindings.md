@@ -301,6 +301,30 @@ pub fn get_patrons(self) -> Result<Client>
 pub fn has_patrons(&self) -> bool
 ```
 
+#### Reader::get_library
+
+```rust
+pub fn get_library(self) -> Result<Client>
+```
+
+#### Reader::has_library
+
+```rust
+pub fn has_library(&self) -> bool
+```
+
+#### Reader::get_discover
+
+```rust
+pub fn get_discover(self) -> Result<Client>
+```
+
+#### Reader::has_discover
+
+```rust
+pub fn has_discover(&self) -> bool
+```
+
 Implements: `Clone`, `Copy`, `Debug`, `From<Reader<'a>>`, `From<StructReader<'a>>`, `FromPointerReader<'a>`, `HasTypeId`, `Imbue<'a>`, `IntoInternalStructReader<'a>`, `SetterInput<Owned>`
 
 ### Builder
@@ -803,6 +827,42 @@ pub fn set_patrons(&mut self, value: Client)
 pub fn has_patrons(&self) -> bool
 ```
 
+#### Builder::get_library
+
+```rust
+pub fn get_library(self) -> Result<Client>
+```
+
+#### Builder::set_library
+
+```rust
+pub fn set_library(&mut self, value: Client)
+```
+
+#### Builder::has_library
+
+```rust
+pub fn has_library(&self) -> bool
+```
+
+#### Builder::get_discover
+
+```rust
+pub fn get_discover(self) -> Result<Client>
+```
+
+#### Builder::set_discover
+
+```rust
+pub fn set_discover(&mut self, value: Client)
+```
+
+#### Builder::has_discover
+
+```rust
+pub fn has_discover(&self) -> bool
+```
+
 Implements: `From<Builder<'a>>`, `From<StructBuilder<'a>>`, `FromPointerBuilder<'a>`, `HasStructSize`, `HasTypeId`, `ImbueMut<'a>`
 
 ### Pipeline
@@ -895,6 +955,18 @@ pub fn get_activity(&self) -> Client
 
 ```rust
 pub fn get_patrons(&self) -> Client
+```
+
+#### Pipeline::get_library
+
+```rust
+pub fn get_library(&self) -> Client
+```
+
+#### Pipeline::get_discover
+
+```rust
+pub fn get_discover(&self) -> Client
 ```
 
 Implements: `FromTypelessPipeline`

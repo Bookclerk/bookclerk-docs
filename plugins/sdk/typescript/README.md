@@ -263,7 +263,7 @@ on the way to the host does not lose the user. A host older than
 
 ## What patrons do
 
-A plugin with [`[bindings]`](../../manifest.md#bindings-what-patrons-do) rows
+A plugin with [`[bindings]`](../../manifest.md#bindings-calls-into-the-library) rows
 gets `this.env.ACTIVITY` and `this.env.PATRONS`. Both are optional in the
 generated `Env`, since an Administrator can refuse them:
 
@@ -282,6 +282,24 @@ See [What patrons do](../../abi.md#what-patrons-do-envactivity) for the
 methods, how books are named and what each outcome means, and
 [Patrons and their outside accounts](../../abi.md#patrons-and-their-outside-accounts-envpatrons)
 for linking.
+
+## What the library and the stores have
+
+The same table of [`[bindings]`](../../manifest.md#bindings-calls-into-the-library)
+rows gives `this.env.LIBRARY` and `this.env.DISCOVER`:
+
+```ts
+async find(patronId: string, words: string): Promise<string[]> {
+  const search = { query: words, forPatron: patronId };
+  const mine = await this.env.LIBRARY?.books?.search(search);
+  if (mine?.books.length) return mine.books.map((book) => book.title);
+  const stores = await this.env.DISCOVER?.search?.(search);
+  return stores?.books.map((book) => book.title) ?? [];
+}
+```
+
+See [What the library has](../../abi.md#what-the-library-has-envlibrary) and
+[Stores and recommendations](../../abi.md#stores-and-recommendations-envdiscover).
 
 ## Inbound webhooks
 
@@ -2122,6 +2140,104 @@ On the last page with the binding granted: the account's next sync token.
 
 ***
 
+### DiscoverBinding
+
+`DISCOVER` binding, present when an Administrator approved
+`[bindings.discover.search]` or `[bindings.discover.shelves]`. No answer
+carries a price.
+
+Every method throws a `PluginError` as [LibraryBinding](#librarybinding)'s do, with
+`DISCOVER_CALLS_PER_MINUTE` as its budget.
+
+#### Example
+
+```ts
+const found = await env.DISCOVER?.search?.({ query: "wolf hall" });
+```
+
+#### Properties
+
+##### shelves?
+
+```ts
+shelves?: DiscoverShelves;
+```
+
+What the library recommends to a patron.
+
+#### Methods
+
+##### search()?
+
+```ts
+search?(search): Promise<StoreBookPage>;
+```
+
+Searches the stores the library is connected to.
+
+###### Parameters
+
+| Parameter | Type | Description |
+| ------ | ------ | ------ |
+| `search` | [`StoreSearch`](generated.md#storesearch) | What to look for, whose view, and where to continue. |
+
+###### Returns
+
+`Promise`\<[`StoreBookPage`](generated.md#storebookpage)\>
+
+One page, the best first. With `forPatron` it can hold fewer
+books than asked for, or none, while more follow.
+
+***
+
+### DiscoverShelves
+
+`env.DISCOVER.shelves`: what the library recommends to a patron.
+
+#### Methods
+
+##### get()
+
+```ts
+get(query): Promise<StoreBookPage>;
+```
+
+Lists the books on one shelf, the best first.
+
+###### Parameters
+
+| Parameter | Type | Description |
+| ------ | ------ | ------ |
+| `query` | [`ShelfQuery`](generated.md#shelfquery) | Whose shelf, which one, and where to continue. |
+
+###### Returns
+
+`Promise`\<[`StoreBookPage`](generated.md#storebookpage)\>
+
+One page.
+
+##### list()
+
+```ts
+list(patronId): Promise<ShelfInfo[]>;
+```
+
+Lists a patron's shelves in the order they see them.
+
+###### Parameters
+
+| Parameter | Type | Description |
+| ------ | ------ | ------ |
+| `patronId` | `string` | Whose. |
+
+###### Returns
+
+`Promise`\<[`ShelfInfo`](generated.md#shelfinfo)[]\>
+
+The shelves; none while the library has not worked them out yet.
+
+***
+
 ### EntityPageWindow
 
 The slice of a store's full entity list that one page names.
@@ -2309,7 +2425,7 @@ Omitted when absent (wire zero value).
 
 ###### Inherited from
 
-[`FetchedStream`](generated.md#fetchedstream).[`title`](generated.md#title-4)
+[`FetchedStream`](generated.md#fetchedstream).[`title`](generated.md#title-6)
 
 ##### validator?
 
@@ -2570,6 +2686,198 @@ receipt: string;
 ```
 
 The lease to acknowledge or release it by.
+
+***
+
+### LibraryBinding
+
+`LIBRARY` binding, present when an Administrator approved any of the
+plugin's `[bindings.library.*]` rows, or an event row that reads the same
+area. A part is present when reading or changing it is approved.
+
+A lookup with `forPatron` answers only what that patron may see. Every
+method throws a `PluginError`: `forbidden` for what was not approved,
+`invalid_params` for a malformed call, `not_found` for a book or patron
+the library does not know, `rate_limited` past
+`LIBRARY_CALLS_PER_MINUTE`, `unavailable` when it is worth trying again.
+
+#### Example
+
+```ts
+const page = await env.LIBRARY?.books?.search({ query: "wolf hall", forPatron: patronId });
+```
+
+#### Properties
+
+##### books?
+
+```ts
+books?: LibraryBooks;
+```
+
+The books the library has.
+
+##### downloads?
+
+```ts
+downloads?: LibraryDownloads;
+```
+
+How far downloads are, and asking for one.
+
+##### holdings?
+
+```ts
+holdings?: LibraryHoldings;
+```
+
+Who bought or shared which editions.
+
+***
+
+### LibraryBooks
+
+`env.LIBRARY.books`: the books the library has.
+
+#### Methods
+
+##### get()
+
+```ts
+get(lookup): Promise<LibraryBook>;
+```
+
+Reads one book with its editions, series and people.
+
+###### Parameters
+
+| Parameter | Type | Description |
+| ------ | ------ | ------ |
+| `lookup` | [`BookLookup`](generated.md#booklookup) | The book, and whose view. |
+
+###### Returns
+
+`Promise`\<[`LibraryBook`](generated.md#librarybook)\>
+
+The book; an episode answers its podcast.
+
+##### names()
+
+```ts
+names(query): Promise<NamePage>;
+```
+
+Lists the series, authors or narrators of the library's books by name.
+
+###### Parameters
+
+| Parameter | Type | Description |
+| ------ | ------ | ------ |
+| `query` | [`NameQuery`](generated.md#namequery) | Which, whose view, and where to continue. |
+
+###### Returns
+
+`Promise`\<[`NamePage`](generated.md#namepage)\>
+
+One page.
+
+##### search()
+
+```ts
+search(search?): Promise<BookPage>;
+```
+
+Finds books by words, the best first, or walks all of them by title.
+
+###### Parameters
+
+| Parameter | Type | Description |
+| ------ | ------ | ------ |
+| `search?` | [`BookSearch`](generated.md#booksearch) | The words, whose view, and where to continue. |
+
+###### Returns
+
+`Promise`\<[`BookPage`](generated.md#bookpage)\>
+
+One page.
+
+***
+
+### LibraryDownloads
+
+`env.LIBRARY.downloads`: how far downloads are, and asking for one.
+
+#### Methods
+
+##### list()
+
+```ts
+list(query?): Promise<DownloadPage>;
+```
+
+Lists downloads (`library.downloads:read`).
+
+###### Parameters
+
+| Parameter | Type | Description |
+| ------ | ------ | ------ |
+| `query?` | `Partial`\<[`DownloadQuery`](generated.md#downloadquery)\> | Which, and where to continue; without `state`, all of them. |
+
+###### Returns
+
+`Promise`\<[`DownloadPage`](generated.md#downloadpage)\>
+
+One page, in an order that does not say when they were asked for.
+
+##### request()
+
+```ts
+request(ask): Promise<"unchanged" | "queued">;
+```
+
+Asks for a download of a book that a store account here holds
+(`library.downloads:write`). It waits its turn like any other.
+
+###### Parameters
+
+| Parameter | Type | Description |
+| ------ | ------ | ------ |
+| `ask` | [`DownloadAsk`](generated.md#downloadask) | The book, and the patron it is for. |
+
+###### Returns
+
+`Promise`\<`"unchanged"` \| `"queued"`\>
+
+`unchanged` when the library has the book, or was asked before.
+
+***
+
+### LibraryHoldings
+
+`env.LIBRARY.holdings`: who bought or shared which editions.
+
+#### Methods
+
+##### list()
+
+```ts
+list(query?): Promise<HoldingPage>;
+```
+
+Lists holdings. They name patrons only when
+`library.holdings.identity:read` is approved too.
+
+###### Parameters
+
+| Parameter | Type | Description |
+| ------ | ------ | ------ |
+| `query?` | [`HoldingQuery`](generated.md#holdingquery) | Which, and where to continue. |
+
+###### Returns
+
+`Promise`\<[`HoldingPage`](generated.md#holdingpage)\>
+
+One page, in an order that says nothing about who they belong to.
 
 ***
 
@@ -4149,7 +4457,7 @@ Carrier of what was fetched. Must be one of the storefront's declared
 
 ###### Inherited from
 
-[`PlainFetch`](generated.md#plainfetch).[`mediaKind`](generated.md#mediakind-2)
+[`PlainFetch`](generated.md#plainfetch).[`mediaKind`](generated.md#mediakind-3)
 
 ##### pdfUrl?
 
@@ -8294,9 +8602,39 @@ Re-exports [BookclerkEnv](env.md#bookclerkenv)
 
 ***
 
+### BookLookup
+
+Re-exports [BookLookup](generated.md#booklookup)
+
+***
+
+### BookPage
+
+Re-exports [BookPage](generated.md#bookpage)
+
+***
+
+### BookPageReply
+
+Re-exports [BookPageReply](generated.md#bookpagereply)
+
+***
+
 ### BookRef
 
 Re-exports [BookRef](generated.md#bookref)
+
+***
+
+### BookSearch
+
+Re-exports [BookSearch](generated.md#booksearch)
+
+***
+
+### BookSummary
+
+Re-exports [BookSummary](generated.md#booksummary)
 
 ***
 
@@ -8846,15 +9184,75 @@ Re-exports [DiagnoseResult](generated.md#diagnoseresult)
 
 ***
 
+### Discover
+
+Re-exports [Discover](generated.md#discover-1)
+
+***
+
 ### DomainEvent
 
 Re-exports [DomainEvent](generated.md#domainevent)
 
 ***
 
+### DownloadAsk
+
+Re-exports [DownloadAsk](generated.md#downloadask)
+
+***
+
+### DownloadAsked
+
+Re-exports [DownloadAsked](generated.md#downloadasked)
+
+***
+
+### DownloadAskOutcome
+
+Re-exports [DownloadAskOutcome](abi.md#downloadaskoutcome)
+
+***
+
+### DownloadAskReply
+
+Re-exports [DownloadAskReply](generated.md#downloadaskreply)
+
+***
+
 ### DownloadCondition
 
 Re-exports [DownloadCondition](generated.md#downloadcondition)
+
+***
+
+### DownloadEntry
+
+Re-exports [DownloadEntry](generated.md#downloadentry)
+
+***
+
+### DownloadFilter
+
+Re-exports [DownloadFilter](abi.md#downloadfilter)
+
+***
+
+### DownloadPage
+
+Re-exports [DownloadPage](generated.md#downloadpage)
+
+***
+
+### DownloadPageReply
+
+Re-exports [DownloadPageReply](generated.md#downloadpagereply)
+
+***
+
+### DownloadQuery
+
+Re-exports [DownloadQuery](generated.md#downloadquery)
 
 ***
 
@@ -8873,6 +9271,12 @@ Re-exports [DownloadResults](generated.md#downloadresults)
 ### DownloadResultsReply
 
 Re-exports [DownloadResultsReply](generated.md#downloadresultsreply)
+
+***
+
+### DownloadState
+
+Re-exports [DownloadState](abi.md#downloadstate)
 
 ***
 
@@ -9482,6 +9886,30 @@ Re-exports [HoldingAccess](abi.md#holdingaccess)
 
 ***
 
+### HoldingEntry
+
+Re-exports [HoldingEntry](generated.md#holdingentry)
+
+***
+
+### HoldingPage
+
+Re-exports [HoldingPage](generated.md#holdingpage)
+
+***
+
+### HoldingPageReply
+
+Re-exports [HoldingPageReply](generated.md#holdingpagereply)
+
+***
+
+### HoldingQuery
+
+Re-exports [HoldingQuery](generated.md#holdingquery)
+
+***
+
 ### HostValue
 
 Re-exports [HostValue](generated.md#hostvalue)
@@ -9803,6 +10231,36 @@ Re-exports [KvValueType](env.md#kvvaluetype)
 ### KvValueWithMetadata
 
 Re-exports [KvValueWithMetadata](env.md#kvvaluewithmetadata)
+
+***
+
+### Library
+
+Re-exports [Library](generated.md#library-1)
+
+***
+
+### LibraryBook
+
+Re-exports [LibraryBook](generated.md#librarybook)
+
+***
+
+### LibraryBookReply
+
+Re-exports [LibraryBookReply](generated.md#librarybookreply)
+
+***
+
+### LibraryEdition
+
+Re-exports [LibraryEdition](generated.md#libraryedition)
+
+***
+
+### LibraryName
+
+Re-exports [LibraryName](generated.md#libraryname)
 
 ***
 
@@ -10307,6 +10765,24 @@ Re-exports [NamedSqlType](generated.md#namedsqltype)
 ### NamedStub
 
 Re-exports [NamedStub](plugin.md#namedstub)
+
+***
+
+### NamePage
+
+Re-exports [NamePage](generated.md#namepage)
+
+***
+
+### NamePageReply
+
+Re-exports [NamePageReply](generated.md#namepagereply)
+
+***
+
+### NameQuery
+
+Re-exports [NameQuery](generated.md#namequery)
 
 ***
 
@@ -11540,6 +12016,30 @@ Re-exports [SettledTransport](plugin.md#settledtransport)
 
 ***
 
+### ShelfInfo
+
+Re-exports [ShelfInfo](generated.md#shelfinfo)
+
+***
+
+### ShelfList
+
+Re-exports [ShelfList](generated.md#shelflist)
+
+***
+
+### ShelfListReply
+
+Re-exports [ShelfListReply](generated.md#shelflistreply)
+
+***
+
+### ShelfQuery
+
+Re-exports [ShelfQuery](generated.md#shelfquery)
+
+***
+
 ### SignInOffer
 
 Re-exports [SignInOffer](generated.md#signinoffer)
@@ -11768,9 +12268,39 @@ Re-exports [StorageEntrypoint](plugin.md#storageentrypoint)
 
 ***
 
+### StoreBook
+
+Re-exports [StoreBook](generated.md#storebook)
+
+***
+
+### StoreBookPage
+
+Re-exports [StoreBookPage](generated.md#storebookpage)
+
+***
+
+### StoreBookPageReply
+
+Re-exports [StoreBookPageReply](generated.md#storebookpagereply)
+
+***
+
 ### StorefrontEntrypoint
 
 Re-exports [StorefrontEntrypoint](plugin.md#storefrontentrypoint)
+
+***
+
+### StoreListing
+
+Re-exports [StoreListing](generated.md#storelisting)
+
+***
+
+### StoreSearch
+
+Re-exports [StoreSearch](generated.md#storesearch)
 
 ***
 

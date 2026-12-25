@@ -7071,26 +7071,6 @@ plus the grant tokens the adapter exchanges for the author's `EVENTS` and
 
 #### Properties
 
-##### activity?
-
-```ts
-activity?: SettledTransport;
-```
-
-`ACTIVITY` and `PATRONS`, when a scope of either is approved.
-
-###### Inherited from
-
-[`GrantedContext`](#grantedcontext).[`activity`](#activity-1)
-
-##### activityToken?
-
-```ts
-activityToken?: string;
-```
-
-Granted-channel bearer for `env.ACTIVITY` and `env.PATRONS`; stripped before dispatch.
-
 ##### ai?
 
 ```ts
@@ -7110,6 +7090,27 @@ aiToken?: string;
 ```
 
 Granted-channel bearer for `env.AI.run`; stripped before dispatch.
+
+##### bindings?
+
+```ts
+bindings?: SettledTransport;
+```
+
+`ACTIVITY`, `PATRONS`, `LIBRARY` and `DISCOVER`, when a scope of any is approved.
+
+###### Inherited from
+
+[`GrantedContext`](#grantedcontext).[`bindings`](#bindings-1)
+
+##### bindingsToken?
+
+```ts
+bindingsToken?: string;
+```
+
+Granted-channel bearer for `env.ACTIVITY`, `env.PATRONS`, `env.LIBRARY`
+and `env.DISCOVER`; stripped before dispatch.
 
 ##### buckets?
 
@@ -7537,14 +7538,6 @@ author's `env` before dispatching; authors never receive it directly.
 
 #### Properties
 
-##### activity?
-
-```ts
-activity?: SettledTransport;
-```
-
-`ACTIVITY` and `PATRONS`, when a scope of either is approved.
-
 ##### ai?
 
 ```ts
@@ -7552,6 +7545,14 @@ ai?: SettledTransport;
 ```
 
 `AI` binding, when `[ai].calls` is declared and granted.
+
+##### bindings?
+
+```ts
+bindings?: SettledTransport;
+```
+
+`ACTIVITY`, `PATRONS`, `LIBRARY` and `DISCOVER`, when a scope of any is approved.
 
 ##### buckets?
 
@@ -8019,18 +8020,6 @@ Job-runner bridge context: the durable job id plus [GrantedContext](#grantedcont
 
 #### Properties
 
-##### activity?
-
-```ts
-activity?: SettledTransport;
-```
-
-`ACTIVITY` and `PATRONS`, when a scope of either is approved.
-
-###### Inherited from
-
-[`GrantedContext`](#grantedcontext).[`activity`](#activity-1)
-
 ##### ai?
 
 ```ts
@@ -8042,6 +8031,18 @@ ai?: SettledTransport;
 ###### Inherited from
 
 [`GrantedContext`](#grantedcontext).[`ai`](#ai-1)
+
+##### bindings?
+
+```ts
+bindings?: SettledTransport;
+```
+
+`ACTIVITY`, `PATRONS`, `LIBRARY` and `DISCOVER`, when a scope of any is approved.
+
+###### Inherited from
+
+[`GrantedContext`](#grantedcontext).[`bindings`](#bindings-1)
 
 ##### buckets?
 

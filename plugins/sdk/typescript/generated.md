@@ -1435,6 +1435,17 @@ Named plugin-owned `[[databases]]` bindings: each entry is an isolated
 database provisioned by the active adapter, separate from the Bookclerk
 library and from every other plugin. Empty when the manifest declares none.
 
+##### discover?
+
+```ts
+discover?: Discover | null;
+```
+
+`DISCOVER`: books in the stores, and what the library recommends to a
+patron; null unless `[bindings.discover.*]` is declared and the operator
+approved at least one of its scopes.
+Null when the guest does not export this capability.
+
 ##### events?
 
 ```ts
@@ -1476,6 +1487,17 @@ kv: NamedKv[];
 
 Named `[[kv_namespaces]]` bindings: one host-served durable namespace per
 binding, scoped to this plugin. Empty when the manifest declares none.
+
+##### library?
+
+```ts
+library?: Library | null;
+```
+
+`LIBRARY`: the books the library knows, their downloads and who has them;
+null unless `[bindings.library.*]` is declared and the operator approved
+at least one of its scopes. `scopes` says which.
+Null when the guest does not export this capability.
 
 ##### metricsDatasets
 
@@ -1594,6 +1616,57 @@ Null when the guest does not export this capability.
 
 ***
 
+### BookLookup
+
+Params of `Library.get`.
+
+#### Properties
+
+##### book
+
+```ts
+book: BookRef;
+```
+
+The book.
+
+##### forPatron?
+
+```ts
+forPatron?: string;
+```
+
+Only what this patron may see; a patron that is disabled or does not
+exist is refused. Absent means everything in the library.
+Omitted when absent (wire zero value).
+
+***
+
+### BookPage
+
+Success payload of `Library.search`.
+
+#### Properties
+
+##### books
+
+```ts
+books: BookSummary[];
+```
+
+The books: the best matches first, or by title without a query.
+
+##### cursor?
+
+```ts
+cursor?: string;
+```
+
+Pass it to read the next page; absent on the last one.
+Omitted when absent (wire zero value).
+
+***
+
 ### BookRef
 
 Names one book. Exactly one of `workId`, `editionId`, `productId`, `asin` and
@@ -1656,6 +1729,128 @@ workId?: string;
 
 The library's work id, as events carry it.
 Omitted when absent (wire zero value).
+
+***
+
+### BookSearch
+
+Params of `Library.search`.
+
+#### Properties
+
+##### cursor?
+
+```ts
+cursor?: string;
+```
+
+The page's cursor of the call before; absent starts over.
+Omitted when absent (wire zero value).
+
+##### forPatron?
+
+```ts
+forPatron?: string;
+```
+
+Only what this patron may see; a patron that is disabled or does not
+exist is refused. Absent means everything in the library.
+Omitted when absent (wire zero value).
+
+##### limit?
+
+```ts
+limit?: number;
+```
+
+Most entries to return, at most `maxActivityPage`; 0 means that many.
+Omitted when absent (wire zero value).
+
+##### query?
+
+```ts
+query?: string;
+```
+
+Words of a title, author, narrator or series, at most
+`maxSearchTextBytes`; absent walks every book by title.
+Omitted when absent (wire zero value).
+
+***
+
+### BookSummary
+
+A book in a list.
+
+#### Properties
+
+##### addedAtUnixMs
+
+```ts
+addedAtUnixMs: number;
+```
+
+When the library last got a copy of it.
+
+##### authors?
+
+```ts
+authors?: string;
+```
+
+Its authors, comma-separated.
+Omitted when absent (wire zero value).
+
+##### kind
+
+```ts
+kind: "unspecified" | "book" | "podcast";
+```
+
+Book or podcast.
+
+##### lengthMinutes?
+
+```ts
+lengthMinutes?: number;
+```
+
+Length of the longest edition held, in minutes.
+Omitted when absent (wire zero value).
+
+##### series?
+
+```ts
+series?: string;
+```
+
+The first series it is in.
+Omitted when absent (wire zero value).
+
+##### seriesPosition?
+
+```ts
+seriesPosition?: string;
+```
+
+Its place in `series`, as the store writes it.
+Omitted when absent (wire zero value).
+
+##### title
+
+```ts
+title: string;
+```
+
+Its title.
+
+##### workId
+
+```ts
+workId: string;
+```
+
+The library's work id.
 
 ***
 
@@ -4534,6 +4729,77 @@ Human-readable probe lines.
 
 ***
 
+### Discover
+
+`DISCOVER` binding: books in the stores the library is connected to, and
+what the library recommends to a patron. Prices are never part of an answer,
+as a patron may not be allowed to see them.
+
+#### Methods
+
+##### search()
+
+```ts
+search(params): Promise<StoreBookPageReply>;
+```
+
+Search the stores. Needs `discover.search:read`.
+
+###### Parameters
+
+| Parameter | Type | Description |
+| ------ | ------ | ------ |
+| `params` | [`StoreSearch`](#storesearch) | Words, whose view, and page. |
+
+###### Returns
+
+`Promise`\<[`StoreBookPageReply`](#storebookpagereply)\>
+
+[StoreBookPageReply](#storebookpagereply)
+
+##### shelf()
+
+```ts
+shelf(params): Promise<StoreBookPageReply>;
+```
+
+The books on one shelf. Needs `discover.shelves:read`.
+
+###### Parameters
+
+| Parameter | Type | Description |
+| ------ | ------ | ------ |
+| `params` | [`ShelfQuery`](#shelfquery) | The shelf and the page. |
+
+###### Returns
+
+`Promise`\<[`StoreBookPageReply`](#storebookpagereply)\>
+
+[StoreBookPageReply](#storebookpagereply)
+
+##### shelves()
+
+```ts
+shelves(patronId): Promise<ShelfListReply>;
+```
+
+The shelves recommended to a patron, without their books. Needs
+`discover.shelves:read`.
+
+###### Parameters
+
+| Parameter | Type | Description |
+| ------ | ------ | ------ |
+| `patronId` | `string` | Whose shelves. |
+
+###### Returns
+
+`Promise`\<[`ShelfListReply`](#shelflistreply)\>
+
+[ShelfListReply](#shelflistreply)
+
+***
+
 ### DomainEvent
 
 Domain event (not a job). Outbox-produced, at-least-once, idempotent consume.
@@ -4662,6 +4928,48 @@ Append-only. Producer plugin id; empty when unknown.
 
 ***
 
+### DownloadAsk
+
+Params of `Library.requestDownload`.
+
+#### Properties
+
+##### book
+
+```ts
+book: BookRef;
+```
+
+The book. For a work, the host takes an edition an account holds.
+
+##### forPatron?
+
+```ts
+forPatron?: string;
+```
+
+The patron who asks: only a book they may see, and only while their
+controls let them ask for books. Absent asks for the library itself.
+Omitted when absent (wire zero value).
+
+***
+
+### DownloadAsked
+
+Success payload of `Library.requestDownload`.
+
+#### Properties
+
+##### outcome
+
+```ts
+outcome: "unchanged" | "queued";
+```
+
+What came of it.
+
+***
+
 ### DownloadCondition
 
 Validators the host already holds for one URL, sent as conditional request
@@ -4687,6 +4995,123 @@ ifNoneMatch?: string;
 
 `If-None-Match` value: the `ETag` the host stored, verbatim; empty for
 none.
+Omitted when absent (wire zero value).
+
+***
+
+### DownloadEntry
+
+The download of one edition.
+
+#### Properties
+
+##### changedAtUnixMs
+
+```ts
+changedAtUnixMs: number;
+```
+
+When that last changed.
+
+##### editionId
+
+```ts
+editionId: string;
+```
+
+The edition.
+
+##### state
+
+```ts
+state: "failed" | "queued" | "downloading" | "acquired";
+```
+
+How far it is.
+
+##### title
+
+```ts
+title: string;
+```
+
+The edition's title.
+
+##### workId?
+
+```ts
+workId?: string;
+```
+
+The book; absent only while the edition moves between works.
+Omitted when absent (wire zero value).
+
+***
+
+### DownloadPage
+
+Success payload of `Library.downloads`.
+
+#### Properties
+
+##### cursor?
+
+```ts
+cursor?: string;
+```
+
+Pass it to read the next page; absent on the last one.
+Omitted when absent (wire zero value).
+
+##### downloads
+
+```ts
+downloads: DownloadEntry[];
+```
+
+The downloads, by edition id.
+
+***
+
+### DownloadQuery
+
+Params of `Library.downloads`.
+
+#### Properties
+
+##### cursor?
+
+```ts
+cursor?: string;
+```
+
+The page's cursor of the call before; absent starts over.
+Omitted when absent (wire zero value).
+
+##### limit?
+
+```ts
+limit?: number;
+```
+
+Most entries to return, at most `maxActivityPage`; 0 means that many.
+Omitted when absent (wire zero value).
+
+##### state
+
+```ts
+state: "failed" | "queued" | "downloading" | "acquired" | "all";
+```
+
+Which states.
+
+##### workId?
+
+```ts
+workId?: string;
+```
+
+Only the editions of this book.
 Omitted when absent (wire zero value).
 
 ***
@@ -6711,6 +7136,135 @@ True when the guest is healthy enough for traffic.
 
 ***
 
+### HoldingEntry
+
+That someone has an edition.
+
+#### Properties
+
+##### addedAtUnixMs
+
+```ts
+addedAtUnixMs: number;
+```
+
+When the library learned of it.
+
+##### downloadable
+
+```ts
+downloadable: boolean;
+```
+
+Whether the store still lets the account download it; false for a copy
+without a store account, such as an upload.
+
+##### editionId
+
+```ts
+editionId: string;
+```
+
+The edition.
+
+##### patronId?
+
+```ts
+patronId?: string;
+```
+
+The patron who has it, or whose store account does; absent without
+`library.holdings.identity:read`, and for a copy of the library's own.
+Omitted when absent (wire zero value).
+
+##### pluginKey
+
+```ts
+pluginKey: string;
+```
+
+Plugin key of the store it comes from.
+
+##### workId?
+
+```ts
+workId?: string;
+```
+
+The book; absent only while the edition moves between works.
+Omitted when absent (wire zero value).
+
+***
+
+### HoldingPage
+
+Success payload of `Library.holdings`.
+
+#### Properties
+
+##### cursor?
+
+```ts
+cursor?: string;
+```
+
+Pass it to read the next page; absent on the last one.
+Omitted when absent (wire zero value).
+
+##### holdings
+
+```ts
+holdings: HoldingEntry[];
+```
+
+The holdings, in an order that says nothing about who they belong to.
+
+***
+
+### HoldingQuery
+
+Params of `Library.holdings`.
+
+#### Properties
+
+##### cursor?
+
+```ts
+cursor?: string;
+```
+
+The page's cursor of the call before; absent starts over.
+Omitted when absent (wire zero value).
+
+##### limit?
+
+```ts
+limit?: number;
+```
+
+Most entries to return, at most `maxActivityPage`; 0 means that many.
+Omitted when absent (wire zero value).
+
+##### patronId?
+
+```ts
+patronId?: string;
+```
+
+Only what this patron has. Needs `library.holdings.identity:read`.
+Omitted when absent (wire zero value).
+
+##### workId?
+
+```ts
+workId?: string;
+```
+
+Only holdings of this book.
+Omitted when absent (wire zero value).
+
+***
+
 ### HostValue
 
 One read-only value the host hands a guest: a `HOST_ENV` variable or a
@@ -7538,6 +8092,333 @@ metadata: string;
 ```
 
 Opaque JSON metadata text, at most `maxKvMetadataBytes`; empty means none.
+
+***
+
+### Library
+
+`LIBRARY` binding: looks up the books the library knows, how far their
+downloads are and who has them, and asks for a download. Each part belongs to
+one consent scope (`library.books`, `library.downloads`,
+`library.holdings`); a call whose scope the operator did not approve answers
+`forbidden`.
+
+#### Methods
+
+##### downloads()
+
+```ts
+downloads(params): Promise<DownloadPageReply>;
+```
+
+How far the downloads of editions are. Needs `library.downloads:read`.
+
+###### Parameters
+
+| Parameter | Type | Description |
+| ------ | ------ | ------ |
+| `params` | [`DownloadQuery`](#downloadquery) | Filters and page. |
+
+###### Returns
+
+`Promise`\<[`DownloadPageReply`](#downloadpagereply)\>
+
+[DownloadPageReply](#downloadpagereply)
+
+##### get()
+
+```ts
+get(params): Promise<LibraryBookReply>;
+```
+
+One book with its editions, series and people. Needs `library.books:read`.
+
+###### Parameters
+
+| Parameter | Type | Description |
+| ------ | ------ | ------ |
+| `params` | [`BookLookup`](#booklookup) | The book, and whose view. |
+
+###### Returns
+
+`Promise`\<[`LibraryBookReply`](#librarybookreply)\>
+
+[LibraryBookReply](#librarybookreply)
+
+##### holdings()
+
+```ts
+holdings(params): Promise<HoldingPageReply>;
+```
+
+Who has which editions. Needs `library.holdings:read`.
+
+###### Parameters
+
+| Parameter | Type | Description |
+| ------ | ------ | ------ |
+| `params` | [`HoldingQuery`](#holdingquery) | Filters and page. |
+
+###### Returns
+
+`Promise`\<[`HoldingPageReply`](#holdingpagereply)\>
+
+[HoldingPageReply](#holdingpagereply)
+
+##### names()
+
+```ts
+names(params): Promise<NamePageReply>;
+```
+
+The series, authors or narrators of the library's books, by name. Their
+ids are what `ActivityFollowRef` takes. Needs `library.books:read`.
+
+###### Parameters
+
+| Parameter | Type | Description |
+| ------ | ------ | ------ |
+| `params` | [`NameQuery`](#namequery) | Kind, whose view, and page. |
+
+###### Returns
+
+`Promise`\<[`NamePageReply`](#namepagereply)\>
+
+[NamePageReply](#namepagereply)
+
+##### requestDownload()
+
+```ts
+requestDownload(params): Promise<DownloadAskReply>;
+```
+
+Download a book an account of the library holds. Needs
+`library.downloads:write`. Safe to repeat: a book already downloaded or
+waiting answers `unchanged`.
+
+###### Parameters
+
+| Parameter | Type | Description |
+| ------ | ------ | ------ |
+| `params` | [`DownloadAsk`](#downloadask) | The book, and for whom. |
+
+###### Returns
+
+`Promise`\<[`DownloadAskReply`](#downloadaskreply)\>
+
+[DownloadAskReply](#downloadaskreply)
+
+##### search()
+
+```ts
+search(params): Promise<BookPageReply>;
+```
+
+Find books by words, or walk all of them. Needs `library.books:read`.
+
+###### Parameters
+
+| Parameter | Type | Description |
+| ------ | ------ | ------ |
+| `params` | [`BookSearch`](#booksearch) | Words, whose view, and page. |
+
+###### Returns
+
+`Promise`\<[`BookPageReply`](#bookpagereply)\>
+
+[BookPageReply](#bookpagereply)
+
+***
+
+### LibraryBook
+
+Success payload of `Library.get`.
+
+#### Properties
+
+##### description?
+
+```ts
+description?: string;
+```
+
+What it is about, plain text.
+Omitted when absent (wire zero value).
+
+##### editions
+
+```ts
+editions: LibraryEdition[];
+```
+
+Its editions the library knows.
+
+##### genres
+
+```ts
+genres: string[];
+```
+
+Its genres, as the library names them.
+
+##### held
+
+```ts
+held: boolean;
+```
+
+Whether an account, a branch or a patron here has it. The library also
+knows books it does not have, such as one a patron wishes for.
+
+##### kind
+
+```ts
+kind: "unspecified" | "book" | "podcast";
+```
+
+Book or podcast.
+
+##### names
+
+```ts
+names: LibraryName[];
+```
+
+Its series, authors and narrators.
+
+##### seriesPosition?
+
+```ts
+seriesPosition?: string;
+```
+
+Its place in the first series of `names`, as the store writes it.
+Omitted when absent (wire zero value).
+
+##### title
+
+```ts
+title: string;
+```
+
+Its title.
+
+##### workId
+
+```ts
+workId: string;
+```
+
+The library's work id.
+
+***
+
+### LibraryEdition
+
+One edition of a book.
+
+#### Properties
+
+##### asin?
+
+```ts
+asin?: string;
+```
+
+Its Audible ASIN.
+Omitted when absent (wire zero value).
+
+##### durationMinutes?
+
+```ts
+durationMinutes?: number;
+```
+
+Length in minutes.
+Omitted when absent (wire zero value).
+
+##### editionId
+
+```ts
+editionId: string;
+```
+
+The library's edition id, as events carry it.
+
+##### isbn?
+
+```ts
+isbn?: string;
+```
+
+Its ISBN.
+Omitted when absent (wire zero value).
+
+##### language?
+
+```ts
+language?: string;
+```
+
+Language as a BCP 47 tag.
+Omitted when absent (wire zero value).
+
+##### mediaKind
+
+```ts
+mediaKind: "unspecified" | "audio" | "ebook" | "print";
+```
+
+Audio, ebook or print.
+
+##### publishedAt?
+
+```ts
+publishedAt?: string;
+```
+
+When it was published, as the store writes it.
+Omitted when absent (wire zero value).
+
+##### title
+
+```ts
+title: string;
+```
+
+Its title.
+
+***
+
+### LibraryName
+
+A series, author or narrator.
+
+#### Properties
+
+##### id
+
+```ts
+id: string;
+```
+
+The library's id for it, as `ActivityFollowRef` takes it.
+
+##### kind
+
+```ts
+kind: "author" | "narrator" | "series";
+```
+
+What it is.
+
+##### name
+
+```ts
+name: string;
+```
+
+Its name.
 
 ***
 
@@ -10054,6 +10935,75 @@ sqlType: "boolean" | "text" | "integer" | "real" | "blob" | "null";
 ```
 
 Resolved type.
+
+***
+
+### NamePage
+
+Success payload of `Library.names`.
+
+#### Properties
+
+##### cursor?
+
+```ts
+cursor?: string;
+```
+
+Pass it to read the next page; absent on the last one.
+Omitted when absent (wire zero value).
+
+##### names
+
+```ts
+names: LibraryName[];
+```
+
+The entries, by name.
+
+***
+
+### NameQuery
+
+Params of `Library.names`.
+
+#### Properties
+
+##### cursor?
+
+```ts
+cursor?: string;
+```
+
+The page's cursor of the call before; absent starts over.
+Omitted when absent (wire zero value).
+
+##### forPatron?
+
+```ts
+forPatron?: string;
+```
+
+Only what this patron may see; a patron that is disabled or does not
+exist is refused. Absent means everything in the library.
+Omitted when absent (wire zero value).
+
+##### kind
+
+```ts
+kind: "author" | "narrator" | "series";
+```
+
+Series, authors or narrators.
+
+##### limit?
+
+```ts
+limit?: number;
+```
+
+Most entries to return, at most `maxActivityPage`; 0 means that many.
+Omitted when absent (wire zero value).
 
 ***
 
@@ -15935,6 +16885,97 @@ Where the destination stands.
 
 ***
 
+### ShelfInfo
+
+One shelf recommended to a patron.
+
+#### Properties
+
+##### books
+
+```ts
+books: number;
+```
+
+How many books are on it.
+
+##### shelfId
+
+```ts
+shelfId: string;
+```
+
+Its id, as `ShelfQuery.shelfId` takes it.
+
+##### title
+
+```ts
+title: string;
+```
+
+Its heading.
+
+***
+
+### ShelfList
+
+Success payload of `Discover.shelves`.
+
+#### Properties
+
+##### shelves
+
+```ts
+shelves: ShelfInfo[];
+```
+
+The shelves, in the order the patron sees them; empty while the library
+has not worked them out yet.
+
+***
+
+### ShelfQuery
+
+Params of `Discover.shelf`.
+
+#### Properties
+
+##### cursor?
+
+```ts
+cursor?: string;
+```
+
+The page's cursor of the call before; absent starts over.
+Omitted when absent (wire zero value).
+
+##### limit?
+
+```ts
+limit?: number;
+```
+
+Most entries to return, at most `maxStoreBookPage`; 0 means that many.
+Omitted when absent (wire zero value).
+
+##### patronId
+
+```ts
+patronId: string;
+```
+
+Whose shelf. A patron that is disabled or does not exist is refused.
+
+##### shelfId
+
+```ts
+shelfId: string;
+```
+
+`ShelfInfo.shelfId` of the shelf.
+
+***
+
 ### SignInOffer
 
 The host's offer for one browser sign-in (`LoginParams.signIn`).
@@ -16766,6 +17807,196 @@ rowsAffected: number;
 ```
 
 Rows changed by a mutation.
+
+***
+
+### StoreBook
+
+A book in the stores.
+
+#### Properties
+
+##### asin?
+
+```ts
+asin?: string;
+```
+
+Its Audible ASIN.
+Omitted when absent (wire zero value).
+
+##### authors?
+
+```ts
+authors?: string;
+```
+
+Its authors, comma-separated.
+Omitted when absent (wire zero value).
+
+##### isbn?
+
+```ts
+isbn?: string;
+```
+
+Its ISBN.
+Omitted when absent (wire zero value).
+
+##### lengthMinutes?
+
+```ts
+lengthMinutes?: number;
+```
+
+Length in minutes.
+Omitted when absent (wire zero value).
+
+##### listings
+
+```ts
+listings: StoreListing[];
+```
+
+The stores that list it.
+
+##### narrators?
+
+```ts
+narrators?: string;
+```
+
+Its narrators, comma-separated.
+Omitted when absent (wire zero value).
+
+##### series?
+
+```ts
+series?: string;
+```
+
+The first series it is in.
+Omitted when absent (wire zero value).
+
+##### seriesPosition?
+
+```ts
+seriesPosition?: string;
+```
+
+Its place in `series`, as the store writes it.
+Omitted when absent (wire zero value).
+
+##### title
+
+```ts
+title: string;
+```
+
+Its title.
+
+##### workId?
+
+```ts
+workId?: string;
+```
+
+The library's work id, when the library knows the book and the plugin
+has the scope `library.books:read`.
+Omitted when absent (wire zero value).
+
+***
+
+### StoreBookPage
+
+Success payload of `Discover.search` and `Discover.shelf`.
+
+#### Properties
+
+##### books
+
+```ts
+books: StoreBook[];
+```
+
+The books, the best first.
+
+##### cursor?
+
+```ts
+cursor?: string;
+```
+
+Pass it to read the next page; absent on the last one.
+Omitted when absent (wire zero value).
+
+***
+
+### StoreListing
+
+A store's listing of a book, named as `BookRef` names one.
+
+#### Properties
+
+##### pluginKey
+
+```ts
+pluginKey: string;
+```
+
+Plugin key of the store.
+
+##### productId
+
+```ts
+productId: string;
+```
+
+The store's id of the book.
+
+***
+
+### StoreSearch
+
+Params of `Discover.search`.
+
+#### Properties
+
+##### cursor?
+
+```ts
+cursor?: string;
+```
+
+The page's cursor of the call before; absent starts over.
+Omitted when absent (wire zero value).
+
+##### forPatron?
+
+```ts
+forPatron?: string;
+```
+
+Only what this patron may see; a patron that is disabled or does not
+exist is refused. Absent means everything the stores answer.
+Omitted when absent (wire zero value).
+
+##### limit?
+
+```ts
+limit?: number;
+```
+
+Most entries to return, at most `maxStoreBookPage`; 0 means that many.
+Omitted when absent (wire zero value).
+
+##### query
+
+```ts
+query: string;
+```
+
+What to look for, 2 bytes to `maxSearchTextBytes`.
 
 ***
 
@@ -17850,6 +19081,24 @@ does not serve is `not_found`; an input for another task is
 
 ***
 
+### BookPageReply
+
+```ts
+type BookPageReply = 
+  | {
+  kind: "ok";
+  value: BookPage;
+}
+  | {
+  kind: "err";
+  value: PluginError;
+};
+```
+
+Result union of `Library.search`.
+
+***
+
 ### CatalogDetailReply
 
 ```ts
@@ -18155,6 +19404,44 @@ type DiagnoseReply =
 ```
 
 Result union of `diagnose`.
+
+***
+
+### DownloadAskReply
+
+```ts
+type DownloadAskReply = 
+  | {
+  kind: "ok";
+  value: DownloadAsked;
+}
+  | {
+  kind: "err";
+  value: PluginError;
+};
+```
+
+Result union of `Library.requestDownload`. A book the library does not know,
+or the patron may not see, is `not_found`; one no account can download with
+is `forbidden`.
+
+***
+
+### DownloadPageReply
+
+```ts
+type DownloadPageReply = 
+  | {
+  kind: "ok";
+  value: DownloadPage;
+}
+  | {
+  kind: "err";
+  value: PluginError;
+};
+```
+
+Result union of `Library.downloads`.
 
 ***
 
@@ -18573,6 +19860,24 @@ Result union of `health`.
 
 ***
 
+### HoldingPageReply
+
+```ts
+type HoldingPageReply = 
+  | {
+  kind: "ok";
+  value: HoldingPage;
+}
+  | {
+  kind: "err";
+  value: PluginError;
+};
+```
+
+Result union of `Library.holdings`.
+
+***
+
 ### IdentityExportReply
 
 ```ts
@@ -18726,6 +20031,25 @@ type KvPutReply =
 ```
 
 Result union of `KvNamespace.put`.
+
+***
+
+### LibraryBookReply
+
+```ts
+type LibraryBookReply = 
+  | {
+  kind: "ok";
+  value: LibraryBook;
+}
+  | {
+  kind: "err";
+  value: PluginError;
+};
+```
+
+Result union of `Library.get`. A book the library does not know, or the
+patron may not see, is `not_found`.
 
 ***
 
@@ -18979,6 +20303,24 @@ type MoveReply =
 ```
 
 Result union of `Destination.move`.
+
+***
+
+### NamePageReply
+
+```ts
+type NamePageReply = 
+  | {
+  kind: "ok";
+  value: NamePage;
+}
+  | {
+  kind: "err";
+  value: PluginError;
+};
+```
+
+Result union of `Library.names`.
 
 ***
 
@@ -19597,6 +20939,24 @@ CREATE/DROP action recorded on a proof.
 
 ***
 
+### ShelfListReply
+
+```ts
+type ShelfListReply = 
+  | {
+  kind: "ok";
+  value: ShelfList;
+}
+  | {
+  kind: "err";
+  value: PluginError;
+};
+```
+
+Result union of `Discover.shelves`.
+
+***
+
 ### SignInResponseReply
 
 ```ts
@@ -19740,6 +21100,25 @@ type StagedUnitCommitReply =
 ```
 
 Result union of `AdapterDatabaseSession.commitStagedUnit`.
+
+***
+
+### StoreBookPageReply
+
+```ts
+type StoreBookPageReply = 
+  | {
+  kind: "ok";
+  value: StoreBookPage;
+}
+  | {
+  kind: "err";
+  value: PluginError;
+};
+```
+
+Result union of `Discover.search` and `Discover.shelf`. A shelf the patron
+does not have is `not_found`.
 
 ***
 
@@ -20018,6 +21397,24 @@ Re-exports [DbStatementKind](abi.md#dbstatementkind)
 ### DbType
 
 Re-exports [DbType](abi.md#dbtype)
+
+***
+
+### DownloadAskOutcome
+
+Re-exports [DownloadAskOutcome](abi.md#downloadaskoutcome)
+
+***
+
+### DownloadFilter
+
+Re-exports [DownloadFilter](abi.md#downloadfilter)
+
+***
+
+### DownloadState
+
+Re-exports [DownloadState](abi.md#downloadstate)
 
 ***
 
