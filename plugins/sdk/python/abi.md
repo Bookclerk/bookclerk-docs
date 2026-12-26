@@ -388,6 +388,9 @@ is `bytes`. Interfaces are `Protocol` classes with `async` methods.
 | [`AiEmbedText`](#aiembedtext) | class | One text to embed. |
 | [`AiTextEmbeddingsInput`](#aitextembeddingsinput) | class | Input of the `textEmbeddings` task. |
 | [`AiTextEmbeddingsOutput`](#aitextembeddingsoutput) | class | Output of the `textEmbeddings` task. |
+| [`AiSpeechToTextInput`](#aispeechtotextinput) | class | Input of the `speechToText` task: one stretch of audio. |
+| [`AiSpeechWord`](#aispeechword) | class | One word of an `AiSpeechToTextOutput`, with when it was spoken. |
+| [`AiSpeechToTextOutput`](#aispeechtotextoutput) | class | Output of the `speechToText` task. |
 | [`AiInput`](#aiinput) | class | Input to one model run: one field per `AiTask`, and exactly one is set (the others are null). A new task appends a field. |
 | [`AiOutput`](#aioutput) | class | Output of one model run: one field per `AiTask`, and exactly one is set (the others are null). A new task appends a field. |
 | [`AiRunParams`](#airunparams) | class | Params of `AiModels.run` and `AiRunner.run`. |
@@ -8658,7 +8661,9 @@ One model an `ai` plugin serves.
 - `revision`: Digest of everything that decides the output: weights, tokenizer and the language packs loaded. Outputs are comparable only when it matches.
 - `dimensions`: Text embeddings: numbers per vector, at most `maxAiEmbedDimensions`. Omitted when absent (wire zero value).
 - `maxTokens`: Text embeddings: tokens read from one text; the rest is cut off. Omitted when absent (wire zero value).
-- `languages`: BCP 47 tags of the languages the model is loaded for, at most `maxAiLanguages`; empty when it has no language packs.
+- `languages`: BCP 47 tags of the languages the model is loaded for, at most `maxAiLanguages`; empty when it has no language packs. For speech to text, the languages the model transcribes; empty when it does not say.
+- `maxAudioMs`: Speech to text: longest audio one run takes, in milliseconds, at most the length `maxAiSpeechAudioBytes` holds. A caller cuts longer audio into pieces. Omitted when absent (wire zero value).
+- `wordTimes`: Speech to text: whether a reply carries `AiSpeechToTextOutput.words`.
 
 ### AiModelList
 
@@ -8742,6 +8747,50 @@ Output of the `textEmbeddings` task.
 - `revision`: `AiModel.revision` of the model that made the vectors.
 - `fallbacks`: Indexes (into the input texts, ascending, each once) of the texts where the tokenizer met text outside the loaded language packs and fell back to smaller pieces; such a vector should be recomputed after the missing pack is added.
 
+### AiSpeechToTextInput
+
+```python
+class AiSpeechToTextInput(TypedDict)
+```
+
+Input of the `speechToText` task: one stretch of audio.
+
+**Attributes**
+
+- `audio`: The audio: one channel of signed 16-bit little-endian samples at `aiSpeechSampleRateHz`. At least one sample, a whole number of samples, at most `maxAiSpeechAudioBytes` and no longer than the model's `AiModel.maxAudioMs`.
+- `language`: BCP 47 tag of the language spoken, when the caller knows it. Empty lets the model decide. A model may ignore it. Omitted when absent (wire zero value).
+- `hints`: Names and unusual words likely to be spoken (an author, a character), to help the model spell them. At most `maxAiSpeechHints`, each 1 to `maxAiSpeechHintBytes` bytes with no control character. A model may ignore them.
+
+### AiSpeechWord
+
+```python
+class AiSpeechWord(TypedDict)
+```
+
+One word of an `AiSpeechToTextOutput`, with when it was spoken.
+
+**Attributes**
+
+- `text`: The word as written, with any punctuation attached to it: 1 to `maxAiSpeechWordBytes` bytes, no control character.
+- `startMs`: When the word starts, in milliseconds from the start of the audio.
+- `endMs`: When the word ends, in milliseconds from the start of the audio; not before `startMs` and not after the end of the audio.
+
+### AiSpeechToTextOutput
+
+```python
+class AiSpeechToTextOutput(TypedDict)
+```
+
+Output of the `speechToText` task.
+
+**Attributes**
+
+- `text`: What was said, as one line: at most `maxAiSpeechTextBytes` bytes, no control character. Empty when the audio holds no speech.
+- `words`: The words of `text` in spoken order, at most `maxAiSpeechWords`, with start times that never go back. Empty when the model's `AiModel.wordTimes` is false.
+- `language`: BCP 47 tag of the language the model wrote; empty when it does not say. Omitted when absent (wire zero value).
+- `revision`: `AiModel.revision` of the model that wrote the text.
+- `confidence`: How sure the model is of the text, 1 (a guess) to 100 (certain); absent when the model gives no figure. Omitted when absent (wire zero value).
+
 ### AiInput
 
 ```python
@@ -8754,6 +8803,7 @@ Input to one model run: one field per `AiTask`, and exactly one is set
 **Attributes**
 
 - `textEmbeddings`: `textEmbeddings` task.
+- `speechToText`: `speechToText` task.
 
 ### AiOutput
 
@@ -8767,6 +8817,7 @@ Output of one model run: one field per `AiTask`, and exactly one is set
 **Attributes**
 
 - `textEmbeddings`: `textEmbeddings` task.
+- `speechToText`: `speechToText` task.
 
 ### AiRunParams
 
@@ -13967,7 +14018,7 @@ How one deliverability check or piece of advice came out.
 ### AiTask
 
 ```python
-AiTask = Literal['textEmbeddings']
+AiTask = Literal['textEmbeddings', 'speechToText']
 ```
 
 What a model does. A model has exactly one task, and the task fixes the

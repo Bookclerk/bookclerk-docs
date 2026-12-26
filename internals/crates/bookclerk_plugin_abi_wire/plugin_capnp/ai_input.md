@@ -49,6 +49,18 @@ pub fn get_text_embeddings(self) -> Result<Reader<'a>>
 pub fn has_text_embeddings(&self) -> bool
 ```
 
+#### Reader::get_speech_to_text
+
+```rust
+pub fn get_speech_to_text(self) -> Result<Reader<'a>>
+```
+
+#### Reader::has_speech_to_text
+
+```rust
+pub fn has_speech_to_text(&self) -> bool
+```
+
 Implements: `Clone`, `Copy`, `Debug`, `From<Reader<'a>>`, `From<StructReader<'a>>`, `FromPointerReader<'a>`, `HasTypeId`, `Imbue<'a>`, `IntoInternalStructReader<'a>`, `SetterInput<Owned>`
 
 ### Builder
@@ -107,6 +119,30 @@ pub fn init_text_embeddings(self) -> Builder<'a>
 pub fn has_text_embeddings(&self) -> bool
 ```
 
+#### Builder::get_speech_to_text
+
+```rust
+pub fn get_speech_to_text(self) -> Result<Builder<'a>>
+```
+
+#### Builder::set_speech_to_text
+
+```rust
+pub fn set_speech_to_text(&mut self, value: Reader<'_>) -> Result<()>
+```
+
+#### Builder::init_speech_to_text
+
+```rust
+pub fn init_speech_to_text(self) -> Builder<'a>
+```
+
+#### Builder::has_speech_to_text
+
+```rust
+pub fn has_speech_to_text(&self) -> bool
+```
+
 Implements: `From<Builder<'a>>`, `From<StructBuilder<'a>>`, `FromPointerBuilder<'a>`, `HasStructSize`, `HasTypeId`, `ImbueMut<'a>`
 
 ### Pipeline
@@ -121,6 +157,12 @@ pub struct Pipeline {
 
 ```rust
 pub fn get_text_embeddings(&self) -> Pipeline
+```
+
+#### Pipeline::get_speech_to_text
+
+```rust
+pub fn get_speech_to_text(&self) -> Pipeline
 ```
 
 Implements: `FromTypelessPipeline`

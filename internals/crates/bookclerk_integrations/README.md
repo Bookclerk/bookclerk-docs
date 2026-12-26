@@ -1218,8 +1218,9 @@ The output with `model` set to the full name of the model that ran.
 
 ##### Errors
 
-`invalid_params` for a malformed run or an input of another task
-than the model's, `not_found` when nothing deployed serves the
+`invalid_params` for a malformed run, an input of another task
+than the model's or audio longer than the model takes, `not_found`
+when nothing deployed serves the
 model, `deadline_exceeded` when the plugin does not answer in time,
 `unavailable` when it fails or sends a reply that fails
 [`check_run_output`](../bookclerk_plugin_abi/ai.md#check_run_output), and the plugin's own `invalid_params`,

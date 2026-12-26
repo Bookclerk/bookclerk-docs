@@ -155,6 +155,13 @@ Included at crate root because `capnpc` emits `crate::plugin_capnp` paths.
 | [`MAX_AI_EMBED_TEXT_BYTES`](#max_ai_embed_text_bytes) | constant |  |
 | [`MAX_AI_EMBED_DIMENSIONS`](#max_ai_embed_dimensions) | constant |  |
 | [`MAX_AI_LANGUAGES`](#max_ai_languages) | constant |  |
+| [`AI_SPEECH_SAMPLE_RATE_HZ`](#ai_speech_sample_rate_hz) | constant |  |
+| [`MAX_AI_SPEECH_AUDIO_BYTES`](#max_ai_speech_audio_bytes) | constant |  |
+| [`MAX_AI_SPEECH_HINTS`](#max_ai_speech_hints) | constant |  |
+| [`MAX_AI_SPEECH_HINT_BYTES`](#max_ai_speech_hint_bytes) | constant |  |
+| [`MAX_AI_SPEECH_TEXT_BYTES`](#max_ai_speech_text_bytes) | constant |  |
+| [`MAX_AI_SPEECH_WORDS`](#max_ai_speech_words) | constant |  |
+| [`MAX_AI_SPEECH_WORD_BYTES`](#max_ai_speech_word_bytes) | constant |  |
 | [`MAX_METADATA_AUDIO_FILES`](#max_metadata_audio_files) | constant |  |
 | [`MAX_KV_KEY_BYTES`](#max_kv_key_bytes) | constant |  |
 | [`MAX_SOCKET_FRAME_BYTES`](#max_socket_frame_bytes) | constant |  |
@@ -548,6 +555,9 @@ Included at crate root because `capnpc` emits `crate::plugin_capnp` paths.
 - [`ai_embed_text`](ai_embed_text.md)
 - [`ai_text_embeddings_input`](ai_text_embeddings_input.md)
 - [`ai_text_embeddings_output`](ai_text_embeddings_output.md)
+- [`ai_speech_to_text_input`](ai_speech_to_text_input.md)
+- [`ai_speech_word`](ai_speech_word.md)
+- [`ai_speech_to_text_output`](ai_speech_to_text_output.md)
 - [`ai_input`](ai_input.md)
 - [`ai_output`](ai_output.md)
 - [`ai_run_params`](ai_run_params.md)
@@ -1282,6 +1292,7 @@ Implements: `Clone`, `Copy`, `Debug`, `Eq`, `From<NotifyCheckOutcome>`, `HasType
 ```rust
 pub enum AiTask {
     TextEmbeddings = 0,
+    SpeechToText = 1,
 }
 ```
 
@@ -2080,6 +2091,48 @@ pub const MAX_AI_EMBED_DIMENSIONS: u32 = 4096;
 
 ```rust
 pub const MAX_AI_LANGUAGES: u32 = 64;
+```
+
+### AI_SPEECH_SAMPLE_RATE_HZ
+
+```rust
+pub const AI_SPEECH_SAMPLE_RATE_HZ: u32 = 16000;
+```
+
+### MAX_AI_SPEECH_AUDIO_BYTES
+
+```rust
+pub const MAX_AI_SPEECH_AUDIO_BYTES: u32 = 1920000;
+```
+
+### MAX_AI_SPEECH_HINTS
+
+```rust
+pub const MAX_AI_SPEECH_HINTS: u32 = 64;
+```
+
+### MAX_AI_SPEECH_HINT_BYTES
+
+```rust
+pub const MAX_AI_SPEECH_HINT_BYTES: u32 = 128;
+```
+
+### MAX_AI_SPEECH_TEXT_BYTES
+
+```rust
+pub const MAX_AI_SPEECH_TEXT_BYTES: u32 = 16384;
+```
+
+### MAX_AI_SPEECH_WORDS
+
+```rust
+pub const MAX_AI_SPEECH_WORDS: u32 = 1024;
+```
+
+### MAX_AI_SPEECH_WORD_BYTES
+
+```rust
+pub const MAX_AI_SPEECH_WORD_BYTES: u32 = 128;
 ```
 
 ### MAX_METADATA_AUDIO_FILES

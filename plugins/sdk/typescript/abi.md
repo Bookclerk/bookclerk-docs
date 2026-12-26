@@ -632,10 +632,20 @@ Ordinal-ordered `ActivityOutcome` wire names (index = Cap'n Proto ordinal).
 
 ***
 
+### AI\_SPEECH\_SAMPLE\_RATE\_HZ
+
+```ts
+const AI_SPEECH_SAMPLE_RATE_HZ: 16000;
+```
+
+Samples per second of the audio in an `AiSpeechToTextInput`.
+
+***
+
 ### AI\_TASKS
 
 ```ts
-const AI_TASKS: readonly ["textEmbeddings"];
+const AI_TASKS: readonly ["textEmbeddings", "speechToText"];
 ```
 
 What a model does. A model has exactly one task, and the task fixes the
@@ -1218,6 +1228,67 @@ const MAX_AI_MODELS: 64;
 ```
 
 Most models one `AiModels.models` reply lists.
+
+***
+
+### MAX\_AI\_SPEECH\_AUDIO\_BYTES
+
+```ts
+const MAX_AI_SPEECH_AUDIO_BYTES: 1920000;
+```
+
+Longest audio in one `AiSpeechToTextInput`, in bytes: 60 seconds of
+16-bit samples at `aiSpeechSampleRateHz`.
+
+***
+
+### MAX\_AI\_SPEECH\_HINT\_BYTES
+
+```ts
+const MAX_AI_SPEECH_HINT_BYTES: 128;
+```
+
+Longest hint in an `AiSpeechToTextInput`, in UTF-8 bytes.
+
+***
+
+### MAX\_AI\_SPEECH\_HINTS
+
+```ts
+const MAX_AI_SPEECH_HINTS: 64;
+```
+
+Most hints in one `AiSpeechToTextInput`.
+
+***
+
+### MAX\_AI\_SPEECH\_TEXT\_BYTES
+
+```ts
+const MAX_AI_SPEECH_TEXT_BYTES: 16384;
+```
+
+Longest `AiSpeechToTextOutput.text`, in UTF-8 bytes.
+
+***
+
+### MAX\_AI\_SPEECH\_WORD\_BYTES
+
+```ts
+const MAX_AI_SPEECH_WORD_BYTES: 128;
+```
+
+Longest `AiSpeechWord.text`, in UTF-8 bytes.
+
+***
+
+### MAX\_AI\_SPEECH\_WORDS
+
+```ts
+const MAX_AI_SPEECH_WORDS: 1024;
+```
+
+Most words in one `AiSpeechToTextOutput`.
 
 ***
 

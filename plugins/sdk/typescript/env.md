@@ -13,6 +13,8 @@ Workers.
 
 ##### run()
 
+###### Call Signature
+
 ```ts
 run(model, input): Promise<AiTextEmbeddingsResponse>;
 ```
@@ -23,8 +25,8 @@ Run one model on one input.
 
 | Parameter | Type | Description |
 | ------ | ------ | ------ |
-| `model` | `string` | `@<plugin id>/<model id>`, or a task alias such as `@library/text-embeddings` for the model the library chose. |
-| `input` | [`AiTextEmbeddingsRequest`](#aitextembeddingsrequest) | The input of the model's task. |
+| `model` | `string` | `@<plugin id>/<model id>`, or a task alias (`@library/text-embeddings`, `@library/speech-to-text`) for the model the library chose. |
+| `input` | [`AiTextEmbeddingsRequest`](#aitextembeddingsrequest) | The input of the model's task: `text` for text embeddings, `audio` for speech to text. |
 
 ###### Returns
 
@@ -39,6 +41,170 @@ PluginError `invalid_params` for a malformed run, `not_found` when
   granted, `rate_limited` past the plugin's budget (work over many items
   belongs in a job), `deadline_exceeded` or `unavailable` when the model
   plugin cannot answer.
+
+###### Call Signature
+
+```ts
+run(model, input): Promise<AiSpeechToTextResponse>;
+```
+
+Run one speech-to-text model on one stretch of audio.
+
+###### Parameters
+
+| Parameter | Type | Description |
+| ------ | ------ | ------ |
+| `model` | `string` | `@<plugin id>/<model id>`, or `@library/speech-to-text`. |
+| `input` | [`AiSpeechToTextRequest`](#aispeechtotextrequest) | The audio, with its language and hints when known. |
+
+###### Returns
+
+`Promise`\<[`AiSpeechToTextResponse`](#aispeechtotextresponse)\>
+
+The text, and the words with their times when the model lists
+  them.
+
+###### Throws
+
+PluginError As for the other form.
+
+###### Example
+
+```ts
+const heard = await env.AI!.run("@library/speech-to-text", {
+  audio: samples,
+  language: "en",
+  hints: ["Winston Smith"],
+});
+```
+
+***
+
+### AiSpeechToTextRequest
+
+Input of a speech-to-text model on [AiBinding.run](#run).
+
+#### Properties
+
+##### audio
+
+```ts
+audio: Uint8Array<ArrayBufferLike> | Int16Array<ArrayBufferLike>;
+```
+
+The audio: one channel at `AI_SPEECH_SAMPLE_RATE_HZ`, as signed 16-bit
+samples (`Int16Array`) or as their little-endian bytes (`Uint8Array`).
+At least one sample, at most `MAX_AI_SPEECH_AUDIO_BYTES` bytes and no
+longer than the model's `maxAudioMs`.
+
+##### hints?
+
+```ts
+hints?: string[];
+```
+
+Names and unusual words likely to be spoken, to help the model spell
+them: at most `MAX_AI_SPEECH_HINTS`, each one line of at most
+`MAX_AI_SPEECH_HINT_BYTES` bytes. A model may ignore them.
+
+##### language?
+
+```ts
+language?: string;
+```
+
+BCP 47 tag of the language spoken, when known. A model may ignore it.
+
+***
+
+### AiSpeechToTextResponse
+
+Output of a speech-to-text model on [AiBinding.run](#run).
+
+#### Properties
+
+##### confidence?
+
+```ts
+confidence?: number;
+```
+
+How sure the model is of the text, 1 (a guess) to 100 (certain), when
+it gives a figure.
+
+##### language?
+
+```ts
+language?: string;
+```
+
+BCP 47 tag of the language the model wrote, when it says.
+
+##### model
+
+```ts
+model: string;
+```
+
+Full name of the model that ran, also when an alias was asked for.
+
+##### revision
+
+```ts
+revision: string;
+```
+
+Revision of the model that wrote the text. Store it beside the text, so
+a later model's better text can be told apart.
+
+##### text
+
+```ts
+text: string;
+```
+
+What was said, as one line; empty when the audio holds no speech.
+
+##### words
+
+```ts
+words: AiSpeechToTextWord[];
+```
+
+The words of `text` in spoken order with their times; empty when the
+model lists no word times.
+
+***
+
+### AiSpeechToTextWord
+
+One word of an [AiSpeechToTextResponse](#aispeechtotextresponse), with when it was spoken.
+
+#### Properties
+
+##### endMs
+
+```ts
+endMs: number;
+```
+
+When the word ends, in milliseconds from the start of the audio.
+
+##### startMs
+
+```ts
+startMs: number;
+```
+
+When the word starts, in milliseconds from the start of the audio.
+
+##### text
+
+```ts
+text: string;
+```
+
+The word as written in the text, with its punctuation.
 
 ***
 

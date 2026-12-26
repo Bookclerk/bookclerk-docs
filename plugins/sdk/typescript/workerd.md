@@ -590,9 +590,57 @@ Re-exports [AiRunOk](generated.md#airunok)
 
 ***
 
+### AiRunOutput
+
+Re-exports [AiRunOutput](plugin.md#airunoutput)
+
+***
+
 ### AiRunParams
 
 Re-exports [AiRunParams](generated.md#airunparams)
+
+***
+
+### AiRunResult
+
+Re-exports [AiRunResult](plugin.md#airunresult)
+
+***
+
+### AiSpeechToTextInput
+
+Re-exports [AiSpeechToTextInput](generated.md#aispeechtotextinput)
+
+***
+
+### AiSpeechToTextOutput
+
+Re-exports [AiSpeechToTextOutput](generated.md#aispeechtotextoutput)
+
+***
+
+### AiSpeechToTextRequest
+
+Re-exports [AiSpeechToTextRequest](env.md#aispeechtotextrequest)
+
+***
+
+### AiSpeechToTextResponse
+
+Re-exports [AiSpeechToTextResponse](env.md#aispeechtotextresponse)
+
+***
+
+### AiSpeechToTextWord
+
+Re-exports [AiSpeechToTextWord](env.md#aispeechtotextword)
+
+***
+
+### AiSpeechWord
+
+Re-exports [AiSpeechWord](generated.md#aispeechword)
 
 ***
 
@@ -2684,6 +2732,12 @@ Re-exports [packEmbeddingVectors](plugin.md#packembeddingvectors)
 
 ***
 
+### packSpeechSamples
+
+Re-exports [packSpeechSamples](plugin.md#packspeechsamples)
+
+***
+
 ### parseDbValue
 
 Re-exports [parseDbValue](db-value.md#parsedbvalue)
@@ -3719,6 +3773,12 @@ Re-exports [TypedDbStatement](db-execute.md#typeddbstatement)
 ### unpackEmbeddingVectors
 
 Re-exports [unpackEmbeddingVectors](plugin.md#unpackembeddingvectors)
+
+***
+
+### unpackSpeechSamples
+
+Re-exports [unpackSpeechSamples](plugin.md#unpackspeechsamples)
 
 ***
 

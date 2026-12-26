@@ -148,6 +148,9 @@ the capnpc builders and readers. `$optional` scalars are `Option<T>`
 | [`AiEmbedText`](#aiembedtext) | struct | One text to embed. |
 | [`AiTextEmbeddingsInput`](#aitextembeddingsinput) | struct | Input of the `textEmbeddings` task. |
 | [`AiTextEmbeddingsOutput`](#aitextembeddingsoutput) | struct | Output of the `textEmbeddings` task. |
+| [`AiSpeechToTextInput`](#aispeechtotextinput) | struct | Input of the `speechToText` task: one stretch of audio. |
+| [`AiSpeechWord`](#aispeechword) | struct | One word of an `AiSpeechToTextOutput`, with when it was spoken. |
+| [`AiSpeechToTextOutput`](#aispeechtotextoutput) | struct | Output of the `speechToText` task. |
 | [`AiInput`](#aiinput) | struct | Input to one model run: one field per `AiTask`, and exactly one is set (the others are null). A new task appends a field. |
 | [`AiOutput`](#aioutput) | struct | Output of one model run: one field per `AiTask`, and exactly one is set (the others are null). A new task appends a field. |
 | [`AiRunParams`](#airunparams) | struct | Params of `AiModels.run` and `AiRunner.run`. |
@@ -673,6 +676,12 @@ the capnpc builders and readers. `$optional` scalars are `Option<T>`
 | [`read_ai_text_embeddings_input`](#read_ai_text_embeddings_input) | function | Decode a `AiTextEmbeddingsInput` from a Cap'n Proto reader. |
 | [`write_ai_text_embeddings_output`](#write_ai_text_embeddings_output) | function | Encode a `AiTextEmbeddingsOutput` onto a Cap'n Proto builder. |
 | [`read_ai_text_embeddings_output`](#read_ai_text_embeddings_output) | function | Decode a `AiTextEmbeddingsOutput` from a Cap'n Proto reader. |
+| [`write_ai_speech_to_text_input`](#write_ai_speech_to_text_input) | function | Encode a `AiSpeechToTextInput` onto a Cap'n Proto builder. |
+| [`read_ai_speech_to_text_input`](#read_ai_speech_to_text_input) | function | Decode a `AiSpeechToTextInput` from a Cap'n Proto reader. |
+| [`write_ai_speech_word`](#write_ai_speech_word) | function | Encode a `AiSpeechWord` onto a Cap'n Proto builder. |
+| [`read_ai_speech_word`](#read_ai_speech_word) | function | Decode a `AiSpeechWord` from a Cap'n Proto reader. |
+| [`write_ai_speech_to_text_output`](#write_ai_speech_to_text_output) | function | Encode a `AiSpeechToTextOutput` onto a Cap'n Proto builder. |
+| [`read_ai_speech_to_text_output`](#read_ai_speech_to_text_output) | function | Decode a `AiSpeechToTextOutput` from a Cap'n Proto reader. |
 | [`write_ai_input`](#write_ai_input) | function | Encode a `AiInput` onto a Cap'n Proto builder. |
 | [`read_ai_input`](#read_ai_input) | function | Decode a `AiInput` from a Cap'n Proto reader. |
 | [`write_ai_output`](#write_ai_output) | function | Encode a `AiOutput` onto a Cap'n Proto builder. |
@@ -4581,6 +4590,8 @@ pub struct AiModel {
     pub dimensions: Option<u32>,
     pub max_tokens: Option<u32>,
     pub languages: Vec<String>,
+    pub max_audio_ms: Option<u32>,
+    pub word_times: bool,
 }
 ```
 
@@ -4599,7 +4610,13 @@ One model an `ai` plugin serves.
 - `max_tokens`: Text embeddings: tokens read from one text; the rest is cut off.
   `None` when absent (wire zero value).
 - `languages`: BCP 47 tags of the languages the model is loaded for, at most
-  `maxAiLanguages`; empty when it has no language packs.
+  `maxAiLanguages`; empty when it has no language packs. For speech to
+  text, the languages the model transcribes; empty when it does not say.
+- `max_audio_ms`: Speech to text: longest audio one run takes, in milliseconds, at most
+  the length `maxAiSpeechAudioBytes` holds. A caller cuts longer audio
+  into pieces.
+  `None` when absent (wire zero value).
+- `word_times`: Speech to text: whether a reply carries `AiSpeechToTextOutput.words`.
 
 Implements: `Clone`, `Debug`, `Default`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`
 
@@ -4679,11 +4696,93 @@ Output of the `textEmbeddings` task.
 
 Implements: `Clone`, `Debug`, `Default`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`
 
+### AiSpeechToTextInput
+
+```rust
+pub struct AiSpeechToTextInput {
+    pub audio: Vec<u8>,
+    pub language: Option<String>,
+    pub hints: Vec<String>,
+}
+```
+
+Input of the `speechToText` task: one stretch of audio.
+
+**Fields**
+
+- `audio`: The audio: one channel of signed 16-bit little-endian samples at
+  `aiSpeechSampleRateHz`. At least one sample, a whole number of
+  samples, at most `maxAiSpeechAudioBytes` and no longer than the
+  model's `AiModel.maxAudioMs`.
+- `language`: BCP 47 tag of the language spoken, when the caller knows it. Empty
+  lets the model decide. A model may ignore it.
+  `None` when absent (wire zero value).
+- `hints`: Names and unusual words likely to be spoken (an author, a character),
+  to help the model spell them. At most `maxAiSpeechHints`, each 1 to
+  `maxAiSpeechHintBytes` bytes with no control character. A model may
+  ignore them.
+
+Implements: `Clone`, `Debug`, `Default`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`
+
+### AiSpeechWord
+
+```rust
+pub struct AiSpeechWord {
+    pub text: String,
+    pub start_ms: u32,
+    pub end_ms: u32,
+}
+```
+
+One word of an `AiSpeechToTextOutput`, with when it was spoken.
+
+**Fields**
+
+- `text`: The word as written, with any punctuation attached to it: 1 to
+  `maxAiSpeechWordBytes` bytes, no control character.
+- `start_ms`: When the word starts, in milliseconds from the start of the audio.
+- `end_ms`: When the word ends, in milliseconds from the start of the audio; not
+  before `startMs` and not after the end of the audio.
+
+Implements: `Clone`, `Debug`, `Default`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`
+
+### AiSpeechToTextOutput
+
+```rust
+pub struct AiSpeechToTextOutput {
+    pub text: String,
+    pub words: Vec<AiSpeechWord>,
+    pub language: Option<String>,
+    pub revision: String,
+    pub confidence: Option<u32>,
+}
+```
+
+Output of the `speechToText` task.
+
+**Fields**
+
+- `text`: What was said, as one line: at most `maxAiSpeechTextBytes` bytes, no
+  control character. Empty when the audio holds no speech.
+- `words`: The words of `text` in spoken order, at most `maxAiSpeechWords`, with
+  start times that never go back. Empty when the model's
+  `AiModel.wordTimes` is false.
+- `language`: BCP 47 tag of the language the model wrote; empty when it does not
+  say.
+  `None` when absent (wire zero value).
+- `revision`: `AiModel.revision` of the model that wrote the text.
+- `confidence`: How sure the model is of the text, 1 (a guess) to 100 (certain); absent
+  when the model gives no figure.
+  `None` when absent (wire zero value).
+
+Implements: `Clone`, `Debug`, `Default`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`
+
 ### AiInput
 
 ```rust
 pub struct AiInput {
     pub text_embeddings: AiTextEmbeddingsInput,
+    pub speech_to_text: AiSpeechToTextInput,
 }
 ```
 
@@ -4693,6 +4792,7 @@ Input to one model run: one field per `AiTask`, and exactly one is set
 **Fields**
 
 - `text_embeddings`: `textEmbeddings` task.
+- `speech_to_text`: `speechToText` task.
 
 Implements: `Clone`, `Debug`, `Default`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`
 
@@ -4701,6 +4801,7 @@ Implements: `Clone`, `Debug`, `Default`, `Deserialize<'de>`, `Eq`, `PartialEq`, 
 ```rust
 pub struct AiOutput {
     pub text_embeddings: AiTextEmbeddingsOutput,
+    pub speech_to_text: AiSpeechToTextOutput,
 }
 ```
 
@@ -4710,6 +4811,7 @@ Output of one model run: one field per `AiTask`, and exactly one is set
 **Fields**
 
 - `text_embeddings`: `textEmbeddings` task.
+- `speech_to_text`: `speechToText` task.
 
 Implements: `Clone`, `Debug`, `Default`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`
 
@@ -8666,6 +8768,7 @@ Implements: `Clone`, `Copy`, `Debug`, `Default`, `Deserialize<'de>`, `Eq`, `From
 ```rust
 pub enum AiTask {
     TextEmbeddings,
+    SpeechToText,
 }
 ```
 
@@ -8675,6 +8778,7 @@ shape of `AiRunParams.input` and of the reply.
 **Variants**
 
 - `TextEmbeddings`: Turns each text into one vector; similar texts get nearby vectors.
+- `SpeechToText`: Writes down the words spoken in a stretch of audio.
 
 #### AiTask::wire_name
 
@@ -14010,6 +14114,84 @@ Decode a [`AiTextEmbeddingsOutput`](#aitextembeddingsoutput) from a Cap'n Proto 
 
 Returns a Cap'n Proto error when a text field is not UTF-8 or a pointer is malformed.
 
+### write_ai_speech_to_text_input
+
+```rust
+pub fn write_ai_speech_to_text_input(
+    b: Builder<'_>,
+    v: &AiSpeechToTextInput,
+) -> Result<()>
+```
+
+Encode a [`AiSpeechToTextInput`](#aispeechtotextinput) onto a Cap'n Proto builder.
+
+#### Errors
+
+Returns a Cap'n Proto error when a list is too long or a nested field cannot be encoded.
+
+### read_ai_speech_to_text_input
+
+```rust
+pub fn read_ai_speech_to_text_input(r: Reader<'_>) -> Result<AiSpeechToTextInput>
+```
+
+Decode a [`AiSpeechToTextInput`](#aispeechtotextinput) from a Cap'n Proto reader.
+
+#### Errors
+
+Returns a Cap'n Proto error when a text field is not UTF-8 or a pointer is malformed.
+
+### write_ai_speech_word
+
+```rust
+pub fn write_ai_speech_word(b: Builder<'_>, v: &AiSpeechWord) -> Result<()>
+```
+
+Encode a [`AiSpeechWord`](#aispeechword) onto a Cap'n Proto builder.
+
+#### Errors
+
+Returns a Cap'n Proto error when a list is too long or a nested field cannot be encoded.
+
+### read_ai_speech_word
+
+```rust
+pub fn read_ai_speech_word(r: Reader<'_>) -> Result<AiSpeechWord>
+```
+
+Decode a [`AiSpeechWord`](#aispeechword) from a Cap'n Proto reader.
+
+#### Errors
+
+Returns a Cap'n Proto error when a text field is not UTF-8 or a pointer is malformed.
+
+### write_ai_speech_to_text_output
+
+```rust
+pub fn write_ai_speech_to_text_output(
+    b: Builder<'_>,
+    v: &AiSpeechToTextOutput,
+) -> Result<()>
+```
+
+Encode a [`AiSpeechToTextOutput`](#aispeechtotextoutput) onto a Cap'n Proto builder.
+
+#### Errors
+
+Returns a Cap'n Proto error when a list is too long or a nested field cannot be encoded.
+
+### read_ai_speech_to_text_output
+
+```rust
+pub fn read_ai_speech_to_text_output(r: Reader<'_>) -> Result<AiSpeechToTextOutput>
+```
+
+Decode a [`AiSpeechToTextOutput`](#aispeechtotextoutput) from a Cap'n Proto reader.
+
+#### Errors
+
+Returns a Cap'n Proto error when a text field is not UTF-8 or a pointer is malformed.
+
 ### write_ai_input
 
 ```rust
@@ -17784,7 +17966,7 @@ when the decoded value does not survive `write_*` then `read_*` intact.
 ### READ_ANY_COUNT
 
 ```rust
-pub const READ_ANY_COUNT: u16 = 326;
+pub const READ_ANY_COUNT: u16 = 329;
 ```
 
 Number of root structs [`read_any_message`](#read_any_message) can decode; selectors are

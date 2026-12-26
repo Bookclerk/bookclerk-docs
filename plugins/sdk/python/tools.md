@@ -884,7 +884,7 @@ keys, sign-ins and browser profiles.
 ### AI_TASK_NAMES
 
 ```python
-AI_TASK_NAMES = ('textEmbeddings',)
+AI_TASK_NAMES = ('textEmbeddings', 'speechToText')
 ```
 
 Model tasks `[ai].serves` and `[ai].calls` may name.

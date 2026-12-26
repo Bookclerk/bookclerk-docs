@@ -91,6 +91,18 @@ pub fn get_languages(self) -> Result<Reader<'a>>
 pub fn has_languages(&self) -> bool
 ```
 
+#### Reader::get_max_audio_ms
+
+```rust
+pub fn get_max_audio_ms(self) -> u32
+```
+
+#### Reader::get_word_times
+
+```rust
+pub fn get_word_times(self) -> bool
+```
+
 Implements: `Clone`, `Copy`, `Debug`, `From<Reader<'a>>`, `From<StructReader<'a>>`, `FromPointerReader<'a>`, `HasTypeId`, `Imbue<'a>`, `IntoInternalStructReader<'a>`, `SetterInput<Owned>`
 
 ### Builder
@@ -231,6 +243,30 @@ pub fn init_languages(self, size: u32) -> Builder<'a>
 
 ```rust
 pub fn has_languages(&self) -> bool
+```
+
+#### Builder::get_max_audio_ms
+
+```rust
+pub fn get_max_audio_ms(self) -> u32
+```
+
+#### Builder::set_max_audio_ms
+
+```rust
+pub fn set_max_audio_ms(&mut self, value: u32)
+```
+
+#### Builder::get_word_times
+
+```rust
+pub fn get_word_times(self) -> bool
+```
+
+#### Builder::set_word_times
+
+```rust
+pub fn set_word_times(&mut self, value: bool)
 ```
 
 Implements: `From<Builder<'a>>`, `From<StructBuilder<'a>>`, `FromPointerBuilder<'a>`, `HasStructSize`, `HasTypeId`, `ImbueMut<'a>`

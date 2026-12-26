@@ -1020,6 +1020,14 @@ Input to one model run: one field per `AiTask`, and exactly one is set
 
 #### Properties
 
+##### speechToText
+
+```ts
+speechToText: AiSpeechToTextInput;
+```
+
+`speechToText` task.
+
 ##### textEmbeddings
 
 ```ts
@@ -1052,7 +1060,19 @@ languages: string[];
 ```
 
 BCP 47 tags of the languages the model is loaded for, at most
-`maxAiLanguages`; empty when it has no language packs.
+`maxAiLanguages`; empty when it has no language packs. For speech to
+text, the languages the model transcribes; empty when it does not say.
+
+##### maxAudioMs?
+
+```ts
+maxAudioMs?: number;
+```
+
+Speech to text: longest audio one run takes, in milliseconds, at most
+the length `maxAiSpeechAudioBytes` holds. A caller cuts longer audio
+into pieces.
+Omitted when absent (wire zero value).
 
 ##### maxTokens?
 
@@ -1085,10 +1105,18 @@ the language packs loaded. Outputs are comparable only when it matches.
 ##### task
 
 ```ts
-task: "textEmbeddings";
+task: "textEmbeddings" | "speechToText";
 ```
 
 The model's one task.
+
+##### wordTimes
+
+```ts
+wordTimes: boolean;
+```
+
+Speech to text: whether a reply carries `AiSpeechToTextOutput.words`.
 
 ***
 
@@ -1175,6 +1203,14 @@ Output of one model run: one field per `AiTask`, and exactly one is set
 (the others are null). A new task appends a field.
 
 #### Properties
+
+##### speechToText
+
+```ts
+speechToText: AiSpeechToTextOutput;
+```
+
+`speechToText` task.
 
 ##### textEmbeddings
 
@@ -1267,6 +1303,135 @@ model: string;
 On `AiModels.run`, the plugin's own `AiModel.modelId`. On
 `AiRunner.run`, `@<plugin id>/<model id>` or a task alias
 (`@library/text-embeddings`: the model the library chose for the task).
+
+***
+
+### AiSpeechToTextInput
+
+Input of the `speechToText` task: one stretch of audio.
+
+#### Properties
+
+##### audio
+
+```ts
+audio: Uint8Array;
+```
+
+The audio: one channel of signed 16-bit little-endian samples at
+`aiSpeechSampleRateHz`. At least one sample, a whole number of
+samples, at most `maxAiSpeechAudioBytes` and no longer than the
+model's `AiModel.maxAudioMs`.
+
+##### hints
+
+```ts
+hints: string[];
+```
+
+Names and unusual words likely to be spoken (an author, a character),
+to help the model spell them. At most `maxAiSpeechHints`, each 1 to
+`maxAiSpeechHintBytes` bytes with no control character. A model may
+ignore them.
+
+##### language?
+
+```ts
+language?: string;
+```
+
+BCP 47 tag of the language spoken, when the caller knows it. Empty
+lets the model decide. A model may ignore it.
+Omitted when absent (wire zero value).
+
+***
+
+### AiSpeechToTextOutput
+
+Output of the `speechToText` task.
+
+#### Properties
+
+##### confidence?
+
+```ts
+confidence?: number;
+```
+
+How sure the model is of the text, 1 (a guess) to 100 (certain); absent
+when the model gives no figure.
+Omitted when absent (wire zero value).
+
+##### language?
+
+```ts
+language?: string;
+```
+
+BCP 47 tag of the language the model wrote; empty when it does not
+say.
+Omitted when absent (wire zero value).
+
+##### revision
+
+```ts
+revision: string;
+```
+
+`AiModel.revision` of the model that wrote the text.
+
+##### text
+
+```ts
+text: string;
+```
+
+What was said, as one line: at most `maxAiSpeechTextBytes` bytes, no
+control character. Empty when the audio holds no speech.
+
+##### words
+
+```ts
+words: AiSpeechWord[];
+```
+
+The words of `text` in spoken order, at most `maxAiSpeechWords`, with
+start times that never go back. Empty when the model's
+`AiModel.wordTimes` is false.
+
+***
+
+### AiSpeechWord
+
+One word of an `AiSpeechToTextOutput`, with when it was spoken.
+
+#### Properties
+
+##### endMs
+
+```ts
+endMs: number;
+```
+
+When the word ends, in milliseconds from the start of the audio; not
+before `startMs` and not after the end of the audio.
+
+##### startMs
+
+```ts
+startMs: number;
+```
+
+When the word starts, in milliseconds from the start of the audio.
+
+##### text
+
+```ts
+text: string;
+```
+
+The word as written, with any punctuation attached to it: 1 to
+`maxAiSpeechWordBytes` bytes, no control character.
 
 ***
 

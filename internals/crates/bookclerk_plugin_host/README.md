@@ -337,7 +337,7 @@ See `docs/plugins/README.md`, `docs/adr/plugin-workers-rpc-workerd.md`, and
 | [`SettingDestinationMap`](#settingdestinationmap) | type alias | Per setting key, the destinations a plugin's instances name now. |
 | [`PATRON_LINK_PATH`](#patron_link_path) | constant | The page of the web app that asks a patron to confirm a link. The token follows as the address's fragment, which browsers never send, so it reaches neither this server's log nor a proxy's. |
 | [`AI_BINDING_RUN_TIMEOUT`](#ai_binding_run_timeout) | constant | Longest one run through the `AI` binding may take. |
-| [`AI_ITEMS_PER_MINUTE`](#ai_items_per_minute) | constant | Input items (texts, for text embeddings) one plugin session may send through `AI` per minute. The budget refills continuously and allows a burst of the whole minute. Work over many items belongs in a job that the host runs against the model plugin itself. |
+| [`AI_ITEMS_PER_MINUTE`](#ai_items_per_minute) | constant | Input items (texts for text embeddings, stretches of audio for speech to text) one plugin session may send through `AI` per minute. The budget refills continuously and allows a burst of the whole minute. Work over many items belongs in a job that the host runs against the model plugin itself. |
 | [`GRANT_WATCH_INTERVAL`](#grant_watch_interval) | constant | How often the daemon re-reads `plugin-grants.json` when no in-process notify fires. |
 | [`AI_TASK_BINDING_PREFIX`](#ai_task_binding_prefix) | constant | Grant `bindings` entry prefix for one `[ai].calls` task (`ai:<task>`, such as `ai:textEmbeddings`): the plugin may run models of that task through its `AI` binding. |
 | [`BUCKET_BINDING_PREFIX`](#bucket_binding_prefix) | constant | Grant `bindings` entry prefix for one `[[buckets]]` binding (`bucket:<BINDING>`): the guest may read and write the objects under the prefix of the storage destination the operator mapped the binding to (`PluginGrant::bucket_targets`). |
@@ -10387,7 +10387,8 @@ Longest one run through the `AI` binding may take.
 pub const AI_ITEMS_PER_MINUTE: u32 = 240;
 ```
 
-Input items (texts, for text embeddings) one plugin session may send
+Input items (texts for text embeddings, stretches of audio for speech
+to text) one plugin session may send
 through `AI` per minute. The budget refills continuously and allows a
 burst of the whole minute. Work over many items belongs in a job that
 the host runs against the model plugin itself.

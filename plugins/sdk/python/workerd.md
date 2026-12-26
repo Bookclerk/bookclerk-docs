@@ -106,6 +106,8 @@ Outside the isolate (authoring / unit tests), lightweight stubs stand in for
 | [`value_text`](#value_text) | function | A value as text. |
 | [`pack_embedding_vectors`](#pack_embedding_vectors) | function | Pack embedding vectors into the wire form of `AiTextEmbeddingsOutput["vectors"]`. |
 | [`unpack_embedding_vectors`](#unpack_embedding_vectors) | function | Split the wire form of `AiTextEmbeddingsOutput["vectors"]` into vectors. |
+| [`pack_speech_samples`](#pack_speech_samples) | function | Pack audio samples into the wire form of `AiSpeechToTextInput["audio"]`. |
+| [`unpack_speech_samples`](#unpack_speech_samples) | function | Split the wire form of `AiSpeechToTextInput["audio"]` into samples. |
 | [`cli_args`](#cli_args) | function | Turn `CliInvokeParams.args` (`[{name, value}]`) into a `{name: value}` dict. |
 | [`decode_extensible_config`](#decode_extensible_config) | function | Decode an `ExtensibleConfig` into the plain value on `env.CONFIG`. |
 | [`decode_socket_attachment`](#decode_socket_attachment) | function | Decode stored socket attachment bytes. |
@@ -2846,24 +2848,37 @@ async def run(
     self,
     model: str,
     *,
-    text: str | list[str],
+    text: str | list[str] | None=None,
     role: abi.AiTextRole='document',
+    audio: bytes | Sequence[int] | None=None,
+    language: str | None=None,
+    hints: Sequence[str] | None=None,
 ) -> dict[str, Any]
 ```
 
-Run one text-embedding model on one input (`env.AI.run`).
+Run one model on one input (`env.AI.run`).
+
+Pass `text` to a text-embedding model, or `audio` to a
+speech-to-text model.
 
 **Args**
 
-- `model`: `@<plugin id>/<model id>`, or a task alias such as `@library/text-embeddings` for the model the library chose.
+- `model`: `@<plugin id>/<model id>`, or a task alias (`@library/text-embeddings`, `@library/speech-to-text`) for the model the library chose.
 - `text`: One text or a batch (at most `MAX_AI_EMBED_TEXTS`), none empty.
 - `role`: `document` for stored content, `query` for a search query matched against documents.
+- `audio`: One channel at `AI_SPEECH_SAMPLE_RATE_HZ`, as signed 16-bit little-endian `bytes` or as a sequence of samples: at most `MAX_AI_SPEECH_AUDIO_BYTES` bytes and no longer than the model's `maxAudioMs`.
+- `language`: BCP 47 tag of the language spoken, when known.
+- `hints`: Names and unusual words likely to be spoken, at most `MAX_AI_SPEECH_HINTS`. A model may ignore them.
 
 **Returns**
 
-``{"shape": [texts, dimensions], "data": [[...], ...], "model":
-..., "revision": ..., "fallbacks": [...]}``. Vectors are
-comparable only when their model and revision match.
+For text, ``{"shape": [texts, dimensions], "data": [[...], ...],
+"model": ..., "revision": ..., "fallbacks": [...]}``; vectors are
+comparable only when their model and revision match. For audio,
+``{"text": ..., "words": [{"text", "startMs", "endMs"}, ...],
+"model": ..., "revision": ...}` with `language`` and
+`confidence` (1 to 100) when the model states them; `words`
+is empty when the model lists no word times.
 
 **Raises**
 
@@ -2913,7 +2928,12 @@ Raise `not_found` for a model this plugin does not serve and
 `invalid_params` for an input of another task. For text embeddings
 return one vector per text, in input order
 ([`pack_embedding_vectors`](#pack_embedding_vectors)), with the model's listed
-`dimensions` and `revision`; leave `model` unset.
+`dimensions` and `revision`. For speech to text read the samples
+with [`unpack_speech_samples`](#unpack_speech_samples) and return the text as one line
+with the model's listed `revision`, and the words with their times
+only when the model lists `wordTimes`; audio without speech is an
+empty text. Return only the output of the model's task and leave
+`model` unset.
 
 ### NotifierEntrypoint
 
@@ -4924,6 +4944,46 @@ One vector per `dimensions` numbers.
 **Raises**
 
 - `PluginError`: `internal` when the bytes are not whole vectors.
+
+### pack_speech_samples
+
+```python
+def pack_speech_samples(samples: Sequence[int]) -> bytes
+```
+
+Pack audio samples into the wire form of `AiSpeechToTextInput["audio"]`.
+
+**Args**
+
+- `samples`: One channel of signed 16-bit samples at `AI_SPEECH_SAMPLE_RATE_HZ`.
+
+**Returns**
+
+Signed 16-bit little-endian samples, concatenated.
+
+**Raises**
+
+- `PluginError`: `invalid_params` when a sample does not fit 16 bits.
+
+### unpack_speech_samples
+
+```python
+def unpack_speech_samples(data: bytes) -> list[int]
+```
+
+Split the wire form of `AiSpeechToTextInput["audio"]` into samples.
+
+**Args**
+
+- `data`: Signed 16-bit little-endian samples, concatenated.
+
+**Returns**
+
+The samples.
+
+**Raises**
+
+- `PluginError`: `invalid_params` when the bytes are not whole samples.
 
 ### cli_args
 

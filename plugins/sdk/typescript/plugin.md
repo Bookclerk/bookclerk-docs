@@ -759,26 +759,29 @@ The served models, each `modelId` once.
 ##### run()
 
 ```ts
-run(_params): Promise<AiRunOk>;
+run(_params): Promise<AiRunResult>;
 ```
 
 Runs one model on one input. Throw `not_found` for a model this plugin
 does not serve and `invalid_params` for an input of another task. For
 text embeddings return one vector per text, in input order
 ([packEmbeddingVectors](#packembeddingvectors)), with the model's listed `dimensions` and
-`revision`.
+`revision`. For speech to text read the samples with
+[unpackSpeechSamples](#unpackspeechsamples) and return the text as one line with the
+model's listed `revision`, and the words with their times only when the
+model lists `wordTimes`; audio without speech is an empty text.
 
 ###### Parameters
 
 | Parameter | Type | Description |
 | ------ | ------ | ------ |
-| `_params` | [`AiRunParams`](generated.md#airunparams) | The plugin's own model id and the input. |
+| `_params` | [`AiRunParams`](generated.md#airunparams) | The plugin's own model id and the input. The input of the model's task is set; the others are empty. |
 
 ###### Returns
 
-`Promise`\<[`AiRunOk`](generated.md#airunok)\>
+`Promise`\<[`AiRunResult`](#airunresult)\>
 
-The output; leave `model` unset.
+The output of the model's task.
 
 ***
 
@@ -7052,6 +7055,22 @@ Named author entrypoints (`PLUGIN_STOREFRONT`, `PLUGIN_STORAGE`, …).
 
 ***
 
+### AiRunResult
+
+Return value of [AiEntrypoint.run](#run). The host fills in the model's name.
+
+#### Properties
+
+##### output
+
+```ts
+output: AiRunOutput;
+```
+
+The output of the one task the model performs.
+
+***
+
 ### BridgeContext
 
 Context as the launcher sends it on the bridge: [GrantedContext](#grantedcontext)
@@ -9153,6 +9172,18 @@ stageOnly?: boolean;
 
 ## Type Aliases
 
+### AiRunOutput
+
+```ts
+type AiRunOutput = 
+  | Pick<AiOutput, "textEmbeddings">
+| Pick<AiOutput, "speechToText">;
+```
+
+What a model returns from [AiEntrypoint.run](#run): the output of its task.
+
+***
+
 ### AuthorStub
 
 ```ts
@@ -9712,6 +9743,29 @@ The bytes.
 
 ***
 
+### packSpeechSamples()
+
+```ts
+function packSpeechSamples(samples): Uint8Array;
+```
+
+Packs audio samples into the wire form of `AiSpeechToTextInput.audio`:
+signed 16-bit little-endian samples, concatenated.
+
+#### Parameters
+
+| Parameter | Type | Description |
+| ------ | ------ | ------ |
+| `samples` | `ArrayLike`\<`number`\> | One channel at `AI_SPEECH_SAMPLE_RATE_HZ`. |
+
+#### Returns
+
+`Uint8Array`
+
+The bytes.
+
+***
+
 ### provisioned()
 
 ```ts
@@ -9862,6 +9916,33 @@ One vector per `dimensions` numbers.
 
 ***
 
+### unpackSpeechSamples()
+
+```ts
+function unpackSpeechSamples(bytes): Int16Array;
+```
+
+Splits the wire form of `AiSpeechToTextInput.audio` into samples.
+
+#### Parameters
+
+| Parameter | Type | Description |
+| ------ | ------ | ------ |
+| `bytes` | `Uint8Array` | Signed 16-bit little-endian samples, concatenated. |
+
+#### Returns
+
+`Int16Array`
+
+The samples.
+
+#### Throws
+
+`invalid_params` when the bytes are not whole
+  samples.
+
+***
+
 ### wrapPluginFromBinding()
 
 ```ts
@@ -9941,6 +10022,24 @@ Re-exports [AiRunOk](generated.md#airunok)
 ### AiRunParams
 
 Re-exports [AiRunParams](generated.md#airunparams)
+
+***
+
+### AiSpeechToTextInput
+
+Re-exports [AiSpeechToTextInput](generated.md#aispeechtotextinput)
+
+***
+
+### AiSpeechToTextOutput
+
+Re-exports [AiSpeechToTextOutput](generated.md#aispeechtotextoutput)
+
+***
+
+### AiSpeechWord
+
+Re-exports [AiSpeechWord](generated.md#aispeechword)
 
 ***
 
