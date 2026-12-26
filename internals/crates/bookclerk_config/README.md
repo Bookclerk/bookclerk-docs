@@ -59,6 +59,7 @@ Product narrative: `docs/server/configuration.md`, `docs/server/diagnostics.md`.
 | [`PluginRegistryEntry`](#pluginregistryentry) | struct | One configured plugin registry source (`[[plugins.registries]]`). |
 | [`PluginsConfig`](#pluginsconfig) | struct | `[plugins]` — how external plugin guests are run. |
 | [`PluginsJailConfig`](#pluginsjailconfig) | struct | Optional global resource ceilings for plugin guest jails under `[plugins.jail]`. |
+| [`HeldSecret`](#heldsecret) | struct | A secret that is scrubbed from logs and diagnostics until this is dropped; made by `hold_secret`. |
 | [`RelayedLine`](#relayedline) | struct | One relayed line: its level and its text without the timestamp and level. |
 | [`AccessCode`](#accesscode) | struct | A report's access code: the credential that reads the report back from the collector or deletes it. Canonical form: exactly `ACCESS_CODE_LENGTH` characters of `ACCESS_CODE_ALPHABET`, no separators. `Debug` never prints it. |
 | [`ReportId`](#reportid) | struct | A report ID the collector assigned: a version-4 UUID in lowercase hyphenated form. |
@@ -181,6 +182,7 @@ Product narrative: `docs/server/configuration.md`, `docs/server/diagnostics.md`.
 | [`host_cpu_rate_max`](#host_cpu_rate_max) | function | Host CPU rate ceiling in one-core percent units (`logical_cpus × 100`). |
 | [`node_logical_cpus`](#node_logical_cpus) | function | Logical CPUs visible to this process (at least 1). |
 | [`contains_registered_secret`](#contains_registered_secret) | function | True if `haystack` still contains any registered exact secret (post-redaction check). |
+| [`hold_secret`](#hold_secret) | function | Scrubs `value` like `register_secret`, but only until the answer is dropped. For a value that anyone can send, such as the password of a sign-in attempt: registered for good, those would pile up, and a stranger could choose words to blank out of the logs. Holders are counted, and a value that is also registered stays so. |
 | [`is_sensitive_field`](#is_sensitive_field) | function | Returns true when a tracing field name should never be logged in cleartext. |
 | [`is_upload_identifying_field`](#is_upload_identifying_field) | function | Field names scrubbed from **remote** diagnostics uploads in addition to `is_sensitive_field`. Local journal/stderr may still show them. |
 | [`redact_field_value`](#redact_field_value) | function | Redact a field value: sensitive names are fully replaced; others are scrubbed. |
@@ -2504,6 +2506,19 @@ Clamp CPU / extra-process ceilings into host-safe ranges when set.
 
 Implements: `Clone`, `Debug`, `Default`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`
 
+### HeldSecret
+
+```rust
+pub struct HeldSecret {
+    /* private fields */
+}
+```
+
+A secret that is scrubbed from logs and diagnostics until this is
+dropped; made by [`hold_secret`](#hold_secret).
+
+Implements: `Debug`, `Drop`
+
 ### RelayedLine
 
 ```rust
@@ -3057,10 +3072,13 @@ Operator token / session settings for the daemon HTTP API.
 
 - `enabled`: When true, `/api/*` (and legacy control routes) require Bearer or session cookie.
 - `session_ttl_hours`: Browser session lifetime in hours after `POST /api/auth/login`.
-- `login_max_failures`: Failed sign-in attempts before a lockout, counted per client IP across
-  the sign-in routes, and per account for password re-checks by a
-  signed-in user (elevation, password change, `current_password`).
-- `login_lockout_secs`: How long a client stays locked out after exceeding [`Self::login_max_failures`](#daemonauthconfig).
+- `login_max_failures`: Failed sign-in attempts before a lockout. Counted per client (an IPv4
+  address or an IPv6 `/64`), per account over all clients, and per
+  account for password re-checks by a signed-in user (elevation,
+  password change, `current_password`).
+- `login_lockout_secs`: How long a lockout lasts, in seconds, after [`Self::login_max_failures`](#daemonauthconfig)
+  misses. An account's lockout doubles each time it is reached again,
+  up to an hour.
 - `require_second_factor`: When true, password login requires TOTP or the user must sign in with a passkey.
 - `tray_handoff_ttl_secs`: How long a tray/CLI loopback `?code=` ticket stays valid (clamped to 30..=900).
 
@@ -5591,6 +5609,22 @@ pub fn contains_registered_secret(haystack: &str) -> bool
 ```
 
 True if `haystack` still contains any registered exact secret (post-redaction check).
+
+### hold_secret
+
+```rust
+pub fn hold_secret(value: impl AsRef<str>) -> HeldSecret
+```
+
+Scrubs `value` like [`register_secret`](#register_secret), but only until the answer is
+dropped. For a value that anyone can send, such as the password of a
+sign-in attempt: registered for good, those would pile up, and a stranger
+could choose words to blank out of the logs. Holders are counted, and a
+value that is also registered stays so.
+
+#### Arguments
+
+* `value` - The secret. Fewer than 6 characters are not scrubbed.
 
 ### is_sensitive_field
 

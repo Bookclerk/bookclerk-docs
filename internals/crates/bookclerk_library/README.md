@@ -33,6 +33,9 @@ the external guest RPC. This crate owns the greenfield schema
 | [`db_consume_operation_id`](#db_consume_operation_id) | function | Idempotency key of a consume-once op (`takeOidcRpState`, `takeWebauthnChallenge`) for one request. |
 | [`execute_db_atomic`](#execute_db_atomic) | function | Runs a compiled named atomic as one native SQL transaction. |
 | [`execute_named_atomic`](#execute_named_atomic) | function | Compiles `params` and runs the plan as one native SQL transaction. |
+| [`check_password`](#check_password) | function | Checks a password as `verify_password` does, off the async workers. |
+| [`check_recovery_code`](#check_recovery_code) | function | Checks a recovery code as `RecoveryCode::verify` does, off the async workers. |
+| [`hash_new_password`](#hash_new_password) | function | Hashes a new password as `hash_password` does, off the async workers. |
 | [`classify_session_client`](#classify_session_client) | function | Classify a User-Agent (or missing UA for API/bearer clients). |
 | [`apply_merged_sources`](#apply_merged_sources) | function | Apply merged bib / editions / hints onto a wishlist row from its source snapshots. |
 | [`pick_better_description`](#pick_better_description) | function | Prefer HTML blurbs over plain text; otherwise the longer string wins. |
@@ -1927,6 +1930,72 @@ Compiles `params` and runs the plan as one native SQL transaction.
 #### Errors
 
 Returns `LibraryError` for engine failures or invalid named operations.
+
+### check_password
+
+```rust
+pub async fn check_password(password: &str, stored: Option<&str>) -> Result<bool>
+```
+
+Checks a password as [`verify_password`](../bookclerk_secrets/password.md#verify_password) does, off the async workers.
+
+Without a stored hash (no such account, or one without a password) the
+answer is always no, after the same amount of work, so how long a refusal
+takes does not tell the cases apart.
+
+#### Arguments
+
+* `password` - Candidate plaintext password.
+* `stored` - The account's PHC hash, when it has one.
+
+#### Returns
+
+`true` only when `stored` is a hash of `password`.
+
+#### Errors
+
+Returns `LibraryError::Other` when the stored hash cannot be read, and
+`LibraryError::Unavailable` when the host is too busy.
+
+### check_recovery_code
+
+```rust
+pub async fn check_recovery_code(code: &RecoveryCode, stored: String) -> Result<bool>
+```
+
+Checks a recovery code as `RecoveryCode::verify` does, off the async
+workers.
+
+#### Arguments
+
+* `code` - The code as typed.
+* `stored` - The hash stored for the code's selector.
+
+#### Errors
+
+Returns `LibraryError::Other` when the stored hash cannot be read, and
+`LibraryError::Unavailable` when the host is too busy.
+
+### hash_new_password
+
+```rust
+pub async fn hash_new_password(password: &str) -> Result<String>
+```
+
+Hashes a new password as [`hash_password`](../bookclerk_secrets/password.md#hash_password) does, off the async workers.
+
+#### Arguments
+
+* `password` - Plaintext password; never logged or stored.
+
+#### Returns
+
+The PHC-formatted Argon2id hash to store.
+
+#### Errors
+
+Returns `LibraryError::Other` when hashing fails, and
+`LibraryError::Unavailable` when the host is too busy.
 
 ### classify_session_client
 

@@ -306,6 +306,7 @@ The sign-in name (or email) and a player password.
 - `413` — The body is over 4 KiB. As `text/plain`, when the body is larger than 2 MB. Body: string (`text/plain`)
 - `415` — The request did not declare a JSON body. Body: string (`text/plain`)
 - `422` — The JSON does not fit the body: a missing field, a wrong type or an unknown shape. Body: string (`text/plain`)
+- `429` — Too many refused sign-ins from this client; try again after `Retry-After` seconds. Body: string (`text/plain`)
 - `500` — The library could not be read or written. Body: string (`text/plain`)
 
 ### Example request
@@ -1013,6 +1014,16 @@ Status `422`: The JSON does not fit the body: a missing field, a wrong type or a
 
 ```text
 Failed to deserialize the JSON body into the target type: missing field `username` at line 1 column 2
+```
+
+Schema:
+
+A `text/plain` body: a string.
+
+Status `429`: Too many refused sign-ins from this client; try again after `Retry-After` seconds.
+
+```text
+Too Many Requests
 ```
 
 Schema:

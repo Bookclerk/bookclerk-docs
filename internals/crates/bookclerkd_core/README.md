@@ -24,6 +24,7 @@ registers it on the state as [`hooks::DaemonHooks`](hooks.md#daemonhooks) instea
 
 ## Modules
 
+- [`account_throttle`](account_throttle.md): Failed sign-ins counted per account, whichever client they come from.
 - [`api`](api.md): The shared daemon state (`AppState`) and the request helpers every route handler uses: the API deadline middleware, trace continuation, and small answers shared across handlers. The router itself is assembled in the daemon.
 - [`auth`](auth.md): The auth kernel every route layer and handler shares: who a request's caller is (`UserCaller`, `CallerSubject`, `caller_subject`), how an operator or portal session and a library card are resolved, the auth middleware each route group runs behind (`require_*`), the refusals they answer with, and the operator token state (`OperatorAuthState`). Sign-in, user administration and enrollment handlers live in the daemon.
 - [`avatars`](avatars.md): How a user's profile picture is described on the wire, shared by the account answers the session layers build. Uploading and serving pictures lives in the daemon's `profile` module.

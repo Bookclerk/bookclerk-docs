@@ -8,6 +8,8 @@ First-party adapters (e.g. Audiobookshelf) live in
 
 | Item | Kind | Summary |
 | --- | --- | --- |
+| [`CountedAttempt`](#countedattempt) | trait | An attempt `SignInGate::begin` let through. Dropped unsettled, it stays counted as refused. |
+| [`SignInGate`](#signingate) | trait | Holds back repeated attempts to sign in; the daemon's sign-in throttle. |
 | [`Integration`](#integration) | trait | Downstream consumer of acquired books / identity signals (e.g. Audiobookshelf). |
 | [`AiRouter`](#airouter) | struct | Routes model runs to the deployed model plugins. |
 | [`RoutedModel`](#routedmodel) | struct | One model a deployed plugin serves, as the router lists it. |
@@ -34,6 +36,8 @@ First-party adapters (e.g. Audiobookshelf) live in
 | [`SyncListeningProviderResult`](#synclisteningproviderresult) | struct | Per-integration outcome from `crate::IntegrationRegistry::sync_listening_progress_all`. |
 | [`SyncListeningSummary`](#synclisteningsummary) | struct | Result of syncing listening progress across one or more integrations. |
 | [`IntegrationError`](#integrationerror) | enum | Errors from outbound integrations and the connect portal. |
+| [`AttemptOutcome`](#attemptoutcome) | enum | How a counted attempt ended. |
+| [`PortalAttempt`](#portalattempt) | enum | What an attempt at a public portal route tries to prove. |
 | [`SignInBrowser`](#signinbrowser) | enum | Where the person who starts a sign-in has a browser that can open it. |
 | [`MediaBodyEvent`](#mediabodyevent) | enum | What a `mediaDownload` plugin streaming one body to the host (`crate::Integration::stream_media`) has sent so far. The bytes are untrusted, as in `FetchedMedia`. |
 | [`from_config`](#from_config) | function | Construct an empty registry (no in-process adapters). |
@@ -64,7 +68,9 @@ First-party adapters (e.g. Audiobookshelf) live in
 | [`OnExternalUser`](#onexternaluser) | type alias | Daemon hook for an observed external user (claim minting). |
 | [`AI_LIST_TIMEOUT`](#ai_list_timeout) | constant | Longest a model plugin may take to list its models. Listing loads no model, so this mostly covers waking a sleeping plugin. |
 | [`AI_RUN_TIMEOUT`](#ai_run_timeout) | constant | Longest one model run may take before the router gives up on it. A full batch on the largest first-party model on one slow core fits; a caller with a shorter deadline passes its own. |
+| [`CLAIM_REDEEM_TIMEOUT`](#claim_redeem_timeout) | constant | Longest the redeem of a claim ticket may take. It ends before the API's default deadline would cut it off, so a slow library is answered as a fault and does not count as a refused ticket. |
 | [`CLERK_STORES_MOUNT`](#clerk_stores_mount) | constant | Where the daemon nests `clerk_store_routes`. |
+| [`INTEGRATION_SIGN_IN_TIMEOUT`](#integration_sign_in_timeout) | constant | Longest the portal waits for an integration to check a username and password, a cold start of its plugin included. The daemon's API deadline for the route is longer, so a slow answer is told as an outage and does not count as a wrong password. |
 | [`SIGN_IN_MOUNT`](#sign_in_mount) | constant | Where browser sign-ins are served on the library's origin; each one is `{SIGN_IN_MOUNT}/{token}`. |
 | [`MAX_REGISTERED_INTEGRATIONS`](#max_registered_integrations) | constant | Hard ceiling on registered integrations (plugin discovery is user-influenced). |
 
@@ -79,6 +85,86 @@ First-party adapters (e.g. Audiobookshelf) live in
 - [`tickets::hash_token`](../bookclerk_secrets/token_hash.md#hash_token)
 
 ## Traits
+
+### CountedAttempt
+
+```rust
+pub trait CountedAttempt: Send + Sync {
+    fn settle<'async_trait>(
+        self: Box<Self>,
+        outcome: AttemptOutcome,
+    ) -> Pin<Box<dyn Future<Output = ()> + Send + 'async_trait>>
+    where
+        Self: 'async_trait,;
+}
+```
+
+An attempt [`SignInGate::begin`](#signingatebegin) let through. Dropped unsettled, it stays
+counted as refused.
+
+#### CountedAttempt::settle
+
+```rust
+fn settle<'async_trait>(
+    self: Box<Self>,
+    outcome: AttemptOutcome,
+) -> Pin<Box<dyn Future<Output = ()> + Send + 'async_trait>>
+where
+    Self: 'async_trait,
+```
+
+Settles the attempt's count.
+
+### SignInGate
+
+```rust
+pub trait SignInGate: Send + Sync {
+    fn begin<'life0, 'life1, 'life2, 'async_trait>(
+        &'life0 self,
+        request: &'life1 Parts,
+        attempt: PortalAttempt<'life2>,
+    ) -> Pin<Box<dyn Future<Output = Result<Box<dyn CountedAttempt>, Duration>> + Send + 'async_trait>>
+    where
+        Self: 'async_trait,
+        'life0: 'async_trait,
+        'life1: 'async_trait,
+        'life2: 'async_trait,;
+}
+```
+
+Holds back repeated attempts to sign in; the daemon's sign-in throttle.
+
+#### SignInGate::begin
+
+```rust
+fn begin<'life0, 'life1, 'life2, 'async_trait>(
+    &'life0 self,
+    request: &'life1 Parts,
+    attempt: PortalAttempt<'life2>,
+) -> Pin<Box<dyn Future<Output = Result<Box<dyn CountedAttempt>, Duration>> + Send + 'async_trait>>
+where
+    Self: 'async_trait,
+    'life0: 'async_trait,
+    'life1: 'async_trait,
+    'life2: 'async_trait,
+```
+
+Counts an attempt as refused before it is checked, so attempts made
+at once cannot all pass.
+
+##### Arguments
+
+* `request` - The request's head, which tells the client's address.
+* `attempt` - What the attempt tries to prove.
+
+##### Returns
+
+The counted attempt, to settle once it was checked.
+
+##### Errors
+
+Returns how long to wait when there were too many refusals; the
+attempt must not be checked then.
 
 ### Integration
 
@@ -1328,6 +1414,7 @@ pub struct PortalState {
     pub sign_ins: SignInRoutes,
     pub on_sign_in_end: SignInEndHook,
     pub sign_in_browser: SignInBrowserHook,
+    pub sign_in_gate: Arc<dyn SignInGate>,
 }
 ```
 
@@ -1346,6 +1433,7 @@ Shared state for portal handlers.
 - `on_sign_in_end`: Runs when a store sign-in ends, connected or not; the daemon tells
   the open pages and scans a connected account.
 - `sign_in_browser`: Says where the request being answered can have a sign-in opened.
+- `sign_in_gate`: Holds back repeated attempts at the routes that need no session.
 
 Implements: `Clone`
 
@@ -1972,6 +2060,7 @@ pub enum IntegrationError {
     Config(ConfigError),
     Other(Error),
     Message(String),
+    Unavailable(String),
     RateLimited { message: String, retry_after: Option<Duration> },
 }
 ```
@@ -1987,6 +2076,8 @@ Errors from outbound integrations and the connect portal.
 - `Config`: Error propagated from [`bookclerk_config`](../bookclerk_config/README.md).
 - `Other`: Opaque error wrapped from `anyhow`.
 - `Message`: Operator-facing error text with no structured code.
+- `Unavailable`: The plugin, or the service behind it, did not answer; asking again
+  later may work.
 - `RateLimited`: The plugin's service asked to be called less often (ABI
   `rate_limited`).
   - `message`: Operator-facing explanation from the plugin.
@@ -2026,6 +2117,50 @@ Builds an [`IntegrationError::Api`](#integrationerror) from an HTTP status and r
 Updated `Self` for chaining.
 
 Implements: `Debug`, `Display`, `Error`, `From<ConfigError>`, `From<Error>`, `From<KeyError>`, `From<LibraryError>`
+
+### AttemptOutcome
+
+```rust
+pub enum AttemptOutcome {
+    Succeeded,
+    Refused,
+    NotChecked,
+}
+```
+
+How a counted attempt ended.
+
+**Variants**
+
+- `Succeeded`: What it presented was right.
+- `Refused`: What it presented was refused.
+- `NotChecked`: A fault kept it from being checked, so it does not count.
+
+Implements: `Clone`, `Copy`, `Debug`, `Eq`, `PartialEq`
+
+### PortalAttempt
+
+```rust
+pub enum PortalAttempt<'a> {
+    Claim,
+    Integration { provider: &'a str, username: &'a str },
+}
+```
+
+What an attempt at a public portal route tries to prove.
+
+**Variants**
+
+- `Claim`: Redeeming a claim ticket. Tickets are random, so only the client is
+  counted, apart from its other sign-ins.
+- `Integration`: A username and password an integration checks with its own system;
+  counted for the client and for the account.
+  - `provider`: The integration that checks them: its instance id, or its id
+    without one. Never the spelling the caller typed, which would
+    give each spelling a count of its own.
+  - `username`: The username as typed.
+
+Implements: `Clone`, `Copy`, `Debug`, `Eq`, `PartialEq`
 
 ### SignInBrowser
 
@@ -2606,6 +2741,16 @@ Longest one model run may take before the router gives up on it. A
 full batch on the largest first-party model on one slow core fits; a
 caller with a shorter deadline passes its own.
 
+### CLAIM_REDEEM_TIMEOUT
+
+```rust
+pub const CLAIM_REDEEM_TIMEOUT: Duration = _;
+```
+
+Longest the redeem of a claim ticket may take. It ends before the API's
+default deadline would cut it off, so a slow library is answered as a
+fault and does not count as a refused ticket.
+
 ### CLERK_STORES_MOUNT
 
 ```rust
@@ -2613,6 +2758,17 @@ pub const CLERK_STORES_MOUNT: &str = "/api/clerk/v1";
 ```
 
 Where the daemon nests [`clerk_store_routes`](#clerk_store_routes).
+
+### INTEGRATION_SIGN_IN_TIMEOUT
+
+```rust
+pub const INTEGRATION_SIGN_IN_TIMEOUT: Duration = _;
+```
+
+Longest the portal waits for an integration to check a username and
+password, a cold start of its plugin included. The daemon's API deadline
+for the route is longer, so a slow answer is told as an outage and does
+not count as a wrong password.
 
 ### SIGN_IN_MOUNT
 

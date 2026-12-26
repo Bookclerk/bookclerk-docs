@@ -9,6 +9,7 @@ Sign-in, user administration and enrollment handlers live in the daemon.
 
 | Item | Kind | Summary |
 | --- | --- | --- |
+| [`ClientAttempt`](#clientattempt) | struct | An attempt `OperatorAuthState::begin_login_attempt` let through. It is already counted as a failure: withdraw it, or leave it counted. |
 | [`OperatorAuthState`](#operatorauthstate) | struct | In-memory operator token, session TTL, and login throttle for the daemon. |
 | [`AuthMeUser`](#authmeuser) | struct | First-party user snapshot attached to `/me` when a `users` row is linked. |
 | [`AuthSsoPicture`](#authssopicture) | struct | HTTPS picture from a linked identity provider. |
@@ -29,6 +30,28 @@ Sign-in, user administration and enrollment handlers live in the daemon.
 | [`PORTAL_SESSION_COOKIE`](#portal_session_cookie) | constant | HttpOnly cookie name for the portal session id (hashed before persist). |
 
 ## Structs
+
+### ClientAttempt
+
+```rust
+pub struct ClientAttempt {
+    /* private fields */
+}
+```
+
+An attempt [`OperatorAuthState::begin_login_attempt`](#operatorauthstatebegin_login_attempt) let through. It is
+already counted as a failure: withdraw it, or leave it counted.
+
+#### ClientAttempt::lockout
+
+```rust
+pub const fn lockout(&self) -> Option<Duration>
+```
+
+The lockout this attempt starts unless it is withdrawn; `None` below
+the cap.
+
+Implements: `Debug`
 
 ### OperatorAuthState
 
@@ -74,13 +97,13 @@ Accept `previous`'s token (and any still-valid grace token) for `OPERATOR_TOKEN_
 #### OperatorAuthState::take_session_state_from
 
 ```rust
-pub async fn take_session_state_from(&mut self, previous: &Self)
+pub fn take_session_state_from(&mut self, previous: &Self)
 ```
 
-Preserve in-memory login throttle buckets across auth reload swaps.
+Shares `previous`'s sign-in throttle, so a reload keeps its counts.
 
 Operator sessions live in SQLite (`operator_sessions`) and do not need
-to be copied here.
+to be carried over.
 
 #### OperatorAuthState::token_matches
 
@@ -105,6 +128,148 @@ pub async fn record_login_failure(&self, client_key: &str) -> Option<Duration>
 ```
 
 Increments the client's failure count and returns lockout remaining when the cap is hit.
+
+#### OperatorAuthState::begin_login_attempt
+
+```rust
+pub async fn begin_login_attempt(&self, key: &str) -> Result<ClientAttempt, Duration>
+```
+
+Counts an attempt as a failure before it is verified, so attempts
+made at once cannot all pass the cap. Withdraw it
+([`Self::withdraw_login_attempt`](#operatorauthstatewithdraw_login_attempt)) when it turns out right.
+
+##### Arguments
+
+* `key` - The throttle bucket.
+
+##### Returns
+
+The counted attempt.
+
+##### Errors
+
+Returns the time left while the bucket is locked; the attempt is not
+counted then and must not be verified.
+
+#### OperatorAuthState::withdraw_login_attempt
+
+```rust
+pub async fn withdraw_login_attempt(&self, attempt: &ClientAttempt)
+```
+
+Takes back one attempt counted by [`Self::begin_login_attempt`](#operatorauthstatebegin_login_attempt); the
+bucket's other failures stay. Does nothing once the count it was in is
+over.
+
+#### OperatorAuthState::begin_account_attempt
+
+```rust
+pub async fn begin_account_attempt(
+    &self,
+    account: SignInAccount<'_>,
+    step: SignInStep,
+    client: &str,
+) -> Result<AccountAttempt, Duration>
+```
+
+Counts an attempt to sign in to `account` as a miss before it is
+verified. It adds to the account's count for `step`, whichever client
+it comes from; see [`crate::account_throttle`](account_throttle.md).
+
+##### Arguments
+
+* `account` - The account the attempt names.
+* `step` - The step of signing in it is for.
+* `client` - The client's throttle key.
+
+##### Returns
+
+The counted attempt, to settle once it is verified.
+
+##### Errors
+
+Returns the time left while the account is locked; the attempt must
+not be verified then.
+
+#### OperatorAuthState::account_attempt_succeeded
+
+```rust
+pub async fn account_attempt_succeeded(&self, attempt: &AccountAttempt)
+```
+
+Clears the count `attempt` went to, once what it presented was right.
+
+#### OperatorAuthState::withdraw_account_attempt
+
+```rust
+pub async fn withdraw_account_attempt(&self, attempt: &AccountAttempt)
+```
+
+Takes back `attempt`, which a fault kept from being verified.
+
+#### OperatorAuthState::remember_sign_in_client
+
+```rust
+pub async fn remember_sign_in_client(&self, account: SignInAccount<'_>, client: &str)
+```
+
+Remembers that `client` completed a sign-in to `account`, so that
+strangers' misses do not lock it out of that account.
+
+#### OperatorAuthState::use_code_step
+
+```rust
+pub async fn use_code_step(&self, user_id: i64, step: u64) -> bool
+```
+
+Whether an authenticator code of time step `step` is new for
+`user_id`. It is then used up, so nobody who saw it can use it again.
+
+#### OperatorAuthState::use_confirming_code_step
+
+```rust
+pub async fn use_confirming_code_step(
+    &self,
+    client_key: &str,
+    user_id: i64,
+    step: u64,
+) -> bool
+```
+
+[`Self::use_code_step`](#operatorauthstateuse_code_step) for a confirmation counted under
+`client_key`: a new code also clears that count. Both or neither
+happen when the caller gives up on it, so a request that is dropped
+here has not used the code up for nothing.
+
+##### Arguments
+
+* `client_key` - The throttle bucket of the confirmation.
+* `user_id` - The user whose code it is.
+* `step` - The code's time step.
+
+##### Returns
+
+Whether the code was new.
+
+#### OperatorAuthState::release_code_step
+
+```rust
+pub async fn release_code_step(&self, user_id: i64, step: u64)
+```
+
+Makes a code [`Self::use_code_step`](#operatorauthstateuse_code_step) used up usable again, when what
+it was for could not be completed.
+
+#### OperatorAuthState::clear_account_lockouts
+
+```rust
+pub async fn clear_account_lockouts(&self, user_id: i64)
+```
+
+Lifts every lockout of a user whose password was just set: sign-in,
+password reset and password re-checks. The clients the account knew
+are forgotten too.
 
 #### OperatorAuthState::clear_login_failures
 

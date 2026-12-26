@@ -27,6 +27,7 @@ a crate after it.
 - [`oidc_verify`](oidc_verify.md): ID token verification and provider profile adapters for the OIDC RP.
 - [`passkeys`](passkeys.md): WebAuthn passkeys for User login and Owner elevation.
 - [`password_reset`](password_reset.md): Self-service password reset (`docs/adr/notifications.md` decision 7, `docs/server/notifications.md#password-reset`).
+- [`portal_gate`](portal_gate.md): The daemon's sign-in throttle as the portal routes see it.
 - [`profile`](profile.md): Self-service profile (display name, email, avatar) for first-party users.
 - [`recovery`](recovery.md): Recovery without a second factor (`docs/adr/notifications.md` decision 8, `docs/server/sign-in.md#recovery-without-a-second-factor`).
 - [`recovery_codes`](recovery_codes.md): Second-factor recovery codes (`docs/adr/notifications.md` decision 8, `docs/server/sign-in.md#recovery-codes`).

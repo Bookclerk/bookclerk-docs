@@ -29,6 +29,8 @@ Redeems a claim ticket, optionally setting a first password, and sets the sessio
 - `413` — The body is larger than 2 MB. Body: string (`text/plain`)
 - `415` — The request did not declare a JSON body. Body: string (`text/plain`)
 - `422` — The JSON does not fit the body: a missing field, a wrong type or an unknown shape. Body: string (`text/plain`)
+- `429` — Too many tickets from this client did not redeem; try again after `Retry-After` seconds. Body: [`PortalErrorBody`](schemas.md#portalerrorbody) (`application/json`)
+  - `error` *string*, **required** — Operator-facing error text (no structured code).
 - `503` — The library's atomic redeem did not answer in time or its reply was lost; redeem again with the same ticket and nonce. Body: [`PortalErrorBody`](schemas.md#portalerrorbody) (`application/json`)
   - `error` *string*, **required** — Operator-facing error text (no structured code).
 - `504` — The request ran past the API's time budget. Body: string (`text/plain`)
@@ -164,11 +166,38 @@ Schema:
 
 A `text/plain` body: a string.
 
+Status `429`: Too many tickets from this client did not redeem; try again after `Retry-After` seconds.
+
+```json
+{
+  "error": "Too many failed sign-in attempts. Try again in 45 seconds."
+}
+```
+
+Schema:
+
+```json
+{
+  "type": "object",
+  "description": "JSON body of every portal error response.",
+  "required": [
+    "error"
+  ],
+  "properties": {
+    "error": {
+      "type": "string",
+      "description": "Operator-facing error text (no structured code).",
+      "example": "not signed in"
+    }
+  }
+}
+```
+
 Status `503`: The library's atomic redeem did not answer in time or its reply was lost; redeem again with the same ticket and nonce.
 
 ```json
 {
-  "error": "deadline_exceeded: host RPC deadline elapsed"
+  "error": "The library did not answer in time. Try again."
 }
 ```
 
@@ -226,6 +255,10 @@ Authenticates against an enabled integration and mints a portal session.
 - `413` — The body is larger than 2 MB. Body: string (`text/plain`)
 - `415` — The request did not declare a JSON body. Body: string (`text/plain`)
 - `422` — The JSON does not fit the body: a missing field, a wrong type or an unknown shape. Body: string (`text/plain`)
+- `429` — Too many failed attempts from this client or for this account; try again after `Retry-After` seconds. Body: [`PortalErrorBody`](schemas.md#portalerrorbody) (`application/json`)
+  - `error` *string*, **required** — Operator-facing error text (no structured code).
+- `503` — The integration's system did not answer; the attempt does not count. Body: [`PortalErrorBody`](schemas.md#portalerrorbody) (`application/json`)
+  - `error` *string*, **required** — Operator-facing error text (no structured code).
 - `504` — The request ran past the API's time budget. Body: string (`text/plain`)
 
 ### Example request
@@ -306,7 +339,7 @@ Status `400`: The integration is not deployed here, does not take a username and
 
 ```json
 {
-  "error": "ORM / database plugin error: Execution Error: error returned from database: database is locked"
+  "error": "The library could not complete the sign-in. Try again."
 }
 ```
 
@@ -358,6 +391,60 @@ Failed to deserialize the JSON body into the target type: missing field `provide
 Schema:
 
 A `text/plain` body: a string.
+
+Status `429`: Too many failed attempts from this client or for this account; try again after `Retry-After` seconds.
+
+```json
+{
+  "error": "Too many failed sign-in attempts. Try again in 45 seconds."
+}
+```
+
+Schema:
+
+```json
+{
+  "type": "object",
+  "description": "JSON body of every portal error response.",
+  "required": [
+    "error"
+  ],
+  "properties": {
+    "error": {
+      "type": "string",
+      "description": "Operator-facing error text (no structured code).",
+      "example": "not signed in"
+    }
+  }
+}
+```
+
+Status `503`: The integration's system did not answer; the attempt does not count.
+
+```json
+{
+  "error": "The app this account belongs to did not answer. Try again later."
+}
+```
+
+Schema:
+
+```json
+{
+  "type": "object",
+  "description": "JSON body of every portal error response.",
+  "required": [
+    "error"
+  ],
+  "properties": {
+    "error": {
+      "type": "string",
+      "description": "Operator-facing error text (no structured code).",
+      "example": "not signed in"
+    }
+  }
+}
+```
 
 Status `504`: The request ran past the API's time budget.
 
