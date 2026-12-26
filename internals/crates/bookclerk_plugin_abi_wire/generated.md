@@ -3690,7 +3690,7 @@ What a provider knows about the work one asked identifier belongs to.
 **Fields**
 
 - `identifier`: The asked identifier this group answers, as the host sent it.
-- `work_identifiers`: Identifiers naming the work (an Open Library work id); empty when the
+- `work_identifiers`: Identifiers naming the work (an Open Library or catalog work id); empty when the
   provider knows the identifier but not its work. At most
   `maxMetadataGroupIdentifiers`.
 - `editions`: Editions of that work in a wanted carrier, each with its `mediaKind`
@@ -7686,6 +7686,8 @@ pub enum IdentifierScheme {
     OpenLibraryWork,
     HardcoverBook,
     HardcoverEdition,
+    CatalogEdition,
+    CatalogWork,
 }
 ```
 
@@ -7701,6 +7703,10 @@ work or an edition, and whether it is strong (unique) or weak (shared).
 - `OpenLibraryWork`: OpenLibrary work id (`OL…W`); names the work, not an edition.
 - `HardcoverBook`: Hardcover book id (decimal); names the work, not an edition.
 - `HardcoverEdition`: Hardcover edition id (decimal); strong.
+- `CatalogEdition`: Global catalog id of an edition (`E` and 26 Crockford base32
+  characters); strong.
+- `CatalogWork`: Global catalog id of a work (`W` and 26 Crockford base32 characters);
+  names the work, not an edition.
 
 #### IdentifierScheme::wire_name
 

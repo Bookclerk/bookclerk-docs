@@ -955,6 +955,8 @@ pub enum IdentifierScheme {
     OpenLibraryWork = 3,
     HardcoverBook = 4,
     HardcoverEdition = 5,
+    CatalogEdition = 6,
+    CatalogWork = 7,
 }
 ```
 

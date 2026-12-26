@@ -7752,7 +7752,7 @@ What a provider knows about the work one asked identifier belongs to.
 **Attributes**
 
 - `identifier`: The asked identifier this group answers, as the host sent it.
-- `workIdentifiers`: Identifiers naming the work (an Open Library work id); empty when the provider knows the identifier but not its work. At most `maxMetadataGroupIdentifiers`.
+- `workIdentifiers`: Identifiers naming the work (an Open Library or catalog work id); empty when the provider knows the identifier but not its work. At most `maxMetadataGroupIdentifiers`.
 - `editions`: Editions of that work in a wanted carrier, each with its `mediaKind` set and its own identifiers; at most `maxMetadataGroupEditions`. The asked edition itself may be among them.
 - `otherIdentifiers`: Identifiers of the work's other editions whose carrier the provider does not know; the host may ask storefronts about them. At most `maxMetadataGroupIdentifiers`.
 

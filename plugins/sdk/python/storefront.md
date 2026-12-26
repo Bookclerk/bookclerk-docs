@@ -166,7 +166,7 @@ def normalize_identifier(scheme: str, raw: str) -> str | None
 An identifier in the form the library compares.
 
 ASINs are upper-cased; ISBNs lose separators and become ISBN-13 when they
-are a valid ISBN-10.
+are a valid ISBN-10; catalog ids are upper-cased.
 
 **Args**
 
@@ -175,7 +175,8 @@ are a valid ISBN-10.
 
 **Returns**
 
-The normalized value, or `None` when blank.
+The normalized value, or `None` when blank or a catalog id that is
+not in its form.
 
 ### normalize_language
 

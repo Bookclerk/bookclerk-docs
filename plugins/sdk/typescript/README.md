@@ -6703,7 +6703,7 @@ An identifier, or none for a blank value.
 
 | Parameter | Type | Description |
 | ------ | ------ | ------ |
-| `scheme` | \| `"isbn"` \| `"asin"` \| `"openLibraryEdition"` \| `"openLibraryWork"` \| `"hardcoverBook"` \| `"hardcoverEdition"` | The identifier's scheme. |
+| `scheme` | \| `"isbn"` \| `"asin"` \| `"openLibraryEdition"` \| `"openLibraryWork"` \| `"hardcoverBook"` \| `"hardcoverEdition"` \| `"catalogEdition"` \| `"catalogWork"` | The identifier's scheme. |
 | `value` | `string` | Its value. |
 | `marketplace?` | `string` \| `null` | The marketplace it belongs to (ASINs), if any. |
 
@@ -6919,20 +6919,22 @@ function normalizeIdentifier(scheme, raw): string | undefined;
 ```
 
 An identifier in the form the library compares: ASINs upper-cased, ISBNs
-without separators and as ISBN-13 when they are a valid ISBN-10.
+without separators and as ISBN-13 when they are a valid ISBN-10, catalog
+ids upper-cased.
 
 #### Parameters
 
 | Parameter | Type | Description |
 | ------ | ------ | ------ |
-| `scheme` | \| `"isbn"` \| `"asin"` \| `"openLibraryEdition"` \| `"openLibraryWork"` \| `"hardcoverBook"` \| `"hardcoverEdition"` | The identifier's scheme. |
+| `scheme` | \| `"isbn"` \| `"asin"` \| `"openLibraryEdition"` \| `"openLibraryWork"` \| `"hardcoverBook"` \| `"hardcoverEdition"` \| `"catalogEdition"` \| `"catalogWork"` | The identifier's scheme. |
 | `raw` | `string` | The value as the store gave it. |
 
 #### Returns
 
 `string` \| `undefined`
 
-The normalized value, or `undefined` when blank.
+The normalized value, or `undefined` when blank or a catalog id
+  that is not in its form.
 
 ***
 

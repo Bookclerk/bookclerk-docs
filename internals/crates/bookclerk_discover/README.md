@@ -115,7 +115,7 @@ See `docs/` Discover / library product docs for operator-facing behavior.
 | [`catalog_search_start`](#catalog_search_start) | function | Looks up where a search goes on, for `catalog_search_page_from`. |
 | [`catalog_search_with_field`](#catalog_search_with_field) | function | Like `catalog_search`, optionally scoping storefront queries to a facet (author / narrator / series / genre). When `language` is set it is applied as a hard include filter (unknown/missing language still passes). |
 | [`isbn13`](#isbn13) | function | An ISBN as the lookup queue keys it: ISBN-13 without separators. |
-| [`look_up_due_editions`](#look_up_due_editions) | function | Looks up one batch of due ISBNs (at most `MAX_METADATA_EDITION_IDS`). |
+| [`look_up_due_editions`](#look_up_due_editions) | function | Looks up one batch of due ISBNs (at most 20). |
 | [`bytes_to_vector`](#bytes_to_vector) | function | Decode little-endian f32 blob. |
 | [`cosine`](#cosine) | function | Cosine similarity for equal-length L2-normalized (or raw) vectors. |
 | [`embed_dirty_works`](#embed_dirty_works) | function | Embed works whose text hash changed (or are missing) in the embedder's space, and drop the vectors of works that no longer exist. |
@@ -4514,7 +4514,7 @@ pub async fn look_up_due_editions(
 ) -> Result<Option<LookupBatch>, DiscoverError>
 ```
 
-Looks up one batch of due ISBNs (at most [`MAX_METADATA_EDITION_IDS`](../bookclerk_plugin_abi/metadata_editions.md#max_metadata_edition_ids)).
+Looks up one batch of due ISBNs (at most 20).
 
 #### Arguments
 

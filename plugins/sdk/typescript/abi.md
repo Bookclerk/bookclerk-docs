@@ -1072,7 +1072,7 @@ Ordinal-ordered `HoldingAccess` wire names (index = Cap'n Proto ordinal).
 ### IDENTIFIER\_SCHEMES
 
 ```ts
-const IDENTIFIER_SCHEMES: readonly ["isbn", "asin", "openLibraryEdition", "openLibraryWork", "hardcoverBook", "hardcoverEdition"];
+const IDENTIFIER_SCHEMES: readonly ["isbn", "asin", "openLibraryEdition", "openLibraryWork", "hardcoverBook", "hardcoverEdition", "catalogEdition", "catalogWork"];
 ```
 
 Scheme of an external identifier. The scheme fixes whether the id names a

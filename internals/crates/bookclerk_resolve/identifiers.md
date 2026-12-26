@@ -99,7 +99,8 @@ Trims and normalises an identifier value for its scheme.
 
 ASINs are upper-cased. ISBNs lose hyphens, spaces and Unicode dashes,
 are upper-cased (`x` check digit), and a valid ISBN-10 becomes its
-ISBN-13. OpenLibrary and Hardcover ids are kept as given.
+ISBN-13. OpenLibrary and Hardcover ids are kept as given;
+a global catalog id is upper-cased and must have its form.
 
 #### Arguments
 

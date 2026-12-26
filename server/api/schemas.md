@@ -2298,7 +2298,7 @@ One holding of a listing.
 
 Scheme of an edition identifier (`edition_identifiers.scheme`).
 
-Type: one of `isbn`, `asin`, `openlibrary_edition`, `openlibrary_work`, `hardcover_book`, `hardcover_edition`
+Type: one of `isbn`, `asin`, `openlibrary_edition`, `openlibrary_work`, `hardcover_book`, `hardcover_edition`, `catalog_edition`, `catalog_work`
 
 ## ImpersonateRequest
 

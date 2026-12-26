@@ -30312,7 +30312,9 @@ Schema:
                     "openlibrary_edition",
                     "openlibrary_work",
                     "hardcover_book",
-                    "hardcover_edition"
+                    "hardcover_edition",
+                    "catalog_edition",
+                    "catalog_work"
                   ]
                 },
                 "value": {

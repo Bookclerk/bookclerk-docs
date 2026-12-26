@@ -7314,7 +7314,9 @@ scheme:
   | "openLibraryEdition"
   | "openLibraryWork"
   | "hardcoverBook"
-  | "hardcoverEdition";
+  | "hardcoverEdition"
+  | "catalogEdition"
+  | "catalogWork";
 ```
 
 Scheme the value belongs to; it decides the identifier's level.
@@ -9473,7 +9475,7 @@ not know; the host may ask storefronts about them. At most
 workIdentifiers: Identifier[];
 ```
 
-Identifiers naming the work (an Open Library work id); empty when the
+Identifiers naming the work (an Open Library or catalog work id); empty when the
 provider knows the identifier but not its work. At most
 `maxMetadataGroupIdentifiers`.
 

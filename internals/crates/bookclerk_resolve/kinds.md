@@ -226,6 +226,8 @@ pub enum IdentifierScheme {
     OpenLibraryWork,
     HardcoverBook,
     HardcoverEdition,
+    CatalogEdition,
+    CatalogWork,
 }
 ```
 
@@ -239,6 +241,8 @@ Scheme of an external identifier; it fixes level and strength.
 - `OpenLibraryWork`: OpenLibrary work id (`OL…W`); names a work.
 - `HardcoverBook`: Hardcover book id (decimal); names a work.
 - `HardcoverEdition`: Hardcover edition id (decimal); a strong edition identifier.
+- `CatalogEdition`: Global catalog id of an edition (`E…`); a strong edition identifier.
+- `CatalogWork`: Global catalog id of a work (`W…`); names a work.
 
 #### IdentifierScheme::ALL
 
