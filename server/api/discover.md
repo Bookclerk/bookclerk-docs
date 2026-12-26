@@ -13975,7 +13975,7 @@ Schema:
                     "items": {
                       "type": "string"
                     },
-                    "description": "Narrators of the work's editions, by name.",
+                    "description": "Narrators of the recordings the library holds, by name.",
                     "example": [
                       "George Guidall"
                     ]
@@ -17601,7 +17601,7 @@ Schema:
             "items": {
               "type": "string"
             },
-            "description": "Narrators of the work's editions, by name.",
+            "description": "Narrators of the recordings the library holds, by name.",
             "example": [
               "George Guidall"
             ]

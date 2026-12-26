@@ -7725,7 +7725,7 @@ One work in a page of `GET /api/library/works`.
 - `length_minutes` *integer (int64) or null* — Runtime in minutes of the longest held edition, when known. At least 0.
 - `purchased_at` *string or null* — RFC 3339 time of the newest purchase a store reported.
 - `acquirable_editions` *integer (int64)*, **required** — How many held editions an acquire would still queue: neither acquired, queued nor downloading. The library offers Acquire while it is above 0, even when `acquire_status` is `acquired` (an acquired audio edition beside a held ebook, or a second narration). At least 0.
-- `narrators` *array of string*, **required** — Narrators of the work's editions, by name.
+- `narrators` *array of string*, **required** — Narrators of the recordings the library holds, by name.
 - `stores` *array of string*, **required** — The stores the work is held through: the id of the deployed storefront (what store names and icons are looked up by), or the plugin key of one that is not deployed on this node.
 - `listening` *[`WorkListeningJson`](#worklisteningjson) or null* — How far the caller is in the work; absent when they have not started it, and for a caller with no listening of their own.
 - `taste_match` *[`MatchPercent`](#matchpercent) or null* — How well the work goes with the caller's taste, 0 to 100, as their shelves rank it; absent when that is not known.

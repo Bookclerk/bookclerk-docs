@@ -11264,7 +11264,7 @@ Media kinds the work's editions come in.
 narrators?: string[];
 ```
 
-Narrators of the work's editions, by name.
+Narrators of the recordings the library holds, by name.
 
 ##### purchased\_at?
 

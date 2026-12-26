@@ -14958,6 +14958,7 @@ Returns an error when a read, the seal, or the write fails.
 ```rust
 pub async fn sweep_job_requirements(
     store: &LibraryStore,
+    sweeper: &str,
     node_bound_plugin_keys: &BTreeSet<String>,
     grace: Duration,
     now: DateTime<Utc>,
@@ -14972,7 +14973,8 @@ recorded instance whose key is missing from them is treated as no longer
 required, so the caller must pass a set that does not depend on what the
 sweeping node has installed, and must not sweep with a set it could not
 read. `grace` is normally [`REQUIREMENTS_GRACE`](#requirements_grace); `now` is the sweep's
-clock.
+clock. `sweeper` is the node running the sweep: jobs pinned to it are
+never failed for its silence.
 
 #### Errors
 
