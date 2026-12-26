@@ -14710,6 +14710,29 @@ Whether `error` is an [ApiError](#apierror) instance.
 
 ***
 
+### isDropFolder()
+
+```ts
+function isDropFolder(instanceId): Promise<boolean>;
+```
+
+Whether a storage instance is a drop folder, which Bookclerk takes books
+from, rather than a destination it writes them to. Operator only.
+
+#### Parameters
+
+| Parameter | Type | Description |
+| ------ | ------ | ------ |
+| `instanceId` | `string` | The storage plugin's instance. |
+
+#### Returns
+
+`Promise`\<`boolean`\>
+
+True for a drop folder.
+
+***
+
 ### leaveIdentity()
 
 ```ts
@@ -17274,6 +17297,25 @@ operator only.
 `Promise`\<[`ActionResponse`](#actionresponse)\>
 
 Action ack including `job_id`.
+
+***
+
+### triggerFill()
+
+```ts
+function triggerFill(): Promise<ActionResponse>;
+```
+
+Queues a fill of the whole library: each destination gets the stored
+books it lacks, copied from another destination. Nothing is downloaded.
+Owners, Administrators and the operator only.
+
+#### Returns
+
+`Promise`\<[`ActionResponse`](#actionresponse)\>
+
+Action ack including `job_id`; its `error` is `conflict` when
+  the same fill already waits or runs.
 
 ***
 
