@@ -173,6 +173,7 @@ those lowerers.
 - [`guest_receipt`](guest_receipt.md): Guest-typed durable receipt finalize (same-transaction payload capture).
 - [`locks`](locks.md): Adapter side of named transaction locks and skip-locked claims (`AdapterExecuteRequest.locks` / `skipLockedStatements`, see `bookclerk_plugin_abi::db_locks`).
 - [`notify`](notify.md): Publishing commit notices (`AdapterExecuteRequest.commitNotices`) on the engine: PostgreSQL `NOTIFY` inside the request's own transaction, so the server delivers it only if that transaction commits.
+- [`pg_transport`](pg_transport.md): How a PostgreSQL connection URL is allowed to travel.
 - [`proxy_txn`](proxy_txn.md): Fail-closed acknowledgements for SeaORM's infallible proxy transaction hooks.
 - [`sql_v1`](sql_v1.md): Shared Bookclerk SQL v1 execution vectors (binding DDL + portable helpers).
 

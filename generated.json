@@ -139,6 +139,7 @@
     "internals/crates/bookclerk_db_exec/guest_receipt",
     "internals/crates/bookclerk_db_exec/locks",
     "internals/crates/bookclerk_db_exec/notify",
+    "internals/crates/bookclerk_db_exec/pg_transport",
     "internals/crates/bookclerk_db_exec/proxy_txn",
     "internals/crates/bookclerk_db_exec/sql_v1",
     "internals/crates/bookclerk_db_guest/README",

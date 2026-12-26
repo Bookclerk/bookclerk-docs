@@ -17,6 +17,11 @@ PostgreSQL library). Each is tagged with the plugin it belongs to, so it is neve
    item or a `systemd-creds` credential on a keychain or TPM install,
    with `database.credential` then holding only a pointer to it.
 
+A sealed blob too large for a keychain item (a URL that carries a private
+authority's certificates; see [`MAX_ITEM_LEN`](../bookclerk_keystore/README.md#max_item_len)) stays in the file on every
+install. It is no weaker there: the key that opens it is still in the
+keychain or the TPM's store.
+
 | Header | `database.credential` holds |
 | --- | --- |
 | `BCD1` | DEK fingerprint, nonce, ciphertext |
@@ -48,7 +53,7 @@ boundary (see `docs/adr/untrusted-input-fuzzing.md`).
 | [`rehome_database_credential`](#rehome_database_credential) | function | Moves a stored credential to the master key's current store, after the master key itself moved. Does nothing when none is stored or it is already there. |
 | [`resolve_postgres_url`](#resolve_postgres_url) | function | The PostgreSQL connection URL: `[database.postgres].url_file` or `url` (or their environment overrides) when set, else, with `stored_credential = true`, the URL kept in `database.credential` (where a joined shared branch keeps its library's). A stored URL is registered for log redaction. |
 | [`DATABASE_CREDENTIAL_FILE_NAME`](#database_credential_file_name) | constant | The credential file beside `master.key`. |
-| [`MAX_SECRET_LEN`](#max_secret_len) | constant | The longest secret accepted, in bytes: a PostgreSQL URL is rarely past a few hundred. |
+| [`MAX_SECRET_LEN`](#max_secret_len) | constant | The longest secret accepted, in bytes: a PostgreSQL URL is rarely past a few hundred, plus the certificates of a private authority (`sslrootcert`), which it carries as text. |
 | [`MAX_SECRET_ID_LEN`](#max_secret_id_len) | constant | The longest secret id accepted, in bytes. |
 
 ## Structs
@@ -383,11 +388,12 @@ The credential file beside `master.key`.
 ### MAX_SECRET_LEN
 
 ```rust
-pub const MAX_SECRET_LEN: usize = 4096;
+pub const MAX_SECRET_LEN: usize = _;
 ```
 
 The longest secret accepted, in bytes: a PostgreSQL URL is rarely past
-a few hundred.
+a few hundred, plus the certificates of a private authority
+(`sslrootcert`), which it carries as text.
 
 ### MAX_SECRET_ID_LEN
 

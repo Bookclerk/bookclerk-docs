@@ -124,6 +124,7 @@ Product narrative: `docs/server/configuration.md`, `docs/server/diagnostics.md`.
 | [`cookie_secure_suffix`](#cookie_secure_suffix) | function | Append `; Secure` when the configured public origin is HTTPS. |
 | [`oidc_transaction_cookie_flags`](#oidc_transaction_cookie_flags) | function | Cookie flags for the OIDC login transaction (`state` binding). |
 | [`session_cookie_flags`](#session_cookie_flags) | function | Build common session cookie attributes (`HttpOnly; SameSite=Lax` + optional Secure). |
+| [`inline_postgres_root_cert`](#inline_postgres_root_cert) | function | Replaces a file named by the URL's `sslrootcert` with the certificates it holds, as PEM text in the same parameter. |
 | [`resolve_postgres_url`](#resolve_postgres_url) | function | Resolve the Postgres connection URL from config (env already applied). |
 | [`graphical_session_available`](#graphical_session_available) | function | True when it is reasonable to start the in-process tray (windowing + session bus). |
 | [`diagnostics_global`](#diagnostics_global) | function | Accessor for the process-global diagnostics handle. |
@@ -393,6 +394,11 @@ Connect via a standard Postgres connection URL:
 The URL contains credentials — prefer `url_file` (pointing at a secrets volume)
 or the `BOOKCLERK_DATABASE_POSTGRES_URL` environment variable over embedding the
 URL in TOML.
+
+A server on another machine is reached over TLS with its certificate
+checked, unless the URL's `sslmode` asks for a weaker check; `sslrootcert`
+names a file with a private authority's certificate, relative to
+`$BOOKCLERK_FILES_DIR`.
 
 **Fields**
 
@@ -4871,6 +4877,36 @@ pub fn session_cookie_flags(public_origin: Option<&str>) -> String
 
 Build common session cookie attributes (`HttpOnly; SameSite=Lax` + optional Secure).
 
+### inline_postgres_root_cert
+
+```rust
+pub fn inline_postgres_root_cert(url: &str, base: Option<&Path>) -> Result<String>
+```
+
+Replaces a file named by the URL's `sslrootcert` with the certificates
+it holds, as PEM text in the same parameter.
+
+The database guest is jailed and cannot read the operator's files, and a
+shared branch gets the URL without them. Only `CERTIFICATE` blocks are
+taken, so a private key in the same file, or a wrong path, never leaves
+the host.
+
+#### Arguments
+
+* `url` - The configured URL.
+* `base` - Folder a relative path is read from; `None` for the working
+  directory.
+
+#### Returns
+
+The URL as given when it names no file (no `sslrootcert`, `system`, PEM
+text already, or text that is not a URL, which the adapter refuses).
+
+#### Errors
+
+[`ConfigError::Invalid`](#configerror) when the file cannot be read, holds no
+certificate or holds too many. The message names the file, never the URL.
+
 ### resolve_postgres_url
 
 ```rust
@@ -4880,11 +4916,14 @@ pub fn resolve_postgres_url(config: &Config) -> Result<String>
 Resolve the Postgres connection URL from config (env already applied).
 
 A running verified adapter uses its pinned connection URL. For freshly
-loaded settings, `url_file` takes precedence over `url`.
+loaded settings, `url_file` takes precedence over `url`. A certificate
+file the URL names in `sslrootcert` (a relative path is under the files
+folder) is read here and returned inside the URL.
 
 #### Errors
 
-Returns an error when the operation fails.
+Returns an error, without the URL, when none is configured, or when
+`url_file` or the `sslrootcert` file cannot be read.
 
 ### graphical_session_available
 

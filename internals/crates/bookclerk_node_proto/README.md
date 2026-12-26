@@ -474,7 +474,7 @@ bytes.
 | [`SECRET_UPDATE_AAD_DOMAIN`](#secret_update_aad_domain) | constant | Domain tag that starts the associated data of a token write-back. |
 | [`UPLOAD_TOKEN_AAD_DOMAIN`](#upload_token_aad_domain) | constant | Domain tag that starts the associated data of an upload token. |
 | [`DEK_LEN`](#dek_len) | constant | Length of the data-encryption key. |
-| [`MAX_BOOTSTRAP_CREDENTIAL_BYTES`](#max_bootstrap_credential_bytes) | constant | The longest database credential (a Postgres URL) a bootstrap may carry, in bytes. |
+| [`MAX_BOOTSTRAP_CREDENTIAL_BYTES`](#max_bootstrap_credential_bytes) | constant | The longest database credential (a Postgres URL) a bootstrap may carry, in bytes: the URL also carries the certificates of a private authority (`sslrootcert`). |
 | [`MAX_SHARED_BRANCH_BOOTSTRAP_BYTES`](#max_shared_branch_bootstrap_bytes) | constant | The longest opened bootstrap accepted, in bytes. |
 | [`SHARED_BRANCH_BOOTSTRAP_AAD_DOMAIN`](#shared_branch_bootstrap_aad_domain) | constant | Domain tag that starts the associated data of a shared branch bootstrap. |
 | [`SHARED_BRANCH_BOOTSTRAP_VERSION`](#shared_branch_bootstrap_version) | constant | Version of `SharedBranchBootstrap`. |
@@ -7498,11 +7498,12 @@ Length of the data-encryption key.
 ### MAX_BOOTSTRAP_CREDENTIAL_BYTES
 
 ```rust
-pub const MAX_BOOTSTRAP_CREDENTIAL_BYTES: usize = 4096;
+pub const MAX_BOOTSTRAP_CREDENTIAL_BYTES: usize = _;
 ```
 
 The longest database credential (a Postgres URL) a bootstrap may carry,
-in bytes.
+in bytes: the URL also carries the certificates of a private authority
+(`sslrootcert`).
 
 ### MAX_SHARED_BRANCH_BOOTSTRAP_BYTES
 

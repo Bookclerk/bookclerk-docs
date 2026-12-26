@@ -24,7 +24,6 @@ See `docs/server/database.md`.
 - [`postgres::open_binding`](postgres.md#open_binding)
 - [`postgres::open_binding_existing`](postgres.md#open_binding_existing)
 - [`postgres::open_staged_schema`](postgres.md#open_staged_schema)
-- [`postgres::postgres_tcp_target`](postgres.md#postgres_tcp_target)
 - [`postgres::postgres_url_with_database`](postgres.md#postgres_url_with_database)
 - [`postgres::swap_in_staged_schema`](postgres.md#swap_in_staged_schema)
 - [`postgres::MIN_POSTGRES_MAJOR`](postgres.md#min_postgres_major)

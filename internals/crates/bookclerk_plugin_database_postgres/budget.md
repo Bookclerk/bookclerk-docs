@@ -104,7 +104,8 @@ Connects the library pool: `library` connections, opened as needed.
 
 ##### Errors
 
-Returns when the URL cannot be mediated or the first connection fails.
+Returns when the URL is refused or cannot be mediated, or the first
+connection fails.
 
 #### ConnectionBudget::maintenance
 
@@ -112,7 +113,7 @@ Returns when the URL cannot be mediated or the first connection fails.
 pub async fn maintenance(
     self: &Arc<Self>,
     url: &str,
-    search_path: Option<String>,
+    schema: Option<String>,
     size: u32,
 ) -> Result<MaintenanceConnection, DbErr>
 ```
@@ -126,8 +127,9 @@ use.
 
 ##### Arguments
 
-* `url` - Server URL (mediated here).
-* `search_path` - Schema search path for the connection, if any.
+* `url` - Server URL as configured.
+* `schema` - The one schema the connection resolves unqualified
+  names in, if not the role's own search path.
 * `size` - Connections the pool may hold: 1 for one statement at a
   time, [`MIN_POOL_CONNECTIONS`](../bookclerk_plugin_abi/db.md#min_pool_connections) for a pool that runs batches.
 

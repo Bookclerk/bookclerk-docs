@@ -5,8 +5,7 @@ PostgreSQL engine for the database plugin (SeaORM sqlx-postgres).
 | Item | Kind | Summary |
 | --- | --- | --- |
 | [`open`](#open) | function | Opens the library pool (`library` connections of `budget`) at a host-mediated connection URL (ping only; the host applies the schema). |
-| [`postgres_tcp_target`](#postgres_tcp_target) | function | TCP host/port a Postgres URL would dial (`None` for Unix-socket URLs). |
-| [`postgres_url_with_database`](#postgres_url_with_database) | function | Rewrites the database name in a Postgres URL, preserving query options. |
+| [`postgres_url_with_database`](#postgres_url_with_database) | function | Rewrites the database name in a Postgres URL, preserving query options except `dbname`, which the driver would open instead. |
 | [`current_schema`](#current_schema) | function | Schema the `conn` session resolves unqualified names in (`current_schema()`). |
 | [`open_staged_schema`](#open_staged_schema) | function | Creates an empty staging schema beside the live one and connects to it. |
 | [`swap_in_staged_schema`](#swap_in_staged_schema) | function | Swaps the staging schema in for the live one in one transaction. |
@@ -37,24 +36,16 @@ host-mediated connection URL (ping only; the host applies the schema).
 Returns an error when the operation fails, the server is older than
 [`MIN_POSTGRES_MAJOR`](#min_postgres_major), or the session encoding is not UTF8.
 
-### postgres_tcp_target
-
-```rust
-pub fn postgres_tcp_target(url: &str) -> Option<(String, u16)>
-```
-
-TCP host/port a Postgres URL would dial (`None` for Unix-socket URLs).
-
-Query `host` / `hostaddr` / `port` override the URL authority. A `host`
-that starts with `/` is a libpq directory for `.s.PGSQL.{port}`.
-
 ### postgres_url_with_database
 
 ```rust
 pub fn postgres_url_with_database(url: &str, database: &str) -> String
 ```
 
-Rewrites the database name in a Postgres URL, preserving query options.
+Rewrites the database name in a Postgres URL, preserving query options
+except `dbname`, which the driver would open instead.
+
+Text that is not a URL comes back unchanged; no connection accepts it.
 
 ### current_schema
 
