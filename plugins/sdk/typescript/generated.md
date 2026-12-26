@@ -7481,7 +7481,9 @@ scheme:
   | "hardcoverBook"
   | "hardcoverEdition"
   | "catalogEdition"
-  | "catalogWork";
+  | "catalogWork"
+  | "sourceEdition"
+  | "sourceWork";
 ```
 
 Scheme the value belongs to; it decides the identifier's level.

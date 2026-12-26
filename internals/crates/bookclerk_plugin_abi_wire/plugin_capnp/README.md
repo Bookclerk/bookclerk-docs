@@ -85,6 +85,7 @@ Included at crate root because `capnpc` emits `crate::plugin_capnp` paths.
 | [`MAX_REFRESHED_CREDENTIAL_BYTES`](#max_refreshed_credential_bytes) | constant |  |
 | [`MAX_EVENT_CURSOR_BYTES`](#max_event_cursor_bytes) | constant |  |
 | [`MAX_IDENTIFIER_BYTES`](#max_identifier_bytes) | constant |  |
+| [`MAX_EXTERNAL_ID_BYTES`](#max_external_id_bytes) | constant |  |
 | [`MAX_CRON_BYTES`](#max_cron_bytes) | constant |  |
 | [`MAX_CONFIG_PAYLOAD_BYTES`](#max_config_payload_bytes) | constant |  |
 | [`MAX_EVENT_PAYLOAD_BYTES`](#max_event_payload_bytes) | constant |  |
@@ -967,6 +968,8 @@ pub enum IdentifierScheme {
     HardcoverEdition = 5,
     CatalogEdition = 6,
     CatalogWork = 7,
+    SourceEdition = 8,
+    SourceWork = 9,
 }
 ```
 
@@ -1671,6 +1674,12 @@ pub const MAX_EVENT_CURSOR_BYTES: u32 = 512;
 
 ```rust
 pub const MAX_IDENTIFIER_BYTES: u32 = 64;
+```
+
+### MAX_EXTERNAL_ID_BYTES
+
+```rust
+pub const MAX_EXTERNAL_ID_BYTES: u32 = 193;
 ```
 
 ### MAX_CRON_BYTES

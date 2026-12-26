@@ -1082,7 +1082,7 @@ Ordinal-ordered `HoldingAccess` wire names (index = Cap'n Proto ordinal).
 ### IDENTIFIER\_SCHEMES
 
 ```ts
-const IDENTIFIER_SCHEMES: readonly ["isbn", "asin", "openLibraryEdition", "openLibraryWork", "hardcoverBook", "hardcoverEdition", "catalogEdition", "catalogWork"];
+const IDENTIFIER_SCHEMES: readonly ["isbn", "asin", "openLibraryEdition", "openLibraryWork", "hardcoverBook", "hardcoverEdition", "catalogEdition", "catalogWork", "sourceEdition", "sourceWork"];
 ```
 
 Scheme of an external identifier. The scheme fixes whether the id names a
@@ -1517,6 +1517,18 @@ const MAX_EVENT_PAYLOAD_BYTES: 65536;
 ```
 
 Maximum decoded size of a domain-event scalar payload (not a stream).
+
+***
+
+### MAX\_EXTERNAL\_ID\_BYTES
+
+```ts
+const MAX_EXTERNAL_ID_BYTES: 193;
+```
+
+Maximum length (bytes) of an `Identifier.value` in the replies the host
+checks (`MetadataEditions`, `WantedTitles`): a source id's 64-byte label,
+a colon and 128 bytes of value.
 
 ***
 

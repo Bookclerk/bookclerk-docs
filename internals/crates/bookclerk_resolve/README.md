@@ -27,8 +27,10 @@ replay test and the store all drive the same code.
 ## Re-exports
 
 - [`bookclerk_language::normalize_language`](../bookclerk_language/README.md#normalize_language)
+- [`identifiers::is_source_label`](identifiers.md#is_source_label)
 - [`identifiers::normalize_identifier`](identifiers.md#normalize_identifier)
 - [`identifiers::IdentifierKey`](identifiers.md#identifierkey)
+- [`identifiers::RESERVED_SOURCE_LABELS`](identifiers.md#reserved_source_labels)
 - [`kinds::Abridgement`](kinds.md#abridgement)
 - [`kinds::CreditRole`](kinds.md#creditrole)
 - [`kinds::Entitlement`](kinds.md#entitlement)

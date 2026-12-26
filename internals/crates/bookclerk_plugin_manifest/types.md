@@ -10,6 +10,7 @@ Semantic rules that cannot be expressed in serde alone live in
 | Item | Kind | Summary |
 | --- | --- | --- |
 | [`MediaManifest`](#mediamanifest) | struct | `[media]`: the work kinds and edition carriers a storefront or metadata provider reports, and the carriers a storefront can download. |
+| [`SourceIdsManifest`](#sourceidsmanifest) | struct | `[source_ids]`: the sources whose own ids the plugin reports for a book (`IdentifierScheme::SourceEdition` / `SourceWork`, values `label:value`), by label. |
 | [`AcquireManifest`](#acquiremanifest) | struct | `[acquire]`: how fast the host may download from one store account of this storefront when it starts the downloads itself. |
 | [`MetadataCallUnits`](#metadatacallunits) | struct | Units one metadata call costs, per method (`[metadata.call_units]`). |
 | [`MetadataManifest`](#metadatamanifest) | struct | `[metadata]`: how a metadata provider's calls reach its service. |
@@ -80,6 +81,7 @@ Semantic rules that cannot be expressed in serde alone live in
 | [`is_reserved_queue_name`](#is_reserved_queue_name) | function | True when `name` starts with a `RESERVED_QUEUE_PREFIXES` entry. |
 | [`ALL_ENTRYPOINTS`](#all_entrypoints) | constant | Every entrypoint in declaration order (mirrors the Cap'n Proto enum). |
 | [`REGISTRY_ENTRYPOINTS`](#registry_entrypoints) | constant | Entrypoints the host loads into their own registry (sources, destinations, database adapters) rather than the integration registry. |
+| [`MAX_SOURCE_ID_LABELS`](#max_source_id_labels) | constant | Most labels each list of `[source_ids]` may hold. |
 | [`MAX_DOWNLOADS_PER_DAY`](#max_downloads_per_day) | constant | Most downloads a day `[acquire].downloads_per_day` may declare. |
 | [`MAX_MIN_GAP_SECONDS`](#max_min_gap_seconds) | constant | Longest gap between downloads `[acquire].min_gap_seconds` may declare (one day). |
 | [`MAX_COOLDOWN_SECONDS`](#max_cooldown_seconds) | constant | Longest cool-down `[acquire].cooldown_seconds` may declare (one week). |
@@ -188,6 +190,56 @@ pub fn to_wire(&self) -> MediaSupport
 ```
 
 The declaration in its wire shape, as `describe()` returns it.
+
+Implements: `Clone`, `Debug`, `Default`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`
+
+### SourceIdsManifest
+
+```rust
+pub struct SourceIdsManifest {
+    pub editions: Vec<String>,
+    pub works: Vec<String>,
+}
+```
+
+`[source_ids]`: the sources whose own ids the plugin reports for a book
+(`IdentifierScheme::SourceEdition` / `SourceWork`, values
+`label:value`), by label.
+
+Each label is a public catalogue's id, the same for everyone: never an
+order, licence or account id. The host drops an id whose label the
+plugin did not declare for its level.
+
+**Fields**
+
+- `editions`: Labels whose ids name an edition.
+- `works`: Labels whose ids name a work.
+
+#### SourceIdsManifest::allows
+
+```rust
+pub fn allows(&self, id: &Identifier) -> bool
+```
+
+Whether the plugin may report `id`: true for every scheme but the
+two of source ids, which need their label declared for their level.
+
+#### SourceIdsManifest::validate
+
+```rust
+pub fn validate(&self) -> Result<()>
+```
+
+Checks the labels, without the plugin's entrypoints
+([`PluginManifest`](#pluginmanifest) checks those).
+
+The same rules, with the same messages, run in the TypeScript and
+Python author tools (`manifest-cases.json`).
+
+##### Errors
+
+Returns [`Error::Message`](error.md#error) when both lists are empty, a list is too
+long or repeats a label, or a label is reserved or has another form.
 
 Implements: `Clone`, `Debug`, `Default`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`
 
@@ -1540,6 +1592,7 @@ pub struct PluginManifest {
     pub webhooks: Vec<WebhookManifest>,
     pub credentials: Option<CredentialSharing>,
     pub media: Option<MediaManifest>,
+    pub source_ids: Option<SourceIdsManifest>,
     pub acquire: Option<AcquireManifest>,
     pub metadata_files: Option<MetadataFilesManifest>,
     pub metadata: Option<MetadataManifest>,
@@ -1641,6 +1694,9 @@ rejected.
   export the `storefront` or `metadata` entrypoint and forbidden for
   every other plugin. `describe()` must return the same lists; see
   [`MediaManifest`](#mediamanifest).
+- `source_ids`: Sources whose own ids the plugin reports (`[source_ids]`): optional,
+  for plugins that export the `storefront`, `metadata` or
+  `metadataFiles` entrypoint; see [`SourceIdsManifest`](#sourceidsmanifest).
 - `acquire`: How fast the host may download from one store account (`[acquire]`):
   optional, storefronts only; see [`AcquireManifest`](#acquiremanifest).
 - `metadata_files`: Metadata file dialects (`[metadata_files]`): required for plugins
@@ -2819,6 +2875,14 @@ destinations, database adapters) rather than the integration registry.
 
 Crons are rejected beside these, and job triggers beside them stay on
 that registry's session instead of making the plugin an integration.
+
+### MAX_SOURCE_ID_LABELS
+
+```rust
+pub const MAX_SOURCE_ID_LABELS: usize = 32;
+```
+
+Most labels each list of `[source_ids]` may hold.
 
 ### MAX_DOWNLOADS_PER_DAY
 

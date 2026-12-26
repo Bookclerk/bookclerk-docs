@@ -6,6 +6,8 @@ External identifiers: normalisation and the key they are stored under.
 | --- | --- | --- |
 | [`IdentifierKey`](#identifierkey) | struct | One normalised external identifier, as stored and compared. |
 | [`normalize_identifier`](#normalize_identifier) | function | Trims and normalises an identifier value for its scheme. |
+| [`is_source_label`](#is_source_label) | function | Whether `label` may name a source's ids: 1 to 64 lower-case letters, digits, dashes and underscores, and not one of `RESERVED_SOURCE_LABELS`. |
+| [`RESERVED_SOURCE_LABELS`](#reserved_source_labels) | constant | Labels no source id may carry: each names a kind of identifier that has a scheme of its own, here or in the global catalog's index. |
 
 ## Structs
 
@@ -100,7 +102,10 @@ Trims and normalises an identifier value for its scheme.
 ASINs are upper-cased. ISBNs lose hyphens, spaces and Unicode dashes,
 are upper-cased (`x` check digit), and a valid ISBN-10 becomes its
 ISBN-13. OpenLibrary and Hardcover ids are kept as given;
-a global catalog id is upper-cased and must have its form.
+a global catalog id is upper-cased and must have its form. A source id
+is `label:value`: a label of lower-case letters, digits, `-` and `_`
+that is not reserved, and a value kept as given but for Unicode
+composition (NFC).
 
 #### Arguments
 
@@ -109,4 +114,26 @@ a global catalog id is upper-cased and must have its form.
 
 #### Returns
 
-`None` when the value is blank.
+`None` when the value is blank, or a catalog or source id that is not in
+its form.
+
+### is_source_label
+
+```rust
+pub fn is_source_label(label: &str) -> bool
+```
+
+Whether `label` may name a source's ids: 1 to 64 lower-case letters,
+digits, dashes and underscores, and not one of
+[`RESERVED_SOURCE_LABELS`](#reserved_source_labels).
+
+## Constants
+
+### RESERVED_SOURCE_LABELS
+
+```rust
+pub const RESERVED_SOURCE_LABELS: &[&str] = _;
+```
+
+Labels no source id may carry: each names a kind of identifier that has
+a scheme of its own, here or in the global catalog's index.

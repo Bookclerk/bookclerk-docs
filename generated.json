@@ -463,6 +463,7 @@
     "internals/crates/bookclerk_plugin_abi/settings_schema",
     "internals/crates/bookclerk_plugin_abi/sign_in",
     "internals/crates/bookclerk_plugin_abi/sockets",
+    "internals/crates/bookclerk_plugin_abi/source_ids",
     "internals/crates/bookclerk_plugin_abi/tail",
     "internals/crates/bookclerk_plugin_abi/wanted_titles",
     "internals/crates/bookclerk_plugin_abi/webhooks",

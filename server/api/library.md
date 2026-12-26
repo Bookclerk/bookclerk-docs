@@ -31132,7 +31132,9 @@ Schema:
                     "hardcover_book",
                     "hardcover_edition",
                     "catalog_edition",
-                    "catalog_work"
+                    "catalog_work",
+                    "source_edition",
+                    "source_work"
                   ]
                 },
                 "value": {

@@ -4973,6 +4973,15 @@ pub fn describe_snapshot(&self) -> &PluginDescribe
 
 Snapshot from the guest `describe()` call at spawn.
 
+#### PluginSession::source_ids
+
+```rust
+pub fn source_ids(&self) -> &SourceIdsManifest
+```
+
+Sources whose own ids the plugin declares (`[source_ids]`); empty
+when it has no such table.
+
 #### PluginSession::grant
 
 ```rust

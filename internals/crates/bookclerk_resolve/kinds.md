@@ -228,6 +228,8 @@ pub enum IdentifierScheme {
     HardcoverEdition,
     CatalogEdition,
     CatalogWork,
+    SourceEdition,
+    SourceWork,
 }
 ```
 
@@ -243,6 +245,9 @@ Scheme of an external identifier; it fixes level and strength.
 - `HardcoverEdition`: Hardcover edition id (decimal); a strong edition identifier.
 - `CatalogEdition`: Global catalog id of an edition (`E…`); a strong edition identifier.
 - `CatalogWork`: Global catalog id of a work (`W…`); names a work.
+- `SourceEdition`: Another source's id of an edition, as `label:value`; a strong
+  edition identifier.
+- `SourceWork`: Another source's id of a work, as `label:value`; names a work.
 
 #### IdentifierScheme::ALL
 

@@ -7790,6 +7790,8 @@ pub enum IdentifierScheme {
     HardcoverEdition,
     CatalogEdition,
     CatalogWork,
+    SourceEdition,
+    SourceWork,
 }
 ```
 
@@ -7809,6 +7811,11 @@ work or an edition, and whether it is strong (unique) or weak (shared).
   characters); strong.
 - `CatalogWork`: Global catalog id of a work (`W` and 26 Crockford base32 characters);
   names the work, not an edition.
+- `SourceEdition`: Any other source's id of an edition, as `label:value`
+  (`librivox:47`); strong. The label is one the plugin declares under
+  `\[source_ids\]`, so a new source needs no scheme of its own.
+- `SourceWork`: Any other source's id of a work, as `label:value`; names the work, not
+  an edition.
 
 #### IdentifierScheme::wire_name
 
