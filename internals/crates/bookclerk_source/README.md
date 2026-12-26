@@ -62,6 +62,7 @@ Product narrative: `docs/plugins/README.md`. Style: `docs/contributing/code-docu
 - [`bookclerk_storefront::FeedHit`](../bookclerk_storefront/README.md#feedhit)
 - [`bookclerk_storefront::FeedHits`](../bookclerk_storefront/README.md#feedhits)
 - [`bookclerk_storefront::FeedQuery`](../bookclerk_storefront/README.md#feedquery)
+- [`bookclerk_storefront::FetchedPdf`](../bookclerk_storefront/README.md#fetchedpdf)
 - [`bookclerk_storefront::ImportCredentialsOptions`](../bookclerk_storefront/README.md#importcredentialsoptions)
 - [`bookclerk_storefront::LoginOptions`](../bookclerk_storefront/README.md#loginoptions)
 - [`bookclerk_storefront::OAuthProgress`](../bookclerk_storefront/README.md#oauthprogress)

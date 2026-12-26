@@ -6094,7 +6094,7 @@ in-process. Packaging / naming knobs stay host-side.
 - `widevineCdmPath`: Local Widevine `.wvd` path granted to the guest. Omitted when absent (wire zero value).
 - `widevineCdmProvider`: The outside service that may hand out a Widevine device file for this account: `default` for the one the plugin knows, or the service's URL. Sent only once the account's owner allowed that service. Empty means they have not: send nothing to any service, and when the download needs a file fail with `forbidden` and `details.reason = "cdm_service_not_allowed"`; the host then asks the owner. `off` means the operator turned it off. Omitted when absent (wire zero value).
 - `downloadCover`: When true, download a cover image alongside audio.
-- `downloadPdf`: When true, download a companion PDF when the store exposes one.
+- `downloadPdf`: When true, hand back the title's companion PDF as a `companionPdf` file when the store has one.
 - `coverSize`: Cover image size request (`500`, `1215`, or `native`).
 - `chapterLayout`: Preferred chapter API layout when fetching (`tree` or `flat`).
 - `stripAudibleBrandAudio`: When true, trim Audible brand intro/outro from the remux window.
@@ -11837,9 +11837,9 @@ guests decrypt before responding.
 **Attributes**
 
 - `mediaKind`: Carrier of what was fetched. Must be one of the storefront's declared `MediaSupport.fetches`; `unspecified` is refused.
-- `files`: The title's files, streamed: the edition's ordered `part`s or one `whole` file, plus an optional `cover`, at most `maxFetchedFiles`.
+- `files`: The title's files, streamed: the edition's ordered `part`s or one `whole` file, plus an optional `cover` and the other single files of `FetchedFileRole`, at most `maxFetchedFiles`.
 - `chapters`: Chapter markers; empty when unknown.
-- `pdfUrl`: Companion PDF download URL when the store exposes one; the host downloads it itself. Omitted when absent (wire zero value).
+- `pdfUrl`: Retired: hosts ignore it and never fetch an address a guest names. Hand the PDF back as a `companionPdf` file. Omitted when absent (wire zero value).
 - `refreshedCredentials`: The account's credentials as the guest holds them after refreshing them during the fetch, as in `ScanPage.refreshedCredentials`. Empty when nothing changed. Omitted when absent (wire zero value).
 - `chapterKind`: What `chapters` marks. The host ranks literary chapters above track boundaries when it decides an edition's chapters.
 - `leadInCutMs`: Milliseconds of the store's own timeline cut from the start of these files (a brand intro the guest trimmed); 0 when nothing was cut. The host adds it to a position on the files before it sends the position to the store, and takes it off a position the store reports. Omitted when absent (wire zero value).

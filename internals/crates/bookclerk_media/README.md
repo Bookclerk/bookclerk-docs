@@ -43,10 +43,12 @@ links, so no host binary carries them.
 | [`MediaOutcome`](#mediaoutcome) | struct | Outcome of a successful media operation. |
 | [`MediaError`](#mediaerror) | enum | Errors from in-process codecs, MP4 plumbing, and confined media workers. |
 | [`MediaJob`](#mediajob) | enum | A single codec operation. |
-| [`MediaJobOutput`](#mediajoboutput) | enum | What a finished job produced. |
+| [`MediaJobOutput`](#mediajoboutput-1) | enum | What a finished job produced. Names no path: the host knows where it asked for the output, and takes nobody's word for where it is. |
 | [`MediaJobReply`](#mediajobreply) | enum | Wire form of a finished job. `Result` is not `Serialize`, so the worker and the pool exchange this instead. |
 | [`Confinement`](#confinement) | enum | How strictly a worker must be confined before it will process a job. |
-| [`check_archive_report`](#check_archive_report) | function | Checks a worker's report against the limits and the files on disk. |
+| [`ReplyError`](#replyerror) | enum | Why a reply gave no result. |
+| [`ReplyRules`](#replyrules) | enum | What a job's reply may say, from the job alone. |
+| [`check_archive_report`](#check_archive_report) | function | Checks a worker's report against the limits and the files on disk, which the worker must no longer be able to change. |
 | [`extract_archive`](#extract_archive) | function | Expands `input` into the empty folder `output_dir` in a confined media worker, then checks the result. |
 | [`scale_chapters_to_duration`](#scale_chapters_to_duration) | function | Scale rebased chapter starts so they span the probed plain-audio duration. |
 | [`bookclerk_tool_tag`](#bookclerk_tool_tag) | function | `bookclerk <version>` string embedded in encoder / freeform TOOL tags. |
@@ -56,6 +58,7 @@ links, so no host binary carries them.
 | [`init_pool_from_config`](#init_pool_from_config) | function | Build the pool from `[media]` config and install it, logging what it will do. |
 | [`pool`](#pool) | function | The process-wide pool, creating a default one if startup never installed it. |
 | [`replace_pool`](#replace_pool) | function | Swap in `pool`, returning the one it replaced. |
+| [`parse_reply`](#parse_reply) | function | Reads the reply a worker wrote to the job `rules` describes. |
 | [`header_boxes`](#header_boxes) | function | Reads a stored MP4's `ftyp` box followed by its `moov` box, found by walking the top-level box headers with ranged reads. Only the headers and those two boxes are read, never the audio. |
 | [`encode_to_mp3`](#encode_to_mp3) | function | Re-encode audio to MP3 via Symphonia + LAME (classic Libation `DecryptToLossy`). |
 | [`encode_to_opus`](#encode_to_opus) | function | Encode audio to Ogg Opus via Symphonia + kodecs-opus. |
@@ -75,6 +78,8 @@ links, so no host binary carries them.
 | [`WORKER_BIN_ENV`](#worker_bin_env) | constant | Environment variable naming the worker binary explicitly. |
 | [`WORKER_BIN_NAME`](#worker_bin_name) | constant | File name of the worker binary when it sits beside the host executable. |
 | [`WORKER_ENFORCEMENT_ENV`](#worker_enforcement_env) | constant | Environment variable the pool sets on each worker to select its failure mode. |
+| [`MAX_MESSAGE_CHARS`](#max_message_chars) | constant | Most characters of a worker's own words kept in an error. |
+| [`MAX_REPLY_BYTES`](#max_reply_bytes) | constant | Most bytes any reply may take, whatever its job could answer. |
 | [`MAX_STREAM_VIEW_INPUT_BYTES`](#max_stream_view_input_bytes) | constant | Largest `ftyp` and `moov` a stream view reads: a `moov` holds every track's sample tables, a few MiB for a long book. |
 | [`TAG_WORKER_ARG`](#tag_worker_arg) | constant | First worker argument that selects the tag reader. |
 
@@ -82,17 +87,12 @@ links, so no host binary carries them.
 
 - [`bookclerk_cover::CoverSet`](../bookclerk_cover/README.md#coverset)
 - [`bookclerk_cover::CoverSize`](../bookclerk_cover/README.md#coversize)
+- [`bookclerk_mp4::TrimRange`](../bookclerk_mp4/README.md#trimrange)
 - [`bookclerk_mp4::brand_durations_from_chapter_info`](../bookclerk_mp4/README.md#brand_durations_from_chapter_info)
 - [`bookclerk_mp4::brand_trim_range`](../bookclerk_mp4/README.md#brand_trim_range)
 - [`bookclerk_mp4::rebase_chapters_after_brand_trim`](../bookclerk_mp4/README.md#rebase_chapters_after_brand_trim)
 - [`bookclerk_mp4::runtime_length_ms_from_chapter_info`](../bookclerk_mp4/README.md#runtime_length_ms_from_chapter_info)
 - [`bookclerk_mp4::BrandDurations`](../bookclerk_mp4/README.md#branddurations)
-- [`bookclerk_mp4::extract_mp4a_config`](../bookclerk_mp4/README.md#extract_mp4a_config)
-- [`bookclerk_mp4::parse_mp4`](../bookclerk_mp4/README.md#parse_mp4)
-- [`bookclerk_mp4::track_duration_ms`](../bookclerk_mp4/README.md#track_duration_ms)
-- [`bookclerk_mp4::Mp4aConfig`](../bookclerk_mp4/README.md#mp4aconfig)
-- [`bookclerk_mp4::SampleEntryKind`](../bookclerk_mp4/README.md#sampleentrykind)
-- [`bookclerk_mp4::TrimRange`](../bookclerk_mp4/README.md#trimrange)
 - [`bookclerk_tags::ByteSpan`](../bookclerk_tags/README.md#bytespan)
 - [`bookclerk_tags::TagRecord`](../bookclerk_tags/README.md#tagrecord)
 - [`pcm_wire::PcmHeader`](pcm_wire.md#pcmheader)
@@ -688,12 +688,18 @@ pub async fn run(&self, job: MediaJob) -> Result<MediaJobOutput>
 
 Run `job`, waiting for a free slot first.
 
+The job writes in a folder of its own, and its result is moved to
+where `job` asks for it, and checked there, once the worker is done
+(`crate::adopt`). A job past its deadline (`job_deadline`) is killed.
+
 ##### Errors
 
 Returns [`MediaError::NotIsolated`](#mediaerror) when confinement is required but no
 worker binary was found, [`MediaError::Worker`](#mediaerror) when the worker cannot
-be started, exits without a reply, or returns something unparseable,
-and propagates the job's own error otherwise.
+be started, exits without a reply, takes too long, or returns
+something the job could not have ([`parse_reply`](#parse_reply)),
+[`MediaError::OutputMissing`](#mediaerror) when it wrote no regular file, and
+propagates the job's own error otherwise.
 
 #### MediaPool::probe_file
 
@@ -888,7 +894,7 @@ Outcome of a successful media operation.
 
 - `output`: Absolute path of the written media file.
 
-Implements: `Clone`, `Debug`, `From<MediaJobOutput>`
+Implements: `Clone`, `Debug`
 
 ## Enums
 
@@ -1029,6 +1035,15 @@ Directories rather than files, because the codecs stage output through
 temporary files alongside the destination and Landlock rules apply to a
 path and everything beneath it.
 
+#### MediaJob::output
+
+```rust
+pub fn output(&self) -> Option<&Path>
+```
+
+The one file the job writes; `None` for a job that writes nothing or
+a folder.
+
 #### MediaJob::label
 
 ```rust
@@ -1058,42 +1073,32 @@ Implements: `Clone`, `Debug`, `Deserialize<'de>`, `Serialize`
 
 ```rust
 pub enum MediaJobOutput {
-    File { output: PathBuf },
-    FileWithChapters { output: PathBuf, chapters: Vec<(String, u64)>, track: Option<u32> },
+    File,
+    FileWithChapters { chapters: Vec<(String, u64)>, track: Option<u32> },
     Chapters { chapters: Vec<(String, u64)> },
-    StreamView { output: PathBuf, source_start: u64, source_len: u64 },
+    StreamView { source_start: u64, source_len: u64 },
     Extracted { report: Box<ExtractReport> },
 }
 ```
 
-What a finished job produced.
+What a finished job produced. Names no path: the host knows where it
+asked for the output, and takes nobody's word for where it is.
 
 **Variants**
 
 - `File`: A single written file.
-  - `output`: Path to the written media file.
 - `FileWithChapters`: A written file plus the chapter list that was muxed into it.
-  - `output`: Path to the written media file.
   - `chapters`: Chapter titles paired with start offsets in milliseconds.
   - `track`: The audio track read from a single input, by its container's id
     ([`crate::PackagedM4b::track`](#packagedm4b)).
 - `Chapters`: Adjusted chapter starts; writes nothing.
   - `chapters`: Chapter titles paired with start offsets in milliseconds.
-- `StreamView`: A single-stream view's header, written to `output`, and the range
-  of the stored file that follows it.
-  - `output`: Path to the written header.
+- `StreamView`: A single-stream view's header, written to the job's output, and the
+  range of the stored file that follows it.
   - `source_start`: Where the view's media begins in the stored file.
   - `source_len`: How many bytes of the stored file follow the header.
 - `Extracted`: What an archive expansion wrote and refused.
   - `report`: The walk's report; the host re-checks it before trusting it.
-
-#### MediaJobOutput::output
-
-```rust
-pub fn output(&self) -> Option<&Path>
-```
-
-The written file, when this job produced one.
 
 #### MediaJobOutput::packaged_track
 
@@ -1111,7 +1116,7 @@ pub fn chapters(&self) -> Option<&[(String, u64)]>
 
 The chapter list, when this job produced one.
 
-Implements: `Clone`, `Debug`, `Deserialize<'de>`, `Eq`, `From<MediaJobOutput>`, `PartialEq`, `Serialize`
+Implements: `Clone`, `Debug`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`
 
 ### MediaJobReply
 
@@ -1173,6 +1178,76 @@ The value to pass through [`WORKER_ENFORCEMENT_ENV`](#worker_enforcement_env).
 
 Implements: `Clone`, `Copy`, `Debug`, `Default`, `Eq`, `PartialEq`
 
+### ReplyError
+
+```rust
+pub enum ReplyError {
+    Empty,
+    TooLarge(usize),
+    Unparseable(String),
+    Broken(String),
+    Failed(String),
+}
+```
+
+Why a reply gave no result.
+
+**Variants**
+
+- `Empty`: The worker wrote nothing.
+- `TooLarge`: The reply is larger than this many bytes.
+- `Unparseable`: The reply is not a reply: why, and how it begins.
+- `Broken`: The reply breaks a rule of the job it answers.
+- `Failed`: The job failed, in the worker's words (cut to [`MAX_MESSAGE_CHARS`](#max_message_chars),
+  control characters as spaces).
+
+Implements: `Clone`, `Debug`, `Display`, `Eq`, `Error`, `PartialEq`
+
+### ReplyRules
+
+```rust
+pub enum ReplyRules {
+    File,
+    Package { parts: usize, max_title_bytes: usize },
+    Align { titles: Vec<String> },
+    StreamView,
+    Extract { limits: Limits },
+}
+```
+
+What a job's reply may say, from the job alone.
+
+**Variants**
+
+- `File`: The job writes one file and says nothing about it.
+- `Package`: Packaging: at most one chapter per part, in order.
+  - `parts`: How many parts the job packages.
+  - `max_title_bytes`: Longest title allowed, in bytes.
+- `Align`: Chapter alignment: the job's own titles, each with a new start.
+  - `titles`: The titles the job sent, in order.
+- `StreamView`: A stream view's header and the range that follows it.
+- `Extract`: An archive expansion under these caps.
+  - `limits`: The caps the job ran under.
+
+#### ReplyRules::of
+
+```rust
+pub fn of(job: &MediaJob) -> Self
+```
+
+What the reply to `job` may say.
+
+#### ReplyRules::max_bytes
+
+```rust
+pub fn max_bytes(&self) -> usize
+```
+
+Most bytes the reply may take, never over [`MAX_REPLY_BYTES`]: the
+host stops reading, and stops the worker, past it.
+
+Implements: `Clone`, `Debug`, `Eq`, `PartialEq`
+
 ## Functions
 
 ### check_archive_report
@@ -1185,7 +1260,8 @@ pub fn check_archive_report(
 ) -> Result<()>
 ```
 
-Checks a worker's report against the limits and the files on disk.
+Checks a worker's report against the limits and the files on disk, which
+the worker must no longer be able to change.
 
 #### Errors
 
@@ -1205,8 +1281,9 @@ Expands `input` into the empty folder `output_dir` in a confined media
 worker, then checks the result.
 
 The report is validated against `limits` ([`ExtractReport::validate`](../bookclerk_archive/README.md#extractreportvalidate)),
-and every file it lists must be a regular file (not a link) at its path
-under `output_dir`, with the size the report states. A stopped walk is
+and every file it lists must be a regular file (not a link, nor reached
+through one) at its path under `output_dir`, with the size the report
+states. Nothing else the worker wrote is kept. A stopped walk is
 returned as is: the caller discards the folder.
 
 #### Arguments
@@ -1283,15 +1360,16 @@ packaging and worker failures otherwise.
 ### init_pool
 
 ```rust
-pub fn init_pool(pool: MediaPool) -> Result<(), MediaPool>
+pub fn init_pool(pool: MediaPool) -> Result<(), Box<MediaPool>>
 ```
 
 Install the process-wide pool if none is installed yet.
 
 #### Errors
 
-Returns the rejected pool when one was already installed. Use
-[`replace_pool`](#replace_pool) to swap a pool that is already running.
+Returns the rejected pool, boxed to keep the result small, when one was
+already installed. Use [`replace_pool`](#replace_pool) to swap a pool that is already
+running.
 
 ### init_pool_from_config
 
@@ -1338,6 +1416,27 @@ at spawn and cannot be changed afterwards.
 While the outgoing pool drains, total codec concurrency can briefly reach the
 old pool's in-flight count plus the new pool's limit. That overshoot only
 shrinks, since the old pool never admits another job.
+
+### parse_reply
+
+```rust
+pub fn parse_reply(rules: &ReplyRules, bytes: &[u8]) -> Result<MediaJobOutput, ReplyError>
+```
+
+Reads the reply a worker wrote to the job `rules` describes.
+
+#### Arguments
+
+* `rules` - What the job's reply may say.
+* `bytes` - Everything the worker wrote to stdout (untrusted).
+
+#### Returns
+
+The job's result. The files it speaks of are not looked at here.
+
+#### Errors
+
+Returns the [`ReplyError`](#replyerror) saying why there is no result.
 
 ### header_boxes
 
@@ -1564,6 +1663,22 @@ pub const WORKER_ENFORCEMENT_ENV: &str = "BOOKCLERK_MEDIA_WORKER_ENFORCEMENT";
 ```
 
 Environment variable the pool sets on each worker to select its failure mode.
+
+### MAX_MESSAGE_CHARS
+
+```rust
+pub const MAX_MESSAGE_CHARS: usize = 2000;
+```
+
+Most characters of a worker's own words kept in an error.
+
+### MAX_REPLY_BYTES
+
+```rust
+pub const MAX_REPLY_BYTES: usize = _;
+```
+
+Most bytes any reply may take, whatever its job could answer.
 
 ### MAX_STREAM_VIEW_INPUT_BYTES
 

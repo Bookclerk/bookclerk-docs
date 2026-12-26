@@ -13,12 +13,28 @@ target drives the same code the drain runs.
 
 | Item | Kind | Summary |
 | --- | --- | --- |
-| [`extension_for`](#extension_for) | function | The extension for a file the guest says is `content_type`, from a fixed list; `None` for a type the list does not hold, or none. |
+| [`looks_like_pdf`](#looks_like_pdf) | function | Whether a file starts like a PDF: the `%PDF-` header lies whole within its first `PDF_HEAD_BYTES`. The host keeps a `companionPdf` only when it does, so a store's error page is never stored as the book's PDF. |
+| [`extension_for`](#extension_for) | function | The extension for a file the guest says is `content_type`, from a fixed list; `None` for a type the list does not hold, or none. A `companionPdf` is a `pdf` whatever the guest says: the host keeps it only when `looks_like_pdf` agrees. |
 | [`sniff_extension`](#sniff_extension) | function | The extension a file's first bytes show, for a file the guest gave no known content type; `None` when they match no format on the list. |
 | [`FETCHED_EXTENSIONS`](#fetched_extensions) | constant | Every extension the host names drained files with: what acquire reads a fetched file's format from. |
 | [`SNIFF_HEAD_BYTES`](#sniff_head_bytes) | constant | How many of a file's first bytes `sniff_extension` looks at; bytes past it never change the answer. Room for a whole EBML header, whose `DocType` follows at most a few small elements in any muxer's output (WebM's is about 31 bytes). |
+| [`PDF_HEAD_BYTES`](#pdf_head_bytes) | constant | How many of a file's first bytes `looks_like_pdf` looks at: PDF readers accept a header that starts anywhere in the first 1024. |
 
 ## Functions
+
+### looks_like_pdf
+
+```rust
+pub fn looks_like_pdf(head: &[u8]) -> bool
+```
+
+Whether a file starts like a PDF: the `%PDF-` header lies whole within
+its first [`PDF_HEAD_BYTES`](#pdf_head_bytes). The host keeps a `companionPdf` only when
+it does, so a store's error page is never stored as the book's PDF.
+
+#### Arguments
+
+* `head` - The file's first bytes (untrusted).
 
 ### extension_for
 
@@ -30,7 +46,9 @@ pub fn extension_for(
 ```
 
 The extension for a file the guest says is `content_type`, from a fixed
-list; `None` for a type the list does not hold, or none.
+list; `None` for a type the list does not hold, or none. A
+`companionPdf` is a `pdf` whatever the guest says: the host keeps it only
+when [`looks_like_pdf`](#looks_like_pdf) agrees.
 
 #### Arguments
 
@@ -63,7 +81,7 @@ MP4 audio is named by the file's role, whatever brand it carries, as
 
 #### Returns
 
-One of [`FETCHED_EXTENSIONS`](#fetched_extensions) other than `json`, or `None`.
+One of [`FETCHED_EXTENSIONS`](#fetched_extensions) other than `json` and `pdf`, or `None`.
 
 ## Constants
 
@@ -86,3 +104,12 @@ How many of a file's first bytes [`sniff_extension`](#sniff_extension) looks at;
 it never change the answer. Room for a whole EBML header, whose
 `DocType` follows at most a few small elements in any muxer's output
 (WebM's is about 31 bytes).
+
+### PDF_HEAD_BYTES
+
+```rust
+pub const PDF_HEAD_BYTES: usize = 1024;
+```
+
+How many of a file's first bytes [`looks_like_pdf`](#looks_like_pdf) looks at: PDF readers
+accept a header that starts anywhere in the first 1024.

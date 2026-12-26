@@ -2381,7 +2381,8 @@ role:
   | "cover"
   | "catalogRecord"
   | "annotations"
-  | "archive";
+  | "archive"
+  | "companionPdf";
 ```
 
 What the file is to the edition.
@@ -4465,8 +4466,8 @@ Carrier of what was fetched. Must be one of the storefront's declared
 pdfUrl?: string;
 ```
 
-Companion PDF download URL when the store exposes one; the host
-downloads it itself.
+Retired: hosts ignore it and never fetch an address a guest names. Hand
+the PDF back as a `companionPdf` file.
 Omitted when absent (wire zero value).
 
 ###### Inherited from

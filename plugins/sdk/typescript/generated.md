@@ -6711,7 +6711,8 @@ role:
   | "cover"
   | "catalogRecord"
   | "annotations"
-  | "archive";
+  | "archive"
+  | "companionPdf";
 ```
 
 What the file is to the edition.
@@ -6806,7 +6807,8 @@ When true, download a cover image alongside audio.
 downloadPdf: boolean;
 ```
 
-When true, download a companion PDF when the store exposes one.
+When true, hand back the title's companion PDF as a `companionPdf` file
+when the store has one.
 
 ##### downloadSpeedLimitKbps
 
@@ -13755,7 +13757,8 @@ files: FetchedStream[];
 ```
 
 The title's files, streamed: the edition's ordered `part`s or one
-`whole` file, plus an optional `cover`, at most `maxFetchedFiles`.
+`whole` file, plus an optional `cover` and the other single files of
+`FetchedFileRole`, at most `maxFetchedFiles`.
 
 ##### leadInCutMs?
 
@@ -13784,8 +13787,8 @@ Carrier of what was fetched. Must be one of the storefront's declared
 pdfUrl?: string;
 ```
 
-Companion PDF download URL when the store exposes one; the host
-downloads it itself.
+Retired: hosts ignore it and never fetch an address a guest names. Hand
+the PDF back as a `companionPdf` file.
 Omitted when absent (wire zero value).
 
 ##### refreshedCredentials?

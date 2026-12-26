@@ -38,6 +38,7 @@ Wire optionality follows the ABI convention: empty text / zero numbers mean
 | [`WHOLE_KEY`](#whole_key) | constant | Reply key of an assembled whole-edition file. |
 | [`COVER_KEY`](#cover_key) | constant | Reply key of the cover image. |
 | [`CATALOG_RECORD_KEY`](#catalog_record_key) | constant | Reply key of the store's catalog record. |
+| [`COMPANION_PDF_KEY`](#companion_pdf_key) | constant | Reply key of the companion PDF. |
 | [`ANNOTATIONS_KEY`](#annotations_key) | constant | Reply key of the account's annotations. |
 
 ## Enums
@@ -81,10 +82,12 @@ pub fn into_wire_fetch<E>(
 Turns a guest's finished fetch into the streamed wire reply.
 
 Each file gets a stable key ([`part_key`](#part_key), [`WHOLE_KEY`](#whole_key), [`COVER_KEY`](#cover_key),
-[`CATALOG_RECORD_KEY`](#catalog_record_key), [`ANNOTATIONS_KEY`](#annotations_key)) and `file` makes its stream
+[`CATALOG_RECORD_KEY`](#catalog_record_key), [`ANNOTATIONS_KEY`](#annotations_key), [`COMPANION_PDF_KEY`](#companion_pdf_key)) and `file` makes its stream
 (normally `bookclerk_plugin_sdk::FetchScratch::file`). An assembled M4B
 is the whole edition, so when one is set the parts it was built from are
-left out. Titles, durations and content types are filled in here.
+left out. Titles, durations and content types are filled in here. A
+companion PDF the guest could not download becomes a body that fails
+with the reason, so the host records that the title's PDF is missing.
 
 #### Arguments
 
@@ -298,6 +301,14 @@ pub const CATALOG_RECORD_KEY: &str = "catalog-record";
 ```
 
 Reply key of the store's catalog record.
+
+### COMPANION_PDF_KEY
+
+```rust
+pub const COMPANION_PDF_KEY: &str = "companion-pdf";
+```
+
+Reply key of the companion PDF.
 
 ### ANNOTATIONS_KEY
 

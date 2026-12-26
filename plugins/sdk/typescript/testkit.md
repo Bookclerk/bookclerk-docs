@@ -111,7 +111,8 @@ role:
   | "cover"
   | "catalogRecord"
   | "annotations"
-  | "archive";
+  | "archive"
+  | "companionPdf";
 ```
 
 Its role.

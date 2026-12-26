@@ -2063,7 +2063,8 @@ in-process. Packaging / naming knobs stay host-side.
   the host then asks the owner. `off` means the operator turned it off.
   `None` when absent (wire zero value).
 - `download_cover`: When true, download a cover image alongside audio.
-- `download_pdf`: When true, download a companion PDF when the store exposes one.
+- `download_pdf`: When true, hand back the title's companion PDF as a `companionPdf` file
+  when the store has one.
 - `cover_size`: Cover image size request (`500`, `1215`, or `native`).
 - `chapter_layout`: Preferred chapter API layout when fetching (`tree` or `flat`).
 - `strip_audible_brand_audio`: When true, trim Audible brand intro/outro from the remux window.
@@ -8028,6 +8029,7 @@ pub enum FetchedFileRole {
     CatalogRecord,
     Annotations,
     Archive,
+    CompanionPdf,
 }
 ```
 
@@ -8052,6 +8054,12 @@ What one fetched file is to the edition it belongs to.
   `part`s in its place (each titled by its file name without the
   extension). Other entries are dropped; an archive with no audio entry
   fails the fetch. Counts as a part: a reply may not also carry `whole`.
+- `CompanionPdf`: The PDF the store sells with the title (maps, figures), when the host
+  asked for it (`FetchOptions.downloadPdf`), at most one. The guest
+  downloads it under its own network grant; the host never opens an
+  address a guest names. Not the edition itself: a reply still needs a
+  `part` or a `whole`. A body that fails, or that is no PDF, costs the
+  title its PDF and nothing else, so list it last.
 
 #### FetchedFileRole::wire_name
 

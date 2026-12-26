@@ -25,6 +25,7 @@ content-source plugins; this crate never sees license keys. See
 | [`AcquireRequest`](#acquirerequest) | struct | Request to acquire a single title. |
 | [`AcquireResult`](#acquireresult) | struct | Result after a successful acquire. |
 | [`CopyOutcome`](#copyoutcome) | struct | What one destination ended up with of one copy in one acquire. |
+| [`StoreSlowDown`](#storeslowdown) | struct | Says that a store asked for fewer requests during an acquire that went on without what it refused. Clones share one signal, which stays raised. |
 | [`CopyAudio`](#copyaudio) | struct | One audio file of a stored copy, read to local disk, in play order. |
 | [`PreparedAlignment`](#preparedalignment) | struct | A provider layout placed on the timeline of a specific copy. Preparing it requires durations; only recording it needs the audio. |
 | [`RealignTarget`](#realigntarget) | struct | The edition a copy belongs to and how its provider is asked. |
@@ -888,6 +889,7 @@ pub struct AcquireRequest {
     pub record_as: Option<AcquireWriter>,
     pub filling: Option<Filling>,
     pub edition: Option<String>,
+    pub slow_down: StoreSlowDown,
 }
 ```
 
@@ -951,6 +953,9 @@ Request to acquire a single title.
   recorded for that edition, and the acquire fails rather than mark
   another one acquired when the title's listing is linked to it in the
   meantime.
+- `slow_down`: Raised when the store asks to slow down in a way the acquire's result
+  does not say: it refused only the companion PDF. The default is a
+  signal nobody else reads.
 
 Implements: `Clone`, `Debug`
 
@@ -1015,6 +1020,28 @@ What one destination ended up with of one copy in one acquire.
 - `result`: Whether the destination now holds the audio.
 
 Implements: `Clone`, `Debug`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`
+
+### StoreSlowDown
+
+```rust
+pub struct StoreSlowDown(/* private */);
+```
+
+Says that a store asked for fewer requests during an acquire that went on
+without what it refused. Clones share one signal, which stays raised.
+
+The account's recorded cool-down does not say so: one that already ends
+later is left as it is.
+
+#### StoreSlowDown::is_raised
+
+```rust
+pub fn is_raised(&self) -> bool
+```
+
+Whether the store asked to slow down since the signal was made.
+
+Implements: `Clone`, `Debug`, `Default`
 
 ### CopyAudio
 
@@ -1700,7 +1727,7 @@ pub async fn acquire_pdf_only(
 
 Download and store companion PDF only (classic `acquire --pdf`).
 
-Fetches via [`ContentSource::fetch_title`](../bookclerk_source/README.md#contentsourcefetch_title); requires `PlainFetch.pdf_url`, then HTTP GETs that URL.
+Fetches via [`ContentSource::fetch_title`](../bookclerk_source/README.md#contentsourcefetch_title) and stores the PDF file it brings (`PlainFetch::companion_pdf`).
 Each PDF key written is recorded for the book's edition in `edition_files`.
 
 #### Errors

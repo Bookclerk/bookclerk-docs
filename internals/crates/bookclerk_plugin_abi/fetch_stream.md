@@ -186,8 +186,8 @@ the store says about them (`PlainFetch`).
 - `files`: The title's files, streamed: ordered `part`s or one `whole` file,
   plus optional extras, at most `maxFetchedFiles`.
 - `chapters`: Chapter markers; empty when unknown.
-- `pdf_url`: Companion PDF download URL when the store exposes one; the host
-  downloads it itself.
+- `pdf_url`: Retired: hosts ignore it. A companion PDF travels as a file of the
+  `companionPdf` role.
 - `refreshed_credentials`: The account's credentials as the guest holds them after refreshing
   them during the fetch; `None` when nothing changed.
 - `chapter_kind`: What `chapters` marks.

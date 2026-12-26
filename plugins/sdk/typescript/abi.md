@@ -1045,7 +1045,7 @@ Ordinal-ordered `FeedKind` wire names (index = Cap'n Proto ordinal).
 ### FETCHED\_FILE\_ROLES
 
 ```ts
-const FETCHED_FILE_ROLES: readonly ["unspecified", "part", "whole", "cover", "catalogRecord", "annotations", "archive"];
+const FETCHED_FILE_ROLES: readonly ["unspecified", "part", "whole", "cover", "catalogRecord", "annotations", "archive", "companionPdf"];
 ```
 
 What one fetched file is to the edition it belongs to.

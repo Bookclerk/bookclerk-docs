@@ -1043,6 +1043,7 @@ pub enum FetchedFileRole {
     CatalogRecord = 4,
     Annotations = 5,
     Archive = 6,
+    CompanionPdf = 7,
 }
 ```
 

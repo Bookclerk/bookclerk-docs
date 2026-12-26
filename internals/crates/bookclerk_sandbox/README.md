@@ -479,7 +479,7 @@ applies the policy can confirm they do.
 - `reads`: Paths the confined process may read.
 - `writes`: Paths the confined process may read and write.
 - `net`: Network reachability granted to the confined process.
-- `allow_exec`: Whether `execve` is permitted.
+- `allow_exec`: Whether starting processes and `execve` are permitted.
   
   A launcher that has to `exec` the real program cannot deny this to
   itself. What it can rely on is that the restrictions are inherited and
@@ -630,7 +630,11 @@ Set network reachability. Defaults to [`NetPolicy::Deny`](#netpolicy).
 pub fn allow_exec(self, allow: bool) -> Self
 ```
 
-Allow `execve` of binaries inside the read allowlist. Defaults to false.
+Allow starting processes, and `execve` of binaries inside the read
+allowlist. Defaults to false.
+
+Without it, Linux and macOS refuse `fork` as well, so killing the
+process leaves nothing of it running. Threads are always allowed.
 
 #### Policy::system_paths
 
@@ -822,7 +826,7 @@ Network reachability granted by this policy.
 pub fn exec_allowed(&self) -> bool
 ```
 
-Whether `execve` is permitted.
+Whether starting processes and `execve` are permitted.
 
 #### Policy::enforcement_mode
 

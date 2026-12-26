@@ -94,6 +94,7 @@ them does.
 | [`OutcomeUpdate`](#outcomeupdate) | struct | One member's outcome, as the job decided it. |
 | [`ReviewItem`](#reviewitem) | struct | One stored book an Administrator should review: a member stored under a new local edition because nothing strong named one. |
 | [`Sha256Hex`](#sha256hex) | struct | A lower-case hex SHA-256 digest a manifest declared for a file. |
+| [`StagingQuota`](#stagingquota) | struct | The staging quota an expansion is held to. |
 | [`UploadManifest`](#uploadmanifest) | struct | `POST /api/uploads` body: the files of one batch. |
 | [`UploadQuota`](#uploadquota) | struct | The upload limits a batch is admitted under (`uploads.*` settings). |
 | [`IngressSettings`](#ingresssettings) | struct | The `core.ingress` document. |
@@ -392,7 +393,7 @@ them does.
 | [`node_identity`](#node_identity) | function | Reads the identity file, creating nothing. |
 | [`node_identity_path`](#node_identity_path) | function | Path of the node identity file. |
 | [`node_target`](#node_target) | function | Bookclerk artifact target this binary runs as (`linux-x64-gnu`, `macos-arm64`, …). Matches `bookclerk_plugin_catalog::host_bookclerk_target` (a plugin-host test pins the two together). |
-| [`add_expanded_members`](#add_expanded_members) | function | Adds the entries archive member `parent_no` expanded into, numbered after the batch's last member, and marks the archive expanded, with `parent_reason` when the walk stopped early. |
+| [`add_expanded_members`](#add_expanded_members) | function | Adds the entries archive member `parent_no` expanded into, numbered after the batch's last member. The archive stays as it is, and both it and its entries count as staged, until `settle_expansion`. |
 | [`batch_exists`](#batch_exists) | function | Whether a batch row exists for `id`, in any state. |
 | [`batch_members`](#batch_members) | function | Reads every member of a batch, in member order. |
 | [`cancel_batch`](#cancel_batch) | function | Cancels a batch the job has not started. |
@@ -413,7 +414,8 @@ them does.
 | [`record_received`](#record_received) | function | Records that `received` bytes of a member are staged, and that the batch was active now. |
 | [`review_items`](#review_items) | function | Members stored for review, oldest batch first, after `after` (a `(batch id, member)` cursor), at most one result page. |
 | [`set_member_outcomes`](#set_member_outcomes) | function | Records outcomes the job decided, as many per host batch as the database plugin admits (see `write_member_rows`), while the batch is running. |
-| [`staged_bytes`](#staged_bytes) | function | Bytes `user_id` has in live upload batches (open, committed or running), which the staging quota counts. |
+| [`settle_expansion`](#settle_expansion) | function | Replaces an archive with its recorded entries (`add_expanded_members`), when they fit the uploader's quota. |
+| [`staged_bytes`](#staged_bytes) | function | Bytes `user_id` has in live upload batches (open, committed or running), which the staging quota counts. An expanded archive counts as the files written out of it. |
 | [`start_batch`](#start_batch) | function | Starts (or, after a crash, resumes) the job's run of a batch. |
 | [`user_batches`](#user_batches) | function | A person's batches, newest first, at most `limit`. |
 | [`accept_reported_origin`](#accept_reported_origin) | function | Adopts the origin the active instance reported and is waiting on the operator. |
@@ -2915,6 +2917,25 @@ pub fn as_str(&self) -> &str
 The digest as stored.
 
 Implements: `Clone`, `Debug`, `Deserialize<'de>`, `Eq`, `Hash`, `PartialEq`, `Serialize`
+
+### StagingQuota
+
+```rust
+pub struct StagingQuota {
+    pub user_id: i64,
+    pub max_staged_bytes: u64,
+}
+```
+
+The staging quota an expansion is held to.
+
+**Fields**
+
+- `user_id`: The uploader.
+- `max_staged_bytes`: Most bytes they may have staged: the `uploads.max_staged_bytes`
+  setting.
+
+Implements: `Clone`, `Copy`, `Debug`
 
 ### UploadManifest
 
@@ -10794,13 +10815,12 @@ pub async fn add_expanded_members(
     id: &IngestBatchId,
     parent_no: u32,
     entries: &[ExpandedEntry],
-    parent_reason: Option<&str>,
 ) -> Result<u32>
 ```
 
 Adds the entries archive member `parent_no` expanded into, numbered
-after the batch's last member, and marks the archive expanded, with
-`parent_reason` when the walk stopped early.
+after the batch's last member. The archive stays as it is, and both it
+and its entries count as staged, until [`settle_expansion`](#settle_expansion).
 
 Only the batch's running job calls this, so the numbering read here
 cannot race another writer.
@@ -11183,6 +11203,45 @@ running.
 
 Returns the write error.
 
+### settle_expansion
+
+```rust
+pub async fn settle_expansion(
+    store: &LibraryStore,
+    id: &IngestBatchId,
+    parent_no: u32,
+    quota: Option<StagingQuota>,
+    reason: &str,
+) -> Result<bool>
+```
+
+Replaces an archive with its recorded entries
+([`add_expanded_members`](#add_expanded_members)), when they fit the uploader's quota.
+
+The room was read before the archive was expanded, and another upload, on
+this node or another, may have taken it since. The entries already count,
+and the archive stops counting in the one statement that checks the
+total, so no other upload is ever admitted to room this one still needs.
+
+Past the quota the archive and its pending entries become `failed`, with
+`reason`, and the entries' sizes 0: the caller drops the files, so they
+stop counting at once and the next archive or upload has the room.
+
+#### Arguments
+
+* `parent_no` - The expanded archive's member number.
+* `quota` - The uploader's quota; `None` for files no quota counts.
+* `reason` - The stable reason recorded when it does not fit.
+
+#### Returns
+
+Whether the expansion fits. Also `false`, with nothing written, when the
+batch is no longer running.
+
+#### Errors
+
+Returns a write error.
+
 ### staged_bytes
 
 ```rust
@@ -11190,7 +11249,8 @@ pub async fn staged_bytes(store: &LibraryStore, user_id: i64) -> Result<u64>
 ```
 
 Bytes `user_id` has in live upload batches (open, committed or
-running), which the staging quota counts.
+running), which the staging quota counts. An expanded archive counts as
+the files written out of it.
 
 #### Errors
 

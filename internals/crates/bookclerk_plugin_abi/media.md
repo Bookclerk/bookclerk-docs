@@ -75,6 +75,7 @@ pub enum FetchError {
     SecondCover,
     SecondCatalogRecord,
     SecondAnnotations,
+    SecondCompanionPdf,
 }
 ```
 
@@ -99,6 +100,7 @@ Why a `fetchTitle` reply ([`PlainFetch`](fetch_stream.md#plainfetch)) was refuse
 - `SecondCover`: The reply listed more than one `cover`.
 - `SecondCatalogRecord`: The reply listed more than one `catalogRecord`.
 - `SecondAnnotations`: The reply listed more than one `annotations` file.
+- `SecondCompanionPdf`: The reply listed more than one `companionPdf`.
 
 Implements: `Clone`, `Debug`, `Display`, `Eq`, `Error`, `PartialEq`
 
@@ -185,8 +187,8 @@ Checks a `fetchTitle` reply against the plugin's declaration.
 
 The carrier must be one the plugin declared in `fetches`, and the files
 must describe one edition: ordered `part`s or a single `whole` file, plus
-at most one `cover`, one `catalogRecord` and one `annotations` file, each
-with a role and a unique well-formed key, and at most `maxFetchedFiles`
+at most one `cover`, one `catalogRecord`, one `annotations` file and one
+`companionPdf`, each with a role and a unique well-formed key, and at most `maxFetchedFiles`
 files in all.
 
 #### Arguments

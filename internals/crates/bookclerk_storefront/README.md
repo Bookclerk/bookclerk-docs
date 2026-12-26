@@ -56,6 +56,7 @@ Product narrative: `docs/plugins/README.md`. Style: `docs/contributing/code-docu
 | [`CatalogSearchSort`](#catalogsearchsort) | enum | Sort mode for the host's `ContentSource::search_catalog`. |
 | [`CatalogSortDir`](#catalogsortdir) | enum | Ascending / descending for catalog search host re-rank. |
 | [`EntityKind`](#entitykind) | enum | Which store entity an entity listing asks about. |
+| [`FetchedPdf`](#fetchedpdf) | enum | How the companion PDF of a fetched title came out. The guest downloads it under its own network grant; the host never opens an address a guest names. A PDF that did not arrive never fails the audio it came with. |
 | [`OAuthProgress`](#oauthprogress) | enum | Progress events for interactive OAuth login (portal / CLI). |
 | [`is_throttle_reason`](#is_throttle_reason) | function | True when a store's refusal text says the account is being throttled (rate limited) rather than refused outright. |
 | [`default_preferred_language`](#default_preferred_language) | function | Preferred language for Discover when the client omits one. |
@@ -619,7 +620,7 @@ pub struct PlainFetch {
     pub cover_path: Option<PathBuf>,
     pub chapters: Vec<(String, u64)>,
     pub chapter_kind: ChapterKind,
-    pub pdf_url: Option<String>,
+    pub companion_pdf: Option<FetchedPdf>,
     pub store_records: StoreRecords,
     pub timeline_cut: Option<TimelineCut>,
 }
@@ -636,7 +637,8 @@ return clear media here — the host never sees ciphertext or keys.
 - `chapters`: Chapter titles paired with start offsets in milliseconds.
 - `chapter_kind`: What `chapters` marks: literary chapters, track boundaries, or
   unknown.
-- `pdf_url`: Companion PDF download URL when the store exposes one.
+- `companion_pdf`: The title's companion PDF as the guest handed it over, or why it did
+  not arrive; `None` when the store has none or it was not asked for.
 - `store_records`: The store's own records of the title the guest handed back, stored
   beside the audio as they are.
 - `timeline_cut`: How much of the store's own timeline the guest cut from this audio
@@ -650,17 +652,22 @@ return clear media here — the host never sees ciphertext or keys.
 pub fn from_drained(
     plain: PlainFetch,
     path_of: impl FnMut(&FetchedStream) -> PathBuf,
+    failed_pdf: Option<FetchedPdf>,
 ) -> Result<Self, FetchConversionError>
 ```
 
 Maps a validated wire fetch ([`abi::validate_plain_fetch`](../bookclerk_plugin_abi/media.md#validate_plain_fetch)) whose
 bodies the host has drained onto the host's audio fetch: `part`s in
-order, the `whole` file as the M4B, the `cover` and the store records.
+order, the `whole` file as the M4B, the `cover`, the store records and
+the companion PDF. A `companionPdf` the host could not drain is
+`failed_pdf`, whatever `path_of` says; the retired `pdfUrl` is
+dropped.
 
 ##### Arguments
 
 * `plain` - The reply, bodies already drained.
 * `path_of` - Where the host wrote each file.
+* `failed_pdf` - How draining the `companionPdf` failed, when it did.
 
 ##### Returns
 
@@ -1345,6 +1352,30 @@ pub fn parse(raw: &str) -> Option<Self>
 Reads the stored spelling back; `None` for any other text.
 
 Implements: `Clone`, `Copy`, `Debug`, `Eq`, `Hash`, `PartialEq`
+
+### FetchedPdf
+
+```rust
+pub enum FetchedPdf {
+    File(PathBuf),
+    Failed(String),
+    RateLimited(Option<Duration>),
+}
+```
+
+How the companion PDF of a fetched title came out. The guest downloads it
+under its own network grant; the host never opens an address a guest
+names. A PDF that did not arrive never fails the audio it came with.
+
+**Variants**
+
+- `File`: The PDF, on disk.
+- `Failed`: The PDF could not be downloaded, did not fit, or is no PDF; the
+  value says why.
+- `RateLimited`: The store asked the account to slow down, for this long when it
+  said.
+
+Implements: `Clone`, `Debug`, `Eq`, `PartialEq`
 
 ### OAuthProgress
 

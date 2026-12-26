@@ -151,6 +151,7 @@ pub struct DownloadOptions {
     pub download_speed_limit_kbps: u32,
     pub save_metadata_json: bool,
     pub download_clips_bookmarks: bool,
+    pub download_pdf: bool,
 }
 ```
 
@@ -176,6 +177,7 @@ live here.
 - `save_metadata_json`: Hand back the account's library record of the title as a
   `catalogRecord` file.
 - `download_clips_bookmarks`: Hand back the account's clips and bookmarks as an `annotations` file.
+- `download_pdf`: Hand back the title's PDF as a `companionPdf` file when it has one.
 
 #### DownloadOptions::from_host
 
