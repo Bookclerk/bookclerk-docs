@@ -13,6 +13,7 @@ the database; every write invalidates the matching unseal cache entry.
 | [`SecretStore`](#secretstore) | struct | Thin wrapper around a `DatabaseConnection` for `encrypted_secrets` CRUD. |
 | [`upsert_secret`](#upsert_secret) | function | Insert or replace a secret in the DB using a single ON CONFLICT statement. |
 | [`upsert_secret_on`](#upsert_secret_on) | function | Insert or replace a secret using an open connection or transaction. |
+| [`insert_secret_if_absent`](#insert_secret_if_absent) | function | Stores a secret unless its row already exists, which is left as it is. |
 | [`get_secret`](#get_secret) | function | Fetch a single secret by its composite key. Returns `None` if not found. |
 | [`list_secrets`](#list_secrets) | function | List all secrets of a given `kind`. |
 | [`delete_secrets_for_account`](#delete_secrets_for_account) | function | Delete integration-account secrets for `account_id` under `provider` (the owning plugin key). |
@@ -182,6 +183,24 @@ Insert or replace a secret using an open connection or transaction.
 #### Errors
 
 Returns an error when the operation fails.
+
+### insert_secret_if_absent
+
+```rust
+pub async fn insert_secret_if_absent(
+    db: &DatabaseConnection,
+    record: &EncryptedSecretRecord,
+) -> Result<()>
+```
+
+Stores a secret unless its row already exists, which is left as it is.
+
+For a secret made on first use: read the row back afterwards, since
+another node may have stored its own first.
+
+#### Errors
+
+Returns an error when the database write fails.
 
 ### get_secret
 

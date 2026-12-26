@@ -157,7 +157,7 @@ Product narrative: `docs/server/configuration.md`, `docs/server/diagnostics.md`.
 | [`resolve_mapped_role`](#resolve_mapped_role) | function | Pick the highest Bookclerk role from mapped claim values. |
 | [`generate_operator_token`](#generate_operator_token) | function | Generate a 32-byte hex operator token. |
 | [`read_operator_token_env`](#read_operator_token_env) | function | Read `BOOKCLERK_OPERATOR_TOKEN` when set and non-empty. |
-| [`validate_operator_token`](#validate_operator_token) | function | Reject tokens that can break URL fragments, HTTP headers, or shell pastes. |
+| [`validate_operator_token`](#validate_operator_token) | function | Reject tokens short enough to guess, and ones that can break URL fragments, HTTP headers, or shell pastes. |
 | [`normalize_storage_prefix`](#normalize_storage_prefix) | function | Normalize a storage key prefix: empty stays empty; otherwise ensure a trailing `/`. |
 | [`copies_to_make`](#copies_to_make) | function | Every copy an acquire makes, in order: the main output's copy first (when the pipeline can make it), then each valid extra copy that differs from every earlier one, at most `MAX_EXTRA_COPIES` of them whatever the list holds. |
 | [`mp3_cbr_kbps`](#mp3_cbr_kbps) | function | The constant bitrate, in kbit/s, the MP3 encoder writes for a requested `kbps`: the smallest of `MP3_CBR_KBPS` at or above it, else 320. |
@@ -235,6 +235,7 @@ Product narrative: `docs/server/configuration.md`, `docs/server/diagnostics.md`.
 | [`RING_DEPENDENCY_LEVEL`](#ring_dependency_level) | constant | Level the diagnostics ring keeps for targets outside `RING_TRACE_TARGETS`. |
 | [`RING_TRACE_TARGETS`](#ring_trace_targets) | constant | Target prefixes the diagnostics ring keeps through TRACE. Every other target (dependencies such as `h2`, `hyper`, `rustls`, `reqwest`, and `log`-crate records) is kept from INFO up, so their per-frame TRACE events do not crowd Bookclerk's own events out of the ring. |
 | [`STATEMENT_TRACE_TARGET`](#statement_trace_target) | constant | The tracing target of the database statement trace: one DEBUG event per request a host or plugin sends to the database plugin, carrying statement shapes and counts, never a value. |
+| [`MIN_OPERATOR_TOKEN_BYTES`](#min_operator_token_bytes) | constant | Shortest operator token accepted, in bytes. The token opens everything, so it has to be out of reach of guessing. Generated tokens are 64 bytes of hex. |
 | [`MAX_EXTRA_COPIES`](#max_extra_copies) | constant | Most copies a library may keep beside its main output. |
 | [`MAX_QUALITY_BYTES`](#max_quality_bytes) | constant | Longest quality name, in bytes (`320k-mono` is nine). |
 | [`MP3_CBR_KBPS`](#mp3_cbr_kbps-1) | constant | The constant bitrates, in kbit/s, the MP3 encoder writes. |
@@ -1297,8 +1298,8 @@ The URL the tray opens in a browser: `http://localhost:<port>` on the
 port of [`Self::loopback_addr`](#listenaddrsloopback_addr) when there is one; else the first
 concrete bind (bracketed IPv6 as needed).
 
-The tray also calls the daemon here, and sends the operator token
-only when this is a `localhost` URL.
+Not for a one-time sign-in code: another program may hold one of the
+addresses, so the daemon says where those go.
 
 Implements: `Clone`, `Debug`, `Default`, `Deserialize<'de>`, `Display`, `Eq`, `From<&str>`, `FromStr`, `PartialEq`, `Serialize`
 
@@ -5296,7 +5297,8 @@ Returns an error when the operation fails.
 pub fn validate_operator_token(token: &str, source: &str) -> Result<String>
 ```
 
-Reject tokens that can break URL fragments, HTTP headers, or shell pastes.
+Reject tokens short enough to guess, and ones that can break URL
+fragments, HTTP headers, or shell pastes.
 
 Generated tokens are hex. Env overrides must stay printable single-line and
 free of whitespace / control characters so they cannot inject into
@@ -5304,7 +5306,9 @@ free of whitespace / control characters so they cannot inject into
 
 #### Errors
 
-Returns an error when the operation fails.
+Returns an error, naming `source` and never the token, for a token
+shorter than [`MIN_OPERATOR_TOKEN_BYTES`](#min_operator_token_bytes), longer than 512 bytes, or with
+a character that is not allowed.
 
 ### normalize_storage_prefix
 
@@ -6294,6 +6298,16 @@ statement shapes and counts, never a value.
 The diagnostics ring keeps it at DEBUG ([`ring_filter`](#ring_filter)), so a report
 shows the database requests that led up to it. On the stderr and OS
 facility sinks it follows [`StatementTraceMode`](#statementtracemode).
+
+### MIN_OPERATOR_TOKEN_BYTES
+
+```rust
+pub const MIN_OPERATOR_TOKEN_BYTES: usize = 32;
+```
+
+Shortest operator token accepted, in bytes. The token opens everything,
+so it has to be out of reach of guessing. Generated tokens are 64 bytes
+of hex.
 
 ### MAX_EXTRA_COPIES
 

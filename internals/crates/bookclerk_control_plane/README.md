@@ -389,6 +389,7 @@ them does.
 | [`list_nodes`](#list_nodes) | function | Every node row, sorted by id. |
 | [`load_node`](#load_node) | function | Loads one node row. |
 | [`load_or_create_node_identity`](#load_or_create_node_identity) | function | Loads the identity file or creates a new node id. |
+| [`node_identity`](#node_identity) | function | Reads the identity file, creating nothing. |
 | [`node_identity_path`](#node_identity_path) | function | Path of the node identity file. |
 | [`node_target`](#node_target) | function | Bookclerk artifact target this binary runs as (`linux-x64-gnu`, `macos-arm64`, …). Matches `bookclerk_plugin_catalog::host_bookclerk_target` (a plugin-host test pins the two together). |
 | [`add_expanded_members`](#add_expanded_members) | function | Adds the entries archive member `parent_no` expanded into, numbered after the batch's last member, and marks the archive expanded, with `parent_reason` when the walk stopped early. |
@@ -10753,6 +10754,19 @@ Copying the file copies the node id. A new file is a distinct node.
 
 Returns an error when the file is unreadable, has an unknown version, or
 cannot be created.
+
+### node_identity
+
+```rust
+pub fn node_identity(files_dir: &Path) -> Result<NodeIdentity>
+```
+
+Reads the identity file, creating nothing.
+
+#### Errors
+
+Returns an error when the file is missing, unreadable or has an unknown
+version.
 
 ### node_identity_path
 

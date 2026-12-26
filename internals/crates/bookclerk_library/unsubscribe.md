@@ -52,7 +52,8 @@ never printed.
 pub fn from_master(dek: &MasterKey) -> Self
 ```
 
-The library's token key: `HMAC-SHA256(DEK, "bookclerk-unsubscribe-key-v1")`.
+The library's token key: the DEK's
+[`Unsubscribe`](../bookclerk_secrets/key_purpose.md#keypurpose) subkey.
 
 ##### Arguments
 

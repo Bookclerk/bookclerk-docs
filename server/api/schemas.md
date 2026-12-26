@@ -1667,12 +1667,13 @@ OIDC discovery document served at `/.well-known/openid-configuration`.
 - `token_endpoint` *string*, **required** — Absolute URL of the token endpoint (`/oidc/token`).
 - `userinfo_endpoint` *string*, **required** — Absolute URL of the userinfo endpoint (`/oidc/userinfo`).
 - `revocation_endpoint` *string*, **required** — Absolute URL of the refresh-token revocation endpoint (`/oidc/revoke`).
+- `jwks_uri` *string*, **required** — Absolute URL of the public keys that check a token (`/oidc/jwks`).
 - `response_types_supported` *array of string*, **required** — Supported `response_type` values; this server only issues `code`.
 - `grant_types_supported` *array of string*, **required** — Supported token grants: `authorization_code` and `refresh_token`.
 - `code_challenge_methods_supported` *array of string*, **required** — PKCE methods; only S256 is accepted (`plain` is rejected).
 - `scopes_supported` *array of string*, **required** — Scopes advertised to clients (`openid`, `profile`, and `email`).
 - `subject_types_supported` *array of string*, **required** — Subject identifier types; only public (stable user id) is used.
-- `id_token_signing_alg_values_supported` *array of string*, **required** — ID-token signing algorithms; tokens are HS256 with a derived key.
+- `id_token_signing_alg_values_supported` *array of string*, **required** — ID-token signing algorithms; tokens are signed with the library's own RSA key.
 - `token_endpoint_auth_methods_supported` *array of string*, **required** — Client auth methods: public PKCE (`none`) or `client_secret_post`.
 
 ## DomainEventInfo
@@ -2311,6 +2312,18 @@ Scheme of an edition identifier (`edition_identifiers.scheme`).
 
 Type: one of `isbn`, `asin`, `openlibrary_edition`, `openlibrary_work`, `hardcover_book`, `hardcover_edition`, `catalog_edition`, `catalog_work`, `source_edition`, `source_work`
 
+## IdentityProof
+
+The daemon's proof that it holds the library's key.
+
+- `proof` *string*, **required** — HMAC-SHA256 over the challenge, the address the daemon was reached at and its node id, as 64 lowercase hex digits.
+
+## IdentityRequest
+
+What a local program asks the daemon to prove itself with.
+
+- `challenge` *string*, **required** — 32 fresh random bytes as 64 lowercase hex digits.
+
 ## ImpersonateRequest
 
 JSON body naming the first-party user to impersonate.
@@ -2635,6 +2648,12 @@ JSON body for `GET /api/config/join`.
 - `shared_branch_problem` *string or null* — Why it cannot join as a shared branch, when it cannot.
 - `default_branch_name` *string*, **required** — The name a join is offered under by default (this machine's name).
 - `links` *array of [`LibraryLinkView`](#librarylinkview)*, **required** — Every library this install is a branch of, with whether its client runs.
+
+## JwksDocument
+
+`GET /oidc/jwks`: the public keys that check this library's tokens.
+
+- `keys` *array of [`PublicSigningKey`](#publicsigningkey)*, **required** — The keys; the token's `kid` header names the one it was signed with.
 
 ## KnownFor
 
@@ -3172,6 +3191,7 @@ One file of a `POST /api/uploads` manifest, as sent.
 - `recovery_copy` *[`RecoveryCopyAnswer`](#recoverycopyanswer)*, **required** — What the operator recorded about a recovery copy of this key. A record for an earlier key (since restored or replaced) reads as `unrecorded`.
 - `recorded_at` *string or null* — When that was recorded (RFC 3339, UTC); absent when `unrecorded`.
 - `needs_recovery_copy` *boolean*, **required** — Whether the web app should remind the operator to save a copy: the key is in the OS keychain or sealed with `systemd-creds` (so backups of the files directory don't include it) and no copy was recorded as saved.
+- `recovery_copy_needs` *[`RecoveryCopyNeeds`](#recoverycopyneeds)*, **required** — What `POST …/recovery-copy` needs beside the operator's sign-in, seen from this caller.
 
 ## MasterKeyStore
 
@@ -3853,7 +3873,7 @@ Operator-facing OIDC broker snapshot; secret material is never included.
 - `token_endpoint` *string*, **required** — Absolute token endpoint (`/oidc/token`) for Bookclerk-as-IdP.
 - `userinfo_endpoint` *string*, **required** — Absolute userinfo endpoint (`/oidc/userinfo`) for Bookclerk-as-IdP.
 - `revocation_endpoint` *string*, **required** — Absolute revocation endpoint (`/oidc/revoke`) for Bookclerk-as-IdP.
-- `callback_url` *string*, **required** — Absolute `/api/auth/oidc/callback` derived from the effective issuer origin.
+- `callback_url` *string*, **required** — Absolute `/api/auth/oidc/callback` a sign-in started from this address returns to: on the issuer origin, or on the loopback address the browser is on.
 - `providers` *array of [`OidcProviderView`](#oidcproviderview)*, **required** — Configured IdPs with presence flags instead of secret material.
 
 ## OidcProviderPut
@@ -5417,6 +5437,17 @@ A plugin's `[provisioning]` table as the setup screen reads it.
 - `grant` *[`ProvisionGrantBody`](#provisiongrantbody)*, **required** — The operator's grant for this run.
 - `inputs` *map of string to [`SettingValue`](#settingvalue)* — The operator's choices, keyed by `[provisioning] inputs`; they are stored with what the plugin returns.
 
+## PublicSigningKey
+
+One RSA public key as a JSON Web Key (RFC 7517).
+
+- `kty` *string*, **required** — Key type, always `RSA`.
+- `use` *string*, **required** — What the key is for, always `sig`.
+- `alg` *string*, **required** — The signature algorithm, always `RS256`.
+- `kid` *string*, **required** — The key's id: its SHA-256 thumbprint (RFC 7638).
+- `n` *string*, **required** — The modulus, base64url.
+- `e` *string*, **required** — The public exponent, base64url.
+
 ## PurchaseHint
 
 A purchase / catalog availability hint (optionally priced at view time).
@@ -5879,11 +5910,19 @@ What the operator did about a recovery copy.
 
 Type: one of `saved`, `skipped`
 
+## RecoveryCopyNeeds
+
+What stands between this caller and a recovery copy, beside being the
+operator.
+
+Type: one of `nothing`, `auth_password`, `this_computer`
+
 ## RecoveryCopyRequest
 
 `POST /api/config/master-key/recovery-copy` body.
 
 - `password` *string*, **required** — The password the copy is wrapped with: at least 12 characters. Keep it apart from the copy; without it the copy can't be restored.
+- `auth_password` *string or null* — The auth password that wraps `master.key` today. Needed when `store` is `password_file`, ignored otherwise.
 
 ## RecoveryCopyStateRequest
 
@@ -7178,11 +7217,11 @@ Type: one of `invalid_request`, `invalid_client`, `invalid_grant`, `unsupported_
 
 Successful token-endpoint JSON (access, optional refresh, and ID tokens).
 
-- `access_token` *string*, **required** — HS256 JWT access token bound to the User (`token_use=access`).
+- `access_token` *string*, **required** — RS256 JWT access token bound to the User (`token_use=access`).
 - `token_type` *string*, **required** — Always `Bearer` for this server.
 - `expires_in` *integer (int64)*, **required** — Access-token lifetime in seconds (same as [`ACCESS_TTL_SECS`]).
 - `refresh_token` *string or null* — Opaque refresh token when the client is allowed to receive one.
-- `id_token` *string*, **required** — HS256 ID token; profile/email claims follow the granted scope.
+- `id_token` *string*, **required** — RS256 ID token; profile/email claims follow the granted scope.
 - `scope` *string*, **required** — Space-separated scopes granted to this token pair.
 
 ## TotpChallenge
@@ -7269,6 +7308,7 @@ JSON returned to the tray after a successful prepare.
 
 - `code` *string*, **required** — Single-use loopback handoff code for `GET /api/auth/tray-handoff?code=`.
 - `expires_in_secs` *integer (int64)*, **required** — Seconds until this ticket expires (matches the in-process deadline). At least 0.
+- `origin` *string or null* — Origin the link goes on, an address only this daemon answers at. Absent when the daemon listens on no loopback address.
 
 ## UnlinkBody
 

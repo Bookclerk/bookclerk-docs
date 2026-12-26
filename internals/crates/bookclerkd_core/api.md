@@ -9,6 +9,7 @@ the daemon.
 | --- | --- | --- |
 | [`AppState`](#appstate) | struct | Shared daemon state. |
 | [`TrayHandoffTicket`](#trayhandoffticket) | struct | In-process tray Open Bookclerk ticket: hash of a one-time code plus expiry. |
+| [`TrayHandoffHolder`](#trayhandoffholder) | enum | Whose browser may use a one-time sign-in code. |
 
 ## Structs
 
@@ -32,6 +33,7 @@ pub struct AppState {
     pub reload_lock: Mutex<()>,
     pub listen_reload: Arc<Notify>,
     pub last_bound_listen: RwLock<Option<ListenAddrs>>,
+    pub bound_addrs: RwLock<Vec<SocketAddr>>,
     pub tray: RwLock<Option<SharedTrayConfig>>,
     pub tray_handoff: Mutex<Option<TrayHandoffTicket>>,
     pub deployment_runtime: OnceLock<Arc<LiveDeploymentRuntime>>,
@@ -81,6 +83,9 @@ Shared daemon state.
 - `reload_lock`: Serializes config reload so candidate runtime swaps are not interleaved.
 - `listen_reload`: Wakes the HTTP server to rebind when `daemon.listen` changes on config reload.
 - `last_bound_listen`: Last successfully bound listen set; used to roll back a failed rebind.
+- `bound_addrs`: Addresses the web listeners hold now, which can be fewer than
+  configured: an address another program has is skipped. Decides where
+  a sign-in link may point (see [`crate::origin::sign_in_origin`](origin.md#sign_in_origin)).
 - `tray`: Optional tray handle so reload can refresh token / auth_enabled / listen.
 - `tray_handoff`: Single-use tray Open Bookclerk ticket (hash + deadline). Replaced on prepare; restart clears it.
 - `deployment_runtime`: Guest sessions for deployed instances. One map for the process lifetime.
@@ -141,6 +146,7 @@ Reconciler session map for this process. The first call creates it.
 pub struct TrayHandoffTicket {
     pub code_hash: String,
     pub deadline: Instant,
+    pub holder: TrayHandoffHolder,
 }
 ```
 
@@ -150,3 +156,26 @@ In-process tray Open Bookclerk ticket: hash of a one-time code plus expiry.
 
 - `code_hash`: SHA-256 hex of the plaintext code returned to the tray (never the code itself).
 - `deadline`: Instant after which GET must fail closed.
+- `holder`: Whose browser may use the code.
+
+## Enums
+
+### TrayHandoffHolder
+
+```rust
+pub enum TrayHandoffHolder {
+    AnyoneHere,
+    DaemonUser,
+}
+```
+
+Whose browser may use a one-time sign-in code.
+
+**Variants**
+
+- `AnyoneHere`: Whoever was given the code: `bookclerk login` printed it for someone
+  who may open it in any browser on this computer.
+- `DaemonUser`: Only a program of the user the daemon runs as: the tray opened that
+  user's own browser, and the code may show in its command line.
+
+Implements: `Clone`, `Copy`, `Debug`, `Eq`, `PartialEq`

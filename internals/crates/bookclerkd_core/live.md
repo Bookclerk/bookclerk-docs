@@ -52,7 +52,7 @@ client closes it.
 | Item | Kind | Summary |
 | --- | --- | --- |
 | [`poke`](#poke) | function | Tells every open socket in this process that `topic` changed, without waiting for the next revision read. |
-| [`origin_allowed`](#origin_allowed) | function | True when the request's `Origin` is exactly the origin this socket serves: `public_origin` when configured, else `http://<Host>` for a loopback `Host` and no forwarding headers. |
+| [`origin_allowed`](#origin_allowed) | function | True when the request's `Origin` is exactly the origin this socket serves: `public_origin` when configured, or, when that is unset or itself a loopback address, `http://<Host>` for a loopback `Host` and no forwarding headers. |
 | [`get_live`](#get_live) | function | `GET /api/live`. |
 | [`operator_feed`](#operator_feed) | function | Feeds the operator's live frames to `send`, the socket's frames without the socket: the desktop window, whose requests are all the operator's and which has no WebSocket (see `crate::embedded`). |
 | [`LIVE_PATH`](#live_path) | constant | Path of the socket. |
@@ -79,8 +79,9 @@ pub fn origin_allowed(headers: &HeaderMap, public_origin: Option<&str>) -> bool
 ```
 
 True when the request's `Origin` is exactly the origin this socket
-serves: `public_origin` when configured, else `http://<Host>` for a
-loopback `Host` and no forwarding headers.
+serves: `public_origin` when configured, or, when that is unset or itself a
+loopback address, `http://<Host>` for a loopback `Host` and no forwarding
+headers.
 
 ### get_live
 

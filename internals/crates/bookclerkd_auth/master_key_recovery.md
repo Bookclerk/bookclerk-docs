@@ -14,6 +14,13 @@ These routes are the web form of `bookclerk config master-key export`:
 - `PUT /api/config/master-key/recovery-copy/state` records that a copy
   was saved, or that the step was skipped.
 
+The operator token alone never answers the key. A key wrapped with the
+auth password needs that password too, from anywhere. Any other key is
+copied only on the computer that holds it: from the desktop window or a
+direct loopback connection of an install without a reverse proxy.
+Elsewhere, `bookclerk config master-key export` on the server makes the
+copy.
+
 An Owner may read the status, so the web app can remind them to
 elevate; making a copy or recording an answer needs the operator (or an
 elevated Owner), since holding the key is the operator's (see the

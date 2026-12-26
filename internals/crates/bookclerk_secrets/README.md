@@ -13,6 +13,8 @@ library itself.
   `bookclerk-keystore`.
 - [`key_purpose`]: the key each use derives from the DEK, so sealing,
   claim sessions and unsubscribe links never share one.
+- [`local_access`]: who counts as being on this computer, and who may
+  take a recovery copy of the DEK.
 - [`master_key_recovery`]: the recorded answer about a recovery copy.
 - [`sealed_for`]: the one place a sealed value belongs, authenticated
   with it so a copy elsewhere does not open.
@@ -49,6 +51,8 @@ module and must not change shape when code moves.
 - [`database_credential`](database_credential.md): The database plugin's own credential, sealed with the DEK and kept where the master key is.
 - [`error`](error.md): The error type of the key and sealing code.
 - [`key_purpose`](key_purpose.md): One key per use of the library key.
+- [`local_access`](local_access.md): Who counts as being on this computer, and who may take a recovery copy.
+- [`local_identity`](local_identity.md): How a local program knows it is talking to this library's daemon.
 - [`master_key`](master_key.md): Data-encryption key (DEK) for `encrypted_secrets`.
 - [`master_key_recovery`](master_key_recovery.md): What an install's operator did about a recovery copy of its key.
 - [`password`](password.md): Argon2id password hashing for first-party local login.

@@ -21,6 +21,7 @@ pub enum KeyPurpose {
     ClaimSession,
     ClaimPassword,
     Unsubscribe,
+    LocalIdentity,
 }
 ```
 
@@ -32,5 +33,7 @@ What a key derived from the library key is for.
 - `ClaimSession`: Deriving the session a claim ticket redeems into.
 - `ClaimPassword`: Fingerprinting an invitation's password for idempotent retries.
 - `Unsubscribe`: Signing unsubscribe links.
+- `LocalIdentity`: Proving to a program on this computer that the daemon on a loopback
+  port is this library's (see [`crate::local_identity`](local_identity.md)).
 
 Implements: `Clone`, `Copy`, `Debug`, `Eq`, `Hash`, `PartialEq`

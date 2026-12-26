@@ -4,6 +4,296 @@ Queued and running control-plane jobs.
 
 Back to the [web API reference](README.md).
 
+## `POST /api/local/identity`
+
+Proves to a program on this computer that this daemon is its library's.
+
+A program that holds the library key can check the proof before it sends
+the operator token to a loopback port. Needs no sign-in and gives
+nothing away: the answer is of use only to a program that already holds
+the key, and only for this challenge and address. Answered only on a
+direct loopback connection.
+
+**Access:** No auth layer. Routes that need a caller say so in `security`; the handler checks it.
+
+**Credentials:** none
+
+### Request body
+
+`application/json`: [`IdentityRequest`](schemas.md#identityrequest)
+
+- `challenge` *string*, **required** — 32 fresh random bytes as 64 lowercase hex digits.
+
+### Responses
+
+- `200` — The proof for this challenge. Body: [`IdentityProof`](schemas.md#identityproof) (`application/json`)
+  - `proof` *string*, **required** — HMAC-SHA256 over the challenge, the address the daemon was reached at and its node id, as 64 lowercase hex digits.
+- `400` — The challenge is not 64 lowercase hex digits. As `text/plain`, when the body is not syntactically valid JSON. Body: [`ApiError`](schemas.md#apierror) (`application/json`); string (`text/plain`)
+  - `error` *string*, **required** — Stable machine slug.
+  - `message` *string* — Explanation for people.
+  - `status` *integer* — The HTTP status, repeated.
+- `403` — The request did not come straight from loopback. A write sent with a session cookie but without a matching `Origin` or `Referer` is refused. Body: [`ApiError`](schemas.md#apierror) (`application/json`)
+  - `error` *string*, **required** — Stable machine slug.
+  - `message` *string* — Explanation for people.
+  - `status` *integer* — The HTTP status, repeated.
+- `413` — The body is larger than 2 MB. Body: string (`text/plain`)
+- `415` — The request did not declare a JSON body. Body: string (`text/plain`)
+- `422` — The JSON does not fit the body: a missing field, a wrong type or an unknown shape. Body: string (`text/plain`)
+- `500` — The library key or the node identity is not available. Body: [`ApiError`](schemas.md#apierror) (`application/json`)
+  - `error` *string*, **required** — Stable machine slug.
+  - `message` *string* — Explanation for people.
+  - `status` *integer* — The HTTP status, repeated.
+- `504` — The request ran past the API's time budget. Body: string (`text/plain`)
+
+### Example request
+
+```console
+$ curl 'http://127.0.0.1:8787/api/local/identity' \
+    -X POST \
+    -H 'Content-Type: application/json' \
+    -d '{"challenge": "5f0c2e7a9b1d4f8830c6a2e41b7d95f3085ac1e6d27b49f0c3a8165e9d42b70f"}'
+```
+
+```powershell
+Invoke-RestMethod -Uri 'http://127.0.0.1:8787/api/local/identity' `
+    -Method Post `
+    -ContentType 'application/json' `
+    -Body '{"challenge": "5f0c2e7a9b1d4f8830c6a2e41b7d95f3085ac1e6d27b49f0c3a8165e9d42b70f"}'
+```
+
+```python
+import requests
+
+response = requests.post(
+    "http://127.0.0.1:8787/api/local/identity",
+    json={"challenge": "5f0c2e7a9b1d4f8830c6a2e41b7d95f3085ac1e6d27b49f0c3a8165e9d42b70f"},
+)
+print(response.status_code, response.text)
+```
+
+```javascript
+const response = await fetch("http://127.0.0.1:8787/api/local/identity", {
+  method: "POST",
+  headers: { "Content-Type": "application/json" },
+  body: JSON.stringify({"challenge": "5f0c2e7a9b1d4f8830c6a2e41b7d95f3085ac1e6d27b49f0c3a8165e9d42b70f"}),
+});
+console.log(response.status, await response.text());
+```
+
+```rust
+let client = reqwest::Client::new();
+let response = client
+    .post("http://127.0.0.1:8787/api/local/identity")
+    .json(&serde_json::json!({"challenge": "5f0c2e7a9b1d4f8830c6a2e41b7d95f3085ac1e6d27b49f0c3a8165e9d42b70f"}))
+    .send()
+    .await?;
+println!("{} {}", response.status(), response.text().await?);
+```
+
+### Example response
+
+Status `200`: The proof for this challenge.
+
+```json
+{
+  "proof": "a41d7c0be9f25836d17e4ab09c63f8512de07b94c6a13f58e2b0d9477c1f6a3e"
+}
+```
+
+Schema:
+
+```json
+{
+  "type": "object",
+  "description": "The daemon's proof that it holds the library's key.",
+  "required": [
+    "proof"
+  ],
+  "properties": {
+    "proof": {
+      "type": "string",
+      "description": "HMAC-SHA256 over the challenge, the address the daemon was reached\nat and its node id, as 64 lowercase hex digits.",
+      "example": "a41d7c0be9f25836d17e4ab09c63f8512de07b94c6a13f58e2b0d9477c1f6a3e"
+    }
+  }
+}
+```
+
+Status `400`: The challenge is not 64 lowercase hex digits. As `text/plain`, when the body is not syntactically valid JSON.
+
+```json
+{
+  "error": "bad_request",
+  "message": "The request could not be understood.",
+  "status": 400
+}
+```
+
+Schema:
+
+```json
+{
+  "type": "object",
+  "description": "An error. `error` is a stable slug; bodies the error middleware writes also carry `message` and `status`, and some routes add fields of their own.",
+  "required": [
+    "error"
+  ],
+  "properties": {
+    "error": {
+      "type": "string",
+      "description": "Stable machine slug.",
+      "examples": [
+        "not_found"
+      ]
+    },
+    "message": {
+      "type": "string",
+      "description": "Explanation for people.",
+      "examples": [
+        "That page or resource was not found."
+      ]
+    },
+    "status": {
+      "type": "integer",
+      "description": "The HTTP status, repeated.",
+      "examples": [
+        404
+      ]
+    }
+  }
+}
+```
+
+Status `403`: The request did not come straight from loopback. A write sent with a session cookie but without a matching `Origin` or `Referer` is refused.
+
+```json
+{
+  "error": "forbidden",
+  "message": "You do not have access to this resource.",
+  "status": 403
+}
+```
+
+Schema:
+
+```json
+{
+  "type": "object",
+  "description": "An error. `error` is a stable slug; bodies the error middleware writes also carry `message` and `status`, and some routes add fields of their own.",
+  "required": [
+    "error"
+  ],
+  "properties": {
+    "error": {
+      "type": "string",
+      "description": "Stable machine slug.",
+      "examples": [
+        "not_found"
+      ]
+    },
+    "message": {
+      "type": "string",
+      "description": "Explanation for people.",
+      "examples": [
+        "That page or resource was not found."
+      ]
+    },
+    "status": {
+      "type": "integer",
+      "description": "The HTTP status, repeated.",
+      "examples": [
+        404
+      ]
+    }
+  }
+}
+```
+
+Status `413`: The body is larger than 2 MB.
+
+```text
+Failed to buffer the request body: length limit exceeded
+```
+
+Schema:
+
+A `text/plain` body: a string.
+
+Status `415`: The request did not declare a JSON body.
+
+```text
+Expected request with `Content-Type: application/json`
+```
+
+Schema:
+
+A `text/plain` body: a string.
+
+Status `422`: The JSON does not fit the body: a missing field, a wrong type or an unknown shape.
+
+```text
+Failed to deserialize the JSON body into the target type: missing field `challenge` at line 1 column 2
+```
+
+Schema:
+
+A `text/plain` body: a string.
+
+Status `500`: The library key or the node identity is not available.
+
+```json
+{
+  "error": "internal_error",
+  "message": "Something went wrong on the Bookclerk daemon.",
+  "status": 500
+}
+```
+
+Schema:
+
+```json
+{
+  "type": "object",
+  "description": "An error. `error` is a stable slug; bodies the error middleware writes also carry `message` and `status`, and some routes add fields of their own.",
+  "required": [
+    "error"
+  ],
+  "properties": {
+    "error": {
+      "type": "string",
+      "description": "Stable machine slug.",
+      "examples": [
+        "not_found"
+      ]
+    },
+    "message": {
+      "type": "string",
+      "description": "Explanation for people.",
+      "examples": [
+        "That page or resource was not found."
+      ]
+    },
+    "status": {
+      "type": "integer",
+      "description": "The HTTP status, repeated.",
+      "examples": [
+        404
+      ]
+    }
+  }
+}
+```
+
+Status `504`: The request ran past the API's time budget.
+
+```text
+request timed out
+```
+
+Schema:
+
+A `text/plain` body: a string.
+
 ## `POST /api/local/wake`
 
 Wakes this daemon's workers for commits a local CLI command made.

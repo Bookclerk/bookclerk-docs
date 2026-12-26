@@ -54,6 +54,12 @@ library's return to `http://localhost/join/callback`,
 `http://localhost/linked-libraries/callback` is handed back to the app
 scheme.
 
+**Other sites' pages.** During a library's sign-in the window shows that
+library's page, which could send requests to the app scheme too. The
+shell reports each page the webview shows ([`EmbeddedHost::page_shown`](#embeddedhostpage_shown)),
+and while it is not the app's, only the app's own pages are served,
+without any credential.
+
 **What the window cannot reach.** The request carries no peer address,
 so routes that admit only a direct loopback connection (the tray
 handoff) and the node API's transport policy refuse it. The node API
@@ -190,8 +196,22 @@ Answers one request from the window.
 ##### Returns
 
 The router's response, whole, without `Set-Cookie`; or `403` for a
-request from another origin, `404` for a refused path, `502` for an
+request from another site's page, `404` for a refused path, `502` for an
 oversized body, `504` on timeout.
+
+#### EmbeddedHost::page_shown
+
+```rust
+pub fn page_shown(&self, url: &str)
+```
+
+Records the page the webview shows from now on. The shell calls it
+when a page has replaced the last one, before that page's scripts
+run.
+
+##### Arguments
+
+* `url` - The page's URL.
 
 #### EmbeddedHost::navigation
 

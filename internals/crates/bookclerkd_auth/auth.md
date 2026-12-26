@@ -44,6 +44,7 @@ Operator and portal session authentication for the daemon HTTP API.
 | [`signin_methods`](#signin_methods) | function | Public sign-in picker: operator-token availability, SSO IdPs, integration logins. |
 | [`tray_handoff_prepare`](#tray_handoff_prepare) | function | Mint a single-use tray Open Bookclerk ticket (Bearer, direct loopback only). |
 | [`tray_handoff`](#tray_handoff) | function | Consume the pending tray ticket and set a localhost operator session cookie. |
+| [`own_browser_sign_in`](#own_browser_sign_in) | function | Makes the code the daemon's own tray opens a browser with. |
 | [`logout`](#logout) | function | Revokes hashed operator and portal sessions and clears both cookies. |
 | [`me`](#me) | function | Resolves the caller and returns `/me` JSON; unauthenticated callers get 401. |
 | [`elevate`](#elevate) | function | Owner portal session + password re-auth → short-lived elevated operator cookie. |
@@ -938,7 +939,8 @@ does not match, or 429 when this client is locked out.
 pub async fn tray_handoff(
     __arg0: State<Arc<AppState>>,
     __arg1: ConnectInfo<SocketAddr>,
-    __arg2: Query<TrayHandoffQuery>,
+    local: Option<Extension<LocalAddr>>,
+    __arg3: Query<TrayHandoffQuery>,
     headers: HeaderMap,
 ) -> Result<Response, StatusCode>
 ```
@@ -947,12 +949,32 @@ Consume the pending tray ticket and set a localhost operator session cookie.
 
 Direct loopback only (TCP peer, localhost `Host`, no forwarded headers).
 Requires the one-time `code` from prepare; `?token=` is ignored and cannot
-mint a session. Wrong or missing codes do not consume the slot.
+mint a session. Wrong or missing codes do not consume the slot. On Linux
+a code the tray opened a browser with works only for programs of the user
+the daemon runs as; another user who read it from the list of running
+programs is refused.
 
 #### Errors
 
 Returns 403 when the request is not a direct loopback call or the code does
 not match a still-valid ticket.
+
+### own_browser_sign_in
+
+```rust
+pub async fn own_browser_sign_in(state: &AppState) -> Option<OwnBrowserSignIn>
+```
+
+Makes the code the daemon's own tray opens a browser with.
+
+#### Arguments
+
+* `state` - The daemon.
+
+#### Returns
+
+The code and where to open it, or `None` when operator
+authentication is off and no sign-in is needed.
 
 ### logout
 

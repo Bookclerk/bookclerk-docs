@@ -15,8 +15,11 @@ accepted — never an arbitrary hostname, and never `X-Forwarded-*` /
 | [`rewrite_loopback_host`](#rewrite_loopback_host) | function | Rewrite loopback IPs (`127.0.0.1`, `::1`) to `localhost`, keeping scheme/port. |
 | [`request_origin`](#request_origin) | function | Request `Origin` when it is a usable absolute origin (not `null`). |
 | [`loopback_fallback`](#loopback_fallback) | function | Loopback issuer when nothing is configured or detected, on the port of the loopback bind (`ListenAddrs::localhost_origin`). |
+| [`sign_in_origin`](#sign_in_origin) | function | Where a browser on this computer opens a one-time sign-in link. |
 | [`detected_origin`](#detected_origin) | function | Origin detected from this request, rewritten to `localhost` on loopback IPs. |
 | [`effective_public_origin`](#effective_public_origin) | function | Effective public origin: pinned config, else bound loopback request, else localhost. |
+| [`serves_loopback_only`](#serves_loopback_only) | function | True when `integrations.public_origin` is unset or an `http` address of this computer itself, so a page served to another loopback name of the daemon is as much its own as one on the configured address. |
+| [`sign_in_return_origin`](#sign_in_return_origin) | function | Origin an identity provider sends the browser back to. |
 | [`effective_origin_from_config`](#effective_origin_from_config) | function | Effective origin from a live `Config` plus optional request headers. |
 
 ## Functions
@@ -54,6 +57,28 @@ pub fn loopback_fallback(listen: &ListenAddrs) -> String
 Loopback issuer when nothing is configured or detected, on the port of the
 loopback bind (`ListenAddrs::localhost_origin`).
 
+### sign_in_origin
+
+```rust
+pub fn sign_in_origin(bound: &[SocketAddr]) -> Option<String>
+```
+
+Where a browser on this computer opens a one-time sign-in link.
+
+`http://localhost:<port>` is the origin passkeys need, but a browser tries
+both `::1` and `127.0.0.1` for it, and another user's program may listen
+on whichever the daemon does not hold. So the link names `localhost` only
+when the daemon holds both, or the other does not exist here; otherwise it
+names the address the daemon does hold.
+
+#### Arguments
+
+* `bound` - The addresses the daemon's web listeners hold.
+
+#### Returns
+
+The origin, or `None` when the daemon holds no loopback address.
+
 ### detected_origin
 
 ```rust
@@ -76,6 +101,35 @@ pub fn effective_public_origin(
 ```
 
 Effective public origin: pinned config, else bound loopback request, else localhost.
+
+### serves_loopback_only
+
+```rust
+pub fn serves_loopback_only(public_origin: Option<&str>) -> bool
+```
+
+True when `integrations.public_origin` is unset or an `http` address of this
+computer itself, so a page served to another loopback name of the daemon is as much
+its own as one on the configured address.
+
+### sign_in_return_origin
+
+```rust
+pub fn sign_in_return_origin(cfg: &Config, headers: Option<&HeaderMap>) -> String
+```
+
+Origin an identity provider sends the browser back to.
+
+The sign-in's transaction cookie belongs to the host the browser started
+on, and a sign-in link may name a loopback address (see
+[`sign_in_origin`](#sign_in_origin)), so there the browser returns to that address rather
+than to `localhost`. Everywhere else this is
+[`effective_origin_from_config`](#effective_origin_from_config).
+
+#### Arguments
+
+* `cfg` - The live configuration.
+* `headers` - The browser's request, or `None` outside one.
 
 ### effective_origin_from_config
 

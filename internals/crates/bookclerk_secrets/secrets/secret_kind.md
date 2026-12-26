@@ -14,6 +14,7 @@ table. `BOOKCLERK_OPERATOR_TOKEN` may override the durable
 | [`S3`](#s3) | constant | S3 / object-storage credentials. |
 | [`WIDEVINE`](#widevine) | constant | Widevine L3 CDM device blob of older installs. Nothing writes it now (an account's CDM is kept inside its `SOURCE_AUTH` credentials); revoking an account still deletes it. |
 | [`OPERATOR_TOKEN`](#operator_token) | constant | Daemon HTTP operator API token (Bearer / GUI login). |
+| [`OIDC_SIGNING_KEY`](#oidc_signing_key) | constant | The RSA key the daemon's own OIDC provider signs tokens with (PKCS#8; `name` = `default`). Made on first use; its public half is published at `GET /oidc/jwks`. |
 | [`OIDC_CLIENT`](#oidc_client) | constant | OIDC/OAuth relying-party client secret (`name` = provider id). |
 | [`TOTP`](#totp) | constant | User TOTP shared secret (`name` = `primary` or `pending`). |
 | [`PLUGIN_INSTANCE`](#plugin_instance) | constant | Plugin-instance secret referenced by a `plugin_instance` config document. |
@@ -58,6 +59,16 @@ pub const OPERATOR_TOKEN: &str = "operator_token";
 ```
 
 Daemon HTTP operator API token (Bearer / GUI login).
+
+### OIDC_SIGNING_KEY
+
+```rust
+pub const OIDC_SIGNING_KEY: &str = "oidc_signing_key";
+```
+
+The RSA key the daemon's own OIDC provider signs tokens with
+(PKCS#8; `name` = `default`). Made on first use; its public half is
+published at `GET /oidc/jwks`.
 
 ### OIDC_CLIENT
 

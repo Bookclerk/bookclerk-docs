@@ -350,6 +350,7 @@ Queued and running control-plane jobs.
 
 | Route | Summary |
 | --- | --- |
+| [`POST /api/local/identity`](jobs.md#post-apilocalidentity) | Proves to a program on this computer that this daemon is its library's. |
 | [`POST /api/local/wake`](jobs.md#post-apilocalwake) | Wakes this daemon's workers for commits a local CLI command made. |
 | [`GET /api/jobs`](jobs.md#get-apijobs) | Returns the library's jobs, newest first: the newest 100, older ones still waiting or running (at most 500 of each), and older failures nothing has repeated since (at most 200). |
 | [`POST /api/jobs/{id}/cancel`](jobs.md#post-apijobsidcancel) | Cancel a pending job or request cooperative stop of a running job. |
@@ -578,6 +579,7 @@ Bookclerk as an OpenID Connect provider for other apps.
 | Route | Summary |
 | --- | --- |
 | [`GET /.well-known/openid-configuration`](oidc-provider.md#get-well-knownopenid-configuration) | Serves the OIDC discovery document for registered clients. |
+| [`GET /oidc/jwks`](oidc-provider.md#get-oidcjwks) | The public keys an app checks this library's ID and access tokens with. |
 | [`GET /oidc/authorize`](oidc-provider.md#get-oidcauthorize) | Starts the authorization-code flow; unauthenticated users are sent to SPA login. |
 | [`POST /oidc/authorize`](oidc-provider.md#post-oidcauthorize) | Completes consent: deny redirects with `access_denied`, grant issues a code. |
 | [`POST /oidc/token`](oidc-provider.md#post-oidctoken) | Dispatches token grants. Every refusal is an RFC 6749 §5.2 JSON body ([`TokenError`]), never the branded error page, so a client library can tell `invalid_grant` from `invalid_client`. |

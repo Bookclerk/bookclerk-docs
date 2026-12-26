@@ -56,9 +56,9 @@ pub fn derive_claim_session_token(
 
 Derive the portal session token for a claim ticket plus browser nonce.
 
-The raw session is
-`HMAC-SHA256(DEK, "bookclerk-claim-session-v1:" || ticket || 0x00 || nonce)`
-hex-encoded (64 characters). The same ticket, nonce, and process DEK always
+The raw session is `HMAC-SHA256(key, ticket || 0x00 || nonce)` hex-encoded
+(64 characters), where `key` is the DEK's [`KeyPurpose::ClaimSession`](key_purpose.md#keypurpose)
+subkey. The same ticket, nonce, and process DEK always
 yield the same session, so a browser retry after a lost atomic reply
 reuses `redeemClaimTicket:{token}:{session}`. A different nonce (another
 browser, or the magic link alone) cannot replay that receipt. The plaintext
@@ -85,8 +85,8 @@ Stable, non-secret fingerprint of an invite/reset password for idempotency.
 
 Argon2id storage hashes use a fresh salt on every POST, so they cannot be
 the atomic request hash. This value is
-`HMAC-SHA256(subkey, nonce || 0x00 || password)` where
-`subkey = HMAC-SHA256(DEK, "bookclerk-claim-password-subkey-v1")`.
+`HMAC-SHA256(key, nonce || 0x00 || password)`, where `key` is the DEK's
+[`KeyPurpose::ClaimPassword`](key_purpose.md#keypurpose) subkey.
 The randomized Argon2id hash is still what gets stored on the user row.
 
 ## Constants

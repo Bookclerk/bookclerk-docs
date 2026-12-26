@@ -20,13 +20,18 @@ Serves the OIDC discovery document for registered clients.
   - `token_endpoint` *string*, **required** — Absolute URL of the token endpoint (`/oidc/token`).
   - `userinfo_endpoint` *string*, **required** — Absolute URL of the userinfo endpoint (`/oidc/userinfo`).
   - `revocation_endpoint` *string*, **required** — Absolute URL of the refresh-token revocation endpoint (`/oidc/revoke`).
+  - `jwks_uri` *string*, **required** — Absolute URL of the public keys that check a token (`/oidc/jwks`).
   - `response_types_supported` *array of string*, **required** — Supported `response_type` values; this server only issues `code`.
   - `grant_types_supported` *array of string*, **required** — Supported token grants: `authorization_code` and `refresh_token`.
   - `code_challenge_methods_supported` *array of string*, **required** — PKCE methods; only S256 is accepted (`plain` is rejected).
   - `scopes_supported` *array of string*, **required** — Scopes advertised to clients (`openid`, `profile`, and `email`).
   - `subject_types_supported` *array of string*, **required** — Subject identifier types; only public (stable user id) is used.
-  - `id_token_signing_alg_values_supported` *array of string*, **required** — ID-token signing algorithms; tokens are HS256 with a derived key.
+  - `id_token_signing_alg_values_supported` *array of string*, **required** — ID-token signing algorithms; tokens are signed with the library's own RSA key.
   - `token_endpoint_auth_methods_supported` *array of string*, **required** — Client auth methods: public PKCE (`none`) or `client_secret_post`.
+- `404` — Operator authentication is off, so this library signs nobody in elsewhere. Body: [`ApiError`](schemas.md#apierror) (`application/json`)
+  - `error` *string*, **required** — Stable machine slug.
+  - `message` *string* — Explanation for people.
+  - `status` *integer* — The HTTP status, repeated.
 
 ### Example request
 
@@ -66,6 +71,7 @@ Status `200`: The OIDC discovery document.
   "token_endpoint": "https://books.example.com/oidc/token",
   "userinfo_endpoint": "https://books.example.com/oidc/userinfo",
   "revocation_endpoint": "https://books.example.com/oidc/revoke",
+  "jwks_uri": "https://books.example.com/oidc/jwks",
   "response_types_supported": [
     "code"
   ],
@@ -85,7 +91,7 @@ Status `200`: The OIDC discovery document.
     "public"
   ],
   "id_token_signing_alg_values_supported": [
-    "HS256"
+    "RS256"
   ],
   "token_endpoint_auth_methods_supported": [
     "none",
@@ -106,6 +112,7 @@ Schema:
     "token_endpoint",
     "userinfo_endpoint",
     "revocation_endpoint",
+    "jwks_uri",
     "response_types_supported",
     "grant_types_supported",
     "code_challenge_methods_supported",
@@ -139,6 +146,11 @@ Schema:
       "type": "string",
       "description": "Absolute URL of the refresh-token revocation endpoint (`/oidc/revoke`).",
       "example": "https://books.example.com/oidc/revoke"
+    },
+    "jwks_uri": {
+      "type": "string",
+      "description": "Absolute URL of the public keys that check a token (`/oidc/jwks`).",
+      "example": "https://books.example.com/oidc/jwks"
     },
     "response_types_supported": {
       "type": "array",
@@ -198,9 +210,9 @@ Schema:
       "items": {
         "type": "string"
       },
-      "description": "ID-token signing algorithms; tokens are HS256 with a derived key.",
+      "description": "ID-token signing algorithms; tokens are signed with the library's own\nRSA key.",
       "example": [
-        "HS256"
+        "RS256"
       ]
     },
     "token_endpoint_auth_methods_supported": {
@@ -212,6 +224,273 @@ Schema:
       "example": [
         "none",
         "client_secret_post"
+      ]
+    }
+  }
+}
+```
+
+Status `404`: Operator authentication is off, so this library signs nobody in elsewhere.
+
+```json
+{
+  "error": "not_found",
+  "message": "That page or resource was not found.",
+  "status": 404
+}
+```
+
+Schema:
+
+```json
+{
+  "type": "object",
+  "description": "An error. `error` is a stable slug; bodies the error middleware writes also carry `message` and `status`, and some routes add fields of their own.",
+  "required": [
+    "error"
+  ],
+  "properties": {
+    "error": {
+      "type": "string",
+      "description": "Stable machine slug.",
+      "examples": [
+        "not_found"
+      ]
+    },
+    "message": {
+      "type": "string",
+      "description": "Explanation for people.",
+      "examples": [
+        "That page or resource was not found."
+      ]
+    },
+    "status": {
+      "type": "integer",
+      "description": "The HTTP status, repeated.",
+      "examples": [
+        404
+      ]
+    }
+  }
+}
+```
+
+## `GET /oidc/jwks`
+
+The public keys an app checks this library's ID and access tokens with.
+
+Answered only while operator authentication is on, like the rest of the
+provider.
+
+**Access:** No auth layer. Routes that need a caller say so in `security`; the handler checks it.
+
+**Credentials:** none
+
+### Responses
+
+- `200` — The public signing keys, as a JSON Web Key Set. Body: [`JwksDocument`](schemas.md#jwksdocument) (`application/json`)
+  - `keys` *array of [`PublicSigningKey`](schemas.md#publicsigningkey)*, **required** — The keys; the token's `kid` header names the one it was signed with.
+- `404` — Operator authentication is off, so this library signs nobody in elsewhere. Body: [`ApiError`](schemas.md#apierror) (`application/json`)
+  - `error` *string*, **required** — Stable machine slug.
+  - `message` *string* — Explanation for people.
+  - `status` *integer* — The HTTP status, repeated.
+- `500` — The signing key could not be read or made. Body: [`ApiError`](schemas.md#apierror) (`application/json`)
+  - `error` *string*, **required** — Stable machine slug.
+  - `message` *string* — Explanation for people.
+  - `status` *integer* — The HTTP status, repeated.
+
+### Example request
+
+```console
+$ curl 'http://127.0.0.1:8787/oidc/jwks'
+```
+
+```powershell
+Invoke-RestMethod -Uri 'http://127.0.0.1:8787/oidc/jwks'
+```
+
+```python
+import requests
+
+response = requests.get("http://127.0.0.1:8787/oidc/jwks")
+print(response.status_code, response.text)
+```
+
+```javascript
+const response = await fetch("http://127.0.0.1:8787/oidc/jwks");
+console.log(response.status, await response.text());
+```
+
+```rust
+let response = reqwest::get("http://127.0.0.1:8787/oidc/jwks").await?;
+println!("{} {}", response.status(), response.text().await?);
+```
+
+### Example response
+
+Status `200`: The public signing keys, as a JSON Web Key Set.
+
+```json
+{
+  "keys": [
+    {
+      "kty": "RSA",
+      "use": "sig",
+      "alg": "RS256",
+      "kid": "NzbLsXh8uDCcd-6MNwXF4W_7noWXFZAfHkxZsRGC9Xs",
+      "n": "0vx7agoebGcQSuuPiLJXZptN9nndrQmbXEps2aiAFbWhM78LhWx4cbbfAAtVT86z…",
+      "e": "AQAB"
+    }
+  ]
+}
+```
+
+Schema:
+
+```json
+{
+  "type": "object",
+  "description": "`GET /oidc/jwks`: the public keys that check this library's tokens.",
+  "required": [
+    "keys"
+  ],
+  "properties": {
+    "keys": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "description": "One RSA public key as a JSON Web Key (RFC 7517).",
+        "required": [
+          "kty",
+          "use",
+          "alg",
+          "kid",
+          "n",
+          "e"
+        ],
+        "properties": {
+          "kty": {
+            "type": "string",
+            "description": "Key type, always `RSA`.",
+            "example": "RSA"
+          },
+          "use": {
+            "type": "string",
+            "description": "What the key is for, always `sig`.",
+            "example": "sig"
+          },
+          "alg": {
+            "type": "string",
+            "description": "The signature algorithm, always `RS256`.",
+            "example": "RS256"
+          },
+          "kid": {
+            "type": "string",
+            "description": "The key's id: its SHA-256 thumbprint (RFC 7638).",
+            "example": "NzbLsXh8uDCcd-6MNwXF4W_7noWXFZAfHkxZsRGC9Xs"
+          },
+          "n": {
+            "type": "string",
+            "description": "The modulus, base64url.",
+            "example": "0vx7agoebGcQSuuPiLJXZptN9nndrQmbXEps2aiAFbWhM78LhWx4cbbfAAtVT86z…"
+          },
+          "e": {
+            "type": "string",
+            "description": "The public exponent, base64url.",
+            "example": "AQAB"
+          }
+        }
+      },
+      "description": "The keys; the token's `kid` header names the one it was signed with."
+    }
+  }
+}
+```
+
+Status `404`: Operator authentication is off, so this library signs nobody in elsewhere.
+
+```json
+{
+  "error": "not_found",
+  "message": "That page or resource was not found.",
+  "status": 404
+}
+```
+
+Schema:
+
+```json
+{
+  "type": "object",
+  "description": "An error. `error` is a stable slug; bodies the error middleware writes also carry `message` and `status`, and some routes add fields of their own.",
+  "required": [
+    "error"
+  ],
+  "properties": {
+    "error": {
+      "type": "string",
+      "description": "Stable machine slug.",
+      "examples": [
+        "not_found"
+      ]
+    },
+    "message": {
+      "type": "string",
+      "description": "Explanation for people.",
+      "examples": [
+        "That page or resource was not found."
+      ]
+    },
+    "status": {
+      "type": "integer",
+      "description": "The HTTP status, repeated.",
+      "examples": [
+        404
+      ]
+    }
+  }
+}
+```
+
+Status `500`: The signing key could not be read or made.
+
+```json
+{
+  "error": "internal_error",
+  "message": "Something went wrong on the Bookclerk daemon.",
+  "status": 500
+}
+```
+
+Schema:
+
+```json
+{
+  "type": "object",
+  "description": "An error. `error` is a stable slug; bodies the error middleware writes also carry `message` and `status`, and some routes add fields of their own.",
+  "required": [
+    "error"
+  ],
+  "properties": {
+    "error": {
+      "type": "string",
+      "description": "Stable machine slug.",
+      "examples": [
+        "not_found"
+      ]
+    },
+    "message": {
+      "type": "string",
+      "description": "Explanation for people.",
+      "examples": [
+        "That page or resource was not found."
+      ]
+    },
+    "status": {
+      "type": "integer",
+      "description": "The HTTP status, repeated.",
+      "examples": [
+        404
       ]
     }
   }
@@ -245,6 +524,10 @@ Starts the authorization-code flow; unauthenticated users are sent to SPA login.
   - `message` *string*, **required** — Operator-facing explanation.
   - `status` *integer (int32)*, **required** — Numeric HTTP status (duplicates the response status for clients). At least 0.
 - `403` — An operator token was sent, or the user is disabled. Browsers get an HTML page; a request that asks for JSON (`Accept` or `Content-Type`) gets the standard error body. Body: [`ErrorJson`](schemas.md#errorjson) (`application/json`); string (`text/html`)
+  - `error` *string*, **required** — Machine slug (same as [`ErrorBody::code`]).
+  - `message` *string*, **required** — Operator-facing explanation.
+  - `status` *integer (int32)*, **required** — Numeric HTTP status (duplicates the response status for clients). At least 0.
+- `404` — Operator authentication is off, so this library signs nobody in elsewhere. Browsers get an HTML page; a request that asks for JSON (`Accept` or `Content-Type`) gets the standard error body. Body: [`ErrorJson`](schemas.md#errorjson) (`application/json`); string (`text/html`)
   - `error` *string*, **required** — Machine slug (same as [`ErrorBody::code`]).
   - `message` *string*, **required** — Operator-facing explanation.
   - `status` *integer (int32)*, **required** — Numeric HTTP status (duplicates the response status for clients). At least 0.
@@ -372,6 +655,49 @@ Schema:
 }
 ```
 
+Status `404`: Operator authentication is off, so this library signs nobody in elsewhere. Browsers get an HTML page; a request that asks for JSON (`Accept` or `Content-Type`) gets the standard error body.
+
+```json
+{
+  "error": "not_found",
+  "message": "That page or resource was not found.",
+  "status": 404
+}
+```
+
+Schema:
+
+```json
+{
+  "type": "object",
+  "description": "JSON error object (`error`, `message`, numeric `status`) for API clients.",
+  "required": [
+    "error",
+    "message",
+    "status"
+  ],
+  "properties": {
+    "error": {
+      "type": "string",
+      "description": "Machine slug (same as [`ErrorBody::code`]).",
+      "example": "not_found"
+    },
+    "message": {
+      "type": "string",
+      "description": "Operator-facing explanation.",
+      "example": "That page or resource was not found."
+    },
+    "status": {
+      "type": "integer",
+      "format": "int32",
+      "description": "Numeric HTTP status (duplicates the response status for clients).",
+      "example": 404,
+      "minimum": 0
+    }
+  }
+}
+```
+
 Status `500`: The client or the session could not be read, or the code could not be stored. Browsers get an HTML page; a request that asks for JSON (`Accept` or `Content-Type`) gets the standard error body.
 
 ```json
@@ -448,6 +774,10 @@ Completes consent: deny redirects with `access_denied`, grant issues a code.
   - `message` *string*, **required** — Operator-facing explanation.
   - `status` *integer (int32)*, **required** — Numeric HTTP status (duplicates the response status for clients). At least 0.
 - `403` — An operator token was sent, or the user is disabled. Browsers get an HTML page; a request that asks for JSON (`Accept` or `Content-Type`) gets the standard error body. Body: [`ErrorJson`](schemas.md#errorjson) (`application/json`); string (`text/html`)
+  - `error` *string*, **required** — Machine slug (same as [`ErrorBody::code`]).
+  - `message` *string*, **required** — Operator-facing explanation.
+  - `status` *integer (int32)*, **required** — Numeric HTTP status (duplicates the response status for clients). At least 0.
+- `404` — Operator authentication is off, so this library signs nobody in elsewhere. Browsers get an HTML page; a request that asks for JSON (`Accept` or `Content-Type`) gets the standard error body. Body: [`ErrorJson`](schemas.md#errorjson) (`application/json`); string (`text/html`)
   - `error` *string*, **required** — Machine slug (same as [`ErrorBody::code`]).
   - `message` *string*, **required** — Operator-facing explanation.
   - `status` *integer (int32)*, **required** — Numeric HTTP status (duplicates the response status for clients). At least 0.
@@ -642,6 +972,49 @@ Schema:
 }
 ```
 
+Status `404`: Operator authentication is off, so this library signs nobody in elsewhere. Browsers get an HTML page; a request that asks for JSON (`Accept` or `Content-Type`) gets the standard error body.
+
+```json
+{
+  "error": "not_found",
+  "message": "That page or resource was not found.",
+  "status": 404
+}
+```
+
+Schema:
+
+```json
+{
+  "type": "object",
+  "description": "JSON error object (`error`, `message`, numeric `status`) for API clients.",
+  "required": [
+    "error",
+    "message",
+    "status"
+  ],
+  "properties": {
+    "error": {
+      "type": "string",
+      "description": "Machine slug (same as [`ErrorBody::code`]).",
+      "example": "not_found"
+    },
+    "message": {
+      "type": "string",
+      "description": "Operator-facing explanation.",
+      "example": "That page or resource was not found."
+    },
+    "status": {
+      "type": "integer",
+      "format": "int32",
+      "description": "Numeric HTTP status (duplicates the response status for clients).",
+      "example": 404,
+      "minimum": 0
+    }
+  }
+}
+```
+
 Status `500`: The client or the session could not be read, or the code could not be stored. Browsers get an HTML page; a request that asks for JSON (`Accept` or `Content-Type`) gets the standard error body.
 
 ```json
@@ -710,16 +1083,16 @@ tell `invalid_grant` from `invalid_client`.
 ### Responses
 
 - `200` — Tokens. Body: [`TokenResponse`](schemas.md#tokenresponse) (`application/json`)
-  - `access_token` *string*, **required** — HS256 JWT access token bound to the User (`token_use=access`).
+  - `access_token` *string*, **required** — RS256 JWT access token bound to the User (`token_use=access`).
   - `token_type` *string*, **required** — Always `Bearer` for this server.
   - `expires_in` *integer (int64)*, **required** — Access-token lifetime in seconds (same as [`ACCESS_TTL_SECS`]).
   - `refresh_token` *string or null* — Opaque refresh token when the client is allowed to receive one.
-  - `id_token` *string*, **required** — HS256 ID token; profile/email claims follow the granted scope.
+  - `id_token` *string*, **required** — RS256 ID token; profile/email claims follow the granted scope.
   - `scope` *string*, **required** — Space-separated scopes granted to this token pair.
 - `400` — The request is malformed (`invalid_request`), the code, refresh token or PKCE verifier is invalid, expired or already used, or the token's user is disabled (`invalid_grant`), or the grant type is not supported (`unsupported_grant_type`). Body: [`TokenError`](schemas.md#tokenerror) (`application/json`)
   - `error` *[`TokenErrorCode`](schemas.md#tokenerrorcode)*, **required** — What went wrong, as a client library branches on it.
   - `error_description` *string or null* — A sentence for the person debugging the client; never a secret or a token.
-- `401` — The client is unknown or disabled, or its secret is wrong (`invalid_client`). Body: [`TokenError`](schemas.md#tokenerror) (`application/json`)
+- `401` — The client is unknown or disabled, or its secret is wrong, or operator authentication is off (`invalid_client`). Body: [`TokenError`](schemas.md#tokenerror) (`application/json`)
   - `error` *[`TokenErrorCode`](schemas.md#tokenerrorcode)*, **required** — What went wrong, as a client library branches on it.
   - `error_description` *string or null* — A sentence for the person debugging the client; never a secret or a token.
 - `500` — The code, the token or the user could not be read or stored (`server_error`). Body: [`TokenError`](schemas.md#tokenerror) (`application/json`)
@@ -775,11 +1148,11 @@ Status `200`: Tokens.
 
 ```json
 {
-  "access_token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiI3IiwidG9rZW5fdXNlIjoiYWNjZXNzIn0.3x9Y…",
+  "access_token": "eyJ0eXAiOiJKV1QiLCJhbGciOiJSUzI1NiJ9.eyJzdWIiOiI3IiwidG9rZW5fdXNlIjoiYWNjZXNzIn0.3x9Y…",
   "token_type": "Bearer",
   "expires_in": 3600,
   "refresh_token": "9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d",
-  "id_token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiI3IiwibmFtZSI6IkRhbmEgUmVhZGVyIn0.Q2r8…",
+  "id_token": "eyJ0eXAiOiJKV1QiLCJhbGciOiJSUzI1NiJ9.eyJzdWIiOiI3IiwibmFtZSI6IkRhbmEgUmVhZGVyIn0.Q2r8…",
   "scope": "openid profile email"
 }
 ```
@@ -800,8 +1173,8 @@ Schema:
   "properties": {
     "access_token": {
       "type": "string",
-      "description": "HS256 JWT access token bound to the User (`token_use=access`).",
-      "example": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiI3IiwidG9rZW5fdXNlIjoiYWNjZXNzIn0.3x9Y…"
+      "description": "RS256 JWT access token bound to the User (`token_use=access`).",
+      "example": "eyJ0eXAiOiJKV1QiLCJhbGciOiJSUzI1NiJ9.eyJzdWIiOiI3IiwidG9rZW5fdXNlIjoiYWNjZXNzIn0.3x9Y…"
     },
     "token_type": {
       "type": "string",
@@ -824,8 +1197,8 @@ Schema:
     },
     "id_token": {
       "type": "string",
-      "description": "HS256 ID token; profile/email claims follow the granted scope.",
-      "example": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiI3IiwibmFtZSI6IkRhbmEgUmVhZGVyIn0.Q2r8…"
+      "description": "RS256 ID token; profile/email claims follow the granted scope.",
+      "example": "eyJ0eXAiOiJKV1QiLCJhbGciOiJSUzI1NiJ9.eyJzdWIiOiI3IiwibmFtZSI6IkRhbmEgUmVhZGVyIn0.Q2r8…"
     },
     "scope": {
       "type": "string",
@@ -878,7 +1251,7 @@ Schema:
 }
 ```
 
-Status `401`: The client is unknown or disabled, or its secret is wrong (`invalid_client`).
+Status `401`: The client is unknown or disabled, or its secret is wrong, or operator authentication is off (`invalid_client`).
 
 ```json
 {
@@ -986,7 +1359,11 @@ Returns `sub` / `name` / `preferred_username` for a valid access JWT.
   - `error` *string*, **required** — Stable machine slug.
   - `message` *string* — Explanation for people.
   - `status` *integer* — The HTTP status, repeated.
-- `500` — The user could not be read. Body: [`ApiError`](schemas.md#apierror) (`application/json`)
+- `404` — Operator authentication is off, so this library signs nobody in elsewhere. Body: [`ApiError`](schemas.md#apierror) (`application/json`)
+  - `error` *string*, **required** — Stable machine slug.
+  - `message` *string* — Explanation for people.
+  - `status` *integer* — The HTTP status, repeated.
+- `500` — The user or the signing key could not be read. Body: [`ApiError`](schemas.md#apierror) (`application/json`)
   - `error` *string*, **required** — Stable machine slug.
   - `message` *string* — Explanation for people.
   - `status` *integer* — The HTTP status, repeated.
@@ -1185,7 +1562,52 @@ Schema:
 }
 ```
 
-Status `500`: The user could not be read.
+Status `404`: Operator authentication is off, so this library signs nobody in elsewhere.
+
+```json
+{
+  "error": "not_found",
+  "message": "That page or resource was not found.",
+  "status": 404
+}
+```
+
+Schema:
+
+```json
+{
+  "type": "object",
+  "description": "An error. `error` is a stable slug; bodies the error middleware writes also carry `message` and `status`, and some routes add fields of their own.",
+  "required": [
+    "error"
+  ],
+  "properties": {
+    "error": {
+      "type": "string",
+      "description": "Stable machine slug.",
+      "examples": [
+        "not_found"
+      ]
+    },
+    "message": {
+      "type": "string",
+      "description": "Explanation for people.",
+      "examples": [
+        "That page or resource was not found."
+      ]
+    },
+    "status": {
+      "type": "integer",
+      "description": "The HTTP status, repeated.",
+      "examples": [
+        404
+      ]
+    }
+  }
+}
+```
+
+Status `500`: The user or the signing key could not be read.
 
 ```json
 {

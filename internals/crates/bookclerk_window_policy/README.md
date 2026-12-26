@@ -11,9 +11,11 @@ This crate is that boundary's policy, kept free of I/O so the
 `window_policy` fuzz target and the unit tests drive the same code the
 window does:
 
-- [`refusal`]: a request from a page that is not the app's (by `Origin`,
-  or for a write by `Referer`) is refused, and so are the node API and
-  the live socket, before routing.
+- [`refusal`]: a request from a page that is not the app's is refused,
+  and so are the node API and the live socket, before routing. A page's
+  `Origin` or `Referer` can tell, a write has to prove where it came
+  from ([`APP_REQUEST_HEADER`](#app_request_header)), and while the window shows a library's
+  sign-in nothing but the app's own pages is served.
 - [`rewrite_request_headers`]: the headers the router sees. The page's
   credentials, origins and forwarding headers are dropped; `Host`,
   `Origin` ([`EMBEDDED_ORIGIN`](#embedded_origin)) and the window's own [`Credential`](#credential) are
@@ -34,6 +36,7 @@ window does:
 | Item | Kind | Summary |
 | --- | --- | --- |
 | [`Refusal`](#refusal) | enum | Why a request was refused before it reached the router. |
+| [`ShownPage`](#shownpage) | enum | Whose page the window shows, as the webview last reported it. |
 | [`Navigation`](#navigation) | enum | Where the window may go, as `classify_navigation` decides. |
 | [`LiveRefusal`](#liverefusal) | enum | Why the desktop window's `live` command refused a caller. |
 | [`Credential`](#credential) | enum | The credential the window presents for a request: the page never holds one, so the embedded host chooses it. |
@@ -46,6 +49,7 @@ window does:
 | [`EMBEDDED_HOST`](#embedded_host) | constant | The `Host` every embedded request is routed under. |
 | [`EMBEDDED_ORIGIN`](#embedded_origin) | constant | The origin the router sees every embedded request come from: loopback, so a sign-in's return address is one the library accepts. |
 | [`APP_ORIGINS`](#app_origins) | constant | Origins of the window's own pages: the custom scheme, and the form WebView2 (Windows) gives it. |
+| [`APP_REQUEST_HEADER`](#app_request_header) | constant | The header the web app puts on its own writes in the window (the same name as `ui/src/lib/windowRequests.ts`). No page of another origin can: a cross-origin request with a header of its own needs a permission this host never gives. It is no secret, and its value is not read. |
 | [`JOIN_START_PATH`](#join_start_path) | constant | The route that starts a join; its answer opens the sign-in window. |
 | [`CLERK_START_PATH`](#clerk_start_path) | constant | The route that starts a library card sign-in; its answer opens the sign-in window. |
 | [`PATRON_LINK_START_PATH`](#patron_link_start_path) | constant | The route that starts a patron's link to their own account on a library the branch joined; its answer opens the sign-in window. |
@@ -70,6 +74,7 @@ pub enum Refusal {
     NodeApi,
     LiveSocket,
     ForeignOrigin,
+    ForeignPage,
 }
 ```
 
@@ -79,7 +84,40 @@ Why a request was refused before it reached the router.
 
 - `NodeApi`: A node API path: other nodes reach it over TLS, never the window.
 - `LiveSocket`: The live WebSocket, which a custom scheme cannot carry.
-- `ForeignOrigin`: A request a page from another origin sent.
+- `ForeignOrigin`: A request a page from another origin sent, or a write that does not
+  say it is the app's.
+- `ForeignPage`: A request for more than the app's pages while the window shows
+  another site's page.
+
+Implements: `Clone`, `Copy`, `Debug`, `Eq`, `PartialEq`
+
+### ShownPage
+
+```rust
+pub enum ShownPage {
+    App,
+    Elsewhere,
+}
+```
+
+Whose page the window shows, as the webview last reported it.
+
+**Variants**
+
+- `App`: One of the app's own.
+- `Elsewhere`: Another site's: a library's sign-in, or wherever that sent it.
+
+#### ShownPage::at
+
+```rust
+pub fn at(raw: &str) -> Self
+```
+
+Whose page `raw` is.
+
+##### Arguments
+
+* `raw` - The URL of the page the webview shows.
 
 Implements: `Clone`, `Copy`, `Debug`, `Eq`, `PartialEq`
 
@@ -156,7 +194,12 @@ Implements: `Clone`, `Copy`, `Debug`, `Eq`, `PartialEq`
 ### refusal
 
 ```rust
-pub fn refusal(method: &Method, headers: &HeaderMap, path: &str) -> Option<Refusal>
+pub fn refusal(
+    method: &Method,
+    headers: &HeaderMap,
+    path: &str,
+    shown: ShownPage,
+) -> Option<Refusal>
 ```
 
 Refuses requests from other origins and paths the window must not reach.
@@ -166,11 +209,15 @@ Refuses requests from other origins and paths the window must not reach.
 * `method` - The request method.
 * `headers` - The headers the webview sent.
 * `path` - The request path, undecoded (as the router matches it).
+* `shown` - Whose page the window shows. While it is not the app's, only
+  a read of the app's own pages passes, so the window can go back to
+  them. Nothing under `/api` or `/oidc` does, whatever the headers say:
+  a webview does not always name the page a request came from.
 
 #### Returns
 
 `Some` with the reason for a refused request, `None` otherwise. An
-origin refusal wins over a path one.
+origin refusal wins over a path one, and both over [`ShownPage`](#shownpage)'s.
 
 ### classify_navigation
 
@@ -301,6 +348,17 @@ pub const APP_ORIGINS: [&str; 2] = _;
 
 Origins of the window's own pages: the custom scheme, and the form
 WebView2 (Windows) gives it.
+
+### APP_REQUEST_HEADER
+
+```rust
+pub const APP_REQUEST_HEADER: HeaderName = _;
+```
+
+The header the web app puts on its own writes in the window (the same
+name as `ui/src/lib/windowRequests.ts`). No page of another origin can:
+a cross-origin request with a header of its own needs a permission this
+host never gives. It is no secret, and its value is not read.
 
 ### JOIN_START_PATH
 

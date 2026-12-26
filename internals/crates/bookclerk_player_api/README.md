@@ -16,6 +16,8 @@ tests drive the same code the server does:
 - [`socket`]: the Engine.IO and Socket.IO framing of the
   websocket-only endpoint at `/player/socket.io`.
 - [`oauth`]: player passwords and the browser sign-in's parameters.
+- [`access_token`]: the check of the access tokens an app sends to
+  `GET /oidc/userinfo`.
 - [`ids`]: the ids the API hands out for libraries, items and files.
 - [`time`]: seconds on the wire, milliseconds in the playback core.
 - [`tracks`]: how long each audio file of an item plays.
@@ -25,6 +27,7 @@ patron's scope and the playback grant before it builds an answer.
 
 ## Modules
 
+- [`access_token`](access_token.md): Checks the access tokens apps send to `GET /oidc/userinfo`.
 - [`ids`](ids.md): The ids the `/player` API hands out and reads back.
 - [`oauth`](oauth.md): Sign-in for apps: player passwords and the browser sign-in.
 - [`request`](request.md): Sans-IO parsers for what player apps send the `/player` API.

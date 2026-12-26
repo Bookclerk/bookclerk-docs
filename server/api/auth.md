@@ -606,6 +606,7 @@ does not match, or 429 when this client is locked out.
 - `200` — A single-use tray ticket. Body: [`TrayHandoffPrepareResponse`](schemas.md#trayhandoffprepareresponse) (`application/json`)
   - `code` *string*, **required** — Single-use loopback handoff code for `GET /api/auth/tray-handoff?code=`.
   - `expires_in_secs` *integer (int64)*, **required** — Seconds until this ticket expires (matches the in-process deadline). At least 0.
+  - `origin` *string or null* — Origin the link goes on, an address only this daemon answers at. Absent when the daemon listens on no loopback address.
 - `204` — Operator authentication is off, so no ticket is needed. No body.
 - `401` — The Bearer token is missing or wrong. Body: [`ApiError`](schemas.md#apierror) (`application/json`)
   - `error` *string*, **required** — Stable machine slug.
@@ -671,7 +672,8 @@ Status `200`: A single-use tray ticket.
 ```json
 {
   "code": "9b4f1c2e-3d5a-4b6c-8e7f-0a1b2c3d4e5f",
-  "expires_in_secs": 180
+  "expires_in_secs": 180,
+  "origin": "http://localhost:8787"
 }
 ```
 
@@ -697,6 +699,14 @@ Schema:
       "description": "Seconds until this ticket expires (matches the in-process deadline).",
       "example": 180,
       "minimum": 0
+    },
+    "origin": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "Origin the link goes on, an address only this daemon answers at.\nAbsent when the daemon listens on no loopback address.",
+      "example": "http://localhost:8787"
     }
   }
 }
@@ -862,7 +872,10 @@ Consume the pending tray ticket and set a localhost operator session cookie.
 
 Direct loopback only (TCP peer, localhost `Host`, no forwarded headers).
 Requires the one-time `code` from prepare; `?token=` is ignored and cannot
-mint a session. Wrong or missing codes do not consume the slot.
+mint a session. Wrong or missing codes do not consume the slot. On Linux
+a code the tray opened a browser with works only for programs of the user
+the daemon runs as; another user who read it from the list of running
+programs is refused.
 
 ### Errors
 
@@ -880,7 +893,7 @@ not match a still-valid ticket.
 ### Responses
 
 - `307` — Redirects into the app with a localhost operator session. No body.
-- `403` — The ticket is missing, used or not from loopback. Body: [`ApiError`](schemas.md#apierror) (`application/json`)
+- `403` — The ticket is missing, used, another user's, or not from loopback. Body: [`ApiError`](schemas.md#apierror) (`application/json`)
   - `error` *string*, **required** — Stable machine slug.
   - `message` *string* — Explanation for people.
   - `status` *integer* — The HTTP status, repeated.
@@ -917,7 +930,7 @@ println!("{} {}", response.status(), response.text().await?);
 
 Status `307`: Redirects into the app with a localhost operator session. No body.
 
-Status `403`: The ticket is missing, used or not from loopback.
+Status `403`: The ticket is missing, used, another user's, or not from loopback.
 
 ```json
 {
@@ -12745,7 +12758,7 @@ Operator GET: broker settings plus secret-presence flags (never plaintext).
   - `token_endpoint` *string*, **required** — Absolute token endpoint (`/oidc/token`) for Bookclerk-as-IdP.
   - `userinfo_endpoint` *string*, **required** — Absolute userinfo endpoint (`/oidc/userinfo`) for Bookclerk-as-IdP.
   - `revocation_endpoint` *string*, **required** — Absolute revocation endpoint (`/oidc/revoke`) for Bookclerk-as-IdP.
-  - `callback_url` *string*, **required** — Absolute `/api/auth/oidc/callback` derived from the effective issuer origin.
+  - `callback_url` *string*, **required** — Absolute `/api/auth/oidc/callback` a sign-in started from this address returns to: on the issuer origin, or on the loopback address the browser is on.
   - `providers` *array of [`OidcProviderView`](schemas.md#oidcproviderview)*, **required** — Configured IdPs with presence flags instead of secret material.
 - `401` — The caller is not signed in. Body: [`ApiError`](schemas.md#apierror) (`application/json`)
   - `error` *string*, **required** — Stable machine slug.
@@ -12935,7 +12948,7 @@ Schema:
     },
     "callback_url": {
       "type": "string",
-      "description": "Absolute `/api/auth/oidc/callback` derived from the effective issuer origin.",
+      "description": "Absolute `/api/auth/oidc/callback` a sign-in started from this address\nreturns to: on the issuer origin, or on the loopback address the\nbrowser is on.",
       "example": "https://books.example.com/api/auth/oidc/callback"
     },
     "providers": {
@@ -13275,7 +13288,7 @@ Operator-only PUT: writes next-generation sealed secrets, then publishes config.
   - `token_endpoint` *string*, **required** — Absolute token endpoint (`/oidc/token`) for Bookclerk-as-IdP.
   - `userinfo_endpoint` *string*, **required** — Absolute userinfo endpoint (`/oidc/userinfo`) for Bookclerk-as-IdP.
   - `revocation_endpoint` *string*, **required** — Absolute revocation endpoint (`/oidc/revoke`) for Bookclerk-as-IdP.
-  - `callback_url` *string*, **required** — Absolute `/api/auth/oidc/callback` derived from the effective issuer origin.
+  - `callback_url` *string*, **required** — Absolute `/api/auth/oidc/callback` a sign-in started from this address returns to: on the issuer origin, or on the loopback address the browser is on.
   - `providers` *array of [`OidcProviderView`](schemas.md#oidcproviderview)*, **required** — Configured IdPs with presence flags instead of secret material.
 - `400` — A provider or the public origin is invalid (`oidc_config`). As `text/plain`, when the body is not syntactically valid JSON. Body: [`ErrorJson`](schemas.md#errorjson) (`application/json`); string (`text/plain`)
   - `error` *string*, **required** — Machine slug (same as [`ErrorBody::code`]).
@@ -13486,7 +13499,7 @@ Schema:
     },
     "callback_url": {
       "type": "string",
-      "description": "Absolute `/api/auth/oidc/callback` derived from the effective issuer origin.",
+      "description": "Absolute `/api/auth/oidc/callback` a sign-in started from this address\nreturns to: on the issuer origin, or on the loopback address the\nbrowser is on.",
       "example": "https://books.example.com/api/auth/oidc/callback"
     },
     "providers": {

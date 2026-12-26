@@ -55,6 +55,8 @@ the external guest RPC. This crate owns the greenfield schema
 - `bookclerk_library_schema::QueueEntryRef`
 - `bookclerk_library_schema::QueueEntryRefError`
 - `bookclerk_library_schema::MAX_QUEUE_ENTRY_WORK_ID_BYTES`
+- [`bookclerk_secrets::local_access`](../bookclerk_secrets/local_access.md)
+- [`bookclerk_secrets::local_identity`](../bookclerk_secrets/local_identity.md)
 - [`bookclerk_secrets::master_key`](../bookclerk_secrets/master_key.md)
 - [`bookclerk_secrets::master_key_recovery`](../bookclerk_secrets/master_key_recovery.md)
 - [`bookclerk_library_schema::proxy_txn`](../bookclerk_library_schema/proxy_txn.md)

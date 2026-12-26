@@ -10604,6 +10604,7 @@ A `text/plain` body: a string.
   - `recovery_copy` *[`RecoveryCopyAnswer`](schemas.md#recoverycopyanswer)*, **required** — What the operator recorded about a recovery copy of this key. A record for an earlier key (since restored or replaced) reads as `unrecorded`.
   - `recorded_at` *string or null* — When that was recorded (RFC 3339, UTC); absent when `unrecorded`.
   - `needs_recovery_copy` *boolean*, **required** — Whether the web app should remind the operator to save a copy: the key is in the OS keychain or sealed with `systemd-creds` (so backups of the files directory don't include it) and no copy was recorded as saved.
+  - `recovery_copy_needs` *[`RecoveryCopyNeeds`](schemas.md#recoverycopyneeds)*, **required** — What `POST …/recovery-copy` needs beside the operator's sign-in, seen from this caller.
 - `401` — The caller is not signed in. Body: [`ApiError`](schemas.md#apierror) (`application/json`)
   - `error` *string*, **required** — Stable machine slug.
   - `message` *string* — Explanation for people.
@@ -10669,6 +10670,7 @@ Status `200`: Where the key lives and what was recorded about a recovery copy.
   "needs_recovery_copy": true,
   "recorded_at": "2026-11-21T09:30:00+00:00",
   "recovery_copy": "skipped",
+  "recovery_copy_needs": "nothing",
   "store": "keychain"
 }
 ```
@@ -10682,7 +10684,8 @@ Schema:
   "required": [
     "store",
     "recovery_copy",
-    "needs_recovery_copy"
+    "needs_recovery_copy",
+    "recovery_copy_needs"
   ],
   "properties": {
     "store": {
@@ -10716,6 +10719,15 @@ Schema:
       "type": "boolean",
       "description": "Whether the web app should remind the operator to save a copy: the\nkey is in the OS keychain or sealed with `systemd-creds` (so backups\nof the files directory don't include it) and no copy was recorded as\nsaved.",
       "example": true
+    },
+    "recovery_copy_needs": {
+      "type": "string",
+      "description": "What `POST …/recovery-copy` needs beside the operator's sign-in, seen\nfrom this caller.",
+      "enum": [
+        "nothing",
+        "auth_password",
+        "this_computer"
+      ]
     }
   }
 }
@@ -10909,6 +10921,7 @@ A `text/plain` body: a string.
 `application/json`: [`RecoveryCopyRequest`](schemas.md#recoverycopyrequest)
 
 - `password` *string*, **required** — The password the copy is wrapped with: at least 12 characters. Keep it apart from the copy; without it the copy can't be restored.
+- `auth_password` *string or null* — The auth password that wraps `master.key` today. Needed when `store` is `password_file`, ignored otherwise.
 
 ### Responses
 
@@ -10920,13 +10933,18 @@ A `text/plain` body: a string.
   - `error` *string*, **required** — Stable machine slug.
   - `message` *string* — Explanation for people.
   - `status` *integer* — The HTTP status, repeated.
-- `403` — The session is impersonating a user. A write sent with a session cookie but without a matching `Origin` or `Referer` is refused. Body: [`ApiError`](schemas.md#apierror) (`application/json`)
-  - `error` *string*, **required** — Stable machine slug.
-  - `message` *string* — Explanation for people.
-  - `status` *integer* — The HTTP status, repeated.
+- `403` — The session is impersonating a user, the caller is not on the computer that holds the key (`recovery_copy_not_here`), or the auth password that wraps it is missing or wrong (`auth_password_required`, `auth_password_wrong`). A write sent with a session cookie but without a matching `Origin` or `Referer` is refused. Body: [`ErrorJson`](schemas.md#errorjson) (`application/json`)
+  - `error` *string*, **required** — Machine slug (same as [`ErrorBody::code`]).
+  - `message` *string*, **required** — Operator-facing explanation.
+  - `status` *integer (int32)*, **required** — Numeric HTTP status (duplicates the response status for clients). At least 0.
 - `413` — The body is larger than 2 MB. Body: string (`text/plain`)
 - `415` — The request did not declare a JSON body. Body: string (`text/plain`)
 - `422` — The JSON does not fit the body: a missing field, a wrong type or an unknown shape. Body: string (`text/plain`)
+- `429` — Too many wrong auth passwords; retry after `Retry-After` seconds. Body: [`LoginThrottled`](schemas.md#loginthrottled) (`application/json`)
+  - `error` *string*, **required** — Always `too_many_requests`.
+  - `message` *string*, **required** — Caller-facing explanation naming the wait.
+  - `status` *integer (int32)*, **required** — Always 429 (duplicates the response status for clients). At least 0.
+  - `retry_after_secs` *integer (int64)*, **required** — Seconds until this client may try again; the same value as `Retry-After`. At least 0.
 - `500` — The key could not be read or wrapped (`master_key_failed`). Body: [`ErrorDetail`](schemas.md#errordetail) (`application/json`)
   - `error` *string*, **required** — Stable machine slug clients branch on.
   - `detail` *string*, **required** — What went wrong, for the person reading the answer.
@@ -11072,12 +11090,12 @@ Schema:
 }
 ```
 
-Status `403`: The session is impersonating a user. A write sent with a session cookie but without a matching `Origin` or `Referer` is refused.
+Status `403`: The session is impersonating a user, the caller is not on the computer that holds the key (`recovery_copy_not_here`), or the auth password that wraps it is missing or wrong (`auth_password_required`, `auth_password_wrong`). A write sent with a session cookie but without a matching `Origin` or `Referer` is refused.
 
 ```json
 {
-  "error": "forbidden",
-  "message": "You do not have access to this resource.",
+  "error": "auth_password_required",
+  "message": "This library's key is wrapped with the auth password; send that password too.",
   "status": 403
 }
 ```
@@ -11087,31 +11105,29 @@ Schema:
 ```json
 {
   "type": "object",
-  "description": "An error. `error` is a stable slug; bodies the error middleware writes also carry `message` and `status`, and some routes add fields of their own.",
+  "description": "JSON error object (`error`, `message`, numeric `status`) for API clients.",
   "required": [
-    "error"
+    "error",
+    "message",
+    "status"
   ],
   "properties": {
     "error": {
       "type": "string",
-      "description": "Stable machine slug.",
-      "examples": [
-        "not_found"
-      ]
+      "description": "Machine slug (same as [`ErrorBody::code`]).",
+      "example": "not_found"
     },
     "message": {
       "type": "string",
-      "description": "Explanation for people.",
-      "examples": [
-        "That page or resource was not found."
-      ]
+      "description": "Operator-facing explanation.",
+      "example": "That page or resource was not found."
     },
     "status": {
       "type": "integer",
-      "description": "The HTTP status, repeated.",
-      "examples": [
-        404
-      ]
+      "format": "int32",
+      "description": "Numeric HTTP status (duplicates the response status for clients).",
+      "example": 404,
+      "minimum": 0
     }
   }
 }
@@ -11146,6 +11162,58 @@ Failed to deserialize the JSON body into the target type: missing field `passwor
 Schema:
 
 A `text/plain` body: a string.
+
+Status `429`: Too many wrong auth passwords; retry after `Retry-After` seconds.
+
+```json
+{
+  "error": "too_many_requests",
+  "message": "Too many failed login attempts. Try again in 45 seconds.",
+  "retry_after_secs": 45,
+  "status": 429
+}
+```
+
+Schema:
+
+```json
+{
+  "type": "object",
+  "description": "JSON body of a 429 after too many failed sign-in attempts from one client.",
+  "required": [
+    "error",
+    "message",
+    "status",
+    "retry_after_secs"
+  ],
+  "properties": {
+    "error": {
+      "type": "string",
+      "description": "Always `too_many_requests`.",
+      "example": "too_many_requests"
+    },
+    "message": {
+      "type": "string",
+      "description": "Caller-facing explanation naming the wait.",
+      "example": "Too many failed login attempts. Try again in 45 seconds."
+    },
+    "status": {
+      "type": "integer",
+      "format": "int32",
+      "description": "Always 429 (duplicates the response status for clients).",
+      "example": 429,
+      "minimum": 0
+    },
+    "retry_after_secs": {
+      "type": "integer",
+      "format": "int64",
+      "description": "Seconds until this client may try again; the same value as `Retry-After`.",
+      "example": 45,
+      "minimum": 0
+    }
+  }
+}
+```
 
 Status `500`: The key could not be read or wrapped (`master_key_failed`).
 
@@ -11255,6 +11323,7 @@ A `text/plain` body: a string.
   - `recovery_copy` *[`RecoveryCopyAnswer`](schemas.md#recoverycopyanswer)*, **required** — What the operator recorded about a recovery copy of this key. A record for an earlier key (since restored or replaced) reads as `unrecorded`.
   - `recorded_at` *string or null* — When that was recorded (RFC 3339, UTC); absent when `unrecorded`.
   - `needs_recovery_copy` *boolean*, **required** — Whether the web app should remind the operator to save a copy: the key is in the OS keychain or sealed with `systemd-creds` (so backups of the files directory don't include it) and no copy was recorded as saved.
+  - `recovery_copy_needs` *[`RecoveryCopyNeeds`](schemas.md#recoverycopyneeds)*, **required** — What `POST …/recovery-copy` needs beside the operator's sign-in, seen from this caller.
 - `400` — The body is not syntactically valid JSON. Body: string (`text/plain`)
 - `401` — The caller is not signed in as the operator. Body: [`ApiError`](schemas.md#apierror) (`application/json`)
   - `error` *string*, **required** — Stable machine slug.
@@ -11334,6 +11403,7 @@ Status `200`: The answer was recorded for the key in use.
   "needs_recovery_copy": false,
   "recorded_at": "2026-11-21T09:30:00+00:00",
   "recovery_copy": "saved",
+  "recovery_copy_needs": "nothing",
   "store": "keychain"
 }
 ```
@@ -11347,7 +11417,8 @@ Schema:
   "required": [
     "store",
     "recovery_copy",
-    "needs_recovery_copy"
+    "needs_recovery_copy",
+    "recovery_copy_needs"
   ],
   "properties": {
     "store": {
@@ -11381,6 +11452,15 @@ Schema:
       "type": "boolean",
       "description": "Whether the web app should remind the operator to save a copy: the\nkey is in the OS keychain or sealed with `systemd-creds` (so backups\nof the files directory don't include it) and no copy was recorded as\nsaved.",
       "example": true
+    },
+    "recovery_copy_needs": {
+      "type": "string",
+      "description": "What `POST …/recovery-copy` needs beside the operator's sign-in, seen\nfrom this caller.",
+      "enum": [
+        "nothing",
+        "auth_password",
+        "this_computer"
+      ]
     }
   }
 }

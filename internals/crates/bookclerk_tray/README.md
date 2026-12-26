@@ -7,6 +7,8 @@ In-process system tray for `bookclerkd` (opens the web UI in a browser).
 
 | Item | Kind | Summary |
 | --- | --- | --- |
+| [`DaemonActions`](#daemonactions) | trait | What the tray asks of the daemon it runs in. Each call may block for as long as the daemon's own work takes. |
+| [`SignInTicket`](#signinticket) | struct | A one-time code a browser on this computer signs in with. |
 | [`TrayConfig`](#trayconfig) | struct | Configuration for the in-process tray (no child `bookclerkd` process). |
 | [`IconRgba`](#iconrgba) | struct | The packaged tray icon as tightly packed RGBA pixels. |
 | [`tray_icon`](#tray_icon) | function | Decodes the packaged tray PNG into a StatusNotifierItem ARGB icon. |
@@ -20,15 +22,77 @@ In-process system tray for `bookclerkd` (opens the web UI in a browser).
 - [`menu`](menu.md): A tray's menu, and how it answers a panel's requests.
 - [`sni`](sni.md): A StatusNotifierItem and its menu, served on the session D-Bus.
 
+## Traits
+
+### DaemonActions
+
+```rust
+pub trait DaemonActions: Send + Sync {
+    fn sign_in_ticket(&self) -> Result<Option<SignInTicket>>;
+    fn scan(&self) -> Result<()>;
+}
+```
+
+What the tray asks of the daemon it runs in. Each call may block for as
+long as the daemon's own work takes.
+
+#### DaemonActions::sign_in_ticket
+
+```rust
+fn sign_in_ticket(&self) -> Result<Option<SignInTicket>>
+```
+
+Makes a one-time sign-in ticket for this computer's browser.
+
+##### Returns
+
+The ticket, or `None` when operator authentication is off and no
+sign-in is needed.
+
+##### Errors
+
+When the daemon is stopping.
+
+#### DaemonActions::scan
+
+```rust
+fn scan(&self) -> Result<()>
+```
+
+Starts a scan of the library's accounts.
+
+##### Errors
+
+When the scan could not be queued.
+
 ## Structs
+
+### SignInTicket
+
+```rust
+pub struct SignInTicket {
+    pub code: String,
+    pub expires_in: Duration,
+    pub origin: String,
+}
+```
+
+A one-time code a browser on this computer signs in with.
+
+Not `Debug`, so the code reaches no log.
+
+**Fields**
+
+- `code`: The code `GET /api/auth/tray-handoff?code=` takes, once.
+- `expires_in`: How long the code works.
+- `origin`: `http://host:port` the link goes on, where only the daemon answers.
 
 ### TrayConfig
 
 ```rust
 pub struct TrayConfig {
     pub base_url: String,
-    pub auth_enabled: bool,
-    pub operator_token: Option<String>,
+    pub daemon: Arc<dyn DaemonActions>,
 }
 ```
 
@@ -36,37 +100,8 @@ Configuration for the in-process tray (no child `bookclerkd` process).
 
 **Fields**
 
-- `base_url`: Daemon HTTP base URL (e.g. `http://127.0.0.1:8787`).
-- `auth_enabled`: When true, operator-token auth is required for tray actions.
-- `operator_token`: Operator bearer token used for authenticated daemon calls.
-
-#### TrayConfig::base_url
-
-```rust
-pub fn base_url(listen: &str) -> String
-```
-
-Builds an HTTP base URL from a daemon listen address.
-
-##### Arguments
-
-* `listen` - `host:port` or an absolute `http(s)://` URL (trailing `/` stripped).
-
-##### Returns
-
-Absolute base URL with an `http://` scheme when `listen` was host-only.
-
-#### TrayConfig::ui_url
-
-```rust
-pub fn ui_url(&self) -> String
-```
-
-Open the UI via a loopback handoff URL that sets the session cookie.
-
-The durable operator token is never placed in the URL. [`Self::open_ui`](#trayconfigopen_ui)
-POSTs `/api/auth/tray-handoff/prepare` with Bearer first, then opens the
-returned one-time `?code=` GET (Linux `xdg-open` does not need a fragment).
+- `base_url`: The daemon's address in a browser (e.g. `http://localhost:8787`).
+- `daemon`: The daemon the tray runs in.
 
 #### TrayConfig::open_ui
 
@@ -74,11 +109,12 @@ returned one-time `?code=` GET (Linux `xdg-open` does not need a fragment).
 pub fn open_ui(&self) -> Result<()>
 ```
 
-Opens the daemon web UI in the default browser.
+Opens the daemon web UI in the default browser, signed in.
 
 ##### Errors
 
-Returns an error when prepare fails or the OS cannot launch a browser.
+Returns an error when no sign-in link could be made or no browser
+started.
 
 #### TrayConfig::trigger_scan
 
@@ -86,11 +122,11 @@ Returns an error when prepare fails or the OS cannot launch a browser.
 pub fn trigger_scan(&self) -> Result<()>
 ```
 
-POSTs an authenticated library scan request to the daemon.
+Starts a scan of the library's accounts.
 
 ##### Errors
 
-Returns an error when the HTTP request fails or the daemon rejects it.
+Returns an error when the daemon could not queue it.
 
 #### TrayConfig::copy_sign_in_link
 
@@ -100,29 +136,17 @@ pub fn copy_sign_in_link(&self)
 
 Copy a loopback sign-in link to the clipboard (never the durable token).
 
-#### TrayConfig::set_listen
-
-```rust
-pub fn set_listen(&mut self, listen: &str)
-```
-
-Updates the configured daemon listen address used to derive [`Self::base_url`](#trayconfigbase_url).
-
-##### Arguments
-
-* `listen` - Daemon listen address (`host:port` or URL).
-
 #### TrayConfig::set_base_url
 
 ```rust
 pub fn set_base_url(&mut self, base_url: impl Into<String>)
 ```
 
-Overrides the daemon HTTP base URL used for subsequent calls.
+Changes the daemon's address after it moved to another port.
 
 ##### Arguments
 
-* `base_url` - Absolute HTTP base URL for the daemon.
+* `base_url` - The daemon's absolute URL in a browser.
 
 Implements: `Clone`, `Debug`
 
