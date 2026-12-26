@@ -37,8 +37,15 @@ same code. See `docs/internals/model-packs.md`.
 | [`TokenizerSpec`](#tokenizerspec) | struct | The tokenizer and how a text is framed for the model. |
 | [`RowIndex`](#rowindex) | struct | Where a row pack keeps each token's row: its checked head, without the rows. |
 | [`RowPlace`](#rowplace) | struct | Where one token's row is: the block to read and the row's place in it. |
+| [`FeatureSpec`](#featurespec) | struct | How audio samples become the encoder's input: log-mel features as NeMo computes them, normalised per band over the audio passed. |
+| [`SpeechManifest`](#speechmanifest) | struct | `model.json` of one speech model. |
+| [`TdtDecoderSpec`](#tdtdecoderspec) | struct | The decoder and joint graph of a transducer with a duration head. |
+| [`TdtEncoderSpec`](#tdtencoderspec) | struct | The encoder graph of a transducer model and the names it uses. |
 | [`Element`](#element) | enum | Element type of a token table. |
 | [`Pooling`](#pooling) | enum | How the graph's output becomes one vector per text. |
+| [`ModelKind`](#modelkind) | enum | What a `model.json` with a `kind` describes. A description without the field is an embedding model's (`crate::PackManifest`). |
+| [`SpeechArchitecture`](#speecharchitecture) | enum | How a speech model is built, with its graphs. |
+| [`ModelDescription`](#modeldescription) | enum | A `model.json` of either kind: what the host needs to know to download a model, whichever plugin runs it. |
 | [`PackError`](#packerror) | enum | Why a model directory's file was refused. |
 | [`file_matches`](#file_matches) | function | Whether a file on disk has a given length and SHA-256, read in pieces so its size never matters to memory. |
 | [`reader_matches`](#reader_matches) | function | Whether what `reader` gives until its end has a given length and SHA-256, read in pieces so its size never matters to memory. |
@@ -55,6 +62,19 @@ same code. See `docs/internals/model-packs.md`.
 | [`MAX_ROW_BYTES`](#max_row_bytes) | constant | Most bytes one row has (bekko-a8m's is 388). |
 | [`ROWS_HEADER_BYTES`](#rows_header_bytes) | constant | Bytes before the token ids: the magic and the two counts. |
 | [`ROWS_MAGIC`](#rows_magic) | constant | First eight bytes of every row pack. |
+| [`MAX_DURATIONS`](#max_durations) | constant | Most durations a duration head predicts. |
+| [`MAX_DURATION_FRAMES`](#max_duration_frames) | constant | Longest jump one duration stands for, in encoder frames. |
+| [`MAX_ENCODER_STRIDE`](#max_encoder_stride) | constant | Most audio frames one encoder frame stands for. |
+| [`MAX_FFT_SAMPLES`](#max_fft_samples) | constant | Largest FFT size a feature description asks for, in samples. |
+| [`MAX_MEL_BINS`](#max_mel_bins) | constant | Most mel bands a feature description asks for. |
+| [`MAX_PIECE_BYTES`](#max_piece_bytes) | constant | Most bytes of one vocabulary piece. |
+| [`MAX_SPEECH_AUDIO_MS`](#max_speech_audio_ms) | constant | Longest audio one run may take, in milliseconds: the plugin ABI's own cap for the speech-to-text task. |
+| [`MAX_SPEECH_LANGUAGES`](#max_speech_languages) | constant | Most languages one speech model lists. |
+| [`MAX_STATE_LAYERS`](#max_state_layers) | constant | Most layers of decoder state. |
+| [`MAX_SYMBOLS_PER_FRAME`](#max_symbols_per_frame) | constant | Most tokens the decoder may give for one encoder frame. |
+| [`MAX_VOCABULARY_PIECES`](#max_vocabulary_pieces) | constant | Most pieces a vocabulary lists. |
+| [`MAX_WIDTH`](#max_width) | constant | Largest width of an encoder frame or of a decoder state. |
+| [`SPEECH_FORMAT`](#speech_format) | constant | Layout version of a speech model description (`format` in `model.json`). |
 
 ## Structs
 
@@ -580,6 +600,182 @@ Where one token's row is: the block to read and the row's place in it.
 
 Implements: `Clone`, `Copy`, `Debug`, `Eq`, `PartialEq`
 
+### FeatureSpec
+
+```rust
+pub struct FeatureSpec {
+    pub mel_bins: u32,
+    pub fft_samples: u32,
+    pub window_samples: u32,
+    pub hop_samples: u32,
+    pub preemphasis_milli: u32,
+}
+```
+
+How audio samples become the encoder's input: log-mel features as NeMo
+computes them, normalised per band over the audio passed.
+
+The sample rate is not listed: the speech-to-text task fixes it at
+16 kHz.
+
+**Fields**
+
+- `mel_bins`: Mel bands per frame, 1 to [`MAX_MEL_BINS`](#max_mel_bins).
+- `fft_samples`: FFT size in samples: a power of two up to [`MAX_FFT_SAMPLES`](#max_fft_samples).
+- `window_samples`: Samples the Hann window covers, at most `fft_samples`.
+- `hop_samples`: Samples between the starts of two frames, 1 to `window_samples`.
+- `preemphasis_milli`: Pre-emphasis coefficient in thousandths (970 is 0.97), below 1000.
+
+Implements: `Clone`, `Debug`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`
+
+### SpeechManifest
+
+```rust
+pub struct SpeechManifest {
+    pub format: u32,
+    pub kind: ModelKind,
+    pub model_id: String,
+    pub languages: Vec<LanguageTag>,
+    pub max_audio_ms: u32,
+    pub word_times: bool,
+    pub features: FeatureSpec,
+    pub architecture: SpeechArchitecture,
+    pub vocabulary: Vec<String>,
+}
+```
+
+`model.json` of one speech model.
+
+**Fields**
+
+- `format`: Layout version; [`SPEECH_FORMAT`](#speech_format).
+- `kind`: What the description is of; [`ModelKind::Speech`](#modelkind).
+- `model_id`: Model id within the plugin (`parakeet-tdt-v3`).
+- `languages`: Languages the model transcribes, ascending and each once.
+- `max_audio_ms`: Longest audio one run takes, in milliseconds.
+- `word_times`: Whether the model gives a time for every word.
+- `features`: How samples become the encoder's input.
+- `architecture`: The graphs and how they are run.
+- `vocabulary`: The vocabulary: piece `n` is the text of token `n`. A piece that
+  starts with `▁` (U+2581) starts a word. The blank is the token
+  after the last piece.
+
+#### SpeechManifest::parse
+
+```rust
+pub fn parse(bytes: &[u8]) -> Result<Self, PackError>
+```
+
+Reads and checks a speech model's `model.json`.
+
+##### Arguments
+
+* `bytes` - The file's content.
+
+##### Errors
+
+[`PackError::ManifestTooLarge`](#packerror), [`PackError::ManifestSyntax`](#packerror),
+[`PackError::UnsupportedFormat`](#packerror) or the first
+[`PackError::ManifestField`](#packerror) rule broken.
+
+#### SpeechManifest::to_json
+
+```rust
+pub fn to_json(&self) -> Result<Vec<u8>, PackError>
+```
+
+Writes the description as JSON that [`SpeechManifest::parse`](#speechmanifestparse) reads.
+
+##### Errors
+
+The first rule the description breaks, as [`SpeechManifest::parse`](#speechmanifestparse)
+would report it.
+
+#### SpeechManifest::files
+
+```rust
+pub fn files(&self) -> impl Iterator<Item = &PackFile>
+```
+
+Every file the description lists, each name once for a checked
+description.
+
+#### SpeechManifest::blank_token
+
+```rust
+pub fn blank_token(&self) -> usize
+```
+
+The token id of the blank: one past the last vocabulary piece.
+
+Implements: `Clone`, `Debug`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`
+
+### TdtDecoderSpec
+
+```rust
+pub struct TdtDecoderSpec {
+    pub model: PackFile,
+    pub frame_input: String,
+    pub token_input: String,
+    pub token_length_input: String,
+    pub state_inputs: [String; 2],
+    pub output: String,
+    pub state_outputs: [String; 2],
+    pub state_layers: u32,
+    pub state_width: u32,
+    pub durations: Vec<u32>,
+    pub max_symbols_per_frame: u32,
+}
+```
+
+The decoder and joint graph of a transducer with a duration head.
+
+**Fields**
+
+- `model`: The graph file.
+- `frame_input`: Input that takes one encoder frame: 32-bit floats `[1, width, 1]`.
+- `token_input`: Input that takes the last token given: 32-bit integers `[1, 1]`.
+- `token_length_input`: Input that takes the number of tokens passed: one 32-bit integer, 1.
+- `state_inputs`: The two inputs that take the decoder's state, each 32-bit floats
+  `[state_layers, 1, state_width]`.
+- `output`: Output read: the logit of every vocabulary piece, then of the
+  blank, then of each duration.
+- `state_outputs`: The two outputs that give the next state, in the order of
+  `state_inputs`.
+- `state_layers`: Layers of decoder state.
+- `state_width`: Numbers per layer of decoder state.
+- `durations`: Encoder frames each duration logit stands for, in the order of the
+  logits (`[0, 1, 2, 3, 4]` for Parakeet).
+- `max_symbols_per_frame`: Most tokens given for one encoder frame before decoding moves on.
+
+Implements: `Clone`, `Debug`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`
+
+### TdtEncoderSpec
+
+```rust
+pub struct TdtEncoderSpec {
+    pub model: PackFile,
+    pub features_input: String,
+    pub length_input: String,
+    pub output: String,
+    pub width: u32,
+    pub stride: u32,
+}
+```
+
+The encoder graph of a transducer model and the names it uses.
+
+**Fields**
+
+- `model`: The graph file.
+- `features_input`: Input that takes the features: 32-bit floats `[1, mel_bins, frames]`.
+- `length_input`: Input that takes the number of frames: one 64-bit integer.
+- `output`: Output read: 32-bit floats `[1, width, encoder frames]`.
+- `width`: Numbers per encoder frame.
+- `stride`: Feature frames one encoder frame stands for (8 for Parakeet).
+
+Implements: `Clone`, `Debug`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`
+
 ## Enums
 
 ### Element
@@ -628,6 +824,96 @@ How the graph's output becomes one vector per text.
 - `None`: The output already is the text's vector (`[1, dimensions]`).
 
 Implements: `Clone`, `Copy`, `Debug`, `Deserialize<'de>`, `Eq`, `Hash`, `PartialEq`, `Serialize`
+
+### ModelKind
+
+```rust
+pub enum ModelKind {
+    Speech,
+}
+```
+
+What a `model.json` with a `kind` describes. A description without the
+field is an embedding model's ([`crate::PackManifest`](#packmanifest)).
+
+**Variants**
+
+- `Speech`: A speech-to-text model ([`SpeechManifest`](#speechmanifest)).
+
+Implements: `Clone`, `Copy`, `Debug`, `Deserialize<'de>`, `Eq`, `Hash`, `PartialEq`, `Serialize`
+
+### SpeechArchitecture
+
+```rust
+pub enum SpeechArchitecture {
+    Tdt { encoder: TdtEncoderSpec, decoder: TdtDecoderSpec },
+}
+```
+
+How a speech model is built, with its graphs.
+
+**Variants**
+
+- `Tdt`: A token-and-duration transducer (NVIDIA Parakeet TDT): an encoder
+  run once per audio and a decoder run once per token.
+  - `encoder`: The encoder.
+  - `decoder`: The decoder and joint.
+
+Implements: `Clone`, `Debug`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`
+
+### ModelDescription
+
+```rust
+pub enum ModelDescription {
+    Embedding(Box<PackManifest>),
+    Speech(Box<SpeechManifest>),
+}
+```
+
+A `model.json` of either kind: what the host needs to know to download
+a model, whichever plugin runs it.
+
+**Variants**
+
+- `Embedding`: A text-embedding model.
+- `Speech`: A speech-to-text model.
+
+#### ModelDescription::parse
+
+```rust
+pub fn parse(bytes: &[u8]) -> Result<Self, PackError>
+```
+
+Reads and checks a `model.json` of either kind.
+
+A description with `"kind": "speech"` is read as a
+[`SpeechManifest`](#speechmanifest), one without the field as a [`PackManifest`](#packmanifest).
+
+##### Arguments
+
+* `bytes` - The file's content.
+
+##### Errors
+
+What the reader of that kind reports.
+
+#### ModelDescription::model_id
+
+```rust
+pub fn model_id(&self) -> &str
+```
+
+The model id the description gives.
+
+#### ModelDescription::files
+
+```rust
+pub fn files(&self) -> Vec<&PackFile>
+```
+
+Every file the description lists, each name once.
+
+Implements: `Clone`, `Debug`, `Eq`, `PartialEq`
 
 ### PackError
 
@@ -851,3 +1137,108 @@ pub const ROWS_MAGIC: [u8; 8] = _;
 ```
 
 First eight bytes of every row pack.
+
+### MAX_DURATIONS
+
+```rust
+pub const MAX_DURATIONS: usize = 16;
+```
+
+Most durations a duration head predicts.
+
+### MAX_DURATION_FRAMES
+
+```rust
+pub const MAX_DURATION_FRAMES: u32 = 64;
+```
+
+Longest jump one duration stands for, in encoder frames.
+
+### MAX_ENCODER_STRIDE
+
+```rust
+pub const MAX_ENCODER_STRIDE: u32 = 64;
+```
+
+Most audio frames one encoder frame stands for.
+
+### MAX_FFT_SAMPLES
+
+```rust
+pub const MAX_FFT_SAMPLES: u32 = 4096;
+```
+
+Largest FFT size a feature description asks for, in samples.
+
+### MAX_MEL_BINS
+
+```rust
+pub const MAX_MEL_BINS: u32 = 256;
+```
+
+Most mel bands a feature description asks for.
+
+### MAX_PIECE_BYTES
+
+```rust
+pub const MAX_PIECE_BYTES: usize = 64;
+```
+
+Most bytes of one vocabulary piece.
+
+### MAX_SPEECH_AUDIO_MS
+
+```rust
+pub const MAX_SPEECH_AUDIO_MS: u32 = 60_000;
+```
+
+Longest audio one run may take, in milliseconds: the plugin ABI's own
+cap for the speech-to-text task.
+
+### MAX_SPEECH_LANGUAGES
+
+```rust
+pub const MAX_SPEECH_LANGUAGES: usize = 128;
+```
+
+Most languages one speech model lists.
+
+### MAX_STATE_LAYERS
+
+```rust
+pub const MAX_STATE_LAYERS: u32 = 8;
+```
+
+Most layers of decoder state.
+
+### MAX_SYMBOLS_PER_FRAME
+
+```rust
+pub const MAX_SYMBOLS_PER_FRAME: u32 = 32;
+```
+
+Most tokens the decoder may give for one encoder frame.
+
+### MAX_VOCABULARY_PIECES
+
+```rust
+pub const MAX_VOCABULARY_PIECES: usize = 16_384;
+```
+
+Most pieces a vocabulary lists.
+
+### MAX_WIDTH
+
+```rust
+pub const MAX_WIDTH: u32 = 8192;
+```
+
+Largest width of an encoder frame or of a decoder state.
+
+### SPEECH_FORMAT
+
+```rust
+pub const SPEECH_FORMAT: u32 = 1;
+```
+
+Layout version of a speech model description (`format` in `model.json`).

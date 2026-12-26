@@ -10,6 +10,7 @@ library rows a scan record becomes (`NewBook`, `ScannedTitle`).
 | Item | Kind | Summary |
 | --- | --- | --- |
 | [`scanned_title`](#scanned_title) | function | The title a scan record describes: its scan fields, its listing, and the store's synopsis and cover. |
+| [`free_title`](#free_title) | function | The title a catalog record of an open store describes, held by `account_id` for free, as a scan would record it. |
 | [`scan_book_to_new`](#scan_book_to_new) | function | Maps a guest scan row onto the `NewBook` fields the library records for a title (its account, store text and, when the structured listing is refused, the listing they describe), forcing `source` to the plugin id so a guest can never claim another storefront's titles. The owning `plugin_key` is stamped by the `bookclerk_library::SourceScope` on write. |
 | [`offered_stream`](#offered_stream) | function | The stream a store's quality offer names, as the upgrade rule compares it (`bookclerk_library::quality::is_upgrade`). |
 
@@ -36,6 +37,32 @@ library then derives the title's listing from its scan fields); see
 
 * `plugin_id` - The plugin that produced the record; it owns the listing.
 * `book` - The scan record as the guest returned it.
+
+### free_title
+
+```rust
+pub fn free_title(
+    plugin_id: &str,
+    account_id: &str,
+    marketplace: &str,
+    hit: &CatalogHit,
+) -> Option<ScannedTitle>
+```
+
+The title a catalog record of an open store describes, held by
+`account_id` for free, as a scan would record it.
+
+#### Arguments
+
+* `plugin_id` - The plugin that produced the record; it owns the listing.
+* `account_id` - The library's account for that store.
+* `marketplace` - The marketplace the store was asked about.
+* `hit` - The catalog record.
+
+#### Returns
+
+`None` for a record of anything but an audio edition of a named kind,
+or that is not a valid listing.
 
 ### scan_book_to_new
 

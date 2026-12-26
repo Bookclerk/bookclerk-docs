@@ -350,6 +350,8 @@ pub trait ContentSource: Send + Sync {
         'life1: 'async_trait,;
     fn answers_entity_listing(&self, kind: EntityKind) -> bool;
     fn answers_related_listing(&self) -> bool;
+    fn offers_open_titles(&self) -> bool;
+    fn sells_titles(&self) -> bool;
     fn list_entity<'life0, 'life1, 'async_trait>(
         &'life0 self,
         query: &'life1 EntityQuery,
@@ -988,6 +990,29 @@ and nothing else (the guest's declared
 
 Default: `false`, so the catalog fill never asks the store for a
 related list.
+
+#### ContentSource::offers_open_titles
+
+```rust
+fn offers_open_titles(&self) -> bool
+```
+
+Whether every title the store lists is free to download with no
+sign-in, so a patron adds one straight from its catalog record (the
+guest's declared `CatalogCapabilities.openTitles`).
+
+Default: `false`.
+
+#### ContentSource::sells_titles
+
+```rust
+fn sells_titles(&self) -> bool
+```
+
+Whether the library can get books from this store: patrons connect
+an account to it, or its titles are open
+([`Self::offers_open_titles`](#contentsourceoffers_open_titles)). A store that does neither only
+publishes lists.
 
 #### ContentSource::list_entity
 

@@ -2221,6 +2221,22 @@ True when `listFeeds` and `readFeed` answer: the store offers ranked
 lists of books (bestsellers, deals, editors' picks) that the host shows
 as Discover shelves. The host asks only stores that declare it.
 
+##### openTitles
+
+```ts
+openTitles: boolean;
+```
+
+True when every title the store lists is free to download and needs no
+sign-in (public-domain recordings, a publisher's giveaways): the host
+calls `fetchTitle` for it with empty `credentials`. The host lets a
+patron add such a title to the library straight from its catalog record
+(`catalogDetail`, so `detailByProductId` must be true too), and keeps it
+under an account of its own making that holds no sign-in. Only valid with
+`portalAuthMode = none`; the store then counts as one that sells, so its
+titles are listed, priced (`priceCents = 0`) and shown on its feeds'
+shelves like any store's.
+
 ##### personalMatch
 
 ```ts

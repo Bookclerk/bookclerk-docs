@@ -7281,6 +7281,15 @@ id: string;
 name: string;
 ```
 
+##### open\_titles?
+
+```ts
+open_titles?: boolean;
+```
+
+Whether its titles are free and need no sign-in, so any of them can be
+added with [takeFreeTitle](#takefreetitle). Absent from an older server.
+
 ***
 
 ### PortalWidevineDevice
@@ -10033,6 +10042,30 @@ submitted_at?: string | null;
 ```ts
 title?: string | null;
 ```
+
+***
+
+### TitleTaken
+
+What [takeFreeTitle](#takefreetitle) answers.
+
+#### Properties
+
+##### job\_id?
+
+```ts
+job_id?: string;
+```
+
+Its download; absent when the library already has a copy.
+
+##### work\_id
+
+```ts
+work_id: string;
+```
+
+The book's work in the library.
 
 ***
 
@@ -17089,6 +17122,29 @@ The editions of `work` a convert can read from: the ones already stored.
 `string`[]
 
 Edition ids.
+
+***
+
+### takeFreeTitle()
+
+```ts
+function takeFreeTitle(edition): Promise<TitleTaken>;
+```
+
+Adds a free book of a store with no sign-in to the library, and starts
+its download.
+
+#### Parameters
+
+| Parameter | Type | Description |
+| ------ | ------ | ------ |
+| `edition` | [`StoreEdition`](#storeedition) | The store and its id for the book. |
+
+#### Returns
+
+`Promise`\<[`TitleTaken`](#titletaken)\>
+
+The book's work and its download.
 
 ***
 

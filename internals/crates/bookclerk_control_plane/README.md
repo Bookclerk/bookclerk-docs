@@ -141,6 +141,8 @@ them does.
 | [`NodeHeartbeat`](#nodeheartbeat) | struct | One heartbeat's measurements, before budget and accounting are applied. |
 | [`NodeSampler`](#nodesampler) | struct | Samples capacity and measured use for heartbeats. Keeps the previous CPU counters so each sample reports utilization since the last one. |
 | [`NodeStatus`](#nodestatus) | struct | A node's latest heartbeat with budget, accounting, and availability. |
+| [`TakeTitleAsk`](#taketitleask) | struct | A validated `TakeTitleBody`. |
+| [`TakeTitleBody`](#taketitlebody) | struct | `POST /api/store-books/take` body: the free title to add. |
 | [`OutputSettingsV1`](#outputsettingsv1) | struct | Typed `core.output` document, schema version 1. |
 | [`NewPatronLink`](#newpatronlink) | struct | What a patron's sign-in returned, to record with `record_patron_link`. |
 | [`PatronLink`](#patronlink) | struct | One patron's link to their account on one library. |
@@ -533,6 +535,8 @@ them does.
 | [`record_node_heartbeat`](#record_node_heartbeat) | function | Records this node's heartbeat: its measurements, its budget from `node.runtime`, the reservations of its running guests, and the updated availability. |
 | [`load_observability_settings`](#load_observability_settings) | function | Loads the library observability document. |
 | [`replace_observability_settings`](#replace_observability_settings) | function | Replaces the library observability document. |
+| [`open_store_account`](#open_store_account) | function | The account of an open store that a patron's free titles are held through, made the first time it is needed. |
+| [`parse_take_title`](#parse_take_title) | function | Parses and validates a `POST /api/store-books/take` body from its raw bytes, sans IO, the way the route reads it: JSON into `TakeTitleBody`, then `TakeTitleBody::validate`. |
 | [`import_output_if_absent`](#import_output_if_absent) | function | Inserts `[output]` when the library document is absent. |
 | [`is_output_setting_key`](#is_output_setting_key) | function | True when `key` is a `core.output` setting or alias. |
 | [`load_output`](#load_output) | function | Loads the library output document. |
@@ -4528,6 +4532,49 @@ Memory still uncommitted under the budget and actually available on
 the machine; empty when the node could not detect its memory.
 
 Implements: `Clone`, `ComposeSchema`, `Debug`, `Eq`, `PartialEq`, `Serialize`, `ToSchema`
+
+### TakeTitleAsk
+
+```rust
+pub struct TakeTitleAsk {
+    pub store: String,
+    pub product_id: String,
+}
+```
+
+A validated [`TakeTitleBody`](#taketitlebody).
+
+**Fields**
+
+- `store`: The storefront's id: a short lowercase token.
+- `product_id`: The store's id for the product: 1 to 256 bytes with no control
+  characters and no white space at the ends.
+
+Implements: `Clone`, `Debug`, `Eq`, `PartialEq`
+
+### TakeTitleBody
+
+```rust
+pub struct TakeTitleBody {
+    /* private fields */
+}
+```
+
+`POST /api/store-books/take` body: the free title to add.
+
+#### TakeTitleBody::validate
+
+```rust
+pub fn validate(self) -> Result<TakeTitleAsk>
+```
+
+Checks the body: a well-formed store id and product id.
+
+##### Errors
+
+Returns `LibraryError::Invalid` naming the malformed field.
+
+Implements: `ComposeSchema`, `Debug`, `Deserialize<'de>`, `ToSchema`
 
 ### OutputSettingsV1
 
@@ -13598,6 +13645,65 @@ Replaces the library observability document.
 
 Returns an error when `body` is invalid, the actor may not write, or the
 database fails.
+
+### open_store_account
+
+```rust
+pub async fn open_store_account(
+    store: &LibraryStore,
+    identity_id: Option<i64>,
+    plugin_key: &str,
+    source: &str,
+    marketplace: &str,
+) -> Result<String>
+```
+
+The account of an open store that a patron's free titles are held
+through, made the first time it is needed.
+
+A patron's account is linked to the identity they signed in with, so it
+is theirs like any store account they connected; scans leave it out,
+since the store keeps no library for it. The operator, who has no
+identity, holds titles through one account that is linked to nobody.
+An account the operator revoked lost its books then; it is used again
+for the new one, since there is no sign-in to renew.
+One atomic batch under a write lock of the identity and store, so two
+requests at once share the account.
+
+#### Arguments
+
+* `store` - The library.
+* `identity_id` - The portal identity taking a title; `None` for the
+  operator.
+* `plugin_key` - The storefront's PluginKey.
+* `source` - The storefront's display alias, which the account's id
+  starts with.
+* `marketplace` - Marketplace recorded on the account (`us`).
+
+#### Returns
+
+The account id.
+
+#### Errors
+
+Returns the write error, or `LibraryError::Conflict` when the account
+was withdrawn while it was being made; asking again makes a new one.
+
+### parse_take_title
+
+```rust
+pub fn parse_take_title(body: &[u8]) -> Result<TakeTitleAsk>
+```
+
+Parses and validates a `POST /api/store-books/take` body from its raw
+bytes, sans IO, the way the route reads it: JSON into
+[`TakeTitleBody`](#taketitlebody), then [`TakeTitleBody::validate`](#taketitlebodyvalidate).
+
+#### Errors
+
+Returns `LibraryError::Invalid` for bytes that are not the body's JSON
+shape (unknown or repeated fields, wrong types, a missing field) or a
+malformed id.
 
 ### import_output_if_absent
 

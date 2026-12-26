@@ -5348,6 +5348,7 @@ false, so a guest that says nothing keeps the plain behaviour.
 - `personalMatch`: How the host names the titles it asks about: by the product ids the account's scan listed (the default), or, for a store that keeps a patron's shelves without selling them, by the identifiers of the patron's titles in the library (`ReadPersonalStateParams.titles`).
 - `ratingScale`: The scale the store rates on. The host keeps a patron's own rating in half stars and converts at the boundary (`docs/adr/store-personal- state.md`). The default is whole stars.
 - `wantedTitles`: True when `listWantedTitles` answers: the store keeps a list of titles the account holder wants to read. The host asks only stores that declare it.
+- `openTitles`: True when every title the store lists is free to download and needs no sign-in (public-domain recordings, a publisher's giveaways): the host calls `fetchTitle` for it with empty `credentials`. The host lets a patron add such a title to the library straight from its catalog record (`catalogDetail`, so `detailByProductId` must be true too), and keeps it under an account of its own making that holds no sign-in. Only valid with `portalAuthMode = none`; the store then counts as one that sells, so its titles are listed, priced (`priceCents = 0`) and shown on its feeds' shelves like any store's.
 
 ### RatingScale
 

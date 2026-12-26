@@ -133,6 +133,7 @@ See `docs/` Discover / library product docs for operator-facing behavior.
 | [`text_hash`](#text_hash) | function | SHA-256 hex of embedding input text. |
 | [`text_vectors`](#text_vectors) | function | The vectors of `texts` in `space`, keyed by the SHA-256 of each text. |
 | [`vector_to_bytes`](#vector_to_bytes) | function | Encode f32 slice as little-endian bytes. |
+| [`catalog_hit_card`](#catalog_hit_card) | function | The card of a product as its store described it. |
 | [`listing_cards`](#listing_cards) | function | The store cards of works from chosen pool listings, one per work. |
 | [`missing_price`](#missing_price) | function | The sum of the cheapest current price of each of `cards`. |
 | [`recording_card`](#recording_card) | function | The store card of the recording one pooled listing sells: that listing and the other stores' listings of the same recording, with their prices. |
@@ -4922,6 +4923,24 @@ Encode f32 slice as little-endian bytes.
 #### Returns
 
 Collected results (may be empty).
+
+### catalog_hit_card
+
+```rust
+pub fn catalog_hit_card(store_id: &str, hit: CatalogHit, region: &str) -> Recommendation
+```
+
+The card of a product as its store described it.
+
+#### Arguments
+
+* `store_id` - The storefront's id.
+* `hit` - The store's catalog record.
+* `region` - Marketplace the card's store link is for (`us`, `uk`, …).
+
+#### Returns
+
+The card, with no score and no work id.
 
 ### listing_cards
 

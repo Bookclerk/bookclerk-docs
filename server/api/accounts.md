@@ -823,6 +823,7 @@ Status `200`: Deployed content sources.
       "id": "libro",
       "name": "Libro.fm",
       "auth": "password",
+      "open_titles": false,
       "config_options": [
         {
           "key": "container",
@@ -860,6 +861,7 @@ Schema:
           "id",
           "name",
           "auth",
+          "open_titles",
           "brand"
         ],
         "properties": {
@@ -877,6 +879,11 @@ Schema:
             "type": "string",
             "description": "Portal auth mode (`password` or `oauth`; catalog-only `none` stores\nare not listed).",
             "example": "password"
+          },
+          "open_titles": {
+            "type": "boolean",
+            "description": "Whether the store's titles are free and need no sign-in, so any of\nthem can be added with `POST /api/store-books/take`.",
+            "example": false
           },
           "config_options": {
             "type": "array",

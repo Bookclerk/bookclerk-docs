@@ -63,6 +63,7 @@ See `docs/plugins/registry.md`.
 | [`safe_join`](#safe_join) | function | Join `dest` / `rel` while rejecting absolute paths and `..` escapes. |
 | [`sha256_bytes`](#sha256_bytes) | function | SHA-256 hex digest of bytes. |
 | [`sha256_file`](#sha256_file) | function | SHA-256 hex digest of a file. |
+| [`first_party_model_plugin`](#first_party_model_plugin) | function | The first-party model plugin `key` names, when it is one of `FIRST_PARTY_MODEL_PLUGINS` on a first-party scheme. |
 | [`is_first_party_database_adapter`](#is_first_party_database_adapter) | function | True when `key` names a host-controlled first-party database adapter. |
 | [`is_first_party_destination`](#is_first_party_destination) | function | True when `key` names a host-controlled first-party destination (`local`). |
 | [`is_platform_plugin_key`](#is_platform_plugin_key) | function | True when `key` is a known Bookclerk platform `PluginKey`. |
@@ -102,6 +103,8 @@ See `docs/plugins/registry.md`.
 | [`CRATES_IO_INDEX`](#crates_io_index) | constant | Default Cargo registry origin used in canonical `cargo:` PluginKeys. |
 | [`FIRST_PARTY_DATABASE_ADAPTERS`](#first_party_database_adapters) | constant | Host-controlled first-party database adapter identities. |
 | [`FIRST_PARTY_DESTINATIONS`](#first_party_destinations) | constant | Host-controlled first-party destination identities (`local`). |
+| [`FIRST_PARTY_MODEL_PLUGINS`](#first_party_model_plugins) | constant | Host-controlled first-party model plugins that are not platform packages (`transcriber`). |
+| [`FIRST_PARTY_MODEL_REGISTRY`](#first_party_model_registry) | constant | Registry host and repository prefix first-party model packs are published under. A first-party model plugin outside the platform set has its models downloaded only from here (or the node's mirror of it). |
 | [`PLATFORM_ARTIFACTS`](#platform_artifacts) | constant | Known installer-shipped platform packages. Host-controlled; never read from plugin-authored manifest fields other than matching `id` after provenance is already established. |
 | [`PLATFORM_PRODUCT`](#platform_product) | constant | Product name recorded on Bookclerk-shipped platform artifacts. |
 | [`PLUGIN_KEY_FS_ID_HEX_CHARS`](#plugin_key_fs_id_hex_chars) | constant | Hex characters of SHA-256 used in `PluginKey::fs_id` (128 bits). |
@@ -1431,6 +1434,19 @@ One offered model.
 
 * `model_id` - The model id.
 
+#### ModelOffers::is_published_under
+
+```rust
+pub fn is_published_under(&self, registry: &str) -> bool
+```
+
+Whether the packs are published under `registry`, a registry host
+and repository prefix (`ghcr.io/bookclerk/models`).
+
+##### Arguments
+
+* `registry` - The host and prefix to compare with, exactly.
+
 #### ModelOffers::registry
 
 ```rust
@@ -2421,6 +2437,18 @@ does not re-litigate path spelling.
 
 Returns an error when the file cannot be read.
 
+### first_party_model_plugin
+
+```rust
+pub fn first_party_model_plugin(key: &PluginKey) -> Option<&'static PlatformArtifact>
+```
+
+The first-party model plugin `key` names, when it is one of
+[`FIRST_PARTY_MODEL_PLUGINS`](#first_party_model_plugins) on a first-party scheme.
+
+Callers that download for the plugin must also require verified
+provenance and the returned alias on the discovered plugin.
+
 ### is_first_party_database_adapter
 
 ```rust
@@ -3004,6 +3032,31 @@ The local destination's extra jail grants require this exact package on
 `platform:` **and** a verified artifact. A third-party tree that merely reuses the `local` alias never
 matches. Every other destination, `s3` included, is an ordinary guest. The live manifest alias is **not**
 consulted here.
+
+### FIRST_PARTY_MODEL_PLUGINS
+
+```rust
+pub const FIRST_PARTY_MODEL_PLUGINS: &[PlatformArtifact] = _;
+```
+
+Host-controlled first-party model plugins that are not platform
+packages (`transcriber`).
+
+The host downloads the models these packages pin with its own network.
+That requires this exact package on `platform:` or the canonical
+crates.io `cargo:` index **and** a verified artifact; the host also
+checks that the package names [`FIRST_PARTY_MODEL_REGISTRY`](#first_party_model_registry). A
+third-party tree that merely reuses the alias never matches.
+
+### FIRST_PARTY_MODEL_REGISTRY
+
+```rust
+pub const FIRST_PARTY_MODEL_REGISTRY: &str = "ghcr.io/bookclerk/models";
+```
+
+Registry host and repository prefix first-party model packs are
+published under. A first-party model plugin outside the platform set
+has its models downloaded only from here (or the node's mirror of it).
 
 ### PLATFORM_ARTIFACTS
 

@@ -24,6 +24,7 @@ under *Daemon crates*), never on a crate after it.
 - [`embedding`](embedding.md): Text vectors on this node: the embedder Discover uses, and the job that embeds the library after a model lands or changes.
 - [`entity_pages`](entity_pages.md): Series, author and narrator pages, and the Library's browse lists of them.
 - [`follows`](follows.md): Follows: the routes that follow a series, author or narrator, a series' "keep wishing", and the `follow_check` job that notifies about new titles and keeps those wishes current.
+- [`free_titles`](free_titles.md): Adding a free title to the library: `POST /api/store-books/take` adds a book from an open store, one whose titles cost nothing and need no sign-in (`catalog.openTitles`), and starts its download.
 - [`library_index`](library_index.md): The library's page index (`library_work_rows`), kept current by library events.
 - [`library_meaning`](library_meaning.md): The library by meaning: the half of `GET /api/library/works?q=…` that finds works whose description is about the query (`about`), `GET /api/library/works/{id}/similar` lists the works most like one, and `GET /api/library/works/meaning` says whether each is ready.
 - [`library_overrides`](library_overrides.md): An Administrator's resolution decisions: pin a store listing to the edition it sells, remove a pin, page the conflicts the resolver left, and split a wrongly merged work (`docs/adr/library-data-model.md`).

@@ -6647,6 +6647,7 @@ One enabled storefront as shown on the portal Accounts page.
 - `id` *string*, **required** — Source plugin id (`audible`, `libro`, …).
 - `name` *string*, **required** — Operator-facing storefront name.
 - `auth` *string*, **required** — Portal auth mode (`password` or `oauth`; catalog-only `none` stores are not listed).
+- `open_titles` *boolean*, **required** — Whether the store's titles are free and need no sign-in, so any of them can be added with `POST /api/store-books/take`.
 - `config_options` *array of [`SourceConfigOptionInfo`](#sourceconfigoptioninfo)* — Store-specific knobs the SPA can present (omitted when empty).
 - `brand` *[`BrandInfo`](#brandinfo)*, **required** — Storefront colors and logo href for the Accounts UI.
 
@@ -6862,6 +6863,13 @@ One entry's outcome in a batch sync.
 One tail consumer (`tail_consumers` entry), shaped as Wrangler's.
 
 - `service` *string*, **required** — The destination name of the instance that receives the items; its plugin must carry the `tail` signal.
+
+## TakeTitleBody
+
+`POST /api/store-books/take` body: the free title to add.
+
+- `store` *string*, **required** — The storefront's id, as a card's `candidate_source` gives it.
+- `product_id` *string*, **required** — The store's own id for the product.
 
 ## TasteChart
 
@@ -7122,6 +7130,13 @@ sees it, and the edition this library holds of it, when it holds one.
 Includes every field of [`TitleMetaQuery`](#titlemetaquery).
 
 - `edition_id` *string or null* — The library edition the caller would hear a sample of (an `id` in a work's `editions`); the stores are asked only when this node cannot cut a sample from it.
+
+## TitleTaken
+
+`POST /api/store-books/take` answer.
+
+- `work_id` *string*, **required** — The book's work in the library (`GET /api/library/works/{id}`).
+- `job_id` *string or null* — The download, as `/api/jobs` lists it; absent when the library already has a copy.
 
 ## TogetherJson
 
