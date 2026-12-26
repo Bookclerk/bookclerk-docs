@@ -53,13 +53,13 @@ Row shape for this table (`DeriveEntityModel`).
 - `account_type`: Ownership namespace: `crate::secrets::secret_account_type`.
 - `account_id`: Store or operator account id this row belongs to.
 - `name`: Human-readable or logical name for this row.
-- `format`: Sealing format tag (`sealed-v1`, legacy `json-encrypted`, …).
+- `format`: Sealing format tag (`sealed-v2`).
 - `ciphertext`: Encrypted payload bytes for this secret.
-- `kdf_algorithm`: KDF algorithm id for legacy rows (for example `argon2id`).
-- `kdf_salt`: Random salt for legacy Argon2 key derivation.
-- `kdf_m_cost`: Argon2 memory cost in KiB for legacy rows.
-- `kdf_t_cost`: Argon2 time cost (iterations) for legacy rows.
-- `kdf_p_cost`: Argon2 parallel lane count stored for legacy `json-encrypted` rows.
+- `kdf_algorithm`: KDF algorithm id; unused, since no format derives a key per row.
+- `kdf_salt`: KDF salt; unused, as `kdf_algorithm`.
+- `kdf_m_cost`: KDF memory cost in KiB; unused, as `kdf_algorithm`.
+- `kdf_t_cost`: KDF iterations; unused, as `kdf_algorithm`.
+- `kdf_p_cost`: KDF parallel lanes; unused, as `kdf_algorithm`.
 - `cipher_algorithm`: AEAD algorithm id (for example `xchacha20poly1305`).
 - `cipher_nonce`: AEAD nonce bytes used with `ciphertext`.
 - `created_at`: RFC 3339 timestamp when the row was inserted.

@@ -15,11 +15,13 @@ decryption recipe.
 
 ### Algorithms
 
-- **New writes**: `sealed-v1` — XChaCha20-Poly1305 with the process DEK
-  (from `master.key`). No per-row Argon2. No plaintext writes ever.
-- **Legacy reads**: `json-encrypted` (Argon2id + BOOKCLERK_AUTH_PASSWORD)
-  still decrypted. `json` (plaintext) is migrated on read if master key
-  is available, otherwise rejected.
+There is one format, `sealed-v2`: XChaCha20-Poly1305 with a key derived
+from the process DEK (`master.key`), no per-row Argon2 and no plaintext
+writes ever. The row's identity columns are authenticated with the
+ciphertext ([`SealedFor::SecretRow`](../sealed_for.md#sealedfor)), so a value copied onto another row
+does not open. Every other format is refused, including the `sealed-v1` and
+`json-encrypted` of earlier builds, which bound nothing: reading them
+would leave the copy open to anyone who can write the format column.
 
 ### Unseal cache
 
@@ -40,19 +42,17 @@ operator token row (`kind = operator_token`); see `bookclerk_library::operator_t
 | Item | Kind | Summary |
 | --- | --- | --- |
 | [`EncryptedSecretRecord`](#encryptedsecretrecord) | struct | A row from the `encrypted_secrets` table. |
-| [`EncryptedBlob`](#encryptedblob) | struct | Raw output from `encrypt_secret` (legacy Argon2id path). |
 | [`clear_unseal_cache`](#clear_unseal_cache) | function | Drop every cached plaintext unseal. |
-| [`encrypt_secret`](#encrypt_secret) | function | Encrypt `plaintext` with Argon2id key derivation + XChaCha20-Poly1305 (legacy). |
-| [`decrypt_secret`](#decrypt_secret) | function | Decrypt ciphertext using Argon2id + XChaCha20-Poly1305 (legacy `json-encrypted`). |
-| [`build_sealed_record`](#build_sealed_record) | function | Build a `EncryptedSecretRecord` skeleton sealed with the process DEK. |
-| [`unseal_secret`](#unseal_secret) | function | Unseal a `sealed-v1` record using the process DEK. |
+| [`build_sealed_record`](#build_sealed_record) | function | Builds a row sealed with the process DEK for the identity given here. |
+| [`unseal_secret`](#unseal_secret) | function | Unseals a `sealed-v2` record with the process DEK. |
+| [`unseal_secret_with`](#unseal_secret_with) | function | Unseals a record with an explicit DEK, bypassing the cache. |
 | [`bytes_to_b64_string`](#bytes_to_b64_string) | function | Encode arbitrary bytes as a `b64:`-prefixed string. |
 | [`b64_string_to_bytes`](#b64_string_to_bytes) | function | Decode a `b64:`-prefixed string to bytes. Returns `None` if not prefixed. |
-| [`FORMAT_SEALED_V1`](#format_sealed_v1) | constant | Format tag for new writes: DEK-sealed XChaCha20-Poly1305 (no per-row Argon2). |
-| [`KDF_M_COST`](#kdf_m_cost) | constant | Argon2id memory cost in KiB (64 MiB — OWASP minimum). Legacy only. |
-| [`KDF_T_COST`](#kdf_t_cost) | constant | Argon2id time cost (iterations). Legacy only. |
-| [`KDF_P_COST`](#kdf_p_cost) | constant | Argon2id parallelism factor. Legacy only. |
-| [`KDF_ALGORITHM`](#kdf_algorithm) | constant | KDF algorithm identifier. Legacy only. |
+| [`FORMAT_SEALED_V2`](#format_sealed_v2) | constant | The one format tag: DEK-sealed XChaCha20-Poly1305, bound to its row. |
+| [`KDF_M_COST`](#kdf_m_cost) | constant | Argon2id memory cost in KiB (64 MiB — OWASP minimum). |
+| [`KDF_T_COST`](#kdf_t_cost) | constant | Argon2id time cost (iterations). |
+| [`KDF_P_COST`](#kdf_p_cost) | constant | Argon2id parallelism factor. |
+| [`KDF_ALGORITHM`](#kdf_algorithm) | constant | KDF algorithm identifier. |
 | [`CIPHER_ALGORITHM`](#cipher_algorithm) | constant | Cipher algorithm identifier stored alongside ciphertext rows. |
 
 ## Modules
@@ -96,40 +96,27 @@ A row from the `encrypted_secrets` table.
 - `account_type`: Ownership namespace — see [`secret_account_type`](secret_account_type.md) constants.
 - `account_id`: Per-provider account identifier (file stem, email, …) or `None`.
 - `name`: Human-readable label / file-stem equivalent (e.g. `"alice.audible"`).
-- `format`: Payload format:
-  - `"sealed-v1"` — XChaCha20-Poly1305 with process DEK (no per-row Argon2)
-  - `"audible-rs-auth"` — sealed-v1 wrapping a plain audible-rs envelope
-  - `"json-encrypted"` — legacy: JSON encrypted with Argon2id + XChaCha20-Poly1305
+- `format`: Payload format; only [`FORMAT_SEALED_V2`](#format_sealed_v2) can be unsealed.
 - `ciphertext`: Encrypted payload bytes for this secret.
-- `kdf_algorithm`: KDF algorithm id for legacy rows (for example `argon2id`).
-- `kdf_salt`: Random salt for legacy Argon2 key derivation.
-- `kdf_m_cost`: Argon2 memory cost in KiB for legacy rows.
-- `kdf_t_cost`: Argon2 time cost (iterations) for legacy rows.
-- `kdf_p_cost`: Argon2 parallel lane count stored for legacy `json-encrypted` rows.
+- `kdf_algorithm`: KDF algorithm id; unused, since no format derives a key per row.
+- `kdf_salt`: KDF salt; unused, as [`Self::kdf_algorithm`](#encryptedsecretrecord).
+- `kdf_m_cost`: KDF memory cost in KiB; unused, as [`Self::kdf_algorithm`](#encryptedsecretrecord).
+- `kdf_t_cost`: KDF iterations; unused, as [`Self::kdf_algorithm`](#encryptedsecretrecord).
+- `kdf_p_cost`: KDF parallel lanes; unused, as [`Self::kdf_algorithm`](#encryptedsecretrecord).
 - `cipher_algorithm`: Cipher algorithm identifier (e.g. `"xchacha20poly1305"`) or `None`.
 - `cipher_nonce`: AEAD nonce bytes used with `ciphertext`.
 - `created_at`: RFC 3339 timestamp when the row was inserted.
 - `updated_at`: RFC 3339 timestamp when the row was last modified.
 
-Implements: `Clone`, `Debug`, `Deserialize<'de>`, `Serialize`
-
-### EncryptedBlob
+#### EncryptedSecretRecord::sealed_for
 
 ```rust
-pub struct EncryptedBlob {
-    pub kdf_salt: Vec<u8>,
-    pub cipher_nonce: Vec<u8>,
-    pub ciphertext: Vec<u8>,
-}
+pub fn sealed_for(&self) -> SealedFor<'_>
 ```
 
-Raw output from [`encrypt_secret`](#encrypt_secret) (legacy Argon2id path).
+The place this row's value belongs, from its identity columns.
 
-**Fields**
-
-- `kdf_salt`: Random salt for legacy Argon2 key derivation.
-- `cipher_nonce`: AEAD nonce bytes used with `ciphertext`.
-- `ciphertext`: Encrypted payload bytes for this secret.
+Implements: `Clone`, `Debug`, `Deserialize<'de>`, `Serialize`
 
 ## Functions
 
@@ -144,40 +131,6 @@ Drop every cached plaintext unseal.
 Call when the process DEK identity changes. Password wrap of the same DEK
 (`BCK1` → `BCK2`) does not require this — ciphertext and plaintext stay valid.
 
-### encrypt_secret
-
-```rust
-pub fn encrypt_secret(plaintext: &[u8], password: &str) -> Result<EncryptedBlob>
-```
-
-Encrypt `plaintext` with Argon2id key derivation + XChaCha20-Poly1305 (legacy).
-
-Use [`build_sealed_record`](#build_sealed_record) for new writes. This function is retained for
-legacy test compat and the json-encrypted migration path.
-
-#### Errors
-
-Returns an error when the operation fails.
-
-### decrypt_secret
-
-```rust
-pub fn decrypt_secret(
-    ciphertext: &[u8],
-    password: &str,
-    kdf_salt: &[u8],
-    cipher_nonce: &[u8],
-) -> Result<Vec<u8>>
-```
-
-Decrypt ciphertext using Argon2id + XChaCha20-Poly1305 (legacy `json-encrypted`).
-
-Use [`unseal_secret`](#unseal_secret) for new reads. This function handles legacy DB rows.
-
-#### Errors
-
-Returns an error when the operation fails.
-
 ### build_sealed_record
 
 ```rust
@@ -191,14 +144,14 @@ pub fn build_sealed_record(
 ) -> Result<EncryptedSecretRecord>
 ```
 
-Build a [`EncryptedSecretRecord`](#encryptedsecretrecord) skeleton sealed with the process DEK.
+Builds a row sealed with the process DEK for the identity given here.
 
-Callers must fill in `kind`, `provider`, `account_type`, `account_id`,
-`name`, and timestamps before upserting.
+Store the row under exactly this identity: the value does not open under
+another one.
 
 #### Errors
 
-Returns an error when the operation fails.
+Returns an error when no master key is configured or sealing fails.
 
 ### unseal_secret
 
@@ -206,10 +159,10 @@ Returns an error when the operation fails.
 pub fn unseal_secret(record: &EncryptedSecretRecord) -> Result<Vec<u8>>
 ```
 
-Unseal a `sealed-v1` record using the process DEK.
+Unseals a `sealed-v2` record with the process DEK.
 
-Also handles legacy `json-encrypted` (using `BOOKCLERK_AUTH_PASSWORD`) and
-rejects `json` plaintext.
+The record's identity columns are authenticated: a value copied from
+another row does not open. Any other format is refused.
 
 Successful unseals are cached process-wide (keyed by secret identity +
 ciphertext fingerprint) so repeated loads during acquire/scan do not
@@ -217,7 +170,29 @@ re-decrypt. Callers — including content-source plugins — need not cache.
 
 #### Errors
 
-Returns an error when the operation fails.
+Returns an error when no master key is configured, or as
+[`unseal_secret_with`](#unseal_secret_with).
+
+### unseal_secret_with
+
+```rust
+pub fn unseal_secret_with(
+    record: &EncryptedSecretRecord,
+    dek: &MasterKey,
+) -> Result<Vec<u8>>
+```
+
+Unseals a record with an explicit DEK, bypassing the cache.
+
+#### Arguments
+
+* `record` - The row as the database returned it.
+* `dek` - The key to try, such as one not yet configured for the process.
+
+#### Errors
+
+Returns an error when the record is not `sealed-v2`, has no nonce, or
+does not open with `dek` under its own identity.
 
 ### bytes_to_b64_string
 
@@ -237,13 +212,13 @@ Decode a `b64:`-prefixed string to bytes. Returns `None` if not prefixed.
 
 ## Constants
 
-### FORMAT_SEALED_V1
+### FORMAT_SEALED_V2
 
 ```rust
-pub const FORMAT_SEALED_V1: &str = "sealed-v1";
+pub const FORMAT_SEALED_V2: &str = "sealed-v2";
 ```
 
-Format tag for new writes: DEK-sealed XChaCha20-Poly1305 (no per-row Argon2).
+The one format tag: DEK-sealed XChaCha20-Poly1305, bound to its row.
 
 ### KDF_M_COST
 
@@ -251,7 +226,7 @@ Format tag for new writes: DEK-sealed XChaCha20-Poly1305 (no per-row Argon2).
 pub const KDF_M_COST: u32 = 65_536;
 ```
 
-Argon2id memory cost in KiB (64 MiB — OWASP minimum). Legacy only.
+Argon2id memory cost in KiB (64 MiB — OWASP minimum).
 
 ### KDF_T_COST
 
@@ -259,7 +234,7 @@ Argon2id memory cost in KiB (64 MiB — OWASP minimum). Legacy only.
 pub const KDF_T_COST: u32 = 3;
 ```
 
-Argon2id time cost (iterations). Legacy only.
+Argon2id time cost (iterations).
 
 ### KDF_P_COST
 
@@ -267,7 +242,7 @@ Argon2id time cost (iterations). Legacy only.
 pub const KDF_P_COST: u32 = 1;
 ```
 
-Argon2id parallelism factor. Legacy only.
+Argon2id parallelism factor.
 
 ### KDF_ALGORITHM
 
@@ -275,7 +250,7 @@ Argon2id parallelism factor. Legacy only.
 pub const KDF_ALGORITHM: &str = "argon2id";
 ```
 
-KDF algorithm identifier. Legacy only.
+KDF algorithm identifier.
 
 ### CIPHER_ALGORITHM
 

@@ -72,7 +72,7 @@ Semantic rules that cannot be expressed in serde alone live in
 | [`reaches_notification_host`](#reaches_notification_host) | function | Whether a declared or granted network host (exact, `*.` wildcard, or `crate::ANY_PUBLIC_HOST`) reaches one of `KNOWN_NOTIFICATION_HOSTS`. |
 | [`is_valid_database_binding_name`](#is_valid_database_binding_name) | function | True when `name` is a valid Workers-style binding name (`A-Z*`). |
 | [`is_valid_dataset_name`](#is_valid_dataset_name) | function | Whether `name` is a dataset, blob or double name: `a-z*`, at most `MAX_DATASET_NAME_LEN` bytes. |
-| [`host_env_variable`](#host_env_variable) | function | The host environment variable that carries `name` for plugin `plugin_id`: `BOOKCLERK_PLUGIN_<ID>_<NAME>`, with the id upper-cased. |
+| [`host_env_variable`](#host_env_variable) | function | The host environment variable that carries `name` for plugin `plugin_id`: `BOOKCLERK_PLUGIN_<ID>__<NAME>`, with the id upper-cased. |
 | [`is_valid_host_env_name`](#is_valid_host_env_name) | function | True when `name` is a variable name a plugin may ask to read: the `A-Z_*` grammar, at most `MAX_HOST_ENV_NAME_LEN` bytes, and not under `RESERVED_HOST_ENV_PREFIX`. |
 | [`is_valid_host_file_path`](#is_valid_host_file_path) | function | True when `path` is a host file path a plugin may ask to read: one of the `crate::HostPath` forms (`~/<path>`, an `xdg-*` folder, `/<path>` or `C:/<path>`), at most `MAX_HOST_FILE_PATH_LEN` bytes, and not naming a protected folder (`crate::HostPath::is_protected`). |
 | [`is_host_event_type`](#is_host_event_type) | function | True when `event_type` is in `HOST_EVENT_TYPES`. |
@@ -133,7 +133,7 @@ Semantic rules that cannot be expressed in serde alone live in
 | [`MAX_HOST_FILE_PATHS`](#max_host_file_paths) | constant | Most paths one `HostFilesCapability` may list. |
 | [`MAX_HOST_FILE_PATH_LEN`](#max_host_file_path_len) | constant | Longest path a `HostFilesCapability` may list, in bytes. |
 | [`RESERVED_HOST_ENV_PREFIX`](#reserved_host_env_prefix) | constant | Variable-name prefix a plugin may never ask for: the host's own settings and secrets (operator token, `master.key` password) live under it. |
-| [`HOST_ENV_PLUGIN_PREFIX`](#host_env_plugin_prefix) | constant | Prefix of every host environment variable a plugin can be given: `BOOKCLERK_PLUGIN_<ID>_<NAME>`, see `host_env_variable`. |
+| [`HOST_ENV_PLUGIN_PREFIX`](#host_env_plugin_prefix) | constant | Prefix of every host environment variable a plugin can be given: `BOOKCLERK_PLUGIN_<ID>__<NAME>`, see `host_env_variable`. |
 | [`HOST_EVENT_TYPES`](#host_event_types) | constant | Domain event types only the host emits. |
 | [`MAX_QUEUE_NAME_LEN`](#max_queue_name_len) | constant | Maximum length of a queue name. |
 | [`RESERVED_QUEUE_PREFIXES`](#reserved_queue_prefixes) | constant | Queue-name prefixes only the host may use (`core.events`, `node.<id>`). |
@@ -1113,7 +1113,7 @@ pub struct HostEnvCapability {
 environment for this plugin, such as the AWS SDK's `AWS_ACCESS_KEY_ID`.
 
 The host reads only its own prefix: name `N` of plugin `id` comes from
-`BOOKCLERK_PLUGIN_<ID>_N` ([`host_env_variable`](#host_env_variable)), never from `N` itself,
+`BOOKCLERK_PLUGIN_<ID>__N` ([`host_env_variable`](#host_env_variable)), never from `N` itself,
 so nothing outside that prefix reaches a plugin. The consent form shows
 every name, the variable it comes from and the reason; the operator
 approves or clears each one. Approved variables that are set reach the
@@ -2736,7 +2736,11 @@ pub fn host_env_variable(plugin_id: &str, name: &str) -> String
 ```
 
 The host environment variable that carries `name` for plugin `plugin_id`:
-`BOOKCLERK_PLUGIN_<ID>_<NAME>`, with the id upper-cased.
+`BOOKCLERK_PLUGIN_<ID>__<NAME>`, with the id upper-cased.
+
+Two underscores separate the id from the name. An id never holds two in a
+row and never ends in one, so no two plugins share a variable, whatever
+names they list.
 
 #### Arguments
 
@@ -2746,7 +2750,7 @@ The host environment variable that carries `name` for plugin `plugin_id`:
 #### Returns
 
 The variable the operator sets, such as
-`BOOKCLERK_PLUGIN_S3_AWS_ACCESS_KEY_ID`.
+`BOOKCLERK_PLUGIN_S3__AWS_ACCESS_KEY_ID`.
 
 ### is_valid_host_env_name
 
@@ -3262,7 +3266,7 @@ pub const HOST_ENV_PLUGIN_PREFIX: &str = "BOOKCLERK_PLUGIN_";
 ```
 
 Prefix of every host environment variable a plugin can be given:
-`BOOKCLERK_PLUGIN_<ID>_<NAME>`, see [`host_env_variable`](#host_env_variable).
+`BOOKCLERK_PLUGIN_<ID>__<NAME>`, see [`host_env_variable`](#host_env_variable).
 
 ### HOST_EVENT_TYPES
 

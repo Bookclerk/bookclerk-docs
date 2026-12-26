@@ -361,7 +361,7 @@ Return the host variable that carries `name` for `plugin_id`.
 
 **Returns**
 
-`BOOKCLERK_PLUGIN_<ID>_<NAME>` with the id upper-cased.
+`BOOKCLERK_PLUGIN_<ID>__<NAME>` with the id upper-cased.
 
 ### is_valid_host_env_name
 

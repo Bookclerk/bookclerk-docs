@@ -57,6 +57,7 @@ the external guest RPC. This crate owns the greenfield schema
 - [`bookclerk_library_schema::proxy_txn`](../bookclerk_library_schema/proxy_txn.md)
 - [`bookclerk_secrets::password`](../bookclerk_secrets/password.md)
 - [`bookclerk_secrets::recovery_code`](../bookclerk_secrets/recovery_code.md)
+- [`bookclerk_secrets::sealed_for`](../bookclerk_secrets/sealed_for.md)
 - [`bookclerk_library_schema::sql_plan`](../bookclerk_library_schema/sql_plan/README.md)
 - `atomic_ops::atomic_status`
 - `atomic_ops::AcquireWriteGuard`
@@ -396,7 +397,7 @@ the external guest RPC. This crate owns the greenfield schema
 - [`secrets::upsert_secret`](secrets.md#upsert_secret)
 - [`secrets::EncryptedSecretRecord`](../bookclerk_secrets/secrets/README.md#encryptedsecretrecord)
 - [`secrets::SecretStore`](secrets.md#secretstore)
-- [`secrets::FORMAT_SEALED_V1`](../bookclerk_secrets/secrets/README.md#format_sealed_v1)
+- [`secrets::FORMAT_SEALED_V2`](../bookclerk_secrets/secrets/README.md#format_sealed_v2)
 - [`sql_plan::authorize_typed_request`](../bookclerk_library_schema/sql_plan/README.md#authorize_typed_request)
 - `sql_plan::check_guest_read_reply`
 - `sql_plan::compile_claim_event_delivery`

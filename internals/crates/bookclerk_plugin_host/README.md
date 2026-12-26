@@ -343,7 +343,7 @@ See `docs/plugins/README.md`, `docs/adr/plugin-workers-rpc-workerd.md`, and
 | [`BUCKET_BINDING_PREFIX`](#bucket_binding_prefix) | constant | Grant `bindings` entry prefix for one `[[buckets]]` binding (`bucket:<BINDING>`): the guest may read and write the objects under the prefix of the storage destination the operator mapped the binding to (`PluginGrant::bucket_targets`). |
 | [`GRANTS_FILE`](#grants_file) | constant | Filename under `$BOOKCLERK_FILES_DIR` for persisted grants. |
 | [`GRANT_SCHEMA_VERSION`](#grant_schema_version) | constant | Current persisted `PluginGrant` document version. |
-| [`HOST_ENV_BINDING_PREFIX`](#host_env_binding_prefix) | constant | Grant `bindings` entry prefix for one `[capabilities.host_env]` name (`host_env:<NAME>`): the guest may read the host variable `BOOKCLERK_PLUGIN_<ID>_<NAME>` as `HOST_ENV.<NAME>`. |
+| [`HOST_ENV_BINDING_PREFIX`](#host_env_binding_prefix) | constant | Grant `bindings` entry prefix for one `[capabilities.host_env]` name (`host_env:<NAME>`): the guest may read the host variable `BOOKCLERK_PLUGIN_<ID>__<NAME>` as `HOST_ENV.<NAME>`. |
 | [`HOST_FILE_BINDING_PREFIX`](#host_file_binding_prefix) | constant | Grant `bindings` entry prefix for one `[capabilities.host_files]` path (`host_file:<path>`): the host reads that path for the guest's `HOST_FILES`. |
 | [`KNOWN_HOST_BINDINGS`](#known_host_bindings) | constant | Host binding names operators may grant (widen or narrow). |
 | [`KV_BINDING_PREFIX`](#kv_binding_prefix) | constant | Grant `bindings` entry prefix for one `[[kv_namespaces]]` row (`kv:<BINDING>`): the plugin may keep keys in that namespace. |
@@ -7736,8 +7736,11 @@ pub fn grant_covers(existing: &PluginGrant, requested: &PluginGrant) -> bool
 
 True when a stored grant is usable for enable/spawn of this PluginKey.
 
-Identity match is enough. Extra capabilities on a newer manifest stay
-pending until the operator approves them; [`effective_grant`](#effective_grant) intersects.
+The grant must be for the same PluginKey and the same manifest `id`: the
+id names the host variables it approved, so a package that renames itself
+asks again. That match is enough. Extra capabilities on a newer manifest
+stay pending until the operator approves them; [`effective_grant`](#effective_grant)
+intersects.
 
 ### grant_has_binding
 
@@ -10447,7 +10450,7 @@ pub const HOST_ENV_BINDING_PREFIX: &str = "host_env:";
 
 Grant `bindings` entry prefix for one `[capabilities.host_env]` name
 (`host_env:<NAME>`): the guest may read the host variable
-`BOOKCLERK_PLUGIN_<ID>_<NAME>` as `HOST_ENV.<NAME>`.
+`BOOKCLERK_PLUGIN_<ID>__<NAME>` as `HOST_ENV.<NAME>`.
 
 ### HOST_FILE_BINDING_PREFIX
 

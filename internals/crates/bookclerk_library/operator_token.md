@@ -8,14 +8,14 @@ Resolution for daemon/CLI (when `[daemon.auth].enabled`):
 3. One-time import from a legacy `operator.token` file (then delete the file)
 4. Mint a new token and seal it here
 
-Payload is UTF-8 plaintext of the token string (sealed-v1 via process DEK).
+Payload is UTF-8 plaintext of the token string (sealed-v2 via process DEK).
 
 | Item | Kind | Summary |
 | --- | --- | --- |
 | [`ResolveOperatorToken`](#resolveoperatortoken) | enum | How an operator token was resolved. |
 | [`env_operator_token`](#env_operator_token) | function | Read `BOOKCLERK_OPERATOR_TOKEN` when set and non-empty. |
 | [`load_operator_token`](#load_operator_token) | function | Load the operator token from `encrypted_secrets`, if present. |
-| [`save_operator_token`](#save_operator_token) | function | Persist an operator token into `encrypted_secrets` (sealed-v1). |
+| [`save_operator_token`](#save_operator_token) | function | Persist an operator token into `encrypted_secrets` (sealed-v2). |
 | [`rotate_operator_token`](#rotate_operator_token) | function | Mint a new operator token, store it, and return it. |
 | [`resolve_operator_token`](#resolve_operator_token) | function | Resolve the effective operator token for an enabled daemon auth config. |
 | [`read_or_create_operator_token`](#read_or_create_operator_token) | function | Read-or-create for daemon startup when auth is enabled. |
@@ -79,7 +79,7 @@ Returns an error when the operation fails.
 pub async fn save_operator_token(db: &DatabaseConnection, token: &str) -> Result<()>
 ```
 
-Persist an operator token into `encrypted_secrets` (sealed-v1).
+Persist an operator token into `encrypted_secrets` (sealed-v2).
 
 #### Errors
 

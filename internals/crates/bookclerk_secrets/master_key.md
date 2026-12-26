@@ -5,7 +5,7 @@ Data-encryption key (DEK) for `encrypted_secrets`.
 ## Design
 
 Secrets in the DB are sealed with a **random 32-byte DEK** + per-row
-XChaCha20-Poly1305 nonce (format `sealed-v1`). The DEK is **not** derived
+XChaCha20-Poly1305 nonce (format `sealed-v2`). The DEK is **not** derived
 per secret (no Argon2 on every load/save).
 
 ### Bootstrap (outside the DB)
@@ -70,8 +70,8 @@ recovers the whole credential.
 | [`master_key_envelope`](#master_key_envelope) | function | The key's envelope exactly as it is stored (`BCK1`, or `BCK2` under the auth password), for an administrator who seals it into a unit credential themselves (`systemd-creds encrypt --name=bookclerk-master-key` on systemd older than 256, or a system-wide credential store). A `systemd-creds` move then adopts that credential instead of sealing its own copy, because the bytes match. |
 | [`export_master_key`](#export_master_key) | function | A recovery copy of the key: a `BCK2` envelope wrapped with `recovery_password`, readable by `import_master_key` on any machine. |
 | [`import_master_key`](#import_master_key) | function | Restores a key from a recovery copy (`export_master_key`, or a copied `master.key` in `BCK1`/`BCK2`) on an install that has no `master.key`, placing it where the `key_store_preference` says. |
-| [`seal_with_dek`](#seal_with_dek) | function | Seal plaintext with the DEK (random nonce). Fast — no Argon2. |
-| [`unseal_with_dek`](#unseal_with_dek) | function | Unseal ciphertext with the DEK. |
+| [`seal_with_dek`](#seal_with_dek) | function | Seals plaintext for one place, with a random nonce and the DEK's `KeyPurpose::Sealing` key (no Argon2). |
+| [`unseal_with_dek`](#unseal_with_dek) | function | Unseals ciphertext with the DEK's `KeyPurpose::Sealing` key, for the place it was read from. |
 | [`SystemdCredsFactory`](#systemdcredsfactory) | type alias | Builds the `systemd-creds` store for a files directory. |
 | [`AUTH_PASSWORD_ENV`](#auth_password_env) | constant | Env var that wraps the DEK in `master.key` (optional). The password can also come from the file `BOOKCLERK_AUTH_PASSWORD_FILE` names or the `bookclerk-auth-password` systemd credential (`bookclerk_config::auth_password_from_env`). |
 | [`MASTER_KEY_FILE_NAME`](#master_key_file_name) | constant | Bootstrap key file under `BOOKCLERK_FILES_DIR` (auto-minted when missing). |
@@ -121,6 +121,23 @@ pub struct MasterKey {
 ```
 
 32-byte data-encryption key (zeroized on drop).
+
+#### MasterKey::subkey
+
+```rust
+pub fn subkey(&self, purpose: KeyPurpose) -> Zeroizing<[u8; 32]>
+```
+
+The 32-byte key for one purpose, derived from this library key.
+
+##### Arguments
+
+* `purpose` - What the key will be used for, and nothing else.
+
+##### Returns
+
+The same key for the same library key and purpose every time, erased
+from memory when dropped.
 
 #### MasterKey::as_bytes
 
@@ -673,14 +690,30 @@ unwrapped, or the key can't be stored.
 ### seal_with_dek
 
 ```rust
-pub fn seal_with_dek(plaintext: &[u8], dek: &MasterKey) -> Result<(Vec<u8>, Vec<u8>)>
+pub fn seal_with_dek(
+    plaintext: &[u8],
+    dek: &MasterKey,
+    sealed_for: &SealedFor<'_>,
+) -> Result<(Vec<u8>, Vec<u8>)>
 ```
 
-Seal plaintext with the DEK (random nonce). Fast — no Argon2.
+Seals plaintext for one place, with a random nonce and the DEK's
+[`KeyPurpose::Sealing`](key_purpose.md#keypurpose) key (no Argon2).
+
+#### Arguments
+
+* `plaintext` - The secret.
+* `dek` - The data-encryption key.
+* `sealed_for` - Where the value will be stored. It is authenticated, not
+  stored: [`unseal_with_dek`](#unseal_with_dek) needs the same one.
+
+#### Returns
+
+The ciphertext and its nonce.
 
 #### Errors
 
-Returns an error when the operation fails.
+Returns an error when the cipher rejects its inputs.
 
 ### unseal_with_dek
 
@@ -689,14 +722,25 @@ pub fn unseal_with_dek(
     ciphertext: &[u8],
     nonce: &[u8],
     dek: &MasterKey,
+    sealed_for: &SealedFor<'_>,
 ) -> Result<Vec<u8>>
 ```
 
-Unseal ciphertext with the DEK.
+Unseals ciphertext with the DEK's [`KeyPurpose::Sealing`](key_purpose.md#keypurpose) key, for the
+place it was read from.
+
+#### Arguments
+
+* `ciphertext` - Bytes [`seal_with_dek`](#seal_with_dek) returned.
+* `nonce` - The nonce it returned with them.
+* `dek` - The data-encryption key.
+* `sealed_for` - Where the value was read from.
 
 #### Errors
 
-Returns an error when the operation fails.
+Returns an error when the nonce has the wrong length, the key is not the
+one the value was sealed with, the bytes changed, or the value was sealed
+for another place.
 
 ## Type aliases
 

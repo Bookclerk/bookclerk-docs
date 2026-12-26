@@ -18,6 +18,7 @@ the database; every write invalidates the matching unseal cache entry.
 | [`delete_secrets_for_account`](#delete_secrets_for_account) | function | Delete integration-account secrets for `account_id` under `provider` (the owning plugin key). |
 | [`delete_secret`](#delete_secret) | function | Delete a secret by its composite key. No-op if it does not exist. |
 | [`delete_secret_on`](#delete_secret_on) | function | Delete a secret by composite key on an open connection or transaction. |
+| [`model_to_record`](#model_to_record) | function | Maps a SeaORM row onto `EncryptedSecretRecord` (ciphertext stays sealed). |
 
 ## Re-exports
 
@@ -274,3 +275,11 @@ Delete a secret by composite key on an open connection or transaction.
 #### Errors
 
 Returns an error when the operation fails.
+
+### model_to_record
+
+```rust
+pub fn model_to_record(model: Model) -> EncryptedSecretRecord
+```
+
+Maps a SeaORM row onto [`EncryptedSecretRecord`](../bookclerk_secrets/secrets/README.md#encryptedsecretrecord) (ciphertext stays sealed).

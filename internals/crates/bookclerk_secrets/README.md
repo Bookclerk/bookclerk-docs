@@ -11,9 +11,13 @@ library itself.
   password wrapping, recovery copies and the key-store moves. The OS
   keychain and `systemd-creds` backends it calls are in
   `bookclerk-keystore`.
+- [`key_purpose`]: the key each use derives from the DEK, so sealing,
+  claim sessions and unsubscribe links never share one.
 - [`master_key_recovery`]: the recorded answer about a recovery copy.
-- [`secrets`]: the `sealed-v1` format, sealing and unsealing, legacy
-  `json-encrypted` reads and the process-wide unseal cache. The
+- [`sealed_for`]: the one place a sealed value belongs, authenticated
+  with it so a copy elsewhere does not open.
+- [`secrets`]: the `sealed-v2` format, sealing and unsealing, and the
+  process-wide unseal cache. The
   `encrypted_secrets` table itself is read and written by
   `bookclerk_library::secrets`, which re-exports this module.
 - [`database_credential`]: the database plugin's own credential, sealed
@@ -35,6 +39,7 @@ module and must not change shape when code moves.
 
 - [`error::KeyError`](error.md#keyerror)
 - [`error::Result`](error.md#result)
+- [`key_purpose::KeyPurpose`](key_purpose.md#keypurpose)
 - [`master_key::export_master_key`](master_key.md#export_master_key)
 - [`master_key::require_master_key`](master_key.md#require_master_key)
 - [`master_key::MasterKey`](master_key.md#masterkey)
@@ -43,9 +48,11 @@ module and must not change shape when code moves.
 
 - [`database_credential`](database_credential.md): The database plugin's own credential, sealed with the DEK and kept where the master key is.
 - [`error`](error.md): The error type of the key and sealing code.
+- [`key_purpose`](key_purpose.md): One key per use of the library key.
 - [`master_key`](master_key.md): Data-encryption key (DEK) for `encrypted_secrets`.
 - [`master_key_recovery`](master_key_recovery.md): What an install's operator did about a recovery copy of its key.
 - [`password`](password.md): Argon2id password hashing for first-party local login.
 - [`recovery_code`](recovery_code.md): Single-use second-factor recovery codes (`docs/adr/notifications.md` decision 8).
+- [`sealed_for`](sealed_for.md): What a sealed value belongs to, authenticated with its ciphertext.
 - [`secrets`](secrets/README.md): Encrypted secrets store — DB-backed credential storage.
 - [`token_hash`](token_hash.md): Hashing for claim tickets and session cookies (store hashes only).
