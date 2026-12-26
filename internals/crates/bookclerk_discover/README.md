@@ -96,6 +96,7 @@ See `docs/` Discover / library product docs for operator-facing behavior.
 | [`LibraryCopy`](#librarycopy) | enum | How the library holds a catalog search hit. |
 | [`FeedStanding`](#feedstanding) | enum | How a stored feed stands against what it would be ranked by now. |
 | [`FeedWindow`](#feedwindow) | enum | Which part of a stored feed a read returns. |
+| [`ShelfLanguages`](#shelflanguages) | enum | The languages a person's shelves suggest titles in, and the ones an author's or narrator's page lists first (`crate::subject_languages`). |
 | [`ShelfRequestError`](#shelfrequesterror) | enum | Why a See all request was refused (a 400 answer). |
 | [`FeedState`](#feedstate) | enum | How current a stored Discover feed is. |
 | [`ShelfSort`](#shelfsort) | enum | How a shelf's See all page orders its titles. |
@@ -171,6 +172,7 @@ See `docs/` Discover / library product docs for operator-facing behavior.
 | [`store_key`](#store_key) | function | The key a storefront's candidates and cached answers are kept under: its plugin instance id, or its plugin id when it runs no instance. |
 | [`stored_subject_feed`](#stored_subject_feed) | function | Reads one subject's stored feed, drops their hidden shelves, keeps the part `window` names and joins each card's catalog metadata from the candidate pool. |
 | [`stored_subject_feed_state`](#stored_subject_feed_state) | function | Reads one subject's stored feed without joining its catalog metadata, for callers that need only whether it exists and when it was ranked. |
+| [`subject_languages`](#subject_languages) | function | The languages `subject` reads in: the one they chose in Preferences, else the ones their shelves were last built for, else what their books say. |
 | [`best_purchase_hint`](#best_purchase_hint) | function | Pick the lowest-priced hint (ties keep earlier order). Unpriced sort after priced. |
 | [`best_purchase_hint_preferring`](#best_purchase_hint_preferring) | function | Pick the offer the caller would actually pay least for. |
 | [`format_money_label`](#format_money_label) | function | Formats integer cents into a storefront-style money label for `currency`. |
@@ -3993,6 +3995,45 @@ Which part of a stored feed a read returns.
 
 Implements: `Clone`, `Debug`, `Eq`, `PartialEq`
 
+### ShelfLanguages
+
+```rust
+pub enum ShelfLanguages {
+    Every,
+    Only(BTreeSet<String>),
+}
+```
+
+The languages a person's shelves suggest titles in, and the ones an
+author's or narrator's page lists first ([`crate::subject_languages`](#subject_languages)).
+
+**Variants**
+
+- `Every`: Every language: the person chose "All languages".
+- `Only`: These normalized codes (`en`, `es`, …) alone.
+
+#### ShelfLanguages::other_language
+
+```rust
+pub fn other_language(&self, language: Option<&str>) -> Option<String>
+```
+
+The language that puts a title outside these.
+
+##### Arguments
+
+* `language` - The title's language as a store or the library names
+  it (`English`, `en-US`, `spa`).
+
+##### Returns
+
+The normalized code of a language that is not one of these. `None`
+for a title in one of them, or whose language is missing or one
+[`crate::normalize_language`](../bookclerk_language/README.md#normalize_language) does not know: such a title is never
+treated as foreign.
+
+Implements: `Clone`, `Debug`, `Default`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`
+
 ### ShelfRequestError
 
 ```rust
@@ -4997,6 +5038,7 @@ pub async fn work_cards(
     work_ids: &[String],
     storefront_of: &HashMap<String, String>,
     now: DateTime<Utc>,
+    languages: Option<&ShelfLanguages>,
 ) -> Result<BTreeMap<String, Recommendation>, DiscoverError>
 ```
 
@@ -5018,6 +5060,11 @@ shelves merge them, and a work's other recordings fold into that card.
   link.
 * `now` - The time prices are judged against: an offer older than a day
   is left off, as on Discover.
+* `languages` - The reader's languages, when the card should be of a
+  recording they can follow: a work sold in one of them (or with a
+  listing that names no language) is shown by those listings alone, so
+  a translation gives the card neither its title, cover nor price. A
+  work sold only in other languages is shown by all its listings.
 
 #### Returns
 
@@ -5814,6 +5861,34 @@ are kept. No candidate row is read.
 #### Returns
 
 `None` when the subject has no stored feed yet, or it does not decode.
+
+#### Errors
+
+Returns the library read error.
+
+### subject_languages
+
+```rust
+pub async fn subject_languages(
+    library: &LibraryStore,
+    subject: &DiscoverSubject,
+    opts: &RecommendOptions,
+) -> Result<ShelfLanguages, DiscoverError>
+```
+
+The languages `subject` reads in: the one they chose in Preferences,
+else the ones their shelves were last built for, else what their books
+say.
+
+The same rule as the shelves' (`reader_languages`).
+The stored taste answers whatever its age, so a page does not read the
+whole library; only a subject with no stored taste has theirs loaded.
+
+#### Arguments
+
+* `library` - Library store.
+* `subject` - Whose languages to tell.
+* `opts` - As for [`load_subject_taste`](#load_subject_taste).
 
 #### Errors
 

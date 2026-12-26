@@ -2872,6 +2872,30 @@ Title ids to acquire; empty for a scan or an acquire of everything.
 
 ***
 
+### LanguageGroup
+
+The books of a person page in one language the viewer does not read.
+
+#### Properties
+
+##### language
+
+```ts
+language: string;
+```
+
+Language code, such as `es`.
+
+##### work\_ids
+
+```ts
+work_ids: string[];
+```
+
+The works in it, each in `held` or `others`.
+
+***
+
 ### LibraryCollection
 
 One collection: a name and the storage key prefixes whose files belong to it.
@@ -5358,6 +5382,15 @@ name: string;
 
 Display name.
 
+##### other\_languages
+
+```ts
+other_languages: LanguageGroup[];
+```
+
+The books in languages the viewer does not read, one group a language,
+most books first; a book in none is in one of theirs or of no known one.
+
 ##### others
 
 ```ts
@@ -5365,6 +5398,14 @@ others: Recommendation[];
 ```
 
 Their other books the pool knows, newest first.
+
+##### recordings
+
+```ts
+recordings: WorkRecordings[];
+```
+
+What each work of `held` and `others` is recorded as.
 
 ##### role
 
@@ -5411,22 +5452,6 @@ A series on a person page.
 
 #### Properties
 
-##### books
-
-```ts
-books: number;
-```
-
-The person's books in it the page shows.
-
-##### held
-
-```ts
-held: number;
-```
-
-How many of those the library holds.
-
 ##### id
 
 ```ts
@@ -5450,6 +5475,14 @@ Display name.
 ###### Inherited from
 
 [`EntityLink`](#entitylink).[`name`](#name-1)
+
+##### work\_ids
+
+```ts
+work_ids: string[];
+```
+
+The person's books in it the page shows, each in `held` or `others`.
 
 ***
 
@@ -7807,6 +7840,46 @@ work_key?: string;
 ```
 
 Stable bibliographic key (`isbn:` / `asin:` / `soft:`…).
+
+***
+
+### RecordingCount
+
+One kind of recording of a work, with how many there are of it.
+
+#### Properties
+
+##### count
+
+```ts
+count: number;
+```
+
+Recordings of the kind the library has or a store sells.
+
+##### held
+
+```ts
+held: boolean;
+```
+
+Whether the library has one of them.
+
+##### other\_language
+
+```ts
+other_language: boolean;
+```
+
+Whether it is in a language the viewer does not read.
+
+##### recording
+
+```ts
+recording: RecordingTrack;
+```
+
+The kind, whether it is abridged, and its language.
 
 ***
 
@@ -10357,7 +10430,7 @@ language?: string | null;
 
 ###### Inherited from
 
-[`TitleRequest`](#titlerequest).[`language`](#language-7)
+[`TitleRequest`](#titlerequest).[`language`](#language-8)
 
 ##### length\_minutes?
 
@@ -10430,7 +10503,7 @@ holding of that kind satisfies it. Absent when it names no edition.
 
 ###### Inherited from
 
-[`TitleRequest`](#titlerequest).[`recording`](#recording-3)
+[`TitleRequest`](#titlerequest).[`recording`](#recording-4)
 
 ##### resolved\_edition\_id
 
@@ -10805,6 +10878,30 @@ position_ms?: number;
 ```
 
 Where they are in the edition last played; absent once at its end.
+
+***
+
+### WorkRecordings
+
+What one work of a person page is recorded as.
+
+#### Properties
+
+##### recordings
+
+```ts
+recordings: RecordingCount[];
+```
+
+Its kinds of recording, the ones the library has first.
+
+##### work\_id
+
+```ts
+work_id: string;
+```
+
+The work, in `held` or `others`.
 
 ***
 

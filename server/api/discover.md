@@ -16923,7 +16923,8 @@ A `text/plain` body: a string.
 ## `GET /api/contributors/{id}`
 
 Reads an author or narrator page: their held books, their series,
-their other books the pool knows and, on an author page, the narrators
+their other books the pool knows, which of all these are in languages
+the caller does not read and, on an author page, the narrators
 they work with (on a narrator page, the authors they read and the top
 genres of their books).
 
@@ -16951,7 +16952,9 @@ month ago, a person lookup is queued and `about.filling` is true.
   - `about` *[`PersonAboutJson`](schemas.md#personaboutjson)*, **required** — Their biography and picture, with where each came from.
   - `held` *array of [`WorkSummaryJson`](schemas.md#worksummaryjson)*, **required** — Their books the library holds, by title.
   - `series` *array of [`PersonSeriesJson`](schemas.md#personseriesjson)*, **required** — The series of their books, by name.
-  - `others` *array of [`Recommendation`](schemas.md#recommendation)*, **required** — Their other books the pool knows, newest first.
+  - `others` *array of [`Recommendation`](schemas.md#recommendation)*, **required** — Their other books the pool knows, newest first. A book sold in one of the caller's languages is shown as sold in it.
+  - `other_languages` *array of [`LanguageGroupJson`](schemas.md#languagegroupjson)*, **required** — The books of `held` and `others` in languages the caller does not read, one group a language, most books first. The caller's languages are those of their Discover shelves: the one chosen in Preferences, else the ones they listen in. A book in none of the groups is in one of them, or in a language no store gave.
+  - `recordings` *array of [`WorkRecordingsJson`](schemas.md#workrecordingsjson)*, **required** — What the works of `held` and `others` are recorded as, by work id: each work is listed once above, whatever forms it comes in. A work whose recordings are of no known kind is left out.
   - `collaborators` *array of [`CollaboratorJson`](schemas.md#collaboratorjson)*, **required** — Who they make books with, most books first, without themselves: on an author page the narrators of their books, on a narrator page the authors they read.
   - `genres` *array of [`GenreRowJson`](schemas.md#genrerowjson)*, **required** — On a narrator page, the top genres of `others`.
   - `follow` *[`Follow`](schemas.md#follow) or null* — The caller's follow of the person in this role; absent when they do not follow them.
@@ -17092,8 +17095,9 @@ Status `200`: The person page.
     {
       "id": "ser_923b1b33f6d5e7adca185a308b05436c",
       "name": "The Expanse",
-      "books": 9,
-      "held": 4
+      "work_ids": [
+        "0b8f6a52-3c1d-4e2f-9a7b-6c5d4e3f2a1b"
+      ]
     }
   ],
   "others": [
@@ -17169,6 +17173,30 @@ Status `200`: The person page.
       ]
     }
   ],
+  "other_languages": [
+    {
+      "language": "es",
+      "work_ids": [
+        "0b8f6a52-3c1d-4e2f-9a7b-6c5d4e3f2a1b"
+      ]
+    }
+  ],
+  "recordings": [
+    {
+      "work_id": "0b8f6a52-3c1d-4e2f-9a7b-6c5d4e3f2a1b",
+      "recordings": [
+        {
+          "recording": {
+            "kind": "narration",
+            "abridged": false
+          },
+          "count": 2,
+          "held": true,
+          "other_language": false
+        }
+      ]
+    }
+  ],
   "collaborators": [
     {
       "id": "ctb_5d1f0e4a",
@@ -17211,6 +17239,8 @@ Schema:
     "held",
     "series",
     "others",
+    "other_languages",
+    "recordings",
     "collaborators",
     "genres"
   ],
@@ -17690,8 +17720,7 @@ Schema:
         "required": [
           "id",
           "name",
-          "books",
-          "held"
+          "work_ids"
         ],
         "properties": {
           "id": {
@@ -17704,17 +17733,15 @@ Schema:
             "description": "Display name.",
             "example": "The Expanse"
           },
-          "books": {
-            "type": "integer",
-            "description": "The person's books in it that the page shows.",
-            "example": 9,
-            "minimum": 0
-          },
-          "held": {
-            "type": "integer",
-            "description": "How many of those the library holds.",
-            "example": 4,
-            "minimum": 0
+          "work_ids": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The person's books in it that the page shows, each one of `held` or\n`others`.",
+            "example": [
+              "0b8f6a52-3c1d-4e2f-9a7b-6c5d4e3f2a1b"
+            ]
           }
         }
       },
@@ -18293,7 +18320,121 @@ Schema:
           }
         }
       },
-      "description": "Their other books the pool knows, newest first."
+      "description": "Their other books the pool knows, newest first. A book sold in one\nof the caller's languages is shown as sold in it."
+    },
+    "other_languages": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "description": "The books of a person page in one language the caller does not read.",
+        "required": [
+          "language",
+          "work_ids"
+        ],
+        "properties": {
+          "language": {
+            "type": "string",
+            "description": "Normalized language code.",
+            "example": "es"
+          },
+          "work_ids": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The works in it, each one of `held` or `others`, by id.",
+            "example": [
+              "0b8f6a52-3c1d-4e2f-9a7b-6c5d4e3f2a1b"
+            ]
+          }
+        }
+      },
+      "description": "The books of `held` and `others` in languages the caller does not\nread, one group a language, most books first. The caller's languages\nare those of their Discover shelves: the one chosen in Preferences,\nelse the ones they listen in. A book in none of the groups is in one\nof them, or in a language no store gave."
+    },
+    "recordings": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "description": "What one work of a person page is recorded as, so its one card can name\nevery form of it.",
+        "required": [
+          "work_id",
+          "recordings"
+        ],
+        "properties": {
+          "work_id": {
+            "type": "string",
+            "description": "The work, one of `held` or `others`.",
+            "example": "0b8f6a52-3c1d-4e2f-9a7b-6c5d4e3f2a1b"
+          },
+          "recordings": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "description": "One kind of recording of a work, with how many there are of it.",
+              "required": [
+                "recording",
+                "count",
+                "held",
+                "other_language"
+              ],
+              "properties": {
+                "recording": {
+                  "type": "object",
+                  "description": "The kind, whether it is abridged, and its language.",
+                  "required": [
+                    "kind",
+                    "abridged"
+                  ],
+                  "properties": {
+                    "kind": {
+                      "type": "string",
+                      "description": "How the recording realises the work.",
+                      "enum": [
+                        "narration",
+                        "dramatisation",
+                        "original_audio",
+                        "text",
+                        "graphic"
+                      ]
+                    },
+                    "abridged": {
+                      "type": "boolean",
+                      "description": "True for an abridged recording.",
+                      "example": false
+                    },
+                    "language": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "description": "The recording's language, in the resolver's one spelling per\nlanguage (`en`); absent when no store said.",
+                      "example": "en"
+                    }
+                  }
+                },
+                "count": {
+                  "type": "integer",
+                  "description": "Recordings of the kind the library holds or a store sells: two\nnarrators' readings are two.",
+                  "example": 2,
+                  "minimum": 0
+                },
+                "held": {
+                  "type": "boolean",
+                  "description": "Whether the library holds one of them.",
+                  "example": true
+                },
+                "other_language": {
+                  "type": "boolean",
+                  "description": "Whether it is in a language the caller does not read.",
+                  "example": false
+                }
+              }
+            },
+            "description": "Its kinds of recording, the ones the library holds first."
+          }
+        }
+      },
+      "description": "What the works of `held` and `others` are recorded as, by work id:\neach work is listed once above, whatever forms it comes in. A work\nwhose recordings are of no known kind is left out."
     },
     "collaborators": {
       "type": "array",

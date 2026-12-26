@@ -2661,6 +2661,13 @@ LAME encoder tuning (classic `Lame*` settings).
 - `downsample_mono` *boolean* — `LameDownsampleMono`. Default `false`.
 - `constant_bitrate` *boolean* — `LameConstantBitrate`. Default `false`.
 
+## LanguageGroupJson
+
+The books of a person page in one language the caller does not read.
+
+- `language` *string*, **required** — Normalized language code.
+- `work_ids` *array of string*, **required** — The works in it, each one of `held` or `others`, by id.
+
 ## LanguageMoveJson
 
 Where a session's listener was in another language.
@@ -4587,7 +4594,9 @@ Where a biography or picture came from, for its credit line.
 - `about` *[`PersonAboutJson`](#personaboutjson)*, **required** — Their biography and picture, with where each came from.
 - `held` *array of [`WorkSummaryJson`](#worksummaryjson)*, **required** — Their books the library holds, by title.
 - `series` *array of [`PersonSeriesJson`](#personseriesjson)*, **required** — The series of their books, by name.
-- `others` *array of [`Recommendation`](#recommendation)*, **required** — Their other books the pool knows, newest first.
+- `others` *array of [`Recommendation`](#recommendation)*, **required** — Their other books the pool knows, newest first. A book sold in one of the caller's languages is shown as sold in it.
+- `other_languages` *array of [`LanguageGroupJson`](#languagegroupjson)*, **required** — The books of `held` and `others` in languages the caller does not read, one group a language, most books first. The caller's languages are those of their Discover shelves: the one chosen in Preferences, else the ones they listen in. A book in none of the groups is in one of them, or in a language no store gave.
+- `recordings` *array of [`WorkRecordingsJson`](#workrecordingsjson)*, **required** — What the works of `held` and `others` are recorded as, by work id: each work is listed once above, whatever forms it comes in. A work whose recordings are of no known kind is left out.
 - `collaborators` *array of [`CollaboratorJson`](#collaboratorjson)*, **required** — Who they make books with, most books first, without themselves: on an author page the narrators of their books, on a narrator page the authors they read.
 - `genres` *array of [`GenreRowJson`](#genrerowjson)*, **required** — On a narrator page, the top genres of `others`.
 - `follow` *[`Follow`](#follow) or null* — The caller's follow of the person in this role; absent when they do not follow them.
@@ -4606,8 +4615,7 @@ A series on a person page.
 
 - `id` *string*, **required** — The series' id.
 - `name` *string*, **required** — Display name.
-- `books` *integer*, **required** — The person's books in it that the page shows. At least 0.
-- `held` *integer*, **required** — How many of those the library holds. At least 0.
+- `work_ids` *array of string*, **required** — The person's books in it that the page shows, each one of `held` or `others`.
 
 ## PinBody
 
@@ -5780,6 +5788,15 @@ One ranked recommendation (typically an unowned storefront title).
 - `seed_title` *string or null* — Title of the book or wish the storefront was asked about to find this card, when it came from such an expansion.
 - `starter_genre` *string or null* — Starter genre this card was browsed from while the taste was thin.
 - `available_through` *array of [`BranchAvailability`](#branchavailability)* — Branches of this library that currently list this title (they answered a catalog lookup for its work). Filled when the feed is read, never stored with it.
+
+## RecordingCountJson
+
+One kind of recording of a work, with how many there are of it.
+
+- `recording` *[`RecordingTrack`](#recordingtrack)*, **required** — The kind, whether it is abridged, and its language.
+- `count` *integer*, **required** — Recordings of the kind the library holds or a store sells: two narrators' readings are two. At least 0.
+- `held` *boolean*, **required** — Whether the library holds one of them.
+- `other_language` *boolean*, **required** — Whether it is in a language the caller does not read.
 
 ## RecordingKind
 
@@ -7657,6 +7674,14 @@ How far the caller is in a listed work.
 - `is_started` *boolean*, **required** — Whether they have played any of it, here or in a connected player. True without a `position_ms` when that player only told the share of the work they are through.
 - `position_ms` *integer (int64) or null* — Milliseconds from the start of the edition they last played to where they are; absent once they reached its end. At least 0.
 - `duration_ms` *integer (int64) or null* — That edition's runtime in milliseconds, once a player reported it. At least 0.
+
+## WorkRecordingsJson
+
+What one work of a person page is recorded as, so its one card can name
+every form of it.
+
+- `work_id` *string*, **required** — The work, one of `held` or `others`.
+- `recordings` *array of [`RecordingCountJson`](#recordingcountjson)*, **required** — Its kinds of recording, the ones the library holds first.
 
 ## WorkReviewJson
 
