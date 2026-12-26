@@ -2276,6 +2276,14 @@ parent?: string;
 
 For `genre`: the id of the concept one level up; absent for a root.
 
+##### store?
+
+```ts
+store?: string;
+```
+
+For `source`: the store's id, shown in place of `value`, a plugin key.
+
 ##### value
 
 ```ts
@@ -13746,6 +13754,23 @@ Reads whether an instance's plugin offers a guided setup on this server.
 `Promise`\<[`ProvisioningView`](#provisioningview) \| `null`\>
 
 The plugin's `[provisioning]` table, or `null` when it has none.
+
+***
+
+### fetchPluginNames()
+
+```ts
+function fetchPluginNames(): Promise<PluginNames>;
+```
+
+What each plugin is called, by whatever a job, a delivery or a stored
+record may refer to it by: its plugin key, its id or an instance's id.
+
+#### Returns
+
+`Promise`\<`PluginNames`\>
+
+The names of the plugins installed on this branch.
 
 ***
 

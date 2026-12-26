@@ -33359,6 +33359,7 @@ Status `200`: A page of values.
   "values": [
     {
       "value": "Science Fiction",
+      "store": null,
       "works": 12,
       "id": "science-fiction",
       "parent": null,
@@ -33393,6 +33394,14 @@ Schema:
             "type": "string",
             "description": "The value, as `value` of `GET /api/library/works` takes it. For\n`genre`, the vocabulary concept's name.",
             "example": "Science Fiction"
+          },
+          "store": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "For `source`: the store's plugin id, to show in place of `value`, which\nis the plugin's key and may hold a folder's path.",
+            "example": null
           },
           "works": {
             "type": "integer",

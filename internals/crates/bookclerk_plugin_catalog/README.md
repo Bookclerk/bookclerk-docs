@@ -56,6 +56,7 @@ See `docs/plugins/registry.md`.
 | [`evaluate_install`](#evaluate_install) | function | Evaluate identity + provenance for an install directory. |
 | [`evaluate_install_in`](#evaluate_install_in) | function | Evaluate identity + provenance, consulting the host install ledger under `files_dir` when provided. |
 | [`stamp_platform_receipt`](#stamp_platform_receipt) | function | Build a host-owned platform-bundled receipt **and** ledger row. |
+| [`unverified_plugin_key`](#unverified_plugin_key) | function | The key a package's records are stored under, read without hashing it. |
 | [`extract_archive`](#extract_archive) | function | Expands a plugin archive into `dest`, all of it or not at all. |
 | [`require_mutable_child`](#require_mutable_child) | function | Lexical child path under `root` safe for `remove_dir_all` / `rename` / create. |
 | [`require_under`](#require_under) | function | Returns `path` when it stays under `root` (canonical containment). |
@@ -67,6 +68,7 @@ See `docs/plugins/registry.md`.
 | [`is_platform_plugin_key`](#is_platform_plugin_key) | function | True when `key` is a known Bookclerk platform `PluginKey`. |
 | [`platform_artifact`](#platform_artifact) | function | Looks up a known platform artifact by package name + manifest id. |
 | [`platform_artifact_for_key`](#platform_artifact_for_key) | function | The platform artifact `key` names, if it is a known Bookclerk platform `PluginKey`. |
+| [`plugin_key_short_name`](#plugin_key_short_name) | function | What a plugin key calls its plugin when nothing else names it: the package, or the last folder of a `path:` key. A folder's own path is never part of it. |
 | [`check_remote_url`](#check_remote_url) | function | Checks a URL the host may fetch a package or index from: `https:`, or `http:` to this host itself (fixtures), without credentials. |
 | [`fetch_artifact`](#fetch_artifact) | function | Fetches an artifact URL into `dest`, bounded by `MAX_DOWNLOAD_BYTES` and `DOWNLOAD_TIMEOUT`. |
 | [`record_install`](#record_install) | function | Records (or updates) a host-verified install in the files-dir ledger. |
@@ -2289,6 +2291,29 @@ Only [`crate::identity::PLATFORM_ARTIFACTS`](#platform_artifacts) may be stamped
 Returns an error when `package_name`/`manifest.id` are not a known
 platform pair, hashing fails, or the ledger cannot be written.
 
+### unverified_plugin_key
+
+```rust
+pub fn unverified_plugin_key(root: &Path, manifest: &PluginManifest) -> Result<PluginKey>
+```
+
+The key a package's records are stored under, read without hashing it.
+
+Gives the key [`evaluate_install_in`](#evaluate_install_in) gives, from the receipt or, without
+one, from the folder. It checks neither the payload nor the host ledger,
+so it says how to *name* the package and grants nothing: anything that
+decides what a plugin may do uses [`evaluate_install_in`](#evaluate_install_in).
+
+#### Arguments
+
+* `root` - The package's folder.
+* `manifest` - Its parsed `plugin.toml`.
+
+#### Errors
+
+Returns an error when the folder cannot be resolved, or its receipt is
+unreadable, malformed or for another plugin.
+
 ### extract_archive
 
 ```rust
@@ -2444,6 +2469,27 @@ pub fn platform_artifact_for_key(key: &PluginKey) -> Option<&'static PlatformArt
 
 The platform artifact `key` names, if it is a known Bookclerk platform
 [`PluginKey`](#pluginkey).
+
+### plugin_key_short_name
+
+```rust
+pub fn plugin_key_short_name(reference: &str) -> Cow<'_, str>
+```
+
+What a plugin key calls its plugin when nothing else names it: the package,
+or the last folder of a `path:` key. A folder's own path is never part of
+it.
+
+Reads any text, since stored rows also hold plugin ids and keys written by
+older versions.
+
+#### Arguments
+
+* `reference` - A canonical plugin key, or anything else.
+
+#### Returns
+
+The short name; `reference` itself when it is not a plugin key.
 
 ### check_remote_url
 

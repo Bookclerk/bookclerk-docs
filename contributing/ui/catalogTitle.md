@@ -1168,7 +1168,7 @@ function storeLabel(source): string;
 
 Human-readable label for a storefront plugin id in Discover filters.
 
-Falls back to the raw id when the store is unknown so future plugins still render.
+Falls back to the id when the store is unknown so future plugins still render.
 
 #### Parameters
 

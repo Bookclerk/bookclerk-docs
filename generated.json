@@ -1614,6 +1614,7 @@
     "internals/crates/bookclerkd_core/patron_scopes",
     "internals/crates/bookclerkd_core/patron_sharing",
     "internals/crates/bookclerkd_core/personal_sync",
+    "internals/crates/bookclerkd_core/plugin_names",
     "internals/crates/bookclerkd_core/registry",
     "internals/crates/bookclerkd_core/remote_bindings",
     "internals/crates/bookclerkd_core/request_queue_job",

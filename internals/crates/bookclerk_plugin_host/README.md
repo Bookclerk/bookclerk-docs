@@ -59,6 +59,7 @@ See `docs/plugins/README.md`, `docs/adr/plugin-workers-rpc-workerd.md`, and
 | [`LocalPackage`](#localpackage) | struct | Local archive the reconciler may install when the ledger has no row. |
 | [`DiscoveredPlugin`](#discoveredplugin) | struct | A discovered plugin ready to spawn. |
 | [`LinkStateDir`](#linkstatedir) | struct | The directory leaf that holds one joined library's plugin state: `link-` and 32 lowercase hex digits (128 bits of the SHA-256 of the library's id, as `PluginKey::fs_id` keeps). An owner picks its own library id, so the digest must be long enough that no library can search for an id that lands in another library's directory. |
+| [`PluginNaming`](#pluginnaming) | struct | What an installed plugin calls itself. |
 | [`EnrolledPlugin`](#enrolledplugin) | struct | One plugin after enrollment on this node. |
 | [`EventOutbox`](#eventoutbox) | struct | Host-owned facts a session needs before it can hand a guest an `EVENTS` binding: the outbox store, the producer allowlist and what it may read. |
 | [`EventReaders`](#eventreaders) | struct | What an `EVENTS` binding may read back from the outbox. |
@@ -230,6 +231,7 @@ See `docs/plugins/README.md`, `docs/adr/plugin-workers-rpc-workerd.md`, and
 | [`discover_plugins`](#discover_plugins) | function | Discover plugins under the configured search directories. |
 | [`first_party_database_kind`](#first_party_database_kind) | function | First-party database adapter kind when provenance + PluginKey match. |
 | [`identity_matches_occupancy`](#identity_matches_occupancy) | function | True when `plugin_key` / `alias` is the occupant named by `spec`. |
+| [`installed_plugin_names`](#installed_plugin_names) | function | What the plugins in this host's plugin folders call themselves. |
 | [`is_first_party_local_output`](#is_first_party_local_output) | function | True when this install is the verified Bookclerk local-filesystem destination. |
 | [`is_first_party_local_output_key`](#is_first_party_local_output_key) | function | True when `key` names the Bookclerk local-filesystem destination. |
 | [`occupancy_matches_alias`](#occupancy_matches_alias) | function | True when occupancy `spec` names the display alias (or kind token) `alias`. |
@@ -2479,6 +2481,39 @@ True when `leaf` has the shape of a link state directory, so a
 sweep never mistakes a plugin's own state directory for one.
 
 Implements: `Clone`, `Debug`, `Eq`, `Hash`, `Ord`, `PartialEq`, `PartialOrd`
+
+### PluginNaming
+
+```rust
+pub struct PluginNaming {
+    pub plugin_key: String,
+    pub id: String,
+    pub name: String,
+}
+```
+
+What an installed plugin calls itself.
+
+**Fields**
+
+- `plugin_key`: Its canonical plugin key.
+- `id`: Its manifest `id`.
+- `name`: Its manifest `name`, or the `id` when it gives none.
+
+#### PluginNaming::new
+
+```rust
+pub fn new(plugin_key: String, manifest: PluginManifest) -> Self
+```
+
+What the plugin `manifest` describes calls itself.
+
+##### Arguments
+
+* `plugin_key` - Its canonical plugin key.
+* `manifest` - Its parsed `plugin.toml`.
+
+Implements: `Clone`, `Debug`, `Eq`, `PartialEq`
 
 ### EnrolledPlugin
 
@@ -8586,6 +8621,32 @@ must require a unique match ([`resolve_plugin_slot`](#resolve_plugin_slot)).
 * `plugin_key` - Canonical [`PluginKey`](../bookclerk_plugin_catalog/README.md#pluginkey) text.
 * `alias` - Manifest display id.
 * `spec` - Occupancy selector from [`occupancy_spec`](#occupancy_spec) or a job/CLI id.
+
+### installed_plugin_names
+
+```rust
+pub fn installed_plugin_names(config: &Config) -> Result<Vec<PluginNaming>>
+```
+
+What the plugins in this host's plugin folders call themselves.
+
+Versions installed into the library are not among them; the library keeps
+their manifests.
+
+Reads their manifests and receipts only: unlike [`discover_plugins`](#discover_plugins) it
+hashes no package, so a page may ask for names whenever it opens. The keys
+are the ones records are stored under, but unverified: they are for naming
+a plugin and grant nothing. A package whose receipt cannot be read is
+logged and left out.
+
+#### Arguments
+
+* `config` - Names the plugin folders.
+
+#### Errors
+
+Returns [`PluginError`](#pluginerror) on duplicate keys, duplicate aliases, or I/O
+failures while reading manifests.
 
 ### is_first_party_local_output
 

@@ -452,6 +452,7 @@ Plugin packages, instances, consent and deployment.
 
 | Route | Summary |
 | --- | --- |
+| [`GET /api/plugins/names`](plugins.md#get-apipluginsnames) | Lists the names of the plugins installed into the library or in this node's plugin folders, to show in place of the plugin keys and instance ids that jobs, deliveries and observability records carry. An uninstalled plugin keeps the name of its last version. A plugin that is only in another node's folders has no entry for its key. |
 | [`GET /api/config/plugin-instances`](plugins.md#get-apiconfigplugin-instances) | `GET /api/config/plugin-instances`. |
 | [`POST /api/config/plugin-instances`](plugins.md#post-apiconfigplugin-instances) | `POST /api/config/plugin-instances`: a second (non-default) instance of a plugin, with an empty document so schema defaults apply. With `node_id`, the instance is local to that node. |
 | [`DELETE /api/config/plugin-instances/{id}`](plugins.md#delete-apiconfigplugin-instancesid) | `DELETE /api/config/plugin-instances/{id}`: removes an instance that has no deployment left. |

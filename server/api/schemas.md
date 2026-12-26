@@ -2046,6 +2046,7 @@ Type: one of `text`, `narration`, `dramatisation`, `graphic`, `original_audio`
 One value of a facet.
 
 - `value` *string*, **required** — The value, as `value` of `GET /api/library/works` takes it. For `genre`, the vocabulary concept's name.
+- `store` *string or null* — For `source`: the store's plugin id, to show in place of `value`, which is the plugin's key and may hold a folder's path.
 - `works` *integer (int64)*, **required** — How many held works have it. At least 0.
 - `id` *string or null* — For `genre`: the vocabulary concept's id.
 - `parent` *string or null* — For `genre`: the id of the concept one level up, absent for a root. A work has every ancestor of its concepts, so a parent's count includes its descendants'.
@@ -5097,6 +5098,12 @@ The models a model plugin offers, as this node has them.
 - `chosen` *string*, **required** — The model the setting names now (the package's default when it names none).
 - `memory_ceiling_bytes` *integer (int64)*, **required** — Memory the plugin may use on this node, in bytes. At least 0.
 - `models` *array of [`OfferedModelView`](#offeredmodelview)*, **required** — Every offered model, ascending by id.
+
+## PluginNamesResponse
+
+Body of `GET /api/plugins/names`.
+
+- `names` *map of string to string*, **required** — Names by what a record may refer to the plugin by: its plugin key, its id, or the id of one of its instances.
 
 ## PluginPlacementChanged
 
