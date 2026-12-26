@@ -5282,8 +5282,10 @@ shows the problem and never redirects).
   - `library_name` *string*, **required** — This library's name.
   - `branch_name` *string*, **required** — The name the branch asks to join as.
   - `redirect_origin` *string*, **required** — Origin of the branch's redirect URI, for the page to name.
+  - `redirect_loopback` *boolean*, **required** — True when that origin is the person's own computer (a loopback address). Any other origin receives the approval over the network, so the page asks the person to check it.
   - `enrollment` *boolean*, **required** — Whether this library lets new branches join right now.
   - `user` *[`ConsentingUser`](schemas.md#consentinguser)*, **required** — The signed-in user the branch would belong to.
+  - `branch_step_up` *array of [`StepUpMethod`](schemas.md#stepupmethod) or null* — What approving it as a branch must be confirmed with. `null` when the branch may run only the user's own work, which needs no confirmation. An Owner's or Administrator's branch is trusted with every patron's work, so it lists the second factors the user can confirm with. Empty when they have none and must set one up first.
   - `connection` *[`ConnectionChoice`](schemas.md#connectionchoice)*, **required** — The connection types the page may offer.
   - `connections` *array of [`ConsentConnection`](schemas.md#consentconnection)*, **required** — The user's store connections here, and whether each would travel to the branch if the user chooses to bring them.
 - `400` — The authorize parameters are invalid (`invalid_request`). Body: [`ErrorDetail`](schemas.md#errordetail) (`application/json`)
@@ -5347,11 +5349,15 @@ Status `200`: What the consent page shows.
   "library_name": "books.example.com",
   "branch_name": "Living-room NAS",
   "redirect_origin": "http://127.0.0.1:8787",
+  "redirect_loopback": true,
   "enrollment": true,
   "user": {
     "id": 7,
     "display_name": "Sam"
   },
+  "branch_step_up": [
+    "totp"
+  ],
   "connection": {
     "choice": false,
     "default": "branch"
@@ -5377,6 +5383,7 @@ Schema:
     "library_name",
     "branch_name",
     "redirect_origin",
+    "redirect_loopback",
     "enrollment",
     "user",
     "connection",
@@ -5397,6 +5404,11 @@ Schema:
       "type": "string",
       "description": "Origin of the branch's redirect URI, for the page to name.",
       "example": "http://127.0.0.1:8787"
+    },
+    "redirect_loopback": {
+      "type": "boolean",
+      "description": "True when that origin is the person's own computer (a loopback\naddress). Any other origin receives the approval over the network,\nso the page asks the person to check it.",
+      "example": true
     },
     "enrollment": {
       "type": "boolean",
@@ -5425,6 +5437,24 @@ Schema:
           "example": "Sam"
         }
       }
+    },
+    "branch_step_up": {
+      "type": [
+        "array",
+        "null"
+      ],
+      "items": {
+        "type": "string",
+        "description": "A way to confirm a branch consent is really the signed-in user's.",
+        "enum": [
+          "totp",
+          "passkey"
+        ]
+      },
+      "description": "What approving it as a branch must be confirmed with. `null` when\nthe branch may run only the user's own work, which needs no\nconfirmation. An Owner's or Administrator's branch is trusted with\nevery patron's work, so it lists the second factors the user can\nconfirm with. Empty when they have none and must set one up first.",
+      "example": [
+        "totp"
+      ]
     },
     "connection": {
       "anyOf": [
@@ -5484,7 +5514,12 @@ Schema:
             "step_up": {
               "type": "array",
               "items": {
-                "type": "string"
+                "type": "string",
+                "description": "A way to confirm a branch consent is really the signed-in user's.",
+                "enum": [
+                  "totp",
+                  "passkey"
+                ]
               },
               "description": "The second factors the Owner can step up with (`totp`, `passkey`).",
               "example": [
@@ -5826,7 +5861,8 @@ A `text/plain` body: a string.
 `POST /api/auth/branch-consent`: approve or deny. Answers `{redirect}`,
 the URL to send the browser to: the branch's callback with a code (or
 `error=access_denied`). Approving needs an active signed-in user, host
-enrollment on, and a connection the transport policy allows.
+enrollment on, a connection the transport policy allows, and, for a shared
+branch or any branch of an Owner or Administrator, a fresh confirmation.
 
 **Access:** The operator, or any signed-in user.
 
@@ -5838,7 +5874,7 @@ enrollment on, and a connection the transport policy allows.
 
 - `approve` *boolean*, **required** — True to let the branch join; false to deny.
 - `connection` *string or null* — `branch` (default) or `shared_branch`.
-- `step_up` *[`StepUp`](schemas.md#stepup) or null* — The fresh second factor a shared branch needs.
+- `step_up` *[`StepUp`](schemas.md#stepup) or null* — The fresh confirmation that a shared branch, and any branch of an Owner or Administrator, needs.
 - `bring_connections` *boolean* — True to send the user's store connections that may travel to the branch when it joins. Ignored for a shared branch. Defaults to false.
 
 ### Responses
@@ -5852,7 +5888,7 @@ enrollment on, and a connection the transport policy allows.
   - `error` *string*, **required** — Stable machine slug.
   - `message` *string* — Explanation for people.
   - `status` *integer* — The HTTP status, repeated.
-- `403` — The caller is not an active library user (`user_required`, `user_inactive`), this library is not accepting branches (`enrollment_disabled`), a shared branch join needs an Owner (`owner_required`) with a second factor (`step_up_unavailable`) that was confirmed (`step_up_required`) and passed (`step_up_failed`), the connection failed the transport policy (`transport_insecure`), the session has no user account (the standard error body), or the user must enroll a second factor first (`mfa_enrollment_required`). A write sent with a session cookie but without a matching `Origin` or `Referer` is refused. Body: [`NodeRefusal`](schemas.md#noderefusal) (`application/json`)
+- `403` — The caller is not an active library user (`user_required`, `user_inactive`), this library is not accepting branches (`enrollment_disabled`), a shared branch join needs an Owner (`owner_required`), and that join or any branch of an Owner or Administrator needs a way to confirm (`step_up_unavailable`) that was sent (`step_up_required`) and passed (`step_up_failed`), the connection failed the transport policy (`transport_insecure`), the session has no user account (the standard error body), or the user must enroll a second factor first (`mfa_enrollment_required`). A write sent with a session cookie but without a matching `Origin` or `Referer` is refused. Body: [`NodeRefusal`](schemas.md#noderefusal) (`application/json`)
 - `404` — The node API is not mounted on this listener (`node_api_unmounted`). Body: [`ErrorMessage`](schemas.md#errormessage) (`application/json`)
   - `error` *string*, **required** — What went wrong, as the handler describes it.
 - `409` — This library's database cannot be shared with another server (`database_not_shareable`). Body: [`ErrorDetail`](schemas.md#errordetail) (`application/json`)
@@ -5862,7 +5898,7 @@ enrollment on, and a connection the transport policy allows.
   - `error` *string*, **required** — What went wrong, as the handler describes it.
 - `415` — The request is not `application/json`. Body: [`ErrorMessage`](schemas.md#errormessage) (`application/json`)
   - `error` *string*, **required** — What went wrong, as the handler describes it.
-- `429` — Too many wrong step-up codes; wait a few minutes (`step_up_locked`). Body: [`ErrorDetail`](schemas.md#errordetail) (`application/json`)
+- `429` — Too many wrong step-up tries; wait a few minutes (`step_up_locked`). Body: [`ErrorDetail`](schemas.md#errordetail) (`application/json`)
   - `error` *string*, **required** — Stable machine slug clients branch on.
   - `detail` *string*, **required** — What went wrong, for the person reading the answer.
 - `503` — The library could not be read; try again (`unavailable`), or this library's identity row or origin is not available yet (`library_unavailable`, `origin_unavailable`). When the sign-in could not be checked because the library did not answer in time, the answer is `session_check_unavailable` instead, with `Retry-After`; ask again rather than treating the caller as signed out. Body: [`ErrorAnswer`](schemas.md#erroranswer) or [`ErrorJson`](schemas.md#errorjson) (`application/json`)
@@ -6030,7 +6066,7 @@ Schema:
 }
 ```
 
-Status `403`: The caller is not an active library user (`user_required`, `user_inactive`), this library is not accepting branches (`enrollment_disabled`), a shared branch join needs an Owner (`owner_required`) with a second factor (`step_up_unavailable`) that was confirmed (`step_up_required`) and passed (`step_up_failed`), the connection failed the transport policy (`transport_insecure`), the session has no user account (the standard error body), or the user must enroll a second factor first (`mfa_enrollment_required`). A write sent with a session cookie but without a matching `Origin` or `Referer` is refused.
+Status `403`: The caller is not an active library user (`user_required`, `user_inactive`), this library is not accepting branches (`enrollment_disabled`), a shared branch join needs an Owner (`owner_required`), and that join or any branch of an Owner or Administrator needs a way to confirm (`step_up_unavailable`) that was sent (`step_up_required`) and passed (`step_up_failed`), the connection failed the transport policy (`transport_insecure`), the session has no user account (the standard error body), or the user must enroll a second factor first (`mfa_enrollment_required`). A write sent with a session cookie but without a matching `Origin` or `Referer` is refused.
 
 ```json
 {
@@ -6246,11 +6282,11 @@ Schema:
 }
 ```
 
-Status `429`: Too many wrong step-up codes; wait a few minutes (`step_up_locked`).
+Status `429`: Too many wrong step-up tries; wait a few minutes (`step_up_locked`).
 
 ```json
 {
-  "detail": "too many wrong codes; wait a few minutes",
+  "detail": "too many wrong tries; wait a few minutes",
   "error": "step_up_locked"
 }
 ```
@@ -6405,8 +6441,9 @@ A `text/plain` body: a string.
 ## `POST /api/auth/branch-consent/step-up`
 
 `POST /api/auth/branch-consent/step-up`: starts a passkey step-up for a
-shared branch consent (an Owner with a passkey). Answers the WebAuthn request
-options with a `challenge_id` to send back in the consent's `step_up`.
+branch or shared branch consent, or for making a branch invite (an Owner
+or Administrator with a passkey). Answers the WebAuthn request options
+with a `challenge_id` to send back in the request's `step_up`.
 
 **Access:** The operator, or any signed-in user.
 
@@ -6425,7 +6462,7 @@ options with a `challenge_id` to send back in the consent's `step_up`.
   - `error` *string*, **required** — Stable machine slug.
   - `message` *string* — Explanation for people.
   - `status` *integer* — The HTTP status, repeated.
-- `403` — The caller is not an active library user (`user_required`, `user_inactive`), not an Owner (`owner_required`), the session has no user account (the standard error body), or the user must enroll a second factor first (`mfa_enrollment_required`). A write sent with a session cookie but without a matching `Origin` or `Referer` is refused. Body: [`ErrorAnswer`](schemas.md#erroranswer) (`application/json`)
+- `403` — The caller is not an active library user (`user_required`, `user_inactive`), neither an Owner nor an Administrator, whose branch needs no confirmation (`step_up_not_needed`), the session has no user account (the standard error body), or the user must enroll a second factor first (`mfa_enrollment_required`). A write sent with a session cookie but without a matching `Origin` or `Referer` is refused. Body: [`ErrorAnswer`](schemas.md#erroranswer) (`application/json`)
 - `404` — The account has no passkey (`no_passkey`). Body: [`ErrorDetail`](schemas.md#errordetail) (`application/json`)
   - `error` *string*, **required** — Stable machine slug clients branch on.
   - `detail` *string*, **required** — What went wrong, for the person reading the answer.
@@ -6629,7 +6666,7 @@ Schema:
 }
 ```
 
-Status `403`: The caller is not an active library user (`user_required`, `user_inactive`), not an Owner (`owner_required`), the session has no user account (the standard error body), or the user must enroll a second factor first (`mfa_enrollment_required`). A write sent with a session cookie but without a matching `Origin` or `Referer` is refused.
+Status `403`: The caller is not an active library user (`user_required`, `user_inactive`), neither an Owner nor an Administrator, whose branch needs no confirmation (`step_up_not_needed`), the session has no user account (the standard error body), or the user must enroll a second factor first (`mfa_enrollment_required`). A write sent with a session cookie but without a matching `Origin` or `Referer` is refused.
 
 ```json
 {

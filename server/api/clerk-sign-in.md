@@ -718,6 +718,8 @@ transport check and the library card.
   - `error` *string*, **required** — Stable machine slug.
   - `message` *string* — Explanation for people.
   - `status` *integer* — The HTTP status, repeated.
+- `429` — The card already holds 8 clerk sockets, or its person's cards 32 together (`too_many_clerk_sockets`); retry after `Retry-After` seconds, once one has closed. Body: [`ErrorMessage`](schemas.md#errormessage) (`application/json`)
+  - `error` *string*, **required** — What went wrong, as the handler describes it.
 - `503` — The card could not be checked yet (`session_check_unavailable`), or too many clerk sockets are open (`clerk_sockets_busy`); retry after `Retry-After` seconds. Body: [`ErrorMessage`](schemas.md#errormessage) or [`ErrorJson`](schemas.md#errorjson) (`application/json`)
 - `504` — The request ran past the API's time budget. Body: string (`text/plain`)
 
@@ -939,6 +941,33 @@ Schema:
       "examples": [
         404
       ]
+    }
+  }
+}
+```
+
+Status `429`: The card already holds 8 clerk sockets, or its person's cards 32 together (`too_many_clerk_sockets`); retry after `Retry-After` seconds, once one has closed.
+
+```json
+{
+  "error": "too_many_clerk_sockets"
+}
+```
+
+Schema:
+
+```json
+{
+  "type": "object",
+  "description": "JSON error object with a single `error` message, written by handlers\nthat report a library or plugin error in their own words.",
+  "required": [
+    "error"
+  ],
+  "properties": {
+    "error": {
+      "type": "string",
+      "description": "What went wrong, as the handler describes it.",
+      "example": "plugin instance 3f9c2b7e-1d4a-4c8e-9b2f-6a7d8e9f0a1b not found"
     }
   }
 }

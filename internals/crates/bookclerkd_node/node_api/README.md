@@ -45,7 +45,7 @@ upload token and write them straight to this node's destinations.
 | [`BranchEnrollment`](#branchenrollment) | struct | The branch-enrollment switch. |
 | [`EnrolledNodeView`](#enrollednodeview) | struct | JSON body after an enrollment link or branch sign-in was redeemed. |
 | [`NodeInvitesQuery`](#nodeinvitesquery) | struct | `GET /api/config/node-invites` query. |
-| [`post_node_invite`](#post_node_invite) | function | `POST /api/config/node-invites`: mint an enrollment link. Any user may mint one for themselves while branch enrollment is on; the operator or an Owner may mint for any active user. |
+| [`post_node_invite`](#post_node_invite) | function | `POST /api/config/node-invites`: mint an enrollment link. Any user may mint one for themselves while branch enrollment is on; the operator or an Owner may mint for any active user. A signed-in Owner or Administrator confirms with a fresh second factor (`step_up`), as approving a branch does. |
 | [`get_node_invites`](#get_node_invites) | function | `GET /api/config/node-invites`: every link for the operator or an Owner; the caller's own links for anyone else, and with `?mine=true`. |
 | [`delete_node_invite`](#delete_node_invite) | function | `DELETE /api/config/node-invites/{id}`: revoke an unredeemed link. |
 | [`node_router`](#node_router) | function | The node API routes, as every listener mounts them: outside the cookie and operator auth layers. |
@@ -124,6 +124,7 @@ Implements: `ComposeSchema`, `Debug`, `Serialize`, `ToSchema`
 ```rust
 pub struct NodeInvitesResponse {
     pub links: Vec<EnrollmentLinkView>,
+    pub step_up: Option<Vec<StepUpMethod>>,
 }
 ```
 
@@ -132,6 +133,9 @@ JSON body for `GET /api/config/node-invites`.
 **Fields**
 
 - `links`: The links the caller may see, newest first.
+- `step_up`: How the caller can confirm making a link: empty for an Owner or
+  Administrator who must set up a second factor first, `null` when
+  nothing is asked.
 
 Implements: `ComposeSchema`, `Debug`, `Serialize`, `ToSchema`
 
@@ -247,18 +251,23 @@ Implements: `Debug`, `Default`, `Deserialize<'de>`, `IntoParams`
 pub async fn post_node_invite(
     __arg0: State<Arc<AppState>>,
     __arg1: Extension<UserCaller>,
-    __arg2: Json<PostNodeInvite>,
+    headers: HeaderMap,
+    __arg3: Json<PostNodeInvite>,
 ) -> Result<Response, Response>
 ```
 
 `POST /api/config/node-invites`: mint an enrollment link. Any user may
 mint one for themselves while branch enrollment is on; the operator or an
-Owner may mint for any active user.
+Owner may mint for any active user. A signed-in Owner or Administrator
+confirms with a fresh second factor (`step_up`), as approving a branch
+does.
 
 #### Arguments
 
 * `caller` - Who is asking; decides whose links they may mint.
-* `body` - Owner, lifetime, and label of the new link.
+* `headers` - The request's headers, for the passkey check's origin.
+* `body` - Owner, lifetime, and label of the new link, and the
+  confirmation.
 
 #### Returns
 
@@ -267,8 +276,9 @@ Owner may mint for any active user.
 #### Errors
 
 Returns 503 `node_api_pin_unavailable` in `self_signed` mode while the
-certificate's SPKI pin cannot be read (nothing is minted), and an error
-response when the library refuses the mint.
+certificate's SPKI pin cannot be read (nothing is minted), 403 or 429
+when an Owner or Administrator is not confirmed, and an error response
+when the library refuses the mint.
 
 ### get_node_invites
 

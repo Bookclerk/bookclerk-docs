@@ -25692,6 +25692,7 @@ Owner; the caller's own links for anyone else, and with `?mine=true`.
 
 - `200` — Enrollment links the caller may see. Body: [`NodeInvitesResponse`](schemas.md#nodeinvitesresponse) (`application/json`)
   - `links` *array of [`EnrollmentLinkView`](schemas.md#enrollmentlinkview)*, **required** — The links the caller may see, newest first.
+  - `step_up` *array of [`StepUpMethod`](schemas.md#stepupmethod) or null* — How the caller can confirm making a link: empty for an Owner or Administrator who must set up a second factor first, `null` when nothing is asked.
 - `401` — The caller is not signed in. Body: [`ApiError`](schemas.md#apierror) (`application/json`)
   - `error` *string*, **required** — Stable machine slug.
   - `message` *string* — Explanation for people.
@@ -25766,6 +25767,10 @@ Status `200`: Enrollment links the caller may see.
       "revoked_at": "2026-10-29T10:00:00Z",
       "state": "pending"
     }
+  ],
+  "step_up": [
+    "totp",
+    "passkey"
   ]
 }
 ```
@@ -25858,6 +25863,25 @@ Schema:
         }
       },
       "description": "The links the caller may see, newest first."
+    },
+    "step_up": {
+      "type": [
+        "array",
+        "null"
+      ],
+      "items": {
+        "type": "string",
+        "description": "A way to confirm a branch consent is really the signed-in user's.",
+        "enum": [
+          "totp",
+          "passkey"
+        ]
+      },
+      "description": "How the caller can confirm making a link: empty for an Owner or\nAdministrator who must set up a second factor first, `null` when\nnothing is asked.",
+      "example": [
+        "totp",
+        "passkey"
+      ]
     }
   }
 }
@@ -26035,12 +26059,16 @@ A `text/plain` body: a string.
 
 `POST /api/config/node-invites`: mint an enrollment link. Any user may
 mint one for themselves while branch enrollment is on; the operator or an
-Owner may mint for any active user.
+Owner may mint for any active user. A signed-in Owner or Administrator
+confirms with a fresh second factor (`step_up`), as approving a branch
+does.
 
 ### Arguments
 
 * `caller` - Who is asking; decides whose links they may mint.
-* `body` - Owner, lifetime, and label of the new link.
+* `headers` - The request's headers, for the passkey check's origin.
+* `body` - Owner, lifetime, and label of the new link, and the
+  confirmation.
 
 ### Returns
 
@@ -26049,8 +26077,9 @@ Owner may mint for any active user.
 ### Errors
 
 Returns 503 `node_api_pin_unavailable` in `self_signed` mode while the
-certificate's SPKI pin cannot be read (nothing is minted), and an error
-response when the library refuses the mint.
+certificate's SPKI pin cannot be read (nothing is minted), 403 or 429
+when an Owner or Administrator is not confirmed, and an error response
+when the library refuses the mint.
 
 **Access:** The operator, or any signed-in user.
 
@@ -26063,6 +26092,7 @@ response when the library refuses the mint.
 - `user_id` *integer (int64) or null* — User who will own the node. Defaults to the caller; the operator must name one.
 - `ttl_secs` *integer (int64) or null* — Link lifetime in seconds (default 24 h, 5 min to 7 days). At least 0.
 - `label` *string* — Label shown in listings.
+- `step_up` *[`StepUp`](schemas.md#stepup) or null* — The fresh second factor an Owner or Administrator confirms with.
 
 ### Responses
 
@@ -26075,12 +26105,15 @@ response when the library refuses the mint.
   - `error` *string*, **required** — Stable machine slug.
   - `message` *string* — Explanation for people.
   - `status` *integer* — The HTTP status, repeated.
-- `403` — The user may not mint a link for that user, branch enrollment is off, the session has no user account (the standard error body), or the user must enroll a second factor first (`mfa_enrollment_required`). A write sent with a session cookie but without a matching `Origin` or `Referer` is refused. Body: [`ErrorAnswer`](schemas.md#erroranswer) (`application/json`)
+- `403` — The user may not mint a link for that user, branch enrollment is off, an Owner or Administrator is not confirmed (`step_up_required`, `step_up_failed`, or `step_up_unavailable` with no second factor set up), the session has no user account (the standard error body), or the user must enroll a second factor first (`mfa_enrollment_required`). A write sent with a session cookie but without a matching `Origin` or `Referer` is refused. Body: [`ErrorAnswer`](schemas.md#erroranswer) (`application/json`)
 - `404` — No such user. Body: [`ErrorMessage`](schemas.md#errormessage) (`application/json`)
   - `error` *string*, **required** — What went wrong, as the handler describes it.
 - `413` — The body is larger than 2 MB. Body: string (`text/plain`)
 - `415` — The request did not declare a JSON body. Body: string (`text/plain`)
 - `422` — The JSON does not fit the body: a missing field, a wrong type or an unknown shape. Body: string (`text/plain`)
+- `429` — Too many wrong second factors; wait a few minutes. Body: [`ErrorDetail`](schemas.md#errordetail) (`application/json`)
+  - `error` *string*, **required** — Stable machine slug clients branch on.
+  - `detail` *string*, **required** — What went wrong, for the person reading the answer.
 - `500` — The library database could not be read or written. Body: [`ErrorMessage`](schemas.md#errormessage) (`application/json`)
   - `error` *string*, **required** — What went wrong, as the handler describes it.
 - `503` — The node API's certificate pin is not available yet (`node_api_pin_unavailable`). When the sign-in could not be checked because the library did not answer in time, the answer is `session_check_unavailable` instead, with `Retry-After`; ask again rather than treating the caller as signed out. Body: [`ErrorMessage`](schemas.md#errormessage) or [`ErrorJson`](schemas.md#errorjson) (`application/json`)
@@ -26324,7 +26357,7 @@ Schema:
 }
 ```
 
-Status `403`: The user may not mint a link for that user, branch enrollment is off, the session has no user account (the standard error body), or the user must enroll a second factor first (`mfa_enrollment_required`). A write sent with a session cookie but without a matching `Origin` or `Referer` is refused.
+Status `403`: The user may not mint a link for that user, branch enrollment is off, an Owner or Administrator is not confirmed (`step_up_required`, `step_up_failed`, or `step_up_unavailable` with no second factor set up), the session has no user account (the standard error body), or the user must enroll a second factor first (`mfa_enrollment_required`). A write sent with a session cookie but without a matching `Origin` or `Referer` is refused.
 
 ```json
 {
@@ -26460,6 +26493,40 @@ Failed to deserialize the JSON body into the target type: label: invalid type: i
 Schema:
 
 A `text/plain` body: a string.
+
+Status `429`: Too many wrong second factors; wait a few minutes.
+
+```json
+{
+  "detail": "too many wrong tries; wait a few minutes",
+  "error": "step_up_locked"
+}
+```
+
+Schema:
+
+```json
+{
+  "type": "object",
+  "description": "JSON error body with a machine slug and a longer explanation (`detail`).",
+  "required": [
+    "error",
+    "detail"
+  ],
+  "properties": {
+    "error": {
+      "type": "string",
+      "description": "Stable machine slug clients branch on.",
+      "example": "invalid_request"
+    },
+    "detail": {
+      "type": "string",
+      "description": "What went wrong, for the person reading the answer.",
+      "example": "the redirect URI must be loopback or https"
+    }
+  }
+}
+```
 
 Status `500`: The library database could not be read or written.
 

@@ -211,6 +211,7 @@ bytes.
 | [`ConnectionType`](#connectiontype) | enum | How a joining install connects to a library. |
 | [`SharedBranchDatabase`](#sharedbranchdatabase) | enum | The library's database, as a shared branch needs it to connect. |
 | [`AuthError`](#autherror) | enum | Why a handshake signature was refused. |
+| [`StepUp`](#stepup) | enum | The fresh proof that confirms a branch. `Debug` prints no code. |
 | [`TunnelExposure`](#tunnelexposure) | enum | What public traffic may reach. |
 | [`TunnelRefusal`](#tunnelrefusal) | enum | Why a tunnel request was refused. |
 | [`UploadRange`](#uploadrange) | enum | What a `Content-Range` on an upload `PUT` asks for. |
@@ -327,6 +328,7 @@ bytes.
 | [`sign_auth`](#sign_auth) | function | Signs a handshake; the result is base64url without padding. |
 | [`verify_artifact_request`](#verify_artifact_request) | function | Verifies a signed artifact request with the node's enrolled key and checks its time against `now` (unix seconds). |
 | [`verify_auth`](#verify_auth) | function | Verifies a handshake signature with the node's enrolled public key. Uses strict verification (no malleable or small-order signatures). |
+| [`parse_step_up`](#parse_step_up) | function | Reads one `StepUp` as the branch routes do. |
 | [`normalize_tunnel_path`](#normalize_tunnel_path) | function | The path the router matches for `raw`: the router trims trailing slashes and keeps exactly one leading slash, so `//api/node/` routes as `/api/node`. |
 | [`tunnel_refusal`](#tunnel_refusal) | function | Whether a tunnel request for `path` is refused. |
 | [`parse_upload_range`](#parse_upload_range) | function | Reads a `Content-Range` header value on an upload `PUT` of a declared file of `size` bytes. |
@@ -4480,6 +4482,36 @@ Why a handshake signature was refused.
 
 Implements: `Debug`, `Display`, `Eq`, `Error`, `PartialEq`
 
+### StepUp
+
+```rust
+pub enum StepUp {
+    Totp { code: String },
+    Passkey { challenge_id: String, credential: Value },
+}
+```
+
+The fresh proof that confirms a branch. `Debug` prints no code.
+
+**Variants**
+
+- `Totp`: A current authenticator code.
+  - `code`: Six digits.
+- `Passkey`: A user-verified passkey assertion for a challenge from
+  `POST /api/auth/branch-consent/step-up`.
+  - `challenge_id`: The challenge id.
+  - `credential`: The browser's `PublicKeyCredential` JSON.
+
+#### StepUp::deserialize
+
+```rust
+pub fn deserialize<__D>(__deserializer: __D) -> Result<StepUp, <__D as >::Error>
+where
+    __D: Deserializer<'de>,
+```
+
+Implements: `Clone`, `ComposeSchema`, `Debug`, `Deserialize<'de>`, `Eq`, `PartialEq`, `ToSchema`
+
 ### TunnelExposure
 
 ```rust
@@ -6178,6 +6210,23 @@ Uses strict verification (no malleable or small-order signatures).
 
 Returns [`AuthError`](#autherror) when the key is invalid, the signature is
 malformed, or it does not verify.
+
+### parse_step_up
+
+```rust
+pub fn parse_step_up(body: &[u8]) -> Result<StepUp>
+```
+
+Reads one [`StepUp`](#stepup) as the branch routes do.
+
+#### Arguments
+
+* `body` - The `step_up` object's JSON.
+
+#### Errors
+
+Returns the reason when `body` is not one JSON object naming a known
+`method` with exactly that method's fields, each written once.
 
 ### normalize_tunnel_path
 

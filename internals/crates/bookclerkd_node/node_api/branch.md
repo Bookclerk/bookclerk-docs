@@ -70,12 +70,12 @@ machine.
 | [`BranchMembersBooks`](#branchmembersbooks) | struct | JSON body after `PUT /api/config/branches/members-books`. |
 | [`PutBranches`](#putbranches) | struct | `PUT /api/config/branches` body. |
 | [`ConnectionChoice`](#connectionchoice) | enum | What the consent page may offer: branch only, or a choice between branch and shared branch for an Owner. |
-| [`StepUp`](#stepup) | enum | A fresh second factor for a shared branch consent. `Debug` prints no code. |
+| [`StepUpMethod`](#stepupmethod) | enum | A way to confirm a branch consent is really the signed-in user's. |
 | [`get_info`](#get_info) | function | `GET /api/node/v1/info`. |
 | [`post_enroll_oauth`](#post_enroll_oauth) | function | `POST /api/node/v1/enroll/oauth`: redeem an approved branch sign-in. Answers `{library_id, node_id}` for a branch, plus `connection` and the sealed `bootstrap` for a shared branch; 403 `transport_insecure` for a refused connection, 403 `enrollment_refused` for a code that does not redeem (unknown, used, expired, another client's, a wrong verifier or redirect URI, enrollment off, or the user no longer active). |
 | [`get_branch_consent`](#get_branch_consent) | function | `GET /api/auth/branch-consent?<authorize params>`: what the consent page shows. 400 `invalid_request` for a malformed request (the page then shows the problem and never redirects). |
-| [`post_branch_consent`](#post_branch_consent) | function | `POST /api/auth/branch-consent`: approve or deny. Answers `{redirect}`, the URL to send the browser to: the branch's callback with a code (or `error=access_denied`). Approving needs an active signed-in user, host enrollment on, and a connection the transport policy allows. |
-| [`post_branch_consent_step_up`](#post_branch_consent_step_up) | function | `POST /api/auth/branch-consent/step-up`: starts a passkey step-up for a shared branch consent (an Owner with a passkey). Answers the WebAuthn request options with a `challenge_id` to send back in the consent's `step_up`. |
+| [`post_branch_consent`](#post_branch_consent) | function | `POST /api/auth/branch-consent`: approve or deny. Answers `{redirect}`, the URL to send the browser to: the branch's callback with a code (or `error=access_denied`). Approving needs an active signed-in user, host enrollment on, a connection the transport policy allows, and, for a shared branch or any branch of an Owner or Administrator, a fresh confirmation. |
+| [`post_branch_consent_step_up`](#post_branch_consent_step_up) | function | `POST /api/auth/branch-consent/step-up`: starts a passkey step-up for a branch or shared branch consent, or for making a branch invite (an Owner or Administrator with a passkey). Answers the WebAuthn request options with a `challenge_id` to send back in the request's `step_up`. |
 | [`get_branches`](#get_branches) | function | `GET /api/config/branches`: this library's join settings: whether new branches may join, the transport mode, and the SPKI fingerprint a joining operator confirms in `self_signed` mode. |
 | [`post_remove_branch_titles`](#post_remove_branch_titles) | function | `POST /api/config/branches/titles/remove`: removes the entries of titles from a branch that stopped sharing or left. Delivered files stay. |
 | [`put_branch_members_books`](#put_branch_members_books) | function | `PUT /api/config/branches/members-books`: turn this library's "Acquire all of this branch's members' books" on or off for one branch. |
@@ -90,8 +90,10 @@ pub struct BranchConsentPage {
     pub library_name: String,
     pub branch_name: String,
     pub redirect_origin: String,
+    pub redirect_loopback: bool,
     pub enrollment: bool,
     pub user: ConsentingUser,
+    pub branch_step_up: Option<Vec<StepUpMethod>>,
     pub connection: ConnectionChoice,
     pub connections: Vec<ConsentConnection>,
 }
@@ -104,8 +106,16 @@ JSON body for `GET /api/auth/branch-consent`: what the consent page shows.
 - `library_name`: This library's name.
 - `branch_name`: The name the branch asks to join as.
 - `redirect_origin`: Origin of the branch's redirect URI, for the page to name.
+- `redirect_loopback`: True when that origin is the person's own computer (a loopback
+  address). Any other origin receives the approval over the network,
+  so the page asks the person to check it.
 - `enrollment`: Whether this library lets new branches join right now.
 - `user`: The signed-in user the branch would belong to.
+- `branch_step_up`: What approving it as a branch must be confirmed with. `null` when
+  the branch may run only the user's own work, which needs no
+  confirmation. An Owner's or Administrator's branch is trusted with
+  every patron's work, so it lists the second factors the user can
+  confirm with. Empty when they have none and must set one up first.
 - `connection`: The connection types the page may offer.
 - `connections`: The user's store connections here, and whether each would travel
   to the branch if the user chooses to bring them.
@@ -182,7 +192,7 @@ pub struct OwnerChoice {
     pub default: &'static str,
     pub shared_branch_available: bool,
     pub shared_branch_reason: Option<String>,
-    pub step_up: Vec<&'static str>,
+    pub step_up: Vec<StepUpMethod>,
 }
 ```
 
@@ -325,7 +335,8 @@ pub struct BranchConsentBody {
 - `params`: The authorization request.
 - `approve`: True to let the branch join; false to deny.
 - `connection`: `branch` (default) or `shared_branch`.
-- `step_up`: The fresh second factor a shared branch needs.
+- `step_up`: The fresh confirmation that a shared branch, and any branch of an
+  Owner or Administrator, needs.
 - `bring_connections`: True to send the user's store connections that may travel to the
   branch when it joins. Ignored for a shared branch. Defaults to false.
 
@@ -406,27 +417,23 @@ so the derived `oneOf` would reject it.
 
 Implements: `Debug`, `PartialSchema`, `Serialize`, `ToSchema`
 
-### StepUp
+### StepUpMethod
 
 ```rust
-pub enum StepUp {
-    Totp { code: String },
-    Passkey { challenge_id: String, credential: Value },
+pub enum StepUpMethod {
+    Totp,
+    Passkey,
 }
 ```
 
-A fresh second factor for a shared branch consent. `Debug` prints no code.
+A way to confirm a branch consent is really the signed-in user's.
 
 **Variants**
 
-- `Totp`: A current authenticator code.
-  - `code`: Six digits.
-- `Passkey`: A user-verified passkey assertion for a challenge from
-  `POST /api/auth/branch-consent/step-up`.
-  - `challenge_id`: The challenge id.
-  - `credential`: The browser's `PublicKeyCredential` JSON.
+- `Totp`: A code from the user's authenticator app.
+- `Passkey`: One of the user's passkeys.
 
-Implements: `ComposeSchema`, `Debug`, `Deserialize<'de>`, `ToSchema`
+Implements: `Clone`, `ComposeSchema`, `Copy`, `Debug`, `Eq`, `PartialEq`, `Serialize`, `ToSchema`
 
 ## Functions
 
@@ -478,7 +485,8 @@ pub async fn post_branch_consent(
 `POST /api/auth/branch-consent`: approve or deny. Answers `{redirect}`,
 the URL to send the browser to: the branch's callback with a code (or
 `error=access_denied`). Approving needs an active signed-in user, host
-enrollment on, and a connection the transport policy allows.
+enrollment on, a connection the transport policy allows, and, for a shared
+branch or any branch of an Owner or Administrator, a fresh confirmation.
 
 ### post_branch_consent_step_up
 
@@ -491,8 +499,9 @@ pub async fn post_branch_consent_step_up(
 ```
 
 `POST /api/auth/branch-consent/step-up`: starts a passkey step-up for a
-shared branch consent (an Owner with a passkey). Answers the WebAuthn request
-options with a `challenge_id` to send back in the consent's `step_up`.
+branch or shared branch consent, or for making a branch invite (an Owner
+or Administrator with a passkey). Answers the WebAuthn request options
+with a `challenge_id` to send back in the request's `step_up`.
 
 ### get_branches
 

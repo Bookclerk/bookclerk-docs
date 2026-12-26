@@ -516,7 +516,7 @@ Includes every field of [`BranchAuthorizeParams`](#branchauthorizeparams).
 
 - `approve` *boolean*, **required** — True to let the branch join; false to deny.
 - `connection` *string or null* — `branch` (default) or `shared_branch`.
-- `step_up` *[`StepUp`](#stepup) or null* — The fresh second factor a shared branch needs.
+- `step_up` *[`StepUp`](#stepup) or null* — The fresh confirmation that a shared branch, and any branch of an Owner or Administrator, needs.
 - `bring_connections` *boolean* — True to send the user's store connections that may travel to the branch when it joins. Ignored for a shared branch. Defaults to false.
 
 ## BranchConsentPage
@@ -526,8 +526,10 @@ JSON body for `GET /api/auth/branch-consent`: what the consent page shows.
 - `library_name` *string*, **required** — This library's name.
 - `branch_name` *string*, **required** — The name the branch asks to join as.
 - `redirect_origin` *string*, **required** — Origin of the branch's redirect URI, for the page to name.
+- `redirect_loopback` *boolean*, **required** — True when that origin is the person's own computer (a loopback address). Any other origin receives the approval over the network, so the page asks the person to check it.
 - `enrollment` *boolean*, **required** — Whether this library lets new branches join right now.
 - `user` *[`ConsentingUser`](#consentinguser)*, **required** — The signed-in user the branch would belong to.
+- `branch_step_up` *array of [`StepUpMethod`](#stepupmethod) or null* — What approving it as a branch must be confirmed with. `null` when the branch may run only the user's own work, which needs no confirmation. An Owner's or Administrator's branch is trusted with every patron's work, so it lists the second factors the user can confirm with. Empty when they have none and must set one up first.
 - `connection` *[`ConnectionChoice`](#connectionchoice)*, **required** — The connection types the page may offer.
 - `connections` *array of [`ConsentConnection`](#consentconnection)*, **required** — The user's store connections here, and whether each would travel to the branch if the user chooses to bring them.
 
@@ -3516,6 +3518,7 @@ JSON body after an enrollment link was revoked.
 JSON body for `GET /api/config/node-invites`.
 
 - `links` *array of [`EnrollmentLinkView`](#enrollmentlinkview)*, **required** — The links the caller may see, newest first.
+- `step_up` *array of [`StepUpMethod`](#stepupmethod) or null* — How the caller can confirm making a link: empty for an Owner or Administrator who must set up a second factor first, `null` when nothing is asked.
 
 ## NodeKind
 
@@ -4099,7 +4102,7 @@ The consent page's connection block for an Owner, who may pick shared branch.
 - `default` *string*, **required** — Always `branch`.
 - `shared_branch_available` *boolean*, **required** — Whether shared branch may be chosen right now.
 - `shared_branch_reason` *string or null* — Why shared branch is shown disabled, when it is.
-- `step_up` *array of string*, **required** — The second factors the Owner can step up with (`totp`, `passkey`).
+- `step_up` *array of [`StepUpMethod`](#stepupmethod)*, **required** — The second factors the Owner can step up with (`totp`, `passkey`).
 
 ## OwnerInfo
 
@@ -5286,6 +5289,7 @@ A portal (user) session as listed by `GET /api/auth/sessions`.
 - `user_id` *integer (int64) or null* — User who will own the node. Defaults to the caller; the operator must name one.
 - `ttl_secs` *integer (int64) or null* — Link lifetime in seconds (default 24 h, 5 min to 7 days). At least 0.
 - `label` *string* — Label shown in listings.
+- `step_up` *[`StepUp`](#stepup) or null* — The fresh second factor an Owner or Administrator confirms with.
 
 ## PostPluginInstall
 
@@ -6717,9 +6721,15 @@ Library and daemon snapshot for `GET /api/status`.
 
 ## StepUp
 
-A fresh second factor for a shared branch consent. `Debug` prints no code.
+The fresh proof that confirms a branch. `Debug` prints no code.
 
 Type: object
+
+## StepUpMethod
+
+A way to confirm a branch consent is really the signed-in user's.
+
+Type: one of `totp`, `passkey`
 
 ## StorageFeedState
 
