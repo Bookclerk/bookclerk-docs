@@ -47,6 +47,7 @@ See `docs/plugins/registry.md`.
 | [`PlatformNetwork`](#platformnetwork) | enum | Network access a platform package may receive without the operator being asked. Host-controlled: a package that asks for more than its row allows is refused, whatever its manifest says. |
 | [`PluginProvenance`](#pluginprovenance) | enum | How Bookclerk established (or lost) trust in an installed tree. |
 | [`ProvenanceScheme`](#provenancescheme) | enum | Provenance scheme in a canonical `PluginKey`. |
+| [`ArtifactSource`](#artifactsource) | enum | Who named an artifact's URL, which decides whether it may be a file on this host. |
 | [`PluginKind`](#pluginkind) | enum | Which Bookclerk surface a plugin implements. |
 | [`ArchiveFormat`](#archiveformat) | enum | Archive format for a target. |
 | [`load_static_index`](#load_static_index) | function | Load a static index from a file path or `file://` URL. |
@@ -55,8 +56,7 @@ See `docs/plugins/registry.md`.
 | [`evaluate_install`](#evaluate_install) | function | Evaluate identity + provenance for an install directory. |
 | [`evaluate_install_in`](#evaluate_install_in) | function | Evaluate identity + provenance, consulting the host install ledger under `files_dir` when provided. |
 | [`stamp_platform_receipt`](#stamp_platform_receipt) | function | Build a host-owned platform-bundled receipt **and** ledger row. |
-| [`detect_archive_format`](#detect_archive_format) | function | Reads which format a plugin archive is in from its first bytes. |
-| [`extract_archive`](#extract_archive) | function | Extract an archive into `dest`, refusing path traversal and oversized output. |
+| [`extract_archive`](#extract_archive) | function | Expands a plugin archive into `dest`, all of it or not at all. |
 | [`require_mutable_child`](#require_mutable_child) | function | Lexical child path under `root` safe for `remove_dir_all` / `rename` / create. |
 | [`require_under`](#require_under) | function | Returns `path` when it stays under `root` (canonical containment). |
 | [`safe_join`](#safe_join) | function | Join `dest` / `rel` while rejecting absolute paths and `..` escapes. |
@@ -67,7 +67,8 @@ See `docs/plugins/registry.md`.
 | [`is_platform_plugin_key`](#is_platform_plugin_key) | function | True when `key` is a known Bookclerk platform `PluginKey`. |
 | [`platform_artifact`](#platform_artifact) | function | Looks up a known platform artifact by package name + manifest id. |
 | [`platform_artifact_for_key`](#platform_artifact_for_key) | function | The platform artifact `key` names, if it is a known Bookclerk platform `PluginKey`. |
-| [`fetch_artifact`](#fetch_artifact) | function | Fetches an artifact URL (`file://` or local path, or HTTPS/localhost HTTP bounded by `MAX_DOWNLOAD_BYTES` and `DOWNLOAD_TIMEOUT`) into `dest`, refusing oversized bodies. |
+| [`check_remote_url`](#check_remote_url) | function | Checks a URL the host may fetch a package or index from: `https:`, or `http:` to this host itself (fixtures), without credentials. |
+| [`fetch_artifact`](#fetch_artifact) | function | Fetches an artifact URL into `dest`, bounded by `MAX_DOWNLOAD_BYTES` and `DOWNLOAD_TIMEOUT`. |
 | [`record_install`](#record_install) | function | Records (or updates) a host-verified install in the files-dir ledger. |
 | [`restore_ledger_entry`](#restore_ledger_entry) | function | Restores `previous` for `plugin_key`, or deletes the row when `previous` is `None`. |
 | [`normalize_protocol`](#normalize_protocol) | function | Normalize optional `protocol` for Workers RPC packages. |
@@ -96,7 +97,6 @@ See `docs/plugins/registry.md`.
 | [`BUNDLED_PLUGINS_DIR`](#bundled_plugins_dir) | constant | Directory beside the host executable that holds bundled platform plugins. |
 | [`CATALOG_DTO_SCHEMA_VERSION`](#catalog_dto_schema_version) | constant | Schema version for CLI JSON catalog output. |
 | [`MAX_ARCHIVE_BYTES`](#max_archive_bytes) | constant | Hard cap on archive file size before extraction. |
-| [`MAX_EXTRACTED_BYTES`](#max_extracted_bytes) | constant | Hard cap on total extracted archive bytes. |
 | [`CRATES_IO_INDEX`](#crates_io_index) | constant | Default Cargo registry origin used in canonical `cargo:` PluginKeys. |
 | [`FIRST_PARTY_DATABASE_ADAPTERS`](#first_party_database_adapters) | constant | Host-controlled first-party database adapter identities. |
 | [`FIRST_PARTY_DESTINATIONS`](#first_party_destinations) | constant | Host-controlled first-party destination identities (`local`). |
@@ -2008,6 +2008,57 @@ Canonical scheme token used in [`PluginKey`](#pluginkey) text.
 
 Implements: `Clone`, `Copy`, `Debug`, `Deserialize<'de>`, `Display`, `Eq`, `Hash`, `PartialEq`, `Serialize`
 
+### ArtifactSource
+
+```rust
+pub enum ArtifactSource {
+    LocalFiles,
+    Registry,
+}
+```
+
+Who named an artifact's URL, which decides whether it may be a file on
+this host.
+
+**Variants**
+
+- `LocalFiles`: The operator of this host: a local archive, or a registry index that
+  is itself a local file. The URL may be a `file://` URL or a path.
+- `Registry`: A registry's package manifest. The URL is only ever fetched over the
+  network, so a manifest cannot make the host copy one of its own files.
+
+#### ArtifactSource::of
+
+```rust
+pub fn of(source: &RegistrySource) -> Self
+```
+
+Who names the artifact URLs of packages from `source`.
+
+##### Arguments
+
+* `source` - Where the package manifest was found.
+
+#### ArtifactSource::of_coordinate
+
+```rust
+pub fn of_coordinate(coordinate: &str) -> Self
+```
+
+[`Self::of`](#artifactsourceof) for a coordinate recorded as text on an installed
+version.
+
+##### Arguments
+
+* `coordinate` - The coordinate, empty for a local archive.
+
+##### Returns
+
+[`Self::Registry`](#artifactsource), the stricter answer, for text that is no
+coordinate.
+
+Implements: `Clone`, `Copy`, `Debug`, `Eq`, `PartialEq`
+
 ### PluginKind
 
 ```rust
@@ -2238,38 +2289,36 @@ Only [`crate::identity::PLATFORM_ARTIFACTS`](#platform_artifacts) may be stamped
 Returns an error when `package_name`/`manifest.id` are not a known
 platform pair, hashing fails, or the ledger cannot be written.
 
-### detect_archive_format
-
-```rust
-pub fn detect_archive_format(archive: &Path) -> Result<ArchiveFormat>
-```
-
-Reads which format a plugin archive is in from its first bytes.
-
-#### Arguments
-
-* `archive` - the downloaded or local archive.
-
-#### Returns
-
-The format [`ArchiveFormat::sniff`](#archiveformatsniff) recognises.
-
-#### Errors
-
-Returns an error when the file cannot be read or is neither a gzip tar
-nor a zip archive.
-
 ### extract_archive
 
 ```rust
-pub fn extract_archive(archive: &Path, format: ArchiveFormat, dest: &Path) -> Result<()>
+pub fn extract_archive(archive: &Path, dest: &Path) -> Result<ArchiveFormat>
 ```
 
-Extract an archive into `dest`, refusing path traversal and oversized output.
+Expands a plugin archive into `dest`, all of it or not at all.
+
+The walk is `bookclerk-archive`'s, the one uploads go through, under
+`Limits::PACKAGE` and [`Policy::Package`]: names are held to its path
+policy, links and devices are refused, entries are counted, and bytes are
+counted as they are written, whatever the archive declares. A package is
+checked against digests of its whole tree, so one refused entry refuses
+the archive.
+
+#### Arguments
+
+* `archive` - The archive, a gzip tar or a ZIP by its first bytes.
+* `dest` - The folder to fill, created when missing and otherwise empty.
+  What was written before a refusal stays there for the caller to remove.
+
+#### Returns
+
+The archive's format, read from its bytes.
 
 #### Errors
 
-Returns an error when the operation fails.
+Returns an error when the archive cannot be read, is larger than
+[`MAX_ARCHIVE_BYTES`](#max_archive_bytes) or neither format, passes a limit, or holds an
+entry the walk refuses.
 
 ### require_mutable_child
 
@@ -2355,8 +2404,9 @@ pub fn is_first_party_database_adapter(key: &PluginKey) -> bool
 
 True when `key` names a host-controlled first-party database adapter.
 
-Matches exact package name on `platform:` or the canonical crates.io
-`cargo:` index. Callers that inject host-private state must also require
+Matches the exact package name on `platform:`, and on the canonical
+crates.io `cargo:` index only for an adapter Bookclerk does not ship.
+Callers that inject host-private state must also require
 verified provenance and the expected alias on the discovered plugin.
 
 ### is_first_party_destination
@@ -2395,20 +2445,55 @@ pub fn platform_artifact_for_key(key: &PluginKey) -> Option<&'static PlatformArt
 The platform artifact `key` names, if it is a known Bookclerk platform
 [`PluginKey`](#pluginkey).
 
-### fetch_artifact
+### check_remote_url
 
 ```rust
-pub fn fetch_artifact(url: &str, dest: &Path, offline: bool) -> Result<()>
+pub fn check_remote_url(url: &str) -> Result<Url>
 ```
 
-Fetches an artifact URL (`file://` or local path, or HTTPS/localhost
-HTTP bounded by [`MAX_DOWNLOAD_BYTES`](#max_download_bytes) and [`DOWNLOAD_TIMEOUT`](#download_timeout)) into
-`dest`, refusing oversized bodies.
+Checks a URL the host may fetch a package or index from: `https:`, or
+`http:` to this host itself (fixtures), without credentials.
+
+#### Arguments
+
+* `url` - The URL as the manifest or operator wrote it.
+
+#### Returns
+
+The parsed URL.
 
 #### Errors
 
-Returns an error when the URL is unsupported, the host is offline for a
-remote URL, or the transfer fails or exceeds the cap.
+Returns an error for text that is no absolute URL, another scheme,
+`http:` to any host but `127.0.0.1`, `::1` and `localhost` exactly, and
+a URL carrying a user name or password.
+
+### fetch_artifact
+
+```rust
+pub fn fetch_artifact(
+    url: &str,
+    dest: &Path,
+    offline: bool,
+    source: ArtifactSource,
+) -> Result<()>
+```
+
+Fetches an artifact URL into `dest`, bounded by [`MAX_DOWNLOAD_BYTES`](#max_download_bytes)
+and [`DOWNLOAD_TIMEOUT`](#download_timeout).
+
+#### Arguments
+
+* `url` - `https:` (or `http:` to this host, for fixtures); also a
+  `file://` URL or a path when `source` is the operator's.
+* `dest` - The file to write.
+* `offline` - Refuse anything but a local file.
+* `source` - Who named the URL.
+
+#### Errors
+
+Returns an error when the URL is not one `source` may name, the host is
+offline for a remote URL, or the transfer fails or exceeds the cap.
 
 ### record_install
 
@@ -2840,14 +2925,6 @@ pub const MAX_ARCHIVE_BYTES: u64 = _;
 
 Hard cap on archive file size before extraction.
 
-### MAX_EXTRACTED_BYTES
-
-```rust
-pub const MAX_EXTRACTED_BYTES: u64 = _;
-```
-
-Hard cap on total extracted archive bytes.
-
 ### CRATES_IO_INDEX
 
 ```rust
@@ -2878,8 +2955,7 @@ pub const FIRST_PARTY_DESTINATIONS: &[PlatformArtifact] = _;
 Host-controlled first-party destination identities (`local`).
 
 The local destination's extra jail grants require this exact package on
-`platform:` or the canonical crates.io `cargo:` index **and** a verified
-artifact. A third-party tree that merely reuses the `local` alias never
+`platform:` **and** a verified artifact. A third-party tree that merely reuses the `local` alias never
 matches. Every other destination, `s3` included, is an ordinary guest. The live manifest alias is **not**
 consulted here.
 

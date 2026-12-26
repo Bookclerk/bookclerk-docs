@@ -29,10 +29,11 @@ added.
 | --- | --- | --- |
 | [`HostPath`](#hostpath) | struct | A parsed `[capabilities.host_files]` path: a root and the parts under it. |
 | [`HostPathRoot`](#hostpathroot) | enum | A named folder a host file path may start from. |
+| [`protected_in`](#protected_in) | function | The `PROTECTED_HOME_PATHS` that `root` also reaches, as paths inside it. |
 | [`PROTECTED_UNIX_PATHS`](#protected_unix_paths) | constant | System folders on Linux and macOS no plugin may read, or hold inside a folder it is given (Flatpak's reserved paths, plus macOS's own). |
 | [`UNPROTECTED_UNIX_HOLES`](#unprotected_unix_holes) | constant | Folders inside `PROTECTED_UNIX_PATHS` that stay readable: removable media under `/run/media`, and the user data an immutable distribution (Fedora Silverblue, Kinoite and their kin) keeps under `/var`, where `/home`, `/mnt` and `/media` point. |
 | [`PROTECTED_WINDOWS_PATHS`](#protected_windows_paths) | constant | Folders on a Windows drive no plugin may read, relative to the drive's root and compared without case. |
-| [`PROTECTED_HOME_PATHS`](#protected_home_paths) | constant | Folders under the home folder no plugin may read: keys and keyrings of other programs. |
+| [`PROTECTED_HOME_PATHS`](#protected_home_paths) | constant | Files and folders under the home folder no plugin may read: keys, keyrings and saved sign-ins of other programs, and browser profiles. |
 | [`MAX_HOST_PATH_LEN`](#max_host_path_len) | constant | Longest path a `HostPath` may be written as, in bytes. |
 | [`MAX_HOST_FILE_TARGET_LEN`](#max_host_file_target_len) | constant | Longest operator target for a host file path (see `HostPath::parse_target`), in bytes. |
 
@@ -149,6 +150,30 @@ A named folder a host file path may start from.
 
 Implements: `Clone`, `Copy`, `Debug`, `Eq`, `Hash`, `PartialEq`
 
+## Functions
+
+### protected_in
+
+```rust
+pub fn protected_in(root: HostPathRoot) -> impl Iterator<Item = &'static str>
+```
+
+The [`PROTECTED_HOME_PATHS`](#protected_home_paths) that `root` also reaches, as paths inside it.
+
+The user may have moved the folder elsewhere (`XDG_CONFIG_HOME`), and the
+programs that keep keys there moved with it, so these are protected
+wherever the folder is, not only at its usual place in the home folder.
+The names of every operating system count, as they do for a `~/` path.
+
+#### Arguments
+
+* `root` - The folder a path starts from.
+
+#### Returns
+
+The `/`-separated paths, relative to `root`; none for a root that is not
+a `xdg-config`, `xdg-data` or `xdg-cache` folder.
+
 ## Constants
 
 ### PROTECTED_UNIX_PATHS
@@ -186,8 +211,11 @@ root and compared without case.
 pub const PROTECTED_HOME_PATHS: &[&str] = _;
 ```
 
-Folders under the home folder no plugin may read: keys and keyrings of
-other programs.
+Files and folders under the home folder no plugin may read: keys,
+keyrings and saved sign-ins of other programs, and browser profiles.
+
+`.aws` stays off the list on purpose: the S3 destination asks for it,
+and the operator approves it by name.
 
 ### MAX_HOST_PATH_LEN
 

@@ -3698,7 +3698,7 @@ padding.
 
 JSON body of an OAuth start: the browser login URL to open.
 
-- `url` *string*, **required** — The store's login page, bound to this sign-in. Started from the desktop app's window, it is an address on this computer for the system browser that works once, within two minutes.
+- `url` *string*, **required** — The page to open: the library's own, which names the plugin that runs the sign-in and leads on to it. A path on the library's origin, bound to this sign-in; started from the desktop app's window, an address on this computer for the system browser that works once, within two minutes.
 
 ## ObservabilityDomainResponse
 
@@ -4928,7 +4928,7 @@ Operator-supplied grant fields that replace matching request values.
 - `allowUndeclaredPublicRedirects` *boolean or null* — Override undeclared-public-redirect permission when set.
 - `ownUserAgentHosts` *array of string or null* — Override the hosts that keep the plugin's own `User-Agent` when set. Each entry must be one the request lists; leaving one out sends the host's agent there instead.
 - `scopes` *array of string or null* — The consent scopes to approve, each one the request lists; one left out is refused and not asked again. When absent, every requested scope is approved except those refused before.
-- `bindings` *array of string or null* — Override approved bindings when set. Entries are host binding names (`config`, `secrets`, `plugin_kv`, `work_fs`, `oauth`) and the manifest tokens the consent request lists (`database:<NAME>`, `queue:<BINDING>`, `queue_consumer:<queue>`, `cron:<schedule>`, `webhook_respond:<name>`). A manifest token must match one in the request exactly; leaving one out narrows the grant.
+- `bindings` *array of string or null* — Override approved bindings when set. Entries are host binding names (`config`, `secrets`, `work_fs`, `oauth`, `sockets`) and the manifest tokens the consent request lists (`database:<NAME>`, `kv:<BINDING>`, `queue:<BINDING>`, `queue_consumer:<queue>`, `cron:<schedule>`, `webhook:<name>`, `webhook_respond:<name>`, `notify:<type>`). A manifest token must match one in the request exactly; leaving one out narrows the grant.
 - `hostFileTargets` *map of string to string or null* — Point approved `host_file:<path>` paths elsewhere when set: manifest path to an absolute path on the computer that runs the plugin, read in its place without the plugin knowing. An empty value reads the manifest path again. A target inside a protected folder is refused. Left out, the stored targets stay.
 - `bucketTargets` *map of string to [`BucketTargetView`](#buckettargetview) or null* — Map approved `bucket:<BINDING>` bindings when set: binding name to a storage destination (plugin instance id) and a non-empty prefix inside it. A binding left out is approved but not handed to the plugin. Left out, the stored targets stay for the bindings still approved.
 - `compatibilityFlags` *array of string or null* — Override compatibility flags when set.

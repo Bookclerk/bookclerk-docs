@@ -65,7 +65,7 @@ See `docs/plugins/README.md` for manifest fields and runtime requirements.
 | [`PROTECTED_UNIX_PATHS`](#protected_unix_paths) | constant | System folders on Linux and macOS no plugin may read. |
 | [`UNPROTECTED_UNIX_HOLES`](#unprotected_unix_holes) | constant | Folders inside `PROTECTED_UNIX_PATHS` that stay readable. |
 | [`PROTECTED_WINDOWS_PATHS`](#protected_windows_paths) | constant | Folders on a Windows drive no plugin may read, compared without case. |
-| [`PROTECTED_HOME_PATHS`](#protected_home_paths) | constant | Folders under the home folder no plugin may read: other programs' keys. |
+| [`PROTECTED_HOME_PATHS`](#protected_home_paths) | constant | Files and folders under the home folder no plugin may read: other programs' keys, sign-ins and browser profiles. |
 | [`AI_TASK_NAMES`](#ai_task_names) | constant | Model tasks `[ai].serves` and `[ai].calls` may name. |
 | [`ENTRYPOINT_NAMES`](#entrypoint_names) | constant | Entrypoint wire names accepted in `entrypoints`. |
 | [`BINDING_PARTS`](#binding_parts) | constant | Every row `[bindings]` can have, in the order the consent screen shows them. |
@@ -878,7 +878,8 @@ Folders on a Windows drive no plugin may read, compared without case.
 PROTECTED_HOME_PATHS = ('.ssh', '.gnupg', '.pki', '.password-store', '.local/share/keyrings', 'Libra...
 ```
 
-Folders under the home folder no plugin may read: other programs' keys.
+Files and folders under the home folder no plugin may read: other programs'
+keys, sign-ins and browser profiles.
 
 ### AI_TASK_NAMES
 

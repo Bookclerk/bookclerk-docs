@@ -10973,11 +10973,9 @@ Status `200`: What the plugin asks for and what is granted.
     "known_bindings": [
       "config",
       "secrets",
-      "plugin_kv",
       "work_fs",
       "oauth",
-      "sockets",
-      "webhooks"
+      "sockets"
     ]
   },
   "host_user_agent": "bookclerk/0.1.0 (+https://bookclerk.app)",
@@ -12296,11 +12294,9 @@ Schema:
           "example": [
             "config",
             "secrets",
-            "plugin_kv",
             "work_fs",
             "oauth",
-            "sockets",
-            "webhooks"
+            "sockets"
           ]
         }
       }
@@ -13041,11 +13037,9 @@ Status `200`: The grant was stored.
     "known_bindings": [
       "config",
       "secrets",
-      "plugin_kv",
       "work_fs",
       "oauth",
-      "sockets",
-      "webhooks"
+      "sockets"
     ]
   },
   "host_user_agent": "bookclerk/0.1.0 (+https://bookclerk.app)",
@@ -14364,11 +14358,9 @@ Schema:
           "example": [
             "config",
             "secrets",
-            "plugin_kv",
             "work_fs",
             "oauth",
-            "sockets",
-            "webhooks"
+            "sockets"
           ]
         }
       }

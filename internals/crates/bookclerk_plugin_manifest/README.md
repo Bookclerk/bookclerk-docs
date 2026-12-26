@@ -102,6 +102,7 @@ assert_eq!(manifest.id, "echo");
 - [`error::Error`](error.md#error)
 - [`error::Result`](error.md#result)
 - [`fmt::format_manifest`](fmt.md#format_manifest)
+- [`host_paths::protected_in`](host_paths.md#protected_in)
 - [`host_paths::HostPath`](host_paths.md#hostpath)
 - [`host_paths::HostPathRoot`](host_paths.md#hostpathroot)
 - [`host_paths::MAX_HOST_FILE_TARGET_LEN`](host_paths.md#max_host_file_target_len)

@@ -285,7 +285,7 @@ one) before [`run_appcontainer`](#run_appcontainer).
 | --- | --- |
 | [`Deny`](README.md#netpolicy) | _(none)_ |
 | [`Outbound`](README.md#netpolicy) | `internetClient` |
-| [`LocalIpc`](README.md#netpolicy) | `privateNetworkClientServer` (in-container loopback bridge) |
+| [`LocalIpc`](README.md#netpolicy) | _(none)_: loopback inside one container needs no capability |
 | [`Full`](README.md#netpolicy) | `internetClient`, `internetClientServer`, `privateNetworkClientServer` |
 
 ### profile_name_for_label

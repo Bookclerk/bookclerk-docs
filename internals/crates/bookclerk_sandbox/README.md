@@ -67,6 +67,7 @@ use so a missing jail can never pass silently.
 | [`ensure_guest_ipc_fits`](#ensure_guest_ipc_fits) | function | Reject `dir` when `{dir}/.s.PGSQL.65535` does not fit in a macOS `sockaddr_un`. |
 | [`with_fd_spawn_lock`](#with_fd_spawn_lock) | function | Serialize macOS descriptor allocation with in-process `Command` spawns. |
 | [`inherit_fd_at`](#inherit_fd_at) | function | `dup2` `src` onto `dest` and clear `FD_CLOEXEC` on the destination. |
+| [`start_in_new_session`](#start_in_new_session) | function | Starts `command` in a session of its own, without a controlling terminal. |
 | [`create_session_cgroup`](#create_session_cgroup) | function | Create an exclusive session cgroup leaf and write `limits` without moving the caller. |
 | [`destroy_session_cgroup`](#destroy_session_cgroup) | function | Kill every member of `dir` and remove the leaf. |
 | [`recent_platform_spawn_diagnostics`](#recent_platform_spawn_diagnostics) | function | Startup lines recorded by AppContainer profile, DACL, and proxy stages. |
@@ -459,6 +460,7 @@ pub struct Spec {
     pub inherit_handles: Vec<u64>,
     pub cgroup_dir: Option<PathBuf>,
     pub unix_socket_dirs: Option<Vec<PathBuf>>,
+    pub file_events: bool,
 }
 ```
 
@@ -527,6 +529,8 @@ applies the policy can confirm they do.
   gateway sets the host-chosen session directory. `build_spec_with_grant`
   starts the Deny guest at `Some([])`; the host then replaces that with
   the guest's private IPC directory.
+- `file_events`: Whether file-system change notifications are reachable on macOS (see
+  [`Policy::file_events`](#policyfile_events)). `false` is omitted on the wire.
 
 #### Spec::new
 
@@ -696,6 +700,27 @@ pub fn cgroup_dir(self, dir: Option<PathBuf>) -> Self
 ```
 
 Join this cgroup v2 leaf instead of creating `bookclerk-<pid>`.
+
+#### Policy::file_events
+
+```rust
+pub fn file_events(self, allow: bool) -> Self
+```
+
+Allow file-system change notifications on macOS (default: refused).
+
+There they come from a system service that reports the names of changed
+files anywhere the user can see, not only in the allowlist, so grant it
+only to a process that watches a folder. Linux and Windows notify through
+the folder itself, which the allowlist already governs, and ignore this.
+
+#### Policy::file_events_allowed
+
+```rust
+pub fn file_events_allowed(&self) -> bool
+```
+
+Whether macOS file-system change notifications are allowed.
 
 #### Policy::unix_socket_dirs_opt
 
@@ -1106,10 +1131,9 @@ Network reachability granted to the confined process.
   On Linux and macOS this is [`Deny`](#netpolicy): no IPv4, IPv6 or
   packet sockets, only the Unix sockets the policy's socket directories
   allow. Workerd on Windows has no Unix sockets, so there its bridge
-  listens on loopback inside the AppContainer: the container gets
-  `privateNetworkClientServer` (needed for that loopback bind) and no
-  `internetClient`. That capability also opens the local network on
-  Windows; see `docs/internals/guest-jail.md`.
+  listens on loopback inside the AppContainer. That needs no network
+  capability, so the container gets none and reaches neither the internet
+  nor the local network.
 
 Implements: `Clone`, `Copy`, `Debug`, `Default`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`
 
@@ -1484,6 +1508,32 @@ Returns an I/O error when `dup2` or `fcntl` fails.
 #### Safety
 
 Must run in the child after `fork` and before `exec`. `src` must be open.
+
+### start_in_new_session
+
+```rust
+pub fn start_in_new_session(command: &mut Command)
+```
+
+Starts `command` in a session of its own, without a controlling terminal.
+
+A child normally shares its parent's session, and with it the terminal the
+parent was started from. A process in that session can queue input on the
+terminal (`TIOCSTI`) as if it had been typed, and the shell then runs it
+outside any jail. A session leader that opened no terminal has none to write
+to, and nothing it starts can take one that belongs to another session.
+
+The child also leads a new process group whose id is its pid, so signalling
+that group reaches the child and what it started, exactly as after
+`Command::process_group(0)`. A terminal's Ctrl+C no longer reaches it: the
+caller has to stop it.
+
+Does nothing on Windows, where the spawn flags decide about the console.
+
+#### Arguments
+
+* `command` - The command to prepare. It must not also ask for a process
+  group: a group leader cannot start a session, so the spawn would fail.
 
 ### create_session_cgroup
 

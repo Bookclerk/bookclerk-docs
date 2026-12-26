@@ -117,7 +117,7 @@ See `docs/plugins/README.md`, `docs/adr/plugin-workers-rpc-workerd.md`, and
 | [`SocketBroker`](#socketbroker) | struct | The host's handle on one plugin instance's socket broker. |
 | [`SpawnPlan`](#spawnplan) | struct | Everything the spawn path needs to start one guest. |
 | [`WorkerdFrontDoor`](#workerdfrontdoor) | struct | Resolved `bookclerk-workerd` launcher and the pinned `workerd` beside it. |
-| [`HostWebhooks`](#hostwebhooks) | struct | The `WEBHOOKS` hook of one session: the library, the deployed instance and the declared rows. |
+| [`HostWebhooks`](#hostwebhooks) | struct | The `WEBHOOKS` hook of one session: the library, the deployed instance and the approved rows. |
 | [`WebhookEndpoint`](#webhookendpoint) | struct | What the public route needs to check a request for one webhook of an instance this node runs. |
 | [`SpawnHealth`](#spawnhealth) | enum | Result of spawn plus the health RPC. |
 | [`StateScope`](#statescope) | enum | Whose library a guest works for, which keeps one library's plugin state apart from another's on the same install. |
@@ -185,6 +185,7 @@ See `docs/plugins/README.md`, `docs/adr/plugin-workers-rpc-workerd.md`, and
 | [`granted_jobs_from_manifest`](#granted_jobs_from_manifest) | function | Job trigger types declared by `[triggers].jobs`. |
 | [`granted_queue_consumers`](#granted_queue_consumers) | function | Consented queue consumer names on a grant. |
 | [`granted_webhook_responders`](#granted_webhook_responders) | function | Approved `[[webhooks]]` rows the plugin answers itself, in name order. |
+| [`granted_webhooks`](#granted_webhooks) | function | The `[[webhooks]]` rows of `manifest` that `grant` approves, in manifest order. The `WEBHOOKS` binding and the public route serve these and no others. |
 | [`host_cpu_cores_max`](#host_cpu_cores_max) | function | Host max jail CPU in cores (`logical_cpus` as a 2 d.p. float). |
 | [`host_cpu_rate_max`](#host_cpu_rate_max) | function | Host CPU rate ceiling in one-core percent units (`logical_cpus × 100`). |
 | [`host_env_grant`](#host_env_grant) | function | Grant token for reading the `[capabilities.host_env]` name `name`. |
@@ -193,9 +194,11 @@ See `docs/plugins/README.md`, `docs/adr/plugin-workers-rpc-workerd.md`, and
 | [`inject_workerd_grant_env`](#inject_workerd_grant_env) | function | Injects effective-grant overrides for `bookclerk-workerd` into a guest command. |
 | [`is_platform_envelope`](#is_platform_envelope) | function | True when `grant` stays inside the platform installer envelope: only `config` / `work_fs` bindings, and no network beyond what the host's own table allows the platform plugin the grant names (`bookclerk_plugin_catalog::PlatformNetwork`). That is the request a Bookclerk platform plugin may receive without the operator being asked. |
 | [`jail_process_overhead`](#jail_process_overhead) | function | Fixed payload occupancy for the launcher / primary guest tree. |
+| [`kv_grant`](#kv_grant) | function | Grant token for the `[[kv_namespaces]]` binding `binding`. |
 | [`missing_required_scopes`](#missing_required_scopes) | function | The scopes the plugin in `requested` cannot run without that `approved` does not cover, in scope order. |
 | [`network_compatible`](#network_compatible) | function | Returns true when a stored network mode can satisfy a requested network mode. |
 | [`node_logical_cpus`](#node_logical_cpus) | function | Logical CPUs visible to this process (at least 1). |
+| [`notify_type_grant`](#notify_type_grant) | function | Grant token for raising notifications of the declared type `id`. |
 | [`overlay_host_implied_network`](#overlay_host_implied_network) | function | Overlay TCP + CIDR implied by host configuration (not persisted). |
 | [`pending_structural`](#pending_structural) | function | Structural capabilities the current manifest requests that the stored grant does not yet authorize. |
 | [`percent_to_cores`](#percent_to_cores) | function | Convert Spec/config percent-of-one-core (100 = 1.00 core) to cores (2 d.p.). |
@@ -215,6 +218,7 @@ See `docs/plugins/README.md`, `docs/adr/plugin-workers-rpc-workerd.md`, and
 | [`validate_described_media`](#validate_described_media) | function | Checks the `media` a guest's `describe()` returns against its manifest. |
 | [`validated_bucket_targets`](#validated_bucket_targets) | function | Checks the operator's bucket targets against the approved bindings. |
 | [`validated_host_file_targets`](#validated_host_file_targets) | function | Checks the operator's host file targets against the approved bindings. |
+| [`webhook_grant`](#webhook_grant) | function | Grant token for receiving requests to the `[[webhooks]]` row `name`. |
 | [`webhook_respond_grant`](#webhook_respond_grant) | function | Grant token for answering requests to the `[[webhooks]]` row `name`. |
 | [`windows_session_active_processes`](#windows_session_active_processes) | function | Windows outer session Job active-process cap: baseline 5 plus `extra`. |
 | [`search_crates_io`](#search_crates_io) | function | Search crates.io for Bookclerk plugins. |
@@ -262,6 +266,7 @@ See `docs/plugins/README.md`, `docs/adr/plugin-workers-rpc-workerd.md`, and
 | [`open_host_control_plane_with_store`](#open_host_control_plane_with_store) | function | `open_host_control_plane` on a library that is already open. |
 | [`refresh_present`](#refresh_present) | function | Loads an already-open host control plane's deployments again, for callers that changed desired state and want a fresh view without re-enrolling. |
 | [`resolve_host_path`](#resolve_host_path) | function | The folder a `HostPath` names on this host, or `None` when it names a folder this operating system does not have (a Windows drive on Linux, `/` on Windows, a user folder that is not set up). |
+| [`scratch_folders`](#scratch_folders) | function | Bookclerk's scratch folders: the default cache and wherever downloads are unpacked. No host file is read from them; unlike the state files, they may sit under a folder a plugin is handed, such as an output root that holds the download folder. |
 | [`state_files`](#state_files) | function | Bookclerk's state where the configuration actually keeps it: the configuration file, the database with its SQLite sidecars, the search index and the log folder, which `PROTECTED_FILES_DIR_ENTRIES` covers only under their default names. |
 | [`add_package_version`](#add_package_version) | function | Verifies `package`, records a `PluginVersion`, and moves the active pointer per `VersionRequest::activate`. |
 | [`approve_version_request`](#approve_version_request) | function | The grant a new approval records on `version`: what its manifest requests, without the scopes the operator refuses. |
@@ -341,6 +346,8 @@ See `docs/plugins/README.md`, `docs/adr/plugin-workers-rpc-workerd.md`, and
 | [`HOST_ENV_BINDING_PREFIX`](#host_env_binding_prefix) | constant | Grant `bindings` entry prefix for one `[capabilities.host_env]` name (`host_env:<NAME>`): the guest may read the host variable `BOOKCLERK_PLUGIN_<ID>_<NAME>` as `HOST_ENV.<NAME>`. |
 | [`HOST_FILE_BINDING_PREFIX`](#host_file_binding_prefix) | constant | Grant `bindings` entry prefix for one `[capabilities.host_files]` path (`host_file:<path>`): the host reads that path for the guest's `HOST_FILES`. |
 | [`KNOWN_HOST_BINDINGS`](#known_host_bindings) | constant | Host binding names operators may grant (widen or narrow). |
+| [`KV_BINDING_PREFIX`](#kv_binding_prefix) | constant | Grant `bindings` entry prefix for one `[[kv_namespaces]]` row (`kv:<BINDING>`): the plugin may keep keys in that namespace. |
+| [`NOTIFY_TYPE_BINDING_PREFIX`](#notify_type_binding_prefix) | constant | Grant `bindings` entry prefix for one `[[notifications.types]]` row (`notify:<type>`): the plugin may raise notifications of that type. |
 | [`PENDING_HEADER`](#pending_header) | constant | First line of `PendingStructural::summary_lines` and `crate::remote_request_changes`. |
 | [`PLUGIN_JAIL_ACTIVE_PROCESSES_MAX`](#plugin_jail_active_processes_max) | constant | Absolute OS jail PID ceiling (`overhead + extra`, inclusive). |
 | [`PLUGIN_JAIL_CPU_CORES_DEFAULT`](#plugin_jail_cpu_cores_default) | constant | Default jail CPU as cores (`PLUGIN_JAIL_CPU_RATE_DEFAULT` / 100). |
@@ -354,6 +361,7 @@ See `docs/plugins/README.md`, `docs/adr/plugin-workers-rpc-workerd.md`, and
 | [`PLUGIN_STATE_BUDGET_MIB_MAX`](#plugin_state_budget_mib_max) | constant | Host hard cap for per-plugin disk budget overrides (MiB). |
 | [`QUEUE_CONSUMER_BINDING_PREFIX`](#queue_consumer_binding_prefix) | constant | Grant `bindings` entry prefix for one `[[queues.consumers]]` row (`queue_consumer:<queue>`): the host may deliver that queue to the plugin. |
 | [`QUEUE_PRODUCER_BINDING_PREFIX`](#queue_producer_binding_prefix) | constant | Grant `bindings` entry prefix for one `[[queues.producers]]` binding (`queue:<BINDING>`): the plugin may send through that `env` binding. |
+| [`WEBHOOK_BINDING_PREFIX`](#webhook_binding_prefix) | constant | Grant `bindings` entry prefix for one `[[webhooks]]` row (`webhook:<name>`): the public route takes requests for that address, and the plugin may read them. |
 | [`WEBHOOK_RESPOND_BINDING_PREFIX`](#webhook_respond_binding_prefix) | constant | Grant `bindings` entry prefix for one `[[webhooks]]` row with `respond = true` (`webhook_respond:<name>`): the plugin may answer the outside service that calls that address, not only learn of the call. |
 | [`WINDOWS_SESSION_PROCESS_BASELINE`](#windows_session_process_baseline) | constant | Windows outer session Job processes before the granted extra budget. |
 | [`WORKERD_GRANT_CPU_MS_ENV`](#workerd_grant_cpu_ms_env) | constant | Grant CPU budget (ms) for workerd logging / limit narrowing. |
@@ -365,7 +373,6 @@ See `docs/plugins/README.md`, `docs/adr/plugin-workers-rpc-workerd.md`, and
 | [`INGRESS_HEALTH_INTERVAL`](#ingress_health_interval) | constant | How often a running ingress is asked whether it is serving. |
 | [`VERSION_CACHE_DIR`](#version_cache_dir) | constant | Directory under `plugins/` holding materialized version trees. |
 | [`VERSION_CACHE_GRACE`](#version_cache_grace) | constant | How long an unreferenced cached digest survives before the sweep. |
-| [`KV_GRANT_BINDING`](#kv_grant_binding) | constant | Grant token that authorizes every `[[kv_namespaces]]` row of a plugin. |
 | [`MODELS_DIR`](#models_dir) | constant | Directory in a model plugin's data directory that holds one directory per installed model. |
 | [`MODEL_SETTING_KEY`](#model_setting_key) | constant | Key of the instance setting that names the chosen model. |
 | [`TRIGGER_IDLE_TIMEOUT`](#trigger_idle_timeout) | constant | How long a trigger-driven guest stays up after its last call returns. |
@@ -385,7 +392,6 @@ See `docs/plugins/README.md`, `docs/adr/plugin-workers-rpc-workerd.md`, and
 | [`TEST_OBSERVE_EXTRA_ENDPOINT_ENV`](#test_observe_extra_endpoint_env) | constant | Host-process request to publish candidate-endpoint observation metadata. |
 | [`ON_DEMAND_USER_POLL_INTERVAL`](#on_demand_user_poll_interval) | constant | How often the host polls a sleeping remote library for new users. |
 | [`RESIDENT_USER_POLL_INTERVAL`](#resident_user_poll_interval) | constant | How often the host polls a resident remote library for new users. |
-| [`WEBHOOKS_GRANT_BINDING`](#webhooks_grant_binding) | constant | Grant token that authorizes every `[[webhooks]]` row of a plugin. |
 
 ## Re-exports
 
@@ -1646,6 +1652,33 @@ pub fn allows_cron(&self, cron: &str) -> bool
 
 True when this grant authorizes firing the normalized cron `cron`.
 
+#### PluginGrant::allows_webhook
+
+```rust
+pub fn allows_webhook(&self, name: &str) -> bool
+```
+
+True when this grant lets the plugin receive requests to the webhook
+`name`.
+
+#### PluginGrant::allows_kv
+
+```rust
+pub fn allows_kv(&self, binding: &str) -> bool
+```
+
+True when this grant lets the plugin use the `[[kv_namespaces]]`
+binding `binding`.
+
+#### PluginGrant::allows_notify_type
+
+```rust
+pub fn allows_notify_type(&self, id: &str) -> bool
+```
+
+True when this grant lets the plugin raise notifications of the
+declared type `id`.
+
 #### PluginGrant::allows_webhook_respond
 
 ```rust
@@ -2019,6 +2052,7 @@ pub struct DeploymentSpawn {
     pub config_revision: i64,
     pub installed: Option<Arc<PluginVersion>>,
     pub grant_revision: String,
+    pub webhooks: BTreeSet<String>,
 }
 ```
 
@@ -2036,6 +2070,8 @@ Spawn request after config resolution.
   host-local tree.
 - `grant_revision`: [`crate::grant_revision`](#grant_revision) of the approval the guest starts under. The
   reconciler replaces a guest whose approval has changed since.
+- `webhooks`: Names of the `[[webhooks]]` rows that approval lets the plugin
+  receive; the public route serves no others.
 
 Implements: `Clone`, `Debug`
 
@@ -3550,6 +3586,19 @@ wherever the configuration puts them (see
 
 * `files` - The state files.
 
+#### HostGrants::with_scratch
+
+```rust
+pub fn with_scratch(self, folders: Vec<PathBuf>) -> Self
+```
+
+Also keeps `folders`, Bookclerk's scratch, out of reach (see
+[`crate::host_paths::scratch_folders`](#scratch_folders)).
+
+##### Arguments
+
+* `folders` - The scratch folders.
+
 #### HostGrants::read_with
 
 ```rust
@@ -3626,6 +3675,44 @@ the configuration keeps outside the files directory.
 ##### Arguments
 
 * `files` - The files, resolved through symlinks where they exist.
+
+#### ProtectedPaths::with_scratch
+
+```rust
+pub fn with_scratch(self, folders: &[PathBuf]) -> Self
+```
+
+Adds scratch folders no host file is read from (see
+[`scratch_folders`](#scratch_folders)).
+
+##### Arguments
+
+* `folders` - The folders, resolved through symlinks where they exist.
+
+#### ProtectedPaths::check_host_file
+
+```rust
+pub fn check_host_file(&self, path: &Path) -> Result<PathBuf, PathRefusal>
+```
+
+Checks a path the host is about to read for a plugin's `HOST_FILES`:
+[`Self::check_read`](#protectedpathscheck_read), and out of Bookclerk's scratch as well.
+
+The answer holds only while no folder on the way changes, so the
+caller opens the returned path without following links.
+
+##### Arguments
+
+* `path` - An absolute path.
+
+##### Returns
+
+The path with every symlink followed.
+
+##### Errors
+
+As [`Self::check_read`](#protectedpathscheck_read), with [`PathRefusal::Inside`](#pathrefusal) for a path in a
+scratch folder too.
 
 #### ProtectedPaths::check_read
 
@@ -3846,8 +3933,8 @@ pub fn new(
 ) -> Option<Self>
 ```
 
-Builds the KV hook for `plugin_key`, or `None` when the manifest
-declares no row or the grant lacks [`KV_GRANT_BINDING`](#kv_grant_binding).
+Builds the KV hook for `plugin_key` over the rows the grant approves
+by name ([`PluginGrant::allows_kv`](#plugingrantallows_kv)), or `None` when it approves none.
 
 #### KvNamespaces::binding_names
 
@@ -5267,7 +5354,7 @@ The checked response the sender gets.
 Returns a plugin error when the guest did not export
 `webhookHandler`, its handler failed, or its response breaks the
 contract's bounds, and without calling the guest when the operator's
-grant lacks the `webhooks` token or the one to answer this webhook.
+grant lacks the token to receive this webhook or the one to answer it.
 
 #### PluginSession::deliver_socket_event
 
@@ -6135,8 +6222,8 @@ binding on the manifest declaration plus the covering consent grant.
   exposes `ORIGIN`.
 - `webhooks`: The deployed instance whose inbound webhooks back the `WEBHOOKS`
   binding. The session hands the binding out only when the manifest
-  declares `[[webhooks]]`, the covering grant has the `webhooks` token
-  and the library store is attached; `None` never exposes `WEBHOOKS`.
+  declares a `[[webhooks]]` row, the covering grant has its
+  `webhook:<name>` token and the library store is attached; `None` never exposes `WEBHOOKS`.
 - `buckets`: The node's storage destinations, behind `[[buckets]]` bindings.
   
   The session hands a binding out only when the manifest declares it,
@@ -6577,7 +6664,7 @@ pub struct HostWebhooks {
 ```
 
 The `WEBHOOKS` hook of one session: the library, the deployed instance
-and the declared rows.
+and the approved rows.
 
 Implements: `Clone`, `Webhooks`
 
@@ -7622,7 +7709,8 @@ Network destinations re-evaluate the current manifest against the stored
 approval plus persisted operator additions/denials: the manifest can drop
 a destination but never add one the operator did not approve, and
 undeclared public redirects follow the manifest only while the stored
-grant allows them.
+grant allows them. A stored grant that names no network mode denies the
+network: what the manifest asks for is never an approval.
 
 ### effective_memory_mib
 
@@ -7736,6 +7824,19 @@ pub fn granted_webhook_responders(grant: &PluginGrant) -> Vec<String>
 
 Approved `[[webhooks]]` rows the plugin answers itself, in name order.
 
+### granted_webhooks
+
+```rust
+pub fn granted_webhooks(
+    manifest: &PluginManifest,
+    grant: &PluginGrant,
+) -> Vec<WebhookManifest>
+```
+
+The `[[webhooks]]` rows of `manifest` that `grant` approves, in manifest
+order. The `WEBHOOKS` binding and the public route serve these and no
+others.
+
 ### host_cpu_cores_max
 
 ```rust
@@ -7823,6 +7924,14 @@ Native behind workerd: those two plus the native guest (3). Direct native
 jail supervisors on top of the native-behind payload; see
 [`WINDOWS_SESSION_PROCESS_BASELINE`](#windows_session_process_baseline).
 
+### kv_grant
+
+```rust
+pub fn kv_grant(binding: &str) -> String
+```
+
+Grant token for the `[[kv_namespaces]]` binding `binding`.
+
 ### missing_required_scopes
 
 ```rust
@@ -7865,6 +7974,14 @@ pub fn node_logical_cpus() -> u32
 ```
 
 Logical CPUs visible to this process (at least 1).
+
+### notify_type_grant
+
+```rust
+pub fn notify_type_grant(id: &str) -> String
+```
+
+Grant token for raising notifications of the declared type `id`.
 
 ### overlay_host_implied_network
 
@@ -8261,6 +8378,14 @@ Returns an error for a target whose path is not an approved
 inside a protected system folder on its face. The resolved path is
 checked against every protected folder by the caller, which knows the
 host's files directory, and again on every read.
+
+### webhook_grant
+
+```rust
+pub fn webhook_grant(name: &str) -> String
+```
+
+Grant token for receiving requests to the `[[webhooks]]` row `name`.
 
 ### webhook_respond_grant
 
@@ -9037,6 +9162,21 @@ folder this operating system does not have (a Windows drive on Linux,
 
 The absolute path, not yet checked against [`ProtectedPaths`](#protectedpaths).
 
+### scratch_folders
+
+```rust
+pub fn scratch_folders(config: &Config) -> Vec<PathBuf>
+```
+
+Bookclerk's scratch folders: the default cache and wherever downloads are
+unpacked. No host file is read from them; unlike the state files, they
+may sit under a folder a plugin is handed, such as an output root that
+holds the download folder.
+
+#### Arguments
+
+* `config` - The loaded configuration.
+
 ### state_files
 
 ```rust
@@ -9265,8 +9405,10 @@ pub async fn materialize_version(
 Makes the active version's tree available under
 `plugins/.versions/<payload digest>` and returns that path.
 
-A cached digest is reused as is; otherwise the archive is fetched (from
-the library blob store, a `file:` path, or HTTPS), its digest checked,
+A cached tree is hashed again and reused when it still has the version's
+digest; one that was changed on disk is replaced. Otherwise the archive is fetched (from
+the library blob store, HTTPS, or a `file:` path the operator's own
+archive or index named, never a registry's), its digest checked,
 extracted under `.staging`, the payload-root digest checked against the
 version, and renamed into place under the plugin mutation lock.
 
@@ -10325,6 +10467,24 @@ pub const KNOWN_HOST_BINDINGS: &[&str] = _;
 
 Host binding names operators may grant (widen or narrow).
 
+### KV_BINDING_PREFIX
+
+```rust
+pub const KV_BINDING_PREFIX: &str = "kv:";
+```
+
+Grant `bindings` entry prefix for one `[[kv_namespaces]]` row
+(`kv:<BINDING>`): the plugin may keep keys in that namespace.
+
+### NOTIFY_TYPE_BINDING_PREFIX
+
+```rust
+pub const NOTIFY_TYPE_BINDING_PREFIX: &str = "notify:";
+```
+
+Grant `bindings` entry prefix for one `[[notifications.types]]` row
+(`notify:<type>`): the plugin may raise notifications of that type.
+
 ### PENDING_HEADER
 
 ```rust
@@ -10434,6 +10594,16 @@ pub const QUEUE_PRODUCER_BINDING_PREFIX: &str = "queue:";
 Grant `bindings` entry prefix for one `[[queues.producers]]` binding
 (`queue:<BINDING>`): the plugin may send through that `env` binding.
 
+### WEBHOOK_BINDING_PREFIX
+
+```rust
+pub const WEBHOOK_BINDING_PREFIX: &str = "webhook:";
+```
+
+Grant `bindings` entry prefix for one `[[webhooks]]` row
+(`webhook:<name>`): the public route takes requests for that address, and
+the plugin may read them.
+
 ### WEBHOOK_RESPOND_BINDING_PREFIX
 
 ```rust
@@ -10528,14 +10698,6 @@ pub const VERSION_CACHE_GRACE: Duration = _;
 ```
 
 How long an unreferenced cached digest survives before the sweep.
-
-### KV_GRANT_BINDING
-
-```rust
-pub const KV_GRANT_BINDING: &str = "plugin_kv";
-```
-
-Grant token that authorizes every `[[kv_namespaces]]` row of a plugin.
 
 ### MODELS_DIR
 
@@ -10725,11 +10887,3 @@ pub const RESIDENT_USER_POLL_INTERVAL: Duration = _;
 How often the host polls a resident remote library for new users.
 
 A resident guest is running anyway, so a short interval costs one RPC.
-
-### WEBHOOKS_GRANT_BINDING
-
-```rust
-pub const WEBHOOKS_GRANT_BINDING: &str = "webhooks";
-```
-
-Grant token that authorizes every `[[webhooks]]` row of a plugin.

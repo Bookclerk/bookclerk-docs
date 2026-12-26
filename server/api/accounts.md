@@ -1186,7 +1186,8 @@ A `text/plain` body: a string.
 Starts interactive OAuth for an OAuth storefront and returns the browser login URL.
 
 Once the person finishes in the browser, the account is linked to them
-and a scan of it is queued. The desktop app's window gets an address on
+and a scan of it is queued. The URL opens the library's own page, which
+names the plugin and leads on to its sign-in. The desktop app's window gets an address on
 this computer to open in the system browser.
 
 **Access:** No auth layer. Routes that need a caller say so in `security`; the handler checks it.
@@ -1200,7 +1201,7 @@ this computer to open in the system browser.
 ### Responses
 
 - `200` — The browser login URL. Body: [`OAuthStartUrl`](schemas.md#oauthstarturl) (`application/json`)
-  - `url` *string*, **required** — The store's login page, bound to this sign-in. Started from the desktop app's window, it is an address on this computer for the system browser that works once, within two minutes.
+  - `url` *string*, **required** — The page to open: the library's own, which names the plugin that runs the sign-in and leads on to it. A path on the library's origin, bound to this sign-in; started from the desktop app's window, an address on this computer for the system browser that works once, within two minutes.
 - `400` — No deployed source has that id, the source signs in with a password or has no sign-in, the store produced no login URL in time, the login stopped before it produced one, or the library database refused the step. Body: [`PortalErrorBody`](schemas.md#portalerrorbody) (`application/json`)
   - `error` *string*, **required** — Operator-facing error text (no structured code).
 - `401` — The caller is not signed in, or the portal session expired. Body: [`PortalErrorBody`](schemas.md#portalerrorbody) (`application/json`)
@@ -1264,7 +1265,7 @@ Status `200`: The browser login URL.
 
 ```json
 {
-  "url": "https://www.amazon.com/ap/signin?openid.ns=http%3A%2F%2Fspecs.openid.net%2Fauth%2F2.0&…"
+  "url": "/api/portal/sign-in/0f1e2d3c4b5a69788796a5b4c3d2e1f0"
 }
 ```
 
@@ -1280,8 +1281,8 @@ Schema:
   "properties": {
     "url": {
       "type": "string",
-      "description": "The store's login page, bound to this sign-in. Started from the\ndesktop app's window, it is an address on this computer for the\nsystem browser that works once, within two minutes.",
-      "example": "https://www.amazon.com/ap/signin?openid.ns=http%3A%2F%2Fspecs.openid.net%2Fauth%2F2.0&…"
+      "description": "The page to open: the library's own, which names the plugin that runs\nthe sign-in and leads on to it. A path on the library's origin, bound\nto this sign-in; started from the desktop app's window, an address on\nthis computer for the system browser that works once, within two\nminutes.",
+      "example": "/api/portal/sign-in/0f1e2d3c4b5a69788796a5b4c3d2e1f0"
     }
   }
 }
@@ -1678,7 +1679,7 @@ Legacy `POST /audible/start` alias that forwards to Audible OAuth start.
 ### Responses
 
 - `200` — The browser login URL. Body: [`OAuthStartUrl`](schemas.md#oauthstarturl) (`application/json`)
-  - `url` *string*, **required** — The store's login page, bound to this sign-in. Started from the desktop app's window, it is an address on this computer for the system browser that works once, within two minutes.
+  - `url` *string*, **required** — The page to open: the library's own, which names the plugin that runs the sign-in and leads on to it. A path on the library's origin, bound to this sign-in; started from the desktop app's window, an address on this computer for the system browser that works once, within two minutes.
 - `400` — The Audible source is not deployed here, the store produced no login URL in time, the login stopped before it produced one, or the library database refused the step. Body: [`PortalErrorBody`](schemas.md#portalerrorbody) (`application/json`)
   - `error` *string*, **required** — Operator-facing error text (no structured code).
 - `401` — The caller is not signed in, or the portal session expired. Body: [`PortalErrorBody`](schemas.md#portalerrorbody) (`application/json`)
@@ -1742,7 +1743,7 @@ Status `200`: The browser login URL.
 
 ```json
 {
-  "url": "https://www.amazon.com/ap/signin?openid.ns=http%3A%2F%2Fspecs.openid.net%2Fauth%2F2.0&…"
+  "url": "/api/portal/sign-in/0f1e2d3c4b5a69788796a5b4c3d2e1f0"
 }
 ```
 
@@ -1758,8 +1759,8 @@ Schema:
   "properties": {
     "url": {
       "type": "string",
-      "description": "The store's login page, bound to this sign-in. Started from the\ndesktop app's window, it is an address on this computer for the\nsystem browser that works once, within two minutes.",
-      "example": "https://www.amazon.com/ap/signin?openid.ns=http%3A%2F%2Fspecs.openid.net%2Fauth%2F2.0&…"
+      "description": "The page to open: the library's own, which names the plugin that runs\nthe sign-in and leads on to it. A path on the library's origin, bound\nto this sign-in; started from the desktop app's window, an address on\nthis computer for the system browser that works once, within two\nminutes.",
+      "example": "/api/portal/sign-in/0f1e2d3c4b5a69788796a5b4c3d2e1f0"
     }
   }
 }
@@ -3704,8 +3705,9 @@ A `text/plain` body: a string.
 
 ## `GET /api/portal/sign-in/{token}`
 
-Serves the sign-in page at the token's own path, or, for the one-use
-path a clerk opened, leads the browser to where its sign-in starts.
+Serves the sign-in page at the token's own path, or, for the path a
+started sign-in was handed out under, the library's own page that
+introduces it.
 
 **Access:** No auth layer. Routes that need a caller say so in `security`; the handler checks it.
 
@@ -3717,9 +3719,9 @@ path a clerk opened, leads the browser to where its sign-in starts.
 
 ### Responses
 
-- `200` — A page of the store's sign-in, in a sandbox with no access to the library. Body: binary (`text/html`)
+- `200` — The library's own page that names the plugin and leads to its sign-in, for the path a started sign-in was handed out under, or a page of the store's sign-in, in a sandbox with no access to the library. Body: binary (`text/html`)
 - `302` — A redirect within the sign-in, or to the store's own `https://` page. No body.
-- `303` — The one-use path a clerk was given: the way to where the sign-in starts. A second request for it gets 404. No body.
+- `303` — The path was handed out for one use: the browser is sent on to the library's own page, and a second request gets 404. No body.
 - `400` — The address is not part of the sign-in. Body: binary (`text/html`)
 - `404` — No sign-in has this token, or it has ended. Body: binary (`text/html`)
 - `502` — The store failed to answer, or answered something the library does not serve. Body: binary (`text/html`)
@@ -3755,7 +3757,7 @@ println!("{} {}", response.status(), response.text().await?);
 
 ### Example response
 
-Status `200`: A page of the store's sign-in, in a sandbox with no access to the library. The body is binary (`text/html`).
+Status `200`: The library's own page that names the plugin and leads to its sign-in, for the path a started sign-in was handed out under, or a page of the store's sign-in, in a sandbox with no access to the library. The body is binary (`text/html`).
 
 Schema:
 
@@ -3763,7 +3765,7 @@ A `text/html` body: binary bytes.
 
 Status `302`: A redirect within the sign-in, or to the store's own `https://` page. No body.
 
-Status `303`: The one-use path a clerk was given: the way to where the sign-in starts. A second request for it gets 404. No body.
+Status `303`: The path was handed out for one use: the browser is sent on to the library's own page, and a second request gets 404. No body.
 
 Status `400`: The address is not part of the sign-in.
 

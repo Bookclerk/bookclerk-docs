@@ -9,6 +9,7 @@ tool would refuse to write.
 | [`TarEntry`](#tarentry) | enum | How a fixture tar entry is made. |
 | [`zip_of`](#zip_of) | function | A ZIP archive of `entries`, names written exactly as given. |
 | [`tar_of`](#tar_of) | function | A tar archive of `entries`. Names are written into the header bytes as given, so names a tar tool would refuse (`../x`, `/etc/x`) can be built. |
+| [`tar_with_lying_size`](#tar_with_lying_size) | function | A tar archive of one file, `name`, whose header says it holds one byte while a PAX record gives the real size, as `data` has it. |
 | [`gzip`](#gzip) | function | `data` inside one gzip stream. |
 
 ## Enums
@@ -77,6 +78,15 @@ pub fn tar_of(entries: &[TarEntry<'_>]) -> Vec<u8>
 
 A tar archive of `entries`. Names are written into the header bytes as
 given, so names a tar tool would refuse (`../x`, `/etc/x`) can be built.
+
+### tar_with_lying_size
+
+```rust
+pub fn tar_with_lying_size(name: &str, data: &[u8]) -> Vec<u8>
+```
+
+A tar archive of one file, `name`, whose header says it holds one byte
+while a PAX record gives the real size, as `data` has it.
 
 ### gzip
 

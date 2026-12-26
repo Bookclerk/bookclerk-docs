@@ -21,6 +21,10 @@ The same code runs in the confined media worker's `extract` job, in the
 tests. Nested archives are never expanded, links and devices are never
 created, and encrypted entries are refused.
 
+A plugin package is expanded by the same walk under [`Policy::Package`](#policy),
+which keeps folders, executable bits and files that are archives
+themselves.
+
 | Item | Kind | Summary |
 | --- | --- | --- |
 | [`Sink`](#sink) | trait | Where an extraction writes its files. |
@@ -35,11 +39,13 @@ created, and encrypted entries are refused.
 | [`ArchiveFormat`](#archiveformat) | enum | The archive formats Bookclerk expands. |
 | [`NameClash`](#nameclash) | enum | Why a path cannot join a `FoldedNames` set. |
 | [`PathRefusal`](#pathrefusal) | enum | Why a name was not admitted as an `EntryPath`. |
+| [`Policy`](#policy) | enum | Which entries one extraction keeps besides plain files. |
 | [`RefusalReason`](#refusalreason) | enum | Why one entry was not written. |
 | [`ReportError`](#reporterror) | enum | A report that breaks the limits it was produced under. |
 | [`StopReason`](#stopreason) | enum | Why an extraction stopped before the end of the archive. |
 | [`ExtractError`](#extracterror) | enum | Why an archive could not be walked at all. |
-| [`extract`](#extract) | function | Expands an archive through `sink` under `limits`. |
+| [`extract`](#extract) | function | `extract_with` for an archive a person uploaded (`Policy::Upload`). |
+| [`extract_with`](#extract_with) | function | Expands an archive through `sink` under `limits`. |
 | [`SNIFF_BYTES`](#sniff_bytes) | constant | Bytes `ArchiveFormat::sniff` needs to recognise every format: the tar magic sits at offset 257. |
 | [`MAX_DEPTH`](#max_depth) | constant | Most components an admitted path may have. |
 | [`MAX_PATH_BYTES`](#max_path_bytes) | constant | Longest admitted path, in bytes of UTF-8. |
@@ -57,6 +63,8 @@ created, and encrypted entries are refused.
 pub trait Sink {
     type Writer: Write;
     fn create(&mut self, path: &EntryPath) -> Result<Self::Writer>;
+    fn create_dir(&mut self, path: &EntryPath) -> Result<()>;
+    fn set_executable(&mut self, file: &Self::Writer) -> Result<()>;
     fn discard(&mut self, path: &EntryPath);
 }
 ```
@@ -90,6 +98,41 @@ Creates the file at `path`, and any folders it sits in.
 
 The I/O error, when the file cannot be created; the entry is then
 refused as corrupt and the walk goes on.
+
+#### Sink::create_dir
+
+```rust
+fn create_dir(&mut self, path: &EntryPath) -> Result<()>
+```
+
+Creates the folder at `path`, and any it sits in; one that is there
+already is fine. Called only under [`crate::Policy::Package`](#policy).
+
+##### Arguments
+
+* `path` - The folder to create.
+
+##### Errors
+
+The I/O error, when the folder cannot be created or something else
+has its name.
+
+#### Sink::set_executable
+
+```rust
+fn set_executable(&mut self, file: &Self::Writer) -> Result<()>
+```
+
+Marks a written file as one the archive says is executable. Called
+only under [`crate::Policy::Package`](#policy).
+
+##### Arguments
+
+* `file` - The writer [`Sink::create`](#sinkcreate) returned, still open.
+
+##### Errors
+
+The I/O error, when the mode cannot be changed.
 
 #### Sink::discard
 
@@ -147,6 +190,15 @@ pub const UPLOAD_DEFAULTS: Self = _
 
 The defaults for uploads: 10,000 entries, 64 GiB in all, 20 GiB per
 entry, 100:1 past 1 MiB.
+
+#### Limits::PACKAGE
+
+```rust
+pub const PACKAGE: Self = _
+```
+
+The caps for an installed plugin package: 50,000 entries, 1 GiB in
+all, 512 MiB per entry, 100:1 past 1 MiB.
 
 #### Limits::with_total_at_most
 
@@ -323,6 +375,44 @@ Adds a file path, after [`FoldedNames::check`](#foldednamescheck).
 
 The clash, when the path cannot be written beside the others; the set
 is then unchanged.
+
+#### FoldedNames::insert_folder
+
+```rust
+pub fn insert_folder(&mut self, path: &EntryPath) -> Result<(), NameClash>
+```
+
+Adds a folder path, such as an archive's own entry for one.
+
+##### Arguments
+
+* `path` - The folder being created; one already in the set is fine.
+
+##### Errors
+
+[`NameClash::FileFolder`](#nameclash) when it, or a folder it sits in, is a file;
+the set is then unchanged.
+
+#### FoldedNames::check_spelling
+
+```rust
+pub fn check_spelling(&self, path: &EntryPath) -> Result<(), NameClash>
+```
+
+Refuses a path that spells a folder of the set another way.
+
+[`Self::check`](#foldednamescheck) lets such a path pass, because files that sit in
+`Disc` and `disc` do not overwrite one another. A tree that must come
+out the same on every filesystem needs this check as well.
+
+##### Arguments
+
+* `path` - The file or folder about to be made.
+
+##### Errors
+
+[`NameClash::FolderSpelling`](#nameclash) when the path, or a folder it sits in,
+is in the set in another spelling.
 
 #### FoldedNames::len
 
@@ -511,6 +601,14 @@ pub fn files(&self) -> BTreeMap<EntryPath, Vec<u8>>
 
 The files written so far, by path.
 
+#### MemorySink::folders
+
+```rust
+pub fn folders(&self) -> &BTreeSet<EntryPath>
+```
+
+The folders the archive listed, by path.
+
 Implements: `Clone`, `Debug`, `Default`, `Sink`
 
 ## Enums
@@ -587,6 +685,7 @@ Implements: `Clone`, `Copy`, `Debug`, `Deserialize<'de>`, `Eq`, `Hash`, `Partial
 pub enum NameClash {
     Duplicate,
     FileFolder,
+    FolderSpelling,
 }
 ```
 
@@ -597,6 +696,8 @@ Why a path cannot join a [`FoldedNames`](#foldednames) set.
 - `Duplicate`: Another file already has the same folded name.
 - `FileFolder`: The path needs a folder where a file already is, or a file where a
   folder already is.
+- `FolderSpelling`: A folder is already there under another spelling, such as `Assets`
+  beside `assets`: one folder on some filesystems and two on others.
 
 Implements: `Clone`, `Copy`, `Debug`, `Deserialize<'de>`, `Display`, `Eq`, `Error`, `PartialEq`, `Serialize`
 
@@ -633,6 +734,31 @@ Why a name was not admitted as an [`EntryPath`](#entrypath).
 - `TooDeep`: The name has more than [`MAX_DEPTH`](#max_depth) components.
 
 Implements: `Clone`, `Copy`, `Debug`, `Deserialize<'de>`, `Display`, `Eq`, `Error`, `Hash`, `PartialEq`, `Serialize`
+
+### Policy
+
+```rust
+pub enum Policy {
+    Upload,
+    Package,
+}
+```
+
+Which entries one extraction keeps besides plain files.
+
+Every policy admits names, refuses links and devices, and counts bytes
+the same way; a policy only decides what content is expected.
+
+**Variants**
+
+- `Upload`: An archive a person uploaded: folder entries are skipped (files make
+  their own), nested archives and operating systems' bookkeeping files
+  ([`crate::EntryPath::is_system_file`](#entrypathis_system_file)) are refused.
+- `Package`: A software package whose tree is checked against a digest: every
+  folder, empty ones included, every file whatever it holds, and which
+  files are executable ([`crate::Sink::set_executable`](#sinkset_executable)) are kept.
+
+Implements: `Clone`, `Copy`, `Debug`, `Default`, `Eq`, `PartialEq`
 
 ### RefusalReason
 
@@ -675,7 +801,7 @@ Why one entry was not written.
 - `Corrupt`: Its data could not be decoded or failed its checksum.
 - `WriteFailed`: The output file could not be created or written.
 
-Implements: `Clone`, `Copy`, `Debug`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`
+Implements: `Clone`, `Copy`, `Debug`, `Deserialize<'de>`, `Display`, `Eq`, `PartialEq`, `Serialize`
 
 ### ReportError
 
@@ -755,11 +881,38 @@ pub fn extract<R: Read + Seek, S: Sink>(
 ) -> Result<ExtractReport, ExtractError>
 ```
 
+[`extract_with`](#extract_with) for an archive a person uploaded ([`Policy::Upload`](#policy)).
+
+#### Arguments
+
+* `reader` - The archive, positioned anywhere.
+* `limits` - The caps for this extraction.
+* `sink` - Where files go.
+
+#### Returns
+
+The [`ExtractReport`](#extractreport), as [`extract_with`](#extract_with) returns it.
+
+#### Errors
+
+As [`extract_with`](#extract_with).
+
+### extract_with
+
+```rust
+pub fn extract_with<R: Read + Seek, S: Sink>(
+    reader: R,
+    limits: &Limits,
+    policy: Policy,
+    sink: &mut S,
+) -> Result<ExtractReport, ExtractError>
+```
+
 Expands an archive through `sink` under `limits`.
 
 The format is sniffed from the first bytes. Each entry's name is admitted
 by [`EntryPath::admit`](#entrypathadmit) and checked against the names written before it;
-links, devices, encrypted entries, nested archives and system files are
+links, devices, encrypted entries and what `policy` leaves out are
 refused; bytes are counted as they are written. A refused entry's partial
 file is discarded. Reaching the entry count or the total stops the walk,
 and the caller should then discard everything ([`StopReason`](#stopreason)).
@@ -768,6 +921,7 @@ and the caller should then discard everything ([`StopReason`](#stopreason)).
 
 * `reader` - The archive, positioned anywhere.
 * `limits` - The caps for this extraction.
+* `policy` - What to keep besides plain files.
 * `sink` - Where files go.
 
 #### Returns
