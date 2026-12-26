@@ -1360,6 +1360,7 @@ pub struct MediaConfig {
     pub workers: usize,
     pub isolation: Isolation,
     pub worker_bin: Option<PathBuf>,
+    pub fingerprints: bool,
 }
 ```
 
@@ -1374,6 +1375,10 @@ pub struct MediaConfig {
 - `isolation`: How strictly workers must be confined.
 - `worker_bin`: Explicit path to `bookclerk-media-worker`. Normally left unset, in which
   case the worker is found beside the running executable.
+- `fingerprints`: Whether this node computes an acoustic fingerprint of each stored
+  audio file in the background (the `file_fingerprint` job). On by
+  default; `false` stops new walks and keeps the prints already
+  stored.
 
 #### MediaConfig::apply_env_overrides
 

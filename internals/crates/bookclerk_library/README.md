@@ -546,6 +546,12 @@ the external guest RPC. This crate owns the greenfield schema
 - `store::evidence_checks::MAX_EVIDENCE_SOURCE_ID_BYTES`
 - `store::evidence_checks::MAX_REVIEW_PAGE`
 - `store::fallback_work_key`
+- `store::file_fingerprints::FilePrint`
+- `store::file_fingerprints::FilePrintState`
+- `store::file_fingerprints::NewFilePrint`
+- `store::file_fingerprints::UnprintedFile`
+- `store::file_fingerprints::MAX_PRINT_SEGMENTS`
+- `store::file_fingerprints::MAX_PRINT_SEGMENT_BYTES`
 - `store::furthest_acquire`
 - `store::genre_listings::GenreListing`
 - `store::group_by_track`

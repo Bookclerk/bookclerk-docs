@@ -1302,6 +1302,7 @@ Schema:
           "notify_send",
           "chapter_align",
           "file_probe",
+          "file_fingerprint",
           "edition_lookup",
           "passage_lookup",
           "person_lookup",
