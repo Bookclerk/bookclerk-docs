@@ -632,7 +632,7 @@ them does.
 | [`strip_install_state`](#strip_install_state) | function | Removes this install's own state from the library so that copies of it can start as installs of their own. |
 | [`accounts_owned_by`](#accounts_owned_by) | function | Store accounts linked to `user_id` through any of the user's identities. |
 | [`acquire_titles_of_editions`](#acquire_titles_of_editions) | function | The library titles an acquire by edition queues: for each edition, one title (`books.uuid`) that sells it in an account `requester` may acquire for, and in `account` when one is named. |
-| [`claimant_may_run`](#claimant_may_run) | function | True when a `claimant` may run `job` at all, whatever it is trusted with: a forced, PDF-only, paced or convert acquire runs only on a node that holds the library database, since the host acquire path does none of them (a convert reads the edition's recorded files; a paced acquire checks and records the account's pace in the library database before each download, `crate::pacing`). An interlibrary request (`JobKind::BranchRequest`) is never run through the routed claim: only its branch claims it, over `requests.claim` (`super::claim_branch_requests`). An ingest batch and a notification send run only on a node that holds the library database, as do a chapter alignment, which records claims in it, and a store sync, which reads and writes a patron's reading state there. |
+| [`claimant_may_run`](#claimant_may_run) | function | True when a `claimant` may run `job` at all, whatever it is trusted with: a forced, PDF-only, paced, convert or fill acquire runs only on a node that holds the library database, since the host acquire path does none of them (a convert or a fill reads the edition's recorded files; a paced acquire checks and records the account's pace in the library database before each download, `crate::pacing`). An interlibrary request (`JobKind::BranchRequest`) is never run through the routed claim: only its branch claims it, over `requests.claim` (`super::claim_branch_requests`). An ingest batch and a notification send run only on a node that holds the library database, as do a chapter alignment, which records claims in it, and a store sync, which reads and writes a patron's reading state there. |
 | [`handoff_routed_job`](#handoff_routed_job) | function | Re-checks a claimed job just before its secrets are handed to the claiming node. |
 | [`job_for_node_owner`](#job_for_node_owner) | function | True when every store account `job` touches belongs to the user who owns `node_id`: the job is the branch owner's own work (`bookclerk_node_proto::WorkJob::for_node_owner`). |
 | [`job_item_accounts`](#job_item_accounts) | function | The store accounts a scan or acquire touches: its items. |
@@ -643,6 +643,7 @@ them does.
 | [`node_trust_in_scope`](#node_trust_in_scope) | function | What `node_id` is trusted with for a claim of `scope`. |
 | [`plan_acquire`](#plan_acquire) | function | Plans the acquire jobs one request admits. |
 | [`plan_connected_scan`](#plan_connected_scan) | function | Plans the scan of a store account someone just connected. |
+| [`plan_fill`](#plan_fill) | function | Plans the jobs that give each destination the stored books it lacks (an administrator's fill): acquire jobs carrying `JobPayload::copies_only`. |
 | [`plan_scan`](#plan_scan) | function | Plans the scan jobs one request admits. |
 | [`remote_node_may_view_job`](#remote_node_may_view_job) | function | True when a remote node may read `job`'s state. |
 | [`remote_node_requester`](#remote_node_requester) | function | Whom library work a remote node asks for runs as (a `scan.request` over the node API): the user who owns the node, while the node is trusted with anything. `None` for a node that is trusted with nothing (revoked, ownerless, a disabled owner) or unknown, which may ask for nothing. |
@@ -15513,9 +15514,9 @@ pub fn claimant_may_run(claimant: Claimant, job: &JobRecord) -> bool
 ```
 
 True when a `claimant` may run `job` at all, whatever it is trusted
-with: a forced, PDF-only, paced or convert acquire runs only on a node
+with: a forced, PDF-only, paced, convert or fill acquire runs only on a node
 that holds the library database, since the host acquire path does none
-of them (a convert reads the edition's recorded files; a
+of them (a convert or a fill reads the edition's recorded files; a
 paced acquire checks and records the account's pace in the library
 database before each download, `crate::pacing`). An
 interlibrary request (`JobKind::BranchRequest`) is never run through
@@ -15776,6 +15777,31 @@ and the storefront has no default instance.
 #### Errors
 
 Returns the read error when a read fails.
+
+### plan_fill
+
+```rust
+pub async fn plan_fill(
+    store: &LibraryStore,
+    requester: ScanRequester,
+    account: Option<&str>,
+    titles: &[String],
+) -> Result<Vec<JobPayload>>
+```
+
+Plans the jobs that give each destination the stored books it lacks (an
+administrator's fill): acquire jobs carrying
+`JobPayload::copies_only`.
+
+They are planned as [`plan_acquire`](#plan_acquire) plans an acquire, except that with
+operator authority a title named without an account stays one job: it is
+filled from whichever stored edition its id names, a branch's too, and
+only nodes that hold the library run a fill, so no Host needs an account
+named.
+
+#### Errors
+
+As [`plan_acquire`](#plan_acquire).
 
 ### plan_scan
 

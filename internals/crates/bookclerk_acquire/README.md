@@ -35,6 +35,7 @@ content-source plugins; this crate never sees license keys. See
 | [`StoreAccess`](#storeaccess) | enum | Whether an acquire may ask the title's store for what its stored copies lack. |
 | [`AcquireError`](#acquireerror) | enum | Failures from the acquire / convert / reconcile pipeline. |
 | [`CopyResult`](#copyresult) | enum | Whether a destination holds one copy of an acquire's audio. |
+| [`Filling`](#filling) | enum | Which of an acquired title's copies a run that only fills destinations (`AcquireRequest::filling`) makes beside the ones never made and the pending ones. |
 | [`RealignOutcome`](#realignoutcome) | enum | What `realign_copy` did. |
 | [`from_store`](#from_store) | function | True when the library downloaded its copy from `store`, the store this install's title belongs to. A copy whose store the library does not know is never taken, and one from another store only replaces the install's own download when it is the better copy. |
 | [`match_storage_to_library`](#match_storage_to_library) | function | List audio in storage, probe metadata (no body download), match to library. |
@@ -492,6 +493,18 @@ a named title. An absent object still proves the backend answered.
 
 Returns an error when every destination is unavailable.
 
+#### AcquireDestinations::receives
+
+```rust
+pub fn receives(&self, dest: &AcquireDestination, copy: Option<&OutputCopy>) -> bool
+```
+
+Whether `dest`, one of these, receives `copy` when an acquire writes
+there, or any copy at all when `None`: its filter's copy rules take
+it, and the library makes it now. The `original` copy counts as made
+whatever `output.copies` says, since an acquire keeps it for a
+delivery with several audio streams; it is not enough for `None`.
+
 #### AcquireDestinations::copy_plan
 
 ```rust
@@ -873,6 +886,7 @@ pub struct AcquireRequest {
     pub library_copies: LibraryCopySource,
     pub destination_keys: DestinationKeys,
     pub record_as: Option<AcquireWriter>,
+    pub filling: Option<Filling>,
     pub edition: Option<String>,
 }
 ```
@@ -927,6 +941,11 @@ Request to acquire a single title.
   of a branch's catalog offer records them under the offer
   (`bookclerk_library::AcquireWriter::for_offer`), so they stay
   known as that branch's delivery. `None` for every other acquire.
+- `filling`: Set when the title is acquired and this run only gives destinations
+  the copies they lack ([`Filling`](#filling)). The title then stays acquired
+  where it is recorded whatever becomes of the run, also when it is cut
+  short, and a copy that fails is recorded nowhere: either record would
+  have a later acquire ask the store. `None` for every other acquire.
 - `edition`: The edition (`editions.id`) the title sold when the caller read it.
   `None` takes the one it sells when the acquire starts. The files are
   recorded for that edition, and the acquire fails rather than mark
@@ -1160,6 +1179,15 @@ with `StorageBackend::exists` at decision time.
 Always returns `Ok`. The storage argument is accepted so older call
 sites keep compiling while they move to [`crate::scan_storage`](#scan_storage).
 
+#### StorageIndex::for_named_acquire
+
+```rust
+pub fn for_named_acquire() -> Self
+```
+
+Restricts matching to this title's recorded and planned keys. A miss
+never enumerates unrelated objects, even with multiple destinations.
+
 #### StorageIndex::with_scan
 
 ```rust
@@ -1339,6 +1367,36 @@ Whether a destination holds one copy of an acquire's audio.
   - `error`: The last write's error.
 
 Implements: `Clone`, `Debug`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`
+
+### Filling
+
+```rust
+pub enum Filling {
+    Failed,
+    FailedAndMissing,
+}
+```
+
+Which of an acquired title's copies a run that only fills destinations
+([`AcquireRequest::filling`](#acquirerequest)) makes beside the ones never made and the
+pending ones.
+
+**Variants**
+
+- `Failed`: The ones that failed for good. One whose file went missing stays so,
+  as `output.missing_files` left it.
+- `FailedAndMissing`: Those, and the ones whose files went missing: the title was asked
+  for by name.
+
+#### Filling::remakes
+
+```rust
+pub fn remakes(self, state: CopyState) -> bool
+```
+
+Whether a copy in `state` is made again.
+
+Implements: `Clone`, `Copy`, `Debug`, `Eq`, `PartialEq`
 
 ### RealignOutcome
 

@@ -1154,6 +1154,7 @@ Deprecated alias of `GET /api/jobs`.
   - `node_id` *string or null* — The node running the job; absent for a job that is not running.
   - `plugin` *string or null* — Plugin the job runs or fills from.
   - `convert` *string or null* — The copy an acquire job makes from the stored book instead of downloading it: a format and a quality.
+  - `copies_only` *boolean* — True for an acquire job that downloads nothing and only gives destinations the stored books they lack.
   - `pdf_only` *boolean* — True for an acquire job that fetches only the companion PDF.
   - `superseded` *boolean* — True for a failed job whose work was asked for again later, so this failure needs nobody any more.
   - `retry` *[`JobRetry`](schemas.md#jobretry) or null* — How to ask for a failed scan or acquire again; absent for a job that cannot be repeated this way.
@@ -1240,6 +1241,7 @@ Status `200`: Jobs, newest first.
     "node_id": "node-7f3a9c",
     "plugin": "audiobookshelf",
     "convert": "mp3:128k",
+    "copies_only": false,
     "pdf_only": false,
     "superseded": false,
     "retry": {
@@ -1444,6 +1446,11 @@ Schema:
         ],
         "description": "The copy an acquire job makes from the stored book instead of\ndownloading it: a format and a quality.",
         "example": "mp3:128k"
+      },
+      "copies_only": {
+        "type": "boolean",
+        "description": "True for an acquire job that downloads nothing and only gives\ndestinations the stored books they lack.",
+        "example": false
       },
       "pdf_only": {
         "type": "boolean",

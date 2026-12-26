@@ -2688,6 +2688,14 @@ convert?: string | null;
 
 The copy it makes from the stored book (`mp3:128k`) instead of downloading.
 
+##### copies\_only?
+
+```ts
+copies_only?: boolean;
+```
+
+Whether it only copies stored books to destinations that lack them.
+
 ##### created\_at?
 
 ```ts

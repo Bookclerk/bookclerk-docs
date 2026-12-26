@@ -44,6 +44,7 @@ never verify a signature.
 | [`Lookup`](#lookup) | struct | One title to look up in a storefront's public catalog. |
 | [`SeedReport`](#seedreport) | struct | What `seed` wrote, for the log and for tests. |
 | [`JobLimits`](#joblimits) | struct | How many jobs the library's queue admits, from the `[jobs]` settings bookclerkd will run with. |
+| [`SeedStart`](#seedstart) | enum | Whether `seed` starts from nothing or finishes an interrupted run. |
 | [`Seeded`](#seeded) | enum | Outcome of `seed`. |
 | [`Mode`](#mode) | enum | What one run of the seed binary does, from its command line. |
 | [`VisitorSeeded`](#visitorseeded) | enum | What `seed_visitor` did. |
@@ -51,6 +52,9 @@ never verify a signature.
 | [`parse_records`](#parse_records) | function | Parses a records file: a JSON object from `Lookup::key` to a catalog record, keeping only keys of current sample titles. |
 | [`merge_records`](#merge_records) | function | Live lookups over the committed records: a title the live lookup found keeps that record, and one it missed falls back to `committed` unless a live record already holds that product id, so a stale committed record never pushes out a fresh one. No two titles share a product id. |
 | [`records_json`](#records_json) | function | `records` as the pretty-printed JSON `records.json` holds, one key per title in sorted order, so a refresh diffs cleanly. |
+| [`pending_records`](#pending_records) | function | The records an interrupted seed was writing, or `None` when no seed was interrupted. |
+| [`begin_seed`](#begin_seed) | function | Records that a seed with `records` is starting (`pending_records`). |
+| [`finish_seed`](#finish_seed) | function | Records that the seed `begin_seed` started has written everything. |
 | [`lookups`](#lookups) | function | Every title the seed writes, as catalog lookups: the library, the branch and the wishlist. |
 | [`search_query`](#search_query) | function | The catalog search text for `lookup`: the title up to any `(…)` part, then the author's surname. |
 | [`best_match`](#best_match) | function | The search hit that is the wanted title by the wanted author, or `None`. |
@@ -65,7 +69,7 @@ never verify a signature.
 | [`deploy_on_node`](#deploy_on_node) | function | Deploys a plugin's default instance on `node_id` as the operator, as `plugins deploy` does; an instance already present is left alone. |
 | [`configure_store`](#configure_store) | function | Gives the observability store's default instance `STORE_SETTINGS` and turns observability on with traces, as `bookclerk plugins config set` and `bookclerk observability set` would. Logs and metrics keep their defaults (on), and every signal goes to the store. |
 | [`StoreRecords`](#storerecords) | type alias | Storefront records found for the sample titles, by `Lookup::key`. |
-| [`SAMPLE_LOGIN`](#sample_login) | constant | Login name of the sample library user; its presence marks a seeded library. |
+| [`SAMPLE_LOGIN`](#sample_login) | constant | Login name of the sample library user. A library that has it, and no `PENDING_RECORDS` file beside it, is fully seeded. |
 | [`VISITOR_LOGIN`](#visitor_login) | constant | Login name of the demo visitor, the library's Owner. The Worker signs each visitor in as this user (`tools/demo/src/lifecycle.ts`). |
 | [`VISITOR_NAME`](#visitor_name) | constant | Display name of the demo visitor. |
 | [`VISITOR_PASSWORD_ENV`](#visitor_password_env) | constant | The environment variable that carries the demo visitor's password to the seed. The bake (`packaging/demo/bake-seed.sh`) sets it for the seed run only; without it the seed adds no visitor and the Worker bootstraps the Owner at boot instead. |
@@ -73,6 +77,7 @@ never verify a signature.
 | [`OBSERVABILITY_STORE`](#observability_store) | constant | The observability store's manifest id. Only the bake enables it (the Worker does not: without `STORE_SETTINGS` it would wait for a bucket the demo has no destination for), so a demo built without it runs as before. |
 | [`STORE_SETTINGS`](#store_settings) | constant | Settings the demo's store runs with, sized for a 1 GiB container that lives 30 minutes: records stay in memory (the demo has no storage destination, so acquire stays impossible), 8 MiB per signal, no file cache, and a query holds at most 32 MiB of records. |
 | [`SAMPLE_BRANCH`](#sample_branch) | constant | Node id of Sam's offline branch. |
+| [`PENDING_RECORDS`](#pending_records-1) | constant | Name of the file, beside the library, that holds the storefront records of a seed that has not finished. It is written before the first sample row and removed after the last, so a seed that finds one was interrupted. |
 
 ## Modules
 
@@ -163,6 +168,27 @@ bookclerkd will run with.
 Implements: `Clone`, `Copy`, `Debug`, `Eq`, `PartialEq`
 
 ## Enums
+
+### SeedStart
+
+```rust
+pub enum SeedStart {
+    Fresh,
+    Resume,
+}
+```
+
+Whether [`seed`](#seed) starts from nothing or finishes an interrupted run.
+
+**Variants**
+
+- `Fresh`: No run was interrupted: a library that has Sam is complete, and is
+  left alone.
+- `Resume`: An earlier run stopped part way ([`pending_records`](#pending_records) found its
+  records): whatever it did not write is added, and what it did write
+  is kept.
+
+Implements: `Clone`, `Copy`, `Debug`, `Eq`, `PartialEq`
 
 ### Seeded
 
@@ -295,6 +321,50 @@ title in sorted order, so a refresh diffs cleanly.
 
 Returns an error when a record cannot be serialized.
 
+### pending_records
+
+```rust
+pub fn pending_records(files_dir: &Path) -> Result<Option<StoreRecords>>
+```
+
+The records an interrupted seed was writing, or `None` when no seed was
+interrupted.
+
+The next run must use these rather than look the titles up again: the
+storefronts may answer differently, and a title seeded under one product
+id would be added a second time under another.
+
+#### Errors
+
+Returns an error when the file exists but cannot be read or parsed.
+
+### begin_seed
+
+```rust
+pub fn begin_seed(files_dir: &Path, records: &StoreRecords) -> Result<()>
+```
+
+Records that a seed with `records` is starting ([`pending_records`](#pending_records)).
+
+The file appears whole or not at all: it is written under another name
+and renamed, so an interruption never leaves half of one.
+
+#### Errors
+
+Returns an error when the file cannot be written.
+
+### finish_seed
+
+```rust
+pub fn finish_seed(files_dir: &Path) -> Result<()>
+```
+
+Records that the seed [`begin_seed`](#begin_seed) started has written everything.
+
+#### Errors
+
+Returns an error when the file cannot be removed.
+
 ### lookups
 
 ```rust
@@ -352,6 +422,7 @@ so two sample titles never become one book (the first, in
 ```rust
 pub async fn seed(
     store: &LibraryStore,
+    start: SeedStart,
     library_id: &str,
     plugin_keys: &BTreeMap<&str, String>,
     records: &StoreRecords,
@@ -363,11 +434,15 @@ Adds the sample library user, their books, wishlist and offline branch.
 
 Runs once on a fresh demo library, before bookclerkd starts. A library
 that already has [`SAMPLE_LOGIN`](#sample_login) is left alone, so running it twice
-changes nothing.
+changes nothing, unless `start` says the earlier run was interrupted.
+Every step then finds what that run wrote and adds only what is missing,
+as long as `records` are the ones it used: a title given another record
+would be another listing, so another book.
 
 #### Arguments
 
 * `store` - The open library.
+* `start` - Whether an earlier run was interrupted.
 * `library_id` - The library id, recorded on the branch's node row.
 * `plugin_keys` - PluginKey of each enrolled storefront, by plugin id
   ([`Storefront::id`](#storefront)). A storefront missing from it gets no account and
@@ -621,7 +696,8 @@ Storefront records found for the sample titles, by [`Lookup::key`](#lookup).
 pub const SAMPLE_LOGIN: &str = "sam";
 ```
 
-Login name of the sample library user; its presence marks a seeded library.
+Login name of the sample library user. A library that has it, and no
+[`PENDING_RECORDS`](#pending_records-1) file beside it, is fully seeded.
 
 ### VISITOR_LOGIN
 
@@ -693,3 +769,13 @@ pub const SAMPLE_BRANCH: &str = "sams-nas";
 ```
 
 Node id of Sam's offline branch.
+
+### PENDING_RECORDS
+
+```rust
+pub const PENDING_RECORDS: &str = ".demo-seed-records.json";
+```
+
+Name of the file, beside the library, that holds the storefront records
+of a seed that has not finished. It is written before the first sample
+row and removed after the last, so a seed that finds one was interrupted.

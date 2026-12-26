@@ -2095,6 +2095,13 @@ Which timestamp to apply after acquire (`CreationTime` / `LastWriteTime`).
 
 Type: one of `now`, `purchased`, `published`
 
+## FillRequestBody
+
+Optional body for `POST /api/library/fill`.
+
+- `account` *string or null* — Only the books of this store account, which leaves out the ones only a branch shares.
+- `titles` *array of string* — Title ids (uuid, ASIN, ISBN, product id) of stored books; each becomes its own job. Every stored book when empty.
+
 ## FilterData
 
 The values an app offers as filters.
@@ -2546,6 +2553,7 @@ Snapshot of one queued or running control-plane job.
 - `node_id` *string or null* — The node running the job; absent for a job that is not running.
 - `plugin` *string or null* — Plugin the job runs or fills from.
 - `convert` *string or null* — The copy an acquire job makes from the stored book instead of downloading it: a format and a quality.
+- `copies_only` *boolean* — True for an acquire job that downloads nothing and only gives destinations the stored books they lack.
 - `pdf_only` *boolean* — True for an acquire job that fetches only the companion PDF.
 - `superseded` *boolean* — True for a failed job whose work was asked for again later, so this failure needs nobody any more.
 - `retry` *[`JobRetry`](#jobretry) or null* — How to ask for a failed scan or acquire again; absent for a job that cannot be repeated this way.

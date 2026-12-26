@@ -64,6 +64,7 @@ pub struct AcquireAsk {
     pub pdf_only: bool,
     pub paced: bool,
     pub convert: Option<OutputCopy>,
+    pub copies_only: bool,
 }
 ```
 
@@ -82,6 +83,8 @@ What one acquire request asks for.
   its store account's pace (`bookclerk_library::pacing`).
 - `convert`: Instead of downloading, add this copy to each title's stored edition
   from the copy the library holds (an administrator's convert).
+- `copies_only`: Instead of downloading, only give each destination the stored books
+  it lacks (an administrator's fill).
 
 Implements: `Clone`, `Debug`, `Default`
 
@@ -186,7 +189,8 @@ Admit acquire jobs through the acquire planner.
 
 `control_plane::plan_acquire` decides what `requester` may acquire and
 splits the request: one job per title id, and for a user who is not an
-Owner or Administrator one job per account they own.
+Owner or Administrator one job per account they own. A fill
+([`AcquireAsk::copies_only`](#acquireask)) is planned by `control_plane::plan_fill`.
 
 #### Returns
 
