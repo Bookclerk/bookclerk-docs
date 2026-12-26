@@ -70,6 +70,7 @@ a guest without spawning one; [`GuestHost`](#guesthost) is the daemon's.
 | [`RequestTitle`](#requesttitle) | struct | The fields of a title an acquire request names it with, read from a holding (`AcquireTitle`): the owner's own, or on a host its scratch library's, so both name the title the same way. |
 | [`HostJobTransport`](#hostjobtransport) | struct | The `JobTransport` for jobs a library handed this host. |
 | [`OwnerWriteBack`](#ownerwriteback) | struct | Writes credentials a guest refreshed on this host back to the owner, under the job's fence (`HostJobCtx::write_back`), as the row the owner handed for the account. A failed write-back is logged; the job goes on with the refreshed credentials either way: one sink serves the whole job, so its later guests are sent them (`RefreshedCredentialSink::latest`). |
+| [`CdmServiceRefused`](#cdmservicerefused) | struct | A handed job failed because its guest needed a Widevine device service the account's owner has not allowed. The job's runner reports it as `bookclerk_node_proto::CDM_SERVICE_NOT_ALLOWED`, and the library asks the owner. |
 | [`KeptElsewhereFlag`](#keptelsewhereflag) | struct | Whether a guest of a job refused a sign-in a branch keeps, which marks the job's error `KeptElsewhereRefused`. |
 | [`KeptElsewhereRefused`](#keptelsewhererefused) | struct | A handed job failed because its guest refused an expired sign-in the owner said a branch keeps (`refreshKeptElsewhere`). The job's runner reports it as `bookclerk_node_proto::REFRESH_KEPT_ELSEWHERE`, and the owner asks that branch to refresh. |
 | [`KeptHere`](#kepthere) | enum | What became of a job's refresh of an account this install keeps (`LocalKeeper::keep`). |
@@ -642,7 +643,9 @@ pub fn job_error(&self, err: Error) -> Error
 ```
 
 `err` as the job's error, marked [`KeptElsewhereRefused`](#keptelsewhererefused) when a
-guest of this job refused a sign-in a branch keeps.
+guest of this job refused a sign-in a branch keeps, else
+[`CdmServiceRefused`](#cdmservicerefused) when one needed a service its owner has not
+allowed.
 
 #### OwnerWriteBack::flush
 
@@ -655,6 +658,19 @@ failed and that no later refresh saved: the guests are gone, so this
 is the last chance to keep their newest credentials.
 
 Implements: `RefreshedCredentialSink`
+
+### CdmServiceRefused
+
+```rust
+pub struct CdmServiceRefused;
+```
+
+A handed job failed because its guest needed a Widevine device service
+the account's owner has not allowed. The job's runner reports it as
+[`bookclerk_node_proto::CDM_SERVICE_NOT_ALLOWED`](../../bookclerk_node_proto/README.md#cdm_service_not_allowed), and the library asks
+the owner.
+
+Implements: `Debug`, `Display`
 
 ### KeptElsewhereFlag
 

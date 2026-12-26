@@ -6936,6 +6936,15 @@ source: string;
 source_enabled: boolean;
 ```
 
+##### widevine\_device?
+
+```ts
+widevine_device?: PortalWidevineDevice;
+```
+
+Whether an outside service may be asked for a Widevine device file;
+absent until a download from the account needed one.
+
 ***
 
 ### PortalConnections
@@ -7271,6 +7280,38 @@ id: string;
 ```ts
 name: string;
 ```
+
+***
+
+### PortalWidevineDevice
+
+Whether an outside service may be asked for a Widevine device file with a store account.
+
+#### Properties
+
+##### answer
+
+```ts
+answer: "asked" | "allowed" | "refused";
+```
+
+`asked` until the account's owner answers; nothing is sent unless `allowed`.
+
+##### question
+
+```ts
+question: string;
+```
+
+Id of this question, sent back with the answer; new when the service changes.
+
+##### service\_host?
+
+```ts
+service_host?: string;
+```
+
+Host of a service the administrator chose; absent for the store plugin's own.
 
 ***
 
@@ -15718,6 +15759,37 @@ reviews with one of their store accounts on or off.
 `Promise`\<[`PortalPersonalSync`](#portalpersonalsync)\>
 
 The account's sync as it now stands.
+
+***
+
+### portalSetWidevineDevice()
+
+```ts
+function portalSetWidevineDevice(
+   source, 
+   accountId, 
+   question, 
+   enabled
+): Promise<PortalWidevineDevice>;
+```
+
+Answers whether an outside service may be asked for a Widevine device file
+with one of the caller's store accounts.
+
+#### Parameters
+
+| Parameter | Type | Description |
+| ------ | ------ | ------ |
+| `source` | `string` | Source id or PluginKey from [portalConnections](#portalconnections-1). |
+| `accountId` | `string` | Store account id from [portalConnections](#portalconnections-1). |
+| `question` | `string` | The [PortalWidevineDevice.question](#question) the owner saw. |
+| `enabled` | `boolean` | Whether the service may be asked. |
+
+#### Returns
+
+`Promise`\<[`PortalWidevineDevice`](#portalwidevinedevice)\>
+
+The question as it now stands.
 
 ***
 

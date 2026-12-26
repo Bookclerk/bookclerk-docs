@@ -190,6 +190,7 @@
     "internals/crates/bookclerk_library_schema/sql_plan/README",
     "internals/crates/bookclerk_library_schema/test_support/README",
     "internals/crates/bookclerk_library_schema/atomic_status",
+    "internals/crates/bookclerk_library_schema/entities/account_cdm_consent",
     "internals/crates/bookclerk_library_schema/entities/account_credential_revisions",
     "internals/crates/bookclerk_library_schema/entities/account_downloads",
     "internals/crates/bookclerk_library_schema/entities/account_links",

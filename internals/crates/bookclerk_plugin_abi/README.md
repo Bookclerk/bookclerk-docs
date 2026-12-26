@@ -520,6 +520,7 @@ RPC). Product spawn requires `plugin.toml` `api_version = 3`. There is no
 - [`error::PluginError`](../bookclerk_plugin_abi_wire/error.md#pluginerror)
 - [`error::PluginErrorCode`](../bookclerk_plugin_abi_wire/error.md#pluginerrorcode)
 - [`error::Result`](../bookclerk_plugin_abi_wire/error.md#result)
+- [`error::CDM_SERVICE_NOT_ALLOWED`](../bookclerk_plugin_abi_wire/error.md#cdm_service_not_allowed)
 - [`error::REFRESH_KEPT_ELSEWHERE`](../bookclerk_plugin_abi_wire/error.md#refresh_kept_elsewhere)
 - [`event_read::is_cursor_event_id`](event_read.md#is_cursor_event_id)
 - [`event_read::parse_event_read_json`](event_read.md#parse_event_read_json)

@@ -26,6 +26,7 @@ Bookclerk crate.
 - [`error::PluginError`](error.md#pluginerror)
 - [`error::PluginErrorCode`](error.md#pluginerrorcode)
 - [`error::Result`](error.md#result)
+- [`error::CDM_SERVICE_NOT_ALLOWED`](error.md#cdm_service_not_allowed)
 - [`error::REFRESH_KEPT_ELSEWHERE`](error.md#refresh_kept_elsewhere)
 - [`extensible_config::ExtensibleConfig`](extensible_config.md#extensibleconfig)
 - [`extensible_config::JSON_MEDIA_TYPE`](extensible_config.md#json_media_type)

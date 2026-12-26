@@ -1179,6 +1179,7 @@ One linked store account on the portal Accounts page.
 - `brand` *[`BrandInfo`](#brandinfo) or null* — Storefront or integration brand when a plugin or fallback palette is available.
 - `pace` *[`PaceView`](#paceview)*, **required** — How fast Bookclerk downloads from this account when it starts the downloads itself.
 - `personal_sync` *[`PersonalSyncView`](#personalsyncview) or null* — The patron's own state that syncs with this account; absent when its store syncs none or its plugin is not deployed here.
+- `widevine_device` *[`WidevineDeviceView`](#widevinedeviceview) or null* — The question whether an outside service may be asked for a Widevine device file; absent until a download from the account needed one.
 
 ## ConnectionsAdded
 
@@ -7541,6 +7542,22 @@ the topics a local process committed, whose workers should look for
 work now.
 
 - `topics` *array of [`CommitTopic`](#committopic)*, **required** — The topics to wake. Repeats fold into one; an empty list wakes nothing.
+
+## WidevineDeviceRequestBody
+
+Body of the Widevine device route.
+
+- `enabled` *boolean*, **required** — Whether the service may be asked for a device file.
+
+## WidevineDeviceView
+
+Whether an outside service may be asked for a Widevine device file with
+one store account's sign-in
+(`docs/server/stores.md#the-widevine-cdm`).
+
+- `question` *string*, **required** — Id of this question, to send back with the answer; new whenever the service changes.
+- `answer` *string*, **required** — `asked` while the owner has not answered, then `allowed` or `refused`. Nothing is sent to the service unless it is `allowed`.
+- `service_host` *string or null* — Host name of the service when the library's administrator chose another one; absent for the store plugin's own (AudibleCdm).
 
 ## WindowBooks
 

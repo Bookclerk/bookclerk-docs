@@ -130,6 +130,7 @@ bytes.
 | [`OfferedFile`](#offeredfile) | struct | One file of a copy a branch offers its library (`crate::Body::CopyOffer`, `crate::Body::CatalogOffer`): what the file is, as the branch's own acquire recorded it, and the digest the library checks the streamed bytes against. |
 | [`AcquireTarget`](#acquiretarget) | struct | One title an acquire job should fetch on a host (`Body::AcquireTargets`). |
 | [`CallNumber`](#callnumber) | struct | A title's short call number as the owner names it: 1 to `MAX_CALL_NUMBER_BYTES` ASCII letters and digits, so it is safe in any storage key segment. Deserializing anything else fails, which refuses the whole frame. |
+| [`CdmServiceGrant`](#cdmservicegrant) | struct | The Widevine device service one handed account's owner allowed. |
 | [`ClaimFilter`](#claimfilter) | struct | What a host is willing to claim (`claim.filter`). |
 | [`Frame`](#frame) | struct | One frame: the envelope and its body. |
 | [`HeldFence`](#heldfence) | struct | A lease the host still holds when it reconnects (`hello.resume`). |
@@ -399,6 +400,7 @@ bytes.
 | [`MAX_COPY_TOKEN_SECS`](#max_copy_token_secs) | constant | Longest a copy token may be stated to live, in seconds (one day). |
 | [`MAX_OFFERED_CHAPTERS`](#max_offered_chapters) | constant | Most chapters an offer lists, as many as a library's chapter list holds. |
 | [`MAX_OFFERED_CHAPTER_BYTES`](#max_offered_chapter_bytes) | constant | Most bytes the titles of an offer's chapters have together, so the list never crowds the files out of a frame (`crate::MAX_FRAME_BYTES`). |
+| [`CDM_SERVICE_NOT_ALLOWED`](#cdm_service_not_allowed) | constant | `Body::Fail` error kind of a handed job whose guest needed a Widevine device service the account's owner has not allowed (`WorkJob::cdm_services`). |
 | [`ITEM_JOB`](#item_job) | constant | Work item kind for jobs. |
 | [`MAX_CALL_NUMBER_BYTES`](#max_call_number_bytes) | constant | Longest call number (see `CallNumber`). |
 | [`MAX_DESTINATION_ID_BYTES`](#max_destination_id_bytes) | constant | Longest destination id. |
@@ -1325,6 +1327,24 @@ The id as text.
 
 Implements: `Clone`, `Debug`, `Deserialize<'de>`, `Eq`, `From<CallNumber>`, `PartialEq`, `Serialize`, `TryFrom<String>`
 
+### CdmServiceGrant
+
+```rust
+pub struct CdmServiceGrant {
+    pub account_id: String,
+    pub service: String,
+}
+```
+
+The Widevine device service one handed account's owner allowed.
+
+**Fields**
+
+- `account_id`: The store account.
+- `service`: `default` for the service the plugin knows, or the service's URL.
+
+Implements: `Clone`, `Debug`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`
+
 ### ClaimFilter
 
 ```rust
@@ -1801,6 +1821,7 @@ pub struct WorkJob {
     pub for_node_owner: bool,
     pub scan_tokens: Vec<ScanToken>,
     pub refresh_kept_elsewhere: Vec<String>,
+    pub cdm_services: Vec<CdmServiceGrant>,
     pub trace_parent: Option<String>,
 }
 ```
@@ -1830,6 +1851,11 @@ A job handed to a host.
   that refuses an expired one fails the job with
   [`REFRESH_KEPT_ELSEWHERE`](#refresh_kept_elsewhere) so the owner asks that branch to refresh
   it. Absent means none.
+- `cdm_services`: The Widevine device service each handed account's owner allowed, so
+  the host's guest may ask it for a device file. A guest that needs one
+  for an account that is not listed sends nothing, and the job fails
+  with [`CDM_SERVICE_NOT_ALLOWED`](#cdm_service_not_allowed) so the owner's library asks them.
+  Absent means none.
 - `trace_parent`: W3C `traceparent` of the code on the owner that queued the job, so
   the host's run of it joins the same trace. Absent when the job was
   queued outside any trace; the host starts a new trace for a missing
@@ -6857,6 +6883,16 @@ pub const MAX_OFFERED_CHAPTER_BYTES: usize = _;
 
 Most bytes the titles of an offer's chapters have together, so the list
 never crowds the files out of a frame ([`crate::MAX_FRAME_BYTES`](#max_frame_bytes)).
+
+### CDM_SERVICE_NOT_ALLOWED
+
+```rust
+pub const CDM_SERVICE_NOT_ALLOWED: &str = "cdm_service_not_allowed";
+```
+
+[`Body::Fail`](#body) error kind of a handed job whose guest needed a Widevine
+device service the account's owner has not allowed
+([`WorkJob::cdm_services`](#workjob)).
 
 ### ITEM_JOB
 

@@ -16,6 +16,7 @@ collapsed to [`PluginErrorCode::Internal`](#pluginerrorcode).
 | [`PluginErrorCode`](#pluginerrorcode) | enum | Stable error codes for plugin RPC failures (schema `PluginError.code`). |
 | [`Result`](#result) | type alias | Result alias for ABI operations that fail as `PluginError`. |
 | [`REFRESH_KEPT_ELSEWHERE`](#refresh_kept_elsewhere) | constant | `details.reason` of the `unauthorized` error a storefront answers when it may not refresh an expired sign-in another install keeps (`PluginError::refresh_kept_elsewhere`). |
+| [`CDM_SERVICE_NOT_ALLOWED`](#cdm_service_not_allowed) | constant | `details.reason` of the `forbidden` error a storefront answers when a download needs an outside service that hands out Widevine device files and the account's owner has not allowed it (`PluginError::cdm_service_not_allowed`). |
 
 ## Structs
 
@@ -196,6 +197,31 @@ pub fn is_refresh_kept_elsewhere(&self) -> bool
 
 True for a [`Self::refresh_kept_elsewhere`](#pluginerrorrefresh_kept_elsewhere) error: `unauthorized`
 with `details.reason` [`REFRESH_KEPT_ELSEWHERE`](#refresh_kept_elsewhere).
+
+#### PluginError::cdm_service_not_allowed
+
+```rust
+pub fn cdm_service_not_allowed(message: impl Into<String>) -> Self
+```
+
+The [`PluginErrorCode::Forbidden`](#pluginerrorcode) error a storefront answers when a
+download needs a Widevine device file and the host sent no
+`FetchOptions.widevineCdmProvider`: the account's owner has not
+allowed the service, so nothing was sent to it and the host asks the
+owner. `details.reason` is [`CDM_SERVICE_NOT_ALLOWED`](#cdm_service_not_allowed).
+
+##### Arguments
+
+* `message` - Human-readable explanation.
+
+#### PluginError::is_cdm_service_not_allowed
+
+```rust
+pub fn is_cdm_service_not_allowed(&self) -> bool
+```
+
+True for a [`Self::cdm_service_not_allowed`](#pluginerrorcdm_service_not_allowed) error: `forbidden` with
+`details.reason` [`CDM_SERVICE_NOT_ALLOWED`](#cdm_service_not_allowed).
 
 #### PluginError::payload_too_large
 
@@ -441,3 +467,14 @@ pub const REFRESH_KEPT_ELSEWHERE: &str = "refresh_kept_elsewhere";
 `details.reason` of the `unauthorized` error a storefront answers when it
 may not refresh an expired sign-in another install keeps
 ([`PluginError::refresh_kept_elsewhere`](#pluginerrorrefresh_kept_elsewhere)).
+
+### CDM_SERVICE_NOT_ALLOWED
+
+```rust
+pub const CDM_SERVICE_NOT_ALLOWED: &str = "cdm_service_not_allowed";
+```
+
+`details.reason` of the `forbidden` error a storefront answers when a
+download needs an outside service that hands out Widevine device files
+and the account's owner has not allowed it
+([`PluginError::cdm_service_not_allowed`](#pluginerrorcdm_service_not_allowed)).

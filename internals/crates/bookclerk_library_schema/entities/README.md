@@ -12,6 +12,7 @@ at the record boundary and uses these entities (`Entity::find`,
 
 ## Modules
 
+- [`account_cdm_consent`](account_cdm_consent.md): SeaORM entity for `account_cdm_consent`: whether a store account's owner lets the plugin get a Widevine device file from an outside service.
 - [`account_credential_revisions`](account_credential_revisions.md): SeaORM entity for the `account_credential_revisions` table: the newest sign-in of a single-keeper account that crossed each share (`control_plane::keeper`).
 - [`account_downloads`](account_downloads.md): SeaORM entity for `account_downloads`: each download that reached a store, counted against the account's rolling daily budget.
 - [`account_links`](account_links.md): SeaORM entity for the `account_links` table.

@@ -19,6 +19,7 @@ the library database.
 | [`AudibleError`](#audibleerror) | enum | Failures from Audible login, library sync, licensing, or download/decrypt. |
 | [`Bitrate`](#bitrate) | enum | Audible license bitrate tier, the instance's `bitrate` setting. |
 | [`fetch_chapter_info`](#fetch_chapter_info) | function | Fetch curated chapter metadata (`chapter_info` object). |
+| [`check_wvd`](#check_wvd) | function | Checks that `bytes` are a `.wvd` device file a fetch could use: at most `MAX_WVD_BYTES`, a complete version 1 or 2 layout, and a readable RSA private key. |
 | [`request_content_license`](#request_content_license) | function | Request an Adrm/Mpeg download license for `asin`. |
 | [`summarize_license`](#summarize_license) | function | Summarize a license without exposing voucher / URL query secrets. |
 | [`decrypt_adrm_native`](#decrypt_adrm_native) | function | Native Adrm aaxc decrypt (+ optional brand trim) to a DRM-free M4B. |
@@ -41,6 +42,7 @@ the library database.
 | [`fetch_library_page`](#fetch_library_page) | function | Fetch one library page for one account without touching the library DB. |
 | [`Result`](#result) | type alias | Result alias for Audible auth, sync, license, and download operations. |
 | [`ID`](#id) | constant | Plugin id of this storefront (`audible`), stamped on accounts it returns. |
+| [`MAX_WVD_BYTES`](#max_wvd_bytes) | constant | Largest device file accepted, in bytes. Real ones are a few KiB, and the file must fit in the account's credentials (64 KiB) in base64 beside the sign-in. |
 
 ## Modules
 
@@ -164,8 +166,9 @@ live here.
 - `widevine`: Prefer the Widevine/CENC download when Audible offers it.
 - `xhe_aac`: Prefer xHE-AAC on the Widevine path when offered.
 - `widevine_cdm`: Bring-your-own Widevine `.wvd` the host granted to the guest.
-- `widevine_cdm_provider`: Remote L3 CDM provider URL (`None` = classic Libation AudibleCdm;
-  empty or `off` = disabled).
+- `widevine_cdm_provider`: The service that may hand out a Widevine device file: `default`
+  (AudibleCdm) or a URL; `None` = the account's owner has not allowed
+  it; `off` = the operator turned it off.
 - `cover_size`: Cover image size to request (`500`, `1215` or `native`).
 - `chapter_layout`: Chapter API layout to request (`tree` or `flat`).
 - `strip_audible_brand_audio`: Trim Audible's brand intro and outro from the remux window.
@@ -285,6 +288,7 @@ pub enum AudibleError {
     Widevine(String),
     Download(String),
     RefreshKeptElsewhere(String),
+    CdmServiceNotAllowed,
     Io(Error),
     Other(Error),
 }
@@ -308,6 +312,8 @@ Failures from Audible login, library sync, licensing, or download/decrypt.
 - `Download`: HTTP download of audio/PDF/cover bytes failed.
 - `RefreshKeptElsewhere`: The access token has expired and another install keeps the account's
   sign-in, so this call may not refresh it (`refreshKeptElsewhere`).
+- `CdmServiceNotAllowed`: The download needs a Widevine device file and the account's owner has
+  not allowed the service that hands them out; nothing was sent.
 - `Io`: Local filesystem I/O while reading or writing cache files.
 - `Other`: Unexpected failure wrapped from `anyhow`.
 
@@ -407,6 +413,26 @@ Fetch curated chapter metadata (`chapter_info` object).
 #### Errors
 
 Returns an error when the operation fails.
+
+### check_wvd
+
+```rust
+pub fn check_wvd(bytes: &[u8]) -> Result<()>
+```
+
+Checks that `bytes` are a `.wvd` device file a fetch could use: at most
+[`MAX_WVD_BYTES`](#max_wvd_bytes), a complete version 1 or 2 layout, and a readable RSA
+private key.
+
+#### Arguments
+
+* `bytes` - The file, from the provisioning service, the account's
+  credentials or the operator.
+
+#### Errors
+
+Returns [`AudibleError::Widevine`](#audibleerror) saying which rule failed, never
+quoting the file.
 
 ### request_content_license
 
@@ -793,3 +819,13 @@ pub const ID: &str = "audible";
 ```
 
 Plugin id of this storefront (`audible`), stamped on accounts it returns.
+
+### MAX_WVD_BYTES
+
+```rust
+pub const MAX_WVD_BYTES: usize = provider::MAX_WVD_BYTES;
+```
+
+Largest device file accepted, in bytes. Real ones are a few KiB, and the
+file must fit in the account's credentials (64 KiB) in base64 beside the
+sign-in.

@@ -481,6 +481,10 @@ the external guest RPC. This crate owns the greenfield schema
 - `store::catalog_listings::OfferAudience`
 - `store::catalog_listings::RecordedListings`
 - `store::catalog_listings::CATALOG_LISTING_REFRESH`
+- `store::cdm_consent::CdmAnswer`
+- `store::cdm_consent::CdmConsent`
+- `store::cdm_consent::CdmQuestionId`
+- `store::cdm_consent::CdmService`
 - `store::chapters::copy_source_id`
 - `store::chapters::resolve_chapters`
 - `store::chapters::Chapter`
@@ -650,6 +654,7 @@ the external guest RPC. This crate owns the greenfield schema
 - `store::personal_request::parse_account_scan_request`
 - `store::personal_request::parse_personal_sync_request`
 - `store::personal_request::parse_review_request`
+- `store::personal_request::parse_widevine_device_request`
 - `store::personal_request::parse_work_state_ratings`
 - `store::personal_request::parse_work_state_reading`
 - `store::personal_request::parse_work_state_review`

@@ -1786,10 +1786,11 @@ in `config.toml`.
   per language here that the delivery carries, at most
   [`crate::MAX_OUTPUT_LANGUAGES`](#max_output_languages). Empty (the default) keeps every
   language.
-- `widevine`: Prefer Widevine/CENC (also enables Adrm→Widevine fallback; auto-provisions L3 CDM).
+- `widevine`: Prefer Widevine/CENC (also enables Adrm→Widevine fallback; the L3 CDM needs the account owner's permission).
 - `xhe_aac`: Prefer xHE-AAC on the Widevine path when offered.
 - `widevine_cdm`: Optional local Widevine `.wvd` path (absolute or relative to `BOOKCLERK_FILES_DIR`).
 - `widevine_cdm_provider`: Remote L3 CDM provider. `None` uses classic Libation AudibleCdm; empty/`off` disables.
+  Asked only for accounts whose owner allowed it.
 - `naming_profile`: Named path-template preset (`audiobookshelf` default, or `classic`).
 - `folder_template`: Optional folder-path template override; `None` uses the naming profile default.
 - `file_template`: Optional file-stem template override; `None` uses the naming profile default.

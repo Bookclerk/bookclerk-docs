@@ -798,6 +798,7 @@ pub trait RefreshedCredentialSink: Send + Sync {
         'life1: 'async_trait,;
     fn latest(&self, account_id: &str) -> Option<Vec<u8>>;
     fn kept_elsewhere_refused(&self, account_id: &str);
+    fn cdm_service_refused(&self, account_id: &str);
 }
 ```
 
@@ -846,6 +847,17 @@ The guest refused `account_id`'s expired sign-in, which the owner
 said a branch keeps (`refreshKeptElsewhere`): the job fails, and its
 runner tells the owner so it asks that branch to refresh. The
 default ignores it.
+
+#### RefreshedCredentialSink::cdm_service_refused
+
+```rust
+fn cdm_service_refused(&self, account_id: &str)
+```
+
+The guest needed an outside service that hands out Widevine device
+files, which `account_id`'s owner has not allowed: the job fails, and
+its runner tells the owner's library so it asks them. The default
+ignores it.
 
 ### IngressHost
 
@@ -3240,6 +3252,17 @@ Uses only `credentials` (a library handed them with a job)
 for every guest call: no library is read for credentials, and
 `ContentSource::scan` is refused in favour of
 [`Self::scan_handed`](#externalsourcescan_handed).
+
+#### ExternalSource::with_handed_cdm_services
+
+```rust
+pub fn with_handed_cdm_services(self, services: BTreeMap<String, String>) -> Self
+```
+
+Lets a handed account's fetches use the CDM service its owner
+allowed: `services` maps an account id to the service's wire
+spelling, as the owner's library sent it with the job. An account
+that is missing uses none.
 
 #### ExternalSource::scan_handed
 
