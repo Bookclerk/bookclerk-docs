@@ -1554,6 +1554,7 @@
     "internals/crates/bookclerk_workerd/state_sweep",
     "internals/crates/bookclerk_workerd/unix_bind",
     "internals/crates/bookclerk_workerd/webhook_request",
+    "internals/crates/bookclerk_workerd/workerd_peer",
     "internals/crates/bookclerkd/README",
     "internals/crates/bookclerkd/embedded/README",
     "internals/crates/bookclerkd/embedded/session",

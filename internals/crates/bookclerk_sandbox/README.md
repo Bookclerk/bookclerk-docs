@@ -12,7 +12,8 @@ Bookclerk confines code by what it may touch, not by which uid it runs as.
 Every backend here works without root, without setuid helpers, and without
 user namespaces or bind mounts:
 
-- **Linux** — Landlock filesystem allowlist plus a seccomp-bpf deny list.
+- **Linux** — Landlock filesystem allowlist plus seccomp-bpf: a syscall deny
+  list and an allow-list of socket families.
 - **macOS** — Seatbelt (`sandbox_init`) with a deny-default SBPL profile.
 - **Windows** — AppContainer applied at `CreateProcess`; see
   [`spawn`](spawn.md). A process cannot confine *itself* on Windows, so
@@ -521,14 +522,20 @@ applies the policy can confirm they do.
   When set, the jail moves into this directory instead of creating
   `bookclerk-<pid>`. The host writes the ceilings; the jail must not
   overwrite them with a per-process budget.
-- `unix_socket_dirs`: macOS Seatbelt pathname Unix-socket directories.
+- `unix_socket_dirs`: Directories the process may use for pathname Unix sockets.
   
-  `None` (default, omitted on the wire) keeps the historical rule: bind
-  and connect under every writable path. `Some(dirs)` allows UDS only in
-  those directories (`Some([])` grants none). The native-behind-workerd
-  gateway sets the host-chosen session directory. `build_spec_with_grant`
-  starts the Deny guest at `Some([])`; the host then replaces that with
-  the guest's private IPC directory.
+  macOS confines sockets to them: `Some(dirs)` allows binding and
+  connecting only there, `Some([])` nowhere, and `None` (default, omitted
+  on the wire) under every writable path.
+  
+  Linux has no such rule before kernel 7.1, so what counts is whether
+  there is a directory at all: without one (`None` or `Some([])`) a
+  `Deny` or `Outbound` jail cannot create a Unix socket, apart from a
+  connected pair.
+  
+  The native-behind-workerd gateway sets the host-chosen session
+  directory. `build_spec_with_grant` starts the Deny guest at `Some([])`;
+  the host then names a private directory for a guest that needs one.
 - `file_events`: Whether file-system change notifications are reachable on macOS (see
   [`Policy::file_events`](#policyfile_events)). `false` is omitted on the wire.
 
@@ -692,6 +699,11 @@ Restrict pathname Unix sockets to `dirs` (`Some([])` denies them).
 `None` (the default) keeps the historical Seatbelt rule: UDS under every
 writable path. Hosts that want an explicit list — the native-behind-workerd
 gateway session directory, or no UDS for a Deny guest — set this.
+
+On Linux a [`NetPolicy::Deny`](#netpolicy) or [`NetPolicy::Outbound`](#netpolicy) process may
+create Unix sockets only when this names at least one directory. Which
+sockets it then reaches is up to the kernel: only its own from Linux
+7.1, any its user can before. See [`Spec::unix_socket_dirs`](#spec).
 
 #### Policy::cgroup_dir
 
@@ -1122,18 +1134,21 @@ Network reachability granted to the confined process.
 
 **Variants**
 
-- `Deny`: No IP sockets at all. Media workers only touch local files.
+- `Deny`: No sockets of any kind, apart from a connected pair and what
+  [`Policy::unix_socket_dirs`](#policyunix_socket_dirs) allows. Media workers only touch local files.
 - `Outbound`: Outbound connections allowed, inbound listeners refused. Enough for a
-  storefront plugin that only fetches over HTTPS.
+  storefront plugin that only fetches over HTTPS. Linux also refuses
+  every socket that is not IP or the netlink one name lookups use.
 - `Full`: Unrestricted. The daemon binds its own control-plane listener.
 - `LocalIpc`: No IP reach beyond the process's own local IPC: a workerd jail.
   
-  On Linux and macOS this is [`Deny`](#netpolicy): no IPv4, IPv6 or
-  packet sockets, only the Unix sockets the policy's socket directories
-  allow. Workerd on Windows has no Unix sockets, so there its bridge
-  listens on loopback inside the AppContainer. That needs no network
-  capability, so the container gets none and reaches neither the internet
-  nor the local network.
+  On Linux and macOS this is [`Deny`](#netpolicy) plus Unix sockets: on
+  macOS the ones the policy's socket directories allow, on Linux all but
+  datagram ones (see [`Policy::unix_socket_dirs`](#policyunix_socket_dirs) for which it reaches).
+  Workerd on Windows has no Unix sockets, so there its bridge listens on
+  loopback inside the AppContainer. That needs no network capability, so
+  the container gets none and reaches neither the internet nor the local
+  network.
 
 Implements: `Clone`, `Copy`, `Debug`, `Default`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`
 

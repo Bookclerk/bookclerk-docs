@@ -299,8 +299,10 @@ pub const GUEST_IPC_DIR_ENV: &str = "BOOKCLERK_GUEST_IPC_DIR";
 Host-created directory for guest pathname sockets.
 
 The native-behind-workerd guest may bind and connect Unix sockets only in
-this directory (the macOS Postgres mediator). Linux
-Postgres still splices through `/proc/self/fd`. Unset on Windows.
+this directory (the macOS Postgres mediator). Linux Postgres still splices
+through `/proc/self/fd`. On Linux it is set only for a networked database
+adapter with no other entrypoint; every other guest there may create no
+socket. Unset on Windows.
 
 ### SESSION_CHALLENGE_ENV
 

@@ -67,3 +67,4 @@ See `docs/plugins/README.md` for jail / workerd isolation requirements.
 - [`state_sweep`](state_sweep.md): Removes isolate state directories that a killed launcher left behind.
 - [`unix_bind`](unix_bind.md): Unix-domain listeners that stay under `sockaddr_un` limits.
 - [`webhook_request`](webhook_request.md): Sans-IO checks for one request on the public webhook route (`POST /hooks/<token>/<name>`), in the order the route applies them.
+- [`workerd_peer`](workerd_peer.md): Accepts only this launcher's own workerd on the sockets made for it.

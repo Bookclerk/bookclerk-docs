@@ -56,7 +56,7 @@ fn accept(&self) -> impl Future<Output = Result<Self::Stream>> + Send
 
 Accept one connection.
 
-Implemented by: `TcpListener`, `UnixListener`
+Implemented by: `TcpListener`, `UnixListener`, `WorkerdListener`
 
 ## Structs
 

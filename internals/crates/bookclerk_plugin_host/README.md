@@ -293,6 +293,7 @@ See `docs/plugins/README.md`, `docs/adr/plugin-workers-rpc-workerd.md`, and
 | [`prepare_open_for_instance`](#prepare_open_for_instance) | function | Resolves open bindings for `instance_id` of `plugin`. |
 | [`prepared_open_from_resolved`](#prepared_open_from_resolved) | function | Builds open bindings from a deployment's already resolved payloads. |
 | [`guest_reservation`](#guest_reservation) | function | CPU and memory one guest may use at most on this host: its grant's ceilings after `[plugins.jail]`, the numbers its jail enforces. The library scheduler accounts host budgets against these. |
+| [`host_confinement`](#host_confinement) | function | Describes the confinement this machine offers plugins, for diagnostics. |
 | [`plugin_data_dir`](#plugin_data_dir) | function | The private directory a plugin keeps state in. |
 | [`set_library_services`](#set_library_services) | function | Installs what the running host does for the `LIBRARY` and `DISCOVER` bindings. Until then the calls that need it answer `unavailable`. |
 | [`activates_on_demand`](#activates_on_demand) | function | True when a deployment of `manifest` may sleep while idle and start on the next call. |
@@ -9653,6 +9654,18 @@ pub fn guest_reservation(
 CPU and memory one guest may use at most on this host: its grant's
 ceilings after `[plugins.jail]`, the numbers its jail enforces. The
 library scheduler accounts host budgets against these.
+
+### host_confinement
+
+```rust
+pub fn host_confinement() -> String
+```
+
+Describes the confinement this machine offers plugins, for diagnostics.
+
+#### Returns
+
+The backend and, in parentheses, what it does and does not cover here.
 
 ### plugin_data_dir
 
