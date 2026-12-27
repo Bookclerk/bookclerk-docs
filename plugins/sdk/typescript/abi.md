@@ -966,7 +966,9 @@ Guest implements server-side `Destination.copy` (`storage.copy`).
 const FEATURE_STORAGE_DELETE_IF_MATCH: "storage.deleteIfMatch";
 ```
 
-Guest enforces object identity in the provider delete operation.
+Guest enforces object identity in the provider delete operation. One that
+cannot tell until it asks the instance's service declares it and answers
+`deleteIfMatch` with `unsupported` where the service does not enforce it.
 
 ***
 

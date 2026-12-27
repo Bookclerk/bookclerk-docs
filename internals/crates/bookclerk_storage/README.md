@@ -1282,6 +1282,7 @@ pub enum StorageError {
     PayloadTooLarge(String),
     Integrity(String),
     Conflict(String),
+    Unsupported(String),
     InvalidCursor(String),
     Other(Error),
 }
@@ -1301,6 +1302,8 @@ Errors from local / S3 / fan-out storage backends.
 - `Integrity`: Declared length or SHA-256 did not match the bytes consumed.
 - `Conflict`: A precondition failed: the target exists, or the object changed
   since it was read.
+- `Unsupported`: This backend, as configured, cannot do the operation at all; nothing
+  was changed. Asking again gives the same answer.
 - `InvalidCursor`: List cursor is missing, stale, or not from this backend.
 - `Other`: Catch-all for wrapped backend failures.
 

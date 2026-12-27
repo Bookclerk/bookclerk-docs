@@ -24,6 +24,7 @@ primitives (`head`, `list_page`, `copy`, `get_stream`, `put_stream`,
 | [`ChangeFeedPage`](#changefeedpage) | struct | One page of a change feed. |
 | [`WriteCondition`](#writecondition) | enum | A precondition on a write. |
 | [`fallback_move`](#fallback_move) | function | Moves one object with the required primitives: probe, copy (server-side when the backend supports it, else streamed), check that the copy has the source's size, then delete the source. |
+| [`enforces_delete_if_match`](#enforces_delete_if_match) | function | Asks whether `backend` really can delete one listed identity. |
 | [`fallback_move_many`](#fallback_move_many) | function | Moves each pair in turn with `StorageBackend::move_object`. One pair's failure does not stop the others. |
 | [`require_disjoint_prefixes`](#require_disjoint_prefixes) | function | Rejects a prefix move whose namespaces overlap. |
 | [`fallback_move_prefix`](#fallback_move_prefix) | function | Moves one listing page under `from_prefix` to `to_prefix`. |
@@ -76,7 +77,9 @@ after the check).
   and refuses with a conflict when the source changed, so a caller
   need not build the move from a copy and
   [`StorageBackend::delete_if_match`](README.md#storagebackenddelete_if_match).
-- `delete_if_match`: A provider-enforced deletion of one listed identity.
+- `delete_if_match`: A provider-enforced deletion of one listed identity. A plugin
+  declares it for every instance, so one whose service turns out not to
+  enforce it answers `Unsupported`; [`enforces_delete_if_match`](#enforces_delete_if_match) asks.
 - `delete_many`: Batch deletes ([`StorageBackend::delete_many`](README.md#storagebackenddelete_many)).
 - `head_many`: Batch probes ([`StorageBackend::head_many`](README.md#storagebackendhead_many)).
 - `conditional_write`: Conditional writes enforced by the backend
@@ -315,6 +318,35 @@ Concurrent writers are handled as far as the primitives allow:
 Returns [`StorageError::NotFound`](README.md#storageerror) when neither key exists,
 [`StorageError::Conflict`](README.md#storageerror) when a precondition in `options` fails or the
 source changed during the copy, and backend errors otherwise.
+
+### enforces_delete_if_match
+
+```rust
+pub async fn enforces_delete_if_match<B: StorageBackend + ?Sized>(
+    backend: &B,
+    prefix: &str,
+) -> Result<bool>
+```
+
+Asks whether `backend` really can delete one listed identity.
+
+The capability is declared per plugin, but whether the service enforces
+the condition can depend on the instance (an S3-compatible endpoint may
+ignore `If-Match` on a delete). This deletes a random key that never
+existed, so nothing is removed whatever the answer; the backend answers
+[`StorageError::Unsupported`](README.md#storageerror) when it cannot enforce the identity. Ask
+before a copy that only makes sense if the source can then be removed.
+
+#### Arguments
+
+* `backend` - The storage to ask.
+* `prefix` - The key prefix the caller works under (empty or ending in
+  `/`); the asked key is in its hidden `.bookclerk-probe/` folder.
+
+#### Errors
+
+Returns the backend's error when it could not find out, such as an
+outage or a refused credential; ask again later.
 
 ### fallback_move_many
 

@@ -4678,7 +4678,10 @@ deleteIfMatch(key, etag): Promise<EmptyReply>;
 ```
 
 Remove only the named object identity, using a provider-enforced condition
-or immutable version id (requires `storage.deleteIfMatch`).
+or immutable version id (requires `storage.deleteIfMatch`). A
+guest over a remote service never checks first and then deletes
+unconditionally: where the service cannot enforce the identity, it answers
+`unsupported` for every key, present or not, and removes nothing.
 
 ###### Parameters
 

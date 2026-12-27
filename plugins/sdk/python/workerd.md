@@ -137,7 +137,7 @@ Outside the isolate (authoring / unit tests), lightweight stubs stand in for
 | [`FEATURE_STORAGE_CONDITIONAL_WRITE`](#feature_storage_conditional_write) | constant | Guest enforces `WriteOptions.ifMatch` / `ifNoneMatch` (`storage.conditionalWrite`). |
 | [`FEATURE_STORAGE_CONDITIONED_MOVE`](#feature_storage_conditioned_move) | constant | Guest enforces `MoveOptions.ifSourceMatch` on `Destination.move` itself: it moves only the listed object and refuses a changed source with `conflict` (`storage.conditionedMove`). Where it cannot rename atomically it may copy the listed bytes to the target, keep the source and still answer `conflict`, so a caller must expect a published target after a conflict. Without it a host that needs the guarantee copies and then calls `deleteIfMatch`. |
 | [`FEATURE_STORAGE_COPY`](#feature_storage_copy) | constant | Guest implements server-side `Destination.copy` (`storage.copy`). |
-| [`FEATURE_STORAGE_DELETE_IF_MATCH`](#feature_storage_delete_if_match) | constant | Guest enforces object identity in the provider delete operation. |
+| [`FEATURE_STORAGE_DELETE_IF_MATCH`](#feature_storage_delete_if_match) | constant | Guest enforces object identity in the provider delete operation. One that cannot tell until it asks the instance's service declares it and answers `deleteIfMatch` with `unsupported` where the service does not enforce it. |
 | [`FEATURE_STORAGE_DELETE_MANY`](#feature_storage_delete_many) | constant | Guest implements `Destination.deleteMany` (`storage.deleteMany`). |
 | [`FEATURE_STORAGE_HEAD_MANY`](#feature_storage_head_many) | constant | Guest implements `Destination.headMany` (`storage.headMany`). |
 | [`FEATURE_STORAGE_MOVE`](#feature_storage_move) | constant | Guest implements `Destination.move` (`storage.move`). |
@@ -5493,7 +5493,9 @@ Guest implements server-side `Destination.copy` (`storage.copy`).
 FEATURE_STORAGE_DELETE_IF_MATCH: str = 'storage.deleteIfMatch'
 ```
 
-Guest enforces object identity in the provider delete operation.
+Guest enforces object identity in the provider delete operation. One that
+cannot tell until it asks the instance's service declares it and answers
+`deleteIfMatch` with `unsupported` where the service does not enforce it.
 
 ### FEATURE_STORAGE_DELETE_MANY
 
