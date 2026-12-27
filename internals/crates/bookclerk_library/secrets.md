@@ -17,6 +17,7 @@ the database; every write invalidates the matching unseal cache entry.
 | [`get_secret`](#get_secret) | function | Fetch a single secret by its composite key. Returns `None` if not found. |
 | [`list_secrets`](#list_secrets) | function | List all secrets of a given `kind`. |
 | [`delete_secrets_for_account`](#delete_secrets_for_account) | function | Delete integration-account secrets for `account_id` under `provider` (the owning plugin key). |
+| [`delete_secrets_for_instance`](#delete_secrets_for_instance) | function | Deletes every secret sealed for one plugin instance: those an operator typed and those the library made. |
 | [`delete_secret`](#delete_secret) | function | Delete a secret by its composite key. No-op if it does not exist. |
 | [`delete_secret_on`](#delete_secret_on) | function | Delete a secret by composite key on an open connection or transaction. |
 | [`model_to_record`](#model_to_record) | function | Maps a SeaORM row onto `EncryptedSecretRecord` (ciphertext stays sealed). |
@@ -256,6 +257,27 @@ revocation.
 #### Errors
 
 Returns an error when the operation fails.
+
+### delete_secrets_for_instance
+
+```rust
+pub async fn delete_secrets_for_instance(
+    db: &DatabaseConnection,
+    instance_id: &str,
+) -> Result<()>
+```
+
+Deletes every secret sealed for one plugin instance: those an operator
+typed and those the library made.
+
+#### Arguments
+
+* `db` - The library database.
+* `instance_id` - The plugin instance's id.
+
+#### Errors
+
+Returns an error when the delete fails.
 
 ### delete_secret
 

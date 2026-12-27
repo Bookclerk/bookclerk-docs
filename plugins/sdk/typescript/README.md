@@ -298,6 +298,23 @@ async find(patronId: string, words: string): Promise<string[]> {
 }
 ```
 
+`this.env.LIBRARY.fingerprints` lists what the stored audio sounds like and
+reads it in pieces:
+
+```ts
+async print(digest: string): Promise<Uint8Array> {
+  const parts: Uint8Array[] = [];
+  let offset = 0;
+  for (;;) {
+    const { bytes, size } = await this.env.LIBRARY!.fingerprints!.get({ digest, offset });
+    parts.push(bytes);
+    offset += bytes.length;
+    if (offset >= size || bytes.length === 0) break;
+  }
+  return new Uint8Array(await new Blob(parts as BlobPart[]).arrayBuffer());
+}
+```
+
 See [What the library has](../../abi.md#what-the-library-has-envlibrary) and
 [Stores and recommendations](../../abi.md#stores-and-recommendations-envdiscover).
 
@@ -2353,7 +2370,7 @@ Omitted when absent (wire zero value).
 
 ###### Inherited from
 
-[`FetchedStream`](generated.md#fetchedstream).[`durationMs`](generated.md#durationms)
+[`FetchedStream`](generated.md#fetchedstream).[`durationMs`](generated.md#durationms-1)
 
 ##### key
 
@@ -2726,6 +2743,14 @@ downloads?: LibraryDownloads;
 
 How far downloads are, and asking for one.
 
+##### fingerprints?
+
+```ts
+fingerprints?: LibraryFingerprints;
+```
+
+What the stored audio sounds like.
+
 ##### holdings?
 
 ```ts
@@ -2850,6 +2875,57 @@ Asks for a download of a book that a store account here holds
 `Promise`\<`"unchanged"` \| `"queued"`\>
 
 `unchanged` when the library has the book, or was asked before.
+
+***
+
+### LibraryFingerprints
+
+`env.LIBRARY.fingerprints`: what the stored audio sounds like. A
+fingerprint identifies a recording and cannot be played.
+
+#### Methods
+
+##### get()
+
+```ts
+get(read): Promise<FingerprintBytes>;
+```
+
+Reads one fingerprint's bytes, at most `MAX_FINGERPRINT_READ_BYTES` at
+a time. All of them together hash to its digest.
+
+###### Parameters
+
+| Parameter | Type | Description |
+| ------ | ------ | ------ |
+| `read` | `Pick`\<[`FingerprintRead`](generated.md#fingerprintread), `"digest"`\> & `Partial`\<[`FingerprintRead`](generated.md#fingerprintread)\> | Its digest, and the first byte wanted. |
+
+###### Returns
+
+`Promise`\<[`FingerprintBytes`](generated.md#fingerprintbytes)\>
+
+The bytes, and the size of the whole fingerprint.
+
+##### list()
+
+```ts
+list(query?): Promise<FingerprintPage>;
+```
+
+Lists the stored copies whose every audio file has a fingerprint.
+
+###### Parameters
+
+| Parameter | Type | Description |
+| ------ | ------ | ------ |
+| `query?` | [`FingerprintQuery`](generated.md#fingerprintquery) | Where to continue. |
+
+###### Returns
+
+`Promise`\<[`FingerprintPage`](generated.md#fingerprintpage)\>
+
+One page, by edition; it can hold fewer copies than asked for
+while more follow.
 
 ***
 
@@ -8624,6 +8700,12 @@ Re-exports [AtomicTransport](db-execute.md#atomictransport)
 
 ***
 
+### AudioFingerprint
+
+Re-exports [AudioFingerprint](generated.md#audiofingerprint)
+
+***
+
 ### AuthenticateUserParams
 
 Re-exports [AuthenticateUserParams](generated.md#authenticateuserparams)
@@ -9797,6 +9879,48 @@ Re-exports [FetchTitleParams](generated.md#fetchtitleparams)
 ### FetchTitleReply
 
 Re-exports [FetchTitleReply](generated.md#fetchtitlereply)
+
+***
+
+### FingerprintBytes
+
+Re-exports [FingerprintBytes](generated.md#fingerprintbytes)
+
+***
+
+### FingerprintBytesReply
+
+Re-exports [FingerprintBytesReply](generated.md#fingerprintbytesreply)
+
+***
+
+### FingerprintedCopy
+
+Re-exports [FingerprintedCopy](generated.md#fingerprintedcopy)
+
+***
+
+### FingerprintPage
+
+Re-exports [FingerprintPage](generated.md#fingerprintpage)
+
+***
+
+### FingerprintPageReply
+
+Re-exports [FingerprintPageReply](generated.md#fingerprintpagereply)
+
+***
+
+### FingerprintQuery
+
+Re-exports [FingerprintQuery](generated.md#fingerprintquery)
+
+***
+
+### FingerprintRead
+
+Re-exports [FingerprintRead](generated.md#fingerprintread)
 
 ***
 

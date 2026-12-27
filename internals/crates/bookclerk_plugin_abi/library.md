@@ -25,6 +25,9 @@ exists and what they may see are the host's checks: only it knows.
 | [`check_download_query`](#check_download_query) | function | Checks a lookup of downloads. |
 | [`check_download_ask`](#check_download_ask) | function | Checks a request for a download. |
 | [`check_holding_query`](#check_holding_query) | function | Checks a lookup of holdings. |
+| [`check_fingerprint_query`](#check_fingerprint_query) | function | Checks a lookup of fingerprinted copies. |
+| [`check_fingerprint_read`](#check_fingerprint_read) | function | Checks a read of one fingerprint. |
+| [`is_fingerprint_digest`](#is_fingerprint_digest) | function | Whether `digest` has the form of `crate::AudioFingerprint::digest`: 64 lowercase hex digits. |
 | [`check_store_search`](#check_store_search) | function | Checks a search of the stores. |
 | [`check_shelf_patron`](#check_shelf_patron) | function | Checks the patron whose shelves are asked for. |
 | [`check_shelf_query`](#check_shelf_query) | function | Checks a lookup of one shelf. |
@@ -34,6 +37,8 @@ exists and what they may see are the host's checks: only it knows.
 | [`download_matches`](#download_matches) | function | Whether a download in `state` is one `filter` asks for. |
 | [`check_download_page`](#check_download_page) | function | Checks a page of downloads. |
 | [`check_holding_page`](#check_holding_page) | function | Checks a page of holdings. |
+| [`check_fingerprint_page`](#check_fingerprint_page) | function | Checks a page of fingerprinted copies. |
+| [`check_fingerprint_bytes`](#check_fingerprint_bytes) | function | Checks the bytes a read of a fingerprint answers. |
 | [`DOWNLOAD_WRITE_SCOPE`](#download_write_scope) | constant | The scope that covers asking for a download. |
 | [`HOLDING_IDENTITY_SCOPE`](#holding_identity_scope) | constant | The scope that adds who has a book. |
 
@@ -146,6 +151,7 @@ pub enum LibraryArea {
     Books,
     Downloads,
     Holdings,
+    Fingerprints,
     Search,
     Shelves,
 }
@@ -159,13 +165,14 @@ consent scopes.
 - `Books`: The books the library knows, and their series and people.
 - `Downloads`: Downloads.
 - `Holdings`: Who has a book.
+- `Fingerprints`: What the stored audio sounds like.
 - `Search`: Books in the stores.
 - `Shelves`: What the library recommends to a patron.
 
 #### LibraryArea::LIBRARY
 
 ```rust
-pub const LIBRARY: [Self; 3] = _
+pub const LIBRARY: [Self; 4] = _
 ```
 
 The areas of `env.LIBRARY`.
@@ -294,6 +301,40 @@ Checks a lookup of holdings.
 As [`check_download_query`](#check_download_query), and `invalid_params` for a malformed patron
 id.
 
+### check_fingerprint_query
+
+```rust
+pub fn check_fingerprint_query(params: &FingerprintQuery) -> Result<CheckedPage<'_>>
+```
+
+Checks a lookup of fingerprinted copies.
+
+#### Errors
+
+`invalid_params` for a limit over `maxActivityPage`; `invalid_cursor` for
+a malformed cursor.
+
+### check_fingerprint_read
+
+```rust
+pub fn check_fingerprint_read(params: &FingerprintRead) -> Result<()>
+```
+
+Checks a read of one fingerprint.
+
+#### Errors
+
+`invalid_params` for a digest that is not a lowercase hex SHA-256.
+
+### is_fingerprint_digest
+
+```rust
+pub fn is_fingerprint_digest(digest: &str) -> bool
+```
+
+Whether `digest` has the form of [`crate::AudioFingerprint::digest`]: 64
+lowercase hex digits.
+
 ### check_store_search
 
 ```rust
@@ -410,6 +451,37 @@ Checks a page of holdings.
 
 `internal` for more holdings than `asked`, or one that names a patron
 without `identity`.
+
+### check_fingerprint_page
+
+```rust
+pub fn check_fingerprint_page(page: &FingerprintPage, asked: u32) -> Result<()>
+```
+
+Checks a page of fingerprinted copies.
+
+#### Errors
+
+`internal` for more copies than `asked`, or a copy without files, with
+more than `maxFingerprintFiles` or with a malformed digest.
+
+### check_fingerprint_bytes
+
+```rust
+pub fn check_fingerprint_bytes(answer: &FingerprintBytes, offset: u32) -> Result<()>
+```
+
+Checks the bytes a read of a fingerprint answers.
+
+#### Arguments
+
+* `answer` - The answer.
+* `offset` - The first byte asked for.
+
+#### Errors
+
+`internal` for more than `maxFingerprintReadBytes`, or for bytes past the
+fingerprint's own size.
 
 ## Constants
 

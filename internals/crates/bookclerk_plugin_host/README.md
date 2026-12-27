@@ -5542,7 +5542,8 @@ pub async fn run_scheduled(
 ```
 
 Runs one cron fire through the guest's `scheduled(controller)`
-trigger, aborted when `cancel` is set.
+trigger, aborted when `cancel` is set. It runs beside the session's
+queue, so other calls do not wait for it.
 
 ##### Errors
 

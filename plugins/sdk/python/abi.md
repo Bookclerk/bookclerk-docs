@@ -163,7 +163,7 @@ is `bytes`. Interfaces are `Protocol` classes with `async` methods.
 | [`AiRunner`](#airunner) | class | `AI` binding: runs a model by name, as `env.AI.run(model, input)` does on Cloudflare Workers. The host checks the caller's `[ai]` grant for the model's task, applies the call's deadline and the caller's budget, and forwards to the serving plugin's `AiModels.run`. |
 | [`Activity`](#activity) | class | `ACTIVITY` binding: looks up and changes what patrons do with books: wishes, follows, progress, reading status, ratings and reviews. The host makes each change as the patron would, within what that patron may see, and publishes the event for it with this plugin as its origin. Each kind belongs to one consent scope (`activity.wishlist`, `activity.follows`, `activity.progress`, `activity.ratings`, `activity.reviews`); a call whose scope the operator did not approve answers `forbidden`. |
 | [`Patrons`](#patrons) | class | `PATRONS` binding: the library's patrons, and links between them and accounts elsewhere. A link is made only by the patron, who opens a one-time address, signs in and confirms, so nobody can claim to be someone else. |
-| [`Library`](#library) | class | `LIBRARY` binding: looks up the books the library knows, how far their downloads are and who has them, and asks for a download. Each part belongs to one consent scope (`library.books`, `library.downloads`, `library.holdings`); a call whose scope the operator did not approve answers `forbidden`. |
+| [`Library`](#library) | class | `LIBRARY` binding: looks up the books the library knows, how far their downloads are, who has them and what their stored audio sounds like, and asks for a download. Each part belongs to one consent scope (`library.books`, `library.downloads`, `library.holdings`, `library.fingerprints`); a call whose scope the operator did not approve answers `forbidden`. |
 | [`Discover`](#discover) | class | `DISCOVER` binding: books in the stores the library is connected to, and what the library recommends to a patron. Prices are never part of an answer, as a patron may not be allowed to see them. |
 | [`EventConsumerSpec`](#eventconsumerspec) | class | One declared event consumer: a `[[events.consumers]]` row the default entrypoint's `event(batch)` handler accepts. |
 | [`PluginCapabilities`](#plugincapabilities) | class | Typed capability declaration returned by `describe()`. The host compares it with `plugin.toml` and the operator grant; widening is rejected at spawn. |
@@ -581,6 +581,16 @@ is `bytes`. Interfaces are `Protocol` classes with `async` methods.
 | [`HoldingPage`](#holdingpage) | class | Success payload of `Library.holdings`. |
 | [`HoldingPageReplyOk`](#holdingpagereplyok) | class | `HoldingPageReply` member `ok`. |
 | [`HoldingPageReplyErr`](#holdingpagereplyerr) | class | `HoldingPageReply` member `err`. |
+| [`FingerprintQuery`](#fingerprintquery) | class | Params of `Library.fingerprints`. |
+| [`AudioFingerprint`](#audiofingerprint) | class | The fingerprint of one audio file: what it sounds like, not its bytes. Two files of the same recording have nearly the same one. |
+| [`FingerprintedCopy`](#fingerprintedcopy) | class | One stored copy of an edition's audio, every file of which has a fingerprint. |
+| [`FingerprintPage`](#fingerprintpage) | class | Success payload of `Library.fingerprints`. |
+| [`FingerprintPageReplyOk`](#fingerprintpagereplyok) | class | `FingerprintPageReply` member `ok`. |
+| [`FingerprintPageReplyErr`](#fingerprintpagereplyerr) | class | `FingerprintPageReply` member `err`. |
+| [`FingerprintRead`](#fingerprintread) | class | Params of `Library.fingerprint`. |
+| [`FingerprintBytes`](#fingerprintbytes) | class | Success payload of `Library.fingerprint`. |
+| [`FingerprintBytesReplyOk`](#fingerprintbytesreplyok) | class | `FingerprintBytesReply` member `ok`. |
+| [`FingerprintBytesReplyErr`](#fingerprintbytesreplyerr) | class | `FingerprintBytesReply` member `err`. |
 | [`StoreSearch`](#storesearch) | class | Params of `Discover.search`. |
 | [`StoreListing`](#storelisting) | class | A store's listing of a book, named as `BookRef` names one. |
 | [`StoreBook`](#storebook) | class | A book in the stores. |
@@ -842,6 +852,8 @@ is `bytes`. Interfaces are `Protocol` classes with `async` methods.
 | [`DownloadPageReply`](#downloadpagereply) | constant | Result union of `Library.downloads`. |
 | [`DownloadAskReply`](#downloadaskreply) | constant | Result union of `Library.requestDownload`. A book the library does not know, or the patron may not see, is `not_found`; one no account can download with is `forbidden`. |
 | [`HoldingPageReply`](#holdingpagereply) | constant | Result union of `Library.holdings`. |
+| [`FingerprintPageReply`](#fingerprintpagereply) | constant | Result union of `Library.fingerprints`. |
+| [`FingerprintBytesReply`](#fingerprintbytesreply) | constant | Result union of `Library.fingerprint`. One the library no longer stores is `not_found`. |
 | [`StoreBookPageReply`](#storebookpagereply) | constant | Result union of `Discover.search` and `Discover.shelf`. A shelf the patron does not have is `not_found`. |
 | [`ShelfListReply`](#shelflistreply) | constant | Result union of `Discover.shelves`. |
 | [`FetchTitleReply`](#fetchtitlereply) | constant | Result union of `ContentSource.fetchTitle`. |
@@ -5124,10 +5136,10 @@ class Library(Protocol)
 ```
 
 `LIBRARY` binding: looks up the books the library knows, how far their
-downloads are and who has them, and asks for a download. Each part belongs to
-one consent scope (`library.books`, `library.downloads`,
-`library.holdings`); a call whose scope the operator did not approve answers
-`forbidden`.
+downloads are, who has them and what their stored audio sounds like, and asks
+for a download. Each part belongs to one consent scope (`library.books`,
+`library.downloads`, `library.holdings`, `library.fingerprints`); a call whose
+scope the operator did not approve answers `forbidden`.
 
 #### Library.search
 
@@ -5227,6 +5239,40 @@ Who has which editions. Needs `library.holdings:read`.
 **Returns**
 
 `HoldingPageReply`
+
+#### Library.fingerprints
+
+```python
+async def fingerprints(self, params: FingerprintQuery) -> FingerprintPageReply
+```
+
+The audio fingerprints of the copies the library stores, copy by copy.
+Needs `library.fingerprints:read`.
+
+**Args**
+
+- `params`: The page.
+
+**Returns**
+
+`FingerprintPageReply`
+
+#### Library.fingerprint
+
+```python
+async def fingerprint(self, params: FingerprintRead) -> FingerprintBytesReply
+```
+
+One fingerprint's bytes, a stretch at a time. Needs
+`library.fingerprints:read`.
+
+**Args**
+
+- `params`: Which one, and from where.
+
+**Returns**
+
+`FingerprintBytesReply`
 
 ### Discover
 
@@ -11646,6 +11692,151 @@ Typed failure; `code` is a `PluginErrorCode` wire string.
 - `kind`: Always `"err"`.
 - `value`: Typed failure; `code` is a `PluginErrorCode` wire string.
 
+### FingerprintQuery
+
+```python
+class FingerprintQuery(TypedDict)
+```
+
+Params of `Library.fingerprints`.
+
+**Attributes**
+
+- `cursor`: The page's cursor of the call before; absent starts over. Omitted when absent (wire zero value).
+- `limit`: Most copies to return, at most `maxActivityPage`; 0 means that many. A page can hold fewer while more follow. Omitted when absent (wire zero value).
+
+### AudioFingerprint
+
+```python
+class AudioFingerprint(TypedDict)
+```
+
+The fingerprint of one audio file: what it sounds like, not its bytes. Two
+files of the same recording have nearly the same one.
+
+**Attributes**
+
+- `algorithm`: How it was made (`chromaprint-1`); fingerprints of different algorithms cannot be compared.
+- `digest`: Lowercase hex SHA-256 of its bytes, which names it.
+- `hashes`: Number of 32-bit hashes in it.
+- `durationMs`: Length of the audio it covers.
+
+### FingerprintedCopy
+
+```python
+class FingerprintedCopy(TypedDict)
+```
+
+One stored copy of an edition's audio, every file of which has a
+fingerprint.
+
+**Attributes**
+
+- `workId`: The book; absent only while the edition moves between works. Omitted when absent (wire zero value).
+- `editionId`: The edition.
+- `identifiers`: The edition's own identifiers, without those of its work.
+- `store`: The store the copy was downloaded from, as its plugin's plain id (`libro`); absent for an upload or when the library does not know. Omitted when absent (wire zero value).
+- `files`: Its audio files in playing order, at most `maxFingerprintFiles`.
+
+### FingerprintPage
+
+```python
+class FingerprintPage(TypedDict)
+```
+
+Success payload of `Library.fingerprints`.
+
+**Attributes**
+
+- `copies`: The copies, by edition id. Copies of one edition with the same fingerprints are listed once.
+- `cursor`: Pass it to read the next page; absent on the last one. Omitted when absent (wire zero value).
+
+### FingerprintPageReplyOk
+
+```python
+class FingerprintPageReplyOk(TypedDict)
+```
+
+`FingerprintPageReply` member `ok`.
+
+One page.
+
+**Attributes**
+
+- `kind`: Always `"ok"`.
+- `value`: One page.
+
+### FingerprintPageReplyErr
+
+```python
+class FingerprintPageReplyErr(TypedDict)
+```
+
+`FingerprintPageReply` member `err`.
+
+Typed failure; `code` is a `PluginErrorCode` wire string.
+
+**Attributes**
+
+- `kind`: Always `"err"`.
+- `value`: Typed failure; `code` is a `PluginErrorCode` wire string.
+
+### FingerprintRead
+
+```python
+class FingerprintRead(TypedDict)
+```
+
+Params of `Library.fingerprint`.
+
+**Attributes**
+
+- `digest`: `AudioFingerprint.digest`.
+- `offset`: First byte to answer; one past the end answers none.
+
+### FingerprintBytes
+
+```python
+class FingerprintBytes(TypedDict)
+```
+
+Success payload of `Library.fingerprint`.
+
+**Attributes**
+
+- `bytes`: At most `maxFingerprintReadBytes` of the fingerprint: a byte with the algorithm's number, then every hash in time order, big-endian. All of them hash to its digest.
+- `size`: How long the whole fingerprint is.
+
+### FingerprintBytesReplyOk
+
+```python
+class FingerprintBytesReplyOk(TypedDict)
+```
+
+`FingerprintBytesReply` member `ok`.
+
+The bytes asked for.
+
+**Attributes**
+
+- `kind`: Always `"ok"`.
+- `value`: The bytes asked for.
+
+### FingerprintBytesReplyErr
+
+```python
+class FingerprintBytesReplyErr(TypedDict)
+```
+
+`FingerprintBytesReply` member `err`.
+
+Typed failure; `code` is a `PluginErrorCode` wire string.
+
+**Attributes**
+
+- `kind`: Always `"err"`.
+- `value`: Typed failure; `code` is a `PluginErrorCode` wire string.
+
 ### StoreSearch
 
 ```python
@@ -15057,6 +15248,23 @@ HoldingPageReply = Union[HoldingPageReplyOk, HoldingPageReplyErr]
 ```
 
 Result union of `Library.holdings`.
+
+### FingerprintPageReply
+
+```python
+FingerprintPageReply = Union[FingerprintPageReplyOk, FingerprintPageReplyErr]
+```
+
+Result union of `Library.fingerprints`.
+
+### FingerprintBytesReply
+
+```python
+FingerprintBytesReply = Union[FingerprintBytesReplyOk, FingerprintBytesReplyErr]
+```
+
+Result union of `Library.fingerprint`. One the library no longer stores is
+`not_found`.
 
 ### StoreBookPageReply
 

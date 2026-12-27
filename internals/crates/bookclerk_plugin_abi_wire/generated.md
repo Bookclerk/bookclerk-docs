@@ -252,6 +252,12 @@ the capnpc builders and readers. `$optional` scalars are `Option<T>`
 | [`HoldingQuery`](#holdingquery) | struct | Params of `Library.holdings`. |
 | [`HoldingEntry`](#holdingentry) | struct | That someone has an edition. |
 | [`HoldingPage`](#holdingpage) | struct | Success payload of `Library.holdings`. |
+| [`FingerprintQuery`](#fingerprintquery) | struct | Params of `Library.fingerprints`. |
+| [`AudioFingerprint`](#audiofingerprint) | struct | The fingerprint of one audio file: what it sounds like, not its bytes. Two files of the same recording have nearly the same one. |
+| [`FingerprintedCopy`](#fingerprintedcopy) | struct | One stored copy of an edition's audio, every file of which has a fingerprint. |
+| [`FingerprintPage`](#fingerprintpage) | struct | Success payload of `Library.fingerprints`. |
+| [`FingerprintRead`](#fingerprintread) | struct | Params of `Library.fingerprint`. |
+| [`FingerprintBytes`](#fingerprintbytes) | struct | Success payload of `Library.fingerprint`. |
 | [`StoreSearch`](#storesearch) | struct | Params of `Discover.search`. |
 | [`StoreListing`](#storelisting) | struct | A store's listing of a book, named as `BookRef` names one. |
 | [`StoreBook`](#storebook) | struct | A book in the stores. |
@@ -956,6 +962,22 @@ the capnpc builders and readers. `$optional` scalars are `Option<T>`
 | [`read_holding_page`](#read_holding_page) | function | Decode a `HoldingPage` from a Cap'n Proto reader. |
 | [`write_holding_page_reply`](#write_holding_page_reply) | function | Encode a `HoldingPageReply` union from a typed result. |
 | [`read_holding_page_reply`](#read_holding_page_reply) | function | Decode a `HoldingPageReply` union into a typed result. |
+| [`write_fingerprint_query`](#write_fingerprint_query) | function | Encode a `FingerprintQuery` onto a Cap'n Proto builder. |
+| [`read_fingerprint_query`](#read_fingerprint_query) | function | Decode a `FingerprintQuery` from a Cap'n Proto reader. |
+| [`write_audio_fingerprint`](#write_audio_fingerprint) | function | Encode a `AudioFingerprint` onto a Cap'n Proto builder. |
+| [`read_audio_fingerprint`](#read_audio_fingerprint) | function | Decode a `AudioFingerprint` from a Cap'n Proto reader. |
+| [`write_fingerprinted_copy`](#write_fingerprinted_copy) | function | Encode a `FingerprintedCopy` onto a Cap'n Proto builder. |
+| [`read_fingerprinted_copy`](#read_fingerprinted_copy) | function | Decode a `FingerprintedCopy` from a Cap'n Proto reader. |
+| [`write_fingerprint_page`](#write_fingerprint_page) | function | Encode a `FingerprintPage` onto a Cap'n Proto builder. |
+| [`read_fingerprint_page`](#read_fingerprint_page) | function | Decode a `FingerprintPage` from a Cap'n Proto reader. |
+| [`write_fingerprint_page_reply`](#write_fingerprint_page_reply) | function | Encode a `FingerprintPageReply` union from a typed result. |
+| [`read_fingerprint_page_reply`](#read_fingerprint_page_reply) | function | Decode a `FingerprintPageReply` union into a typed result. |
+| [`write_fingerprint_read`](#write_fingerprint_read) | function | Encode a `FingerprintRead` onto a Cap'n Proto builder. |
+| [`read_fingerprint_read`](#read_fingerprint_read) | function | Decode a `FingerprintRead` from a Cap'n Proto reader. |
+| [`write_fingerprint_bytes`](#write_fingerprint_bytes) | function | Encode a `FingerprintBytes` onto a Cap'n Proto builder. |
+| [`read_fingerprint_bytes`](#read_fingerprint_bytes) | function | Decode a `FingerprintBytes` from a Cap'n Proto reader. |
+| [`write_fingerprint_bytes_reply`](#write_fingerprint_bytes_reply) | function | Encode a `FingerprintBytesReply` union from a typed result. |
+| [`read_fingerprint_bytes_reply`](#read_fingerprint_bytes_reply) | function | Decode a `FingerprintBytesReply` union into a typed result. |
 | [`write_store_search`](#write_store_search) | function | Encode a `StoreSearch` onto a Cap'n Proto builder. |
 | [`read_store_search`](#read_store_search) | function | Decode a `StoreSearch` from a Cap'n Proto reader. |
 | [`write_store_listing`](#write_store_listing) | function | Encode a `StoreListing` onto a Cap'n Proto builder. |
@@ -7248,6 +7270,137 @@ Success payload of `Library.holdings`.
 - `holdings`: The holdings, in an order that says nothing about who they belong to.
 - `cursor`: Pass it to read the next page; absent on the last one.
   `None` when absent (wire zero value).
+
+Implements: `Clone`, `Debug`, `Default`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`
+
+### FingerprintQuery
+
+```rust
+pub struct FingerprintQuery {
+    pub cursor: Option<String>,
+    pub limit: Option<u32>,
+}
+```
+
+Params of `Library.fingerprints`.
+
+**Fields**
+
+- `cursor`: The page's cursor of the call before; absent starts over.
+  `None` when absent (wire zero value).
+- `limit`: Most copies to return, at most `maxActivityPage`; 0 means that many. A
+  page can hold fewer while more follow.
+  `None` when absent (wire zero value).
+
+Implements: `Clone`, `Debug`, `Default`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`
+
+### AudioFingerprint
+
+```rust
+pub struct AudioFingerprint {
+    pub algorithm: String,
+    pub digest: String,
+    pub hashes: u32,
+    pub duration_ms: u64,
+}
+```
+
+The fingerprint of one audio file: what it sounds like, not its bytes. Two
+files of the same recording have nearly the same one.
+
+**Fields**
+
+- `algorithm`: How it was made (`chromaprint-1`); fingerprints of different algorithms
+  cannot be compared.
+- `digest`: Lowercase hex SHA-256 of its bytes, which names it.
+- `hashes`: Number of 32-bit hashes in it.
+- `duration_ms`: Length of the audio it covers.
+
+Implements: `Clone`, `Debug`, `Default`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`
+
+### FingerprintedCopy
+
+```rust
+pub struct FingerprintedCopy {
+    pub work_id: Option<String>,
+    pub edition_id: String,
+    pub identifiers: Vec<Identifier>,
+    pub store: Option<String>,
+    pub files: Vec<AudioFingerprint>,
+}
+```
+
+One stored copy of an edition's audio, every file of which has a
+fingerprint.
+
+**Fields**
+
+- `work_id`: The book; absent only while the edition moves between works.
+  `None` when absent (wire zero value).
+- `edition_id`: The edition.
+- `identifiers`: The edition's own identifiers, without those of its work.
+- `store`: The store the copy was downloaded from, as its plugin's plain id
+  (`libro`); absent for an upload or when the library does not know.
+  `None` when absent (wire zero value).
+- `files`: Its audio files in playing order, at most `maxFingerprintFiles`.
+
+Implements: `Clone`, `Debug`, `Default`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`
+
+### FingerprintPage
+
+```rust
+pub struct FingerprintPage {
+    pub copies: Vec<FingerprintedCopy>,
+    pub cursor: Option<String>,
+}
+```
+
+Success payload of `Library.fingerprints`.
+
+**Fields**
+
+- `copies`: The copies, by edition id. Copies of one edition with the same
+  fingerprints are listed once.
+- `cursor`: Pass it to read the next page; absent on the last one.
+  `None` when absent (wire zero value).
+
+Implements: `Clone`, `Debug`, `Default`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`
+
+### FingerprintRead
+
+```rust
+pub struct FingerprintRead {
+    pub digest: String,
+    pub offset: u32,
+}
+```
+
+Params of `Library.fingerprint`.
+
+**Fields**
+
+- `digest`: `AudioFingerprint.digest`.
+- `offset`: First byte to answer; one past the end answers none.
+
+Implements: `Clone`, `Debug`, `Default`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`
+
+### FingerprintBytes
+
+```rust
+pub struct FingerprintBytes {
+    pub bytes: Vec<u8>,
+    pub size: u32,
+}
+```
+
+Success payload of `Library.fingerprint`.
+
+**Fields**
+
+- `bytes`: At most `maxFingerprintReadBytes` of the fingerprint: a byte with the
+  algorithm's number, then every hash in time order, big-endian. All of
+  them hash to its digest.
+- `size`: How long the whole fingerprint is.
 
 Implements: `Clone`, `Debug`, `Default`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`
 
@@ -17733,6 +17886,210 @@ Decode a `HoldingPageReply` union into a typed result.
 Returns a Cap'n Proto error when the discriminant names no known arm or a
 field is malformed. A default (all-zero) union reads as its first arm.
 
+### write_fingerprint_query
+
+```rust
+pub fn write_fingerprint_query(b: Builder<'_>, v: &FingerprintQuery) -> Result<()>
+```
+
+Encode a [`FingerprintQuery`](#fingerprintquery) onto a Cap'n Proto builder.
+
+#### Errors
+
+Returns a Cap'n Proto error when a list is too long or a nested field cannot be encoded.
+
+### read_fingerprint_query
+
+```rust
+pub fn read_fingerprint_query(r: Reader<'_>) -> Result<FingerprintQuery>
+```
+
+Decode a [`FingerprintQuery`](#fingerprintquery) from a Cap'n Proto reader.
+
+#### Errors
+
+Returns a Cap'n Proto error when a text field is not UTF-8 or a pointer is malformed.
+
+### write_audio_fingerprint
+
+```rust
+pub fn write_audio_fingerprint(b: Builder<'_>, v: &AudioFingerprint) -> Result<()>
+```
+
+Encode a [`AudioFingerprint`](#audiofingerprint) onto a Cap'n Proto builder.
+
+#### Errors
+
+Returns a Cap'n Proto error when a list is too long or a nested field cannot be encoded.
+
+### read_audio_fingerprint
+
+```rust
+pub fn read_audio_fingerprint(r: Reader<'_>) -> Result<AudioFingerprint>
+```
+
+Decode a [`AudioFingerprint`](#audiofingerprint) from a Cap'n Proto reader.
+
+#### Errors
+
+Returns a Cap'n Proto error when a text field is not UTF-8 or a pointer is malformed.
+
+### write_fingerprinted_copy
+
+```rust
+pub fn write_fingerprinted_copy(b: Builder<'_>, v: &FingerprintedCopy) -> Result<()>
+```
+
+Encode a [`FingerprintedCopy`](#fingerprintedcopy) onto a Cap'n Proto builder.
+
+#### Errors
+
+Returns a Cap'n Proto error when a list is too long or a nested field cannot be encoded.
+
+### read_fingerprinted_copy
+
+```rust
+pub fn read_fingerprinted_copy(r: Reader<'_>) -> Result<FingerprintedCopy>
+```
+
+Decode a [`FingerprintedCopy`](#fingerprintedcopy) from a Cap'n Proto reader.
+
+#### Errors
+
+Returns a Cap'n Proto error when a text field is not UTF-8 or a pointer is malformed.
+
+### write_fingerprint_page
+
+```rust
+pub fn write_fingerprint_page(b: Builder<'_>, v: &FingerprintPage) -> Result<()>
+```
+
+Encode a [`FingerprintPage`](#fingerprintpage) onto a Cap'n Proto builder.
+
+#### Errors
+
+Returns a Cap'n Proto error when a list is too long or a nested field cannot be encoded.
+
+### read_fingerprint_page
+
+```rust
+pub fn read_fingerprint_page(r: Reader<'_>) -> Result<FingerprintPage>
+```
+
+Decode a [`FingerprintPage`](#fingerprintpage) from a Cap'n Proto reader.
+
+#### Errors
+
+Returns a Cap'n Proto error when a text field is not UTF-8 or a pointer is malformed.
+
+### write_fingerprint_page_reply
+
+```rust
+pub fn write_fingerprint_page_reply(
+    b: Builder<'_>,
+    v: &Result<FingerprintPage, PluginError>,
+) -> Result<()>
+```
+
+Encode a `FingerprintPageReply` union from a typed result.
+
+#### Errors
+
+Returns a Cap'n Proto error when a nested field cannot be encoded.
+
+### read_fingerprint_page_reply
+
+```rust
+pub fn read_fingerprint_page_reply(
+    r: Reader<'_>,
+) -> Result<Result<FingerprintPage, PluginError>>
+```
+
+Decode a `FingerprintPageReply` union into a typed result.
+
+#### Errors
+
+Returns a Cap'n Proto error when the discriminant names no known arm or a
+field is malformed. A default (all-zero) union reads as its first arm.
+
+### write_fingerprint_read
+
+```rust
+pub fn write_fingerprint_read(b: Builder<'_>, v: &FingerprintRead) -> Result<()>
+```
+
+Encode a [`FingerprintRead`](#fingerprintread) onto a Cap'n Proto builder.
+
+#### Errors
+
+Returns a Cap'n Proto error when a list is too long or a nested field cannot be encoded.
+
+### read_fingerprint_read
+
+```rust
+pub fn read_fingerprint_read(r: Reader<'_>) -> Result<FingerprintRead>
+```
+
+Decode a [`FingerprintRead`](#fingerprintread) from a Cap'n Proto reader.
+
+#### Errors
+
+Returns a Cap'n Proto error when a text field is not UTF-8 or a pointer is malformed.
+
+### write_fingerprint_bytes
+
+```rust
+pub fn write_fingerprint_bytes(b: Builder<'_>, v: &FingerprintBytes) -> Result<()>
+```
+
+Encode a [`FingerprintBytes`](#fingerprintbytes) onto a Cap'n Proto builder.
+
+#### Errors
+
+Returns a Cap'n Proto error when a list is too long or a nested field cannot be encoded.
+
+### read_fingerprint_bytes
+
+```rust
+pub fn read_fingerprint_bytes(r: Reader<'_>) -> Result<FingerprintBytes>
+```
+
+Decode a [`FingerprintBytes`](#fingerprintbytes) from a Cap'n Proto reader.
+
+#### Errors
+
+Returns a Cap'n Proto error when a text field is not UTF-8 or a pointer is malformed.
+
+### write_fingerprint_bytes_reply
+
+```rust
+pub fn write_fingerprint_bytes_reply(
+    b: Builder<'_>,
+    v: &Result<FingerprintBytes, PluginError>,
+) -> Result<()>
+```
+
+Encode a `FingerprintBytesReply` union from a typed result.
+
+#### Errors
+
+Returns a Cap'n Proto error when a nested field cannot be encoded.
+
+### read_fingerprint_bytes_reply
+
+```rust
+pub fn read_fingerprint_bytes_reply(
+    r: Reader<'_>,
+) -> Result<Result<FingerprintBytes, PluginError>>
+```
+
+Decode a `FingerprintBytesReply` union into a typed result.
+
+#### Errors
+
+Returns a Cap'n Proto error when the discriminant names no known arm or a
+field is malformed. A default (all-zero) union reads as its first arm.
+
 ### write_store_search
 
 ```rust
@@ -18011,7 +18368,7 @@ when the decoded value does not survive `write_*` then `read_*` intact.
 ### READ_ANY_COUNT
 
 ```rust
-pub const READ_ANY_COUNT: u16 = 329;
+pub const READ_ANY_COUNT: u16 = 337;
 ```
 
 Number of root structs [`read_any_message`](#read_any_message) can decode; selectors are

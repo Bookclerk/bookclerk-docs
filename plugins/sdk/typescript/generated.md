@@ -1495,6 +1495,48 @@ IEEE 754 32-bit floats each, concatenated. Every number is finite.
 
 ***
 
+### AudioFingerprint
+
+The fingerprint of one audio file: what it sounds like, not its bytes. Two
+files of the same recording have nearly the same one.
+
+#### Properties
+
+##### algorithm
+
+```ts
+algorithm: string;
+```
+
+How it was made (`chromaprint-1`); fingerprints of different algorithms
+cannot be compared.
+
+##### digest
+
+```ts
+digest: string;
+```
+
+Lowercase hex SHA-256 of its bytes, which names it.
+
+##### durationMs
+
+```ts
+durationMs: number;
+```
+
+Length of the audio it covers.
+
+##### hashes
+
+```ts
+hashes: number;
+```
+
+Number of 32-bit hashes in it.
+
+***
+
 ### AuthenticateUserParams
 
 Params of `Oidc.authenticateUser`.
@@ -7014,6 +7056,161 @@ Library / storefront title id to download.
 
 ***
 
+### FingerprintBytes
+
+Success payload of `Library.fingerprint`.
+
+#### Properties
+
+##### bytes
+
+```ts
+bytes: Uint8Array;
+```
+
+At most `maxFingerprintReadBytes` of the fingerprint: a byte with the
+algorithm's number, then every hash in time order, big-endian. All of
+them hash to its digest.
+
+##### size
+
+```ts
+size: number;
+```
+
+How long the whole fingerprint is.
+
+***
+
+### FingerprintedCopy
+
+One stored copy of an edition's audio, every file of which has a
+fingerprint.
+
+#### Properties
+
+##### editionId
+
+```ts
+editionId: string;
+```
+
+The edition.
+
+##### files
+
+```ts
+files: AudioFingerprint[];
+```
+
+Its audio files in playing order, at most `maxFingerprintFiles`.
+
+##### identifiers
+
+```ts
+identifiers: Identifier[];
+```
+
+The edition's own identifiers, without those of its work.
+
+##### store?
+
+```ts
+store?: string;
+```
+
+The store the copy was downloaded from, as its plugin's plain id
+(`libro`); absent for an upload or when the library does not know.
+Omitted when absent (wire zero value).
+
+##### workId?
+
+```ts
+workId?: string;
+```
+
+The book; absent only while the edition moves between works.
+Omitted when absent (wire zero value).
+
+***
+
+### FingerprintPage
+
+Success payload of `Library.fingerprints`.
+
+#### Properties
+
+##### copies
+
+```ts
+copies: FingerprintedCopy[];
+```
+
+The copies, by edition id. Copies of one edition with the same
+fingerprints are listed once.
+
+##### cursor?
+
+```ts
+cursor?: string;
+```
+
+Pass it to read the next page; absent on the last one.
+Omitted when absent (wire zero value).
+
+***
+
+### FingerprintQuery
+
+Params of `Library.fingerprints`.
+
+#### Properties
+
+##### cursor?
+
+```ts
+cursor?: string;
+```
+
+The page's cursor of the call before; absent starts over.
+Omitted when absent (wire zero value).
+
+##### limit?
+
+```ts
+limit?: number;
+```
+
+Most copies to return, at most `maxActivityPage`; 0 means that many. A
+page can hold fewer while more follow.
+Omitted when absent (wire zero value).
+
+***
+
+### FingerprintRead
+
+Params of `Library.fingerprint`.
+
+#### Properties
+
+##### digest
+
+```ts
+digest: string;
+```
+
+`AudioFingerprint.digest`.
+
+##### offset
+
+```ts
+offset: number;
+```
+
+First byte to answer; one past the end answers none.
+
+***
+
 ### FinishedSet
 
 Marks a book finished, or not finished again.
@@ -8306,10 +8503,10 @@ Opaque JSON metadata text, at most `maxKvMetadataBytes`; empty means none.
 ### Library
 
 `LIBRARY` binding: looks up the books the library knows, how far their
-downloads are and who has them, and asks for a download. Each part belongs to
-one consent scope (`library.books`, `library.downloads`,
-`library.holdings`); a call whose scope the operator did not approve answers
-`forbidden`.
+downloads are, who has them and what their stored audio sounds like, and asks
+for a download. Each part belongs to one consent scope (`library.books`,
+`library.downloads`, `library.holdings`, `library.fingerprints`); a call whose
+scope the operator did not approve answers `forbidden`.
 
 #### Methods
 
@@ -8332,6 +8529,48 @@ How far the downloads of editions are. Needs `library.downloads:read`.
 `Promise`\<[`DownloadPageReply`](#downloadpagereply)\>
 
 [DownloadPageReply](#downloadpagereply)
+
+##### fingerprint()
+
+```ts
+fingerprint(params): Promise<FingerprintBytesReply>;
+```
+
+One fingerprint's bytes, a stretch at a time. Needs
+`library.fingerprints:read`.
+
+###### Parameters
+
+| Parameter | Type | Description |
+| ------ | ------ | ------ |
+| `params` | [`FingerprintRead`](#fingerprintread) | Which one, and from where. |
+
+###### Returns
+
+`Promise`\<[`FingerprintBytesReply`](#fingerprintbytesreply)\>
+
+[FingerprintBytesReply](#fingerprintbytesreply)
+
+##### fingerprints()
+
+```ts
+fingerprints(params): Promise<FingerprintPageReply>;
+```
+
+The audio fingerprints of the copies the library stores, copy by copy.
+Needs `library.fingerprints:read`.
+
+###### Parameters
+
+| Parameter | Type | Description |
+| ------ | ------ | ------ |
+| `params` | [`FingerprintQuery`](#fingerprintquery) | The page. |
+
+###### Returns
+
+`Promise`\<[`FingerprintPageReply`](#fingerprintpagereply)\>
+
+[FingerprintPageReply](#fingerprintpagereply)
 
 ##### get()
 
@@ -19978,6 +20217,43 @@ type FetchTitleReply =
 ```
 
 Result union of `ContentSource.fetchTitle`.
+
+***
+
+### FingerprintBytesReply
+
+```ts
+type FingerprintBytesReply = 
+  | {
+  kind: "ok";
+  value: FingerprintBytes;
+}
+  | {
+  kind: "err";
+  value: PluginError;
+};
+```
+
+Result union of `Library.fingerprint`. One the library no longer stores is
+`not_found`.
+
+***
+
+### FingerprintPageReply
+
+```ts
+type FingerprintPageReply = 
+  | {
+  kind: "ok";
+  value: FingerprintPage;
+}
+  | {
+  kind: "err";
+  value: PluginError;
+};
+```
+
+Result union of `Library.fingerprints`.
 
 ***
 

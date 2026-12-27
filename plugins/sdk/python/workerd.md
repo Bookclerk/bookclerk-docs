@@ -49,6 +49,7 @@ Outside the isolate (authoring / unit tests), lightweight stubs stand in for
 | [`LibraryBinding`](#librarybinding) | class | `LIBRARY` binding, present when an Administrator approved any part of it. |
 | [`LibraryBooks`](#librarybooks) | class | `env.LIBRARY.books`: the books the library has. |
 | [`LibraryDownloads`](#librarydownloads) | class | `env.LIBRARY.downloads`: how far downloads are, and asking for one. |
+| [`LibraryFingerprints`](#libraryfingerprints) | class | `env.LIBRARY.fingerprints`: what the stored audio sounds like. |
 | [`LibraryHoldings`](#libraryholdings) | class | `env.LIBRARY.holdings`: who bought or shared which editions. |
 | [`PatronsBinding`](#patronsbinding) | class | `PATRONS` binding, present when an Administrator approved `[bindings.patrons]`. |
 | [`ProgressActivity`](#progressactivity) | class | `env.ACTIVITY.progress`: how far patrons are, and their shelves. |
@@ -2146,6 +2147,7 @@ again.
 - `books`: The books the library has.
 - `downloads`: How far downloads are, and asking for one.
 - `holdings`: Who bought or shared which editions.
+- `fingerprints`: What the stored audio sounds like.
 
 #### LibraryBinding.__init__
 
@@ -2299,6 +2301,63 @@ Needs `library.downloads:write`. It waits its turn like any other.
 **Returns**
 
 `unchanged` when the library has the book, or was asked before.
+
+### LibraryFingerprints
+
+```python
+class LibraryFingerprints
+```
+
+`env.LIBRARY.fingerprints`: what the stored audio sounds like.
+
+A fingerprint identifies a recording and cannot be played.
+
+#### LibraryFingerprints.__init__
+
+```python
+def __init__(self, stub: Any) -> None
+```
+
+#### LibraryFingerprints.list
+
+```python
+async def list(
+    self,
+    *,
+    cursor: str | None=None,
+    limit: int | None=None,
+) -> abi.FingerprintPage
+```
+
+List the stored copies whose every audio file has a fingerprint.
+
+**Args**
+
+- `cursor`: `cursor` of the page before; `None` starts over.
+- `limit`: Most copies to return, at most `MAX_ACTIVITY_PAGE`.
+
+**Returns**
+
+One page, by edition; it can hold fewer copies than asked for
+while more follow.
+
+#### LibraryFingerprints.get
+
+```python
+async def get(self, digest: str, offset: int=0) -> abi.FingerprintBytes
+```
+
+Read one fingerprint's bytes, which together hash to its digest.
+
+**Args**
+
+- `digest`: `digest` of the fingerprint.
+- `offset`: First byte wanted.
+
+**Returns**
+
+At most `MAX_FINGERPRINT_READ_BYTES` bytes, and the size of the
+whole fingerprint.
 
 ### LibraryHoldings
 

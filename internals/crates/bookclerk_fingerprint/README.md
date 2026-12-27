@@ -30,6 +30,7 @@ Chromaprint's own compressed encoding.
 ## Modules
 
 - [`segment`](segment.md): One stored piece of a print: up to `MAX_HASHES` hashes in Chromaprint's compressed encoding, the one `fpcalc` prints (before its base64) and AcoustID accepts.
+- [`window`](window.md): A stretch of a print's bytes, cut from the few stored segments that hold it.
 
 ## Structs
 

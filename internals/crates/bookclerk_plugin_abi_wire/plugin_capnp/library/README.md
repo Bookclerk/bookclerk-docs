@@ -18,6 +18,10 @@
 | [`RequestDownloadResults`](#requestdownloadresults) | type alias |  |
 | [`HoldingsParams`](#holdingsparams) | type alias |  |
 | [`HoldingsResults`](#holdingsresults) | type alias |  |
+| [`FingerprintsParams`](#fingerprintsparams) | type alias |  |
+| [`FingerprintsResults`](#fingerprintsresults) | type alias |  |
+| [`FingerprintParams`](#fingerprintparams) | type alias |  |
+| [`FingerprintResults`](#fingerprintresults) | type alias |  |
 
 ## Modules
 
@@ -33,6 +37,10 @@
 - [`request_download_results`](request_download_results.md)
 - [`holdings_params`](holdings_params.md)
 - [`holdings_results`](holdings_results.md)
+- [`fingerprints_params`](fingerprints_params.md)
+- [`fingerprints_results`](fingerprints_results.md)
+- [`fingerprint_params`](fingerprint_params.md)
+- [`fingerprint_results`](fingerprint_results.md)
 
 ## Traits
 
@@ -69,6 +77,16 @@ pub trait Server: 'static {
         self: Rc<Self>,
         _: HoldingsParams,
         _: HoldingsResults,
+    ) -> impl Future<Output = Result<(), Error>> + 'static;
+    fn fingerprints(
+        self: Rc<Self>,
+        _: FingerprintsParams,
+        _: FingerprintsResults,
+    ) -> impl Future<Output = Result<(), Error>> + 'static;
+    fn fingerprint(
+        self: Rc<Self>,
+        _: FingerprintParams,
+        _: FingerprintResults,
     ) -> impl Future<Output = Result<(), Error>> + 'static;
 }
 ```
@@ -130,6 +148,26 @@ fn holdings(
     self: Rc<Self>,
     _: HoldingsParams,
     _: HoldingsResults,
+) -> impl Future<Output = Result<(), Error>> + 'static
+```
+
+#### Server::fingerprints
+
+```rust
+fn fingerprints(
+    self: Rc<Self>,
+    _: FingerprintsParams,
+    _: FingerprintsResults,
+) -> impl Future<Output = Result<(), Error>> + 'static
+```
+
+#### Server::fingerprint
+
+```rust
+fn fingerprint(
+    self: Rc<Self>,
+    _: FingerprintParams,
+    _: FingerprintResults,
 ) -> impl Future<Output = Result<(), Error>> + 'static
 ```
 
@@ -254,6 +292,44 @@ Creates a request with an allocation hint for its first segment.
 Use the estimated size of the params struct and its contents (as returned by
 `total_size()`), excluding RPC overhead. The message can grow beyond the hint.
 
+#### Client::fingerprints_request
+
+```rust
+pub fn fingerprints_request(&self) -> Request<Owned, Owned>
+```
+
+#### Client::fingerprints_request_with_size_hint
+
+```rust
+pub fn fingerprints_request_with_size_hint(
+    &self,
+    size_hint: MessageSize,
+) -> Request<Owned, Owned>
+```
+
+Creates a request with an allocation hint for its first segment.
+Use the estimated size of the params struct and its contents (as returned by
+`total_size()`), excluding RPC overhead. The message can grow beyond the hint.
+
+#### Client::fingerprint_request
+
+```rust
+pub fn fingerprint_request(&self) -> Request<Owned, Owned>
+```
+
+#### Client::fingerprint_request_with_size_hint
+
+```rust
+pub fn fingerprint_request_with_size_hint(
+    &self,
+    size_hint: MessageSize,
+) -> Request<Owned, Owned>
+```
+
+Creates a request with an allocation hint for its first segment.
+Use the estimated size of the params struct and its contents (as returned by
+`total_size()`), excluding RPC overhead. The message can grow beyond the hint.
+
 Implements: `Clone`, `FromClientHook`, `FromPointerBuilder<'a>`, `FromPointerReader<'a>`, `FromServer<_S>`, `HasTypeId`, `SetterInput<Owned>`
 
 ### Owned
@@ -357,4 +433,28 @@ pub type HoldingsParams = Params<Owned>;
 
 ```rust
 pub type HoldingsResults = Results<Owned>;
+```
+
+### FingerprintsParams
+
+```rust
+pub type FingerprintsParams = Params<Owned>;
+```
+
+### FingerprintsResults
+
+```rust
+pub type FingerprintsResults = Results<Owned>;
+```
+
+### FingerprintParams
+
+```rust
+pub type FingerprintParams = Params<Owned>;
+```
+
+### FingerprintResults
+
+```rust
+pub type FingerprintResults = Results<Owned>;
 ```

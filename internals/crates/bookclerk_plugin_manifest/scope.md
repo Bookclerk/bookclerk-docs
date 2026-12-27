@@ -194,6 +194,7 @@ pub enum ScopeArea {
     LibraryBooks,
     LibraryDownloads,
     LibraryHoldings,
+    LibraryFingerprints,
     ActivityWishlist,
     ActivityFollows,
     ActivityProgress,
@@ -213,6 +214,7 @@ What a scope is about: one leaf of the scope tree.
 - `LibraryBooks`: `library.books`: which books the library knows, and their details.
 - `LibraryDownloads`: `library.downloads`: downloads, uploads and intake batches.
 - `LibraryHoldings`: `library.holdings`: who has a book.
+- `LibraryFingerprints`: `library.fingerprints`: what the stored audio sounds like.
 - `ActivityWishlist`: `activity.wishlist`: wishes.
 - `ActivityFollows`: `activity.follows`: followed series, authors and narrators.
 - `ActivityProgress`: `activity.progress`: progress and reading status.

@@ -426,6 +426,7 @@ them does.
 | [`load_ingress_settings`](#load_ingress_settings) | function | Loads the `core.ingress` document. |
 | [`record_started`](#record_started) | function | Records what `instance` reported from `Ingress.start`. |
 | [`set_ingress_exposure`](#set_ingress_exposure) | function | Sets what public traffic may reach. |
+| [`clear_generated_secret`](#clear_generated_secret) | function | Forgets the secret the library made for `key`, so that it makes a new one when the plugin next starts. A running plugin keeps the old one until then. |
 | [`import_instance_config_if_absent`](#import_instance_config_if_absent) | function | Inserts the document when it is absent. |
 | [`load_instance_config`](#load_instance_config) | function | Loads and parses the instance config document. |
 | [`parse_setting_text`](#parse_setting_text) | function | Parses an operator-typed value for `key` according to the schema. |
@@ -439,7 +440,7 @@ them does.
 | [`create_node_local_instance`](#create_node_local_instance) | function | Inserts a node-local instance of `plugin_key` owned by `node_id` (H-2): it adds to the library's outputs on that node only, and a deployment of it to any other node, or a placement, is refused. |
 | [`create_plugin_instance`](#create_plugin_instance) | function | Inserts a new instance for `plugin_key`. |
 | [`default_instance_for_key`](#default_instance_for_key) | function | The instance a host routes to when a job does not pin one: the `plugin_instance_defaults` claim for `plugin_key`, else the oldest row. |
-| [`delete_plugin_instance`](#delete_plugin_instance) | function | Deletes an instance that has no deployments. Its configuration document, audit rows, and sealed secrets are left for retention cleanup. |
+| [`delete_plugin_instance`](#delete_plugin_instance) | function | Deletes an instance that has no deployments, with its sealed secrets. Its configuration document and audit rows are left for retention cleanup. |
 | [`ensure_plugin_instance`](#ensure_plugin_instance) | function | Returns the existing instance for `plugin_key`, or inserts one. |
 | [`find_plugin_instance_by_key`](#find_plugin_instance_by_key) | function | Earliest instance row for `plugin_key`, if any. |
 | [`list_all_plugin_instances`](#list_all_plugin_instances) | function | Every instance row, ordered by plugin key then creation time. |
@@ -11458,6 +11459,27 @@ Sets what public traffic may reach.
 
 Returns an error when the actor may not write or the write fails.
 
+### clear_generated_secret
+
+```rust
+pub async fn clear_generated_secret(
+    store: &LibraryStore,
+    instance_id: &PluginInstanceId,
+    plugin_key: &str,
+    schema: &SettingsSchema,
+    key: &str,
+) -> Result<()>
+```
+
+Forgets the secret the library made for `key`, so that it makes a new one
+when the plugin next starts. A running plugin keeps the old one until
+then.
+
+#### Errors
+
+Returns an error when `schema` declares no such secret, or the delete
+fails.
+
 ### import_instance_config_if_absent
 
 ```rust
@@ -11724,8 +11746,8 @@ pub async fn delete_plugin_instance(
 ) -> Result<()>
 ```
 
-Deletes an instance that has no deployments. Its configuration document,
-audit rows, and sealed secrets are left for retention cleanup.
+Deletes an instance that has no deployments, with its sealed secrets. Its
+configuration document and audit rows are left for retention cleanup.
 
 #### Errors
 

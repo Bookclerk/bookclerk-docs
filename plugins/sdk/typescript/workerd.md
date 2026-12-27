@@ -1862,6 +1862,12 @@ Re-exports [LibraryDownloads](README.md#librarydownloads)
 
 ***
 
+### LibraryFingerprints
+
+Re-exports [LibraryFingerprints](README.md#libraryfingerprints)
+
+***
+
 ### LibraryHoldings
 
 Re-exports [LibraryHoldings](README.md#libraryholdings)

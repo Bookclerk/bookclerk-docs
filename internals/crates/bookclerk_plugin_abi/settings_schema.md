@@ -23,6 +23,7 @@ pinned in the library database at enrollment.
 | [`MAX_SETTING_STRING_BYTES`](#max_setting_string_bytes) | constant | Maximum UTF-8 size of one string setting value. |
 | [`MAX_TABLE_COLUMNS`](#max_table_columns) | constant | Maximum columns one `SettingKind::Table` setting may declare. |
 | [`MAX_TABLE_ROWS`](#max_table_rows) | constant | Maximum rows one `SettingKind::Table` value may hold. |
+| [`GENERATED_SECRET_BYTES`](#generated_secret_bytes) | constant | Random bytes in a secret the library makes (`SettingSpec::generated`): as many as an Ed25519 or HMAC-SHA-256 key takes. The plugin gets them as 43 characters of base64url without padding. |
 
 ## Structs
 
@@ -58,6 +59,7 @@ pub struct SettingSpec {
     pub columns: Vec<SettingSpec>,
     pub network: Option<SettingNetwork>,
     pub default_port: Option<u16>,
+    pub generated: bool,
 }
 ```
 
@@ -83,6 +85,11 @@ One `[[settings]]` entry.
 - `default_port`: Port used when a [`Self::network`](#settingspec) value names none: required for a
   bare `tcp` host, and replaces 443 for a bare `fetch` host. Allowed only
   with `network`; 1-65535.
+- `generated`: Whether the library makes the value itself: [`GENERATED_SECRET_BYTES`](#generated_secret_bytes)
+  random bytes in base64url, sealed before the plugin first gets them
+  and the same from then on. Nobody can set or read it; clearing it
+  makes a new one. Only a top-level [`SettingKind::Secret`](#settingkind) entry that
+  is not [`Self::required`](#settingspec) may declare it.
 
 #### SettingSpec::label_or_key
 
@@ -246,11 +253,20 @@ rejected with a message naming the key.
 pub fn check_secret_key(&self, key: &str) -> Result<(), String>
 ```
 
-Checks one secret ref key against the schema.
+Checks one secret ref key against the schema: a secret somebody sets.
 
 ##### Errors
 
-Returns a message when `key` is not a declared secret.
+Returns a message when `key` is not a declared secret, or is one the
+library makes itself.
+
+#### SettingsSchema::generated_secret_keys
+
+```rust
+pub fn generated_secret_keys(&self) -> impl Iterator<Item = &str>
+```
+
+Keys of the secrets the library makes itself.
 
 #### SettingsSchema::required_secret_keys
 
@@ -453,3 +469,13 @@ pub const MAX_TABLE_ROWS: usize = 64;
 ```
 
 Maximum rows one [`SettingKind::Table`](#settingkind) value may hold.
+
+### GENERATED_SECRET_BYTES
+
+```rust
+pub const GENERATED_SECRET_BYTES: usize = 32;
+```
+
+Random bytes in a secret the library makes ([`SettingSpec::generated`](#settingspec)):
+as many as an Ed25519 or HMAC-SHA-256 key takes. The plugin gets them as
+43 characters of base64url without padding.

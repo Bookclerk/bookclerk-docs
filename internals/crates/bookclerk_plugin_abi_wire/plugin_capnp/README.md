@@ -141,6 +141,8 @@ Included at crate root because `capnpc` emits `crate::plugin_capnp` paths.
 | [`DISCOVER_CALLS_PER_MINUTE`](#discover_calls_per_minute) | constant |  |
 | [`MAX_STORE_BOOK_PAGE`](#max_store_book_page) | constant |  |
 | [`MAX_SEARCH_TEXT_BYTES`](#max_search_text_bytes) | constant |  |
+| [`MAX_FINGERPRINT_FILES`](#max_fingerprint_files) | constant |  |
+| [`MAX_FINGERPRINT_READ_BYTES`](#max_fingerprint_read_bytes) | constant |  |
 | [`MAX_DATA_POINTS_PER_INVOCATION`](#max_data_points_per_invocation) | constant |  |
 | [`DATA_POINTS_PER_MINUTE`](#data_points_per_minute) | constant |  |
 | [`MAX_DATASET_SERIES`](#max_dataset_series) | constant |  |
@@ -696,6 +698,14 @@ Included at crate root because `capnpc` emits `crate::plugin_capnp` paths.
 - [`holding_entry`](holding_entry.md)
 - [`holding_page`](holding_page.md)
 - [`holding_page_reply`](holding_page_reply.md)
+- [`fingerprint_query`](fingerprint_query.md)
+- [`audio_fingerprint`](audio_fingerprint.md)
+- [`fingerprinted_copy`](fingerprinted_copy.md)
+- [`fingerprint_page`](fingerprint_page.md)
+- [`fingerprint_page_reply`](fingerprint_page_reply.md)
+- [`fingerprint_read`](fingerprint_read.md)
+- [`fingerprint_bytes`](fingerprint_bytes.md)
+- [`fingerprint_bytes_reply`](fingerprint_bytes_reply.md)
 - [`store_search`](store_search.md)
 - [`store_listing`](store_listing.md)
 - [`store_book`](store_book.md)
@@ -2011,6 +2021,18 @@ pub const MAX_STORE_BOOK_PAGE: u32 = 48;
 
 ```rust
 pub const MAX_SEARCH_TEXT_BYTES: u32 = 256;
+```
+
+### MAX_FINGERPRINT_FILES
+
+```rust
+pub const MAX_FINGERPRINT_FILES: u32 = 2000;
+```
+
+### MAX_FINGERPRINT_READ_BYTES
+
+```rust
+pub const MAX_FINGERPRINT_READ_BYTES: u32 = 131072;
 ```
 
 ### MAX_DATA_POINTS_PER_INVOCATION

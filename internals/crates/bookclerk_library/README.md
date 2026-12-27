@@ -394,7 +394,9 @@ the external guest RPC. This crate owns the greenfield schema
 - [`secrets::bytes_to_b64_string`](../bookclerk_secrets/secrets/README.md#bytes_to_b64_string)
 - [`secrets::delete_secret`](secrets.md#delete_secret)
 - [`secrets::delete_secrets_for_account`](secrets.md#delete_secrets_for_account)
+- [`secrets::delete_secrets_for_instance`](secrets.md#delete_secrets_for_instance)
 - [`secrets::get_secret`](secrets.md#get_secret)
+- [`secrets::insert_secret_if_absent`](secrets.md#insert_secret_if_absent)
 - [`secrets::list_secrets`](secrets.md#list_secrets)
 - [`secrets::secret_account_type`](../bookclerk_secrets/secrets/secret_account_type.md)
 - [`secrets::secret_kind`](../bookclerk_secrets/secrets/secret_kind.md)
@@ -732,6 +734,7 @@ the external guest RPC. This crate owns the greenfield schema
 - `store::player_catalog::PlayerFacet`
 - `store::player_catalog::PlayerItem`
 - `store::plugin_databases::PluginDatabaseRecord`
+- `store::plugin_fingerprints::PrintSegments`
 - `store::plugin_kv::KvEntry`
 - `store::plugin_kv::KvListPage`
 - `store::plugin_kv::KvPutOutcome`

@@ -1564,6 +1564,27 @@ Most files in one `PlainFetch.files` list; the host refuses more.
 
 ***
 
+### MAX\_FINGERPRINT\_FILES
+
+```ts
+const MAX_FINGERPRINT_FILES: 2000;
+```
+
+Most audio files in one `FingerprintedCopy`. A copy in more files is left
+out of the listing.
+
+***
+
+### MAX\_FINGERPRINT\_READ\_BYTES
+
+```ts
+const MAX_FINGERPRINT_READ_BYTES: 131072;
+```
+
+Most bytes one `Library.fingerprint` call answers.
+
+***
+
 ### MAX\_GENRE\_LABEL\_PIECE\_BYTES
 
 ```ts
