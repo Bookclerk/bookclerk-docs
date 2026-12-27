@@ -5174,7 +5174,10 @@ def py(value: Any) -> Any
 Convert a JS value delivered over Workers RPC into plain Python.
 
 `JsProxy` objects are converted with `to_py()` (`Uint8Array` →
-`bytes` at any depth); Python values pass through unchanged.
+`bytes` at any depth). The Workers runtime converts the arguments of a
+call before the handler sees them, so a `dict` or `list` may hold
+`memoryview` values too, and those become `bytes` the same way. Other
+Python values pass through unchanged.
 
 **Args**
 
