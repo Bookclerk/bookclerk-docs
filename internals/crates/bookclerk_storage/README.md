@@ -27,7 +27,9 @@ Product narrative: destination sections in `docs/server/configuration.md`. Style
 | [`ensure_scalar_len`](#ensure_scalar_len) | function | Rejects a scalar put whose buffer already exceeds `limit`. |
 | [`normalize_range`](#normalize_range) | function | Normalizes an internal range. |
 | [`parse_sha256_hex`](#parse_sha256_hex) | function | Parses a hex SHA-256 (64 hex chars) into raw bytes. |
+| [`read_object`](#read_object) | function | Reads a whole object of at most `limit` bytes through `crate::StorageBackend::get_stream`. |
 | [`read_scalar_body`](#read_scalar_body) | function | Reads at most `limit + 1` bytes. |
+| [`read_sized_body`](#read_sized_body) | function | Reads a body that must hold exactly `size` bytes, at most `limit`. |
 | [`reject_scalar_hint`](#reject_scalar_hint) | function | Early-reject when a HEAD/stat hint already exceeds `limit`. |
 | [`sha256_field_from_raw`](#sha256_field_from_raw) | function | Validates a raw SHA-256 field (ABI `Data`, 32 bytes) into hex. |
 | [`node_placement_id`](#node_placement_id) | function | This node's id, or a process-lifetime id when the node identity cannot be read. |
@@ -1374,6 +1376,40 @@ Parses a hex SHA-256 (64 hex chars) into raw bytes.
 
 Returns [`StorageError::Integrity`](#storageerror) when the shape is wrong.
 
+### read_object
+
+```rust
+pub async fn read_object(
+    backend: &dyn StorageBackend,
+    key: &str,
+    limit: u64,
+) -> Result<Bytes>
+```
+
+Reads a whole object of at most `limit` bytes through
+[`crate::StorageBackend::get_stream`](#storagebackendget_stream).
+
+For the objects that fit in memory but may be larger than
+[`crate::StorageBackend::get`](#storagebackendget) takes, such as a cover image. The caller
+names the limit that fits what it reads.
+
+#### Arguments
+
+* `backend` - The storage that holds the object.
+* `key` - The object's key.
+* `limit` - The most bytes to accept. At most one byte more is read.
+
+#### Returns
+
+The object's bytes, as many as the storage says it has.
+
+#### Errors
+
+[`StorageError::NotFound`](#storageerror) when there is no such object,
+[`StorageError::PayloadTooLarge`](#storageerror) when it is larger than `limit`,
+[`StorageError::Integrity`](#storageerror) when the body ends before or after the
+size the storage gave, and the backend's own failures otherwise.
+
 ### read_scalar_body
 
 ```rust
@@ -1392,6 +1428,39 @@ content length.
 #### Errors
 
 Returns [`StorageError::PayloadTooLarge`](#storageerror) or [`StorageError::Io`](#storageerror).
+
+### read_sized_body
+
+```rust
+pub async fn read_sized_body(
+    body: Pin<Box<dyn AsyncRead + Send>>,
+    size: u64,
+    limit: u64,
+) -> Result<Bytes>
+```
+
+Reads a body that must hold exactly `size` bytes, at most `limit`.
+
+A storage plugin says how large an object is and then streams it, and
+neither is trusted: this is what holds one to the other. The
+`sized_body` fuzz target drives it.
+
+#### Arguments
+
+* `body` - The object's bytes as the storage streams them.
+* `size` - The object's size in bytes, as the storage gave it.
+* `limit` - The most bytes to accept. At most one byte more is read.
+
+#### Returns
+
+The whole body, `size` bytes long.
+
+#### Errors
+
+[`StorageError::PayloadTooLarge`](#storageerror) when `size` or the body is larger than
+`limit` (nothing is read when `size` is), [`StorageError::Integrity`](#storageerror)
+when the body holds another number of bytes than `size`, and
+[`StorageError::Io`](#storageerror) when it cannot be read.
 
 ### reject_scalar_hint
 

@@ -317,7 +317,7 @@ pub async fn post_library_consent_revoke(
 pub async fn post_library_scan(
     __arg0: State<Arc<AppState>>,
     __arg1: Path<String>,
-    body: Option<Json<LibraryScanBody>>,
+    body: Option<Json<Option<LibraryScanBody>>>,
 ) -> Result<Json<LibraryScanPlanned>, Response>
 ```
 

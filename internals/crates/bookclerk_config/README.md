@@ -85,6 +85,7 @@ Product narrative: `docs/server/configuration.md`, `docs/server/diagnostics.md`.
 | [`CacheSettingKey`](#cachesettingkey) | enum | A `cache.*` settings key. |
 | [`DatabasePluginKind`](#databasepluginkind) | enum | Which first-party database plugin is active. |
 | [`ProcessRole`](#processrole) | enum | Which kind of Bookclerk process installed the subscriber. |
+| [`UploadError`](#uploaderror) | enum | Why a diagnostics report did not reach the collector's store. |
 | [`ConfigError`](#configerror) | enum | Errors produced while loading or validating configuration. |
 | [`FileTimestampMode`](#filetimestampmode) | enum | Which timestamp to apply after acquire (`CreationTime` / `LastWriteTime`). |
 | [`PathSanitizationMode`](#pathsanitizationmode) | enum | How to sanitize storage path segments when `crate::OutputConfig::replacement_characters` is empty (explicit rules always win). |
@@ -692,17 +693,43 @@ Explicit failure uploads bypass the burst cooldown so a recent burst cannot
 suppress `cli_error` / `job_failed` reports. If another upload is in flight,
 this waits briefly for the slot rather than dropping the request.
 
+#### DiagnosticsHandle::upload_best_effort
+
+```rust
+pub fn upload_best_effort(&self, trigger: &str)
+```
+
+Uploads the current ring buffer (blocking) for a caller that can do
+nothing about a failure: the panic hook and the CLI's exit path. A
+failure is noted on stderr.
+
+##### Arguments
+
+* `trigger` - Why the report is sent.
+
 #### DiagnosticsHandle::upload_blocking
 
 ```rust
-pub fn upload_blocking(&self, trigger: &str)
+pub fn upload_blocking(&self, trigger: &str) -> Result<Option<ReportId>, UploadError>
 ```
 
-Best-effort upload of the current ring buffer (blocking).
+Uploads the current ring buffer and waits for the collector's answer.
 
-Used by the panic hook, CLI exit path, and tests. Waits for any in-flight
-upload to finish (serialized upload gate) so crash reports
-are not dropped and concurrent POSTs cannot overlap.
+Waits for any in-flight upload to finish (serialized upload gate), so
+reports are not dropped and concurrent POSTs cannot overlap.
+
+##### Arguments
+
+* `trigger` - Why the report is sent.
+
+##### Returns
+
+The accepted report's ID, or `None` when the collector accepted it
+but its reply names none.
+
+##### Errors
+
+Returns why the report was not sent or not accepted.
 
 Implements: `Clone`
 
@@ -3598,6 +3625,28 @@ Name reported in uploads and check-ins (`daemon`, `desktop`, `cli`).
 
 Implements: `Clone`, `Copy`, `Debug`, `Default`, `Eq`, `PartialEq`
 
+### UploadError
+
+```rust
+pub enum UploadError {
+    NotSharing,
+    LimitReached,
+    Failed(String),
+}
+```
+
+Why a diagnostics report did not reach the collector's store.
+
+**Variants**
+
+- `NotSharing`: Report sharing is off, or no collector address is set.
+- `LimitReached`: The collector takes no more reports from here for now: its daily
+  quota or its limit for this network is used up.
+- `Failed`: The report was held back, the collector was not reached, or it
+  refused the report. Holds the reason.
+
+Implements: `Clone`, `Debug`, `Display`, `Eq`, `Error`, `PartialEq`
+
 ### ConfigError
 
 ```rust
@@ -5574,6 +5623,10 @@ Precedence:
 2. `BOOKCLERK_FILES_DIR`
 3. XDG data dir: `$XDG_DATA_HOME/bookclerk` (or platform equivalent)
 4. Fallback: `./BookclerkFiles` (cwd-relative, Docker-friendly)
+
+The result is absolute: a relative path is taken from the folder the
+process runs in now. A plugin guest starts in its own folder, where the
+same relative path would name something else.
 
 ### parse_destination_filter
 
