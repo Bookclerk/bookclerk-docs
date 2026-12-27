@@ -9474,7 +9474,7 @@ One of the works on a radar axis.
 cover_path?: string;
 ```
 
-Same-origin path of the work's cover, when it has one.
+Same-origin path of the work's cover, when it has one; a wish's too.
 
 ##### evidence
 
@@ -9490,7 +9490,7 @@ Why the work is part of the viewer's taste.
 held: boolean;
 ```
 
-Whether the library holds the work, so its details can be opened.
+Whether the library holds the work; a wish for one it lacks is not held.
 
 ##### subtitle?
 

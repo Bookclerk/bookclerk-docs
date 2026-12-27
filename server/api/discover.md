@@ -8912,12 +8912,12 @@ Schema:
                     "string",
                     "null"
                   ],
-                  "description": "Same-origin path of the work's cover, when the caller may see the\nwork in the library and it has one.",
+                  "description": "Same-origin path of the work's cover, when it has one: the\nlibrary's, or for a book it does not hold the wish's or a store's.",
                   "example": "/api/covers/eyJ1IjoiaHR0cHM6Ly9pbWFnZXMuZXhhbXBsZS5jb20vYy5qcGcifQ"
                 },
                 "held": {
                   "type": "boolean",
-                  "description": "Whether the library holds the work where the caller may see it, so\nits details can be opened; a wish for a book the library does not\nhave is not.",
+                  "description": "Whether the library holds the work where the caller may see it. A\nwish for a book the library does not have is not held; its page\n(`/books/{work_id}`) shows what the stores say of it.",
                   "example": true
                 },
                 "evidence": {
@@ -20622,7 +20622,9 @@ A `text/plain` body: a string.
 
 Reads one store's product as a book: from the shared listing pool, with
 the other stores' prices for the same recording, or, for a product the
-pool does not have, from the store itself.
+pool does not have, from the store itself. The store's answer then joins
+the pool, so the card names a work whose authors, narrators and series
+have pages.
 
 **Access:** The operator, or any library session, including a library card (refused with 403 `transport_insecure` off loopback without TLS, or `clerk_sign_in_unavailable` where remote installs are not served).
 

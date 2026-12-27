@@ -30,6 +30,7 @@ See `docs/` Discover / library product docs for operator-facing behavior.
 | [`VectorSource`](#vectorsource) | struct | Where a ranking gets its vectors. |
 | [`WishText`](#wishtext) | struct | What a wish knows of the book it is for, from the store it was made at: what a work that only a wish names is embedded from, since the work itself then carries a title and an author and nothing else. |
 | [`MissingPrice`](#missingprice) | struct | What the books a patron is missing from a series cost together. |
+| [`StoreProduct`](#storeproduct) | struct | A store's own answer about one product. |
 | [`GenreConcept`](#genreconcept) | struct | One genre vocabulary concept of a title. |
 | [`StoreEdition`](#storeedition) | struct | One storefront edition of a work (for multi-store purchase links). |
 | [`WorkIdentity`](#workidentity) | struct | Bibliographic identity slice used for merge decisions. |
@@ -137,7 +138,7 @@ See `docs/` Discover / library product docs for operator-facing behavior.
 | [`listing_cards`](#listing_cards) | function | The store cards of works from chosen pool listings, one per work. |
 | [`missing_price`](#missing_price) | function | The sum of the cheapest current price of each of `cards`. |
 | [`recording_card`](#recording_card) | function | The store card of the recording one pooled listing sells: that listing and the other stores' listings of the same recording, with their prices. |
-| [`store_product_card`](#store_product_card) | function | The card of one store product the shared pool does not hold, asked of the store itself. |
+| [`store_product_card`](#store_product_card) | function | One store product the shared pool does not hold, asked of the store itself. |
 | [`work_cards`](#work_cards) | function | The store cards of `work_ids`, one per work that has pool listings. |
 | [`genre_concepts_json`](#genre_concepts_json) | function | The wire form of `genres`, dropping any whose id the bundled vocabulary no longer knows. |
 | [`genre_concepts_of_text`](#genre_concepts_of_text) | function | The concepts a store record's genre text resolves to, as the library resolves a work's (most specific only); empty when it has none. |
@@ -1088,6 +1089,24 @@ What the books a patron is missing from a series cost together.
   left out of the sum.
 
 Implements: `Clone`, `ComposeSchema`, `Debug`, `Eq`, `PartialEq`, `Serialize`, `ToSchema`
+
+### StoreProduct
+
+```rust
+pub struct StoreProduct {
+    pub card: Recommendation,
+    pub listing: CatalogListing,
+}
+```
+
+A store's own answer about one product.
+
+**Fields**
+
+- `card`: The product as a card, from this answer alone.
+- `listing`: The same answer as the shared listing pool records it.
+
+Implements: `Clone`, `Debug`
 
 ### GenreConcept
 
@@ -5029,11 +5048,11 @@ pub async fn store_product_card(
     store: &dyn ContentSource,
     product_id: &str,
     region: &str,
-) -> Option<Recommendation>
+) -> Option<StoreProduct>
 ```
 
-The card of one store product the shared pool does not hold, asked of
-the store itself.
+One store product the shared pool does not hold, asked of the store
+itself.
 
 Used by the book page of a title found in a live store search, whose
 address names only the store and its product id.
@@ -5042,11 +5061,12 @@ address names only the store and its product id.
 
 * `store` - The deployed storefront the address names.
 * `product_id` - The store's own id for the product.
-* `region` - Marketplace the card's store link is for (`us`, `uk`, …).
+* `region` - Marketplace the card's store link and the listing are for
+  (`us`, `uk`, …).
 
 #### Returns
 
-The card, or `None` when the store has no lookup by product id, does
+The product, or `None` when the store has no lookup by product id, does
 not know the product, or did not answer in time (logged).
 
 ### work_cards

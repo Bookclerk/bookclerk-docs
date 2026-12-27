@@ -325,7 +325,7 @@ Recommendations, catalog search and title metadata.
 | [`GET /api/contributors/{id}/similar`](discover.md#get-apicontributorsidsimilar) | Lists the authors or narrators most like one, and what their books are known for. |
 | [`GET /api/works/{work_id}/entities`](discover.md#get-apiworkswork_identities) | Reads the series, authors and narrators of one work, so a card or a title can link its names to their pages. |
 | [`GET /api/works/{work_id}/card`](discover.md#get-apiworkswork_idcard) | Reads how the stores list a work, from the shared listing pool; no store is asked. |
-| [`GET /api/store-books/{store}/{product_id}`](discover.md#get-apistore-booksstoreproduct_id) | Reads one store's product as a book: from the shared listing pool, with the other stores' prices for the same recording, or, for a product the pool does not have, from the store itself. |
+| [`GET /api/store-books/{store}/{product_id}`](discover.md#get-apistore-booksstoreproduct_id) | Reads one store's product as a book: from the shared listing pool, with the other stores' prices for the same recording, or, for a product the pool does not have, from the store itself. The store's answer then joins the pool, so the card names a work whose authors, narrators and series have pages. |
 | [`POST /api/store-books/take`](discover.md#post-apistore-bookstake) | Adds a free book from an open store to the library and downloads it. |
 | [`POST /api/discover/title-ratings`](discover.md#post-apidiscovertitle-ratings) | Reads how each store and book site rates a title. |
 | [`GET /api/samples/{token}`](discover.md#get-apisamplestoken) | Plays a storefront's sample of a title. |

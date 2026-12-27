@@ -5687,8 +5687,8 @@ One of the works on an axis.
 - `work_id` *string*, **required** — The work.
 - `title` *string*, **required** — Its title proper: the display title without the subtitle its cover edition records ("Path of Daggers", not "Path of Daggers: Book Eight of The Wheel of Time").
 - `subtitle` *string or null* — The subtitle taken off `title`, when the work's display title carried its cover edition's subtitle.
-- `cover_path` *string or null* — Same-origin path of the work's cover, when the caller may see the work in the library and it has one.
-- `held` *boolean*, **required** — Whether the library holds the work where the caller may see it, so its details can be opened; a wish for a book the library does not have is not.
+- `cover_path` *string or null* — Same-origin path of the work's cover, when it has one: the library's, or for a book it does not hold the wish's or a store's.
+- `held` *boolean*, **required** — Whether the library holds the work where the caller may see it. A wish for a book the library does not have is not held; its page (`/books/{work_id}`) shows what the stores say of it.
 - `evidence` *array of [`Evidence`](#evidence)*, **required** — Why the work is part of the caller's taste. `household` alone marks a work that is the library's and not the caller's own.
 
 ## RadarPick
