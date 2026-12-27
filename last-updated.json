@@ -1,8 +1,8 @@
 {
  "version": 1,
  "pages": {
-  "README": "2026-12-27T02:47:17Z",
-  "adr/README": "2026-12-26T23:45:54Z",
+  "README": "2026-12-27T04:28:24Z",
+  "adr/README": "2026-12-27T04:28:24Z",
   "adr/ai-models": "2026-12-26T07:22:03Z",
   "adr/audio-fingerprints": "2026-12-26T11:11:47Z",
   "adr/audio-streams": "2026-12-25T20:50:24Z",
@@ -13,6 +13,7 @@
   "adr/cover-fingerprints": "2026-12-20T18:47:14Z",
   "adr/desktop-window-identity": "2026-12-26T18:17:08Z",
   "adr/diagnostics-mcp": "2026-12-14T12:02:10Z",
+  "adr/direct-connections": "2026-12-27T04:28:24Z",
   "adr/discord-bot": "2026-12-26T23:45:54Z",
   "adr/drop-folders": "2026-12-03T07:18:30Z",
   "adr/edition-chapters": "2026-12-24T00:42:10Z",
@@ -23,6 +24,7 @@
   "adr/genre-vocabulary": "2026-12-24T23:38:24Z",
   "adr/global-catalog": "2026-12-27T01:41:39Z",
   "adr/host-event-names": "2026-12-24T22:18:20Z",
+  "adr/hosted-dashboard": "2026-12-27T04:28:24Z",
   "adr/ingress-plugins": "2026-11-20T11:55:44Z",
   "adr/install-setup": "2026-12-24T06:23:33Z",
   "adr/library-catalog-network": "2026-12-13T05:20:47Z",
