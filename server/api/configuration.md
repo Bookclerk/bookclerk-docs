@@ -1259,7 +1259,6 @@ Status `200`: The `core.output` settings.
     ],
     "widevine": true,
     "xhe_aac": false,
-    "widevine_cdm": "cdm/device.wvd",
     "widevine_cdm_provider": null,
     "naming_profile": "audiobookshelf",
     "folder_template": "<author>/<title>",
@@ -1483,14 +1482,6 @@ Schema:
               "type": "boolean",
               "description": "Prefer xHE-AAC on the Widevine path when offered.",
               "example": false
-            },
-            "widevine_cdm": {
-              "type": [
-                "string",
-                "null"
-              ],
-              "description": "Optional `.wvd` path; relative paths resolve under each host's files dir.",
-              "example": "cdm/device.wvd"
             },
             "widevine_cdm_provider": {
               "type": [
@@ -2098,7 +2089,6 @@ Status `200`: The settings after the change, or a `replayed: true` note with the
     ],
     "widevine": true,
     "xhe_aac": false,
-    "widevine_cdm": "cdm/device.wvd",
     "widevine_cdm_provider": null,
     "naming_profile": "audiobookshelf",
     "folder_template": "<author>/<title>",
@@ -2324,14 +2314,6 @@ Schema:
                   "type": "boolean",
                   "description": "Prefer xHE-AAC on the Widevine path when offered.",
                   "example": false
-                },
-                "widevine_cdm": {
-                  "type": [
-                    "string",
-                    "null"
-                  ],
-                  "description": "Optional `.wvd` path; relative paths resolve under each host's files dir.",
-                  "example": "cdm/device.wvd"
                 },
                 "widevine_cdm_provider": {
                   "type": [

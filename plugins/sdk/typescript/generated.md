@@ -6858,7 +6858,9 @@ Prefer Widevine/CENC download when the store offers it.
 widevineCdmPath?: string;
 ```
 
-Local Widevine `.wvd` path granted to the guest.
+Retired: hosts never send it and guests ignore it. A guest cannot read a
+path its jail does not hold; a plugin that takes a device file of the
+operator's declares a `secret` setting.
 Omitted when absent (wire zero value).
 
 ##### widevineCdmProvider?

@@ -4062,7 +4062,6 @@ instead of being silently truncated on the next write.
 - `languages` *array of string* — The languages kept from a delivery with an audio stream per language, as language codes (`en`, `es-MX`), at most 16: a copy that holds one stream (MP3, Opus) is written once per language here that every part of an MP4 delivery carries; when none of them is, once in the first language every part carries (the default stream's, when it runs through every part); when no language runs through every part, once from each part's default stream. A code matches by its primary language (`es-MX` keeps any Spanish stream), and a part whose lone stream names no language counts as carrying every language and is copied as it is. The streams of an Ogg delivery are not yet copied apart. None repeats another. Empty keeps every language. At most 16 items.
 - `widevine` *boolean*, **required** — Prefer Widevine/CENC.
 - `xhe_aac` *boolean*, **required** — Prefer xHE-AAC on the Widevine path when offered.
-- `widevine_cdm` *string or null* — Optional `.wvd` path; relative paths resolve under each host's files dir.
 - `widevine_cdm_provider` *string or null* — Remote L3 CDM provider endpoint URL (`None` = the built-in AudibleCdm provider, empty/`off` disables provisioning).
 - `naming_profile` *[`NamingProfile`](#namingprofile)*, **required** — Named path-template preset.
 - `folder_template` *string or null* — Folder-path template override.

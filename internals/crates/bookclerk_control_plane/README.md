@@ -544,7 +544,6 @@ them does.
 | [`is_output_setting_key`](#is_output_setting_key) | function | True when `key` is a `core.output` setting or alias. |
 | [`load_output`](#load_output) | function | Loads the library output document. |
 | [`overlay_output`](#overlay_output) | function | Copies the authoritative output document onto `config` for `library_id`. |
-| [`portable_output_seed`](#portable_output_seed) | function | Copies `[output]` with a `widevine_cdm` under `files_dir` made relative again. |
 | [`replace_output`](#replace_output) | function | Replaces the library output document. |
 | [`nodes_owned_by`](#nodes_owned_by) | function | Nodes `user_id` owns, sorted by id. |
 | [`set_node_owner`](#set_node_owner) | function | Assigns `node_id` to `owner` (a user id), or clears its owner. |
@@ -747,6 +746,7 @@ them does.
 | [`MAX_INTAKE_REF_BYTES`](#max_intake_ref_bytes) | constant | Longest intake storage key or signature a member may carry, in bytes; both are stored in one cell. |
 | [`MAX_REASON_BYTES`](#max_reason_bytes) | constant | Longest outcome reason, in bytes. |
 | [`INGRESS_SCHEMA_VERSION`](#ingress_schema_version) | constant | Schema version of `IngressSettings`. |
+| [`MAX_INSTANCE_SECRET_BYTES`](#max_instance_secret_bytes) | constant | Maximum UTF-8 size of one secret: room for a small key file in base64, such as a Widevine device file. As a JSON string it may be twice this (`seal_instance_secret`), so `MAX_INSTANCE_SECRET_REFS` of the largest still fit in one node frame, whatever characters they escape. |
 | [`MAX_INSTANCE_SECRET_REFS`](#max_instance_secret_refs) | constant | Maximum secret refs in one schema-1 document. |
 | [`MAX_INSTANCE_SETTINGS`](#max_instance_settings) | constant | Maximum settings in one schema-1 document. |
 | [`MAX_INSTANCE_SETTING_BYTES`](#max_instance_setting_bytes) | constant | Maximum UTF-8 size of one string setting. |
@@ -4607,7 +4607,7 @@ pub struct OutputSettingsV1 {
     pub languages: Vec<OutputLanguage>,
     pub widevine: bool,
     pub xhe_aac: bool,
-    pub widevine_cdm: Option<PathBuf>,
+    pub retired_widevine_cdm: Option<String>,
     pub widevine_cdm_provider: Option<String>,
     pub naming_profile: NamingProfile,
     pub folder_template: Option<String>,
@@ -4673,7 +4673,9 @@ instead of being silently truncated on the next write.
   keeps every language.
 - `widevine`: Prefer Widevine/CENC.
 - `xhe_aac`: Prefer xHE-AAC on the Widevine path when offered.
-- `widevine_cdm`: Optional `.wvd` path; relative paths resolve under each host's files dir.
+- `retired_widevine_cdm`: The retired `.wvd` path, which the Audible plugin's jail never let it
+  read. Read, so a document written before it was removed still loads,
+  and never written or used.
 - `widevine_cdm_provider`: Remote L3 CDM provider endpoint URL (`None` = the built-in AudibleCdm
   provider, empty/`off` disables provisioning).
 - `naming_profile`: Named path-template preset.
@@ -4760,14 +4762,12 @@ The document, and the names of the fields that were replaced.
 #### OutputSettingsV1::apply_to
 
 ```rust
-pub fn apply_to(&self, config: &mut OutputConfig, files_dir: Option<&Path>)
+pub fn apply_to(&self, config: &mut OutputConfig)
 ```
 
 Writes the document onto the in-memory `[output]` table.
 
-`in_progress` is left as it was. A relative `widevine_cdm` resolves
-under `files_dir` when one is given, the same rule `config.toml` paths
-follow.
+`in_progress` is left as it was.
 
 #### OutputSettingsV1::validate
 
@@ -11606,7 +11606,9 @@ The plaintext is not written to `configuration_documents` or `configuration_audi
 
 #### Errors
 
-Returns an error when the value is empty or the seal fails.
+Returns an error when the value is empty, is longer than
+[`MAX_INSTANCE_SECRET_BYTES`](#max_instance_secret_bytes) or escapes to more than twice that as JSON,
+or when the seal fails.
 
 ### set_secret_ref
 
@@ -13839,24 +13841,6 @@ Copies the authoritative output document onto `config` for `library_id`.
 
 Revisions are only comparable within one library. Callers that switch
 databases pass the new library id explicitly.
-
-### portable_output_seed
-
-```rust
-pub fn portable_output_seed(seed: &OutputConfig, files_dir: &Path) -> OutputConfig
-```
-
-Copies `[output]` with a `widevine_cdm` under `files_dir` made relative again.
-
-`Config::load` resolves a relative CDM path under the loading host's files
-directory. The shared document keeps it relative, so every host rebases it
-under its own `BOOKCLERK_FILES_DIR` in [`OutputSettingsV1::apply_to`](#outputsettingsv1apply_to). A
-path outside `files_dir` (or equal to it) is kept as written.
-
-#### Arguments
-
-* `seed` - The loaded `[output]` table.
-* `files_dir` - The loading host's files directory.
 
 ### replace_output
 
@@ -17463,6 +17447,17 @@ pub const INGRESS_SCHEMA_VERSION: i64 = 1;
 ```
 
 Schema version of [`IngressSettings`](#ingresssettings).
+
+### MAX_INSTANCE_SECRET_BYTES
+
+```rust
+pub const MAX_INSTANCE_SECRET_BYTES: usize = _;
+```
+
+Maximum UTF-8 size of one secret: room for a small key file in base64,
+such as a Widevine device file. As a JSON string it may be twice this
+([`seal_instance_secret`](#seal_instance_secret)), so [`MAX_INSTANCE_SECRET_REFS`](#max_instance_secret_refs) of the largest
+still fit in one node frame, whatever characters they escape.
 
 ### MAX_INSTANCE_SECRET_REFS
 

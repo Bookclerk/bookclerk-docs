@@ -1453,7 +1453,6 @@ pub struct DownloadOptions {
     pub format: OutputFormat,
     pub widevine: bool,
     pub xhe_aac: bool,
-    pub widevine_cdm: Option<PathBuf>,
     pub widevine_cdm_provider: Option<String>,
     pub naming_profile: NamingProfile,
     pub folder_template: Option<String>,
@@ -1508,7 +1507,6 @@ Audible’s download helpers can overlay the plugin bitrate for a single fetch.
 - `format`: Post-download packaging format (M4B / MP3 / passthrough).
 - `widevine`: Prefer Widevine/CENC download when the store offers it.
 - `xhe_aac`: Prefer xHE-AAC on the Widevine path when offered.
-- `widevine_cdm`: Optional local Widevine `.wvd` path (absolute or under files dir).
 - `widevine_cdm_provider`: Remote L3 CDM provider URL (`None` = classic Libation AudibleCdm; empty/`off` = disable).
 - `naming_profile`: Path-template profile; per-field template overrides win when set.
 - `folder_template`: Optional folder-path template override; `None` uses the naming profile.

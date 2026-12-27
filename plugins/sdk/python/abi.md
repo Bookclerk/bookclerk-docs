@@ -6091,7 +6091,7 @@ in-process. Packaging / naming knobs stay host-side.
 
 - `widevine`: Prefer Widevine/CENC download when the store offers it.
 - `xheAac`: Prefer xHE-AAC on the Widevine path when offered.
-- `widevineCdmPath`: Local Widevine `.wvd` path granted to the guest. Omitted when absent (wire zero value).
+- `widevineCdmPath`: Retired: hosts never send it and guests ignore it. A guest cannot read a path its jail does not hold; a plugin that takes a device file of the operator's declares a `secret` setting. Omitted when absent (wire zero value).
 - `widevineCdmProvider`: The outside service that may hand out a Widevine device file for this account: `default` for the one the plugin knows, or the service's URL. Sent only once the account's owner allowed that service. Empty means they have not: send nothing to any service, and when the download needs a file fail with `forbidden` and `details.reason = "cdm_service_not_allowed"`; the host then asks the owner. `off` means the operator turned it off. Omitted when absent (wire zero value).
 - `downloadCover`: When true, download a cover image alongside audio.
 - `downloadPdf`: When true, hand back the title's companion PDF as a `companionPdf` file when the store has one.

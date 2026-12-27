@@ -1735,7 +1735,6 @@ pub struct OutputConfig {
     pub languages: Vec<OutputLanguage>,
     pub widevine: bool,
     pub xhe_aac: bool,
-    pub widevine_cdm: Option<PathBuf>,
     pub widevine_cdm_provider: Option<String>,
     pub naming_profile: NamingProfile,
     pub folder_template: Option<String>,
@@ -1795,7 +1794,6 @@ in `config.toml`.
   language.
 - `widevine`: Prefer Widevine/CENC (also enables Adrm→Widevine fallback; the L3 CDM needs the account owner's permission).
 - `xhe_aac`: Prefer xHE-AAC on the Widevine path when offered.
-- `widevine_cdm`: Optional local Widevine `.wvd` path (absolute or relative to `BOOKCLERK_FILES_DIR`).
 - `widevine_cdm_provider`: Remote L3 CDM provider. `None` uses classic Libation AudibleCdm; empty/`off` disables.
   Asked only for accounts whose owner allowed it.
 - `naming_profile`: Named path-template preset (`audiobookshelf` default, or `classic`).
@@ -2994,8 +2992,7 @@ Register config/env secrets for exact-value log redaction.
 pub fn resolve_relative_paths(&mut self)
 ```
 
-Resolve relative file paths (Widevine CDM, scratch dir, database
-files) under `files_dir`.
+Resolve relative file paths (scratch dir, database files) under `files_dir`.
 
 Absolute paths are unchanged; relative ones become
 `{BOOKCLERK_FILES_DIR}/<path>` so systemd/Docker cwd does not matter.

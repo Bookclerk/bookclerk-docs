@@ -9,6 +9,7 @@ the library database.
 
 | Item | Kind | Summary |
 | --- | --- | --- |
+| [`OwnDevice`](#owndevice) | struct | The operator's own device file as the `widevine_device` setting holds it: base64 text, not checked until a fetch needs it, so a bad value fails that fetch and nothing else. It holds a private key, so its `Debug` shows only the length. |
 | [`LicenseSummary`](#licensesummary) | struct | Public summary of a license grant (no secrets). |
 | [`DecryptOutcome`](#decryptoutcome) | struct | Outcome of a successful decrypt. |
 | [`AudibleScanCursor`](#audiblescancursor) | struct | Where an Audible scan pass stands between pages: the library listing's continuation token and the delta state token the pass's first page returned (Audible sends it only there, so the pass carries it to the last page, which hands it to the host). |
@@ -43,6 +44,7 @@ the library database.
 | [`Result`](#result) | type alias | Result alias for Audible auth, sync, license, and download operations. |
 | [`ID`](#id) | constant | Plugin id of this storefront (`audible`), stamped on accounts it returns. |
 | [`MAX_WVD_BYTES`](#max_wvd_bytes) | constant | Largest device file accepted, in bytes. Real ones are a few KiB, and the file must fit in the account's credentials (64 KiB) in base64 beside the sign-in. |
+| [`OWN_DEVICE_SETTING`](#own_device_setting) | constant | The secret setting that holds the operator's own device file in base64. |
 
 ## Modules
 
@@ -50,6 +52,52 @@ the library database.
 - [`quality`](quality.md): `qualityOffers`: which stream an account would download for a title today, read from Audible's content metadata endpoint without licensing anything.
 
 ## Structs
+
+### OwnDevice
+
+```rust
+pub struct OwnDevice(/* private */);
+```
+
+The operator's own device file as the `widevine_device` setting holds it:
+base64 text, not checked until a fetch needs it, so a bad value fails that
+fetch and nothing else. It holds a private key, so its `Debug` shows only
+the length.
+
+#### OwnDevice::from_secrets
+
+```rust
+pub fn from_secrets(secrets: &Value) -> Option<Self>
+```
+
+Reads the setting from the instance's `SECRETS` object.
+
+##### Arguments
+
+* `secrets` - The `SECRETS` binding as JSON; `Null` when the plugin
+  was given none.
+
+##### Returns
+
+`None` when the setting is unset. Blank text is a device that does
+not load, so a mistake never falls back to the service.
+
+#### OwnDevice::check
+
+```rust
+pub fn check(&self) -> Result<()>
+```
+
+Checks that a fetch could use the setting: that its base64 decodes to
+a device file [`check_wvd`](#check_wvd) accepts. Public so the `widevine_device`
+fuzz target and its replay test drive the decoding a fetch runs.
+
+##### Errors
+
+Returns [`AudibleError::Widevine`](#audibleerror) naming the setting, never quoting
+the value, when it does not.
+
+Implements: `Clone`, `Debug`, `Eq`, `PartialEq`
 
 ### LicenseSummary
 
@@ -143,7 +191,7 @@ pub struct DownloadOptions {
     pub quality: Bitrate,
     pub widevine: bool,
     pub xhe_aac: bool,
-    pub widevine_cdm: Option<PathBuf>,
+    pub own_device: Option<OwnDevice>,
     pub widevine_cdm_provider: Option<String>,
     pub cover_size: String,
     pub chapter_layout: String,
@@ -166,7 +214,7 @@ live here.
 - `quality`: License bitrate tier.
 - `widevine`: Prefer the Widevine/CENC download when Audible offers it.
 - `xhe_aac`: Prefer xHE-AAC on the Widevine path when offered.
-- `widevine_cdm`: Bring-your-own Widevine `.wvd` the host granted to the guest.
+- `own_device`: The operator's own Widevine device file, from the plugin's settings.
 - `widevine_cdm_provider`: The service that may hand out a Widevine device file: `default`
   (AudibleCdm) or a URL; `None` = the account's owner has not allowed
   it; `off` = the operator turned it off.
@@ -188,7 +236,8 @@ pub fn from_host(fetch: &FetchOptions, source_config: &Value) -> Self
 Builds the options for one fetch from the host's wire knobs.
 
 Empty `cover_size` and `chapter_layout` keep the defaults (`500` and
-`tree`).
+`tree`). `own_device` stays unset: it comes from the plugin's sealed
+settings, not with the call.
 
 ##### Arguments
 
@@ -546,6 +595,7 @@ pub async fn guest_fetch_title(
     scratch: &FetchScratch,
     source_config: &Value,
     fetch: &FetchOptions,
+    own_device: Option<&OwnDevice>,
     refresh_kept_elsewhere: bool,
 ) -> Result<PlainFetch>
 ```
@@ -556,6 +606,9 @@ clear files as streamed bodies (never encrypted on the wire).
 `fetch` carries the host fetch knobs from the ABI `FetchTitleParams.fetch`
 field, and the instance's `bitrate` setting in `source_config` picks the
 license tier. Packaging stays with the host.
+
+`own_device` is the operator's own Widevine device file; with one, no
+service is asked for another.
 
 #### Errors
 
@@ -831,3 +884,11 @@ pub const MAX_WVD_BYTES: usize = provider::MAX_WVD_BYTES;
 Largest device file accepted, in bytes. Real ones are a few KiB, and the
 file must fit in the account's credentials (64 KiB) in base64 beside the
 sign-in.
+
+### OWN_DEVICE_SETTING
+
+```rust
+pub const OWN_DEVICE_SETTING: &str = "widevine_device";
+```
+
+The secret setting that holds the operator's own device file in base64.
