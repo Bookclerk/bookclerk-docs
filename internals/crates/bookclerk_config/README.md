@@ -13,6 +13,7 @@ Product narrative: `docs/server/configuration.md`, `docs/server/diagnostics.md`.
 
 | Item | Kind | Summary |
 | --- | --- | --- |
+| [`CookieWrite`](#cookiewrite) | struct | What the cross-site check reads of one request. |
 | [`ConnectedPostgresUrl`](#connectedpostgresurl) | struct | The PostgreSQL URL a verified running adapter was opened with. Its last in-memory copy is zeroized and its debug representation is redacted. |
 | [`DatabaseConfig`](#databaseconfig) | struct | Top-level `[database]` — selects the active backend plugin. |
 | [`DatabasePostgresConfig`](#databasepostgresconfig) | struct | PostgreSQL backend (`[database.postgres]`). |
@@ -83,6 +84,7 @@ Product narrative: `docs/server/configuration.md`, `docs/server/diagnostics.md`.
 | [`EnvAuthPassword`](#envauthpassword) | enum | The environment's auth password as `crate::Config::load` resolved it. |
 | [`CacheSettingError`](#cachesettingerror) | enum | Why a `cache.*` value was refused. |
 | [`CacheSettingKey`](#cachesettingkey) | enum | A `cache.*` settings key. |
+| [`LibraryAddress`](#libraryaddress) | enum | The address people reach the library at, as far as it is configured. |
 | [`DatabasePluginKind`](#databasepluginkind) | enum | Which first-party database plugin is active. |
 | [`ProcessRole`](#processrole) | enum | Which kind of Bookclerk process installed the subscriber. |
 | [`UploadError`](#uploaderror) | enum | Why a diagnostics report did not reach the collector's store. |
@@ -125,6 +127,7 @@ Product narrative: `docs/server/configuration.md`, `docs/server/diagnostics.md`.
 | [`cookie_secure_suffix`](#cookie_secure_suffix) | function | Append `; Secure` when the configured public origin is HTTPS. |
 | [`oidc_transaction_cookie_flags`](#oidc_transaction_cookie_flags) | function | Cookie flags for the OIDC login transaction (`state` binding). |
 | [`session_cookie_flags`](#session_cookie_flags) | function | Build common session cookie attributes (`HttpOnly; SameSite=Lax` + optional Secure). |
+| [`cookie_write_exempt`](#cookie_write_exempt) | function | True for login, redeem, bootstrap, and identity provider callback paths, which cannot send an `Origin` or start without a session, and for routes that never act on a session cookie (among them the OpenID token endpoints, which authenticate the client). |
 | [`inline_postgres_root_cert`](#inline_postgres_root_cert) | function | Replaces a file named by the URL's `sslrootcert` with the certificates it holds, as PEM text in the same parameter. |
 | [`resolve_postgres_url`](#resolve_postgres_url) | function | Resolve the Postgres connection URL from config (env already applied). |
 | [`graphical_session_available`](#graphical_session_available) | function | True when it is reasonable to start the in-process tray (windowing + session bus). |
@@ -221,6 +224,8 @@ Product narrative: `docs/server/configuration.md`, `docs/server/diagnostics.md`.
 | [`MAX_CACHE_BUDGET_BYTES`](#max_cache_budget_bytes) | constant | Largest accepted cache budget: 1 TiB. |
 | [`MAX_CACHE_UNVIEWED_DAYS`](#max_cache_unviewed_days) | constant | Largest accepted `unviewed_days`, about ten years. |
 | [`MIN_CACHE_BUDGET_BYTES`](#min_cache_budget_bytes) | constant | Smallest accepted cache budget: 16 MiB, room for a few hundred covers. |
+| [`OPERATOR_SESSION_COOKIE`](#operator_session_cookie) | constant | Cookie holding an operator's session id. |
+| [`PORTAL_SESSION_COOKIE`](#portal_session_cookie) | constant | Cookie holding a signed-in person's session token. |
 | [`SLOW_TARGET`](#slow_target) | constant | Target of the events that mark a slow response. |
 | [`RECONCILE_WILDCARD`](#reconcile_wildcard) | constant | Sentinel placed in reconcile path *patterns* where a sanitizable character appeared in metadata. Matches any single character in an on-disk key. |
 | [`CHECKIN_INTERVAL_MS`](#checkin_interval_ms) | constant | Time between check-ins: one week, in milliseconds. |
@@ -286,6 +291,47 @@ Product narrative: `docs/server/configuration.md`, `docs/server/diagnostics.md`.
 - [`trace_context`](trace_context/README.md): W3C trace context for every span: trace and span ids on log lines, and the `traceparent` header that carries a trace between processes.
 
 ## Structs
+
+### CookieWrite
+
+```rust
+pub struct CookieWrite<'a> {
+    pub method: &'a str,
+    pub path: &'a str,
+    pub cookies: Option<&'a str>,
+    pub origin: Option<&'a [u8]>,
+    pub referer: Option<&'a [u8]>,
+    pub host: Option<&'a str>,
+    pub library: LibraryAddress<'a>,
+}
+```
+
+What the cross-site check reads of one request.
+
+**Fields**
+
+- `method`: The method, in capitals as it was sent.
+- `path`: The path, percent-encoded as it was sent.
+- `cookies`: The `Cookie` header the session is read from; `None` when there is
+  none or it is not text, because no session is read from it then.
+- `origin`: The `Origin` header.
+- `referer`: The `Referer` header, read when there is no `Origin`.
+- `host`: The `Host` header.
+- `library`: The address people reach the library at.
+
+#### CookieWrite::allowed
+
+```rust
+pub fn allowed(&self) -> bool
+```
+
+Whether the request may go on to its route.
+
+Requests that change nothing, routes that take no session cookie
+([`cookie_write_exempt`](#cookie_write_exempt)) and requests without one always may. Any
+other has to come from the library's own origin.
+
+Implements: `Clone`, `Copy`, `Debug`
 
 ### ConnectedPostgresUrl
 
@@ -1641,6 +1687,18 @@ Canonical social preset (`google`, `github`, `apple`, `discord`).
 
 Matching is ASCII case-insensitive so `GitHub` and `apple` select the
 same endpoints, scopes, and profile adapter.
+
+#### OidcProviderConfig::can_step_up
+
+```rust
+pub fn can_step_up(&self) -> bool
+```
+
+Whether this provider can prove that a person just signed in.
+
+The proof is `auth_time` in a signed ID token, which the plain OAuth
+presets (GitHub and Discord) do not issue, so an Owner cannot confirm
+operator access through them.
 
 #### OidcProviderConfig::effective_scopes
 
@@ -3559,6 +3617,28 @@ The smallest and largest value the key accepts.
 
 Implements: `Clone`, `Copy`, `Debug`, `Eq`, `PartialEq`
 
+### LibraryAddress
+
+```rust
+pub enum LibraryAddress<'a> {
+    Unknown,
+    Loopback(&'a str),
+    Public(&'a str),
+}
+```
+
+The address people reach the library at, as far as it is configured.
+
+**Variants**
+
+- `Unknown`: None is configured: a page is the library's own when it is on the
+  `Host` it calls.
+- `Loopback`: An `http` address of this computer itself, which has several names, so
+  a page on the `Host` it calls is the library's own too.
+- `Public`: Any other address, the only one whose pages are the library's own.
+
+Implements: `Clone`, `Copy`, `Debug`, `Eq`, `PartialEq`
+
 ### DatabasePluginKind
 
 ```rust
@@ -4929,6 +5009,22 @@ pub fn session_cookie_flags(public_origin: Option<&str>) -> String
 
 Build common session cookie attributes (`HttpOnly; SameSite=Lax` + optional Secure).
 
+### cookie_write_exempt
+
+```rust
+pub fn cookie_write_exempt(method: &str, path: &str) -> bool
+```
+
+True for login, redeem, bootstrap, and identity provider callback paths,
+which cannot send an `Origin` or start without a session, and for routes
+that never act on a session cookie (among them the OpenID token
+endpoints, which authenticate the client).
+
+#### Arguments
+
+* `method` - The method, in capitals.
+* `path` - The path, percent-encoded.
+
 ### inline_postgres_root_cert
 
 ```rust
@@ -6226,6 +6322,22 @@ pub const MIN_CACHE_BUDGET_BYTES: u64 = _;
 ```
 
 Smallest accepted cache budget: 16 MiB, room for a few hundred covers.
+
+### OPERATOR_SESSION_COOKIE
+
+```rust
+pub const OPERATOR_SESSION_COOKIE: &str = "bookclerk_operator_session";
+```
+
+Cookie holding an operator's session id.
+
+### PORTAL_SESSION_COOKIE
+
+```rust
+pub const PORTAL_SESSION_COOKIE: &str = "bookclerk_portal_session";
+```
+
+Cookie holding a signed-in person's session token.
 
 ### SLOW_TARGET
 

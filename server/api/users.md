@@ -3772,7 +3772,7 @@ Owner/admin or operator creates a user and optional invite magic link.
 - `display_name` *string or null* — Optional display name for the new user.
 - `login_name` *string or null* — Optional local login name for the new user.
 - `email` *string or null* — Optional email for the new user.
-- `password` *string or null* — Optional password; hashed before persist. Empty or omitted leaves the user passwordless.
+- `password` *string or null* — Optional password (at least 8 characters), used exactly as sent; hashed before persist. Empty or omitted leaves the user passwordless.
 - `mint_invite` *boolean* — When true (default), also invite the user: by mail when account mail is ready and an email is given, otherwise as a claim ticket and link in the answer.
 
 ### Responses
@@ -3783,7 +3783,7 @@ Owner/admin or operator creates a user and optional invite magic link.
   - `claim_ticket` *string or null* — Opaque single-use claim ticket, when `mint_invite` was true.
   - `invite_url` *string or null* — Invite link that redeems the claim ticket, when one was minted.
   - `invite_emailed` *boolean*, **required** — True when the invite was mailed to the user's address instead of returned: account mail is ready and the user has an email address. The ticket is minted when the mail is sent, so `claim_ticket` and `invite_url` are then empty.
-- `400` — The request is invalid. As `text/plain`, when the body is not syntactically valid JSON. Body: [`ApiError`](schemas.md#apierror) (`application/json`); string (`text/plain`)
+- `400` — The request is invalid, such as a password that is blank, shorter than 8 characters or longer than 1024 bytes. As `text/plain`, when the body is not syntactically valid JSON. Body: [`ApiError`](schemas.md#apierror) (`application/json`); string (`text/plain`)
   - `error` *string*, **required** — Stable machine slug.
   - `message` *string* — Explanation for people.
   - `status` *integer* — The HTTP status, repeated.
@@ -3992,7 +3992,7 @@ Schema:
 }
 ```
 
-Status `400`: The request is invalid. As `text/plain`, when the body is not syntactically valid JSON.
+Status `400`: The request is invalid, such as a password that is blank, shorter than 8 characters or longer than 1024 bytes. As `text/plain`, when the body is not syntactically valid JSON.
 
 ```json
 {

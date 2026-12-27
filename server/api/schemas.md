@@ -483,7 +483,7 @@ Operator-only body for creating the first Owner when none exist.
 - `display_name` *string or null* — Optional display name; falls back to login or email.
 - `login_name` *string or null* — Optional local login name.
 - `email` *string or null* — Optional email.
-- `password` *string or null* — Optional password; hashed before persist and never stored in plaintext.
+- `password` *string or null* — Optional password (at least 8 characters), used exactly as sent; hashed before persist and never stored in plaintext.
 
 ## BranchAuthorizeParams
 
@@ -1372,7 +1372,7 @@ Provisioner body for creating a user and optional invite ticket.
 - `display_name` *string or null* — Optional display name for the new user.
 - `login_name` *string or null* — Optional local login name for the new user.
 - `email` *string or null* — Optional email for the new user.
-- `password` *string or null* — Optional password; hashed before persist. Empty or omitted leaves the user passwordless.
+- `password` *string or null* — Optional password (at least 8 characters), used exactly as sent; hashed before persist. Empty or omitted leaves the user passwordless.
 - `mint_invite` *boolean* — When true (default), also invite the user: by mail when account mail is ready and an email is given, otherwise as a claim ticket and link in the answer.
 
 ## DatabaseMigrateRequest
@@ -4281,7 +4281,7 @@ The answer to a finished reset.
 The body of `POST /api/auth/password-reset/finish`.
 
 - `token` *string*, **required** — The token from the link: 64 lowercase hex characters.
-- `password` *string*, **required** — The new password: 1 to 1024 bytes after trimming.
+- `password` *string*, **required** — The new password: at least 8 characters and at most 1024 bytes, not blank. Used exactly as sent.
 - `totp_code` *string or null* — Six-digit authenticator code, when the link asks for `totp`.
 - `passkey` *[`PasswordResetPasskeyBody`](#passwordresetpasskeybody) or null* — Passkey assertion, when the link asks for `passkey`.
 - `recovery_code` *string or null* — One of the account's recovery codes, in place of the authenticator code or passkey: 16 letters and digits, case, spaces and hyphens ignored. Finishing with one also removes the account's authenticator, passkeys and other codes.
@@ -4313,7 +4313,7 @@ A passkey assertion in the finish body.
 The body of `POST /api/auth/password-reset/recovery`.
 
 - `token` *string*, **required** — The token from the link: 64 lowercase hex characters. At least 64 characters; at most 64 characters; matches `^[0-9a-f]{64}$`.
-- `password` *string*, **required** — The password the recovery sets when it completes: 1 to 1024 bytes after trimming.
+- `password` *string*, **required** — The password the recovery sets when it completes: at least 8 characters and at most 1024 bytes, not blank. Used exactly as sent.
 
 ## PasswordResetRecoveryStarted
 
@@ -6121,7 +6121,7 @@ Body of a `409 Conflict` from a compare-and-swap write whose
 
 Form body for `POST /oidc/revoke` (RFC 7009-style refresh-token revoke).
 
-- `token` *string*, **required** — Token to revoke; treated as a refresh token (hashed before lookup).
+- `token` *string*, **required** — Token to revoke; treated as a refresh token (hashed before lookup). Its whole grant ends.
 - `token_type_hint` *string or null* — Optional hint ignored; this server only stores refresh tokens.
 
 ## RoleParam
@@ -6415,7 +6415,7 @@ Type: [`OperatorSessionView`](#operatorsessionview) and object or [`PortalSessio
 
 JSON body for setting a password (self or provisioner target).
 
-- `password` *string*, **required** — New password; hashed before persist. Empty is rejected.
+- `password` *string*, **required** — New password, used exactly as sent: at least 8 characters and at most 1024 bytes, not blank. Hashed before persist.
 - `current_password` *string or null* — Required when the caller already has a password (not first-time invite setup).
 - `user_id` *integer (int64) or null* — Target `users.id` when a provisioner sets another user's password.
 
@@ -6617,6 +6617,7 @@ One OIDC identity provider offered on the sign-in page.
 - `id` *string*, **required** — Provider id from `[auth.oidc.providers]`, used in `/api/auth/oidc/{id}/start`.
 - `name` *string*, **required** — Button label.
 - `preset` *string or null* — Known social preset the client may style (`google`, `github`, …), when the provider matches one.
+- `can_step_up` *boolean*, **required** — Whether an Owner can confirm operator access through it: only a provider that says when the person signed in can.
 
 ## SimilarCoverJson
 
@@ -7214,7 +7215,7 @@ Type: one of `invalid_request`, `invalid_client`, `invalid_grant`, `unsupported_
 - `client_id` *string or null* — Client id; required for code exchange, optional (but checked) on refresh.
 - `client_secret` *string or null* — Client secret for confidential clients (`client_secret_post`).
 - `code_verifier` *string or null* — PKCE verifier; SHA-256 must match the stored challenge.
-- `refresh_token` *string or null* — Refresh token to rotate (`refresh_token` grant).
+- `refresh_token` *string or null* — Refresh token to use (`refresh_token` grant). It works once: the answer carries the one that replaces it.
 
 ## TokenResponse
 
@@ -7223,7 +7224,7 @@ Successful token-endpoint JSON (access, optional refresh, and ID tokens).
 - `access_token` *string*, **required** — RS256 JWT access token bound to the User (`token_use=access`).
 - `token_type` *string*, **required** — Always `Bearer` for this server.
 - `expires_in` *integer (int64)*, **required** — Access-token lifetime in seconds (same as [`ACCESS_TTL_SECS`]).
-- `refresh_token` *string or null* — Opaque refresh token when the client is allowed to receive one.
+- `refresh_token` *string or null* — Opaque refresh token when the client is allowed to receive one. Each use replaces it; using a replaced one ends the grant.
 - `id_token` *string*, **required** — RS256 ID token; profile/email claims follow the granted scope.
 - `scope` *string*, **required** — Space-separated scopes granted to this token pair.
 

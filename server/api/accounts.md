@@ -4997,10 +4997,6 @@ The form as the page posted it, at most 1 MiB.
 - `200` — The next page of the store's sign-in. Body: binary (`text/html`)
 - `302` — A redirect within the sign-in, or to the store's own `https://` page. No body.
 - `400` — The address is not part of the sign-in. Body: binary (`text/html`)
-- `403` — A write sent with a session cookie but without a matching `Origin` or `Referer` is refused. Body: [`ApiError`](schemas.md#apierror) (`application/json`)
-  - `error` *string*, **required** — Stable machine slug.
-  - `message` *string* — Explanation for people.
-  - `status` *integer* — The HTTP status, repeated.
 - `404` — No sign-in has this token, or it has ended. Body: binary (`text/html`)
 - `413` — The form is longer than 1 MiB. Body: binary (`text/html`)
 - `502` — The store failed to answer, or answered something the library does not serve. Body: binary (`text/html`)
@@ -5254,51 +5250,6 @@ a.secondary:hover { background: var(--fold); }
 Schema:
 
 A `text/html` body: binary bytes.
-
-Status `403`: A write sent with a session cookie but without a matching `Origin` or `Referer` is refused.
-
-```json
-{
-  "error": "forbidden",
-  "message": "You do not have access to this resource.",
-  "status": 403
-}
-```
-
-Schema:
-
-```json
-{
-  "type": "object",
-  "description": "An error. `error` is a stable slug; bodies the error middleware writes also carry `message` and `status`, and some routes add fields of their own.",
-  "required": [
-    "error"
-  ],
-  "properties": {
-    "error": {
-      "type": "string",
-      "description": "Stable machine slug.",
-      "examples": [
-        "not_found"
-      ]
-    },
-    "message": {
-      "type": "string",
-      "description": "Explanation for people.",
-      "examples": [
-        "That page or resource was not found."
-      ]
-    },
-    "status": {
-      "type": "integer",
-      "description": "The HTTP status, repeated.",
-      "examples": [
-        404
-      ]
-    }
-  }
-}
-```
 
 Status `404`: No sign-in has this token, or it has ended.
 
@@ -6916,10 +6867,6 @@ The form as the page posted it, at most 1 MiB.
 - `200` — The next page of the store's sign-in. Body: binary (`text/html`)
 - `302` — A redirect within the sign-in, or to the store's own `https://` page. No body.
 - `400` — The address is not part of the sign-in. Body: binary (`text/html`)
-- `403` — A write sent with a session cookie but without a matching `Origin` or `Referer` is refused. Body: [`ApiError`](schemas.md#apierror) (`application/json`)
-  - `error` *string*, **required** — Stable machine slug.
-  - `message` *string* — Explanation for people.
-  - `status` *integer* — The HTTP status, repeated.
 - `404` — No sign-in has this token, or it has ended. Body: binary (`text/html`)
 - `413` — The form is longer than 1 MiB. Body: binary (`text/html`)
 - `502` — The store failed to answer, or answered something the library does not serve. Body: binary (`text/html`)
@@ -7173,51 +7120,6 @@ a.secondary:hover { background: var(--fold); }
 Schema:
 
 A `text/html` body: binary bytes.
-
-Status `403`: A write sent with a session cookie but without a matching `Origin` or `Referer` is refused.
-
-```json
-{
-  "error": "forbidden",
-  "message": "You do not have access to this resource.",
-  "status": 403
-}
-```
-
-Schema:
-
-```json
-{
-  "type": "object",
-  "description": "An error. `error` is a stable slug; bodies the error middleware writes also carry `message` and `status`, and some routes add fields of their own.",
-  "required": [
-    "error"
-  ],
-  "properties": {
-    "error": {
-      "type": "string",
-      "description": "Stable machine slug.",
-      "examples": [
-        "not_found"
-      ]
-    },
-    "message": {
-      "type": "string",
-      "description": "Explanation for people.",
-      "examples": [
-        "That page or resource was not found."
-      ]
-    },
-    "status": {
-      "type": "integer",
-      "description": "The HTTP status, repeated.",
-      "examples": [
-        404
-      ]
-    }
-  }
-}
-```
 
 Status `404`: No sign-in has this token, or it has ended.
 

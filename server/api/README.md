@@ -85,7 +85,7 @@ Sign-in, sessions, passkeys, TOTP and the operator's elevation.
 | [`POST /api/auth/clerk-consent`](auth.md#post-apiauthclerk-consent) | `POST /api/auth/clerk-consent`: approve or deny. Answers `{redirect}`, the URL to send the browser to: the clerk's callback with a code (or `error=access_denied`). |
 | [`POST /api/auth/logout`](auth.md#post-apiauthlogout) | Revokes hashed operator and portal sessions and clears both cookies. |
 | [`GET /api/auth/sessions`](auth.md#get-apiauthsessions) | List sessions for the current principal only (not every operator session). |
-| [`DELETE /api/auth/sessions/{id}`](auth.md#delete-apiauthsessionsid) | Revoke a session by id. Operators may revoke any operator session; portal users may only revoke their own. |
+| [`DELETE /api/auth/sessions/{id}`](auth.md#delete-apiauthsessionsid) | Revoke a session by id. Operators may revoke any operator session, or one of the person they act as; portal users may only revoke their own. |
 | [`PATCH /api/auth/profile`](auth.md#patch-apiauthprofile) | Updates the caller's display name and/or email. |
 | [`GET /api/auth/profile/catalog-listing`](auth.md#get-apiauthprofilecatalog-listing) | Reads whether the caller's books are listed to the libraries this install is a branch of. |
 | [`PUT /api/auth/profile/catalog-listing`](auth.md#put-apiauthprofilecatalog-listing) | Sets whether the caller's books are listed to the libraries this install is a branch of. |
@@ -94,7 +94,7 @@ Sign-in, sessions, passkeys, TOTP and the operator's elevation.
 | [`GET /api/auth/oidc/providers`](auth.md#get-apiauthoidcproviders) | Lists enabled IdPs for the login picker (id and display name only). |
 | [`GET /api/auth/oidc/identities`](auth.md#get-apiauthoidcidentities) | Lists OIDC portal identities for the cookie-authenticated caller. |
 | [`GET /api/auth/oidc/login`](auth.md#get-apiauthoidclogin) | Starts an OIDC login authorize redirect, honoring login throttle. |
-| [`GET /api/auth/oidc/elevate`](auth.md#get-apiauthoidcelevate) | Starts an Owner re-auth elevate flow against a linked IdP (`prompt=login`). |
+| [`GET /api/auth/oidc/elevate`](auth.md#get-apiauthoidcelevate) | Starts an Owner re-auth elevate flow against a linked IdP (`prompt=login`, `max_age=0`). The callback elevates only when the ID token's `auth_time` shows a sign-in made for this request, give or take a minute. |
 | [`GET /api/auth/oidc/callback`](auth.md#get-apiauthoidccallback) | GET callback (most IdPs); finishes the code exchange. |
 | [`POST /api/auth/oidc/callback`](auth.md#post-apiauthoidccallback) | POST callback (Apple `form_post`); finishes the code exchange. |
 | [`GET /api/auth/oidc/config`](auth.md#get-apiauthoidcconfig) | Operator GET: broker settings plus secret-presence flags (never plaintext). |
@@ -584,7 +584,7 @@ Bookclerk as an OpenID Connect provider for other apps.
 | [`POST /oidc/authorize`](oidc-provider.md#post-oidcauthorize) | Completes consent: deny redirects with `access_denied`, grant issues a code. |
 | [`POST /oidc/token`](oidc-provider.md#post-oidctoken) | Dispatches token grants. Every refusal is an RFC 6749 §5.2 JSON body ([`TokenError`]), never the branded error page, so a client library can tell `invalid_grant` from `invalid_client`. |
 | [`GET /oidc/userinfo`](oidc-provider.md#get-oidcuserinfo) | Returns `sub` / `name` / `preferred_username` for a valid access JWT. |
-| [`POST /oidc/revoke`](oidc-provider.md#post-oidcrevoke) | Best-effort refresh-token revoke; always returns 200 per RFC 7009. |
+| [`POST /oidc/revoke`](oidc-provider.md#post-oidcrevoke) | Best-effort refresh-token revoke; always returns 200 per RFC 7009. Any token of a grant ends the grant. |
 | [`GET /api/auth/oidc/clients`](oidc-provider.md#get-apiauthoidcclients) | Owner/operator list of Bookclerk-as-IdP clients (secrets never included). |
 | [`POST /api/auth/oidc/clients`](oidc-provider.md#post-apiauthoidcclients) | Create a client; confidential clients return the generated secret once. |
 | [`PUT /api/auth/oidc/clients/{client_id}`](oidc-provider.md#put-apiauthoidcclientsclient_id) | Update redirects, name, scopes, and public/confidential mode; switching a public client to confidential mints its secret, shown once. |

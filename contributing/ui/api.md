@@ -4806,6 +4806,14 @@ Enabled upstream OIDC/OAuth login providers.
 
 #### Properties
 
+##### can\_step\_up
+
+```ts
+can_step_up: boolean;
+```
+
+Whether an Owner can confirm operator access through it.
+
 ##### id
 
 ```ts

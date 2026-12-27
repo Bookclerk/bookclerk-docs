@@ -100,7 +100,6 @@ A paused destination is skipped.
 | [`PASSWORD_RESET_MINUTES`](#password_reset_minutes) | constant | How long a password-reset link works. |
 | [`VERIFY_TOKEN_CHARS`](#verify_token_chars) | constant | Length of a verification link's token: 32 random bytes as lowercase hex. |
 | [`MAX_INSTANCE_ID_BYTES`](#max_instance_id_bytes) | constant | Longest plugin instance id the account-mail settings body takes. |
-| [`MAX_PASSWORD_BYTES`](#max_password_bytes) | constant | Longest password a reset link sets, in bytes. |
 | [`MAX_RECOVERY_DELAY_DAYS`](#max_recovery_delay_days) | constant | Longest delayed-recovery wait an Owner may set, in days. |
 | [`AUDIENCES`](#audiences) | constant | Every audience, in the order of the `audience` column's CHECK list. |
 | [`SEVERITIES`](#severities) | constant | Every severity, lowest first, in the order of the CHECK lists. |
@@ -391,7 +390,8 @@ A checked [`PasswordResetFinish`](#passwordresetfinish).
 **Fields**
 
 - `token`: The link's token.
-- `password`: The new password, trimmed; 1 to [`MAX_PASSWORD_BYTES`](#max_password_bytes) bytes.
+- `password`: The new password as typed, which passed
+  [`check_new_password`](../bookclerk_secrets/password.md#check_new_password).
 - `second_factor`: The second factor sent with it.
 
 Implements: `Debug`
@@ -415,16 +415,17 @@ Checks the body.
 
 ##### Returns
 
-The token, the trimmed password and the second factor.
+The token, the password and the second factor.
 
 ##### Errors
 
 `crate::LibraryError::Invalid` naming the first rule the body
-breaks: the token is not a link token; the password is empty or
-longer than [`MAX_PASSWORD_BYTES`](#max_password_bytes); more than one second factor is
-sent; `totp_code` is not six digits; the passkey's challenge id is
-not 1 to 64 printable characters; or `recovery_code` is not a
-recovery code (`crate::recovery_code::RecoveryCode::parse`).
+breaks: the token is not a link token; the password breaks
+[`check_new_password`](../bookclerk_secrets/password.md#check_new_password); more than one
+second factor is sent; `totp_code` is not six digits; the passkey's
+challenge id is not 1 to 64 printable characters; or `recovery_code`
+is not a recovery code
+(`crate::recovery_code::RecoveryCode::parse`).
 
 Implements: `Debug`, `Deserialize<'de>`
 
@@ -443,7 +444,8 @@ the recovery sets when it completes.
 **Fields**
 
 - `token`: The link's token.
-- `password`: The new password, trimmed; 1 to [`MAX_PASSWORD_BYTES`](#max_password_bytes) bytes.
+- `password`: The new password as typed, which passed
+  [`check_new_password`](../bookclerk_secrets/password.md#check_new_password).
 
 Implements: `Debug`
 
@@ -467,12 +469,13 @@ Checks the body.
 
 ##### Returns
 
-The token and the trimmed password.
+The token and the password.
 
 ##### Errors
 
 `crate::LibraryError::Invalid` when the token is not a link token
-or the password is empty or longer than [`MAX_PASSWORD_BYTES`](#max_password_bytes).
+or the password breaks
+[`check_new_password`](../bookclerk_secrets/password.md#check_new_password).
 
 Implements: `Debug`, `Deserialize<'de>`
 
@@ -1665,14 +1668,6 @@ pub const MAX_INSTANCE_ID_BYTES: usize = 128;
 ```
 
 Longest plugin instance id the account-mail settings body takes.
-
-### MAX_PASSWORD_BYTES
-
-```rust
-pub const MAX_PASSWORD_BYTES: usize = 1024;
-```
-
-Longest password a reset link sets, in bytes.
 
 ### MAX_RECOVERY_DELAY_DAYS
 

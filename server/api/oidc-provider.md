@@ -773,7 +773,7 @@ Completes consent: deny redirects with `access_denied`, grant issues a code.
   - `error` *string*, **required** — Machine slug (same as [`ErrorBody::code`]).
   - `message` *string*, **required** — Operator-facing explanation.
   - `status` *integer (int32)*, **required** — Numeric HTTP status (duplicates the response status for clients). At least 0.
-- `403` — An operator token was sent, or the user is disabled. Browsers get an HTML page; a request that asks for JSON (`Accept` or `Content-Type`) gets the standard error body. Body: [`ErrorJson`](schemas.md#errorjson) (`application/json`); string (`text/html`)
+- `403` — An operator token was sent, or the user is disabled. Browsers get an HTML page; a request that asks for JSON (`Accept` or `Content-Type`) gets the standard error body. A write sent with a session cookie but without a matching `Origin` or `Referer` is refused. Body: [`ErrorJson`](schemas.md#errorjson) (`application/json`); string (`text/html`)
   - `error` *string*, **required** — Machine slug (same as [`ErrorBody::code`]).
   - `message` *string*, **required** — Operator-facing explanation.
   - `status` *integer (int32)*, **required** — Numeric HTTP status (duplicates the response status for clients). At least 0.
@@ -929,7 +929,7 @@ Schema:
 }
 ```
 
-Status `403`: An operator token was sent, or the user is disabled. Browsers get an HTML page; a request that asks for JSON (`Accept` or `Content-Type`) gets the standard error body.
+Status `403`: An operator token was sent, or the user is disabled. Browsers get an HTML page; a request that asks for JSON (`Accept` or `Content-Type`) gets the standard error body. A write sent with a session cookie but without a matching `Origin` or `Referer` is refused.
 
 ```json
 {
@@ -1078,7 +1078,7 @@ tell `invalid_grant` from `invalid_client`.
 - `client_id` *string or null* — Client id; required for code exchange, optional (but checked) on refresh.
 - `client_secret` *string or null* — Client secret for confidential clients (`client_secret_post`).
 - `code_verifier` *string or null* — PKCE verifier; SHA-256 must match the stored challenge.
-- `refresh_token` *string or null* — Refresh token to rotate (`refresh_token` grant).
+- `refresh_token` *string or null* — Refresh token to use (`refresh_token` grant). It works once: the answer carries the one that replaces it.
 
 ### Responses
 
@@ -1086,10 +1086,10 @@ tell `invalid_grant` from `invalid_client`.
   - `access_token` *string*, **required** — RS256 JWT access token bound to the User (`token_use=access`).
   - `token_type` *string*, **required** — Always `Bearer` for this server.
   - `expires_in` *integer (int64)*, **required** — Access-token lifetime in seconds (same as [`ACCESS_TTL_SECS`]).
-  - `refresh_token` *string or null* — Opaque refresh token when the client is allowed to receive one.
+  - `refresh_token` *string or null* — Opaque refresh token when the client is allowed to receive one. Each use replaces it; using a replaced one ends the grant.
   - `id_token` *string*, **required** — RS256 ID token; profile/email claims follow the granted scope.
   - `scope` *string*, **required** — Space-separated scopes granted to this token pair.
-- `400` — The request is malformed (`invalid_request`), the code, refresh token or PKCE verifier is invalid, expired or already used, or the token's user is disabled (`invalid_grant`), or the grant type is not supported (`unsupported_grant_type`). Body: [`TokenError`](schemas.md#tokenerror) (`application/json`)
+- `400` — The request is malformed (`invalid_request`), the code, refresh token or PKCE verifier is invalid, expired or already used (a refresh token used twice ends its whole grant), or the token's user is disabled (`invalid_grant`), or the grant type is not supported (`unsupported_grant_type`). Body: [`TokenError`](schemas.md#tokenerror) (`application/json`)
   - `error` *[`TokenErrorCode`](schemas.md#tokenerrorcode)*, **required** — What went wrong, as a client library branches on it.
   - `error_description` *string or null* — A sentence for the person debugging the client; never a secret or a token.
 - `401` — The client is unknown or disabled, or its secret is wrong, or operator authentication is off (`invalid_client`). Body: [`TokenError`](schemas.md#tokenerror) (`application/json`)
@@ -1151,7 +1151,7 @@ Status `200`: Tokens.
   "access_token": "eyJ0eXAiOiJKV1QiLCJhbGciOiJSUzI1NiJ9.eyJzdWIiOiI3IiwidG9rZW5fdXNlIjoiYWNjZXNzIn0.3x9Y…",
   "token_type": "Bearer",
   "expires_in": 3600,
-  "refresh_token": "9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d",
+  "refresh_token": "9a8b7c6d5e4f4a3b8c2d1e0f9a8b7c6d.1f2e3d4c5b6a49788695a4b3c2d1e0f9",
   "id_token": "eyJ0eXAiOiJKV1QiLCJhbGciOiJSUzI1NiJ9.eyJzdWIiOiI3IiwibmFtZSI6IkRhbmEgUmVhZGVyIn0.Q2r8…",
   "scope": "openid profile email"
 }
@@ -1192,8 +1192,8 @@ Schema:
         "string",
         "null"
       ],
-      "description": "Opaque refresh token when the client is allowed to receive one.",
-      "example": "9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d"
+      "description": "Opaque refresh token when the client is allowed to receive one. Each\nuse replaces it; using a replaced one ends the grant.",
+      "example": "9a8b7c6d5e4f4a3b8c2d1e0f9a8b7c6d.1f2e3d4c5b6a49788695a4b3c2d1e0f9"
     },
     "id_token": {
       "type": "string",
@@ -1209,7 +1209,7 @@ Schema:
 }
 ```
 
-Status `400`: The request is malformed (`invalid_request`), the code, refresh token or PKCE verifier is invalid, expired or already used, or the token's user is disabled (`invalid_grant`), or the grant type is not supported (`unsupported_grant_type`).
+Status `400`: The request is malformed (`invalid_request`), the code, refresh token or PKCE verifier is invalid, expired or already used (a refresh token used twice ends its whole grant), or the token's user is disabled (`invalid_grant`), or the grant type is not supported (`unsupported_grant_type`).
 
 ```json
 {
@@ -1654,7 +1654,8 @@ Schema:
 
 ## `POST /oidc/revoke`
 
-Best-effort refresh-token revoke; always returns 200 per RFC 7009.
+Best-effort refresh-token revoke; always returns 200 per RFC 7009. Any
+token of a grant ends the grant.
 
 **Access:** No auth layer. Routes that need a caller say so in `security`; the handler checks it.
 
@@ -1664,7 +1665,7 @@ Best-effort refresh-token revoke; always returns 200 per RFC 7009.
 
 `application/x-www-form-urlencoded`: [`RevokeForm`](schemas.md#revokeform)
 
-- `token` *string*, **required** — Token to revoke; treated as a refresh token (hashed before lookup).
+- `token` *string*, **required** — Token to revoke; treated as a refresh token (hashed before lookup). Its whole grant ends.
 - `token_type_hint` *string or null* — Optional hint ignored; this server only stores refresh tokens.
 
 ### Responses
@@ -1676,14 +1677,14 @@ Best-effort refresh-token revoke; always returns 200 per RFC 7009.
 ```console
 $ curl 'http://127.0.0.1:8787/oidc/revoke' \
     -X POST \
-    -d 'token=9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d'
+    -d 'token=9a8b7c6d5e4f4a3b8c2d1e0f9a8b7c6d.1f2e3d4c5b6a49788695a4b3c2d1e0f9'
 ```
 
 ```powershell
 Invoke-RestMethod -Uri 'http://127.0.0.1:8787/oidc/revoke' `
     -Method Post `
     -ContentType 'application/x-www-form-urlencoded' `
-    -Body 'token=9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d'
+    -Body 'token=9a8b7c6d5e4f4a3b8c2d1e0f9a8b7c6d.1f2e3d4c5b6a49788695a4b3c2d1e0f9'
 ```
 
 ```python
@@ -1691,7 +1692,7 @@ import requests
 
 response = requests.post(
     "http://127.0.0.1:8787/oidc/revoke",
-    data={"token": "9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d"},
+    data={"token": "9a8b7c6d5e4f4a3b8c2d1e0f9a8b7c6d.1f2e3d4c5b6a49788695a4b3c2d1e0f9"},
 )
 print(response.status_code, response.text)
 ```
@@ -1699,7 +1700,7 @@ print(response.status_code, response.text)
 ```javascript
 const response = await fetch("http://127.0.0.1:8787/oidc/revoke", {
   method: "POST",
-  body: new URLSearchParams("token=9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d"),
+  body: new URLSearchParams("token=9a8b7c6d5e4f4a3b8c2d1e0f9a8b7c6d.1f2e3d4c5b6a49788695a4b3c2d1e0f9"),
 });
 console.log(response.status, await response.text());
 ```
@@ -1708,7 +1709,7 @@ console.log(response.status, await response.text());
 let client = reqwest::Client::new();
 let response = client
     .post("http://127.0.0.1:8787/oidc/revoke")
-    .form(&[("token", "9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d")])
+    .form(&[("token", "9a8b7c6d5e4f4a3b8c2d1e0f9a8b7c6d.1f2e3d4c5b6a49788695a4b3c2d1e0f9")])
     .send()
     .await?;
 println!("{} {}", response.status(), response.text().await?);

@@ -493,7 +493,7 @@ Optional.
 
 ### Responses
 
-- `200` — The scan jobs were accepted; see `POST /api/library/scan` for the other answers. Body: [`ScanPlanResponse`](schemas.md#scanplanresponse) (`application/json`)
+- `200` — The scan jobs were accepted; see `POST /api/library/scan` for what each answer means. Body: [`ScanPlanResponse`](schemas.md#scanplanresponse) (`application/json`)
   - `ok` *boolean*, **required** — True when at least one job was accepted.
   - `message` *string*, **required** — Operator-facing status text.
   - `job_id` *string*, **required** — First accepted (or, when none was, already queued) job id.
@@ -504,13 +504,25 @@ Optional.
   - `error` *string*, **required** — Stable machine slug.
   - `message` *string* — Explanation for people.
   - `status` *integer* — The HTTP status, repeated.
-- `403` — The caller's role does not allow this route. A signed-in user who must enroll a second factor first gets `mfa_enrollment_required`. Body: [`ErrorJson`](schemas.md#errorjson) (`application/json`)
+- `403` — The caller's role does not allow this route. A signed-in user who must enroll a second factor first gets `mfa_enrollment_required`. A write sent with a session cookie but without a matching `Origin` or `Referer` is refused. Body: [`ErrorJson`](schemas.md#errorjson) (`application/json`)
   - `error` *string*, **required** — Machine slug (same as [`ErrorBody::code`]).
   - `message` *string*, **required** — Operator-facing explanation.
   - `status` *integer (int32)*, **required** — Numeric HTTP status (duplicates the response status for clients). At least 0.
+- `409` — A scan is already pending or running, or no node can run it. Body: [`PlanConflict`](schemas.md#planconflict) (`application/json`)
 - `413` — The body is larger than 2 MB. Body: string (`text/plain`)
 - `415` — The request declared a `Content-Type` other than JSON; one without the header is read as having no body. Body: string (`text/plain`)
 - `422` — The JSON does not fit the body: a missing field, a wrong type or an unknown shape. Body: string (`text/plain`)
+- `429` — The job queue is full. Body: [`ScanPlanResponse`](schemas.md#scanplanresponse) (`application/json`)
+  - `ok` *boolean*, **required** — True when at least one job was accepted.
+  - `message` *string*, **required** — Operator-facing status text.
+  - `job_id` *string*, **required** — First accepted (or, when none was, already queued) job id.
+  - `job_ids` *array of string*, **required** — Every accepted or already-queued job id, in plan order.
+  - `error` *string or null* — Machine slug when nothing was accepted (`conflict`, `queue_full`, `nothing_to_scan`, `nothing_to_acquire`).
+- `500` — The jobs could not be queued. Body: [`ActionResponse`](schemas.md#actionresponse) (`application/json`)
+  - `ok` *boolean*, **required** — True when the action was accepted or completed.
+  - `message` *string*, **required** — Operator-facing status text.
+  - `job_id` *string*, **required** — Queued job id, or empty when the action is synchronous.
+  - `error` *string or null* — Machine slug when admission failed (`conflict`, `queue_full`).
 - `503` — The sign-in could not be checked because the library did not answer in time (`session_check_unavailable`). The response carries `Retry-After`; ask again rather than treating the caller as signed out. Body: [`ErrorJson`](schemas.md#errorjson) (`application/json`)
   - `error` *string*, **required** — Machine slug (same as [`ErrorBody::code`]).
   - `message` *string*, **required** — Operator-facing explanation.
@@ -567,7 +579,7 @@ println!("{} {}", response.status(), response.text().await?);
 
 ### Example response
 
-Status `200`: The scan jobs were accepted; see `POST /api/library/scan` for the other answers.
+Status `200`: The scan jobs were accepted; see `POST /api/library/scan` for what each answer means.
 
 ```json
 {
@@ -686,7 +698,7 @@ Schema:
 }
 ```
 
-Status `403`: The caller's role does not allow this route. A signed-in user who must enroll a second factor first gets `mfa_enrollment_required`.
+Status `403`: The caller's role does not allow this route. A signed-in user who must enroll a second factor first gets `mfa_enrollment_required`. A write sent with a session cookie but without a matching `Origin` or `Referer` is refused.
 
 ```json
 {
@@ -729,6 +741,110 @@ Schema:
 }
 ```
 
+Status `409`: A scan is already pending or running, or no node can run it.
+
+```json
+{
+  "error": "conflict",
+  "job_id": "scan-7d0c1e2f-3a4b-4c5d-8e6f-9a0b1c2d3e4f",
+  "job_ids": [
+    "scan-7d0c1e2f-3a4b-4c5d-8e6f-9a0b1c2d3e4f"
+  ],
+  "message": "scan already pending or running",
+  "ok": false
+}
+```
+
+Schema:
+
+```json
+{
+  "anyOf": [
+    {
+      "type": "object",
+      "description": "Every planned job is already pending or running; `error` is `conflict`.",
+      "required": [
+        "ok",
+        "message",
+        "job_id",
+        "job_ids"
+      ],
+      "properties": {
+        "ok": {
+          "type": "boolean",
+          "description": "True when at least one job was accepted.",
+          "example": true
+        },
+        "message": {
+          "type": "string",
+          "description": "Operator-facing status text.",
+          "example": "scan planned: 2 accepted, 0 already pending or running, 0 not admitted (queue full)"
+        },
+        "job_id": {
+          "type": "string",
+          "description": "First accepted (or, when none was, already queued) job id.",
+          "example": "scan-7d0c1e2f-3a4b-4c5d-8e6f-9a0b1c2d3e4f"
+        },
+        "job_ids": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Every accepted or already-queued job id, in plan order.",
+          "example": [
+            "scan-7d0c1e2f-3a4b-4c5d-8e6f-9a0b1c2d3e4f",
+            "scan-8c1d2e3f-4a5b-4c6d-9e7f-0a1b2c3d4e5f"
+          ]
+        },
+        "error": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Machine slug when nothing was accepted (`conflict`, `queue_full`,\n`nothing_to_scan`, `nothing_to_acquire`).",
+          "example": "nothing_to_scan"
+        }
+      }
+    },
+    {
+      "type": "object",
+      "description": "No node runs every plugin instance a job requires; `error` is `unroutable` and `message` names the instances.",
+      "required": [
+        "ok",
+        "message",
+        "job_id"
+      ],
+      "properties": {
+        "ok": {
+          "type": "boolean",
+          "description": "True when the action was accepted or completed.",
+          "example": true
+        },
+        "message": {
+          "type": "string",
+          "description": "Operator-facing status text.",
+          "example": "scan queued"
+        },
+        "job_id": {
+          "type": "string",
+          "description": "Queued job id, or empty when the action is synchronous.",
+          "example": "scan-7d0c1e2f-3a4b-4c5d-8e6f-9a0b1c2d3e4f"
+        },
+        "error": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Machine slug when admission failed (`conflict`, `queue_full`).",
+          "example": "queue_full"
+        }
+      }
+    }
+  ],
+  "description": "`POST /api/library/scan` and `POST /api/library/acquire` `409` body: the two conflicts a plan can hit."
+}
+```
+
 Status `413`: The body is larger than 2 MB.
 
 ```text
@@ -758,6 +874,119 @@ Failed to deserialize the JSON body into the target type: account: invalid type:
 Schema:
 
 A `text/plain` body: a string.
+
+Status `429`: The job queue is full.
+
+```json
+{
+  "error": "queue_full",
+  "job_id": "",
+  "job_ids": [],
+  "message": "job queue is full",
+  "ok": false
+}
+```
+
+Schema:
+
+```json
+{
+  "type": "object",
+  "description": "Result of a planned scan or acquire: [`ActionResponse`] plus every job id.",
+  "required": [
+    "ok",
+    "message",
+    "job_id",
+    "job_ids"
+  ],
+  "properties": {
+    "ok": {
+      "type": "boolean",
+      "description": "True when at least one job was accepted.",
+      "example": true
+    },
+    "message": {
+      "type": "string",
+      "description": "Operator-facing status text.",
+      "example": "scan planned: 2 accepted, 0 already pending or running, 0 not admitted (queue full)"
+    },
+    "job_id": {
+      "type": "string",
+      "description": "First accepted (or, when none was, already queued) job id.",
+      "example": "scan-7d0c1e2f-3a4b-4c5d-8e6f-9a0b1c2d3e4f"
+    },
+    "job_ids": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "Every accepted or already-queued job id, in plan order.",
+      "example": [
+        "scan-7d0c1e2f-3a4b-4c5d-8e6f-9a0b1c2d3e4f",
+        "scan-8c1d2e3f-4a5b-4c6d-9e7f-0a1b2c3d4e5f"
+      ]
+    },
+    "error": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "Machine slug when nothing was accepted (`conflict`, `queue_full`,\n`nothing_to_scan`, `nothing_to_acquire`).",
+      "example": "nothing_to_scan"
+    }
+  }
+}
+```
+
+Status `500`: The jobs could not be queued.
+
+```json
+{
+  "error": "internal_error",
+  "job_id": "",
+  "message": "ORM / database plugin error: Connection Error: pool timed out while waiting for an open connection",
+  "ok": false
+}
+```
+
+Schema:
+
+```json
+{
+  "type": "object",
+  "description": "Generic mutation result with success flag, message, and optional job id.",
+  "required": [
+    "ok",
+    "message",
+    "job_id"
+  ],
+  "properties": {
+    "ok": {
+      "type": "boolean",
+      "description": "True when the action was accepted or completed.",
+      "example": true
+    },
+    "message": {
+      "type": "string",
+      "description": "Operator-facing status text.",
+      "example": "scan queued"
+    },
+    "job_id": {
+      "type": "string",
+      "description": "Queued job id, or empty when the action is synchronous.",
+      "example": "scan-7d0c1e2f-3a4b-4c5d-8e6f-9a0b1c2d3e4f"
+    },
+    "error": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "Machine slug when admission failed (`conflict`, `queue_full`).",
+      "example": "queue_full"
+    }
+  }
+}
+```
 
 Status `503`: The sign-in could not be checked because the library did not answer in time (`session_check_unavailable`). The response carries `Retry-After`; ask again rather than treating the caller as signed out.
 
@@ -831,7 +1060,7 @@ Optional.
 
 ### Responses
 
-- `200` — The acquire jobs were accepted; see `POST /api/library/acquire` for the other answers. Body: [`ActionResponse`](schemas.md#actionresponse) (`application/json`)
+- `200` — The acquire jobs were accepted; see `POST /api/library/acquire` for what each answer means. Body: [`ActionResponse`](schemas.md#actionresponse) (`application/json`)
   - `ok` *boolean*, **required** — True when the action was accepted or completed.
   - `message` *string*, **required** — Operator-facing status text.
   - `job_id` *string*, **required** — Queued job id, or empty when the action is synchronous.
@@ -841,13 +1070,25 @@ Optional.
   - `error` *string*, **required** — Stable machine slug.
   - `message` *string* — Explanation for people.
   - `status` *integer* — The HTTP status, repeated.
-- `403` — The caller's role does not allow this route. A signed-in user who must enroll a second factor first gets `mfa_enrollment_required`. Body: [`ErrorJson`](schemas.md#errorjson) (`application/json`)
+- `403` — The caller's role does not allow this route. A signed-in user who must enroll a second factor first gets `mfa_enrollment_required`. A write sent with a session cookie but without a matching `Origin` or `Referer` is refused. Body: [`ErrorJson`](schemas.md#errorjson) (`application/json`)
   - `error` *string*, **required** — Machine slug (same as [`ErrorBody::code`]).
   - `message` *string*, **required** — Operator-facing explanation.
   - `status` *integer (int32)*, **required** — Numeric HTTP status (duplicates the response status for clients). At least 0.
+- `409` — The same acquire is already pending or running, or no node can run it. Body: [`PlanConflict`](schemas.md#planconflict) (`application/json`)
 - `413` — The body is larger than 2 MB. Body: string (`text/plain`)
 - `415` — The request declared a `Content-Type` other than JSON; one without the header is read as having no body. Body: string (`text/plain`)
 - `422` — The JSON does not fit the body: a missing field, a wrong type or an unknown shape. Body: string (`text/plain`)
+- `429` — The job queue is full. Body: [`ScanPlanResponse`](schemas.md#scanplanresponse) (`application/json`)
+  - `ok` *boolean*, **required** — True when at least one job was accepted.
+  - `message` *string*, **required** — Operator-facing status text.
+  - `job_id` *string*, **required** — First accepted (or, when none was, already queued) job id.
+  - `job_ids` *array of string*, **required** — Every accepted or already-queued job id, in plan order.
+  - `error` *string or null* — Machine slug when nothing was accepted (`conflict`, `queue_full`, `nothing_to_scan`, `nothing_to_acquire`).
+- `500` — The jobs could not be queued. Body: [`ActionResponse`](schemas.md#actionresponse) (`application/json`)
+  - `ok` *boolean*, **required** — True when the action was accepted or completed.
+  - `message` *string*, **required** — Operator-facing status text.
+  - `job_id` *string*, **required** — Queued job id, or empty when the action is synchronous.
+  - `error` *string or null* — Machine slug when admission failed (`conflict`, `queue_full`).
 - `503` — The sign-in could not be checked because the library did not answer in time (`session_check_unavailable`). The response carries `Retry-After`; ask again rather than treating the caller as signed out. Body: [`ErrorJson`](schemas.md#errorjson) (`application/json`)
   - `error` *string*, **required** — Machine slug (same as [`ErrorBody::code`]).
   - `message` *string*, **required** — Operator-facing explanation.
@@ -904,7 +1145,7 @@ println!("{} {}", response.status(), response.text().await?);
 
 ### Example response
 
-Status `200`: The acquire jobs were accepted; see `POST /api/library/acquire` for the other answers.
+Status `200`: The acquire jobs were accepted; see `POST /api/library/acquire` for what each answer means.
 
 ```json
 {
@@ -1008,7 +1249,7 @@ Schema:
 }
 ```
 
-Status `403`: The caller's role does not allow this route. A signed-in user who must enroll a second factor first gets `mfa_enrollment_required`.
+Status `403`: The caller's role does not allow this route. A signed-in user who must enroll a second factor first gets `mfa_enrollment_required`. A write sent with a session cookie but without a matching `Origin` or `Referer` is refused.
 
 ```json
 {
@@ -1051,6 +1292,110 @@ Schema:
 }
 ```
 
+Status `409`: The same acquire is already pending or running, or no node can run it.
+
+```json
+{
+  "error": "conflict",
+  "job_id": "acquire-7d0c1e2f-3a4b-4c5d-8e6f-9a0b1c2d3e4f",
+  "job_ids": [
+    "acquire-7d0c1e2f-3a4b-4c5d-8e6f-9a0b1c2d3e4f"
+  ],
+  "message": "acquire already pending or running",
+  "ok": false
+}
+```
+
+Schema:
+
+```json
+{
+  "anyOf": [
+    {
+      "type": "object",
+      "description": "Every planned job is already pending or running; `error` is `conflict`.",
+      "required": [
+        "ok",
+        "message",
+        "job_id",
+        "job_ids"
+      ],
+      "properties": {
+        "ok": {
+          "type": "boolean",
+          "description": "True when at least one job was accepted.",
+          "example": true
+        },
+        "message": {
+          "type": "string",
+          "description": "Operator-facing status text.",
+          "example": "scan planned: 2 accepted, 0 already pending or running, 0 not admitted (queue full)"
+        },
+        "job_id": {
+          "type": "string",
+          "description": "First accepted (or, when none was, already queued) job id.",
+          "example": "scan-7d0c1e2f-3a4b-4c5d-8e6f-9a0b1c2d3e4f"
+        },
+        "job_ids": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Every accepted or already-queued job id, in plan order.",
+          "example": [
+            "scan-7d0c1e2f-3a4b-4c5d-8e6f-9a0b1c2d3e4f",
+            "scan-8c1d2e3f-4a5b-4c6d-9e7f-0a1b2c3d4e5f"
+          ]
+        },
+        "error": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Machine slug when nothing was accepted (`conflict`, `queue_full`,\n`nothing_to_scan`, `nothing_to_acquire`).",
+          "example": "nothing_to_scan"
+        }
+      }
+    },
+    {
+      "type": "object",
+      "description": "No node runs every plugin instance a job requires; `error` is `unroutable` and `message` names the instances.",
+      "required": [
+        "ok",
+        "message",
+        "job_id"
+      ],
+      "properties": {
+        "ok": {
+          "type": "boolean",
+          "description": "True when the action was accepted or completed.",
+          "example": true
+        },
+        "message": {
+          "type": "string",
+          "description": "Operator-facing status text.",
+          "example": "scan queued"
+        },
+        "job_id": {
+          "type": "string",
+          "description": "Queued job id, or empty when the action is synchronous.",
+          "example": "scan-7d0c1e2f-3a4b-4c5d-8e6f-9a0b1c2d3e4f"
+        },
+        "error": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Machine slug when admission failed (`conflict`, `queue_full`).",
+          "example": "queue_full"
+        }
+      }
+    }
+  ],
+  "description": "`POST /api/library/scan` and `POST /api/library/acquire` `409` body: the two conflicts a plan can hit."
+}
+```
+
 Status `413`: The body is larger than 2 MB.
 
 ```text
@@ -1080,6 +1425,119 @@ Failed to deserialize the JSON body into the target type: asin: invalid type: in
 Schema:
 
 A `text/plain` body: a string.
+
+Status `429`: The job queue is full.
+
+```json
+{
+  "error": "queue_full",
+  "job_id": "",
+  "job_ids": [],
+  "message": "job queue is full",
+  "ok": false
+}
+```
+
+Schema:
+
+```json
+{
+  "type": "object",
+  "description": "Result of a planned scan or acquire: [`ActionResponse`] plus every job id.",
+  "required": [
+    "ok",
+    "message",
+    "job_id",
+    "job_ids"
+  ],
+  "properties": {
+    "ok": {
+      "type": "boolean",
+      "description": "True when at least one job was accepted.",
+      "example": true
+    },
+    "message": {
+      "type": "string",
+      "description": "Operator-facing status text.",
+      "example": "scan planned: 2 accepted, 0 already pending or running, 0 not admitted (queue full)"
+    },
+    "job_id": {
+      "type": "string",
+      "description": "First accepted (or, when none was, already queued) job id.",
+      "example": "scan-7d0c1e2f-3a4b-4c5d-8e6f-9a0b1c2d3e4f"
+    },
+    "job_ids": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "Every accepted or already-queued job id, in plan order.",
+      "example": [
+        "scan-7d0c1e2f-3a4b-4c5d-8e6f-9a0b1c2d3e4f",
+        "scan-8c1d2e3f-4a5b-4c6d-9e7f-0a1b2c3d4e5f"
+      ]
+    },
+    "error": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "Machine slug when nothing was accepted (`conflict`, `queue_full`,\n`nothing_to_scan`, `nothing_to_acquire`).",
+      "example": "nothing_to_scan"
+    }
+  }
+}
+```
+
+Status `500`: The jobs could not be queued.
+
+```json
+{
+  "error": "internal_error",
+  "job_id": "",
+  "message": "ORM / database plugin error: Connection Error: pool timed out while waiting for an open connection",
+  "ok": false
+}
+```
+
+Schema:
+
+```json
+{
+  "type": "object",
+  "description": "Generic mutation result with success flag, message, and optional job id.",
+  "required": [
+    "ok",
+    "message",
+    "job_id"
+  ],
+  "properties": {
+    "ok": {
+      "type": "boolean",
+      "description": "True when the action was accepted or completed.",
+      "example": true
+    },
+    "message": {
+      "type": "string",
+      "description": "Operator-facing status text.",
+      "example": "scan queued"
+    },
+    "job_id": {
+      "type": "string",
+      "description": "Queued job id, or empty when the action is synchronous.",
+      "example": "scan-7d0c1e2f-3a4b-4c5d-8e6f-9a0b1c2d3e4f"
+    },
+    "error": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "Machine slug when admission failed (`conflict`, `queue_full`).",
+      "example": "queue_full"
+    }
+  }
+}
+```
 
 Status `503`: The sign-in could not be checked because the library did not answer in time (`session_check_unavailable`). The response carries `Retry-After`; ask again rather than treating the caller as signed out.
 
@@ -1727,7 +2185,7 @@ Deprecated alias of `POST /api/jobs/{id}/cancel`.
   - `error` *string*, **required** — Stable machine slug.
   - `message` *string* — Explanation for people.
   - `status` *integer* — The HTTP status, repeated.
-- `403` — The caller's role does not allow this route. A signed-in user who must enroll a second factor first gets `mfa_enrollment_required`. Body: [`ErrorJson`](schemas.md#errorjson) (`application/json`)
+- `403` — The caller's role does not allow this route. A signed-in user who must enroll a second factor first gets `mfa_enrollment_required`. A write sent with a session cookie but without a matching `Origin` or `Referer` is refused. Body: [`ErrorJson`](schemas.md#errorjson) (`application/json`)
   - `error` *string*, **required** — Machine slug (same as [`ErrorBody::code`]).
   - `message` *string*, **required** — Operator-facing explanation.
   - `status` *integer (int32)*, **required** — Numeric HTTP status (duplicates the response status for clients). At least 0.
@@ -1878,7 +2336,7 @@ Schema:
 }
 ```
 
-Status `403`: The caller's role does not allow this route. A signed-in user who must enroll a second factor first gets `mfa_enrollment_required`.
+Status `403`: The caller's role does not allow this route. A signed-in user who must enroll a second factor first gets `mfa_enrollment_required`. A write sent with a session cookie but without a matching `Origin` or `Referer` is refused.
 
 ```json
 {
@@ -2042,7 +2500,7 @@ Optional.
   - `error` *string*, **required** — Stable machine slug.
   - `message` *string* — Explanation for people.
   - `status` *integer* — The HTTP status, repeated.
-- `403` — The caller's role does not allow this route. A signed-in user who must enroll a second factor first gets `mfa_enrollment_required`. Body: [`ErrorJson`](schemas.md#errorjson) (`application/json`)
+- `403` — The caller's role does not allow this route. A signed-in user who must enroll a second factor first gets `mfa_enrollment_required`. A write sent with a session cookie but without a matching `Origin` or `Referer` is refused. Body: [`ErrorJson`](schemas.md#errorjson) (`application/json`)
   - `error` *string*, **required** — Machine slug (same as [`ErrorBody::code`]).
   - `message` *string*, **required** — Operator-facing explanation.
   - `status` *integer (int32)*, **required** — Numeric HTTP status (duplicates the response status for clients). At least 0.
@@ -2258,7 +2716,7 @@ Schema:
 }
 ```
 
-Status `403`: The caller's role does not allow this route. A signed-in user who must enroll a second factor first gets `mfa_enrollment_required`.
+Status `403`: The caller's role does not allow this route. A signed-in user who must enroll a second factor first gets `mfa_enrollment_required`. A write sent with a session cookie but without a matching `Origin` or `Referer` is refused.
 
 ```json
 {

@@ -431,7 +431,8 @@ Status `200`: The sign-in methods this library offers.
     {
       "id": "google",
       "name": "Google",
-      "preset": "google"
+      "preset": "google",
+      "can_step_up": true
     }
   ],
   "integrations": [
@@ -469,7 +470,8 @@ Schema:
         "description": "One OIDC identity provider offered on the sign-in page.",
         "required": [
           "id",
-          "name"
+          "name",
+          "can_step_up"
         ],
         "properties": {
           "id": {
@@ -489,6 +491,11 @@ Schema:
             ],
             "description": "Known social preset the client may style (`google`, `github`, …), when the provider matches one.",
             "example": "google"
+          },
+          "can_step_up": {
+            "type": "boolean",
+            "description": "Whether an Owner can confirm operator access through it: only a provider that says when the person signed in can.",
+            "example": true
           }
         }
       },
@@ -2634,7 +2641,7 @@ Operator-only bootstrap of the first Owner when none exist.
 - `display_name` *string or null* — Optional display name; falls back to login or email.
 - `login_name` *string or null* — Optional local login name.
 - `email` *string or null* — Optional email.
-- `password` *string or null* — Optional password; hashed before persist and never stored in plaintext.
+- `password` *string or null* — Optional password (at least 8 characters), used exactly as sent; hashed before persist and never stored in plaintext.
 
 ### Responses
 
@@ -2645,7 +2652,7 @@ Operator-only bootstrap of the first Owner when none exist.
   - `invite_url` *string*, **required** — Invite link carrying the ticket, for the browser.
   - `login_name` *string or null* — Login name the Owner signs in with, when one was given.
   - `has_password` *boolean*, **required** — Whether a password was set, so password sign-in works right away.
-- `400` — The email is invalid. As `text/plain`, when the body is not syntactically valid JSON. Body: [`ApiError`](schemas.md#apierror) (`application/json`); string (`text/plain`)
+- `400` — The email is invalid, or the password is blank, shorter than 8 characters or longer than 1024 bytes. As `text/plain`, when the body is not syntactically valid JSON. Body: [`ApiError`](schemas.md#apierror) (`application/json`); string (`text/plain`)
   - `error` *string*, **required** — Stable machine slug.
   - `message` *string* — Explanation for people.
   - `status` *integer* — The HTTP status, repeated.
@@ -2786,7 +2793,7 @@ Schema:
 }
 ```
 
-Status `400`: The email is invalid. As `text/plain`, when the body is not syntactically valid JSON.
+Status `400`: The email is invalid, or the password is blank, shorter than 8 characters or longer than 1024 bytes. As `text/plain`, when the body is not syntactically valid JSON.
 
 ```json
 {
@@ -3061,7 +3068,7 @@ Set password for self (portal) or target user (operator/admin); revokes sessions
 
 `application/json`: [`SetPasswordRequest`](schemas.md#setpasswordrequest)
 
-- `password` *string*, **required** — New password; hashed before persist. Empty is rejected.
+- `password` *string*, **required** — New password, used exactly as sent: at least 8 characters and at most 1024 bytes, not blank. Hashed before persist.
 - `current_password` *string or null* — Required when the caller already has a password (not first-time invite setup).
 - `user_id` *integer (int64) or null* — Target `users.id` when a provisioner sets another user's password.
 
@@ -3070,15 +3077,15 @@ Set password for self (portal) or target user (operator/admin); revokes sessions
 - `200` — The password was set and other sessions revoked. Body: [`PasswordSet`](schemas.md#passwordset) (`application/json`)
   - `ok` *boolean*, **required** — Always `true` on this success path.
   - `revoked_sessions` *integer (int64)*, **required** — Portal sessions of that user revoked by the change (the caller signs in again). At least 0.
-- `400` — The password is empty (the standard error body). As `text/plain`, when the body is not syntactically valid JSON. Body: [`ApiError`](schemas.md#apierror) (`application/json`); string (`text/plain`)
+- `400` — The password is blank, shorter than 8 characters or longer than 1024 bytes (the standard error body). As `text/plain`, when the body is not syntactically valid JSON. Body: [`ApiError`](schemas.md#apierror) (`application/json`); string (`text/plain`)
   - `error` *string*, **required** — Stable machine slug.
   - `message` *string* — Explanation for people.
   - `status` *integer* — The HTTP status, repeated.
-- `401` — The caller is not signed in, or the caller already has a password and `current_password` is missing or wrong. Body: [`ApiError`](schemas.md#apierror) (`application/json`)
+- `401` — The caller is not signed in; or they already have a password and `current_password` is missing or wrong; or they set a first password from a session older than 15 minutes, and must sign in again. Body: [`ApiError`](schemas.md#apierror) (`application/json`)
   - `error` *string*, **required** — Stable machine slug.
   - `message` *string* — Explanation for people.
   - `status` *integer* — The HTTP status, repeated.
-- `403` — The caller may not set that user's password: not a provisioner, or a role the caller cannot manage. Body: [`ApiError`](schemas.md#apierror) (`application/json`)
+- `403` — The caller may not set that user's password: not a provisioner, or a role the caller cannot manage. A write sent with a session cookie but without a matching `Origin` or `Referer` is refused. Body: [`ApiError`](schemas.md#apierror) (`application/json`)
   - `error` *string*, **required** — Stable machine slug.
   - `message` *string* — Explanation for people.
   - `status` *integer* — The HTTP status, repeated.
@@ -3190,7 +3197,7 @@ Schema:
 }
 ```
 
-Status `400`: The password is empty (the standard error body). As `text/plain`, when the body is not syntactically valid JSON.
+Status `400`: The password is blank, shorter than 8 characters or longer than 1024 bytes (the standard error body). As `text/plain`, when the body is not syntactically valid JSON.
 
 ```json
 {
@@ -3235,7 +3242,7 @@ Schema:
 }
 ```
 
-Status `401`: The caller is not signed in, or the caller already has a password and `current_password` is missing or wrong.
+Status `401`: The caller is not signed in; or they already have a password and `current_password` is missing or wrong; or they set a first password from a session older than 15 minutes, and must sign in again.
 
 ```json
 {
@@ -3280,7 +3287,7 @@ Schema:
 }
 ```
 
-Status `403`: The caller may not set that user's password: not a provisioner, or a role the caller cannot manage.
+Status `403`: The caller may not set that user's password: not a provisioner, or a role the caller cannot manage. A write sent with a session cookie but without a matching `Origin` or `Referer` is refused.
 
 ```json
 {
@@ -4220,7 +4227,7 @@ Operator (or elevated) session starts impersonating a User.
 
 ### Responses
 
-- `200` — The session now acts as the user. The portal session cookie is set to one of theirs, which ends no later than the operator session, and the portal session the request carried has ended. Body: [`ImpersonationStarted`](schemas.md#impersonationstarted) (`application/json`)
+- `200` — The session now acts as the user. The portal session cookie is set to one of theirs, which ends no later than the operator session, and the one the request carried no longer works: an elevated Owner's own is set aside until impersonation stops, any other has ended. Body: [`ImpersonationStarted`](schemas.md#impersonationstarted) (`application/json`)
   - `ok` *boolean*, **required** — Always `true` on this success path.
   - `impersonating` *[`AuthMeImpersonating`](schemas.md#authmeimpersonating)*, **required** — The user the session now acts as.
 - `400` — Operator auth is off. As `text/plain`, when the body is not syntactically valid JSON. Body: [`ApiError`](schemas.md#apierror) (`application/json`); string (`text/plain`)
@@ -4303,7 +4310,7 @@ println!("{} {}", response.status(), response.text().await?);
 
 ### Example response
 
-Status `200`: The session now acts as the user. The portal session cookie is set to one of theirs, which ends no later than the operator session, and the portal session the request carried has ended.
+Status `200`: The session now acts as the user. The portal session cookie is set to one of theirs, which ends no later than the operator session, and the one the request carried no longer works: an elevated Owner's own is set aside until impersonation stops, any other has ended.
 
 ```json
 {
@@ -8154,7 +8161,7 @@ List sessions for the current principal only (not every operator session).
 
 ### Responses
 
-- `200` — The caller's sessions. Body: [`SessionsResponse`](schemas.md#sessionsresponse) (`application/json`)
+- `200` — The caller's sessions, whichever of their identities they signed in through. Body: [`SessionsResponse`](schemas.md#sessionsresponse) (`application/json`)
   - `sessions` *array of [`SessionView`](schemas.md#sessionview)*, **required** — The caller's sessions, newest first; empty for a Bearer-only caller, who has no session rows.
 - `401` — The caller is not signed in. Body: [`ApiError`](schemas.md#apierror) (`application/json`)
   - `error` *string*, **required** — Stable machine slug.
@@ -8219,7 +8226,7 @@ println!("{} {}", response.status(), response.text().await?);
 
 ### Example response
 
-Status `200`: The caller's sessions.
+Status `200`: The caller's sessions, whichever of their identities they signed in through.
 
 ```json
 {
@@ -8691,8 +8698,8 @@ A `text/plain` body: a string.
 
 ## `DELETE /api/auth/sessions/{id}`
 
-Revoke a session by id. Operators may revoke any operator session;
-portal users may only revoke their own.
+Revoke a session by id. Operators may revoke any operator session, or
+one of the person they act as; portal users may only revoke their own.
 
 **Access:** The operator, or any library session, including a library card (refused with 403 `transport_insecure` off loopback without TLS, or `clerk_sign_in_unavailable` where remote installs are not served).
 
@@ -11086,7 +11093,8 @@ Status `200`: Enabled identity providers (id and name).
     {
       "id": "google",
       "name": "Google",
-      "preset": "google"
+      "preset": "google",
+      "can_step_up": true
     }
   ]
 }
@@ -11115,7 +11123,8 @@ Schema:
         "description": "One OIDC identity provider offered on the sign-in page.",
         "required": [
           "id",
-          "name"
+          "name",
+          "can_step_up"
         ],
         "properties": {
           "id": {
@@ -11135,6 +11144,11 @@ Schema:
             ],
             "description": "Known social preset the client may style (`google`, `github`, …), when the provider matches one.",
             "example": "google"
+          },
+          "can_step_up": {
+            "type": "boolean",
+            "description": "Whether an Owner can confirm operator access through it: only a provider that says when the person signed in can.",
+            "example": true
           }
         }
       },
@@ -11721,7 +11735,8 @@ A `text/plain` body: a string.
 
 ## `GET /api/auth/oidc/elevate`
 
-Starts an Owner re-auth elevate flow against a linked IdP (`prompt=login`).
+Starts an Owner re-auth elevate flow against a linked IdP (`prompt=login`, `max_age=0`).
+The callback elevates only when the ID token's `auth_time` shows a sign-in made for this request, give or take a minute.
 
 **Access:** No auth layer. Routes that need a caller say so in `security`; the handler checks it.
 
@@ -11733,6 +11748,7 @@ Starts an Owner re-auth elevate flow against a linked IdP (`prompt=login`).
 
 ### Responses
 
+- `303` — The provider cannot say when a person signed in (GitHub, Discord): redirects to `/settings?sso_error=reauth`. No body.
 - `307` — Redirects to the identity provider for re-authentication, with the transaction cookie set. No body.
 - `400` — No provider was named and the Owner has no linked OIDC identity. Browsers get an HTML page; a request that asks for JSON (`Accept` or `Content-Type`) gets the standard error body. Body: [`ErrorJson`](schemas.md#errorjson) (`application/json`); string (`text/html`)
   - `error` *string*, **required** — Machine slug (same as [`ErrorBody::code`]).
@@ -11810,6 +11826,8 @@ println!("{} {}", response.status(), response.text().await?);
 ```
 
 ### Example response
+
+Status `303`: The provider cannot say when a person signed in (GitHub, Discord): redirects to `/settings?sso_error=reauth`. No body.
 
 Status `307`: Redirects to the identity provider for re-authentication, with the transaction cookie set. No body.
 
@@ -12184,7 +12202,7 @@ GET callback (most IdPs); finishes the code exchange.
 
 ### Responses
 
-- `303` — Redirects into the app: to `/` signed in, to `/settings` after an elevation, or with `sso_error` naming why sign-in did not finish (`denied`, `csrf`, `expired`, `nonce`, `sub`, `disabled`, `no_role`, `conflict`, `mismatch`). No body.
+- `303` — Redirects into the app: to `/` signed in, to `/settings` after an elevation, or with `sso_error` naming why sign-in did not finish (`denied`, `csrf`, `expired`, `nonce`, `sub`, `disabled`, `no_role`, `conflict`, `mismatch`, `reauth`). No body.
 - `400` — The code or the state is missing, or an elevation has no user. Browsers get an HTML page; a request that asks for JSON (`Accept` or `Content-Type`) gets the standard error body. Body: [`ErrorJson`](schemas.md#errorjson) (`application/json`); string (`text/html`)
   - `error` *string*, **required** — Machine slug (same as [`ErrorBody::code`]).
   - `message` *string*, **required** — Operator-facing explanation.
@@ -12236,7 +12254,7 @@ println!("{} {}", response.status(), response.text().await?);
 
 ### Example response
 
-Status `303`: Redirects into the app: to `/` signed in, to `/settings` after an elevation, or with `sso_error` naming why sign-in did not finish (`denied`, `csrf`, `expired`, `nonce`, `sub`, `disabled`, `no_role`, `conflict`, `mismatch`). No body.
+Status `303`: Redirects into the app: to `/` signed in, to `/settings` after an elevation, or with `sso_error` naming why sign-in did not finish (`denied`, `csrf`, `expired`, `nonce`, `sub`, `disabled`, `no_role`, `conflict`, `mismatch`, `reauth`). No body.
 
 Status `400`: The code or the state is missing, or an elevation has no user. Browsers get an HTML page; a request that asks for JSON (`Accept` or `Content-Type`) gets the standard error body.
 
@@ -12482,7 +12500,7 @@ POST callback (Apple `form_post`); finishes the code exchange.
 
 ### Responses
 
-- `303` — Redirects into the app: to `/` signed in, to `/settings` after an elevation, or with `sso_error` naming why sign-in did not finish (`denied`, `csrf`, `expired`, `nonce`, `sub`, `disabled`, `no_role`, `conflict`, `mismatch`). No body.
+- `303` — Redirects into the app: to `/` signed in, to `/settings` after an elevation, or with `sso_error` naming why sign-in did not finish (`denied`, `csrf`, `expired`, `nonce`, `sub`, `disabled`, `no_role`, `conflict`, `mismatch`, `reauth`). No body.
 - `400` — The code or the state is missing, or an elevation has no user. Browsers get an HTML page; a request that asks for JSON (`Accept` or `Content-Type`) gets the standard error body. Body: [`ErrorJson`](schemas.md#errorjson) (`application/json`); string (`text/html`)
   - `error` *string*, **required** — Machine slug (same as [`ErrorBody::code`]).
   - `message` *string*, **required** — Operator-facing explanation.
@@ -12542,7 +12560,7 @@ println!("{} {}", response.status(), response.text().await?);
 
 ### Example response
 
-Status `303`: Redirects into the app: to `/` signed in, to `/settings` after an elevation, or with `sso_error` naming why sign-in did not finish (`denied`, `csrf`, `expired`, `nonce`, `sub`, `disabled`, `no_role`, `conflict`, `mismatch`). No body.
+Status `303`: Redirects into the app: to `/` signed in, to `/settings` after an elevation, or with `sso_error` naming why sign-in did not finish (`denied`, `csrf`, `expired`, `nonce`, `sub`, `disabled`, `no_role`, `conflict`, `mismatch`, `reauth`). No body.
 
 Status `400`: The code or the state is missing, or an elevation has no user. Browsers get an HTML page; a request that asks for JSON (`Accept` or `Content-Type`) gets the standard error body.
 
@@ -21149,7 +21167,7 @@ authenticator code toward the account's own as well.
 `application/json`: [`PasswordResetFinishBody`](schemas.md#passwordresetfinishbody)
 
 - `token` *string*, **required** — The token from the link: 64 lowercase hex characters.
-- `password` *string*, **required** — The new password: 1 to 1024 bytes after trimming.
+- `password` *string*, **required** — The new password: at least 8 characters and at most 1024 bytes, not blank. Used exactly as sent.
 - `totp_code` *string or null* — Six-digit authenticator code, when the link asks for `totp`.
 - `passkey` *[`PasswordResetPasskeyBody`](schemas.md#passwordresetpasskeybody) or null* — Passkey assertion, when the link asks for `passkey`.
 - `recovery_code` *string or null* — One of the account's recovery codes, in place of the authenticator code or passkey: 16 letters and digits, case, spaces and hyphens ignored. Finishing with one also removes the account's authenticator, passkeys and other codes.
@@ -21159,7 +21177,7 @@ authenticator code toward the account's own as well.
 - `200` — The password is set and every session signed out. Body: [`PasswordResetDone`](schemas.md#passwordresetdone) (`application/json`)
   - `ok` *boolean*, **required** — Always true.
   - `revoked_sessions` *integer (int64) or null* — Sessions of the account that were signed out. Every session is signed out either way; the count is `null` in the rare case the database's reply was lost and a retry found the reset already done. At least 0.
-- `400` — `bad_request` when the body is malformed, the password is blank or longer than 1024 bytes, or a second factor is sent for an account without one; `invalid_link` when the link is unknown, used, expired, for an address the account no longer has verified, or for a disabled account. Body: [`ErrorJson`](schemas.md#errorjson) (`application/json`)
+- `400` — `bad_request` when the body is malformed, the password is blank, shorter than 8 characters or longer than 1024 bytes, or a second factor is sent for an account without one; `invalid_link` when the link is unknown, used, expired, for an address the account no longer has verified, or for a disabled account. Body: [`ErrorJson`](schemas.md#errorjson) (`application/json`)
   - `error` *string*, **required** — Machine slug (same as [`ErrorBody::code`]).
   - `message` *string*, **required** — Operator-facing explanation.
   - `status` *integer (int32)*, **required** — Numeric HTTP status (duplicates the response status for clients). At least 0.
@@ -21271,7 +21289,7 @@ Schema:
 }
 ```
 
-Status `400`: `bad_request` when the body is malformed, the password is blank or longer than 1024 bytes, or a second factor is sent for an account without one; `invalid_link` when the link is unknown, used, expired, for an address the account no longer has verified, or for a disabled account.
+Status `400`: `bad_request` when the body is malformed, the password is blank, shorter than 8 characters or longer than 1024 bytes, or a second factor is sent for an account without one; `invalid_link` when the link is unknown, used, expired, for an address the account no longer has verified, or for a disabled account.
 
 ```json
 {
@@ -21574,14 +21592,14 @@ toward the client's sign-in throttle.
 `application/json`: [`PasswordResetRecoveryBody`](schemas.md#passwordresetrecoverybody)
 
 - `token` *string*, **required** — The token from the link: 64 lowercase hex characters. At least 64 characters; at most 64 characters; matches `^[0-9a-f]{64}$`.
-- `password` *string*, **required** — The password the recovery sets when it completes: 1 to 1024 bytes after trimming.
+- `password` *string*, **required** — The password the recovery sets when it completes: at least 8 characters and at most 1024 bytes, not blank. Used exactly as sent.
 
 ### Responses
 
 - `202` — The recovery started. Body: [`PasswordResetRecoveryStarted`](schemas.md#passwordresetrecoverystarted) (`application/json`)
   - `ok` *boolean*, **required** — Always true.
   - `completes_at` *string (date-time) or null* — When the recovery becomes due to complete on its own unless it is cancelled. From then on a sweep (they run every minute) may complete it, while the account is enabled and still has the verified address the recovery started from; it may stay pending after this time. `null` when it waits for an administrator's approval.
-- `400` — `bad_request` when the body is malformed, the password is blank or longer than 1024 bytes, or the account has no second factor to recover (finish the reset instead); `invalid_link` when the link is unknown, used, expired, for an address the account no longer has verified, or for a disabled account. Body: [`ErrorJson`](schemas.md#errorjson) (`application/json`)
+- `400` — `bad_request` when the body is malformed, the password is blank, shorter than 8 characters or longer than 1024 bytes, or the account has no second factor to recover (finish the reset instead); `invalid_link` when the link is unknown, used, expired, for an address the account no longer has verified, or for a disabled account. Body: [`ErrorJson`](schemas.md#errorjson) (`application/json`)
   - `error` *string*, **required** — Machine slug (same as [`ErrorBody::code`]).
   - `message` *string*, **required** — Operator-facing explanation.
   - `status` *integer (int32)*, **required** — Numeric HTTP status (duplicates the response status for clients). At least 0.
@@ -21688,7 +21706,7 @@ Schema:
 }
 ```
 
-Status `400`: `bad_request` when the body is malformed, the password is blank or longer than 1024 bytes, or the account has no second factor to recover (finish the reset instead); `invalid_link` when the link is unknown, used, expired, for an address the account no longer has verified, or for a disabled account.
+Status `400`: `bad_request` when the body is malformed, the password is blank, shorter than 8 characters or longer than 1024 bytes, or the account has no second factor to recover (finish the reset instead); `invalid_link` when the link is unknown, used, expired, for an address the account no longer has verified, or for a disabled account.
 
 ```json
 {

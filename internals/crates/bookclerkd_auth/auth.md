@@ -62,7 +62,7 @@ Operator and portal session authentication for the daemon HTTP API.
 | [`password_login`](#password_login) | function | Local password login → portal session cookie, or a TOTP challenge when enabled. |
 | [`set_password`](#set_password) | function | Set password for self (portal) or target user (operator/admin); revokes sessions. |
 | [`list_sessions`](#list_sessions) | function | List sessions for the current principal only (not every operator session). |
-| [`revoke_session`](#revoke_session) | function | Revoke a session by id. Operators may revoke any operator session; portal users may only revoke their own. |
+| [`revoke_session`](#revoke_session) | function | Revoke a session by id. Operators may revoke any operator session, or one of the person they act as; portal users may only revoke their own. |
 | [`normalize_default_view`](#normalize_default_view) | function | Maps a prefs string onto a known SPA view; unknown values become `discover`. |
 | [`ELEVATION_TTL`](#elevation_ttl) | constant | Elevated Administrator→Operator session lifetime. |
 | [`OPERATOR_TOKEN_GRACE`](#operator_token_grace) | constant | How long a previous operator token remains valid after rotate/reload. |
@@ -214,6 +214,7 @@ pub struct SigninOidcProvider {
     pub id: String,
     pub name: String,
     pub preset: Option<String>,
+    pub can_step_up: bool,
 }
 ```
 
@@ -224,6 +225,7 @@ One OIDC identity provider offered on the sign-in page.
 - `id`: Provider id from `[auth.oidc.providers]`, used in `/api/auth/oidc/{id}/start`.
 - `name`: Button label.
 - `preset`: Known social preset the client may style (`google`, `github`, …), when the provider matches one.
+- `can_step_up`: Whether an Owner can confirm operator access through it: only a provider that says when the person signed in can.
 
 Implements: `ComposeSchema`, `Debug`, `Serialize`, `ToSchema`
 
@@ -509,7 +511,7 @@ Operator-only body for creating the first Owner when none exist.
 - `display_name`: Optional display name; falls back to login or email.
 - `login_name`: Optional local login name.
 - `email`: Optional email.
-- `password`: Optional password; hashed before persist and never stored in plaintext.
+- `password`: Optional password (at least 8 characters), used exactly as sent; hashed before persist and never stored in plaintext.
 
 Implements: `ComposeSchema`, `Debug`, `Deserialize<'de>`, `ToSchema`
 
@@ -534,7 +536,7 @@ Provisioner body for creating a user and optional invite ticket.
 - `display_name`: Optional display name for the new user.
 - `login_name`: Optional local login name for the new user.
 - `email`: Optional email for the new user.
-- `password`: Optional password; hashed before persist. Empty or omitted leaves the user passwordless.
+- `password`: Optional password (at least 8 characters), used exactly as sent; hashed before persist. Empty or omitted leaves the user passwordless.
 - `mint_invite`: When true (default), also invite the user: by mail when account mail
   is ready and an email is given, otherwise as a claim ticket and link
   in the answer.
@@ -573,7 +575,7 @@ JSON body for setting a password (self or provisioner target).
 
 **Fields**
 
-- `password`: New password; hashed before persist. Empty is rejected.
+- `password`: New password, used exactly as sent: at least 8 characters and at most 1024 bytes, not blank. Hashed before persist.
 - `current_password`: Required when the caller already has a password (not first-time invite setup).
 - `user_id`: Target `users.id` when a provisioner sets another user's password.
 
@@ -1200,8 +1202,8 @@ pub async fn revoke_session(
 ) -> Result<Json<OkResponse>, CallerRefusal>
 ```
 
-Revoke a session by id. Operators may revoke any operator session;
-portal users may only revoke their own.
+Revoke a session by id. Operators may revoke any operator session, or
+one of the person they act as; portal users may only revoke their own.
 
 ### normalize_default_view
 

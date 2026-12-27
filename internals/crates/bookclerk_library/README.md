@@ -13,11 +13,13 @@ the external guest RPC. This crate owns the greenfield schema
 | --- | --- | --- |
 | [`AtomicTxnBackend`](#atomictxnbackend) | trait | Backend that runs `crate::LibraryStore` named security operations as a single guest atomic batch. |
 | [`NamedAtomicRunner`](#namedatomicrunner) | trait | Runs one compiled named plan as a single atomic batch. |
+| [`OidcRefreshToken`](#oidcrefreshtoken) | struct | A refresh token as apps hold it: `<grant id>.<secret>`, each 32 lowercase hex digits. |
 | [`ClaimedPasskey`](#claimedpasskey) | struct | The account and passkey an assertion claims to be, unverified. |
 | [`PlayingPosition`](#playingposition) | struct | Where an audio file plays among the files its writer wrote for one destination, from 1. |
 | [`BackendMigrateOptions`](#backendmigrateoptions) | struct | Options for a backend-to-backend library copy. |
 | [`BackendMigrateSummary`](#backendmigratesummary) | struct | Per-table row counts copied (or that would be copied in dry-run mode). |
 | [`ConsumeCallId`](#consumecallid) | struct | One request's identity for a consume-once op, reused by every retry of that request and never shared between requests. |
+| [`OidcRpState`](#oidcrpstate) | struct | A consumed sign-in through another identity provider: what was recorded when it started (one-time; the hashed `state` is the key). |
 | [`InProcessSqlite`](#inprocesssqlite) | struct | Runs compiled named plans on a local SeaORM SQLite connection. |
 | [`NamedAtomicBackend`](#namedatomicbackend) | struct | An `AtomicTxnBackend` that compiles every named operation and hands the plan to a `NamedAtomicRunner`. |
 | [`SessionClientInfo`](#sessionclientinfo) | struct | Parsed client presentation for a session row. |
@@ -27,6 +29,7 @@ the external guest RPC. This crate owns the greenfield schema
 | [`numbered_before`](#numbered_before) | function | True when `b` follows `a` by a number: the first place the two names differ is a run of digits in both, and `b`'s is the larger value. False when they differ first in anything else, which says nothing of the order they play in. |
 | [`order_is_recorded`](#order_is_recorded) | function | True when every file of one copy has a recorded position and no two share one, so the positions alone say how it plays. |
 | [`sort_in_playing_order`](#sort_in_playing_order) | function | Puts the audio files of one copy on one destination in playing order: by recorded position when every file has its own (`order_is_recorded`), else by storage key with runs of digits compared as numbers (`compare_numbered`). |
+| [`signed_in_since`](#signed_in_since) | function | Whether verified ID token claims show a sign-in made for this request. |
 | [`migrate_library_backend`](#migrate_library_backend) | function | Preview a copy between the supplied stores. |
 | [`preview_backend_migration`](#preview_backend_migration) | function | Counts the rows a backend copy would read, without opening the destination. |
 | [`db_atomic_operation_id`](#db_atomic_operation_id) | function | Caller-owned idempotency key for an atomic attempt. |
@@ -361,8 +364,12 @@ the external guest RPC. This crate owns the greenfield schema
 - [`operator_token::resolve_operator_token`](operator_token.md#resolve_operator_token)
 - [`operator_token::rotate_operator_token`](operator_token.md#rotate_operator_token)
 - [`operator_token::ResolveOperatorToken`](operator_token.md#resolveoperatortoken)
+- [`password::check_new_password`](../bookclerk_secrets/password.md#check_new_password)
 - [`password::hash_password`](../bookclerk_secrets/password.md#hash_password)
 - [`password::verify_password`](../bookclerk_secrets/password.md#verify_password)
+- [`password::NewPasswordProblem`](../bookclerk_secrets/password.md#newpasswordproblem)
+- [`password::MAX_PASSWORD_BYTES`](../bookclerk_secrets/password.md#max_password_bytes)
+- [`password::MIN_PASSWORD_CHARS`](../bookclerk_secrets/password.md#min_password_chars)
 - [`proxy_txn::consume_begin_injection`](../bookclerk_db_exec/proxy_txn.md#consume_begin_injection)
 - [`proxy_txn::consume_commit_injection`](../bookclerk_db_exec/proxy_txn.md#consume_commit_injection)
 - [`proxy_txn::current_exec_budget`](../bookclerk_db_exec/proxy_txn.md#current_exec_budget)
@@ -607,6 +614,10 @@ the external guest RPC. This crate owns the greenfield schema
 - `store::listening_stats::MAX_GOAL_TARGET`
 - `store::listening_stats::MAX_OUTSIDE_SESSION_ID_BYTES`
 - `store::listening_stats::SLOT_SECS`
+- `store::oidc_grants::NewOidcRefreshGrant`
+- `store::oidc_grants::OidcAuthCode`
+- `store::oidc_grants::OidcCodeClient`
+- `store::oidc_grants::OidcRefreshGrant`
 - `store::other_language_files`
 - `store::overrides::ConflictCursor`
 - `store::overrides::PinOutcome`
@@ -1049,7 +1060,7 @@ pub trait AtomicTxnBackend: Send + Sync {
         &'life0 self,
         state_hash: &'life1 str,
         call: &'life2 ConsumeCallId,
-    ) -> Pin<Box<dyn Future<Output = Result<Option<(String, String, String, String, Option<i64>)>>> + Send + 'async_trait>>
+    ) -> Pin<Box<dyn Future<Output = Result<Option<OidcRpState>>> + Send + 'async_trait>>
     where
         Self: 'async_trait,
         'life0: 'async_trait,
@@ -1272,7 +1283,7 @@ fn take_oidc_rp_state<'life0, 'life1, 'life2, 'async_trait>(
     &'life0 self,
     state_hash: &'life1 str,
     call: &'life2 ConsumeCallId,
-) -> Pin<Box<dyn Future<Output = Result<Option<(String, String, String, String, Option<i64>)>>> + Send + 'async_trait>>
+) -> Pin<Box<dyn Future<Output = Result<Option<OidcRpState>>> + Send + 'async_trait>>
 where
     Self: 'async_trait,
     'life0: 'async_trait,
@@ -1285,7 +1296,6 @@ consumed by another request.
 
 `call` is the request's id: a retry with the same id replays the
 first attempt's payload (see [`crate::db_consume_operation_id`](#db_consume_operation_id)).
-Tuple is `(provider_id, pkce_verifier, nonce, purpose, user_id)`.
 
 #### AtomicTxnBackend::take_webauthn_challenge
 
@@ -1560,6 +1570,78 @@ Implemented by: `InProcessSqlite`, `ProfileAtomic`
 
 ## Structs
 
+### OidcRefreshToken
+
+```rust
+pub struct OidcRefreshToken {
+    /* private fields */
+}
+```
+
+A refresh token as apps hold it: `<grant id>.<secret>`, each 32 lowercase
+hex digits.
+
+It is a credential, so it has no `Debug` and is never logged, and
+`bookclerk_config::redact` scrubs anything of this shape from logs and
+reports; the database keeps only [`Self::grant_hash`](#oidcrefreshtokengrant_hash) and [`Self::token_hash`](#oidcrefreshtokentoken_hash).
+
+#### OidcRefreshToken::new_grant
+
+```rust
+pub fn new_grant() -> Self
+```
+
+Makes the first token of a new grant.
+
+#### OidcRefreshToken::successor
+
+```rust
+pub fn successor(&self) -> Self
+```
+
+Makes the token that replaces this one: the same grant, a new secret.
+
+#### OidcRefreshToken::parse
+
+```rust
+pub fn parse(raw: &str) -> Option<Self>
+```
+
+Reads a token an app presents.
+
+##### Arguments
+
+* `raw` - The `refresh_token` or `token` parameter, as sent.
+
+##### Returns
+
+`None` when it does not have the shape of a token this library gives
+out.
+
+#### OidcRefreshToken::expose
+
+```rust
+pub fn expose(&self) -> &str
+```
+
+The token to hand to the app.
+
+#### OidcRefreshToken::grant_hash
+
+```rust
+pub fn grant_hash(&self) -> String
+```
+
+SHA-256 of the grant id in hex, as stored.
+
+#### OidcRefreshToken::token_hash
+
+```rust
+pub fn token_hash(&self) -> String
+```
+
+SHA-256 of the whole token in hex, as stored.
+
 ### ClaimedPasskey
 
 ```rust
@@ -1689,6 +1771,33 @@ pub fn as_str(&self) -> &str
 The id as it appears inside the operation id.
 
 Implements: `Clone`, `Debug`, `Default`, `Display`, `Eq`, `Hash`, `PartialEq`
+
+### OidcRpState
+
+```rust
+pub struct OidcRpState {
+    pub provider_id: String,
+    pub pkce_verifier: String,
+    pub nonce: String,
+    pub purpose: String,
+    pub user_id: Option<i64>,
+    pub created_at: String,
+}
+```
+
+A consumed sign-in through another identity provider: what was recorded
+when it started (one-time; the hashed `state` is the key).
+
+**Fields**
+
+- `provider_id`: IdP id that started this authorize.
+- `pkce_verifier`: PKCE verifier needed for the token exchange (never logged).
+- `nonce`: Nonce expected in the id_token.
+- `purpose`: `login` or `elevate`.
+- `user_id`: Owner user id when purpose is elevate; absent for login.
+- `created_at`: When it started (RFC 3339).
+
+Implements: `Clone`, `Debug`, `Deserialize<'de>`, `Eq`, `PartialEq`
 
 ### InProcessSqlite
 
@@ -1847,6 +1956,31 @@ compared as numbers ([`compare_numbered`](#compare_numbered)).
 * `files` - The copy's audio files, in any order.
 * `position` - A file's recorded position.
 * `key` - A file's storage key.
+
+### signed_in_since
+
+```rust
+pub fn signed_in_since(
+    claims: Option<&Value>,
+    started_at: DateTime<Utc>,
+    now: DateTime<Utc>,
+) -> bool
+```
+
+Whether verified ID token claims show a sign-in made for this request.
+
+A provider that sends no `auth_time` has not confirmed anything.
+
+#### Arguments
+
+* `claims` - The verified claims, if the provider issued an ID token.
+* `started_at` - When the person was sent to the provider.
+* `now` - The current time.
+
+#### Returns
+
+True when `auth_time` is neither before `started_at` nor in the future,
+each give or take a minute of clock difference.
 
 ### migrate_library_backend
 

@@ -26,7 +26,7 @@ requests go to `/clerk/approve` and its codes are redeemed only at
 | [`OidcClientsResponse`](#oidcclientsresponse) | struct | JSON body for `GET /api/auth/oidc/clients`. |
 | [`sync_plugin_oidc_clients`](#sync_plugin_oidc_clients) | function | Materialize plugin-owned OIDC clients from guest RPC and `plugin.toml`. |
 | [`redirect_uris_from_plugin_base`](#redirect_uris_from_plugin_base) | function | Build `{origin}{callback_path}` from an operator-set plugin server URL. |
-| [`REFRESH_TTL_DAYS`](#refresh_ttl_days) | constant | Refresh-token lifetime in days; only the hash is stored. |
+| [`REFRESH_TTL_DAYS`](#refresh_ttl_days) | constant | Refresh-token lifetime in days, counted again from each use; only the hash is stored. |
 
 ## Structs
 
@@ -112,7 +112,8 @@ pub struct TokenForm {
 - `client_id`: Client id; required for code exchange, optional (but checked) on refresh.
 - `client_secret`: Client secret for confidential clients (`client_secret_post`).
 - `code_verifier`: PKCE verifier; SHA-256 must match the stored challenge.
-- `refresh_token`: Refresh token to rotate (`refresh_token` grant).
+- `refresh_token`: Refresh token to use (`refresh_token` grant). It works once: the answer
+  carries the one that replaces it.
 
 Implements: `ComposeSchema`, `Debug`, `Deserialize<'de>`, `ToSchema`
 
@@ -165,7 +166,7 @@ Form body for `POST /oidc/revoke` (RFC 7009-style refresh-token revoke).
 
 **Fields**
 
-- `token`: Token to revoke; treated as a refresh token (hashed before lookup).
+- `token`: Token to revoke; treated as a refresh token (hashed before lookup). Its whole grant ends.
 - `token_type_hint`: Optional hint ignored; this server only stores refresh tokens.
 
 Implements: `ComposeSchema`, `Debug`, `Deserialize<'de>`, `ToSchema`
@@ -256,4 +257,5 @@ Loopback hosts also register the usual `localhost` / `127.0.0.1` alias.
 pub const REFRESH_TTL_DAYS: i64 = 30;
 ```
 
-Refresh-token lifetime in days; only the hash is stored.
+Refresh-token lifetime in days, counted again from each use; only the
+hash is stored.

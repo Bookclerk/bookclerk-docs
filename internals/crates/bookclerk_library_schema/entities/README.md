@@ -125,7 +125,7 @@ at the record boundary and uses these entities (`Entity::find`,
 - [`notify_routes`](notify_routes.md): SeaORM entity for `notify_routes`: administrators' routing of one operational notification type to one channel destination.
 - [`oidc_auth_codes`](oidc_auth_codes.md): SeaORM entity for the `oidc_auth_codes` — short-lived authorization codes (PKCE).
 - [`oidc_clients`](oidc_clients.md): SeaORM entity for the `oidc_clients` — registered OAuth/OIDC clients.
-- [`oidc_refresh_tokens`](oidc_refresh_tokens.md): SeaORM entity for the `oidc_refresh_tokens` — refresh tokens bound to a User.
+- [`oidc_refresh_tokens`](oidc_refresh_tokens.md): SeaORM entity for the `oidc_refresh_tokens` — one refresh grant of a user to a client.
 - [`oidc_rp_states`](oidc_rp_states.md): SeaORM entity for OIDC relying-party authorize state (PKCE + nonce).
 - [`operator_sessions`](operator_sessions.md): SeaORM entity for the `operator_sessions` table.
 - [`password_resets`](password_resets.md): SeaORM entity for `password_resets`: the live password-reset link of one user, stored as a hash.

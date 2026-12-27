@@ -618,7 +618,7 @@ falling back to `OPERATOR_PREFS_KEY`.
 ### SESSION_COOKIE
 
 ```rust
-pub const SESSION_COOKIE: &str = "bookclerk_operator_session";
+pub const SESSION_COOKIE: &str = bookclerk_config::OPERATOR_SESSION_COOKIE;
 ```
 
 HttpOnly cookie name for the operator session id (hashed before persist).
@@ -626,7 +626,7 @@ HttpOnly cookie name for the operator session id (hashed before persist).
 ### PORTAL_SESSION_COOKIE
 
 ```rust
-pub const PORTAL_SESSION_COOKIE: &str = "bookclerk_portal_session";
+pub const PORTAL_SESSION_COOKIE: &str = bookclerk_config::PORTAL_SESSION_COOKIE;
 ```
 
 HttpOnly cookie name for the portal session id (hashed before persist).
