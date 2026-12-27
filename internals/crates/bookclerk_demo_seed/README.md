@@ -14,6 +14,9 @@ add a second library user, Sam, who:
 - owns a branch, "sams-nas", that shared part of its catalog and then
   went offline (its last heartbeat is days old).
 
+Both have been listening ([`listening::seed_listening`](listening.md#seed_listening)), so Stats has
+something to count and Discover something to go by.
+
 It also adds the visitor's own Owner account ([`seed_visitor`](#seed_visitor)); the
 bake then queues the visitor's Discover fetch ([`queue_visitor_fetch`](#queue_visitor_fetch)),
 so a baked image already holds the visitor's shelves and a container
@@ -82,6 +85,7 @@ never verify a signature.
 ## Modules
 
 - [`covers`](covers.md): Baking the covers a new demo session shows into the image's cover cache.
+- [`listening`](listening.md): What Sam and the visitor listened to in the weeks before the demo.
 - [`pages`](pages.md): Baking the text and pictures of the pages a visitor opens from a book: its authors and its series.
 
 ## Structs

@@ -5325,6 +5325,18 @@ cacheControl?: string;
 `, `).
 Omitted when absent (wire zero value).
 
+##### completeLength?
+
+```ts
+completeLength?: number;
+```
+
+Length of the complete body in bytes, from the `Content-Range` of a
+stored range (`MediaDownloadParams.rangeLength`); absent for a whole
+body. The host refuses a range of a body of another length than the one
+it is reading.
+Omitted when absent (wire zero value).
+
 ##### contentType?
 
 ```ts
@@ -9416,6 +9428,26 @@ What the URLs name: cover art (the default) or a storefront's audio
 sample (`CatalogHit.sampleUrl`). A fetcher sends a matching `Accept`
 header and refuses a body whose `Content-Type` names something else;
 the host checks and re-encodes either kind regardless.
+
+##### rangeLength
+
+```ts
+rangeLength: number;
+```
+
+How many bytes to fetch of each body from `rangeStart` on; `0` (the
+default) fetches whole bodies. At most `maxBytes`. A fetcher sends a
+`Range` header and stores only a `206` for exactly these bytes, with
+`DownloadResult.completeLength`; it stores nothing when the server
+answers with the whole body. The host then does without the range.
+
+##### rangeStart
+
+```ts
+rangeStart: number;
+```
+
+First byte to fetch of each body, when `rangeLength` is not zero.
 
 ##### urls
 

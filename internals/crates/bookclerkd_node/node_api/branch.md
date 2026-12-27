@@ -259,6 +259,8 @@ pub struct BranchView {
     pub owner_user_id: Option<i64>,
     pub owner_name: Option<String>,
     pub joined: bool,
+    pub live: bool,
+    pub last_heard_at: Option<String>,
     pub share_books: Option<bool>,
     pub include_branches: Option<bool>,
     pub acquire_members_books: bool,
@@ -275,6 +277,8 @@ One branch (branch node) of this library.
 - `owner_user_id`: The user who owns the branch.
 - `owner_name`: That user's display or login name.
 - `joined`: Whether its credential is still valid (it has not left or been revoked).
+- `live`: Whether it is online: it reported within the last few heartbeats.
+- `last_heard_at`: RFC 3339 time it was last heard from; `null` when it never was.
 - `share_books`: "Share this branch's books" as it last reported it; `null` until its first catalog sync.
 - `include_branches`: "Include books from my own branches" as it last reported it; `null` until its first catalog sync.
 - `acquire_members_books`: This library's "Acquire all of this branch's members' books": the

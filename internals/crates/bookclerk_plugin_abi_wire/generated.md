@@ -3962,6 +3962,8 @@ pub struct MediaDownloadParams {
     pub max_bytes: u32,
     pub conditions: Vec<DownloadCondition>,
     pub media: RemoteMedia,
+    pub range_start: u64,
+    pub range_length: u32,
 }
 ```
 
@@ -3981,6 +3983,12 @@ Params of `MediaDownloader.downloadMedia`.
   sample (`CatalogHit.sampleUrl`). A fetcher sends a matching `Accept`
   header and refuses a body whose `Content-Type` names something else;
   the host checks and re-encodes either kind regardless.
+- `range_start`: First byte to fetch of each body, when `rangeLength` is not zero.
+- `range_length`: How many bytes to fetch of each body from `rangeStart` on; `0` (the
+  default) fetches whole bodies. At most `maxBytes`. A fetcher sends a
+  `Range` header and stores only a `206` for exactly these bytes, with
+  `DownloadResult.completeLength`; it stores nothing when the server
+  answers with the whole body. The host then does without the range.
 
 Implements: `Clone`, `Debug`, `Default`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`
 
@@ -4023,6 +4031,7 @@ pub struct DownloadResult {
     pub date: Option<String>,
     pub age: Option<String>,
     pub status: Option<u16>,
+    pub complete_length: Option<u64>,
 }
 ```
 
@@ -4057,6 +4066,11 @@ What happened to one requested URL.
   timeout, a refused host, the size cap) or a body was stored. The host
   answers its own clients `404` for a `404` or `410` here instead of a
   gateway failure.
+  `None` when absent (wire zero value).
+- `complete_length`: Length of the complete body in bytes, from the `Content-Range` of a
+  stored range (`MediaDownloadParams.rangeLength`); absent for a whole
+  body. The host refuses a range of a body of another length than the one
+  it is reading.
   `None` when absent (wire zero value).
 
 Implements: `Clone`, `Debug`, `Default`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`

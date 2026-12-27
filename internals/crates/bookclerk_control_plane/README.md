@@ -179,6 +179,7 @@ them does.
 | [`SemaphorePermit`](#semaphorepermit) | struct | One held permit: a slot lease of a semaphore. |
 | [`SemaphoreRequest`](#semaphorerequest) | struct | One semaphore a caller wants a permit of. |
 | [`LibraryContents`](#librarycontents) | struct | What library data an install holds of its own. |
+| [`StorageReach`](#storagereach) | struct | Whether books have somewhere to go in this library. |
 | [`TemplateStrip`](#templatestrip) | struct | What `strip_install_state` removed. |
 | [`UploadSession`](#uploadsession) | struct | One offer's upload, as the upload endpoint sees it. |
 | [`PluginArtifact`](#pluginartifact) | struct | One downloadable artifact of a version. |
@@ -635,6 +636,7 @@ them does.
 | [`library_contents`](#library_contents) | function | Counts the library data this install holds of its own. |
 | [`remove_shared_node`](#remove_shared_node) | function | Removes shared node `node_id` from the library's node list, in one transaction: its `nodes` row (and with it its labels and credentials), status, event-subscriber registrations, secret handoffs, and plugin deployments with their observations. Only a node that is not running may go, and never `this_node`. The liveness check and the removal are one step: the node's status row is deleted only if it still holds the stale heartbeat that was checked, so a heartbeat that lands in between refuses the removal, and the removal and a heartbeat take the node's `nodes` row lock first, so a node's first heartbeat cannot slip past it either. A node that was only cut off from the database for longer than its liveness window can still be removed while it runs; its heartbeats then write nothing and fail until it restarts and registers again. Removing a node does not take back the database credentials or DEK it held; rotate those when it is not trusted any more. |
 | [`shared_nodes_visible_to`](#shared_nodes_visible_to) | function | The shared nodes (`kind = shared`: this one and its shared branches) `actor` may see, by the rule `remove_shared_node` removes them: the operator or an active Owner sees every one; another active user only the ones they own; an unknown or disabled user none. |
+| [`storage_reach`](#storage_reach) | function | Reads which nodes are set to run a storage destination. |
 | [`strip_install_state`](#strip_install_state) | function | Removes this install's own state from the library so that copies of it can start as installs of their own. |
 | [`accounts_owned_by`](#accounts_owned_by) | function | Store accounts linked to `user_id` through any of the user's identities. |
 | [`acquire_titles_of_editions`](#acquire_titles_of_editions) | function | The library titles an acquire by edition queues: for each edition, one title (`books.uuid`) that sells it in an account `requester` may acquire for, and in `account` when one is named. |
@@ -5808,6 +5810,25 @@ Why the install is not empty, for the operator.
 
 Implements: `Clone`, `Copy`, `Debug`, `Default`, `Eq`, `PartialEq`, `Serialize`
 
+### StorageReach
+
+```rust
+pub struct StorageReach {
+    pub anywhere: bool,
+    pub here: bool,
+}
+```
+
+Whether books have somewhere to go in this library.
+
+**Fields**
+
+- `anywhere`: Some node of the library is set to run a storage destination, so a
+  book can be acquired.
+- `here`: The node asked about is set to run one, so it can hold files to play.
+
+Implements: `Clone`, `Copy`, `Debug`, `Eq`, `PartialEq`
+
 ### TemplateStrip
 
 ```rust
@@ -5815,6 +5836,7 @@ pub struct TemplateStrip {
     pub identity_rows: u64,
     pub leases: u64,
     pub node_status: u64,
+    pub event_stats: u64,
 }
 ```
 
@@ -5826,6 +5848,8 @@ What [`strip_install_state`](#strip_install_state) removed.
   the fingerprint of its key, never the key.
 - `leases`: Library lease rows deleted.
 - `node_status`: Node heartbeat rows deleted.
+- `event_stats`: `event_outbox_stats` rows deleted (0 or 1): how long the build's own
+  deliveries took, and how many failed.
 
 Implements: `Clone`, `Copy`, `Debug`, `Eq`, `PartialEq`
 
@@ -15580,6 +15604,28 @@ an unknown or disabled user none.
 
 Returns the read error.
 
+### storage_reach
+
+```rust
+pub async fn storage_reach(store: &LibraryStore, node_id: &str) -> Result<StorageReach>
+```
+
+Reads which nodes are set to run a storage destination.
+
+What counts is what the operator asked for, not what is up: a
+destination whose guest is asleep, restarting or failing is still one. A
+drop folder is not a destination, since books are only taken from it. A
+plugin no node has enrolled yet may be one, so it counts.
+
+#### Arguments
+
+* `store` - The library database.
+* `node_id` - The node [`StorageReach::here`](#storagereach) is about.
+
+#### Errors
+
+Returns an error when a read fails or a stored row cannot be decoded.
+
 ### strip_install_state
 
 ```rust
@@ -15591,8 +15637,10 @@ can start as installs of their own.
 
 Deletes the library secret fingerprint, so the first daemon of each copy
 records the key it mints instead of refusing it as a mismatch, plus the
-library leases and node heartbeats left by the build. Library data,
-plugin instances, deployments and the node rows stay. Run it only on a
+library leases and node heartbeats left by the build, and the averages of
+its event deliveries: a build machine working through a whole seed at once
+says nothing about the copies, which start counting from nothing. Library
+data, plugin instances, deployments and the node rows stay. Run it only on a
 library no daemon has open.
 
 #### Errors

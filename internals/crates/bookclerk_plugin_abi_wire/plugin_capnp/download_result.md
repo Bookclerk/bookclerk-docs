@@ -163,6 +163,12 @@ pub fn has_age(&self) -> bool
 pub fn get_status(self) -> u16
 ```
 
+#### Reader::get_complete_length
+
+```rust
+pub fn get_complete_length(self) -> u64
+```
+
 Implements: `Clone`, `Copy`, `Debug`, `From<Reader<'a>>`, `From<StructReader<'a>>`, `FromPointerReader<'a>`, `HasTypeId`, `Imbue<'a>`, `IntoInternalStructReader<'a>`, `SetterInput<Owned>`
 
 ### Builder
@@ -447,6 +453,18 @@ pub fn get_status(self) -> u16
 
 ```rust
 pub fn set_status(&mut self, value: u16)
+```
+
+#### Builder::get_complete_length
+
+```rust
+pub fn get_complete_length(self) -> u64
+```
+
+#### Builder::set_complete_length
+
+```rust
+pub fn set_complete_length(&mut self, value: u64)
 ```
 
 Implements: `From<Builder<'a>>`, `From<StructBuilder<'a>>`, `FromPointerBuilder<'a>`, `HasStructSize`, `HasTypeId`, `ImbueMut<'a>`

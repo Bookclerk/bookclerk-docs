@@ -363,6 +363,15 @@ Normalized client session used to gate SPA views and actions.
 
 #### Properties
 
+##### acquires\_books?
+
+```ts
+acquires_books?: boolean;
+```
+
+Whether the library has a storage destination to acquire books to;
+absent from a server that does not say. See `lib/serverCan.ts`.
+
 ##### administers\_nodes?
 
 ```ts
@@ -401,6 +410,14 @@ elevated?: boolean;
 ```ts
 impersonating?: AuthMeImpersonating;
 ```
+
+##### plays\_books?
+
+```ts
+plays_books?: boolean;
+```
+
+Whether this server has one, so books can play from it.
 
 ##### portal?
 

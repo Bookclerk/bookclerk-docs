@@ -5253,15 +5253,20 @@ where
     Fut: Future<Output = Result<T, PluginError>> + 'static,
 ```
 
-One typed `covers` method on the opened primary entrypoints.
+One typed `mediaDownload` method, beside the session's queue.
+
+Downloads wait on servers, not on each other: a store's sample is
+read while it is still arriving, and the end of its file is fetched
+before the front has arrived, so one download must never hold back
+the next. The caller bounds how many it starts.
 
 `call` runs on the vat thread; its output crosses back to the caller's
 runtime.
 
 ##### Errors
 
-Returns a plugin error when the guest did not export `covers` or the
-method fails.
+Returns a plugin error when the guest did not export `mediaDownload`
+or the method fails.
 
 #### PluginSession::metadata_files
 

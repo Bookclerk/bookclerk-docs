@@ -7999,6 +7999,8 @@ Params of `MediaDownloader.downloadMedia`.
 - `maxBytes`: Largest body, in bytes, the host accepts for one URL; at most `maxImageBytes` for images and `maxAudioBytes` for audio. The sink refuses a larger body, which fails that URL only.
 - `conditions`: Conditional request headers per URL, in the same order as `urls`, from the host's cached copy. Empty, or shorter than `urls`, means the remaining URLs are fetched unconditionally.
 - `media`: What the URLs name: cover art (the default) or a storefront's audio sample (`CatalogHit.sampleUrl`). A fetcher sends a matching `Accept` header and refuses a body whose `Content-Type` names something else; the host checks and re-encodes either kind regardless.
+- `rangeStart`: First byte to fetch of each body, when `rangeLength` is not zero.
+- `rangeLength`: How many bytes to fetch of each body from `rangeStart` on; `0` (the default) fetches whole bodies. At most `maxBytes`. A fetcher sends a `Range` header and stores only a `206` for exactly these bytes, with `DownloadResult.completeLength`; it stores nothing when the server answers with the whole body. The host then does without the range.
 
 ### DownloadCondition
 
@@ -8036,6 +8038,7 @@ What happened to one requested URL.
 - `date`: `Date` the server sent, verbatim. Omitted when absent (wire zero value).
 - `age`: `Age` the server (or a cache in front of it) sent, verbatim. Omitted when absent (wire zero value).
 - `status`: HTTP status of the final response when the server answered but nothing was stored because of that answer (for example `404` for an image that does not exist). Absent when something else stopped the download (a timeout, a refused host, the size cap) or a body was stored. The host answers its own clients `404` for a `404` or `410` here instead of a gateway failure. Omitted when absent (wire zero value).
+- `completeLength`: Length of the complete body in bytes, from the `Content-Range` of a stored range (`MediaDownloadParams.rangeLength`); absent for a whole body. The host refuses a range of a body of another length than the one it is reading. Omitted when absent (wire zero value).
 
 ### DownloadResults
 

@@ -1872,6 +1872,7 @@ pub struct FetchedMedia {
     pub error: Option<String>,
     pub not_modified: bool,
     pub missing: bool,
+    pub complete_length: Option<u64>,
     pub headers: CoverHeaders,
 }
 ```
@@ -1895,6 +1896,8 @@ sniff, decode and re-encode it before storing or serving it.
   Found` or `410 Gone`), so there is no body. Only set together with
   `error`; a caller can treat it as an expected miss rather than a
   failed download.
+- `complete_length`: Length of the complete body in bytes, when the call asked for a range
+  of it and the server sent just that; untrusted.
 - `headers`: Upstream's caching headers, verbatim and untrusted: the caller parses
   and bounds them.
 

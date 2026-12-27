@@ -73,6 +73,18 @@ pub fn has_conditions(&self) -> bool
 pub fn get_media(self) -> Result<RemoteMedia, NotInSchema>
 ```
 
+#### Reader::get_range_start
+
+```rust
+pub fn get_range_start(self) -> u64
+```
+
+#### Reader::get_range_length
+
+```rust
+pub fn get_range_length(self) -> u32
+```
+
 Implements: `Clone`, `Copy`, `Debug`, `From<Reader<'a>>`, `From<StructReader<'a>>`, `FromPointerReader<'a>`, `HasTypeId`, `Imbue<'a>`, `IntoInternalStructReader<'a>`, `SetterInput<Owned>`
 
 ### Builder
@@ -177,6 +189,30 @@ pub fn get_media(self) -> Result<RemoteMedia, NotInSchema>
 
 ```rust
 pub fn set_media(&mut self, value: RemoteMedia)
+```
+
+#### Builder::get_range_start
+
+```rust
+pub fn get_range_start(self) -> u64
+```
+
+#### Builder::set_range_start
+
+```rust
+pub fn set_range_start(&mut self, value: u64)
+```
+
+#### Builder::get_range_length
+
+```rust
+pub fn get_range_length(self) -> u32
+```
+
+#### Builder::set_range_length
+
+```rust
+pub fn set_range_length(&mut self, value: u32)
 ```
 
 Implements: `From<Builder<'a>>`, `From<StructBuilder<'a>>`, `FromPointerBuilder<'a>`, `HasStructSize`, `HasTypeId`, `ImbueMut<'a>`

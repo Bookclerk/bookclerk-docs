@@ -248,6 +248,8 @@ JSON body for `GET /api/auth/me`.
 - `user` *[`AuthMeUser`](#authmeuser) or null* — First-party user when the session is linked to a `users` row.
 - `second_factor` *[`AuthSecondFactor`](#authsecondfactor) or null* — Password-login second-factor policy and this user's enrollment.
 - `see_prices` *boolean*, **required** — Whether the caller's "See prices and store links" member control allows prices and store links. The library already drops them from its answers when it does not; the app uses this to show no store links of its own either. Always true for the operator.
+- `acquires_books` *boolean*, **required** — Whether the library has a storage destination to acquire books to, on any node. False says no book can be acquired here by anybody, so the app offers it to nobody; `can_acquire` says whether this caller may.
+- `plays_books` *boolean*, **required** — Whether this node has a storage destination, so it can hold books to play. False says nothing plays from here, in the app or in a player app.
 
 ## AuthMeUser
 
@@ -630,6 +632,8 @@ One branch (branch node) of this library.
 - `owner_user_id` *integer (int64) or null* — The user who owns the branch.
 - `owner_name` *string or null* — That user's display or login name.
 - `joined` *boolean*, **required** — Whether its credential is still valid (it has not left or been revoked).
+- `live` *boolean*, **required** — Whether it is online: it reported within the last few heartbeats.
+- `last_heard_at` *string or null* — RFC 3339 time it was last heard from; `null` when it never was.
 - `share_books` *boolean or null* — "Share this branch's books" as it last reported it; `null` until its first catalog sync.
 - `include_branches` *boolean or null* — "Include books from my own branches" as it last reported it; `null` until its first catalog sync.
 - `acquire_members_books` *boolean*, **required** — This library's "Acquire all of this branch's members' books": the branch also sends the books its members acquired that it lists here, not only its owner's.

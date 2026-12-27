@@ -104,6 +104,8 @@ pub struct AuthMeResponse {
     pub user: Option<AuthMeUser>,
     pub second_factor: Option<AuthSecondFactor>,
     pub see_prices: bool,
+    pub acquires_books: bool,
+    pub plays_books: bool,
 }
 ```
 
@@ -131,6 +133,12 @@ JSON body for `GET /api/auth/me`.
   allows prices and store links. The library already drops them from
   its answers when it does not; the app uses this to show no store
   links of its own either. Always true for the operator.
+- `acquires_books`: Whether the library has a storage destination to acquire books to, on
+  any node. False says no book can be acquired here by anybody, so the
+  app offers it to nobody; `can_acquire` says whether this caller may.
+- `plays_books`: Whether this node has a storage destination, so it can hold books to
+  play. False says nothing plays from here, in the app or in a player
+  app.
 
 Implements: `ComposeSchema`, `Debug`, `Serialize`, `ToSchema`
 

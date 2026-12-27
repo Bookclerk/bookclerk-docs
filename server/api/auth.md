@@ -1007,6 +1007,8 @@ Resolves the caller and returns `/me` JSON; unauthenticated callers get 401.
   - `user` *[`AuthMeUser`](schemas.md#authmeuser) or null* — First-party user when the session is linked to a `users` row.
   - `second_factor` *[`AuthSecondFactor`](schemas.md#authsecondfactor) or null* — Password-login second-factor policy and this user's enrollment.
   - `see_prices` *boolean*, **required** — Whether the caller's "See prices and store links" member control allows prices and store links. The library already drops them from its answers when it does not; the app uses this to show no store links of its own either. Always true for the operator.
+  - `acquires_books` *boolean*, **required** — Whether the library has a storage destination to acquire books to, on any node. False says no book can be acquired here by anybody, so the app offers it to nobody; `can_acquire` says whether this caller may.
+  - `plays_books` *boolean*, **required** — Whether this node has a storage destination, so it can hold books to play. False says nothing plays from here, in the app or in a player app.
 - `401` — Nobody is signed in: the same body with `authenticated` false, so the app can show the sign-in screen. Body: [`AuthMeResponse`](schemas.md#authmeresponse) (`application/json`)
   - `authenticated` *boolean*, **required** — Whether the request resolved to an operator, portal, or impersonated session.
   - `role` *string or null* — `operator`, `owner`, `administrator`, or `member` (legacy clients may still send `portal`).
@@ -1019,6 +1021,8 @@ Resolves the caller and returns `/me` JSON; unauthenticated callers get 401.
   - `user` *[`AuthMeUser`](schemas.md#authmeuser) or null* — First-party user when the session is linked to a `users` row.
   - `second_factor` *[`AuthSecondFactor`](schemas.md#authsecondfactor) or null* — Password-login second-factor policy and this user's enrollment.
   - `see_prices` *boolean*, **required** — Whether the caller's "See prices and store links" member control allows prices and store links. The library already drops them from its answers when it does not; the app uses this to show no store links of its own either. Always true for the operator.
+  - `acquires_books` *boolean*, **required** — Whether the library has a storage destination to acquire books to, on any node. False says no book can be acquired here by anybody, so the app offers it to nobody; `can_acquire` says whether this caller may.
+  - `plays_books` *boolean*, **required** — Whether this node has a storage destination, so it can hold books to play. False says nothing plays from here, in the app or in a player app.
 - `503` — The session, or the user it belongs to, could not be checked because the library did not answer in time. The response carries `Retry-After`; ask again rather than showing the sign-in screen. Body: [`ErrorJson`](schemas.md#errorjson) (`application/json`)
   - `error` *string*, **required** — Machine slug (same as [`ErrorBody::code`]).
   - `message` *string*, **required** — Operator-facing explanation.
@@ -1113,7 +1117,9 @@ Status `200`: Who the caller is (operator, portal user, or impersonation).
     "passkey_count": 1,
     "enrolled": true
   },
-  "see_prices": true
+  "see_prices": true,
+  "acquires_books": true,
+  "plays_books": true
 }
 ```
 
@@ -1129,7 +1135,9 @@ Schema:
     "can_acquire",
     "elevated",
     "administers_nodes",
-    "see_prices"
+    "see_prices",
+    "acquires_books",
+    "plays_books"
   ],
   "properties": {
     "authenticated": {
@@ -1413,6 +1421,16 @@ Schema:
       "type": "boolean",
       "description": "Whether the caller's \"See prices and store links\" member control\nallows prices and store links. The library already drops them from\nits answers when it does not; the app uses this to show no store\nlinks of its own either. Always true for the operator.",
       "example": true
+    },
+    "acquires_books": {
+      "type": "boolean",
+      "description": "Whether the library has a storage destination to acquire books to, on\nany node. False says no book can be acquired here by anybody, so the\napp offers it to nobody; `can_acquire` says whether this caller may.",
+      "example": true
+    },
+    "plays_books": {
+      "type": "boolean",
+      "description": "Whether this node has a storage destination, so it can hold books to\nplay. False says nothing plays from here, in the app or in a player\napp.",
+      "example": true
     }
   }
 }
@@ -1422,11 +1440,13 @@ Status `401`: Nobody is signed in: the same body with `authenticated` false, so 
 
 ```json
 {
+  "acquires_books": false,
   "administers_nodes": false,
   "authenticated": false,
   "can_acquire": false,
   "default_view": "discover",
   "elevated": false,
+  "plays_books": false,
   "see_prices": false
 }
 ```
@@ -1443,7 +1463,9 @@ Schema:
     "can_acquire",
     "elevated",
     "administers_nodes",
-    "see_prices"
+    "see_prices",
+    "acquires_books",
+    "plays_books"
   ],
   "properties": {
     "authenticated": {
@@ -1726,6 +1748,16 @@ Schema:
     "see_prices": {
       "type": "boolean",
       "description": "Whether the caller's \"See prices and store links\" member control\nallows prices and store links. The library already drops them from\nits answers when it does not; the app uses this to show no store\nlinks of its own either. Always true for the operator.",
+      "example": true
+    },
+    "acquires_books": {
+      "type": "boolean",
+      "description": "Whether the library has a storage destination to acquire books to, on\nany node. False says no book can be acquired here by anybody, so the\napp offers it to nobody; `can_acquire` says whether this caller may.",
+      "example": true
+    },
+    "plays_books": {
+      "type": "boolean",
+      "description": "Whether this node has a storage destination, so it can hold books to\nplay. False says nothing plays from here, in the app or in a player\napp.",
       "example": true
     }
   }

@@ -27120,6 +27120,8 @@ Status `200`: The library's join settings and branches.
       "owner_user_id": 7,
       "owner_name": "Sam",
       "joined": true,
+      "live": false,
+      "last_heard_at": "2026-11-02T18:40:07Z",
       "share_books": true,
       "include_branches": true,
       "acquire_members_books": false,
@@ -27184,6 +27186,7 @@ Schema:
           "node_id",
           "created_at",
           "joined",
+          "live",
           "acquire_members_books",
           "titles"
         ],
@@ -27219,6 +27222,19 @@ Schema:
             "type": "boolean",
             "description": "Whether its credential is still valid (it has not left or been revoked).",
             "example": true
+          },
+          "live": {
+            "type": "boolean",
+            "description": "Whether it is online: it reported within the last few heartbeats.",
+            "example": false
+          },
+          "last_heard_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "RFC 3339 time it was last heard from; `null` when it never was.",
+            "example": "2026-11-02T18:40:07Z"
           },
           "share_books": {
             "type": [
