@@ -780,6 +780,10 @@ the external guest RPC. This crate owns the greenfield schema
 - `store::store_personal::UserReview`
 - `store::store_personal::MAX_USER_REVIEW_BYTES`
 - `store::store_personal::MAX_USER_REVIEW_TITLE_BYTES`
+- `store::transcripts::FileTranscript`
+- `store::transcripts::NewCopyTranscript`
+- `store::transcripts::NewFileTranscript`
+- `store::transcripts::MAX_TRANSCRIPT_FILES`
 - `store::usage::next_usage_day`
 - `store::usage::usage_day`
 - `store::user_title_state::FieldEdit`

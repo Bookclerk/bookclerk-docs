@@ -16,6 +16,7 @@ execute the statements as one transaction and return a typed
 | [`event_inflight_lock`](#event_inflight_lock) | function | The lock that serializes in-flight event claims for one plugin and resource class (`COUNT` of running deliveries then the claim `UPDATE`). |
 | [`job_queue_lock`](#job_queue_lock) | function | The lock that serializes job admission (`COUNT` of active jobs then `INSERT`) and scratch-quota reservation (`SUM` then `UPDATE`). |
 | [`lock_in_process`](#lock_in_process) | function | Takes `locks` on the caller's open transaction, for the in-process fallbacks local tools and tests run without a database plugin. |
+| [`transcript_lock`](#transcript_lock) | function | The lock that serializes the batches that remove or publish the transcript rows of one edition. |
 | [`validate_plan`](#validate_plan) | function | Rejects a compiled plan that exceeds negotiated guest limits or has out-of-range selectors. |
 | [`validate_execute_request`](#validate_execute_request) | function | Rejects a typed `ExecuteRequest` that exceeds negotiated guest limits. |
 | [`validate_proven_execute_request`](#validate_proven_execute_request) | function | After host typecheck, reject a resolved batch whose proven lowered size exceeds negotiated `maxLoweredStatementBytes`. |
@@ -167,6 +168,20 @@ PostgreSQL, nothing on SQLite).
 #### Errors
 
 Returns `LibraryError::Orm` when a lock statement fails.
+
+### transcript_lock
+
+```rust
+pub fn transcript_lock(edition_id: &str) -> TxnLockName
+```
+
+The lock that serializes the batches that remove or publish the
+transcript rows of one edition.
+
+Two writes of one edition each hold their own rows and then touch the
+other's (publishing one removes the rest), so without a common lock
+PostgreSQL may find them deadlocked. Edition ids are free text, so the
+name carries a digest.
 
 ### validate_plan
 

@@ -206,6 +206,9 @@ Books in the library, scans and acquires.
 | [`GET /api/library/evidence/review`](library.md#get-apilibraryevidencereview) | Lists the checks that flag their edition for review: mismatches nobody has marked reviewed, newest first. |
 | [`POST /api/library/editions/{id}/evidence/reviewed`](library.md#post-apilibraryeditionsidevidencereviewed) | Marks every open mismatch of an edition reviewed, which clears its review flag until a later check finds something new. |
 | [`POST /api/library/editions/{id}/chapters/realign`](library.md#post-apilibraryeditionsidchaptersrealign) | Queues the alignment of a metadata provider's chapters to the edition's stored copy. |
+| [`GET /api/library/editions/{id}/transcript`](library.md#get-apilibraryeditionsidtranscript) | Says what the library has of an edition's transcript. |
+| [`POST /api/library/editions/{id}/transcript`](library.md#post-apilibraryeditionsidtranscript) | Queues a transcript of the edition's stored copy on this node, now. |
+| [`POST /api/library/editions/{id}/transcript/full`](library.md#post-apilibraryeditionsidtranscriptfull) | Asks a full transcript of the edition and queues it on this node, now. |
 | [`GET /api/library/editions/{id}/chapters`](library.md#get-apilibraryeditionsidchapters) | Reads the chapters an edition plays. |
 | [`PUT /api/library/editions/{id}/chapters`](library.md#put-apilibraryeditionsidchapters) | Sets an edition's chapters by hand. |
 | [`DELETE /api/library/editions/{id}/chapters`](library.md#delete-apilibraryeditionsidchapters) | Removes an Administrator's chapter edit, so the edition plays the best remaining claim again. |

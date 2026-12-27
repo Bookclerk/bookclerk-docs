@@ -23,6 +23,7 @@ a crate after it. Codecs run only in the confined media worker
 - [`intake`](intake.md): The drop folder runner (`docs/server/drop-folders.md`).
 - [`library_chapters`](library_chapters.md): An edition's chapters: read the list it plays, and, for an Administrator, read every claim, set or clear the chapters by hand, and pin a claim (`docs/adr/edition-chapters.md`).
 - [`library_evidence`](library_evidence.md): What a book's own files said against what the library expected, and the review flag a mismatch raises (`docs/adr/audio-streams.md`, decision 5).
+- [`library_transcripts`](library_transcripts.md): An edition's transcript: what the library has, and asking for one (`docs/adr/transcripts.md`).
 - [`patron_places`](patron_places.md): How far the other patrons are in the book that plays, so the player can show at a glance what is safe to talk about (`docs/server/playback.md`).
 - [`playback`](playback.md): The built-in player's routes (`docs/adr/playback.md`): what a signed-in person may play, their play sessions, the audio itself, their progress and their bookmarks.
 - [`playback_languages`](playback_languages.md): The languages one stored copy of an edition plays, and which stream of each file plays each (`docs/adr/audio-streams.md`, decision 5).
@@ -32,5 +33,6 @@ a crate after it. Codecs run only in the confined media worker
 - [`stats`](stats/README.md): Listening and library stats: what the Stats page shows.
 - [`stored_files`](stored_files.md): Streaming a stored file to a reader: the answer of a copy download (`node_api::copies`) and of a play session's track (`playback`).
 - [`stream_views`](stream_views.md): Single-stream views of stored MP4s: one language of a file that holds several, served to a player as a file of its own (`docs/adr/audio-streams.md`, decision 5).
+- [`transcribe`](transcribe.md): The `transcribe` job: write down what is said in the books on one node's destinations (`docs/adr/transcripts.md`).
 - [`up_next`](up_next.md): What the player's lists read beside the book itself: the books the caller put up next, and the places they have been in an edition (`docs/server/playback.md`).
 - [`uploads`](uploads.md): Uploads: a patron adds books by sending files, folders or archives.

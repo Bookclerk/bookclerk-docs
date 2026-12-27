@@ -1809,6 +1809,22 @@ Where the patrons are in a book.
 - `safe_chapters` *integer or null* — How many chapters, counted from the first, the caller and everybody listed with a place have heard to the end: what is safe to talk about with all of them. Null when nobody is listed with a place or the edition has no chapters. At least 0.
 - `patrons` *array of [`PatronPlaceJson`](#patronplacejson)*, **required** — The other patrons who have started the book, furthest first; those with no comparable place are last.
 
+## EditionTranscriptJson
+
+What the library has of an edition's transcript.
+
+- `edition_id` *string*, **required** — The edition.
+- `full_requested` *boolean*, **required** — Whether someone asked a full transcript of the edition.
+- `mode` *string or null* — How much of the copy was listened to: `sample` (sixteen two-minute windows) or `full`. Absent when the edition has no transcript.
+- `readable` *boolean*, **required** — Whether the copy's audio could be decoded. `false` for a copy the job could not read, which has no text.
+- `model` *string or null* — Full name of the speech model that wrote the text.
+- `revision` *string or null* — The model's revision when it wrote the text.
+- `files` *integer (int64)*, **required** — Audio files of the copy the transcript was made of. At least 0.
+- `words` *integer (int64)*, **required** — Words written, over all files. At least 0.
+- `covered_ms` *integer (int64)*, **required** — How much of the copy was listened to, in milliseconds. At least 0.
+- `duration_ms` *integer (int64)*, **required** — The copy's running time, in milliseconds. At least 0.
+- `computed_at` *string or null* — When the text was made (RFC 3339).
+
 ## Elevated
 
 JSON body after a successful Owner elevation.
@@ -2583,7 +2599,7 @@ Snapshot of one queued or running control-plane job.
 
 Kind of durable daemon work stored in the `jobs` table.
 
-Type: one of `scan`, `acquire`, `listen_sync`, `integration_scan`, `plugin_copy`, `plugin_scheduled`, `discover_candidates`, `discover_feed`, `discover_request_queue`, `intake_drain`, `catalog_fill`, `follow_check`, `discover_embed`, `cache_sweep`, `search_index_rebuild`, `library_index_rebuild`, `branch_request`, `ingest_batch`, `notify_send`, `chapter_align`, `file_probe`, `file_fingerprint`, `edition_lookup`, `passage_lookup`, `person_lookup`, `personal_sync`, `invalid`
+Type: one of `scan`, `acquire`, `listen_sync`, `integration_scan`, `plugin_copy`, `plugin_scheduled`, `discover_candidates`, `discover_feed`, `discover_request_queue`, `intake_drain`, `catalog_fill`, `follow_check`, `discover_embed`, `cache_sweep`, `search_index_rebuild`, `library_index_rebuild`, `branch_request`, `ingest_batch`, `notify_send`, `chapter_align`, `file_probe`, `file_fingerprint`, `transcribe`, `edition_lookup`, `passage_lookup`, `person_lookup`, `personal_sync`, `invalid`
 
 ## JobRetry
 
@@ -7296,6 +7312,12 @@ One audio file of an edition, as a player sees it.
 - `content_type` *string*, **required** — Media type the stream states, such as `audio/mp4`.
 - `bitrate_kbps` *integer (int32) or null* — Average bitrate in kilobits per second, once probed. At least 0.
 - `lossless` *boolean*, **required** — True for a lossless encoding.
+
+## TranscribeJson
+
+A queued transcript.
+
+- `job_id` *string*, **required** — The `transcribe` job that does the work; it answers through the jobs API. A transcript already queued for the edition is returned rather than a second one.
 
 ## TransportRefused
 

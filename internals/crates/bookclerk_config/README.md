@@ -97,6 +97,7 @@ Product narrative: `docs/server/configuration.md`, `docs/server/diagnostics.md`.
 | [`OsLogFacility`](#oslogfacility) | enum | Which OS facility was attached (if any). |
 | [`LogFormat`](#logformat) | enum | Output format for the stderr sink. |
 | [`StatementTraceMode`](#statementtracemode) | enum | Whether the stderr and OS facility sinks log the database statement trace (`STATEMENT_TRACE_TARGET`) whatever the filter says. |
+| [`Transcripts`](#transcripts) | enum | When this node transcribes stored audio in the background (`media.transcripts`). |
 | [`NamingProfile`](#namingprofile) | enum | Preset path-template profile. |
 | [`OidcProvisionMode`](#oidcprovisionmode) | enum | How an upstream provider decides who may become a first-party User. |
 | [`ResolveOperatorTokenEnv`](#resolveoperatortokenenv) | enum | How an operator token was resolved from env (config-layer only). |
@@ -1448,6 +1449,7 @@ pub struct MediaConfig {
     pub isolation: Isolation,
     pub worker_bin: Option<PathBuf>,
     pub fingerprints: bool,
+    pub transcripts: Transcripts,
 }
 ```
 
@@ -1466,6 +1468,10 @@ pub struct MediaConfig {
   audio file in the background (the `file_fingerprint` job). On by
   default; `false` stops new walks and keeps the prints already
   stored.
+- `transcripts`: When this node transcribes stored audio in the background (the
+  `transcribe` job), once a plugin deployed here serves a
+  speech-to-text model. `idle` by default; `off` stops new walks
+  and keeps the transcripts already stored.
 
 #### MediaConfig::apply_env_overrides
 
@@ -4018,6 +4024,44 @@ trace ([`STATEMENT_TRACE_TARGET`](#statement_trace_target)) whatever the filter 
   The CLI's mode, so command output stays readable.
 
 Implements: `Clone`, `Copy`, `Debug`, `Default`, `Eq`, `PartialEq`
+
+### Transcripts
+
+```rust
+pub enum Transcripts {
+    Off,
+    Idle,
+    Always,
+}
+```
+
+When this node transcribes stored audio in the background
+(`media.transcripts`).
+
+**Variants**
+
+- `Off`: Never on its own; a transcript an operator asks for is still made.
+- `Idle`: While the node has little else to do. The default.
+- `Always`: Whenever a book has no transcript, whatever else the node is doing.
+
+#### Transcripts::as_str
+
+```rust
+pub fn as_str(self) -> &'static str
+```
+
+Canonical spelling, as written in `config.toml`.
+
+#### Transcripts::parse
+
+```rust
+pub fn parse(text: &str) -> Option<Self>
+```
+
+Reads a spelling of [`Self::as_str`](#transcriptsas_str), ignoring case and outer
+white space; `None` for anything else.
+
+Implements: `Clone`, `Copy`, `Debug`, `Default`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`
 
 ### NamingProfile
 

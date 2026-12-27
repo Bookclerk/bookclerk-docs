@@ -768,6 +768,7 @@ Schema:
           "chapter_align",
           "file_probe",
           "file_fingerprint",
+          "transcribe",
           "edition_lookup",
           "passage_lookup",
           "person_lookup",
