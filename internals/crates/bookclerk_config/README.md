@@ -206,6 +206,11 @@ Product narrative: `docs/server/configuration.md`, `docs/server/diagnostics.md`.
 | [`fetch_report`](#fetch_report) | function | Reads a sent report back from the collector. |
 | [`parse_delete_reply`](#parse_delete_reply) | function | Reads the collector's answer to `POST /lookup/delete`. |
 | [`parse_lookup_reply`](#parse_lookup_reply) | function | Reads the collector's answer to `POST /lookup`. |
+| [`hand_secrets_to_restart`](#hand_secrets_to_restart) | function | Gives the taken secrets to `command`, which starts this same program again. |
+| [`is_secret_variable`](#is_secret_variable) | function | Whether environment variable `name` holds a secret. |
+| [`secret_var`](#secret_var) | function | `secret_var_os` as text; `None` too for a value that isn't UTF-8. |
+| [`secret_var_os`](#secret_var_os) | function | The value of secret variable `name`, from the environment or as `take_environment_secrets` took it. |
+| [`take_environment_secrets`](#take_environment_secrets) | function | Moves the secrets out of this process's environment. |
 | [`read_node_api_spki_pin`](#read_node_api_spki_pin) | function | The SPKI pin of the daemon's self-signed node API certificate, once the daemon has generated it. Enrollment links carry it in `[daemon.node_api] mode = "self_signed"`. |
 | [`Result`](#result) | type alias | Result alias for configuration load and validation helpers in this crate. |
 | [`AUTH_PASSWORD_CREDENTIAL`](#auth_password_credential) | constant | The systemd credential name the password is read from, in `$CREDENTIALS_DIRECTORY` (`LoadCredentialEncrypted=bookclerk-auth-password`). |
@@ -6076,6 +6081,63 @@ The answer.
 Returns [`LookupReplyError`](#lookupreplyerror) when the body is too long, not a JSON
 object, malformed (including an issue or pull request link that is not
 `https://`), or names another report.
+
+### hand_secrets_to_restart
+
+```rust
+pub fn hand_secrets_to_restart(command: &mut Command)
+```
+
+Gives the taken secrets to `command`, which starts this same program
+again.
+
+Its new process takes them from its environment in turn. No other child
+may be given them.
+
+### is_secret_variable
+
+```rust
+pub fn is_secret_variable(name: &str) -> bool
+```
+
+Whether environment variable `name` holds a secret.
+
+Every value an operator gives a plugin counts, because only the plugin
+knows which of its names is a key. Those are `BOOKCLERK_PLUGIN_<ID>__<NAME>`;
+the host's own `BOOKCLERK_PLUGIN_*` settings never hold a double
+underscore.
+
+### secret_var
+
+```rust
+pub fn secret_var(name: &str) -> Option<String>
+```
+
+[`secret_var_os`](#secret_var_os) as text; `None` too for a value that isn't UTF-8.
+
+### secret_var_os
+
+```rust
+pub fn secret_var_os(name: &str) -> Option<OsString>
+```
+
+The value of secret variable `name`, from the environment or as
+[`take_environment_secrets`](#take_environment_secrets) took it.
+
+### take_environment_secrets
+
+```rust
+pub fn take_environment_secrets()
+```
+
+Moves the secrets out of this process's environment.
+
+Afterwards [`secret_var`](#secret_var) still returns them, but neither the environment
+block other processes can read nor a child process holds them. Call it as
+the first statement of `main`, before anything starts a thread: it writes
+to the environment, which another thread could be reading.
+
+A second call takes what was set since the first.
 
 ### read_node_api_spki_pin
 

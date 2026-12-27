@@ -9,7 +9,8 @@ the life of the process), so the daemon does not hot-switch: [`request`](#reques
 asks `main` to stop its listeners gracefully, as on SIGTERM, and `main`
 then [`reexec`](#reexec)s the same binary with the same arguments and
 environment. Nothing new goes on argv; the environment is the one the
-operator started the daemon with.
+operator started the daemon with, including the secrets the daemon took
+out of it ([`bookclerk_config::hand_secrets_to_restart`](../bookclerk_config/README.md#hand_secrets_to_restart)).
 
 On Unix the process image is replaced in place (same PID, so a
 supervisor sees no exit). Elsewhere a new process is started and this one
