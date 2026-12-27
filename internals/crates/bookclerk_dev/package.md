@@ -165,7 +165,8 @@ is `bookclerkd`, since the app runs the host in-process. The `bookclerk`
 command stays, beside the helpers it needs; each package puts it on the
 `PATH` where it can. The license files name the window's own crates too.
 On Windows the script that does so
-(`packaging/desktop/path.ps1`) goes in too.
+(`packaging/desktop/path.ps1`) goes in too, with the icon Windows shows on
+the app's notifications (`bookclerk.png`).
 
 #### Arguments
 
