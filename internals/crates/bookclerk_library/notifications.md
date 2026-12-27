@@ -423,9 +423,8 @@ The token, the trimmed password and the second factor.
 breaks: the token is not a link token; the password is empty or
 longer than [`MAX_PASSWORD_BYTES`](#max_password_bytes); more than one second factor is
 sent; `totp_code` is not six digits; the passkey's challenge id is
-not 1 to 64 printable characters or its credential is not an
-object; or `recovery_code` is not a recovery code
-(`crate::recovery_code::RecoveryCode::parse`).
+not 1 to 64 printable characters; or `recovery_code` is not a
+recovery code (`crate::recovery_code::RecoveryCode::parse`).
 
 Implements: `Debug`, `Deserialize<'de>`
 
@@ -1212,7 +1211,7 @@ Implements: `Clone`, `Debug`, `Eq`, `PartialEq`
 pub enum ResetSecondFactor {
     None,
     Totp(String),
-    Passkey { challenge_id: String, credential: Value },
+    Passkey { challenge_id: String, credential: PasskeyAssertion },
     RecoveryCode(RecoveryCode),
 }
 ```
@@ -1225,7 +1224,7 @@ The second factor a reset is finished with.
 - `Totp`: A six-digit authenticator code.
 - `Passkey`: A passkey assertion answering the challenge the reset began.
   - `challenge_id`: The challenge from `POST /api/auth/password-reset/passkey`.
-  - `credential`: The browser's credential, a JSON object WebAuthn reads.
+  - `credential`: The browser's credential, read into WebAuthn's own type.
 - `RecoveryCode`: One of the account's recovery codes, in place of its authenticator
   or passkey.
 

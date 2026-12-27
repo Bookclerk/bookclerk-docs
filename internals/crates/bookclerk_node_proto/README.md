@@ -158,6 +158,7 @@ bytes.
 | [`LookupIdentifier`](#lookupidentifier) | struct | One identifier of the work a question is about. |
 | [`LookupWork`](#lookupwork) | struct | One question: "can you supply this work?". |
 | [`BranchOrigin`](#branchorigin) | struct | A branch's public origin: `http` or `https`, a host, an optional port and nothing else (no user, path, query or fragment), at most `MAX_BRANCH_ORIGIN_BYTES` bytes, in the form `Url` serializes it (lowercase scheme and host, default port dropped). |
+| [`PasskeyAssertion`](#passkeyassertion) | struct | The browser's `PublicKeyCredential` from `navigator.credentials.get()`. |
 | [`PatronLinkCallback`](#patronlinkcallback) | struct | A `POST /api/me/linked-libraries/callback` body: what the library sent back on the browser's address. |
 | [`BookmarkState`](#bookmarkstate) | struct | A place the person marked in an edition. |
 | [`EntityIdentifier`](#entityidentifier) | struct | A store's or Open Library's own id for a series or a person (`series_identifiers`, `contributor_identifiers`). |
@@ -2233,6 +2234,29 @@ pub fn into_string(self) -> String
 The origin as owned text.
 
 Implements: `Clone`, `Debug`, `Eq`, `PartialEq`
+
+### PasskeyAssertion
+
+```rust
+pub struct PasskeyAssertion(/* private */);
+```
+
+The browser's `PublicKeyCredential` from `navigator.credentials.get()`.
+
+Reading one checks its shape: every field WebAuthn needs is there, of its
+own type, with binary fields in base64url. It proves nothing yet; the
+signature is checked against the challenge and the stored passkey when
+the sign-in or step-up finishes. `Debug` prints none of it.
+
+#### PasskeyAssertion::credential
+
+```rust
+pub fn credential(&self) -> &PublicKeyCredential
+```
+
+The credential WebAuthn verifies.
+
+Implements: `Clone`, `Debug`, `Deserialize<'de>`, `Eq`, `PartialEq`
 
 ### PatronLinkCallback
 
@@ -4513,7 +4537,7 @@ Implements: `Debug`, `Display`, `Eq`, `Error`, `PartialEq`
 ```rust
 pub enum StepUp {
     Totp { code: String },
-    Passkey { challenge_id: String, credential: Value },
+    Passkey { challenge_id: String, credential: PasskeyAssertion },
 }
 ```
 
@@ -4526,7 +4550,7 @@ The fresh proof that confirms a branch. `Debug` prints no code.
 - `Passkey`: A user-verified passkey assertion for a challenge from
   `POST /api/auth/branch-consent/step-up`.
   - `challenge_id`: The challenge id.
-  - `credential`: The browser's `PublicKeyCredential` JSON.
+  - `credential`: The browser's `PublicKeyCredential`, read into WebAuthn's own type.
 
 #### StepUp::deserialize
 
