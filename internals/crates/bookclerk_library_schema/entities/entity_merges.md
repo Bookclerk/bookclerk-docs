@@ -1,7 +1,7 @@
 # bookclerk_library_schema::entities::entity_merges
 
-SeaORM entity for the `entity_merges` table (text primary key): a series
-or contributor that turned out to be another one.
+SeaORM entity for the `entity_merges` table (text primary key): a series,
+contributor or work that turned out to be another one.
 
 | Item | Kind | Summary |
 | --- | --- | --- |
@@ -35,9 +35,10 @@ Row shape for this table (`DeriveEntityModel`).
 
 - `id`: Merge id (a random UUID), which the batch that merged uses to name
   the row in the statements that follow it.
-- `kind`: `series` or `contributor`.
+- `kind`: `series`, `contributor` or `work`.
 - `loser_id`: The id that was merged away; its row no longer exists.
-- `survivor_id`: The id that holds the loser's entries, credits and store ids now.
+- `survivor_id`: The id that holds what the loser had now (its entries, credits and
+  store ids, or a work's expressions).
 - `merged_at`: RFC 3339 timestamp of the merge.
 
 #### Model::into_ex

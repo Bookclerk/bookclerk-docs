@@ -79,7 +79,7 @@ at the record boundary and uses these entities (`Entity::find`,
 - [`embeddings`](embeddings.md): SeaORM entity for the `embeddings` table.
 - [`encrypted_secrets`](encrypted_secrets.md): SeaORM entity for the `encrypted_secrets` table.
 - [`entity_catalog_ids`](entity_catalog_ids.md): SeaORM entity for `entity_catalog_ids`: the global catalog id of a local work, edition, series or contributor (`docs/adr/global-catalog.md`).
-- [`entity_merges`](entity_merges.md): SeaORM entity for the `entity_merges` table (text primary key): a series or contributor that turned out to be another one.
+- [`entity_merges`](entity_merges.md): SeaORM entity for the `entity_merges` table (text primary key): a series, contributor or work that turned out to be another one.
 - [`event_deliveries`](event_deliveries.md): SeaORM entity for per-subscriber `event_deliveries`.
 - [`event_outbox_stats`](event_outbox_stats.md): SeaORM entity for the singleton durable event-outbox counters.
 - [`event_subscriber_nodes`](event_subscriber_nodes.md): SeaORM entity for live per-node `event_subscriber_nodes` registrations.
