@@ -7337,6 +7337,7 @@ One audio file of an edition, as a player sees it.
 
 - `index` *integer*, **required** — The track's place in play order, from 0. At least 0.
 - `path` *string or null* — Path to stream it from, on this origin; only in a session's answer.
+- `captions` *string or null* — Path to the track's captions (WebVTT), on this origin; only in a session's answer, and only when the track has a transcript of the whole file.
 - `content_type` *string*, **required** — Media type the stream states, such as `audio/mp4`.
 - `bitrate_kbps` *integer (int32) or null* — Average bitrate in kilobits per second, once probed. At least 0.
 - `lossless` *boolean*, **required** — True for a lossless encoding.

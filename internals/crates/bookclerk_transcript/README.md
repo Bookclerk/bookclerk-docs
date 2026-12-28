@@ -19,7 +19,11 @@ no clock, so they can be tested and fuzzed on their own:
   again;
 - [`mod@file`](file.md) is the transcript as it is stored beside the audio;
 - [`passages`](passages.md) says which windows of a stored transcript a
-  text-embedding model reads, and makes one vector of several.
+  text-embedding model reads, and makes one vector of several;
+- [`captions`](captions.md) cuts a stored transcript into captions and writes them
+  as WebVTT;
+- [`ebook`](ebook.md) lays a copy's transcript out as chapters of paragraphs and
+  writes them as an EPUB file.
 
 Nothing here parses audio: the samples come from the confined media
 worker.
@@ -33,8 +37,10 @@ worker.
 ## Modules
 
 - [`audio`](audio.md): Decoded audio made ready for a speech model: one channel, 16,000 samples a second.
+- [`captions`](captions.md): Captions of an audio file, from its transcript.
 - [`check`](check.md): Telling when a stretch's text looks wrong.
 - [`cut`](cut.md): Cutting speech audio into stretches at pauses.
+- [`ebook`](ebook.md): An ebook of an audiobook, from its transcript.
 - [`file`](file.md): The transcript as it is stored beside the audio it was made from.
 - [`hints`](hints.md): The hints a speech-to-text run of a book carries.
 - [`passages`](passages.md): The passages of a transcript a text-embedding model reads (`docs/adr/transcripts.md`, *Vectors*).

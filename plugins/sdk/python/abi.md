@@ -163,7 +163,7 @@ is `bytes`. Interfaces are `Protocol` classes with `async` methods.
 | [`AiRunner`](#airunner) | class | `AI` binding: runs a model by name, as `env.AI.run(model, input)` does on Cloudflare Workers. The host checks the caller's `[ai]` grant for the model's task, applies the call's deadline and the caller's budget, and forwards to the serving plugin's `AiModels.run`. |
 | [`Activity`](#activity) | class | `ACTIVITY` binding: looks up and changes what patrons do with books: wishes, follows, progress, reading status, ratings and reviews. The host makes each change as the patron would, within what that patron may see, and publishes the event for it with this plugin as its origin. Each kind belongs to one consent scope (`activity.wishlist`, `activity.follows`, `activity.progress`, `activity.ratings`, `activity.reviews`); a call whose scope the operator did not approve answers `forbidden`. |
 | [`Patrons`](#patrons) | class | `PATRONS` binding: the library's patrons, and links between them and accounts elsewhere. A link is made only by the patron, who opens a one-time address, signs in and confirms, so nobody can claim to be someone else. |
-| [`Library`](#library) | class | `LIBRARY` binding: looks up the books the library knows, how far their downloads are, who has them and what their stored audio sounds like, and asks for a download. Each part belongs to one consent scope (`library.books`, `library.downloads`, `library.holdings`, `library.fingerprints`); a call whose scope the operator did not approve answers `forbidden`. |
+| [`Library`](#library) | class | `LIBRARY` binding: looks up the books the library knows, how far their downloads are, who has them, what their stored audio sounds like and what the stores say about them, and asks for a download. Each part belongs to one consent scope (`library.books`, `library.downloads`, `library.holdings`, `library.fingerprints`, `library.listings`); a call whose scope the operator did not approve answers `forbidden`. |
 | [`Discover`](#discover) | class | `DISCOVER` binding: books in the stores the library is connected to, and what the library recommends to a patron. Prices are never part of an answer, as a patron may not be allowed to see them. |
 | [`EventConsumerSpec`](#eventconsumerspec) | class | One declared event consumer: a `[[events.consumers]]` row the default entrypoint's `event(batch)` handler accepts. |
 | [`PluginCapabilities`](#plugincapabilities) | class | Typed capability declaration returned by `describe()`. The host compares it with `plugin.toml` and the operator grant; widening is rejected at spawn. |
@@ -591,6 +591,11 @@ is `bytes`. Interfaces are `Protocol` classes with `async` methods.
 | [`FingerprintBytes`](#fingerprintbytes) | class | Success payload of `Library.fingerprint`. |
 | [`FingerprintBytesReplyOk`](#fingerprintbytesreplyok) | class | `FingerprintBytesReply` member `ok`. |
 | [`FingerprintBytesReplyErr`](#fingerprintbytesreplyerr) | class | `FingerprintBytesReply` member `err`. |
+| [`ListingQuery`](#listingquery) | class | Params of `Library.listings`. |
+| [`EditionListing`](#editionlisting) | class | What one store says about an edition of a book. It says neither who holds the edition nor when they got it. |
+| [`ListingPage`](#listingpage) | class | Success payload of `Library.listings`. |
+| [`ListingPageReplyOk`](#listingpagereplyok) | class | `ListingPageReply` member `ok`. |
+| [`ListingPageReplyErr`](#listingpagereplyerr) | class | `ListingPageReply` member `err`. |
 | [`StoreSearch`](#storesearch) | class | Params of `Discover.search`. |
 | [`StoreListing`](#storelisting) | class | A store's listing of a book, named as `BookRef` names one. |
 | [`StoreBook`](#storebook) | class | A book in the stores. |
@@ -854,6 +859,7 @@ is `bytes`. Interfaces are `Protocol` classes with `async` methods.
 | [`HoldingPageReply`](#holdingpagereply) | constant | Result union of `Library.holdings`. |
 | [`FingerprintPageReply`](#fingerprintpagereply) | constant | Result union of `Library.fingerprints`. |
 | [`FingerprintBytesReply`](#fingerprintbytesreply) | constant | Result union of `Library.fingerprint`. One the library no longer stores is `not_found`. |
+| [`ListingPageReply`](#listingpagereply) | constant | Result union of `Library.listings`. |
 | [`StoreBookPageReply`](#storebookpagereply) | constant | Result union of `Discover.search` and `Discover.shelf`. A shelf the patron does not have is `not_found`. |
 | [`ShelfListReply`](#shelflistreply) | constant | Result union of `Discover.shelves`. |
 | [`FetchTitleReply`](#fetchtitlereply) | constant | Result union of `ContentSource.fetchTitle`. |
@@ -5137,10 +5143,11 @@ class Library(Protocol)
 ```
 
 `LIBRARY` binding: looks up the books the library knows, how far their
-downloads are, who has them and what their stored audio sounds like, and asks
-for a download. Each part belongs to one consent scope (`library.books`,
-`library.downloads`, `library.holdings`, `library.fingerprints`); a call whose
-scope the operator did not approve answers `forbidden`.
+downloads are, who has them, what their stored audio sounds like and what the
+stores say about them, and asks for a download. Each part belongs to one
+consent scope (`library.books`, `library.downloads`, `library.holdings`,
+`library.fingerprints`, `library.listings`); a call whose scope the operator
+did not approve answers `forbidden`.
 
 #### Library.search
 
@@ -5274,6 +5281,23 @@ One fingerprint's bytes, a stretch at a time. Needs
 **Returns**
 
 `FingerprintBytesReply`
+
+#### Library.listings
+
+```python
+async def listings(self, params: ListingQuery) -> ListingPageReply
+```
+
+What the stores say about the editions the library's store accounts hold,
+store by store. Needs `library.listings:read`.
+
+**Args**
+
+- `params`: The page.
+
+**Returns**
+
+`ListingPageReply`
 
 ### Discover
 
@@ -11840,6 +11864,89 @@ Typed failure; `code` is a `PluginErrorCode` wire string.
 - `kind`: Always `"err"`.
 - `value`: Typed failure; `code` is a `PluginErrorCode` wire string.
 
+### ListingQuery
+
+```python
+class ListingQuery(TypedDict)
+```
+
+Params of `Library.listings`.
+
+**Attributes**
+
+- `cursor`: The page's cursor of the call before; absent starts over. Omitted when absent (wire zero value).
+- `limit`: Most listings to return, at most `maxActivityPage`; 0 means that many. Omitted when absent (wire zero value).
+
+### EditionListing
+
+```python
+class EditionListing(TypedDict)
+```
+
+What one store says about an edition of a book. It says neither who holds
+the edition nor when they got it.
+
+**Attributes**
+
+- `workId`: The book; absent only while the edition moves between works. Omitted when absent (wire zero value).
+- `editionId`: The edition. An edition several stores sell has a listing of each, and one of each marketplace of a store.
+- `identifiers`: The edition's identifiers this store gives. One the library may have from another store or a lookup is left out.
+- `sourcePackage`: The published package the store's plugin comes from `bookclerk/<package>` for one Bookclerk ships, else `npm/<package>`, `cargo/<package>` or `pypi/<package>`. Absent for a plugin installed from a folder or from another registry, whose name says something about this library. Omitted when absent (wire zero value).
+- `mediaKind`: Audio, ebook or print.
+- `title`: Title as the store lists it.
+- `subtitle`: Subtitle as the store lists it. Omitted when absent (wire zero value).
+- `authors`: Authors as the store credits them, in its order.
+- `narrators`: Narrators as the store credits them, in its order.
+- `series`: The series the store lists it in.
+- `publisher`: Publisher or imprint. Omitted when absent (wire zero value).
+- `publishedAt`: When it was published, as the store writes it. Omitted when absent (wire zero value).
+- `lengthMinutes`: Length in minutes. Omitted when absent (wire zero value).
+- `language`: Language code as the store gives it. Omitted when absent (wire zero value).
+- `abridgement`: Whether the store marks it abridged.
+
+### ListingPage
+
+```python
+class ListingPage(TypedDict)
+```
+
+Success payload of `Library.listings`.
+
+**Attributes**
+
+- `listings`: The listings, in an order that says nothing about them.
+- `cursor`: Pass it to read the next page; absent on the last one. Omitted when absent (wire zero value).
+
+### ListingPageReplyOk
+
+```python
+class ListingPageReplyOk(TypedDict)
+```
+
+`ListingPageReply` member `ok`.
+
+One page.
+
+**Attributes**
+
+- `kind`: Always `"ok"`.
+- `value`: One page.
+
+### ListingPageReplyErr
+
+```python
+class ListingPageReplyErr(TypedDict)
+```
+
+`ListingPageReply` member `err`.
+
+Typed failure; `code` is a `PluginErrorCode` wire string.
+
+**Attributes**
+
+- `kind`: Always `"err"`.
+- `value`: Typed failure; `code` is a `PluginErrorCode` wire string.
+
 ### StoreSearch
 
 ```python
@@ -15268,6 +15375,14 @@ FingerprintBytesReply = Union[FingerprintBytesReplyOk, FingerprintBytesReplyErr]
 
 Result union of `Library.fingerprint`. One the library no longer stores is
 `not_found`.
+
+### ListingPageReply
+
+```python
+ListingPageReply = Union[ListingPageReplyOk, ListingPageReplyErr]
+```
+
+Result union of `Library.listings`.
 
 ### StoreBookPageReply
 

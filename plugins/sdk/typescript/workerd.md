@@ -1874,6 +1874,12 @@ Re-exports [LibraryHoldings](README.md#libraryholdings)
 
 ***
 
+### LibraryListings
+
+Re-exports [LibraryListings](README.md#librarylistings)
+
+***
+
 ### ListContributorParams
 
 Re-exports [ListContributorParams](generated.md#listcontributorparams)

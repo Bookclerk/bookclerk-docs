@@ -50,6 +50,7 @@ Outside the isolate (authoring / unit tests), lightweight stubs stand in for
 | [`LibraryBooks`](#librarybooks) | class | `env.LIBRARY.books`: the books the library has. |
 | [`LibraryDownloads`](#librarydownloads) | class | `env.LIBRARY.downloads`: how far downloads are, and asking for one. |
 | [`LibraryFingerprints`](#libraryfingerprints) | class | `env.LIBRARY.fingerprints`: what the stored audio sounds like. |
+| [`LibraryListings`](#librarylistings) | class | `env.LIBRARY.listings`: what the stores say about the editions held. |
 | [`LibraryHoldings`](#libraryholdings) | class | `env.LIBRARY.holdings`: who bought or shared which editions. |
 | [`PatronsBinding`](#patronsbinding) | class | `PATRONS` binding, present when an Administrator approved `[bindings.patrons]`. |
 | [`ProgressActivity`](#progressactivity) | class | `env.ACTIVITY.progress`: how far patrons are, and their shelves. |
@@ -2148,6 +2149,7 @@ again.
 - `downloads`: How far downloads are, and asking for one.
 - `holdings`: Who bought or shared which editions.
 - `fingerprints`: What the stored audio sounds like.
+- `listings`: What the stores say about the editions held.
 
 #### LibraryBinding.__init__
 
@@ -2358,6 +2360,44 @@ Read one fingerprint's bytes, which together hash to its digest.
 
 At most `MAX_FINGERPRINT_READ_BYTES` bytes, and the size of the
 whole fingerprint.
+
+### LibraryListings
+
+```python
+class LibraryListings
+```
+
+`env.LIBRARY.listings`: what the stores say about the editions held.
+
+It names no account and no patron.
+
+#### LibraryListings.__init__
+
+```python
+def __init__(self, stub: Any) -> None
+```
+
+#### LibraryListings.list
+
+```python
+async def list(
+    self,
+    *,
+    cursor: str | None=None,
+    limit: int | None=None,
+) -> abi.ListingPage
+```
+
+List what each store says about each edition.
+
+**Args**
+
+- `cursor`: `cursor` of the page before; `None` starts over.
+- `limit`: Most listings to return, at most `MAX_ACTIVITY_PAGE`.
+
+**Returns**
+
+One page, in an order that says nothing about the editions.
 
 ### LibraryHoldings
 

@@ -70,6 +70,7 @@ pub struct LibraryBindings {
     pub downloads: Option<BindingRow>,
     pub holdings: Option<IdentityBindingRow>,
     pub fingerprints: Option<BindingRow>,
+    pub listings: Option<BindingRow>,
 }
 ```
 
@@ -85,6 +86,8 @@ calls.
   `env.LIBRARY.holdings`; `read` only.
 - `fingerprints`: What the stored audio sounds like, through
   `env.LIBRARY.fingerprints`; `read` only.
+- `listings`: What the stores say about the editions held, through
+  `env.LIBRARY.listings`; `read` only.
 
 #### LibraryBindings::is_default
 

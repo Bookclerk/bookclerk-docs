@@ -103,6 +103,7 @@ pub enum LibraryCall {
     Shelf(ShelfQuery),
     Fingerprints(FingerprintQuery),
     Fingerprint(FingerprintRead),
+    Listings(ListingQuery),
 }
 ```
 
@@ -121,6 +122,7 @@ One checked `env.LIBRARY` or `env.DISCOVER` call, ready for the host.
 - `Shelf`: `Discover.shelf`.
 - `Fingerprints`: `Library.fingerprints`.
 - `Fingerprint`: `Library.fingerprint`.
+- `Listings`: `Library.listings`.
 
 Implements: `Clone`, `Debug`, `PartialEq`
 
@@ -138,6 +140,7 @@ pub enum LibraryReply {
     Shelves(ShelfList),
     Fingerprints(FingerprintPage),
     Fingerprint(FingerprintBytes),
+    Listings(ListingPage),
 }
 ```
 
@@ -155,6 +158,7 @@ What the host answered one [`LibraryCall`](#librarycall) with.
 - `Shelves`: A patron's shelves.
 - `Fingerprints`: A page of fingerprinted copies.
 - `Fingerprint`: Part of a fingerprint; its bytes are base64.
+- `Listings`: A page of store listings.
 
 Implements: `Clone`, `Debug`, `PartialEq`, `Serialize`
 
@@ -207,7 +211,7 @@ ABI refuses.
 ### LIBRARY_ROUTE_PATHS
 
 ```rust
-pub const LIBRARY_ROUTE_PATHS: [&str; 11] = _;
+pub const LIBRARY_ROUTE_PATHS: [&str; 12] = _;
 ```
 
 Paths the route serves.

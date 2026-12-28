@@ -38,6 +38,9 @@ exists and what they may see are the host's checks: only it knows.
 | [`check_download_page`](#check_download_page) | function | Checks a page of downloads. |
 | [`check_holding_page`](#check_holding_page) | function | Checks a page of holdings. |
 | [`check_fingerprint_page`](#check_fingerprint_page) | function | Checks a page of fingerprinted copies. |
+| [`check_listing_query`](#check_listing_query) | function | Checks a lookup of store listings. |
+| [`check_listing_page`](#check_listing_page) | function | Checks a page of store listings. |
+| [`is_public_package`](#is_public_package) | function | Whether `name` has the form of `crate::EditionListing::source_package`: a registry, then the package's name there. |
 | [`check_fingerprint_bytes`](#check_fingerprint_bytes) | function | Checks the bytes a read of a fingerprint answers. |
 | [`DOWNLOAD_WRITE_SCOPE`](#download_write_scope) | constant | The scope that covers asking for a download. |
 | [`HOLDING_IDENTITY_SCOPE`](#holding_identity_scope) | constant | The scope that adds who has a book. |
@@ -152,6 +155,7 @@ pub enum LibraryArea {
     Downloads,
     Holdings,
     Fingerprints,
+    Listings,
     Search,
     Shelves,
 }
@@ -166,13 +170,14 @@ consent scopes.
 - `Downloads`: Downloads.
 - `Holdings`: Who has a book.
 - `Fingerprints`: What the stored audio sounds like.
+- `Listings`: What the stores say about the editions held.
 - `Search`: Books in the stores.
 - `Shelves`: What the library recommends to a patron.
 
 #### LibraryArea::LIBRARY
 
 ```rust
-pub const LIBRARY: [Self; 4] = _
+pub const LIBRARY: [Self; 5] = _
 ```
 
 The areas of `env.LIBRARY`.
@@ -464,6 +469,42 @@ Checks a page of fingerprinted copies.
 
 `internal` for more copies than `asked`, or a copy without files, with
 more than `maxFingerprintFiles` or with a malformed digest.
+
+### check_listing_query
+
+```rust
+pub fn check_listing_query(params: &ListingQuery) -> Result<CheckedPage<'_>>
+```
+
+Checks a lookup of store listings.
+
+#### Errors
+
+`invalid_params` for a limit over `maxActivityPage`; `invalid_cursor` for
+a malformed cursor.
+
+### check_listing_page
+
+```rust
+pub fn check_listing_page(page: &ListingPage, asked: u32) -> Result<()>
+```
+
+Checks a page of store listings.
+
+#### Errors
+
+`internal` for more listings than `asked`, one without a title or an
+edition, or one whose package is a plugin key or a path, which would say
+where the library's files are.
+
+### is_public_package
+
+```rust
+pub fn is_public_package(name: &str) -> bool
+```
+
+Whether `name` has the form of [`crate::EditionListing::source_package`]:
+a registry, then the package's name there.
 
 ### check_fingerprint_bytes
 

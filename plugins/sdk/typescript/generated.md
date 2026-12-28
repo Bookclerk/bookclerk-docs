@@ -5491,6 +5491,148 @@ One entry per requested URL, in request order.
 
 ***
 
+### EditionListing
+
+What one store says about an edition of a book. It says neither who holds
+the edition nor when they got it.
+
+#### Properties
+
+##### abridgement
+
+```ts
+abridgement: "unknown" | "unabridged" | "abridged";
+```
+
+Whether the store marks it abridged.
+
+##### authors
+
+```ts
+authors: string[];
+```
+
+Authors as the store credits them, in its order.
+
+##### editionId
+
+```ts
+editionId: string;
+```
+
+The edition. An edition several stores sell has a listing of each, and one
+of each marketplace of a store.
+
+##### identifiers
+
+```ts
+identifiers: Identifier[];
+```
+
+The edition's identifiers this store gives. One the library may have from
+another store or a lookup is left out.
+
+##### language?
+
+```ts
+language?: string;
+```
+
+Language code as the store gives it.
+Omitted when absent (wire zero value).
+
+##### lengthMinutes?
+
+```ts
+lengthMinutes?: number;
+```
+
+Length in minutes.
+Omitted when absent (wire zero value).
+
+##### mediaKind
+
+```ts
+mediaKind: "unspecified" | "audio" | "ebook" | "print";
+```
+
+Audio, ebook or print.
+
+##### narrators
+
+```ts
+narrators: string[];
+```
+
+Narrators as the store credits them, in its order.
+
+##### publishedAt?
+
+```ts
+publishedAt?: string;
+```
+
+When it was published, as the store writes it.
+Omitted when absent (wire zero value).
+
+##### publisher?
+
+```ts
+publisher?: string;
+```
+
+Publisher or imprint.
+Omitted when absent (wire zero value).
+
+##### series
+
+```ts
+series: SeriesEntry[];
+```
+
+The series the store lists it in.
+
+##### sourcePackage?
+
+```ts
+sourcePackage?: string;
+```
+
+The published package the store's plugin comes from:
+`bookclerk/<package>` for one Bookclerk ships, else `npm/<package>`,
+`cargo/<package>` or `pypi/<package>`. Absent for a plugin installed from
+a folder or from another registry, whose name says something about this
+library.
+Omitted when absent (wire zero value).
+
+##### subtitle?
+
+```ts
+subtitle?: string;
+```
+
+Subtitle as the store lists it.
+Omitted when absent (wire zero value).
+
+##### title
+
+```ts
+title: string;
+```
+
+Title as the store lists it.
+
+##### workId?
+
+```ts
+workId?: string;
+```
+
+The book; absent only while the edition moves between works.
+Omitted when absent (wire zero value).
+
+***
+
 ### EntityListing
 
 Success payload of `listSeries` and `listContributor`.
@@ -8504,10 +8646,11 @@ Opaque JSON metadata text, at most `maxKvMetadataBytes`; empty means none.
 ### Library
 
 `LIBRARY` binding: looks up the books the library knows, how far their
-downloads are, who has them and what their stored audio sounds like, and asks
-for a download. Each part belongs to one consent scope (`library.books`,
-`library.downloads`, `library.holdings`, `library.fingerprints`); a call whose
-scope the operator did not approve answers `forbidden`.
+downloads are, who has them, what their stored audio sounds like and what the
+stores say about them, and asks for a download. Each part belongs to one
+consent scope (`library.books`, `library.downloads`, `library.holdings`,
+`library.fingerprints`, `library.listings`); a call whose scope the operator
+did not approve answers `forbidden`.
 
 #### Methods
 
@@ -8612,6 +8755,27 @@ Who has which editions. Needs `library.holdings:read`.
 `Promise`\<[`HoldingPageReply`](#holdingpagereply)\>
 
 [HoldingPageReply](#holdingpagereply)
+
+##### listings()
+
+```ts
+listings(params): Promise<ListingPageReply>;
+```
+
+What the stores say about the editions the library's store accounts hold,
+store by store. Needs `library.listings:read`.
+
+###### Parameters
+
+| Parameter | Type | Description |
+| ------ | ------ | ------ |
+| `params` | [`ListingQuery`](#listingquery) | The page. |
+
+###### Returns
+
+`Promise`\<[`ListingPageReply`](#listingpagereply)\>
+
+[ListingPageReply](#listingpagereply)
 
 ##### names()
 
@@ -9185,6 +9349,57 @@ more: boolean;
 ```
 
 True when the host should ask again now with the new cursor.
+
+***
+
+### ListingPage
+
+Success payload of `Library.listings`.
+
+#### Properties
+
+##### cursor?
+
+```ts
+cursor?: string;
+```
+
+Pass it to read the next page; absent on the last one.
+Omitted when absent (wire zero value).
+
+##### listings
+
+```ts
+listings: EditionListing[];
+```
+
+The listings, in an order that says nothing about them.
+
+***
+
+### ListingQuery
+
+Params of `Library.listings`.
+
+#### Properties
+
+##### cursor?
+
+```ts
+cursor?: string;
+```
+
+The page's cursor of the call before; absent starts over.
+Omitted when absent (wire zero value).
+
+##### limit?
+
+```ts
+limit?: number;
+```
+
+Most listings to return, at most `maxActivityPage`; 0 means that many.
+Omitted when absent (wire zero value).
 
 ***
 
@@ -20598,6 +20813,24 @@ type ListeningSessionsReply =
 ```
 
 Result union of `RemoteLibrary.listeningSessions`.
+
+***
+
+### ListingPageReply
+
+```ts
+type ListingPageReply = 
+  | {
+  kind: "ok";
+  value: ListingPage;
+}
+  | {
+  kind: "err";
+  value: PluginError;
+};
+```
+
+Result union of `Library.listings`.
 
 ***
 

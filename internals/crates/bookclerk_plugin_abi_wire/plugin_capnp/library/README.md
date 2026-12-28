@@ -22,6 +22,8 @@
 | [`FingerprintsResults`](#fingerprintsresults) | type alias |  |
 | [`FingerprintParams`](#fingerprintparams) | type alias |  |
 | [`FingerprintResults`](#fingerprintresults) | type alias |  |
+| [`ListingsParams`](#listingsparams) | type alias |  |
+| [`ListingsResults`](#listingsresults) | type alias |  |
 
 ## Modules
 
@@ -41,6 +43,8 @@
 - [`fingerprints_results`](fingerprints_results.md)
 - [`fingerprint_params`](fingerprint_params.md)
 - [`fingerprint_results`](fingerprint_results.md)
+- [`listings_params`](listings_params.md)
+- [`listings_results`](listings_results.md)
 
 ## Traits
 
@@ -87,6 +91,11 @@ pub trait Server: 'static {
         self: Rc<Self>,
         _: FingerprintParams,
         _: FingerprintResults,
+    ) -> impl Future<Output = Result<(), Error>> + 'static;
+    fn listings(
+        self: Rc<Self>,
+        _: ListingsParams,
+        _: ListingsResults,
     ) -> impl Future<Output = Result<(), Error>> + 'static;
 }
 ```
@@ -168,6 +177,16 @@ fn fingerprint(
     self: Rc<Self>,
     _: FingerprintParams,
     _: FingerprintResults,
+) -> impl Future<Output = Result<(), Error>> + 'static
+```
+
+#### Server::listings
+
+```rust
+fn listings(
+    self: Rc<Self>,
+    _: ListingsParams,
+    _: ListingsResults,
 ) -> impl Future<Output = Result<(), Error>> + 'static
 ```
 
@@ -330,6 +349,25 @@ Creates a request with an allocation hint for its first segment.
 Use the estimated size of the params struct and its contents (as returned by
 `total_size()`), excluding RPC overhead. The message can grow beyond the hint.
 
+#### Client::listings_request
+
+```rust
+pub fn listings_request(&self) -> Request<Owned, Owned>
+```
+
+#### Client::listings_request_with_size_hint
+
+```rust
+pub fn listings_request_with_size_hint(
+    &self,
+    size_hint: MessageSize,
+) -> Request<Owned, Owned>
+```
+
+Creates a request with an allocation hint for its first segment.
+Use the estimated size of the params struct and its contents (as returned by
+`total_size()`), excluding RPC overhead. The message can grow beyond the hint.
+
 Implements: `Clone`, `FromClientHook`, `FromPointerBuilder<'a>`, `FromPointerReader<'a>`, `FromServer<_S>`, `HasTypeId`, `SetterInput<Owned>`
 
 ### Owned
@@ -457,4 +495,16 @@ pub type FingerprintParams = Params<Owned>;
 
 ```rust
 pub type FingerprintResults = Results<Owned>;
+```
+
+### ListingsParams
+
+```rust
+pub type ListingsParams = Params<Owned>;
+```
+
+### ListingsResults
+
+```rust
+pub type ListingsResults = Results<Owned>;
 ```

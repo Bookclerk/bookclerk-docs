@@ -660,6 +660,21 @@ pub fn package(&self) -> String
 
 Package coordinate / name when present (empty for `path:` keys).
 
+#### PluginKey::public_package
+
+```rust
+pub fn public_package(&self) -> Option<String>
+```
+
+The package's name as anyone may read it: `bookclerk/<package>` for
+one Bookclerk ships, else the registry and the package's name there
+(`npm/@author/foo`, `cargo/foo`, `pypi/foo`).
+
+##### Returns
+
+`None` for a plugin from a folder, a static index or a private
+registry: its key says something about the library it is installed in.
+
 Implements: `Clone`, `Debug`, `Deserialize<'de>`, `Display`, `Eq`, `FromStr`, `Hash`, `PartialEq`, `Serialize`
 
 ### InstallOptions

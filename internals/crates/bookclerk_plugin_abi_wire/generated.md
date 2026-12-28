@@ -258,6 +258,9 @@ the capnpc builders and readers. `$optional` scalars are `Option<T>`
 | [`FingerprintPage`](#fingerprintpage) | struct | Success payload of `Library.fingerprints`. |
 | [`FingerprintRead`](#fingerprintread) | struct | Params of `Library.fingerprint`. |
 | [`FingerprintBytes`](#fingerprintbytes) | struct | Success payload of `Library.fingerprint`. |
+| [`ListingQuery`](#listingquery) | struct | Params of `Library.listings`. |
+| [`EditionListing`](#editionlisting) | struct | What one store says about an edition of a book. It says neither who holds the edition nor when they got it. |
+| [`ListingPage`](#listingpage) | struct | Success payload of `Library.listings`. |
 | [`StoreSearch`](#storesearch) | struct | Params of `Discover.search`. |
 | [`StoreListing`](#storelisting) | struct | A store's listing of a book, named as `BookRef` names one. |
 | [`StoreBook`](#storebook) | struct | A book in the stores. |
@@ -978,6 +981,14 @@ the capnpc builders and readers. `$optional` scalars are `Option<T>`
 | [`read_fingerprint_bytes`](#read_fingerprint_bytes) | function | Decode a `FingerprintBytes` from a Cap'n Proto reader. |
 | [`write_fingerprint_bytes_reply`](#write_fingerprint_bytes_reply) | function | Encode a `FingerprintBytesReply` union from a typed result. |
 | [`read_fingerprint_bytes_reply`](#read_fingerprint_bytes_reply) | function | Decode a `FingerprintBytesReply` union into a typed result. |
+| [`write_listing_query`](#write_listing_query) | function | Encode a `ListingQuery` onto a Cap'n Proto builder. |
+| [`read_listing_query`](#read_listing_query) | function | Decode a `ListingQuery` from a Cap'n Proto reader. |
+| [`write_edition_listing`](#write_edition_listing) | function | Encode a `EditionListing` onto a Cap'n Proto builder. |
+| [`read_edition_listing`](#read_edition_listing) | function | Decode a `EditionListing` from a Cap'n Proto reader. |
+| [`write_listing_page`](#write_listing_page) | function | Encode a `ListingPage` onto a Cap'n Proto builder. |
+| [`read_listing_page`](#read_listing_page) | function | Decode a `ListingPage` from a Cap'n Proto reader. |
+| [`write_listing_page_reply`](#write_listing_page_reply) | function | Encode a `ListingPageReply` union from a typed result. |
+| [`read_listing_page_reply`](#read_listing_page_reply) | function | Decode a `ListingPageReply` union into a typed result. |
 | [`write_store_search`](#write_store_search) | function | Encode a `StoreSearch` onto a Cap'n Proto builder. |
 | [`read_store_search`](#read_store_search) | function | Decode a `StoreSearch` from a Cap'n Proto reader. |
 | [`write_store_listing`](#write_store_listing) | function | Encode a `StoreListing` onto a Cap'n Proto builder. |
@@ -7413,6 +7424,103 @@ Success payload of `Library.fingerprint`.
   algorithm's number, then every hash in time order, big-endian. All of
   them hash to its digest.
 - `size`: How long the whole fingerprint is.
+
+Implements: `Clone`, `Debug`, `Default`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`
+
+### ListingQuery
+
+```rust
+pub struct ListingQuery {
+    pub cursor: Option<String>,
+    pub limit: Option<u32>,
+}
+```
+
+Params of `Library.listings`.
+
+**Fields**
+
+- `cursor`: The page's cursor of the call before; absent starts over.
+  `None` when absent (wire zero value).
+- `limit`: Most listings to return, at most `maxActivityPage`; 0 means that many.
+  `None` when absent (wire zero value).
+
+Implements: `Clone`, `Debug`, `Default`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`
+
+### EditionListing
+
+```rust
+pub struct EditionListing {
+    pub work_id: Option<String>,
+    pub edition_id: String,
+    pub identifiers: Vec<Identifier>,
+    pub source_package: Option<String>,
+    pub media_kind: MediaKind,
+    pub title: String,
+    pub subtitle: Option<String>,
+    pub authors: Vec<String>,
+    pub narrators: Vec<String>,
+    pub series: Vec<SeriesEntry>,
+    pub publisher: Option<String>,
+    pub published_at: Option<String>,
+    pub length_minutes: Option<u64>,
+    pub language: Option<String>,
+    pub abridgement: Abridgement,
+}
+```
+
+What one store says about an edition of a book. It says neither who holds
+the edition nor when they got it.
+
+**Fields**
+
+- `work_id`: The book; absent only while the edition moves between works.
+  `None` when absent (wire zero value).
+- `edition_id`: The edition. An edition several stores sell has a listing of each, and one
+  of each marketplace of a store.
+- `identifiers`: The edition's identifiers this store gives. One the library may have from
+  another store or a lookup is left out.
+- `source_package`: The published package the store's plugin comes from:
+  `bookclerk/<package>` for one Bookclerk ships, else `npm/<package>`,
+  `cargo/<package>` or `pypi/<package>`. Absent for a plugin installed from
+  a folder or from another registry, whose name says something about this
+  library.
+  `None` when absent (wire zero value).
+- `media_kind`: Audio, ebook or print.
+- `title`: Title as the store lists it.
+- `subtitle`: Subtitle as the store lists it.
+  `None` when absent (wire zero value).
+- `authors`: Authors as the store credits them, in its order.
+- `narrators`: Narrators as the store credits them, in its order.
+- `series`: The series the store lists it in.
+- `publisher`: Publisher or imprint.
+  `None` when absent (wire zero value).
+- `published_at`: When it was published, as the store writes it.
+  `None` when absent (wire zero value).
+- `length_minutes`: Length in minutes.
+  `None` when absent (wire zero value).
+- `language`: Language code as the store gives it.
+  `None` when absent (wire zero value).
+- `abridgement`: Whether the store marks it abridged.
+
+Implements: `Clone`, `Debug`, `Default`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`
+
+### ListingPage
+
+```rust
+pub struct ListingPage {
+    pub listings: Vec<EditionListing>,
+    pub cursor: Option<String>,
+}
+```
+
+Success payload of `Library.listings`.
+
+**Fields**
+
+- `listings`: The listings, in an order that says nothing about them.
+- `cursor`: Pass it to read the next page; absent on the last one.
+  `None` when absent (wire zero value).
 
 Implements: `Clone`, `Debug`, `Default`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`
 
@@ -18102,6 +18210,106 @@ Decode a `FingerprintBytesReply` union into a typed result.
 Returns a Cap'n Proto error when the discriminant names no known arm or a
 field is malformed. A default (all-zero) union reads as its first arm.
 
+### write_listing_query
+
+```rust
+pub fn write_listing_query(b: Builder<'_>, v: &ListingQuery) -> Result<()>
+```
+
+Encode a [`ListingQuery`](#listingquery) onto a Cap'n Proto builder.
+
+#### Errors
+
+Returns a Cap'n Proto error when a list is too long or a nested field cannot be encoded.
+
+### read_listing_query
+
+```rust
+pub fn read_listing_query(r: Reader<'_>) -> Result<ListingQuery>
+```
+
+Decode a [`ListingQuery`](#listingquery) from a Cap'n Proto reader.
+
+#### Errors
+
+Returns a Cap'n Proto error when a text field is not UTF-8 or a pointer is malformed.
+
+### write_edition_listing
+
+```rust
+pub fn write_edition_listing(b: Builder<'_>, v: &EditionListing) -> Result<()>
+```
+
+Encode a [`EditionListing`](#editionlisting) onto a Cap'n Proto builder.
+
+#### Errors
+
+Returns a Cap'n Proto error when a list is too long or a nested field cannot be encoded.
+
+### read_edition_listing
+
+```rust
+pub fn read_edition_listing(r: Reader<'_>) -> Result<EditionListing>
+```
+
+Decode a [`EditionListing`](#editionlisting) from a Cap'n Proto reader.
+
+#### Errors
+
+Returns a Cap'n Proto error when a text field is not UTF-8 or a pointer is malformed.
+
+### write_listing_page
+
+```rust
+pub fn write_listing_page(b: Builder<'_>, v: &ListingPage) -> Result<()>
+```
+
+Encode a [`ListingPage`](#listingpage) onto a Cap'n Proto builder.
+
+#### Errors
+
+Returns a Cap'n Proto error when a list is too long or a nested field cannot be encoded.
+
+### read_listing_page
+
+```rust
+pub fn read_listing_page(r: Reader<'_>) -> Result<ListingPage>
+```
+
+Decode a [`ListingPage`](#listingpage) from a Cap'n Proto reader.
+
+#### Errors
+
+Returns a Cap'n Proto error when a text field is not UTF-8 or a pointer is malformed.
+
+### write_listing_page_reply
+
+```rust
+pub fn write_listing_page_reply(
+    b: Builder<'_>,
+    v: &Result<ListingPage, PluginError>,
+) -> Result<()>
+```
+
+Encode a `ListingPageReply` union from a typed result.
+
+#### Errors
+
+Returns a Cap'n Proto error when a nested field cannot be encoded.
+
+### read_listing_page_reply
+
+```rust
+pub fn read_listing_page_reply(r: Reader<'_>) -> Result<Result<ListingPage, PluginError>>
+```
+
+Decode a `ListingPageReply` union into a typed result.
+
+#### Errors
+
+Returns a Cap'n Proto error when the discriminant names no known arm or a
+field is malformed. A default (all-zero) union reads as its first arm.
+
 ### write_store_search
 
 ```rust
@@ -18380,7 +18588,7 @@ when the decoded value does not survive `write_*` then `read_*` intact.
 ### READ_ANY_COUNT
 
 ```rust
-pub const READ_ANY_COUNT: u16 = 337;
+pub const READ_ANY_COUNT: u16 = 341;
 ```
 
 Number of root structs [`read_any_message`](#read_any_message) can decode; selectors are

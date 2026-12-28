@@ -314,6 +314,9 @@ async print(digest: string): Promise<Uint8Array> {
 }
 ```
 
+`this.env.LIBRARY.listings.list()` walks what each store says about each
+edition its accounts hold.
+
 See [What the library has](../../abi.md#what-the-library-has-envlibrary) and
 [Stores and recommendations](../../abi.md#stores-and-recommendations-envdiscover).
 
@@ -2442,7 +2445,7 @@ Omitted when absent (wire zero value).
 
 ###### Inherited from
 
-[`FetchedStream`](generated.md#fetchedstream).[`title`](generated.md#title-6)
+[`FetchedStream`](generated.md#fetchedstream).[`title`](generated.md#title-7)
 
 ##### validator?
 
@@ -2758,6 +2761,14 @@ holdings?: LibraryHoldings;
 
 Who bought or shared which editions.
 
+##### listings?
+
+```ts
+listings?: LibraryListings;
+```
+
+What the stores say about the editions held.
+
 ***
 
 ### LibraryBooks
@@ -2954,6 +2965,35 @@ Lists holdings. They name patrons only when
 `Promise`\<[`HoldingPage`](generated.md#holdingpage)\>
 
 One page, in an order that says nothing about who they belong to.
+
+***
+
+### LibraryListings
+
+`env.LIBRARY.listings`: what the stores say about the editions the
+library's store accounts hold. It names no account and no patron.
+
+#### Methods
+
+##### list()
+
+```ts
+list(query?): Promise<ListingPage>;
+```
+
+Lists what each store says about each edition.
+
+###### Parameters
+
+| Parameter | Type | Description |
+| ------ | ------ | ------ |
+| `query?` | [`ListingQuery`](generated.md#listingquery) | Where to continue. |
+
+###### Returns
+
+`Promise`\<[`ListingPage`](generated.md#listingpage)\>
+
+One page, in an order that says nothing about the editions.
 
 ***
 
@@ -4533,7 +4573,7 @@ Carrier of what was fetched. Must be one of the storefront's declared
 
 ###### Inherited from
 
-[`PlainFetch`](generated.md#plainfetch).[`mediaKind`](generated.md#mediakind-3)
+[`PlainFetch`](generated.md#plainfetch).[`mediaKind`](generated.md#mediakind-4)
 
 ##### pdfUrl?
 
@@ -9413,6 +9453,12 @@ Re-exports [DownloadState](abi.md#downloadstate)
 
 ***
 
+### EditionListing
+
+Re-exports [EditionListing](generated.md#editionlisting)
+
+***
+
 ### EmptyReply
 
 Re-exports [EmptyReply](generated.md#emptyreply)
@@ -10478,6 +10524,24 @@ Re-exports [ListeningSessionsReply](generated.md#listeningsessionsreply)
 ### ListeningSessionsResult
 
 Re-exports [ListeningSessionsResult](generated.md#listeningsessionsresult)
+
+***
+
+### ListingPage
+
+Re-exports [ListingPage](generated.md#listingpage)
+
+***
+
+### ListingPageReply
+
+Re-exports [ListingPageReply](generated.md#listingpagereply)
+
+***
+
+### ListingQuery
+
+Re-exports [ListingQuery](generated.md#listingquery)
 
 ***
 
