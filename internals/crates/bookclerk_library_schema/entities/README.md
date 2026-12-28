@@ -185,6 +185,9 @@ at the record boundary and uses these entities (`Entity::find`,
 - [`series`](series.md): SeaORM entity for the `series` table (text primary key).
 - [`series_entries`](series_entries.md): SeaORM entity for the `series_entries` table (composite primary key).
 - [`series_identifiers`](series_identifiers.md): SeaORM entity for the `series_identifiers` table (composite primary key): a store's own id for one of the `series` rows.
+- [`sign_in_clients`](sign_in_clients.md): SeaORM entity for `sign_in_clients`: the clients that completed a sign-in to an account (`store::sign_in_throttle`).
+- [`sign_in_code_steps`](sign_in_code_steps.md): SeaORM entity for `sign_in_code_steps`: the last authenticator code each user used (`store::sign_in_throttle`).
+- [`sign_in_counts`](sign_in_counts.md): SeaORM entity for `sign_in_counts`: sign-in attempts that missed, per account and step (`store::sign_in_throttle`).
 - [`storage_scan_generations`](storage_scan_generations.md): Ownership row for one durable storage-scan generation.
 - [`storage_scan_rows`](storage_scan_rows.md): SeaORM entity for paged storage-scan rows.
 - [`store_entities`](store_entities.md): SeaORM entity for the `store_entities` table (composite primary key): what a store says about one of its series or people, and when the `catalog_fill` job last listed it.

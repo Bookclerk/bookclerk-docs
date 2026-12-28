@@ -766,6 +766,14 @@ the external guest RPC. This crate owns the greenfield schema
 - `store::scan_state::FULL_PASS_INTERVAL`
 - `store::scan_state::RESUME_CURSOR_TTL`
 - `store::set_dispatch_chunk_for_test`
+- `store::sign_in_throttle::SignInAccountKey`
+- `store::sign_in_throttle::SignInClientKey`
+- `store::sign_in_throttle::SignInCount`
+- `store::sign_in_throttle::SignInCountKey`
+- `store::sign_in_throttle::SignInWithdrawal`
+- `store::sign_in_throttle::MAX_SIGN_IN_CLIENTS`
+- `store::sign_in_throttle::SIGN_IN_CLIENT_TTL`
+- `store::sign_in_throttle::SIGN_IN_QUIET_PERIOD`
 - `store::sort_audio_files`
 - `store::store_entities::FillTarget`
 - `store::store_entities::RelationKind`

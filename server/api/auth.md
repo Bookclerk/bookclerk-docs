@@ -3585,7 +3585,7 @@ Local password login → portal session cookie, or a TOTP challenge when enabled
   - `message` *string*, **required** — Caller-facing explanation naming the wait.
   - `status` *integer (int32)*, **required** — Always 429 (duplicates the response status for clients). At least 0.
   - `retry_after_secs` *integer (int64)*, **required** — Seconds until this client may try again; the same value as `Retry-After`. At least 0.
-- `500` — The user or password hash could not be read, or the session could not be stored. Body: [`ApiError`](schemas.md#apierror) (`application/json`)
+- `500` — The user or password hash could not be read, the attempt could not be counted, or the session could not be stored. Body: [`ApiError`](schemas.md#apierror) (`application/json`)
   - `error` *string*, **required** — Stable machine slug.
   - `message` *string* — Explanation for people.
   - `status` *integer* — The HTTP status, repeated.
@@ -3890,7 +3890,7 @@ Schema:
 }
 ```
 
-Status `500`: The user or password hash could not be read, or the session could not be stored.
+Status `500`: The user or password hash could not be read, the attempt could not be counted, or the session could not be stored.
 
 ```json
 {

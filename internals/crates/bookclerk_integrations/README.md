@@ -39,6 +39,7 @@ First-party adapters (e.g. Audiobookshelf) live in
 | [`SignInVisit`](#signinvisit) | enum | What a request for a sign-in's page needs before its answer is shown. |
 | [`IntegrationError`](#integrationerror) | enum | Errors from outbound integrations and the connect portal. |
 | [`AttemptOutcome`](#attemptoutcome) | enum | How a counted attempt ended. |
+| [`GateRefusal`](#gaterefusal) | enum | Why `SignInGate::begin` did not let an attempt through. |
 | [`PortalAttempt`](#portalattempt) | enum | What an attempt at a public portal route tries to prove. |
 | [`SignInBrowser`](#signinbrowser) | enum | Where the person who starts a sign-in has a browser that can open it. |
 | [`MediaBodyEvent`](#mediabodyevent) | enum | What a `mediaDownload` plugin streaming one body to the host (`crate::Integration::stream_media`) has sent so far. The bytes are untrusted, as in `FetchedMedia`. |
@@ -128,7 +129,7 @@ pub trait SignInGate: Send + Sync {
         &'life0 self,
         request: &'life1 Parts,
         attempt: PortalAttempt<'life2>,
-    ) -> Pin<Box<dyn Future<Output = Result<Box<dyn CountedAttempt>, Duration>> + Send + 'async_trait>>
+    ) -> Pin<Box<dyn Future<Output = Result<Box<dyn CountedAttempt>, GateRefusal>> + Send + 'async_trait>>
     where
         Self: 'async_trait,
         'life0: 'async_trait,
@@ -146,7 +147,7 @@ fn begin<'life0, 'life1, 'life2, 'async_trait>(
     &'life0 self,
     request: &'life1 Parts,
     attempt: PortalAttempt<'life2>,
-) -> Pin<Box<dyn Future<Output = Result<Box<dyn CountedAttempt>, Duration>> + Send + 'async_trait>>
+) -> Pin<Box<dyn Future<Output = Result<Box<dyn CountedAttempt>, GateRefusal>> + Send + 'async_trait>>
 where
     Self: 'async_trait,
     'life0: 'async_trait,
@@ -168,8 +169,7 @@ The counted attempt, to settle once it was checked.
 
 ##### Errors
 
-Returns how long to wait when there were too many refusals; the
-attempt must not be checked then.
+Returns why the attempt must not be checked.
 
 ### Integration
 
@@ -2220,6 +2220,24 @@ How a counted attempt ended.
 - `Succeeded`: What it presented was right.
 - `Refused`: What it presented was refused.
 - `NotChecked`: A fault kept it from being checked, so it does not count.
+
+Implements: `Clone`, `Copy`, `Debug`, `Eq`, `PartialEq`
+
+### GateRefusal
+
+```rust
+pub enum GateRefusal {
+    TooMany(Duration),
+    Unavailable,
+}
+```
+
+Why [`SignInGate::begin`](#signingatebegin) did not let an attempt through.
+
+**Variants**
+
+- `TooMany`: There were too many refusals; how long to wait.
+- `Unavailable`: The attempt could not be counted.
 
 Implements: `Clone`, `Copy`, `Debug`, `Eq`, `PartialEq`
 

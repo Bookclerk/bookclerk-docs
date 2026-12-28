@@ -257,7 +257,7 @@ Authenticates against an enabled integration and mints a portal session.
 - `422` — The JSON does not fit the body: a missing field, a wrong type or an unknown shape. Body: string (`text/plain`)
 - `429` — Too many failed attempts from this client or for this account; try again after `Retry-After` seconds. Body: [`PortalErrorBody`](schemas.md#portalerrorbody) (`application/json`)
   - `error` *string*, **required** — Operator-facing error text (no structured code).
-- `503` — The integration's system did not answer; the attempt does not count. Body: [`PortalErrorBody`](schemas.md#portalerrorbody) (`application/json`)
+- `503` — The integration's system did not answer, which does not count as a failed attempt, or the library did not. Body: [`PortalErrorBody`](schemas.md#portalerrorbody) (`application/json`)
   - `error` *string*, **required** — Operator-facing error text (no structured code).
 - `504` — The request ran past the API's time budget. Body: string (`text/plain`)
 
@@ -419,7 +419,7 @@ Schema:
 }
 ```
 
-Status `503`: The integration's system did not answer; the attempt does not count.
+Status `503`: The integration's system did not answer, which does not count as a failed attempt, or the library did not.
 
 ```json
 {

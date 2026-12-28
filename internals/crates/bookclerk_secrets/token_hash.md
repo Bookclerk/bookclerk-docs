@@ -8,6 +8,7 @@ Hashing for claim tickets and session cookies (store hashes only).
 | [`parse_claim_redeem_nonce`](#parse_claim_redeem_nonce) | function | Accept a browser-generated claim-redeem nonce. |
 | [`derive_claim_session_token`](#derive_claim_session_token) | function | Derive the portal session token for a claim ticket plus browser nonce. |
 | [`derive_claim_password_fingerprint`](#derive_claim_password_fingerprint) | function | Stable, non-secret fingerprint of an invite/reset password for idempotency. |
+| [`sign_in_throttle_tag`](#sign_in_throttle_tag) | function | Keyed hash under which the sign-in throttle stores something a caller sent, such as a client address or a login name. |
 | [`CLAIM_REDEEM_NONCE_HEX_LEN`](#claim_redeem_nonce_hex_len) | constant | Hex length of a browser-generated claim-redeem nonce (32 bytes). |
 
 ## Functions
@@ -88,6 +89,29 @@ the atomic request hash. This value is
 `HMAC-SHA256(key, nonce || 0x00 || password)`, where `key` is the DEK's
 [`KeyPurpose::ClaimPassword`](key_purpose.md#keypurpose) subkey.
 The randomized Argon2id hash is still what gets stored on the user row.
+
+### sign_in_throttle_tag
+
+```rust
+pub fn sign_in_throttle_tag(dek: &MasterKey, parts: &[&str]) -> [u8; 32]
+```
+
+Keyed hash under which the sign-in throttle stores something a caller sent,
+such as a client address or a login name.
+
+Every host of a library derives the same value, since they share the DEK,
+while whoever only reads the database cannot find the address by trying
+all of them. The key is the DEK's [`KeyPurpose::SignInThrottle`](key_purpose.md#keypurpose) subkey.
+
+#### Arguments
+
+* `dek` - Process data-encryption key from [`crate::require_master_key`](master_key.md#require_master_key).
+* `parts` - What to hash. Their lengths are hashed too, so no two lists
+  of parts run together into the same input.
+
+#### Returns
+
+The 32-byte HMAC-SHA256.
 
 ## Constants
 

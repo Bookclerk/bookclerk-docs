@@ -11,6 +11,7 @@ portal session cookie. Never enabled by product builds.
 | [`test_state`](#test_state) | function | A bootstrapped single-node library and its daemon state. |
 | [`test_state_with`](#test_state_with) | function | `test_state` with `config_toml` as the daemon's `config.toml`. |
 | [`process_dek_lock`](#process_dek_lock) | function | Install a process DEK when tests have not already configured one. |
+| [`ensure_process_dek`](#ensure_process_dek) | function | Gives this process a master key when it has none. |
 | [`portal_cookie_for`](#portal_cookie_for) | function | A portal session cookie (`name=value`) for the identity `external` of `provider`, as a sign-in through that provider would set it. |
 
 ## Functions
@@ -68,6 +69,21 @@ Bootstrapping the control plane replaces the process DEK too
 reload, which re-enrolls the node. Tests that do either hold this lock
 for their whole run, or they can swap the key between another test's
 seal and unseal.
+
+### ensure_process_dek
+
+```rust
+pub fn ensure_process_dek()
+```
+
+Gives this process a master key when it has none.
+
+Serialized: parallel harness setup must not race on creating/reading a
+half-written `master.key` (CI saw `truncated` under `--test-threads>1`).
+
+#### Panics
+
+Panics when the key cannot be made; only test setup calls it.
 
 ### portal_cookie_for
 

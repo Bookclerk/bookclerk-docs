@@ -167,18 +167,20 @@ over.
 ```rust
 pub async fn begin_account_attempt(
     &self,
+    library: &LibraryStore,
     account: SignInAccount<'_>,
     step: SignInStep,
     client: &str,
-) -> Result<AccountAttempt, Duration>
+) -> Result<AccountAttempt, AccountRefusal>
 ```
 
 Counts an attempt to sign in to `account` as a miss before it is
 verified. It adds to the account's count for `step`, whichever client
-it comes from; see [`crate::account_throttle`](account_throttle.md).
+and host it comes from; see [`crate::account_throttle`](account_throttle.md).
 
 ##### Arguments
 
+* `library` - The library that keeps the count.
 * `account` - The account the attempt names.
 * `step` - The step of signing in it is for.
 * `client` - The client's throttle key.
@@ -189,13 +191,17 @@ The counted attempt, to settle once it is verified.
 
 ##### Errors
 
-Returns the time left while the account is locked; the attempt must
-not be verified then.
+Returns the time left while the account is locked, or that the
+library could not count the attempt; it must not be verified then.
 
 #### OperatorAuthState::account_attempt_succeeded
 
 ```rust
-pub async fn account_attempt_succeeded(&self, attempt: &AccountAttempt)
+pub async fn account_attempt_succeeded(
+    &self,
+    library: &LibraryStore,
+    attempt: &AccountAttempt,
+)
 ```
 
 Clears the count `attempt` went to, once what it presented was right.
@@ -203,7 +209,11 @@ Clears the count `attempt` went to, once what it presented was right.
 #### OperatorAuthState::withdraw_account_attempt
 
 ```rust
-pub async fn withdraw_account_attempt(&self, attempt: &AccountAttempt)
+pub async fn withdraw_account_attempt(
+    &self,
+    library: &LibraryStore,
+    attempt: &AccountAttempt,
+)
 ```
 
 Takes back `attempt`, which a fault kept from being verified.
@@ -211,39 +221,36 @@ Takes back `attempt`, which a fault kept from being verified.
 #### OperatorAuthState::remember_sign_in_client
 
 ```rust
-pub async fn remember_sign_in_client(&self, account: SignInAccount<'_>, client: &str)
+pub async fn remember_sign_in_client(
+    &self,
+    library: &LibraryStore,
+    account: SignInAccount<'_>,
+    client: &str,
+)
 ```
 
 Remembers that `client` completed a sign-in to `account`, so that
 strangers' misses do not lock it out of that account.
-
-#### OperatorAuthState::use_code_step
-
-```rust
-pub async fn use_code_step(&self, user_id: i64, step: u64) -> bool
-```
-
-Whether an authenticator code of time step `step` is new for
-`user_id`. It is then used up, so nobody who saw it can use it again.
 
 #### OperatorAuthState::use_confirming_code_step
 
 ```rust
 pub async fn use_confirming_code_step(
     &self,
+    library: &LibraryStore,
     client_key: &str,
     user_id: i64,
     step: u64,
-) -> bool
+) -> Result<bool>
 ```
 
-[`Self::use_code_step`](#operatorauthstateuse_code_step) for a confirmation counted under
-`client_key`: a new code also clears that count. Both or neither
-happen when the caller gives up on it, so a request that is dropped
-here has not used the code up for nothing.
+Uses up the authenticator code of a confirmation counted under
+`client_key`; a new code also clears that count. Both happen even when
+the caller gives up on it.
 
 ##### Arguments
 
+* `library` - The library that remembers used codes.
 * `client_key` - The throttle bucket of the confirmation.
 * `user_id` - The user whose code it is.
 * `step` - The code's time step.
@@ -252,24 +259,20 @@ here has not used the code up for nothing.
 
 Whether the code was new.
 
-#### OperatorAuthState::release_code_step
+##### Errors
+
+Returns an error when the library could not tell; the code confirms
+nothing then.
+
+#### OperatorAuthState::clear_recheck_lockout
 
 ```rust
-pub async fn release_code_step(&self, user_id: i64, step: u64)
+pub async fn clear_recheck_lockout(&self, user_id: i64)
 ```
 
-Makes a code [`Self::use_code_step`](#operatorauthstateuse_code_step) used up usable again, when what
-it was for could not be completed.
-
-#### OperatorAuthState::clear_account_lockouts
-
-```rust
-pub async fn clear_account_lockouts(&self, user_id: i64)
-```
-
-Lifts every lockout of a user whose password was just set: sign-in,
-password reset and password re-checks. The clients the account knew
-are forgotten too.
+Lifts the lockout for password re-checks, which this host keeps in
+memory, of a user whose password was just set. The write that set it
+also ended the account's sign-in and password-reset lockouts.
 
 #### OperatorAuthState::clear_login_failures
 

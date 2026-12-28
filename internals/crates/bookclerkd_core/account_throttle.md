@@ -9,7 +9,7 @@ a count of its own for each step of signing in ([`SignInStep`](#signinstep)).
 
 An account's lockout doubles each time it is reached again, up to
 [`MAX_LOCKOUT`](#max_lockout), and the count is kept until a success or
-[`QUIET_PERIOD`](#quiet_period) without a miss. Six-digit codes need that: at a fixed
+`SIGN_IN_QUIET_PERIOD` without a miss. Six-digit codes need that: at a fixed
 lockout of a minute, someone who knows the password would find a valid
 code within weeks.
 
@@ -17,16 +17,21 @@ A count anyone can add to is also a way to lock somebody out. A client
 that has completed a sign-in to the account before therefore keeps a
 count of its own, which strangers' misses do not touch.
 
-Everything is in memory: a restart forgets the counts and the known
-clients.
+Counts, known clients and used authenticator codes are kept in the library
+database (`bookclerk_library::SignInCount`), so all hosts of one library
+share them and a restart keeps them. When the database cannot count an
+attempt, the attempt is refused ([`AccountRefusal::Unavailable`](#accountrefusal)). When it
+fails to take an attempt back that was never checked, the host keeps
+trying in the background, so a fault does not leave the account locked.
 
 | Item | Kind | Summary |
 | --- | --- | --- |
 | [`AccountAttempt`](#accountattempt) | struct | An admitted attempt. It is already counted as a miss: settle it as succeeded or withdrawn, or leave it counted. |
 | [`SignInAccount`](#signinaccount) | enum | The account a sign-in attempt names. |
 | [`SignInStep`](#signinstep) | enum | The step of signing in whose misses count together. |
+| [`AccountRefusal`](#accountrefusal) | enum | Why an attempt was not let through. It must not be checked then. |
+| [`release_code_step`](#release_code_step) | function | Makes an authenticator code that was used up usable again (`LibraryStore::release_sign_in_code_step`), when what it was for could not be completed. A failure is logged; the next code works in any case. |
 | [`MAX_LOCKOUT`](#max_lockout) | constant | Longest an account stays locked, however often the lockout is reached (a longer configured first lockout is kept as it is). |
-| [`QUIET_PERIOD`](#quiet_period) | constant | How long after its last miss an account's count is forgotten. |
 
 ## Structs
 
@@ -113,6 +118,36 @@ The step's name in the security audit log.
 
 Implements: `Clone`, `Copy`, `Debug`, `Eq`, `Hash`, `PartialEq`
 
+### AccountRefusal
+
+```rust
+pub enum AccountRefusal {
+    Locked(Duration),
+    Unavailable,
+}
+```
+
+Why an attempt was not let through. It must not be checked then.
+
+**Variants**
+
+- `Locked`: The account is locked for this much longer (at least a second).
+- `Unavailable`: The library database could not count the attempt.
+
+Implements: `Clone`, `Copy`, `Debug`, `Eq`, `PartialEq`
+
+## Functions
+
+### release_code_step
+
+```rust
+pub async fn release_code_step(library: &LibraryStore, user_id: i64, step: u64)
+```
+
+Makes an authenticator code that was used up usable again
+(`LibraryStore::release_sign_in_code_step`), when what it was for could
+not be completed. A failure is logged; the next code works in any case.
+
 ## Constants
 
 ### MAX_LOCKOUT
@@ -123,11 +158,3 @@ pub const MAX_LOCKOUT: Duration = _;
 
 Longest an account stays locked, however often the lockout is reached
 (a longer configured first lockout is kept as it is).
-
-### QUIET_PERIOD
-
-```rust
-pub const QUIET_PERIOD: Duration = _;
-```
-
-How long after its last miss an account's count is forgotten.
