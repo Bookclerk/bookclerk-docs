@@ -2489,7 +2489,7 @@ node does not need the guest installed.
 - `413` — The body is larger than 2 MB. Body: string (`text/plain`)
 - `415` — The request did not declare a JSON body. Body: string (`text/plain`)
 - `422` — The JSON does not fit the body: a missing field, a wrong type or an unknown shape. Body: string (`text/plain`)
-- `500` — The configuration could not be read or written, or a secret was not stored. Body: [`ErrorMessage`](schemas.md#errormessage) (`application/json`)
+- `500` — The configuration could not be read or written. The document and its secrets are saved together or not at all. Body: [`ErrorMessage`](schemas.md#errormessage) (`application/json`)
   - `error` *string*, **required** — What went wrong, as the handler describes it.
 - `503` — The sign-in could not be checked because the library did not answer in time (`session_check_unavailable`). The response carries `Retry-After`; ask again rather than treating the caller as signed out. Body: [`ErrorJson`](schemas.md#errorjson) (`application/json`)
   - `error` *string*, **required** — Machine slug (same as [`ErrorBody::code`]).
@@ -2888,11 +2888,11 @@ Schema:
 
 A `text/plain` body: a string.
 
-Status `500`: The configuration could not be read or written, or a secret was not stored.
+Status `500`: The configuration could not be read or written. The document and its secrets are saved together or not at all.
 
 ```json
 {
-  "error": "document revision 8 was saved but secret `api_token` was not stored (the secret store refused the write); submit the secret again"
+  "error": "database error: disk I/O error"
 }
 ```
 

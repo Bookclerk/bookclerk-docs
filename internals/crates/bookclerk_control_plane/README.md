@@ -100,7 +100,9 @@ them does.
 | [`IngressSettings`](#ingresssettings) | struct | The `core.ingress` document. |
 | [`InstanceBindingGrant`](#instancebindinggrant) | struct | Whether the plugin-instance config grant includes `config` or `secrets`. |
 | [`InstanceConfigDocument`](#instanceconfigdocument) | struct | A parsed instance document plus its revision. |
+| [`InstanceConfigWrite`](#instanceconfigwrite) | struct | One replacement of an instance document. |
 | [`InstanceSecretRefV1`](#instancesecretrefv1) | struct | A name in `encrypted_secrets`. The ciphertext is not part of the document. |
+| [`InstanceSecretValue`](#instancesecretvalue) | struct | Plaintext of one secret to seal with an instance document. |
 | [`PluginInstanceConfigV1`](#plugininstanceconfigv1) | struct | Schema-1 plugin instance configuration. |
 | [`PrunedInstanceConfig`](#prunedinstanceconfig) | struct | One instance document rewritten to fit the pinned schema. |
 | [`ResolvedInstanceBindings`](#resolvedinstancebindings) | struct | `CONFIG` and `SECRETS` payloads for one instance. |
@@ -432,9 +434,10 @@ them does.
 | [`parse_setting_text`](#parse_setting_text) | function | Parses an operator-typed value for `key` according to the schema. |
 | [`reconcile_instance_configs_to_schema`](#reconcile_instance_configs_to_schema) | function | Rewrites every instance document of `plugin_key` to what `schema` still accepts: settings whose key is gone, became a secret, or whose value no longer fits (a type or enum change), and secret refs whose key is gone or became plain, are dropped. Table rows are brought to the current columns with `bookclerk_plugin_abi::SettingSpec::normalize_value`: cells of removed columns are dropped and defaults of new columns written, which changes the document without removing a key. |
 | [`replace_instance_config`](#replace_instance_config) | function | Replaces the instance document when `expected_revision` is current. |
+| [`replace_instance_config_and_secrets`](#replace_instance_config_and_secrets) | function | Replaces the instance document when its expected revision is current, and seals its new secret values in the same atomic write. |
 | [`resolve_instance_bindings`](#resolve_instance_bindings) | function | Resolves `CONFIG` and `SECRETS` for `instance_id` against `schema`. |
 | [`resolve_instance_bindings_with`](#resolve_instance_bindings_with) | function | `resolve_instance_bindings`, optionally without the required-setting checks. |
-| [`seal_instance_secret`](#seal_instance_secret) | function | Seals one instance secret with the library DEK. |
+| [`seal_instance_secret`](#seal_instance_secret) | function | Seals and stores one instance secret, leaving the document as it is. |
 | [`set_secret_ref`](#set_secret_ref) | function | Adds a secret ref for `key` whose sealed row is named `key`, replacing an existing ref for the same key. |
 | [`set_setting`](#set_setting) | function | Sets `key` to `value` in `settings`, or removes it when `value` is `None`. |
 | [`create_node_local_instance`](#create_node_local_instance) | function | Inserts a node-local instance of `plugin_key` owned by `node_id` (H-2): it adds to the library's outputs on that node only, and a deployment of it to any other node, or a placement, is refused. |
@@ -749,7 +752,7 @@ them does.
 | [`MAX_INTAKE_REF_BYTES`](#max_intake_ref_bytes) | constant | Longest intake storage key or signature a member may carry, in bytes; both are stored in one cell. |
 | [`MAX_REASON_BYTES`](#max_reason_bytes) | constant | Longest outcome reason, in bytes. |
 | [`INGRESS_SCHEMA_VERSION`](#ingress_schema_version) | constant | Schema version of `IngressSettings`. |
-| [`MAX_INSTANCE_SECRET_BYTES`](#max_instance_secret_bytes) | constant | Maximum UTF-8 size of one secret: room for a small key file in base64, such as a Widevine device file. As a JSON string it may be twice this (`seal_instance_secret`), so `MAX_INSTANCE_SECRET_REFS` of the largest still fit in one node frame, whatever characters they escape. |
+| [`MAX_INSTANCE_SECRET_BYTES`](#max_instance_secret_bytes) | constant | Maximum UTF-8 size of one secret: room for a small key file in base64, such as a Widevine device file. As a JSON string it may be twice this (`replace_instance_config_and_secrets`), so `MAX_INSTANCE_SECRET_REFS` of the largest still fit in one node frame, whatever characters they escape. |
 | [`MAX_INSTANCE_SECRET_REFS`](#max_instance_secret_refs) | constant | Maximum secret refs in one schema-1 document. |
 | [`MAX_INSTANCE_SETTINGS`](#max_instance_settings) | constant | Maximum settings in one schema-1 document. |
 | [`MAX_INSTANCE_SETTING_BYTES`](#max_instance_setting_bytes) | constant | Maximum UTF-8 size of one string setting. |
@@ -3064,6 +3067,31 @@ A parsed instance document plus its revision.
 
 Implements: `Clone`, `Debug`, `PartialEq`
 
+### InstanceConfigWrite
+
+```rust
+pub struct InstanceConfigWrite<'a> {
+    pub instance_id: &'a PluginInstanceId,
+    pub schema: &'a SettingsSchema,
+    pub expected_revision: i64,
+    pub body: &'a PluginInstanceConfigV1,
+    pub operation_id: &'a str,
+}
+```
+
+One replacement of an instance document.
+
+**Fields**
+
+- `instance_id`: Instance whose document is replaced.
+- `schema`: Settings the plugin declares; the body must fit them.
+- `expected_revision`: Revision the caller read; the write is a conflict unless it is still
+  current.
+- `body`: New document.
+- `operation_id`: Idempotency key of the write.
+
+Implements: `Clone`, `Copy`, `Debug`
+
 ### InstanceSecretRefV1
 
 ```rust
@@ -3081,6 +3109,24 @@ A name in `encrypted_secrets`. The ciphertext is not part of the document.
 - `name`: `encrypted_secrets.name` for this instance.
 
 Implements: `Clone`, `ComposeSchema`, `Debug`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`, `ToSchema`
+
+### InstanceSecretValue
+
+```rust
+pub struct InstanceSecretValue<'a> {
+    pub name: &'a str,
+    pub plaintext: &'a str,
+}
+```
+
+Plaintext of one secret to seal with an instance document.
+
+**Fields**
+
+- `name`: Name of the sealed row, as a secret ref of the document names it.
+- `plaintext`: The value: 1 to [`MAX_INSTANCE_SECRET_BYTES`](#max_instance_secret_bytes) bytes.
+
+Implements: `Clone`, `Copy`, `Debug`
 
 ### PluginInstanceConfigV1
 
@@ -11533,7 +11579,7 @@ Parses an operator-typed value for `key` according to the schema.
 
 Enum and string settings take the text as given; `bool` accepts
 `true`/`false`; `integer` a signed decimal. Secrets are rejected here:
-seal them with [`seal_instance_secret`](#seal_instance_secret) and add a ref.
+add a ref and pass the value to [`replace_instance_config_and_secrets`](#replace_instance_config_and_secrets).
 
 #### Errors
 
@@ -11588,6 +11634,38 @@ Replaces the instance document when `expected_revision` is current.
 #### Errors
 
 Returns an error when validation, authorization, or the compare-and-swap fails.
+
+### replace_instance_config_and_secrets
+
+```rust
+pub async fn replace_instance_config_and_secrets(
+    store: &LibraryStore,
+    actor: &ConfigActor,
+    plugin_key: &str,
+    write: InstanceConfigWrite<'_>,
+    secrets: &[InstanceSecretValue<'_>],
+) -> Result<InstanceConfigReplace>
+```
+
+Replaces the instance document when its expected revision is current, and
+seals its new secret values in the same atomic write.
+
+The new revision is what restarts a running plugin, so a plugin that
+starts on it always reads the new values. A conflict, a refused value or
+a failed write changes neither the document nor a stored secret.
+
+#### Arguments
+
+* `plugin_key` - Canonical key of the instance's plugin, which the sealed
+  rows are bound to.
+* `secrets` - Values to seal. Each name must be one a secret ref of the
+  document uses.
+
+#### Errors
+
+As [`replace_instance_config`](#replace_instance_config), and when a value is empty or too large,
+has no ref in the document, or cannot be sealed, or when the values are
+too large together for one database request.
 
 ### resolve_instance_bindings
 
@@ -11647,7 +11725,11 @@ pub async fn seal_instance_secret(
 ) -> Result<()>
 ```
 
-Seals one instance secret with the library DEK.
+Seals and stores one instance secret, leaving the document as it is.
+
+A plugin that runs already keeps the value it started with, because the
+document's revision does not move. To set or change a value, use
+[`replace_instance_config_and_secrets`](#replace_instance_config_and_secrets).
 
 The plaintext is not written to `configuration_documents` or `configuration_audit`.
 
@@ -17527,7 +17609,7 @@ pub const MAX_INSTANCE_SECRET_BYTES: usize = _;
 
 Maximum UTF-8 size of one secret: room for a small key file in base64,
 such as a Widevine device file. As a JSON string it may be twice this
-([`seal_instance_secret`](#seal_instance_secret)), so [`MAX_INSTANCE_SECRET_REFS`](#max_instance_secret_refs) of the largest
+([`replace_instance_config_and_secrets`](#replace_instance_config_and_secrets)), so [`MAX_INSTANCE_SECRET_REFS`](#max_instance_secret_refs) of the largest
 still fit in one node frame, whatever characters they escape.
 
 ### MAX_INSTANCE_SECRET_REFS
