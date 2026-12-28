@@ -762,6 +762,7 @@ Paged catalog-search response.
 - `next_cursor` *string or null* — Opaque cursor for the next page; omit or `None` when exhausted.
 - `sort` *string*, **required** — Sort field applied to the merged result set.
 - `sort_dir` *string* — Ascending or descending order for [`Self::sort`].
+- `unanswered` *array of string* — The ids of the stores that were asked for this page and did not answer (out of time, or failing), so their titles may be missing. The pages after it do not ask them again; a new search does. Omitted when every store answered.
 
 ## ChannelList
 
@@ -5516,7 +5517,8 @@ Priced catalog matches for one title, sorted best-first.
 - `hints` *array of [`PurchaseHint`](#purchasehint)*, **required** — Resolved purchase hints for this query.
 - `best` *[`PurchaseHint`](#purchasehint) or null* — Lowest-priced hint (or first catalog hit when no prices resolved).
 - `member_stores` *array of string* — Stores among `hints` the caller has an account at, in lower case: a member price is theirs only there, and elsewhere the list price is. Omitted when there are none.
-- `incomplete` *boolean* — True when the batch deadline cut this lookup short (the hints are the query's trusted seeds alone), or when the hints could not be checked against the card's recording in time: a client should not keep the answer and asks again later. Omitted (false) for a finished lookup.
+- `incomplete` *boolean* — True when a store in `unanswered` has not answered yet, or when the hints could not be checked against the card's recording in time: the hints here are good to show, but a cheaper one may be missing, so a client asks again shortly, which asks only the stores still missing. Until then any hint here may name another recording of the book, since the check may be what did not finish, also with stores in `unanswered`. Omitted (false) for a finished lookup.
+- `unanswered` *array of string* — The ids of the stores that have not answered for this title: out of time, failing, or paused after asking to slow down. A store that answered without a hint does not sell the title and is not named. Omitted when every store answered.
 
 ## PutActiveVersion
 

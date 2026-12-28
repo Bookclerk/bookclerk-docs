@@ -10,14 +10,13 @@ Uses [`bookclerk_audible_catalog`](../bookclerk_audible_catalog/README.md) publi
 | [`expand_candidates`](#expand_candidates) | function | Expand author / series / narrator / series-ASIN candidates from a taste seed. |
 | [`purchase_hint`](#purchase_hint) | function | Resolve a purchase / catalog URL (optionally with live price). |
 | [`purchase_answer`](#purchase_answer) | function | Resolve a title's Audible product and price, with every listing a title search found. |
-| [`purchase_hints`](#purchase_hints) | function | Resolves purchase hints for several titles, pricing them together. |
 | [`purchase_answers`](#purchase_answers) | function | Resolves several titles, pricing them together, with each title search's records. |
 | [`catalog_detail`](#catalog_detail) | function | The public catalog record for one ASIN (`catalogDetail` by product id): its bibliographic fields, cover and audio sample. |
 | [`list_series`](#list_series) | function | One page of a series' books, by Audible's series ASIN, in series order, each placed in the series at its position. |
 | [`list_author`](#list_author) | function | One page of an author's books, by Audible's author ASIN. |
 | [`TITLE_RECORDS`](#title_records) | constant | Most listings one title search answers as records. A page of cards stays within a couple of `PRICE_BATCH_ASINS` price requests. |
 | [`PRICE_BATCH_ASINS`](#price_batch_asins) | constant | Most ASINs the public catalog prices in one `products` request. |
-| [`RESOLVE_BUDGET`](#resolve_budget) | constant | How long `purchase_hints` keeps starting catalog searches for titles without an ASIN. Well under the host's 10 s batch deadline, so the price request for every resolved title still lands in time. |
+| [`RESOLVE_BUDGET`](#resolve_budget) | constant | How long `purchase_answers` spends on catalog searches for titles without an ASIN. Well under the host's 10 s batch deadline, so the price request for every resolved title still lands in time. |
 
 ## Functions
 
@@ -93,23 +92,8 @@ search found.
 #### Errors
 
 Returns [`SourceError::RateLimited`](../bookclerk_storefront/README.md#sourceerror) when Audible asks to slow down
-while pricing; a failed search answers nothing.
-
-### purchase_hints
-
-```rust
-pub async fn purchase_hints(
-    opts: &[PurchaseHintOpts],
-) -> Result<Vec<Option<SourcePurchaseHint>>>
-```
-
-Resolves purchase hints for several titles, pricing them together.
-
-The bare-hint form of [`purchase_answers`](#purchase_answers).
-
-#### Errors
-
-As [`purchase_answers`](#purchase_answers).
+while pricing. A failed search answers what else was found, marked
+`incomplete` when that is nothing.
 
 ### purchase_answers
 
@@ -120,10 +104,10 @@ pub async fn purchase_answers(opts: &[PurchaseHintOpts]) -> Result<Vec<PricedAns
 Resolves several titles, pricing them together, with each title
 search's records.
 
-Titles whose ASIN is known resolve first, without a search. The rest
-are searched one by one (as [`purchase_answer`](#purchase_answer) does) until
-[`RESOLVE_BUDGET`](#resolve_budget) runs out; a title not searched by then answers
-nothing, which the host does not take as an answer. Then every ASIN
+Titles whose ASIN is known need no search. The rest are searched (as
+[`purchase_answer`](#purchase_answer) does), four at a time, until
+[`RESOLVE_BUDGET`](#resolve_budget) runs out; a title whose search did not finish by then
+is answered as `incomplete`, so the host asks for it again. Then every ASIN
 found (picks and records) is priced per marketplace, each query in its
 own region, one catalog request per [`PRICE_BATCH_ASINS`](#price_batch_asins), so a page of
 cards costs one or two price requests per region instead of one per
@@ -132,7 +116,7 @@ card.
 #### Errors
 
 Returns [`SourceError::RateLimited`](../bookclerk_storefront/README.md#sourceerror) when Audible asks to slow down;
-a search that fails otherwise answers nothing for that title.
+a search that fails otherwise leaves that title `incomplete`.
 
 ### catalog_detail
 
@@ -238,6 +222,6 @@ Most ASINs the public catalog prices in one `products` request.
 pub const RESOLVE_BUDGET: Duration = _;
 ```
 
-How long [`purchase_hints`](#purchase_hints) keeps starting catalog searches for titles
+How long [`purchase_answers`](#purchase_answers) spends on catalog searches for titles
 without an ASIN. Well under the host's 10 s batch deadline, so the price
 request for every resolved title still lands in time.

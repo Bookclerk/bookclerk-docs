@@ -67,6 +67,12 @@ pub fn get_records(self) -> Result<Reader<'a, Owned>>
 pub fn has_records(&self) -> bool
 ```
 
+#### Reader::get_incomplete
+
+```rust
+pub fn get_incomplete(self) -> bool
+```
+
 Implements: `Clone`, `Copy`, `Debug`, `From<Reader<'a>>`, `From<StructReader<'a>>`, `FromPointerReader<'a>`, `HasTypeId`, `Imbue<'a>`, `IntoInternalStructReader<'a>`, `SetterInput<Owned>`
 
 ### Builder
@@ -159,6 +165,18 @@ pub fn init_records(self, size: u32) -> Builder<'a, Owned>
 
 ```rust
 pub fn has_records(&self) -> bool
+```
+
+#### Builder::get_incomplete
+
+```rust
+pub fn get_incomplete(self) -> bool
+```
+
+#### Builder::set_incomplete
+
+```rust
+pub fn set_incomplete(&mut self, value: bool)
 ```
 
 Implements: `From<Builder<'a>>`, `From<StructBuilder<'a>>`, `FromPointerBuilder<'a>`, `HasStructSize`, `HasTypeId`, `ImbueMut<'a>`

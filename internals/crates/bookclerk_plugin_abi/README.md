@@ -244,8 +244,8 @@ RPC). Product spawn requires `plugin.toml` `api_version = 3`. There is no
 | [`download_sink_slot`](#download_sink_slot) | function | Parses a `MediaDownloader.downloadMedia` sink key into the URL index it names. |
 | [`max_download_bytes`](#max_download_bytes) | function | Largest body one `MediaDownloader.downloadMedia` URL of `media` may return: `MAX_IMAGE_BYTES` for images, `MAX_AUDIO_BYTES` for audio. |
 | [`hint_result`](#hint_result) | function | A bare hint as a `PurchaseHintResult` with no records. |
-| [`purchase_hint_results_one_by_one`](#purchase_hint_results_one_by_one) | function | `ContentSource::purchase_hints_results` for a store without a bulk endpoint: asks `ContentSource::purchase_hint_result` for each query, with the same order, concurrency and `PURCHASE_HINTS_BUDGET` as the default `ContentSource::purchase_hints`. A query not started within the budget answers an empty result (`found = false`, no records). |
 | [`scope_granted`](#scope_granted) | function | Whether `granted` approves the consent scope `scope`: by name, or for a scope limited to one publisher (`plugins.price_dropped@<plugin key>:read`) through the one for every publisher. |
+| [`untried_result`](#untried_result) | function | The answer for a title the guest did not get to, or whose lookup the store did not answer: nothing found, and marked `incomplete`, so the host asks again instead of taking the title for one the store does not sell. |
 | [`byte_source_from_async_read`](#byte_source_from_async_read) | function | Returns a `ByteSource` client that pulls from `reader`. |
 | [`connect_plugin`](#connect_plugin) | function | Connects as the client side of a two-party vat. |
 | [`connect_socket_broker`](#connect_socket_broker) | function | Connects the host's side of the host-to-broker link (see `serve_socket_broker`). |
@@ -407,8 +407,8 @@ RPC). Product spawn requires `plugin.toml` `api_version = 3`. There is no
 | [`OBSERVABILITY_CALL_DEADLINE_MS`](#observability_call_deadline_ms) | constant | Longest one observability destination handler call may run, in milliseconds. |
 | [`PATRON_CALLS_PER_MINUTE`](#patron_calls_per_minute) | constant | Most calls to the `PATRONS` binding in one minute, for one plugin. |
 | [`PRODUCT_API_VERSION`](#product_api_version) | constant | Product ABI version (`apiVersion` / `plugin.toml` `api_version`). |
-| [`PURCHASE_HINTS_BUDGET`](#purchase_hints_budget) | constant | How long the default `ContentSource::purchase_hints` keeps starting one-title lookups before answering with what it has. Well under the host's 10 s batch deadline, so even a slow last lookup lands before it and a store without a bulk endpoint still returns the titles it priced. |
-| [`PURCHASE_HINTS_CONCURRENCY`](#purchase_hints_concurrency) | constant | How many one-title lookups the default `ContentSource::purchase_hints` keeps in flight at once. A store without a bulk endpoint answers a page of cards in about a quarter of the time one lookup after another takes, while staying a polite handful of requests rather than a burst. |
+| [`PURCHASE_HINTS_BUDGET`](#purchase_hints_budget) | constant | How long the default `ContentSource::purchase_hints_results` keeps starting one-title lookups before answering with what it has. Well under the host's 10 s batch deadline, so even a slow last lookup lands before it and a store without a bulk endpoint still returns the titles it priced. |
+| [`PURCHASE_HINTS_CONCURRENCY`](#purchase_hints_concurrency) | constant | How many one-title lookups the default `ContentSource::purchase_hints_results` keeps in flight at once. A store without a bulk endpoint answers a page of cards in about a quarter of the time one lookup after another takes, while staying a polite handful of requests rather than a burst. |
 | [`MAX_CHECKPOINT_BYTES`](#max_checkpoint_bytes) | constant | Maximum checkpoint payload size (bytes). |
 | [`MAX_BATCH_KEYS`](#max_batch_keys) | constant | Maximum keys or key pairs in one `moveMany`, `deleteMany` or `headMany` call, and maximum outcomes in one reply. |
 | [`MAX_CHANGES_CURSOR_BYTES`](#max_changes_cursor_bytes) | constant | Maximum bytes of a `Destination.changes` cursor. |
@@ -1894,13 +1894,6 @@ pub trait ContentSource {
     where
         Self: 'async_trait,
         'life0: 'async_trait,;
-    fn purchase_hints<'life0, 'async_trait>(
-        &'life0 self,
-        params: PurchaseHintsParams,
-    ) -> Pin<Box<dyn Future<Output = Result<Vec<Option<PurchaseHint>>>> + 'async_trait>>
-    where
-        Self: 'async_trait,
-        'life0: 'async_trait,;
     fn purchase_hint_result<'life0, 'async_trait>(
         &'life0 self,
         params: PurchaseHintParams,
@@ -2175,31 +2168,6 @@ where
 
 Purchase link / price hint; `Ok(None)` when the title is unknown.
 
-#### ContentSource::purchase_hints
-
-```rust
-fn purchase_hints<'life0, 'async_trait>(
-    &'life0 self,
-    params: PurchaseHintsParams,
-) -> Pin<Box<dyn Future<Output = Result<Vec<Option<PurchaseHint>>>> + 'async_trait>>
-where
-    Self: 'async_trait,
-    'life0: 'async_trait,
-```
-
-Purchase links / price hints for several titles in one call, one
-answer per query in order.
-
-The default asks [`Self::purchase_hint`](#contentsourcepurchase_hint) for each query,
-[`PURCHASE_HINTS_CONCURRENCY`](#purchase_hints_concurrency) at a time, queries that already name
-a product id first (one lookup each) and title searches after, and
-stops at the first error. It starts no lookup once
-[`PURCHASE_HINTS_BUDGET`](#purchase_hints_budget) has passed and answers `None` for the rest,
-so the host's batch gets what the store managed instead of nothing.
-A guest whose backend prices many products per request overrides
-this to make one request. A `rate_limited` error applies to the
-whole batch.
-
 #### ContentSource::purchase_hint_result
 
 ```rust
@@ -2214,12 +2182,12 @@ where
 
 [`Self::purchase_hint`](#contentsourcepurchase_hint) with the priced records a title search
 matched (`PurchaseHintResult.records`), for a host that asked with
-`lookup = title`.
+`lookup = title`, and with `PurchaseHintResult.incomplete` for a
+lookup the store did not answer.
 
 The default wraps [`Self::purchase_hint`](#contentsourcepurchase_hint) and returns no records, so
 the host falls back to the bare hint. A guest that can tell its
-search results apart (identifiers, credits, kinds) overrides this
-and [`Self::purchase_hints_results`](#contentsourcepurchase_hints_results).
+search results apart (identifiers, credits, kinds) overrides this.
 
 #### ContentSource::purchase_hints_results
 
@@ -2233,10 +2201,20 @@ where
     'life0: 'async_trait,
 ```
 
-[`Self::purchase_hints`](#contentsourcepurchase_hints) with each query's priced records, as
-[`Self::purchase_hint_result`](#contentsourcepurchase_hint_result) gives them for one query.
+Purchase links / price hints for several titles in one call, one
+answer per query in order, each as [`Self::purchase_hint_result`](#contentsourcepurchase_hint_result)
+gives it.
 
-The default wraps [`Self::purchase_hints`](#contentsourcepurchase_hints) and returns no records.
+The default asks [`Self::purchase_hint_result`](#contentsourcepurchase_hint_result) for each query,
+[`PURCHASE_HINTS_CONCURRENCY`](#purchase_hints_concurrency) at a time, queries that already name
+a product id first (one lookup each) and title searches after, and
+stops at the first error. It starts no lookup once
+[`PURCHASE_HINTS_BUDGET`](#purchase_hints_budget) has passed and answers [`untried_result`](#untried_result)
+for the rest, so the host's batch gets what the store managed and
+asks for the others again. A guest whose backend prices many products
+per request overrides this to make one request, and marks the titles
+it did not finish the same way. A `rate_limited` error applies to the
+whole batch.
 
 #### ContentSource::list_deals
 
@@ -9335,38 +9313,6 @@ A bare hint as a [`PurchaseHintResult`](../bookclerk_plugin_abi_wire/generated.m
 
 * `hint` - The store's answer; `None` when it did not find the title.
 
-### purchase_hint_results_one_by_one
-
-```rust
-pub async fn purchase_hint_results_one_by_one<S: ContentSource + ?Sized>(
-    source: &S,
-    params: PurchaseHintsParams,
-) -> Result<Vec<PurchaseHintResult>>
-```
-
-[`ContentSource::purchase_hints_results`](#contentsourcepurchase_hints_results) for a store without a bulk
-endpoint: asks [`ContentSource::purchase_hint_result`](#contentsourcepurchase_hint_result) for each query,
-with the same order, concurrency and [`PURCHASE_HINTS_BUDGET`](#purchase_hints_budget) as the
-default [`ContentSource::purchase_hints`](#contentsourcepurchase_hints). A query not started within
-the budget answers an empty result (`found = false`, no records).
-
-A guest that overrides [`ContentSource::purchase_hint_result`](#contentsourcepurchase_hint_result) to
-return title-search records, but has no bulk endpoint, calls this from
-its `purchase_hints_results` so batches carry the records too.
-
-#### Arguments
-
-* `source` - The store answering.
-* `params` - The batch's queries.
-
-#### Returns
-
-One result per query, in order.
-
-#### Errors
-
-The first lookup error, which fails the whole batch.
-
 ### scope_granted
 
 ```rust
@@ -9376,6 +9322,20 @@ pub fn scope_granted(granted: &[String], scope: &str) -> bool
 Whether `granted` approves the consent scope `scope`: by name, or for a
 scope limited to one publisher (`plugins.price_dropped@<plugin key>:read`)
 through the one for every publisher.
+
+### untried_result
+
+```rust
+pub fn untried_result() -> PurchaseHintResult
+```
+
+The answer for a title the guest did not get to, or whose lookup the
+store did not answer: nothing found, and marked `incomplete`, so the host
+asks again instead of taking the title for one the store does not sell.
+
+#### Returns
+
+A result with `incomplete` set and no hint or records.
 
 ### byte_source_from_async_read
 
@@ -11006,9 +10966,9 @@ Product ABI version (`apiVersion` / `plugin.toml` `api_version`).
 pub const PURCHASE_HINTS_BUDGET: Duration = _;
 ```
 
-How long the default [`ContentSource::purchase_hints`](#contentsourcepurchase_hints) keeps starting
-one-title lookups before answering with what it has. Well under the
-host's 10 s batch deadline, so even a slow last lookup lands before it
+How long the default [`ContentSource::purchase_hints_results`](#contentsourcepurchase_hints_results) keeps
+starting one-title lookups before answering with what it has. Well under
+the host's 10 s batch deadline, so even a slow last lookup lands before it
 and a store without a bulk endpoint still returns the titles it priced.
 
 ### PURCHASE_HINTS_CONCURRENCY
@@ -11017,10 +10977,11 @@ and a store without a bulk endpoint still returns the titles it priced.
 pub const PURCHASE_HINTS_CONCURRENCY: usize = 4;
 ```
 
-How many one-title lookups the default [`ContentSource::purchase_hints`](#contentsourcepurchase_hints)
-keeps in flight at once. A store without a bulk endpoint answers a page
-of cards in about a quarter of the time one lookup after another takes,
-while staying a polite handful of requests rather than a burst.
+How many one-title lookups the default
+[`ContentSource::purchase_hints_results`](#contentsourcepurchase_hints_results) keeps in flight at once. A store
+without a bulk endpoint answers a page of cards in about a quarter of the
+time one lookup after another takes, while staying a polite handful of
+requests rather than a burst.
 
 ### MAX_CHECKPOINT_BYTES
 

@@ -956,7 +956,8 @@ where
 ```
 
 [`Self::purchase_hints`](#contentsourcepurchase_hints) with each query's title-search records
-(`PricedAnswer::records`), one answer per query in order.
+(`PricedAnswer::records`) and whether the store finished looking it
+up ([`PricedAnswer::incomplete`](../bookclerk_storefront/README.md#pricedanswer)), one answer per query in order.
 
 Default: [`Self::purchase_hints`](#contentsourcepurchase_hints) with no records, so a caller falls
 back to the store's own pick. External guests override this to pass

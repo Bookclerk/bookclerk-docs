@@ -4038,6 +4038,10 @@ every priced listing the search matched (each ``{"record":
 CatalogHit, "hint": PurchaseHint}``) so the host can keep the
 recording it asked for; a bare `PurchaseHint` or `None` also works.
 
+`None` says the store does not sell the title. When the store's site
+did not answer, return ``{"hint": None, "records": [], "incomplete":
+True}`` instead (with whatever was found), so the host asks again.
+
 #### StorefrontEntrypoint.purchaseHints
 
 ```python
@@ -4050,9 +4054,10 @@ Asks [`purchaseHint`](#storefrontentrypointpurchasehint) for each query,
 `PURCHASE_HINTS_CONCURRENCY` at a time, those that already name
 a product id first (one lookup each) and title searches after, and
 starts nothing once `PURCHASE_HINTS_BUDGET_SECONDS` has passed,
-so the host's batch gets what the store managed instead of nothing.
-A store whose catalog prices many products per request overrides
-this to make one request. Raise a `rate_limited`
+answering the rest as `incomplete`, so the host's batch gets what
+the store managed and asks for the others again. A store whose catalog
+prices many products per request overrides this to make one request,
+and marks what it did not finish the same way. Raise a `rate_limited`
 [`PluginError`](#pluginerror) (with `details.retryAfterMs`) when the store
 asks to slow down.
 
@@ -4062,7 +4067,7 @@ asks to slow down.
 
 **Returns**
 
-One `PurchaseHint` or `None` per query.
+One `PurchaseHint`, answer with records, or `None` per query.
 
 #### StorefrontEntrypoint.listDeals
 

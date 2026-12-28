@@ -2810,6 +2810,7 @@ pub struct PurchaseHintResult {
     pub found: bool,
     pub hint: PurchaseHint,
     pub records: Vec<PricedRecord>,
+    pub incomplete: bool,
 }
 ```
 
@@ -2824,6 +2825,11 @@ Success payload of `ContentSource.purchaseHint`.
   identifiers, credits and kinds rather than by title. Empty for other
   lookups and for guests that do not return records; `hint` then stays
   the answer.
+- `incomplete`: True when the guest did not finish looking this title up: it ran out of
+  time before starting, or the store did not answer. Not the same as
+  `found = false`, which says the store does not sell the title. The host
+  shows what is here and asks again later. A batch answers the titles it
+  did not reach with `incomplete` alone set.
 
 Implements: `Clone`, `Debug`, `Default`, `Deserialize<'de>`, `PartialEq`, `Serialize`
 

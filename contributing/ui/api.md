@@ -897,6 +897,15 @@ sort: string;
 sort_dir?: string;
 ```
 
+##### unanswered?
+
+```ts
+unanswered?: string[];
+```
+
+The ids of the stores that did not answer, so the page may lack their
+books. Absent when every store did.
+
 ***
 
 ### ChapterAlignResponse
@@ -7568,9 +7577,8 @@ hints: PurchaseHint[];
 incomplete?: boolean;
 ```
 
-True when the server's batch deadline cut the lookup short: the hints are
-links without prices, so the answer is not cached and should be asked
-for again later.
+True while some store has not answered: the hints are good to show, but
+a cheaper one may be missing. Asking again asks only those stores.
 
 ##### member\_stores?
 
@@ -7580,6 +7588,14 @@ member_stores?: string[];
 
 Stores among the hints the caller has an account at, in lower case: a
 member price is theirs only there. Absent when there are none.
+
+##### unanswered?
+
+```ts
+unanswered?: string[];
+```
+
+The ids of those stores. Absent when every store answered.
 
 ***
 

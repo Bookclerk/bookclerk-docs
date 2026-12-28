@@ -686,6 +686,7 @@ Implements: `Clone`, `Debug`
 pub struct PricedAnswer {
     pub hint: Option<SourcePurchaseHint>,
     pub records: Vec<PricedListing>,
+    pub incomplete: bool,
 }
 ```
 
@@ -697,6 +698,18 @@ records.
 - `hint`: The store's own pick; `None` when it found nothing.
 - `records`: Every priced listing a title search matched, for the host to place.
   Empty for identifier lookups and for stores that return no records.
+- `incomplete`: The store did not finish looking this title up (it ran out of time,
+  or its backend did not answer), so what is here may not be all it
+  has: ask again rather than take the title for one it does not sell.
+
+#### PricedAnswer::untried
+
+```rust
+pub fn untried() -> Self
+```
+
+The answer for a title the store did not get to, or did not answer
+for: no hint, no records, marked [`incomplete`](#pricedanswer).
 
 #### PricedAnswer::decode_html_entities
 

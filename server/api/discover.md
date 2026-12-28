@@ -3523,7 +3523,8 @@ Resolves storefront price/availability for one title, forcing server-side prefer
   - `hints` *array of [`PurchaseHint`](schemas.md#purchasehint)*, **required** — Resolved purchase hints for this query.
   - `best` *[`PurchaseHint`](schemas.md#purchasehint) or null* — Lowest-priced hint (or first catalog hit when no prices resolved).
   - `member_stores` *array of string* — Stores among `hints` the caller has an account at, in lower case: a member price is theirs only there, and elsewhere the list price is. Omitted when there are none.
-  - `incomplete` *boolean* — True when the batch deadline cut this lookup short (the hints are the query's trusted seeds alone), or when the hints could not be checked against the card's recording in time: a client should not keep the answer and asks again later. Omitted (false) for a finished lookup.
+  - `incomplete` *boolean* — True when a store in `unanswered` has not answered yet, or when the hints could not be checked against the card's recording in time: the hints here are good to show, but a cheaper one may be missing, so a client asks again shortly, which asks only the stores still missing. Until then any hint here may name another recording of the book, since the check may be what did not finish, also with stores in `unanswered`. Omitted (false) for a finished lookup.
+  - `unanswered` *array of string* — The ids of the stores that have not answered for this title: out of time, failing, or paused after asking to slow down. A store that answered without a hint does not sell the title and is not named. Omitted when every store answered.
 - `400` — The query is malformed or too large. As `text/plain`, when the body is not syntactically valid JSON. Body: string (`text/plain`)
 - `401` — The caller is not signed in, or the credential is wrong. Body: [`ApiError`](schemas.md#apierror) (`application/json`)
   - `error` *string*, **required** — Stable machine slug.
@@ -3628,7 +3629,10 @@ Status `200`: Prices and availability.
   "member_stores": [
     "libro"
   ],
-  "incomplete": false
+  "incomplete": false,
+  "unanswered": [
+    "chirp"
+  ]
 }
 ```
 
@@ -3855,8 +3859,18 @@ Schema:
     },
     "incomplete": {
       "type": "boolean",
-      "description": "True when the batch deadline cut this lookup short (the hints are the\nquery's trusted seeds alone), or when the hints could not be checked\nagainst the card's recording in time: a client should not keep the\nanswer and asks again later. Omitted (false) for a finished lookup.",
+      "description": "True when a store in `unanswered` has not answered yet, or when the\nhints could not be checked against the card's recording in time: the\nhints here are good to show, but a cheaper one may be missing, so a\nclient asks again shortly, which asks only the stores still missing.\nUntil then any hint here may name another recording of the book, since\nthe check may be what did not finish, also with stores in `unanswered`.\nOmitted (false) for a finished lookup.",
       "example": false
+    },
+    "unanswered": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "The ids of the stores that have not answered for this title: out of\ntime, failing, or paused after asking to slow down. A store that\nanswered without a hint does not sell the title and is not named.\nOmitted when every store answered.",
+      "example": [
+        "chirp"
+      ]
     }
   }
 }
@@ -4159,7 +4173,10 @@ Status `200`: One result per query, in order.
       "member_stores": [
         "libro"
       ],
-      "incomplete": false
+      "incomplete": false,
+      "unanswered": [
+        "chirp"
+      ]
     }
   ]
 }
@@ -4397,8 +4414,18 @@ Schema:
           },
           "incomplete": {
             "type": "boolean",
-            "description": "True when the batch deadline cut this lookup short (the hints are the\nquery's trusted seeds alone), or when the hints could not be checked\nagainst the card's recording in time: a client should not keep the\nanswer and asks again later. Omitted (false) for a finished lookup.",
+            "description": "True when a store in `unanswered` has not answered yet, or when the\nhints could not be checked against the card's recording in time: the\nhints here are good to show, but a cheaper one may be missing, so a\nclient asks again shortly, which asks only the stores still missing.\nUntil then any hint here may name another recording of the book, since\nthe check may be what did not finish, also with stores in `unanswered`.\nOmitted (false) for a finished lookup.",
             "example": false
+          },
+          "unanswered": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The ids of the stores that have not answered for this title: out of\ntime, failing, or paused after asking to slow down. A store that\nanswered without a hint does not sell the title and is not named.\nOmitted when every store answered.",
+            "example": [
+              "chirp"
+            ]
           }
         }
       },
@@ -4645,6 +4672,7 @@ narrators, series, genres and explicit flag are checked against it.
   - `next_cursor` *string or null* — Opaque cursor for the next page; omit or `None` when exhausted.
   - `sort` *string*, **required** — Sort field applied to the merged result set.
   - `sort_dir` *string* — Ascending or descending order for [`Self::sort`].
+  - `unanswered` *array of string* — The ids of the stores that were asked for this page and did not answer (out of time, or failing), so their titles may be missing. The pages after it do not ask them again; a new search does. Omitted when every store answered.
 - `400` — The query is malformed or too large, or `min_match` is neither 60 nor 80. Body: string (`text/plain`)
 - `401` — The caller's session ended. Body: string (`text/plain`)
 - `403` — A signed-in user who must enroll a second factor first gets `mfa_enrollment_required`. A library card sent over plain HTTP from another machine gets `transport_insecure`. A library card sent where the node API is not mounted gets `clerk_sign_in_unavailable`. Body: [`ErrorJson`](schemas.md#errorjson) (`application/json`)
@@ -4764,7 +4792,10 @@ Status `200`: A page of catalog results.
   "has_more": true,
   "next_cursor": "s1:4f1c9e2a-7b3d-4c8e-9a6f-0d2b1e3c5a7f",
   "sort": "relevance",
-  "sort_dir": "desc"
+  "sort_dir": "desc",
+  "unanswered": [
+    "graphicaudio"
+  ]
 }
 ```
 
@@ -5226,6 +5257,16 @@ Schema:
       "type": "string",
       "description": "Ascending or descending order for [`Self::sort`].",
       "example": "desc"
+    },
+    "unanswered": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "The ids of the stores that were asked for this page and did not\nanswer (out of time, or failing), so their titles may be missing. The\npages after it do not ask them again; a new search does. Omitted when\nevery store answered.",
+      "example": [
+        "graphicaudio"
+      ]
     }
   }
 }

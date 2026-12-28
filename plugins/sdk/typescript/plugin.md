@@ -6745,8 +6745,10 @@ Purchase links / price hints for several titles in one call, one
 answer per query in order. The default asks [purchaseHint](#purchasehint) for
 each query, [PURCHASE\_HINTS\_CONCURRENCY](#purchase_hints_concurrency) at a time, those with a
 product id first, and stops starting lookups after
-[PURCHASE\_HINTS\_BUDGET\_MS](#purchase_hints_budget_ms); a store whose catalog prices
-many products per request overrides this to make one request. Reject with a
+[PURCHASE\_HINTS\_BUDGET\_MS](#purchase_hints_budget_ms), answering the rest as `incomplete`; a
+store whose catalog prices many products per request overrides this to
+make one request, and marks what it did not finish the same way (`null`
+says the store does not sell the title). Reject with a
 `rate_limited` [PluginError](README.md#pluginerror) (its `details.retryAfterMs` says how
 long) when the store asks to slow down, so the host leaves it alone.
 
@@ -8866,7 +8868,8 @@ Backend object version id (versioned buckets).
 ### PurchaseHintAnswer
 
 A purchase-hint answer that carries the priced listings a title search
-matched, for a host that asked with `lookup = "title"`.
+matched, for a host that asked with `lookup = "title"`, or says that the
+lookup was not finished.
 
 Return it from [StorefrontEntrypoint.purchaseHint](#purchasehint) (or as an entry
 of [StorefrontEntrypoint.purchaseHints](#purchasehints)) instead of a bare
@@ -8884,6 +8887,16 @@ hint: PurchaseHint | null;
 ```
 
 The store's own pick, or `null` when it found nothing.
+
+##### incomplete?
+
+```ts
+incomplete?: boolean;
+```
+
+Set when the store did not finish looking the title up: it ran out of
+time, or its site did not answer. The host shows what is here and asks
+again, where a plain `null` tells it the store does not sell the title.
 
 ##### records
 
@@ -9458,7 +9471,8 @@ const PURCHASE_HINTS_BUDGET_MS: 4000 = 4_000;
 ```
 
 How long the default `purchaseHints` keeps starting one-title lookups
-before answering with what it has, in milliseconds. Well under the
+before answering with what it has, in milliseconds. The titles it did not
+reach are answered as `incomplete`, so the host asks for them again. Well under the
 host's 10 s batch deadline, so even a slow last lookup lands before it
 and a store without a bulk endpoint still returns the titles it priced.
 

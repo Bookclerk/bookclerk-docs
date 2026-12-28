@@ -97,6 +97,7 @@ See `docs/` Discover / library product docs for operator-facing behavior.
 | [`LibraryCopy`](#librarycopy) | enum | How the library holds a catalog search hit. |
 | [`FeedStanding`](#feedstanding) | enum | How a stored feed stands against what it would be ranked by now. |
 | [`FeedWindow`](#feedwindow) | enum | Which part of a stored feed a read returns. |
+| [`StoreWait`](#storewait) | enum | How long a price lookup waits for the slower stores. |
 | [`ShelfLanguages`](#shelflanguages) | enum | The languages a person's shelves suggest titles in, and the ones an author's or narrator's page lists first (`crate::subject_languages`). |
 | [`ShelfRequestError`](#shelfrequesterror) | enum | Why a See all request was refused (a 400 answer). |
 | [`FeedState`](#feedstate) | enum | How current a stored Discover feed is. |
@@ -254,6 +255,7 @@ See `docs/` Discover / library product docs for operator-facing behavior.
 | [`BATCH_DEADLINE`](#batch_deadline) | constant | Longest a batch waits for its lookups before answering with what has resolved. Under the daemon's 25 s route budget, so a slow store never turns a page of cards into one failed request. |
 | [`BREAKER_OPEN_FOR`](#breaker_open_for) | constant | How long a tripped store is skipped. After that, lookups ask it again, and `BREAKER_TRIP_TIMEOUTS` more timeouts in a row pause it again. |
 | [`BREAKER_TRIP_TIMEOUTS`](#breaker_trip_timeouts) | constant | Timeouts in a row after which a store's price lookups are skipped. |
+| [`FIRST_PRICES_WAIT`](#first_prices_wait) | constant | How long a batch waits for every store once it has a price to show. Long enough for a store that is merely not the first, short enough that a page does not wait for the slowest one. |
 | [`RATE_LIMIT_FIRST_PAUSE`](#rate_limit_first_pause) | constant | How long a store that asked to slow down without saying for how long is left alone the first time; each repeat doubles it. |
 | [`RATE_LIMIT_MAX_PAUSE`](#rate_limit_max_pause) | constant | Longest pause a rate limit can grow to by doubling, and the most a store's own `Retry-After` is honored for. |
 | [`WISH_COUNT_WEIGHT`](#wish_count_weight) | constant | Per open wish on the global queue. Large enough that multi-user demand dominates typical local taste scores (~1–25) while recommend signals still order titles that share the same wish count. |
@@ -772,6 +774,7 @@ pub struct CatalogSearchPage {
     pub next_cursor: Option<String>,
     pub sort: String,
     pub sort_dir: String,
+    pub unanswered: Vec<String>,
 }
 ```
 
@@ -785,6 +788,10 @@ Paged catalog-search response.
 - `next_cursor`: Opaque cursor for the next page; omit or `None` when exhausted.
 - `sort`: Sort field applied to the merged result set.
 - `sort_dir`: Ascending or descending order for [`Self::sort`](#catalogsearchpage).
+- `unanswered`: The ids of the stores that were asked for this page and did not
+  answer (out of time, or failing), so their titles may be missing. The
+  pages after it do not ask them again; a new search does. Omitted when
+  every store answered.
 
 #### CatalogSearchPage::hide_prices_and_links
 
@@ -1722,6 +1729,7 @@ pub struct PurchaseHintsResponse {
     pub best: Option<PurchaseHint>,
     pub member_stores: Vec<String>,
     pub incomplete: bool,
+    pub unanswered: Vec<String>,
 }
 ```
 
@@ -1734,10 +1742,17 @@ Priced catalog matches for one title, sorted best-first.
 - `member_stores`: Stores among `hints` the caller has an account at, in lower case: a
   member price is theirs only there, and elsewhere the list price is.
   Omitted when there are none.
-- `incomplete`: True when the batch deadline cut this lookup short (the hints are the
-  query's trusted seeds alone), or when the hints could not be checked
-  against the card's recording in time: a client should not keep the
-  answer and asks again later. Omitted (false) for a finished lookup.
+- `incomplete`: True when a store in `unanswered` has not answered yet, or when the
+  hints could not be checked against the card's recording in time: the
+  hints here are good to show, but a cheaper one may be missing, so a
+  client asks again shortly, which asks only the stores still missing.
+  Until then any hint here may name another recording of the book, since
+  the check may be what did not finish, also with stores in `unanswered`.
+  Omitted (false) for a finished lookup.
+- `unanswered`: The ids of the stores that have not answered for this title: out of
+  time, failing, or paused after asking to slow down. A store that
+  answered without a hint does not sell the title and is not named.
+  Omitted when every store answered.
 
 #### PurchaseHintsResponse::hide_prices_and_links
 
@@ -4015,6 +4030,28 @@ Which part of a stored feed a read returns.
 
 Implements: `Clone`, `Debug`, `Eq`, `PartialEq`
 
+### StoreWait
+
+```rust
+pub enum StoreWait {
+    FirstPrices,
+    AllStores,
+}
+```
+
+How long a price lookup waits for the slower stores.
+
+**Variants**
+
+- `FirstPrices`: Answer [`FIRST_PRICES_WAIT`](#first_prices_wait) in when some store has answered, else
+  as soon as one does. The others go on in the background, and what
+  they say is kept for the next ask. For a page someone looks at,
+  which asks again.
+- `AllStores`: Wait for every store, up to [`BATCH_DEADLINE`](#batch_deadline). For a caller that
+  asks once.
+
+Implements: `Clone`, `Copy`, `Debug`, `Eq`, `PartialEq`
+
 ### ShelfLanguages
 
 ```rust
@@ -6063,6 +6100,7 @@ pub async fn resolve_purchase_hints(
     registry: &SourceRegistry,
     library: Option<&LibraryStore>,
     query: &PurchaseHintsQuery,
+    wait: StoreWait,
 ) -> Result<PurchaseHintsResponse, DiscoverError>
 ```
 
@@ -6078,6 +6116,7 @@ evaluation of title-search records, and the same cache.
 * `library` - The library whose listing pool places title-search
   records; `None` keeps only records that carry the card's ISBN or ASIN.
 * `query` - The card to price.
+* `wait` - How long to wait for the slower stores.
 
 #### Returns
 
@@ -6094,22 +6133,27 @@ pub async fn resolve_purchase_hints_batch(
     registry: &SourceRegistry,
     library: Option<&LibraryStore>,
     queries: &[PurchaseHintsQuery],
-    max_concurrent: usize,
+    wait: StoreWait,
 ) -> Vec<Result<PurchaseHintsResponse, DiscoverError>>
 ```
 
 Resolve many purchase-hint queries at once (order preserved).
 
-Queries answered from the cache are done at once. For the rest, every
-store is asked **once**, through [`bookclerk_source::ContentSource::purchase_hints`](../bookclerk_source/README.md#contentsourcepurchase_hints),
-for all of them together, so a store whose catalog prices many products
-per request makes one request for a page of cards. The whole batch
-answers within [`BATCH_DEADLINE`]: a store still working then counts as
-timed out. A query no store answered with a hint (timed out, paused, or
-never tried within a guest's own budget) carries its trusted seeds alone
-(no prices) and `incomplete` set: it is not cached, so the page shows a
-link rather than nothing, keeps no copy, and asks again later. A store
-that asks to slow down
+What a store answered about a card is kept for a while, so each store is
+asked only about the cards it has not answered yet, **once**, through
+[`bookclerk_source::ContentSource::purchase_hint_answers`](../bookclerk_source/README.md#contentsourcepurchase_hint_answers), for all of
+them together: a store whose catalog prices many products per request
+makes one request for a page of cards. A store gets [`BATCH_DEADLINE`]:
+one still working then counts as timed out. `wait` says whether the
+batch waits that long for it, or answers with the first prices and lets
+it go on. A card a store is still working on is not asked about twice.
+When the caller stops waiting for the batch, its lookups are cancelled.
+
+A card some store has not answered (timed out, failed, paused, or not
+looked up within the guest's own budget) carries what the other stores
+said, names that store in `unanswered` and is `incomplete`: the page
+shows the prices it has and asks again, which asks only those stores. A
+store that asks to slow down
 ([`bookclerk_source::SourceError::RateLimited`](../bookclerk_storefront/README.md#sourceerror)) is left alone for the
 time it said (see [`RATE_LIMIT_FIRST_PAUSE`](#rate_limit_first_pause)).
 
@@ -6125,8 +6169,7 @@ stored in the listing pool and kept only for the card's recording.
   records, keeping those of the card's recording; `None` keeps only
   records that carry the card's ISBN or ASIN.
 * `queries` - Batch of purchase-hint queries.
-* `max_concurrent` - Unused since each store is asked once; kept for
-  the route's call shape.
+* `wait` - How long to wait for the slower stores.
 
 #### Returns
 
@@ -7509,6 +7552,16 @@ pub const BREAKER_TRIP_TIMEOUTS: u32 = 3;
 ```
 
 Timeouts in a row after which a store's price lookups are skipped.
+
+### FIRST_PRICES_WAIT
+
+```rust
+pub const FIRST_PRICES_WAIT: Duration = _;
+```
+
+How long a batch waits for every store once it has a price to show. Long
+enough for a store that is merely not the first, short enough that a page
+does not wait for the slowest one.
 
 ### RATE_LIMIT_FIRST_PAUSE
 
