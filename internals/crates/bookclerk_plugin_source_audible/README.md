@@ -41,6 +41,7 @@ the library database.
 | [`personal_writes`](#personal_writes) | function | The fields this guest writes. |
 | [`collect_account_books`](#collect_account_books) | function | Fetch every library page for one account without touching the library DB (a full pass). |
 | [`fetch_library_page`](#fetch_library_page) | function | Fetch one library page for one account without touching the library DB. |
+| [`item_to_scan_book`](#item_to_scan_book) | function | Reads one library item, as Audible sends it, into the row a scan answers with. |
 | [`Result`](#result) | type alias | Result alias for Audible auth, sync, license, and download operations. |
 | [`ID`](#id) | constant | Plugin id of this storefront (`audible`), stamped on accounts it returns. |
 | [`MAX_WVD_BYTES`](#max_wvd_bytes) | constant | Largest device file accepted, in bytes. Real ones are a few KiB, and the file must fit in the account's credentials (64 KiB) in base64 beside the sign-in. |
@@ -854,6 +855,32 @@ library and skips soft-deleted items.
 #### Errors
 
 Returns an error when the request fails.
+
+### item_to_scan_book
+
+```rust
+pub fn item_to_scan_book(
+    item: &Value,
+    account_id: &str,
+    marketplace: &str,
+) -> Option<ScanBook>
+```
+
+Reads one library item, as Audible sends it, into the row a scan answers
+with.
+
+Public so the `audible_library_item` fuzz target and its replay test
+drive the code a scan runs.
+
+#### Arguments
+
+* `item` - One entry of the library answer's `items` (untrusted).
+* `account_id` - The account whose library it is.
+* `marketplace` - The account's marketplace, which its ASIN belongs to.
+
+#### Returns
+
+`None` without an ASIN or a title.
 
 ## Type aliases
 
