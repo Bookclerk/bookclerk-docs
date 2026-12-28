@@ -8569,6 +8569,18 @@ authors: EntityLink[];
 
 The series' authors, most books first.
 
+##### books
+
+```ts
+books: number;
+```
+
+How many books the series has in the shown track. Copies of one book
+count once, so it can be less than `entries` lists. A box set is none,
+unless the series is sold only in box sets; the books only a held one
+contains count. A book that is not out yet is none until the library
+holds it. The statistics count the same way.
+
 ##### entries
 
 ```ts
@@ -8591,7 +8603,7 @@ The caller's follow of the series; absent when they don't follow it.
 held: number;
 ```
 
-How many of `entries` the library holds (in the shown track).
+How many of `books` the library holds (in the shown track).
 
 ##### id
 
@@ -8672,7 +8684,7 @@ One kind of recording a series exists in (a series page tab).
 entries: number;
 ```
 
-Entries with a recording of this kind.
+How many books the series has in this kind, counted as the page's `books`.
 
 ##### held
 

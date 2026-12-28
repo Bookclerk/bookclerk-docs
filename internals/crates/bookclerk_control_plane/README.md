@@ -870,6 +870,7 @@ them does.
 - `leases::LeaseFence`
 - `leases::LibraryLease`
 - `leases::SingletonDuty`
+- `leases::ENTITY_RECONCILE_LEASE`
 - `leases::EVENT_RETENTION_LEASE`
 - `leases::JOB_RETENTION_LEASE`
 - `leases::KV_EXPIRY_LEASE`

@@ -13389,8 +13389,9 @@ read the page again when the caller's jobs change.
   - `tracks` *array of [`SeriesTrackJson`](schemas.md#seriestrackjson)*, **required** — The kinds of recording the series exists in (narrated, dramatised, abridged, another language), by key; one per tab.
   - `track` *string or null* — The `key` of the track `entries` show; absent when the series has no recordings to split.
   - `entries` *array of [`SeriesEntryJson`](schemas.md#seriesentryjson)*, **required** — The entries the caller may see in the shown track, in reading order. An entry with no recording of that kind is left out.
-  - `held` *integer*, **required** — How many of `entries` the library holds (in the shown track). At least 0.
-  - `missing` *[`MissingPrice`](schemas.md#missingprice) or null* — What the entries the library lacks cost together, from each one's cheapest store; absent when none has a price, or for a caller who may not see prices.
+  - `held` *integer*, **required** — How many of `books` the library holds (in the shown track). At least 0.
+  - `books` *integer*, **required** — How many books the series has in the shown track, of those the caller may see. Two entries can be one book, so it can be less than `entries` lists. A box set is none, unless the series is sold only in box sets; the books only a held one contains count. A book that is not out yet is none until the library holds it. The library's statistics count the same way. At least 0.
+  - `missing` *[`MissingPrice`](schemas.md#missingprice) or null* — What the `books` the library lacks cost together, from each one's cheapest store; absent when none has a price, or for a caller who may not see prices. An entry for a book that a held box set contains is not in it.
   - `follow` *[`Follow`](schemas.md#follow) or null* — The caller's follow of the series (and the track it keeps wishing in); absent when they do not follow it.
   - `taste_match` *[`MatchPercent`](schemas.md#matchpercent) or null* — How well the series' books go with the caller's taste together, 0 to 100: the average of the matches known among `entries`; absent when fewer than two are.
 - `401` — The session ended. Body: [`ErrorMessage`](schemas.md#errormessage) (`application/json`)
@@ -13577,6 +13578,7 @@ Status `200`: The series page.
     }
   ],
   "held": 4,
+  "books": 9,
   "missing": {
     "total_cents": 4497,
     "currency": "USD",
@@ -13610,7 +13612,8 @@ Schema:
     "store",
     "tracks",
     "entries",
-    "held"
+    "held",
+    "books"
   ],
   "properties": {
     "id": {
@@ -13780,7 +13783,7 @@ Schema:
           },
           "entries": {
             "type": "integer",
-            "description": "Entries with a recording of this kind, before the caller's scope.",
+            "description": "How many books the series has in this kind, before the caller's\nscope, counted as the page's `books`.",
             "example": 9,
             "minimum": 0
           },
@@ -14648,15 +14651,21 @@ Schema:
     },
     "held": {
       "type": "integer",
-      "description": "How many of `entries` the library holds (in the shown track).",
+      "description": "How many of `books` the library holds (in the shown track).",
       "example": 4,
+      "minimum": 0
+    },
+    "books": {
+      "type": "integer",
+      "description": "How many books the series has in the shown track, of those the\ncaller may see. Two entries can be one book, so it can be less than\n`entries` lists. A box set is none, unless the series is sold only\nin box sets; the books only a held one contains count. A book that\nis not out yet is none until the library holds it. The library's\nstatistics count the same way.",
+      "example": 9,
       "minimum": 0
     },
     "missing": {
       "oneOf": [
         {
           "type": "object",
-          "description": "What the entries the library lacks cost together, from each one's\ncheapest store; absent when none has a price, or for a caller who\nmay not see prices.",
+          "description": "What the `books` the library lacks cost together, from each one's\ncheapest store; absent when none has a price, or for a caller who\nmay not see prices. An entry for a book that a held box set contains\nis not in it.",
           "required": [
             "total_cents",
             "currency",

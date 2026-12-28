@@ -20,9 +20,12 @@ replay test and the store all drive the same code.
 | Item | Kind | Summary |
 | --- | --- | --- |
 | [`IdSource`](#idsource) | trait | Mints ids for new rows; the store uses UUIDs, tests use counters. |
+| [`BookTitle`](#booktitle) | struct | A listing's title, read for which book of its series it names. |
 | [`EntityKind`](#entitykind) | enum | The kind of row a new id is minted for. |
+| [`Place`](#place) | enum | What a position label says about where in its series a listing stands. |
 | [`resolve`](#resolve) | function | Resolves one listing against a snapshot of the stored rows. |
 | [`resolve_catalog`](#resolve_catalog) | function | Resolves a catalog listing (a title a store sells that nobody in the library holds) against a snapshot of the stored rows. |
+| [`title_with_subtitle`](#title_with_subtitle) | function | A listing's title with the subtitle the store gives apart from it, as `BookTitle::read` takes it. |
 
 ## Re-exports
 
@@ -85,7 +88,7 @@ replay test and the store all drive the same code.
 - [`listing`](listing.md): The validated listing a storefront reports, and who holds it.
 - [`memory`](memory.md): An in-memory library that reads snapshots and applies plans.
 - [`model`](model.md): Stored rows the resolver reads, the snapshot of them it is given, and the plan of writes it returns.
-- [`names`](names.md): Splitting a store's display string of contributor names.
+- [`names`](names.md): Reading the names a store credits: splitting a display string of several names, and the notes a store appends to a name to say what the person did (`Louise Maude - translator`).
 - [`normalize`](normalize.md): Title and author cleaning for compares.
 
 ## Traits
@@ -126,6 +129,100 @@ random one when it is not. The default is [`IdSource::next_id`](#idsourcenext_id
 
 Implemented by: `CounterIds`
 
+## Structs
+
+### BookTitle
+
+```rust
+pub struct BookTitle {
+    /* private fields */
+}
+```
+
+A listing's title, read for which book of its series it names.
+
+#### BookTitle::read
+
+```rust
+pub fn read(title: &str, series: &str) -> Self
+```
+
+Reads `title`, a book of the series named `series`.
+
+##### Arguments
+
+* `title` - The display title, HTML entities decoded.
+* `series` - The series' name.
+
+#### BookTitle::is_box_set
+
+```rust
+pub fn is_box_set(&self) -> bool
+```
+
+Whether it names several books sold as one.
+
+#### BookTitle::detail
+
+```rust
+pub fn detail(&self) -> usize
+```
+
+How many things beside its name narrow it down. A title with fewer
+can name the same book as each of two that differ
+([`Self::same_book`](#booktitlesame_book)), so read those with most first when gathering
+copies.
+
+#### BookTitle::same_book
+
+```rust
+pub fn same_book(&self, other: &Self) -> bool
+```
+
+Whether this and `other`, at one place in one series by one author,
+name one book.
+
+##### Returns
+
+`false` when either is a box set, when only one is a dramatisation or
+a given part of a longer recording, when their titles differ, and
+when each says something in a subtitle, a note in parentheses or a
+number that the other does not.
+
+#### BookTitle::contradicts
+
+```rust
+pub fn contradicts(&self, other: &Self) -> bool
+```
+
+Whether this and `other` share a name but say different things
+beside it, as `Star Wars: Alliances` and `Star Wars: Treason` do: two
+books, also when a third title (`Star Wars`) fits both.
+
+#### BookTitle::all_name_one_book
+
+```rust
+pub fn all_name_one_book<'a>(
+    pairs: impl IntoIterator<Item = (&'a Self, &'a Self)>,
+) -> bool
+```
+
+Whether the titles of two books, at one place in one series, name one
+book: some two of them do ([`Self::same_book`](#booktitlesame_book)) and no two
+contradict each other ([`Self::contradicts`](#booktitlecontradicts)).
+
+Each may have several titles, as when stores title it differently.
+Titles for different parts of a longer recording say that they are
+two, unless both books have a title for the same part: then each is
+the whole, sold in parts. A title that names a box set is one of
+several books, so nothing beside it makes them one.
+
+##### Arguments
+
+* `pairs` - Each title of the one with each of the other.
+
+Implements: `Clone`, `Debug`, `Eq`, `PartialEq`
+
 ## Enums
 
 ### EntityKind
@@ -149,6 +246,60 @@ The kind of row a new id is minted for.
 - `Listing`: A store listing.
 
 Implements: `Clone`, `Copy`, `Debug`, `Eq`, `PartialEq`
+
+### Place
+
+```rust
+pub enum Place {
+    One(f64),
+    Several(Vec<(f64, f64)>),
+}
+```
+
+What a position label says about where in its series a listing stands.
+
+**Variants**
+
+- `One`: One place, such as `2`, `2.5` or `Book 2`.
+- `Several`: Several places, such as `1-3` or `1 & 3`: a box set. Each is a run
+  from its first to its last place, which are equal for a single one.
+
+#### Place::read
+
+```rust
+pub fn read(label: &str) -> Option<Self>
+```
+
+Reads a position label.
+
+##### Arguments
+
+* `label` - The position as a store gave it (`1`, `2.5`, `1-3`,
+  `1 & 3`).
+
+##### Returns
+
+`None` when the label has no number.
+
+#### Place::named
+
+```rust
+pub fn named(&self) -> Vec<f64>
+```
+
+The places it names one by one: the ends of each run and the whole
+numbers between them. A run of more than a hundred places is left
+out, as no set of books is that long.
+
+#### Place::covers
+
+```rust
+pub fn covers(&self, at: f64) -> bool
+```
+
+Whether `at` is this place or one of these.
+
+Implements: `Clone`, `Debug`, `PartialEq`
 
 ## Functions
 
@@ -205,3 +356,21 @@ hold the edition.
 #### Returns
 
 The plan of writes, with [`Plan::holding`](model.md#plan) set to `None`.
+
+### title_with_subtitle
+
+```rust
+pub fn title_with_subtitle(title: &str, subtitle: Option<&str>) -> String
+```
+
+A listing's title with the subtitle the store gives apart from it, as
+[`BookTitle::read`](#booktitleread) takes it.
+
+#### Arguments
+
+* `title` - The display title.
+* `subtitle` - The subtitle, when the store has one.
+
+#### Returns
+
+`title` alone when it ends in that subtitle already.

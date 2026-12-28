@@ -130,6 +130,10 @@ pub fn joined_names(credits: &[Credit], role: CreditRole) -> Option<String>
 
 Names credited with `role`, joined for the flat `books` row view.
 
+A role note a store wrote after a name counts as the role it names, so a
+`Louise Maude - translator` among the authors is not one of them (see
+[`bookclerk_resolve::names::read_role_notes`](../bookclerk_resolve/names.md#read_role_notes)).
+
 #### Returns
 
 `None` when no credit has the role.

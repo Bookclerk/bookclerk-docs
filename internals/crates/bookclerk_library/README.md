@@ -550,6 +550,7 @@ the external guest RPC. This crate owns the greenfield schema
 - `store::entity_pages::PersonRole`
 - `store::entity_pages::SeriesEntryRow`
 - `store::entity_pages::SeriesPageRows`
+- `store::entity_pages::SeriesPlace`
 - `store::entity_pages::TastePageCursor`
 - `store::entity_pages::TastePageCursorError`
 - `store::entity_pages::MAX_BROWSE_CURSOR_BYTES`
@@ -585,7 +586,6 @@ the external guest RPC. This crate owns the greenfield schema
 - `store::library_stats::PatronRating`
 - `store::library_stats::PlayingNow`
 - `store::library_stats::ReviewedWork`
-- `store::library_stats::SeriesShelf`
 - `store::library_stats::ShelfWork`
 - `store::library_stats::WorkFacetValue`
 - `store::listening::ListeningIdentifiers`
@@ -825,6 +825,7 @@ the external guest RPC. This crate owns the greenfield schema
 - `store::EnrichAttemptOutcome`
 - `store::EnrichCandidate`
 - `store::EnrichCandidatePage`
+- `store::EntitiesJoined`
 - `store::FeedGuard`
 - `store::FeedState`
 - `store::FeedWork`
@@ -863,6 +864,8 @@ the external guest RPC. This crate owns the greenfield schema
 - `store::ScannedTitle`
 - `store::SeedScope`
 - `store::SeenObject`
+- `store::SeriesBooks`
+- `store::SeriesCount`
 - `store::StoreCallHit`
 - `store::StoreCallKind`
 - `store::StoreFeed`
@@ -965,6 +968,8 @@ the external guest RPC. This crate owns the greenfield schema
 - `store::VECTOR_KIND_NARRATIVE`
 - `store::VECTOR_KIND_TEXT`
 - `store::VECTOR_KIND_WORK`
+- `store::series_tracks`
+- `store::sort_entries`
 - `store::CompletedRecovery`
 - `store::OwedRecoveryNotice`
 - `store::RecoveryCompletion`

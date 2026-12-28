@@ -136,7 +136,7 @@ See `docs/` Discover / library product docs for operator-facing behavior.
 | [`vector_to_bytes`](#vector_to_bytes) | function | Encode f32 slice as little-endian bytes. |
 | [`catalog_hit_card`](#catalog_hit_card) | function | The card of a product as its store described it. |
 | [`listing_cards`](#listing_cards) | function | The store cards of works from chosen pool listings, one per work. |
-| [`missing_price`](#missing_price) | function | The sum of the cheapest current price of each of `cards`. |
+| [`missing_price`](#missing_price) | function | The sum of the cheapest current price of each of `books`. |
 | [`recording_card`](#recording_card) | function | The store card of the recording one pooled listing sells: that listing and the other stores' listings of the same recording, with their prices. |
 | [`store_product_card`](#store_product_card) | function | One store product the shared pool does not hold, asked of the store itself. |
 | [`work_cards`](#work_cards) | function | The store cards of `work_ids`, one per work that has pool listings. |
@@ -4032,6 +4032,14 @@ author's or narrator's page lists first ([`crate::subject_languages`](#subject_l
 - `Every`: Every language: the person chose "All languages".
 - `Only`: These normalized codes (`en`, `es`, …) alone.
 
+#### ShelfLanguages::named
+
+```rust
+pub fn named(&self) -> Option<&BTreeSet<String>>
+```
+
+The languages named; `None` when every language will do.
+
 #### ShelfLanguages::other_language
 
 ```rust
@@ -4995,19 +5003,24 @@ Returns the library read error.
 
 ```rust
 pub fn missing_price<'a>(
-    cards: impl IntoIterator<Item = &'a Recommendation>,
+    books: impl IntoIterator<Item = Vec<&'a Recommendation>>,
 ) -> Option<MissingPrice>
 ```
 
-The sum of the cheapest current price of each of `cards`.
+The sum of the cheapest current price of each of `books`.
 
-The sum is in the currency the most cards have a price in; each card
-adds its lowest `price_cents` in that currency. A card priced only in
+The sum is in the currency the most books have a price in; each book
+adds its lowest `price_cents` in that currency. A book priced only in
 another currency, or not at all, counts as unpriced.
+
+#### Arguments
+
+* `books` - The cards of each book: more than one when stores' copies of
+  it are separate works, any of which would do.
 
 #### Returns
 
-`None` when no card has a price.
+`None` when no book has a price.
 
 ### recording_card
 

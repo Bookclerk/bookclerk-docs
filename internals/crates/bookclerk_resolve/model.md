@@ -16,7 +16,7 @@ the plan of writes it returns.
 | [`CreditWrite`](#creditwrite) | struct | A credit to write on a new work, expression or edition. |
 | [`WorkParent`](#workparent) | struct | A show link for a stored episode work that was created before its show was known. |
 | [`WorkMatchKey`](#workmatchkey) | struct | A matcher key for a stored work created before its listing named an author, so the work had none. |
-| [`SeriesWrite`](#serieswrite) | struct | A series entry to write on a new work. |
+| [`SeriesWrite`](#serieswrite) | struct | A series entry to write on a work. |
 | [`Plan`](#plan) | struct | Every write one listing's link needs, applied as one atomic batch. |
 | [`Override`](#override) | enum | An Administrator's decision the resolver obeys (`resolution_overrides`). |
 | [`LinkReason`](#linkreason) | enum | Why a listing reached the edition it did. |
@@ -202,7 +202,7 @@ pub struct Snapshot {
     pub overrides: Vec<Override>,
     pub holding: Option<HoldingRow>,
     pub credited: Vec<(Level, String)>,
-    pub works_with_series: Vec<String>,
+    pub series_languages: Vec<(String, String)>,
     pub works_with_episodes: Vec<String>,
 }
 ```
@@ -222,7 +222,7 @@ The caller fills it with:
 - the pins on the listing and the isolations of included works;
 - the holder's holding of the listing;
 - which included works, expressions and editions already have credits,
-  and which included works already have series entries.
+  and the languages in which included works already have series entries.
 
 [`Snapshot::is_closed`](#snapshotis_closed) checks the references are complete.
 
@@ -243,7 +243,8 @@ The caller fills it with:
   target's first-billed credit (position 0) last and count only
   targets that have it, so a partial write is finished on the next
   scan rather than taken as complete.
-- `works_with_series`: Included works that have at least one series entry.
+- `series_languages`: Each language in which an included work has a series entry, as
+  `(work id, language)`; an entry of no known language is `""`.
 - `works_with_episodes`: Included works that are another work's parent: shows with episodes.
   
   Read only for an episode listing, which never moves such a work under
@@ -366,15 +367,19 @@ Implements: `Clone`, `Debug`, `Eq`, `PartialEq`
 ```rust
 pub struct SeriesWrite {
     pub work_id: String,
+    pub language: String,
     pub entry: SeriesEntry,
 }
 ```
 
-A series entry to write on a new work.
+A series entry to write on a work.
 
 **Fields**
 
 - `work_id`: The work.
+- `language`: The language of the recording whose store gave the series, which it
+  belongs to: a publisher's series of translations is not one of the
+  original's. `""` when the language is not known.
 - `entry`: The entry.
 
 Implements: `Clone`, `Debug`, `PartialEq`
@@ -426,7 +431,8 @@ Every write one listing's link needs, applied as one atomic batch.
 - `work_identifiers`: Work identifiers to attach.
 - `credits`: Credits for the work, expression and edition the listing reached,
   for each of them that has none yet.
-- `series`: Series entries for the work, when it has none yet.
+- `series`: Series entries for the work, when it has none in the listing's
+  language yet.
 - `holding`: The holding to insert or refresh; `None` for a catalog listing
   nobody holds ([`crate::resolve_catalog`](README.md#resolve_catalog)).
 - `holding_is_new`: True when the holding is new.

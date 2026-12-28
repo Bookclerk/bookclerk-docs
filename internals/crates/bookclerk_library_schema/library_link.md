@@ -517,6 +517,7 @@ Implements: `Clone`, `Debug`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`
 pub struct SeriesEntryRow {
     pub series_id: String,
     pub work_id: String,
+    pub language: String,
     pub position: Option<String>,
     pub sort_position: Option<f64>,
 }
@@ -528,6 +529,7 @@ A `series_entries` row.
 
 - `series_id`: Series id.
 - `work_id`: Work id.
+- `language`: The language whose recordings are in the series; `""` for any.
 - `position`: Position label.
 - `sort_position`: Sortable position.
 

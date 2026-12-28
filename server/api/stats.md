@@ -3991,15 +3991,13 @@ Schema:
           },
           "held": {
             "type": "integer",
-            "format": "int64",
-            "description": "How many of its books the library holds.",
+            "description": "How many of its books the library holds, as the series' page counts\nthem.",
             "example": 7,
             "minimum": 0
           },
           "known": {
             "type": "integer",
-            "format": "int64",
-            "description": "How many books it is known to have.",
+            "description": "How many books it is known to have, as the series' page counts them.",
             "example": 9,
             "minimum": 0
           }

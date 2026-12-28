@@ -78,7 +78,7 @@ pub struct MemoryCatalog {
     pub listings: BTreeMap<ListingKey, ListingRow>,
     pub holdings: BTreeMap<(String, Holder), HoldingRow>,
     pub credits: Vec<(Level, String, Credit, u32)>,
-    pub series: Vec<(String, SeriesEntry)>,
+    pub series: Vec<SeriesWrite>,
     pub overrides: Vec<Override>,
     pub conflicts: Vec<Conflict>,
     pub links: Vec<LinkRecord>,
@@ -98,7 +98,7 @@ The in-memory library.
 - `listings`: Listings by key.
 - `holdings`: Holdings by listing id and holder.
 - `credits`: Credits written: level, target id, credit and billing position.
-- `series`: Series entries: work id and entry.
+- `series`: Series entries written.
 - `overrides`: Overrides.
 - `conflicts`: Conflicts recorded, de-duplicated.
 - `links`: Every link made, in order.

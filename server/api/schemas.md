@@ -3984,8 +3984,8 @@ A series the library holds some books of but not all.
 - `series_id` *string*, **required** — The series.
 - `name` *string*, **required** — Its name.
 - `work_id` *string*, **required** — One of its books the library holds, for its cover.
-- `held` *integer (int64)*, **required** — How many of its books the library holds. At least 0.
-- `known` *integer (int64)*, **required** — How many books it is known to have. At least 0.
+- `held` *integer*, **required** — How many of its books the library holds, as the series' page counts them. At least 0.
+- `known` *integer*, **required** — How many books it is known to have, as the series' page counts them. At least 0.
 
 ## OpenSessionBody
 
@@ -6317,8 +6317,9 @@ A page of series.
 - `tracks` *array of [`SeriesTrackJson`](#seriestrackjson)*, **required** — The kinds of recording the series exists in (narrated, dramatised, abridged, another language), by key; one per tab.
 - `track` *string or null* — The `key` of the track `entries` show; absent when the series has no recordings to split.
 - `entries` *array of [`SeriesEntryJson`](#seriesentryjson)*, **required** — The entries the caller may see in the shown track, in reading order. An entry with no recording of that kind is left out.
-- `held` *integer*, **required** — How many of `entries` the library holds (in the shown track). At least 0.
-- `missing` *[`MissingPrice`](#missingprice) or null* — What the entries the library lacks cost together, from each one's cheapest store; absent when none has a price, or for a caller who may not see prices.
+- `held` *integer*, **required** — How many of `books` the library holds (in the shown track). At least 0.
+- `books` *integer*, **required** — How many books the series has in the shown track, of those the caller may see. Two entries can be one book, so it can be less than `entries` lists. A box set is none, unless the series is sold only in box sets; the books only a held one contains count. A book that is not out yet is none until the library holds it. The library's statistics count the same way. At least 0.
+- `missing` *[`MissingPrice`](#missingprice) or null* — What the `books` the library lacks cost together, from each one's cheapest store; absent when none has a price, or for a caller who may not see prices. An entry for a book that a held box set contains is not in it.
 - `follow` *[`Follow`](#follow) or null* — The caller's follow of the series (and the track it keeps wishing in); absent when they do not follow it.
 - `taste_match` *[`MatchPercent`](#matchpercent) or null* — How well the series' books go with the caller's taste together, 0 to 100: the average of the matches known among `entries`; absent when fewer than two are.
 
@@ -6344,7 +6345,7 @@ One kind of recording a series exists in, as a series page's tab.
 
 - `key` *string*, **required** — Pass as `track` to open the page on this recording.
 - `recording` *[`RecordingTrack`](#recordingtrack)*, **required** — The kind of recording.
-- `entries` *integer*, **required** — Entries with a recording of this kind, before the caller's scope. At least 0.
+- `entries` *integer*, **required** — How many books the series has in this kind, before the caller's scope, counted as the page's `books`. At least 0.
 - `held` *integer*, **required** — How many of those the library holds in this kind. At least 0.
 
 ## SeriesWishJson
