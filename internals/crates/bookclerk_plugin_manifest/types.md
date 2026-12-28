@@ -1673,7 +1673,10 @@ rejected.
   `[[queues.consumers]]`): send bindings and `queue(batch)` triggers on
   the host outbox. The domain-event bus (`[events]`) is the host's own
   `core.events` queue; `[queues]` names plugin-owned queues.
-- `work_fs`: Host-mediated work filesystem binding (`[work_fs]`).
+- `work_fs`: Work filesystem binding (`[work_fs]`), for native plugins only.
+  
+  Says the guest keeps files in its jail's own folders; the host hands
+  out no store for it, so a workerd plugin that declares it is refused.
 - `oauth`: Browser sign-in binding (`[oauth]`): the host serves the sign-in and
   forwards it to the guest's `loginRequest`; it grants no listener.
 - `sockets`: Host-brokered WebSocket binding (`[sockets]`, default `SOCKETS`).

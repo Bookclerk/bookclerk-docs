@@ -75,6 +75,7 @@ See `docs/plugins/README.md`, `docs/adr/plugin-workers-rpc-workerd.md`, and
 | [`HandedPass`](#handedpass) | struct | How one account's pass of a handed scan ended. |
 | [`HandedScan`](#handedscan) | struct | What a scan with handed credentials found (`ExternalSource::scan_handed`). |
 | [`LiveBindingUnits`](#livebindingunits) | struct | Where each plugin database binding lives on the active adapter, read from the live `plugin_databases` registry before a library restore replaces it. |
+| [`PluginDatabases`](#plugindatabases) | struct | What opens a guest's approved `[[databases]]` when it starts. |
 | [`RefreshLease`](#refreshlease) | struct | The right to refresh one account's sign-in, held from reading it until the renewed one is stored. |
 | [`HostControlPlane`](#hostcontrolplane) | struct | Open control plane for this process. |
 | [`NodeEnrollment`](#nodeenrollment) | struct | Result of `enroll_node`: the bootstrap half of a host control plane. |
@@ -2132,6 +2133,15 @@ pub fn new(
 
 Runtime bound to the daemon's live registries.
 
+#### LiveDeploymentRuntime::set_plugin_databases
+
+```rust
+pub fn set_plugin_databases(&self, database: Arc<ExternalDatabase>)
+```
+
+Serves guests' approved `[[databases]]` from `database`. Until it is
+set, guests start without theirs.
+
 #### LiveDeploymentRuntime::set_model_delivery
 
 ```rust
@@ -3385,6 +3395,29 @@ elsewhere now, so plugin restore replaces and deletes the unit named
 here instead.
 
 Implements: `Clone`, `Debug`, `Default`
+
+### PluginDatabases
+
+```rust
+pub struct PluginDatabases {
+    /* private fields */
+}
+```
+
+What opens a guest's approved `[[databases]]` when it starts.
+
+Held by [`SessionServices::databases`](#sessionservices). Each binding is an isolated
+database the active database plugin serves, never the library.
+
+#### PluginDatabases::new
+
+```rust
+pub fn new(database: Arc<ExternalDatabase>, store: LibraryStore) -> Self
+```
+
+Databases served by `database` and recorded in `store`.
+
+Implements: `Clone`
 
 ### RefreshLease
 
@@ -4998,28 +5031,8 @@ pub async fn stream_copy_with_cancel(
 When `progress` is set, reports are persisted with
 `LibraryStore::set_job_progress`; a lost fence surfaces as cancellation.
 
-##### Errors
-
-Returns a plugin error when the handler fails or the fence is lost.
-
-#### PluginSession::stream_copy_with_databases
-
-```rust
-pub async fn stream_copy_with_databases(
-    &self,
-    lease: JobInvocationLease,
-    from: &str,
-    to: &str,
-    cancel: Arc<AtomicBool>,
-    progress: Option<(LibraryStore, JobFence)>,
-    databases: Vec<(String, GuestDatabaseFactory)>,
-) -> Result<JobOutcome>
-```
-
-[`Self::stream_copy_with_cancel`](#pluginsessionstream_copy_with_cancel) with named plugin database bindings.
-
-Each `(name, factory)` pair becomes an isolated `GuestDatabase` on the
-per-job `PluginWorker.open` bindings; factories run on the vat thread.
+The job's own `PluginWorker.open` carries the plugin's approved
+databases, bound to the job's cancel flag and lease deadline.
 
 ##### Errors
 
@@ -6252,6 +6265,7 @@ pub struct SessionServices {
     pub origin: Option<Arc<dyn LibraryOrigin>>,
     pub webhooks: Option<PluginInstanceId>,
     pub buckets: Option<Arc<dyn BucketBackends>>,
+    pub databases: Option<PluginDatabases>,
 }
 ```
 
@@ -6304,6 +6318,12 @@ binding on the manifest declaration plus the covering consent grant.
   The session hands a binding out only when the manifest declares it,
   the covering grant has its `bucket:<BINDING>` token and the operator
   mapped it to a destination and prefix; `None` never exposes a bucket.
+- `databases`: The active database plugin, behind `[[databases]]` bindings.
+  
+  The session opens a binding only when the manifest declares it and
+  the covering grant has its `database:<NAME>` token, and hands it to
+  every `open`. An approved database that cannot be opened fails the
+  spawn. `None` never exposes a database.
 
 #### SessionServices::with_event_outbox
 
@@ -10462,9 +10482,9 @@ Send-safe constructor for a per-binding [`bookclerk_plugin_sdk::GuestDatabase`](
 
 `GuestDatabase` trait objects are `?Send`, so named plugin database
 bindings cross into the vat task as factories and are constructed on the
-vat thread just before the per-job `PluginWorker.open`. The factory
-receives the job cancel flag and the host lease deadline so binding
-execute can abort and cap `deadlineUnixMs`.
+vat thread just before each `PluginWorker.open`. The factory receives the
+session's or the job's cancel flag and the host lease deadline (`0` for
+none), so binding execute can abort and cap `deadlineUnixMs`.
 
 ### SettingDestinationMap
 
