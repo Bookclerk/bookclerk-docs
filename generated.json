@@ -1553,6 +1553,7 @@
     "internals/crates/bookclerk_transcript/cut",
     "internals/crates/bookclerk_transcript/file",
     "internals/crates/bookclerk_transcript/hints",
+    "internals/crates/bookclerk_transcript/passages",
     "internals/crates/bookclerk_transcript/plan",
     "internals/crates/bookclerk_tray/README",
     "internals/crates/bookclerk_tray/menu",

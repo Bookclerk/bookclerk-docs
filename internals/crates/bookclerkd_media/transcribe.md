@@ -33,6 +33,13 @@ under the cache folder, and the next slice continues from there. A
 job an operator started for one edition runs to its end whatever else
 the node is doing.
 
+On a node that serves the library's text-embedding model the job also
+makes the vectors of what a transcript says
+(`crate::transcript_vectors`): of each transcript as it is stored,
+and, as the last part of a walk, of every transcript that has none in
+that model's space. A node with that model and no speech model does
+only this.
+
 ## Constants
 
 ### TRANSCRIPT_SUFFIX

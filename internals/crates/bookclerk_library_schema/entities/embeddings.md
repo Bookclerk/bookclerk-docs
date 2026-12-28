@@ -39,10 +39,14 @@ Row shape for this table (`DeriveEntityModel`).
 **Fields**
 
 - `id`: Surrogate primary key assigned by the database.
-- `target_kind`: What was embedded: `work` (a `works.id`) or `text` (a text shared
-  by every candidate that has it).
-- `target_id`: Id of the embedded target within `target_kind`: the work id, or the
-  SHA-256 hex of the text.
+- `target_kind`: What was embedded: `work` (a `works.id`), `narrative` (the plot
+  summary of a `works.id`), `text` (a text shared by every candidate
+  that has it), `transcript` (what an edition's stored transcript
+  says) or `section` (one two-minute window of it).
+- `target_id`: Id of the embedded target within `target_kind`: the work id, the
+  SHA-256 hex of the text, the edition id, or the edition id, the
+  transcript's write id and the window's start in milliseconds with
+  `:` between them.
 - `model`: What made `vector`: `@<plugin id>/<model id>`, or `local-hash-v1`
   for the stand-in.
 - `revision`: The model's digest of everything that decides its output; empty for

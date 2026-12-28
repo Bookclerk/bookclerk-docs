@@ -17,7 +17,9 @@ no clock, so they can be tested and fuzzed on their own:
   carry;
 - [`check`](check.md) says when a stretch's text looks wrong and should be made
   again;
-- [`mod@file`](file.md) is the transcript as it is stored beside the audio.
+- [`mod@file`](file.md) is the transcript as it is stored beside the audio;
+- [`passages`](passages.md) says which windows of a stored transcript a
+  text-embedding model reads, and makes one vector of several.
 
 Nothing here parses audio: the samples come from the confined media
 worker.
@@ -35,6 +37,7 @@ worker.
 - [`cut`](cut.md): Cutting speech audio into stretches at pauses.
 - [`file`](file.md): The transcript as it is stored beside the audio it was made from.
 - [`hints`](hints.md): The hints a speech-to-text run of a book carries.
+- [`passages`](passages.md): The passages of a transcript a text-embedding model reads (`docs/adr/transcripts.md`, *Vectors*).
 - [`plan`](plan.md): Which parts of a file a transcript covers.
 
 ## Functions

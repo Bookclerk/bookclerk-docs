@@ -956,6 +956,7 @@ the external guest RPC. This crate owns the greenfield schema
 - `store::MAX_WORKS_FILTER_VALUES`
 - `store::MAX_WORKS_FILTER_VALUE_BYTES`
 - `store::passage_backoff`
+- `store::section_target`
 - `store::NewVector`
 - `store::PassageWork`
 - `store::SpaceCoverage`
@@ -967,7 +968,9 @@ the external guest RPC. This crate owns the greenfield schema
 - `store::PASSAGE_MAX_BACKOFF`
 - `store::PASSAGE_REFRESH`
 - `store::VECTOR_KIND_NARRATIVE`
+- `store::VECTOR_KIND_SECTION`
 - `store::VECTOR_KIND_TEXT`
+- `store::VECTOR_KIND_TRANSCRIPT`
 - `store::VECTOR_KIND_WORK`
 - `store::series_tracks`
 - `store::sort_entries`
