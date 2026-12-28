@@ -470,6 +470,7 @@ the external guest RPC. This crate owns the greenfield schema
 - `store::work_detail::StoreGenres`
 - `store::work_detail::WorkDetail`
 - `store::work_detail::WorkGenre`
+- `store::work_search::plain_description`
 - `store::work_search::WorkSearchDoc`
 - `store::work_tags::normalize_work_tags`
 - `store::work_tags::parse_work_tags_request`

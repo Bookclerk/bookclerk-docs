@@ -8,7 +8,7 @@ Local SQLite engine for the database plugin (rusqlite SeaORM proxy).
 | [`open`](#open) | function | Opens a SQLite library file in WAL mode and returns a SeaORM proxy (no schema application). |
 | [`checkpoint_open_databases`](#checkpoint_open_databases) | function | Rolls back any open transaction on each open WAL library and copies its WAL into the database file (`wal_checkpoint(TRUNCATE)`). |
 | [`staged_unit_path`](#staged_unit_path) | function | Where a staged restore copy of a unit lives: a fresh file in the guest's own scratch directory (`TMPDIR`), never beside the live unit. The jailed guest has file-level grants for `library.db`, not its parent directory, so it cannot create or rename files there. |
-| [`open_staged_unit`](#open_staged_unit) | function | Opens a fresh staging database at `path` for a restore. |
+| [`open_staged_unit`](#open_staged_unit) | function | Opens a fresh staging database at `path` for a restore, creating its folder: Windows points `TEMP` in an AppContainer at a folder below the profile that nobody has made yet. |
 | [`assert_staged_constraints`](#assert_staged_constraints) | function | Fails when the staged database has a foreign-key violation or does not pass SQLite's integrity check. |
 | [`replace_with_staged`](#replace_with_staged) | function | Replaces the contents of the live database at `live` with the staged database at `staged` in one destination transaction. |
 | [`remove_staged_unit`](#remove_staged_unit) | function | Removes a staged restore database and its sidecars. Missing files are success. |
@@ -115,7 +115,9 @@ so it cannot create or rename files there.
 pub async fn open_staged_unit(path: &Path) -> Result<DatabaseConnection, DbErr>
 ```
 
-Opens a fresh staging database at `path` for a restore.
+Opens a fresh staging database at `path` for a restore, creating its
+folder: Windows points `TEMP` in an AppContainer at a folder below the
+profile that nobody has made yet.
 
 Foreign keys are not enforced while rows load (tables arrive in dependency
 order, but rows inside one table may reference each other);
@@ -123,7 +125,8 @@ order, but rows inside one table may reference each other);
 
 #### Errors
 
-Returns when `path` already exists or the database cannot be opened.
+Returns when `path` already exists, its folder cannot be created or the
+database cannot be opened.
 
 ### assert_staged_constraints
 

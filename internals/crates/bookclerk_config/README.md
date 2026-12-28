@@ -60,7 +60,6 @@ Product narrative: `docs/server/configuration.md`, `docs/server/diagnostics.md`.
 | [`PluginRegistryEntry`](#pluginregistryentry) | struct | One configured plugin registry source (`[[plugins.registries]]`). |
 | [`PluginsConfig`](#pluginsconfig) | struct | `[plugins]` — how external plugin guests are run. |
 | [`PluginsJailConfig`](#pluginsjailconfig) | struct | Optional global resource ceilings for plugin guest jails under `[plugins.jail]`. |
-| [`HeldSecret`](#heldsecret) | struct | A secret that is scrubbed from logs and diagnostics until this is dropped; made by `hold_secret`. |
 | [`RelayedLine`](#relayedline) | struct | One relayed line: its level and its text without the timestamp and level. |
 | [`AccessCode`](#accesscode) | struct | A report's access code: the credential that reads the report back from the collector or deletes it. Canonical form: exactly `ACCESS_CODE_LENGTH` characters of `ACCESS_CODE_ALPHABET`, no separators. `Debug` never prints it. |
 | [`ReportId`](#reportid) | struct | A report ID the collector assigned: a version-4 UUID in lowercase hyphenated form. |
@@ -71,6 +70,7 @@ Product narrative: `docs/server/configuration.md`, `docs/server/diagnostics.md`.
 | [`LookupFix`](#lookupfix) | struct | The fix recorded for the report's tracking issue. |
 | [`LookupIssue`](#lookupissue) | struct | A GitHub issue that tracks the report. |
 | [`LookupReport`](#lookupreport) | struct | A stored report as the collector returns it. |
+| [`SecretHold`](#secrethold) | struct | Keeps a value somebody typed registered until dropped, plus a minute for log lines still on their way. From `hold_secret`. |
 | [`AuthConfig`](#authconfig) | struct | Auth encryption settings (`[auth]` section). |
 | [`Config`](#config) | struct | Top-level Bookclerk configuration. |
 | [`DaemonAuthConfig`](#daemonauthconfig) | struct | Operator token / session settings for the daemon HTTP API. |
@@ -119,6 +119,7 @@ Product narrative: `docs/server/configuration.md`, `docs/server/diagnostics.md`.
 | [`IssueState`](#issuestate) | enum | Whether a GitHub issue is open. |
 | [`LookupError`](#lookuperror) | enum | Why a lookup or delete did not succeed. |
 | [`LookupReplyError`](#lookupreplyerror) | enum | Why a collector answer was refused. |
+| [`SealedContent`](#sealedcontent) | enum | What a sealed row holds, which decides how much of it is secret. |
 | [`AudioQuality`](#audioquality) | enum | Audible download bitrate tier (`high` / `normal` in TOML). |
 | [`KeyStoreKind`](#keystorekind) | enum | Where an install keeps the library's data-encryption key. |
 | [`NodeApiMode`](#nodeapimode) | enum | How branch nodes may reach the node API (`[daemon.node_api] mode`). |
@@ -187,19 +188,19 @@ Product narrative: `docs/server/configuration.md`, `docs/server/diagnostics.md`.
 | [`node_limits`](#node_limits) | function | This process's cgroup v2 CPU and memory limits, or `None` when it has neither (or the platform has no cgroups). |
 | [`host_cpu_rate_max`](#host_cpu_rate_max) | function | Host CPU rate ceiling in one-core percent units (`logical_cpus × 100`). |
 | [`node_logical_cpus`](#node_logical_cpus) | function | Logical CPUs visible to this process (at least 1). |
-| [`contains_registered_secret`](#contains_registered_secret) | function | True if `haystack` still contains any registered exact secret (post-redaction check). |
-| [`hold_secret`](#hold_secret) | function | Scrubs `value` like `register_secret`, but only until the answer is dropped. For a value that anyone can send, such as the password of a sign-in attempt: registered for good, those would pile up, and a stranger could choose words to blank out of the logs. Holders are counted, and a value that is also registered stays so. |
+| [`create_new_private_file`](#create_new_private_file) | function | Creates `path` for writing, where nothing may exist yet: not even a symbolic link is followed. |
+| [`create_private_dir`](#create_private_dir) | function | Creates `path` closed to other users. Missing folders above it get the permissions new folders usually have, since others may need them. A folder that exists keeps its permissions. |
+| [`create_private_dir_all`](#create_private_dir_all) | function | Creates `path` and the missing folders above it, each closed to other users. Folders that exist keep their permissions. |
+| [`create_private_file`](#create_private_file) | function | Creates `path` for writing, or empties the file there. |
+| [`replace_private_file`](#replace_private_file) | function | Replaces `target` with `bytes` in one step, through a private file beside it that is on disk before it takes the name. An existing file's owner and permissions are kept. |
+| [`warn_if_open_to_others`](#warn_if_open_to_others) | function | Logs a warning when other users of this machine can open the files folder, or read `config.toml` through a folder that lets them in. For a daemon's start. |
 | [`is_sensitive_field`](#is_sensitive_field) | function | Returns true when a tracing field name should never be logged in cleartext. |
 | [`is_upload_identifying_field`](#is_upload_identifying_field) | function | Field names scrubbed from **remote** diagnostics uploads in addition to `is_sensitive_field`. Local journal/stderr may still show them. |
 | [`redact_field_value`](#redact_field_value) | function | Redact a field value: sensitive names are fully replaced; others are scrubbed. |
 | [`redact_str`](#redact_str) | function | Scrub known secrets: exact registered values, then pattern matches. |
-| [`register_secret`](#register_secret) | function | Register a known secret so it is always scrubbed from logs and diagnostics. |
-| [`register_secret_bytes`](#register_secret_bytes) | function | Registers one secret value given as bytes, when it is UTF-8 text. |
-| [`register_secrets`](#register_secrets) | function | Register several secrets at once. |
 | [`register_secrets_from_env`](#register_secrets_from_env) | function | Register secrets commonly present in the process environment / config. |
 | [`sanitize_for_remote_upload`](#sanitize_for_remote_upload) | function | Extra sanitization for payloads that leave the machine (collector / B2). |
 | [`truncate_upload_message`](#truncate_upload_message) | function | Cap message length used in remote diagnostics events. |
-| [`unregister_secret`](#unregister_secret) | function | Forget a secret `register_secret` registered, with its encoded forms, once nothing in the process holds it any more (a short-lived bearer token whose holder was dropped), so per-request credentials do not pile up in the registry every log line is checked against. Lines captured while it was registered were scrubbed then. Only for values unique to one holder: the registry keeps no count, so a value two holders share would stop being scrubbed for both. |
 | [`parse_relayed_line`](#parse_relayed_line) | function | Splits a tracing-format prefix (optional timestamp, then a level word) off a relayed stderr line. |
 | [`find_report`](#find_report) | function | The report with this ID in the history, if it is there. |
 | [`load_report_history`](#load_report_history) | function | Reads the report history, oldest first. |
@@ -215,6 +216,17 @@ Product narrative: `docs/server/configuration.md`, `docs/server/diagnostics.md`.
 | [`secret_var`](#secret_var) | function | `secret_var_os` as text; `None` too for a value that isn't UTF-8. |
 | [`secret_var_os`](#secret_var_os) | function | The value of secret variable `name`, from the environment or as `take_environment_secrets` took it. |
 | [`take_environment_secrets`](#take_environment_secrets) | function | Moves the secrets out of this process's environment. |
+| [`contains_registered_secret`](#contains_registered_secret) | function | True if `haystack` still contains any registered secret, in any of its encoded forms (the check after redaction). |
+| [`hold_secret`](#hold_secret) | function | Registers a value a signed-in person typed, such as a store password, for as long as the attempt that uses it runs. |
+| [`register_sealed_secret`](#register_sealed_secret) | function | Registers the plaintext of one sealed row while the row exists. |
+| [`register_secret`](#register_secret) | function | Register a known secret so it is always scrubbed from logs and diagnostics, for the life of the process. |
+| [`register_secret_bytes`](#register_secret_bytes) | function | Registers the secrets of a credential handed to this process, as `register_temporary_secret` does. In a JSON credential, the strings count that are under a secret's name or aren't plainly words. |
+| [`register_secret_url`](#register_secret_url) | function | Registers a connection URL and, on its own, the password in it: a driver's error quotes the password or a rewritten URL, not the text the operator configured. |
+| [`register_secrets`](#register_secrets) | function | Register several secrets at once, as `register_secret` does. |
+| [`register_temporary_secret`](#register_temporary_secret) | function | Registers a secret with no owner in this process, such as a one-time code or a token another machine will use, for a week. |
+| [`retire_sealed_secrets`](#retire_sealed_secrets) | function | Lets go of the plaintext of every sealed row `matches` picks, for rows that were deleted. Their values stay registered for another hour. |
+| [`unregister_secret`](#unregister_secret) | function | Forget a secret `register_secret` or `register_temporary_secret` registered, once nothing in the process holds it any more. Lines captured while it was registered were scrubbed then. A value that is also held or sealed stays registered for that. |
+| [`url_passwords`](#url_passwords) | function | The passwords as written in the userinfo of `url`, a whole URL. |
 | [`read_node_api_spki_pin`](#read_node_api_spki_pin) | function | The SPKI pin of the daemon's self-signed node API certificate, once the daemon has generated it. Enrollment links carry it in `[daemon.node_api] mode = "self_signed"`. |
 | [`Result`](#result) | type alias | Result alias for configuration load and validation helpers in this crate. |
 | [`AUTH_PASSWORD_CREDENTIAL`](#auth_password_credential) | constant | The systemd credential name the password is read from, in `$CREDENTIALS_DIRECTORY` (`LoadCredentialEncrypted=bookclerk-auth-password`). |
@@ -2608,19 +2620,6 @@ Clamp CPU / extra-process ceilings into host-safe ranges when set.
 
 Implements: `Clone`, `Debug`, `Default`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`
 
-### HeldSecret
-
-```rust
-pub struct HeldSecret {
-    /* private fields */
-}
-```
-
-A secret that is scrubbed from logs and diagnostics until this is
-dropped; made by [`hold_secret`](#hold_secret).
-
-Implements: `Debug`, `Drop`
-
 ### RelayedLine
 
 ```rust
@@ -2893,6 +2892,19 @@ A stored report as the collector returns it.
 
 Implements: `Clone`, `Debug`, `Eq`, `PartialEq`, `Serialize`
 
+### SecretHold
+
+```rust
+pub struct SecretHold {
+    /* private fields */
+}
+```
+
+Keeps a value somebody typed registered until dropped, plus a minute for
+log lines still on their way. From [`hold_secret`](#hold_secret).
+
+Implements: `Debug`, `Drop`
+
 ### AuthConfig
 
 ```rust
@@ -2909,8 +2921,8 @@ Bookclerk always encrypts credentials via the process DEK (`master.key`).
 Set `BOOKCLERK_AUTH_PASSWORD` or `BOOKCLERK_AUTH_PASSWORD_FILE` (preferred)
 or `[auth].password` to wrap the
 DEK with a passphrase at rest (`BCK1` → `BCK2`). A later password can be
-applied via CLI (`config master-key wrap` / `config set auth.password`) or
-daemon config reload — no GUI in this surface.
+applied via CLI (`config master-key wrap`) or daemon config reload — no GUI
+in this surface.
 
 **Fields**
 
@@ -3115,6 +3127,9 @@ Stages a same-directory temp file, `fsync`s it, then atomically replaces
 On Unix, `rename` replaces the destination. On Windows, `std::fs::rename`
 cannot replace an existing file, so this uses `MoveFileExW` with
 `MOVEFILE_REPLACE_EXISTING` instead of delete-then-rename.
+
+The file may hold passwords, so a new one is readable by this user
+only. One that exists keeps the permissions it has.
 
 ##### Errors
 
@@ -4865,6 +4880,27 @@ Why a collector answer was refused.
 
 Implements: `Clone`, `Copy`, `Debug`, `Display`, `Eq`, `Error`, `PartialEq`
 
+### SealedContent
+
+```rust
+pub enum SealedContent {
+    Credential,
+    Setting,
+}
+```
+
+What a sealed row holds, which decides how much of it is secret.
+
+**Variants**
+
+- `Credential`: A sign-in as a store or another library gave it, whose JSON describes
+  the account beside its tokens; those labels must stay readable.
+- `Setting`: A value somebody declared secret, such as a plugin's secret setting:
+  all of it, and when it is JSON each string in it that is not under a
+  descriptive name, even an ordinary word.
+
+Implements: `Clone`, `Copy`, `Debug`, `Eq`, `PartialEq`
+
 ### AudioQuality
 
 ```rust
@@ -5841,29 +5877,113 @@ pub fn node_logical_cpus() -> u32
 
 Logical CPUs visible to this process (at least 1).
 
-### contains_registered_secret
+### create_new_private_file
 
 ```rust
-pub fn contains_registered_secret(haystack: &str) -> bool
+pub fn create_new_private_file(path: &Path) -> Result<File>
 ```
 
-True if `haystack` still contains any registered exact secret (post-redaction check).
-
-### hold_secret
-
-```rust
-pub fn hold_secret(value: impl AsRef<str>) -> HeldSecret
-```
-
-Scrubs `value` like [`register_secret`](#register_secret), but only until the answer is
-dropped. For a value that anyone can send, such as the password of a
-sign-in attempt: registered for good, those would pile up, and a stranger
-could choose words to blank out of the logs. Holders are counted, and a
-value that is also registered stays so.
+Creates `path` for writing, where nothing may exist yet: not even a
+symbolic link is followed.
 
 #### Arguments
 
-* `value` - The secret. Fewer than 6 characters are not scrubbed.
+* `path` - The file; its folder must exist.
+
+#### Errors
+
+Returns an I/O error when something is there already or the file can't be
+created.
+
+### create_private_dir
+
+```rust
+pub fn create_private_dir(path: &Path) -> Result<()>
+```
+
+Creates `path` closed to other users. Missing folders above it get the
+permissions new folders usually have, since others may need them. A folder
+that exists keeps its permissions.
+
+#### Arguments
+
+* `path` - The folder.
+
+#### Errors
+
+Returns an I/O error when a folder can't be created.
+
+### create_private_dir_all
+
+```rust
+pub fn create_private_dir_all(path: &Path) -> Result<()>
+```
+
+Creates `path` and the missing folders above it, each closed to other
+users. Folders that exist keep their permissions.
+
+#### Arguments
+
+* `path` - The folder.
+
+#### Errors
+
+Returns an I/O error when a folder can't be created.
+
+### create_private_file
+
+```rust
+pub fn create_private_file(path: &Path) -> Result<File>
+```
+
+Creates `path` for writing, or empties the file there.
+
+An existing file others could open is closed to them before its first new
+byte. A device or a pipe is opened as it is.
+
+#### Arguments
+
+* `path` - The file; its folder must exist.
+
+#### Errors
+
+Returns an I/O error when the file can't be opened, or is another user's
+and stays open to others.
+
+### replace_private_file
+
+```rust
+pub fn replace_private_file(target: &Path, bytes: &[u8]) -> Result<()>
+```
+
+Replaces `target` with `bytes` in one step, through a private file beside
+it that is on disk before it takes the name. An existing file's owner and
+permissions are kept.
+
+#### Arguments
+
+* `target` - The file; its folder must exist.
+* `bytes` - Its new content.
+
+#### Errors
+
+Returns an I/O error when the new file can't be written or renamed, or
+when people who can read `target` could not read a file this user makes;
+`target` is as it was then.
+
+### warn_if_open_to_others
+
+```rust
+pub fn warn_if_open_to_others(paths: &Paths)
+```
+
+Logs a warning when other users of this machine can open the files
+folder, or read `config.toml` through a folder that lets them in. For a
+daemon's start.
+
+#### Arguments
+
+* `paths` - The install's resolved paths.
 
 ### is_sensitive_field
 
@@ -5898,44 +6018,6 @@ pub fn redact_str(input: &str) -> String
 
 Scrub known secrets: exact registered values, then pattern matches.
 
-### register_secret
-
-```rust
-pub fn register_secret(value: impl AsRef<str>)
-```
-
-Register a known secret so it is always scrubbed from logs and diagnostics.
-
-Call this whenever a passphrase, OAuth token, AWS key, etc. enters process
-memory. Values shorter than 6 characters are ignored.
-
-Also registers common encodings (percent-encoding, `+` for spaces) so a secret
-cannot slip through via URL/query embedding.
-
-### register_secret_bytes
-
-```rust
-pub fn register_secret_bytes(value: &[u8])
-```
-
-Registers one secret value given as bytes, when it is UTF-8 text.
-
-A JSON credential (a token bundle) also registers each string inside
-it, at any depth, since a log quotes the token field rather than the
-whole document. Bytes that are not UTF-8 register nothing: the text
-scrubber can never see them in a log line.
-
-### register_secrets
-
-```rust
-pub fn register_secrets<I, S>(values: I)
-where
-    I: IntoIterator<Item = S>,
-    S: AsRef<str>,
-```
-
-Register several secrets at once.
-
 ### register_secrets_from_env
 
 ```rust
@@ -5965,20 +6047,6 @@ pub fn truncate_upload_message(message: &str) -> String
 ```
 
 Cap message length used in remote diagnostics events.
-
-### unregister_secret
-
-```rust
-pub fn unregister_secret(value: impl AsRef<str>)
-```
-
-Forget a secret [`register_secret`](#register_secret) registered, with its encoded forms,
-once nothing in the process holds it any more (a short-lived bearer
-token whose holder was dropped), so per-request credentials do not pile
-up in the registry every log line is checked against. Lines captured
-while it was registered were scrubbed then. Only for values unique to
-one holder: the registry keeps no count, so a value two holders share
-would stop being scrubbed for both.
 
 ### parse_relayed_line
 
@@ -6278,6 +6346,153 @@ the first statement of `main`, before anything starts a thread: it writes
 to the environment, which another thread could be reading.
 
 A second call takes what was set since the first.
+
+### contains_registered_secret
+
+```rust
+pub fn contains_registered_secret(haystack: &str) -> bool
+```
+
+True if `haystack` still contains any registered secret, in any of its
+encoded forms (the check after redaction).
+
+### hold_secret
+
+```rust
+pub fn hold_secret(value: &str) -> SecretHold
+```
+
+Registers a value a signed-in person typed, such as a store password,
+for as long as the attempt that uses it runs.
+
+The person picks the value, so it must not stay: a "password" like
+`user_id=42` would otherwise blank that text in every log line until the
+daemon restarts. One that works is registered again as part of the
+credential it is sealed in.
+
+### register_sealed_secret
+
+```rust
+pub fn register_sealed_secret(row: &str, content: SealedContent, plaintext: &[u8])
+```
+
+Registers the plaintext of one sealed row while the row exists.
+
+Called where rows are sealed and unsealed, so no caller has to remember
+to. Registering a new plaintext lets go of older ones, an hour later;
+registering the same one again is cheap.
+
+#### Arguments
+
+* `row` - What identifies the row in its table.
+* `content` - What the row holds.
+* `plaintext` - The unsealed bytes.
+
+### register_secret
+
+```rust
+pub fn register_secret(value: impl AsRef<str>)
+```
+
+Register a known secret so it is always scrubbed from logs and
+diagnostics, for the life of the process.
+
+For configuration and process credentials. Values shorter than 6 bytes
+are ignored. A value that comes and goes uses
+[`register_temporary_secret`](#register_temporary_secret), [`hold_secret`](#hold_secret) or
+[`register_sealed_secret`](#register_sealed_secret), so it does not stay in the registry every
+log line is checked against.
+
+Percent-encoded, base64, JSON-escaped and `Debug`-escaped forms are
+scrubbed as well.
+
+### register_secret_bytes
+
+```rust
+pub fn register_secret_bytes(value: &[u8])
+```
+
+Registers the secrets of a credential handed to this process, as
+[`register_temporary_secret`](#register_temporary_secret) does. In a JSON credential, the strings
+count that are under a secret's name or aren't plainly words.
+
+### register_secret_url
+
+```rust
+pub fn register_secret_url(url: &str)
+```
+
+Registers a connection URL and, on its own, the password in it: a
+driver's error quotes the password or a rewritten URL, not the text the
+operator configured.
+
+A password that is a word log lines need, such as `bookclerk` or the
+URL's own user or database, is registered only as part of the URL. On its
+own it would blank that word everywhere and say what the password is.
+
+### register_secrets
+
+```rust
+pub fn register_secrets<I, S>(values: I)
+where
+    I: IntoIterator<Item = S>,
+    S: AsRef<str>,
+```
+
+Register several secrets at once, as [`register_secret`](#register_secret) does.
+
+### register_temporary_secret
+
+```rust
+pub fn register_temporary_secret(value: impl AsRef<str>)
+```
+
+Registers a secret with no owner in this process, such as a one-time
+code or a token another machine will use, for a week.
+
+Temporary values share a fixed budget. Past it the one closest to its
+end is let go, so requests can't grow the registry without bound.
+
+A token that lives longer is registered again each time it is accepted:
+the week then runs from its last use, and a restart doesn't lose it. That
+is cheap, since a claim with most of its week left is only looked up.
+
+### retire_sealed_secrets
+
+```rust
+pub fn retire_sealed_secrets(matches: impl Fn(&str) -> bool)
+```
+
+Lets go of the plaintext of every sealed row `matches` picks, for rows
+that were deleted. Their values stay registered for another hour.
+
+#### Arguments
+
+* `matches` - Given a row as [`register_sealed_secret`](#register_sealed_secret) was, whether it
+  is gone.
+
+### unregister_secret
+
+```rust
+pub fn unregister_secret(value: impl AsRef<str>)
+```
+
+Forget a secret [`register_secret`](#register_secret) or [`register_temporary_secret`](#register_temporary_secret)
+registered, once nothing in the process holds it any more. Lines
+captured while it was registered were scrubbed then. A value that is
+also held or sealed stays registered for that.
+
+### url_passwords
+
+```rust
+pub fn url_passwords(url: &str) -> Vec<&str>
+```
+
+The passwords as written in the userinfo of `url`, a whole URL.
+
+A password should have `/`, `?`, `#` and `@` escaped. People paste ones
+that don't, so a URL that can be read two ways gives both readings, and
+an empty list means there is no password in either.
 
 ### read_node_api_spki_pin
 

@@ -5,13 +5,15 @@ Import/export classic Libation Files and native Bookclerk backups.
 ## Audience
 
 CLI migration commands and host tooling. Converts classic Libation directories
-into Bookclerk `files` layouts, and round-trips native `.tar.zst` backups.
+into Bookclerk `files` layouts, and round-trips native `.tar.gz` backups.
 
 | Item | Kind | Summary |
 | --- | --- | --- |
 | [`ClassicSource`](#classicsource) | struct | Paths discovered in a classic Libation Files directory. |
 | [`LibationExportOptions`](#libationexportoptions) | struct | Options for Libation-compatible export. |
 | [`LibationExportSummary`](#libationexportsummary) | struct | Summary of a Libation export. |
+| [`LibationBook`](#libationbook) | struct | One title of a classic Libation library. |
+| [`LibationDbLimits`](#libationdblimits) | struct | How much of a Libation library is read before the import gives up. |
 | [`NativeExportOptions`](#nativeexportoptions) | struct | Options for exporting a native backup. |
 | [`NativeExportSummary`](#nativeexportsummary) | struct | Summary of a native export. |
 | [`NativeImportOptions`](#nativeimportoptions) | struct | Options for importing a native backup. |
@@ -20,13 +22,15 @@ into Bookclerk `files` layouts, and round-trips native `.tar.zst` backups.
 | [`MigrateOptions`](#migrateoptions) | struct | Options for a full classic Libation Files directory import. |
 | [`MigrateSummary`](#migratesummary) | struct | Summary of a migration run. |
 | [`MigrateError`](#migrateerror) | enum | Errors from Libation import / native backup export and import. |
+| [`NativeLibrary`](#nativelibrary) | enum | Where an install's library is, for `export_native`. |
 | [`import_accounts`](#import_accounts) | function | Import account metadata from `AccountsSettings.json`. |
 | [`write_classic_storefront_file`](#write_classic_storefront_file) | function | Writes `AccountsSettings.json` from library identity rows. |
 | [`discover_source`](#discover_source) | function | Discover importable files under `root`. |
 | [`export_libation`](#export_libation) | function | Write Settings.json and LibationContext.db. |
 | [`load_audio_paths`](#load_audio_paths) | function | Load audio paths keyed by ASIN. |
+| [`read_libation_db`](#read_libation_db) | function | Reads the titles of a classic `LibationContext.db`. |
 | [`import_library_db`](#import_library_db) | function | Import books from classic EF Core SQLite `LibationContext.db`. |
-| [`export_native`](#export_native) | function | Export Bookclerk files-dir essentials into a `.tar.gz` archive. |
+| [`export_native`](#export_native) | function | Export Bookclerk files-dir essentials into a `.tar.gz` archive that only its owner can read. |
 | [`import_native`](#import_native) | function | Restore a native backup archive into `dest_files_dir`. |
 | [`apply_settings_json`](#apply_settings_json) | function | Apply classic Settings.json keys onto `config`. |
 | [`config_to_settings_json`](#config_to_settings_json) | function | Best-effort reverse of `apply_settings_json` for Libation Settings.json export. |
@@ -110,17 +114,114 @@ Summary of a Libation export.
 
 Implements: `Clone`, `Debug`, `Default`, `Deserialize<'de>`, `Serialize`
 
+### LibationBook
+
+```rust
+pub struct LibationBook {
+    pub asin: String,
+    pub title: String,
+    pub subtitle: String,
+    pub locale: String,
+    pub content_type: i64,
+    pub length_minutes: Option<i64>,
+    pub is_abridged: bool,
+    pub date_published: Option<String>,
+    pub account: String,
+    pub date_added: Option<String>,
+    pub book_status: i64,
+    pub tags: Option<String>,
+    pub rating_overall: Option<f32>,
+    pub rating_performance: Option<f32>,
+    pub rating_story: Option<f32>,
+    pub is_finished: bool,
+    pub authors: Option<String>,
+    pub narrators: Option<String>,
+    pub series_name: Option<String>,
+    pub series_order: Option<String>,
+    pub series_asin: Option<String>,
+}
+```
+
+One title of a classic Libation library.
+
+**Fields**
+
+- `asin`: Audible product id (`AudibleProductId`); empty rows are skipped.
+- `title`: Classic `Books.Title` without the subtitle suffix.
+- `subtitle`: Classic subtitle; empty string when the column is null.
+- `locale`: Marketplace locale (`us`, `uk`, …); defaults to `us` when missing.
+- `content_type`: Classic EF Core `ContentType` discriminant mapped via `content_kind_from_classic`.
+- `length_minutes`: Runtime in minutes from `LengthInMinutes`, when present.
+- `is_abridged`: True when classic `IsAbridged` is non-zero.
+- `date_published`: Classic publish date string; parsed when it is imported.
+- `account`: Classic `LibraryBooks.Account` id used to look up the Bookclerk account.
+- `date_added`: Classic `DateAdded` string used as `purchased_at` when parseable.
+- `book_status`: Classic `UserDefinedItem.BookStatus` mapped onto the acquire status.
+- `tags`: Operator tags from `UserDefinedItem.Tags`.
+- `rating_overall`: Overall star rating from classic `Rating_OverallRating`.
+- `rating_performance`: Narration/performance star rating from classic `Rating_PerformanceRating`.
+- `rating_story`: Story star rating from classic `Rating_StoryRating`.
+- `is_finished`: True when classic `IsFinished` is non-zero.
+- `authors`: Comma-separated contributor names with classic role 1 (authors).
+- `narrators`: Comma-separated contributor names with classic role 2 (narrators).
+- `series_name`: First linked series name, when the title belongs to a series.
+- `series_order`: Classic series `Order` string; cleared for podcast parents on import.
+- `series_asin`: Audible series id (`AudibleSeriesId`) of the first linked series.
+
+#### LibationBook::text_bytes
+
+```rust
+pub fn text_bytes(&self) -> usize
+```
+
+Bytes of text the title holds.
+
+Implements: `Clone`, `Debug`, `PartialEq`
+
+### LibationDbLimits
+
+```rust
+pub struct LibationDbLimits {
+    pub max_file_bytes: u64,
+    pub max_books: usize,
+    pub max_text_bytes: usize,
+    pub deadline: Duration,
+}
+```
+
+How much of a Libation library is read before the import gives up.
+
+**Fields**
+
+- `max_file_bytes`: Largest database file, in bytes.
+- `max_books`: Most titles.
+- `max_text_bytes`: Most bytes of text over all titles.
+- `deadline`: Longest the whole read may take.
+
+#### LibationDbLimits::DEFAULT
+
+```rust
+pub const DEFAULT: Self = _
+```
+
+What an import uses: a 4 GiB file, 200,000 titles, 256 MiB of text and
+two minutes. A library of thousands of titles takes about a second.
+
+Implements: `Clone`, `Copy`, `Debug`, `Eq`, `PartialEq`
+
 ### NativeExportOptions
 
 ```rust
 pub struct NativeExportOptions {
     pub files_dir: PathBuf,
+    pub library: NativeLibrary,
     pub dest: PathBuf,
     pub bookclerk_version: String,
     pub include_plugin_manifests: bool,
     pub include_cache: bool,
     pub include_logs: bool,
     pub include_plugin_databases: bool,
+    pub stop: Arc<AtomicBool>,
 }
 ```
 
@@ -129,6 +230,7 @@ Options for exporting a native backup.
 **Fields**
 
 - `files_dir`: Bookclerk or Libation files directory root for this operation.
+- `library`: Where the library is, and so what goes in as `library.db`.
 - `dest`: Destination archive path. Absolute, or relative to the process cwd.
   This is an operator choice and is not jailed under [`Self::files_dir`](#nativeexportoptions).
 - `bookclerk_version`: Bookclerk version string recorded in the backup manifest.
@@ -136,6 +238,8 @@ Options for exporting a native backup.
 - `include_cache`: Include `cache/` (large; off by default).
 - `include_logs`: Include `logs/` (off by default).
 - `include_plugin_databases`: Include `plugin-databases/` (SQLite binding files; plugin DDL is not migrated).
+- `stop`: Set from another thread to give the export up, for a caller that has
+  a person waiting.
 
 Implements: `Clone`, `Debug`
 
@@ -146,6 +250,7 @@ pub struct NativeExportSummary {
     pub archive: String,
     pub files: usize,
     pub included: Vec<String>,
+    pub warnings: Vec<String>,
 }
 ```
 
@@ -153,9 +258,10 @@ Summary of a native export.
 
 **Fields**
 
-- `archive`: Path to the native backup `.tar.zst` (or similar) archive.
+- `archive`: Path to the native backup's `.tar.gz` archive.
 - `files`: Count of files packaged or restored.
 - `included`: Logical paths included in the archive.
+- `warnings`: What was left out and why.
 
 Implements: `Clone`, `Debug`, `Default`, `Deserialize<'de>`, `Serialize`
 
@@ -174,7 +280,7 @@ Options for importing a native backup.
 
 **Fields**
 
-- `archive`: Path to the native backup `.tar.zst` (or similar) archive.
+- `archive`: Path to the native backup's `.tar.gz` archive.
 - `dest_files_dir`: Destination Bookclerk files directory for import.
 - `force`: When true, overwrite existing data instead of failing on conflict.
 - `dry_run`: When true, report what would change without writing files.
@@ -296,6 +402,7 @@ Implements: `Clone`, `Debug`, `Default`, `Deserialize<'de>`, `Serialize`
 ```rust
 pub enum MigrateError {
     Source(String),
+    Backup(BackupError),
     Settings(String),
     Accounts(String),
     Library(String),
@@ -312,6 +419,7 @@ Errors from Libation import / native backup export and import.
 **Variants**
 
 - `Source`: Failure while reading or interpreting the migration source tree.
+- `Backup`: A native backup is damaged, or holds something a backup may not.
 - `Settings`: Failure while importing or exporting settings.
 - `Accounts`: Failure while importing or exporting accounts / credentials.
 - `Library`: Error propagated from [`bookclerk_library`](../bookclerk_library/README.md).
@@ -321,7 +429,30 @@ Errors from Libation import / native backup export and import.
 - `Sqlite`: SQLite error while reading a classic Libation database.
 - `Other`: Opaque error wrapped from `anyhow`.
 
-Implements: `Debug`, `Display`, `Error`, `From<ConfigError>`, `From<Error>`, `From<LibraryError>`
+Implements: `Debug`, `Display`, `Error`, `From<BackupError>`, `From<ConfigError>`, `From<Error>`, `From<LibraryError>`
+
+### NativeLibrary
+
+```rust
+pub enum NativeLibrary {
+    Copy(PathBuf),
+    Empty,
+    Elsewhere,
+}
+```
+
+Where an install's library is, for [`export_native`](#export_native).
+
+**Variants**
+
+- `Copy`: It is the files folder's `library.db`, and this closed file is a copy
+  of it. The live file is never packaged: a daemon may be writing it,
+  and its latest writes sit in `library.db-wal`.
+- `Empty`: It has no schema yet, so nothing is packaged.
+- `Elsewhere`: It is on a server or in another folder. Nothing is packaged and the
+  summary says so.
+
+Implements: `Clone`, `Debug`, `Eq`, `PartialEq`
 
 ## Functions
 
@@ -450,6 +581,28 @@ On success, the inner `AudioPathMap` value.
 
 Returns an error when the underlying I/O, parse, network, or store operation fails.
 
+### read_libation_db
+
+```rust
+pub fn read_libation_db(
+    path: &Path,
+    limits: &LibationDbLimits,
+) -> Result<Vec<LibationBook>>
+```
+
+Reads the titles of a classic `LibationContext.db`.
+
+#### Arguments
+
+* `path` - The database file. It is opened read-only.
+* `limits` - When to give up.
+
+#### Errors
+
+Returns [`MigrateError::Library`](#migrateerror) when the file is not a Libation library,
+is damaged, uses a view or a virtual table where Libation has a table, or
+passes one of `limits`.
+
 ### import_library_db
 
 ```rust
@@ -481,7 +634,8 @@ On success, the inner `LibraryImportSummary` value.
 
 #### Errors
 
-Returns an error when the underlying I/O, parse, network, or store operation fails.
+Returns an error when the file is not a Libation library, holds more than
+[`read_libation_db`](#read_libation_db) accepts, or a store write fails.
 
 ### export_native
 
@@ -489,19 +643,26 @@ Returns an error when the underlying I/O, parse, network, or store operation fai
 pub fn export_native(opts: NativeExportOptions) -> Result<NativeExportSummary>
 ```
 
-Export Bookclerk files-dir essentials into a `.tar.gz` archive.
+Export Bookclerk files-dir essentials into a `.tar.gz` archive that only
+its owner can read.
+
+Every file goes through the rules [`import_native`](#import_native)
+applies, so an archive this writes is one that restores.
 
 #### Arguments
 
-* `opts` - Options struct for this operation.
+* `opts` - What to package and where to write it.
 
 #### Returns
 
-On success, the inner `NativeExportSummary` value.
+What was packaged, and a warning for each file left out.
 
 #### Errors
 
-Returns an error when the underlying I/O, parse, network, or store operation fails.
+Returns an error when a file can't be read or the archive can't be
+written, when a folder to package holds a link, and when a plugin database
+changed while it was copied, and when it was told to stop. A file that was
+at `dest` is still there then, as it was.
 
 ### import_native
 
@@ -511,17 +672,25 @@ pub fn import_native(opts: NativeImportOptions) -> Result<NativeImportSummary>
 
 Restore a native backup archive into `dest_files_dir`.
 
+The archive may hold only what [`export_native`](#export_native)
+writes: `manifest.json`, `config.toml`, `library.db`, `plugin.toml` files,
+and files under `cache/`, `logs/` and `plugin-databases/`. Anything else,
+such as a `master.key` or a link, refuses the archive before a file is
+written. Restored files are readable by their owner only.
+
 #### Arguments
 
-* `opts` - Options struct for this operation.
+* `opts` - The archive, the files folder and whether to overwrite.
 
 #### Returns
 
-On success, the inner `NativeImportSummary` value.
+What was restored, and a warning for each file left as it was.
 
 #### Errors
 
-Returns an error when the underlying I/O, parse, network, or store operation fails.
+Returns [`MigrateError::Backup`](#migrateerror) when the archive is damaged, too large or
+holds something a backup may not, and an I/O error when a file can't be
+read or written.
 
 ### apply_settings_json
 

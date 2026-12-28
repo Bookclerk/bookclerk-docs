@@ -313,6 +313,9 @@ pub async fn delete_secret_on<C: ConnectionTrait>(
 
 Delete a secret by composite key on an open connection or transaction.
 
+Log redaction keeps the value: the transaction may still roll back and
+leave the row in place.
+
 #### Errors
 
 Returns an error when the operation fails.

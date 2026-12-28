@@ -15,6 +15,9 @@ when it overreaches. It never opens a file itself:
   headers.
 - [`ExtractReport::validate`](#extractreportvalidate) re-checks a report that crossed a process
   boundary, because the code that produced it parsed untrusted bytes.
+- [`read_backup`](#read_backup) reads the `.tar.gz` that `bookclerk import native`
+  restores, and refuses it whole when it holds anything else than an
+  export writes.
 
 The same code runs in the confined media worker's `extract` job, in the
 `archive_extract` fuzz target (over an in-memory sink) and in the unit
@@ -29,6 +32,9 @@ themselves.
 | --- | --- | --- |
 | [`Sink`](#sink) | trait | Where an extraction writes its files. |
 | [`Limits`](#limits) | struct | The caps one extraction runs under. |
+| [`BackupFile`](#backupfile) | struct | One file a backup may hold. |
+| [`BackupLimits`](#backuplimits) | struct | The caps one backup is read under. |
+| [`BackupNames`](#backupnames) | struct | The files admitted to one backup so far. |
 | [`EntryPath`](#entrypath) | struct | A relative path that stays inside the folder it is joined to. |
 | [`FoldedNames`](#foldednames) | struct | The files written so far, by folded name, and the folders they imply. |
 | [`ExtractReport`](#extractreport) | struct | What one extraction did. |
@@ -37,6 +43,9 @@ themselves.
 | [`DirSink`](#dirsink) | struct | Writes files under one folder on disk, which should start empty. |
 | [`MemorySink`](#memorysink) | struct | Keeps files in memory, for tests and the fuzz target. |
 | [`ArchiveFormat`](#archiveformat) | enum | The archive formats Bookclerk expands. |
+| [`BackupError`](#backuperror) | enum | Why a backup was not read. |
+| [`BackupKind`](#backupkind) | enum | What a file in a backup is, which its name decides. |
+| [`BackupRefusal`](#backuprefusal) | enum | Why a file may not be in a backup. |
 | [`NameClash`](#nameclash) | enum | Why a path cannot join a `FoldedNames` set. |
 | [`PathRefusal`](#pathrefusal) | enum | Why a name was not admitted as an `EntryPath`. |
 | [`Policy`](#policy) | enum | Which entries one extraction keeps besides plain files. |
@@ -44,6 +53,7 @@ themselves.
 | [`ReportError`](#reporterror) | enum | A report that breaks the limits it was produced under. |
 | [`StopReason`](#stopreason) | enum | Why an extraction stopped before the end of the archive. |
 | [`ExtractError`](#extracterror) | enum | Why an archive could not be walked at all. |
+| [`read_backup`](#read_backup) | function | Reads a backup from its first byte to its last, handing each file to `visit`. |
 | [`extract`](#extract) | function | `extract_with` for an archive a person uploaded (`Policy::Upload`). |
 | [`extract_with`](#extract_with) | function | Expands an archive through `sink` under `limits`. |
 | [`SNIFF_BYTES`](#sniff_bytes) | constant | Bytes `ArchiveFormat::sniff` needs to recognise every format: the tar magic sits at offset 257. |
@@ -226,6 +236,92 @@ Most bytes something compressed to `compressed` bytes may expand to.
 * `compressed` - The entry's (or stream's) compressed size in bytes.
 
 Implements: `Clone`, `Copy`, `Debug`, `Default`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`
+
+### BackupFile
+
+```rust
+pub struct BackupFile {
+    pub path: EntryPath,
+    pub kind: BackupKind,
+    pub size: u64,
+}
+```
+
+One file a backup may hold.
+
+**Fields**
+
+- `path`: Where it goes under the files folder.
+- `kind`: What it is.
+- `size`: Its size in bytes.
+
+Implements: `Clone`, `Debug`, `Eq`, `PartialEq`
+
+### BackupLimits
+
+```rust
+pub struct BackupLimits {
+    pub max_entries: u32,
+    pub max_total_bytes: u64,
+}
+```
+
+The caps one backup is read under.
+
+**Fields**
+
+- `max_entries`: Most entries, folders included.
+- `max_total_bytes`: Most bytes all files may hold together.
+
+#### BackupLimits::DEFAULT
+
+```rust
+pub const DEFAULT: Self = _
+```
+
+The caps an import uses: 200,000 entries and 64 GiB.
+
+Implements: `Clone`, `Copy`, `Debug`, `Eq`, `PartialEq`
+
+### BackupNames
+
+```rust
+pub struct BackupNames {
+    /* private fields */
+}
+```
+
+The files admitted to one backup so far.
+
+The exporter admits each file through this too, so it never writes an
+archive the importer refuses.
+
+#### BackupNames::new
+
+```rust
+pub fn new() -> Self
+```
+
+An empty backup.
+
+#### BackupNames::admit
+
+```rust
+pub fn admit(&mut self, name: &[u8], size: u64) -> Result<BackupFile, BackupRefusal>
+```
+
+Admits one more file.
+
+##### Arguments
+
+* `name` - Its name in the archive, as raw bytes.
+* `size` - Its size in bytes.
+
+##### Errors
+
+Returns the [`BackupRefusal`](#backuprefusal) when the file may not be there.
+
+Implements: `Debug`, `Default`
 
 ### EntryPath
 
@@ -679,6 +775,84 @@ The name used in logs and replies.
 
 Implements: `Clone`, `Copy`, `Debug`, `Deserialize<'de>`, `Eq`, `Hash`, `PartialEq`, `Serialize`
 
+### BackupError
+
+```rust
+pub enum BackupError {
+    Corrupt(Error),
+    Refused { name: String, reason: BackupRefusal },
+    TooManyEntries,
+    TooMuchData,
+    File(Error),
+}
+```
+
+Why a backup was not read.
+
+**Variants**
+
+- `Corrupt`: The gzip or tar structure is broken or cut short.
+- `Refused`: An entry that must not be there.
+  - `name`: The entry's name, escaped and cut to a printable length.
+  - `reason`: What is wrong with it.
+- `TooManyEntries`: More entries than [`BackupLimits::max_entries`](#backuplimits).
+- `TooMuchData`: More bytes than [`BackupLimits::max_total_bytes`](#backuplimits).
+- `File`: Reading a file's bytes, or the caller's use of them, failed.
+
+Implements: `Debug`, `Display`, `Error`
+
+### BackupKind
+
+```rust
+pub enum BackupKind {
+    Manifest,
+    Config,
+    Library,
+    PluginManifest,
+    Cache,
+    Log,
+    PluginDatabase,
+}
+```
+
+What a file in a backup is, which its name decides.
+
+**Variants**
+
+- `Manifest`: `manifest.json`: what the export packaged, and its format version.
+- `Config`: `config.toml`.
+- `Library`: `library.db`.
+- `PluginManifest`: `plugins/plugin.toml` or `plugins/<folder>/plugin.toml`.
+- `Cache`: A file under `cache/`.
+- `Log`: A file under `logs/`.
+- `PluginDatabase`: A file under `plugin-databases/`.
+
+Implements: `Clone`, `Copy`, `Debug`, `Eq`, `PartialEq`
+
+### BackupRefusal
+
+```rust
+pub enum BackupRefusal {
+    Path(PathRefusal),
+    Clash(NameClash),
+    NotAllowed,
+    NotRegular,
+    TooLarge,
+}
+```
+
+Why a file may not be in a backup.
+
+**Variants**
+
+- `Path`: The name could leave the folder, or is one some system can't store.
+- `Clash`: The name clashes with an earlier file's.
+- `NotAllowed`: An export never writes a file of this name.
+- `NotRegular`: A link, a device, a pipe or a sparse file.
+- `TooLarge`: The file is larger than its kind may be.
+
+Implements: `Clone`, `Copy`, `Debug`, `Display`, `Eq`, `Error`, `From<NameClash>`, `From<PathRefusal>`, `PartialEq`
+
 ### NameClash
 
 ```rust
@@ -699,7 +873,7 @@ Why a path cannot join a [`FoldedNames`](#foldednames) set.
 - `FolderSpelling`: A folder is already there under another spelling, such as `Assets`
   beside `assets`: one folder on some filesystems and two on others.
 
-Implements: `Clone`, `Copy`, `Debug`, `Deserialize<'de>`, `Display`, `Eq`, `Error`, `PartialEq`, `Serialize`
+Implements: `Clone`, `Copy`, `Debug`, `Deserialize<'de>`, `Display`, `Eq`, `Error`, `From<NameClash>`, `PartialEq`, `Serialize`
 
 ### PathRefusal
 
@@ -733,7 +907,7 @@ Why a name was not admitted as an [`EntryPath`](#entrypath).
 - `TooLong`: The name or one of its components is too long.
 - `TooDeep`: The name has more than [`MAX_DEPTH`](#max_depth) components.
 
-Implements: `Clone`, `Copy`, `Debug`, `Deserialize<'de>`, `Display`, `Eq`, `Error`, `Hash`, `PartialEq`, `Serialize`
+Implements: `Clone`, `Copy`, `Debug`, `Deserialize<'de>`, `Display`, `Eq`, `Error`, `From<PathRefusal>`, `Hash`, `PartialEq`, `Serialize`
 
 ### Policy
 
@@ -870,6 +1044,37 @@ Why an archive could not be walked at all.
 Implements: `Debug`, `Display`, `Error`, `From<Error>`
 
 ## Functions
+
+### read_backup
+
+```rust
+pub fn read_backup<R, F>(
+    reader: R,
+    limits: &BackupLimits,
+    visit: F,
+) -> Result<(), BackupError>
+where
+    R: Read,
+    F: FnMut(&BackupFile, &mut dyn Read) -> Result<()>,
+```
+
+Reads a backup from its first byte to its last, handing each file to
+`visit`.
+
+Sizes come from the headers, are checked before a byte is handed over, and
+must match what follows. Folder entries are checked and passed over.
+
+#### Arguments
+
+* `reader` - The `.tar.gz` bytes.
+* `limits` - The caps for this backup.
+* `visit` - Called with each file and a reader over its bytes. What it
+  leaves unread is skipped.
+
+#### Errors
+
+Returns a [`BackupError`](#backuperror) at the first thing wrong. Files visited before
+it say nothing about the archive as a whole.
 
 ### extract
 

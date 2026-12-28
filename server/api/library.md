@@ -30125,7 +30125,7 @@ match come best first; pass `next_cursor` back with the same `q`.
 
 ### Parameters
 
-- `q` (query) *string* — Search text. It finds works by their titles, authors, narrators, series and store ids, forgiving case, accents, punctuation and small typing mistakes, and, when `GET /api/library/works/meaning` says so, by what they are about. `author:`, `narrator:`, `series:`, `title:`, `asin:` and `isbn:` look in one place, quotes keep words together, `-word` leaves out and `OR` takes either side; no text is refused. Works then come best match of the text first and `sort` is not used.
+- `q` (query) *string* — Search text. It finds works by their titles, authors, narrators, series and store ids, forgiving case, accents, punctuation and small typing mistakes, by the words of their descriptions, and, when `GET /api/library/works/meaning` says so, by their meaning. `author:`, `narrator:`, `series:`, `title:`, `asin:` and `isbn:` look in one place, quotes keep words together, `-word` leaves out and `OR` takes either side; in a text of more than 32 words, such as a pasted description, these are only words. No text is refused. Works then come best match of the text first and `sort` is not used.
 - `sort` (query) *one of `title`, `author`, `added`, `series`, `purchased`, `length`, `for_you`* — Order of the page (default `title`).
 - `media_kind` (query) *one of `audio`, `ebook`, `print`* — Only works with an edition on this carrier.
 - `kind` (query) *one of `book`, `podcast`* — Only works of this kind.

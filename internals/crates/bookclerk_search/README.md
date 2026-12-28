@@ -18,13 +18,11 @@ Style: `docs/contributing/code-documentation.md`.
 | [`SearchTerm`](#searchterm) | struct | Words that must be found, in one place or anywhere. |
 | [`SearchText`](#searchtext) | struct | A query, read. |
 | [`WorkHit`](#workhit) | struct | One work a search found. |
-| [`WorkMatchWindow`](#workmatchwindow) | struct | A page's scored document addresses and the committed generation they refer to. |
-| [`WorkMatches`](#workmatches) | struct | One window of a query's matches. |
 | [`WorkSearchIndex`](#worksearchindex) | struct | On-disk Tantivy index of works. |
 | [`SavedFilter`](#savedfilter) | struct | A saved filter expression (Bookclerk quick-filter parity). |
 | [`SearchField`](#searchfield) | enum | Where a query may ask to look. |
 | [`SearchError`](#searcherror) | enum | Errors from opening, writing, or querying the Tantivy index. |
-| [`blend`](#blend) | function | Work ids in the order a search shows them, best first. |
+| [`blend`](#blend) | function | Works in the order a search shows them, best first, each with its score. |
 | [`Result`](#result) | type alias | Result alias for search index and query helpers in this crate. |
 | [`MAX_ALTERNATIVES`](#max_alternatives) | constant | Most sides of `OR` one query has; the rest are ignored. |
 | [`MAX_QUERY_WORDS`](#max_query_words) | constant | Most words one query is searched by; the rest are ignored. Each costs a few reads of the term dictionary. |
@@ -73,6 +71,7 @@ Implements: `Clone`, `Debug`, `PartialEq`
 pub struct WordRanking {
     pub matches: Vec<WordMatch>,
     pub every_word: bool,
+    pub in_text: Vec<WordMatch>,
     pub allowed: Option<HashSet<String>>,
 }
 ```
@@ -81,9 +80,12 @@ What the words of a query found.
 
 **Fields**
 
-- `matches`: Every work found, best first.
-- `every_word`: Whether each of them holds every word of the query. When no work
+- `matches`: Every work whose names and ids hold the query, best first.
+- `every_word`: Whether each of `matches` holds every word of the query. When no work
   does, `matches` are the works that hold some.
+- `in_text`: The works whose text (names and description) holds most of the
+  query, best first, with the share of the query each holds. Empty for
+  a query that asks for names only.
 - `allowed`: The works that pass the query's conditions (a field, a phrase,
   something left out), or `None` when it has none.
 
@@ -193,56 +195,9 @@ One work a search found.
 
 - `work_id`: The top-level work's id.
 - `title`: The work's title, as indexed.
-- `score`: Tantivy relevance score; higher is a better match.
+- `score`: How well it matches, as [`blend`](#blend) scores it; higher is better.
 
 Implements: `Clone`, `Debug`, `PartialEq`
-
-### WorkMatchWindow
-
-```rust
-pub struct WorkMatchWindow {
-    pub total: usize,
-    /* private fields */
-}
-```
-
-A page's scored document addresses and the committed generation they refer to.
-
-**Fields**
-
-- `total`: Number of matches before scoping and pagination.
-
-#### WorkMatchWindow::ids
-
-```rust
-pub async fn ids(&self, skip: usize, take: usize) -> Result<Vec<String>>
-```
-
-Decodes a bounded batch of work ids off the async executor.
-
-##### Errors
-
-Returns an index error when stored documents cannot be read.
-
-Implements: `Clone`
-
-### WorkMatches
-
-```rust
-pub struct WorkMatches {
-    pub ids: Vec<String>,
-    pub total: usize,
-}
-```
-
-One window of a query's matches.
-
-**Fields**
-
-- `ids`: Work ids in the window, best match first.
-- `total`: How many documents the query matches in all.
-
-Implements: `Clone`, `Debug`, `Eq`, `PartialEq`
 
 ### WorkSearchIndex
 
@@ -390,62 +345,6 @@ somewhere else than a library.
 Returns [`SearchError::Busy`](#searcherror) when another writer holds the index,
 or [`SearchError::Index`](#searcherror) when it cannot be written.
 
-#### WorkSearchIndex::open_and_match_ids
-
-```rust
-pub async fn open_and_match_ids(
-    dir: PathBuf,
-    query: String,
-    offset: usize,
-    limit: usize,
-) -> Result<WorkMatches>
-```
-
-Opens the index in `dir` for searching and reads one window of a
-query's matches without blocking the caller's task (see
-[`Self::open_for_search`](#worksearchindexopen_for_search) and [`Self::match_ids`](#worksearchindexmatch_ids)).
-
-##### Errors
-
-Propagates open and read failures.
-
-#### WorkSearchIndex::match_ids
-
-```rust
-pub fn match_ids(
-    &self,
-    raw_query: &str,
-    offset: usize,
-    limit: usize,
-) -> Result<WorkMatches>
-```
-
-The work ids of the `limit` matches of `raw_query` after the first
-`offset`, best first (ties in index order), and the total match
-count. Only the window's documents are read. Blocking.
-
-##### Errors
-
-Returns [`SearchError::Index`](#searcherror) when the index cannot be read.
-
-#### WorkSearchIndex::cached_window
-
-```rust
-pub async fn cached_window(
-    dir: PathBuf,
-    query: String,
-    offset: usize,
-    limit: usize,
-) -> Result<WorkMatchWindow>
-```
-
-Scores matches against a shared committed reader on a blocking thread.
-Each request pins its generation while reading further filtered hits.
-
-##### Errors
-
-Returns a readiness or index error.
-
 #### WorkSearchIndex::cached_ranking
 
 ```rust
@@ -479,7 +378,9 @@ pub fn search(&self, raw_query: &str, limit: usize) -> Result<Vec<WorkHit>>
 ```
 
 The best `limit` matches of `raw_query` with their titles, best
-first; a `limit` of 0 returns every match. Blocking.
+first, in the order a search shows when no embedding model answers
+([`blend`](#blend) without a meaning); a `limit` of 0 returns every match.
+Blocking.
 
 ##### Errors
 
@@ -558,25 +459,29 @@ Implements: `Debug`, `Display`, `Error`, `From<LibraryError>`
 ### blend
 
 ```rust
-pub fn blend(words: &WordRanking, meaning: &[MeaningMatch]) -> Vec<String>
+pub fn blend(words: &WordRanking, meaning: &[MeaningMatch]) -> Vec<WordMatch>
 ```
 
-Work ids in the order a search shows them, best first.
+Works in the order a search shows them, best first, each with its score.
 
-A work both sides found gets both scores. One that only the words found
-is kept when it holds every word, or enough of them
-(`WORDS_FLOOR`). When no work holds every word, a work's word score
-counts for the share of the query it holds: a stray word a description
-has in common with a title says little. One that only the meaning found is kept when it passes
-the query's conditions and, beside works that hold every word, stands out
-clearly (`MEANING_FLOOR_BESIDE_WORDS`). Ties are in work id order, so
-two pages of one search agree.
+When some work's names hold every word, the names lead and the meaning
+parts those that hold them equally well (every one of their texts holds
+the words too, so those say nothing); works found only by their text or
+their meaning follow when they stand out clearly
+(`TEXT_FLOOR_BESIDE_NAMES`, `MEANING_FLOOR_BESIDE_NAMES`). When none
+does, what the works are about leads and their names add a little; works
+that say little of the query are left out (`NAMES_FLOOR`,
+`TEXT_FLOOR`) unless no meaning stands out, when the words are all
+there is to go by. A work
+found only by its text or its meaning has to pass the query's conditions
+too. Ties are in work id order, so two pages of one search agree.
 
 #### Arguments
 
 * `words` - What the words found.
 * `meaning` - What the meaning found; the caller has left out works that
-  do not stand out at all.
+  do not stand out at all. Empty when the meaning was not read: the
+  words alone order the works then.
 
 ## Type aliases
 

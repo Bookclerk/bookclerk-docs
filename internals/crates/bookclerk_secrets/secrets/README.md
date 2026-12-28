@@ -147,7 +147,7 @@ pub fn build_sealed_record(
 Builds a row sealed with the process DEK for the identity given here.
 
 Store the row under exactly this identity: the value does not open under
-another one.
+another one. The plaintext is registered for log redaction under it too.
 
 #### Errors
 
@@ -167,6 +167,7 @@ another row does not open. Any other format is refused.
 Successful unseals are cached process-wide (keyed by secret identity +
 ciphertext fingerprint) so repeated loads during acquire/scan do not
 re-decrypt. Callers — including content-source plugins — need not cache.
+The plaintext is registered for log redaction before it is returned.
 
 #### Errors
 
