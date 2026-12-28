@@ -6048,6 +6048,14 @@ Approved `[triggers].jobs` types.
 manifestDomains?: string[];
 ```
 
+##### mediaHostsReason?
+
+```ts
+mediaHostsReason?: string;
+```
+
+The plugin's `[capabilities.media_hosts]` reason, from `plugin.toml`.
+
 ##### memoryMib?
 
 ```ts
@@ -8387,6 +8395,14 @@ jobs?: string[];
 ```
 
 `[triggers].jobs` types it may handle.
+
+##### mediaHostsReason?
+
+```ts
+mediaHostsReason?: string | null;
+```
+
+The plugin's `[capabilities.media_hosts]` reason.
 
 ##### memoryMib?
 

@@ -5043,6 +5043,7 @@ Operator-facing grant JSON: CPU as cores (not Spec percent).
 - `ownUserAgentReason` *string or null* — The plugin's reason for [`Self::own_user_agent_hosts`], from `plugin.toml`.
 - `hostEnvReason` *string or null* — The plugin's `[capabilities.host_env]` reason, from `plugin.toml`: why it reads the `host_env:<NAME>` values in [`Self::bindings`].
 - `hostFilesReason` *string or null* — The plugin's `[capabilities.host_files]` reason, from `plugin.toml`: why it reads the `host_file:<path>` files in [`Self::bindings`].
+- `mediaHostsReason` *string or null* — The plugin's `[capabilities.media_hosts]` reason, from `plugin.toml`: what the `media_host:<host>` hosts in [`Self::bindings`] serve.
 - `metricsBlobs` *map of string to array of string* — The blob names each `metrics:<BINDING>` dataset declares, from `plugin.toml`: their values leave the machine as metric attributes.
 - `hostFileTargets` *map of string to string* — Where the operator points approved `host_file:<path>` paths instead: manifest path to an absolute path on the computer that runs the plugin. The plugin never sees these.
 - `bucketTargets` *map of string to [`BucketTargetView`](#buckettargetview)* — Where the operator mapped each approved `bucket:<BINDING>` binding: binding name to a storage destination (plugin instance id) and the prefix inside it the plugin is confined to.

@@ -40,6 +40,7 @@ Semantic rules that cannot be expressed in serde alone live in
 | [`CapabilitiesManifest`](#capabilitiesmanifest) | struct | Full `[capabilities]` table required on every manifest. |
 | [`HostEnvCapability`](#hostenvcapability) | struct | `[capabilities.host_env]`: values the operator sets in the host's environment for this plugin, such as the AWS SDK's `AWS_ACCESS_KEY_ID`. |
 | [`HostFilesCapability`](#hostfilescapability) | struct | `[capabilities.host_files]`: files or folders on the host that a plugin asks to read, such as `~/.aws` or `xdg-config/rclone`. |
+| [`MediaHostsCapability`](#mediahostscapability) | struct | `[capabilities.media_hosts]`: hosts beyond the plugin's own network grant that serve the covers, pictures and samples its replies name. |
 | [`EventConsumer`](#eventconsumer) | struct | One `[[events.consumers]]` row — a durable domain-event trigger for the default entrypoint's `event(batch)` handler. |
 | [`EventProducer`](#eventproducer) | struct | One `[[events.producers]]` row — an event type the plugin may publish through its `EVENTS` binding. |
 | [`EventsManifest`](#eventsmanifest) | struct | `[events]` — consumers (triggers) and producers (publish grants). |
@@ -128,6 +129,7 @@ Semantic rules that cannot be expressed in serde alone live in
 | [`CONFIG_BINDING`](#config_binding) | constant | Binding name the host uses for operator config (`[vars]`). |
 | [`NETWORK_BINDING`](#network_binding) | constant | Binding name the host uses for the network grant (`env.NETWORK`); no declared binding may take it. |
 | [`MAX_CRON_TRIGGERS`](#max_cron_triggers) | constant | Most `[triggers] crons` entries one manifest may declare. |
+| [`MAX_MEDIA_HOSTS`](#max_media_hosts) | constant | Most hosts one `MediaHostsCapability` may list. |
 | [`HOST_ENV_BINDING`](#host_env_binding) | constant | Binding name of the approved host environment variables on `env`. |
 | [`HOST_FILES_BINDING`](#host_files_binding) | constant | Binding name of the approved host files on `env`. |
 | [`MAX_HOST_ENV_NAMES`](#max_host_env_names) | constant | Most variables one `HostEnvCapability` may list. |
@@ -1132,6 +1134,7 @@ pub struct CapabilitiesManifest {
     pub network: NetworkCapabilities,
     pub host_env: Option<HostEnvCapability>,
     pub host_files: Option<HostFilesCapability>,
+    pub media_hosts: Option<MediaHostsCapability>,
 }
 ```
 
@@ -1149,6 +1152,8 @@ bindings and triggers moved to top-level Wrangler-shaped tables.
 - `host_files`: Host files or folders the plugin asks to read
   (`[capabilities.host_files]`), delivered as [`HOST_FILES_BINDING`](#host_files_binding)
   once the operator approves them.
+- `media_hosts`: Further hosts the plugin's cover, picture and sample addresses may
+  name (`[capabilities.media_hosts]`), once the operator approves them.
 
 Implements: `Clone`, `Debug`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`
 
@@ -1211,6 +1216,33 @@ the guest and hands the contents over as the read-only
 - `reason`: One sentence for the operator on what the plugin reads them for.
   Non-empty, at most [`MAX_OWN_USER_AGENT_REASON_CHARS`](#max_own_user_agent_reason_chars) characters, no
   control characters.
+
+Implements: `Clone`, `Debug`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`
+
+### MediaHostsCapability
+
+```rust
+pub struct MediaHostsCapability {
+    pub hosts: Vec<String>,
+    pub reason: String,
+}
+```
+
+`[capabilities.media_hosts]`: hosts beyond the plugin's own network grant
+that serve the covers, pictures and samples its replies name.
+
+The plugin itself never reaches these hosts. The host drops an address
+that neither the network grant nor an approved entry here covers
+([`crate::MediaAddresses`](media_address.md#mediaaddresses)), and the consent form shows every entry and
+the reason; the operator approves or clears each one.
+
+**Fields**
+
+- `hosts`: Exact hosts or `*.` wildcards (never `*`), between 1 and
+  [`MAX_MEDIA_HOSTS`](#max_media_hosts) unique entries.
+- `reason`: One sentence for the operator on what the hosts serve. Non-empty, at
+  most [`MAX_OWN_USER_AGENT_REASON_CHARS`](#max_own_user_agent_reason_chars) characters, no control
+  characters.
 
 Implements: `Clone`, `Debug`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`
 
@@ -3268,6 +3300,14 @@ pub const MAX_CRON_TRIGGERS: usize = 8;
 ```
 
 Most `[triggers] crons` entries one manifest may declare.
+
+### MAX_MEDIA_HOSTS
+
+```rust
+pub const MAX_MEDIA_HOSTS: usize = 32;
+```
+
+Most hosts one [`MediaHostsCapability`](#mediahostscapability) may list.
 
 ### HOST_ENV_BINDING
 

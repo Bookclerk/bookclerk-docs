@@ -36,6 +36,7 @@ CONNECT mux; ambient `AF_INET`/`AF_INET6` is denied by the sibling jail. See
 | [`normalize_local_name`](#normalize_local_name) | function | Normalizes a `EgressPolicy::local_names` entry: one exact host name (IDNA-normalized, never a wildcard, a port or a restricted name such as `localhost`) or one local-network IP literal (`crate::is_local_network`, canonical spelling, IPv4-mapped IPv6 unwrapped). |
 | [`normalize_tcp_host`](#normalize_tcp_host) | function | Normalizes a TCP grant host: an exact host or `*.` wildcard, never `ANY_PUBLIC_HOST` (raw sockets are granted host by host). |
 | [`normalize_own_user_agent_host`](#normalize_own_user_agent_host) | function | Normalizes a host that may keep a guest's own `User-Agent`: a `normalize_tcp_host` pattern with no comma once normalized. |
+| [`normalize_media_host`](#normalize_media_host) | function | Normalizes a `[capabilities.media_hosts]` host: the same grammar as `normalize_own_user_agent_host`, so an exact host or `*.` wildcard, never `*`. |
 | [`host_matches`](#host_matches) | function | True when an IDNA-normalized request host is covered by an allowlist pattern. |
 | [`DEFAULT_MAX_REDIRECTS`](#default_max_redirects) | constant | Default redirect budget injected when building policy from network caps. |
 | [`ANY_PUBLIC_HOST`](#any_public_host) | constant | The `domains` entry that grants every public hostname (`"*"`). |
@@ -773,6 +774,24 @@ approved hosts as one comma-separated list.
 
 The normalized pattern, or `None` when it is invalid, `*`, or would hold a
 comma.
+
+### normalize_media_host
+
+```rust
+pub fn normalize_media_host(host: &str) -> Option<String>
+```
+
+Normalizes a `[capabilities.media_hosts]` host: the same grammar as
+[`normalize_own_user_agent_host`](#normalize_own_user_agent_host), so an exact host or `*.` wildcard, never
+`*`.
+
+#### Arguments
+
+* `host` - Author-supplied `capabilities.media_hosts` host.
+
+#### Returns
+
+The normalized pattern, or `None` when it is invalid or `*`.
 
 ### host_matches
 

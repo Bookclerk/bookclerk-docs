@@ -11026,6 +11026,7 @@ Status `200`: What the plugin asks for and what is granted.
     "ownUserAgentReason": "Libro.fm's sign-in, library and download API answers the HTTP client of the Libro.fm Android app.",
     "hostEnvReason": "The AWS credential chain reads these when no keys are saved.",
     "hostFilesReason": "Shared AWS credentials and profiles.",
+    "mediaHostsReason": "The catalog's cover images.",
     "metricsBlobs": {
       "DOWNLOADS": [
         "store",
@@ -11147,6 +11148,7 @@ Status `200`: What the plugin asks for and what is granted.
     "ownUserAgentReason": "Libro.fm's sign-in, library and download API answers the HTTP client of the Libro.fm Android app.",
     "hostEnvReason": "The AWS credential chain reads these when no keys are saved.",
     "hostFilesReason": "Shared AWS credentials and profiles.",
+    "mediaHostsReason": "The catalog's cover images.",
     "metricsBlobs": {
       "DOWNLOADS": [
         "store",
@@ -11577,6 +11579,14 @@ Schema:
           ],
           "description": "The plugin's `[capabilities.host_files]` reason, from `plugin.toml`:\nwhy it reads the `host_file:<path>` files in [`Self::bindings`].",
           "example": "Shared AWS credentials and profiles."
+        },
+        "mediaHostsReason": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "The plugin's `[capabilities.media_hosts]` reason, from `plugin.toml`:\nwhat the `media_host:<host>` hosts in [`Self::bindings`] serve.",
+          "example": "The catalog's cover images."
         },
         "metricsBlobs": {
           "type": "object",
@@ -12115,6 +12125,14 @@ Schema:
               ],
               "description": "The plugin's `[capabilities.host_files]` reason, from `plugin.toml`:\nwhy it reads the `host_file:<path>` files in [`Self::bindings`].",
               "example": "Shared AWS credentials and profiles."
+            },
+            "mediaHostsReason": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "description": "The plugin's `[capabilities.media_hosts]` reason, from `plugin.toml`:\nwhat the `media_host:<host>` hosts in [`Self::bindings`] serve.",
+              "example": "The catalog's cover images."
             },
             "metricsBlobs": {
               "type": "object",
@@ -13090,6 +13108,7 @@ Status `200`: The grant was stored.
     "ownUserAgentReason": "Libro.fm's sign-in, library and download API answers the HTTP client of the Libro.fm Android app.",
     "hostEnvReason": "The AWS credential chain reads these when no keys are saved.",
     "hostFilesReason": "Shared AWS credentials and profiles.",
+    "mediaHostsReason": "The catalog's cover images.",
     "metricsBlobs": {
       "DOWNLOADS": [
         "store",
@@ -13211,6 +13230,7 @@ Status `200`: The grant was stored.
     "ownUserAgentReason": "Libro.fm's sign-in, library and download API answers the HTTP client of the Libro.fm Android app.",
     "hostEnvReason": "The AWS credential chain reads these when no keys are saved.",
     "hostFilesReason": "Shared AWS credentials and profiles.",
+    "mediaHostsReason": "The catalog's cover images.",
     "metricsBlobs": {
       "DOWNLOADS": [
         "store",
@@ -13641,6 +13661,14 @@ Schema:
           ],
           "description": "The plugin's `[capabilities.host_files]` reason, from `plugin.toml`:\nwhy it reads the `host_file:<path>` files in [`Self::bindings`].",
           "example": "Shared AWS credentials and profiles."
+        },
+        "mediaHostsReason": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "The plugin's `[capabilities.media_hosts]` reason, from `plugin.toml`:\nwhat the `media_host:<host>` hosts in [`Self::bindings`] serve.",
+          "example": "The catalog's cover images."
         },
         "metricsBlobs": {
           "type": "object",
@@ -14179,6 +14207,14 @@ Schema:
               ],
               "description": "The plugin's `[capabilities.host_files]` reason, from `plugin.toml`:\nwhy it reads the `host_file:<path>` files in [`Self::bindings`].",
               "example": "Shared AWS credentials and profiles."
+            },
+            "mediaHostsReason": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "description": "The plugin's `[capabilities.media_hosts]` reason, from `plugin.toml`:\nwhat the `media_host:<host>` hosts in [`Self::bindings`] serve.",
+              "example": "The catalog's cover images."
             },
             "metricsBlobs": {
               "type": "object",

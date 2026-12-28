@@ -55,6 +55,7 @@ See `docs/plugins/README.md` for manifest fields and runtime requirements.
 | [`MAX_OWN_USER_AGENT_REASON_CHARS`](#max_own_user_agent_reason_chars) | constant |  |
 | [`MAX_EVENT_PUBLISHERS`](#max_event_publishers) | constant |  |
 | [`MAX_PUBLISHER_KEY_BYTES`](#max_publisher_key_bytes) | constant |  |
+| [`MAX_MEDIA_HOSTS`](#max_media_hosts) | constant | Most hosts one `[capabilities.media_hosts]` table may list. |
 | [`MAX_HOST_ENV_NAMES`](#max_host_env_names) | constant | Most variables one `[capabilities.host_env]` table may list. |
 | [`MAX_HOST_ENV_NAME_LEN`](#max_host_env_name_len) | constant | Longest `host_env` variable name, in bytes. |
 | [`MAX_HOST_FILE_PATHS`](#max_host_file_paths) | constant | Most paths one `[capabilities.host_files]` table may list. |
@@ -791,6 +792,14 @@ MAX_EVENT_PUBLISHERS = 16
 ```python
 MAX_PUBLISHER_KEY_BYTES = 512
 ```
+
+### MAX_MEDIA_HOSTS
+
+```python
+MAX_MEDIA_HOSTS = 32
+```
+
+Most hosts one `[capabilities.media_hosts]` table may list.
 
 ### MAX_HOST_ENV_NAMES
 

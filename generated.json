@@ -1479,6 +1479,7 @@
     "internals/crates/bookclerk_plugin_manifest/host_paths",
     "internals/crates/bookclerk_plugin_manifest/id",
     "internals/crates/bookclerk_plugin_manifest/logo",
+    "internals/crates/bookclerk_plugin_manifest/media_address",
     "internals/crates/bookclerk_plugin_manifest/scope",
     "internals/crates/bookclerk_plugin_manifest/setting_network",
     "internals/crates/bookclerk_plugin_manifest/types",

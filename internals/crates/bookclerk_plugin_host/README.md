@@ -185,6 +185,7 @@ See `docs/plugins/README.md`, `docs/adr/plugin-workers-rpc-workerd.md`, and
 | [`granted_host_env`](#granted_host_env) | function | Approved `[capabilities.host_env]` names on a grant, in name order. |
 | [`granted_host_files`](#granted_host_files) | function | Approved `[capabilities.host_files]` paths on a grant, in path order. |
 | [`granted_jobs_from_manifest`](#granted_jobs_from_manifest) | function | Job trigger types declared by `[triggers].jobs`. |
+| [`granted_media_hosts`](#granted_media_hosts) | function | Approved `[capabilities.media_hosts]` hosts on a grant, in name order. |
 | [`granted_queue_consumers`](#granted_queue_consumers) | function | Consented queue consumer names on a grant. |
 | [`granted_webhook_responders`](#granted_webhook_responders) | function | Approved `[[webhooks]]` rows the plugin answers itself, in name order. |
 | [`granted_webhooks`](#granted_webhooks) | function | The `[[webhooks]]` rows of `manifest` that `grant` approves, in manifest order. The `WEBHOOKS` binding and the public route serve these and no others. |
@@ -197,6 +198,7 @@ See `docs/plugins/README.md`, `docs/adr/plugin-workers-rpc-workerd.md`, and
 | [`is_platform_envelope`](#is_platform_envelope) | function | True when `grant` stays inside the platform installer envelope: only `config` / `work_fs` bindings, and no network beyond what the host's own table allows the platform plugin the grant names (`bookclerk_plugin_catalog::PlatformNetwork`). That is the request a Bookclerk platform plugin may receive without the operator being asked. |
 | [`jail_process_overhead`](#jail_process_overhead) | function | Fixed payload occupancy for the launcher / primary guest tree. |
 | [`kv_grant`](#kv_grant) | function | Grant token for the `[[kv_namespaces]]` binding `binding`. |
+| [`media_host_grant`](#media_host_grant) | function | Grant token for the normalized `[capabilities.media_hosts]` host `host`. |
 | [`missing_required_scopes`](#missing_required_scopes) | function | The scopes the plugin in `requested` cannot run without that `approved` does not cover, in scope order. |
 | [`network_compatible`](#network_compatible) | function | Returns true when a stored network mode can satisfy a requested network mode. |
 | [`node_logical_cpus`](#node_logical_cpus) | function | Logical CPUs visible to this process (at least 1). |
@@ -351,6 +353,7 @@ See `docs/plugins/README.md`, `docs/adr/plugin-workers-rpc-workerd.md`, and
 | [`HOST_FILE_BINDING_PREFIX`](#host_file_binding_prefix) | constant | Grant `bindings` entry prefix for one `[capabilities.host_files]` path (`host_file:<path>`): the host reads that path for the guest's `HOST_FILES`. |
 | [`KNOWN_HOST_BINDINGS`](#known_host_bindings) | constant | Host binding names operators may grant (widen or narrow). |
 | [`KV_BINDING_PREFIX`](#kv_binding_prefix) | constant | Grant `bindings` entry prefix for one `[[kv_namespaces]]` row (`kv:<BINDING>`): the plugin may keep keys in that namespace. |
+| [`MEDIA_HOST_BINDING_PREFIX`](#media_host_binding_prefix) | constant | Grant `bindings` entry prefix for one `[capabilities.media_hosts]` host (`media_host:<host>`): the plugin's replies may name covers, pictures and samples on that host. The plugin itself still cannot reach it. |
 | [`NOTIFY_TYPE_BINDING_PREFIX`](#notify_type_binding_prefix) | constant | Grant `bindings` entry prefix for one `[[notifications.types]]` row (`notify:<type>`): the plugin may raise notifications of that type. |
 | [`PENDING_HEADER`](#pending_header) | constant | First line of `PendingStructural::summary_lines` and `crate::remote_request_changes`. |
 | [`PLUGIN_JAIL_ACTIVE_PROCESSES_MAX`](#plugin_jail_active_processes_max) | constant | Absolute OS jail PID ceiling (`overhead + extra`, inclusive). |
@@ -1447,6 +1450,7 @@ pub struct PluginGrant {
     pub own_user_agent_reason: Option<String>,
     pub host_env_reason: Option<String>,
     pub host_files_reason: Option<String>,
+    pub media_hosts_reason: Option<String>,
     pub metrics_blobs: BTreeMap<String, Vec<String>>,
     pub host_file_targets: BTreeMap<String, String>,
     pub bucket_targets: BTreeMap<String, BucketTarget>,
@@ -1541,6 +1545,8 @@ One approved grant snapshot for a provenance-qualified plugin.
 - `host_env_reason`: The manifest's `[capabilities.host_env]` reason, shown on the consent
   form. Display only; it grants nothing.
 - `host_files_reason`: The manifest's `[capabilities.host_files]` reason, shown on the
+  consent form. Display only; it grants nothing.
+- `media_hosts_reason`: The manifest's `[capabilities.media_hosts]` reason, shown on the
   consent form. Display only; it grants nothing.
 - `metrics_blobs`: The blob names each `[[metrics.datasets]]` binding declares (binding,
   as `metrics:<BINDING>` names it, to its blob names), shown on the
@@ -7906,6 +7912,14 @@ pub fn granted_jobs_from_manifest(manifest: &PluginManifest) -> BTreeSet<String>
 
 Job trigger types declared by `[triggers].jobs`.
 
+### granted_media_hosts
+
+```rust
+pub fn granted_media_hosts(grant: &PluginGrant) -> Vec<String>
+```
+
+Approved `[capabilities.media_hosts]` hosts on a grant, in name order.
+
 ### granted_queue_consumers
 
 ```rust
@@ -8029,6 +8043,14 @@ pub fn kv_grant(binding: &str) -> String
 ```
 
 Grant token for the `[[kv_namespaces]]` binding `binding`.
+
+### media_host_grant
+
+```rust
+pub fn media_host_grant(host: &str) -> String
+```
+
+Grant token for the normalized `[capabilities.media_hosts]` host `host`.
 
 ### missing_required_scopes
 
@@ -10612,6 +10634,16 @@ pub const KV_BINDING_PREFIX: &str = "kv:";
 
 Grant `bindings` entry prefix for one `[[kv_namespaces]]` row
 (`kv:<BINDING>`): the plugin may keep keys in that namespace.
+
+### MEDIA_HOST_BINDING_PREFIX
+
+```rust
+pub const MEDIA_HOST_BINDING_PREFIX: &str = "media_host:";
+```
+
+Grant `bindings` entry prefix for one `[capabilities.media_hosts]` host
+(`media_host:<host>`): the plugin's replies may name covers, pictures and
+samples on that host. The plugin itself still cannot reach it.
 
 ### NOTIFY_TYPE_BINDING_PREFIX
 
