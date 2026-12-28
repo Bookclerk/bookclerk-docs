@@ -111,7 +111,7 @@ at the record boundary and uses these entities (`Entity::find`,
 - [`listing_relations`](listing_relations.md): SeaORM entity for the `listing_relations` table (composite primary key): the titles a store relates to one of its listings ("listeners also enjoyed"), as the `catalog_fill` job last read them.
 - [`metadata_claims`](metadata_claims.md): SeaORM entity for `metadata_claims`: one source's value for one field of one subject (`docs/adr/metadata-claims-and-file-sync.md`). Chapters of an edition are the only field so far (`store::chapters`).
 - [`node_credentials`](node_credentials.md): SeaORM entity for `node_credentials`: the public keys an enrolled branch node proves itself with.
-- [`node_enrollment_links`](node_enrollment_links.md): SeaORM entity for `node_enrollment_links`: single-use links that enroll a branch node into this library. Only the hash of each link's secret is stored.
+- [`node_enrollment_links`](node_enrollment_links.md): SeaORM entity for `node_enrollment_links`: single-use links that enroll a branch node into this library. Only the public key each link's secret derives is stored.
 - [`node_status`](node_status.md): SeaORM entity for `node_status`: each node's latest daemon heartbeat.
 - [`node_upload_sessions`](node_upload_sessions.md): SeaORM entity for `node_upload_sessions`: one title's streamed upload from a branch node to a shared node (H-4 design, section 6). Written by `control_plane::uploads`.
 - [`nodes`](nodes.md): SeaORM entity for durable node identity and liveness observations.

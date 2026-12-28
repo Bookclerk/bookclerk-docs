@@ -6,13 +6,14 @@ A host connects to `GET /api/node/v1/connect` with the WebSocket
 subprotocol [`SUBPROTOCOL`](#subprotocol) and proves itself with the Ed25519 key it
 enrolled (H-4 design, section 3):
 
-1. host → owner: [`Body::Hello`](#body) `{node_id, incarnation,
+1. host → owner: [`Body::Hello`](#body) `{node_id, incarnation, nonce,
    software_version, resume}`
 2. owner → host: [`Body::Challenge`](#body) `{nonce, library_id}`
 3. host → owner: [`Body::Auth`](#body) `{sig}`, an Ed25519 signature over
    [`auth_transcript`](#auth_transcript)
-4. owner → host: [`Body::Welcome`](#body), or a close with
-   [`CLOSE_AUTH_FAILED`](#close_auth_failed) / [`CLOSE_REVOKED`](#close_revoked).
+4. owner → host: [`Body::Welcome`](#body), signed with the library's own
+   [`LibraryKey`](#librarykey), or a close with [`CLOSE_AUTH_FAILED`](#close_auth_failed) /
+   [`CLOSE_REVOKED`](#close_revoked).
 
 Frames are JSON text of at most [`MAX_FRAME_BYTES`](#max_frame_bytes); binary frames are a
 protocol error because bulk data travels over HTTP.
@@ -147,9 +148,16 @@ bytes.
 | [`UploadCommitRequest`](#uploadcommitrequest) | struct | Body of `POST <UPLOADS_PATH><upload_id>/commit`: an empty object. A commit never completes a job (a branch reports that with `complete`), so a body asking to finish one is refused. |
 | [`UploadProbe`](#uploadprobe) | struct | What a node's probe found in an audio file it offers (`crate::OfferedFile::probe`). The media type travels as `crate::OfferedFile::content_type`. |
 | [`WorkJob`](#workjob) | struct | A job handed to a host. |
+| [`InviteEnrollAnswer`](#inviteenrollanswer) | struct | `POST /api/node/v1/enroll` answer. |
+| [`InviteEnrollRequest`](#inviteenrollrequest) | struct | `POST /api/node/v1/enroll` body. Keys and the signature are base64url without padding. |
+| [`InviteToken`](#invitetoken) | struct | A parsed invite token. `Debug` prints no secret. |
 | [`OAuthEnrollAnswer`](#oauthenrollanswer) | struct | `POST /api/node/v1/enroll/oauth` answer. |
 | [`OAuthEnrollRequest`](#oauthenrollrequest) | struct | `POST /api/node/v1/enroll/oauth` body. Keys are base64url without padding. |
 | [`OwnerInfo`](#ownerinfo) | struct | `GET /api/node/v1/info` answer. |
+| [`EnrollAnswerContext`](#enrollanswercontext) | struct | What the library signs in an enroll answer. |
+| [`InviteContext`](#invitecontext) | struct | What a joining branch signs with an invite's key. |
+| [`LibraryKey`](#librarykey) | struct | A library's Ed25519 public identity key: a canonical prime-order point. Its text form is base64url without padding, 43 characters, which people also compare as the library's fingerprint. |
+| [`WelcomeContext`](#welcomecontext) | struct | What the library signs in a `welcome`. |
 | [`LinkedCard`](#linkedcard) | struct | One card of a person's feed, as one install recommends it to another. |
 | [`LinkedEdition`](#linkededition) | struct | One storefront edition of a `LinkedCard`. |
 | [`LinkedPrice`](#linkedprice) | struct | A store's non-member price. |
@@ -272,14 +280,23 @@ bytes.
 | [`scan_pass_end_problem`](#scan_pass_end_problem) | function | Why a `Body::ScanPassEnd` the owner received is malformed, or `None` when it is one a host could send: a non-blank account id and a sync token of at most `MAX_SCAN_SYNC_TOKEN_BYTES` with no control characters. |
 | [`scan_removed_problem`](#scan_removed_problem) | function | Why a `Body::ScanRemoved` the owner received is malformed, or `None` when it is one a host could send: a non-blank account id, at most `MAX_SCAN_REMOVED_IDS` product ids, each non-blank, at most `MAX_SCAN_PRODUCT_ID_BYTES` and free of control characters. |
 | [`target_destinations_problem`](#target_destinations_problem) | function | Why `target`'s destination list (`AcquireTarget::destinations`) does not fit the plan it came with, or `None`: every id it names is one of `plan`'s destinations, named once, in the plan's order. |
+| [`is_link_id`](#is_link_id) | function | True for an invite's link id: 32 lowercase hex characters. |
+| [`parse_invite_enroll`](#parse_invite_enroll) | function | Reads a `POST /api/node/v1/enroll` body, as the route does. |
+| [`parse_invite_token`](#parse_invite_token) | function | Parses an invite token, or a whole link whose fragment is the token. Whitespace around it is ignored. |
 | [`is_branch_name`](#is_branch_name) | function | True for a branch name: 1 to `MAX_BRANCH_NAME_BYTES` bytes, no control characters. |
 | [`is_branch_redirect_uri`](#is_branch_redirect_uri) | function | True for a redirect URI `BRANCH_CLIENT_ID` may use: an absolute `https` URL, or an `http` URL whose host is a loopback IP literal or `localhost` (RFC 8252 section 7.3), with no user info and no fragment. |
 | [`is_library_name`](#is_library_name) | function | True for a library name: 1 to `MAX_LIBRARY_NAME_BYTES` bytes, no control characters. |
+| [`parse_branch_enroll`](#parse_branch_enroll) | function | Reads a `POST /api/node/v1/enroll/oauth` body, as the route does. |
 | [`pkce_challenge`](#pkce_challenge) | function | The RFC 7636 S256 challenge of `verifier`: base64url (no padding) of its SHA-256. |
 | [`box_public_key`](#box_public_key) | function | The X25519 public key of a 32-byte secret (clamped per RFC 7748). |
 | [`sign_public_key`](#sign_public_key) | function | The Ed25519 public key of a 32-byte signing seed. |
 | [`validate_box_public_key`](#validate_box_public_key) | function | Validates an X25519 public box key (a Montgomery u-coordinate). |
 | [`validate_sign_public_key`](#validate_sign_public_key) | function | Validates an Ed25519 public signing key. |
+| [`invite_public_key`](#invite_public_key) | function | The public half of the key an invite's `secret` derives. The secret holds 256 random bits, so the key does not give it away. |
+| [`sign_enroll_answer`](#sign_enroll_answer) | function | Signs an enroll answer with the library key of `seed`; base64url without padding. |
+| [`sign_invite`](#sign_invite) | function | Signs the redeem of the invite with `secret`; base64url without padding. |
+| [`sign_welcome`](#sign_welcome) | function | Signs a `welcome` with the library key of `seed`; base64url without padding. |
+| [`verify_invite`](#verify_invite) | function | Checks a redeem against the invite's public key (`invite_public_key`). |
 | [`fit_linked_feed`](#fit_linked_feed) | function | The longest prefix of `cards` (at most `MAX_LINKED_CARDS`) whose serialized list fits `MAX_LINKED_FEED_BYTES`: what a sender sends, so a feed of long titles loses its last cards rather than the frame. |
 | [`is_linked_url`](#is_linked_url) | function | True for a link a receiver may show: `https://`, at most `MAX_LINKED_URL_BYTES`, no whitespace or control characters. |
 | [`linked_cards_problem`](#linked_cards_problem) | function | Why a card list a frame carried is refused, or `None`: what `parse_linked_feed` checks, on a list already decoded with its frame. |
@@ -422,6 +439,8 @@ bytes.
 | [`MAX_UPLOAD_KEY_BYTES`](#max_upload_key_bytes) | constant | Longest storage key an upload may declare. |
 | [`REFRESH_KEPT_ELSEWHERE`](#refresh_kept_elsewhere) | constant | `Body::Fail` error kind of a handed job whose guest refused an expired sign-in it was told not to refresh (`WorkJob::refresh_kept_elsewhere`). |
 | [`STORE_SIGN_IN_REFUSED`](#store_sign_in_refused) | constant | `Body::Fail` error kind of a handed job whose store turned down the account's saved sign-in, so the owner's library says that somebody has to sign in again rather than only that the job failed. |
+| [`INVITE_TOKEN_PREFIX`](#invite_token_prefix) | constant | Version tag that starts every invite token. |
+| [`MAX_INVITE_TOKEN_BYTES`](#max_invite_token_bytes) | constant | Longest invite token read, far above what a library mints. |
 | [`AUTHORIZE_PATH`](#authorize_path) | constant | The owner's authorization endpoint (path). |
 | [`BRANCH_CLIENT_ID`](#branch_client_id) | constant | The built-in public OAuth client a joining branch signs in through. It is never stored in the owner's clients table. |
 | [`BRANCH_CODE_TTL_SECS`](#branch_code_ttl_secs) | constant | Seconds an authorization code for `BRANCH_CLIENT_ID` lives. |
@@ -1865,6 +1884,107 @@ A job handed to a host.
 
 Implements: `Clone`, `Debug`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`
 
+### InviteEnrollAnswer
+
+```rust
+pub struct InviteEnrollAnswer {
+    pub library_id: String,
+    pub node_id: String,
+    pub sig: String,
+}
+```
+
+`POST /api/node/v1/enroll` answer.
+
+**Fields**
+
+- `library_id`: The library the node joined.
+- `node_id`: The node id minted for it.
+- `sig`: The library's Ed25519 signature over the
+  [`crate::EnrollAnswerContext`]: this answer and the public keys it
+  recorded. The node checks it with the key its invite names.
+
+Implements: `Clone`, `ComposeSchema`, `Debug`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`, `ToSchema`
+
+### InviteEnrollRequest
+
+```rust
+pub struct InviteEnrollRequest {
+    pub link_id: String,
+    pub sig: String,
+    pub sign_pk: String,
+    pub box_pk: String,
+    pub software_version: String,
+}
+```
+
+`POST /api/node/v1/enroll` body. Keys and the signature are base64url
+without padding.
+
+**Fields**
+
+- `link_id`: Link id from the token.
+- `sig`: Ed25519 signature over the library's key, the link id, both public
+  keys and the version, with the key the link's secret derives. The
+  secret itself is never sent.
+- `sign_pk`: Ed25519 public signing key.
+- `box_pk`: X25519 public box key.
+- `software_version`: Host's Bookclerk version.
+
+#### InviteEnrollRequest::serialize
+
+```rust
+pub fn serialize<__S>(
+    __self: &InviteEnrollRequest,
+    __serializer: __S,
+) -> Result<<__S as >::Ok, <__S as >::Error>
+where
+    __S: Serializer,
+```
+
+#### InviteEnrollRequest::deserialize
+
+```rust
+pub fn deserialize<__D>(
+    __deserializer: __D,
+) -> Result<InviteEnrollRequest, <__D as >::Error>
+where
+    __D: Deserializer<'de>,
+```
+
+Implements: `Clone`, `ComposeSchema`, `Debug`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`, `ToSchema`
+
+### InviteToken
+
+```rust
+pub struct InviteToken {
+    pub link_id: String,
+    pub secret: Zeroizing<String>,
+    pub library_key: LibraryKey,
+    pub spki_pin: Option<String>,
+}
+```
+
+A parsed invite token. `Debug` prints no secret.
+
+**Fields**
+
+- `link_id`: Public link id: 32 lowercase hex characters.
+- `secret`: The link's secret (base64url, no padding).
+- `library_key`: The library's identity key, for the joining install to pin.
+- `spki_pin`: SPKI pin of the library's self-signed certificate, when it has one.
+
+#### InviteToken::to_text
+
+```rust
+pub fn to_text(&self) -> Zeroizing<String>
+```
+
+The token's text: `bcn1.<link_id>.<secret>.<library_key>`, and
+`.<spki_pin>` when there is one.
+
+Implements: `Clone`, `Debug`, `Eq`, `PartialEq`
+
 ### OAuthEnrollAnswer
 
 ```rust
@@ -1874,6 +1994,7 @@ pub struct OAuthEnrollAnswer {
     pub connection: ConnectionType,
     pub bootstrap: Option<String>,
     pub accounts: Option<String>,
+    pub sig: String,
 }
 ```
 
@@ -1891,6 +2012,9 @@ pub struct OAuthEnrollAnswer {
   [`crate::AccountBundle`](#accountbundle) sealed to the node's box key
   ([`crate::seal_account_bundle`](#seal_account_bundle)), as base64url without padding.
   Left out when the user did not choose it or had none to bring.
+- `sig`: The library's Ed25519 signature over the
+  [`crate::EnrollAnswerContext`]: this answer and the public keys it
+  recorded for the install. Base64url without padding.
 
 Implements: `Clone`, `ComposeSchema`, `Debug`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`, `ToSchema`
 
@@ -1924,6 +2048,27 @@ padding.
 - `connection`: The connection type the code was approved for. It must match the
   one bound to the code at consent; left out for a branch.
 
+#### OAuthEnrollRequest::serialize
+
+```rust
+pub fn serialize<__S>(
+    __self: &OAuthEnrollRequest,
+    __serializer: __S,
+) -> Result<<__S as >::Ok, <__S as >::Error>
+where
+    __S: Serializer,
+```
+
+#### OAuthEnrollRequest::deserialize
+
+```rust
+pub fn deserialize<__D>(
+    __deserializer: __D,
+) -> Result<OAuthEnrollRequest, <__D as >::Error>
+where
+    __D: Deserializer<'de>,
+```
+
 Implements: `Clone`, `ComposeSchema`, `Debug`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`, `ToSchema`
 
 ### OwnerInfo
@@ -1936,6 +2081,7 @@ pub struct OwnerInfo {
     pub transport: String,
     pub enrollment: bool,
     pub spki_fingerprint: Option<String>,
+    pub library_key: LibraryKey,
     pub software_version: String,
     pub ancestry: Vec<String>,
 }
@@ -1955,6 +2101,9 @@ pub struct OwnerInfo {
 - `spki_fingerprint`: In `self_signed` mode: base64url SHA-256 of the certificate's
   SubjectPublicKeyInfo, which the joining operator confirms against
   the owner's Settings → Branches page.
+- `library_key`: The library's own Ed25519 identity key. The joining install pins it,
+  and shows it so that a person can compare it with the owner's
+  Settings → Branches page.
 - `software_version`: The library's Bookclerk version.
 - `ancestry`: The library's ancestry: its own library id first, then the library
   id of every library above it up to the root. A joining library
@@ -1962,6 +2111,158 @@ pub struct OwnerInfo {
   tree of libraries never becomes a cycle.
 
 Implements: `Clone`, `ComposeSchema`, `Debug`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`, `ToSchema`
+
+### EnrollAnswerContext
+
+```rust
+pub struct EnrollAnswerContext<'a> {
+    pub library_id: &'a str,
+    pub node_id: &'a str,
+    pub sign_public_key: &'a [u8],
+    pub box_public_key: &'a [u8],
+    pub connection: ConnectionType,
+    pub bootstrap: Option<&'a str>,
+    pub accounts: Option<&'a str>,
+}
+```
+
+What the library signs in an enroll answer.
+
+**Fields**
+
+- `library_id`: The library id.
+- `node_id`: The node id recorded for the joining install.
+- `sign_public_key`: The Ed25519 key the library recorded for the node.
+- `box_public_key`: The X25519 key the library recorded for the node.
+- `connection`: The connection type recorded.
+- `bootstrap`: The sealed shared branch bootstrap, as sent.
+- `accounts`: The sealed store accounts, as sent.
+
+Implements: `Clone`, `Copy`, `Debug`, `Eq`, `PartialEq`
+
+### InviteContext
+
+```rust
+pub struct InviteContext<'a> {
+    pub library_key: &'a LibraryKey,
+    pub link_id: &'a str,
+    pub sign_public_key: &'a [u8],
+    pub box_public_key: &'a [u8],
+    pub software_version: &'a str,
+}
+```
+
+What a joining branch signs with an invite's key.
+
+**Fields**
+
+- `library_key`: The library the invite is for.
+- `link_id`: The invite's link id.
+- `sign_public_key`: The branch's Ed25519 public key.
+- `box_public_key`: The branch's X25519 public key.
+- `software_version`: The Bookclerk version the branch reports.
+
+Implements: `Clone`, `Copy`, `Debug`, `Eq`, `PartialEq`
+
+### LibraryKey
+
+```rust
+pub struct LibraryKey(/* private */);
+```
+
+A library's Ed25519 public identity key: a canonical prime-order point.
+Its text form is base64url without padding, 43 characters, which people
+also compare as the library's fingerprint.
+
+#### LibraryKey::of_seed
+
+```rust
+pub fn of_seed(seed: &[u8; 32]) -> Self
+```
+
+The key of `seed`'s public half.
+
+#### LibraryKey::parse
+
+```rust
+pub fn parse(raw: &str) -> Result<Self, AuthError>
+```
+
+Parses the text form.
+
+##### Errors
+
+Returns [`AuthError::Key`](#autherror) for anything but the canonical base64url
+text of a valid key.
+
+#### LibraryKey::as_bytes
+
+```rust
+pub fn as_bytes(&self) -> &[u8; 32]
+```
+
+The raw public key.
+
+#### LibraryKey::verify_welcome
+
+```rust
+pub fn verify_welcome(&self, ctx: &WelcomeContext<'_>, sig: &str) -> Result<(), AuthError>
+```
+
+Checks that this library signed a `welcome` for `ctx`.
+
+##### Errors
+
+Returns [`AuthError`](#autherror) when the signature is malformed or does not
+verify.
+
+#### LibraryKey::verify_enroll_answer
+
+```rust
+pub fn verify_enroll_answer(
+    &self,
+    ctx: &EnrollAnswerContext<'_>,
+    sig: &str,
+) -> Result<(), AuthError>
+```
+
+Checks that this library signed an enroll answer for `ctx`.
+
+##### Errors
+
+Returns [`AuthError`](#autherror) when the signature is malformed or does not
+verify.
+
+Implements: `Clone`, `Copy`, `Debug`, `Deserialize<'de>`, `Display`, `Eq`, `Hash`, `PartialEq`, `Serialize`
+
+### WelcomeContext
+
+```rust
+pub struct WelcomeContext<'a> {
+    pub library_id: &'a str,
+    pub node_id: &'a str,
+    pub incarnation: &'a str,
+    pub node_nonce: &'a [u8; 32],
+    pub library_nonce: &'a [u8; 32],
+    pub owner_origin: &'a str,
+    pub box_key: &'a [u8; 32],
+}
+```
+
+What the library signs in a `welcome`.
+
+**Fields**
+
+- `library_id`: The library id.
+- `node_id`: The welcomed node.
+- `incarnation`: The node's incarnation from its hello.
+- `node_nonce`: The nonce the node sent in its hello, so an old welcome can't be
+  played back.
+- `library_nonce`: The nonce of the library's challenge.
+- `owner_origin`: The library's origin as [`crate::canonical_origin`](#canonical_origin) spells it.
+- `box_key`: The library's box key for this connection.
+
+Implements: `Clone`, `Copy`, `Debug`, `Eq`, `PartialEq`
 
 ### LinkedCard
 
@@ -3391,10 +3692,10 @@ Implements: `Clone`, `Copy`, `Debug`, `Deserialize<'de>`, `Eq`, `Ord`, `PartialE
 
 ```rust
 pub enum Body {
-    Hello { node_id: String, incarnation: String, software_version: String, resume: Vec<HeldFence> },
+    Hello { node_id: String, incarnation: String, nonce: String, software_version: String, resume: Vec<HeldFence> },
     Challenge { nonce: String, library_id: String },
     Auth { sig: String },
-    Welcome { node_id: String, library_id: String, box_key: String },
+    Welcome { node_id: String, library_id: String, box_key: String, sig: String },
     Resumed { renewed: Vec<HeldFence>, lost: Vec<HeldFence>, unchecked: Vec<HeldFence>, lease_secs: Option<u64> },
     Error { code: String, message: String },
     Heartbeat { started_at: String, interval_secs: u64, cpu_millicores: i64, memory_bytes: Option<i64>, cpu_used_millicores: Option<i64>, memory_available_bytes: Option<i64>, files_dir_free_bytes: Option<i64>, public_origin: Option<String>, budget_cpu_millicores: Option<i64>, budget_memory_bytes: Option<i64> },
@@ -3468,6 +3769,9 @@ What a frame says, tagged by `type`.
 - `Hello`: Host → owner: first frame.
   - `node_id`: Node id the owner minted at enrollment.
   - `incarnation`: Host process incarnation (new on each start).
+  - `nonce`: 32 random bytes, base64url without padding, new on each
+    connection. The owner's [`Body::Welcome`](#body) signs it, so an old
+    welcome can't be played back.
   - `software_version`: Host's Bookclerk version.
   - `resume`: Leases the host still holds from an earlier connection.
 - `Challenge`: Owner → host: the nonce to sign.
@@ -3483,6 +3787,10 @@ What a frame says, tagged by `type`.
     without padding. The host seals token write-backs to it
     (`crate::seal_secret_update`), so no secret travels as frame
     text either way.
+  - `sig`: The library's Ed25519 signature over the
+    [`crate::WelcomeContext`](#welcomecontext), base64url without padding. The host
+    checks it with the [`crate::LibraryKey`](#librarykey) it pinned when it
+    joined, so nothing between the two can put in its own box key.
 - `Resumed`: Owner → host, right after [`Body::Welcome`](#body) when the hello listed
   fences: which leases the owner renewed, which are lost, and which it
   could not check now. The host aborts lost work; every later frame
@@ -5487,6 +5795,40 @@ not fit the plan it came with, or `None`: every id it names is one of
 
 `None` when the list fits (or is absent), otherwise a short reason.
 
+### is_link_id
+
+```rust
+pub fn is_link_id(raw: &str) -> bool
+```
+
+True for an invite's link id: 32 lowercase hex characters.
+
+### parse_invite_enroll
+
+```rust
+pub fn parse_invite_enroll(body: &[u8]) -> Result<InviteEnrollRequest>
+```
+
+Reads a `POST /api/node/v1/enroll` body, as the route does.
+
+#### Errors
+
+Returns the reader's error for anything but one object with exactly the
+fields of [`InviteEnrollRequest`](#inviteenrollrequest), each written once.
+
+### parse_invite_token
+
+```rust
+pub fn parse_invite_token(raw: &str) -> Option<InviteToken>
+```
+
+Parses an invite token, or a whole link whose fragment is the token.
+Whitespace around it is ignored.
+
+#### Returns
+
+`None` for anything but the text [`InviteToken::to_text`](#invitetokento_text) writes.
+
 ### is_branch_name
 
 ```rust
@@ -5514,6 +5856,19 @@ pub fn is_library_name(name: &str) -> bool
 
 True for a library name: 1 to [`MAX_LIBRARY_NAME_BYTES`](#max_library_name_bytes) bytes, no
 control characters.
+
+### parse_branch_enroll
+
+```rust
+pub fn parse_branch_enroll(body: &[u8]) -> Result<OAuthEnrollRequest>
+```
+
+Reads a `POST /api/node/v1/enroll/oauth` body, as the route does.
+
+#### Errors
+
+Returns the reader's error for anything but one object with exactly the
+fields of [`OAuthEnrollRequest`](#oauthenrollrequest), each written once.
 
 ### pkce_challenge
 
@@ -5565,6 +5920,59 @@ Validates an Ed25519 public signing key.
 
 Returns [`KeyError`](#keyerror) when the key is the wrong length, not a canonical
 curve point, or not in the prime-order subgroup.
+
+### invite_public_key
+
+```rust
+pub fn invite_public_key(secret: &str) -> [u8; 32]
+```
+
+The public half of the key an invite's `secret` derives. The secret
+holds 256 random bits, so the key does not give it away.
+
+### sign_enroll_answer
+
+```rust
+pub fn sign_enroll_answer(seed: &[u8; 32], ctx: &EnrollAnswerContext<'_>) -> String
+```
+
+Signs an enroll answer with the library key of `seed`; base64url without
+padding.
+
+### sign_invite
+
+```rust
+pub fn sign_invite(secret: &str, ctx: &InviteContext<'_>) -> String
+```
+
+Signs the redeem of the invite with `secret`; base64url without padding.
+
+### sign_welcome
+
+```rust
+pub fn sign_welcome(seed: &[u8; 32], ctx: &WelcomeContext<'_>) -> String
+```
+
+Signs a `welcome` with the library key of `seed`; base64url without
+padding.
+
+### verify_invite
+
+```rust
+pub fn verify_invite(
+    public_key: &[u8; 32],
+    ctx: &InviteContext<'_>,
+    sig: &str,
+) -> Result<(), AuthError>
+```
+
+Checks a redeem against the invite's public key
+([`invite_public_key`](#invite_public_key)).
+
+#### Errors
+
+Returns [`AuthError`](#autherror) when the key is invalid, or the signature is
+malformed or does not verify.
 
 ### fit_linked_feed
 
@@ -7086,6 +7494,22 @@ pub const STORE_SIGN_IN_REFUSED: &str = "store_sign_in_refused";
 [`Body::Fail`](#body) error kind of a handed job whose store turned down the
 account's saved sign-in, so the owner's library says that somebody has to
 sign in again rather than only that the job failed.
+
+### INVITE_TOKEN_PREFIX
+
+```rust
+pub const INVITE_TOKEN_PREFIX: &str = "bcn1";
+```
+
+Version tag that starts every invite token.
+
+### MAX_INVITE_TOKEN_BYTES
+
+```rust
+pub const MAX_INVITE_TOKEN_BYTES: usize = 1024;
+```
+
+Longest invite token read, far above what a library mints.
 
 ### AUTHORIZE_PATH
 

@@ -20,6 +20,7 @@ table. `BOOKCLERK_OPERATOR_TOKEN` may override the durable
 | [`PLUGIN_INSTANCE`](#plugin_instance) | constant | Plugin-instance secret referenced by a `plugin_instance` config document. |
 | [`LIBRARY_LINK`](#library_link) | constant | On a branch node: the private node keys of one owner-library link (`provider` = parent library id, `account_id` = this node's id there). |
 | [`LIBRARY_JOIN`](#library_join) | constant | On a host joining a library: the PKCE verifier and node keys of one sign-in in progress (`provider` = parent library id, `account_id` = the pending join's state hash). Deleted when the join completes or expires. |
+| [`LIBRARY_KEY`](#library_key) | constant | The library's own Ed25519 identity seed, which signs what it answers its branches (`provider` and `account_id` = the library's id). Made once; branches pin its public half, so it is never replaced. |
 | [`CLERK_CARD`](#clerk_card) | constant | On a clerk: the library card of one library (`provider` = the library's id, `account_id` = the same). Deleted when the card is signed out. |
 | [`PATRON_CARD`](#patron_card) | constant | On a branch: one patron's link to their account on a library this branch joined (`provider` = the library's id, `account_id` = the local user id, `account_type` = `user`). Deleted when the link is signed out. |
 | [`WINDOW_SESSION`](#window_session) | constant | On a desktop branch: the portal session of the patron its window is signed in as (`provider` and `account_id` = this node's id, so branches sharing one database keep their own). Replaced at every launch and deleted when the window signs out. |
@@ -116,6 +117,16 @@ On a host joining a library: the PKCE verifier and node keys of one
 sign-in in progress (`provider` = parent library id, `account_id` =
 the pending join's state hash). Deleted when the join completes or
 expires.
+
+### LIBRARY_KEY
+
+```rust
+pub const LIBRARY_KEY: &str = "library_key";
+```
+
+The library's own Ed25519 identity seed, which signs what it answers
+its branches (`provider` and `account_id` = the library's id). Made
+once; branches pin its public half, so it is never replaced.
 
 ### CLERK_CARD
 

@@ -231,6 +231,7 @@ Books in the library, scans and acquires.
 | [`PUT /api/config/branches`](library.md#put-apiconfigbranches) | `PUT /api/config/branches`: turn "Let new branches join" on or off. |
 | [`POST /api/config/branches/titles/remove`](library.md#post-apiconfigbranchestitlesremove) | `POST /api/config/branches/titles/remove`: removes the entries of titles from a branch that stopped sharing or left. Delivered files stay. |
 | [`PUT /api/config/branches/members-books`](library.md#put-apiconfigbranchesmembers-books) | `PUT /api/config/branches/members-books`: turn this library's "Acquire all of this branch's members' books" on or off for one branch. |
+| [`POST /api/config/branches/confirm`](library.md#post-apiconfigbranchesconfirm) | `POST /api/config/branches/confirm`: trust a branch with every patron's work, as its owner's role allows. A branch that joined while its owner was a Member runs only that owner's work, even after they become an Owner or Administrator, until it is confirmed here: by its owner with a fresh second factor (`step_up`), or by the operator. |
 | [`DELETE /api/config/node-credentials/{node_id}`](library.md#delete-apiconfignode-credentialsnode_id) | `DELETE /api/config/node-credentials/{node_id}`: revoke an enrolled host's credential so it can no longer connect. |
 | [`GET /api/library/works`](library.md#get-apilibraryworks) | Lists the library's works, one page at a time. |
 | [`GET /api/library/works/meaning`](library.md#get-apilibraryworksmeaning) | Says whether search by meaning and similar works are ready. |
@@ -559,7 +560,7 @@ Node-to-node enrollment, socket, artifacts and uploads; each route checks its ow
 
 | Route | Summary |
 | --- | --- |
-| [`POST /api/node/v1/enroll`](node-protocol.md#post-apinodev1enroll) | `POST /api/node/v1/enroll`: redeem an enrollment link. Answers `{library_id, node_id}`; 403 `transport_insecure` when the connection fails the transport policy, 403 `enrollment_refused` for any link that does not redeem. |
+| [`POST /api/node/v1/enroll`](node-protocol.md#post-apinodev1enroll) | `POST /api/node/v1/enroll`: redeem an enrollment link. Answers `{library_id, node_id, sig}`; 403 `transport_insecure` when the connection fails the transport policy, 403 `enrollment_refused` for any link that does not redeem. |
 | [`GET /api/node/v1/info`](node-protocol.md#get-apinodev1info) | `GET /api/node/v1/info`. |
 | [`POST /api/node/v1/enroll/oauth`](node-protocol.md#post-apinodev1enrolloauth) | `POST /api/node/v1/enroll/oauth`: redeem an approved branch sign-in. Answers `{library_id, node_id}` for a branch, plus `connection` and the sealed `bootstrap` for a shared branch; 403 `transport_insecure` for a refused connection, 403 `enrollment_refused` for a code that does not redeem (unknown, used, expired, another client's, a wrong verifier or redirect URI, enrollment off, or the user no longer active). |
 | [`GET /api/node/v1/connect`](node-protocol.md#get-apinodev1connect) | `GET /api/node/v1/connect`: upgrade to the branch-node socket after the transport check. 403 `transport_insecure` for a refused connection, 400 `subprotocol_required` without [`SUBPROTOCOL`]. |

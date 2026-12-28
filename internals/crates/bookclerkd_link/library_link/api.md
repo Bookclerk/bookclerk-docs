@@ -53,6 +53,7 @@ pub struct LibraryLinkView {
     pub owner_origin: String,
     pub node_id: String,
     pub pinned: bool,
+    pub library_key: Option<LibraryKey>,
     pub state: String,
     pub enrolled_at: String,
     pub share_books: bool,
@@ -75,6 +76,9 @@ A library this install is a branch of: ids, origin and state, never key material
 - `owner_origin`: The library's canonical origin.
 - `node_id`: The node id the library minted for this install.
 - `pinned`: Whether the link pins the library's self-signed certificate.
+- `library_key`: The library's own identity key, pinned when this install joined;
+  `null` when the stored one can't be read, and the link then does not
+  connect.
 - `state`: `active`, `revoked`, or `left`.
 - `enrolled_at`: RFC 3339 enrollment time.
 - `share_books`: "Share this branch's books with the library".

@@ -7,7 +7,7 @@ Back to the [web API reference](README.md).
 ## `POST /api/node/v1/enroll`
 
 `POST /api/node/v1/enroll`: redeem an enrollment link. Answers
-`{library_id, node_id}`; 403 `transport_insecure` when the connection
+`{library_id, node_id, sig}`; 403 `transport_insecure` when the connection
 fails the transport policy, 403 `enrollment_refused` for any link that
 does not redeem.
 
@@ -17,19 +17,20 @@ does not redeem.
 
 ### Request body
 
-`application/json`: [`EnrollBody`](schemas.md#enrollbody)
+`application/json`: [`InviteEnrollRequest`](schemas.md#inviteenrollrequest)
 
 - `link_id` *string*, **required** — Link id from the token.
-- `secret` *string*, **required** — Link secret from the token.
+- `sig` *string*, **required** — Ed25519 signature over the library's key, the link id, both public keys and the version, with the key the link's secret derives. The secret itself is never sent.
 - `sign_pk` *string*, **required** — Ed25519 public signing key.
 - `box_pk` *string*, **required** — X25519 public box key.
 - `software_version` *string* — Host's Bookclerk version.
 
 ### Responses
 
-- `200` — The host is enrolled; its node credential. Body: [`EnrolledNodeView`](schemas.md#enrollednodeview) (`application/json`)
+- `200` — The host is enrolled; its node credential. Body: [`InviteEnrollAnswer`](schemas.md#inviteenrollanswer) (`application/json`)
   - `library_id` *string*, **required** — The library the node joined.
   - `node_id` *string*, **required** — The node id minted for it.
+  - `sig` *string*, **required** — The library's Ed25519 signature over the [`crate::EnrollAnswerContext`]: this answer and the public keys it recorded. The node checks it with the key its invite names.
 - `400` — The body is not an enroll request, or its keys are not base64url. Body: [`ErrorMessage`](schemas.md#errormessage) (`application/json`)
   - `error` *string*, **required** — What went wrong, as the handler describes it.
 - `403` — The connection failed the transport policy (`transport_insecure`, with the check in `reason`), or the link does not redeem: unknown, used, expired, revoked, or enrollment is off (`enrollment_refused`). A write sent with a session cookie but without a matching `Origin` or `Referer` is refused. Body: [`NodeRefusal`](schemas.md#noderefusal) (`application/json`)
@@ -49,14 +50,14 @@ does not redeem.
 $ curl 'http://127.0.0.1:8787/api/node/v1/enroll' \
     -X POST \
     -H 'Content-Type: application/json' \
-    -d '{"link_id": "9f2c7b1e4a8d3c6f0b5e2a7d4c1f8e3b", "secret": "kQ3nUj9Z2vY4xW8pT6rS1aB5cD7eF0gH2iJ4kL6mN8o", "sign_pk": "Nflg3bNZ7h6Q7aePwVccVzry1BxzaqtguKtJlkfPE0M", "box_pk": "hSDwCYkwp1R0i33ctD73Wg2_Og0mOBr066SpjqqbTmo"}'
+    -d '{"link_id": "9f2c7b1e4a8d3c6f0b5e2a7d4c1f8e3b", "sig": "5vJ0Yq3cT8mXbN1kLrW6hZ2sPdG9fA4uEoV7iCyQxR0tKjMzB5wHnS8gUaDlFe3pI6OvTqX1mYcZkRbW2sJhNA", "sign_pk": "Nflg3bNZ7h6Q7aePwVccVzry1BxzaqtguKtJlkfPE0M", "box_pk": "hSDwCYkwp1R0i33ctD73Wg2_Og0mOBr066SpjqqbTmo"}'
 ```
 
 ```powershell
 Invoke-RestMethod -Uri 'http://127.0.0.1:8787/api/node/v1/enroll' `
     -Method Post `
     -ContentType 'application/json' `
-    -Body '{"link_id": "9f2c7b1e4a8d3c6f0b5e2a7d4c1f8e3b", "secret": "kQ3nUj9Z2vY4xW8pT6rS1aB5cD7eF0gH2iJ4kL6mN8o", "sign_pk": "Nflg3bNZ7h6Q7aePwVccVzry1BxzaqtguKtJlkfPE0M", "box_pk": "hSDwCYkwp1R0i33ctD73Wg2_Og0mOBr066SpjqqbTmo"}'
+    -Body '{"link_id": "9f2c7b1e4a8d3c6f0b5e2a7d4c1f8e3b", "sig": "5vJ0Yq3cT8mXbN1kLrW6hZ2sPdG9fA4uEoV7iCyQxR0tKjMzB5wHnS8gUaDlFe3pI6OvTqX1mYcZkRbW2sJhNA", "sign_pk": "Nflg3bNZ7h6Q7aePwVccVzry1BxzaqtguKtJlkfPE0M", "box_pk": "hSDwCYkwp1R0i33ctD73Wg2_Og0mOBr066SpjqqbTmo"}'
 ```
 
 ```python
@@ -64,7 +65,7 @@ import requests
 
 response = requests.post(
     "http://127.0.0.1:8787/api/node/v1/enroll",
-    json={"link_id": "9f2c7b1e4a8d3c6f0b5e2a7d4c1f8e3b", "secret": "kQ3nUj9Z2vY4xW8pT6rS1aB5cD7eF0gH2iJ4kL6mN8o", "sign_pk": "Nflg3bNZ7h6Q7aePwVccVzry1BxzaqtguKtJlkfPE0M", "box_pk": "hSDwCYkwp1R0i33ctD73Wg2_Og0mOBr066SpjqqbTmo"},
+    json={"link_id": "9f2c7b1e4a8d3c6f0b5e2a7d4c1f8e3b", "sig": "5vJ0Yq3cT8mXbN1kLrW6hZ2sPdG9fA4uEoV7iCyQxR0tKjMzB5wHnS8gUaDlFe3pI6OvTqX1mYcZkRbW2sJhNA", "sign_pk": "Nflg3bNZ7h6Q7aePwVccVzry1BxzaqtguKtJlkfPE0M", "box_pk": "hSDwCYkwp1R0i33ctD73Wg2_Og0mOBr066SpjqqbTmo"},
 )
 print(response.status_code, response.text)
 ```
@@ -73,7 +74,7 @@ print(response.status_code, response.text)
 const response = await fetch("http://127.0.0.1:8787/api/node/v1/enroll", {
   method: "POST",
   headers: { "Content-Type": "application/json" },
-  body: JSON.stringify({"link_id": "9f2c7b1e4a8d3c6f0b5e2a7d4c1f8e3b", "secret": "kQ3nUj9Z2vY4xW8pT6rS1aB5cD7eF0gH2iJ4kL6mN8o", "sign_pk": "Nflg3bNZ7h6Q7aePwVccVzry1BxzaqtguKtJlkfPE0M", "box_pk": "hSDwCYkwp1R0i33ctD73Wg2_Og0mOBr066SpjqqbTmo"}),
+  body: JSON.stringify({"link_id": "9f2c7b1e4a8d3c6f0b5e2a7d4c1f8e3b", "sig": "5vJ0Yq3cT8mXbN1kLrW6hZ2sPdG9fA4uEoV7iCyQxR0tKjMzB5wHnS8gUaDlFe3pI6OvTqX1mYcZkRbW2sJhNA", "sign_pk": "Nflg3bNZ7h6Q7aePwVccVzry1BxzaqtguKtJlkfPE0M", "box_pk": "hSDwCYkwp1R0i33ctD73Wg2_Og0mOBr066SpjqqbTmo"}),
 });
 console.log(response.status, await response.text());
 ```
@@ -82,7 +83,7 @@ console.log(response.status, await response.text());
 let client = reqwest::Client::new();
 let response = client
     .post("http://127.0.0.1:8787/api/node/v1/enroll")
-    .json(&serde_json::json!({"link_id": "9f2c7b1e4a8d3c6f0b5e2a7d4c1f8e3b", "secret": "kQ3nUj9Z2vY4xW8pT6rS1aB5cD7eF0gH2iJ4kL6mN8o", "sign_pk": "Nflg3bNZ7h6Q7aePwVccVzry1BxzaqtguKtJlkfPE0M", "box_pk": "hSDwCYkwp1R0i33ctD73Wg2_Og0mOBr066SpjqqbTmo"}))
+    .json(&serde_json::json!({"link_id": "9f2c7b1e4a8d3c6f0b5e2a7d4c1f8e3b", "sig": "5vJ0Yq3cT8mXbN1kLrW6hZ2sPdG9fA4uEoV7iCyQxR0tKjMzB5wHnS8gUaDlFe3pI6OvTqX1mYcZkRbW2sJhNA", "sign_pk": "Nflg3bNZ7h6Q7aePwVccVzry1BxzaqtguKtJlkfPE0M", "box_pk": "hSDwCYkwp1R0i33ctD73Wg2_Og0mOBr066SpjqqbTmo"}))
     .send()
     .await?;
 println!("{} {}", response.status(), response.text().await?);
@@ -95,7 +96,8 @@ Status `200`: The host is enrolled; its node credential.
 ```json
 {
   "library_id": "c1f2e3d4-5a6b-4c7d-8e9f-0a1b2c3d4e5f",
-  "node_id": "7d2b9e4c-1f3a-4b8d-9c6e-2a5f8b1d4e7c"
+  "node_id": "7d2b9e4c-1f3a-4b8d-9c6e-2a5f8b1d4e7c",
+  "sig": "5vJ0Yq3cT8mXbN1kLrW6hZ2sPdG9fA4uEoV7iCyQxR0tKjMzB5wHnS8gUaDlFe3pI6OvTqX1mYcZkRbW2sJhNA"
 }
 ```
 
@@ -104,10 +106,11 @@ Schema:
 ```json
 {
   "type": "object",
-  "description": "JSON body after an enrollment link or branch sign-in was redeemed.",
+  "description": "`POST /api/node/v1/enroll` answer.",
   "required": [
     "library_id",
-    "node_id"
+    "node_id",
+    "sig"
   ],
   "properties": {
     "library_id": {
@@ -119,6 +122,11 @@ Schema:
       "type": "string",
       "description": "The node id minted for it.",
       "example": "7d2b9e4c-1f3a-4b8d-9c6e-2a5f8b1d4e7c"
+    },
+    "sig": {
+      "type": "string",
+      "description": "The library's Ed25519 signature over the\n[`crate::EnrollAnswerContext`]: this answer and the public keys it\nrecorded. The node checks it with the key its invite names.",
+      "example": "5vJ0Yq3cT8mXbN1kLrW6hZ2sPdG9fA4uEoV7iCyQxR0tKjMzB5wHnS8gUaDlFe3pI6OvTqX1mYcZkRbW2sJhNA"
     }
   }
 }
@@ -386,6 +394,7 @@ A `text/plain` body: a string.
   - `transport` *string*, **required** — The node API transport mode (`acme`, `proxy`, `self_signed`, `loopback`).
   - `enrollment` *boolean*, **required** — Whether the library lets new branches join (`core.branch_enrollment`).
   - `spki_fingerprint` *string or null* — In `self_signed` mode: base64url SHA-256 of the certificate's SubjectPublicKeyInfo, which the joining operator confirms against the owner's Settings → Branches page.
+  - `library_key` *string*, **required** — The library's own Ed25519 identity key. The joining install pins it, and shows it so that a person can compare it with the owner's Settings → Branches page.
   - `software_version` *string* — The library's Bookclerk version.
   - `ancestry` *array of string* — The library's ancestry: its own library id first, then the library id of every library above it up to the root. A joining library refuses a parent whose ancestry names its own library id, so a tree of libraries never becomes a cycle.
 - `403` — The connection failed the transport policy (`transport_insecure`, with the check in `reason`). Body: [`TransportRefused`](schemas.md#transportrefused) (`application/json`)
@@ -436,6 +445,7 @@ Status `200`: What this library says about itself to a joining install.
   "transport": "acme",
   "enrollment": true,
   "spki_fingerprint": "kQ3nUj9Z2vY4xW8pT6rS1aB5cD7eF0gH2iJ4kL6mN8o",
+  "library_key": "Nflg3bNZ7h6Q7aePwVccVzry1BxzaqtguKtJlkfPE0M",
   "software_version": "0.4.0",
   "ancestry": [
     "c1f2e3d4-5a6b-4c7d-8e9f-0a1b2c3d4e5f"
@@ -454,7 +464,8 @@ Schema:
     "library_name",
     "origin",
     "transport",
-    "enrollment"
+    "enrollment",
+    "library_key"
   ],
   "properties": {
     "library_id": {
@@ -489,6 +500,11 @@ Schema:
       ],
       "description": "In `self_signed` mode: base64url SHA-256 of the certificate's\nSubjectPublicKeyInfo, which the joining operator confirms against\nthe owner's Settings → Branches page.",
       "example": "kQ3nUj9Z2vY4xW8pT6rS1aB5cD7eF0gH2iJ4kL6mN8o"
+    },
+    "library_key": {
+      "type": "string",
+      "description": "The library's own Ed25519 identity key. The joining install pins it,\nand shows it so that a person can compare it with the owner's\nSettings → Branches page.",
+      "example": "Nflg3bNZ7h6Q7aePwVccVzry1BxzaqtguKtJlkfPE0M"
     },
     "software_version": {
       "type": "string",
@@ -641,6 +657,7 @@ redirect URI, enrollment off, or the user no longer active).
   - `connection` *[`ConnectionType`](schemas.md#connectiontype)* — The connection type recorded (`branch` when left out).
   - `bootstrap` *string or null* — For a shared branch: the [`crate::SharedBranchBootstrap`] sealed to the node's box key ([`crate::seal_shared_branch_bootstrap`]), as base64url without padding.
   - `accounts` *string or null* — For a branch whose user chose "Bring my store connections to this branch": the user's own store accounts as a [`crate::AccountBundle`] sealed to the node's box key ([`crate::seal_account_bundle`]), as base64url without padding. Left out when the user did not choose it or had none to bring.
+  - `sig` *string*, **required** — The library's Ed25519 signature over the [`crate::EnrollAnswerContext`]: this answer and the public keys it recorded for the install. Base64url without padding.
 - `400` — The body is not an enroll request, or its keys are not base64url. Body: [`ErrorMessage`](schemas.md#errormessage) (`application/json`)
   - `error` *string*, **required** — What went wrong, as the handler describes it.
 - `403` — The connection failed the transport policy (`transport_insecure`, with the check in `reason`), or the code does not redeem: blank, unknown, used, expired, wrong verifier, or the user may no longer let a shared branch join (`enrollment_refused`). A write sent with a session cookie but without a matching `Origin` or `Referer` is refused. Body: [`NodeRefusal`](schemas.md#noderefusal) (`application/json`)
@@ -708,7 +725,8 @@ Status `200`: The install is enrolled: its library and node ids for a branch, an
 ```json
 {
   "library_id": "c1f2e3d4-5a6b-4c7d-8e9f-0a1b2c3d4e5f",
-  "node_id": "7d2b9e4c-1f3a-4b8d-9c6e-2a5f8b1d4e7c"
+  "node_id": "7d2b9e4c-1f3a-4b8d-9c6e-2a5f8b1d4e7c",
+  "sig": "5vJ0Yq3cT8mXbN1kLrW6hZ2sPdG9fA4uEoV7iCyQxR0tKjMzB5wHnS8gUaDlFe3pI6OvTqX1mYcZkRbW2sJhNA"
 }
 ```
 
@@ -720,7 +738,8 @@ Schema:
   "description": "`POST /api/node/v1/enroll/oauth` answer.",
   "required": [
     "library_id",
-    "node_id"
+    "node_id",
+    "sig"
   ],
   "properties": {
     "library_id": {
@@ -756,6 +775,11 @@ Schema:
       ],
       "description": "For a branch whose user chose \"Bring my store connections to this\nbranch\": the user's own store accounts as a\n[`crate::AccountBundle`] sealed to the node's box key\n([`crate::seal_account_bundle`]), as base64url without padding.\nLeft out when the user did not choose it or had none to bring.",
       "example": "Qm9va2NsZXJrIHNlYWxlZCBhY2NvdW50IGJ1bmRsZTogZXBoZW1lcmFsIGtleSArIGNpcGhlcnRleHQ"
+    },
+    "sig": {
+      "type": "string",
+      "description": "The library's Ed25519 signature over the\n[`crate::EnrollAnswerContext`]: this answer and the public keys it\nrecorded for the install. Base64url without padding.",
+      "example": "5vJ0Yq3cT8mXbN1kLrW6hZ2sPdG9fA4uEoV7iCyQxR0tKjMzB5wHnS8gUaDlFe3pI6OvTqX1mYcZkRbW2sJhNA"
     }
   }
 }

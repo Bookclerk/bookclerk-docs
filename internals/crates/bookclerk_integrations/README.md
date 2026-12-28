@@ -35,11 +35,16 @@ First-party adapters (e.g. Audiobookshelf) live in
 | [`ListeningProgressSnapshot`](#listeningprogresssnapshot) | struct | One listening / progress row from any integration (ABS, plugins, …). |
 | [`SyncListeningProviderResult`](#synclisteningproviderresult) | struct | Per-integration outcome from `crate::IntegrationRegistry::sync_listening_progress_all`. |
 | [`SyncListeningSummary`](#synclisteningsummary) | struct | Result of syncing listening progress across one or more integrations. |
+| [`SignInAdmission`](#signinadmission) | enum | What the host does with a request for a sign-in's page. |
+| [`SignInVisit`](#signinvisit) | enum | What a request for a sign-in's page needs before its answer is shown. |
 | [`IntegrationError`](#integrationerror) | enum | Errors from outbound integrations and the connect portal. |
 | [`AttemptOutcome`](#attemptoutcome) | enum | How a counted attempt ended. |
 | [`PortalAttempt`](#portalattempt) | enum | What an attempt at a public portal route tries to prove. |
 | [`SignInBrowser`](#signinbrowser) | enum | Where the person who starts a sign-in has a browser that can open it. |
 | [`MediaBodyEvent`](#mediabodyevent) | enum | What a `mediaDownload` plugin streaming one body to the host (`crate::Integration::stream_media`) has sent so far. The bytes are untrusted, as in `FetchedMedia`. |
+| [`carries_page_cookie`](#carries_page_cookie) | function | Whether a request carries the page cookie of one sign-in. |
+| [`opens_kept_answer`](#opens_kept_answer) | function | Whether a request opens an answer that was kept for it (`SignInAdmission::FetchAgain`): a `GET` of the very target the form was posted to, with the sign-in's page cookie. |
+| [`sign_in_visit`](#sign_in_visit) | function | Decides what a browser's request for a sign-in's page needs. |
 | [`from_config`](#from_config) | function | Construct an empty registry (no in-process adapters). |
 | [`register_builtins`](#register_builtins) | function | Register first-party integrations into an existing registry. |
 | [`import_listening_history`](#import_listening_history) | function | Reads what is new in an integration's listening history into the hours the stats count (`LibraryStore::record_history_sessions`). |
@@ -2066,6 +2071,71 @@ Implements: `Clone`, `Debug`, `Default`, `Deserialize<'de>`, `Serialize`
 
 ## Enums
 
+### SignInAdmission
+
+```rust
+pub enum SignInAdmission {
+    Answer,
+    AnswerWithCookie,
+    FetchAgain,
+    Refuse,
+}
+```
+
+What the host does with a request for a sign-in's page.
+
+**Variants**
+
+- `Answer`: Answer it.
+- `AnswerWithCookie`: Answer it and give the browser the page cookie.
+- `FetchAgain`: Send it to the store, but keep a page it answers with until the
+  browser fetches it with the page cookie ([`opens_kept_answer`](#opens_kept_answer)).
+- `Refuse`: Refuse it before the store sees it.
+
+Implements: `Clone`, `Copy`, `Debug`, `Eq`, `PartialEq`
+
+### SignInVisit
+
+```rust
+pub enum SignInVisit {
+    Open,
+    StarterOnly,
+    StarterOrFetchAgain,
+}
+```
+
+What a request for a sign-in's page needs before its answer is shown.
+
+A sign-in connects a store account to the person who started it, so only
+that person may be led through its pages. [`sign_in_visit`](#sign_in_visit) settles what
+the request itself says; whether it comes from the person's own session is
+the host's to look up, and [`SignInVisit::settle`](#signinvisitsettle) takes that answer.
+
+**Variants**
+
+- `Open`: The browser carries the page cookie, or asks for a part of a page (a
+  script, an image, a fetch), which is never shown as a page.
+- `StarterOnly`: Only the person who started the sign-in may see the answer.
+- `StarterOrFetchAgain`: A form from a page with an opaque origin, as a sign-in's own pages
+  have. It carries no cookie whoever sent it, so it reaches the store,
+  but its answer waits for a request that carries the cookie.
+
+#### SignInVisit::settle
+
+```rust
+pub fn settle(self, starter: bool) -> SignInAdmission
+```
+
+The admission, once the host knows whether the request comes from the
+person who started the sign-in.
+
+##### Arguments
+
+* `starter` - Whether the browser is signed in to the library as that
+  person. Not read for [`SignInVisit::Open`](#signinvisit).
+
+Implements: `Clone`, `Copy`, `Debug`, `Eq`, `PartialEq`
+
 ### IntegrationError
 
 ```rust
@@ -2224,6 +2294,71 @@ untrusted, as in [`FetchedMedia`](#fetchedmedia).
 Implements: `Clone`, `Debug`, `Eq`, `PartialEq`
 
 ## Functions
+
+### carries_page_cookie
+
+```rust
+pub fn carries_page_cookie(headers: &[(&str, &[u8])], cookie: &str, proof: &str) -> bool
+```
+
+Whether a request carries the page cookie of one sign-in.
+
+#### Arguments
+
+* `headers` - The browser's fields, in order, as name and raw value.
+* `cookie` - The cookie's name.
+* `proof` - The value that sign-in gave out; an empty one is never
+  carried.
+
+### opens_kept_answer
+
+```rust
+pub fn opens_kept_answer(
+    method: &str,
+    target: &str,
+    kept_for: &str,
+    headers: &[(&str, &[u8])],
+    cookie: &str,
+    proof: &str,
+) -> bool
+```
+
+Whether a request opens an answer that was kept for it
+([`SignInAdmission::FetchAgain`](#signinadmission)): a `GET` of the very target the form was
+posted to, with the sign-in's page cookie.
+
+#### Arguments
+
+* `method` - The request's method.
+* `target` - The request's target.
+* `kept_for` - The target the kept answer belongs to.
+* `headers` - The browser's fields, in order, as name and raw value.
+* `cookie` - The page cookie's name.
+* `proof` - The page cookie's value for this sign-in.
+
+### sign_in_visit
+
+```rust
+pub fn sign_in_visit(
+    method: &str,
+    headers: &[(&str, &[u8])],
+    cookie: &str,
+    proof: &str,
+) -> SignInVisit
+```
+
+Decides what a browser's request for a sign-in's page needs.
+
+A form another site posts here names that site in `Origin`, so a store
+can't return to somebody else's browser with a `POST`: only `null`, the
+opaque origin of the sandboxed pages, is let through to the store.
+
+#### Arguments
+
+* `method` - The request's method.
+* `headers` - The browser's fields, in order, as name and raw value.
+* `cookie` - The page cookie's name.
+* `proof` - The page cookie's value for this sign-in.
 
 ### from_config
 

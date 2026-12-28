@@ -181,6 +181,19 @@ Where one of this plugin's accounts' scan stands.
 
 Returns an error when the read fails.
 
+#### SourceScope::account_needs_full_scan
+
+```rust
+pub async fn account_needs_full_scan(&self, account_id: &str) -> Result<bool>
+```
+
+True when the next scan of one of this plugin's accounts must read it
+whole (see `LibraryStore::account_needs_full_scan`).
+
+##### Errors
+
+Returns an error when a read fails.
+
 #### SourceScope::save_scan_checkpoint
 
 ```rust
@@ -207,6 +220,7 @@ pub async fn mark_holdings_seen(
     account_id: &str,
     pass_id: &str,
     product_ids: &[String],
+    reporter: ScanReporter,
 ) -> Result<()>
 ```
 

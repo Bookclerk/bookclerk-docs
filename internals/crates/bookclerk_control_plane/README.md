@@ -76,7 +76,7 @@ them does.
 | [`BranchEnrollmentSettings`](#branchenrollmentsettings) | struct | The branch-enrollment switch as stored, or its default when no document was ever written. |
 | [`BranchEnrollmentSettingsV1`](#branchenrollmentsettingsv1) | struct | Typed `core.branch_enrollment` document, schema version 1. |
 | [`EnrolledNode`](#enrollednode) | struct | Result of a successful redeem. |
-| [`EnrollmentLink`](#enrollmentlink) | struct | One link as listings show it. The secret and its hash are not included. |
+| [`EnrollmentLink`](#enrollmentlink) | struct | One link as listings show it. The secret and its key are not included. |
 | [`EnrollmentSecret`](#enrollmentsecret) | struct | A link's plaintext secret. Shown once at mint and never stored; `Debug` does not print it. |
 | [`EnrollmentToken`](#enrollmenttoken) | struct | A parsed enrollment token. |
 | [`MintedLink`](#mintedlink) | struct | A freshly minted link and its secret, which is returned only here. |
@@ -118,6 +118,7 @@ them does.
 | [`KeptShare`](#keptshare) | struct | One account this install shares with a library it joined, as the keeper sees it. |
 | [`RefreshWanted`](#refreshwanted) | struct | One account a library asks its keeper branch to refresh (`request_keeper_refresh`). |
 | [`SignIn`](#signin) | struct | An account's current sign-in on its keeper (`sign_in_revision`). |
+| [`LibraryIdentity`](#libraryidentity) | struct | The library's id and its signing key. `Debug` shows only public parts. |
 | [`CapacityBody`](#capacitybody) | struct | `POST /api/config/join/capacity` body: one library and the job cap to set for it. |
 | [`JobCapRequest`](#jobcaprequest) | struct | A validated job cap change: the library it names (trimmed) and its new cap, `None` for an equal share. |
 | [`LibraryLink`](#librarylink) | struct | One library this install enrolled into. |
@@ -211,6 +212,8 @@ them does.
 | [`DeploymentStatus`](#deploymentstatus) | enum | Observed deployment status. |
 | [`DesiredState`](#desiredstate) | enum | What a deployment row asks its node to do, and who decided it. |
 | [`EnrollmentActor`](#enrollmentactor) | enum | Who is acting on enrollment links and node credentials. |
+| [`MintCheck`](#mintcheck) | enum | What the caller of `mint_enrollment_link_after` checked before minting. |
+| [`RedeemProof`](#redeemproof) | enum | How a redeem shows that it holds the link's secret. |
 | [`BranchRelationship`](#branchrelationship) | enum | How a node relates to the library, as people are told: a shared branch serves the library from its database, and a branch with its own database is a remote branch when it reports a public address (it is a core branch other installs can reach) and a local branch when it does not. |
 | [`NodeKind`](#nodekind) | enum | How a node joined the library. |
 | [`CreateRefusal`](#createrefusal) | enum | Why a batch was not created. |
@@ -273,7 +276,7 @@ them does.
 | [`set_admin_control_overrides`](#set_admin_control_overrides) | function | Replaces the overrides of `user_id`; with none, the Administrator follows the library's default for every switch again. |
 | [`set_default_admin_controls`](#set_default_admin_controls) | function | Replaces the library's default Administrator switches under compare-and-swap, creating the document when absent and retrying a few times on a concurrent edit. |
 | [`accept_catalog_batch`](#accept_catalog_batch) | function | Records one batch of `node_id`'s shared titles under `fence`, then the cursor after it. Every title is checked before any is written; a title this library already holds for the branch's owner is skipped. Each other title is resolved into the library model and held by the branch (`holding_added` when new), and the holding's share state is written with the cursor (in one transaction when the database plugin's statement limit allows, else in parts with the cursor last), each statement gated on the fence still being live, the branch still sharing and its credential live. A holding is stamped with the pass under way, and with `done` (the last batch of a pass) while a pass from the start is under way, the branch's holdings the pass did not name are removed (`withdrawn`) and the pass ends; `done` on a resumed incremental pass changes nothing more. |
-| [`begin_catalog`](#begin_catalog) | function | Opens (or reopens) `node_id`'s catalog sync with the settings the branch reports: records them on its node row, bumps its catalog fence (frames under an older fence are lost from now on), and answers where to resume. A change of either setting restarts the pass from the start, so titles the new setting excludes are withdrawn when the pass ends; so does a session `FULL_CATALOG_PASS_EVERY` after the last full pass. With sharing off, every title the branch shared is removed (`stopped_sharing`). |
+| [`begin_catalog`](#begin_catalog) | function | Opens (or reopens) `node_id`'s catalog sync with the settings the branch reports: records them on its node row, bumps its catalog fence (frames under an older fence are lost from now on), and answers where to resume. A change of either setting restarts the pass from the start, so titles the new setting excludes are withdrawn when the pass ends; so does a session `FULL_CATALOG_PASS_EVERY` after the last full pass. With sharing off, every title the branch shared is removed (`stopped_sharing`). The same happens, and the session is refused, while the branch's owner has a reading limit (`patron_is_limited`). |
 | [`branch_provenance`](#branch_provenance) | function | The provenance text of titles shared by `node_id`: the holder key of its node holdings. |
 | [`branch_title_counts`](#branch_title_counts) | function | `BranchTitleCounts` of `node_id`. |
 | [`catalog_fence_live`](#catalog_fence_live) | function | True while `fence` is `node_id`'s live catalog fence and it may share. |
@@ -325,7 +328,7 @@ them does.
 | [`set_catalog_listing_opt_out`](#set_catalog_listing_opt_out) | function | Records whether member `user_id`'s books are kept out of what this branch lists to the libraries it joined. |
 | [`title_for_request`](#title_for_request) | function | The title of this library that fulfils an interlibrary request: a title this branch would list for the request's work (`answer_questions`'s rules: the owner's always, members' only with `list_members_books` on and when they did not opt out) whose store, marketplace and product id are the request's. The first such holding wins. `None` when this branch no longer lists that edition to the library. |
 | [`trusted_branch_owner`](#trusted_branch_owner) | function | The person a trusted branch acts for: the user who owns its node row, or `None` when `node_id` is not a branch this library trusts (`is_trusted_branch`). |
-| [`trusted_branches`](#trusted_branches) | function | The branches this library trusts, by node id. |
+| [`trusted_branches`](#trusted_branches) | function | The branches this library trusts and may ask about their books, by node id. One whose owner has a reading limit is left out: it shares nothing. |
 | [`works_of_interest`](#works_of_interest) | function | The works this library wants its branches asked about: those of open wishes (most recently changed first), then those of Discover candidates (most recently fetched first), at most `limit`. |
 | [`works_of_listings`](#works_of_listings) | function | The work of each store listing in `listings`, by `(plugin key, product id)`, for listings the shared pool already holds. |
 | [`clerk_card_person_link`](#clerk_card_person_link) | function | The person link a library card's own state goes over on this install (`docs/adr/person-state.md`). |
@@ -374,11 +377,12 @@ them does.
 | [`authorized_enrollment_link`](#authorized_enrollment_link) | function | The link a branch or shared branch sign-in redeems through: its id and secret are derived from the authorization code and the PKCE verifier, so a retry of the same exchange (same code, verifier and keys) finds the same link and answers from its receipt, and a wrong verifier can never redeem it. |
 | [`check_redeem_request`](#check_redeem_request) | function | Checks what a redeem would refuse as malformed before anything is written: its keys (canonical Curve25519 points) and `software_version`. A sign-in's redeem runs this before it spends its code, so a malformed request leaves the code for a corrected retry. |
 | [`enrollment_link_brings_accounts`](#enrollment_link_brings_accounts) | function | Whether the user who approved the sign-in behind `link_id` chose to bring their store connections to the branch (`record_authorized_enrollment_link`). `false` for an unknown link and for every minted invite. |
-| [`format_enrollment_token`](#format_enrollment_token) | function | Formats `bcn1.<link_id>.<secret>[.<spki_pin>]`. |
+| [`format_enrollment_token`](#format_enrollment_token) | function | Formats `bcn1.<link_id>.<secret>.<library_key>[.<spki_pin>]`. |
 | [`list_enrollment_links`](#list_enrollment_links) | function | Links `actor` may see, newest first: every link for the operator or an Owner, the caller's own links for anyone else. |
 | [`load_branch_enrollment`](#load_branch_enrollment) | function | Reads the library's branch-enrollment switch. A missing document means the default: enabled. |
 | [`load_node_credential`](#load_node_credential) | function | Reads a branch node's credential. |
 | [`mint_enrollment_link`](#mint_enrollment_link) | function | Mints a link that enrolls one branch node for `for_user_id`. |
+| [`mint_enrollment_link_after`](#mint_enrollment_link_after) | function | `mint_enrollment_link`, saying what was checked of the minter. A branch that joins with a link made without a second factor is trusted only with its owner's work until it is confirmed. |
 | [`parse_enrollment_token`](#parse_enrollment_token) | function | Parses a token, or a whole link whose fragment is the token. |
 | [`record_authorized_enrollment_link`](#record_authorized_enrollment_link) | function | Records the link an approved branch sign-in redeems through (`authorized_enrollment_link`), for `for_user_id`, the user who signed in and consented. Called only after the authorization code's client, redirect and PKCE verifier were checked, before the code is consumed, so a failed write leaves the code usable; the redeem itself is `redeem_enrollment_link`, the same canonical batch a minted link takes. |
 | [`record_node_connected`](#record_node_connected) | function | Stamps `last_connected_at` after a branch node authenticates. Returns false (and stamps nothing) when the credential is missing or revoked, so a revoke that lands mid-handshake still refuses the connection. |
@@ -486,6 +490,7 @@ them does.
 | [`request_keeper_refresh`](#request_keeper_refresh) | function | Asks the branch that keeps this account for this library to refresh its sign-in now: one of the library's own guest calls found the access token expired and, the account being kept elsewhere, could not refresh it here (`refresh_kept_elsewhere`). Marks the keeper's `node:` row (`refresh_wanted_at`); the keeper reads the marks over its link (`refreshes_wanted_from`) and the next push that applies clears it. |
 | [`sign_in_revision`](#sign_in_revision) | function | The keeper's view of an account's sign-in: when its newest secret was written here and a fingerprint of all of them, or `None` when it has no secret. |
 | [`still_as_received`](#still_as_received) | function | True when this install's copy of an account it received from the library `library_id` is still the one it was sent: none of its secrets was written after the account last arrived from there. |
+| [`library_identity`](#library_identity) | function | This library's identity, making its key on first use. Two servers that ask at once get the same key: the first row stored wins and both read it back. |
 | [`decode_spki_pin`](#decode_spki_pin) | function | Decodes an SPKI pin: base64url (no padding) of a SHA-256 digest. |
 | [`join_cycle`](#join_cycle) | function | This library's own library id when `parent_ancestry` names it: joining that library would make a cycle (A ← B ← A, A ← B ← C ← A). `None` when it does not, or this install has no library identity yet. |
 | [`join_overflows_ancestry`](#join_overflows_ancestry) | function | True when joining a library that reports `parent_ancestry` would give this library more ancestors (itself and every library above it) than `bookclerk_node_proto::MAX_ANCESTRY`: `library_ancestry` would then leave the farthest out, and a library joining this one later could no longer be checked for a loop through them. An ancestry cut at that limit by the library itself always holds exactly the limit, so this refuses it too. Such a join is refused rather than cut short. |
@@ -551,6 +556,7 @@ them does.
 | [`load_output`](#load_output) | function | Loads the library output document. |
 | [`overlay_output`](#overlay_output) | function | Copies the authoritative output document onto `config` for `library_id`. |
 | [`replace_output`](#replace_output) | function | Replaces the library output document. |
+| [`confirm_branch`](#confirm_branch) | function | Confirms branch `node_id` for its owner, an Owner or Administrator, so it may run every patron's work instead of only theirs. |
 | [`nodes_owned_by`](#nodes_owned_by) | function | Nodes `user_id` owns, sorted by id. |
 | [`set_node_owner`](#set_node_owner) | function | Assigns `node_id` to `owner` (a user id), or clears its owner. |
 | [`verify_node_owner`](#verify_node_owner) | function | Returns a `ConfigActor::NodeOwner` for `user_id` on `node_id` when the node's stored owner is that user. |
@@ -604,7 +610,7 @@ them does.
 | [`accept_scan_results`](#accept_scan_results) | function | Validates one batch of a Host's scan rows and writes it to the library. |
 | [`accept_scan_rows`](#accept_scan_rows) | function | Validates one batch of a Host's scan rows and writes it to the library, marking every listed product seen by the Host's pass. |
 | [`handed_pass_id`](#handed_pass_id) | function | The pass id a Host's scan of `job_id` under lease generation `generation` stamps on the holdings its rows list (`holdings.seen_pass`). |
-| [`handed_sync_token`](#handed_sync_token) | function | The sync token the owner hands with a Host scan of one account: the stored token while the account's last complete pass is recent enough to build on, otherwise empty (a full pass), as a local pass would start. |
+| [`handed_sync_token`](#handed_sync_token) | function | The sync token the owner hands with a Host scan of one account: the stored token while the account's last complete pass is recent enough to build on, otherwise empty (a full pass), as a local pass would start. Also empty when the account must be read whole (`LibraryStore::account_needs_full_scan`). |
 | [`claim_remote_job`](#claim_remote_job) | function | Claims the best job `node_id` may run and unseals its secrets. |
 | [`finish_remote_job`](#finish_remote_job) | function | Completes or fails the job `node_id` holds at `generation`, then gives its semaphore permits back. |
 | [`handed_secret_refs`](#handed_secret_refs) | function | The secret rows handed to `node_id` with `job_id` under lease `generation`, read before the job's finish forgets them. |
@@ -902,6 +908,7 @@ them does.
 - `patron_scope::load_default_patron_scope`
 - `patron_scope::parse_default_scope_request`
 - `patron_scope::parse_user_scope_request`
+- `patron_scope::patron_is_limited`
 - `patron_scope::replace_default_patron_scope`
 - `patron_scope::replace_patron_scope`
 - `patron_scope::role_is_scoped`
@@ -2413,7 +2420,7 @@ pub struct EnrollmentLink {
 }
 ```
 
-One link as listings show it. The secret and its hash are not included.
+One link as listings show it. The secret and its key are not included.
 
 **Fields**
 
@@ -2470,6 +2477,7 @@ Implements: `Clone`, `Debug`, `Eq`, `PartialEq`
 pub struct EnrollmentToken {
     pub link_id: String,
     pub secret: EnrollmentSecret,
+    pub library_key: LibraryKey,
     pub spki_pin: Option<String>,
 }
 ```
@@ -2480,6 +2488,7 @@ A parsed enrollment token.
 
 - `link_id`: Link id.
 - `secret`: Link secret.
+- `library_key`: The library's public identity key.
 - `spki_pin`: SPKI pin of the owner's self-signed certificate, when present.
 
 Implements: `Clone`, `Debug`, `Eq`, `PartialEq`
@@ -2490,6 +2499,7 @@ Implements: `Clone`, `Debug`, `Eq`, `PartialEq`
 pub struct MintedLink {
     pub link: EnrollmentLink,
     pub secret: EnrollmentSecret,
+    pub library_key: LibraryKey,
 }
 ```
 
@@ -2499,6 +2509,7 @@ A freshly minted link and its secret, which is returned only here.
 
 - `link`: Stored link.
 - `secret`: Plaintext secret; put it in the URL fragment and drop it.
+- `library_key`: This library's public identity key, which the token carries.
 
 #### MintedLink::token
 
@@ -2506,7 +2517,7 @@ A freshly minted link and its secret, which is returned only here.
 pub fn token(&self, spki_pin: Option<&str>) -> Zeroizing<String>
 ```
 
-The `bcn1.<link_id>.<secret>[.<spki_pin>]` token.
+The `bcn1.<link_id>.<secret>.<library_key>[.<spki_pin>]` token.
 
 #### MintedLink::url
 
@@ -2551,7 +2562,7 @@ Implements: `Clone`, `Debug`, `Eq`, `From<Model>`, `PartialEq`, `Serialize`
 ```rust
 pub struct RedeemRequest {
     pub link_id: String,
-    pub secret: EnrollmentSecret,
+    pub proof: RedeemProof,
     pub sign_public_key: Vec<u8>,
     pub box_public_key: Vec<u8>,
     pub software_version: String,
@@ -2563,7 +2574,7 @@ What a host submits to redeem a link.
 **Fields**
 
 - `link_id`: Link id from the token.
-- `secret`: Link secret from the token.
+- `proof`: Proof of the link's secret.
 - `sign_public_key`: Ed25519 public signing key (32 bytes).
 - `box_public_key`: X25519 public box key (32 bytes).
 - `software_version`: Bookclerk version of the host.
@@ -2615,6 +2626,7 @@ pub struct NodeRecord {
     pub share_books: Option<bool>,
     pub include_branches: Option<bool>,
     pub acquire_members_books: bool,
+    pub owner_confirmed: bool,
 }
 ```
 
@@ -2648,6 +2660,8 @@ Durable node row plus the latest observation columns.
 - `include_branches`: For a branch: "Include books from my own branches", as reported.
 - `acquire_members_books`: For a branch: this library's "Acquire all of this branch's members'
   books" ([`super::set_branch_members_books`](#set_branch_members_books)).
+- `owner_confirmed`: For a branch: letting it in was confirmed for an owner who is an
+  Owner or Administrator ([`super::confirm_branch`](#confirm_branch)).
 
 Implements: `Clone`, `Debug`, `Eq`, `PartialEq`
 
@@ -3620,6 +3634,50 @@ An account's current sign-in on its keeper ([`sign_in_revision`](#sign_in_revisi
 
 Implements: `Clone`, `Copy`, `Debug`, `Eq`, `PartialEq`
 
+### LibraryIdentity
+
+```rust
+pub struct LibraryIdentity {
+    /* private fields */
+}
+```
+
+The library's id and its signing key. `Debug` shows only public parts.
+
+#### LibraryIdentity::library_id
+
+```rust
+pub fn library_id(&self) -> &str
+```
+
+The library id.
+
+#### LibraryIdentity::key
+
+```rust
+pub fn key(&self) -> LibraryKey
+```
+
+The public key branches pin.
+
+#### LibraryIdentity::sign_welcome
+
+```rust
+pub fn sign_welcome(&self, ctx: &WelcomeContext<'_>) -> String
+```
+
+Signs a node socket's `welcome`.
+
+#### LibraryIdentity::sign_enroll_answer
+
+```rust
+pub fn sign_enroll_answer(&self, ctx: &EnrollAnswerContext<'_>) -> String
+```
+
+Signs the answer to an enrollment.
+
+Implements: `Clone`, `Debug`
+
 ### CapacityBody
 
 ```rust
@@ -3674,6 +3732,7 @@ pub struct LibraryLink {
     pub owner_origin: String,
     pub remote_node_id: String,
     pub spki_pin: Option<String>,
+    pub library_key: Option<LibraryKey>,
     pub state: String,
     pub enrolled_at: String,
     pub share_books: bool,
@@ -3697,6 +3756,9 @@ One library this install enrolled into.
 - `remote_node_id`: Node id the owner minted for this install.
 - `spki_pin`: SPKI pin of the owner's self-signed certificate, when the link
   carried one.
+- `library_key`: The library's identity key as pinned at the join. `None` when the
+  stored text is not a key (a hand-edited row): such a link is never
+  connected.
 - `state`: [`LIBRARY_LINK_ACTIVE`](#library_link_active), [`LIBRARY_LINK_REVOKED`](#library_link_revoked), or
   [`LIBRARY_LINK_LEFT`](#library_link_left).
 - `enrolled_at`: RFC 3339 enrollment time.
@@ -3877,6 +3939,7 @@ pub struct NewLibraryLink {
     pub owner_origin: String,
     pub remote_node_id: String,
     pub spki_pin: Option<String>,
+    pub library_key: LibraryKey,
 }
 ```
 
@@ -3888,6 +3951,8 @@ What enrollment returned, to record with [`record_library_link`](#record_library
 - `owner_origin`: Owner origin the host enrolled through.
 - `remote_node_id`: Node id from the enroll answer.
 - `spki_pin`: SPKI pin from the enrollment link.
+- `library_key`: The library's identity key: the one the invite named, or for a
+  sign-in the one the library's `info` reported.
 
 Implements: `Clone`, `Debug`, `Eq`, `PartialEq`
 
@@ -4982,6 +5047,7 @@ Implements: `Clone`, `ComposeSchema`, `Copy`, `Debug`, `Default`, `Deserialize<'
 pub struct NewPendingJoin {
     pub owner_origin: String,
     pub spki_pin: Option<String>,
+    pub library_key: LibraryKey,
     pub parent_library_id: String,
     pub library_name: String,
     pub branch_name: String,
@@ -4996,6 +5062,7 @@ What a joining daemon records when it starts a sign-in.
 
 - `owner_origin`: Owner origin the sign-in goes to.
 - `spki_pin`: SPKI pin the operator confirmed for a self-signed owner.
+- `library_key`: The library's identity key `GET /api/node/v1/info` reported.
 - `parent_library_id`: Library id `GET /api/node/v1/info` reported.
 - `library_name`: Library name the owner reported.
 - `branch_name`: Name this install joins as.
@@ -5011,6 +5078,7 @@ Implements: `Clone`, `Debug`, `Eq`, `PartialEq`
 pub struct PendingJoin {
     pub owner_origin: String,
     pub spki_pin: Option<String>,
+    pub library_key: LibraryKey,
     pub parent_library_id: String,
     pub library_name: String,
     pub branch_name: String,
@@ -5026,6 +5094,7 @@ A pending join as stored (no secrets).
 
 - `owner_origin`: Owner origin.
 - `spki_pin`: Confirmed SPKI pin.
+- `library_key`: The library's identity key the redeem's answer must be signed with.
 - `parent_library_id`: Library id.
 - `library_name`: Library name.
 - `branch_name`: Branch name.
@@ -5033,7 +5102,7 @@ A pending join as stored (no secrets).
 - `allow_shared_branch`: True when the operator offered to join as a shared branch.
 - `expires_at`: RFC 3339 expiry.
 
-Implements: `Clone`, `Debug`, `Eq`, `From<Model>`, `PartialEq`
+Implements: `Clone`, `Debug`, `Eq`, `PartialEq`, `TryFrom<Model>`
 
 ### TakenJoin
 
@@ -6470,7 +6539,8 @@ Outcome of [`begin_catalog`](#begin_catalog).
 **Variants**
 
 - `Opened`: The session is open under a new fence.
-- `Refused`: The node is not a branch this library trusts.
+- `Refused`: The node is not a branch this library trusts, or its owner has a
+  reading limit (`reading_limit`).
 
 Implements: `Clone`, `Debug`, `Eq`, `PartialEq`
 
@@ -6813,6 +6883,48 @@ do.
   - `id`: Stable audit id (`cli`, `operator`, …).
 - `User`: A signed-in portal user.
   - `user_id`: Calling user.
+
+Implements: `Clone`, `Debug`, `Eq`, `PartialEq`
+
+### MintCheck
+
+```rust
+pub enum MintCheck {
+    Confirmed,
+    NotAsked,
+}
+```
+
+What the caller of [`mint_enrollment_link_after`](#mint_enrollment_link_after) checked before minting.
+
+**Variants**
+
+- `Confirmed`: The operator mints, or the minter just gave a second factor.
+- `NotAsked`: The minter's role asked for no second factor when it was checked. The
+  link never counts as confirmed, even if the role changed since.
+
+Implements: `Clone`, `Copy`, `Debug`, `Eq`, `PartialEq`
+
+### RedeemProof
+
+```rust
+pub enum RedeemProof {
+    Invite { sig: String },
+    SignIn { secret: EnrollmentSecret },
+}
+```
+
+How a redeem shows that it holds the link's secret.
+
+**Variants**
+
+- `Invite`: An invite: the host's signature over its own keys with the key the
+  secret derives ([`bookclerk_node_proto::sign_invite`](../bookclerk_node_proto/README.md#sign_invite)). The secret
+  itself never reaches the library.
+  - `sig`: The signature, base64url without padding.
+- `SignIn`: A sign-in: the library derived the secret itself from the code and
+  the verifier ([`authorized_enrollment_link`](#authorized_enrollment_link)).
+  - `secret`: The derived secret.
 
 Implements: `Clone`, `Debug`, `Eq`, `PartialEq`
 
@@ -7943,7 +8055,7 @@ What a node is trusted with, resolved from the database.
 **Variants**
 
 - `All`: Every job: a shared node, or a Host owned by an active Owner or
-  Administrator.
+  Administrator that was confirmed for them (`nodes.owner_confirmed`).
 - `OwnedBy`: Only jobs whose secrets all belong to this user.
 - `AllOfOwner`: Any job a node trusted with [`NodeTrust::All`](#nodetrust) may run, but only
   when it names an account and every store account that name reaches
@@ -8490,7 +8602,8 @@ to resume. A change of either setting restarts the pass from the start,
 so titles the new setting excludes are withdrawn when the pass ends; so
 does a session [`FULL_CATALOG_PASS_EVERY`](#full_catalog_pass_every) after the last full pass.
 With sharing off, every title the branch shared is removed
-(`stopped_sharing`).
+(`stopped_sharing`). The same happens, and the session is refused, while
+the branch's owner has a reading limit (`patron_is_limited`).
 
 #### Errors
 
@@ -9560,7 +9673,8 @@ Returns the read error.
 pub async fn trusted_branches(store: &LibraryStore) -> Result<Vec<String>>
 ```
 
-The branches this library trusts, by node id.
+The branches this library trusts and may ask about their books, by node
+id. One whose owner has a reading limit is left out: it shares nothing.
 
 #### Errors
 
@@ -10529,11 +10643,12 @@ Returns the read error.
 pub fn format_enrollment_token(
     link_id: &str,
     secret: &EnrollmentSecret,
+    library_key: &LibraryKey,
     spki_pin: Option<&str>,
 ) -> Zeroizing<String>
 ```
 
-Formats `bcn1.<link_id>.<secret>[.<spki_pin>]`.
+Formats `bcn1.<link_id>.<secret>.<library_key>[.<spki_pin>]`.
 
 ### list_enrollment_links
 
@@ -10600,6 +10715,12 @@ Mints a link that enrolls one branch node for `for_user_id`.
 is predicated on the enrollment switch revision read as enabled, so a
 disable that commits while the link is minted wins.
 
+A link for an Owner or Administrator enrolls a branch trusted with every
+patron's work, so a caller that acts for a signed-in user must have
+checked their second factor first. A link for a Member stays a Member's:
+the branch it enrolls needs [`super::confirm_branch`](#confirm_branch) once they are
+promoted.
+
 #### Errors
 
 Returns `LibraryError::Forbidden` when enrollment is disabled, the
@@ -10607,6 +10728,32 @@ actor is disabled, or a non-Owner mints for someone else;
 `LibraryError::NotFound` / `LibraryError::Invalid` when the target
 user is unknown or disabled or the ttl or label is out of range; and the
 write error when the insert fails.
+
+### mint_enrollment_link_after
+
+```rust
+pub async fn mint_enrollment_link_after(
+    store: &LibraryStore,
+    actor: &EnrollmentActor,
+    for_user_id: i64,
+    label: &str,
+    ttl: Option<Duration>,
+    check: MintCheck,
+) -> Result<MintedLink>
+```
+
+[`mint_enrollment_link`](#mint_enrollment_link), saying what was checked of the minter. A branch
+that joins with a link made without a second factor is trusted only with
+its owner's work until it is confirmed.
+
+#### Arguments
+
+* `check` - What the caller checked; the rest is as for
+  [`mint_enrollment_link`](#mint_enrollment_link).
+
+#### Errors
+
+As [`mint_enrollment_link`](#mint_enrollment_link).
 
 ### parse_enrollment_token
 
@@ -10633,6 +10780,7 @@ pub async fn record_authorized_enrollment_link(
     for_user_id: i64,
     label: &str,
     bring_accounts: bool,
+    owner_confirmed: bool,
 ) -> Result<()>
 ```
 
@@ -10648,6 +10796,10 @@ branch" choice with the link, so a retried redeem of the same exchange
 answers the same way ([`enrollment_link_brings_accounts`](#enrollment_link_brings_accounts)): it gathers
 the user's shareable accounts again, while the user is still active
 and the branch is not revoked.
+
+`owner_confirmed` is whether the user confirmed the sign-in with a
+second factor as an Owner or Administrator; without it the branch runs
+only its owner's work, whatever role they get later.
 
 A second call for the same link id leaves the first row as it is.
 
@@ -10701,10 +10853,10 @@ Redeems a link: one canonical batch marks it redeemed, inserts a host
 `nodes` row owned by the link's user, inserts its `node_credentials`,
 and records a receipt.
 
-The batch's predicates re-check the link hash, expiry, single use,
+The batch's predicates re-check the link's key, expiry, single use,
 revocation, the user's status, and that the enrollment switch is still
 the revision read as enabled, so a concurrent disable or second redeem
-fails closed. A retry with the same link, secret, and keys after a lost
+fails closed. A retry with the same link, proof, and keys after a lost
 reply returns the same node (`replayed`).
 
 #### Errors
@@ -12728,6 +12880,22 @@ was written after the account last arrived from there.
 Returns a read error, or `LibraryError::Invalid` for a stored time
 that does not parse.
 
+### library_identity
+
+```rust
+pub async fn library_identity(store: &LibraryStore) -> Result<LibraryIdentity>
+```
+
+This library's identity, making its key on first use. Two servers that
+ask at once get the same key: the first row stored wins and both read it
+back.
+
+#### Errors
+
+Returns `LibraryError::Unavailable` while the library has no identity
+row, an error when no master key is configured or the stored key does not
+open with it, and the read or write error.
+
 ### decode_spki_pin
 
 ```rust
@@ -14022,6 +14190,37 @@ Replaces the library output document.
 
 Returns an error when validation, authorization, or the compare-and-swap fails.
 
+### confirm_branch
+
+```rust
+pub async fn confirm_branch(
+    store: &LibraryStore,
+    node_id: &str,
+    by: Option<i64>,
+) -> Result<NodeRecord>
+```
+
+Confirms branch `node_id` for its owner, an Owner or Administrator, so it
+may run every patron's work instead of only theirs.
+
+A branch that joined while its owner was a Member keeps a Member's trust
+after they are promoted until this is called. The caller has checked
+who asks: the operator, or `by` with a fresh second factor.
+
+#### Arguments
+
+* `node_id` - The branch.
+* `by` - The signed-in user who confirms, who must own the branch; `None`
+  for the operator.
+
+#### Errors
+
+Returns `LibraryError::Forbidden` when `by` does not own the node (an
+unknown node reads the same), `LibraryError::NotFound` when the
+operator names an unknown node, `LibraryError::Invalid` when the node
+is not a branch of an active Owner or Administrator, and the read or
+write error.
+
 ### nodes_owned_by
 
 ```rust
@@ -14049,7 +14248,8 @@ Assigns `node_id` to `owner` (a user id), or clears its owner.
 
 The owner must be an active user. Any role may own a node: owning one
 lets the user administer it, while the work the node is trusted with
-still follows the user's role.
+still follows the user's role. Assigning a branch to an Owner or
+Administrator confirms it for them ([`confirm_branch`](#confirm_branch)).
 
 #### Errors
 
@@ -15009,6 +15209,8 @@ pub async fn handed_sync_token(
 The sync token the owner hands with a Host scan of one account: the
 stored token while the account's last complete pass is recent enough to
 build on, otherwise empty (a full pass), as a local pass would start.
+Also empty when the account must be read whole
+(`LibraryStore::account_needs_full_scan`).
 
 #### Errors
 
@@ -15973,7 +16175,8 @@ True when a node with `trust` may receive `job`.
 
 A node trusted only with one user's work receives a scan or acquire
 that names an account (`owned_job_account`) only when every store
-account the name reaches is linked to that user.
+account the name reaches is linked to that user. It receives no scan
+while that user has a reading limit (`patron_is_limited`).
 
 #### Errors
 
@@ -17556,7 +17759,7 @@ Default lifetime of a link.
 ### ENROLLMENT_TOKEN_PREFIX
 
 ```rust
-pub const ENROLLMENT_TOKEN_PREFIX: &str = "bcn1";
+pub const ENROLLMENT_TOKEN_PREFIX: &str = bookclerk_node_proto::INVITE_TOKEN_PREFIX;
 ```
 
 Version tag that starts every enrollment token.

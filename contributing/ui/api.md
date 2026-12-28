@@ -1006,6 +1006,15 @@ live: boolean;
 
 True while the node's daemon heartbeats.
 
+##### needs\_confirmation
+
+```ts
+needs_confirmation: boolean;
+```
+
+True for a branch that joined before its owner became an Owner or Administrator:
+it runs only their own work until `confirmBranch`.
+
 ##### node\_id
 
 ```ts
@@ -3039,6 +3048,14 @@ library_id: string;
 ```
 
 Id of the library; one link per library.
+
+##### library\_key?
+
+```ts
+library_key?: string | null;
+```
+
+The library's own identity key this host accepts answers from.
 
 ##### list\_members\_books?
 

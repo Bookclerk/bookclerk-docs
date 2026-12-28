@@ -113,8 +113,9 @@ job runs its guest are the daemon's.
 | [`end_clerk_session`](#end_clerk_session) | function | Ends the session of `card` (a library card or a patron link) at the library at `origin` (`POST /api/clerk/v1/sign-out` with it), waiting at most ten seconds. |
 | [`exchange_clerk_code`](#exchange_clerk_code) | function | Sends a clerk sign-in's code and verifier to the library and checks the card it answers is for the library that was inspected, without recording it here (`ExchangedCard::record` does). |
 | [`fetch_copy_file`](#fetch_copy_file) | function | Downloads file `index` of the copy `copy_id` to `dest`. |
-| [`check_join_ancestry`](#check_join_ancestry) | function | Reads the library's `info` over `endpoint` and refuses a library whose ancestry names this install's own library id (A ← B ← A). Answers its ancestry, to record on the link. |
+| [`check_join_ancestry`](#check_join_ancestry) | function | Reads the library's `info` over `endpoint` and refuses a library that names another identity key than `library_key`, or whose ancestry names this install's own library id (A ← B ← A). Answers its ancestry, to record on the link. |
 | [`join_library`](#join_library) | function | Enrolls this install into the library named by `link`. |
+| [`refuse_changed_library_key`](#refuse_changed_library_key) | function | Refuses a sign-in join of library `library_id` when this install joined it before and knows it by another key than `found`. Only an invite, which names the library's key itself, may replace the key of a known library. |
 | [`refuse_cycle`](#refuse_cycle) | function | Refuses `ancestry` when it names this install's own library id, is malformed, or would take this library's ancestry past what one can name (`join_overflows_ancestry`). |
 | [`refuse_loop`](#refuse_loop) | function | Refuses `ancestry` when it names this install's own library id or is malformed, without the depth check of `refuse_cycle`. |
 | [`apply_shared_branch_bootstrap`](#apply_shared_branch_bootstrap) | function | Writes `bootstrap` as this install's own bootstrap under `files_dir`: |
@@ -268,6 +269,7 @@ pub struct BranchRedeem<'a> {
     pub origin: &'a str,
     pub spki_pin: Option<&'a str>,
     pub library_id: &'a str,
+    pub library_key: LibraryKey,
     pub code: &'a str,
     pub verifier: &'a str,
     pub redirect_uri: &'a str,
@@ -284,6 +286,8 @@ What [`redeem_branch_code`](#redeem_branch_code) needs besides the keys.
 - `origin`: The library's canonical origin.
 - `spki_pin`: The pin confirmed for a self-signed library.
 - `library_id`: The library id the library reported before sign-in.
+- `library_key`: The library's identity key as it reported it before sign-in, which
+  must sign the answer.
 - `code`: The code from the callback.
 - `verifier`: The PKCE verifier.
 - `redirect_uri`: The redirect URI of the authorization.
@@ -558,7 +562,7 @@ A client for `config`, running jobs through `runner`.
 ##### Errors
 
 Returns [`DialError`](#dialerror) when the link's origin or pin fails the
-transport policy.
+transport policy, or it holds no library key.
 
 #### HostClient::run
 
@@ -2247,6 +2251,7 @@ pub enum JoinError {
     OriginMismatch { origin: String },
     Http { status: u16, error: String },
     Record(String),
+    LibraryKeyChanged { known: Box<LibraryKey>, found: Box<LibraryKey> },
     Cycle,
     AncestryTooDeep,
     Unsaved { node_id: Option<String>, reason: String },
@@ -2269,6 +2274,11 @@ Why joining failed.
   - `error`: The answer's `error` code.
 - `Record`: The enroll request could not be built, or the library's `info`
   (its ancestry) could not be read.
+- `LibraryKeyChanged`: The library answers with another identity key than the one the
+  invite names, or than the one this install knows it by. Nothing was
+  sent yet.
+  - `known`: The key the invite or the earlier join named.
+  - `found`: The key the library's `info` names now.
 - `Cycle`: The library is this one, or one of its own branches (its ancestry
   names this library): joining it would make a cycle.
 - `AncestryTooDeep`: Joining the library would give this one more ancestors than an
@@ -2665,16 +2675,19 @@ Returns [`CopyFetchError`](#copyfetcherror); after `Transfer`, calling again res
 pub async fn check_join_ancestry(
     store: &LibraryStore,
     endpoint: &OwnerEndpoint,
+    library_key: &LibraryKey,
 ) -> Result<Vec<String>, JoinError>
 ```
 
-Reads the library's `info` over `endpoint` and refuses a library whose
-ancestry names this install's own library id (A ← B ← A). Answers its
-ancestry, to record on the link.
+Reads the library's `info` over `endpoint` and refuses a library that
+names another identity key than `library_key`, or whose ancestry names
+this install's own library id (A ← B ← A). Answers its ancestry, to
+record on the link.
 
 #### Errors
 
-Returns [`JoinError::Cycle`](#joinerror) for a cycle, and [`JoinError`](#joinerror) when the
+Returns [`JoinError::LibraryKeyChanged`](#joinerror) for another key,
+[`JoinError::Cycle`](#joinerror) for a cycle, and [`JoinError`](#joinerror) when the
 library cannot be read (fail closed: no join without the check).
 
 ### join_library
@@ -2689,10 +2702,12 @@ pub async fn join_library(
 
 Enrolls this install into the library named by `link`.
 
-Generates fresh node keys, redeems the link at the owner (under the
-transport policy and the link's SPKI pin), then seals the keys into this
-install's `encrypted_secrets` and records the `library_links` row. The
-link secret is sent once in the request body and never logged.
+Generates fresh node keys, signs them with the key the link's secret
+derives and redeems the link at the owner (under the transport policy and
+the link's SPKI pin). The secret itself is never sent or logged. The
+owner's answer must be signed with the library key the link names and
+cover those same node keys; then the keys are sealed into this install's
+`encrypted_secrets` and the `library_links` row is recorded.
 
 `link` is the whole link as minted (`https://owner/enroll#bcn1...`):
 the origin it names is the one this host dials and signs from then on.
@@ -2700,7 +2715,27 @@ the origin it names is the one this host dials and signs from then on.
 #### Errors
 
 Returns [`JoinError`](#joinerror) when the link is malformed, the owner is
-unreachable or refuses, or the local write fails.
+unreachable or refuses, its answer is not signed by the library the link
+names ([`JoinError::Unsaved`](#joinerror)), or the local write fails.
+
+### refuse_changed_library_key
+
+```rust
+pub async fn refuse_changed_library_key(
+    store: &LibraryStore,
+    library_id: &str,
+    found: &LibraryKey,
+) -> Result<(), JoinError>
+```
+
+Refuses a sign-in join of library `library_id` when this install joined
+it before and knows it by another key than `found`. Only an invite, which
+names the library's key itself, may replace the key of a known library.
+
+#### Errors
+
+Returns [`JoinError::LibraryKeyChanged`](#joinerror), or [`JoinError::Record`](#joinerror) when
+the links cannot be read.
 
 ### refuse_cycle
 

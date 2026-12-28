@@ -43,16 +43,17 @@ upload token and write them straight to this node's destinations.
 | [`NodeCredentialView`](#nodecredentialview) | struct | A host's node credential as the credentials routes show it; never its keys. |
 | [`NodeCredentialRevoked`](#nodecredentialrevoked) | struct | JSON body after a host's credential was revoked. |
 | [`BranchEnrollment`](#branchenrollment) | struct | The branch-enrollment switch. |
-| [`EnrolledNodeView`](#enrollednodeview) | struct | JSON body after an enrollment link or branch sign-in was redeemed. |
 | [`NodeInvitesQuery`](#nodeinvitesquery) | struct | `GET /api/config/node-invites` query. |
+| [`BranchConfirmed`](#branchconfirmed) | struct | JSON body after a branch was confirmed. |
 | [`post_node_invite`](#post_node_invite) | function | `POST /api/config/node-invites`: mint an enrollment link. Any user may mint one for themselves while branch enrollment is on; the operator or an Owner may mint for any active user. A signed-in Owner or Administrator confirms with a fresh second factor (`step_up`), as approving a branch does. |
 | [`get_node_invites`](#get_node_invites) | function | `GET /api/config/node-invites`: every link for the operator or an Owner; the caller's own links for anyone else, and with `?mine=true`. |
 | [`delete_node_invite`](#delete_node_invite) | function | `DELETE /api/config/node-invites/{id}`: revoke an unredeemed link. |
 | [`node_router`](#node_router) | function | The node API routes, as every listener mounts them: outside the cookie and operator auth layers. |
 | [`delete_node_credential`](#delete_node_credential) | function | `DELETE /api/config/node-credentials/{node_id}`: revoke an enrolled host's credential so it can no longer connect. |
+| [`post_branch_confirm`](#post_branch_confirm) | function | `POST /api/config/branches/confirm`: trust a branch with every patron's work, as its owner's role allows. A branch that joined while its owner was a Member runs only that owner's work, even after they become an Owner or Administrator, until it is confirmed here: by its owner with a fresh second factor (`step_up`), or by the operator. |
 | [`get_branch_enrollment`](#get_branch_enrollment) | function | `GET /api/config/branch-enrollment`: whether branch nodes may enroll. |
 | [`put_branch_enrollment`](#put_branch_enrollment) | function | `PUT /api/config/branch-enrollment`: turn branch enrollment on or off. The operator may always; a user only while the stored role is an active Owner. |
-| [`post_enroll`](#post_enroll) | function | `POST /api/node/v1/enroll`: redeem an enrollment link. Answers `{library_id, node_id}`; 403 `transport_insecure` when the connection fails the transport policy, 403 `enrollment_refused` for any link that does not redeem. |
+| [`post_enroll`](#post_enroll) | function | `POST /api/node/v1/enroll`: redeem an enrollment link. Answers `{library_id, node_id, sig}`; 403 `transport_insecure` when the connection fails the transport policy, 403 `enrollment_refused` for any link that does not redeem. |
 
 ## Re-exports
 
@@ -213,24 +214,6 @@ The branch-enrollment switch.
 
 Implements: `ComposeSchema`, `Debug`, `Serialize`, `ToSchema`
 
-### EnrolledNodeView
-
-```rust
-pub struct EnrolledNodeView {
-    pub library_id: String,
-    pub node_id: String,
-}
-```
-
-JSON body after an enrollment link or branch sign-in was redeemed.
-
-**Fields**
-
-- `library_id`: The library the node joined.
-- `node_id`: The node id minted for it.
-
-Implements: `ComposeSchema`, `Debug`, `Serialize`, `ToSchema`
-
 ### NodeInvitesQuery
 
 ```rust
@@ -242,6 +225,22 @@ pub struct NodeInvitesQuery {
 `GET /api/config/node-invites` query.
 
 Implements: `Debug`, `Default`, `Deserialize<'de>`, `IntoParams`
+
+### BranchConfirmed
+
+```rust
+pub struct BranchConfirmed {
+    pub node_id: String,
+}
+```
+
+JSON body after a branch was confirmed.
+
+**Fields**
+
+- `node_id`: The branch, which may now run every patron's work.
+
+Implements: `ComposeSchema`, `Debug`, `Serialize`, `ToSchema`
 
 ## Functions
 
@@ -346,6 +345,23 @@ Returns 404 when the node is unknown or not the caller's, 400 when the
 node has no host credential, 403 for a disabled user, and an error
 response when the write fails.
 
+### post_branch_confirm
+
+```rust
+pub async fn post_branch_confirm(
+    __arg0: State<Arc<AppState>>,
+    __arg1: Extension<UserCaller>,
+    headers: HeaderMap,
+    __arg3: Json<PostBranchConfirm>,
+) -> Result<Json<BranchConfirmed>, Response>
+```
+
+`POST /api/config/branches/confirm`: trust a branch with every patron's
+work, as its owner's role allows. A branch that joined while its owner
+was a Member runs only that owner's work, even after they become an
+Owner or Administrator, until it is confirmed here: by its owner with a
+fresh second factor (`step_up`), or by the operator.
+
 ### get_branch_enrollment
 
 ```rust
@@ -400,6 +416,6 @@ pub async fn post_enroll(__arg0: State<Arc<AppState>>, request: Request) -> Resp
 ```
 
 `POST /api/node/v1/enroll`: redeem an enrollment link. Answers
-`{library_id, node_id}`; 403 `transport_insecure` when the connection
+`{library_id, node_id, sig}`; 403 `transport_insecure` when the connection
 fails the transport policy, 403 `enrollment_refused` for any link that
 does not redeem.

@@ -5544,7 +5544,8 @@ Status `200`: What the library says about itself.
     "transport": "self_signed",
     "enrollment": true,
     "fingerprint": "kQ3nUj9Z2vY4xW8pT6rS1aB5cD7eF0gH2iJ4kL6mN8o",
-    "needs_fingerprint": true
+    "needs_fingerprint": true,
+    "library_key": "Nflg3bNZ7h6Q7aePwVccVzry1BxzaqtguKtJlkfPE0M"
   }
 }
 ```
@@ -5568,7 +5569,8 @@ Schema:
         "origin",
         "transport",
         "enrollment",
-        "needs_fingerprint"
+        "needs_fingerprint",
+        "library_key"
       ],
       "properties": {
         "library_id": {
@@ -5608,6 +5610,11 @@ Schema:
           "type": "boolean",
           "description": "Whether the operator must confirm `fingerprint` before joining.",
           "example": true
+        },
+        "library_key": {
+          "type": "string",
+          "description": "The library's own identity key, which this install pins when it\njoins. A person can compare it with the library's Settings →\nBranches page.",
+          "example": "Nflg3bNZ7h6Q7aePwVccVzry1BxzaqtguKtJlkfPE0M"
         }
       }
     }
@@ -6024,7 +6031,7 @@ A `text/plain` body: a string.
 - `404` — With `from_branch`: this install is not an active branch of that library (`not_found`). Body: [`ErrorDetail`](schemas.md#errordetail) (`application/json`)
   - `error` *string*, **required** — Stable machine slug clients branch on.
   - `detail` *string*, **required** — What went wrong, for the person reading the answer.
-- `409` — The library's fingerprint is not confirmed, or changed since the branch joined (`fingerprint_unconfirmed`), this install already joined that library as a branch (`already_joined`), or the library's address is not the one given or no longer the library the branch joined (`origin_mismatch`). Body: [`JoinConflict`](schemas.md#joinconflict) (`application/json`)
+- `409` — The library's fingerprint is not confirmed, or changed since the branch joined (`fingerprint_unconfirmed`), this install already joined that library as a branch (`already_joined`), or the library's address is not the one given or no longer the library the branch joined (`origin_mismatch`, or `library_key_changed` when it answers with another key). Body: [`JoinConflict`](schemas.md#joinconflict) (`application/json`)
 - `413` — The body is larger than 2 MB. Body: string (`text/plain`)
 - `415` — The request did not declare a JSON body. Body: string (`text/plain`)
 - `422` — The JSON does not fit the body: a missing field, a wrong type or an unknown shape. Body: string (`text/plain`)
@@ -6102,7 +6109,8 @@ Status `200`: The library's sign-in URL to open.
     "transport": "self_signed",
     "enrollment": true,
     "fingerprint": "kQ3nUj9Z2vY4xW8pT6rS1aB5cD7eF0gH2iJ4kL6mN8o",
-    "needs_fingerprint": true
+    "needs_fingerprint": true,
+    "library_key": "Nflg3bNZ7h6Q7aePwVccVzry1BxzaqtguKtJlkfPE0M"
   },
   "clerk_name": "Riley's laptop",
   "expires_in_secs": 600
@@ -6136,7 +6144,8 @@ Schema:
         "origin",
         "transport",
         "enrollment",
-        "needs_fingerprint"
+        "needs_fingerprint",
+        "library_key"
       ],
       "properties": {
         "library_id": {
@@ -6176,6 +6185,11 @@ Schema:
           "type": "boolean",
           "description": "Whether the operator must confirm `fingerprint` before joining.",
           "example": true
+        },
+        "library_key": {
+          "type": "string",
+          "description": "The library's own identity key, which this install pins when it\njoins. A person can compare it with the library's Settings →\nBranches page.",
+          "example": "Nflg3bNZ7h6Q7aePwVccVzry1BxzaqtguKtJlkfPE0M"
         }
       }
     },
@@ -6420,7 +6434,7 @@ Schema:
 }
 ```
 
-Status `409`: The library's fingerprint is not confirmed, or changed since the branch joined (`fingerprint_unconfirmed`), this install already joined that library as a branch (`already_joined`), or the library's address is not the one given or no longer the library the branch joined (`origin_mismatch`).
+Status `409`: The library's fingerprint is not confirmed, or changed since the branch joined (`fingerprint_unconfirmed`), this install already joined that library as a branch (`already_joined`), or the library's address is not the one given or no longer the library the branch joined (`origin_mismatch`, or `library_key_changed` when it answers with another key).
 
 ```json
 {

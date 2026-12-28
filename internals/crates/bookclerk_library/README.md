@@ -1000,6 +1000,7 @@ the external guest RPC. This crate owns the greenfield schema
 - [`token_hash::hash_token`](../bookclerk_secrets/token_hash.md#hash_token)
 - [`token_hash::parse_claim_redeem_nonce`](../bookclerk_secrets/token_hash.md#parse_claim_redeem_nonce)
 - [`token_hash::CLAIM_REDEEM_NONCE_HEX_LEN`](../bookclerk_secrets/token_hash.md#claim_redeem_nonce_hex_len)
+- `store::ScanReporter`
 
 ## Modules
 

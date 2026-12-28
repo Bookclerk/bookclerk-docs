@@ -510,6 +510,12 @@ One branch a title is available through.
 - `store` *string*, **required** — The store the branch has the book from.
 - `product_id` *string*, **required** — The store's product id of the branch's copy.
 
+## BranchConfirmed
+
+JSON body after a branch was confirmed.
+
+- `node_id` *string*, **required** — The branch, which may now run every patron's work.
+
 ## BranchConsentBody
 
 `POST /api/auth/branch-consent` body.
@@ -551,6 +557,7 @@ JSON body for `GET /api/config/branches`.
 - `transport` *string*, **required** — The node API transport mode (`acme`, `proxy`, `self_signed`, `loopback`).
 - `enrollment` *boolean*, **required** — Whether new branches may join.
 - `spki_fingerprint` *string or null* — In `self_signed` mode, the fingerprint a joining operator confirms.
+- `library_key` *string*, **required** — The library's own identity key, which its branches pin. A person who joins with a sign-in can compare it with the one shown there.
 - `branches` *array of [`BranchView`](#branchview)*, **required** — Every branch, newest first.
 
 ## BranchJoined
@@ -1864,23 +1871,6 @@ have yet.
 - `limit` *integer (int64)*, **required** — Items per page, echoed. At least 0.
 - `page` *integer (int64)*, **required** — The page number, echoed. At least 0.
 
-## EnrollBody
-
-`POST /api/node/v1/enroll` body. Keys are base64url without padding.
-
-- `link_id` *string*, **required** — Link id from the token.
-- `secret` *string*, **required** — Link secret from the token.
-- `sign_pk` *string*, **required** — Ed25519 public signing key.
-- `box_pk` *string*, **required** — X25519 public box key.
-- `software_version` *string* — Host's Bookclerk version.
-
-## EnrolledNodeView
-
-JSON body after an enrollment link or branch sign-in was redeemed.
-
-- `library_id` *string*, **required** — The library the node joined.
-- `node_id` *string*, **required** — The node id minted for it.
-
 ## EnrollFinish
 
 First TOTP code that confirms the pending secret.
@@ -2434,6 +2424,7 @@ A library as `POST /api/config/join/inspect` saw it.
 - `enrollment` *boolean*, **required** — Whether it lets new branches join.
 - `fingerprint` *string or null* — The SPKI fingerprint to confirm (self-signed libraries only).
 - `needs_fingerprint` *boolean*, **required** — Whether the operator must confirm `fingerprint` before joining.
+- `library_key` *string*, **required** — The library's own identity key, which this install pins when it joins. A person can compare it with the library's Settings → Branches page.
 
 ## InstalledPluginDetail
 
@@ -2538,6 +2529,25 @@ Optional body for `POST /integrations/{id}/scan`.
 `POST /api/config/join/invite` body.
 
 - `link` *string*, **required** — The whole branch invite (`https://<library>/enroll#bcn1...`).
+
+## InviteEnrollAnswer
+
+`POST /api/node/v1/enroll` answer.
+
+- `library_id` *string*, **required** — The library the node joined.
+- `node_id` *string*, **required** — The node id minted for it.
+- `sig` *string*, **required** — The library's Ed25519 signature over the [`crate::EnrollAnswerContext`]: this answer and the public keys it recorded. The node checks it with the key its invite names.
+
+## InviteEnrollRequest
+
+`POST /api/node/v1/enroll` body. Keys and the signature are base64url
+without padding.
+
+- `link_id` *string*, **required** — Link id from the token.
+- `sig` *string*, **required** — Ed25519 signature over the library's key, the link id, both public keys and the version, with the key the link's secret derives. The secret itself is never sent.
+- `sign_pk` *string*, **required** — Ed25519 public signing key.
+- `box_pk` *string*, **required** — X25519 public box key.
+- `software_version` *string* — Host's Bookclerk version.
 
 ## ItemListening
 
@@ -2905,6 +2915,7 @@ A library this install is a branch of: ids, origin and state, never key material
 - `owner_origin` *string*, **required** — The library's canonical origin.
 - `node_id` *string*, **required** — The node id the library minted for this install.
 - `pinned` *boolean*, **required** — Whether the link pins the library's self-signed certificate.
+- `library_key` *string or null* — The library's own identity key, pinned when this install joined; `null` when the stored one can't be read, and the link then does not connect.
 - `state` *string*, **required** — `active`, `revoked`, or `left`.
 - `enrolled_at` *string*, **required** — RFC 3339 enrollment time.
 - `share_books` *boolean*, **required** — "Share this branch's books with the library".
@@ -3687,6 +3698,7 @@ One node with its latest heartbeat, budget and owner.
 - `owner_user_id` *integer (int64) or null* — User id of the node's owner; `null` when unassigned.
 - `share_books` *boolean or null* — A branch's sharing setting, as it last reported it; `null` for a shared node.
 - `include_branches` *boolean or null* — A branch's include-branches setting, as it last reported it; `null` for a shared node.
+- `needs_confirmation` *boolean*, **required** — True for a branch that joined before its owner became an Owner or Administrator and was not confirmed since (`POST /api/config/branches/confirm`): it runs only its owner's work.
 - `owner` *[`NodeOwnerSummary`](#nodeownersummary) or null* — The owner, when the node has one and the user still exists.
 
 ## NotificationCatalog
@@ -3742,6 +3754,7 @@ Somebody listening right now.
 - `connection` *[`ConnectionType`](#connectiontype)* — The connection type recorded (`branch` when left out).
 - `bootstrap` *string or null* — For a shared branch: the [`crate::SharedBranchBootstrap`] sealed to the node's box key ([`crate::seal_shared_branch_bootstrap`]), as base64url without padding.
 - `accounts` *string or null* — For a branch whose user chose "Bring my store connections to this branch": the user's own store accounts as a [`crate::AccountBundle`] sealed to the node's box key ([`crate::seal_account_bundle`]), as base64url without padding. Left out when the user did not choose it or had none to bring.
+- `sig` *string*, **required** — The library's Ed25519 signature over the [`crate::EnrollAnswerContext`]: this answer and the public keys it recorded for the install. Base64url without padding.
 
 ## OAuthEnrollRequest
 
@@ -4166,6 +4179,7 @@ The consent page's connection block for an Owner, who may pick shared branch.
 - `transport` *string*, **required** — The node API transport mode (`acme`, `proxy`, `self_signed`, `loopback`).
 - `enrollment` *boolean*, **required** — Whether the library lets new branches join (`core.branch_enrollment`).
 - `spki_fingerprint` *string or null* — In `self_signed` mode: base64url SHA-256 of the certificate's SubjectPublicKeyInfo, which the joining operator confirms against the owner's Settings → Branches page.
+- `library_key` *string*, **required** — The library's own Ed25519 identity key. The joining install pins it, and shows it so that a person can compare it with the owner's Settings → Branches page.
 - `software_version` *string* — The library's Bookclerk version.
 - `ancestry` *array of string* — The library's ancestry: its own library id first, then the library id of every library above it up to the root. A joining library refuses a parent whose ancestry names its own library id, so a tree of libraries never becomes a cycle.
 
@@ -5340,6 +5354,13 @@ A portal (user) session as listed by `GET /api/auth/sessions`.
 - `device_type` *string or null* — Best-effort device class (`desktop`, `mobile`, `tablet`, `api`).
 - `user_agent` *string or null* — Raw User-Agent captured when the session was created.
 - `channel` *[`PortalSessionKind`](#portalsessionkind)*, **required** — How the session is used: `browser` for a browser session, `clerk` for a library card, whose `client_label` is the name the clerk gave itself, `player` for a player app's card (`/player`), whose `client_label` is the player password's label or the app's name, `person_sync` for a branch's link to the user's account here, which only keeps the user's own state in step and whose `client_label` is the branch's name.
+
+## PostBranchConfirm
+
+`POST /api/config/branches/confirm` body.
+
+- `node_id` *string*, **required** — The branch to confirm.
+- `step_up` *[`StepUp`](#stepup) or null* — The fresh second factor its owner confirms with; not needed by the operator.
 
 ## PostNodeInvite
 

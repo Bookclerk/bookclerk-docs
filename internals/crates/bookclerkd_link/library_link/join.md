@@ -143,6 +143,7 @@ pub struct InspectedLibraryView {
     pub enrollment: bool,
     pub fingerprint: Option<String>,
     pub needs_fingerprint: bool,
+    pub library_key: LibraryKey,
 }
 ```
 
@@ -157,6 +158,9 @@ A library as `POST /api/config/join/inspect` saw it.
 - `enrollment`: Whether it lets new branches join.
 - `fingerprint`: The SPKI fingerprint to confirm (self-signed libraries only).
 - `needs_fingerprint`: Whether the operator must confirm `fingerprint` before joining.
+- `library_key`: The library's own identity key, which this install pins when it
+  joins. A person can compare it with the library's Settings →
+  Branches page.
 
 Implements: `ComposeSchema`, `Debug`, `Serialize`, `ToSchema`
 

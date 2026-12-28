@@ -1859,6 +1859,7 @@ labels. The scheduler re-plans on the wakeup this publishes.
   - `owner_user_id` *integer (int64) or null* — User id of the node's owner; `null` when unassigned.
   - `share_books` *boolean or null* — A branch's sharing setting, as it last reported it; `null` for a shared node.
   - `include_branches` *boolean or null* — A branch's include-branches setting, as it last reported it; `null` for a shared node.
+  - `needs_confirmation` *boolean*, **required** — True for a branch that joined before its owner became an Owner or Administrator and was not confirmed since (`POST /api/config/branches/confirm`): it runs only its owner's work.
   - `owner` *[`NodeOwnerSummary`](schemas.md#nodeownersummary) or null* — The owner, when the node has one and the user still exists.
 - `400` — The body is invalid, or a label is malformed. As `text/plain`, when the body is not syntactically valid JSON. Body: [`ErrorMessage`](schemas.md#errormessage) (`application/json`); string (`text/plain`)
   - `error` *string*, **required** — What went wrong, as the handler describes it.
@@ -1994,6 +1995,7 @@ Status `200`: The node after the change.
   "owner_user_id": 7,
   "share_books": true,
   "include_branches": false,
+  "needs_confirmation": false,
   "owner": {
     "user_id": 7,
     "display_name": "Sam Reader",
@@ -2023,7 +2025,8 @@ Schema:
     "runtime",
     "this_node",
     "kind",
-    "relationship"
+    "relationship",
+    "needs_confirmation"
   ],
   "properties": {
     "node_id": {
@@ -2382,6 +2385,11 @@ Schema:
         "null"
       ],
       "description": "A branch's include-branches setting, as it last reported it;\n`null` for a shared node.",
+      "example": false
+    },
+    "needs_confirmation": {
+      "type": "boolean",
+      "description": "True for a branch that joined before its owner became an Owner or\nAdministrator and was not confirmed since\n(`POST /api/config/branches/confirm`): it runs only its owner's work.",
       "example": false
     },
     "owner": {
@@ -3152,6 +3160,7 @@ Status `200`: Pending and granted library consents.
       "owner_origin": "https://books.example.com",
       "node_id": "7d2b9e4c-1f3a-4b8d-9c6e-2a5f8b1d4e7c",
       "pinned": false,
+      "library_key": "Nflg3bNZ7h6Q7aePwVccVzry1BxzaqtguKtJlkfPE0M",
       "state": "active",
       "enrolled_at": "2026-10-29T09:02:41Z",
       "share_books": true,
@@ -3332,6 +3341,14 @@ Schema:
             "type": "boolean",
             "description": "Whether the link pins the library's self-signed certificate.",
             "example": false
+          },
+          "library_key": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The library's own identity key, pinned when this install joined;\n`null` when the stored one can't be read, and the link then does not\nconnect.",
+            "example": "Nflg3bNZ7h6Q7aePwVccVzry1BxzaqtguKtJlkfPE0M"
           },
           "state": {
             "type": "string",
@@ -6705,6 +6722,7 @@ Status `200`: Whether this install has joined a library, and its state.
       "owner_origin": "https://books.example.com",
       "node_id": "7d2b9e4c-1f3a-4b8d-9c6e-2a5f8b1d4e7c",
       "pinned": false,
+      "library_key": "Nflg3bNZ7h6Q7aePwVccVzry1BxzaqtguKtJlkfPE0M",
       "state": "active",
       "enrolled_at": "2026-10-29T09:02:41Z",
       "share_books": true,
@@ -6802,6 +6820,14 @@ Schema:
             "type": "boolean",
             "description": "Whether the link pins the library's self-signed certificate.",
             "example": false
+          },
+          "library_key": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The library's own identity key, pinned when this install joined;\n`null` when the stored one can't be read, and the link then does not\nconnect.",
+            "example": "Nflg3bNZ7h6Q7aePwVccVzry1BxzaqtguKtJlkfPE0M"
           },
           "state": {
             "type": "string",
@@ -7188,7 +7214,8 @@ Status `200`: What the library says about itself.
     "transport": "self_signed",
     "enrollment": true,
     "fingerprint": "kQ3nUj9Z2vY4xW8pT6rS1aB5cD7eF0gH2iJ4kL6mN8o",
-    "needs_fingerprint": true
+    "needs_fingerprint": true,
+    "library_key": "Nflg3bNZ7h6Q7aePwVccVzry1BxzaqtguKtJlkfPE0M"
   }
 }
 ```
@@ -7212,7 +7239,8 @@ Schema:
         "origin",
         "transport",
         "enrollment",
-        "needs_fingerprint"
+        "needs_fingerprint",
+        "library_key"
       ],
       "properties": {
         "library_id": {
@@ -7252,6 +7280,11 @@ Schema:
           "type": "boolean",
           "description": "Whether the operator must confirm `fingerprint` before joining.",
           "example": true
+        },
+        "library_key": {
+          "type": "string",
+          "description": "The library's own identity key, which this install pins when it\njoins. A person can compare it with the library's Settings →\nBranches page.",
+          "example": "Nflg3bNZ7h6Q7aePwVccVzry1BxzaqtguKtJlkfPE0M"
         }
       }
     }
@@ -7629,7 +7662,7 @@ A `text/plain` body: a string.
 - `404` — With `from_card`: this install holds no active library card for that library (`not_found`). Body: [`ErrorDetail`](schemas.md#errordetail) (`application/json`)
   - `error` *string*, **required** — Stable machine slug clients branch on.
   - `detail` *string*, **required** — What went wrong, for the person reading the answer.
-- `409` — The library's fingerprint is not confirmed, or changed since the card signed in (`fingerprint_unconfirmed`), this install holds data of its own for a shared branch join (`not_empty`), joining would make a loop (`join_cycle`) or, for a branch (not a shared branch, which adds no depth), make the tree too deep (`ancestry_too_deep`), or the library's address is not the one given, or no longer the card's library (`origin_mismatch`). Body: [`JoinConflict`](schemas.md#joinconflict) (`application/json`)
+- `409` — The library's fingerprint is not confirmed, or changed since the card signed in (`fingerprint_unconfirmed`), this install holds data of its own for a shared branch join (`not_empty`), joining would make a loop (`join_cycle`) or, for a branch (not a shared branch, which adds no depth), make the tree too deep (`ancestry_too_deep`), or the library's address is not the one given, or no longer the card's library (`origin_mismatch`), or the library answers with another key than the one this install knows it by (`library_key_changed`). Body: [`JoinConflict`](schemas.md#joinconflict) (`application/json`)
 - `413` — The body is larger than 2 MB. Body: string (`text/plain`)
 - `415` — The request did not declare a JSON body. Body: string (`text/plain`)
 - `422` — The JSON does not fit the body: a missing field, a wrong type or an unknown shape. Body: string (`text/plain`)
@@ -7707,7 +7740,8 @@ Status `200`: The library's sign-in URL to open.
     "transport": "self_signed",
     "enrollment": true,
     "fingerprint": "kQ3nUj9Z2vY4xW8pT6rS1aB5cD7eF0gH2iJ4kL6mN8o",
-    "needs_fingerprint": true
+    "needs_fingerprint": true,
+    "library_key": "Nflg3bNZ7h6Q7aePwVccVzry1BxzaqtguKtJlkfPE0M"
   },
   "branch_name": "living-room",
   "shared_branch_offered": false,
@@ -7743,7 +7777,8 @@ Schema:
         "origin",
         "transport",
         "enrollment",
-        "needs_fingerprint"
+        "needs_fingerprint",
+        "library_key"
       ],
       "properties": {
         "library_id": {
@@ -7783,6 +7818,11 @@ Schema:
           "type": "boolean",
           "description": "Whether the operator must confirm `fingerprint` before joining.",
           "example": true
+        },
+        "library_key": {
+          "type": "string",
+          "description": "The library's own identity key, which this install pins when it\njoins. A person can compare it with the library's Settings →\nBranches page.",
+          "example": "Nflg3bNZ7h6Q7aePwVccVzry1BxzaqtguKtJlkfPE0M"
         }
       }
     },
@@ -8001,7 +8041,7 @@ Schema:
 }
 ```
 
-Status `409`: The library's fingerprint is not confirmed, or changed since the card signed in (`fingerprint_unconfirmed`), this install holds data of its own for a shared branch join (`not_empty`), joining would make a loop (`join_cycle`) or, for a branch (not a shared branch, which adds no depth), make the tree too deep (`ancestry_too_deep`), or the library's address is not the one given, or no longer the card's library (`origin_mismatch`).
+Status `409`: The library's fingerprint is not confirmed, or changed since the card signed in (`fingerprint_unconfirmed`), this install holds data of its own for a shared branch join (`not_empty`), joining would make a loop (`join_cycle`) or, for a branch (not a shared branch, which adds no depth), make the tree too deep (`ancestry_too_deep`), or the library's address is not the one given, or no longer the card's library (`origin_mismatch`), or the library answers with another key than the one this install knows it by (`library_key_changed`).
 
 ```json
 {
@@ -8322,6 +8362,7 @@ Status `200`: The join completed.
     "owner_origin": "https://books.example.com",
     "node_id": "7d2b9e4c-1f3a-4b8d-9c6e-2a5f8b1d4e7c",
     "pinned": false,
+    "library_key": "Nflg3bNZ7h6Q7aePwVccVzry1BxzaqtguKtJlkfPE0M",
     "state": "active",
     "enrolled_at": "2026-10-29T09:02:41Z",
     "share_books": true,
@@ -8401,6 +8442,14 @@ Schema:
               "type": "boolean",
               "description": "Whether the link pins the library's self-signed certificate.",
               "example": false
+            },
+            "library_key": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "description": "The library's own identity key, pinned when this install joined;\n`null` when the stored one can't be read, and the link then does not\nconnect.",
+              "example": "Nflg3bNZ7h6Q7aePwVccVzry1BxzaqtguKtJlkfPE0M"
             },
             "state": {
               "type": "string",
@@ -9109,6 +9158,7 @@ Status `200`: The join completed.
     "owner_origin": "https://books.example.com",
     "node_id": "7d2b9e4c-1f3a-4b8d-9c6e-2a5f8b1d4e7c",
     "pinned": false,
+    "library_key": "Nflg3bNZ7h6Q7aePwVccVzry1BxzaqtguKtJlkfPE0M",
     "state": "active",
     "enrolled_at": "2026-10-29T09:02:41Z",
     "share_books": true,
@@ -9186,6 +9236,14 @@ Schema:
           "type": "boolean",
           "description": "Whether the link pins the library's self-signed certificate.",
           "example": false
+        },
+        "library_key": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "The library's own identity key, pinned when this install joined;\n`null` when the stored one can't be read, and the link then does not\nconnect.",
+          "example": "Nflg3bNZ7h6Q7aePwVccVzry1BxzaqtguKtJlkfPE0M"
         },
         "state": {
           "type": "string",
@@ -9862,6 +9920,7 @@ Status `200`: Leaving started.
     "owner_origin": "https://books.example.com",
     "node_id": "7d2b9e4c-1f3a-4b8d-9c6e-2a5f8b1d4e7c",
     "pinned": false,
+    "library_key": "Nflg3bNZ7h6Q7aePwVccVzry1BxzaqtguKtJlkfPE0M",
     "state": "active",
     "enrolled_at": "2026-10-29T09:02:41Z",
     "share_books": true,
@@ -9926,6 +9985,14 @@ Schema:
           "type": "boolean",
           "description": "Whether the link pins the library's self-signed certificate.",
           "example": false
+        },
+        "library_key": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "The library's own identity key, pinned when this install joined;\n`null` when the stored one can't be read, and the link then does not\nconnect.",
+          "example": "Nflg3bNZ7h6Q7aePwVccVzry1BxzaqtguKtJlkfPE0M"
         },
         "state": {
           "type": "string",
@@ -10437,6 +10504,7 @@ Status `200`: The nodes the caller administers.
       "owner_user_id": 7,
       "share_books": true,
       "include_branches": false,
+      "needs_confirmation": false,
       "owner": {
         "user_id": 7,
         "display_name": "Sam Reader",
@@ -10490,7 +10558,8 @@ Schema:
           "runtime",
           "this_node",
           "kind",
-          "relationship"
+          "relationship",
+          "needs_confirmation"
         ],
         "properties": {
           "node_id": {
@@ -10849,6 +10918,11 @@ Schema:
               "null"
             ],
             "description": "A branch's include-branches setting, as it last reported it;\n`null` for a shared node.",
+            "example": false
+          },
+          "needs_confirmation": {
+            "type": "boolean",
+            "description": "True for a branch that joined before its owner became an Owner or\nAdministrator and was not confirmed since\n(`POST /api/config/branches/confirm`): it runs only its owner's work.",
             "example": false
           },
           "owner": {
@@ -11239,6 +11313,7 @@ Status `200`: This node and its shared branches.
       "owner_user_id": 7,
       "share_books": true,
       "include_branches": false,
+      "needs_confirmation": false,
       "owner": {
         "user_id": 7,
         "display_name": "Sam Reader",
@@ -11285,7 +11360,8 @@ Schema:
           "runtime",
           "this_node",
           "kind",
-          "relationship"
+          "relationship",
+          "needs_confirmation"
         ],
         "properties": {
           "node_id": {
@@ -11644,6 +11720,11 @@ Schema:
               "null"
             ],
             "description": "A branch's include-branches setting, as it last reported it;\n`null` for a shared node.",
+            "example": false
+          },
+          "needs_confirmation": {
+            "type": "boolean",
+            "description": "True for a branch that joined before its owner became an Owner or\nAdministrator and was not confirmed since\n(`POST /api/config/branches/confirm`): it runs only its owner's work.",
             "example": false
           },
           "owner": {
@@ -21789,6 +21870,7 @@ Status `200`: The branch's sharing settings.
       "owner_origin": "https://books.example.com",
       "node_id": "7d2b9e4c-1f3a-4b8d-9c6e-2a5f8b1d4e7c",
       "pinned": false,
+      "library_key": "Nflg3bNZ7h6Q7aePwVccVzry1BxzaqtguKtJlkfPE0M",
       "state": "active",
       "enrolled_at": "2026-10-29T09:02:41Z",
       "share_books": true,
@@ -21854,6 +21936,14 @@ Schema:
             "type": "boolean",
             "description": "Whether the link pins the library's self-signed certificate.",
             "example": false
+          },
+          "library_key": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The library's own identity key, pinned when this install joined;\n`null` when the stored one can't be read, and the link then does not\nconnect.",
+            "example": "Nflg3bNZ7h6Q7aePwVccVzry1BxzaqtguKtJlkfPE0M"
           },
           "state": {
             "type": "string",
@@ -22243,6 +22333,7 @@ Status `200`: The sharing settings after the change.
     "owner_origin": "https://books.example.com",
     "node_id": "7d2b9e4c-1f3a-4b8d-9c6e-2a5f8b1d4e7c",
     "pinned": false,
+    "library_key": "Nflg3bNZ7h6Q7aePwVccVzry1BxzaqtguKtJlkfPE0M",
     "state": "active",
     "enrolled_at": "2026-10-29T09:02:41Z",
     "share_books": true,
@@ -22305,6 +22396,14 @@ Schema:
           "type": "boolean",
           "description": "Whether the link pins the library's self-signed certificate.",
           "example": false
+        },
+        "library_key": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "The library's own identity key, pinned when this install joined;\n`null` when the stored one can't be read, and the link then does not\nconnect.",
+          "example": "Nflg3bNZ7h6Q7aePwVccVzry1BxzaqtguKtJlkfPE0M"
         },
         "state": {
           "type": "string",
@@ -22762,6 +22861,7 @@ Status `200`: The libraries this install is a branch of or holds a card for, and
       "owner_origin": "https://books.example.com",
       "node_id": "7d2b9e4c-1f3a-4b8d-9c6e-2a5f8b1d4e7c",
       "pinned": false,
+      "library_key": "Nflg3bNZ7h6Q7aePwVccVzry1BxzaqtguKtJlkfPE0M",
       "state": "active",
       "enrolled_at": "2026-10-29T09:02:41Z",
       "share_books": true,
@@ -22870,6 +22970,14 @@ Schema:
             "type": "boolean",
             "description": "Whether the link pins the library's self-signed certificate.",
             "example": false
+          },
+          "library_key": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The library's own identity key, pinned when this install joined;\n`null` when the stored one can't be read, and the link then does not\nconnect.",
+            "example": "Nflg3bNZ7h6Q7aePwVccVzry1BxzaqtguKtJlkfPE0M"
           },
           "state": {
             "type": "string",
@@ -23792,7 +23900,7 @@ A `text/plain` body: a string.
   - `message` *string* — Explanation for people.
   - `status` *integer* — The HTTP status, repeated.
 - `403` — The session has no patron (`user_required`). A signed-in user who must enroll a second factor first gets `mfa_enrollment_required`. A write sent with a session cookie but without a matching `Origin` or `Referer` is refused. Body: [`ErrorDetail`](schemas.md#errordetail) or [`ErrorJson`](schemas.md#errorjson) (`application/json`)
-- `409` — This branch is not joined to that library, its own link already keeps the patron's state in step, or the patron is not active (`not_linkable`); the patron's link to it is still active (`already_linked`); or the library's address now answers for another library or with another certificate (`origin_mismatch`, `fingerprint_unconfirmed`). Body: [`ErrorDetail`](schemas.md#errordetail) (`application/json`)
+- `409` — This branch is not joined to that library, its own link already keeps the patron's state in step, or the patron is not active (`not_linkable`); the patron's link to it is still active (`already_linked`); or the library's address now answers for another library or with another certificate or key (`origin_mismatch`, `fingerprint_unconfirmed`, `library_key_changed`). Body: [`ErrorDetail`](schemas.md#errordetail) (`application/json`)
   - `error` *string*, **required** — Stable machine slug clients branch on.
   - `detail` *string*, **required** — What went wrong, for the person reading the answer.
 - `413` — The body is over 4 KiB (`invalid_request`). Body: [`ErrorDetail`](schemas.md#errordetail) (`application/json`)
@@ -24045,7 +24153,7 @@ Schema:
 }
 ```
 
-Status `409`: This branch is not joined to that library, its own link already keeps the patron's state in step, or the patron is not active (`not_linkable`); the patron's link to it is still active (`already_linked`); or the library's address now answers for another library or with another certificate (`origin_mismatch`, `fingerprint_unconfirmed`).
+Status `409`: This branch is not joined to that library, its own link already keeps the patron's state in step, or the patron is not active (`not_linkable`); the patron's link to it is still active (`already_linked`); or the library's address now answers for another library or with another certificate or key (`origin_mismatch`, `fingerprint_unconfirmed`, `library_key_changed`).
 
 ```json
 {
@@ -26256,6 +26364,7 @@ Status `200`: The link after the change, with its share of the machine now.
     "owner_origin": "https://books.example.com",
     "node_id": "7d2b9e4c-1f3a-4b8d-9c6e-2a5f8b1d4e7c",
     "pinned": false,
+    "library_key": "Nflg3bNZ7h6Q7aePwVccVzry1BxzaqtguKtJlkfPE0M",
     "state": "active",
     "enrolled_at": "2026-10-29T09:02:41Z",
     "share_books": true,
@@ -26318,6 +26427,14 @@ Schema:
           "type": "boolean",
           "description": "Whether the link pins the library's self-signed certificate.",
           "example": false
+        },
+        "library_key": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "The library's own identity key, pinned when this install joined;\n`null` when the stored one can't be read, and the link then does not\nconnect.",
+          "example": "Nflg3bNZ7h6Q7aePwVccVzry1BxzaqtguKtJlkfPE0M"
         },
         "state": {
           "type": "string",
@@ -27206,7 +27323,7 @@ Status `200`: The new link (shown once).
     "revoked_at": "2026-10-29T10:00:00Z",
     "state": "pending"
   },
-  "url": "https://books.example.com/enroll#bcn1.9f2c7b1e4a8d3c6f0b5e2a7d4c1f8e3b.kQ3nUj9Z2vY4xW8pT6rS1aB5cD7eF0gH2iJ4kL6mN8o"
+  "url": "https://books.example.com/enroll#bcn1.9f2c7b1e4a8d3c6f0b5e2a7d4c1f8e3b.kQ3nUj9Z2vY4xW8pT6rS1aB5cD7eF0gH2iJ4kL6mN8o.Nflg3bNZ7h6Q7aePwVccVzry1BxzaqtguKtJlkfPE0M"
 }
 ```
 
@@ -27299,7 +27416,7 @@ Schema:
     "url": {
       "type": "string",
       "description": "The full enrollment URL with the secret, shown once.",
-      "example": "https://books.example.com/enroll#bcn1.9f2c7b1e4a8d3c6f0b5e2a7d4c1f8e3b.kQ3nUj9Z2vY4xW8pT6rS1aB5cD7eF0gH2iJ4kL6mN8o"
+      "example": "https://books.example.com/enroll#bcn1.9f2c7b1e4a8d3c6f0b5e2a7d4c1f8e3b.kQ3nUj9Z2vY4xW8pT6rS1aB5cD7eF0gH2iJ4kL6mN8o.Nflg3bNZ7h6Q7aePwVccVzry1BxzaqtguKtJlkfPE0M"
     }
   }
 }
@@ -28072,6 +28189,7 @@ joining operator confirms in `self_signed` mode.
   - `transport` *string*, **required** — The node API transport mode (`acme`, `proxy`, `self_signed`, `loopback`).
   - `enrollment` *boolean*, **required** — Whether new branches may join.
   - `spki_fingerprint` *string or null* — In `self_signed` mode, the fingerprint a joining operator confirms.
+  - `library_key` *string*, **required** — The library's own identity key, which its branches pin. A person who joins with a sign-in can compare it with the one shown there.
   - `branches` *array of [`BranchView`](schemas.md#branchview)*, **required** — Every branch, newest first.
 - `401` — The caller is not signed in. Body: [`ApiError`](schemas.md#apierror) (`application/json`)
   - `error` *string*, **required** — Stable machine slug.
@@ -28133,6 +28251,7 @@ Status `200`: The library's join settings and branches.
   "transport": "self_signed",
   "enrollment": true,
   "spki_fingerprint": "kQ3nUj9Z2vY4xW8pT6rS1aB5cD7eF0gH2iJ4kL6mN8o",
+  "library_key": "Nflg3bNZ7h6Q7aePwVccVzry1BxzaqtguKtJlkfPE0M",
   "branches": [
     {
       "node_id": "7d2b9e4c-1f3a-4b8d-9c6e-2a5f8b1d4e7c",
@@ -28166,6 +28285,7 @@ Schema:
     "origin",
     "transport",
     "enrollment",
+    "library_key",
     "branches"
   ],
   "properties": {
@@ -28196,6 +28316,11 @@ Schema:
       ],
       "description": "In `self_signed` mode, the fingerprint a joining operator confirms.",
       "example": "kQ3nUj9Z2vY4xW8pT6rS1aB5cD7eF0gH2iJ4kL6mN8o"
+    },
+    "library_key": {
+      "type": "string",
+      "description": "The library's own identity key, which its branches pin. A person who\njoins with a sign-in can compare it with the one shown there.",
+      "example": "Nflg3bNZ7h6Q7aePwVccVzry1BxzaqtguKtJlkfPE0M"
     },
     "branches": {
       "type": "array",
@@ -29707,6 +29832,455 @@ Schema:
       }
     }
   ]
+}
+```
+
+Status `504`: The request ran past the API's time budget.
+
+```text
+request timed out
+```
+
+Schema:
+
+A `text/plain` body: a string.
+
+## `POST /api/config/branches/confirm`
+
+`POST /api/config/branches/confirm`: trust a branch with every patron's
+work, as its owner's role allows. A branch that joined while its owner
+was a Member runs only that owner's work, even after they become an
+Owner or Administrator, until it is confirmed here: by its owner with a
+fresh second factor (`step_up`), or by the operator.
+
+**Access:** The operator, or any signed-in user.
+
+**Credentials:** `operatorToken` or `operatorSession` or `portalSession`
+
+### Request body
+
+`application/json`: [`PostBranchConfirm`](schemas.md#postbranchconfirm)
+
+- `node_id` *string*, **required** — The branch to confirm.
+- `step_up` *[`StepUp`](schemas.md#stepup) or null* — The fresh second factor its owner confirms with; not needed by the operator.
+
+### Responses
+
+- `200` — The branch is confirmed. Body: [`BranchConfirmed`](schemas.md#branchconfirmed) (`application/json`)
+  - `node_id` *string*, **required** — The branch, which may now run every patron's work.
+- `400` — The node is not a branch of an active Owner or Administrator. As `text/plain`, when the body is not syntactically valid JSON. Body: [`ErrorMessage`](schemas.md#errormessage) (`application/json`); string (`text/plain`)
+  - `error` *string*, **required** — What went wrong, as the handler describes it.
+- `401` — The caller is not signed in. Body: [`ApiError`](schemas.md#apierror) (`application/json`)
+  - `error` *string*, **required** — Stable machine slug.
+  - `message` *string* — Explanation for people.
+  - `status` *integer* — The HTTP status, repeated.
+- `403` — The branch is not the caller's, an Owner turned off inviting branches for this Administrator, the caller did not confirm (`step_up_required`, `step_up_failed`, or `step_up_unavailable` with no second factor set up), the session has no user account (the standard error body), or the user must enroll a second factor first (`mfa_enrollment_required`). A write sent with a session cookie but without a matching `Origin` or `Referer` is refused. Body: [`ErrorAnswer`](schemas.md#erroranswer) (`application/json`)
+- `404` — The operator named an unknown node. Body: [`ErrorMessage`](schemas.md#errormessage) (`application/json`)
+  - `error` *string*, **required** — What went wrong, as the handler describes it.
+- `413` — The body is larger than 2 MB. Body: string (`text/plain`)
+- `415` — The request did not declare a JSON body. Body: string (`text/plain`)
+- `422` — The JSON does not fit the body: a missing field, a wrong type or an unknown shape. Body: string (`text/plain`)
+- `429` — Too many wrong second factors; wait a few minutes. Body: [`ErrorDetail`](schemas.md#errordetail) (`application/json`)
+  - `error` *string*, **required** — Stable machine slug clients branch on.
+  - `detail` *string*, **required** — What went wrong, for the person reading the answer.
+- `500` — The library database could not be read or written. Body: [`ErrorMessage`](schemas.md#errormessage) (`application/json`)
+  - `error` *string*, **required** — What went wrong, as the handler describes it.
+- `503` — The sign-in could not be checked because the library did not answer in time (`session_check_unavailable`). The response carries `Retry-After`; ask again rather than treating the caller as signed out. Body: [`ErrorJson`](schemas.md#errorjson) (`application/json`)
+  - `error` *string*, **required** — Machine slug (same as [`ErrorBody::code`]).
+  - `message` *string*, **required** — Operator-facing explanation.
+  - `status` *integer (int32)*, **required** — Numeric HTTP status (duplicates the response status for clients). At least 0.
+- `504` — The request ran past the API's time budget. Body: string (`text/plain`)
+
+### Example request
+
+```console
+$ curl 'http://127.0.0.1:8787/api/config/branches/confirm' \
+    -X POST \
+    -H 'Authorization: Bearer <operatorToken>' \
+    -H 'Content-Type: application/json' \
+    -d '{"node_id": "7d2b9e4c-1f3a-4b8d-9c6e-2a5f8b1d4e7c"}'
+```
+
+```powershell
+Invoke-RestMethod -Uri 'http://127.0.0.1:8787/api/config/branches/confirm' `
+    -Method Post `
+    -Headers @{ Authorization = 'Bearer <operatorToken>' } `
+    -ContentType 'application/json' `
+    -Body '{"node_id": "7d2b9e4c-1f3a-4b8d-9c6e-2a5f8b1d4e7c"}'
+```
+
+```python
+import requests
+
+response = requests.post(
+    "http://127.0.0.1:8787/api/config/branches/confirm",
+    headers={"Authorization": "Bearer <operatorToken>"},
+    json={"node_id": "7d2b9e4c-1f3a-4b8d-9c6e-2a5f8b1d4e7c"},
+)
+print(response.status_code, response.text)
+```
+
+```javascript
+const response = await fetch("http://127.0.0.1:8787/api/config/branches/confirm", {
+  method: "POST",
+  headers: { Authorization: "Bearer <operatorToken>", "Content-Type": "application/json" },
+  body: JSON.stringify({"node_id": "7d2b9e4c-1f3a-4b8d-9c6e-2a5f8b1d4e7c"}),
+});
+console.log(response.status, await response.text());
+```
+
+```rust
+let client = reqwest::Client::new();
+let response = client
+    .post("http://127.0.0.1:8787/api/config/branches/confirm")
+    .header("Authorization", "Bearer <operatorToken>")
+    .json(&serde_json::json!({"node_id": "7d2b9e4c-1f3a-4b8d-9c6e-2a5f8b1d4e7c"}))
+    .send()
+    .await?;
+println!("{} {}", response.status(), response.text().await?);
+```
+
+### Example response
+
+Status `200`: The branch is confirmed.
+
+```json
+{
+  "node_id": "7d2b9e4c-1f3a-4b8d-9c6e-2a5f8b1d4e7c"
+}
+```
+
+Schema:
+
+```json
+{
+  "type": "object",
+  "description": "JSON body after a branch was confirmed.",
+  "required": [
+    "node_id"
+  ],
+  "properties": {
+    "node_id": {
+      "type": "string",
+      "description": "The branch, which may now run every patron's work.",
+      "example": "7d2b9e4c-1f3a-4b8d-9c6e-2a5f8b1d4e7c"
+    }
+  }
+}
+```
+
+Status `400`: The node is not a branch of an active Owner or Administrator. As `text/plain`, when the body is not syntactically valid JSON.
+
+```json
+{
+  "error": "node 7d2b9e4c-1f3a-4b8d-9c6e-2a5f8b1d4e7c is not a branch of an active Owner or Administrator"
+}
+```
+
+Schema:
+
+```json
+{
+  "type": "object",
+  "description": "JSON error object with a single `error` message, written by handlers\nthat report a library or plugin error in their own words.",
+  "required": [
+    "error"
+  ],
+  "properties": {
+    "error": {
+      "type": "string",
+      "description": "What went wrong, as the handler describes it.",
+      "example": "plugin instance 3f9c2b7e-1d4a-4c8e-9b2f-6a7d8e9f0a1b not found"
+    }
+  }
+}
+```
+
+Status `401`: The caller is not signed in.
+
+```json
+{
+  "error": "unauthorized",
+  "message": "Sign in to use this, or check the credentials you sent.",
+  "status": 401
+}
+```
+
+Schema:
+
+```json
+{
+  "type": "object",
+  "description": "An error. `error` is a stable slug; bodies the error middleware writes also carry `message` and `status`, and some routes add fields of their own.",
+  "required": [
+    "error"
+  ],
+  "properties": {
+    "error": {
+      "type": "string",
+      "description": "Stable machine slug.",
+      "examples": [
+        "not_found"
+      ]
+    },
+    "message": {
+      "type": "string",
+      "description": "Explanation for people.",
+      "examples": [
+        "That page or resource was not found."
+      ]
+    },
+    "status": {
+      "type": "integer",
+      "description": "The HTTP status, repeated.",
+      "examples": [
+        404
+      ]
+    }
+  }
+}
+```
+
+Status `403`: The branch is not the caller's, an Owner turned off inviting branches for this Administrator, the caller did not confirm (`step_up_required`, `step_up_failed`, or `step_up_unavailable` with no second factor set up), the session has no user account (the standard error body), or the user must enroll a second factor first (`mfa_enrollment_required`). A write sent with a session cookie but without a matching `Origin` or `Referer` is refused.
+
+```json
+{
+  "error": "mfa_enrollment_required",
+  "message": "This server requires a passkey or authenticator app. Set one up to continue, or log out and finish later.",
+  "status": 403
+}
+```
+
+Schema:
+
+```json
+{
+  "anyOf": [
+    {
+      "type": "object",
+      "description": "The session middleware's standard body (`error`, `message`, `status`).",
+      "required": [
+        "error",
+        "message",
+        "status"
+      ],
+      "properties": {
+        "error": {
+          "type": "string",
+          "description": "Machine slug (same as [`ErrorBody::code`]).",
+          "example": "not_found"
+        },
+        "message": {
+          "type": "string",
+          "description": "Operator-facing explanation.",
+          "example": "That page or resource was not found."
+        },
+        "status": {
+          "type": "integer",
+          "format": "int32",
+          "description": "Numeric HTTP status (duplicates the response status for clients).",
+          "example": 404,
+          "minimum": 0
+        }
+      }
+    },
+    {
+      "type": "object",
+      "description": "A slug or a sentence in `error`.",
+      "required": [
+        "error"
+      ],
+      "properties": {
+        "error": {
+          "type": "string",
+          "description": "What went wrong, as the handler describes it.",
+          "example": "plugin instance 3f9c2b7e-1d4a-4c8e-9b2f-6a7d8e9f0a1b not found"
+        }
+      }
+    },
+    {
+      "type": "object",
+      "description": "A slug in `error` and a sentence in `detail`.",
+      "required": [
+        "error",
+        "detail"
+      ],
+      "properties": {
+        "error": {
+          "type": "string",
+          "description": "Stable machine slug clients branch on.",
+          "example": "invalid_request"
+        },
+        "detail": {
+          "type": "string",
+          "description": "What went wrong, for the person reading the answer.",
+          "example": "the redirect URI must be loopback or https"
+        }
+      }
+    }
+  ],
+  "description": "An error answer in one of several shapes: the standard body, `error` alone, or `error` with `detail`; the route's examples name each."
+}
+```
+
+Status `404`: The operator named an unknown node.
+
+```json
+{
+  "error": "node 7d2b9e4c-1f3a-4b8d-9c6e-2a5f8b1d4e7c not found"
+}
+```
+
+Schema:
+
+```json
+{
+  "type": "object",
+  "description": "JSON error object with a single `error` message, written by handlers\nthat report a library or plugin error in their own words.",
+  "required": [
+    "error"
+  ],
+  "properties": {
+    "error": {
+      "type": "string",
+      "description": "What went wrong, as the handler describes it.",
+      "example": "plugin instance 3f9c2b7e-1d4a-4c8e-9b2f-6a7d8e9f0a1b not found"
+    }
+  }
+}
+```
+
+Status `413`: The body is larger than 2 MB.
+
+```text
+Failed to buffer the request body: length limit exceeded
+```
+
+Schema:
+
+A `text/plain` body: a string.
+
+Status `415`: The request did not declare a JSON body.
+
+```text
+Expected request with `Content-Type: application/json`
+```
+
+Schema:
+
+A `text/plain` body: a string.
+
+Status `422`: The JSON does not fit the body: a missing field, a wrong type or an unknown shape.
+
+```text
+Failed to deserialize the JSON body into the target type: missing field `node_id` at line 1 column 2
+```
+
+Schema:
+
+A `text/plain` body: a string.
+
+Status `429`: Too many wrong second factors; wait a few minutes.
+
+```json
+{
+  "detail": "too many wrong tries; wait a few minutes",
+  "error": "step_up_locked"
+}
+```
+
+Schema:
+
+```json
+{
+  "type": "object",
+  "description": "JSON error body with a machine slug and a longer explanation (`detail`).",
+  "required": [
+    "error",
+    "detail"
+  ],
+  "properties": {
+    "error": {
+      "type": "string",
+      "description": "Stable machine slug clients branch on.",
+      "example": "invalid_request"
+    },
+    "detail": {
+      "type": "string",
+      "description": "What went wrong, for the person reading the answer.",
+      "example": "the redirect URI must be loopback or https"
+    }
+  }
+}
+```
+
+Status `500`: The library database could not be read or written.
+
+```json
+{
+  "error": "ORM / database plugin error: Connection Error: pool timed out while waiting for an open connection"
+}
+```
+
+Schema:
+
+```json
+{
+  "type": "object",
+  "description": "JSON error object with a single `error` message, written by handlers\nthat report a library or plugin error in their own words.",
+  "required": [
+    "error"
+  ],
+  "properties": {
+    "error": {
+      "type": "string",
+      "description": "What went wrong, as the handler describes it.",
+      "example": "plugin instance 3f9c2b7e-1d4a-4c8e-9b2f-6a7d8e9f0a1b not found"
+    }
+  }
+}
+```
+
+Status `503`: The sign-in could not be checked because the library did not answer in time (`session_check_unavailable`). The response carries `Retry-After`; ask again rather than treating the caller as signed out.
+
+```json
+{
+  "error": "session_check_unavailable",
+  "message": "Your sign-in could not be checked yet. Try again in a moment.",
+  "status": 503
+}
+```
+
+Schema:
+
+```json
+{
+  "type": "object",
+  "description": "JSON error object (`error`, `message`, numeric `status`) for API clients.",
+  "required": [
+    "error",
+    "message",
+    "status"
+  ],
+  "properties": {
+    "error": {
+      "type": "string",
+      "description": "Machine slug (same as [`ErrorBody::code`]).",
+      "example": "not_found"
+    },
+    "message": {
+      "type": "string",
+      "description": "Operator-facing explanation.",
+      "example": "That page or resource was not found."
+    },
+    "status": {
+      "type": "integer",
+      "format": "int32",
+      "description": "Numeric HTTP status (duplicates the response status for clients).",
+      "example": 404,
+      "minimum": 0
+    }
+  }
 }
 ```
 

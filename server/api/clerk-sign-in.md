@@ -1383,7 +1383,8 @@ Starts a browser sign-in to a store for the card's person.
 
 The answer is a path on this library's origin that works once, within two
 minutes: the clerk opens it in the system browser, and the library's own
-page leads on to the sign-in. The account is linked, and a scan of it queued, as after
+page says whose account the sign-in connects and leads on to it. The
+account is linked, and a scan of it queued, as after
 a sign-in started on the library's own Accounts page.
 
 **Access:** No auth layer. Routes that need a caller say so in `security`; the handler checks it.

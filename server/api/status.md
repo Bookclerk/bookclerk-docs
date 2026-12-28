@@ -979,6 +979,7 @@ Status `200`: Library-wide node health.
       "owner_user_id": 7,
       "share_books": true,
       "include_branches": false,
+      "needs_confirmation": false,
       "owner": {
         "user_id": 7,
         "display_name": "Sam Reader",
@@ -1230,7 +1231,8 @@ Schema:
           "runtime",
           "this_node",
           "kind",
-          "relationship"
+          "relationship",
+          "needs_confirmation"
         ],
         "properties": {
           "node_id": {
@@ -1589,6 +1591,11 @@ Schema:
               "null"
             ],
             "description": "A branch's include-branches setting, as it last reported it;\n`null` for a shared node.",
+            "example": false
+          },
+          "needs_confirmation": {
+            "type": "boolean",
+            "description": "True for a branch that joined before its owner became an Owner or\nAdministrator and was not confirmed since\n(`POST /api/config/branches/confirm`): it runs only its owner's work.",
             "example": false
           },
           "owner": {

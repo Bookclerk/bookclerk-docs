@@ -233,6 +233,7 @@ pub struct BranchesResponse {
     pub transport: String,
     pub enrollment: bool,
     pub spki_fingerprint: Option<String>,
+    pub library_key: LibraryKey,
     pub branches: Vec<BranchView>,
 }
 ```
@@ -246,6 +247,8 @@ JSON body for `GET /api/config/branches`.
 - `transport`: The node API transport mode (`acme`, `proxy`, `self_signed`, `loopback`).
 - `enrollment`: Whether new branches may join.
 - `spki_fingerprint`: In `self_signed` mode, the fingerprint a joining operator confirms.
+- `library_key`: The library's own identity key, which its branches pin. A person who
+  joins with a sign-in can compare it with the one shown there.
 - `branches`: Every branch, newest first.
 
 Implements: `ComposeSchema`, `Debug`, `Serialize`, `ToSchema`
