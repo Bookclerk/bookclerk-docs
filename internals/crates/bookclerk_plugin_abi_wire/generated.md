@@ -4416,6 +4416,7 @@ Implements: `Clone`, `Debug`, `Default`, `Deserialize<'de>`, `Eq`, `PartialEq`, 
 ```rust
 pub struct NotifySent {
     pub provider_id: Option<String>,
+    pub place: Option<String>,
 }
 ```
 
@@ -4424,6 +4425,11 @@ Success payload of `Notifier.send`.
 **Fields**
 
 - `provider_id`: The service's id for the delivered message, when it gives one.
+  `None` when absent (wire zero value).
+- `place`: Where the message landed, as `service:kind:id`
+  (`discord:channel:1234`), when the service says. The library keeps it so
+  another plugin that posts there can tell what is already there. Never a
+  secret, and never the address the message was sent through.
   `None` when absent (wire zero value).
 
 Implements: `Clone`, `Debug`, `Default`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`

@@ -115,6 +115,7 @@ at the record boundary and uses these entities (`Entity::find`,
 - [`node_status`](node_status.md): SeaORM entity for `node_status`: each node's latest daemon heartbeat.
 - [`node_upload_sessions`](node_upload_sessions.md): SeaORM entity for `node_upload_sessions`: one title's streamed upload from a branch node to a shared node (H-4 design, section 6). Written by `control_plane::uploads`.
 - [`nodes`](nodes.md): SeaORM entity for durable node identity and liveness observations.
+- [`notification_works`](notification_works.md): SeaORM entity for `notification_works`: the works a notice of new books announces.
 - [`notifications`](notifications.md): SeaORM entity for `notifications`: one notification the router accepted, rendered once for every destination and the inbox.
 - [`notify_deliveries`](notify_deliveries.md): SeaORM entity for `notify_deliveries`: the delivery log, one row per notification and destination.
 - [`notify_destinations`](notify_destinations.md): SeaORM entity for `notify_destinations`: where one notifier instance sends, either a library channel or one patron's personal address.

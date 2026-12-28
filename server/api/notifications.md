@@ -732,7 +732,8 @@ Status `200`: The types and notifiers.
       "audience": "operational",
       "severity": "warning",
       "title": "Sync failed",
-      "source": "ntfy_relay"
+      "source": "ntfy_relay",
+      "lowest_role": "member"
     }
   ],
   "notifiers": [
@@ -804,6 +805,14 @@ Schema:
             "type": "string",
             "description": "The plugin that raises it; empty for a host type.",
             "example": "ntfy_relay"
+          },
+          "lowest_role": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The lowest role a patron type's offers may be open to: `member`,\n`administrator` or `owner`. `null` for an operational type, which\ngoes to channels and is not offered.",
+            "example": "member"
           }
         }
       },
@@ -4395,6 +4404,7 @@ Status `200`: The offers, by type.
     "discover:new_book": [
       {
         "default_on": true,
+        "min_role": "member",
         "plugin_instance_id": "3f9c2b7e-1d4a-4c8e-9b2f-6a7d8e9f0a1b"
       }
     ]
@@ -4434,6 +4444,14 @@ Schema:
               "type": "boolean",
               "description": "Whether a patron who chose nothing gets the type there.",
               "example": true
+            },
+            "min_role": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "description": "The lowest role it is open to: `member` (everyone), `administrator`\n(Administrators and Owners) or `owner`. Left out of a request, it is\nthe lowest the type allows: `administrator` for `staff_alerts`, else\n`member`. Always present in an answer.",
+              "example": "member"
             }
           },
           "additionalProperties": false
@@ -4446,6 +4464,7 @@ Schema:
         "discover:new_book": [
           {
             "default_on": true,
+            "min_role": "member",
             "plugin_instance_id": "3f9c2b7e-1d4a-4c8e-9b2f-6a7d8e9f0a1b"
           }
         ]
@@ -4646,7 +4665,7 @@ Access: the operator, an Owner or an Administrator.
 ### Responses
 
 - `204` — The offers are replaced. No body.
-- `400` — An unknown or operational type (either may still be cleared with no offers, to remove offers left from before the type changed), an instance that is not a personal notifier, a repeat, or more than 32. As `text/plain`, when the body is not syntactically valid JSON. Body: [`ErrorMessage`](schemas.md#errormessage) (`application/json`); string (`text/plain`)
+- `400` — An unknown or operational type (either may still be cleared with no offers, to remove offers left from before the type changed), an instance that is not a personal notifier, a repeat, more than 32, or a role that is unknown or below the lowest the type allows. As `text/plain`, when the body is not syntactically valid JSON. Body: [`ErrorMessage`](schemas.md#errormessage) (`application/json`); string (`text/plain`)
   - `error` *string*, **required** — What went wrong, as the handler describes it.
 - `401` — No one is signed in. Body: [`ErrorMessage`](schemas.md#errormessage) (`application/json`)
   - `error` *string*, **required** — What went wrong, as the handler describes it.
@@ -4715,7 +4734,7 @@ println!("{} {}", response.status(), response.text().await?);
 
 Status `204`: The offers are replaced. No body.
 
-Status `400`: An unknown or operational type (either may still be cleared with no offers, to remove offers left from before the type changed), an instance that is not a personal notifier, a repeat, or more than 32. As `text/plain`, when the body is not syntactically valid JSON.
+Status `400`: An unknown or operational type (either may still be cleared with no offers, to remove offers left from before the type changed), an instance that is not a personal notifier, a repeat, more than 32, or a role that is unknown or below the lowest the type allows. As `text/plain`, when the body is not syntactically valid JSON.
 
 ```json
 {
@@ -4953,6 +4972,7 @@ Access: the operator, an Owner or an Administrator.
 ### Parameters
 
 - `destination_id` (query) *string* — Only this destination's deliveries.
+- `kind` (query) *[`DestinationKind`](schemas.md#destinationkind)* — Only deliveries to library channels (`channel`), or only those to patrons' own addresses (`personal`). Any other value is refused with a plain-text 400.
 - `cursor` (query) *string* — `next_cursor` of the previous page.
 - `limit` (query) *integer (int64)* — Page size (default 50): a whole number, where 0 is read as 1 and anything from 201 up to 18446744073709551615 as 200; a negative or non-numeric value, or one past 18446744073709551615, is refused with a plain-text 400. A page may hold fewer rows than asked when the library's database returns fewer per read.
 
@@ -4961,7 +4981,7 @@ Access: the operator, an Owner or an Administrator.
 - `200` — One page of deliveries. Body: [`DeliveryPage`](schemas.md#deliverypage) (`application/json`)
   - `deliveries` *array of [`DeliveryJson`](schemas.md#deliveryjson)*, **required** — Newest first.
   - `next_cursor` *string or null* — Pass as `cursor` for the next page; `null` on the last page, where paging stops.
-- `400` — The cursor is not a valid cursor; pass back this route's own `next_cursor` (JSON). Or `limit` is not a whole number that fits in 64 bits (plain text, from the query parser). Body: [`ErrorMessage`](schemas.md#errormessage) (`application/json`); string (`text/plain`)
+- `400` — The cursor is not a valid cursor; pass back this route's own `next_cursor` (JSON). Or `kind` is not a known kind, or `limit` is not a whole number that fits in 64 bits (plain text, from the query parser). Body: [`ErrorMessage`](schemas.md#errormessage) (`application/json`); string (`text/plain`)
   - `error` *string*, **required** — What went wrong, as the handler describes it.
 - `401` — No one is signed in. Body: [`ErrorMessage`](schemas.md#errormessage) (`application/json`)
   - `error` *string*, **required** — What went wrong, as the handler describes it.
@@ -5030,6 +5050,7 @@ Status `200`: One page of deliveries.
       "state": "delivered",
       "attempts": 1,
       "provider_id": "1700000000.000200",
+      "place": "discord:channel:112233445566778899",
       "reason": "rate_limited: slow down",
       "created_at": "2026-11-21T10:00:00+00:00",
       "updated_at": "2026-11-21T10:00:02+00:00"
@@ -5116,6 +5137,14 @@ Schema:
             "description": "The service's id for the delivered message.",
             "example": "1700000000.000200"
           },
+          "place": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Where the message landed in the service, when its notifier says.",
+            "example": "discord:channel:112233445566778899"
+          },
           "reason": {
             "type": [
               "string",
@@ -5150,7 +5179,7 @@ Schema:
 }
 ```
 
-Status `400`: The cursor is not a valid cursor; pass back this route's own `next_cursor` (JSON). Or `limit` is not a whole number that fits in 64 bits (plain text, from the query parser).
+Status `400`: The cursor is not a valid cursor; pass back this route's own `next_cursor` (JSON). Or `kind` is not a known kind, or `limit` is not a whole number that fits in 64 bits (plain text, from the query parser).
 
 ```json
 {

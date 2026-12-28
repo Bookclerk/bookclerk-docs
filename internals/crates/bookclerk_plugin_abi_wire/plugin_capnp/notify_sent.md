@@ -49,6 +49,18 @@ pub fn get_provider_id(self) -> Result<Reader<'a>>
 pub fn has_provider_id(&self) -> bool
 ```
 
+#### Reader::get_place
+
+```rust
+pub fn get_place(self) -> Result<Reader<'a>>
+```
+
+#### Reader::has_place
+
+```rust
+pub fn has_place(&self) -> bool
+```
+
 Implements: `Clone`, `Copy`, `Debug`, `From<Reader<'a>>`, `From<StructReader<'a>>`, `FromPointerReader<'a>`, `HasTypeId`, `Imbue<'a>`, `IntoInternalStructReader<'a>`, `SetterInput<Owned>`
 
 ### Builder
@@ -105,6 +117,30 @@ pub fn init_provider_id(self, size: u32) -> Builder<'a>
 
 ```rust
 pub fn has_provider_id(&self) -> bool
+```
+
+#### Builder::get_place
+
+```rust
+pub fn get_place(self) -> Result<Builder<'a>>
+```
+
+#### Builder::set_place
+
+```rust
+pub fn set_place(&mut self, value: impl SetterInput<Owned>)
+```
+
+#### Builder::init_place
+
+```rust
+pub fn init_place(self, size: u32) -> Builder<'a>
+```
+
+#### Builder::has_place
+
+```rust
+pub fn has_place(&self) -> bool
 ```
 
 Implements: `From<Builder<'a>>`, `From<StructBuilder<'a>>`, `FromPointerBuilder<'a>`, `HasStructSize`, `HasTypeId`, `ImbueMut<'a>`

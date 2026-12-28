@@ -44,6 +44,7 @@ registers it on the state as [`hooks::DaemonHooks`](hooks.md#daemonhooks) instea
 - [`hooks`](hooks.md): Behavior that lives above this crate, which code here and in the feature crates reaches through the state (`DaemonHooks`).
 - [`http_error`](http_error.md): Branded HTTP error responses (HTML or JSON) for the daemon control plane.
 - [`idle_wait`](idle_wait.md): How a background worker waits between passes once it found nothing to do: on a commit signal for its tables, on the time its next waiting row comes due, or on a long backstop, never on a short poll.
+- [`job_alerts`](job_alerts.md): Alerts for the people who run the library about jobs that failed for good: the host's `job_failed` and `store_sign_in_expired` notifications (`docs/server/notifications.md`).
 - [`job_handler`](job_handler.md): The job context a handler runs under (`JobExecCtx`): its fence and cooperative cancel token, and the versioned command (`JobCommand`) a `JobTransport` runs. The in-process transport that dispatches to the handlers stays in the daemon.
 - [`job_worker`](job_worker.md): Small helpers the job and event workers share with feature modules.
 - [`jobs`](jobs.md): Durable job admission: the queue's client side that feature modules call to admit work (`admit`, `admission_permit`, the `enqueue_*` functions), and the small acquire facts the node API shares with the daemon's acquire runtime (`TakeRefused`, `placement_facts`, `acquire_job_includes_title`). The executors stay in the daemon.

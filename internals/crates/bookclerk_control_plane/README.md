@@ -241,6 +241,7 @@ them does.
 | [`Replicas`](#replicas) | enum | How many nodes should run a placed instance. |
 | [`RemoteApprover`](#remoteapprover) | enum | Who gives an approval. |
 | [`ScanAccept`](#scanaccept) | enum | Outcome of `accept_scan_results`. |
+| [`RemoteClaim`](#remoteclaim) | enum | Outcome of `claim_remote_job`. |
 | [`RemoteFinish`](#remotefinish) | enum | Outcome of `finish_remote_job`. |
 | [`RemoteOutcome`](#remoteoutcome) | enum | How a Host's job ended. |
 | [`RemoteRenew`](#remoterenew) | enum | Outcome of `renew_remote_job`. |
@@ -5623,6 +5624,7 @@ pub struct RequirementsSweepReport {
     pub unsettled: u32,
     pub settled: u32,
     pub failed: u32,
+    pub failed_jobs: Vec<String>,
     pub lost: u32,
 }
 ```
@@ -5636,6 +5638,7 @@ What one sweep did.
 - `unsettled`: Jobs newly marked, or still, unsettled within the grace period.
 - `settled`: Jobs whose unsettled mark was cleared without another change.
 - `failed`: Jobs failed as unroutable after the grace period.
+- `failed_jobs`: The ids of those failed jobs, so the caller can alert about them.
 - `lost`: Writes that lost their compare-and-swap (the job was claimed).
 
 #### RequirementsSweepReport::changed
@@ -7740,6 +7743,36 @@ Outcome of [`accept_scan_results`](#accept_scan_results).
   stable).
 
 Implements: `Clone`, `Copy`, `Debug`, `Eq`, `PartialEq`
+
+### RemoteClaim
+
+```rust
+pub enum RemoteClaim {
+    Nothing,
+    Failed { job_id: String },
+    Claimed(Box<RemoteJobClaim>),
+}
+```
+
+Outcome of [`claim_remote_job`](#claim_remote_job).
+
+**Variants**
+
+- `Nothing`: Nothing the node may run is waiting.
+- `Failed`: A job was claimed, but its secrets did not unseal, so the attempt was
+  failed with [`SECRETS_UNAVAILABLE`](#secrets_unavailable) and nothing is handed out.
+  - `job_id`: The job. It has failed for good only if that was its last attempt.
+- `Claimed`: A job to hand out.
+
+#### RemoteClaim::claimed
+
+```rust
+pub fn claimed(self) -> Option<RemoteJobClaim>
+```
+
+The job to hand out, if there is one.
+
+Implements: `Debug`
 
 ### RemoteFinish
 
@@ -14990,7 +15023,7 @@ pub async fn claim_remote_job(
     resource_class: JobResourceClass,
     settings: RemoteClaimSettings,
     filter: Option<&JobClaimFilter>,
-) -> Result<Option<RemoteJobClaim>>
+) -> Result<RemoteClaim>
 ```
 
 Claims the best job `node_id` may run and unseals its secrets.
@@ -15003,7 +15036,7 @@ claim's lease generation before the secrets are returned, and are the
 only ones [`write_back_job_secret`](#write_back_job_secret) accepts under that fence. A job whose
 secrets cannot be unsealed is failed with [`SECRETS_UNAVAILABLE`](#secrets_unavailable) (so it
 retries with backoff and any node holding the database may take it) and
-`None` is returned.
+[`RemoteClaim::Failed`](#remoteclaim) is returned.
 
 `filter` is the Host's own narrowing ([`JobClaimFilter`](#jobclaimfilter)): only jobs of
 its kinds whose every plugin it consented to, and whose one source

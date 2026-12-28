@@ -1474,6 +1474,7 @@ One delivery-log row.
 - `state` *string*, **required** — `pending`, `delivered`, `failed` or `dropped`.
 - `attempts` *integer (int64)*, **required** — Send attempts made.
 - `provider_id` *string or null* — The service's id for the delivered message.
+- `place` *string or null* — Where the message landed in the service, when its notifier says.
 - `reason` *string or null* — The last failure or retry reason.
 - `created_at` *string*, **required** — When it was made (RFC 3339).
 - `updated_at` *string*, **required** — When it last changed (RFC 3339).
@@ -3704,6 +3705,7 @@ One notification type a routing rule or a patron choice can name.
 - `severity` *string*, **required** — Default severity: `info`, `warning` or `critical`.
 - `title` *string*, **required** — Title shown in the routing matrix and on each notification.
 - `source` *string*, **required** — The plugin that raises it; empty for a host type.
+- `lowest_role` *string or null* — The lowest role a patron type's offers may be open to: `member`, `administrator` or `owner`. `null` for an operational type, which goes to channels and is not offered.
 
 ## NotifierJson
 
@@ -3825,6 +3827,7 @@ One notifier offered to patrons for a type.
 
 - `plugin_instance_id` *string*, **required** — A notifier instance that sends to personal destinations.
 - `default_on` *boolean*, **required** — Whether a patron who chose nothing gets the type there.
+- `min_role` *string or null* — The lowest role it is open to: `member` (everyone), `administrator` (Administrators and Owners) or `owner`. Left out of a request, it is the lowest the type allows: `administrator` for `staff_alerts`, else `member`. Always present in an answer.
 
 ## OffersBody
 

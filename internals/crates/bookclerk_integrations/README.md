@@ -330,6 +330,7 @@ pub trait Integration: Send + Sync {
         Self: 'async_trait,
         'life0: 'async_trait,;
     fn supports_notifier(&self) -> bool;
+    fn plain_address_fields(&self) -> Vec<String>;
     fn observability_destination(&self) -> Option<ObservabilityManifest>;
     fn is_asleep(&self) -> bool;
     fn observability_send<'life0, 'async_trait>(
@@ -940,6 +941,17 @@ Whether this integration exports the `notifier` entrypoint (delivers
 notifications to destinations).
 
 Default: `false`.
+
+#### Integration::plain_address_fields
+
+```rust
+fn plain_address_fields(&self) -> Vec<String>
+```
+
+Keys of a patron's address on this notifier that are not secrets.
+The value of any other key is scrubbed from logs and reasons.
+
+Default: none, so every field counts as a secret.
 
 #### Integration::observability_destination
 

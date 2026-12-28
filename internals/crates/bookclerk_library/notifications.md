@@ -54,6 +54,7 @@ A paused destination is skipped.
 | [`StalledSend`](#stalledsend) | struct | A send job that has been ready to run for a long time and that nothing claimed. It is stalled only when its notifier instance runs on no live node; otherwise it is waiting for a worker. |
 | [`Routed`](#routed) | struct | What the router did with a notification. |
 | [`Destination`](#destination) | struct | A destination as stored. |
+| [`SealedAddress`](#sealedaddress) | struct | A personal address as stored: sealed with the library key for one destination, notifier instance and owner, so a copy on another row does not open (`docs/adr/sealed-values.md`). |
 | [`NewDestination`](#newdestination) | struct | A destination to create. |
 | [`Route`](#route) | struct | One operational route. |
 | [`PatronOffer`](#patronoffer) | struct | One instance offered to patrons for a patron type. |
@@ -80,13 +81,14 @@ A paused destination is skipped.
 | [`parse_account_mail_settings`](#parse_account_mail_settings) | function | Parses the body of `PUT /api/notifications/account-mail` from bytes (sans-IO), for the fuzz target and tests. The route reads the same `AccountMailSettingsRequest` with the JSON extractor and calls the same validation. |
 | [`parse_verify_email_request`](#parse_verify_email_request) | function | Parses the body of `POST /api/auth/verify-email` from bytes (sans-IO), for the fuzz target and tests. The route reads the same `VerifyEmailRequest` with the JSON extractor and calls the same validation. |
 | [`host_notification_type`](#host_notification_type) | function | The host type named `id`, if it is one. |
+| [`lowest_role`](#lowest_role) | function | The lowest role a patron type may be offered to: Administrators and Owners for alerts about how the library runs, everyone for the rest. An offer may narrow it (`PatronOffer::min_role`), never widen it. |
 | [`qualified_plugin_type`](#qualified_plugin_type) | function | The routed id of a plugin's type: `<plugin id>:<type id>`. |
 | [`fields_text`](#fields_text) | function | A plain-text body from labelled fields: one `name: value` line each, cut at a character boundary (ending in `…`) when it would pass `maxNotificationTextBytes`, so a raise within the field limits is never refused for its rendered body; the fields themselves are kept whole. |
 | [`link_for`](#link_for) | function | The link a notifier is sent: the library's public origin and the path. `None` when either is missing, or when the result is not a link a notifier may be sent (an `http://` origin that is not loopback, say), so the message goes without a link rather than not at all. |
 | [`unsubscribe_link`](#unsubscribe_link) | function | The one-click unsubscribe link for sending `notification` to `destination`, built from the public origin like `link_for`. |
 | [`severity_reaches`](#severity_reaches) | function | Whether a route with minimum severity `min` takes a notification of `severity`. |
 | [`PAUSE_AFTER_FAILURES`](#pause_after_failures) | constant | Permanent send failures in a row after which a destination is paused. A delivery clears the count; an administrator or the patron resumes a paused destination by hand. |
-| [`MAX_ADDRESS_BYTES`](#max_address_bytes) | constant | Longest stored destination address, in bytes of its JSON text. A database whose cell limit is smaller lowers it further. 1 KiB keeps the insert inside the smallest statement payload any adapter advertises. |
+| [`MAX_ADDRESS_BYTES`](#max_address_bytes) | constant | Longest destination address, in bytes of its JSON text before it is sealed. A database whose cell limit is smaller than the sealed text lowers it further. 1 KiB keeps the insert inside the smallest statement payload any adapter advertises. |
 | [`MAX_SEND_ATTEMPTS`](#max_send_attempts) | constant | Send attempts one delivery may make, retries included. A delivery whose notifier still asks to retry after this many fails. |
 | [`NOTIFICATION_RETENTION_DAYS`](#notification_retention_days) | constant | Days a notification, its delivery log and its inbox rows are kept. |
 | [`MAX_DESTINATION_LABEL_BYTES`](#max_destination_label_bytes) | constant | Longest destination label, in bytes. |
@@ -94,6 +96,11 @@ A paused destination is skipped.
 | [`IN_APP_DESTINATION`](#in_app_destination) | constant | The reserved destination id of the built-in "In app" target: an operational route to it puts the notification in the inbox of every active Owner and Administrator, where the web app's bell, browser notifications and the desktop window's system notifications show it. It is not a stored destination and runs no plugin. |
 | [`TEST_NOTIFICATION_TYPE`](#test_notification_type) | constant | The host's built-in `test` type: an administrator or a patron sends it to one destination to check that it works. |
 | [`FOLLOW_NEW_TITLE_NOTIFICATION_TYPE`](#follow_new_title_notification_type) | constant | The host's `follow_new_title` type: a series, author or narrator a patron follows has a title the library did not know before. |
+| [`LIBRARY_NEW_BOOKS_NOTIFICATION_TYPE`](#library_new_books_notification_type) | constant | The operational type raised when books arrive in the library, for shared channels. Patrons' own addresses get `NEW_BOOKS_NOTIFICATION_TYPE`. |
+| [`NEW_BOOKS_NOTIFICATION_TYPE`](#new_books_notification_type) | constant | The patron type raised when books the patron may see arrive in the library. |
+| [`STAFF_ALERTS_NOTIFICATION_TYPE`](#staff_alerts_notification_type) | constant | The patron type that carries `JOB_FAILED_NOTIFICATION_TYPE` and `STORE_SIGN_IN_EXPIRED_NOTIFICATION_TYPE` alerts to an Administrator's or Owner's own address. |
+| [`JOB_FAILED_NOTIFICATION_TYPE`](#job_failed_notification_type) | constant | The operational type raised when a job has failed with no try left. |
+| [`STORE_SIGN_IN_EXPIRED_NOTIFICATION_TYPE`](#store_sign_in_expired_notification_type) | constant | The operational type raised when a scan ends because the store turned an account's saved sign-in down. |
 | [`ACCOUNT_MAIL_RETENTION_DAYS`](#account_mail_retention_days) | constant | How long a delivered or failed account-mail record is kept. |
 | [`EMAIL_VERIFICATION_HOURS`](#email_verification_hours) | constant | How long an email verification link works. |
 | [`INVITE_DAYS`](#invite_days) | constant | How long an emailed invite works, as for every claim ticket. |
@@ -808,7 +815,7 @@ pub struct Destination {
     pub kind: DestinationKind,
     pub user_id: Option<i64>,
     pub label: String,
-    pub address_json: String,
+    pub address: Option<SealedAddress>,
     pub failure_count: i64,
     pub paused_at: Option<String>,
     pub paused_reason: Option<String>,
@@ -825,11 +832,44 @@ A destination as stored.
 - `kind`: Channel or personal.
 - `user_id`: Owner of a personal destination.
 - `label`: Name shown to people.
-- `address_json`: Canonical address document (empty for a channel). May hold secrets.
+- `address`: The sealed address of a personal destination; `None` for a channel.
 - `failure_count`: Permanent failures since the last delivery.
 - `paused_at`: When it was paused; `None` while active.
 - `paused_reason`: Why it was paused.
 - `created_at`: RFC 3339 creation time.
+
+#### Destination::open_address
+
+```rust
+pub fn open_address(&self) -> Result<Zeroizing<String>>
+```
+
+Opens the address document for the notifier. Only a send needs it:
+everything else about a destination reads without the library key.
+
+##### Returns
+
+The canonical address document; empty for a channel. It may hold a
+secret, so never log it or answer it to a client.
+
+##### Errors
+
+An error when the library key is unavailable, or the stored address
+does not open for this destination, notifier instance and owner.
+
+Implements: `Clone`, `Debug`, `Eq`, `PartialEq`
+
+### SealedAddress
+
+```rust
+pub struct SealedAddress {
+    /* private fields */
+}
+```
+
+A personal address as stored: sealed with the library key for one
+destination, notifier instance and owner, so a copy on another row does
+not open (`docs/adr/sealed-values.md`).
 
 Implements: `Clone`, `Debug`, `Eq`, `PartialEq`
 
@@ -854,8 +894,8 @@ A destination to create.
 - `user_id`: Owner; required for a personal destination, refused for a channel.
 - `label`: Name shown to people; one line, at most
   [`MAX_DESTINATION_LABEL_BYTES`](#max_destination_label_bytes).
-- `address_json`: Canonical address document the notifier validated (empty for a
-  channel).
+- `address_json`: Canonical address document the notifier validated, in plain text
+  (empty for a channel). The store seals it.
 
 Implements: `Clone`, `Debug`, `Eq`, `PartialEq`
 
@@ -883,6 +923,7 @@ Implements: `Clone`, `Debug`, `Eq`, `PartialEq`
 pub struct PatronOffer {
     pub plugin_instance_id: String,
     pub default_on: bool,
+    pub min_role: UserRole,
 }
 ```
 
@@ -892,6 +933,9 @@ One instance offered to patrons for a patron type.
 
 - `plugin_instance_id`: Notifier instance.
 - `default_on`: Whether a patron who has not chosen gets the type there.
+- `min_role`: The lowest role the offer is open to. A patron below it is offered
+  nothing and gets nothing there, whatever they chose while they held
+  a higher role.
 
 Implements: `Clone`, `Debug`, `Eq`, `PartialEq`
 
@@ -974,6 +1018,7 @@ pub struct DeliveryRecord {
     pub state: DeliveryState,
     pub attempts: i64,
     pub provider_id: Option<String>,
+    pub place: Option<String>,
     pub reason: Option<String>,
     pub created_at: String,
     pub updated_at: String,
@@ -993,6 +1038,8 @@ One delivery-log row, joined with what a reader needs to show it.
 - `state`: Where it stands.
 - `attempts`: Attempts made.
 - `provider_id`: The service's id for the delivered message.
+- `place`: Where the message landed in the service (`discord:channel:1234`),
+  when its notifier says.
 - `reason`: Last failure or retry reason.
 - `created_at`: RFC 3339 creation time.
 - `updated_at`: RFC 3339 time of the last change.
@@ -1467,6 +1514,20 @@ pub fn host_notification_type(id: &str) -> Option<&'static HostNotificationType>
 
 The host type named `id`, if it is one.
 
+### lowest_role
+
+```rust
+pub fn lowest_role(notification_type: &str) -> UserRole
+```
+
+The lowest role a patron type may be offered to: Administrators and
+Owners for alerts about how the library runs, everyone for the rest. An
+offer may narrow it ([`PatronOffer::min_role`](#patronoffer)), never widen it.
+
+#### Arguments
+
+* `notification_type` - A patron type, the host's or a plugin's.
+
 ### qualified_plugin_type
 
 ```rust
@@ -1554,9 +1615,10 @@ paused destination by hand.
 pub const MAX_ADDRESS_BYTES: usize = 1024;
 ```
 
-Longest stored destination address, in bytes of its JSON text. A
-database whose cell limit is smaller lowers it further. 1 KiB keeps the
-insert inside the smallest statement payload any adapter advertises.
+Longest destination address, in bytes of its JSON text before it is
+sealed. A database whose cell limit is smaller than the sealed text
+lowers it further. 1 KiB keeps the insert inside the smallest statement
+payload any adapter advertises.
 
 ### MAX_SEND_ATTEMPTS
 
@@ -1620,6 +1682,51 @@ pub const FOLLOW_NEW_TITLE_NOTIFICATION_TYPE: &str = "follow_new_title";
 
 The host's `follow_new_title` type: a series, author or narrator a
 patron follows has a title the library did not know before.
+
+### LIBRARY_NEW_BOOKS_NOTIFICATION_TYPE
+
+```rust
+pub const LIBRARY_NEW_BOOKS_NOTIFICATION_TYPE: &str = "library_new_books";
+```
+
+The operational type raised when books arrive in the library, for shared
+channels. Patrons' own addresses get [`NEW_BOOKS_NOTIFICATION_TYPE`](#new_books_notification_type).
+
+### NEW_BOOKS_NOTIFICATION_TYPE
+
+```rust
+pub const NEW_BOOKS_NOTIFICATION_TYPE: &str = "new_books";
+```
+
+The patron type raised when books the patron may see arrive in the
+library.
+
+### STAFF_ALERTS_NOTIFICATION_TYPE
+
+```rust
+pub const STAFF_ALERTS_NOTIFICATION_TYPE: &str = "staff_alerts";
+```
+
+The patron type that carries [`JOB_FAILED_NOTIFICATION_TYPE`](#job_failed_notification_type) and
+[`STORE_SIGN_IN_EXPIRED_NOTIFICATION_TYPE`](#store_sign_in_expired_notification_type) alerts to an Administrator's
+or Owner's own address.
+
+### JOB_FAILED_NOTIFICATION_TYPE
+
+```rust
+pub const JOB_FAILED_NOTIFICATION_TYPE: &str = "job_failed";
+```
+
+The operational type raised when a job has failed with no try left.
+
+### STORE_SIGN_IN_EXPIRED_NOTIFICATION_TYPE
+
+```rust
+pub const STORE_SIGN_IN_EXPIRED_NOTIFICATION_TYPE: &str = "store_sign_in_expired";
+```
+
+The operational type raised when a scan ends because the store turned an
+account's saved sign-in down.
 
 ### ACCOUNT_MAIL_RETENTION_DAYS
 

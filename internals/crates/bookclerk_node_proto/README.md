@@ -421,6 +421,7 @@ bytes.
 | [`MAX_UPLOAD_FILE_BYTES`](#max_upload_file_bytes) | constant | Largest file one upload may declare (8 GiB). |
 | [`MAX_UPLOAD_KEY_BYTES`](#max_upload_key_bytes) | constant | Longest storage key an upload may declare. |
 | [`REFRESH_KEPT_ELSEWHERE`](#refresh_kept_elsewhere) | constant | `Body::Fail` error kind of a handed job whose guest refused an expired sign-in it was told not to refresh (`WorkJob::refresh_kept_elsewhere`). |
+| [`STORE_SIGN_IN_REFUSED`](#store_sign_in_refused) | constant | `Body::Fail` error kind of a handed job whose store turned down the account's saved sign-in, so the owner's library says that somebody has to sign in again rather than only that the job failed. |
 | [`AUTHORIZE_PATH`](#authorize_path) | constant | The owner's authorization endpoint (path). |
 | [`BRANCH_CLIENT_ID`](#branch_client_id) | constant | The built-in public OAuth client a joining branch signs in through. It is never stored in the owner's clients table. |
 | [`BRANCH_CODE_TTL_SECS`](#branch_code_ttl_secs) | constant | Seconds an authorization code for `BRANCH_CLIENT_ID` lives. |
@@ -7075,6 +7076,16 @@ pub const REFRESH_KEPT_ELSEWHERE: &str = "refresh_kept_elsewhere";
 
 [`Body::Fail`](#body) error kind of a handed job whose guest refused an expired
 sign-in it was told not to refresh ([`WorkJob::refresh_kept_elsewhere`](#workjob)).
+
+### STORE_SIGN_IN_REFUSED
+
+```rust
+pub const STORE_SIGN_IN_REFUSED: &str = "store_sign_in_refused";
+```
+
+[`Body::Fail`](#body) error kind of a handed job whose store turned down the
+account's saved sign-in, so the owner's library says that somebody has to
+sign in again rather than only that the job failed.
 
 ### AUTHORIZE_PATH
 

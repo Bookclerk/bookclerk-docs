@@ -22,6 +22,7 @@ still opens there.
 pub enum SealedFor<'a> {
     SecretRow { kind: &'a str, provider: Option<&'a str>, account_type: &'a str, account_id: Option<&'a str>, name: &'a str },
     WebhookToken { instance_id: &'a str, name: &'a str },
+    NotifyAddress { destination_id: &'a str, plugin_instance_id: &'a str, user_id: i64 },
     DatabaseCredential,
 }
 ```
@@ -40,6 +41,11 @@ unsealed for exactly what it was sealed for.
 - `WebhookToken`: The URL token of one plugin webhook (`plugin_webhooks`).
   - `instance_id`: The plugin instance the webhook belongs to.
   - `name`: The webhook's name in the manifest.
+- `NotifyAddress`: A patron's own notification address (`notify_destinations`).
+  - `destination_id`: The destination row the address belongs to.
+  - `plugin_instance_id`: The notifier instance the address was given for, so a changed
+    row cannot hand it to another plugin.
+  - `user_id`: The patron who owns the address (`users.id`).
 - `DatabaseCredential`: The database plugin's own credential (`database.credential`). The
   sealed payload names the plugin.
 

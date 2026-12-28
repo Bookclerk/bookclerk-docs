@@ -207,7 +207,7 @@ Implements: `Clone`, `Debug`, `Display`, `Eq`, `Error`, `From<NotificationError>
 
 ```rust
 pub enum SendOutcome {
-    Delivered { provider_id: Option<String> },
+    Delivered { provider_id: Option<String>, place: Option<String> },
     Retry { after: Option<Duration>, reason: String },
     Failed { reason: String },
 }
@@ -221,6 +221,8 @@ What the host does with one destination after a `Notifier.send` reply.
   one.
   - `provider_id`: Service message id, at most [`MAX_NOTIFICATION_FIELD_BYTES`](README.md#max_notification_field_bytes) of
     printable text; dropped when malformed.
+  - `place`: Where the message landed (`discord:channel:1234`), under the
+    same rules as `provider_id`.
 - `Retry`: Try again later.
   - `after`: How long the service asked for, capped at
     [`MAX_NOTIFY_RETRY_AFTER`](#max_notify_retry_after); `None` uses the job's backoff.
@@ -504,7 +506,7 @@ Turns a `Notifier.send` reply into what the host does next.
 retried, `rate_limited` after the
 service's `retryAfterMs` when it gave one; every other error is a
 permanent failure for this destination. A delivered reply with a
-malformed provider id is still delivered, without the id.
+malformed provider id or place is still delivered, without it.
 
 #### Arguments
 
