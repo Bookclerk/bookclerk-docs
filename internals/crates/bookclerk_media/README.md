@@ -87,6 +87,8 @@ links, so no host binary carries them.
 
 - [`bookclerk_cover::CoverSet`](../bookclerk_cover/README.md#coverset)
 - [`bookclerk_cover::CoverSize`](../bookclerk_cover/README.md#coversize)
+- [`bookclerk_cover::CoverSizes`](../bookclerk_cover/README.md#coversizes)
+- [`bookclerk_cover::Rendition`](../bookclerk_cover/README.md#rendition)
 - [`bookclerk_mp4::TrimRange`](../bookclerk_mp4/README.md#trimrange)
 - [`bookclerk_mp4::brand_durations_from_chapter_info`](../bookclerk_mp4/README.md#brand_durations_from_chapter_info)
 - [`bookclerk_mp4::brand_trim_range`](../bookclerk_mp4/README.md#brand_trim_range)
@@ -523,7 +525,7 @@ One-line summary for startup logs and `bookclerk doctor`.
 #### MediaPool::process_cover
 
 ```rust
-pub async fn process_cover(&self, cover: Vec<u8>) -> Result<CoverSet>
+pub async fn process_cover(&self, cover: Vec<u8>, sizes: CoverSizes) -> Result<CoverSet>
 ```
 
 Turns one untrusted downloaded cover image into the JPEG sizes the
@@ -538,6 +540,7 @@ acquire.
 
 * `cover` - The downloaded bytes, at most
   [`bookclerk_cover::MAX_INPUT_BYTES`](../bookclerk_cover/README.md#max_input_bytes).
+* `sizes` - The sizes to make.
 
 ##### Errors
 

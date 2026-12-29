@@ -5,7 +5,8 @@ Cover image pipeline for untrusted cover art.
 A cover reaches the host as bytes a plugin downloaded from some public
 website. Nothing about them is trusted: not the `Content-Type`, not the
 extension, not the dimensions the header claims. [`process`](#process) turns such
-bytes into a fixed set of JPEGs the host can store and serve:
+bytes into JPEGs the host can store and serve, in the [`CoverSizes`](#coversizes) it
+asks for:
 
 1. [`sniff`](#sniff) reads the file signature and accepts only JPEG, PNG and WebP.
 2. The `image` crate decodes it with that format forced (never guessed)
@@ -20,6 +21,9 @@ bytes into a fixed set of JPEGs the host can store and serve:
    subsampling), at quality [`THUMB_QUALITY`](#thumb_quality) for the small sizes and
    [`FULL_QUALITY`](#full_quality) for the full one.
 
+A host makes the full image once, when it downloads a cover, and any other
+size from that full image the first time somebody asks for it.
+
 Every codec here is pure Rust, and the function works on a byte slice with
 no I/O, so the fuzzer and the tests drive exactly what the media worker
 runs. [`wire`](wire.md) is the frame format the host and the worker exchange,
@@ -28,9 +32,11 @@ holds the validators those answers carry.
 
 | Item | Kind | Summary |
 | --- | --- | --- |
+| [`CoverSizes`](#coversizes) | struct | The sizes to make of one cover. |
 | [`CoverSet`](#coverset) | struct | The JPEGs `process` produced for one cover. |
 | [`CoverFormat`](#coverformat) | enum | An image format `sniff` recognizes. |
-| [`CoverSize`](#coversize) | enum | One of the sizes `process` produces. |
+| [`CoverSize`](#coversize) | enum | One of the sizes `process` can produce. |
+| [`Rendition`](#rendition) | enum | What `process` has for one `CoverSize`. |
 | [`CoverError`](#covererror) | enum | Why `process` refused a cover. |
 | [`sniff`](#sniff) | function | Reads the file signature of `bytes`. |
 | [`process`](#process) | function | Sniffs, decodes, resizes and re-encodes one untrusted cover. |
@@ -55,6 +61,76 @@ holds the validators those answers carry.
 
 ## Structs
 
+### CoverSizes
+
+```rust
+pub struct CoverSizes(/* private */);
+```
+
+The sizes to make of one cover.
+
+#### CoverSizes::NONE
+
+```rust
+pub const NONE: Self = _
+```
+
+No image at all, for a caller that wants only the fingerprint.
+
+#### CoverSizes::only
+
+```rust
+pub fn only(size: CoverSize) -> Self
+```
+
+Just `size`.
+
+#### CoverSizes::all
+
+```rust
+pub fn all() -> Self
+```
+
+Every size.
+
+#### CoverSizes::with
+
+```rust
+pub fn with(self, size: CoverSize) -> Self
+```
+
+These sizes and `size`.
+
+#### CoverSizes::contains
+
+```rust
+pub fn contains(self, size: CoverSize) -> bool
+```
+
+Whether `size` is one of them.
+
+#### CoverSizes::bits
+
+```rust
+pub fn bits(self) -> u8
+```
+
+One bit for each size, the smallest size lowest.
+
+#### CoverSizes::from_bits
+
+```rust
+pub fn from_bits(bits: u8) -> Option<Self>
+```
+
+Reads [`Self::bits`](#coversizesbits).
+
+##### Returns
+
+`None` when a bit stands for no size.
+
+Implements: `Clone`, `Copy`, `Debug`, `Eq`, `PartialEq`
+
 ### CoverSet
 
 ```rust
@@ -64,7 +140,7 @@ pub struct CoverSet {
     pub fingerprint: CoverFingerprint,
     pub source_width: u32,
     pub source_height: u32,
-    pub images: [Vec<u8>; 7],
+    pub images: [Rendition; 7],
 }
 ```
 
@@ -78,25 +154,29 @@ The JPEGs [`process`](#process) produced for one cover.
 - `source_width`: Width of the decoded image before any resizing, in pixels; the
   size [`CoverSet::fingerprint`](#coverset) was measured on.
 - `source_height`: Height of the decoded image before any resizing, in pixels.
-- `images`: The JPEG of each [`CoverSize`](#coversize), in the order of [`CoverSize::ALL`](#coversizeall).
-  An empty one means the image already fits that size, so the full
-  one, which is never empty, stands for it.
+- `images`: What there is of each [`CoverSize`](#coversize), in the order of
+  [`CoverSize::ALL`](#coversizeall); never [`Rendition::AsFull`](#rendition) for the full one.
 
 #### CoverSet::get
 
 ```rust
-pub fn get(&self, size: CoverSize) -> &[u8]
+pub fn get(&self, size: CoverSize) -> Option<&[u8]>
 ```
 
-The JPEG to show for `size`.
+The JPEG to show for `size`: its own, or the full one that stands for
+it.
+
+##### Returns
+
+`None` when that JPEG was not asked for.
 
 #### CoverSet::own
 
 ```rust
-pub fn own(&self, size: CoverSize) -> &[u8]
+pub fn own(&self, size: CoverSize) -> &Rendition
 ```
 
-The JPEG made for `size`, empty when the full one stands for it.
+What there is of `size` itself.
 
 Implements: `Clone`, `Debug`, `Eq`, `PartialEq`
 
@@ -136,7 +216,7 @@ pub enum CoverSize {
 }
 ```
 
-One of the sizes [`process`](#process) produces.
+One of the sizes [`process`](#process) can produce.
 
 **Variants**
 
@@ -192,6 +272,26 @@ The size, or `None` for any other text.
 
 Implements: `Clone`, `Copy`, `Debug`, `Eq`, `Hash`, `Ord`, `PartialEq`, `PartialOrd`
 
+### Rendition
+
+```rust
+pub enum Rendition {
+    NotMade,
+    AsFull,
+    Jpeg(Vec<u8>),
+}
+```
+
+What [`process`](#process) has for one [`CoverSize`](#coversize).
+
+**Variants**
+
+- `NotMade`: The size was not asked for, and the full image is larger than it.
+- `AsFull`: The image already fits the size, so the full one stands for it.
+- `Jpeg`: The JPEG made for the size.
+
+Implements: `Clone`, `Debug`, `Eq`, `PartialEq`
+
 ### CoverError
 
 ```rust
@@ -240,18 +340,21 @@ GIF, SVG, HTML and every text format.
 ### process
 
 ```rust
-pub fn process(bytes: &[u8]) -> Result<CoverSet, CoverError>
+pub fn process(bytes: &[u8], sizes: CoverSizes) -> Result<CoverSet, CoverError>
 ```
 
 Sniffs, decodes, resizes and re-encodes one untrusted cover.
 
 #### Arguments
 
-* `bytes` - The downloaded file, untrusted.
+* `bytes` - The downloaded file, untrusted, or a full image an earlier
+  call made of it.
+* `sizes` - The sizes to make. The full image is needed only once.
 
 #### Returns
 
-Every [`CoverSize`](#coversize) as a JPEG.
+The asked [`CoverSizes`](#coversizes) as JPEGs, and which of all sizes the image
+already fits.
 
 #### Errors
 

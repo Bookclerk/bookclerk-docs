@@ -7669,7 +7669,8 @@ The path comes from a `cover_path` field in a Discover or catalog
 response; append `/128`, `/240`, `/360`, `/540`, `/720`, `/1080` or
 `/full`, the smallest that covers the pixels it is drawn on. The first request fetches the
 image through the `media_download` plugin and re-encodes it in the confined media
-worker; later ones are served from the node's cover cache. Responses are
+worker; the first request for another size makes that one from the cached
+image, and later ones are served from the node's cover cache. Responses are
 immutable, since a path always names the same image, and carry an `ETag`
 so a client revalidating anyway gets `304 Not Modified`.
 
