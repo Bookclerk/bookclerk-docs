@@ -23,6 +23,9 @@ See `docs/` Discover / library product docs for operator-facing behavior.
 | [`CatalogSearchPage`](#catalogsearchpage) | struct | Paged catalog-search response. |
 | [`CatalogSearchPageOpts`](#catalogsearchpageopts) | struct | Options for `catalog_search_page`. |
 | [`LookupBatch`](#lookupbatch) | struct | What one lookup batch did. |
+| [`EditionMatchOptions`](#editionmatchoptions) | struct | What one turn does and how fast. |
+| [`EditionMatchTurn`](#editionmatchturn) | struct | What one turn did. |
+| [`MatchedEdition`](#matchededition) | struct | An edition a turn found an ASIN for. |
 | [`EmbedFields`](#embedfields) | struct | What is known of a book when its text is embedded. Works and storefront candidates are embedded from the same fields in the same order, so a candidate is compared with works on equal terms. |
 | [`EmbedPass`](#embedpass) | struct | What one `embed_dirty_works` call did. |
 | [`HashEmbedder`](#hashembedder) | struct | Deterministic offline embedder for discovery similarity. |
@@ -92,6 +95,7 @@ See `docs/` Discover / library product docs for operator-facing behavior.
 | [`TitleRatings`](#titleratings) | struct | The ratings of one title, one per source, the most rated first. |
 | [`PooledEdition`](#poolededition) | struct | One store edition a wish names, as placed in the shared pool. |
 | [`FillEnd`](#fillend) | enum | How one target's listing ended. |
+| [`EditionMatchScope`](#editionmatchscope) | enum | The editions a match covers. |
 | [`DiscoverError`](#discovererror) | enum | Errors from embeddings, catalog fan-out, and recommendation pipelines. |
 | [`GenreFacet`](#genrefacet) | enum | A facet of the genre vocabulary. |
 | [`LibraryCopy`](#librarycopy) | enum | How the library holds a catalog search hit. |
@@ -119,6 +123,7 @@ See `docs/` Discover / library product docs for operator-facing behavior.
 | [`catalog_search_with_field`](#catalog_search_with_field) | function | Like `catalog_search`, optionally scoping storefront queries to a facet (author / narrator / series / genre). When `language` is set it is applied as a hard include filter (unknown/missing language still passes). |
 | [`isbn13`](#isbn13) | function | An ISBN as the lookup queue keys it: ISBN-13 without separators. |
 | [`look_up_due_editions`](#look_up_due_editions) | function | Looks up one batch of due ISBNs (at most 20). |
+| [`match_editions`](#match_editions) | function | Matches the editions of `scope` that come after `after`, until the scope is done, the turn's limit is reached, a provider asks to be left alone for a while, nobody asked answers any more or `stop` says so. |
 | [`bytes_to_vector`](#bytes_to_vector) | function | Decode little-endian f32 blob. |
 | [`cosine`](#cosine) | function | Cosine similarity for equal-length L2-normalized (or raw) vectors. |
 | [`embed_dirty_works`](#embed_dirty_works) | function | Embed works whose text hash changed (or are missing) in the embedder's space, and drop the vectors of works that no longer exist. |
@@ -233,6 +238,7 @@ See `docs/` Discover / library product docs for operator-facing behavior.
 | [`MAX_FILL_PAGES`](#max_fill_pages) | constant | Most pages one target is listed through in one fill: 500 books, more than any series and most authors. |
 | [`RELATED_LIMIT`](#related_limit) | constant | Most related titles kept for one listing. |
 | [`RELATED_MAX_AGE`](#related_max_age) | constant | How long a related list read by the catalog fill stands in for asking the store: Discover's fetch answers a seed from the pool while its list is younger than this (the fill reads each list again once it is 30 days old). |
+| [`AUDIBLE_RETRY_AFTER`](#audible_retry_after) | constant | How long an edition no Audible title matched waits before the catalog is searched for it again (7 days), since Audible may list it later. |
 | [`EMBED_PAGE_WORKS`](#embed_page_works) | constant | Works read per page by `embed_dirty_works`; also the most texts one embedder call receives. |
 | [`EMBED_TEXT_FORMAT`](#embed_text_format) | constant | Version of how a book's vector is made: which fields its text holds, in what order, how much of the description, and how the model's answers for the text and for the kind are put together. A vector is comparable only with vectors made the same way, so a taste profile records this beside its model and revision (`ProfileSpace`). Raise it with any change to `embed_text`, `KindPlan` or the kind's weight. |
 | [`LOCAL_HASH_DIMENSIONS`](#local_hash_dimensions) | constant | Numbers in one hash vector. |
@@ -868,6 +874,90 @@ What one lookup batch did.
 - `failed`: ISBNs no provider could answer for; asked again after a backoff.
 
 Implements: `Clone`, `Copy`, `Debug`, `Default`, `Eq`, `PartialEq`
+
+### EditionMatchOptions
+
+```rust
+pub struct EditionMatchOptions {
+    pub audible_min_confidence: Option<u8>,
+    pub fill_gaps: bool,
+    pub max_editions: Option<usize>,
+    pub min_interval: Duration,
+}
+```
+
+What one turn does and how fast.
+
+**Fields**
+
+- `audible_min_confidence`: Lowest confidence, 0–100, an Audible match is accepted at; `None`
+  leaves the Audible match out.
+- `fill_gaps`: Whether missing details are filled from the providers.
+- `max_editions`: Most editions asked about in the turn; `None` for no limit.
+- `min_interval`: Pause before each edition asked about.
+
+#### EditionMatchOptions::paced
+
+```rust
+pub fn paced(audible_min_confidence: Option<u8>, max_editions: usize) -> Self
+```
+
+Both steps, at the providers' usual pace, for `max_editions`
+editions.
+
+Implements: `Clone`, `Debug`
+
+### EditionMatchTurn
+
+```rust
+pub struct EditionMatchTurn {
+    pub asked: usize,
+    pub unanswered: usize,
+    pub matched: Vec<MatchedEdition>,
+    pub filled: usize,
+    pub next: Option<String>,
+    pub pause: Option<Duration>,
+    pub silent: bool,
+    pub failure: Option<DiscoverError>,
+}
+```
+
+What one turn did.
+
+**Fields**
+
+- `asked`: Editions the providers were asked about.
+- `unanswered`: Asked editions no provider answered about.
+- `matched`: Editions that got their Audible ASIN.
+- `filled`: Editions that got a detail they lacked.
+- `next`: The last edition dealt with, when more are left: the next turn's
+  `after`. `None` once the scope is done.
+- `pause`: Set when the turn ended because a provider asked to be called less
+  often: how long to wait before the next one, which goes on with the
+  edition it was asked about.
+- `silent`: Whether the turn ended because nobody it asks answers now.
+- `failure`: The library or client error that ended the turn. What the turn did
+  before it stands, so [`Self::matched`](#editionmatchturn) still counts.
+
+Implements: `Debug`, `Default`
+
+### MatchedEdition
+
+```rust
+pub struct MatchedEdition {
+    pub edition_id: String,
+    pub imported: bool,
+}
+```
+
+An edition a turn found an ASIN for.
+
+**Fields**
+
+- `edition_id`: The edition (`editions.id`).
+- `imported`: Whether an upload or a drop folder brought it in.
+
+Implements: `Clone`, `Debug`, `Eq`, `PartialEq`
 
 ### EmbedFields
 
@@ -3881,6 +3971,24 @@ How one target's listing ended.
 
 Implements: `Clone`, `Debug`, `Eq`, `PartialEq`
 
+### EditionMatchScope
+
+```rust
+pub enum EditionMatchScope<'a> {
+    Library,
+    Editions(&'a [String]),
+}
+```
+
+The editions a match covers.
+
+**Variants**
+
+- `Library`: Every held edition of the library.
+- `Editions`: The held ones among these (`editions.id`), in id order.
+
+Implements: `Clone`, `Copy`, `Debug`
+
 ### DiscoverError
 
 ```rust
@@ -4638,6 +4746,37 @@ due, so deploying a provider places them); otherwise what the batch did.
 
 Returns the library error of reading or recording the queue; a provider
 that fails only marks its ISBNs failed.
+
+### match_editions
+
+```rust
+pub async fn match_editions(
+    library: &LibraryStore,
+    providers: &dyn MetadataProviders,
+    opts: &EditionMatchOptions,
+    scope: EditionMatchScope<'_>,
+    after: Option<&str>,
+    stop: &dyn Fn() -> bool + Sync,
+) -> EditionMatchTurn
+```
+
+Matches the editions of `scope` that come after `after`, until the scope
+is done, the turn's limit is reached, a provider asks to be left alone
+for a while, nobody asked answers any more or `stop` says so.
+
+With no provider deployed nothing is read or asked. A provider or catalog
+failure is counted; a library failure ends the turn and is its
+[`EditionMatchTurn::failure`](#editionmatchturn).
+
+#### Arguments
+
+* `library` - Library store read and written.
+* `providers` - Deployed metadata providers.
+* `opts` - What to do and how fast.
+* `scope` - Which editions.
+* `after` - The previous turn's [`EditionMatchTurn::next`](#editionmatchturn); `None` to
+  start.
+* `stop` - Asked before each edition; true ends the turn there.
 
 ### bytes_to_vector
 
@@ -7342,6 +7481,15 @@ How long a related list read by the catalog fill stands in for asking
 the store: Discover's fetch answers a seed from the pool while its list
 is younger than this (the fill reads each list again once it is 30 days
 old).
+
+### AUDIBLE_RETRY_AFTER
+
+```rust
+pub const AUDIBLE_RETRY_AFTER: Duration = _;
+```
+
+How long an edition no Audible title matched waits before the catalog is
+searched for it again (7 days), since Audible may list it later.
 
 ### EMBED_PAGE_WORKS
 

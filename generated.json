@@ -1726,6 +1726,7 @@
     "internals/crates/bookclerkd_media/README",
     "internals/crates/bookclerkd_media/chapter_align",
     "internals/crates/bookclerkd_media/destinations",
+    "internals/crates/bookclerkd_media/edition_match",
     "internals/crates/bookclerkd_media/file_fingerprints",
     "internals/crates/bookclerkd_media/file_probes",
     "internals/crates/bookclerkd_media/intake",

@@ -18,6 +18,7 @@ a crate after it. Codecs run only in the confined media worker
 
 - [`chapter_align`](chapter_align.md): The `chapter_align` job: align a metadata provider's chapter layout to one edition's stored copy (`docs/adr/edition-chapters.md`, decision 3).
 - [`destinations`](destinations.md): The output destinations deployed on this node, which playback, samples, uploads and the node routes read and write the library's files through.
+- [`edition_match`](edition_match.md): The `edition_match` job: matches held editions with the metadata providers (`bookclerk_discover::match_editions`), so an uploaded book gets its Audible ASIN and missing details without a store scan, and a library without a store account uses its providers at all.
 - [`file_fingerprints`](file_fingerprints.md): The `file_fingerprint` job: compute the acoustic fingerprint of the audio files on one node's destinations that have none (`docs/adr/audio-fingerprints.md`).
 - [`file_probes`](file_probes.md): The `file_probe` job: probe the audio files on one node's destinations that were never probed.
 - [`intake`](intake.md): The drop folder runner (`docs/server/drop-folders.md`).

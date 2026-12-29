@@ -465,6 +465,7 @@ them does.
 | [`intake_item_hash`](#intake_item_hash) | function | The lowercase hex SHA-256 of an item key: its row's key. |
 | [`load_intake_items`](#load_intake_items) | function | Every stored record of the drop folder `instance_id`, by item key. Read in keyset pages no larger than the plugin's `maxResultRows`. |
 | [`account_semaphore`](#account_semaphore) | function | Name of the library semaphore for one store account. |
+| [`any_deployed_on_database_node`](#any_deployed_on_database_node) | function | True when an instance of one of the plugins `plugin_keys` is deployed to run on some node that holds the library database. |
 | [`claim_routed_job`](#claim_routed_job) | function | Claims the best ready job this node can run, under the library semaphores. |
 | [`class_semaphore`](#class_semaphore) | function | Name of the library semaphore for one resource class. |
 | [`common_deployment_nodes`](#common_deployment_nodes) | function | Nodes where every instance in `requires` has a deployment that should run. |
@@ -651,7 +652,7 @@ them does.
 | [`strip_install_state`](#strip_install_state) | function | Removes this install's own state from the library so that copies of it can start as installs of their own. |
 | [`accounts_owned_by`](#accounts_owned_by) | function | Store accounts linked to `user_id` through any of the user's identities. |
 | [`acquire_titles_of_editions`](#acquire_titles_of_editions) | function | The library titles an acquire by edition queues: for each edition, one title (`books.uuid`) that sells it in an account `requester` may acquire for, and in `account` when one is named. |
-| [`claimant_may_run`](#claimant_may_run) | function | True when a `claimant` may run `job` at all, whatever it is trusted with: a forced, PDF-only, paced, convert or fill acquire runs only on a node that holds the library database, since the host acquire path does none of them (a convert or a fill reads the edition's recorded files; a paced acquire checks and records the account's pace in the library database before each download, `crate::pacing`). An interlibrary request (`JobKind::BranchRequest`) is never run through the routed claim: only its branch claims it, over `requests.claim` (`super::claim_branch_requests`). An ingest batch and a notification send run only on a node that holds the library database, as do a chapter alignment, which records claims in it, and a store sync, which reads and writes a patron's reading state there. |
+| [`claimant_may_run`](#claimant_may_run) | function | True when a `claimant` may run `job` at all, whatever it is trusted with: a forced, PDF-only, paced, convert or fill acquire runs only on a node that holds the library database, since the host acquire path does none of them (a convert or a fill reads the edition's recorded files; a paced acquire checks and records the account's pace in the library database before each download, `crate::pacing`). An interlibrary request (`JobKind::BranchRequest`) is never run through the routed claim: only its branch claims it, over `requests.claim` (`super::claim_branch_requests`). An ingest batch and a notification send run only on a node that holds the library database, as do a chapter alignment, which records claims in it, a store sync, which reads and writes a patron's reading state there, and an edition match, which reads the held editions and fills them. |
 | [`handoff_routed_job`](#handoff_routed_job) | function | Re-checks a claimed job just before its secrets are handed to the claiming node. |
 | [`job_for_node_owner`](#job_for_node_owner) | function | True when every store account `job` touches belongs to the user who owns `node_id`: the job is the branch owner's own work (`bookclerk_node_proto::WorkJob::for_node_owner`). |
 | [`job_item_accounts`](#job_item_accounts) | function | The store accounts a scan or acquire touches: its items. |
@@ -12312,6 +12313,22 @@ pub fn account_semaphore(plugin_key: &str, account_id: &str) -> String
 
 Name of the library semaphore for one store account.
 
+### any_deployed_on_database_node
+
+```rust
+pub async fn any_deployed_on_database_node(
+    store: &LibraryStore,
+    plugin_keys: &BTreeSet<String>,
+) -> Result<bool>
+```
+
+True when an instance of one of the plugins `plugin_keys` is deployed to
+run on some node that holds the library database.
+
+#### Errors
+
+Returns an error when a read fails.
+
 ### claim_routed_job
 
 ```rust
@@ -12543,6 +12560,7 @@ Returns an error when a read fails.
 ```rust
 pub async fn prefer_metadata_providers(
     store: &LibraryStore,
+    kind: JobKind,
     requires: Vec<String>,
     provider_keys: &BTreeSet<String>,
 ) -> Result<Vec<String>>
@@ -12567,8 +12585,8 @@ the extra instances (a stored set that covers the current one).
 #### Arguments
 
 * `store` - The library store.
-* `requires` - What [`resolve_job_requirements`](#resolve_job_requirements) recorded for the
-  acquire.
+* `kind` - The job's kind, which decides the nodes that may claim it.
+* `requires` - What [`resolve_job_requirements`](#resolve_job_requirements) recorded for the job.
 * `provider_keys` - Plugin keys of the metadata providers.
 
 #### Returns
@@ -16077,8 +16095,9 @@ interlibrary request (`JobKind::BranchRequest`) is never run through
 the routed claim: only its branch claims it, over `requests.claim`
 (`super::claim_branch_requests`). An ingest batch and a notification
 send run only on a node that holds the library database, as do a
-chapter alignment, which records claims in it, and a store sync, which
-reads and writes a patron's reading state there.
+chapter alignment, which records claims in it, a store sync, which reads
+and writes a patron's reading state there, and an edition match, which
+reads the held editions and fills them.
 
 ### handoff_routed_job
 

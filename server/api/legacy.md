@@ -1766,6 +1766,7 @@ Schema:
           "passage_lookup",
           "person_lookup",
           "personal_sync",
+          "edition_match",
           "invalid"
         ]
       },

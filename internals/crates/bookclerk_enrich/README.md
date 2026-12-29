@@ -30,17 +30,19 @@ plain audio that lacks Audible brand intro/outro.
 | [`ProvidedPerson`](#providedperson) | struct | What one provider plugin knows about an author or narrator. |
 | [`ProvidedRecord`](#providedrecord) | struct | One record and the provider plugin that returned it. |
 | [`ProviderFailure`](#providerfailure) | struct | A provider call that failed, so its records are missing from the answer. |
+| [`AudibleMatch`](#audiblematch) | enum | How the Audible match of one edition ended. |
 | [`EnrichError`](#enricherror) | enum | Errors from public-catalog enrichment and match scoring. |
 | [`ProviderCoverage`](#providercoverage) | enum | Whether every metadata provider asked during a lookup answered. |
 | [`apply_enrichment_to_edition`](#apply_enrichment_to_edition) | function | Apply a confident Audible catalog match to a held edition. |
 | [`confidence_percent_to_fraction`](#confidence_percent_to_fraction) | function | Convert a 0–100 percent threshold to a 0.0–1.0 fraction. |
-| [`enrich_editions_from_audible`](#enrich_editions_from_audible) | function | Match held editions that have no ASIN to the Audible catalog through the deployed metadata providers, and record each confident match. |
 | [`enrichment_for_asin`](#enrichment_for_asin) | function | Provider metadata for a known ASIN (no confidence scoring). |
 | [`enrichment_for_asin_checked`](#enrichment_for_asin_checked) | function | `enrichment_for_asin`, also saying whether every provider answered. |
 | [`enrichment_from_record`](#enrichment_from_record) | function | Maps a provider record into enrichment fields. |
 | [`lookup_by_metadata`](#lookup_by_metadata) | function | Look up the best Audible match for the given query metadata. |
 | [`lookup_by_metadata_checked`](#lookup_by_metadata_checked) | function | `lookup_by_metadata`, also saying whether every provider answered. |
 | [`lookup_by_metadata_with_client`](#lookup_by_metadata_with_client) | function | Catalog search + provider lookup against an already-built HTTP client. |
+| [`match_edition_to_audible`](#match_edition_to_audible) | function | Matches one held edition to the Audible catalog through the deployed metadata providers, and records a confident match on it. |
+| [`wants_audible_match`](#wants_audible_match) | function | Whether the Audible match considers `edition`. |
 | [`calculate_match_confidence`](#calculate_match_confidence) | function | Calculate match confidence in `[0.0, 1.0]`. |
 | [`canonicalize_isbn`](#canonicalize_isbn) | function | Normalize then convert ISBN-10 → ISBN-13 (`978…`) when possible. |
 | [`clean_author_for_compares`](#clean_author_for_compares) | function | Clean an author string for fuzzy compares (AudioBookshelf `cleanAuthorForCompares`). |
@@ -722,6 +724,37 @@ Implements: `Clone`, `Debug`, `Eq`, `PartialEq`
 
 ## Enums
 
+### AudibleMatch
+
+```rust
+pub enum AudibleMatch {
+    Matched { pause: Option<Duration> },
+    Unmatched,
+    Unsettled,
+    Unanswered,
+    Paused(Duration),
+    Superseded,
+}
+```
+
+How the Audible match of one edition ended.
+
+**Variants**
+
+- `Matched`: A confident match was recorded on the edition.
+  - `pause`: Set when a provider asked to be left alone for this long.
+- `Unmatched`: No candidate was sure enough, and every provider answered.
+- `Unsettled`: No candidate was sure enough, but some provider failed, which might
+  have known better.
+- `Unanswered`: The catalog search failed, or every provider did.
+- `Paused`: No candidate was sure enough, and a provider that might have known
+  better asked to be left alone for this long.
+- `Superseded`: The library came to vouch for the work after outside word led the
+  search, so the edition is to be matched again by what the library
+  says.
+
+Implements: `Clone`, `Copy`, `Debug`, `Eq`, `PartialEq`
+
 ### EnrichError
 
 ```rust
@@ -849,41 +882,6 @@ Convert a 0–100 percent threshold to a 0.0–1.0 fraction.
 #### Returns
 
 `f64` result.
-
-### enrich_editions_from_audible
-
-```rust
-pub async fn enrich_editions_from_audible(
-    library: &LibraryStore,
-    providers: &dyn MetadataProviders,
-    min_confidence_percent: u8,
-) -> Result<usize>
-```
-
-Match held editions that have no ASIN to the Audible catalog through the
-deployed metadata providers, and record each confident match.
-
-Source-agnostic: any held edition with a title and/or an ISBN and no
-ASIN is considered, which leaves out every edition an Audible listing
-sells (its scan records the ASIN). Uses title, subtitle, author,
-narrator, ISBN, and running time when present, and searches the
-marketplace of the edition's first listing. `min_confidence_percent` is
-0–100 (default [`DEFAULT_ENRICH_MIN_CONFIDENCE`](#default_enrich_min_confidence)). With no provider that
-answers ASIN lookups, nothing matches.
-
-#### Arguments
-
-* `library` - Open library store used for reads/writes.
-* `providers` - Deployed metadata providers asked for each candidate ASIN.
-* `min_confidence_percent` - Minimum match confidence, 0–100.
-
-#### Returns
-
-How many editions were matched.
-
-#### Errors
-
-Returns an error when the underlying I/O, parse, network, or store operation fails.
 
 ### enrichment_for_asin
 
@@ -1046,6 +1044,58 @@ without any catalog search when no metadata provider is deployed.
 #### Errors
 
 Returns an error when a catalog search fails.
+
+### match_edition_to_audible
+
+```rust
+pub async fn match_edition_to_audible(
+    library: &LibraryStore,
+    http: &Client,
+    providers: &dyn MetadataProviders,
+    edition: &EnrichCandidate,
+    min_confidence_percent: u8,
+) -> Result<AudibleMatch>
+```
+
+Matches one held edition to the Audible catalog through the deployed
+metadata providers, and records a confident match on it.
+
+Source-agnostic: a store's edition and an uploaded one are matched
+alike, and no Audible account is needed. Uses title, subtitle, author,
+narrator, ISBN, and running time when present, and searches the
+marketplace of the edition's first listing.
+
+#### Arguments
+
+* `library` - Open library store used for writes.
+* `http` - Client for the public Audible catalog search.
+* `providers` - Deployed metadata providers asked for each candidate ASIN.
+* `edition` - The edition, one [`wants_audible_match`](#wants_audible_match) accepts.
+* `min_confidence_percent` - Minimum match confidence, 0–100 (default
+  [`DEFAULT_ENRICH_MIN_CONFIDENCE`](#default_enrich_min_confidence)).
+
+#### Returns
+
+How the match ended. A failed catalog search is
+[`AudibleMatch::Unanswered`](#audiblematch), not an error.
+
+#### Errors
+
+Returns an error when a store operation fails.
+
+### wants_audible_match
+
+```rust
+pub fn wants_audible_match(edition: &EnrichCandidate) -> bool
+```
+
+Whether the Audible match considers `edition`.
+
+An edition with an ASIN needs no match, which leaves out every edition
+an Audible listing sells (its scan records the ASIN). One an earlier
+match marked is not matched again, even when the ASIN it found stayed
+with another edition. One with neither a title nor an ISBN has nothing
+to search by.
 
 ### calculate_match_confidence
 
