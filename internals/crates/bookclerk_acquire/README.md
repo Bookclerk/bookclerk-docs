@@ -135,6 +135,7 @@ pub trait LibraryCopy: Send + Sync {
     fn files(&self) -> &[LibraryCopyFile];
     fn stored_here(&self) -> bool;
     fn timeline_cut(&self) -> Option<CopyTimelineCut>;
+    fn supplier(&self) -> Option<CopySupplier>;
     fn stands_without_record(&self) -> bool;
     fn store_chapters(&self) -> &[(String, u64)];
     fn fetch_file<'life0, 'life1, 'async_trait>(
@@ -212,6 +213,16 @@ fn timeline_cut(&self) -> Option<CopyTimelineCut>
 
 How much of its store's timeline the copy's audio leaves out, when
 that is recorded. `None` (unknown) unless an implementation says so.
+
+#### LibraryCopy::supplier
+
+```rust
+fn supplier(&self) -> Option<CopySupplier>
+```
+
+The branch of this library that sent the copy, or the stored copy it
+was made from; the acquire records it with what it stores. `None`
+unless an implementation says so.
 
 #### LibraryCopy::stands_without_record
 

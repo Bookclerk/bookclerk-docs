@@ -136,6 +136,7 @@ the external guest RPC. This crate owns the greenfield schema
 - [`bookclerk_resolve::HoldingAccess`](../bookclerk_resolve/kinds.md#holdingaccess)
 - [`bookclerk_resolve::IdentifierScheme`](../bookclerk_resolve/kinds.md#identifierscheme)
 - [`bookclerk_resolve::MediaKind`](../bookclerk_resolve/kinds.md#mediakind)
+- [`bookclerk_resolve::Reporter`](../bookclerk_resolve/listing.md#reporter)
 - [`bookclerk_resolve::WorkFormat`](../bookclerk_resolve/kinds.md#workformat)
 - [`bookclerk_resolve::WorkKind`](../bookclerk_resolve/kinds.md#workkind)
 - [`bookclerk_secrets::KeyError`](../bookclerk_secrets/error.md#keyerror)
@@ -1014,7 +1015,9 @@ the external guest RPC. This crate owns the greenfield schema
 - [`token_hash::hash_token`](../bookclerk_secrets/token_hash.md#hash_token)
 - [`token_hash::parse_claim_redeem_nonce`](../bookclerk_secrets/token_hash.md#parse_claim_redeem_nonce)
 - [`token_hash::CLAIM_REDEEM_NONCE_HEX_LEN`](../bookclerk_secrets/token_hash.md#claim_redeem_nonce_hex_len)
-- `store::ScanReporter`
+- `store::CopySupplier`
+- `store::FileOrigin`
+- `store::StoredCopy`
 
 ## Modules
 

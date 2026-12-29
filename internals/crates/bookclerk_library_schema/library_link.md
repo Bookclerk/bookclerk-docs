@@ -24,6 +24,7 @@ first, so the caller resolves again against the new rows.
 | [`LinkWorkIdentifierRow`](#linkworkidentifierrow) | struct | A `work_identifiers` row to attach. |
 | [`LinkConflictRow`](#linkconflictrow) | struct | A `resolution_conflicts` row to record. |
 | [`LinkEvent`](#linkevent) | struct | A `core.events` row the link publishes when it commits. |
+| [`LinkWorkConfirmation`](#linkworkconfirmation) | struct | The library's word for a stored work only outside word had made (`bookclerk_resolve::WorkConfirmation`). |
 | [`ListingLinkParams`](#listinglinkparams) | struct | Everything one listing's link writes, as one atomic batch. |
 | [`LinkHoldingRow`](#linkholdingrow) | struct | A `holdings` row a link batch inserts or refreshes. |
 | [`EntityStoreIdRow`](#entitystoreidrow) | struct | A store's own id for a series or contributor, keyed as `series_identifiers` and `contributor_identifiers` key it. |
@@ -289,10 +290,48 @@ A `core.events` row the link publishes when it commits.
 
 Implements: `Clone`, `Debug`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`
 
+### LinkWorkConfirmation
+
+```rust
+pub struct LinkWorkConfirmation {
+    pub work_id: String,
+    pub title: String,
+    pub match_key: String,
+    pub parent_work_id: Option<String>,
+    pub edition_identifiers: Vec<LinkIdentifierRow>,
+    pub work_identifiers: Vec<LinkWorkIdentifierRow>,
+    pub edition: LinkEditionRow,
+    pub expression: Option<LinkExpressionRow>,
+}
+```
+
+The library's word for a stored work only outside word had made
+(`bookclerk_resolve::WorkConfirmation`).
+
+**Fields**
+
+- `work_id`: The work.
+- `title`: Its title from now on.
+- `match_key`: The matcher key it must have for the confirmation to apply.
+- `parent_work_id`: The show it must belong to, or `None` when it must have none.
+- `edition_identifiers`: The identifiers of outside word the plan accounted for on the work's
+  editions. Any other one there was added since, so the confirmation
+  does not apply.
+- `work_identifiers`: As `edition_identifiers`, on the work itself.
+- `edition`: The listing's edition, as the listing describes it.
+- `expression`: That edition's expression, as the listing describes it.
+
+Implements: `Clone`, `Debug`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`
+
 ### ListingLinkParams
 
 ```rust
 pub struct ListingLinkParams {
+    pub outside: bool,
+    pub listing_confirmed: bool,
+    pub work_confirmed: Option<LinkWorkConfirmation>,
+    pub strong_keys_taken: Vec<String>,
+    pub work_identifiers_taken: Vec<LinkWorkIdentifierRow>,
     pub listing_id: String,
     pub listing_is_new: bool,
     pub plugin_key: String,
@@ -307,7 +346,9 @@ pub struct ListingLinkParams {
     pub new_expression: Option<LinkExpressionRow>,
     pub new_edition: Option<LinkEditionRow>,
     pub edition_fill: Option<LinkEditionFill>,
+    pub edition_retold: Option<LinkEditionRow>,
     pub expression_fill: Option<LinkExpressionFill>,
+    pub expression_retold: Option<LinkExpressionRow>,
     pub work_parent: Option<LinkWorkParent>,
     pub known_rivals: Vec<String>,
     pub work_match_key: Option<LinkWorkMatchKey>,
@@ -325,6 +366,14 @@ Everything one listing's link writes, as one atomic batch.
 
 **Fields**
 
+- `outside`: True when the listing is outside word (a patron, their branch,
+  another library): what the batch makes is not vouched for, and rows
+  the library vouches for keep what they say.
+- `listing_confirmed`: True when the batch drops what outside word said about the stored
+  listing, because the library now reports it itself.
+- `work_confirmed`: The stored work the listing confirms.
+- `strong_keys_taken`: Strong keys taken off the doubtful editions outside word put them on.
+- `work_identifiers_taken`: Work identifiers taken off doubtful works the same way.
 - `listing_id`: Listing id (new or stored).
 - `listing_is_new`: True when the batch inserts the listing.
 - `plugin_key`: Storefront PluginKey.
@@ -342,7 +391,12 @@ Everything one listing's link writes, as one atomic batch.
 - `new_expression`: A new expression.
 - `new_edition`: A new edition.
 - `edition_fill`: Fields to fill on a stored edition.
+- `edition_retold`: The stored edition as the library's first listing of it describes it,
+  in place of what outside word alone had said. Applies only while no
+  listing the library vouches for sells the edition.
 - `expression_fill`: Fields to fill on the stored edition's expression.
+- `expression_retold`: As `edition_retold`, for that edition's expression: applies only
+  while no such listing sells any of its editions.
 - `work_parent`: A show link for a stored episode work that has none.
 - `known_rivals`: Works with the new work's matcher key that the snapshot already
   held; any other same-key work stored since holds the new work back.
@@ -539,6 +593,7 @@ Implements: `Clone`, `Debug`, `Deserialize<'de>`, `PartialEq`, `Serialize`
 
 ```rust
 pub struct CreditBatchParams {
+    pub unless_vouched: Option<String>,
     pub contributors: Vec<ContributorRow>,
     pub credits: Vec<CreditRow>,
     pub series: Vec<SeriesRow>,
@@ -554,6 +609,9 @@ batch or an earlier one.
 
 **Fields**
 
+- `unless_vouched`: Set for outside word: the credits and series entries are written, and
+  store ids attached and merged by, only while the library does not
+  vouch for this work.
 - `contributors`: Contributors to insert when missing.
 - `credits`: Credits to insert when missing.
 - `series`: Series to insert when missing.

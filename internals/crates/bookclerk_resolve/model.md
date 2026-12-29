@@ -17,6 +17,7 @@ the plan of writes it returns.
 | [`WorkParent`](#workparent) | struct | A show link for a stored episode work that was created before its show was known. |
 | [`WorkMatchKey`](#workmatchkey) | struct | A matcher key for a stored work created before its listing named an author, so the work had none. |
 | [`SeriesWrite`](#serieswrite) | struct | A series entry to write on a work. |
+| [`WorkConfirmation`](#workconfirmation) | struct | The library's word for a stored work that only outside word had made. |
 | [`Plan`](#plan) | struct | Every write one listing's link needs, applied as one atomic batch. |
 | [`Override`](#override) | enum | An Administrator's decision the resolver obeys (`resolution_overrides`). |
 | [`LinkReason`](#linkreason) | enum | Why a listing reached the edition it did. |
@@ -35,6 +36,7 @@ pub struct WorkRow {
     pub title: String,
     pub match_key: String,
     pub parent_work_id: Option<String>,
+    pub vouched: bool,
 }
 ```
 
@@ -48,6 +50,8 @@ A stored work (`works`).
 - `match_key`: The work matcher's key ([`crate::listing::work_match_key`](listing.md#work_match_key)); empty
   when the work is never matched by text.
 - `parent_work_id`: The show a podcast episode belongs to.
+- `vouched`: True when the library's own word made or confirmed the work: its
+  key, its show and every identifier on it.
 
 Implements: `Clone`, `Debug`, `Eq`, `PartialEq`
 
@@ -149,6 +153,7 @@ pub struct ListingRow {
     pub id: String,
     pub key: ListingKey,
     pub edition_id: String,
+    pub vouched: bool,
 }
 ```
 
@@ -159,6 +164,8 @@ A stored store listing (`store_listings`).
 - `id`: Listing id.
 - `key`: Store, marketplace and product.
 - `edition_id`: The edition it sells.
+- `vouched`: True when the library's own word (or an Administrator's pin) says it
+  sells that edition.
 
 Implements: `Clone`, `Debug`, `Eq`, `PartialEq`
 
@@ -204,6 +211,9 @@ pub struct Snapshot {
     pub credited: Vec<(Level, String)>,
     pub series_languages: Vec<(String, String)>,
     pub works_with_episodes: Vec<String>,
+    pub doubtful_identifiers: Vec<(String, IdentifierKey)>,
+    pub outside_editions: Vec<String>,
+    pub outside_expressions: Vec<String>,
 }
 ```
 
@@ -222,7 +232,11 @@ The caller fills it with:
 - the pins on the listing and the isolations of included works;
 - the holder's holding of the listing;
 - which included works, expressions and editions already have credits,
-  and the languages in which included works already have series entries.
+  and the languages in which included works already have series entries;
+- the identifiers outside word put on an included work the library does
+  not vouch for, on every one of its editions;
+- which included editions and expressions only outside word describes, for
+  a listing the library reports for the first time.
 
 [`Snapshot::is_closed`](#snapshotis_closed) checks the references are complete.
 
@@ -249,6 +263,14 @@ The caller fills it with:
   
   Read only for an episode listing, which never moves such a work under
   a show; empty otherwise.
+- `doubtful_identifiers`: Every identifier on an included work nobody vouches for (its own and
+  its editions') that came from outside word, with the work's id.
+- `outside_editions`: Included editions that have listings, all of them outside word.
+  
+  Read only for a library listing the library has not vouched for yet;
+  empty otherwise.
+- `outside_expressions`: Expressions of `outside_editions` whose every edition is such an
+  edition.
 
 #### Snapshot::edition
 
@@ -384,10 +406,47 @@ A series entry to write on a work.
 
 Implements: `Clone`, `Debug`, `PartialEq`
 
+### WorkConfirmation
+
+```rust
+pub struct WorkConfirmation {
+    pub work_id: String,
+    pub title: String,
+    pub match_key: String,
+    pub parent_work_id: Option<String>,
+    pub edition: EditionRow,
+    pub expression: Option<ExpressionRow>,
+}
+```
+
+The library's word for a stored work that only outside word had made.
+
+Everything outside word wrote about the work is replaced: its title,
+texts, credits and series, and the listing's edition and expression.
+Another edition keeps its credits when only the library's own listings and
+identifiers describe it. The
+identifiers on it become vouched ones; the plan is only made when the
+listing carries every one of them.
+
+**Fields**
+
+- `work_id`: The work.
+- `title`: Its title, as the listing gives it.
+- `match_key`: The matcher key it must have, or lack, when the plan is applied.
+- `parent_work_id`: Its show, for an episode whose show is known.
+- `edition`: The listing's edition as the listing describes it.
+- `expression`: That edition's expression as the listing describes it; `None` when
+  the stored expression is of another kind and stays as it is.
+
+Implements: `Clone`, `Debug`, `Eq`, `PartialEq`
+
 ### Plan
 
 ```rust
 pub struct Plan {
+    pub reported_by: Reporter,
+    pub listing_confirmed: bool,
+    pub work_confirmed: Option<WorkConfirmation>,
     pub listing: ListingRow,
     pub listing_is_new: bool,
     pub link: LinkReason,
@@ -396,9 +455,12 @@ pub struct Plan {
     pub new_expression: Option<ExpressionRow>,
     pub new_edition: Option<EditionRow>,
     pub edition_update: Option<EditionRow>,
+    pub edition_retold: bool,
     pub expression_update: Option<ExpressionRow>,
+    pub expression_retold: bool,
     pub work_parent: Option<WorkParent>,
     pub work_match_key: Option<WorkMatchKey>,
+    pub identifiers_taken: Vec<IdentifierKey>,
     pub edition_identifiers: Vec<EditionIdentifierRow>,
     pub work_identifiers: Vec<WorkIdentifierRow>,
     pub credits: Vec<CreditWrite>,
@@ -415,6 +477,10 @@ Every write one listing's link needs, applied as one atomic batch.
 
 **Fields**
 
+- `reported_by`: Whose word the plan writes.
+- `listing_confirmed`: True when a stored listing only outside word had linked is now the
+  library's word; what outside word said about it is dropped.
+- `work_confirmed`: The stored work this listing confirms.
 - `listing`: The listing row to insert or refresh.
 - `listing_is_new`: True when the listing row is new.
 - `link`: Why the listing reached its edition.
@@ -423,10 +489,15 @@ Every write one listing's link needs, applied as one atomic batch.
 - `new_expression`: A new expression to insert.
 - `new_edition`: A new edition to insert.
 - `edition_update`: New metadata for an existing edition a rescan changed.
+- `edition_retold`: True when `edition_update` replaces what outside word alone had said
+  of the edition, its credits included, rather than fill what it lacks.
 - `expression_update`: The stored expression of an existing edition with the language,
   abridgement or performer key it lacked filled from the listing.
+- `expression_retold`: As `edition_retold`, for `expression_update`.
 - `work_parent`: The show link a stored, show-less episode work gains.
 - `work_match_key`: The matcher key a stored work without one gains.
+- `identifiers_taken`: Identifiers outside word gave a doubtful work the library's listing
+  does not name, taken off it before the ones below are attached.
 - `edition_identifiers`: Edition identifiers to attach.
 - `work_identifiers`: Work identifiers to attach.
 - `credits`: Credits for the work, expression and edition the listing reached,

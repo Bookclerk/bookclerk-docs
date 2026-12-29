@@ -74,7 +74,9 @@ pub struct MemoryCatalog {
     pub expressions: BTreeMap<String, ExpressionRow>,
     pub editions: BTreeMap<String, EditionRow>,
     pub edition_identifiers: BTreeSet<EditionIdentifierRow>,
+    pub doubtful_edition_identifiers: BTreeSet<EditionIdentifierRow>,
     pub work_identifiers: BTreeMap<IdentifierKey, String>,
+    pub doubtful_work_identifiers: BTreeSet<IdentifierKey>,
     pub listings: BTreeMap<ListingKey, ListingRow>,
     pub holdings: BTreeMap<(String, Holder), HoldingRow>,
     pub credits: Vec<(Level, String, Credit, u32)>,
@@ -94,7 +96,9 @@ The in-memory library.
 - `expressions`: Expressions by id.
 - `editions`: Editions by id.
 - `edition_identifiers`: Edition identifiers.
+- `doubtful_edition_identifiers`: The edition identifiers only outside word gave.
 - `work_identifiers`: Work identifiers by key (unique).
+- `doubtful_work_identifiers`: The work identifiers only outside word gave.
 - `listings`: Listings by key.
 - `holdings`: Holdings by listing id and holder.
 - `credits`: Credits written: level, target id, credit and billing position.

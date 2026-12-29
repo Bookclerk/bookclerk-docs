@@ -20,8 +20,23 @@ the resolver's invariants after every step:
   and never announces a holding or its own new link;
 - resolving the same input twice changes nothing.
 
-The fuzz target and the replay test in `tests/fuzz_corpus.rs` both call
-[`run_case`](#run_case), so a corpus file replays exactly what the fuzzer ran.
+[`run_reporters_case`](#run_reporters_case) replays the same bytes with some listings as
+outside word ([`Reporter::Outside`](listing.md#reporter)) and checks that:
+
+- outside word changes no work, identifier, credit or series the library
+  vouches for;
+- two of the library's own listings only share a vouched work when what
+  the library itself said ties them (one product, a shared identifier,
+  or the same title and authors).
+
+The fuzz target and the replay test in `tests/fuzz_corpus.rs` call both
+functions, so a corpus file replays exactly what the fuzzer ran.
+
+| Item | Kind | Summary |
+| --- | --- | --- |
+| [`run_case`](#run_case) | function | Resolves the listings `data` decodes to and checks every invariant. |
+| [`reported_listings`](#reported_listings) | function | The listings `data` decodes to, some of them as outside word: every byte before a listing also says who reports it. The store's own tests replay them, so its SQL is held to what the resolver does in memory. |
+| [`run_reporters_case`](#run_reporters_case) | function | Resolves the listings `data` decodes to, some of them as outside word, and checks that outside word never decides what the library believes. |
 
 ## Functions
 
@@ -36,6 +51,45 @@ Resolves the listings `data` decodes to and checks every invariant.
 #### Arguments
 
 * `data` - Arbitrary bytes: a fuzz input or a corpus file.
+
+#### Returns
+
+The number of listings recorded.
+
+#### Errors
+
+Returns a description of the first broken invariant.
+
+### reported_listings
+
+```rust
+pub fn reported_listings(data: &[u8]) -> Vec<(Listing, Option<HoldingDraft>)>
+```
+
+The listings `data` decodes to, some of them as outside word: every byte
+before a listing also says who reports it. The store's own tests replay
+them, so its SQL is held to what the resolver does in memory.
+
+#### Arguments
+
+* `data` - Arbitrary bytes: a fuzz input or a corpus file.
+
+#### Returns
+
+Each listing with its holding, `None` for a catalog listing.
+
+### run_reporters_case
+
+```rust
+pub fn run_reporters_case(data: &[u8]) -> Result<usize, String>
+```
+
+Resolves the listings `data` decodes to, some of them as outside word,
+and checks that outside word never decides what the library believes.
+
+#### Arguments
+
+* `data` - Arbitrary bytes, read by [`reported_listings`](#reported_listings).
 
 #### Returns
 

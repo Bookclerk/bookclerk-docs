@@ -1340,6 +1340,15 @@ Type: string
 
 Constraints: matches `^(original|((16|24|32|48|64|96|128|160|192|256|320)k|v[0-9])(-mono)?)$`
 
+## CopySupplierJson
+
+The branch a stored copy came from.
+
+- `node_id` *string*, **required** — The branch.
+- `branch_name` *string or null* — The branch's name; `null` when it has none, or is gone.
+- `user_id` *integer (int64) or null* — The person who owned the branch when it sent the copy.
+- `person_name` *string or null* — That person's name; `null` when they have none or no account now.
+
 ## CreatePluginInstance
 
 `POST /api/config/plugin-instances` body.
@@ -6875,6 +6884,21 @@ The card of a book the stores sell.
 - `recording_held` *boolean*, **required** — Whether the library holds the kind of recording the address names: false for a dramatised edition of a book held only as a narration, which can still be wished for. An address that names a work, or a recording whose kind is not known, answers the same as `held`.
 - `card` *[`Recommendation`](#recommendation)*, **required** — The book as the stores list it, with the prices they gave.
 
+## StoredCopyJson
+
+One copy of an edition at one destination.
+
+- `edition_id` *string*, **required** — The edition it is a copy of.
+- `destination` *string*, **required** — The destination that holds it.
+- `format` *string or null* — Its format as `output.copies` names it; `null` for audio that is no output copy the library knows.
+- `quality` *string or null* — Its quality; `null` exactly when `format` is.
+- `language` *string or null* — The language of a copy made once per language.
+- `storage_key` *string or null* — Where its main audio file is on the destination.
+- `source_store` *string or null* — The store the audio was downloaded from, when known.
+- `bitrate_kbps` *integer (int32) or null* — Average audio bitrate in kilobits per second, once measured. At least 0.
+- `written_at` *string or null* — When the main audio file was last written (RFC 3339).
+- `supplied_by` *[`CopySupplierJson`](#copysupplierjson) or null* — The branch it came from, or the copy it was made from did; `null` for one this library downloaded itself.
+
 ## StoredReportView
 
 The stored report as the collector keeps it.
@@ -7755,6 +7779,13 @@ Storefront edition key for wishlist / queue payloads.
 
 - `source` *string*, **required** — Content-source plugin id (`audible`, `libro`, …).
 - `product_id` *string*, **required** — Storefront product id (ASIN, ISBN, UUID, …).
+
+## WorkCopiesJson
+
+The copies the destinations hold of a work.
+
+- `work_id` *string*, **required** — The work.
+- `copies` *array of [`StoredCopyJson`](#storedcopyjson)*, **required** — Every stored copy, by edition, destination and format.
 
 ## WorkDetailJson
 

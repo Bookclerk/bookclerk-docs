@@ -794,7 +794,8 @@ pub async fn apply_enrichment_to_edition(
     edition_id: &str,
     marketplace: &str,
     matched: &ScoredMatch,
-) -> Result<()>
+    led_by: Reporter,
+) -> Result<bool>
 ```
 
 Apply a confident Audible catalog match to a held edition.
@@ -818,6 +819,15 @@ omit.
 * `edition_id` - The held edition matched (`editions.id`).
 * `marketplace` - The marketplace the ASIN was matched in (such as `us`).
 * `matched` - The catalog match and its confidence.
+* `led_by` - Whose word the search followed
+  (`bookclerk_library::EnrichCandidate::led_by`). After outside word
+  the match is outside word too: it confirms nothing, and changes
+  nothing of a work the library vouches for by the time of a write.
+
+#### Returns
+
+Whether the edition is marked filled; `false` when the library came to
+vouch for its work meanwhile, so the next run looks it up again.
 
 #### Errors
 

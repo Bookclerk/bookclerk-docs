@@ -18,6 +18,7 @@ that are empty or too large. The resolver only ever sees a [`Listing`](#listing)
 | [`HoldingDraft`](#holdingdraft) | struct | Ownership details a scan reports with a listing. |
 | [`StoreEntityKind`](#storeentitykind) | enum | Which kind of entity a store's own id names. |
 | [`Holder`](#holder) | enum | Who owns a listing (`holdings.holder`). |
+| [`Reporter`](#reporter) | enum | Whose word a listing is. |
 | [`ListingError`](#listingerror) | enum | Why a draft listing was refused. |
 | [`stored_marketplace`](#stored_marketplace) | function | The stored spelling of a marketplace a source reported: trimmed, lower-cased, and `DEFAULT_MARKETPLACE` when blank. |
 | [`stored_product_id`](#stored_product_id) | function | The stored spelling of a product id a source reported: its words joined by single spaces, as a listing keeps it, so a title row holding the raw value still finds its listing. |
@@ -147,6 +148,7 @@ Implements: `Clone`, `Debug`, `Eq`, `Hash`, `Ord`, `PartialEq`, `PartialOrd`
 
 ```rust
 pub struct ListingDraft {
+    pub reported_by: Reporter,
     pub plugin_key: String,
     pub marketplace: Option<String>,
     pub product_id: String,
@@ -172,6 +174,7 @@ An unchecked listing, field for field as a plugin reported it.
 
 **Fields**
 
+- `reported_by`: Whose word the listing is; the host sets it, never the reporter.
 - `plugin_key`: PluginKey of the storefront; the host sets it, never the guest.
 - `marketplace`: Marketplace when known; blank reads as `us`.
 - `product_id`: The store's own product id.
@@ -200,6 +203,7 @@ Implements: `Clone`, `Debug`, `Default`, `PartialEq`
 
 ```rust
 pub struct Listing {
+    pub reported_by: Reporter,
     pub key: ListingKey,
     pub work_kind: WorkKind,
     pub expression_kind: ExpressionKind,
@@ -222,6 +226,7 @@ A validated, normalised listing: the resolver's only input record.
 
 **Fields**
 
+- `reported_by`: Whose word the listing is.
 - `key`: The store, marketplace and product it is.
 - `work_kind`: Kind of work.
 - `expression_kind`: How the work is realised.
@@ -238,6 +243,17 @@ A validated, normalised listing: the resolver's only input record.
 - `credits`: Credits in billing order, duplicates removed.
 - `series`: Series entries, duplicates removed.
 - `parent_product_id`: The parent show's product id, for a podcast episode only.
+
+#### Listing::said_by
+
+```rust
+pub fn said_by(self, reporter: Reporter) -> Self
+```
+
+The same listing as `reporter`'s word.
+
+Outside word loses its store ids for people and series: they name
+rows every work shares, and two of them on one name merge two people.
 
 #### Listing::from_draft
 
@@ -406,6 +422,30 @@ pub fn parse(text: &str) -> Option<Self>
 Parses stored holder text; `None` for any other shape.
 
 Implements: `Clone`, `Debug`, `Eq`, `Hash`, `Ord`, `PartialEq`, `PartialOrd`
+
+### Reporter
+
+```rust
+pub enum Reporter {
+    Library,
+    Outside,
+}
+```
+
+Whose word a listing is.
+
+The library's own word is what its stores answer to it (a scan, a
+catalog search) or to a branch it trusts with everybody's work.
+Anything a patron, their own branch or another library says is outside
+word: the resolver files it, but never lets it change or widen a row the
+library vouches for (see [`crate::resolve()`](README.md#resolve)).
+
+**Variants**
+
+- `Library`: The library itself, or a branch trusted with everybody's work.
+- `Outside`: A patron, a patron's own branch, or another library.
+
+Implements: `Clone`, `Copy`, `Debug`, `Default`, `Eq`, `PartialEq`
 
 ### ListingError
 

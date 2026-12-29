@@ -16112,6 +16112,449 @@ Schema:
 
 A `text/plain` body: a string.
 
+## `GET /api/library/works/{id}/copies`
+
+Lists the copies the library stores of a work, and who supplied each.
+
+Only the operator, an Owner or an Administrator may call it.
+
+**Access:** The operator, or a signed-in Owner or Administrator.
+
+**Credentials:** `operatorToken` or `operatorSession` or `portalSession`
+
+### Parameters
+
+- `id` (path) *string*, **required** — A work id.
+
+### Responses
+
+- `200` — The work's stored copies. Body: [`WorkCopiesJson`](schemas.md#workcopiesjson) (`application/json`)
+  - `work_id` *string*, **required** — The work.
+  - `copies` *array of [`StoredCopyJson`](schemas.md#storedcopyjson)*, **required** — Every stored copy, by edition, destination and format.
+- `401` — No one is signed in. Body: [`ErrorMessage`](schemas.md#errormessage) (`application/json`)
+  - `error` *string*, **required** — What went wrong, as the handler describes it.
+- `403` — The caller is not an Administrator. A signed-in user who must enroll a second factor first gets `mfa_enrollment_required`. Body: [`ErrorMessage`](schemas.md#errormessage) or [`ErrorJson`](schemas.md#errorjson) (`application/json`)
+- `404` — No such work. Body: [`ErrorMessage`](schemas.md#errormessage) (`application/json`)
+  - `error` *string*, **required** — What went wrong, as the handler describes it.
+- `500` — The copies could not be read. Body: [`ErrorMessage`](schemas.md#errormessage) (`application/json`)
+  - `error` *string*, **required** — What went wrong, as the handler describes it.
+- `503` — The sign-in could not be checked because the library did not answer in time (`session_check_unavailable`). The response carries `Retry-After`; ask again rather than treating the caller as signed out. Body: [`ErrorJson`](schemas.md#errorjson) (`application/json`)
+  - `error` *string*, **required** — Machine slug (same as [`ErrorBody::code`]).
+  - `message` *string*, **required** — Operator-facing explanation.
+  - `status` *integer (int32)*, **required** — Numeric HTTP status (duplicates the response status for clients). At least 0.
+- `504` — The request ran past the API's time budget. Body: string (`text/plain`)
+
+### Example request
+
+```console
+$ curl 'http://127.0.0.1:8787/api/library/works/<id>/copies' \
+    -H 'Authorization: Bearer <operatorToken>'
+```
+
+```powershell
+Invoke-RestMethod -Uri 'http://127.0.0.1:8787/api/library/works/<id>/copies' `
+    -Headers @{ Authorization = 'Bearer <operatorToken>' }
+```
+
+```python
+import requests
+
+response = requests.get(
+    "http://127.0.0.1:8787/api/library/works/<id>/copies",
+    headers={"Authorization": "Bearer <operatorToken>"},
+)
+print(response.status_code, response.text)
+```
+
+```javascript
+const response = await fetch("http://127.0.0.1:8787/api/library/works/<id>/copies", {
+  headers: { Authorization: "Bearer <operatorToken>" },
+});
+console.log(response.status, await response.text());
+```
+
+```rust
+let client = reqwest::Client::new();
+let response = client
+    .get("http://127.0.0.1:8787/api/library/works/<id>/copies")
+    .header("Authorization", "Bearer <operatorToken>")
+    .send()
+    .await?;
+println!("{} {}", response.status(), response.text().await?);
+```
+
+### Example response
+
+Status `200`: The work's stored copies.
+
+```json
+{
+  "work_id": "6c1f2e8a-4b3d-4f5e-8a9b-0c1d2e3f4a5b",
+  "copies": [
+    {
+      "edition_id": "2f6d1c9b-8a7e-4d3c-9b1a-5e4f3d2c1b0a",
+      "destination": "local",
+      "format": "m4b",
+      "quality": "original",
+      "language": "en",
+      "storage_key": "Frank Herbert/Dune/Dune.m4b",
+      "source_store": "audible",
+      "bitrate_kbps": 125,
+      "written_at": "2026-12-26T18:00:00Z",
+      "supplied_by": {
+        "node_id": "7d2b9e4c-1f3a-4b8d-9c6e-2a5f8b1d4e7c",
+        "branch_name": "Den PC",
+        "user_id": 4,
+        "person_name": "Riley"
+      }
+    }
+  ]
+}
+```
+
+Schema:
+
+```json
+{
+  "type": "object",
+  "description": "The copies the destinations hold of a work.",
+  "required": [
+    "work_id",
+    "copies"
+  ],
+  "properties": {
+    "work_id": {
+      "type": "string",
+      "description": "The work.",
+      "example": "6c1f2e8a-4b3d-4f5e-8a9b-0c1d2e3f4a5b"
+    },
+    "copies": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "description": "One copy of an edition at one destination.",
+        "required": [
+          "edition_id",
+          "destination"
+        ],
+        "properties": {
+          "edition_id": {
+            "type": "string",
+            "description": "The edition it is a copy of.",
+            "example": "2f6d1c9b-8a7e-4d3c-9b1a-5e4f3d2c1b0a"
+          },
+          "destination": {
+            "type": "string",
+            "description": "The destination that holds it.",
+            "example": "local"
+          },
+          "format": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Its format as `output.copies` names it; `null` for audio that is no\noutput copy the library knows.",
+            "example": "m4b"
+          },
+          "quality": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Its quality; `null` exactly when `format` is.",
+            "example": "original"
+          },
+          "language": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The language of a copy made once per language.",
+            "example": "en"
+          },
+          "storage_key": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Where its main audio file is on the destination.",
+            "example": "Frank Herbert/Dune/Dune.m4b"
+          },
+          "source_store": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The store the audio was downloaded from, when known.",
+            "example": "audible"
+          },
+          "bitrate_kbps": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "description": "Average audio bitrate in kilobits per second, once measured.",
+            "example": 125,
+            "minimum": 0
+          },
+          "written_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "When the main audio file was last written (RFC 3339).",
+            "example": "2026-12-26T18:00:00Z"
+          },
+          "supplied_by": {
+            "oneOf": [
+              {
+                "type": "object",
+                "description": "The branch it came from, or the copy it was made from did; `null`\nfor one this library downloaded itself.",
+                "required": [
+                  "node_id"
+                ],
+                "properties": {
+                  "node_id": {
+                    "type": "string",
+                    "description": "The branch.",
+                    "example": "7d2b9e4c-1f3a-4b8d-9c6e-2a5f8b1d4e7c"
+                  },
+                  "branch_name": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "description": "The branch's name; `null` when it has none, or is gone.",
+                    "example": "Den PC"
+                  },
+                  "user_id": {
+                    "type": [
+                      "integer",
+                      "null"
+                    ],
+                    "format": "int64",
+                    "description": "The person who owned the branch when it sent the copy.",
+                    "example": 4
+                  },
+                  "person_name": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "description": "That person's name; `null` when they have none or no account now.",
+                    "example": "Riley"
+                  }
+                }
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      },
+      "description": "Every stored copy, by edition, destination and format."
+    }
+  }
+}
+```
+
+Status `401`: No one is signed in.
+
+```json
+{
+  "error": "sign in first"
+}
+```
+
+Schema:
+
+```json
+{
+  "type": "object",
+  "description": "JSON error object with a single `error` message, written by handlers\nthat report a library or plugin error in their own words.",
+  "required": [
+    "error"
+  ],
+  "properties": {
+    "error": {
+      "type": "string",
+      "description": "What went wrong, as the handler describes it.",
+      "example": "plugin instance 3f9c2b7e-1d4a-4c8e-9b2f-6a7d8e9f0a1b not found"
+    }
+  }
+}
+```
+
+Status `403`: The caller is not an Administrator. A signed-in user who must enroll a second factor first gets `mfa_enrollment_required`.
+
+```json
+{
+  "error": "mfa_enrollment_required",
+  "message": "This server requires a passkey or authenticator app. Set one up to continue, or log out and finish later.",
+  "status": 403
+}
+```
+
+Schema:
+
+```json
+{
+  "anyOf": [
+    {
+      "type": "object",
+      "description": "JSON error object with a single `error` message, written by handlers\nthat report a library or plugin error in their own words.",
+      "required": [
+        "error"
+      ],
+      "properties": {
+        "error": {
+          "type": "string",
+          "description": "What went wrong, as the handler describes it.",
+          "example": "plugin instance 3f9c2b7e-1d4a-4c8e-9b2f-6a7d8e9f0a1b not found"
+        }
+      }
+    },
+    {
+      "type": "object",
+      "description": "JSON error object (`error`, `message`, numeric `status`) for API clients.",
+      "required": [
+        "error",
+        "message",
+        "status"
+      ],
+      "properties": {
+        "error": {
+          "type": "string",
+          "description": "Machine slug (same as [`ErrorBody::code`]).",
+          "example": "not_found"
+        },
+        "message": {
+          "type": "string",
+          "description": "Operator-facing explanation.",
+          "example": "That page or resource was not found."
+        },
+        "status": {
+          "type": "integer",
+          "format": "int32",
+          "description": "Numeric HTTP status (duplicates the response status for clients).",
+          "example": 404,
+          "minimum": 0
+        }
+      }
+    }
+  ]
+}
+```
+
+Status `404`: No such work.
+
+```json
+{
+  "error": "work 6c1f2e8a-4b3d-4f5e-8a9b-0c1d2e3f4a5b not found"
+}
+```
+
+Schema:
+
+```json
+{
+  "type": "object",
+  "description": "JSON error object with a single `error` message, written by handlers\nthat report a library or plugin error in their own words.",
+  "required": [
+    "error"
+  ],
+  "properties": {
+    "error": {
+      "type": "string",
+      "description": "What went wrong, as the handler describes it.",
+      "example": "plugin instance 3f9c2b7e-1d4a-4c8e-9b2f-6a7d8e9f0a1b not found"
+    }
+  }
+}
+```
+
+Status `500`: The copies could not be read.
+
+```json
+{
+  "error": "the stored copies could not be read"
+}
+```
+
+Schema:
+
+```json
+{
+  "type": "object",
+  "description": "JSON error object with a single `error` message, written by handlers\nthat report a library or plugin error in their own words.",
+  "required": [
+    "error"
+  ],
+  "properties": {
+    "error": {
+      "type": "string",
+      "description": "What went wrong, as the handler describes it.",
+      "example": "plugin instance 3f9c2b7e-1d4a-4c8e-9b2f-6a7d8e9f0a1b not found"
+    }
+  }
+}
+```
+
+Status `503`: The sign-in could not be checked because the library did not answer in time (`session_check_unavailable`). The response carries `Retry-After`; ask again rather than treating the caller as signed out.
+
+```json
+{
+  "error": "session_check_unavailable",
+  "message": "Your sign-in could not be checked yet. Try again in a moment.",
+  "status": 503
+}
+```
+
+Schema:
+
+```json
+{
+  "type": "object",
+  "description": "JSON error object (`error`, `message`, numeric `status`) for API clients.",
+  "required": [
+    "error",
+    "message",
+    "status"
+  ],
+  "properties": {
+    "error": {
+      "type": "string",
+      "description": "Machine slug (same as [`ErrorBody::code`]).",
+      "example": "not_found"
+    },
+    "message": {
+      "type": "string",
+      "description": "Operator-facing explanation.",
+      "example": "That page or resource was not found."
+    },
+    "status": {
+      "type": "integer",
+      "format": "int32",
+      "description": "Numeric HTTP status (duplicates the response status for clients).",
+      "example": 404,
+      "minimum": 0
+    }
+  }
+}
+```
+
+Status `504`: The request ran past the API's time budget.
+
+```text
+request timed out
+```
+
+Schema:
+
+A `text/plain` body: a string.
+
 ## `GET /api/library/collections`
 
 Reads the library's collections.

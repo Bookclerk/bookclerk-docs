@@ -152,6 +152,23 @@ Records a scanned title as this plugin's (see
 
 As `LibraryStore::upsert_scanned_title`.
 
+#### SourceScope::upsert_reported_title
+
+```rust
+pub async fn upsert_reported_title(
+    &self,
+    title: &ScannedTitle,
+    reported_by: Reporter,
+) -> Result<AcquireTitle>
+```
+
+Records a scanned title as this plugin's and as `reported_by`'s word
+(see `LibraryStore::upsert_reported_title`).
+
+##### Errors
+
+As `LibraryStore::upsert_scanned_title`.
+
 #### SourceScope::upsert_scanned_titles
 
 ```rust
@@ -220,7 +237,7 @@ pub async fn mark_holdings_seen(
     account_id: &str,
     pass_id: &str,
     product_ids: &[String],
-    reporter: ScanReporter,
+    reporter: Reporter,
 ) -> Result<()>
 ```
 

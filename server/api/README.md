@@ -199,6 +199,7 @@ Books in the library, scans and acquires.
 | [`POST /api/library/works/{id}/split`](library.md#post-apilibraryworksidsplit) | Splits a work an automatic merge joined wrongly. |
 | [`GET /api/library/works/{id}/tags`](library.md#get-apilibraryworksidtags) | Reads a work's library tags. |
 | [`PUT /api/library/works/{id}/tags`](library.md#put-apilibraryworksidtags) | Replaces the tags an Administrator set on a work. |
+| [`GET /api/library/works/{id}/copies`](library.md#get-apilibraryworksidcopies) | Lists the copies the library stores of a work, and who supplied each. |
 | [`GET /api/library/collections`](library.md#get-apilibrarycollections) | Reads the library's collections. |
 | [`PUT /api/library/collections`](library.md#put-apilibrarycollections) | Replaces the library's collections. |
 | [`GET /api/library/editions/{id}/chapters/claims`](library.md#get-apilibraryeditionsidchaptersclaims) | Lists every source's chapter claim for an edition's own language, with its chapters; lists a file carries for its other languages play in those languages and are not managed here. |

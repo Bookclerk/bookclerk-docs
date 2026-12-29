@@ -1144,6 +1144,46 @@ What it allows, starting with a verb.
 
 ***
 
+### CopySupplier
+
+The branch a stored copy came from.
+
+#### Properties
+
+##### branch\_name
+
+```ts
+branch_name: string | null;
+```
+
+The branch's name; `null` when it has none, or is gone.
+
+##### node\_id
+
+```ts
+node_id: string;
+```
+
+The branch.
+
+##### person\_name
+
+```ts
+person_name: string | null;
+```
+
+That person's name; `null` when they have none or no account now.
+
+##### user\_id
+
+```ts
+user_id: number | null;
+```
+
+The person who owned the branch when it sent the copy.
+
+***
+
 ### DefaultScope
 
 The library's default scope as `GET`/`PUT /api/users/default-scope` report it.
@@ -3181,7 +3221,7 @@ node_id: string;
 
 ###### Inherited from
 
-[`NodesResponse`](#nodesresponse).[`node_id`](#node_id-7)
+[`NodesResponse`](#nodesresponse).[`node_id`](#node_id-8)
 
 ##### nodes
 
@@ -9295,6 +9335,94 @@ Files the destination held after the last listing or feed page.
 
 ***
 
+### StoredCopy
+
+One copy of an edition at one destination.
+
+#### Properties
+
+##### bitrate\_kbps
+
+```ts
+bitrate_kbps: number | null;
+```
+
+Average audio bitrate in kilobits per second, once measured.
+
+##### destination
+
+```ts
+destination: string;
+```
+
+The destination that holds it.
+
+##### edition\_id
+
+```ts
+edition_id: string;
+```
+
+The edition it is a copy of.
+
+##### format
+
+```ts
+format: string | null;
+```
+
+Its format (`m4b`, `mp3`, …); `null` for audio the library can't name.
+
+##### language
+
+```ts
+language: string | null;
+```
+
+The language of a copy made once per language.
+
+##### quality
+
+```ts
+quality: string | null;
+```
+
+Its quality (`original`, `64k`, …); `null` exactly when `format` is.
+
+##### source\_store
+
+```ts
+source_store: string | null;
+```
+
+The store the audio was downloaded from, when known.
+
+##### storage\_key
+
+```ts
+storage_key: string | null;
+```
+
+Where its main audio file is on the destination.
+
+##### supplied\_by
+
+```ts
+supplied_by: CopySupplier | null;
+```
+
+The branch it came from; `null` when this library downloaded it.
+
+##### written\_at
+
+```ts
+written_at: string | null;
+```
+
+When the main audio file was last written (RFC 3339).
+
+***
+
 ### StoreEdition
 
 Storefront product identity for a catalog work.
@@ -10564,7 +10692,7 @@ Edition the wish named, when its identifiers reached exactly one.
 
 ###### Inherited from
 
-[`TitleRequest`](#titlerequest).[`edition_id`](#edition_id)
+[`TitleRequest`](#titlerequest).[`edition_id`](#edition_id-1)
 
 ##### genres?
 
@@ -10614,7 +10742,7 @@ language?: string | null;
 
 ###### Inherited from
 
-[`TitleRequest`](#titlerequest).[`language`](#language-8)
+[`TitleRequest`](#titlerequest).[`language`](#language-9)
 
 ##### length\_minutes?
 
@@ -10846,6 +10974,30 @@ play_edition_id?: string | null;
 ```
 
 The edition to play, once its audio is stored.
+
+***
+
+### WorkCopies
+
+A work's copies as `GET /api/library/works/{id}/copies` reports them.
+
+#### Properties
+
+##### copies
+
+```ts
+copies: StoredCopy[];
+```
+
+Every stored copy, by edition, destination and format.
+
+##### work\_id
+
+```ts
+work_id: string;
+```
+
+The work.
 
 ***
 
@@ -12635,7 +12787,7 @@ What `facet` and `value` filter works by: a value list of the page index
 (`library_tag` is a library tag everyone sees), the caller's own tags
 (`tag`), their progress (see [ListeningStage](#listeningstage)), the acquire state,
 or the lowest match with the caller's taste (`match`: `60` or `80`, a
-percentage). The format is asked for apart; see [WorksQuery.format](#format-2).
+percentage). The format is asked for apart; see [WorksQuery.format](#format-3).
 
 ***
 
@@ -14766,6 +14918,29 @@ Reads which part of the library a patron sees.
 `Promise`\<[`UserScope`](#userscope)\>
 
 The scope that applies and where it comes from.
+
+***
+
+### getWorkCopies()
+
+```ts
+function getWorkCopies(id): Promise<WorkCopies>;
+```
+
+Reads a work's stored copies and who supplied each (operator, Owner or
+Administrator).
+
+#### Parameters
+
+| Parameter | Type | Description |
+| ------ | ------ | ------ |
+| `id` | `string` | A work. |
+
+#### Returns
+
+`Promise`\<[`WorkCopies`](#workcopies)\>
+
+The copies.
 
 ***
 
