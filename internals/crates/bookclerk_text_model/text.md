@@ -1,4 +1,4 @@
-# bookclerk_plugin_ai_embedder::text
+# bookclerk_text_model::text
 
 From a text to the model's token ids.
 
@@ -111,6 +111,30 @@ boundary mark, the character's own piece when the vocabulary has
 one, the unknown token otherwise. An id outside the vocabulary
 gives the unknown token alone.
 
+#### TextEncoder::resolve
+
+```rust
+pub fn resolve(
+    &self,
+    text: &str,
+    role: Role,
+    has_row: impl Fn(u32) -> bool,
+) -> (Vec<u32>, bool)
+```
+
+The ids the graph runs on for a text, each with a row.
+
+##### Arguments
+
+* `text` - The text as the caller gave it.
+* `role` - Which text prefix goes before it.
+* `has_row` - Whether a token's table row can be read.
+
+##### Returns
+
+The framed ids, and whether some token had no row and was spelled
+with smaller pieces.
+
 #### TextEncoder::unknown_id
 
 ```rust
@@ -137,12 +161,12 @@ Why a tokenizer could not be set up.
 
 **Variants**
 
-- `Tokenizer`: The tokenizer file is not a SentencePiece Lite model this plugin
+- `Tokenizer`: The tokenizer file is not a SentencePiece Lite model this crate
   reads.
 - `MissingPiece`: The model description names a piece the vocabulary does not have.
 - `NoUnknownPiece`: The vocabulary has no unknown-token piece to fall back on.
 
-Implements: `Clone`, `Debug`, `Display`, `Eq`, `Error`, `From<TextError>`, `From<TokenizerError>`, `PartialEq`
+Implements: `Clone`, `Debug`, `Display`, `Eq`, `Error`, `From<TokenizerError>`, `PartialEq`
 
 ### Role
 

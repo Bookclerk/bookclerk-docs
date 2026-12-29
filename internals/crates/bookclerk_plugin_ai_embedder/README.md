@@ -8,14 +8,15 @@ settings: it serves every model directory it finds under `models/` in
 its data directory, with the language packs present there. The host
 puts verified model files in that directory and removes them.
 
-A run goes through three modules:
+A run goes through three modules, the first and last shared with the
+search-words Worker:
 
-1. [`text`](text.md) turns a text into the model's token ids with the whole
+1. [`bookclerk_text_model::text`](../bookclerk_text_model/text.md) turns a text into the model's token ids with the whole
    vocabulary (`bookclerk-sentencepiece`).
 2. [`model`](model.md) reads each token's table rows from the row packs on disk
    ([`rows`](rows.md), `bookclerk-model-pack`) and spells a token whose row is missing with
    smaller pieces.
-3. [`engine`](engine.md) runs the cut ONNX graph on those rows with `rten`.
+3. [`bookclerk_text_model::engine`](../bookclerk_text_model/engine.md) runs the cut ONNX graph on those rows with `rten`.
 
 The layout of a model directory is described in
 `docs/internals/model-packs.md`.
@@ -27,11 +28,9 @@ The layout of a model directory is described in
 
 ## Modules
 
-- [`engine`](engine.md): Running a cut graph with `rten`, an ONNX runtime written in Rust.
 - [`model`](model.md): A model directory: what is in it, and the model loaded from it.
 - [`plugin`](plugin.md): The plugin's `ai` entrypoint over the model directories on disk.
 - [`rows`](rows.md): Row packs left on disk: a row is read when a text needs it.
-- [`text`](text.md): From a text to the model's token ids.
 
 ## Constants
 

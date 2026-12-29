@@ -75,12 +75,14 @@ The crates the hosts are built from. Not a stable API.
 | [`bookclerk_sandbox`](bookclerk_sandbox/README.md) | Portable, unprivileged process confinement (Landlock/seccomp, Seatbelt, AppContainer) |
 | [`bookclerk_scan_delta`](bookclerk_scan_delta/README.md) | Hash-based scan deltas for first-party storefronts with no change feed, kept in the plugin's own database |
 | [`bookclerk_search`](bookclerk_search/README.md) | Full-text search over library works (Tantivy) |
+| [`bookclerk_search_words`](bookclerk_search_words/README.md) | Turns search words into a model's vector inside the search-words Worker (tools/search-words), built to Wasm |
 | [`bookclerk_secrets`](bookclerk_secrets/README.md) | Bookclerk's keys and sealing: master.key, sealed secrets, password and token hashing, the database credential |
 | [`bookclerk_sentencepiece`](bookclerk_sentencepiece/README.md) | SentencePiece BPE tokenizer for models in the SentencePiece Lite format, in safe Rust |
 | [`bookclerk_source`](bookclerk_source/README.md) | Host-side ContentSource trait and source registry; re-exports the storefront types guests share |
 | [`bookclerk_storage`](bookclerk_storage/README.md) | Pluggable storage backends for acquired audiobooks |
 | [`bookclerk_storefront`](bookclerk_storefront/README.md) | Types storefront guests share with the host: DTOs, ABI conversions and listing helpers, with no database, ORM or OpenAPI dependencies |
 | [`bookclerk_tags`](bookclerk_tags/README.md) | Sans-IO readers for metadata embedded in audiobook files (MP4, ID3, FLAC, Ogg) and the tag worker's frames |
+| [`bookclerk_text_model`](bookclerk_text_model/README.md) | Runs a text-embedding model pack: text to token ids, token rows through the cut graph, one unit vector out |
 | [`bookclerk_tls`](bookclerk_tls/README.md) | The one rustls crypto provider and HTTP client TLS settings for the Bookclerk hosts |
 | [`bookclerk_transcript`](bookclerk_transcript/README.md) | Transcripts of audiobook audio: preparing decoded audio for a speech model, cutting it at pauses, checking what the model wrote, and the stored transcript file |
 | [`bookclerk_tray`](bookclerk_tray/README.md) | In-process system tray for bookclerkd (opens the web UI in a browser) |

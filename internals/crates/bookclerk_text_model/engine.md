@@ -1,4 +1,4 @@
-# bookclerk_plugin_ai_embedder::engine
+# bookclerk_text_model::engine
 
 Running a cut graph with [`rten`](https://docs.rs/rten/latest//rten/index.html), an ONNX runtime written in Rust.
 
@@ -103,4 +103,4 @@ Why a graph could not be loaded or not run.
   - `expected`: Numbers the description promises for this text.
   - `found`: Numbers the graph gave.
 
-Implements: `Clone`, `Debug`, `Display`, `Eq`, `Error`, `From<EngineError>`, `PartialEq`
+Implements: `Clone`, `Debug`, `Display`, `Eq`, `Error`, `PartialEq`
