@@ -122,6 +122,7 @@
     "internals/crates/bookclerk_audible_catalog/personal",
     "internals/crates/bookclerk_codecs/README",
     "internals/crates/bookclerk_config/README",
+    "internals/crates/bookclerk_config/foreground",
     "internals/crates/bookclerk_config/invocation",
     "internals/crates/bookclerk_config/report_telemetry",
     "internals/crates/bookclerk_config/task",

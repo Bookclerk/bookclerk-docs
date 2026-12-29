@@ -12,6 +12,7 @@ this computer is a branch ([`embedded`](embedded/README.md)).
 | [`Args`](#args) | struct | `bookclerkd` CLI flags (files dir, config path, listen overrides). |
 | [`OpenApiVersion`](#openapiversion) | enum | Which OpenAPI version `--print-openapi` writes. |
 | [`run_on_daemon_thread`](#run_on_daemon_thread) | function | Runs `run` on its own Tokio runtime, on a thread with `DAEMON_STACK_BYTES` of stack, and waits for it. |
+| [`host_runtime`](#host_runtime) | function | How the Tokio runtime a host runs on is set up, for the daemon and for the desktop window's in-process host: every driver, workers with `DAEMON_STACK_BYTES` of stack, and at least two of them, also on a single core. `TOKIO_WORKER_THREADS` overrides their number. |
 | [`run`](#run) | function | Runs the daemon behind its HTTP listeners until the process is asked to stop (Ctrl+C, SIGTERM) or to restart onto new bootstrap files. |
 | [`DAEMON_STACK_BYTES`](#daemon_stack_bytes) | constant | Stack reserved for the thread that drives the daemon's start-up and listeners, in bytes (8 MiB, the Linux main-thread default). |
 
@@ -85,6 +86,8 @@ through the source pipeline into a database read) needs more than
 Tokio's default 2 MiB of poll frames, and a debug daemon aborted with a
 stack overflow when it stored a download.
 
+The runtime is set up by [`host_runtime`](#host_runtime).
+
 #### Arguments
 
 * `args` - The parsed command line.
@@ -97,6 +100,17 @@ otherwise the daemon's own error (see [`run`](#run)).
 #### Panics
 
 Resumes a panic raised on the daemon thread.
+
+### host_runtime
+
+```rust
+pub fn host_runtime() -> Builder
+```
+
+How the Tokio runtime a host runs on is set up, for the daemon and for the
+desktop window's in-process host: every driver, workers with
+[`DAEMON_STACK_BYTES`](#daemon_stack_bytes) of stack, and at least two of them, also on a
+single core. `TOKIO_WORKER_THREADS` overrides their number.
 
 ### run
 

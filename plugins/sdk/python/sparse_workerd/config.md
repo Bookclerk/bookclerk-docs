@@ -20,7 +20,8 @@ authoring tools that do not ship the Rust `bookclerk-workerd` binary.
 | [`egress_domains_for`](#egress_domains_for) | function | Build the egress allow-list, adding Pyodide hosts when needed. |
 | [`allocate_workerd_state_dir`](#allocate_workerd_state_dir) | function | Allocate a unique writable session directory for workerd generated embeds. |
 | [`materialize_config`](#materialize_config) | function | Write bridge assets and Cap'n Proto under a host session directory. |
-| [`SDK_JS_MODULE_NAMES`](#sdk_js_module_names) | constant | Module names used when embedding the TypeScript workerd SDK. |
+| [`SDK_JS_MODULES`](#sdk_js_modules) | constant | Isolate names of the TypeScript workerd SDK, each with the file embedded under it. |
+| [`SDK_JS_ALIAS`](#sdk_js_alias) | constant | Source of the module that re-exports the SDK under its second name. |
 | [`SDK_PY_WORKERD_MODULE`](#sdk_py_workerd_module) | constant | Isolate module path for the Python workerd `BookclerkEntrypoint` base. |
 | [`SDK_PY_INIT_MODULE`](#sdk_py_init_module) | constant | Isolate module path for the package `__init__` stub. |
 | [`SDK_PY_SIBLING_MODULES`](#sdk_py_sibling_modules) | constant | SDK modules `workerd.py` imports inside the isolate, injected beside it, plus `scan_page.py`, `object_store.py`, `tcp.py`, `storefront.py` and `html_tree.py`, which authors import directly. |
@@ -276,13 +277,24 @@ and import path for `--import-path`.
 
 ## Constants
 
-### SDK_JS_MODULE_NAMES
+### SDK_JS_MODULES
 
 ```python
-SDK_JS_MODULE_NAMES = ('@bookclerk/plugin-sdk/workerd', '@bookclerk/plugin-sdk')
+SDK_JS_MODULES = (('@bookclerk/plugin-sdk/workerd', 'sdk-workerd.js'), ('@bookclerk/plugin-sdk...
 ```
 
-Module names used when embedding the TypeScript workerd SDK.
+Isolate names of the TypeScript workerd SDK, each with the file embedded under it.
+
+The SDK is embedded once and its second name re-exports it, so an isolate parses one copy
+(mirrors `sdk_js_modules` in `crates/bookclerk-workerd/src/config.rs`).
+
+### SDK_JS_ALIAS
+
+```python
+SDK_JS_ALIAS = f'export * from "{SDK_JS_MODULES[0][0]}";\n'
+```
+
+Source of the module that re-exports the SDK under its second name.
 
 ### SDK_PY_WORKERD_MODULE
 

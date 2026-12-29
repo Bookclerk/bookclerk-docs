@@ -502,6 +502,8 @@ pub const SDK_JS_MODULE_NAMES: &[&str] = _;
 
 Package import names authors use for the workerd `BookclerkEntrypoint` SDK.
 
+The first names the module itself, every other one a re-export of it.
+
 ### SDK_PY_WORKERD_MODULE
 
 ```rust

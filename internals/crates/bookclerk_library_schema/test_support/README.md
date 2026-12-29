@@ -67,6 +67,15 @@ pub fn lose_next_replies(&self, n: u32)
 Arms `n` lost replies: the batch is applied, the caller sees
 `unavailable`.
 
+#### ProfileExec::replies_left_to_lose
+
+```rust
+pub fn replies_left_to_lose(&self) -> u32
+```
+
+How many armed lost replies no batch has taken yet, so a test can
+tell that its fault reached the write it was meant for.
+
 #### ProfileExec::lock_next_requests
 
 ```rust

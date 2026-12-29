@@ -15,7 +15,7 @@ works' recordings; nothing else here does.
 The matrix is rebuilt from the table when the space's row count or its
 newest write changed, or a transcript came or went
 (`WorkVectors::current` looks at most every
-`REVALIDATE_EVERY`; the `discover_embed` job of this node asks for a
+`REVALIDATE_EVERY`, and less often where a rebuild is slow; the `discover_embed` job of this node asks for a
 look at once when it ends). The Library's search and "more like this" in
 `crate::library_works` read it. See `docs/internals/discovery.md`,
 *Searching by meaning*, and `docs/internals/library-search.md`.

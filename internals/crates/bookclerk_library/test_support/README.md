@@ -202,6 +202,15 @@ The next `n` batches are applied but their replies are lost: the
 caller sees `unavailable`, the way a dropped RPC reply looks, and a
 retry with the same operation id must not repeat the write.
 
+#### ProfileStore::replies_left_to_lose
+
+```rust
+pub fn replies_left_to_lose(&self) -> u32
+```
+
+How many replies armed with [`Self::lose_next_replies`](#profilestorelose_next_replies) are not lost
+yet: zero once every fault has reached a batch.
+
 #### ProfileStore::lock_next_requests
 
 ```rust

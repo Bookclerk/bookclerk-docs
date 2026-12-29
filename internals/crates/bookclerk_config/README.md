@@ -299,6 +299,7 @@ Product narrative: `docs/server/configuration.md`, `docs/server/diagnostics.md`.
 
 ## Modules
 
+- [`foreground`](foreground.md): Lets background work give way to the people using Bookclerk.
 - [`invocation`](invocation.md): The units of work a host finishes: what kind each is and how it ended.
 - [`report_telemetry`](report_telemetry.md): The telemetry section of a diagnostics report: per-minute totals of the units of work this process finished, and the failed and slowest ones.
 - [`task`](task.md): Task and thread spawning that keeps log lines inside their trace.

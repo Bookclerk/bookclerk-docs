@@ -128,6 +128,7 @@ See `docs/` Discover / library product docs for operator-facing behavior.
 | [`is_stand_in`](#is_stand_in) | function | Whether `space` is the stand-in's: hash vectors that carry no meaning. |
 | [`open_embedder`](#open_embedder) | function | Opens the embedder the host uses while no plugin serves text embeddings. |
 | [`prune_vectors`](#prune_vectors) | function | Removes vectors nobody reads any more: text vectors unused for `TEXT_VECTOR_MAX_AGE` and, once a model's space serves, the vectors of every other space not written for `OLD_SPACE_MAX_AGE`. |
+| [`serving_of`](#serving_of) | function | `serving_space`, given how many works the library has and the spaces that hold work vectors: for a caller that asks more of the same reads. |
 | [`serving_space`](#serving_space) | function | The space a ranking reads on a node whose embedder makes `current`. |
 | [`stand_in_space`](#stand_in_space) | function | The stand-in's vector space. |
 | [`text_for_wished_work`](#text_for_wished_work) | function | The text embedded for a work: the work's own fields and, for each the work lacks, what an open wish for it knows. |
@@ -4848,6 +4849,19 @@ How many vectors were removed.
 #### Errors
 
 Returns the library error.
+
+### serving_of
+
+```rust
+pub fn serving_of(
+    works: u64,
+    spaces: &[SpaceCoverage],
+    current: &VectorSpace,
+) -> VectorSpace
+```
+
+[`serving_space`](#serving_space), given how many works the library has and the spaces
+that hold work vectors: for a caller that asks more of the same reads.
 
 ### serving_space
 

@@ -28,7 +28,7 @@ See `docs/internals/jobs.md` (*Search index*).
 | [`is_search_consumer_id`](#is_search_consumer_id) | function | True when `plugin_id` is a node's search index consumer. |
 | [`catalog_subscriptions`](#catalog_subscriptions) | function | The consumer's catalog subscriptions: schema 1 of each index event. |
 | [`upsert_catalog_row`](#upsert_catalog_row) | function | Heartbeats this node's row for its search index consumer. |
-| [`run_search_deliveries`](#run_search_deliveries) | function | Handles a claimed delivery for this node's search index consumer, together with the consumer's other deliveries that are ready now (up to `DRAIN_BATCH`): refreshes the documents they touched, each work once, then acks them; retries them shortly when the index is busy; dead-letters a body this consumer cannot read. |
+| [`run_search_deliveries`](#run_search_deliveries) | function | Handles a claimed delivery for this node's search index consumer, together with the consumer's other deliveries that are ready now (up to `crate::event_worker::HOST_BATCH`): refreshes the documents they touched, each work once, then acks them; retries them shortly when the index is busy; dead-letters a body this consumer cannot read. |
 | [`INDEX_EVENT_TYPES`](#index_event_types) | constant | The event types that change what the index holds. |
 
 ## Functions
@@ -84,7 +84,7 @@ pub async fn run_search_deliveries(
 
 Handles a claimed delivery for this node's search index consumer,
 together with the consumer's other deliveries that are ready now (up to
-`DRAIN_BATCH`): refreshes the documents they touched, each work once,
+[`crate::event_worker::HOST_BATCH`](../bookclerkd_core/event_worker.md#host_batch)): refreshes the documents they touched, each work once,
 then acks them; retries them shortly when the index is busy;
 dead-letters a body this consumer cannot read.
 

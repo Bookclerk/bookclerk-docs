@@ -30,7 +30,7 @@ right row. See `docs/internals/jobs.md` (*Library index*).
 | [`is_library_index_consumer_id`](#is_library_index_consumer_id) | function | True when `plugin_id` is the page index consumer. |
 | [`catalog_subscriptions`](#catalog_subscriptions) | function | The consumer's catalog subscriptions: schema 1 of each index event. |
 | [`upsert_catalog_row`](#upsert_catalog_row) | function | Heartbeats this node's row for the page index consumer. |
-| [`run_library_index_deliveries`](#run_library_index_deliveries) | function | Handles a claimed delivery for the page index consumer, together with the consumer's other deliveries that are ready now (up to `DRAIN_BATCH`): refreshes every work they touched once, then acks them; retries them all when the refresh fails; dead-letters a body this consumer cannot read. |
+| [`run_library_index_deliveries`](#run_library_index_deliveries) | function | Handles a claimed delivery for the page index consumer, together with the consumer's other deliveries that are ready now (up to `crate::event_worker::HOST_BATCH`): refreshes every work they touched once, then acks them; retries them all when the refresh fails; dead-letters a body this consumer cannot read. |
 | [`LIBRARY_INDEX_CONSUMER_ID`](#library_index_consumer_id) | constant | Catalog id of the page index consumer. The `host:` scheme is not a plugin key provenance nor a node queue consumer (`node:`), so it never collides with a plugin's deliveries. |
 | [`INDEX_EVENT_TYPES`](#index_event_types) | constant | The event types that change a work's row. |
 
@@ -78,7 +78,7 @@ pub async fn run_library_index_deliveries(
 
 Handles a claimed delivery for the page index consumer, together with
 the consumer's other deliveries that are ready now (up to
-`DRAIN_BATCH`): refreshes every work they touched once, then acks
+[`crate::event_worker::HOST_BATCH`](../bookclerkd_core/event_worker.md#host_batch)): refreshes every work they touched once, then acks
 them; retries them all when the refresh fails; dead-letters a body this
 consumer cannot read.
 

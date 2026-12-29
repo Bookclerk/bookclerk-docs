@@ -194,6 +194,7 @@ the external guest RPC. This crate owns the greenfield schema
 - `host_schema::SchemaBatch`
 - `host_schema::MIGRATION_LEASE_TTL`
 - `host_schema::MIGRATION_LEASE_WAIT`
+- [`master_key::cache_master_key`](../bookclerk_secrets/master_key.md#cache_master_key)
 - [`master_key::configure_master_key`](../bookclerk_secrets/master_key.md#configure_master_key)
 - [`master_key::configure_master_key_with`](../bookclerk_secrets/master_key.md#configure_master_key_with)
 - [`master_key::discard_minted_master_key`](../bookclerk_secrets/master_key.md#discard_minted_master_key)
@@ -436,6 +437,7 @@ the external guest RPC. This crate owns the greenfield schema
 - `sql_plan::RelayedFrame`
 - `sql_plan::RECEIPT_PRUNE_BATCH`
 - `sql_plan::RECEIPT_REPLAY_HOURS`
+- `store::event_outbox::UndispatchedEvent`
 - `store::event_outbox::EVENT_STREAM_SCAN_FACTOR`
 - `store::event_outbox::EVENT_STREAM_SETTLE_SECS`
 - `store::library_index::facet_filter_keys`
