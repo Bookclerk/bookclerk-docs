@@ -7091,6 +7091,7 @@ pub struct LibraryEdition {
     pub published_at: Option<String>,
     pub asin: Option<String>,
     pub isbn: Option<String>,
+    pub cover_url: Option<String>,
 }
 ```
 
@@ -7110,6 +7111,9 @@ One edition of a book.
 - `asin`: Its Audible ASIN.
   `None` when absent (wire zero value).
 - `isbn`: Its ISBN.
+  `None` when absent (wire zero value).
+- `cover_url`: The public `https` address of its cover, as the store or a metadata source
+  gave it. It names no one, but whoever loads it is seen by that site.
   `None` when absent (wire zero value).
 
 Implements: `Clone`, `Debug`, `Default`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`

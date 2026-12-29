@@ -768,6 +768,7 @@ the external guest RPC. This crate owns the greenfield schema
 - `store::plugin_kv::KvWriteSpec`
 - `store::plugin_kv::KV_LIST_DEFAULT_LIMIT`
 - `store::plugin_library::book_summary`
+- `store::plugin_library::is_public_url`
 - `store::retention::RecordPruneStep`
 - `store::retention::AUDIT_RETENTION_DAYS`
 - `store::retention::CONFIGURATION_CHANGE_RETENTION_DAYS`

@@ -8996,6 +8996,16 @@ asin?: string;
 Its Audible ASIN.
 Omitted when absent (wire zero value).
 
+##### coverUrl?
+
+```ts
+coverUrl?: string;
+```
+
+The public `https` address of its cover, as the store or a metadata source
+gave it. It names no one, but whoever loads it is seen by that site.
+Omitted when absent (wire zero value).
+
 ##### durationMinutes?
 
 ```ts

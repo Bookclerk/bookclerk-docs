@@ -121,6 +121,18 @@ pub fn get_isbn(self) -> Result<Reader<'a>>
 pub fn has_isbn(&self) -> bool
 ```
 
+#### Reader::get_cover_url
+
+```rust
+pub fn get_cover_url(self) -> Result<Reader<'a>>
+```
+
+#### Reader::has_cover_url
+
+```rust
+pub fn has_cover_url(&self) -> bool
+```
+
 Implements: `Clone`, `Copy`, `Debug`, `From<Reader<'a>>`, `From<StructReader<'a>>`, `FromPointerReader<'a>`, `HasTypeId`, `Imbue<'a>`, `IntoInternalStructReader<'a>`, `SetterInput<Owned>`
 
 ### Builder
@@ -321,6 +333,30 @@ pub fn init_isbn(self, size: u32) -> Builder<'a>
 
 ```rust
 pub fn has_isbn(&self) -> bool
+```
+
+#### Builder::get_cover_url
+
+```rust
+pub fn get_cover_url(self) -> Result<Builder<'a>>
+```
+
+#### Builder::set_cover_url
+
+```rust
+pub fn set_cover_url(&mut self, value: impl SetterInput<Owned>)
+```
+
+#### Builder::init_cover_url
+
+```rust
+pub fn init_cover_url(self, size: u32) -> Builder<'a>
+```
+
+#### Builder::has_cover_url
+
+```rust
+pub fn has_cover_url(&self) -> bool
 ```
 
 Implements: `From<Builder<'a>>`, `From<StructBuilder<'a>>`, `FromPointerBuilder<'a>`, `HasStructSize`, `HasTypeId`, `ImbueMut<'a>`
