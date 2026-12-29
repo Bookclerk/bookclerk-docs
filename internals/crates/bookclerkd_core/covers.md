@@ -13,9 +13,9 @@ URL, and this module turns a request for that path into a JPEG.
   downloads the image (public HTTPS hosts only, size-capped); the host
   makes no request of its own.
 - **Processing.** The media pool's confined cover worker checks the file
-  signature, decodes under limits and re-encodes the 128 px, 360 px and
-  full-size JPEGs, so the bytes served are never the bytes downloaded.
-- **Cache.** The three JPEGs land in `cache/covers/<sha256(url)>/`, written
+  signature, decodes under limits and re-encodes it as one JPEG per
+  [`CoverSize`](../bookclerk_cover/README.md#coversize), so the bytes served are never the bytes downloaded.
+- **Cache.** The JPEGs land in `cache/covers/<sha256(url)>/`, written
   to a temporary directory and renamed into place. The cache's journal
   index (see `index`) records when each entry was fetched, until when
   it is fresh, upstream's validators and when it was last served. One

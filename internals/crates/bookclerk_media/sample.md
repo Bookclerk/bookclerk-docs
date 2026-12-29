@@ -13,15 +13,14 @@ size from it, so both compute it here.
 | [`SampleCodec`](#samplecodec) | enum | A format a sample is offered in. |
 | [`mp3_rate_for`](#mp3_rate_for) | function | The fastest sample rate (`MP3_RATES_HZ`) no faster than `hz`, or the slowest when `hz` is below every one. |
 | [`source_bitrate`](#source_bitrate) | function | The bit rate of a source `size` bytes long that runs `duration_ms`, in bit/s; `None` when it states no duration. |
-| [`opus_packets_per_page`](#opus_packets_per_page) | function | Packets of `packet_bytes` on each full Ogg page: a second's worth, or fewer when their lacing values would pass a page's 255. |
 | [`opus_lookahead`](#opus_lookahead) | function | The Opus encoder's look-ahead in `Application::Audio` at `rate_hz`, in samples: 6.5 ms. |
 | [`AAC_FRAME_SAMPLES`](#aac_frame_samples) | constant | Samples per channel in one AAC-LC frame. |
 | [`AAC_ENCODER_DELAY`](#aac_encoder_delay) | constant | Samples per channel FDK-AAC holds back before the first frame that carries audio (its codec delay for AAC-LC). |
+| [`ADTS_HEADER_BYTES`](#adts_header_bytes) | constant | Bytes of the ADTS header FDK-AAC writes before each frame, which a sample drops: its MP4 index describes the frames instead. |
 | [`LAME_ENCODER_DELAY`](#lame_encoder_delay) | constant | Samples of silence LAME puts before the audio (its encoder delay), at the stream's rate. |
 | [`LAME_FLUSH_FRAMES`](#lame_flush_frames) | constant | Frames a sample's layout leaves after the delayed audio for what LAME's flush writes. |
 | [`MP3_RATES_HZ`](#mp3_rates_hz) | constant | The MP3 sample rates a sample is encoded at, in Hz, slowest first: the rates (of MPEG-1, -2 and -2.5) at which every frame of a constant bit rate stream has the same length. The 44.1 kHz family pads some frames by a byte, so a sample's size could not be known before it is encoded. |
 | [`OPUS_PACKET_MS`](#opus_packet_ms) | constant | Opus packet length, in milliseconds. |
-| [`OPUS_VENDOR`](#opus_vendor) | constant | Vendor string of a sample's `OpusTags` header; fixed, so the header's size is known to the host. |
 
 ## Structs
 
@@ -106,7 +105,7 @@ size before it exists.
 - `samples`: Samples per channel of the source the sample holds, at the
   encoding's rate.
 - `units`: Frames or packets of audio.
-- `unit_bytes`: Bytes in every frame or packet.
+- `unit_bytes`: Bytes in every frame or packet, as the sample holds it.
 
 #### SampleLayout::of
 
@@ -147,6 +146,17 @@ pub fn total_bytes(&self) -> u64
 ```
 
 The sample's size in bytes.
+
+#### SampleLayout::mp4_head
+
+```rust
+pub fn mp4_head(&self) -> Vec<u8>
+```
+
+What an Opus or AAC sample opens with: an MP4's `ftyp` and `moov`
+boxes and the header of the `mdat` box its frames follow in. The
+index is complete because every frame has one size, so a player
+knows the running time, and where to seek to, from the first bytes.
 
 #### SampleLayout::mp3_audio_bytes
 
@@ -202,11 +212,16 @@ pub enum SampleCodec {
 
 A format a sample is offered in.
 
+Opus and AAC are laid in MP4 with the index in front, not in Ogg or
+ADTS: a browser reads the end of an Ogg or ADTS file before it plays it,
+to learn how long it runs, and the end of a sample still being encoded
+arrives last.
+
 **Variants**
 
 - `Mp3`: MPEG-1/2 Layer III: plays everywhere.
-- `Opus`: Opus in an Ogg stream (RFC 7845): the best sound for its size.
-- `Aac`: AAC-LC in ADTS frames.
+- `Opus`: Opus in MP4: the best sound for its size.
+- `Aac`: AAC-LC in MP4.
 
 #### SampleCodec::PREFERRED
 
@@ -241,6 +256,26 @@ pub const fn content_type(self) -> &'static str
 
 The `Content-Type` a sample in this format is served with, which a
 player also tests with `canPlayType`.
+
+#### SampleCodec::for_duration
+
+```rust
+pub const fn for_duration(self, duration_ms: Option<u64>) -> Self
+```
+
+The format a sample of a source is encoded in when this one was asked
+for: this one, or MP3 when the source states no duration. An MP4's
+index says how long the sample is, and only MP3 plays without it.
+
+#### SampleCodec::content_type_of
+
+```rust
+pub fn content_type_of(self, head: &[u8]) -> &'static str
+```
+
+The `Content-Type` of a sample asked for in this format whose first
+bytes are `head`: this format's, or MP3's for a sample that came out
+as MP3 instead ([`Self::for_duration`](#samplecodecfor_duration)).
 
 #### SampleCodec::wire
 
@@ -288,15 +323,6 @@ pub fn source_bitrate(size: u64, duration_ms: Option<u64>) -> Option<u64>
 The bit rate of a source `size` bytes long that runs `duration_ms`, in
 bit/s; `None` when it states no duration.
 
-### opus_packets_per_page
-
-```rust
-pub fn opus_packets_per_page(packet_bytes: u64) -> u64
-```
-
-Packets of `packet_bytes` on each full Ogg page: a second's worth, or
-fewer when their lacing values would pass a page's 255.
-
 ### opus_lookahead
 
 ```rust
@@ -324,6 +350,15 @@ pub const AAC_ENCODER_DELAY: u64 = 2048;
 
 Samples per channel FDK-AAC holds back before the first frame that
 carries audio (its codec delay for AAC-LC).
+
+### ADTS_HEADER_BYTES
+
+```rust
+pub const ADTS_HEADER_BYTES: u64 = 7;
+```
+
+Bytes of the ADTS header FDK-AAC writes before each frame, which a sample
+drops: its MP4 index describes the frames instead.
 
 ### LAME_ENCODER_DELAY
 
@@ -361,12 +396,3 @@ pub const OPUS_PACKET_MS: u32 = 20;
 ```
 
 Opus packet length, in milliseconds.
-
-### OPUS_VENDOR
-
-```rust
-pub const OPUS_VENDOR: &[u8] = b"bookclerk";
-```
-
-Vendor string of a sample's `OpusTags` header; fixed, so the header's
-size is known to the host.

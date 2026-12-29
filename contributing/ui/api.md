@@ -11906,10 +11906,10 @@ One patron's overrides; a missing control follows the library's default.
 ### CoverSize
 
 ```ts
-type CoverSize = 128 | 360 | "full";
+type CoverSize = typeof COVER_EDGES[number] | "full";
 ```
 
-A processed cover size the daemon serves: thumbnail, card, or full size.
+A processed cover size the daemon serves: one of [COVER\_EDGES](#cover_edges), or the full image.
 
 ***
 
@@ -12710,6 +12710,16 @@ const BEFORE_SIGN_OUT_WAIT_MS: 3000 = 3000;
 
 How long a change of identity waits for the work registered with
 [beforeSignOut](#beforesignout), in milliseconds.
+
+***
+
+### COVER\_EDGES
+
+```ts
+const COVER_EDGES: readonly [128, 240, 360, 540, 720, 1080];
+```
+
+The longest sides the daemon makes covers in, in pixels, smallest first.
 
 ***
 

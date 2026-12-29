@@ -38812,8 +38812,8 @@ Plays a few minutes of an edition this node holds.
 
 ### Responses
 
-- `200` — The sample in the format asked for, at the source's channels and about its bit rate: five minutes or the rest of the first file. A sample not kept yet streams as the media worker encodes it, with the `Content-Length` its source's duration states (without one when the source states none). Body: [`BinaryBody`](schemas.md#binarybody) (`audio/ogg`); [`BinaryBody`](schemas.md#binarybody) (`audio/aac`); [`BinaryBody`](schemas.md#binarybody) (`audio/mpeg`)
-- `206` — The requested byte range, with `Content-Range`. Body: [`BinaryBody`](schemas.md#binarybody) (`audio/ogg`); [`BinaryBody`](schemas.md#binarybody) (`audio/aac`); [`BinaryBody`](schemas.md#binarybody) (`audio/mpeg`)
+- `200` — The sample in the format asked for, at the source's channels and about its bit rate: five minutes or the rest of the first file. A sample not kept yet streams as the media worker encodes it, with the `Content-Length` its source's duration states (without one, and always in MP3, when the source states none). Body: [`BinaryBody`](schemas.md#binarybody) (`audio/mp4`); [`BinaryBody`](schemas.md#binarybody) (`audio/mpeg`)
+- `206` — The requested byte range, with `Content-Range`. Body: [`BinaryBody`](schemas.md#binarybody) (`audio/mp4`); [`BinaryBody`](schemas.md#binarybody) (`audio/mpeg`)
 - `400` — `format` names no format a sample is encoded in (`unknown_format`). Body: [`ErrorMessage`](schemas.md#errormessage) (`application/json`)
   - `error` *string*, **required** — What went wrong, as the handler describes it.
 - `401` — The session ended. Body: [`ErrorMessage`](schemas.md#errormessage) (`application/json`)
@@ -38871,17 +38871,17 @@ println!("{} {}", response.status(), response.text().await?);
 
 ### Example response
 
-Status `200`: The sample in the format asked for, at the source's channels and about its bit rate: five minutes or the rest of the first file. A sample not kept yet streams as the media worker encodes it, with the `Content-Length` its source's duration states (without one when the source states none). The body is binary (`audio/ogg`).
+Status `200`: The sample in the format asked for, at the source's channels and about its bit rate: five minutes or the rest of the first file. A sample not kept yet streams as the media worker encodes it, with the `Content-Length` its source's duration states (without one, and always in MP3, when the source states none). The body is binary (`audio/mp4`).
 
 Schema:
 
-A `audio/ogg` body: binary bytes.
+A `audio/mp4` body: binary bytes.
 
-Status `206`: The requested byte range, with `Content-Range`. The body is binary (`audio/ogg`).
+Status `206`: The requested byte range, with `Content-Range`. The body is binary (`audio/mp4`).
 
 Schema:
 
-A `audio/ogg` body: binary bytes.
+A `audio/mp4` body: binary bytes.
 
 Status `400`: `format` names no format a sample is encoded in (`unknown_format`).
 

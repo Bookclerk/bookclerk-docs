@@ -7666,7 +7666,8 @@ A `text/plain` body: a string.
 Serves one size of a cover the API linked to.
 
 The path comes from a `cover_path` field in a Discover or catalog
-response; append `/128`, `/360` or `/full`. The first request fetches the
+response; append `/128`, `/240`, `/360`, `/540`, `/720`, `/1080` or
+`/full`, the smallest that covers the pixels it is drawn on. The first request fetches the
 image through the `media_download` plugin and re-encodes it in the confined media
 worker; later ones are served from the node's cover cache. Responses are
 immutable, since a path always names the same image, and carry an `ETag`
@@ -7679,7 +7680,7 @@ so a client revalidating anyway gets `304 Not Modified`.
 ### Parameters
 
 - `token` (path) *string*, **required** — Signed cover token from a `cover_path` field.
-- `size` (path) *string*, **required** — `128` (thumbnail), `360` (card) or `full`.
+- `size` (path) *string*, **required** — Longest side in pixels: `128`, `240`, `360`, `540`, `720`, `1080` or `full`. A cover is never enlarged.
 
 ### Responses
 
@@ -22547,8 +22548,8 @@ Plays a storefront's sample of a title.
 
 ### Responses
 
-- `200` — The sample, re-encoded in the format asked for at the source's channels and about its bit rate. A sample not kept yet streams as the media worker encodes it, with the `Content-Length` its source's duration states (without one when the source states none). Body: [`BinaryBody`](schemas.md#binarybody) (`audio/ogg`); [`BinaryBody`](schemas.md#binarybody) (`audio/aac`); [`BinaryBody`](schemas.md#binarybody) (`audio/mpeg`)
-- `206` — The requested byte range, with `Content-Range`. Body: [`BinaryBody`](schemas.md#binarybody) (`audio/ogg`); [`BinaryBody`](schemas.md#binarybody) (`audio/aac`); [`BinaryBody`](schemas.md#binarybody) (`audio/mpeg`)
+- `200` — The sample, re-encoded in the format asked for at the source's channels and about its bit rate. A sample not kept yet streams as the media worker encodes it, with the `Content-Length` its source's duration states (without one, and always in MP3, when the source states none). Body: [`BinaryBody`](schemas.md#binarybody) (`audio/mp4`); [`BinaryBody`](schemas.md#binarybody) (`audio/mpeg`)
+- `206` — The requested byte range, with `Content-Range`. Body: [`BinaryBody`](schemas.md#binarybody) (`audio/mp4`); [`BinaryBody`](schemas.md#binarybody) (`audio/mpeg`)
 - `400` — `format` names no format a sample is encoded in (`unknown_format`). Body: [`ErrorMessage`](schemas.md#errormessage) (`application/json`)
   - `error` *string*, **required** — What went wrong, as the handler describes it.
 - `401` — The caller is not signed in, or the credential is wrong. Body: [`ApiError`](schemas.md#apierror) (`application/json`)
@@ -22609,17 +22610,17 @@ println!("{} {}", response.status(), response.text().await?);
 
 ### Example response
 
-Status `200`: The sample, re-encoded in the format asked for at the source's channels and about its bit rate. A sample not kept yet streams as the media worker encodes it, with the `Content-Length` its source's duration states (without one when the source states none). The body is binary (`audio/ogg`).
+Status `200`: The sample, re-encoded in the format asked for at the source's channels and about its bit rate. A sample not kept yet streams as the media worker encodes it, with the `Content-Length` its source's duration states (without one, and always in MP3, when the source states none). The body is binary (`audio/mp4`).
 
 Schema:
 
-A `audio/ogg` body: binary bytes.
+A `audio/mp4` body: binary bytes.
 
-Status `206`: The requested byte range, with `Content-Range`. The body is binary (`audio/ogg`).
+Status `206`: The requested byte range, with `Content-Range`. The body is binary (`audio/mp4`).
 
 Schema:
 
-A `audio/ogg` body: binary bytes.
+A `audio/mp4` body: binary bytes.
 
 Status `400`: `format` names no format a sample is encoded in (`unknown_format`).
 
@@ -22987,7 +22988,7 @@ Status `200`: The path of the sample to play (the held edition's, else a store's
   "formats": [
     {
       "format": "opus",
-      "content_type": "audio/ogg; codecs=opus"
+      "content_type": "audio/mp4; codecs=opus"
     }
   ]
 }
@@ -23033,8 +23034,8 @@ Schema:
           },
           "content_type": {
             "type": "string",
-            "description": "The `Content-Type` it is served with, to test with `canPlayType`.",
-            "example": "audio/ogg; codecs=opus"
+            "description": "The `Content-Type` it is served with, to test with `canPlayType`. A\nsample whose source states no duration is served as `audio/mpeg`\ninstead, whichever format was asked for.",
+            "example": "audio/mp4; codecs=opus"
           }
         }
       },

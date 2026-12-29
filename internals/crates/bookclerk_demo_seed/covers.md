@@ -32,7 +32,7 @@ container makes its own.
 | [`parse_list`](#parse_list) | function | The URLs in a list file's text, skipping blank lines. |
 | [`read_key`](#read_key) | function | Reads the cover cache's signing key that bookclerkd made for this bake. |
 | [`warm`](#warm) | function | Requests each cover in `urls` from bookclerkd at `base`, so it downloads and caches them. |
-| [`MAX_BAKED_COVERS`](#max_baked_covers) | constant | Most covers a bake warms: room for the library and every card of the visitor's shelves (about 420 together). The store calls Discover caches name over a thousand, so the cap keeps the image from growing with covers nobody lands on (each is three JPEGs, about 180 KiB together). |
+| [`MAX_BAKED_COVERS`](#max_baked_covers) | constant | Most covers a bake warms: room for the library and every card of the visitor's shelves (about 420 together). The store calls Discover caches name over a thousand, so the cap keeps the image from growing with covers nobody lands on (each is a few JPEGs, about 200 KiB together). |
 | [`WARM_BUDGET`](#warm_budget) | constant | Longest the whole warm may take; covers not reached by then are left for a container to fetch. |
 
 ## Structs
@@ -157,7 +157,7 @@ pub const MAX_BAKED_COVERS: usize = 500;
 Most covers a bake warms: room for the library and every card of the
 visitor's shelves (about 420 together). The store calls Discover caches
 name over a thousand, so the cap keeps the image from growing with
-covers nobody lands on (each is three JPEGs, about 180 KiB together).
+covers nobody lands on (each is a few JPEGs, about 200 KiB together).
 
 ### WARM_BUDGET
 

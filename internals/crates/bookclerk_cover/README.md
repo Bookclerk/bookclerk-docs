@@ -13,7 +13,9 @@ bytes into a fixed set of JPEGs the host can store and serve:
 3. Transparency is flattened onto white, so every output is plain RGB,
    and [`fingerprint`](fingerprint.md) hashes the picture for cover similarity.
 4. `fast_image_resize` (Lanczos3) fits the image into each
-   [`CoverSize`](#coversize), never enlarging it.
+   [`CoverSize`](#coversize), never enlarging it. A client asks for the smallest one
+   that covers the pixels it draws on. An image that already fits a size
+   is not encoded again for it: the full one is served instead.
 5. `jpeg-encoder` writes each size as a 4:4:4 JPEG (no chroma
    subsampling), at quality [`THUMB_QUALITY`](#thumb_quality) for the small sizes and
    [`FULL_QUALITY`](#full_quality) for the full one.
@@ -36,7 +38,7 @@ holds the validators those answers carry.
 | [`MAX_DIMENSION`](#max_dimension) | constant | Widest or tallest image decoded, in pixels. Store covers are at most a few thousand pixels on a side; anything larger is refused before decoding. |
 | [`MAX_DECODE_ALLOC`](#max_decode_alloc) | constant | Most memory the decoder may allocate for one image, in bytes. |
 | [`FULL_MAX_EDGE`](#full_max_edge) | constant | Longest edge of the `CoverSize::Full` output, in pixels. |
-| [`THUMB_QUALITY`](#thumb_quality) | constant | JPEG quality of the `CoverSize::Thumb` and `CoverSize::Card` outputs. |
+| [`THUMB_QUALITY`](#thumb_quality) | constant | JPEG quality of every output smaller than `CoverSize::Full`. |
 | [`FULL_QUALITY`](#full_quality) | constant | JPEG quality of the `CoverSize::Full` output. |
 
 ## Re-exports
@@ -62,9 +64,7 @@ pub struct CoverSet {
     pub fingerprint: CoverFingerprint,
     pub source_width: u32,
     pub source_height: u32,
-    pub thumb: Vec<u8>,
-    pub card: Vec<u8>,
-    pub full: Vec<u8>,
+    pub images: [Vec<u8>; 7],
 }
 ```
 
@@ -78,9 +78,9 @@ The JPEGs [`process`](#process) produced for one cover.
 - `source_width`: Width of the decoded image before any resizing, in pixels; the
   size [`CoverSet::fingerprint`](#coverset) was measured on.
 - `source_height`: Height of the decoded image before any resizing, in pixels.
-- `thumb`: [`CoverSize::Thumb`](#coversize) JPEG.
-- `card`: [`CoverSize::Card`](#coversize) JPEG.
-- `full`: [`CoverSize::Full`](#coversize) JPEG.
+- `images`: The JPEG of each [`CoverSize`](#coversize), in the order of [`CoverSize::ALL`](#coversizeall).
+  An empty one means the image already fits that size, so the full
+  one, which is never empty, stands for it.
 
 #### CoverSet::get
 
@@ -88,7 +88,15 @@ The JPEGs [`process`](#process) produced for one cover.
 pub fn get(&self, size: CoverSize) -> &[u8]
 ```
 
-The JPEG for `size`.
+The JPEG to show for `size`.
+
+#### CoverSet::own
+
+```rust
+pub fn own(&self, size: CoverSize) -> &[u8]
+```
+
+The JPEG made for `size`, empty when the full one stands for it.
 
 Implements: `Clone`, `Debug`, `Eq`, `PartialEq`
 
@@ -119,7 +127,11 @@ Implements: `Clone`, `Copy`, `Debug`, `Eq`, `PartialEq`
 ```rust
 pub enum CoverSize {
     Thumb,
+    Small,
     Card,
+    Medium,
+    Large,
+    Huge,
     Full,
 }
 ```
@@ -128,15 +140,19 @@ One of the sizes [`process`](#process) produces.
 
 **Variants**
 
-- `Thumb`: Fits in 128 × 128: list rows and search results.
-- `Card`: Fits in 360 × 360: cards and detail panes.
+- `Thumb`: Fits in 128 × 128.
+- `Small`: Fits in 240 × 240.
+- `Card`: Fits in 360 × 360.
+- `Medium`: Fits in 540 × 540.
+- `Large`: Fits in 720 × 720.
+- `Huge`: Fits in 1080 × 1080.
 - `Full`: Fits in [`FULL_MAX_EDGE`](#full_max_edge) on its longer edge: the book page and the
   cover embedded into an acquired file.
 
 #### CoverSize::ALL
 
 ```rust
-pub const ALL: [Self; 3] = _
+pub const ALL: [Self; 7] = _
 ```
 
 Every size, smallest first.
@@ -155,7 +171,8 @@ The longest edge this size allows, in pixels.
 pub fn as_str(self) -> &'static str
 ```
 
-The size's name in URLs and file names (`128`, `360`, `full`).
+The size's name in URLs and file names (its [`Self::max_edge`](#coversizemax_edge) in
+pixels, such as `360`, or `full`).
 
 #### CoverSize::parse
 
@@ -167,7 +184,7 @@ Parses a name [`Self::as_str`](#coversizeas_str) produces.
 
 ##### Arguments
 
-* `name` - `128`, `360` or `full`, exactly.
+* `name` - One of the names, exactly.
 
 ##### Returns
 
@@ -283,7 +300,7 @@ Longest edge of the [`CoverSize::Full`](#coversize) output, in pixels.
 pub const THUMB_QUALITY: u8 = 85;
 ```
 
-JPEG quality of the [`CoverSize::Thumb`](#coversize) and [`CoverSize::Card`](#coversize) outputs.
+JPEG quality of every output smaller than [`CoverSize::Full`](#coversize).
 
 ### FULL_QUALITY
 

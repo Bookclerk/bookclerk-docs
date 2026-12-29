@@ -401,7 +401,8 @@ file's stated duration.
 pub fn codec(&self) -> SampleCodec
 ```
 
-The format the sample is encoded in.
+The format the sample is encoded in: the one asked for, or MP3 when
+its source states no duration ([`SampleCodec::for_duration`](sample.md#samplecodecfor_duration)).
 
 #### SampleStream::byte_len
 

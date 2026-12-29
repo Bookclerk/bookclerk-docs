@@ -20,7 +20,10 @@ never count as listening (`docs/adr/book-samples.md`).
   `format` names ([`bookclerk_media::SampleCodec`]: Opus, AAC or MP3,
   MP3 when none is named). The title-sample route lists them in the
   order to prefer, each with the `Content-Type` a player tests with
-  `canPlayType`, as an image offers sources. A sample keeps the source's
+  `canPlayType`, as an image offers sources. Opus and AAC come in MP4
+  with the index in front: a browser reads the end of an Ogg or ADTS
+  file before it plays any of it, and the end of a sample being cut
+  arrives last. A sample keeps the source's
   channels (up to stereo) and about its bit rate. The bytes served are
   never the stored file's or the store's own bytes.
 - **Own samples.** An edition's sample starts at its second chapter when

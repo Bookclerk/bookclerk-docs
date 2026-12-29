@@ -6214,7 +6214,7 @@ Days in a row with listening on each.
 One format a sample is offered in.
 
 - `format` *string*, **required** — The `format` to add to the sample path.
-- `content_type` *string*, **required** — The `Content-Type` it is served with, to test with `canPlayType`.
+- `content_type` *string*, **required** — The `Content-Type` it is served with, to test with `canPlayType`. A sample whose source states no duration is served as `audio/mpeg` instead, whichever format was asked for.
 
 ## ScanPlanResponse
 
