@@ -572,6 +572,16 @@ Union of `SETTING_NETWORK_KINDS` wire names.
 
 ***
 
+### SignInFieldKind
+
+```ts
+type SignInFieldKind = typeof SIGN_IN_FIELD_KINDS[number];
+```
+
+Union of `SIGN_IN_FIELD_KINDS` wire names.
+
+***
+
 ### WorkKind
 
 ```ts
@@ -2471,6 +2481,37 @@ Longest `BookSearch.query` or `StoreSearch.query`, in UTF-8 bytes.
 
 ***
 
+### MAX\_SIGN\_IN\_FIELD\_OPTIONS
+
+```ts
+const MAX_SIGN_IN_FIELD_OPTIONS: 64;
+```
+
+Most options on one `SignInField`.
+
+***
+
+### MAX\_SIGN\_IN\_FORM\_FIELDS
+
+```ts
+const MAX_SIGN_IN_FORM_FIELDS: 16;
+```
+
+Most fields on one `SignInForm`.
+
+***
+
+### MAX\_SIGN\_IN\_FORM\_TEXT\_BYTES
+
+```ts
+const MAX_SIGN_IN_FORM_TEXT_BYTES: 1024;
+```
+
+Longest text on one `SignInForm` (each label, message, name and value), in
+bytes.
+
+***
+
 ### MAX\_SIGN\_IN\_HEADER\_BYTES
 
 ```ts
@@ -3275,6 +3316,18 @@ const SETTING_NETWORK_KINDS: readonly ["fetch", "tcp"];
 How a setting's destination is reached.
 
 Ordinal-ordered `SettingNetworkKind` wire names (index = Cap'n Proto ordinal).
+
+***
+
+### SIGN\_IN\_FIELD\_KINDS
+
+```ts
+const SIGN_IN_FIELD_KINDS: readonly ["username", "password", "choice", "hidden"];
+```
+
+What a `SignInField` holds.
+
+Ordinal-ordered `SignInFieldKind` wire names (index = Cap'n Proto ordinal).
 
 ***
 

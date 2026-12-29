@@ -14,7 +14,7 @@ the capnpc builders and readers. `$optional` scalars are `Option<T>`
 | [`PluginCapabilities`](#plugincapabilities) | struct | Typed capability declaration returned by `describe()`. The host compares it with `plugin.toml` and the operator grant; widening is rejected at spawn. |
 | [`CatalogCapabilities`](#catalogcapabilities) | struct | Catalog behaviours a storefront declares in `describe()`. Catalog search reads them instead of special-casing plugin ids; every flag defaults to false, so a guest that says nothing keeps the plain behaviour. |
 | [`RatingScale`](#ratingscale) | struct | The scale a store rates titles on. |
-| [`PersonalTitleRef`](#personaltitleref) | struct | One title the host asks a store about by its identifiers (`PersonalMatch.identifiers`). |
+| [`PersonalTitleRef`](#personaltitleref) | struct | One title the host asks a store about by its identifiers (`PersonalMatch.identifiers`, or a wish on a store with `CatalogCapabilities.wantedTitles`). |
 | [`Brand`](#brand) | struct | Portal brand crossing the RPC boundary. Distinct from `plugin.toml` `logo`: `iconUrl` is the live URL or data URI the SPA renders. |
 | [`ConfigOption`](#configoption) | struct | One discoverable config option group advertised for sources. |
 | [`ConfigOptionValue`](#configoptionvalue) | struct | One selectable value under a `ConfigOption`. |
@@ -31,6 +31,9 @@ the capnpc builders and readers. `$optional` scalars are `Option<T>`
 | [`SignInOffer`](#signinoffer) | struct | The host's offer for one browser sign-in (`LoginParams.signIn`). |
 | [`SignInRequest`](#signinrequest) | struct | One browser request under `SignInOffer.path`, for `ContentSource.loginRequest`. |
 | [`SignInResponse`](#signinresponse) | struct | The guest's answer to one `SignInRequest`. |
+| [`SignInForm`](#signinform) | struct | A sign-in form the host writes for the guest (`SignInResponse.form`). Every text is plain text of at most `maxSignInFormTextBytes`, never HTML. |
+| [`SignInField`](#signinfield) | struct | One field of a `SignInForm`. |
+| [`SignInFieldOption`](#signinfieldoption) | struct | One choice of a `SignInField`. |
 | [`LoginResult`](#loginresult) | struct | Result of `ContentSource.login` / `loginComplete`: account metadata plus opaque credentials for the host to seal into `encrypted_secrets` (`provider = plugin id`). Guests never write secrets into the library DB. |
 | [`LoginStartResult`](#loginstartresult) | struct | Result of `ContentSource.loginStart` (interactive OAuth). The person opens `url`; the host forwards each request under `LoginParams.signIn.path` to `loginRequest` with `sessionId`, and `loginComplete` later uses it too. |
 | [`LoginCompleteParams`](#logincompleteparams) | struct | Params of `ContentSource.loginComplete`. |
@@ -277,6 +280,7 @@ the capnpc builders and readers. `$optional` scalars are `Option<T>`
 | [`ReadingStatus`](#readingstatus) | enum | Where the account holder is with a title on a store that tracks reading. |
 | [`PortalAuthMode`](#portalauthmode) | enum | Portal Accounts connect mode for storefronts. |
 | [`CliArgKind`](#cliargkind) | enum | Value kind for a `CliArgSpec`. |
+| [`SignInFieldKind`](#signinfieldkind) | enum | What a `SignInField` holds. |
 | [`WorkKind`](#workkind) | enum | What family of creative work a record describes (FRBR work). Every record names one: `unspecified` is refused by the host, so a guest that forgets the field fails instead of silently describing a book. Whether a podcast work is a show or an episode is structural, not a kind: an episode names its show through `parentProductId`, a show names no parent. |
 | [`ExpressionKind`](#expressionkind) | enum | How a work is realised (FRBR expression): the kind of content you get, independent of the carrier. A translation is not a kind: the expression's language and its translator credits say it. `unspecified` is refused. |
 | [`MediaKind`](#mediakind) | enum | Carrier of an edition (FRBR manifestation): what form you receive. Whether the host acquires an edition depends on the storefront's `MediaSupport.fetches` and what the host supports, not on this value alone. `unspecified` is refused. |
@@ -377,6 +381,12 @@ the capnpc builders and readers. `$optional` scalars are `Option<T>`
 | [`read_sign_in_request`](#read_sign_in_request) | function | Decode a `SignInRequest` from a Cap'n Proto reader. |
 | [`write_sign_in_response`](#write_sign_in_response) | function | Encode a `SignInResponse` onto a Cap'n Proto builder. |
 | [`read_sign_in_response`](#read_sign_in_response) | function | Decode a `SignInResponse` from a Cap'n Proto reader. |
+| [`write_sign_in_form`](#write_sign_in_form) | function | Encode a `SignInForm` onto a Cap'n Proto builder. |
+| [`read_sign_in_form`](#read_sign_in_form) | function | Decode a `SignInForm` from a Cap'n Proto reader. |
+| [`write_sign_in_field`](#write_sign_in_field) | function | Encode a `SignInField` onto a Cap'n Proto builder. |
+| [`read_sign_in_field`](#read_sign_in_field) | function | Decode a `SignInField` from a Cap'n Proto reader. |
+| [`write_sign_in_field_option`](#write_sign_in_field_option) | function | Encode a `SignInFieldOption` onto a Cap'n Proto builder. |
+| [`read_sign_in_field_option`](#read_sign_in_field_option) | function | Decode a `SignInFieldOption` from a Cap'n Proto reader. |
 | [`write_sign_in_response_reply`](#write_sign_in_response_reply) | function | Encode a `SignInResponseReply` union from a typed result. |
 | [`read_sign_in_response_reply`](#read_sign_in_response_reply) | function | Decode a `SignInResponseReply` union into a typed result. |
 | [`write_login_result`](#write_login_result) | function | Encode a `LoginResult` onto a Cap'n Proto builder. |
@@ -1164,7 +1174,10 @@ false, so a guest that says nothing keeps the plain behaviour.
   (`docs/adr/store-personal-state.md`). The default is whole stars.
 - `wanted_titles`: True when `listWantedTitles` answers: the store keeps a list of titles
   the account holder wants to read. The host asks only stores that
-  declare it.
+  declare it. When the store is matched by product id and also reads and
+  writes `readingStatus`, that status says only whether a title is on the
+  list: the host asks for it by `ReadPersonalStateParams.titles` to send
+  the patron's wishes, and not for the titles the account holds.
 - `open_titles`: True when every title the store lists is free to download and needs no
   sign-in (public-domain recordings, a publisher's giveaways): the host
   calls `fetchTitle` for it with empty `credentials`. The host lets a
@@ -1219,7 +1232,8 @@ pub struct PersonalTitleRef {
 ```
 
 One title the host asks a store about by its identifiers
-(`PersonalMatch.identifiers`).
+(`PersonalMatch.identifiers`, or a wish on a store with
+`CatalogCapabilities.wantedTitles`).
 
 **Fields**
 
@@ -1638,6 +1652,7 @@ pub struct SignInResponse {
     pub headers: Vec<OriginHeader>,
     pub body: Vec<u8>,
     pub finished: bool,
+    pub form: Vec<SignInForm>,
 }
 ```
 
@@ -1657,6 +1672,91 @@ The guest's answer to one `SignInRequest`.
   of `headers` and `body`, so a person who came from a Bookclerk app finds
   the way back to it. A guest still sends its "you can close this tab"
   page, for hosts that do not know this field.
+- `form`: A form for the host to show in place of `headers` and `body`: empty, or
+  one entry. Password managers refuse to fill a sandboxed page,
+  so a guest that asks for a store's user name and password itself
+  describes the form here and the library writes the page, outside the
+  sandbox. A guest still sends the form as a page in `body`, for hosts
+  that do not know this field. An answer whose form breaks a rule below is
+  refused with `502`.
+
+Implements: `Clone`, `Debug`, `Default`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`
+
+### SignInForm
+
+```rust
+pub struct SignInForm {
+    pub action: String,
+    pub note: Option<String>,
+    pub error: Option<String>,
+    pub fields: Vec<SignInField>,
+    pub submit_label: String,
+    pub other_label: Option<String>,
+}
+```
+
+A sign-in form the host writes for the guest (`SignInResponse.form`).
+Every text is plain text of at most `maxSignInFormTextBytes`, never HTML.
+
+**Fields**
+
+- `action`: Where the form posts, as `application/x-www-form-urlencoded`: a path
+  under `SignInOffer.path`.
+- `note`: What the form asks for, shown above the fields.
+  `None` when absent (wire zero value).
+- `error`: What went wrong, shown first and announced to screen readers: the
+  store's own error, for example.
+  `None` when absent (wire zero value).
+- `fields`: The fields in order, 1 to `maxSignInFormFields`, each with its own name.
+- `submit_label`: Label of the button that sends the form.
+- `other_label`: Label of a second button that sends the form without checking that its
+  fields are filled in, to sign in another way. It adds `other=1`.
+  `None` when absent (wire zero value).
+
+Implements: `Clone`, `Debug`, `Default`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`
+
+### SignInField
+
+```rust
+pub struct SignInField {
+    pub name: String,
+    pub label: String,
+    pub kind: SignInFieldKind,
+    pub value: Option<String>,
+    pub options: Vec<SignInFieldOption>,
+}
+```
+
+One field of a `SignInForm`.
+
+**Fields**
+
+- `name`: Form field name: ASCII letters, digits and `_`, and not `other`.
+- `label`: Visible label.
+- `kind`: What the field holds.
+- `value`: What the field starts with, or the chosen option's `value`. Must be
+  empty for `password`.
+  `None` when absent (wire zero value).
+- `options`: The choices of a `choice` field, 1 to `maxSignInFieldOptions`; empty for
+  every other kind.
+
+Implements: `Clone`, `Debug`, `Default`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`
+
+### SignInFieldOption
+
+```rust
+pub struct SignInFieldOption {
+    pub value: String,
+    pub label: String,
+}
+```
+
+One choice of a `SignInField`.
+
+**Fields**
+
+- `value`: The value the form sends.
+- `label`: What the person reads.
 
 Implements: `Clone`, `Debug`, `Default`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`
 
@@ -6676,7 +6776,10 @@ Params of `ContentSource.readPersonalState`.
 - `fields`: The fields the host wants; the guest may leave the rest unknown.
 - `titles`: For a store matched by identifiers (`PersonalMatch.identifiers`): the
   titles in `productIds`, in the same order, with their identifiers.
-  Empty for a store matched by product id.
+  Empty for a store matched by product id, except when the host asks
+  whether wished titles are on its want-to-read list
+  (`CatalogCapabilities.wantedTitles`): the account holds none of them,
+  so `productIds` then holds the host's keys and not the store's ids.
 
 Implements: `Clone`, `Debug`, `Default`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`
 
@@ -6762,7 +6865,7 @@ changed when it read it).
 - `reading_dates_changed_at_unix_ms`: When either date last changed.
   `None` when absent (wire zero value).
 - `store_ref`: The store's own reference for the title (for example its book id), for
-  a store matched by identifiers: the host sends it back in
+  a title asked for by its identifiers: the host sends it back in
   `PersonalTitleRef.storeRef`. At most `maxPersonalStoreRefBytes`.
   `None` when absent (wire zero value).
 
@@ -8061,6 +8164,44 @@ pub fn from_wire_name(name: &str) -> Option<Self>
 Parse a wire name; `None` for unknown strings.
 
 Implements: `Clone`, `Copy`, `Debug`, `Default`, `Deserialize<'de>`, `Eq`, `From<CliArgKind>`, `Hash`, `PartialEq`, `Serialize`
+
+### SignInFieldKind
+
+```rust
+pub enum SignInFieldKind {
+    Username,
+    Password,
+    Choice,
+    Hidden,
+}
+```
+
+What a `SignInField` holds.
+
+**Variants**
+
+- `Username`: The account's user name or email address, which password managers fill.
+- `Password`: The account's password, which password managers fill.
+- `Choice`: One of the field's `options`.
+- `Hidden`: A value the person does not see.
+
+#### SignInFieldKind::wire_name
+
+```rust
+pub fn wire_name(self) -> &'static str
+```
+
+Wire name of this enumerant (matches the TypeScript / Python SDK literal).
+
+#### SignInFieldKind::from_wire_name
+
+```rust
+pub fn from_wire_name(name: &str) -> Option<Self>
+```
+
+Parse a wire name; `None` for unknown strings.
+
+Implements: `Clone`, `Copy`, `Debug`, `Default`, `Deserialize<'de>`, `Eq`, `From<SignInFieldKind>`, `Hash`, `PartialEq`, `Serialize`
 
 ### WorkKind
 
@@ -10573,6 +10714,78 @@ pub fn read_sign_in_response(r: Reader<'_>) -> Result<SignInResponse>
 ```
 
 Decode a [`SignInResponse`](#signinresponse) from a Cap'n Proto reader.
+
+#### Errors
+
+Returns a Cap'n Proto error when a text field is not UTF-8 or a pointer is malformed.
+
+### write_sign_in_form
+
+```rust
+pub fn write_sign_in_form(b: Builder<'_>, v: &SignInForm) -> Result<()>
+```
+
+Encode a [`SignInForm`](#signinform) onto a Cap'n Proto builder.
+
+#### Errors
+
+Returns a Cap'n Proto error when a list is too long or a nested field cannot be encoded.
+
+### read_sign_in_form
+
+```rust
+pub fn read_sign_in_form(r: Reader<'_>) -> Result<SignInForm>
+```
+
+Decode a [`SignInForm`](#signinform) from a Cap'n Proto reader.
+
+#### Errors
+
+Returns a Cap'n Proto error when a text field is not UTF-8 or a pointer is malformed.
+
+### write_sign_in_field
+
+```rust
+pub fn write_sign_in_field(b: Builder<'_>, v: &SignInField) -> Result<()>
+```
+
+Encode a [`SignInField`](#signinfield) onto a Cap'n Proto builder.
+
+#### Errors
+
+Returns a Cap'n Proto error when a list is too long or a nested field cannot be encoded.
+
+### read_sign_in_field
+
+```rust
+pub fn read_sign_in_field(r: Reader<'_>) -> Result<SignInField>
+```
+
+Decode a [`SignInField`](#signinfield) from a Cap'n Proto reader.
+
+#### Errors
+
+Returns a Cap'n Proto error when a text field is not UTF-8 or a pointer is malformed.
+
+### write_sign_in_field_option
+
+```rust
+pub fn write_sign_in_field_option(b: Builder<'_>, v: &SignInFieldOption) -> Result<()>
+```
+
+Encode a [`SignInFieldOption`](#signinfieldoption) onto a Cap'n Proto builder.
+
+#### Errors
+
+Returns a Cap'n Proto error when a list is too long or a nested field cannot be encoded.
+
+### read_sign_in_field_option
+
+```rust
+pub fn read_sign_in_field_option(r: Reader<'_>) -> Result<SignInFieldOption>
+```
+
+Decode a [`SignInFieldOption`](#signinfieldoption) from a Cap'n Proto reader.
 
 #### Errors
 
@@ -18831,7 +19044,7 @@ when the decoded value does not survive `write_*` then `read_*` intact.
 ### READ_ANY_COUNT
 
 ```rust
-pub const READ_ANY_COUNT: u16 = 345;
+pub const READ_ANY_COUNT: u16 = 348;
 ```
 
 Number of root structs [`read_any_message`](#read_any_message) can decode; selectors are

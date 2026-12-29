@@ -5,7 +5,7 @@ and genre search, plus ratings and reviews, from the public
 `api.audible{tld}` catalog. No Audible login is involved there; the
 [`personal`](personal.md) module only builds and parses the bodies of the signed
 personal-state calls (position, finished marks, the account holder's own
-ratings and review), which the guest sends itself.
+ratings and review, their wishlist), which the guest sends itself.
 
 The Audible storefront guest uses it for Discover search, expand and
 purchase hints; host enrichment (`bookclerk-enrich`) uses it to match
@@ -69,7 +69,7 @@ library stack.
 
 ## Modules
 
-- [`personal`](personal.md): The account holder's own state on Audible (listening position, finished marks, star ratings and review), read from and written to Audible's signed API by the `audible` guest's `readPersonalState` and `writePersonalState` (`docs/adr/store-personal-state.md`).
+- [`personal`](personal.md): The account holder's own state on Audible (listening position, finished marks, star ratings, review and wishlist), read from and written to Audible's signed API by the `audible` guest's `readPersonalState`, `writePersonalState` and `listWantedTitles` (`docs/adr/store-personal-state.md`).
 
 ## Structs
 

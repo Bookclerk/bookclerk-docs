@@ -169,7 +169,7 @@ is `bytes`. Interfaces are `Protocol` classes with `async` methods.
 | [`PluginCapabilities`](#plugincapabilities) | class | Typed capability declaration returned by `describe()`. The host compares it with `plugin.toml` and the operator grant; widening is rejected at spawn. |
 | [`CatalogCapabilities`](#catalogcapabilities) | class | Catalog behaviours a storefront declares in `describe()`. Catalog search reads them instead of special-casing plugin ids; every flag defaults to false, so a guest that says nothing keeps the plain behaviour. |
 | [`RatingScale`](#ratingscale) | class | The scale a store rates titles on. |
-| [`PersonalTitleRef`](#personaltitleref) | class | One title the host asks a store about by its identifiers (`PersonalMatch.identifiers`). |
+| [`PersonalTitleRef`](#personaltitleref) | class | One title the host asks a store about by its identifiers (`PersonalMatch.identifiers`, or a wish on a store with `CatalogCapabilities.wantedTitles`). |
 | [`Brand`](#brand) | class | Portal brand crossing the RPC boundary. Distinct from `plugin.toml` `logo`: `iconUrl` is the live URL or data URI the SPA renders. |
 | [`ConfigOption`](#configoption) | class | One discoverable config option group advertised for sources. |
 | [`ConfigOptionValue`](#configoptionvalue) | class | One selectable value under a `ConfigOption`. |
@@ -192,6 +192,9 @@ is `bytes`. Interfaces are `Protocol` classes with `async` methods.
 | [`SignInOffer`](#signinoffer) | class | The host's offer for one browser sign-in (`LoginParams.signIn`). |
 | [`SignInRequest`](#signinrequest) | class | One browser request under `SignInOffer.path`, for `ContentSource.loginRequest`. |
 | [`SignInResponse`](#signinresponse) | class | The guest's answer to one `SignInRequest`. |
+| [`SignInForm`](#signinform) | class | A sign-in form the host writes for the guest (`SignInResponse.form`). Every text is plain text of at most `maxSignInFormTextBytes`, never HTML. |
+| [`SignInField`](#signinfield) | class | One field of a `SignInForm`. |
+| [`SignInFieldOption`](#signinfieldoption) | class | One choice of a `SignInField`. |
 | [`SignInResponseReplyOk`](#signinresponsereplyok) | class | `SignInResponseReply` member `ok`. |
 | [`SignInResponseReplyErr`](#signinresponsereplyerr) | class | `SignInResponseReply` member `err`. |
 | [`LoginResult`](#loginresult) | class | Result of `ContentSource.login` / `loginComplete`: account metadata plus opaque credentials for the host to seal into `encrypted_secrets` (`provider = plugin id`). Guests never write secrets into the library DB. |
@@ -709,6 +712,7 @@ is `bytes`. Interfaces are `Protocol` classes with `async` methods.
 | [`ReadingStatus`](#readingstatus) | constant | Where the account holder is with a title on a store that tracks reading. |
 | [`PortalAuthMode`](#portalauthmode) | constant | Portal Accounts connect mode for storefronts. |
 | [`CliArgKind`](#cliargkind) | constant | Value kind for a `CliArgSpec`. |
+| [`SignInFieldKind`](#signinfieldkind) | constant | What a `SignInField` holds. |
 | [`WorkKind`](#workkind) | constant | What family of creative work a record describes (FRBR work). Every record names one: `unspecified` is refused by the host, so a guest that forgets the field fails instead of silently describing a book. Whether a podcast work is a show or an episode is structural, not a kind: an episode names its show through `parentProductId`, a show names no parent. |
 | [`ExpressionKind`](#expressionkind) | constant | How a work is realised (FRBR expression): the kind of content you get, independent of the carrier. A translation is not a kind: the expression's language and its translator credits say it. `unspecified` is refused. |
 | [`MediaKind`](#mediakind) | constant | Carrier of an edition (FRBR manifestation): what form you receive. Whether the host acquires an edition depends on the storefront's `MediaSupport.fetches` and what the host supports, not on this value alone. `unspecified` is refused. |
@@ -5448,7 +5452,7 @@ false, so a guest that says nothing keeps the plain behaviour.
 - `personalWrites`: The parts of a patron's own state `writePersonalState` saves on the store. All false (the default) means the host never sends changes.
 - `personalMatch`: How the host names the titles it asks about: by the product ids the account's scan listed (the default), or, for a store that keeps a patron's shelves without selling them, by the identifiers of the patron's titles in the library (`ReadPersonalStateParams.titles`).
 - `ratingScale`: The scale the store rates on. The host keeps a patron's own rating in half stars and converts at the boundary (`docs/adr/store-personal- state.md`). The default is whole stars.
-- `wantedTitles`: True when `listWantedTitles` answers: the store keeps a list of titles the account holder wants to read. The host asks only stores that declare it.
+- `wantedTitles`: True when `listWantedTitles` answers: the store keeps a list of titles the account holder wants to read. The host asks only stores that declare it. When the store is matched by product id and also reads and writes `readingStatus`, that status says only whether a title is on the list: the host asks for it by `ReadPersonalStateParams.titles` to send the patron's wishes, and not for the titles the account holds.
 - `openTitles`: True when every title the store lists is free to download and needs no sign-in (public-domain recordings, a publisher's giveaways): the host calls `fetchTitle` for it with empty `credentials`. The host lets a patron add such a title to the library straight from its catalog record (`catalogDetail`, so `detailByProductId` must be true too), and keeps it under an account of its own making that holds no sign-in. Only valid with `portalAuthMode = none`; the store then counts as one that sells, so its titles are listed, priced (`priceCents = 0`) and shown on its feeds' shelves like any store's.
 - `storeRecords`: True when `fetchTitle` answers `FetchOptions.recordsOnly`: the store's own records of a title (`catalogRecord`, `annotations`) without its audio. The host then takes the audio from a copy it can reach and asks the store only for the records. A store that leaves it false is never sent `recordsOnly`.
 
@@ -5473,7 +5477,8 @@ class PersonalTitleRef(TypedDict)
 ```
 
 One title the host asks a store about by its identifiers
-(`PersonalMatch.identifiers`).
+(`PersonalMatch.identifiers`, or a wish on a store with
+`CatalogCapabilities.wantedTitles`).
 
 **Attributes**
 
@@ -5830,6 +5835,54 @@ The guest's answer to one `SignInRequest`.
 - `headers`: Response header fields, at most `maxSignInHeaders` and `maxSignInHeaderBytes`. The host keeps only `content-type`, `location` (a path under `SignInOffer.path`, or an absolute `https://` URL) and `cache- control`, and sets its own security headers: the page runs in a sandbox with no access to the library's origin, and sets no cookies.
 - `body`: Response body, at most `maxSignInResponseBodyBytes`.
 - `finished`: True when this answer ends the browser's part: the guest holds what `loginComplete` needs. The host then serves its own finish page in place of `headers` and `body`, so a person who came from a Bookclerk app finds the way back to it. A guest still sends its "you can close this tab" page, for hosts that do not know this field.
+- `form`: A form for the host to show in place of `headers` and `body`: empty, or one entry. Password managers refuse to fill a sandboxed page, so a guest that asks for a store's user name and password itself describes the form here and the library writes the page, outside the sandbox. A guest still sends the form as a page in `body`, for hosts that do not know this field. An answer whose form breaks a rule below is refused with `502`.
+
+### SignInForm
+
+```python
+class SignInForm(TypedDict)
+```
+
+A sign-in form the host writes for the guest (`SignInResponse.form`).
+Every text is plain text of at most `maxSignInFormTextBytes`, never HTML.
+
+**Attributes**
+
+- `action`: Where the form posts, as `application/x-www-form-urlencoded`: a path under `SignInOffer.path`.
+- `note`: What the form asks for, shown above the fields. Omitted when absent (wire zero value).
+- `error`: What went wrong, shown first and announced to screen readers: the store's own error, for example. Omitted when absent (wire zero value).
+- `fields`: The fields in order, 1 to `maxSignInFormFields`, each with its own name.
+- `submitLabel`: Label of the button that sends the form.
+- `otherLabel`: Label of a second button that sends the form without checking that its fields are filled in, to sign in another way. It adds `other=1`. Omitted when absent (wire zero value).
+
+### SignInField
+
+```python
+class SignInField(TypedDict)
+```
+
+One field of a `SignInForm`.
+
+**Attributes**
+
+- `name`: Form field name: ASCII letters, digits and `_`, and not `other`.
+- `label`: Visible label.
+- `kind`: What the field holds.
+- `value`: What the field starts with, or the chosen option's `value`. Must be empty for `password`. Omitted when absent (wire zero value).
+- `options`: The choices of a `choice` field, 1 to `maxSignInFieldOptions`; empty for every other kind.
+
+### SignInFieldOption
+
+```python
+class SignInFieldOption(TypedDict)
+```
+
+One choice of a `SignInField`.
+
+**Attributes**
+
+- `value`: The value the form sends.
+- `label`: What the person reads.
 
 ### SignInResponseReplyOk
 
@@ -11142,7 +11195,7 @@ Params of `ContentSource.readPersonalState`.
 - `syncToken`: Opaque token from the previous reply's `syncToken`; empty for a full read. Ignored when `productIds` is not empty.
 - `cursor`: Opaque position from the previous reply's `nextCursor`; empty on the first page. At most `maxScanCursorBytes`.
 - `fields`: The fields the host wants; the guest may leave the rest unknown.
-- `titles`: For a store matched by identifiers (`PersonalMatch.identifiers`): the titles in `productIds`, in the same order, with their identifiers. Empty for a store matched by product id.
+- `titles`: For a store matched by identifiers (`PersonalMatch.identifiers`): the titles in `productIds`, in the same order, with their identifiers. Empty for a store matched by product id, except when the host asks whether wished titles are on its want-to-read list (`CatalogCapabilities.wantedTitles`): the account holds none of them, so `productIds` then holds the host's keys and not the store's ids.
 
 ### PersonalStateEntry
 
@@ -11176,7 +11229,7 @@ changed when it read it).
 - `startedOn`: The day the account holder started the title, `YYYY-MM-DD`; absent when not set. Omitted when absent (wire zero value).
 - `finishedOn`: The day the account holder finished the title, `YYYY-MM-DD`; absent when not set. Omitted when absent (wire zero value).
 - `readingDatesChangedAtUnixMs`: When either date last changed. Omitted when absent (wire zero value).
-- `storeRef`: The store's own reference for the title (for example its book id), for a store matched by identifiers: the host sends it back in `PersonalTitleRef.storeRef`. At most `maxPersonalStoreRefBytes`. Omitted when absent (wire zero value).
+- `storeRef`: The store's own reference for the title (for example its book id), for a title asked for by its identifiers: the host sends it back in `PersonalTitleRef.storeRef`. At most `maxPersonalStoreRefBytes`. Omitted when absent (wire zero value).
 
 ### ReadPersonalStateResult
 
@@ -14193,6 +14246,14 @@ CliArgKind = Literal['string', 'bool', 'int', 'path']
 ```
 
 Value kind for a `CliArgSpec`.
+
+### SignInFieldKind
+
+```python
+SignInFieldKind = Literal['username', 'password', 'choice', 'hidden']
+```
+
+What a `SignInField` holds.
 
 ### WorkKind
 

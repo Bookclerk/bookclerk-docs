@@ -96,6 +96,7 @@ A paused destination is skipped.
 | [`IN_APP_DESTINATION`](#in_app_destination) | constant | The reserved destination id of the built-in "In app" target: an operational route to it puts the notification in the inbox of every active Owner and Administrator, where the web app's bell, browser notifications and the desktop window's system notifications show it. It is not a stored destination and runs no plugin. |
 | [`TEST_NOTIFICATION_TYPE`](#test_notification_type) | constant | The host's built-in `test` type: an administrator or a patron sends it to one destination to check that it works. |
 | [`FOLLOW_NEW_TITLE_NOTIFICATION_TYPE`](#follow_new_title_notification_type) | constant | The host's `follow_new_title` type: a series, author or narrator a patron follows has a title the library did not know before. |
+| [`LIBRARY_BOOKS_ARRIVED_NOTIFICATION_TYPE`](#library_books_arrived_notification_type) | constant | The host's `library_books_arrived` type: a scan of a store account a patron linked brought books into the library. |
 | [`LIBRARY_NEW_BOOKS_NOTIFICATION_TYPE`](#library_new_books_notification_type) | constant | The operational type raised when books arrive in the library, for shared channels. Patrons' own addresses get `NEW_BOOKS_NOTIFICATION_TYPE`. |
 | [`NEW_BOOKS_NOTIFICATION_TYPE`](#new_books_notification_type) | constant | The patron type raised when books the patron may see arrive in the library. |
 | [`STAFF_ALERTS_NOTIFICATION_TYPE`](#staff_alerts_notification_type) | constant | The patron type that carries `JOB_FAILED_NOTIFICATION_TYPE` and `STORE_SIGN_IN_EXPIRED_NOTIFICATION_TYPE` alerts to an Administrator's or Owner's own address. |
@@ -1682,6 +1683,15 @@ pub const FOLLOW_NEW_TITLE_NOTIFICATION_TYPE: &str = "follow_new_title";
 
 The host's `follow_new_title` type: a series, author or narrator a
 patron follows has a title the library did not know before.
+
+### LIBRARY_BOOKS_ARRIVED_NOTIFICATION_TYPE
+
+```rust
+pub const LIBRARY_BOOKS_ARRIVED_NOTIFICATION_TYPE: &str = "library_books_arrived";
+```
+
+The host's `library_books_arrived` type: a scan of a store account a
+patron linked brought books into the library.
 
 ### LIBRARY_NEW_BOOKS_NOTIFICATION_TYPE
 

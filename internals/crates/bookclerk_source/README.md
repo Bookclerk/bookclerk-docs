@@ -29,6 +29,7 @@ Product narrative: `docs/plugins/README.md`. Style: `docs/contributing/code-docu
 | [`SourceRegistry`](#sourceregistry) | struct | Maps a registry address to an installed `ContentSource`. |
 | [`ScratchDenied`](#scratchdenied) | enum | Why a `ScratchBudget` gave a fetch no more room. |
 | [`PortalAuthMode`](#portalauthmode) | enum | How the connect portal authenticates this source. |
+| [`sync_first_wanted_titles`](#sync_first_wanted_titles) | function | Syncs an account's want-to-read list with its patron's wishlist when the account has never synced, before its first scan. The list is short and the library may take many minutes to arrive, so the patron sees their wishes, and Discover learns from them, right after linking. Later runs leave the list to the sync after the scan (`sync_personal_state`), which knows what the patron has bought since. |
 | [`sync_personal_state`](#sync_personal_state) | function | Syncs `account_id`'s patron state with the store. |
 | [`sync_personal_state_before_play`](#sync_personal_state_before_play) | function | Syncs one work's patron state with the store before a play session opens. |
 | [`account_refresh_lock`](#account_refresh_lock) | function | The lock every caller of `ContentSource::refresh_credentials` holds for one account (plugin key, account id) while it refreshes. |
@@ -1998,6 +1999,27 @@ Account filters apply as in [`Self::scan_all`](#sourceregistryscan_all).
 
 Returns an error when the scan fails or no account matches.
 
+#### SourceRegistry::accounts_scanned
+
+```rust
+pub async fn accounts_scanned(
+    &self,
+    library: &LibraryStore,
+    source: Option<&Arc<dyn ContentSource>>,
+    opts: &ScanOptions,
+) -> Vec<(String, String)>
+```
+
+The accounts a scan with `opts` reads: of `source`, or of every
+plugin as [`Self::scan_all`](#sourceregistryscan_all) visits them.
+
+Best effort: a store whose accounts cannot be listed is left out,
+which is logged.
+
+##### Returns
+
+`(plugin_key, account_id)` of each account.
+
 Implements: `Clone`, `Default`
 
 ## Enums
@@ -2061,6 +2083,41 @@ Whether patrons can connect an account to the storefront at all.
 Implements: `Clone`, `Copy`, `Debug`, `Eq`, `PartialEq`
 
 ## Functions
+
+### sync_first_wanted_titles
+
+```rust
+pub async fn sync_first_wanted_titles(
+    library: &LibraryStore,
+    source: &dyn ContentSource,
+    scope: &SourceScope,
+    account_id: &str,
+) -> Result<PersonalSyncSummary>
+```
+
+Syncs an account's want-to-read list with its patron's wishlist when
+the account has never synced, before its first scan. The list is short
+and the library may take many minutes to arrive, so the patron sees
+their wishes, and Discover learns from them, right after linking. Later
+runs leave the list to the sync after the scan
+([`sync_personal_state`](#sync_personal_state)), which knows what the patron has bought since.
+
+#### Arguments
+
+* `library` - The library.
+* `source` - The account's storefront.
+* `scope` - The storefront's scope over the library.
+* `account_id` - The store account.
+
+#### Returns
+
+What changed; nothing for a store that lists no wanted titles, an
+account that synced before, and one whose sync cannot run.
+
+#### Errors
+
+Returns the store's error or the database error. Nothing is recorded on
+the account's sync row: the sync after the scan tries again.
 
 ### sync_personal_state
 

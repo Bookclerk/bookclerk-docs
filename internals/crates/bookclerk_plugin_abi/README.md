@@ -375,6 +375,9 @@ RPC). Product spawn requires `plugin.toml` `api_version = 3`. There is no
 | [`MAX_SCAN_CURSOR_BYTES`](#max_scan_cursor_bytes) | constant | Longest scan cursor or sync token in bytes. |
 | [`MAX_SCAN_PAGE_BOOKS`](#max_scan_page_books) | constant | Most titles, and separately most removed product ids, in one `ContentSource.scan` page. |
 | [`MAX_SEARCH_TEXT_BYTES`](#max_search_text_bytes) | constant | Longest text of a search on the `LIBRARY` and `DISCOVER` bindings, in UTF-8 bytes. |
+| [`MAX_SIGN_IN_FIELD_OPTIONS`](#max_sign_in_field_options) | constant | Most options on one `SignInField`. |
+| [`MAX_SIGN_IN_FORM_FIELDS`](#max_sign_in_form_fields) | constant | Most fields on one `SignInForm`. |
+| [`MAX_SIGN_IN_FORM_TEXT_BYTES`](#max_sign_in_form_text_bytes) | constant | Longest text on one `SignInForm`, in bytes. |
 | [`MAX_SIGN_IN_HEADERS`](#max_sign_in_headers) | constant | Most header fields on one sign-in request, and separately its answer. |
 | [`MAX_SIGN_IN_HEADER_BYTES`](#max_sign_in_header_bytes) | constant | Largest total header bytes on one sign-in request, and separately its answer. |
 | [`MAX_SIGN_IN_PATH_BYTES`](#max_sign_in_path_bytes) | constant | Longest `SignInOffer.path`, in bytes. |
@@ -10749,6 +10752,30 @@ pub const MAX_SEARCH_TEXT_BYTES: u32 = crate::plugin_capnp::MAX_SEARCH_TEXT_BYTE
 
 Longest text of a search on the `LIBRARY` and `DISCOVER` bindings, in
 UTF-8 bytes.
+
+### MAX_SIGN_IN_FIELD_OPTIONS
+
+```rust
+pub const MAX_SIGN_IN_FIELD_OPTIONS: u32 = crate::plugin_capnp::MAX_SIGN_IN_FIELD_OPTIONS;
+```
+
+Most options on one `SignInField`.
+
+### MAX_SIGN_IN_FORM_FIELDS
+
+```rust
+pub const MAX_SIGN_IN_FORM_FIELDS: u32 = crate::plugin_capnp::MAX_SIGN_IN_FORM_FIELDS;
+```
+
+Most fields on one `SignInForm`.
+
+### MAX_SIGN_IN_FORM_TEXT_BYTES
+
+```rust
+pub const MAX_SIGN_IN_FORM_TEXT_BYTES: u32 = crate::plugin_capnp::MAX_SIGN_IN_FORM_TEXT_BYTES;
+```
+
+Longest text on one `SignInForm`, in bytes.
 
 ### MAX_SIGN_IN_HEADERS
 

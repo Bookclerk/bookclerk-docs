@@ -35,17 +35,27 @@ the library database.
 | [`guest_revoke_account`](#guest_revoke_account) | function | Deregister the Audible device that login registered for these credentials. |
 | [`guest_scan_page`](#guest_scan_page) | function | RPC scan: one page of one account's pass (the host upserts books). |
 | [`guest_read_personal_state`](#guest_read_personal_state) | function | `readPersonalState`: the account holder's state for the titles asked for. Audible has no listing of titles with changed state, so a call with no product ids answers nothing; the host always names its titles. |
-| [`guest_write_personal_state`](#guest_write_personal_state) | function | `writePersonalState`: saves each change's position, finished mark, ratings and review on Audible. A change naming no ASIN is refused. |
+| [`guest_write_personal_state`](#guest_write_personal_state) | function | `writePersonalState`: saves each change's position, finished mark, ratings, review and place on the wishlist on Audible. A change naming no ASIN is refused. |
 | [`rating_scale`](#rating_scale) | function | The scale Audible rates on: whole stars, with the performance and the story rated apart from the overall rating. |
 | [`personal_reads`](#personal_reads) | function | The fields this guest reads. |
 | [`personal_writes`](#personal_writes) | function | The fields this guest writes. |
 | [`collect_account_books`](#collect_account_books) | function | Fetch every library page for one account without touching the library DB (a full pass). |
 | [`fetch_library_page`](#fetch_library_page) | function | Fetch one library page for one account without touching the library DB. |
 | [`item_to_scan_book`](#item_to_scan_book) | function | Reads one library item, as Audible sends it, into the row a scan answers with. |
+| [`guest_list_wanted_titles`](#guest_list_wanted_titles) | function | `listWantedTitles`: the account holder's wishlist, a page at a time. |
 | [`Result`](#result) | type alias | Result alias for Audible auth, sync, license, and download operations. |
 | [`ID`](#id) | constant | Plugin id of this storefront (`audible`), stamped on accounts it returns. |
 | [`MAX_WVD_BYTES`](#max_wvd_bytes) | constant | Largest device file accepted, in bytes. Real ones are a few KiB, and the file must fit in the account's credentials (64 KiB) in base64 beside the sign-in. |
 | [`OWN_DEVICE_SETTING`](#own_device_setting) | constant | The secret setting that holds the operator's own device file in base64. |
+
+## Re-exports
+
+- [`audible_rs::auth::device::DeviceKind`](https://docs.rs/audible_rs/latest/audible_rs/auth/device/enum.DeviceKind.html)
+- [`audible_rs::auth::login::CredentialForm`](https://docs.rs/audible_rs/latest/audible_rs/auth/login/reading/struct.CredentialForm.html)
+- [`audible_rs::auth::login::Credentials`](https://docs.rs/audible_rs/latest/audible_rs/auth/login/reading/struct.Credentials.html)
+- [`audible_rs::auth::login::LoginDefaults`](https://docs.rs/audible_rs/latest/audible_rs/auth/login/server/struct.LoginDefaults.html)
+- [`audible_rs::auth::login::SignedIn`](https://docs.rs/audible_rs/latest/audible_rs/auth/login/reading/enum.SignedIn.html)
+- [`audible_rs::auth::login::SubmittedLogin`](https://docs.rs/audible_rs/latest/audible_rs/auth/login/reading/struct.SubmittedLogin.html)
 
 ## Modules
 
@@ -782,7 +792,7 @@ pub async fn guest_write_personal_state(
 ```
 
 `writePersonalState`: saves each change's position, finished mark,
-ratings and review on Audible. A change naming no ASIN is refused.
+ratings, review and place on the wishlist on Audible. A change naming no ASIN is refused.
 
 #### Errors
 
@@ -882,6 +892,22 @@ drive the code a scan runs.
 #### Returns
 
 `None` without an ASIN or a title.
+
+### guest_list_wanted_titles
+
+```rust
+pub async fn guest_list_wanted_titles(
+    params: &ListWantedTitlesParams,
+) -> Result<WantedTitles, PluginError>
+```
+
+`listWantedTitles`: the account holder's wishlist, a page at a time.
+
+#### Errors
+
+`unauthorized` for a missing or foreign credential, `invalid_cursor` for
+a cursor this plugin did not make, and the error of a failed Audible
+request.
 
 ## Type aliases
 

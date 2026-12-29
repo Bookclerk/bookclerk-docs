@@ -73,6 +73,18 @@ pub fn has_body(&self) -> bool
 pub fn get_finished(self) -> bool
 ```
 
+#### Reader::get_form
+
+```rust
+pub fn get_form(self) -> Result<Reader<'a, Owned>>
+```
+
+#### Reader::has_form
+
+```rust
+pub fn has_form(&self) -> bool
+```
+
 Implements: `Clone`, `Copy`, `Debug`, `From<Reader<'a>>`, `From<StructReader<'a>>`, `FromPointerReader<'a>`, `HasTypeId`, `Imbue<'a>`, `IntoInternalStructReader<'a>`, `SetterInput<Owned>`
 
 ### Builder
@@ -177,6 +189,30 @@ pub fn get_finished(self) -> bool
 
 ```rust
 pub fn set_finished(&mut self, value: bool)
+```
+
+#### Builder::get_form
+
+```rust
+pub fn get_form(self) -> Result<Builder<'a, Owned>>
+```
+
+#### Builder::set_form
+
+```rust
+pub fn set_form(&mut self, value: Reader<'_, Owned>) -> Result<()>
+```
+
+#### Builder::init_form
+
+```rust
+pub fn init_form(self, size: u32) -> Builder<'a, Owned>
+```
+
+#### Builder::has_form
+
+```rust
+pub fn has_form(&self) -> bool
 ```
 
 Implements: `From<Builder<'a>>`, `From<StructBuilder<'a>>`, `FromPointerBuilder<'a>`, `HasStructSize`, `HasTypeId`, `ImbueMut<'a>`

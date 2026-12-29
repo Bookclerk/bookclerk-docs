@@ -2391,7 +2391,10 @@ wantedTitles: boolean;
 
 True when `listWantedTitles` answers: the store keeps a list of titles
 the account holder wants to read. The host asks only stores that
-declare it.
+declare it. When the store is matched by product id and also reads and
+writes `readingStatus`, that status says only whether a title is on the
+list: the host asks for it by `ReadPersonalStateParams.titles` to send
+the patron's wishes, and not for the titles the account holds.
 
 ***
 
@@ -14093,7 +14096,7 @@ storeRef?: string;
 ```
 
 The store's own reference for the title (for example its book id), for
-a store matched by identifiers: the host sends it back in
+a title asked for by its identifiers: the host sends it back in
 `PersonalTitleRef.storeRef`. At most `maxPersonalStoreRefBytes`.
 Omitted when absent (wire zero value).
 
@@ -14102,7 +14105,8 @@ Omitted when absent (wire zero value).
 ### PersonalTitleRef
 
 One title the host asks a store about by its identifiers
-(`PersonalMatch.identifiers`).
+(`PersonalMatch.identifiers`, or a wish on a store with
+`CatalogCapabilities.wantedTitles`).
 
 #### Properties
 
@@ -16476,7 +16480,10 @@ titles: PersonalTitleRef[];
 
 For a store matched by identifiers (`PersonalMatch.identifiers`): the
 titles in `productIds`, in the same order, with their identifiers.
-Empty for a store matched by product id.
+Empty for a store matched by product id, except when the host asks
+whether wished titles are on its want-to-read list
+(`CatalogCapabilities.wantedTitles`): the account holds none of them,
+so `productIds` then holds the host's keys and not the store's ids.
 
 ***
 
@@ -17864,6 +17871,144 @@ shelfId: string;
 
 ***
 
+### SignInField
+
+One field of a `SignInForm`.
+
+#### Properties
+
+##### kind
+
+```ts
+kind: "password" | "username" | "choice" | "hidden";
+```
+
+What the field holds.
+
+##### label
+
+```ts
+label: string;
+```
+
+Visible label.
+
+##### name
+
+```ts
+name: string;
+```
+
+Form field name: ASCII letters, digits and `_`, and not `other`.
+
+##### options
+
+```ts
+options: SignInFieldOption[];
+```
+
+The choices of a `choice` field, 1 to `maxSignInFieldOptions`; empty for
+every other kind.
+
+##### value?
+
+```ts
+value?: string;
+```
+
+What the field starts with, or the chosen option's `value`. Must be
+empty for `password`.
+Omitted when absent (wire zero value).
+
+***
+
+### SignInFieldOption
+
+One choice of a `SignInField`.
+
+#### Properties
+
+##### label
+
+```ts
+label: string;
+```
+
+What the person reads.
+
+##### value
+
+```ts
+value: string;
+```
+
+The value the form sends.
+
+***
+
+### SignInForm
+
+A sign-in form the host writes for the guest (`SignInResponse.form`).
+Every text is plain text of at most `maxSignInFormTextBytes`, never HTML.
+
+#### Properties
+
+##### action
+
+```ts
+action: string;
+```
+
+Where the form posts, as `application/x-www-form-urlencoded`: a path
+under `SignInOffer.path`.
+
+##### error?
+
+```ts
+error?: string;
+```
+
+What went wrong, shown first and announced to screen readers: the
+store's own error, for example.
+Omitted when absent (wire zero value).
+
+##### fields
+
+```ts
+fields: SignInField[];
+```
+
+The fields in order, 1 to `maxSignInFormFields`, each with its own name.
+
+##### note?
+
+```ts
+note?: string;
+```
+
+What the form asks for, shown above the fields.
+Omitted when absent (wire zero value).
+
+##### otherLabel?
+
+```ts
+otherLabel?: string;
+```
+
+Label of a second button that sends the form without checking that its
+fields are filled in, to sign in another way. It adds `other=1`.
+Omitted when absent (wire zero value).
+
+##### submitLabel
+
+```ts
+submitLabel: string;
+```
+
+Label of the button that sends the form.
+
+***
+
 ### SignInOffer
 
 The host's offer for one browser sign-in (`LoginParams.signIn`).
@@ -17982,6 +18127,20 @@ True when this answer ends the browser's part: the guest holds what
 of `headers` and `body`, so a person who came from a Bookclerk app finds
 the way back to it. A guest still sends its "you can close this tab"
 page, for hosts that do not know this field.
+
+##### form
+
+```ts
+form: SignInForm[];
+```
+
+A form for the host to show in place of `headers` and `body`: empty, or
+one entry. Password managers refuse to fill a sandboxed page,
+so a guest that asks for a store's user name and password itself
+describes the form here and the library writes the page, outside the
+sandbox. A guest still sends the form as a page in `body`, for hosts
+that do not know this field. An answer whose form breaks a rule below is
+refused with `502`.
 
 ##### headers
 
@@ -22610,6 +22769,12 @@ Re-exports [SettingGrantState](abi.md#settinggrantstate)
 ### SettingNetworkKind
 
 Re-exports [SettingNetworkKind](abi.md#settingnetworkkind)
+
+***
+
+### SignInFieldKind
+
+Re-exports [SignInFieldKind](abi.md#signinfieldkind)
 
 ***
 

@@ -3410,6 +3410,30 @@ Re-exports [shouldSkipRemainingGuestWork](README.md#shouldskipremainingguestwork
 
 ***
 
+### SignInField
+
+Re-exports [SignInField](generated.md#signinfield)
+
+***
+
+### SignInFieldKind
+
+Re-exports [SignInFieldKind](abi.md#signinfieldkind)
+
+***
+
+### SignInFieldOption
+
+Re-exports [SignInFieldOption](generated.md#signinfieldoption)
+
+***
+
+### SignInForm
+
+Re-exports [SignInForm](generated.md#signinform)
+
+***
+
 ### SignInOffer
 
 Re-exports [SignInOffer](generated.md#signinoffer)

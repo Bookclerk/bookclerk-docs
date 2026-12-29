@@ -16,6 +16,7 @@ Included at crate root because `capnpc` emits `crate::plugin_capnp` paths.
 | [`ReadingStatus`](#readingstatus) | enum |  |
 | [`PortalAuthMode`](#portalauthmode) | enum |  |
 | [`CliArgKind`](#cliargkind) | enum |  |
+| [`SignInFieldKind`](#signinfieldkind) | enum |  |
 | [`WorkKind`](#workkind) | enum |  |
 | [`ExpressionKind`](#expressionkind) | enum |  |
 | [`MediaKind`](#mediakind) | enum |  |
@@ -199,6 +200,9 @@ Included at crate root because `capnpc` emits `crate::plugin_capnp` paths.
 | [`MAX_SIGN_IN_HEADER_BYTES`](#max_sign_in_header_bytes) | constant |  |
 | [`MAX_SIGN_IN_REQUEST_BODY_BYTES`](#max_sign_in_request_body_bytes) | constant |  |
 | [`MAX_SIGN_IN_RESPONSE_BODY_BYTES`](#max_sign_in_response_body_bytes) | constant |  |
+| [`MAX_SIGN_IN_FORM_FIELDS`](#max_sign_in_form_fields) | constant |  |
+| [`MAX_SIGN_IN_FIELD_OPTIONS`](#max_sign_in_field_options) | constant |  |
+| [`MAX_SIGN_IN_FORM_TEXT_BYTES`](#max_sign_in_form_text_bytes) | constant |  |
 | [`MAX_WEBHOOK_HEADERS`](#max_webhook_headers) | constant |  |
 | [`MAX_WEBHOOK_NAME_BYTES`](#max_webhook_name_bytes) | constant |  |
 | [`MAX_WEBHOOK_HEADER_VALUE_BYTES`](#max_webhook_header_value_bytes) | constant |  |
@@ -405,6 +409,9 @@ Included at crate root because `capnpc` emits `crate::plugin_capnp` paths.
 - [`sign_in_offer`](sign_in_offer.md)
 - [`sign_in_request`](sign_in_request.md)
 - [`sign_in_response`](sign_in_response.md)
+- [`sign_in_form`](sign_in_form.md)
+- [`sign_in_field`](sign_in_field.md)
+- [`sign_in_field_option`](sign_in_field_option.md)
 - [`sign_in_response_reply`](sign_in_response_reply.md)
 - [`login_result`](login_result.md)
 - [`login_start_result`](login_start_result.md)
@@ -936,6 +943,19 @@ pub enum CliArgKind {
 ```
 
 Implements: `Clone`, `Copy`, `Debug`, `Eq`, `From<CliArgKind>`, `HasTypeId`, `Introspect`, `PartialEq`, `TryFrom<u16>`
+
+### SignInFieldKind
+
+```rust
+pub enum SignInFieldKind {
+    Username = 0,
+    Password = 1,
+    Choice = 2,
+    Hidden = 3,
+}
+```
+
+Implements: `Clone`, `Copy`, `Debug`, `Eq`, `From<SignInFieldKind>`, `HasTypeId`, `Introspect`, `PartialEq`, `TryFrom<u16>`
 
 ### WorkKind
 
@@ -2385,6 +2405,24 @@ pub const MAX_SIGN_IN_REQUEST_BODY_BYTES: u32 = 1048576;
 
 ```rust
 pub const MAX_SIGN_IN_RESPONSE_BODY_BYTES: u32 = 8388608;
+```
+
+### MAX_SIGN_IN_FORM_FIELDS
+
+```rust
+pub const MAX_SIGN_IN_FORM_FIELDS: u32 = 16;
+```
+
+### MAX_SIGN_IN_FIELD_OPTIONS
+
+```rust
+pub const MAX_SIGN_IN_FIELD_OPTIONS: u32 = 64;
+```
+
+### MAX_SIGN_IN_FORM_TEXT_BYTES
+
+```rust
+pub const MAX_SIGN_IN_FORM_TEXT_BYTES: u32 = 1024;
 ```
 
 ### MAX_WEBHOOK_HEADERS

@@ -878,6 +878,7 @@ pub struct SignInHttpResponse {
     pub headers: Vec<(String, String)>,
     pub body: Vec<u8>,
     pub finished: bool,
+    pub form: Vec<SignInForm>,
 }
 ```
 
@@ -891,6 +892,8 @@ filters its headers.
 - `body`: Response body.
 - `finished`: True when the browser has nothing left to do: the host then serves
   its own finish page in place of `headers` and `body`.
+- `form`: Forms for the host to write in place of `headers` and `body`; it
+  accepts at most one.
 
 Implements: `Clone`, `Debug`, `Default`, `Eq`, `PartialEq`
 

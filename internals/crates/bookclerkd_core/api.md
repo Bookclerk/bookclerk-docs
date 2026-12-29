@@ -26,6 +26,7 @@ pub struct AppState {
     pub work_lock: Mutex<()>,
     pub discover_gate: Arc<Semaphore>,
     pub work_vectors: Arc<WorkVectors>,
+    pub taste_jobs: TasteJobs,
     pub integrations: Arc<RwLock<IntegrationRegistry>>,
     pub sources: Arc<RwLock<SourceRegistry>>,
     pub destinations: Arc<RwLock<DestinationRegistry>>,
@@ -73,6 +74,8 @@ Shared daemon state.
   the Tokio blocking pool (and starve accept / `/health`) under page refresh.
 - `work_vectors`: This node's in-memory index of the library's work vectors, read by
   search by meaning and "more like this".
+- `taste_jobs`: The jobs Discover's event consumer last queued for a change the
+  whole library reads.
 - `integrations`: Loaded integration guests used by watchers, the portal, and listening sync.
 - `sources`: Loaded storefront source guests used by scan, acquire, and discover.
 - `destinations`: Loaded output destinations that receive acquire artifacts.
