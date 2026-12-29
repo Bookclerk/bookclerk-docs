@@ -72,10 +72,21 @@ Implemented by: `&str`, `&String`, `&Url`, `String`, `Url`
 ### Error
 
 ```rust
-pub struct Error(/* private */);
+pub struct Error {
+    /* private fields */
+}
 ```
 
 Errors from [`Client`](#client) / [`RequestBuilder`](#requestbuilder).
+
+#### Error::status
+
+```rust
+pub fn status(&self) -> Option<StatusCode>
+```
+
+The HTTP status the server answered, when the request failed because
+of it ([`Response::error_for_status`](#responseerror_for_status)); `None` for any other failure.
 
 #### Error::is_timeout
 

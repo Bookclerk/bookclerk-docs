@@ -355,8 +355,9 @@ Failures from Audible login, library sync, licensing, or download/decrypt.
 - `Sync`: Library listing or metadata sync against Audible APIs failed.
 - `License`: Content license request was rejected or returned an unexpected payload.
 - `Throttled`: Audible refused a license because the account is downloading too
-  much (it throttles for a day or two). The host pauses automatic
-  downloads on the account instead of retrying into the throttle.
+  much (it throttles for a day or two), or answered another request
+  with HTTP 429. The host pauses automatic downloads on the account
+  instead of retrying into the throttle.
 - `NoAaxcAsset`: Adrm licenserequest returned 000307 — title is Widevine-only (no aaxc).
   - `asin`: Title ASIN that has no AAXC asset.
   - `message`: Upstream error detail from Audible.

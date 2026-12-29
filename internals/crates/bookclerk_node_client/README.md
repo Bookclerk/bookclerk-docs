@@ -1156,7 +1156,8 @@ pub async fn upload_catalog_file<S: UploadSource + ?Sized>(
 
 Streams offered file `index` of a catalog `upload` (`length` bytes
 read from `source`) to the library's upload endpoint, resuming an
-interrupted file where the library stands.
+interrupted file where the library stands, and waiting about five
+minutes for a library that does not answer (it may be restarting).
 
 ##### Errors
 

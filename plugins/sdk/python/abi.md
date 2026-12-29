@@ -5450,6 +5450,7 @@ false, so a guest that says nothing keeps the plain behaviour.
 - `ratingScale`: The scale the store rates on. The host keeps a patron's own rating in half stars and converts at the boundary (`docs/adr/store-personal- state.md`). The default is whole stars.
 - `wantedTitles`: True when `listWantedTitles` answers: the store keeps a list of titles the account holder wants to read. The host asks only stores that declare it.
 - `openTitles`: True when every title the store lists is free to download and needs no sign-in (public-domain recordings, a publisher's giveaways): the host calls `fetchTitle` for it with empty `credentials`. The host lets a patron add such a title to the library straight from its catalog record (`catalogDetail`, so `detailByProductId` must be true too), and keeps it under an account of its own making that holds no sign-in. Only valid with `portalAuthMode = none`; the store then counts as one that sells, so its titles are listed, priced (`priceCents = 0`) and shown on its feeds' shelves like any store's.
+- `storeRecords`: True when `fetchTitle` answers `FetchOptions.recordsOnly`: the store's own records of a title (`catalogRecord`, `annotations`) without its audio. The host then takes the audio from a copy it can reach and asks the store only for the records. A store that leaves it false is never sent `recordsOnly`.
 
 ### RatingScale
 
@@ -6203,6 +6204,7 @@ in-process. Packaging / naming knobs stay host-side.
 - `retainAaxFile`: Retired: hosts always send false and guests ignore it. A kept encrypted download plays only with its keys, which the host does not store.
 - `downloadSpeedLimitKbps`: Fetch speed cap in KB/s (`0` = unlimited).
 - `saveMetadataJson`: When true, hand back the store's catalog record of the title as a `catalogRecord` file.
+- `recordsOnly`: When true, hand back only the records `saveMetadataJson` and `downloadClipsBookmarks` ask for, and download no audio, cover or PDF: `PlainFetch.files` then holds at most one `catalogRecord` and one `annotations` file, or none when the store has neither, and `mediaKind`, the chapters and the cuts are ignored. A reply with any other file is refused. Answer with an error when the store did not answer, so the host can tell that from a title without records. Sent only to a storefront that declares `CatalogCapabilities.storeRecords`.
 
 ### FetchTitleParams
 

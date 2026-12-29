@@ -1108,6 +1108,7 @@ pub struct CatalogCapabilities {
     pub rating_scale: RatingScale,
     pub wanted_titles: bool,
     pub open_titles: bool,
+    pub store_records: bool,
 }
 ```
 
@@ -1173,6 +1174,11 @@ false, so a guest that says nothing keeps the plain behaviour.
   `portalAuthMode = none`; the store then counts as one that sells, so its
   titles are listed, priced (`priceCents = 0`) and shown on its feeds'
   shelves like any store's.
+- `store_records`: True when `fetchTitle` answers `FetchOptions.recordsOnly`: the store's
+  own records of a title (`catalogRecord`, `annotations`) without its
+  audio. The host then takes the audio from a copy it can reach and asks
+  the store only for the records. A store that leaves it false is never
+  sent `recordsOnly`.
 
 Implements: `Clone`, `Debug`, `Default`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`
 
@@ -2088,6 +2094,7 @@ pub struct FetchOptions {
     pub retain_aax_file: bool,
     pub download_speed_limit_kbps: u32,
     pub save_metadata_json: bool,
+    pub records_only: bool,
 }
 ```
 
@@ -2122,6 +2129,14 @@ in-process. Packaging / naming knobs stay host-side.
 - `download_speed_limit_kbps`: Fetch speed cap in KB/s (`0` = unlimited).
 - `save_metadata_json`: When true, hand back the store's catalog record of the title as a
   `catalogRecord` file.
+- `records_only`: When true, hand back only the records `saveMetadataJson` and
+  `downloadClipsBookmarks` ask for, and download no audio, cover or PDF:
+  `PlainFetch.files` then holds at most one `catalogRecord` and one
+  `annotations` file, or none when the store has neither, and
+  `mediaKind`, the chapters and the cuts are ignored. A reply with any
+  other file is refused. Answer with an error when the store did not
+  answer, so the host can tell that from a title without records. Sent
+  only to a storefront that declares `CatalogCapabilities.storeRecords`.
 
 Implements: `Clone`, `Debug`, `Default`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`
 

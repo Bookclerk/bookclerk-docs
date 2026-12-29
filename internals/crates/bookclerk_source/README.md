@@ -263,6 +263,21 @@ pub trait ContentSource: Send + Sync {
         'life2: 'async_trait,
         'life3: 'async_trait,
         'life4: 'async_trait,;
+    fn answers_store_records(&self) -> bool;
+    fn fetch_store_records<'life0, 'life1, 'life2, 'life3, 'life4, 'async_trait>(
+        &'life0 self,
+        scope: &'life1 SourceScope,
+        account_id: &'life2 str,
+        title_id: &'life3 str,
+        opts: &'life4 FetchOptions,
+    ) -> Pin<Box<dyn Future<Output = Result<StoreRecords>> + Send + 'async_trait>>
+    where
+        Self: 'async_trait,
+        'life0: 'async_trait,
+        'life1: 'async_trait,
+        'life2: 'async_trait,
+        'life3: 'async_trait,
+        'life4: 'async_trait,;
     fn config_options(&self) -> &'static [SourceConfigOption];
     fn inspect_title<'life0, 'life1, 'life2, 'life3, 'life4, 'async_trait>(
         &'life0 self,
@@ -693,6 +708,58 @@ Fetch everything needed to acquire one title (no storage writes).
 `title_id` is the source-native product id (Audible ASIN or Libro ISBN).
 Auth is loaded through `scope`; `opts.files_dir` carries the
 `BOOKCLERK_FILES_DIR` path for CDM / Widevine resolution.
+
+#### ContentSource::answers_store_records
+
+```rust
+fn answers_store_records(&self) -> bool
+```
+
+Whether [`Self::fetch_store_records`](#contentsourcefetch_store_records) answers: the store hands back
+its own records of a title without the audio (the guest's declared
+`CatalogCapabilities.storeRecords`).
+
+Default: `false`, so a title whose records only the store has is
+downloaded whole.
+
+#### ContentSource::fetch_store_records
+
+```rust
+fn fetch_store_records<'life0, 'life1, 'life2, 'life3, 'life4, 'async_trait>(
+    &'life0 self,
+    scope: &'life1 SourceScope,
+    account_id: &'life2 str,
+    title_id: &'life3 str,
+    opts: &'life4 FetchOptions,
+) -> Pin<Box<dyn Future<Output = Result<StoreRecords>> + Send + 'async_trait>>
+where
+    Self: 'async_trait,
+    'life0: 'async_trait,
+    'life1: 'async_trait,
+    'life2: 'async_trait,
+    'life3: 'async_trait,
+    'life4: 'async_trait,
+```
+
+Fetches only the store's own records of a title: its catalog record
+when `opts.download.save_metadata_json`, and the account's clips and
+bookmarks when `opts.download.download_clips_bookmarks`.
+
+The audio comes from somewhere else (a copy the library holds), so
+none is downloaded. The files lie in a folder under
+`opts.cache_dir`, which the caller removes.
+
+##### Returns
+
+The records' files; one the store does not have is `None`, and so is
+one that failed while the other arrived.
+
+##### Errors
+
+Returns the source's error when no record arrived because the store
+did not answer, and [`SourceError::RateLimited`](../bookclerk_storefront/README.md#sourceerror) whenever it asked
+to slow down. The
+default answers that the source has no such fetch.
 
 #### ContentSource::config_options
 

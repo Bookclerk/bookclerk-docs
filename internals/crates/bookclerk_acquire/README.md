@@ -965,8 +965,8 @@ Request to acquire a single title.
   another one acquired when the title's listing is linked to it in the
   meantime.
 - `slow_down`: Raised when the store asks to slow down in a way the acquire's result
-  does not say: it refused only the companion PDF. The default is a
-  signal nobody else reads.
+  does not say: it refused only the companion PDF or its records of the
+  title. The default is a signal nobody else reads.
 
 Implements: `Clone`, `Debug`
 
@@ -994,11 +994,12 @@ Result after a successful acquire.
 - `matched_existing`: True when an existing file was matched and no download ran.
 - `from_library`: True when the audio was taken from the copy a library this install
   joined already held, instead of fetched from the store.
-- `store_fetches`: How many times this acquire downloaded the title (or its companion
-  PDF) from the store: 0 for a copy matched in storage or taken from a
-  joined library, 1 for a store download (even one a better copy from
-  a joined library replaced afterwards), 2 when that library copy then
-  failed packaging and the store was asked again. Download pacing
+- `store_fetches`: How many times this acquire asked the store for the title, its
+  companion PDF or its records alone (the clips a taken copy lacks):
+  0 for a copy matched in storage or taken from a joined library, 1 for
+  a store download (even one a better copy from a joined library
+  replaced afterwards), 2 when that library copy then failed packaging
+  and the store was asked again. Download pacing
   counts each against the account (`bookclerk_library::pacing`).
 - `copies`: Each copy this acquire wrote or found on a destination, and the ones
   whose writes failed; recorded as the edition's copies

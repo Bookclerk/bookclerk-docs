@@ -20,6 +20,7 @@ checks are sans-IO so the fuzz targets and the host run the same code.
 | [`same_media_support`](#same_media_support) | function | Whether two declarations name the same kinds, ignoring order and repeats: the host requires `describe()` to say what `plugin.toml` says. |
 | [`check_record_kinds`](#check_record_kinds) | function | Checks one record's kinds against the plugin's declaration. |
 | [`validate_plain_fetch`](#validate_plain_fetch) | function | Checks a `fetchTitle` reply against the plugin's declaration. |
+| [`validate_store_records`](#validate_store_records) | function | Checks the reply to a `fetchTitle` that asked for the store's records only (`FetchOptions.recordsOnly`). |
 | [`valid_fetch_key`](#valid_fetch_key) | function | Whether `key` is a well-formed fetched-file key: 1 to `maxFetchKeyBytes` bytes of `[a-z0-9-]`, and not a name Windows keeps for a device (`con`, `prn`, `aux`, `nul`, `com0`-`com9`, `lpt0`-`lpt9`). |
 | [`decode_plain_fetch_bytes`](#decode_plain_fetch_bytes) | function | Decodes an unpacked single-segment Cap'n Proto message whose root is a `PlainFetch`, with a traversal budget derived from the input size. |
 | [`encode_plain_fetch_bytes`](#encode_plain_fetch_bytes) | function | Encodes `fetch` as an unpacked single-segment Cap'n Proto message, the inverse of `decode_plain_fetch_bytes`. The file bodies become capabilities, which a standalone message drops. |
@@ -76,6 +77,7 @@ pub enum FetchError {
     SecondCatalogRecord,
     SecondAnnotations,
     SecondCompanionPdf,
+    NotARecord { index: usize },
 }
 ```
 
@@ -101,6 +103,9 @@ Why a `fetchTitle` reply ([`PlainFetch`](fetch_stream.md#plainfetch)) was refuse
 - `SecondCatalogRecord`: The reply listed more than one `catalogRecord`.
 - `SecondAnnotations`: The reply listed more than one `annotations` file.
 - `SecondCompanionPdf`: The reply listed more than one `companionPdf`.
+- `NotARecord`: The reply to a records-only fetch listed a file that is neither a
+  `catalogRecord` nor an `annotations` file.
+  - `index`: Index of the file in `files`.
 
 Implements: `Clone`, `Debug`, `Display`, `Eq`, `Error`, `PartialEq`
 
@@ -200,6 +205,28 @@ files in all.
 
 Returns the first [`FetchError`](#fetcherror) the reply breaks, checking the carrier
 before the files.
+
+### validate_store_records
+
+```rust
+pub fn validate_store_records(fetch: &PlainFetch) -> Result<(), FetchError>
+```
+
+Checks the reply to a `fetchTitle` that asked for the store's records
+only (`FetchOptions.recordsOnly`).
+
+Every file must be a `catalogRecord` or an `annotations` file, at most
+one of each, with a unique well-formed key. No file at all is a title
+the store has no records of. The carrier says nothing here (there is no
+audio) and is not checked.
+
+#### Arguments
+
+* `fetch` - The guest's reply (untrusted).
+
+#### Errors
+
+Returns the first [`FetchError`](#fetcherror) the reply breaks, in file order.
 
 ### valid_fetch_key
 

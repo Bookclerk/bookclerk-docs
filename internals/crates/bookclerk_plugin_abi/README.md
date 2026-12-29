@@ -718,6 +718,7 @@ RPC). Product spawn requires `plugin.toml` `api_version = 3`. There is no
 - [`media::valid_fetch_key`](media.md#valid_fetch_key)
 - [`media::validate_media_support`](media.md#validate_media_support)
 - [`media::validate_plain_fetch`](media.md#validate_plain_fetch)
+- [`media::validate_store_records`](media.md#validate_store_records)
 - [`media::FetchError`](media.md#fetcherror)
 - [`media::MediaError`](media.md#mediaerror)
 - [`metadata_editions::decode_metadata_editions_bytes`](metadata_editions.md#decode_metadata_editions_bytes)

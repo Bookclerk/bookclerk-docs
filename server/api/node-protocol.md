@@ -1526,7 +1526,7 @@ A `text/plain` body: a string.
   - `status` *string*, **required** — Stable outcome: `received`, `partial` (a part that is not the file's last was taken), `committed`, `taking` (an offered copy's commit is still running on the library: commit again to wait for it), `lost`, `refused`, `misdirected`, `unauthorized`, `unavailable`.
   - `reason` *string or null* — Why, for `refused`, and `resume` for an `unavailable` part that does not continue the open file at [`Self::offset`].
   - `offset` *integer (int64) or null* — For `partial`, and an `unavailable` part with reason `resume`: the offset of the next byte of the file the owner needs. At least 0.
-- `503` — Staging or the upload record is unavailable, or the file lock timed out; retry (`unavailable`). With reason `resume`, a part did not start where the open file stands, or broke part way: send the file from `offset` (0 when no write is open here). Body: [`UploadAnswer`](schemas.md#uploadanswer) (`application/json`)
+- `503` — Staging or the upload record is unavailable, or the file lock timed out; retry (`unavailable`). With reason `resume`, a part did not start where the file stands, broke part way, or ended a file whose earlier bytes were damaged on disk: send the file from `offset` (0 when nothing of it is kept here). Body: [`UploadAnswer`](schemas.md#uploadanswer) (`application/json`)
   - `status` *string*, **required** — Stable outcome: `received`, `partial` (a part that is not the file's last was taken), `committed`, `taking` (an offered copy's commit is still running on the library: commit again to wait for it), `lost`, `refused`, `misdirected`, `unauthorized`, `unavailable`.
   - `reason` *string or null* — Why, for `refused`, and `resume` for an `unavailable` part that does not continue the open file at [`Self::offset`].
   - `offset` *integer (int64) or null* — For `partial`, and an `unavailable` part with reason `resume`: the offset of the next byte of the file the owner needs. At least 0.
@@ -1873,7 +1873,7 @@ Schema:
 }
 ```
 
-Status `503`: Staging or the upload record is unavailable, or the file lock timed out; retry (`unavailable`). With reason `resume`, a part did not start where the open file stands, or broke part way: send the file from `offset` (0 when no write is open here).
+Status `503`: Staging or the upload record is unavailable, or the file lock timed out; retry (`unavailable`). With reason `resume`, a part did not start where the file stands, broke part way, or ended a file whose earlier bytes were damaged on disk: send the file from `offset` (0 when nothing of it is kept here).
 
 ```json
 {
