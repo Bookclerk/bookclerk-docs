@@ -41,6 +41,8 @@ same code. See `docs/internals/model-packs.md`.
 | [`SpeechManifest`](#speechmanifest) | struct | `model.json` of one speech model. |
 | [`TdtDecoderSpec`](#tdtdecoderspec) | struct | The decoder and joint graph of a transducer with a duration head. |
 | [`TdtEncoderSpec`](#tdtencoderspec) | struct | The encoder graph of a transducer model and the names it uses. |
+| [`TokenTable`](#tokentable) | struct | The text of every token of a model, by token id. |
+| [`WhisperSpec`](#whisperspec) | struct | What differs between Whisper models, and the files of one. |
 | [`Element`](#element) | enum | Element type of a token table. |
 | [`Pooling`](#pooling) | enum | How the graph's output becomes one vector per text. |
 | [`ModelKind`](#modelkind) | enum | What a `model.json` with a `kind` describes. A description without the field is an embedding model's (`crate::PackManifest`). |
@@ -75,6 +77,15 @@ same code. See `docs/internals/model-packs.md`.
 | [`MAX_VOCABULARY_PIECES`](#max_vocabulary_pieces) | constant | Most pieces a vocabulary lists. |
 | [`MAX_WIDTH`](#max_width) | constant | Largest width of an encoder frame or of a decoder state. |
 | [`SPEECH_FORMAT`](#speech_format) | constant | Layout version of a speech model description (`format` in `model.json`). |
+| [`MAX_ALIGNMENT_HEADS`](#max_alignment_heads) | constant | Most alignment heads a Whisper description lists. |
+| [`MAX_SUPPRESSED_TOKENS`](#max_suppressed_tokens) | constant | Most token ids a list of tokens the decoder may not write holds. |
+| [`MAX_TOKENS`](#max_tokens) | constant | Most tokens a token table lists. |
+| [`MAX_TOKEN_BYTES`](#max_token_bytes) | constant | Most bytes of one token's text. |
+| [`MAX_WHISPER_CONTEXT`](#max_whisper_context) | constant | Most tokens the decoder reads and writes in one run. |
+| [`MAX_WHISPER_LAYERS`](#max_whisper_layers) | constant | Most decoder layers a Whisper description lists (the largest published model has 32). |
+| [`TOKENS_HEADER_BYTES`](#tokens_header_bytes) | constant | Bytes before the first token of a token table: the signature and the token count. |
+| [`TOKENS_MAGIC`](#tokens_magic) | constant | First bytes of a token table. |
+| [`WHISPER_WINDOW_MS`](#whisper_window_ms) | constant | Longest audio one Whisper run hears, in milliseconds: the model's window. |
 
 ## Structs
 
@@ -638,7 +649,7 @@ pub struct SpeechManifest {
     pub languages: Vec<LanguageTag>,
     pub max_audio_ms: u32,
     pub word_times: bool,
-    pub features: FeatureSpec,
+    pub features: Option<FeatureSpec>,
     pub architecture: SpeechArchitecture,
     pub vocabulary: Vec<String>,
 }
@@ -654,11 +665,11 @@ pub struct SpeechManifest {
 - `languages`: Languages the model transcribes, ascending and each once.
 - `max_audio_ms`: Longest audio one run takes, in milliseconds.
 - `word_times`: Whether the model gives a time for every word.
-- `features`: How samples become the encoder's input.
+- `features`: How samples become a transducer's input; absent for Whisper.
 - `architecture`: The graphs and how they are run.
 - `vocabulary`: The vocabulary: piece `n` is the text of token `n`. A piece that
   starts with `▁` (U+2581) starts a word. The blank is the token
-  after the last piece.
+  after the last piece. Empty, and not written, for Whisper.
 
 #### SpeechManifest::parse
 
@@ -776,6 +787,165 @@ The encoder graph of a transducer model and the names it uses.
 
 Implements: `Clone`, `Debug`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`
 
+### TokenTable
+
+```rust
+pub struct TokenTable {
+    /* private fields */
+}
+```
+
+The text of every token of a model, by token id.
+
+The file is the signature [`TOKENS_MAGIC`](#tokens_magic), the token count as a
+little-endian `u32`, then for each token one byte with its length and
+that many bytes of text. A token's text need not be whole UTF-8
+characters: a character may be split over tokens.
+
+#### TokenTable::parse
+
+```rust
+pub fn parse(bytes: &[u8], tokens: usize) -> Result<Self, PackError>
+```
+
+Reads a token table.
+
+##### Arguments
+
+* `bytes` - The whole file.
+* `tokens` - Tokens the model description says it lists.
+
+##### Errors
+
+[`PackError::Tokens`](#packerror) when the signature is wrong, the count is not
+`tokens` or over [`MAX_TOKENS`](#max_tokens), a token is longer than
+[`MAX_TOKEN_BYTES`](#max_token_bytes), or the file ends early or late.
+
+#### TokenTable::encode
+
+```rust
+pub fn encode(pieces: &[&[u8]]) -> Result<Vec<u8>, PackError>
+```
+
+Writes a token table that [`TokenTable::parse`](#tokentableparse) reads.
+
+##### Arguments
+
+* `pieces` - The text of each token, by token id.
+
+##### Errors
+
+[`PackError::Tokens`](#packerror) for more than [`MAX_TOKENS`](#max_tokens) tokens or a
+token over [`MAX_TOKEN_BYTES`](#max_token_bytes).
+
+#### TokenTable::len
+
+```rust
+pub fn len(&self) -> usize
+```
+
+Tokens listed.
+
+#### TokenTable::is_empty
+
+```rust
+pub fn is_empty(&self) -> bool
+```
+
+Whether the table lists no token.
+
+#### TokenTable::piece
+
+```rust
+pub fn piece(&self, token: usize) -> Option<&[u8]>
+```
+
+The text of a token; `None` for an id the table does not list.
+
+Implements: `Clone`, `Debug`, `Eq`, `PartialEq`
+
+### WhisperSpec
+
+```rust
+pub struct WhisperSpec {
+    pub encoder: PackFile,
+    pub decoder: PackFile,
+    pub decoder_with_past: PackFile,
+    pub tokens: PackFile,
+    pub mel_bins: u32,
+    pub width: u32,
+    pub layers: u32,
+    pub vocabulary: u32,
+    pub max_tokens: u32,
+    pub alignment_heads: u32,
+    pub end_of_text: u32,
+    pub start_of_transcript: u32,
+    pub transcribe: u32,
+    pub start_of_previous: u32,
+    pub no_timestamps: u32,
+    pub first_timestamp: u32,
+    pub language_tokens: Vec<u32>,
+    pub suppress: Vec<u32>,
+    pub begin_suppress: Vec<u32>,
+}
+```
+
+What differs between Whisper models, and the files of one.
+
+The three graphs keep the names of the Hugging Face export:
+
+- the encoder takes `input_features`, 32-bit floats
+  `[1, mel_bins, 3000]`, and gives `last_hidden_state`,
+  `[1, 1500, width]`;
+- the first decoder step takes `input_ids` `[1, tokens]` and
+  `encoder_hidden_states`, and gives `logits`
+  `[1, tokens, vocabulary]` and, per layer `n`,
+  `present.<n>.decoder.key`, `present.<n>.decoder.value`,
+  `present.<n>.encoder.key` and `present.<n>.encoder.value`;
+- every later step takes `input_ids` `[1, 1]` and the same values as
+  `past_key_values.<n>.…`, and gives `logits` and the decoder half of
+  `present.<n>.…`.
+
+With `alignment_heads` above zero both decoder graphs also give
+`alignment_attention`, `[1, alignment_heads, tokens, 1500]`: how much
+each token listened to each 20 ms of the audio.
+
+**Fields**
+
+- `encoder`: The encoder graph.
+- `decoder`: The decoder graph for the first step, which reads the whole prompt.
+- `decoder_with_past`: The decoder graph for every later step, which reads one token and
+  the values the step before gave.
+- `tokens`: The token table ([`TokenTable`](#tokentable)).
+- `mel_bins`: Mel bands per frame, 1 to [`crate::MAX_MEL_BINS`](#max_mel_bins).
+- `width`: Numbers per encoder frame, 1 to [`crate::MAX_WIDTH`](#max_width).
+- `layers`: Decoder layers, 1 to [`MAX_WHISPER_LAYERS`](#max_whisper_layers).
+- `vocabulary`: Tokens the model knows: logits per position, and tokens in the
+  table. At most [`MAX_TOKENS`](#max_tokens).
+- `max_tokens`: Most tokens one run reads and writes together, prompt included.
+- `alignment_heads`: Heads in `alignment_attention`; 0 for graphs without it.
+- `end_of_text`: The token that ends a transcript. Every token below it is text.
+- `start_of_transcript`: The token that starts a transcript.
+- `transcribe`: The token that asks for a transcript in the spoken language.
+- `start_of_previous`: The token that starts text given as what was said before; hints
+  follow it.
+- `no_timestamps`: The token that asks for text without time marks.
+- `first_timestamp`: The first time mark. It and every token after it is never written.
+- `language_tokens`: The token of each language, in the order of the description's
+  `languages`.
+- `suppress`: Tokens never written, ascending.
+- `begin_suppress`: Tokens not written first, ascending.
+
+#### WhisperSpec::files
+
+```rust
+pub fn files(&self) -> [&PackFile; 4]
+```
+
+Every file of the model.
+
+Implements: `Clone`, `Debug`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`
+
 ## Enums
 
 ### Element
@@ -847,6 +1017,7 @@ Implements: `Clone`, `Copy`, `Debug`, `Deserialize<'de>`, `Eq`, `Hash`, `Partial
 ```rust
 pub enum SpeechArchitecture {
     Tdt { encoder: TdtEncoderSpec, decoder: TdtDecoderSpec },
+    Whisper(WhisperSpec),
 }
 ```
 
@@ -858,6 +1029,10 @@ How a speech model is built, with its graphs.
   run once per audio and a decoder run once per token.
   - `encoder`: The encoder.
   - `decoder`: The decoder and joint.
+- `Whisper`: An OpenAI Whisper model: an encoder run once per audio and a
+  decoder that writes one token per run. Its description has no
+  `features` and no `vocabulary`: the features are the same for
+  every Whisper model, and the vocabulary is a file.
 
 Implements: `Clone`, `Debug`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`
 
@@ -932,6 +1107,7 @@ pub enum PackError {
     RowsHead(String),
     RowsBlock(usize),
     RowsOrder,
+    Tokens(&'static str),
 }
 ```
 
@@ -956,6 +1132,8 @@ Why a model directory's file was refused.
 - `RowsHead`: A row pack's head is not the one the model description lists.
 - `RowsBlock`: The numbered block of a row pack is not what the pack's head lists.
 - `RowsOrder`: A row pack's token ids are not strictly ascending.
+- `Tokens`: A token table is not the layout [`TokenTable`](#tokentable) reads; the text
+  says which rule it breaks.
 
 Implements: `Clone`, `Debug`, `Display`, `Eq`, `Error`, `PartialEq`
 
@@ -1242,3 +1420,78 @@ pub const SPEECH_FORMAT: u32 = 1;
 ```
 
 Layout version of a speech model description (`format` in `model.json`).
+
+### MAX_ALIGNMENT_HEADS
+
+```rust
+pub const MAX_ALIGNMENT_HEADS: u32 = 64;
+```
+
+Most alignment heads a Whisper description lists.
+
+### MAX_SUPPRESSED_TOKENS
+
+```rust
+pub const MAX_SUPPRESSED_TOKENS: usize = 1024;
+```
+
+Most token ids a list of tokens the decoder may not write holds.
+
+### MAX_TOKENS
+
+```rust
+pub const MAX_TOKENS: usize = 65_536;
+```
+
+Most tokens a token table lists.
+
+### MAX_TOKEN_BYTES
+
+```rust
+pub const MAX_TOKEN_BYTES: usize = 128;
+```
+
+Most bytes of one token's text.
+
+### MAX_WHISPER_CONTEXT
+
+```rust
+pub const MAX_WHISPER_CONTEXT: u32 = 4096;
+```
+
+Most tokens the decoder reads and writes in one run.
+
+### MAX_WHISPER_LAYERS
+
+```rust
+pub const MAX_WHISPER_LAYERS: u32 = 32;
+```
+
+Most decoder layers a Whisper description lists (the largest published
+model has 32).
+
+### TOKENS_HEADER_BYTES
+
+```rust
+pub const TOKENS_HEADER_BYTES: usize = 12;
+```
+
+Bytes before the first token of a token table: the signature and the
+token count.
+
+### TOKENS_MAGIC
+
+```rust
+pub const TOKENS_MAGIC: [u8; 8] = _;
+```
+
+First bytes of a token table.
+
+### WHISPER_WINDOW_MS
+
+```rust
+pub const WHISPER_WINDOW_MS: u32 = 30_000;
+```
+
+Longest audio one Whisper run hears, in milliseconds: the model's
+window.

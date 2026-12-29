@@ -8,7 +8,9 @@ serves every model directory it finds under `models/` in its data
 directory. The host puts verified model files in that directory and
 removes them.
 
-A run goes through four modules:
+[`model`](model.md) holds a loaded model and runs it by its architecture.
+
+A run of a transducer (Parakeet) goes through three modules:
 
 1. [`features`](features.md) turns the samples into the log-mel features the model
    was trained on.
@@ -16,7 +18,10 @@ A run goes through four modules:
    tokens with `rten`.
 3. [`words`](words.md) joins the tokens' vocabulary pieces into words, each with
    its time.
-4. [`model`](model.md) holds a loaded model and ties the three together.
+
+A run of a Whisper model is in [`whisper`]: its own features, a
+decoder that writes text token by token after a prompt that may hold
+hints, and word times from the decoder's attention.
 
 The layout of a model directory is described in
 `docs/internals/speech-model-packs.md`.
@@ -32,6 +37,7 @@ The layout of a model directory is described in
 - [`model`](model.md): A speech model directory: what is in it, and the model loaded from it.
 - [`plugin`](plugin.md): The plugin's `ai` entrypoint over the model directories on disk.
 - [`tdt`](tdt.md): Running a token-and-duration transducer (NVIDIA Parakeet TDT) with `rten`, an ONNX runtime written in Rust.
+- [`whisper`](whisper/README.md): Transcribing with an OpenAI Whisper model.
 - [`words`](words.md): Decoded tokens to a transcript: one line of text and a time for every word.
 
 ## Constants

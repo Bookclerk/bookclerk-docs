@@ -11,6 +11,7 @@ prepares them to run.
 | --- | --- | --- |
 | [`Listing`](#listing) | struct | What `inspect` found in a model directory. |
 | [`LoadedModel`](#loadedmodel) | struct | A model in memory, ready to transcribe. |
+| [`Heard`](#heard) | struct | A transcript and the language it is in. |
 | [`ModelError`](#modelerror) | enum | Why a model directory could not be listed, loaded or run. |
 | [`inspect`](#inspect) | function | Looks at a model directory without loading the model. |
 | [`load`](#load) | function | Loads a listed model. |
@@ -72,10 +73,31 @@ pub fn speaks(&self, tag: &str) -> bool
 Whether the model transcribes a language, by the tag's first part
 (`en` for `en-GB`), whatever its case.
 
+#### LoadedModel::hint_tokens
+
+```rust
+pub fn hint_tokens(&self, text: &str) -> Option<Vec<u32>>
+```
+
+The tokens a text takes when it is passed to the model as a hint.
+
+##### Arguments
+
+* `text` - The text.
+
+##### Returns
+
+The token ids; `None` for a model that takes no hints.
+
 #### LoadedModel::transcribe
 
 ```rust
-pub fn transcribe(&self, samples: &[i16]) -> Result<Transcript, ModelError>
+pub fn transcribe(
+    &self,
+    samples: &[i16],
+    language: Option<&str>,
+    hints: &[String],
+) -> Result<Heard, ModelError>
 ```
 
 Transcribes one piece of audio.
@@ -84,17 +106,43 @@ Transcribes one piece of audio.
 
 * `samples` - One channel of 16-bit audio at 16 kHz, no longer than
   the model listed.
+* `language` - The language spoken, when known. A Whisper model
+  writes in it and otherwise in the language it hears; a
+  transducer writes what it hears either way.
+* `hints` - Names and words the audio may hold. A Whisper model
+  spells them as given; a transducer does not use them, as no way
+  to pass them was measured to help (`docs/adr/transcripts.md`).
 
 ##### Returns
 
-The transcript; empty for audio shorter than one feature frame or
-without speech.
+The transcript, empty for audio shorter than one feature frame or
+without speech, and the language when the model says which it
+wrote in.
 
 ##### Errors
 
 When a graph fails or the model gives more text than a reply holds.
 
 Implements: `Debug`
+
+### Heard
+
+```rust
+pub struct Heard {
+    pub transcript: Transcript,
+    pub language: Option<String>,
+}
+```
+
+A transcript and the language it is in.
+
+**Fields**
+
+- `transcript`: The text, its words and how sure the model was.
+- `language`: The language the model wrote in, when the model says: a tag the
+  model description lists.
+
+Implements: `Clone`, `Debug`, `PartialEq`
 
 ## Enums
 
@@ -126,7 +174,7 @@ Why a model directory could not be listed, loaded or run.
 - `Engine`: A graph could not be loaded or run.
 - `Words`: The model gave more text than a reply holds.
 
-Implements: `Clone`, `Debug`, `Display`, `Eq`, `Error`, `From<EngineError>`, `From<PackError>`, `From<WordsError>`, `PartialEq`
+Implements: `Clone`, `Debug`, `Display`, `Eq`, `Error`, `From<EngineError>`, `From<PackError>`, `From<WhisperError>`, `From<WordsError>`, `PartialEq`
 
 ## Functions
 

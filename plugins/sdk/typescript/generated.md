@@ -7310,6 +7310,18 @@ The store the copy was downloaded from, as its plugin's plain id
 (`libro`); absent for an upload or when the library does not know.
 Omitted when absent (wire zero value).
 
+##### storeIdentifiers
+
+```ts
+storeIdentifiers: Identifier[];
+```
+
+Those of `identifiers` that are the product id of the edition at the
+store this copy came from (`store`); empty when `store` is absent or it
+numbers its products with ids of its own. The rest may be another
+store's, or come from a lookup that found them by the title, so only
+these say for certain what the audio is a copy of.
+
 ##### workId?
 
 ```ts
