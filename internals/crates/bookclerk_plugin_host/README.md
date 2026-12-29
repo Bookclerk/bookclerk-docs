@@ -3854,8 +3854,9 @@ The resolved path, as for [`Self::check_read`](#protectedpathscheck_read).
 
 ##### Errors
 
-As [`Self::check_read`](#protectedpathscheck_read), and [`PathRefusal::Holds`](#pathrefusal) when a protected
-folder is inside it.
+As [`Self::check_read`](#protectedpathscheck_read), except that a folder in the files directory
+is not refused for the system folder that one is under, and
+[`PathRefusal::Holds`](#pathrefusal) when a protected folder is inside it.
 
 Implements: `Clone`, `Debug`
 
@@ -8657,7 +8658,8 @@ Accepts either:
 - `$dir/<name>/plugin.toml` (one plugin per subdirectory).
 
 Duplicate [`PluginKey`](../bookclerk_plugin_catalog/README.md#pluginkey) values are a hard error. Duplicate aliases from
-different PluginKeys are also a hard error (invalid installation state).
+different PluginKeys are also a hard error (invalid installation state). A
+`plugin.toml` this host can't read only leaves its own plugin out.
 
 #### Errors
 

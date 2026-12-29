@@ -14,7 +14,7 @@ pub fn package_server(root: &Path, version: &str) -> Result<PathBuf>
 Packages the server as a Debian package.
 
 Builds the platform bundle ([`package::package_platform`]: the hosts, the
-helpers, `workerd` and the platform plugins), adds the web app, the
+helpers, `workerd`, the platform plugins and the web app), adds the
 systemd unit, the `bookclerk` command and the maintainer scripts from
 `packaging/server/`, and runs `dpkg-deb`. The package needs no webview,
 so it installs on a computer without a screen.

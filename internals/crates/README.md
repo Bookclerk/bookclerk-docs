@@ -64,6 +64,7 @@ The crates the hosts are built from. Not a stable API.
 | [`bookclerk_node_client`](bookclerk_node_client/README.md) | Branch-node client: enrollment, the pinned owner socket, heartbeats, claimed work, token write-back, wakes and resume |
 | [`bookclerk_node_proto`](bookclerk_node_proto/README.md) | Branch-node protocol: node API frames, handshake signatures, key checks, and sealed boxes |
 | [`bookclerk_observability`](bookclerk_observability/README.md) | Observability destinations: the observability settings document, head sampling, per-destination buffers, OTLP batches and built-in metrics |
+| [`bookclerk_paths`](bookclerk_paths/README.md) | Path resolution that also works inside a Windows AppContainer |
 | [`bookclerk_player_api`](bookclerk_player_api/README.md) | Sans-IO request parsers, response shapes and Socket.io framing of the host's /player API for audiobook player apps |
 | [`bookclerk_player_engine`](bookclerk_player_engine/README.md) | Native playback for the desktop window: speed change, rate conversion and one-track playback over PCM from the media worker |
 | [`bookclerk_plugin_abi_sql`](bookclerk_plugin_abi_sql/README.md) | BookclerkSQL types, grammar and guest admission of the Bookclerk plugin ABI |

@@ -157,16 +157,15 @@ pub fn stage_desktop_runtime(root: &Path, version: &str) -> Result<PathBuf>
 Stages the host runtime the desktop app's packages carry.
 
 Builds the platform bundle ([`package_platform`]: release helpers,
-`workerd` and the platform plugins), adds the web app (`ui/dist`), and
-leaves the result in `target/desktop-runtime/`, where the packaging
-config picks it up. The bundle's install ledger and lock are dropped, as
-the container image does: the app's files directory keeps its own. So
-is `bookclerkd`, since the app runs the host in-process. The `bookclerk`
-command stays, beside the helpers it needs; each package puts it on the
-`PATH` where it can. The license files name the window's own crates too.
-On Windows the script that does so
-(`packaging/desktop/path.ps1`) goes in too, with the icon Windows shows on
-the app's notifications (`bookclerk.png`).
+`workerd`, the platform plugins and the web app) and leaves the result in
+`target/desktop-runtime/`, where the packaging config picks it up. The
+bundle's install ledger and lock are dropped, as the container image
+does: the app's files directory keeps its own. So is `bookclerkd`, since
+the app runs the host in-process. The `bookclerk` command stays, beside
+the helpers it needs; each package puts it on the `PATH` where it can. On
+Windows the script that does so (`packaging/desktop/path.ps1`) goes in
+too, with the icon Windows shows on the app's notifications
+(`bookclerk.png`). The license files name the window's own crates as well.
 
 #### Arguments
 

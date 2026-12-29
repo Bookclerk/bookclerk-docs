@@ -14,7 +14,7 @@ Dev workflow helpers for building and staging first-party plugin guests.
 
 ## Modules
 
-- [`notices`](notices.md): The license files every Bookclerk package carries (`cargo package-notices`): the project's `LICENSE` and `TRADEMARK.md`, and `THIRD-PARTY-NOTICES.txt`, which names the third-party software in the package with its license texts.
+- [`notices`](notices.md): The license files every Bookclerk package carries (`cargo package-notices`): the project's `LICENSE` and `TRADEMARK.md`, and `THIRD-PARTY-NOTICES.txt`, which names the third-party software in the package with its license texts. The same list goes into `sbom`'s `SBOM.cdx.json`, for programs.
 - [`package`](package.md): Release packaging aligned with `docs/plugins/registry.md` artifact naming.
 - [`plugins`](plugins.md): Directory-driven discovery, build, stage, and platform install for guests.
 - [`server_package`](server_package.md): The server's Debian package (`cargo package-server`): the platform bundle as a systemd service, for a computer without a screen.

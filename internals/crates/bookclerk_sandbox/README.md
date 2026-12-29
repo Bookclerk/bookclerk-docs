@@ -81,7 +81,6 @@ use so a missing jail can never pass silently.
 | [`spawn_diag_raw_stderr`](#spawn_diag_raw_stderr) | function | `true` when raw stage lines should be written to this process's stderr. |
 | [`spawn_diag_stderr_enabled`](#spawn_diag_stderr_enabled) | function | `true` when `BOOKCLERK_SPAWN_DIAG` is `1`, `true`, or `stderr`. |
 | [`truncate_utf8`](#truncate_utf8) | function | Copy `text` up to `max_bytes` without splitting a scalar value. |
-| [`canonicalize`](#canonicalize) | function | `std::fs::canonicalize` that also works inside a Windows AppContainer. |
 | [`create_process_path`](#create_process_path) | function | Path passed to `CreateProcess`, `Command`, or a child that parses Win32 paths. |
 | [`current_host_exe`](#current_host_exe) | function | The running executable where it is installed, following a link to it. |
 | [`helper_search_dirs`](#helper_search_dirs) | function | Directories a host searches for a helper it ships beside itself. |
@@ -126,6 +125,10 @@ use so a missing jail can never pass silently.
 | [`GATEWAY_WORKER_THREADS`](#gateway_worker_threads) | constant | Tokio worker threads for `bookclerk-workerd`. |
 | [`GATEWAY_MAX_BLOCKING_THREADS`](#gateway_max_blocking_threads) | constant | Blocking-pool ceiling for `bookclerk-workerd`. |
 | [`INFRASTRUCTURE_THREAD_BUDGET`](#infrastructure_thread_budget) | constant | Threads reserved for one native-behind-workerd session before `extraProcesses`. |
+
+## Re-exports
+
+- [`bookclerk_paths::canonicalize`](../bookclerk_paths/README.md#canonicalize)
 
 ## Modules
 
@@ -1723,31 +1726,6 @@ Copy `text` up to `max_bytes` without splitting a scalar value.
 
 A 4-byte cap of `café` is `caf`. The truncated text never reinterprets the
 leftover bytes of `é` as Latin-1.
-
-### canonicalize
-
-```rust
-pub fn canonicalize(path: &Path) -> Result<PathBuf>
-```
-
-[`std::fs::canonicalize`](https://doc.rust-lang.org/stable/std/fs/fn.canonicalize.html) that also works inside a Windows AppContainer.
-
-On Windows, `canonicalize` asks the mount manager for the DOS drive letter
-(`VOLUME_NAME_DOS`), which an AppContainer token may not query, so every
-path fails with "Access is denied" even when the file is readable. The
-fallback resolves the volume-relative final path from the open handle,
-re-attaches the caller's drive, and accepts it only when it opens as the
-very same file (volume serial + file index); otherwise the original error
-stands. `GetFinalPathNameByHandleW` follows reparse points; a junction to
-another volume yields a different identity and falls back to the original
-error. Callers that later reopen the returned path by name (rather than by
-the handle used here) still see the usual TOCTOU gap — this helper proves
-identity at the moment of canonicalize, not at a later open.
-
-#### Errors
-
-Returns the [`std::fs::canonicalize`](https://doc.rust-lang.org/stable/std/fs/fn.canonicalize.html) error when the path cannot be
-resolved (or, on Windows, cannot be proven identical by handle).
 
 ### create_process_path
 

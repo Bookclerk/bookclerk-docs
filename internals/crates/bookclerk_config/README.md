@@ -56,6 +56,7 @@ Product narrative: `docs/server/configuration.md`, `docs/server/diagnostics.md`.
 | [`FilterRule`](#filterrule) | struct | One rule of a destination filter: a field, one value of it, and its effect. |
 | [`PlacementFacts`](#placementfacts) | struct | What a destination filter knows about one book when an acquire starts. |
 | [`NodeLimits`](#nodelimits) | struct | The CPU and memory a node may use, as its cgroup limits them. |
+| [`FolderRules`](#folderrules) | struct | The folders no plugin may reach, and the exceptions. |
 | [`IntegrationsConfig`](#integrationsconfig) | struct | Connect-portal settings under `[integrations]`. |
 | [`PluginRegistryEntry`](#pluginregistryentry) | struct | One configured plugin registry source (`[[plugins.registries]]`). |
 | [`PluginsConfig`](#pluginsconfig) | struct | `[plugins]` — how external plugin guests are run. |
@@ -111,6 +112,7 @@ Product narrative: `docs/server/configuration.md`, `docs/server/diagnostics.md`.
 | [`FilterEffect`](#filtereffect) | enum | Whether a `FilterRule` lets matching books in or keeps them out. |
 | [`FilterField`](#filterfield) | enum | The book field a `FilterRule` matches one value of. |
 | [`PlacementMediaKind`](#placementmediakind) | enum | What a book is, as a destination filter sees it. |
+| [`FolderRefusal`](#folderrefusal) | enum | The protected folder that keeps a path out of a plugin's reach. |
 | [`SessionCgroups`](#sessioncgroups) | enum | `plugins.jail.session_cgroups`: whether the host makes a cgroup for each plugin session on Linux. |
 | [`WebhooksExposure`](#webhooksexposure) | enum | `plugins.webhooks`: whether the public webhook route is open. |
 | [`RelayedLevel`](#relayedlevel) | enum | The level a relayed line is logged at. |
@@ -2464,6 +2466,92 @@ The CPU and memory a node may use, as its cgroup limits them.
 
 Implements: `Clone`, `Copy`, `Debug`, `Eq`, `PartialEq`, `Serialize`
 
+### FolderRules
+
+```rust
+pub struct FolderRules {
+    /* private fields */
+}
+```
+
+The folders no plugin may reach, and the exceptions.
+
+Every path, also those asked about, must be absolute, resolved and in one
+comparison form: no `.` or `..`, and lower-cased where the file system
+ignores case.
+
+#### FolderRules::new
+
+```rust
+pub fn new(
+    system: Vec<PathBuf>,
+    holes: Vec<PathBuf>,
+    always: Vec<PathBuf>,
+    files_dir: Vec<PathBuf>,
+) -> Self
+```
+
+Rules over these folders.
+
+##### Arguments
+
+* `system` - The protected system folders.
+* `holes` - Folders inside those that stay reachable.
+* `always` - Folders protected even inside a hole or `files_dir`.
+* `files_dir` - Bookclerk's files directory, where it really is: this
+  lifts the protection of a system folder, so a name that may lead
+  elsewhere doesn't belong here.
+
+#### FolderRules::protect
+
+```rust
+pub fn protect(&mut self, folders: Vec<PathBuf>)
+```
+
+Protects more folders wherever they are.
+
+##### Arguments
+
+* `folders` - The folders or files.
+
+#### FolderRules::refuse_read
+
+```rust
+pub fn refuse_read(&self, path: &Path) -> Option<FolderRefusal<'_>>
+```
+
+Judges a path the host is about to read for a plugin.
+
+##### Arguments
+
+* `path` - The path.
+
+##### Returns
+
+Why it is refused, or `None` when it may be read.
+
+#### FolderRules::refuse_tree
+
+```rust
+pub fn refuse_tree(&self, folder: &Path) -> Option<FolderRefusal<'_>>
+```
+
+Judges a folder the host is about to hand a plugin whole.
+
+Unlike [`Self::refuse_read`](#folderrulesrefuse_read), a folder in the files directory is not
+refused for the system folder that one is under, and a folder that
+holds a protected one is refused.
+
+##### Arguments
+
+* `folder` - The folder.
+
+##### Returns
+
+Why it is refused, or `None` when it may be handed over.
+
+Implements: `Clone`, `Debug`
+
 ### IntegrationsConfig
 
 ```rust
@@ -4639,6 +4727,24 @@ The kind of a library title from its content kind label (`book`,
 else is a book.
 
 Implements: `Clone`, `ComposeSchema`, `Copy`, `Debug`, `Eq`, `PartialEq`, `Serialize`, `ToSchema`
+
+### FolderRefusal
+
+```rust
+pub enum FolderRefusal<'a> {
+    Inside(&'a Path),
+    Holds(&'a Path),
+}
+```
+
+The protected folder that keeps a path out of a plugin's reach.
+
+**Variants**
+
+- `Inside`: The path is this folder or inside it.
+- `Holds`: The path holds this folder.
+
+Implements: `Clone`, `Copy`, `Debug`, `Eq`, `PartialEq`
 
 ### SessionCgroups
 

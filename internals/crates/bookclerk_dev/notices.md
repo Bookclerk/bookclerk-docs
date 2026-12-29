@@ -3,6 +3,7 @@
 The license files every Bookclerk package carries (`cargo package-notices`):
 the project's `LICENSE` and `TRADEMARK.md`, and `THIRD-PARTY-NOTICES.txt`,
 which names the third-party software in the package with its license texts.
+The same list goes into `sbom`'s `SBOM.cdx.json`, for programs.
 
 The crates come from Cargo's own dependency graph, for the packages and
 features the build used, and their texts from the crates' sources. The npm
@@ -16,7 +17,7 @@ packages in the web app come from its build
 | [`Contents`](#contents) | struct | The crates one package is built from. |
 | [`write_license_files`](#write_license_files) | function | Writes the license files of a package built from `contents` for this computer's target into `dir`, replacing earlier ones. |
 | [`write_plugin_license_files`](#write_plugin_license_files) | function | Writes the license files of one plugin's archive into `dir`, replacing earlier ones: the notices list the crates or npm packages of that plugin only. |
-| [`require_license_files`](#require_license_files) | function | Checks that `dir` holds the license files every package carries. |
+| [`require_license_files`](#require_license_files) | function | Checks that `dir` holds the license files every package carries, and its software bill of materials. |
 | [`check_notices`](#check_notices) | function | Checks, without building anything, that the notices of every package can be written for every target Bookclerk ships: each crate and component has a license text, and no hand-kept component is left over. The packages include each plugin's archive (`cargo package-plugins`). Checks too that no program links FDK AAC with GPL code that has no exception for it. |
 
 ## Structs
@@ -133,7 +134,8 @@ is missing or out of date.
 pub fn require_license_files(dir: &Path) -> Result<()>
 ```
 
-Checks that `dir` holds the license files every package carries.
+Checks that `dir` holds the license files every package carries, and its
+software bill of materials.
 
 #### Arguments
 
@@ -142,7 +144,7 @@ Checks that `dir` holds the license files every package carries.
 #### Errors
 
 Returns an error naming the first file that is missing or empty, or
-notices this tool didn't write.
+notices or a bill of materials this tool didn't write.
 
 ### check_notices
 

@@ -340,6 +340,7 @@ submodules unless you need module-level docs.
 
 ## Re-exports
 
+- [`bookclerk_paths::canonicalize`](../../../internals/crates/bookclerk_paths/README.md#canonicalize)
 - [`bookclerk_plugin_abi::genre_labels`](../../../internals/crates/bookclerk_plugin_abi_wire/genre_labels.md)
 - [`bookclerk_plugin_abi::GenreLabel`](../../../internals/crates/bookclerk_plugin_abi_wire/generated.md#genrelabel)
 - [`bookclerk_plugin_abi::GenreLabelPiece`](../../../internals/crates/bookclerk_plugin_abi_wire/generated.md#genrelabelpiece)
