@@ -5326,7 +5326,7 @@ shows the problem and never redirects).
 - `code_challenge` (query) *string*, **required** — PKCE S256 challenge.
 - `code_challenge_method` (query) *string* — Must be `S256`.
 - `branch_name` (query) *string* — The name the branch asks to join as.
-- `shared_branch_offer` (query) *string* — `1` when the joining install offers to join as a shared branch ([`bookclerk_node_proto::SHARED_BRANCH_OFFER_PARAM`]).
+- `shared_branch_offer` (query) *string* — `1` when the joining install offers to join as a shared branch ([`crate::SHARED_BRANCH_OFFER_PARAM`]).
 
 ### Responses
 

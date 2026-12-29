@@ -29,6 +29,10 @@ Sign-in, user administration and enrollment handlers live in the daemon.
 | [`SESSION_COOKIE`](#session_cookie) | constant | HttpOnly cookie name for the operator session id (hashed before persist). |
 | [`PORTAL_SESSION_COOKIE`](#portal_session_cookie) | constant | HttpOnly cookie name for the portal session id (hashed before persist). |
 
+## Re-exports
+
+- [`bookclerk_config::peer_is_trusted`](../bookclerk_config/README.md#peer_is_trusted)
+
 ## Structs
 
 ### ClientAttempt

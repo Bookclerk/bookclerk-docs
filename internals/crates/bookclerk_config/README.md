@@ -128,6 +128,8 @@ Product narrative: `docs/server/configuration.md`, `docs/server/diagnostics.md`.
 | [`replace_file`](#replace_file) | function | Replace `to` with `from`, both in the same directory. `to` may already exist; on Windows this goes through `MoveFileExW` with `MOVEFILE_REPLACE_EXISTING \| MOVEFILE_WRITE_THROUGH` (see the module docs), retrying briefly while another replace of `to` settles. The moved file keeps its own permissions, so a `0600` staging file lands as a `0600` target. |
 | [`auth_password_from_env`](#auth_password_from_env) | function | Resolve the auth password from the process environment: the variable, the file it names, or the systemd credential, in that order. |
 | [`parse_cache_setting`](#parse_cache_setting) | function | Parses one `cache.*` setting. |
+| [`client_address_key`](#client_address_key) | function | The key a request's client is counted under when sign-ins are throttled. |
+| [`peer_is_trusted`](#peer_is_trusted) | function | Whether an address matches a trusted-proxy entry (exact address or CIDR). |
 | [`cookie_secure_suffix`](#cookie_secure_suffix) | function | Append `; Secure` when the configured public origin is HTTPS. |
 | [`oidc_transaction_cookie_flags`](#oidc_transaction_cookie_flags) | function | Cookie flags for the OIDC login transaction (`state` binding). |
 | [`session_cookie_flags`](#session_cookie_flags) | function | Build common session cookie attributes (`HttpOnly; SameSite=Lax` + optional Secure). |
@@ -3327,8 +3329,9 @@ Daemon / HTTP control plane settings.
 - `trusted_proxies`: Peer addresses trusted to set `X-Forwarded-For` / `Forwarded` (CIDR or IP).
   
   Empty (default): always use the direct TCP peer — safe behind no proxy.
-  When the peer matches an entry, login throttling uses the leftmost
-  `X-Forwarded-For` client address (typical single reverse-proxy layout).
+  When the peer matches an entry, login throttling uses the rightmost
+  `X-Forwarded-For` address that is not itself a match, because anything
+  left of it came from the client.
   
   In `[daemon.node_api] mode = "proxy"`, a matching peer is also the only
   one whose `X-Forwarded-Proto` the node API believes.
@@ -5164,6 +5167,44 @@ The key and the value.
 
 [`CacheSettingError`](#cachesettingerror) for an unknown key, a value that is not a whole
 number, or one out of range.
+
+### client_address_key
+
+```rust
+pub fn client_address_key<'h>(
+    peer: Option<IpAddr>,
+    headers: impl IntoIterator<Item = (&'h str, &'h [u8])>,
+    trusted_proxies: &[String],
+) -> String
+```
+
+The key a request's client is counted under when sign-ins are throttled.
+
+#### Arguments
+
+* `peer` - The address the connection came from, when known.
+* `headers` - The request's header names and values, in order. Read only
+  when `peer` is a trusted proxy.
+* `trusted_proxies` - `daemon.trusted_proxies` entries (addresses or CIDRs).
+
+#### Returns
+
+The client's IPv4 address or IPv6 `/64` network, or `"unknown"` without a
+peer.
+
+### peer_is_trusted
+
+```rust
+pub fn peer_is_trusted(peer: IpAddr, trusted_proxies: &[String]) -> bool
+```
+
+Whether an address matches a trusted-proxy entry (exact address or CIDR).
+
+#### Arguments
+
+* `peer` - The address to look for.
+* `trusted_proxies` - `daemon.trusted_proxies` entries. An entry that is
+  neither an address nor a CIDR matches nothing.
 
 ### cookie_secure_suffix
 

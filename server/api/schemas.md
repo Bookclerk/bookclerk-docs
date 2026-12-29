@@ -498,7 +498,7 @@ forwarded to `/join/approve`).
 - `code_challenge` *string*, **required** — PKCE S256 challenge.
 - `code_challenge_method` *string or null* — Must be `S256`.
 - `branch_name` *string or null* — The name the branch asks to join as.
-- `shared_branch_offer` *string or null* — `1` when the joining install offers to join as a shared branch ([`bookclerk_node_proto::SHARED_BRANCH_OFFER_PARAM`]).
+- `shared_branch_offer` *string or null* — `1` when the joining install offers to join as a shared branch ([`crate::SHARED_BRANCH_OFFER_PARAM`]).
 
 ## BranchAvailability
 

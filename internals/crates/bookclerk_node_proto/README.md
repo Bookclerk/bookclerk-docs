@@ -108,6 +108,7 @@ bytes.
 | [`CarriedAccount`](#carriedaccount) | struct | One store account in an `AccountBundle`. |
 | [`CarriedSecret`](#carriedsecret) | struct | One secret of a `CarriedAccount`: an `encrypted_secrets` row of the account, by kind and name. |
 | [`KeptAccountRef`](#keptaccountref) | struct | Names one store account without its secrets, as a library asks its keeper branch to refresh it (`crate::Body::AccountsRefreshWanted`). |
+| [`BranchAuthorizeParams`](#branchauthorizeparams) | struct | The authorization request a consent is for (the query `/oidc/authorize` forwarded to `/join/approve`). |
 | [`CatalogFile`](#catalogfile) | struct | One file of a `CatalogTitle`. |
 | [`CatalogMetadata`](#catalogmetadata) | struct | Bibliographic metadata of a `CatalogTitle`. |
 | [`CatalogRef`](#catalogref) | struct | A title named by store, product id and marketplace: the identity of a `CatalogTitle` on both ends of a catalog sync. |
@@ -237,6 +238,8 @@ bytes.
 | [`seal_account_bundle`](#seal_account_bundle) | function | Seals `bundle` to the joining node's box key `recipient`, as base64url text for the redeem answer. |
 | [`seal_account_offer`](#seal_account_offer) | function | Seals a branch's `bundle` to its library's owner box key `recipient` (`crate::Body::Welcome`), for `crate::Body::AccountsAdd`. The box is bound with `account_offer_aad`, so a joining bundle never opens as an offer, nor the other way round. |
 | [`seal_account_reconcile`](#seal_account_reconcile) | function | Seals a library's own sign-in of one account (`bundle`) to the keeping branch's box key `recipient`, for the `sealed` of an `crate::Body::AccountsUpdated` with `crate::KeeperOutcome::Reconcile`. Bound with `account_reconcile_aad`. |
+| [`branch_request_problem`](#branch_request_problem) | function | Why a branch authorization request is malformed, or `None` when the library may show its consent page. |
+| [`parse_branch_query`](#parse_branch_query) | function | Parses an authorize query string (the raw query `/oidc/authorize` received), sans-IO so the fuzz target drives the same code. |
 | [`is_ancestry`](#is_ancestry) | function | True when every id in `ancestry` is a plain library id and there are at most `MAX_ANCESTRY`. |
 | [`is_library_id`](#is_library_id) | function | True for a plain library id in an ancestry. |
 | [`is_marketplace`](#is_marketplace) | function | True for a marketplace: empty, or up to `MAX_MARKETPLACE_BYTES` lowercase ASCII letters and digits. |
@@ -624,6 +627,48 @@ keeper branch to refresh it ([`crate::Body::AccountsRefreshWanted`](#body)).
 - `account_id`: Store account id, at most [`MAX_CARRIED_ACCOUNT_ID_BYTES`](#max_carried_account_id_bytes).
 
 Implements: `Clone`, `Debug`, `Deserialize<'de>`, `Eq`, `Ord`, `PartialEq`, `PartialOrd`, `Serialize`
+
+### BranchAuthorizeParams
+
+```rust
+pub struct BranchAuthorizeParams {
+    pub client_id: String,
+    pub redirect_uri: String,
+    pub response_type: String,
+    pub scope: Option<String>,
+    pub state: Option<String>,
+    pub code_challenge: String,
+    pub code_challenge_method: Option<String>,
+    pub branch_name: Option<String>,
+    pub shared_branch_offer: Option<String>,
+}
+```
+
+The authorization request a consent is for (the query `/oidc/authorize`
+forwarded to `/join/approve`).
+
+**Fields**
+
+- `client_id`: Must be [`BRANCH_CLIENT_ID`](#branch_client_id).
+- `redirect_uri`: Where the code goes: loopback or https.
+- `response_type`: Must be `code`.
+- `scope`: Must be [`BRANCH_SCOPE`](#branch_scope).
+- `state`: Echoed on the redirect.
+- `code_challenge`: PKCE S256 challenge.
+- `code_challenge_method`: Must be `S256`.
+- `branch_name`: The name the branch asks to join as.
+- `shared_branch_offer`: `1` when the joining install offers to join as a shared branch
+  ([`crate::SHARED_BRANCH_OFFER_PARAM`](#shared_branch_offer_param)).
+
+#### BranchAuthorizeParams::shared_branch_offered
+
+```rust
+pub fn shared_branch_offered(&self) -> bool
+```
+
+True when the joining install offered to join as a shared branch.
+
+Implements: `Clone`, `ComposeSchema`, `Debug`, `Deserialize<'de>`, `Eq`, `IntoParams`, `PartialEq`, `ToSchema`
 
 ### CatalogFile
 
@@ -5139,6 +5184,41 @@ branch's box key `recipient`, for the `sealed` of an
 #### Errors
 
 As [`seal_account_bundle`](#seal_account_bundle).
+
+### branch_request_problem
+
+```rust
+pub fn branch_request_problem(params: &BranchAuthorizeParams) -> Option<&'static str>
+```
+
+Why a branch authorization request is malformed, or `None` when the
+library may show its consent page.
+
+#### Arguments
+
+* `params` - The parsed request ([`parse_branch_query`](#parse_branch_query)).
+
+#### Returns
+
+A short reason, or `None`.
+
+### parse_branch_query
+
+```rust
+pub fn parse_branch_query(raw: &str) -> Option<BranchAuthorizeParams>
+```
+
+Parses an authorize query string (the raw query `/oidc/authorize`
+received), sans-IO so the fuzz target drives the same code.
+
+#### Arguments
+
+* `raw` - The query string, without the `?`.
+
+#### Returns
+
+The parameters, or `None` when a parameter repeats, a required one is
+missing, or the shape is wrong. Unknown parameters are ignored.
 
 ### is_ancestry
 

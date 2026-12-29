@@ -16,7 +16,6 @@ a crate after it.
 - [`account_mail`](account_mail.md): Account mail (`docs/server/notifications.md#account-mail`): the messages the library sends about a patron's own account, never routed and never patron-chosen.
 - [`admin_controls`](admin_controls.md): Administrator switch routes: an Owner or the operator reads and sets what an Administrator may do, per Administrator and as the library's default (see `docs/adr/owner-and-operator.md`).
 - [`auth`](auth.md): Operator and portal session authentication for the daemon HTTP API.
-- [`branch_authorize`](branch_authorize.md): The authorization request of a joining branch: the query `/oidc/authorize` forwards to the SPA page `/join/approve` for the built-in public client `BRANCH_CLIENT_ID`, how it is parsed and why it may be malformed. The node API's branch enrollment (`bookclerkd::node_api::branch`) serves the flow; the OIDC provider (`crate::oidc`) only checks the request before forwarding it.
 - [`connected_services`](connected_services.md): Connected services: the outside accounts a patron linked to themselves for a plugin, and what plugins lately changed for them.
 - [`local_identity`](local_identity.md): The identity route: how a program on this computer checks that the daemon on a loopback port is its own library's.
 - [`local_wake`](local_wake.md): The local wake route: how a `bookclerk` CLI command on this machine tells the daemon that it committed work the daemon's workers wait for.
@@ -26,7 +25,7 @@ a crate after it.
 - [`oidc`](oidc.md): Minimal OIDC authorization server (auth code + PKCE) for Audiobookshelf.
 - [`oidc_rp`](oidc_rp.md): OIDC/OAuth relying party (identity broker) for first-party User login.
 - [`oidc_signing`](oidc_signing.md): The key the OIDC provider signs access and ID tokens with.
-- [`oidc_verify`](oidc_verify.md): ID token verification and provider profile adapters for the OIDC RP.
+- [`oidc_verify`](oidc_verify.md): ID token verification for the OIDC RP: fetches the provider's keys and hands them to `bookclerk_oidc`, which holds everything that reads an answer.
 - [`passkeys`](passkeys.md): WebAuthn passkeys for User login and Owner elevation.
 - [`password_reset`](password_reset.md): Self-service password reset (`docs/adr/notifications.md` decision 7, `docs/server/notifications.md#password-reset`).
 - [`portal_gate`](portal_gate.md): The daemon's sign-in throttle as the portal routes see it.

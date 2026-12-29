@@ -12,6 +12,11 @@ account is never an OAuth subject.
 | [`LinkedIdentitiesResponse`](#linkedidentitiesresponse) | struct | JSON body for `GET /api/auth/oidc/identities`. |
 | [`LinkedIdentity`](#linkedidentity) | struct | One sign-in identity linked to a user. |
 
+## Re-exports
+
+- [`bookclerk_oidc::collect_role_claims`](../bookclerk_oidc/README.md#collect_role_claims)
+- [`bookclerk_oidc::Endpoints`](../bookclerk_oidc/README.md#endpoints)
+
 ## Structs
 
 ### OidcProvidersResponse

@@ -51,6 +51,7 @@ See `docs/plugins/registry.md`.
 | [`PluginKind`](#pluginkind) | enum | Which Bookclerk surface a plugin implements. |
 | [`ArchiveFormat`](#archiveformat) | enum | Archive format for a target. |
 | [`load_static_index`](#load_static_index) | function | Load a static index from a file path or `file://` URL. |
+| [`parse_static_index`](#parse_static_index) | function | Reads a static index document. |
 | [`bundled_plugins_dir_beside`](#bundled_plugins_dir_beside) | function | Bundled plugin directory for the host executable at `exe`, when it exists. |
 | [`sync_bundled_platform`](#sync_bundled_platform) | function | Installs bundled platform plugins from `bundle` into `files_dir`. |
 | [`evaluate_install`](#evaluate_install) | function | Evaluate identity + provenance for an install directory. |
@@ -207,6 +208,60 @@ crates.io discovery + `.crate` metadata hydration.
 
 - `registry_url`: Base URL of the package registry (for example crates.io or npm).
 
+#### CargoAdapter::parse_search
+
+```rust
+pub fn parse_search(&self, answer: &[u8]) -> Result<Vec<CatalogHit>>
+```
+
+Reads a `/api/v1/crates?q=` answer: the crates named like a plugin.
+
+##### Arguments
+
+* `answer` - The JSON body the registry sent.
+
+##### Errors
+
+Returns an error when the answer is not a search result.
+
+#### CargoAdapter::parse_manifest
+
+```rust
+pub fn parse_manifest(
+    &self,
+    coord: &PackageCoordinate,
+    bytes: &[u8],
+) -> Result<BookclerkPackageManifest>
+```
+
+Reads the manifest of `coord` out of its downloaded `.crate`.
+
+##### Arguments
+
+* `coord` - The package asked for, which the manifest is recorded as.
+* `bytes` - The `.crate` the registry sent.
+
+##### Errors
+
+Returns an error when the archive has no usable metadata table or the
+manifest may not be installed.
+
+#### CargoAdapter::parse_versions
+
+```rust
+pub fn parse_versions(&self, answer: &[u8]) -> Result<Vec<String>>
+```
+
+Reads the published versions out of a `/api/v1/crates/{name}` answer.
+
+##### Arguments
+
+* `answer` - The JSON body the registry sent.
+
+##### Errors
+
+Returns an error when the answer is not a crate's details.
+
 Implements: `Default`, `RegistryAdapter`
 
 ### NpmAdapter
@@ -222,6 +277,61 @@ npm registry adapter.
 **Fields**
 
 - `registry_url`: Base URL of the package registry (for example crates.io or npm).
+
+#### NpmAdapter::parse_search
+
+```rust
+pub fn parse_search(&self, answer: &[u8]) -> Result<Vec<CatalogHit>>
+```
+
+Reads a `/-/v1/search` answer.
+
+##### Arguments
+
+* `answer` - The JSON body the registry sent.
+
+##### Errors
+
+Returns an error when the answer is not a search result.
+
+#### NpmAdapter::parse_manifest
+
+```rust
+pub fn parse_manifest(
+    &self,
+    coord: &PackageCoordinate,
+    answer: &[u8],
+) -> Result<BookclerkPackageManifest>
+```
+
+Reads the manifest of `coord` out of its package's packument: the
+`bookclerk` field of exactly the version asked for.
+
+##### Arguments
+
+* `coord` - The package asked for, which the manifest is recorded as.
+* `answer` - The JSON body the registry sent.
+
+##### Errors
+
+Returns an error when the packument has no such version, the version
+has no manifest, or the manifest may not be installed.
+
+#### NpmAdapter::parse_versions
+
+```rust
+pub fn parse_versions(&self, answer: &[u8]) -> Result<Vec<String>>
+```
+
+Reads the published versions out of a packument.
+
+##### Arguments
+
+* `answer` - The JSON body the registry sent.
+
+##### Errors
+
+Returns an error when the answer is not JSON.
 
 Implements: `Default`, `RegistryAdapter`
 
@@ -239,6 +349,83 @@ for discovery and exact `pypi:name==version` coordinates for install.
 **Fields**
 
 - `base_url`: PyPI simple/API base URL for this adapter.
+
+#### PypiAdapter::parse_lookup
+
+```rust
+pub fn parse_lookup(&self, name: &str, answer: &[u8]) -> Result<Vec<CatalogHit>>
+```
+
+Reads a `/pypi/{name}/json` answer as the one hit for `name`.
+
+##### Arguments
+
+* `name` - The project looked up.
+* `answer` - The JSON body the registry sent.
+
+##### Errors
+
+Returns an error when the answer is not JSON.
+
+#### PypiAdapter::parse_manifest_url
+
+```rust
+pub fn parse_manifest_url(&self, answer: &[u8]) -> Result<Url>
+```
+
+Where a release's install manifest is: its `Bookclerk-Manifest`
+project URL.
+
+Whoever published the project chose that address, and the host makes
+the request itself, so it passes the check a package's archive
+address does.
+
+##### Arguments
+
+* `answer` - The JSON body of `/pypi/{name}/{version}/json`.
+
+##### Errors
+
+Returns an error when the project names no manifest or the host may
+not fetch the address it names.
+
+#### PypiAdapter::parse_manifest
+
+```rust
+pub fn parse_manifest(
+    &self,
+    coord: &PackageCoordinate,
+    answer: &[u8],
+) -> Result<BookclerkPackageManifest>
+```
+
+Reads the manifest of `coord` out of the document its project named.
+
+##### Arguments
+
+* `coord` - The package asked for, which the manifest is recorded as.
+* `answer` - The JSON manifest.
+
+##### Errors
+
+Returns an error when the document is not a manifest or may not be
+installed.
+
+#### PypiAdapter::parse_versions
+
+```rust
+pub fn parse_versions(&self, answer: &[u8]) -> Result<Vec<String>>
+```
+
+Reads the published versions out of a `/pypi/{name}/json` answer.
+
+##### Arguments
+
+* `answer` - The JSON body the registry sent.
+
+##### Errors
+
+Returns an error when the answer is not a project's details.
 
 Implements: `Default`, `RegistryAdapter`
 
@@ -2198,6 +2385,22 @@ Load a static index from a file path or `file://` URL.
 #### Errors
 
 Returns an error when the operation fails.
+
+### parse_static_index
+
+```rust
+pub fn parse_static_index(document: &[u8]) -> Result<StaticIndex>
+```
+
+Reads a static index document.
+
+#### Arguments
+
+* `document` - The JSON index, as a file or a registry gave it.
+
+#### Errors
+
+Returns an error when the document is not a static index.
 
 ### bundled_plugins_dir_beside
 
