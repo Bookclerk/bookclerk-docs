@@ -3959,6 +3959,28 @@ Lists the active patrons by name (`patrons:read`).
 
 One page.
 
+##### redeemCode()
+
+```ts
+redeemCode(params): Promise<string | undefined>;
+```
+
+Uses up a link code someone made in the web app (`patrons:write`). A
+patron's code links the account it was typed from to them. A code that
+does not work, or is mistyped, throws a `PluginError` `not_found`.
+
+###### Parameters
+
+| Parameter | Type | Description |
+| ------ | ------ | ------ |
+| `params` | [`RedeemCodeParams`](generated.md#redeemcodeparams) | The code or its hash and, for a patron's, the account. |
+
+###### Returns
+
+`Promise`\<`string` \| `undefined`\>
+
+Whom the account is now linked to; `undefined` for a library's code.
+
 ##### unlink()
 
 ```ts
@@ -9015,6 +9037,12 @@ Re-exports [CliSchemaReply](generated.md#clischemareply)
 
 ***
 
+### CodeRedeemed
+
+Re-exports [CodeRedeemed](generated.md#coderedeemed)
+
+***
+
 ### ColumnReference
 
 Re-exports [ColumnReference](generated.md#columnreference)
@@ -10482,6 +10510,18 @@ Re-exports [LibraryEdition](generated.md#libraryedition)
 ### LibraryName
 
 Re-exports [LibraryName](generated.md#libraryname)
+
+***
+
+### LinkCodeKind
+
+Re-exports [LinkCodeKind](abi.md#linkcodekind)
+
+***
+
+### LinkCodeMade
+
+Re-exports [LinkCodeMade](generated.md#linkcodemade)
 
 ***
 
@@ -12048,6 +12088,18 @@ Re-exports [ReadPersonalStateResult](generated.md#readpersonalstateresult)
 ### ReadResult
 
 Re-exports [ReadResult](plugin.md#readresult)
+
+***
+
+### RedeemCodeParams
+
+Re-exports [RedeemCodeParams](generated.md#redeemcodeparams)
+
+***
+
+### RedeemCodeReply
+
+Re-exports [RedeemCodeReply](generated.md#redeemcodereply)
 
 ***
 

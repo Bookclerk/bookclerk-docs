@@ -19,7 +19,7 @@ call's scope is the host's check. Keeping parsing sans-IO lets the
 | [`ActivityCall`](#activitycall) | enum | One checked `env.ACTIVITY` or `env.PATRONS` call, ready for the host. |
 | [`ActivityReply`](#activityreply) | enum | What the host answered one `ActivityCall` with. |
 | [`parse_activity_call`](#parse_activity_call) | function | Parses and checks one call. |
-| [`activity_reply_json`](#activity_reply_json) | function | Encodes a host answer as the route's JSON reply body: the answer's own ABI shape, `{"patronId": ...}` for `linked`, and `{}` for `unlink`. |
+| [`activity_reply_json`](#activity_reply_json) | function | Encodes a host answer as the route's JSON reply body: the answer's own ABI shape, `{"patronId": ...}` for `linked` and `redeem`, and `{}` for `unlink`. |
 | [`MAX_ACTIVITY_ROUTE_BODY_BYTES`](#max_activity_route_body_bytes) | constant | Largest request body of a `[bindings]` call: a review at `maxReviewTextBytes` and `maxReviewTitleBytes` with every character escaped, plus room for the book and the patron. The ABI checks bound each field once decoded; this only bounds the read. |
 | [`ACTIVITY_ROUTE_PATHS`](#activity_route_paths) | constant | Paths the route serves. |
 
@@ -72,6 +72,7 @@ pub enum ActivityCall {
     Link(PatronLinkParams),
     Linked(String),
     Unlink(String),
+    Redeem(RedeemCodeParams),
 }
 ```
 
@@ -85,6 +86,7 @@ One checked `env.ACTIVITY` or `env.PATRONS` call, ready for the host.
 - `Link`: `Patrons.linkUrl`.
 - `Linked`: `Patrons.linked`.
 - `Unlink`: `Patrons.unlink`.
+- `Redeem`: `Patrons.redeemCode`.
 
 Implements: `Clone`, `Debug`, `PartialEq`
 
@@ -109,7 +111,7 @@ What the host answered one [`ActivityCall`](#activitycall) with.
 - `Changed`: What a change came to.
 - `Patrons`: A page of patrons.
 - `Link`: A one-time link address.
-- `Linked`: The linked patron, or none.
+- `Linked`: The linked patron, or none; for a link code, whom it linked.
 - `Done`: A link was removed.
 
 Implements: `Clone`, `Debug`, `PartialEq`
@@ -147,7 +149,7 @@ pub fn activity_reply_json(reply: &ActivityReply) -> Result<Vec<u8>>
 ```
 
 Encodes a host answer as the route's JSON reply body: the answer's own
-ABI shape, `{"patronId": ...}` for `linked`, and `{}` for `unlink`.
+ABI shape, `{"patronId": ...}` for `linked` and `redeem`, and `{}` for `unlink`.
 
 #### Errors
 
@@ -169,7 +171,7 @@ field once decoded; this only bounds the read.
 ### ACTIVITY_ROUTE_PATHS
 
 ```rust
-pub const ACTIVITY_ROUTE_PATHS: [&str; 6] = _;
+pub const ACTIVITY_ROUTE_PATHS: [&str; 7] = _;
 ```
 
 Paths the route serves.

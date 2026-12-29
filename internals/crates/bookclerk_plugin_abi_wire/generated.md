@@ -180,6 +180,9 @@ the capnpc builders and readers. `$optional` scalars are `Option<T>`
 | [`PatronLinkParams`](#patronlinkparams) | struct | Params of `Patrons.linkUrl`. |
 | [`PatronLinkUrl`](#patronlinkurl) | struct | Success payload of `Patrons.linkUrl`. |
 | [`PatronLinked`](#patronlinked) | struct | Success payload of `Patrons.linked`. |
+| [`LinkCodeMade`](#linkcodemade) | struct | JSON body of the message the host puts on the queue `\[link_codes\]` names when someone makes a code. It never carries the code itself: a plugin whose service must recognize the code compares hashes. |
+| [`RedeemCodeParams`](#redeemcodeparams) | struct | Params of `Patrons.redeemCode`. Exactly one of `code` and `codeHash` is set. |
+| [`CodeRedeemed`](#coderedeemed) | struct | Success payload of `Patrons.redeemCode`. |
 | [`SocketHeader`](#socketheader) | struct | One request header on `Sockets.connect`. |
 | [`SocketAutoResponse`](#socketautoresponse) | struct | A heartbeat the broker answers itself: when `request` arrives byte for byte, it sends `response` and does not wake the guest. |
 | [`SocketHeartbeat`](#socketheartbeat) | struct | A heartbeat the broker sends on a timer (`Sockets.setHeartbeat`). |
@@ -306,6 +309,7 @@ the capnpc builders and readers. `$optional` scalars are `Option<T>`
 | [`ActivityKind`](#activitykind) | enum | What an `ACTIVITY` entry or change is about. Each kind belongs to one consent scope. |
 | [`ActivityFollowKind`](#activityfollowkind) | enum | What a follow follows. |
 | [`ActivityOutcome`](#activityoutcome) | enum | What came of a change. |
+| [`LinkCodeKind`](#linkcodekind) | enum | Whom a link code is for. |
 | [`ProvisionGrantKind`](#provisiongrantkind) | enum | What kind of grant the operator gave a guided setup (`ProvisionGrant`). |
 | [`ObservabilitySignal`](#observabilitysignal) | enum | One of the three observability signals, as Cloudflare Workers Observability separates them. |
 | [`ObservabilityEncoding`](#observabilityencoding) | enum | How `ObservabilityBatch.body` is encoded. |
@@ -765,6 +769,14 @@ the capnpc builders and readers. `$optional` scalars are `Option<T>`
 | [`read_patron_linked`](#read_patron_linked) | function | Decode a `PatronLinked` from a Cap'n Proto reader. |
 | [`write_patron_linked_reply`](#write_patron_linked_reply) | function | Encode a `PatronLinkedReply` union from a typed result. |
 | [`read_patron_linked_reply`](#read_patron_linked_reply) | function | Decode a `PatronLinkedReply` union into a typed result. |
+| [`write_link_code_made`](#write_link_code_made) | function | Encode a `LinkCodeMade` onto a Cap'n Proto builder. |
+| [`read_link_code_made`](#read_link_code_made) | function | Decode a `LinkCodeMade` from a Cap'n Proto reader. |
+| [`write_redeem_code_params`](#write_redeem_code_params) | function | Encode a `RedeemCodeParams` onto a Cap'n Proto builder. |
+| [`read_redeem_code_params`](#read_redeem_code_params) | function | Decode a `RedeemCodeParams` from a Cap'n Proto reader. |
+| [`write_code_redeemed`](#write_code_redeemed) | function | Encode a `CodeRedeemed` onto a Cap'n Proto builder. |
+| [`read_code_redeemed`](#read_code_redeemed) | function | Decode a `CodeRedeemed` from a Cap'n Proto reader. |
+| [`write_redeem_code_reply`](#write_redeem_code_reply) | function | Encode a `RedeemCodeReply` union from a typed result. |
+| [`read_redeem_code_reply`](#read_redeem_code_reply) | function | Decode a `RedeemCodeReply` union into a typed result. |
 | [`write_socket_frame`](#write_socket_frame) | function | Encode a `SocketFrame` union. |
 | [`read_socket_frame`](#read_socket_frame) | function | Decode a `SocketFrame` union. |
 | [`write_socket_header`](#write_socket_header) | function | Encode a `SocketHeader` onto a Cap'n Proto builder. |
@@ -5525,6 +5537,77 @@ Success payload of `Patrons.linked`.
 
 Implements: `Clone`, `Debug`, `Default`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`
 
+### LinkCodeMade
+
+```rust
+pub struct LinkCodeMade {
+    pub kind: LinkCodeKind,
+    pub code_hash: String,
+    pub expires_at_unix_ms: u64,
+}
+```
+
+JSON body of the message the host puts on the queue `\[link_codes\]` names
+when someone makes a code. It never carries the code itself: a plugin whose
+service must recognize the code compares hashes.
+
+**Fields**
+
+- `kind`: Whom the code is for.
+- `code_hash`: SHA-256 of the code's `linkCodeChars` capital characters, as unpadded
+  base64url.
+- `expires_at_unix_ms`: When the code stops working.
+
+Implements: `Clone`, `Debug`, `Default`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`
+
+### RedeemCodeParams
+
+```rust
+pub struct RedeemCodeParams {
+    pub kind: LinkCodeKind,
+    pub code: Option<String>,
+    pub code_hash: Option<String>,
+    pub external_id: Option<String>,
+    pub label: Option<String>,
+}
+```
+
+Params of `Patrons.redeemCode`. Exactly one of `code` and `codeHash` is set.
+
+**Fields**
+
+- `kind`: Whom the code must be for; one for the other is `not_found`.
+- `code`: The code as the person typed it: spaces, hyphens and small letters do not
+  matter, and `O`, `I` and `L` read as digits.
+  `None` when absent (wire zero value).
+- `code_hash`: The code's hash instead, as `LinkCodeMade.codeHash`.
+  `None` when absent (wire zero value).
+- `external_id`: For a patron's code, the own id of the account it was typed from
+  (`PatronLinkParams.externalId`); absent for a library's.
+  `None` when absent (wire zero value).
+- `label`: For a patron's code, how the patron knows that account
+  (`PatronLinkParams.label`); absent for a library's.
+  `None` when absent (wire zero value).
+
+Implements: `Clone`, `Debug`, `Default`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`
+
+### CodeRedeemed
+
+```rust
+pub struct CodeRedeemed {
+    pub patron_id: Option<String>,
+}
+```
+
+Success payload of `Patrons.redeemCode`.
+
+**Fields**
+
+- `patron_id`: The patron the account is now linked to; absent for a library's code.
+  `None` when absent (wire zero value).
+
+Implements: `Clone`, `Debug`, `Default`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`
+
 ### SocketHeader
 
 ```rust
@@ -9265,6 +9348,41 @@ pub fn from_wire_name(name: &str) -> Option<Self>
 Parse a wire name; `None` for unknown strings.
 
 Implements: `Clone`, `Copy`, `Debug`, `Default`, `Deserialize<'de>`, `Eq`, `From<ActivityOutcome>`, `Hash`, `PartialEq`, `Serialize`
+
+### LinkCodeKind
+
+```rust
+pub enum LinkCodeKind {
+    Patron,
+    Library,
+}
+```
+
+Whom a link code is for.
+
+**Variants**
+
+- `Patron`: The patron who made it, to link an account elsewhere to them.
+- `Library`: The library, made by an Administrator, to connect something the plugin
+  serves for everyone, such as a chat server.
+
+#### LinkCodeKind::wire_name
+
+```rust
+pub fn wire_name(self) -> &'static str
+```
+
+Wire name of this enumerant (matches the TypeScript / Python SDK literal).
+
+#### LinkCodeKind::from_wire_name
+
+```rust
+pub fn from_wire_name(name: &str) -> Option<Self>
+```
+
+Parse a wire name; `None` for unknown strings.
+
+Implements: `Clone`, `Copy`, `Debug`, `Default`, `Deserialize<'de>`, `Eq`, `From<LinkCodeKind>`, `Hash`, `PartialEq`, `Serialize`
 
 ### ProvisionGrantKind
 
@@ -15429,6 +15547,106 @@ Decode a `PatronLinkedReply` union into a typed result.
 Returns a Cap'n Proto error when the discriminant names no known arm or a
 field is malformed. A default (all-zero) union reads as its first arm.
 
+### write_link_code_made
+
+```rust
+pub fn write_link_code_made(b: Builder<'_>, v: &LinkCodeMade) -> Result<()>
+```
+
+Encode a [`LinkCodeMade`](#linkcodemade) onto a Cap'n Proto builder.
+
+#### Errors
+
+Returns a Cap'n Proto error when a list is too long or a nested field cannot be encoded.
+
+### read_link_code_made
+
+```rust
+pub fn read_link_code_made(r: Reader<'_>) -> Result<LinkCodeMade>
+```
+
+Decode a [`LinkCodeMade`](#linkcodemade) from a Cap'n Proto reader.
+
+#### Errors
+
+Returns a Cap'n Proto error when a text field is not UTF-8 or a pointer is malformed.
+
+### write_redeem_code_params
+
+```rust
+pub fn write_redeem_code_params(b: Builder<'_>, v: &RedeemCodeParams) -> Result<()>
+```
+
+Encode a [`RedeemCodeParams`](#redeemcodeparams) onto a Cap'n Proto builder.
+
+#### Errors
+
+Returns a Cap'n Proto error when a list is too long or a nested field cannot be encoded.
+
+### read_redeem_code_params
+
+```rust
+pub fn read_redeem_code_params(r: Reader<'_>) -> Result<RedeemCodeParams>
+```
+
+Decode a [`RedeemCodeParams`](#redeemcodeparams) from a Cap'n Proto reader.
+
+#### Errors
+
+Returns a Cap'n Proto error when a text field is not UTF-8 or a pointer is malformed.
+
+### write_code_redeemed
+
+```rust
+pub fn write_code_redeemed(b: Builder<'_>, v: &CodeRedeemed) -> Result<()>
+```
+
+Encode a [`CodeRedeemed`](#coderedeemed) onto a Cap'n Proto builder.
+
+#### Errors
+
+Returns a Cap'n Proto error when a list is too long or a nested field cannot be encoded.
+
+### read_code_redeemed
+
+```rust
+pub fn read_code_redeemed(r: Reader<'_>) -> Result<CodeRedeemed>
+```
+
+Decode a [`CodeRedeemed`](#coderedeemed) from a Cap'n Proto reader.
+
+#### Errors
+
+Returns a Cap'n Proto error when a text field is not UTF-8 or a pointer is malformed.
+
+### write_redeem_code_reply
+
+```rust
+pub fn write_redeem_code_reply(
+    b: Builder<'_>,
+    v: &Result<CodeRedeemed, PluginError>,
+) -> Result<()>
+```
+
+Encode a `RedeemCodeReply` union from a typed result.
+
+#### Errors
+
+Returns a Cap'n Proto error when a nested field cannot be encoded.
+
+### read_redeem_code_reply
+
+```rust
+pub fn read_redeem_code_reply(r: Reader<'_>) -> Result<Result<CodeRedeemed, PluginError>>
+```
+
+Decode a `RedeemCodeReply` union into a typed result.
+
+#### Errors
+
+Returns a Cap'n Proto error when the discriminant names no known arm or a
+field is malformed. A default (all-zero) union reads as its first arm.
+
 ### write_socket_frame
 
 ```rust
@@ -18588,7 +18806,7 @@ when the decoded value does not survive `write_*` then `read_*` intact.
 ### READ_ANY_COUNT
 
 ```rust
-pub const READ_ANY_COUNT: u16 = 341;
+pub const READ_ANY_COUNT: u16 = 345;
 ```
 
 Number of root structs [`read_any_message`](#read_any_message) can decode; selectors are

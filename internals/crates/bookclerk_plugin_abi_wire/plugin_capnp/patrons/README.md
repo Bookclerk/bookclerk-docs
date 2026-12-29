@@ -14,6 +14,8 @@
 | [`LinkedResults`](#linkedresults) | type alias |  |
 | [`UnlinkParams`](#unlinkparams) | type alias |  |
 | [`UnlinkResults`](#unlinkresults) | type alias |  |
+| [`RedeemCodeParams`](#redeemcodeparams) | type alias |  |
+| [`RedeemCodeResults`](#redeemcoderesults) | type alias |  |
 
 ## Modules
 
@@ -25,6 +27,8 @@
 - [`linked_results`](linked_results.md)
 - [`unlink_params`](unlink_params.md)
 - [`unlink_results`](unlink_results.md)
+- [`redeem_code_params`](redeem_code_params.md)
+- [`redeem_code_results`](redeem_code_results.md)
 
 ## Traits
 
@@ -51,6 +55,11 @@ pub trait Server: 'static {
         self: Rc<Self>,
         _: UnlinkParams,
         _: UnlinkResults,
+    ) -> impl Future<Output = Result<(), Error>> + 'static;
+    fn redeem_code(
+        self: Rc<Self>,
+        _: RedeemCodeParams,
+        _: RedeemCodeResults,
     ) -> impl Future<Output = Result<(), Error>> + 'static;
 }
 ```
@@ -92,6 +101,16 @@ fn unlink(
     self: Rc<Self>,
     _: UnlinkParams,
     _: UnlinkResults,
+) -> impl Future<Output = Result<(), Error>> + 'static
+```
+
+#### Server::redeem_code
+
+```rust
+fn redeem_code(
+    self: Rc<Self>,
+    _: RedeemCodeParams,
+    _: RedeemCodeResults,
 ) -> impl Future<Output = Result<(), Error>> + 'static
 ```
 
@@ -169,6 +188,25 @@ pub fn unlink_request(&self) -> Request<Owned, Owned>
 
 ```rust
 pub fn unlink_request_with_size_hint(
+    &self,
+    size_hint: MessageSize,
+) -> Request<Owned, Owned>
+```
+
+Creates a request with an allocation hint for its first segment.
+Use the estimated size of the params struct and its contents (as returned by
+`total_size()`), excluding RPC overhead. The message can grow beyond the hint.
+
+#### Client::redeem_code_request
+
+```rust
+pub fn redeem_code_request(&self) -> Request<Owned, Owned>
+```
+
+#### Client::redeem_code_request_with_size_hint
+
+```rust
+pub fn redeem_code_request_with_size_hint(
     &self,
     size_hint: MessageSize,
 ) -> Request<Owned, Owned>
@@ -257,4 +295,16 @@ pub type UnlinkParams = Params<Owned>;
 
 ```rust
 pub type UnlinkResults = Results<Owned>;
+```
+
+### RedeemCodeParams
+
+```rust
+pub type RedeemCodeParams = Params<Owned>;
+```
+
+### RedeemCodeResults
+
+```rust
+pub type RedeemCodeResults = Results<Owned>;
 ```

@@ -203,6 +203,8 @@ stays in `bookclerk-library`. See `docs/internals/architecture.md`.
 - `models::JobTempPath`
 - `models::JobTrigger`
 - `models::LibraryLayout`
+- `models::LinkCodeCatalog`
+- `models::LinkCodeText`
 - `models::ListeningProgressRecord`
 - `models::MatchPercent`
 - `models::OidcClientRecord`
@@ -245,6 +247,7 @@ stays in `bookclerk-library`. See `docs/internals/architecture.md`.
 - `models::EVENT_SUBSCRIBER_HEARTBEAT_TTL_SECS`
 - `models::HOST_CONSUMER_PREFIX`
 - `models::JOB_PAYLOAD_VERSION`
+- `models::LINK_CODE_SOURCE`
 - `models::MAX_QUEUE_NAME_LEN`
 - `models::MAX_QUEUE_WISHERS`
 - `models::NODE_QUEUE_PREFIX`

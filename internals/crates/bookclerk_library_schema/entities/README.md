@@ -163,6 +163,7 @@ at the record boundary and uses these entities (`Entity::find`,
 - [`plugin_instance_defaults`](plugin_instance_defaults.md): The instance selected for unpinned jobs of a plugin key.
 - [`plugin_instances`](plugin_instances.md): SeaORM entity for a durable plugin instance.
 - [`plugin_kv`](plugin_kv.md): SeaORM entity for the per-plugin durable key/value table `plugin_kv`.
+- [`plugin_link_codes`](plugin_link_codes.md): SeaORM entity for the `plugin_link_codes` table: the codes made in the web app that a plugin can still use up.
 - [`plugin_patron_changes`](plugin_patron_changes.md): SeaORM entity for the `plugin_patron_changes` table: what a plugin changed for a patron, for the patron to see.
 - [`plugin_patron_link_requests`](plugin_patron_link_requests.md): SeaORM entity for the `plugin_patron_link_requests` table: the one-time address a plugin was given to link an outside account.
 - [`plugin_patron_links`](plugin_patron_links.md): SeaORM entity for the `plugin_patron_links` table: a plugin's outside account and the patron it is linked to.

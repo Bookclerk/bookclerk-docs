@@ -156,10 +156,11 @@ Library users and their claim tickets.
 | [`POST /api/users/{id}/claim-ticket`](users.md#post-apiusersidclaim-ticket) | Mint a fresh local claim ticket for an active first-party user. |
 | [`POST /api/users/{id}/invite-email`](users.md#post-apiusersidinvite-email) | Mails a user a new invite through account mail. The invite's ticket is minted when the mail is sent and voids the user's other unredeemed tickets, so only the newest invite works. |
 | [`POST /api/users/{id}/reset-password`](users.md#post-apiusersidreset-password) | Invalidate a user's password, revoke sessions, and mint a claim ticket for reset. |
-| [`GET /api/me/connected-services`](users.md#get-apimeconnected-services) | Lists the outside accounts linked to the caller, and what plugins lately changed for them. |
+| [`GET /api/me/connected-services`](users.md#get-apimeconnected-services) | Lists the outside accounts linked to the caller, the plugins they can link one for by a code, and what plugins lately changed for them. |
 | [`POST /api/me/connected-services/pending`](users.md#post-apimeconnected-servicespending) | Reads what a link address asks for, without confirming it. |
 | [`POST /api/me/connected-services/confirm`](users.md#post-apimeconnected-servicesconfirm) | Links the outside account of a link address to the caller. The address works once; an account linked to someone else before moves to the caller. |
 | [`POST /api/me/connected-services/remove`](users.md#post-apimeconnected-servicesremove) | Removes one of the caller's links: the plugin no longer knows who that outside account is. What it changed before stays. |
+| [`POST /api/me/connected-services/code`](users.md#post-apimeconnected-servicescode) | Makes a code that links an outside account to the caller: they type it where the plugin serves them. It works once, for ten minutes, and ends the caller's last one for the same plugin. |
 | [`GET /api/avatars/gravatar/{hash}`](users.md#get-apiavatarsgravatarhash) | Serves a user's Gravatar as a 128 px JPEG through the cover service. |
 | [`GET /api/users/{id}/avatar`](users.md#get-apiusersidavatar) | Serves a stored avatar JPEG for any authenticated household member. |
 | [`GET /api/users/recoveries`](users.md#get-apiusersrecoveries) | Pending recoveries, by user id, with whether the caller may approve or refuse each. |
@@ -462,6 +463,8 @@ Plugin packages, instances, consent and deployment.
 | Route | Summary |
 | --- | --- |
 | [`GET /api/plugins/names`](plugins.md#get-apipluginsnames) | Lists the names of the plugins installed into the library or in this node's plugin folders, to show in place of the plugin keys and instance ids that jobs, deliveries and observability records carry. An uninstalled plugin keeps the name of its last version. A plugin that is only in another node's folders has no entry for its key. |
+| [`GET /api/plugins/link-codes`](plugins.md#get-apipluginslink-codes) | Lists the plugins that take a code from the library itself, to connect what they serve to everyone, such as a chat server. |
+| [`POST /api/plugins/link-codes`](plugins.md#post-apipluginslink-codes) | Makes the library's code for a plugin. Whoever types it where the plugin serves them connects that place to the library. It works once, for ten minutes, and ends the library's last one for the same plugin. |
 | [`GET /api/config/plugin-instances`](plugins.md#get-apiconfigplugin-instances) | `GET /api/config/plugin-instances`. |
 | [`POST /api/config/plugin-instances`](plugins.md#post-apiconfigplugin-instances) | `POST /api/config/plugin-instances`: a second (non-default) instance of a plugin, with an empty document so schema defaults apply. With `node_id`, the instance is local to that node. |
 | [`DELETE /api/config/plugin-instances/{id}`](plugins.md#delete-apiconfigplugin-instancesid) | `DELETE /api/config/plugin-instances/{id}`: removes an instance that has no deployment left. |

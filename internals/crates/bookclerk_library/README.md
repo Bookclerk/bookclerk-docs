@@ -314,6 +314,8 @@ the external guest RPC. This crate owns the greenfield schema
 - `models::JobTempPath`
 - `models::JobTrigger`
 - `models::LibraryLayout`
+- `models::LinkCodeCatalog`
+- `models::LinkCodeText`
 - `models::ListeningProgressRecord`
 - `models::MatchPercent`
 - `models::OidcClientRecord`
@@ -357,6 +359,7 @@ the external guest RPC. This crate owns the greenfield schema
 - `models::EVENT_SUBSCRIBER_HEARTBEAT_TTL_SECS`
 - `models::HOST_CONSUMER_PREFIX`
 - `models::JOB_PAYLOAD_VERSION`
+- `models::LINK_CODE_SOURCE`
 - `models::MAX_QUEUE_NAME_LEN`
 - `models::MAX_QUEUE_WISHERS`
 - `models::NODE_QUEUE_PREFIX`
@@ -595,6 +598,12 @@ the external guest RPC. This crate owns the greenfield schema
 - `store::library_stats::ReviewedWork`
 - `store::library_stats::ShelfWork`
 - `store::library_stats::WorkFacetValue`
+- `store::link_codes::parse_link_code_request`
+- `store::link_codes::LinkCodePlugin`
+- `store::link_codes::LinkCodeRequest`
+- `store::link_codes::NewLinkCode`
+- `store::link_codes::RedeemedLinkCode`
+- `store::link_codes::LINK_CODE_SPACING_MS`
 - `store::listening::ListeningIdentifiers`
 - `store::listening::ListeningMatch`
 - `store::listening::ListeningProgressWrite`

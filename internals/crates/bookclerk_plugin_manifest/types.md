@@ -1618,6 +1618,7 @@ pub struct PluginManifest {
     pub kv_namespaces: Vec<KvNamespaceManifest>,
     pub buckets: Vec<BucketManifest>,
     pub queues: QueuesManifest,
+    pub link_codes: Option<LinkCodesManifest>,
     pub work_fs: Option<NamedBinding>,
     pub oauth: Option<NamedBinding>,
     pub sockets: Option<NamedBinding>,
@@ -1705,6 +1706,9 @@ rejected.
   `[[queues.consumers]]`): send bindings and `queue(batch)` triggers on
   the host outbox. The domain-event bus (`[events]`) is the host's own
   `core.events` queue; `[queues]` names plugin-owned queues.
+- `link_codes`: Codes made in the web app that link an account elsewhere to a patron
+  or connect something for the whole library (`[link_codes]`); see
+  [`crate::LinkCodesManifest`](link_codes.md#linkcodesmanifest).
 - `work_fs`: Work filesystem binding (`[work_fs]`), for native plugins only.
   
   Says the guest keeps files in its jail's own folders; the host hands

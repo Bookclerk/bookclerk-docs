@@ -48,6 +48,7 @@ Included at crate root because `capnpc` emits `crate::plugin_capnp` paths.
 | [`ActivityKind`](#activitykind) | enum |  |
 | [`ActivityFollowKind`](#activityfollowkind) | enum |  |
 | [`ActivityOutcome`](#activityoutcome) | enum |  |
+| [`LinkCodeKind`](#linkcodekind) | enum |  |
 | [`ProvisionGrantKind`](#provisiongrantkind) | enum |  |
 | [`ObservabilitySignal`](#observabilitysignal) | enum |  |
 | [`ObservabilityEncoding`](#observabilityencoding) | enum |  |
@@ -137,6 +138,8 @@ Included at crate root because `capnpc` emits `crate::plugin_capnp` paths.
 | [`MAX_WISH_TEXT_BYTES`](#max_wish_text_bytes) | constant |  |
 | [`MAX_PATRON_EXTERNAL_ID_BYTES`](#max_patron_external_id_bytes) | constant |  |
 | [`MAX_PATRON_LINK_LABEL_BYTES`](#max_patron_link_label_bytes) | constant |  |
+| [`LINK_CODE_CHARS`](#link_code_chars) | constant |  |
+| [`LINK_CODE_LIFETIME_MS`](#link_code_lifetime_ms) | constant |  |
 | [`LIBRARY_CALLS_PER_MINUTE`](#library_calls_per_minute) | constant |  |
 | [`DISCOVER_CALLS_PER_MINUTE`](#discover_calls_per_minute) | constant |  |
 | [`MAX_STORE_BOOK_PAGE`](#max_store_book_page) | constant |  |
@@ -598,6 +601,10 @@ Included at crate root because `capnpc` emits `crate::plugin_capnp` paths.
 - [`patron_link_url_reply`](patron_link_url_reply.md)
 - [`patron_linked`](patron_linked.md)
 - [`patron_linked_reply`](patron_linked_reply.md)
+- [`link_code_made`](link_code_made.md)
+- [`redeem_code_params`](redeem_code_params.md)
+- [`code_redeemed`](code_redeemed.md)
+- [`redeem_code_reply`](redeem_code_reply.md)
 - [`socket_frame`](socket_frame.md)
 - [`socket_header`](socket_header.md)
 - [`socket_auto_response`](socket_auto_response.md)
@@ -1366,6 +1373,17 @@ pub enum ActivityOutcome {
 
 Implements: `Clone`, `Copy`, `Debug`, `Eq`, `From<ActivityOutcome>`, `HasTypeId`, `Introspect`, `PartialEq`, `TryFrom<u16>`
 
+### LinkCodeKind
+
+```rust
+pub enum LinkCodeKind {
+    Patron = 0,
+    Library = 1,
+}
+```
+
+Implements: `Clone`, `Copy`, `Debug`, `Eq`, `From<LinkCodeKind>`, `HasTypeId`, `Introspect`, `PartialEq`, `TryFrom<u16>`
+
 ### ProvisionGrantKind
 
 ```rust
@@ -2001,6 +2019,18 @@ pub const MAX_PATRON_EXTERNAL_ID_BYTES: u32 = 256;
 
 ```rust
 pub const MAX_PATRON_LINK_LABEL_BYTES: u32 = 128;
+```
+
+### LINK_CODE_CHARS
+
+```rust
+pub const LINK_CODE_CHARS: u32 = 8;
+```
+
+### LINK_CODE_LIFETIME_MS
+
+```rust
+pub const LINK_CODE_LIFETIME_MS: u32 = 600000;
 ```
 
 ### LIBRARY_CALLS_PER_MINUTE

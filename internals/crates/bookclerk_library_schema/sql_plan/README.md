@@ -15,6 +15,7 @@ execute the statements as one transaction and return a typed
 | [`CompiledAtomic`](#compiledatomic) | struct | Compiled typed request plus host result-selection indexes. |
 | [`event_inflight_lock`](#event_inflight_lock) | function | The lock that serializes in-flight event claims for one plugin and resource class (`COUNT` of running deliveries then the claim `UPDATE`). |
 | [`job_queue_lock`](#job_queue_lock) | function | The lock that serializes job admission (`COUNT` of active jobs then `INSERT`) and scratch-quota reservation (`SUM` then `UPDATE`). |
+| [`link_code_lock`](#link_code_lock) | function | The lock that serializes making and using up link codes for one plugin: both read `plugin_link_codes` before they write. |
 | [`lock_in_process`](#lock_in_process) | function | Takes `locks` on the caller's open transaction, for the in-process fallbacks local tools and tests run without a database plugin. |
 | [`transcript_lock`](#transcript_lock) | function | The lock that serializes the batches that remove or publish the transcript rows of one edition. |
 | [`validate_plan`](#validate_plan) | function | Rejects a compiled plan that exceeds negotiated guest limits or has out-of-range selectors. |
@@ -141,6 +142,15 @@ pub fn job_queue_lock() -> TxnLockName
 
 The lock that serializes job admission (`COUNT` of active jobs then
 `INSERT`) and scratch-quota reservation (`SUM` then `UPDATE`).
+
+### link_code_lock
+
+```rust
+pub fn link_code_lock(plugin_key: &str) -> TxnLockName
+```
+
+The lock that serializes making and using up link codes for one plugin:
+both read `plugin_link_codes` before they write.
 
 ### lock_in_process
 

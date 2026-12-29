@@ -70,6 +70,8 @@ See `docs/plugins/README.md` for manifest fields and runtime requirements.
 | [`AI_TASK_NAMES`](#ai_task_names) | constant | Model tasks `[ai].serves` and `[ai].calls` may name. |
 | [`ENTRYPOINT_NAMES`](#entrypoint_names) | constant | Entrypoint wire names accepted in `entrypoints`. |
 | [`BINDING_PARTS`](#binding_parts) | constant | Every row `[bindings]` can have, in the order the consent screen shows them. |
+| [`MAX_LINK_CODE_NAME_CHARS`](#max_link_code_name_chars) | constant | Longest `name` of a kind of link code, in Unicode scalar values. |
+| [`MAX_LINK_CODE_HINT_CHARS`](#max_link_code_hint_chars) | constant | Longest `hint` of a kind of link code, in Unicode scalar values. |
 | [`ENTRYPOINT_EXPORT_CLASSES`](#entrypoint_export_classes) | constant | Exported class name the launcher binds for each `entrypoints` wire name. |
 | [`TYPES_OUTPUT_FILE`](#types_output_file) | constant | Default `types` output filename next to `plugin.toml`. |
 | [`MAX_CRON_TRIGGERS`](#max_cron_triggers) | constant | Most `[triggers] crons` entries one manifest may declare. |
@@ -916,6 +918,22 @@ Every row `[bindings]` can have, in the order the consent screen shows them.
 
 Each has whether it may list `write`, and whether it may have an
 `identity` table.
+
+### MAX_LINK_CODE_NAME_CHARS
+
+```python
+MAX_LINK_CODE_NAME_CHARS = 40
+```
+
+Longest `name` of a kind of link code, in Unicode scalar values.
+
+### MAX_LINK_CODE_HINT_CHARS
+
+```python
+MAX_LINK_CODE_HINT_CHARS = 200
+```
+
+Longest `hint` of a kind of link code, in Unicode scalar values.
 
 ### ENTRYPOINT_EXPORT_CLASSES
 

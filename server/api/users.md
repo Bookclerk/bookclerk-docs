@@ -7509,8 +7509,8 @@ A `text/plain` body: a string.
 
 ## `GET /api/me/connected-services`
 
-Lists the outside accounts linked to the caller, and what plugins lately
-changed for them.
+Lists the outside accounts linked to the caller, the plugins they can
+link one for by a code, and what plugins lately changed for them.
 
 Access: any signed-in library user, for themselves; not an operator
 acting as one.
@@ -7522,6 +7522,7 @@ acting as one.
 ### Responses
 
 - `200` — The caller's links and recent changes. Body: [`ConnectedServices`](schemas.md#connectedservices) (`application/json`)
+  - `offers` *array of [`LinkCodeOffer`](schemas.md#linkcodeoffer)*, **required** — Plugins the caller can link an outside account for by a code, by their keys.
   - `accounts` *array of [`ConnectedAccount`](schemas.md#connectedaccount)*, **required** — Linked outside accounts, newest first.
   - `changes` *array of [`PluginChangeView`](schemas.md#pluginchangeview)*, **required** — What plugins changed for the caller in the last 90 days, newest first, at most 100.
 - `401` — No one is signed in. Body: [`ErrorMessage`](schemas.md#errormessage) (`application/json`)
@@ -7582,6 +7583,14 @@ Status `200`: The caller's links and recent changes.
 
 ```json
 {
+  "offers": [
+    {
+      "plugin_key": "platform:bookclerk/discord-bot",
+      "plugin_name": "Discord bot",
+      "name": "Discord",
+      "hint": "In Discord, type /link and the code."
+    }
+  ],
   "accounts": [
     {
       "plugin_key": "platform:bookclerk/discord-bot",
@@ -7611,10 +7620,47 @@ Schema:
   "type": "object",
   "description": "`GET /api/me/connected-services` answer.",
   "required": [
+    "offers",
     "accounts",
     "changes"
   ],
   "properties": {
+    "offers": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "description": "A plugin that takes link codes now.",
+        "required": [
+          "plugin_key",
+          "plugin_name",
+          "name",
+          "hint"
+        ],
+        "properties": {
+          "plugin_key": {
+            "type": "string",
+            "description": "Provenance-qualified key of the plugin, sent back to make a code.",
+            "example": "platform:bookclerk/discord-bot"
+          },
+          "plugin_name": {
+            "type": "string",
+            "description": "The plugin's name.",
+            "example": "Discord bot"
+          },
+          "name": {
+            "type": "string",
+            "description": "What a code connects, in the plugin's words.",
+            "example": "Discord"
+          },
+          "hint": {
+            "type": "string",
+            "description": "Where to type the code, in the plugin's words.",
+            "example": "In Discord, type /link and the code."
+          }
+        }
+      },
+      "description": "Plugins the caller can link an outside account for by a code, by\ntheir keys."
+    },
     "accounts": {
       "type": "array",
       "items": {
@@ -8856,6 +8902,401 @@ Schema:
 A `text/plain` body: a string.
 
 Status `500`: The library could not be written.
+
+```json
+{
+  "error": "the library could not be read or changed"
+}
+```
+
+Schema:
+
+```json
+{
+  "type": "object",
+  "description": "JSON error object with a single `error` message, written by handlers\nthat report a library or plugin error in their own words.",
+  "required": [
+    "error"
+  ],
+  "properties": {
+    "error": {
+      "type": "string",
+      "description": "What went wrong, as the handler describes it.",
+      "example": "plugin instance 3f9c2b7e-1d4a-4c8e-9b2f-6a7d8e9f0a1b not found"
+    }
+  }
+}
+```
+
+Status `503`: The sign-in could not be checked because the library did not answer in time (`session_check_unavailable`). The response carries `Retry-After`; ask again rather than treating the caller as signed out.
+
+```json
+{
+  "error": "session_check_unavailable",
+  "message": "Your sign-in could not be checked yet. Try again in a moment.",
+  "status": 503
+}
+```
+
+Schema:
+
+```json
+{
+  "type": "object",
+  "description": "JSON error object (`error`, `message`, numeric `status`) for API clients.",
+  "required": [
+    "error",
+    "message",
+    "status"
+  ],
+  "properties": {
+    "error": {
+      "type": "string",
+      "description": "Machine slug (same as [`ErrorBody::code`]).",
+      "example": "not_found"
+    },
+    "message": {
+      "type": "string",
+      "description": "Operator-facing explanation.",
+      "example": "That page or resource was not found."
+    },
+    "status": {
+      "type": "integer",
+      "format": "int32",
+      "description": "Numeric HTTP status (duplicates the response status for clients).",
+      "example": 404,
+      "minimum": 0
+    }
+  }
+}
+```
+
+Status `504`: The request ran past the API's time budget.
+
+```text
+request timed out
+```
+
+Schema:
+
+A `text/plain` body: a string.
+
+## `POST /api/me/connected-services/code`
+
+Makes a code that links an outside account to the caller: they type it
+where the plugin serves them. It works once, for ten minutes, and ends
+the caller's last one for the same plugin.
+
+Access: any signed-in library user, for themselves; not an operator
+acting as one.
+
+**Access:** The operator, or any signed-in user.
+
+**Credentials:** `portalSession` or `operatorSession`
+
+### Request body
+
+`application/json`: [`LinkCodeBody`](schemas.md#linkcodebody)
+
+- `plugin_key` *string*, **required** — The plugin's key, as listed.
+
+### Responses
+
+- `200` — The code. Body: [`LinkCodeView`](schemas.md#linkcodeview) (`application/json`)
+  - `code` *string*, **required** — The code. Whoever types it first uses it, so it is shown to the person who asked and nowhere else.
+  - `expires_at` *string*, **required** — When it stops working (RFC 3339): ten minutes after it was made, or once it is used or replaced.
+- `400` — The body is not syntactically valid JSON. Body: string (`text/plain`)
+- `401` — No one is signed in. Body: [`ErrorMessage`](schemas.md#errormessage) (`application/json`)
+  - `error` *string*, **required** — What went wrong, as the handler describes it.
+- `403` — The session is not a library user's own: an operator, or an operator acting as one. A signed-in user who must enroll a second factor first gets `mfa_enrollment_required`. A write sent with a session cookie but without a matching `Origin` or `Referer` is refused. Body: [`ErrorMessage`](schemas.md#errormessage) or [`ErrorJson`](schemas.md#errorjson) (`application/json`)
+- `404` — The plugin takes no patron's code now. Body: [`ErrorMessage`](schemas.md#errormessage) (`application/json`)
+  - `error` *string*, **required** — What went wrong, as the handler describes it.
+- `413` — The body is larger than 2 MB. Body: string (`text/plain`)
+- `415` — The request did not declare a JSON body. Body: string (`text/plain`)
+- `422` — The JSON does not fit the body: a missing field, a wrong type or an unknown shape. Body: string (`text/plain`)
+- `429` — The last code was made moments ago; `Retry-After` says how many seconds to wait. Body: [`ErrorMessage`](schemas.md#errormessage) (`application/json`)
+  - `error` *string*, **required** — What went wrong, as the handler describes it.
+- `500` — The library could not be read or written. Body: [`ErrorMessage`](schemas.md#errormessage) (`application/json`)
+  - `error` *string*, **required** — What went wrong, as the handler describes it.
+- `503` — The sign-in could not be checked because the library did not answer in time (`session_check_unavailable`). The response carries `Retry-After`; ask again rather than treating the caller as signed out. Body: [`ErrorJson`](schemas.md#errorjson) (`application/json`)
+  - `error` *string*, **required** — Machine slug (same as [`ErrorBody::code`]).
+  - `message` *string*, **required** — Operator-facing explanation.
+  - `status` *integer (int32)*, **required** — Numeric HTTP status (duplicates the response status for clients). At least 0.
+- `504` — The request ran past the API's time budget. Body: string (`text/plain`)
+
+### Example request
+
+```console
+$ curl 'http://127.0.0.1:8787/api/me/connected-services/code' \
+    -X POST \
+    -b 'bookclerk_portal_session=<portalSession>' \
+    -H 'Origin: http://127.0.0.1:8787' \
+    -H 'Content-Type: application/json' \
+    -d '{"plugin_key": "platform:bookclerk/discord-bot"}'
+```
+
+```powershell
+$session = New-Object Microsoft.PowerShell.Commands.WebRequestSession
+$session.Cookies.Add((New-Object System.Net.Cookie('bookclerk_portal_session', '<portalSession>', '/', '127.0.0.1')))
+Invoke-RestMethod -Uri 'http://127.0.0.1:8787/api/me/connected-services/code' `
+    -Method Post `
+    -WebSession $session `
+    -Headers @{ Origin = 'http://127.0.0.1:8787' } `
+    -ContentType 'application/json' `
+    -Body '{"plugin_key": "platform:bookclerk/discord-bot"}'
+```
+
+```python
+import requests
+
+response = requests.post(
+    "http://127.0.0.1:8787/api/me/connected-services/code",
+    headers={"Cookie": "bookclerk_portal_session=<portalSession>", "Origin": "http://127.0.0.1:8787"},
+    json={"plugin_key": "platform:bookclerk/discord-bot"},
+)
+print(response.status_code, response.text)
+```
+
+```javascript
+const response = await fetch("http://127.0.0.1:8787/api/me/connected-services/code", {
+  method: "POST",
+  headers: { Cookie: "bookclerk_portal_session=<portalSession>", Origin: "http://127.0.0.1:8787", "Content-Type": "application/json" },
+  body: JSON.stringify({"plugin_key": "platform:bookclerk/discord-bot"}),
+});
+console.log(response.status, await response.text());
+```
+
+```rust
+let client = reqwest::Client::new();
+let response = client
+    .post("http://127.0.0.1:8787/api/me/connected-services/code")
+    .header("Cookie", "bookclerk_portal_session=<portalSession>")
+    .header("Origin", "http://127.0.0.1:8787")
+    .json(&serde_json::json!({"plugin_key": "platform:bookclerk/discord-bot"}))
+    .send()
+    .await?;
+println!("{} {}", response.status(), response.text().await?);
+```
+
+### Example response
+
+Status `200`: The code.
+
+```json
+{
+  "code": "7K3M-9QXT",
+  "expires_at": "2026-12-23T18:14:05+00:00"
+}
+```
+
+Schema:
+
+```json
+{
+  "type": "object",
+  "description": "A link code just made.",
+  "required": [
+    "code",
+    "expires_at"
+  ],
+  "properties": {
+    "code": {
+      "type": "string",
+      "description": "The code. Whoever types it first uses it, so it is shown to the\nperson who asked and nowhere else.",
+      "example": "7K3M-9QXT"
+    },
+    "expires_at": {
+      "type": "string",
+      "description": "When it stops working (RFC 3339): ten minutes after it was made, or\nonce it is used or replaced.",
+      "example": "2026-12-23T18:14:05+00:00"
+    }
+  }
+}
+```
+
+Status `400`: The body is not syntactically valid JSON.
+
+```text
+Failed to parse the request body as JSON: expected value at line 1 column 1
+```
+
+Schema:
+
+A `text/plain` body: a string.
+
+Status `401`: No one is signed in.
+
+```json
+{
+  "error": "sign in first"
+}
+```
+
+Schema:
+
+```json
+{
+  "type": "object",
+  "description": "JSON error object with a single `error` message, written by handlers\nthat report a library or plugin error in their own words.",
+  "required": [
+    "error"
+  ],
+  "properties": {
+    "error": {
+      "type": "string",
+      "description": "What went wrong, as the handler describes it.",
+      "example": "plugin instance 3f9c2b7e-1d4a-4c8e-9b2f-6a7d8e9f0a1b not found"
+    }
+  }
+}
+```
+
+Status `403`: The session is not a library user's own: an operator, or an operator acting as one. A signed-in user who must enroll a second factor first gets `mfa_enrollment_required`. A write sent with a session cookie but without a matching `Origin` or `Referer` is refused.
+
+```json
+{
+  "error": "mfa_enrollment_required",
+  "message": "This server requires a passkey or authenticator app. Set one up to continue, or log out and finish later.",
+  "status": 403
+}
+```
+
+Schema:
+
+```json
+{
+  "anyOf": [
+    {
+      "type": "object",
+      "description": "JSON error object with a single `error` message, written by handlers\nthat report a library or plugin error in their own words.",
+      "required": [
+        "error"
+      ],
+      "properties": {
+        "error": {
+          "type": "string",
+          "description": "What went wrong, as the handler describes it.",
+          "example": "plugin instance 3f9c2b7e-1d4a-4c8e-9b2f-6a7d8e9f0a1b not found"
+        }
+      }
+    },
+    {
+      "type": "object",
+      "description": "JSON error object (`error`, `message`, numeric `status`) for API clients.",
+      "required": [
+        "error",
+        "message",
+        "status"
+      ],
+      "properties": {
+        "error": {
+          "type": "string",
+          "description": "Machine slug (same as [`ErrorBody::code`]).",
+          "example": "not_found"
+        },
+        "message": {
+          "type": "string",
+          "description": "Operator-facing explanation.",
+          "example": "That page or resource was not found."
+        },
+        "status": {
+          "type": "integer",
+          "format": "int32",
+          "description": "Numeric HTTP status (duplicates the response status for clients).",
+          "example": 404,
+          "minimum": 0
+        }
+      }
+    }
+  ]
+}
+```
+
+Status `404`: The plugin takes no patron's code now.
+
+```json
+{
+  "error": "this plugin takes no codes now"
+}
+```
+
+Schema:
+
+```json
+{
+  "type": "object",
+  "description": "JSON error object with a single `error` message, written by handlers\nthat report a library or plugin error in their own words.",
+  "required": [
+    "error"
+  ],
+  "properties": {
+    "error": {
+      "type": "string",
+      "description": "What went wrong, as the handler describes it.",
+      "example": "plugin instance 3f9c2b7e-1d4a-4c8e-9b2f-6a7d8e9f0a1b not found"
+    }
+  }
+}
+```
+
+Status `413`: The body is larger than 2 MB.
+
+```text
+Failed to buffer the request body: length limit exceeded
+```
+
+Schema:
+
+A `text/plain` body: a string.
+
+Status `415`: The request did not declare a JSON body.
+
+```text
+Expected request with `Content-Type: application/json`
+```
+
+Schema:
+
+A `text/plain` body: a string.
+
+Status `422`: The JSON does not fit the body: a missing field, a wrong type or an unknown shape.
+
+```text
+Failed to deserialize the JSON body into the target type: missing field `plugin_key` at line 1 column 2
+```
+
+Schema:
+
+A `text/plain` body: a string.
+
+Status `429`: The last code was made moments ago; `Retry-After` says how many seconds to wait.
+
+```json
+{
+  "error": "a code was made a moment ago; try again in a few seconds"
+}
+```
+
+Schema:
+
+```json
+{
+  "type": "object",
+  "description": "JSON error object with a single `error` message, written by handlers\nthat report a library or plugin error in their own words.",
+  "required": [
+    "error"
+  ],
+  "properties": {
+    "error": {
+      "type": "string",
+      "description": "What went wrong, as the handler describes it.",
+      "example": "plugin instance 3f9c2b7e-1d4a-4c8e-9b2f-6a7d8e9f0a1b not found"
+    }
+  }
+}
+```
+
+Status `500`: The library could not be read or written.
 
 ```json
 {

@@ -3042,6 +3042,23 @@ Commands exposed as `bookclerk plugins <id> <command> ...`.
 
 ***
 
+### CodeRedeemed
+
+Success payload of `Patrons.redeemCode`.
+
+#### Properties
+
+##### patronId?
+
+```ts
+patronId?: string;
+```
+
+The patron the account is now linked to; absent for a library's code.
+Omitted when absent (wire zero value).
+
+***
+
 ### ColumnReference
 
 `REFERENCES` target of one column.
@@ -9034,6 +9051,41 @@ Its name.
 
 ***
 
+### LinkCodeMade
+
+JSON body of the message the host puts on the queue `[link_codes]` names
+when someone makes a code. It never carries the code itself: a plugin whose
+service must recognize the code compares hashes.
+
+#### Properties
+
+##### codeHash
+
+```ts
+codeHash: string;
+```
+
+SHA-256 of the code's `linkCodeChars` capital characters, as unpadded
+base64url.
+
+##### expiresAtUnixMs
+
+```ts
+expiresAtUnixMs: number;
+```
+
+When the code stops working.
+
+##### kind
+
+```ts
+kind: "patron" | "library";
+```
+
+Whom the code is for.
+
+***
+
 ### ListContributorParams
 
 Params of `ContentSource.listContributor`.
@@ -13666,6 +13718,30 @@ The library's active patrons by name. Needs `patrons:read`.
 
 [PatronListReply](#patronlistreply)
 
+##### redeemCode()
+
+```ts
+redeemCode(params): Promise<RedeemCodeReply>;
+```
+
+Use up a link code someone made in the web app and typed elsewhere. A
+patron's code links the outside account to that patron; a library's code
+says that an Administrator wants the plugin connected there. A code that
+was used, has expired or was made for another plugin is `not_found`.
+Needs `patrons:write`.
+
+###### Parameters
+
+| Parameter | Type | Description |
+| ------ | ------ | ------ |
+| `params` | [`RedeemCodeParams`](#redeemcodeparams) | The code, and who typed it. |
+
+###### Returns
+
+`Promise`\<[`RedeemCodeReply`](#redeemcodereply)\>
+
+[RedeemCodeReply](#redeemcodereply)
+
 ##### unlink()
 
 ```ts
@@ -16398,6 +16474,61 @@ syncToken: string;
 Opaque token for the next delta read, returned on the last page of a
 delta or full read; empty when the store has none. At most
 `maxScanCursorBytes`.
+
+***
+
+### RedeemCodeParams
+
+Params of `Patrons.redeemCode`. Exactly one of `code` and `codeHash` is set.
+
+#### Properties
+
+##### code?
+
+```ts
+code?: string;
+```
+
+The code as the person typed it: spaces, hyphens and small letters do not
+matter, and `O`, `I` and `L` read as digits.
+Omitted when absent (wire zero value).
+
+##### codeHash?
+
+```ts
+codeHash?: string;
+```
+
+The code's hash instead, as `LinkCodeMade.codeHash`.
+Omitted when absent (wire zero value).
+
+##### externalId?
+
+```ts
+externalId?: string;
+```
+
+For a patron's code, the own id of the account it was typed from
+(`PatronLinkParams.externalId`); absent for a library's.
+Omitted when absent (wire zero value).
+
+##### kind
+
+```ts
+kind: "patron" | "library";
+```
+
+Whom the code must be for; one for the other is `not_found`.
+
+##### label?
+
+```ts
+label?: string;
+```
+
+For a patron's code, how the patron knows that account
+(`PatronLinkParams.label`); absent for a library's.
+Omitted when absent (wire zero value).
 
 ***
 
@@ -21645,6 +21776,24 @@ Result union of `ContentSource.readPersonalState`.
 
 ***
 
+### RedeemCodeReply
+
+```ts
+type RedeemCodeReply = 
+  | {
+  kind: "ok";
+  value: CodeRedeemed;
+}
+  | {
+  kind: "err";
+  value: PluginError;
+};
+```
+
+Result union of `Patrons.redeemCode`.
+
+***
+
 ### RefreshCredentialsReply
 
 ```ts
@@ -22244,6 +22393,12 @@ Re-exports [InvocationPurpose](abi.md#invocationpurpose)
 ### IsolationReq
 
 Re-exports [IsolationReq](abi.md#isolationreq)
+
+***
+
+### LinkCodeKind
+
+Re-exports [LinkCodeKind](abi.md#linkcodekind)
 
 ***
 

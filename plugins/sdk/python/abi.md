@@ -449,6 +449,11 @@ is `bytes`. Interfaces are `Protocol` classes with `async` methods.
 | [`PatronLinked`](#patronlinked) | class | Success payload of `Patrons.linked`. |
 | [`PatronLinkedReplyOk`](#patronlinkedreplyok) | class | `PatronLinkedReply` member `ok`. |
 | [`PatronLinkedReplyErr`](#patronlinkedreplyerr) | class | `PatronLinkedReply` member `err`. |
+| [`LinkCodeMade`](#linkcodemade) | class | JSON body of the message the host puts on the queue `[link_codes]` names when someone makes a code. It never carries the code itself: a plugin whose service must recognize the code compares hashes. |
+| [`RedeemCodeParams`](#redeemcodeparams) | class | Params of `Patrons.redeemCode`. Exactly one of `code` and `codeHash` is set. |
+| [`CodeRedeemed`](#coderedeemed) | class | Success payload of `Patrons.redeemCode`. |
+| [`RedeemCodeReplyOk`](#redeemcodereplyok) | class | `RedeemCodeReply` member `ok`. |
+| [`RedeemCodeReplyErr`](#redeemcodereplyerr) | class | `RedeemCodeReply` member `err`. |
 | [`SocketFrameText`](#socketframetext) | class | `SocketFrame` member `text`. |
 | [`SocketFrameBinary`](#socketframebinary) | class | `SocketFrame` member `binary`. |
 | [`SocketHeader`](#socketheader) | class | One request header on `Sockets.connect`. |
@@ -736,6 +741,7 @@ is `bytes`. Interfaces are `Protocol` classes with `async` methods.
 | [`ActivityKind`](#activitykind) | constant | What an `ACTIVITY` entry or change is about. Each kind belongs to one consent scope. |
 | [`ActivityFollowKind`](#activityfollowkind) | constant | What a follow follows. |
 | [`ActivityOutcome`](#activityoutcome) | constant | What came of a change. |
+| [`LinkCodeKind`](#linkcodekind) | constant | Whom a link code is for. |
 | [`ProvisionGrantKind`](#provisiongrantkind) | constant | What kind of grant the operator gave a guided setup (`ProvisionGrant`). |
 | [`ObservabilitySignal`](#observabilitysignal) | constant | One of the three observability signals, as Cloudflare Workers Observability separates them. |
 | [`ObservabilityEncoding`](#observabilityencoding) | constant | How `ObservabilityBatch.body` is encoded. |
@@ -829,6 +835,7 @@ is `bytes`. Interfaces are `Protocol` classes with `async` methods.
 | [`PatronListReply`](#patronlistreply) | constant | Result union of `Patrons.list`. |
 | [`PatronLinkUrlReply`](#patronlinkurlreply) | constant | Result union of `Patrons.linkUrl`; `unavailable` while the library has no address patrons can open. |
 | [`PatronLinkedReply`](#patronlinkedreply) | constant | Result union of `Patrons.linked`. |
+| [`RedeemCodeReply`](#redeemcodereply) | constant | Result union of `Patrons.redeemCode`. |
 | [`SocketFrame`](#socketframe) | constant | One WebSocket message, or one chunk of a `tls://` stream (always `binary`). |
 | [`SocketFrameMatch`](#socketframematch) | constant | How the broker recognizes one incoming frame of at most `maxSocketAutoResponseBytes`; a longer frame never matches. |
 | [`SocketConnectReply`](#socketconnectreply) | constant | Result union of `Sockets.connect`. |
@@ -5135,6 +5142,26 @@ not exist is not an error. Needs `patrons:write`.
 **Returns**
 
 `EmptyReply`
+
+#### Patrons.redeem_code
+
+```python
+async def redeem_code(self, params: RedeemCodeParams) -> RedeemCodeReply
+```
+
+Use up a link code someone made in the web app and typed elsewhere. A
+patron's code links the outside account to that patron; a library's code
+says that an Administrator wants the plugin connected there. A code that
+was used, has expired or was made for another plugin is `not_found`.
+Needs `patrons:write`.
+
+**Args**
+
+- `params`: The code, and who typed it.
+
+**Returns**
+
+`RedeemCodeReply`
 
 ### Library
 
@@ -9721,6 +9748,80 @@ class PatronLinkedReplyErr(TypedDict)
 ```
 
 `PatronLinkedReply` member `err`.
+
+Typed failure; `code` is a `PluginErrorCode` wire string.
+
+**Attributes**
+
+- `kind`: Always `"err"`.
+- `value`: Typed failure; `code` is a `PluginErrorCode` wire string.
+
+### LinkCodeMade
+
+```python
+class LinkCodeMade(TypedDict)
+```
+
+JSON body of the message the host puts on the queue `[link_codes]` names
+when someone makes a code. It never carries the code itself: a plugin whose
+service must recognize the code compares hashes.
+
+**Attributes**
+
+- `kind`: Whom the code is for.
+- `codeHash`: SHA-256 of the code's `linkCodeChars` capital characters, as unpadded base64url.
+- `expiresAtUnixMs`: When the code stops working.
+
+### RedeemCodeParams
+
+```python
+class RedeemCodeParams(TypedDict)
+```
+
+Params of `Patrons.redeemCode`. Exactly one of `code` and `codeHash` is set.
+
+**Attributes**
+
+- `kind`: Whom the code must be for; one for the other is `not_found`.
+- `code`: The code as the person typed it: spaces, hyphens and small letters do not matter, and `O`, `I` and `L` read as digits. Omitted when absent (wire zero value).
+- `codeHash`: The code's hash instead, as `LinkCodeMade.codeHash`. Omitted when absent (wire zero value).
+- `externalId`: For a patron's code, the own id of the account it was typed from (`PatronLinkParams.externalId`); absent for a library's. Omitted when absent (wire zero value).
+- `label`: For a patron's code, how the patron knows that account (`PatronLinkParams.label`); absent for a library's. Omitted when absent (wire zero value).
+
+### CodeRedeemed
+
+```python
+class CodeRedeemed(TypedDict)
+```
+
+Success payload of `Patrons.redeemCode`.
+
+**Attributes**
+
+- `patronId`: The patron the account is now linked to; absent for a library's code. Omitted when absent (wire zero value).
+
+### RedeemCodeReplyOk
+
+```python
+class RedeemCodeReplyOk(TypedDict)
+```
+
+`RedeemCodeReply` member `ok`.
+
+The code was used up.
+
+**Attributes**
+
+- `kind`: Always `"ok"`.
+- `value`: The code was used up.
+
+### RedeemCodeReplyErr
+
+```python
+class RedeemCodeReplyErr(TypedDict)
+```
+
+`RedeemCodeReply` member `err`.
 
 Typed failure; `code` is a `PluginErrorCode` wire string.
 
@@ -14366,6 +14467,14 @@ ActivityOutcome = Literal['saved', 'unchanged', 'outdated']
 
 What came of a change.
 
+### LinkCodeKind
+
+```python
+LinkCodeKind = Literal['patron', 'library']
+```
+
+Whom a link code is for.
+
 ### ProvisionGrantKind
 
 ```python
@@ -15129,6 +15238,14 @@ PatronLinkedReply = Union[PatronLinkedReplyOk, PatronLinkedReplyErr]
 ```
 
 Result union of `Patrons.linked`.
+
+### RedeemCodeReply
+
+```python
+RedeemCodeReply = Union[RedeemCodeReplyOk, RedeemCodeReplyErr]
+```
+
+Result union of `Patrons.redeemCode`.
 
 ### SocketFrame
 

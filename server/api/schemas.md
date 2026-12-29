@@ -1168,6 +1168,7 @@ An outside account linked to the caller.
 
 `GET /api/me/connected-services` answer.
 
+- `offers` *array of [`LinkCodeOffer`](#linkcodeoffer)*, **required** — Plugins the caller can link an outside account for by a code, by their keys.
 - `accounts` *array of [`ConnectedAccount`](#connectedaccount)*, **required** — Linked outside accounts, newest first.
 - `changes` *array of [`PluginChangeView`](#pluginchangeview)*, **required** — What plugins changed for the caller in the last 90 days, newest first, at most 100.
 
@@ -2919,6 +2920,12 @@ How a person's Library shows its titles.
 
 Type: one of `shelves`, `covers`, `list`
 
+## LibraryLinkCodes
+
+`GET /api/plugins/link-codes` answer.
+
+- `offers` *array of [`LinkCodeOffer`](#linkcodeoffer)*, **required** — Plugins that take the library's code now, by their keys.
+
 ## LibraryLinkView
 
 A library this install is a branch of: ids, origin and state, never key material.
@@ -3030,6 +3037,28 @@ Library-wide counters every node administrator may see.
 - `code` *string* — The code from the library.
 - `state` *string* — The `state` it came back with.
 - `error` *string or null* — The library's `error` (`access_denied`), when it sent one.
+
+## LinkCodeBody
+
+Which plugin a code is for.
+
+- `plugin_key` *string*, **required** — The plugin's key, as listed.
+
+## LinkCodeOffer
+
+A plugin that takes link codes now.
+
+- `plugin_key` *string*, **required** — Provenance-qualified key of the plugin, sent back to make a code.
+- `plugin_name` *string*, **required** — The plugin's name.
+- `name` *string*, **required** — What a code connects, in the plugin's words.
+- `hint` *string*, **required** — Where to type the code, in the plugin's words.
+
+## LinkCodeView
+
+A link code just made.
+
+- `code` *string*, **required** — The code. Whoever types it first uses it, so it is shown to the person who asked and nowhere else.
+- `expires_at` *string*, **required** — When it stops working (RFC 3339): ten minutes after it was made, or once it is used or replaced.
 
 ## LinkedIdentitiesResponse
 

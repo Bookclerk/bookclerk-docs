@@ -15,8 +15,10 @@ exists and what they may see are the host's checks: only it knows.
 | Item | Kind | Summary |
 | --- | --- | --- |
 | [`CheckedQuery`](#checkedquery) | struct | A lookup whose fields are well formed. |
+| [`CheckedRedeem`](#checkedredeem) | struct | A checked `RedeemCodeParams`. |
 | [`ActivityArea`](#activityarea) | enum | The part of `activity` a call is about. Each has its own consent scopes. |
 | [`BookName`](#bookname) | enum | How an `BookRef` names its book, once it names exactly one. |
+| [`LinkCodeRef`](#linkcoderef) | enum | A link code as a checked `RedeemCodeParams` names it. |
 | [`parse_patron_id`](#parse_patron_id) | function | The patron `patron_id` names: a user id in decimal, without a sign, a leading zero or anything around it, so that one patron is never named two ways. |
 | [`check_book`](#check_book) | function | Checks that `book` names one book in one way. |
 | [`check_activity_edit`](#check_activity_edit) | function | Checks a change before it leaves the guest and again before the library sees it. |
@@ -28,6 +30,8 @@ exists and what they may see are the host's checks: only it knows.
 | [`check_patron_page`](#check_patron_page) | function | Checks a page of patrons the host answers. |
 | [`check_external_id`](#check_external_id) | function | Checks an outside account's id. |
 | [`check_patron_link`](#check_patron_link) | function | Checks a request for a link address. The label is shown to the patron who confirms the link, so it must read as what it is. |
+| [`normalize_link_code`](#normalize_link_code) | function | The canonical form of a link code a person typed: capitals, without spaces and hyphens, and with the letters Crockford's base 32 reads as digits (`O` as 0, `I` and `L` as 1). A code's hash is that of this form. |
+| [`check_redeem_code`](#check_redeem_code) | function | Checks a call that uses up a link code. |
 
 ## Structs
 
@@ -54,6 +58,25 @@ A lookup whose fields are well formed.
 - `limit`: Most entries to answer, 1 to `maxActivityPage`.
 
 Implements: `Clone`, `Copy`, `Debug`, `Eq`, `PartialEq`
+
+### CheckedRedeem
+
+```rust
+pub struct CheckedRedeem {
+    pub code: LinkCodeRef,
+    pub account: Option<PatronLinkParams>,
+}
+```
+
+A checked [`RedeemCodeParams`](../bookclerk_plugin_abi_wire/generated.md#redeemcodeparams).
+
+**Fields**
+
+- `code`: The code to use up.
+- `account`: The account to link when it is a patron's code; `None` when it is
+  the library's.
+
+Implements: `Clone`, `Debug`, `Eq`, `PartialEq`
 
 ## Enums
 
@@ -163,6 +186,24 @@ How an [`BookRef`](../bookclerk_plugin_abi_wire/generated.md#bookref) names its 
 - `Isbn`: An ISBN-10 or ISBN-13.
 
 Implements: `Clone`, `Copy`, `Debug`, `Eq`, `PartialEq`
+
+### LinkCodeRef
+
+```rust
+pub enum LinkCodeRef {
+    Code(String),
+    Hash(String),
+}
+```
+
+A link code as a checked [`RedeemCodeParams`](../bookclerk_plugin_abi_wire/generated.md#redeemcodeparams) names it.
+
+**Variants**
+
+- `Code`: The code, in the form [`normalize_link_code`](#normalize_link_code) gives it.
+- `Hash`: Its SHA-256, as unpadded base64url.
+
+Implements: `Clone`, `Debug`, `Eq`, `PartialEq`
 
 ## Functions
 
@@ -322,3 +363,33 @@ confirms the link, so it must read as what it is.
 `invalid_params` for a malformed `externalId`, or a label that is blank,
 over `maxPatronLinkLabelBytes`, or holds a control, invisible or
 text-direction character.
+
+### normalize_link_code
+
+```rust
+pub fn normalize_link_code(typed: &str) -> Option<String>
+```
+
+The canonical form of a link code a person typed: capitals, without
+spaces and hyphens, and with the letters Crockford's base 32 reads as
+digits (`O` as 0, `I` and `L` as 1). A code's hash is that of this form.
+
+#### Returns
+
+The `linkCodeChars` characters; `None` for text that is no code.
+
+### check_redeem_code
+
+```rust
+pub fn check_redeem_code(params: &RedeemCodeParams) -> Result<CheckedRedeem>
+```
+
+Checks a call that uses up a link code.
+
+#### Errors
+
+`invalid_params` when not exactly one of `code` and `codeHash` is set, for
+a malformed hash, for a patron's code without an account
+[`check_patron_link`](#check_patron_link) accepts, and for a library's code with one.
+`not_found` for text that can be no code, as for a code nobody made: the
+person may have mistyped it.

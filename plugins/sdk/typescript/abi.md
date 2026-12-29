@@ -292,6 +292,16 @@ Union of `ISOLATION_REQS` wire names.
 
 ***
 
+### LinkCodeKind
+
+```ts
+type LinkCodeKind = typeof LINK_CODE_KINDS[number];
+```
+
+Union of `LINK_CODE_KINDS` wire names.
+
+***
+
 ### MediaKind
 
 ```ts
@@ -1138,6 +1148,39 @@ const LIBRARY_CALLS_PER_MINUTE: 120;
 
 Most `Library` calls one plugin session may make in a minute; later calls
 answer `rate_limited`.
+
+***
+
+### LINK\_CODE\_CHARS
+
+```ts
+const LINK_CODE_CHARS: 8;
+```
+
+Characters of a link code (`[link_codes]`), in Crockford's base 32 and
+without the hyphen the web app shows in the middle.
+
+***
+
+### LINK\_CODE\_KINDS
+
+```ts
+const LINK_CODE_KINDS: readonly ["patron", "library"];
+```
+
+Whom a link code is for.
+
+Ordinal-ordered `LinkCodeKind` wire names (index = Cap'n Proto ordinal).
+
+***
+
+### LINK\_CODE\_LIFETIME\_MS
+
+```ts
+const LINK_CODE_LIFETIME_MS: 600000;
+```
+
+How long a link code works, in milliseconds (ten minutes).
 
 ***
 
