@@ -13544,7 +13544,8 @@ Status `200`: The series page.
         "series_position": "4",
         "cover_edition_id": "7c1d2e3f-4a5b-4c6d-8e7f-9a0b1c2d3e4f",
         "cover_path": "/api/covers/eyJ1IjoiaHR0cHM6Ly9pbWFnZXMuZXhhbXBsZS5jb20vYy5qcGcifQ",
-        "media_kinds": [],
+        "formats": [],
+        "held_formats": [],
         "acquire_status": "not_acquired",
         "edition_count": 2,
         "holding_count": 3,
@@ -13878,7 +13879,8 @@ Schema:
                   "id",
                   "kind",
                   "title",
-                  "media_kinds",
+                  "formats",
+                  "held_formats",
                   "acquire_status",
                   "edition_count",
                   "holding_count",
@@ -13946,22 +13948,39 @@ Schema:
                     "description": "Same-origin path of that cover, when it has one.",
                     "example": "/api/covers/eyJ1IjoiaHR0cHM6Ly9pbWFnZXMuZXhhbXBsZS5jb20vYy5qcGcifQ"
                   },
-                  "media_kinds": {
+                  "formats": {
                     "type": "array",
                     "items": {
                       "type": "string",
-                      "description": "Carrier of an edition (`editions.media_kind`).",
+                      "description": "What a work is read or listened to as: a tab of the Library, and a\nchoice on a book's page.",
                       "enum": [
-                        "audio",
+                        "audiobook",
+                        "podcast",
                         "ebook",
+                        "comic",
                         "print"
                       ]
                     },
-                    "description": "Carriers of the work's editions."
+                    "description": "The formats the work exists in, as far as the library knows, in the\norder of the Library's tabs."
+                  },
+                  "held_formats": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "description": "What a work is read or listened to as: a tab of the Library, and a\nchoice on a book's page.",
+                      "enum": [
+                        "audiobook",
+                        "podcast",
+                        "ebook",
+                        "comic",
+                        "print"
+                      ]
+                    },
+                    "description": "Those of `formats` the library has: someone holds an edition in it,\nor one was acquired."
                   },
                   "acquire_status": {
                     "type": "string",
-                    "description": "The furthest acquire state any edition reached.",
+                    "description": "The furthest acquire state any edition reached. A list asked for one\n`format` answers this, `acquirable_editions` and `length_minutes` for\nthe editions in it alone.",
                     "enum": [
                       "not_acquired",
                       "queued",
@@ -17116,8 +17135,11 @@ Status `200`: The person page.
       "series_position": "4",
       "cover_edition_id": "7c1d2e3f-4a5b-4c6d-8e7f-9a0b1c2d3e4f",
       "cover_path": "/api/covers/eyJ1IjoiaHR0cHM6Ly9pbWFnZXMuZXhhbXBsZS5jb20vYy5qcGcifQ",
-      "media_kinds": [
-        "audio"
+      "formats": [
+        "audiobook"
+      ],
+      "held_formats": [
+        "audiobook"
       ],
       "acquire_status": "not_acquired",
       "edition_count": 2,
@@ -17540,7 +17562,8 @@ Schema:
           "id",
           "kind",
           "title",
-          "media_kinds",
+          "formats",
+          "held_formats",
           "acquire_status",
           "edition_count",
           "holding_count",
@@ -17608,22 +17631,39 @@ Schema:
             "description": "Same-origin path of that cover, when it has one.",
             "example": "/api/covers/eyJ1IjoiaHR0cHM6Ly9pbWFnZXMuZXhhbXBsZS5jb20vYy5qcGcifQ"
           },
-          "media_kinds": {
+          "formats": {
             "type": "array",
             "items": {
               "type": "string",
-              "description": "Carrier of an edition (`editions.media_kind`).",
+              "description": "What a work is read or listened to as: a tab of the Library, and a\nchoice on a book's page.",
               "enum": [
-                "audio",
+                "audiobook",
+                "podcast",
                 "ebook",
+                "comic",
                 "print"
               ]
             },
-            "description": "Carriers of the work's editions."
+            "description": "The formats the work exists in, as far as the library knows, in the\norder of the Library's tabs."
+          },
+          "held_formats": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "description": "What a work is read or listened to as: a tab of the Library, and a\nchoice on a book's page.",
+              "enum": [
+                "audiobook",
+                "podcast",
+                "ebook",
+                "comic",
+                "print"
+              ]
+            },
+            "description": "Those of `formats` the library has: someone holds an edition in it,\nor one was acquired."
           },
           "acquire_status": {
             "type": "string",
-            "description": "The furthest acquire state any edition reached.",
+            "description": "The furthest acquire state any edition reached. A list asked for one\n`format` answers this, `acquirable_editions` and `length_minutes` for\nthe editions in it alone.",
             "enum": [
               "not_acquired",
               "queued",

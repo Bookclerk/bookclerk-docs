@@ -1790,10 +1790,13 @@ One edition of a work.
 - `language` *string or null* — The expression's language tag, when known.
 - `abridgement` *[`AbridgementJson`](#abridgementjson)*, **required** — Whether the expression is abridged.
 - `media_kind` *[`MediaKindJson`](#mediakindjson)*, **required** — Carrier of the edition.
+- `format` *[`WorkFormatJson`](#workformatjson)*, **required** — What the edition is read or listened to as.
 - `title` *string*, **required** — The edition's title.
 - `subtitle` *string or null* — The edition's subtitle.
 - `published_at` *string or null* — Publication date as the store gave it.
 - `duration_minutes` *integer (int64) or null* — Running time in minutes, for audio.
+- `narrators` *array of string*, **required** — Who reads it, in billing order; empty when no source says, and for an edition nobody reads aloud.
+- `publisher` *string or null* — Who published it, when known.
 - `cover_path` *string or null* — Same-origin path of the edition's cover, when it has one.
 - `acquire_status` *[`AcquireStatus`](#acquirestatus)*, **required** — The edition's acquire state.
 - `listings` *array of [`ListingJson`](#listingjson)*, **required** — The edition's store listings.
@@ -7779,6 +7782,13 @@ Storefront edition key for wishlist / queue payloads.
 - `authors` *array of [`EntityLinkJson`](#entitylinkjson)*, **required** — Its authors (on the work, a recording or an edition).
 - `narrators` *array of [`EntityLinkJson`](#entitylinkjson)*, **required** — Its narrators.
 
+## WorkFormatJson
+
+What a work is read or listened to as: a tab of the Library, and a
+choice on a book's page.
+
+Type: one of `audiobook`, `podcast`, `ebook`, `comic`, `print`
+
 ## WorkGenreJson
 
 One genre vocabulary concept of a title.
@@ -7876,8 +7886,9 @@ One work in a page of `GET /api/library/works`.
 - `series_position` *string or null* — Position in `series`, as the store gave it.
 - `cover_edition_id` *string or null* — The edition whose cover the list shows.
 - `cover_path` *string or null* — Same-origin path of that cover, when it has one.
-- `media_kinds` *array of [`MediaKindJson`](#mediakindjson)*, **required** — Carriers of the work's editions.
-- `acquire_status` *[`AcquireStatus`](#acquirestatus)*, **required** — The furthest acquire state any edition reached.
+- `formats` *array of [`WorkFormatJson`](#workformatjson)*, **required** — The formats the work exists in, as far as the library knows, in the order of the Library's tabs.
+- `held_formats` *array of [`WorkFormatJson`](#workformatjson)*, **required** — Those of `formats` the library has: someone holds an edition in it, or one was acquired.
+- `acquire_status` *[`AcquireStatus`](#acquirestatus)*, **required** — The furthest acquire state any edition reached. A list asked for one `format` answers this, `acquirable_editions` and `length_minutes` for the editions in it alone.
 - `edition_count` *integer (int64)*, **required** — How many editions the work has. At least 0.
 - `holding_count` *integer (int64)*, **required** — How many holdings the work's listings have. At least 0.
 - `added_at` *string*, **required** — RFC 3339 time of the newest holding.

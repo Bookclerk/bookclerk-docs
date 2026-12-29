@@ -76,6 +76,7 @@ at the record boundary and uses these entities (`Entity::find`,
 - [`edition_lookups`](edition_lookups.md): SeaORM entity for the `edition_lookups` table.
 - [`edition_progress`](edition_progress.md): SeaORM entity for `edition_progress`: how far one person has listened to one edition. Written by `crate::LibraryStore`'s playback methods (`store::playback`).
 - [`edition_transcript_requests`](edition_transcript_requests.md): SeaORM entity for `edition_transcript_requests`: the editions someone asked a full transcript of (`docs/adr/transcripts.md`). Written by `crate::LibraryStore::request_full_transcript`.
+- [`edition_transcript_words`](edition_transcript_words.md): SeaORM entity for `edition_transcript_words`: the words of an edition's transcript and how often each is said, for the search index (`docs/adr/transcripts.md`, *Words*). Written by `crate::LibraryStore::store_transcript_words`, segment 0 last.
 - [`editions`](editions.md): SeaORM entity for the `editions` table (text primary key).
 - [`email_verifications`](email_verifications.md): SeaORM entity for `email_verifications`: the live verification link of one user's email address, stored as a hash.
 - [`embeddings`](embeddings.md): SeaORM entity for the `embeddings` table.

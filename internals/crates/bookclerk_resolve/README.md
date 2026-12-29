@@ -43,6 +43,7 @@ replay test and the store all drive the same code.
 - [`kinds::Level`](kinds.md#level)
 - [`kinds::MediaKind`](kinds.md#mediakind)
 - [`kinds::Strength`](kinds.md#strength)
+- [`kinds::WorkFormat`](kinds.md#workformat)
 - [`kinds::WorkKind`](kinds.md#workkind)
 - [`labels::clean_series_name`](labels.md#clean_series_name)
 - [`labels::series_key`](labels.md#series_key)

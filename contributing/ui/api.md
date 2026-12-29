@@ -1787,6 +1787,14 @@ expression_kind: ExpressionKind;
 
 How the expression renders the work.
 
+##### format
+
+```ts
+format: WorkFormat;
+```
+
+What it is read or listened to as.
+
 ##### id
 
 ```ts
@@ -1839,6 +1847,14 @@ media_kind: MediaKind;
 
 How it is consumed.
 
+##### narrators?
+
+```ts
+narrators?: string[];
+```
+
+Who reads it, in billing order.
+
 ##### published\_at
 
 ```ts
@@ -1846,6 +1862,14 @@ published_at: string | null;
 ```
 
 Publication date (ISO-8601), when known.
+
+##### publisher?
+
+```ts
+publisher?: string | null;
+```
+
+Who published it, when known.
 
 ##### subtitle
 
@@ -10610,7 +10634,7 @@ narrators?: string | null;
 
 ###### Inherited from
 
-[`TitleRequest`](#titlerequest).[`narrators`](#narrators-5)
+[`TitleRequest`](#titlerequest).[`narrators`](#narrators-6)
 
 ##### notes
 
@@ -10640,7 +10664,7 @@ publisher?: string | null;
 
 ###### Inherited from
 
-[`TitleRequest`](#titlerequest).[`publisher`](#publisher-4)
+[`TitleRequest`](#titlerequest).[`publisher`](#publisher-5)
 
 ##### purchase\_hints?
 
@@ -11183,13 +11207,13 @@ filters?: Partial<Record<WorkFacet, readonly string[]>>;
 
 Several filters at once, beside the others.
 
-##### kind?
+##### format?
 
 ```ts
-kind?: WorkKind;
+format?: WorkFormat;
 ```
 
-Only books or only podcasts.
+Only works the library has in this format.
 
 ##### limit?
 
@@ -11198,14 +11222,6 @@ limit?: number;
 ```
 
 Page size (the daemon caps it at 200).
-
-##### media\_kind?
-
-```ts
-media_kind?: MediaKind;
-```
-
-Only works with an edition of this media kind.
 
 ##### q?
 
@@ -11475,6 +11491,22 @@ edition_count: number;
 
 Editions of the work in the library.
 
+##### formats
+
+```ts
+formats: WorkFormat[];
+```
+
+The formats the work exists in, as far as the library knows.
+
+##### held\_formats
+
+```ts
+held_formats: WorkFormat[];
+```
+
+Those of them the library has.
+
 ##### holding\_count
 
 ```ts
@@ -11514,14 +11546,6 @@ listening?: WorkListening;
 ```
 
 How far the caller is in the work; absent when they never started it.
-
-##### media\_kinds
-
-```ts
-media_kinds: MediaKind[];
-```
-
-Media kinds the work's editions come in.
 
 ##### narrators?
 
@@ -12604,16 +12628,26 @@ type WorkFacet =
   | "collection"
   | "progress"
   | "status"
-  | "media_kind"
-  | "kind"
   | "match";
 ```
 
 What `facet` and `value` filter works by: a value list of the page index
 (`library_tag` is a library tag everyone sees), the caller's own tags
 (`tag`), their progress (see [ListeningStage](#listeningstage)), the acquire state,
-the format, book or podcast, or the lowest match with the caller's taste
-(`match`: `60` or `80`, a percentage).
+or the lowest match with the caller's taste (`match`: `60` or `80`, a
+percentage). The format is asked for apart; see [WorksQuery.format](#format-2).
+
+***
+
+### WorkFormat
+
+```ts
+type WorkFormat = "audiobook" | "podcast" | "ebook" | "comic" | "print";
+```
+
+What a work is read or listened to as: a tab of the Library, and a choice
+on a book's page. The server works it out from the kinds of the work, the
+expression and the media; see `lib/formats.ts` for their names and order.
 
 ***
 
@@ -13716,7 +13750,7 @@ Fetches one page of a facet's values across the library's held works.
 
 | Parameter | Type | Description |
 | ------ | ------ | ------ |
-| `facet` | \| `"source"` \| `"tag"` \| `"kind"` \| `"status"` \| `"author"` \| `"series"` \| `"narrator"` \| `"genre"` \| `"publisher"` \| `"library_tag"` \| `"collection"` \| `"media_kind"` | The facet (not one of [FixedFacet](#fixedfacet)). |
+| `facet` | \| `"source"` \| `"tag"` \| `"status"` \| `"author"` \| `"series"` \| `"narrator"` \| `"genre"` \| `"publisher"` \| `"library_tag"` \| `"collection"` \| `"format"` | The facet (not one of [FixedFacet](#fixedfacet)), or `format` for how many works the library has in each format. |
 | `cursor?` | `string` | The previous page's `next_cursor`; omitted for the first. |
 
 #### Returns
@@ -13787,7 +13821,11 @@ Job rows from `/api/jobs` (newest first as returned by the daemon).
 ### fetchLibraryEntities()
 
 ```ts
-function fetchLibraryEntities(kind, cursor?): Promise<EntityBrowsePage>;
+function fetchLibraryEntities(
+   kind, 
+   format, 
+   cursor?
+): Promise<EntityBrowsePage>;
 ```
 
 Reads one page of the Library's series, authors or narrators.
@@ -13797,6 +13835,7 @@ Reads one page of the Library's series, authors or narrators.
 | Parameter | Type | Description |
 | ------ | ------ | ------ |
 | `kind` | [`EntityKind`](#entitykind) | Which list. |
+| `format` | [`WorkFormat`](#workformat) \| `null` | Count only the works the library has in this format; `null` for every work. |
 | `cursor?` | `string` | The previous page's `next_cursor`. |
 
 #### Returns

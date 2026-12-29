@@ -40,6 +40,12 @@ and, as the last part of a walk, of every transcript that has none in
 that model's space. A node with that model and no speech model does
 only this.
 
+It also counts the words of each transcript into the library's
+database for the search index (`crate::transcript_words`), as it is
+stored and, in a walk, of every transcript that has none there. That
+needs no model, so a node with neither does it for the transcripts it
+holds.
+
 ## Constants
 
 ### TRANSCRIPT_SUFFIX

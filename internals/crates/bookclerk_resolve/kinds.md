@@ -12,6 +12,7 @@ variant is appended to all three at once.
 | [`WorkKind`](#workkind) | enum | What family of creative work a work is (`works.kind`). |
 | [`ExpressionKind`](#expressionkind) | enum | How a work is realised (`expressions.kind`). |
 | [`MediaKind`](#mediakind) | enum | Carrier of an edition (`editions.media_kind`). |
+| [`WorkFormat`](#workformat) | enum | What a patron reads or listens to a work as: the tabs of the Library and the switch on a book's page. |
 | [`Abridgement`](#abridgement) | enum | Whether an expression is abridged (`expressions.abridgement`). |
 | [`IdentifierScheme`](#identifierscheme) | enum | Scheme of an external identifier; it fixes level and strength. |
 | [`Strength`](#strength) | enum | Whether an edition identifier names exactly one edition. |
@@ -169,6 +170,81 @@ pub const fn acquirable(self) -> bool
 ```
 
 Whether the host acquires editions of this carrier today.
+
+Implements: `Clone`, `Copy`, `Debug`, `Display`, `Eq`, `Hash`, `Ord`, `PartialEq`, `PartialOrd`
+
+### WorkFormat
+
+```rust
+pub enum WorkFormat {
+    Audiobook,
+    Podcast,
+    Ebook,
+    Comic,
+    Print,
+}
+```
+
+What a patron reads or listens to a work as: the tabs of the Library
+and the switch on a book's page.
+
+No table says an edition's format. [`WorkFormat::of`](#workformatof) derives it from
+the kinds of its work, its expression and its carrier, so no source
+of works has to name one. Declaration order is the order of the tabs.
+
+**Variants**
+
+- `Audiobook`: A book to listen to: a reading, a dramatisation or a lecture.
+- `Podcast`: A podcast, whatever its episodes come as.
+- `Ebook`: The text of a book, as a file.
+- `Comic`: Sequential art, on paper or as a file.
+- `Print`: The text of a book, on paper.
+
+#### WorkFormat::ALL
+
+```rust
+pub const ALL: &'static [Self] = _
+```
+
+Every variant, in declaration order.
+
+#### WorkFormat::as_str
+
+```rust
+pub const fn as_str(self) -> &'static str
+```
+
+The text stored for this value in SQL.
+
+#### WorkFormat::parse
+
+```rust
+pub fn parse(text: &str) -> Option<Self>
+```
+
+Parses a stored value; `None` for text that names no variant.
+
+#### WorkFormat::of
+
+```rust
+pub const fn of(work: WorkKind, expression: ExpressionKind, media: MediaKind) -> Self
+```
+
+The format of one edition.
+
+##### Arguments
+
+* `work` - The kind of the work it belongs to.
+* `expression` - How that work is realised in it.
+* `media` - What it comes on.
+
+#### WorkFormat::is_audio
+
+```rust
+pub const fn is_audio(self) -> bool
+```
+
+Whether it is listened to, so the player can play it.
 
 Implements: `Clone`, `Copy`, `Debug`, `Display`, `Eq`, `Hash`, `Ord`, `PartialEq`, `PartialOrd`
 

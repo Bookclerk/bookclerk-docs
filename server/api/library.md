@@ -30701,11 +30701,10 @@ match come best first; pass `next_cursor` back with the same `q`.
 
 - `q` (query) *string* — Search text. It finds works by their titles, authors, narrators, series and store ids, forgiving case, accents, punctuation and small typing mistakes, by the words of their descriptions, and, when `GET /api/library/works/meaning` says so, by their meaning. `author:`, `narrator:`, `series:`, `title:`, `asin:` and `isbn:` look in one place, quotes keep words together, `-word` leaves out and `OR` takes either side; in a text of more than 32 words, such as a pasted description, these are only words. No text is refused. Works then come best match of the text first and `sort` is not used.
 - `sort` (query) *one of `title`, `author`, `added`, `series`, `purchased`, `length`, `for_you`* — Order of the page (default `title`).
-- `media_kind` (query) *one of `audio`, `ebook`, `print`* — Only works with an edition on this carrier.
-- `kind` (query) *one of `book`, `podcast`* — Only works of this kind.
-- `status` (query) *one of `not_acquired`, `queued`, `downloading`, `acquired`, `error`* — Only works whose furthest acquire state is this one.
+- `format` (query) *one of `audiobook`, `podcast`, `ebook`, `comic`, `print`* — Only works the library has in this format: one tab of the Library.
+- `status` (query) *one of `not_acquired`, `queued`, `downloading`, `acquired`, `error`* — Only works whose furthest acquire state is this one; with `format`, that of their editions in it.
 - `account` (query) *string* — Only works held by this store account id.
-- `facet` (query) *one of `author`, `narrator`, `series`, `genre`, `publisher`, `source`, `tag`, `library_tag`, `collection`, `progress`, `status`, `media_kind`, `kind`* — Only works with `value` under this facet. Values match ignoring case; `tag` and `progress` read the caller's own state.
+- `facet` (query) *one of `author`, `narrator`, `series`, `genre`, `publisher`, `source`, `tag`, `library_tag`, `collection`, `progress`, `status`, `format`* — Only works with `value` under this facet. Values match ignoring case; `tag` and `progress` read the caller's own state.
 - `value` (query) *string* — The value `facet` must have, as `GET /api/library/works/facets/{facet}` lists it (or a stage of `progress`).
 - `filters` (query) *string* — Several filters at once: a JSON object from facet to values, as `facet` and `value` take them. A work passes when it has any of the values of every facet named; an empty list does not filter. At most 40 values in all, beside the other filters; a `genre` listing several labels (`Fiction, Fantasy`) counts once for each. `match` takes `60` or `80`: only works whose `taste_match` is at least that, none for a caller with no taste yet.
 - `cursor` (query) *string* — `next_cursor` of the previous page, under the same `sort` (or the same `q`).
@@ -30794,8 +30793,11 @@ Status `200`: A page of works.
       "series_position": "4",
       "cover_edition_id": "7c1d2e3f-4a5b-4c6d-8e7f-9a0b1c2d3e4f",
       "cover_path": "/api/covers/eyJ1IjoiaHR0cHM6Ly9pbWFnZXMuZXhhbXBsZS5jb20vYy5qcGcifQ",
-      "media_kinds": [
-        "audio"
+      "formats": [
+        "audiobook"
+      ],
+      "held_formats": [
+        "audiobook"
       ],
       "acquire_status": "not_acquired",
       "edition_count": 2,
@@ -30864,7 +30866,8 @@ Schema:
           "id",
           "kind",
           "title",
-          "media_kinds",
+          "formats",
+          "held_formats",
           "acquire_status",
           "edition_count",
           "holding_count",
@@ -30932,22 +30935,39 @@ Schema:
             "description": "Same-origin path of that cover, when it has one.",
             "example": "/api/covers/eyJ1IjoiaHR0cHM6Ly9pbWFnZXMuZXhhbXBsZS5jb20vYy5qcGcifQ"
           },
-          "media_kinds": {
+          "formats": {
             "type": "array",
             "items": {
               "type": "string",
-              "description": "Carrier of an edition (`editions.media_kind`).",
+              "description": "What a work is read or listened to as: a tab of the Library, and a\nchoice on a book's page.",
               "enum": [
-                "audio",
+                "audiobook",
+                "podcast",
                 "ebook",
+                "comic",
                 "print"
               ]
             },
-            "description": "Carriers of the work's editions."
+            "description": "The formats the work exists in, as far as the library knows, in the\norder of the Library's tabs."
+          },
+          "held_formats": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "description": "What a work is read or listened to as: a tab of the Library, and a\nchoice on a book's page.",
+              "enum": [
+                "audiobook",
+                "podcast",
+                "ebook",
+                "comic",
+                "print"
+              ]
+            },
+            "description": "Those of `formats` the library has: someone holds an edition in it,\nor one was acquired."
           },
           "acquire_status": {
             "type": "string",
-            "description": "The furthest acquire state any edition reached.",
+            "description": "The furthest acquire state any edition reached. A list asked for one\n`format` answers this, `acquirable_editions` and `length_minutes` for\nthe editions in it alone.",
             "enum": [
               "not_acquired",
               "queued",
@@ -31698,8 +31718,11 @@ Status `200`: The similar works, or why there are none.
       "series_position": "4",
       "cover_edition_id": "7c1d2e3f-4a5b-4c6d-8e7f-9a0b1c2d3e4f",
       "cover_path": "/api/covers/eyJ1IjoiaHR0cHM6Ly9pbWFnZXMuZXhhbXBsZS5jb20vYy5qcGcifQ",
-      "media_kinds": [
-        "audio"
+      "formats": [
+        "audiobook"
+      ],
+      "held_formats": [
+        "audiobook"
       ],
       "acquire_status": "not_acquired",
       "edition_count": 2,
@@ -31755,7 +31778,8 @@ Schema:
           "id",
           "kind",
           "title",
-          "media_kinds",
+          "formats",
+          "held_formats",
           "acquire_status",
           "edition_count",
           "holding_count",
@@ -31823,22 +31847,39 @@ Schema:
             "description": "Same-origin path of that cover, when it has one.",
             "example": "/api/covers/eyJ1IjoiaHR0cHM6Ly9pbWFnZXMuZXhhbXBsZS5jb20vYy5qcGcifQ"
           },
-          "media_kinds": {
+          "formats": {
             "type": "array",
             "items": {
               "type": "string",
-              "description": "Carrier of an edition (`editions.media_kind`).",
+              "description": "What a work is read or listened to as: a tab of the Library, and a\nchoice on a book's page.",
               "enum": [
-                "audio",
+                "audiobook",
+                "podcast",
                 "ebook",
+                "comic",
                 "print"
               ]
             },
-            "description": "Carriers of the work's editions."
+            "description": "The formats the work exists in, as far as the library knows, in the\norder of the Library's tabs."
+          },
+          "held_formats": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "description": "What a work is read or listened to as: a tab of the Library, and a\nchoice on a book's page.",
+              "enum": [
+                "audiobook",
+                "podcast",
+                "ebook",
+                "comic",
+                "print"
+              ]
+            },
+            "description": "Those of `formats` the library has: someone holds an edition in it,\nor one was acquired."
           },
           "acquire_status": {
             "type": "string",
-            "description": "The furthest acquire state any edition reached.",
+            "description": "The furthest acquire state any edition reached. A list asked for one\n`format` answers this, `acquirable_editions` and `length_minutes` for\nthe editions in it alone.",
             "enum": [
               "not_acquired",
               "queued",
@@ -32286,10 +32327,15 @@ Status `200`: The work.
       "language": "en",
       "abridgement": "unknown",
       "media_kind": "audio",
+      "format": "audiobook",
       "title": "The Left Hand of Darkness",
       "subtitle": "A Hainish Novel",
       "published_at": "2009-11-25",
       "duration_minutes": 682,
+      "narrators": [
+        "George Guidall"
+      ],
+      "publisher": "Recorded Books",
       "cover_path": "/api/covers/eyJ1IjoiaHR0cHM6Ly9pbWFnZXMuZXhhbXBsZS5jb20vYy5qcGcifQ",
       "acquire_status": "not_acquired",
       "listings": [
@@ -32431,7 +32477,9 @@ Schema:
           "expression_kind",
           "abridgement",
           "media_kind",
+          "format",
           "title",
+          "narrators",
           "acquire_status",
           "listings",
           "identifiers",
@@ -32490,6 +32538,17 @@ Schema:
               "print"
             ]
           },
+          "format": {
+            "type": "string",
+            "description": "What the edition is read or listened to as.",
+            "enum": [
+              "audiobook",
+              "podcast",
+              "ebook",
+              "comic",
+              "print"
+            ]
+          },
           "title": {
             "type": "string",
             "description": "The edition's title.",
@@ -32519,6 +32578,24 @@ Schema:
             "format": "int64",
             "description": "Running time in minutes, for audio.",
             "example": 682
+          },
+          "narrators": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Who reads it, in billing order; empty when no source says, and for\nan edition nobody reads aloud.",
+            "example": [
+              "George Guidall"
+            ]
+          },
+          "publisher": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Who published it, when known.",
+            "example": "Recorded Books"
           },
           "cover_path": {
             "type": [
@@ -33224,6 +33301,7 @@ of them the caller may see.
 
 - `cursor` (query) *string* — `next_cursor` of the previous page.
 - `limit` (query) *integer (int64)* — Tiles per page, 1 to 200 (default 60).
+- `format` (query) *one of `audiobook`, `podcast`, `ebook`, `comic`, `print`* — Count only the works the library has in this format, and leave out a series or person with none.
 
 ### Responses
 
@@ -33584,6 +33662,7 @@ Lists the authors of the works the library holds, by name.
 
 - `cursor` (query) *string* — `next_cursor` of the previous page.
 - `limit` (query) *integer (int64)* — Tiles per page, 1 to 200 (default 60).
+- `format` (query) *one of `audiobook`, `podcast`, `ebook`, `comic`, `print`* — Count only the works the library has in this format, and leave out a series or person with none.
 
 ### Responses
 
@@ -33944,6 +34023,7 @@ Lists the narrators of the works the library holds, by name.
 
 - `cursor` (query) *string* — `next_cursor` of the previous page.
 - `limit` (query) *integer (int64)* — Tiles per page, 1 to 200 (default 60).
+- `format` (query) *one of `audiobook`, `podcast`, `ebook`, `comic`, `print`* — Count only the works the library has in this format, and leave out a series or person with none.
 
 ### Responses
 
@@ -34894,7 +34974,7 @@ lists the caller's own tags (none for an operator token).
 
 ### Parameters
 
-- `facet` (path) *one of `author`, `narrator`, `series`, `genre`, `publisher`, `source`, `tag`, `library_tag`, `collection`, `progress`, `status`, `media_kind`, `kind`*, **required** — The facet; `progress` has no value list.
+- `facet` (path) *one of `author`, `narrator`, `series`, `genre`, `publisher`, `source`, `tag`, `library_tag`, `collection`, `progress`, `status`, `format`*, **required** — The facet; `progress` has no value list.
 - `cursor` (query) *string* — `next_cursor` of the previous page of the same facet.
 - `limit` (query) *integer (int64)* — Page size, clamped to 1–500 (default 200).
 

@@ -30,7 +30,8 @@ One counter of what Discover tastes are built from (`DeriveEntityModel`).
 **Fields**
 
 - `fence_key`: What the counter covers: a Discover subject key for that person's
-  taste choices, or `*scope`, `*evidence` or `*catalog`.
+  taste choices, or a library-wide key that starts with `*`
+  (`TasteInputKey` in `bookclerk-library` names them).
 - `revision`: How many covered writes committed; only ever grows.
 
 #### Model::into_ex

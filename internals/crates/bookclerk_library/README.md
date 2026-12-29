@@ -136,6 +136,7 @@ the external guest RPC. This crate owns the greenfield schema
 - [`bookclerk_resolve::HoldingAccess`](../bookclerk_resolve/kinds.md#holdingaccess)
 - [`bookclerk_resolve::IdentifierScheme`](../bookclerk_resolve/kinds.md#identifierscheme)
 - [`bookclerk_resolve::MediaKind`](../bookclerk_resolve/kinds.md#mediakind)
+- [`bookclerk_resolve::WorkFormat`](../bookclerk_resolve/kinds.md#workformat)
 - [`bookclerk_resolve::WorkKind`](../bookclerk_resolve/kinds.md#workkind)
 - [`bookclerk_secrets::KeyError`](../bookclerk_secrets/error.md#keyerror)
 - [`bookclerk_storefront::text::decode_html_entities`](../bookclerk_storefront/text.md#decode_html_entities)
@@ -144,6 +145,7 @@ the external guest RPC. This crate owns the greenfield schema
 - [`bookclerk_storefront::text::decode_html_entities_opt`](../bookclerk_storefront/text.md#decode_html_entities_opt)
 - [`bookclerk_storefront::text::decode_html_entities_opt_in_place`](../bookclerk_storefront/text.md#decode_html_entities_opt_in_place)
 - [`bookclerk_storefront::text::str_maybe_html_entity`](../bookclerk_storefront/text.md#str_maybe_html_entity)
+- [`bookclerk_transcript::words::SpokenWords`](../bookclerk_transcript/words.md#spokenwords)
 - `db_atomic::db_atomic_request_hash`
 - [`email::gravatar_hash`](email.md#gravatar_hash)
 - `error::EntityKind`
@@ -448,6 +450,7 @@ the external guest RPC. This crate owns the greenfield schema
 - `store::library_index::FacetValue`
 - `store::library_index::FacetValuesOf`
 - `store::library_index::FacetValuesPage`
+- `store::library_index::HeldFormat`
 - `store::library_index::LibraryWorkRow`
 - `store::library_index::UnheldItem`
 - `store::library_index::WorkCursor`
@@ -789,6 +792,7 @@ the external guest RPC. This crate owns the greenfield schema
 - `store::store_personal::UserReview`
 - `store::store_personal::MAX_USER_REVIEW_BYTES`
 - `store::store_personal::MAX_USER_REVIEW_TITLE_BYTES`
+- `store::transcript_words::MAX_WORD_SEGMENTS`
 - `store::transcripts::FileTranscript`
 - `store::transcripts::NewCopyTranscript`
 - `store::transcripts::NewFileTranscript`

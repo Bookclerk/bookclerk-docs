@@ -18,6 +18,8 @@ no clock, so they can be tested and fuzzed on their own:
 - [`check`](check.md) says when a stretch's text looks wrong and should be made
   again;
 - [`mod@file`](file.md) is the transcript as it is stored beside the audio;
+- [`words`](words.md) counts the words of a stored transcript for the search
+  index;
 - [`passages`](passages.md) says which windows of a stored transcript a
   text-embedding model reads, and makes one vector of several;
 - [`captions`](captions.md) cuts a stored transcript into captions and writes them
@@ -45,6 +47,7 @@ worker.
 - [`hints`](hints.md): The hints a speech-to-text run of a book carries.
 - [`passages`](passages.md): The passages of a transcript a text-embedding model reads (`docs/adr/transcripts.md`, *Vectors*).
 - [`plan`](plan.md): Which parts of a file a transcript covers.
+- [`words`](words.md): The words of a transcript and how often each is said, for a search by word (`docs/adr/transcripts.md`, *Words*).
 
 ## Functions
 
