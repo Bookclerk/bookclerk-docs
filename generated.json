@@ -1480,6 +1480,7 @@
     "internals/crates/bookclerk_plugin_database_postgres/listener",
     "internals/crates/bookclerk_plugin_database_postgres/postgres",
     "internals/crates/bookclerk_plugin_database_sqlite/README",
+    "internals/crates/bookclerk_plugin_database_sqlite/library",
     "internals/crates/bookclerk_plugin_database_sqlite/plugin",
     "internals/crates/bookclerk_plugin_database_sqlite/sqlite",
     "internals/crates/bookclerk_plugin_destination_local/README",

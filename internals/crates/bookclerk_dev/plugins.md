@@ -366,7 +366,8 @@ pub fn build_packages(root: &Path, release: bool, packages: &[String]) -> Result
 Runs `cargo build [-p …]` for the selected packages; inherits stdio and fails on non-zero exit.
 
 A fat-LTO release build of both hosts runs in two steps, so that
-`bookclerkd`, the largest link, runs on its own.
+`bookclerkd`, the largest link, runs on its own. A release build of the
+workerd launcher makes the minified SDK bundle it embeds first.
 
 #### Arguments
 
@@ -376,7 +377,8 @@ A fat-LTO release build of both hosts runs in two steps, so that
 
 #### Errors
 
-Returns an error when `cargo` cannot be spawned or exits non-zero.
+Returns an error when `cargo` cannot be spawned or exits non-zero, or the
+SDK bundle cannot be built.
 
 ## Constants
 

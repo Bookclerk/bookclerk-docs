@@ -10,7 +10,8 @@ after connect. Tests open a library store through
 
 ## Re-exports
 
-- [`sqlite::open_memory`](sqlite.md#open_memory)
+- [`library::open_library`](library.md#open_library)
+- [`library::open_memory`](library.md#open_memory)
 - [`sqlite::checkpoint_open_databases`](sqlite.md#checkpoint_open_databases)
 - [`sqlite::drop_unit_files`](sqlite.md#drop_unit_files)
 - [`sqlite::open`](sqlite.md#open)
@@ -18,6 +19,7 @@ after connect. Tests open a library store through
 
 ## Modules
 
+- [`library`](library.md): Libraries for tests, opened from a copy of a finished schema.
 - [`plugin`](plugin.md): Database factory for the platform SQLite guest.
 - [`sqlite`](sqlite.md): Local SQLite engine for the database plugin (rusqlite SeaORM proxy).
 

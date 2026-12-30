@@ -3,12 +3,13 @@
 A plain library store on the in-process sqlite engine, for tests.
 
 Production hosts open the library through the spawned sqlite adapter
-guest; these open the same engine in process with the host schema
-applied.
+guest; these open the same engine in process on a library that starts
+from a copy of the finished host schema
+([`bookclerk_plugin_database_sqlite::library`](../bookclerk_plugin_database_sqlite/library.md)).
 
 | Item | Kind | Summary |
 | --- | --- | --- |
-| [`open_store`](#open_store) | function | Opens SQLite at `path`, applies host schema, and wraps it as a `LibraryStore`. |
+| [`open_store`](#open_store) | function | Opens SQLite at `path`, creating it with the host schema when missing, and wraps it as a `LibraryStore`. |
 | [`open_store_memory`](#open_store_memory) | function | Opens an in-memory `LibraryStore` for tests. |
 
 ## Functions
@@ -19,10 +20,11 @@ applied.
 pub async fn open_store(path: &Path) -> Result<LibraryStore>
 ```
 
-Opens SQLite at `path`, applies host schema, and wraps it as a `LibraryStore`.
+Opens SQLite at `path`, creating it with the host schema when missing, and wraps it as a `LibraryStore`.
 
 Prefer this entry point from CLI / tests that need the high-level library
-API rather than a raw [`sea_orm::DatabaseConnection`](https://docs.rs/sea_orm/latest/sea_orm/database/db_connection/struct.DatabaseConnection.html). Production guests use [`open`](../bookclerk_plugin_database_sqlite/sqlite.md#open).
+API rather than a raw [`sea_orm::DatabaseConnection`](https://docs.rs/sea_orm/latest/sea_orm/database/db_connection/struct.DatabaseConnection.html). Production guests use
+[`bookclerk_plugin_database_sqlite::open`](../bookclerk_plugin_database_sqlite/sqlite.md#open).
 
 #### Arguments
 
@@ -30,7 +32,7 @@ API rather than a raw [`sea_orm::DatabaseConnection`](https://docs.rs/sea_orm/la
 
 #### Errors
 
-Propagates errors from [`open`](../bookclerk_plugin_database_sqlite/sqlite.md#open) or host schema application.
+Propagates errors from [`open_library`](../bookclerk_plugin_database_sqlite/library.md#open_library).
 
 ### open_store_memory
 
@@ -42,4 +44,4 @@ Opens an in-memory `LibraryStore` for tests.
 
 #### Errors
 
-Propagates errors from [`open_memory`](../bookclerk_plugin_database_sqlite/sqlite.md#open_memory).
+Propagates errors from [`open_memory`](../bookclerk_plugin_database_sqlite/library.md#open_memory).

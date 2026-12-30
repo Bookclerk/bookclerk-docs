@@ -13,7 +13,6 @@ Local SQLite engine for the database plugin (rusqlite SeaORM proxy).
 | [`replace_with_staged`](#replace_with_staged) | function | Replaces the contents of the live database at `live` with the staged database at `staged` in one destination transaction. |
 | [`remove_staged_unit`](#remove_staged_unit) | function | Removes a staged restore database and its sidecars. Missing files are success. |
 | [`drop_unit_files`](#drop_unit_files) | function | Deletes a SQLite binding unit and journal sidecars. Missing files are success. |
-| [`open_memory`](#open_memory) | function | Opens an in-memory SQLite database, applies host schema, and returns a SeaORM proxy. |
 | [`open_memory_unmigrated`](#open_memory_unmigrated) | function | Opens in-memory SQLite without applying schema (guest-shaped connect). |
 
 ## Structs
@@ -36,7 +35,7 @@ pub fn new(conn: Connection) -> Result<Self>
 
 Wraps an already-opened rusqlite connection for SeaORM proxy queries.
 
-Call after the host applies schema (see [`open`](#open) / [`open_memory`](#open_memory)).
+Call after the host applies schema (see [`open`](#open)).
 
 ##### Errors
 
@@ -190,21 +189,6 @@ host does not link this crate to unlink plugin-database files.
 #### Errors
 
 Returns when a sidecar exists but cannot be removed.
-
-### open_memory
-
-```rust
-pub async fn open_memory() -> Result<DatabaseConnection>
-```
-
-Opens an in-memory SQLite database, applies host schema, and returns a SeaORM proxy.
-
-Intended for unit tests and dry-run paths (no durable file). Version
-selection lives in `bookclerk_library_schema::apply_host_schema`.
-
-#### Errors
-
-Returns `bookclerk_library_schema::LibraryError` when the SeaORM proxy or host schema fails.
 
 ### open_memory_unmigrated
 
