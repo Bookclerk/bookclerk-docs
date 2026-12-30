@@ -389,6 +389,7 @@ submodules unless you need module-level docs.
 - [`protocol::Credit`](../../../internals/crates/bookclerk_plugin_abi_wire/generated.md#credit)
 - [`protocol::CreditLevel`](../../../internals/crates/bookclerk_plugin_abi_wire/generated.md#creditlevel)
 - [`protocol::CreditRole`](../../../internals/crates/bookclerk_plugin_abi_wire/generated.md#creditrole)
+- [`protocol::CreditSale`](../../../internals/crates/bookclerk_plugin_abi_wire/generated.md#creditsale)
 - [`protocol::EntityListing`](../../../internals/crates/bookclerk_plugin_abi_wire/generated.md#entitylisting)
 - [`protocol::EntityProfile`](../../../internals/crates/bookclerk_plugin_abi_wire/generated.md#entityprofile)
 - [`protocol::EventPollResult`](../../../internals/crates/bookclerk_plugin_abi_wire/generated.md#eventpollresult)

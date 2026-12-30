@@ -15,6 +15,7 @@ library stack.
 
 | Item | Kind | Summary |
 | --- | --- | --- |
+| [`CatalogPrice`](#catalogprice) | struct | List, sale and member prices from the Audible catalog `price` object. |
 | [`CatalogProduct`](#catalogproduct) | struct | One Audible catalog product (public search hit). |
 | [`CatalogRating`](#catalograting) | struct | Community ratings from a single Audible catalog product (`response_groups=rating`). |
 | [`CatalogReview`](#catalogreview) | struct | One customer review from Audible's public catalog reviews endpoint. |
@@ -26,6 +27,7 @@ library stack.
 | [`CatalogList`](#cataloglist) | enum | Which product list of an Audible catalog answer to read. |
 | [`CatalogReviewsSort`](#catalogreviewssort) | enum | Audible catalog reviews sort (`MostHelpful` or `MostRecent`). |
 | [`marketplace_for_languages`](#marketplace_for_languages) | function | The marketplace a browser's `Accept-Language` points to. |
+| [`parse_catalog_price`](#parse_catalog_price) | function | Reads a catalog `price` object: what everyone pays, what members pay when that differs, the list price a sale lowers, and the price in credits. |
 | [`catalog_origin`](#catalog_origin) | function | The public catalog's origin for a marketplace, without a trailing slash (`https://api.audible.co.uk` for `uk`). |
 | [`fetch_audible_catalog_rating`](#fetch_audible_catalog_rating) | function | Fetch Audible community ratings for one ASIN (public catalog; no account). |
 | [`fetch_audible_catalog_reviews`](#fetch_audible_catalog_reviews) | function | Fetch a short list of helpful Audible customer reviews (public; no account). |
@@ -73,6 +75,33 @@ library stack.
 
 ## Structs
 
+### CatalogPrice
+
+```rust
+pub struct CatalogPrice {
+    pub currency: String,
+    pub list_cents: Option<i64>,
+    pub list_label: Option<String>,
+    pub member_cents: Option<i64>,
+    pub member_label: Option<String>,
+    pub terms: OfferTerms,
+}
+```
+
+List, sale and member prices from the Audible catalog `price` object.
+
+**Fields**
+
+- `currency`: ISO 4217 code from `list_price` / `lowest_price`, defaulting to USD.
+- `list_cents`: What someone who is not a member pays, in minor units: the sale price
+  while a sale runs, else the list price.
+- `list_label`: Formatted list price (`$25.22`) when list cents are known.
+- `member_cents`: Member price in minor units when distinct from list.
+- `member_label`: Formatted member price when member cents are known.
+- `terms`: The list price a sale lowers, and the price in credits.
+
+Implements: `Clone`, `Debug`, `Default`, `Eq`, `PartialEq`
+
 ### CatalogProduct
 
 ```rust
@@ -96,9 +125,7 @@ pub struct CatalogProduct {
     pub language: Option<String>,
     pub isbn: Option<String>,
     pub is_abridged: Option<bool>,
-    pub price_cents: Option<i64>,
-    pub currency: Option<String>,
-    pub price_label: Option<String>,
+    pub price: Option<CatalogPrice>,
     pub rating_overall: Option<f64>,
     pub rating_count: Option<i64>,
     pub is_explicit: Option<bool>,
@@ -142,9 +169,7 @@ One Audible catalog product (public search hit).
 - `is_abridged`: Whether this edition is abridged, from the catalog's `format_type`
   (`abridged` / `unabridged`); `None` when it gave no format the
   parser knows.
-- `price_cents`: List or deal price in integer cents of [`Self::currency`](#catalogproduct).
-- `currency`: ISO 4217 currency code for price fields (`USD`, `EUR`, …).
-- `price_label`: Human-readable price string from the storefront (e.g. `$14.95`).
+- `price`: What it costs when the `price` response group is present.
 - `rating_overall`: Overall community rating when the `rating` response group is present.
 - `rating_count`: Count of star ratings (`rating.num_ratings`) when present.
 - `is_explicit`: Audible's adult flag (`is_adult_product`, in `product_attrs`):
@@ -415,6 +440,23 @@ subtag (`en-GB` is `uk`, `de-AT` is `de`), else by its language alone
 #### Returns
 
 One of [`MARKETPLACES`](#marketplaces), or `None` when no tag names one.
+
+### parse_catalog_price
+
+```rust
+pub fn parse_catalog_price(price: &Value) -> Option<CatalogPrice>
+```
+
+Reads a catalog `price` object: what everyone pays, what members pay when
+that differs, the list price a sale lowers, and the price in credits.
+
+#### Arguments
+
+* `price` - The `price` object of one catalog product.
+
+#### Returns
+
+`None` when the object states no readable price.
 
 ### catalog_origin
 

@@ -49,6 +49,9 @@ See `docs/` Discover / library product docs for operator-facing behavior.
 | [`RankReport`](#rankreport) | struct | What one ranking did. |
 | [`StoredSubjectFeed`](#storedsubjectfeed) | struct | One subject's stored feed, ready for the page. |
 | [`SubjectTaste`](#subjecttaste) | struct | One subject's taste: whose seeds Discover uses and what they read. |
+| [`PriceHistory`](#pricehistory) | struct | What a title cost at the stores since the library first saw a price. |
+| [`PricePeriod`](#priceperiod) | struct | A stretch of time in which a store's price stayed the same. |
+| [`StorePriceHistory`](#storepricehistory) | struct | What one store asked for a title over time. |
 | [`PurchaseHint`](#purchasehint) | struct | A purchase / catalog availability hint (optionally priced at view time). |
 | [`PurchaseHintsQuery`](#purchasehintsquery) | struct | Inputs for view-time catalog + pricing lookup. |
 | [`PurchaseHintsResponse`](#purchasehintsresponse) | struct | Priced catalog matches for one title, sorted best-first. |
@@ -182,9 +185,10 @@ See `docs/` Discover / library product docs for operator-facing behavior.
 | [`stored_subject_feed`](#stored_subject_feed) | function | Reads one subject's stored feed, drops their hidden shelves, keeps the part `window` names and joins each card's catalog metadata from the candidate pool. |
 | [`stored_subject_feed_state`](#stored_subject_feed_state) | function | Reads one subject's stored feed without joining its catalog metadata, for callers that need only whether it exists and when it was ranked. |
 | [`subject_languages`](#subject_languages) | function | The languages `subject` reads in: the one they chose in Preferences, else the ones their shelves were last built for, else what their books say. |
+| [`price_history`](#price_history) | function | What a title cost at each store, read from the prices the library kept. No store is asked. |
 | [`best_purchase_hint`](#best_purchase_hint) | function | Pick the lowest-priced hint (ties keep earlier order). Unpriced sort after priced. |
 | [`best_purchase_hint_preferring`](#best_purchase_hint_preferring) | function | Pick the offer the caller would actually pay least for. |
-| [`format_money_label`](#format_money_label) | function | Formats integer cents into a storefront-style money label for `currency`. |
+| [`format_money_label`](#format_money_label) | function | Formats minor units of `currency` into a storefront-style money label. |
 | [`parse_money_label_to_cents`](#parse_money_label_to_cents) | function | Parse `$12.34` / `12.34` / `FREE` into cents. |
 | [`purchase_hints_for`](#purchase_hints_for) | function | Look up purchase links via registered `bookclerk_source::ContentSource::purchase_hint` (no prices). |
 | [`resolve_purchase_hints`](#resolve_purchase_hints) | function | Resolve every catalog match and attach live prices (view-time). |
@@ -1709,6 +1713,75 @@ One subject's taste: whose seeds Discover uses and what they read.
 
 Implements: `Clone`, `Debug`
 
+### PriceHistory
+
+```rust
+pub struct PriceHistory {
+    pub stores: Vec<StorePriceHistory>,
+}
+```
+
+What a title cost at the stores since the library first saw a price.
+
+**Fields**
+
+- `stores`: One history per store, in the order the library lists its stores. A
+  store no price is known from is left out.
+
+Implements: `Clone`, `ComposeSchema`, `Debug`, `Default`, `Eq`, `PartialEq`, `Serialize`, `ToSchema`
+
+### PricePeriod
+
+```rust
+pub struct PricePeriod {
+    pub from: DateTime<Utc>,
+    pub until: DateTime<Utc>,
+    pub price_cents: i64,
+    pub price_label: String,
+    pub regular_price_cents: Option<i64>,
+    pub regular_price_label: Option<String>,
+}
+```
+
+A stretch of time in which a store's price stayed the same.
+
+**Fields**
+
+- `from`: When the store was first seen asking this.
+- `until`: When it was last seen asking this. Between this and the next period's
+  `from` nobody looked.
+- `price_cents`: Price in minor units of the currency; `0` is free.
+- `price_label`: The price as text.
+- `regular_price_cents`: The usual price while this was a sale, in minor units.
+- `regular_price_label`: The usual price as text.
+
+Implements: `Clone`, `ComposeSchema`, `Debug`, `Eq`, `PartialEq`, `Serialize`, `ToSchema`
+
+### StorePriceHistory
+
+```rust
+pub struct StorePriceHistory {
+    pub source: String,
+    pub product_id: String,
+    pub member: bool,
+    pub currency: String,
+    pub periods: Vec<PricePeriod>,
+}
+```
+
+What one store asked for a title over time.
+
+**Fields**
+
+- `source`: Storefront id.
+- `product_id`: The store's product the prices are for.
+- `member`: Whether these are the prices the caller pays with their account at the
+  store: a member's, and everyone's while the store had no member price.
+- `currency`: ISO 4217 code of every price here.
+- `periods`: The prices, oldest first, each for the time nothing changed.
+
+Implements: `Clone`, `ComposeSchema`, `Debug`, `Eq`, `PartialEq`, `Serialize`, `ToSchema`
+
 ### PurchaseHint
 
 ```rust
@@ -1724,6 +1797,12 @@ pub struct PurchaseHint {
     pub list_price_label: Option<String>,
     pub member_price_cents: Option<i64>,
     pub member_price_label: Option<String>,
+    pub regular_price_cents: Option<i64>,
+    pub regular_price_label: Option<String>,
+    pub sale_ends_at: Option<DateTime<Utc>>,
+    pub credit_price: Option<i64>,
+    pub credits_accepted: Option<bool>,
+    pub priced_at: Option<DateTime<Utc>>,
 }
 ```
 
@@ -1743,6 +1822,14 @@ A purchase / catalog availability hint (optionally priced at view time).
 - `list_price_label`: Human-readable list price from the storefront.
 - `member_price_cents`: Member / credit price in integer cents when known.
 - `member_price_label`: Human-readable member price from the storefront.
+- `regular_price_cents`: While a sale open to everyone runs, the usual price it lowers, in
+  minor units.
+- `regular_price_label`: The store's text for the usual price.
+- `sale_ends_at`: When the sale ends, when the store says.
+- `credit_price`: What the title costs in the store's credits, when it states that.
+- `credits_accepted`: Whether the store sells the title for credits. Omitted when it does
+  not say, or has no credits.
+- `priced_at`: When the store quoted these prices.
 
 #### PurchaseHint::hide_price_and_link
 
@@ -5806,7 +5893,7 @@ The listing the pool records for one catalog hit.
 
 A price on the hit (search answers sometimes carry one) is what someone
 without an account pays, so it becomes the listing's `non_member`
-offer, quoted `now`.
+offer, quoted `now`; a member price becomes its `member` offer.
 
 #### Arguments
 
@@ -6136,6 +6223,34 @@ whole library; only a subject with no stored taste has theirs loaded.
 
 Returns the library read error.
 
+### price_history
+
+```rust
+pub async fn price_history(
+    registry: &SourceRegistry,
+    library: &LibraryStore,
+    query: &PurchaseHintsQuery,
+) -> Result<PriceHistory, DiscoverError>
+```
+
+What a title cost at each store, read from the prices the library kept.
+No store is asked.
+
+Per store it is the listing the card names there, else the one of the
+same recording that is cheapest for the caller. The prices are the ones the caller
+pays: with an account at the store a member's while it had one, else
+everyone's. Prices a lookup is still writing are waited for.
+
+#### Arguments
+
+* `registry` - The stores.
+* `library` - The library that kept the prices.
+* `query` - The title, as for a price lookup.
+
+#### Errors
+
+Returns the library read error.
+
 ### best_purchase_hint
 
 ```rust
@@ -6184,11 +6299,11 @@ non-members. Hints with no usable price for that role sort last.
 pub fn format_money_label(cents: i64, currency: &str) -> String
 ```
 
-Formats integer cents into a storefront-style money label for `currency`.
+Formats minor units of `currency` into a storefront-style money label.
 
 #### Arguments
 
-* `cents` - Integer cents to format.
+* `cents` - Minor units: cents for most currencies, whole yen for `JPY`.
 * `currency` - ISO 4217 currency code.
 
 #### Returns

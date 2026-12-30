@@ -49,6 +49,7 @@ Prefer product docs under `docs/plugins/README.md` for jail / capability rules.
 - [`bookclerk_plugin_abi::Credit`](../../../internals/crates/bookclerk_plugin_abi_wire/generated.md#credit)
 - [`bookclerk_plugin_abi::CreditLevel`](../../../internals/crates/bookclerk_plugin_abi_wire/generated.md#creditlevel)
 - [`bookclerk_plugin_abi::CreditRole`](../../../internals/crates/bookclerk_plugin_abi_wire/generated.md#creditrole)
+- [`bookclerk_plugin_abi::CreditSale`](../../../internals/crates/bookclerk_plugin_abi_wire/generated.md#creditsale)
 - [`bookclerk_plugin_abi::EntityListing`](../../../internals/crates/bookclerk_plugin_abi_wire/generated.md#entitylisting)
 - [`bookclerk_plugin_abi::EntityProfile`](../../../internals/crates/bookclerk_plugin_abi_wire/generated.md#entityprofile)
 - [`bookclerk_plugin_abi::EventPollResult`](../../../internals/crates/bookclerk_plugin_abi_wire/generated.md#eventpollresult)

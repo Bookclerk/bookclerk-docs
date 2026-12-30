@@ -299,6 +299,7 @@ the capnpc builders and readers. `$optional` scalars are `Option<T>`
 | [`CatalogField`](#catalogfield) | enum | Catalog search facet restricting which field the query matches. |
 | [`PriceLookup`](#pricelookup) | enum | How a purchase-hint query names the title to price. |
 | [`Abridgement`](#abridgement) | enum | Whether an edition is abridged. |
+| [`CreditSale`](#creditsale) | enum | Whether a store sells an edition for its membership credits. |
 | [`Explicitness`](#explicitness) | enum | Whether an edition is marked as explicit (adult) content. A patron scope can hide explicit editions; `unknown` and `clean` editions stay visible. |
 | [`FeedKind`](#feedkind) | enum | What kind of list a feed is, so the host can word and place its shelf. |
 | [`OfferedCodec`](#offeredcodec) | enum | Audio codec of a stream a store offers (`QualityOffer.codec`). Spelled as the host's probed codecs are, so an offer compares with a held file. |
@@ -2547,6 +2548,13 @@ pub struct CatalogHit {
     pub rank_hint: Option<u32>,
     pub explicitness: Explicitness,
     pub sample_url: Option<String>,
+    pub regular_price_cents: Option<i64>,
+    pub regular_price_label: Option<String>,
+    pub sale_ends_at: Option<String>,
+    pub credit_price: Option<i64>,
+    pub credit_sale: Option<CreditSale>,
+    pub member_price_cents: Option<i64>,
+    pub member_price_label: Option<String>,
 }
 ```
 
@@ -2575,7 +2583,8 @@ One catalog / candidate hit returned by `searchCatalog`,
 - `genres`: Genre labels as the source gives them, ladders whole.
 - `language`: Content language code when known.
   `None` when absent (wire zero value).
-- `price_cents`: Current price in minor units (cents).
+- `price_cents`: What someone without an account at the store pays now, in minor units of
+  `currency`: cents for most, whole yen for `JPY`, which has none.
   `None` when absent (wire zero value).
 - `currency`: ISO currency code for `priceCents`.
   `None` when absent (wire zero value).
@@ -2608,6 +2617,25 @@ One catalog / candidate hit returned by `searchCatalog`,
   play it through a same-origin path, fetched by a `mediaDownload` plugin with
   `media = audio` and re-encoded in the media worker. Empty when the store
   has none.
+  `None` when absent (wire zero value).
+- `regular_price_cents`: What `priceCents` is reduced from while a sale open to everyone runs, in
+  minor units. Absent when the price is the store's usual one. A member
+  price is not a sale.
+  `None` when absent (wire zero value).
+- `regular_price_label`: Pre-formatted regular price.
+  `None` when absent (wire zero value).
+- `sale_ends_at`: When the sale ends, as an RFC 3339 time, when the store says.
+  `None` when absent (wire zero value).
+- `credit_price`: Whole credits the store takes for the edition. Set it only from what
+  the store reports, never as an assumed 1.
+  `None` when absent (wire zero value).
+- `credit_sale`: Whether the store sells the edition for credits. A `creditPrice` counts
+  as `accepted`.
+  `None` when absent (wire zero value).
+- `member_price_cents`: Member or cart price in minor units, when the store tells it apart from
+  `priceCents`.
+  `None` when absent (wire zero value).
+- `member_price_label`: Pre-formatted member price.
   `None` when absent (wire zero value).
 
 Implements: `Clone`, `Debug`, `Default`, `Deserialize<'de>`, `PartialEq`, `Serialize`
@@ -2928,6 +2956,11 @@ pub struct PurchaseHint {
     pub list_price_label: Option<String>,
     pub member_price_cents: Option<i64>,
     pub member_price_label: Option<String>,
+    pub regular_price_cents: Option<i64>,
+    pub regular_price_label: Option<String>,
+    pub sale_ends_at: Option<String>,
+    pub credit_price: Option<i64>,
+    pub credit_sale: Option<CreditSale>,
 }
 ```
 
@@ -2940,19 +2973,35 @@ Purchase hint for SPA / CLI purchase deep-links.
   `None` when absent (wire zero value).
 - `url`: Purchase or product-page URL.
   `None` when absent (wire zero value).
-- `price_cents`: Current price in minor units.
+- `price_cents`: Current price in minor units of `currency`: cents for most, whole yen
+  for `JPY`, which has none.
   `None` when absent (wire zero value).
 - `currency`: ISO currency code for price fields.
   `None` when absent (wire zero value).
 - `price_label`: Pre-formatted current price.
   `None` when absent (wire zero value).
-- `list_price_cents`: List / MSRP price in minor units.
+- `list_price_cents`: What someone without an account at the store pays, in minor units: the
+  sale price while a sale open to everyone runs.
   `None` when absent (wire zero value).
 - `list_price_label`: Pre-formatted list price.
   `None` when absent (wire zero value).
 - `member_price_cents`: Member / Plus price in minor units.
   `None` when absent (wire zero value).
 - `member_price_label`: Pre-formatted member price.
+  `None` when absent (wire zero value).
+- `regular_price_cents`: What `listPriceCents` is reduced from while a sale open to everyone runs, in
+  minor units. Absent when the price is the store's usual one. A member
+  price is not a sale.
+  `None` when absent (wire zero value).
+- `regular_price_label`: Pre-formatted regular price.
+  `None` when absent (wire zero value).
+- `sale_ends_at`: When the sale ends, as an RFC 3339 time, when the store says.
+  `None` when absent (wire zero value).
+- `credit_price`: Whole credits the store takes for the edition. Set it only from what
+  the store reports, never as an assumed 1.
+  `None` when absent (wire zero value).
+- `credit_sale`: Whether the store sells the edition for credits. A `creditPrice` counts
+  as `accepted`.
   `None` when absent (wire zero value).
 
 Implements: `Clone`, `Debug`, `Default`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`
@@ -8941,6 +8990,42 @@ pub fn from_wire_name(name: &str) -> Option<Self>
 Parse a wire name; `None` for unknown strings.
 
 Implements: `Clone`, `Copy`, `Debug`, `Default`, `Deserialize<'de>`, `Eq`, `From<Abridgement>`, `Hash`, `PartialEq`, `Serialize`
+
+### CreditSale
+
+```rust
+pub enum CreditSale {
+    Unknown,
+    Accepted,
+    Refused,
+}
+```
+
+Whether a store sells an edition for its membership credits.
+
+**Variants**
+
+- `Unknown`: The storefront did not say, or has no credits.
+- `Accepted`: The edition can be bought with credits.
+- `Refused`: The store has credits, but does not take them for this edition.
+
+#### CreditSale::wire_name
+
+```rust
+pub fn wire_name(self) -> &'static str
+```
+
+Wire name of this enumerant (matches the TypeScript / Python SDK literal).
+
+#### CreditSale::from_wire_name
+
+```rust
+pub fn from_wire_name(name: &str) -> Option<Self>
+```
+
+Parse a wire name; `None` for unknown strings.
+
+Implements: `Clone`, `Copy`, `Debug`, `Default`, `Deserialize<'de>`, `Eq`, `From<CreditSale>`, `Hash`, `PartialEq`, `Serialize`
 
 ### Explicitness
 

@@ -122,6 +122,16 @@ Union of `CREDIT_ROLES` wire names.
 
 ***
 
+### CreditSale
+
+```ts
+type CreditSale = typeof CREDIT_SALES[number];
+```
+
+Union of `CREDIT_SALES` wire names.
+
+***
+
 ### DbResultSelection
 
 ```ts
@@ -778,6 +788,18 @@ const CREDIT_ROLES: readonly ["author", "narrator", "translator", "editor", "ill
 A contributor's responsibility for a work, expression or edition.
 
 Ordinal-ordered `CreditRole` wire names (index = Cap'n Proto ordinal).
+
+***
+
+### CREDIT\_SALES
+
+```ts
+const CREDIT_SALES: readonly ["unknown", "accepted", "refused"];
+```
+
+Whether a store sells an edition for its membership credits.
+
+Ordinal-ordered `CreditSale` wire names (index = Cap'n Proto ordinal).
 
 ***
 

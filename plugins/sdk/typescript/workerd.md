@@ -872,6 +872,12 @@ Re-exports [CreditRole](abi.md#creditrole)
 
 ***
 
+### CreditSale
+
+Re-exports [CreditSale](abi.md#creditsale)
+
+***
+
 ### creditsFromDisplay
 
 Re-exports [creditsFromDisplay](README.md#creditsfromdisplay)

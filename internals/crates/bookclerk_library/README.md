@@ -146,6 +146,8 @@ the external guest RPC. This crate owns the greenfield schema
 - [`bookclerk_storefront::text::decode_html_entities_opt`](../bookclerk_storefront/text.md#decode_html_entities_opt)
 - [`bookclerk_storefront::text::decode_html_entities_opt_in_place`](../bookclerk_storefront/text.md#decode_html_entities_opt_in_place)
 - [`bookclerk_storefront::text::str_maybe_html_entity`](../bookclerk_storefront/text.md#str_maybe_html_entity)
+- [`bookclerk_storefront::CreditSale`](../bookclerk_storefront/money.md#creditsale)
+- [`bookclerk_storefront::OfferTerms`](../bookclerk_storefront/money.md#offerterms)
 - [`bookclerk_transcript::words::SpokenWords`](../bookclerk_transcript/words.md#spokenwords)
 - `db_atomic::db_atomic_request_hash`
 - [`email::gravatar_hash`](email.md#gravatar_hash)
@@ -467,6 +469,10 @@ the external guest RPC. This crate owns the greenfield schema
 - `store::library_index::WorkScope`
 - `store::library_index::WorkSort`
 - `store::library_index::LIBRARY_INDEX_LAYOUT`
+- `store::price_history::PriceStretch`
+- `store::price_history::PricedListingRow`
+- `store::price_history::PRICE_HISTORY_DAYS`
+- `store::price_history::SAME_QUOTE_LAG`
 - `store::taste_rows::TASTE_ROWS_LAYOUT`
 - `store::work_detail::genre_concepts_of`
 - `store::work_detail::readership_of`

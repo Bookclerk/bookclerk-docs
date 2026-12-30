@@ -14,6 +14,7 @@ Uses [`bookclerk_audible_catalog`](../bookclerk_audible_catalog/README.md) publi
 | [`catalog_detail`](#catalog_detail) | function | The public catalog record for one ASIN (`catalogDetail` by product id): its bibliographic fields, cover and audio sample. |
 | [`list_series`](#list_series) | function | One page of a series' books, by Audible's series ASIN, in series order, each placed in the series at its position. |
 | [`list_author`](#list_author) | function | One page of an author's books, by Audible's author ASIN. |
+| [`price_hint`](#price_hint) | function | The purchase hint a catalog `price` object makes, without its product. Public so the `audible_price` fuzz target and its replay test drive the code a price lookup runs. |
 | [`TITLE_RECORDS`](#title_records) | constant | Most listings one title search answers as records. A page of cards stays within a couple of `PRICE_BATCH_ASINS` price requests. |
 | [`PRICE_BATCH_ASINS`](#price_batch_asins) | constant | Most ASINs the public catalog prices in one `products` request. |
 | [`RESOLVE_BUDGET`](#resolve_budget) | constant | How long `purchase_answers` spends on catalog searches for titles without an ASIN. Well under the host's 10 s batch deadline, so the price request for every resolved title still lands in time. |
@@ -196,6 +197,24 @@ with that ASIN; without a name nothing can be listed.
 #### Errors
 
 Returns [`SourceError::Api`](../bookclerk_storefront/README.md#sourceerror) when the catalog search fails.
+
+### price_hint
+
+```rust
+pub fn price_hint(price: &Value) -> Option<SourcePurchaseHint>
+```
+
+The purchase hint a catalog `price` object makes, without its product.
+Public so the `audible_price` fuzz target and its replay test drive the
+code a price lookup runs.
+
+#### Arguments
+
+* `price` - The `price` object of one catalog product.
+
+#### Returns
+
+`None` when the object states no readable price.
 
 ## Constants
 

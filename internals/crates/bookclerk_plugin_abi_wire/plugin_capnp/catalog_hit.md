@@ -313,6 +313,66 @@ pub fn get_sample_url(self) -> Result<Reader<'a>>
 pub fn has_sample_url(&self) -> bool
 ```
 
+#### Reader::get_regular_price_cents
+
+```rust
+pub fn get_regular_price_cents(self) -> i64
+```
+
+#### Reader::get_regular_price_label
+
+```rust
+pub fn get_regular_price_label(self) -> Result<Reader<'a>>
+```
+
+#### Reader::has_regular_price_label
+
+```rust
+pub fn has_regular_price_label(&self) -> bool
+```
+
+#### Reader::get_sale_ends_at
+
+```rust
+pub fn get_sale_ends_at(self) -> Result<Reader<'a>>
+```
+
+#### Reader::has_sale_ends_at
+
+```rust
+pub fn has_sale_ends_at(&self) -> bool
+```
+
+#### Reader::get_credit_price
+
+```rust
+pub fn get_credit_price(self) -> i64
+```
+
+#### Reader::get_credit_sale
+
+```rust
+pub fn get_credit_sale(self) -> Result<CreditSale, NotInSchema>
+```
+
+#### Reader::get_member_price_cents
+
+```rust
+pub fn get_member_price_cents(self) -> i64
+```
+
+#### Reader::get_member_price_label
+
+```rust
+pub fn get_member_price_label(self) -> Result<Reader<'a>>
+```
+
+#### Reader::has_member_price_label
+
+```rust
+pub fn has_member_price_label(&self) -> bool
+```
+
 Implements: `Clone`, `Copy`, `Debug`, `From<Reader<'a>>`, `From<StructReader<'a>>`, `FromPointerReader<'a>`, `HasTypeId`, `Imbue<'a>`, `IntoInternalStructReader<'a>`, `SetterInput<Owned>`
 
 ### Builder
@@ -897,6 +957,126 @@ pub fn init_sample_url(self, size: u32) -> Builder<'a>
 
 ```rust
 pub fn has_sample_url(&self) -> bool
+```
+
+#### Builder::get_regular_price_cents
+
+```rust
+pub fn get_regular_price_cents(self) -> i64
+```
+
+#### Builder::set_regular_price_cents
+
+```rust
+pub fn set_regular_price_cents(&mut self, value: i64)
+```
+
+#### Builder::get_regular_price_label
+
+```rust
+pub fn get_regular_price_label(self) -> Result<Builder<'a>>
+```
+
+#### Builder::set_regular_price_label
+
+```rust
+pub fn set_regular_price_label(&mut self, value: impl SetterInput<Owned>)
+```
+
+#### Builder::init_regular_price_label
+
+```rust
+pub fn init_regular_price_label(self, size: u32) -> Builder<'a>
+```
+
+#### Builder::has_regular_price_label
+
+```rust
+pub fn has_regular_price_label(&self) -> bool
+```
+
+#### Builder::get_sale_ends_at
+
+```rust
+pub fn get_sale_ends_at(self) -> Result<Builder<'a>>
+```
+
+#### Builder::set_sale_ends_at
+
+```rust
+pub fn set_sale_ends_at(&mut self, value: impl SetterInput<Owned>)
+```
+
+#### Builder::init_sale_ends_at
+
+```rust
+pub fn init_sale_ends_at(self, size: u32) -> Builder<'a>
+```
+
+#### Builder::has_sale_ends_at
+
+```rust
+pub fn has_sale_ends_at(&self) -> bool
+```
+
+#### Builder::get_credit_price
+
+```rust
+pub fn get_credit_price(self) -> i64
+```
+
+#### Builder::set_credit_price
+
+```rust
+pub fn set_credit_price(&mut self, value: i64)
+```
+
+#### Builder::get_credit_sale
+
+```rust
+pub fn get_credit_sale(self) -> Result<CreditSale, NotInSchema>
+```
+
+#### Builder::set_credit_sale
+
+```rust
+pub fn set_credit_sale(&mut self, value: CreditSale)
+```
+
+#### Builder::get_member_price_cents
+
+```rust
+pub fn get_member_price_cents(self) -> i64
+```
+
+#### Builder::set_member_price_cents
+
+```rust
+pub fn set_member_price_cents(&mut self, value: i64)
+```
+
+#### Builder::get_member_price_label
+
+```rust
+pub fn get_member_price_label(self) -> Result<Builder<'a>>
+```
+
+#### Builder::set_member_price_label
+
+```rust
+pub fn set_member_price_label(&mut self, value: impl SetterInput<Owned>)
+```
+
+#### Builder::init_member_price_label
+
+```rust
+pub fn init_member_price_label(self, size: u32) -> Builder<'a>
+```
+
+#### Builder::has_member_price_label
+
+```rust
+pub fn has_member_price_label(&self) -> bool
 ```
 
 Implements: `From<Builder<'a>>`, `From<StructBuilder<'a>>`, `FromPointerBuilder<'a>`, `HasStructSize`, `HasTypeId`, `ImbueMut<'a>`

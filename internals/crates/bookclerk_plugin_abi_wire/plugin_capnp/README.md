@@ -31,6 +31,7 @@ Included at crate root because `capnpc` emits `crate::plugin_capnp` paths.
 | [`CatalogField`](#catalogfield) | enum |  |
 | [`PriceLookup`](#pricelookup) | enum |  |
 | [`Abridgement`](#abridgement) | enum |  |
+| [`CreditSale`](#creditsale) | enum |  |
 | [`Explicitness`](#explicitness) | enum |  |
 | [`FeedKind`](#feedkind) | enum |  |
 | [`OfferedCodec`](#offeredcodec) | enum |  |
@@ -1166,6 +1167,18 @@ pub enum Abridgement {
 ```
 
 Implements: `Clone`, `Copy`, `Debug`, `Eq`, `From<Abridgement>`, `HasTypeId`, `Introspect`, `PartialEq`, `TryFrom<u16>`
+
+### CreditSale
+
+```rust
+pub enum CreditSale {
+    Unknown = 0,
+    Accepted = 1,
+    Refused = 2,
+}
+```
+
+Implements: `Clone`, `Copy`, `Debug`, `Eq`, `From<CreditSale>`, `HasTypeId`, `Introspect`, `PartialEq`, `TryFrom<u16>`
 
 ### Explicitness
 

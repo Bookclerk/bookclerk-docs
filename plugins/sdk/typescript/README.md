@@ -9115,6 +9115,12 @@ Re-exports [CreditRole](abi.md#creditrole)
 
 ***
 
+### CreditSale
+
+Re-exports [CreditSale](abi.md#creditsale)
+
+***
+
 ### D1ExecResult
 
 Re-exports [D1ExecResult](db-execute.md#d1execresult)

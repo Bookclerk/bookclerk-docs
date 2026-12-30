@@ -307,6 +307,7 @@ Recommendations, catalog search and title metadata.
 | [`GET /api/discover/shelves/{shelf_id}`](discover.md#get-apidiscovershelvesshelf_id) | Returns one page of a stored Discover shelf, for its See all view; never builds shelves on the request. |
 | [`POST /api/discover/purchase-hints`](discover.md#post-apidiscoverpurchase-hints) | Resolves storefront price/availability for one title, forcing server-side preferred stores. |
 | [`POST /api/discover/purchase-hints/batch`](discover.md#post-apidiscoverpurchase-hintsbatch) | Resolves up to 24 purchase-hint queries with caller-derived preferred stores. |
+| [`POST /api/discover/price-history`](discover.md#post-apidiscoverprice-history) | Returns what one title cost at each store since the library first saw a price for it. |
 | [`GET /api/discover/search`](discover.md#get-apidiscoversearch) | Runs a multi-store catalog search with a 15s wall budget and empty-query short circuit. |
 | [`POST /api/discover/title-meta`](discover.md#post-apidiscovertitle-meta) | Resolves Audnexus-style title metadata for one query. |
 | [`POST /api/discover/title-meta/batch`](discover.md#post-apidiscovertitle-metabatch) | Resolves up to 24 title-metadata queries without failing the whole batch on one error. |

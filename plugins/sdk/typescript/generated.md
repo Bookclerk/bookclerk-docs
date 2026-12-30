@@ -2472,6 +2472,16 @@ coverUrl?: string;
 Cover image URL.
 Omitted when absent (wire zero value).
 
+##### creditPrice?
+
+```ts
+creditPrice?: bigint;
+```
+
+Whole credits the store takes for the edition. Set it only from what
+the store reports, never as an assumed 1.
+Omitted when absent (wire zero value).
+
 ##### credits
 
 ```ts
@@ -2479,6 +2489,16 @@ credits: Credit[];
 ```
 
 Credited contributors in billing order.
+
+##### creditSale?
+
+```ts
+creditSale?: "unknown" | "accepted" | "refused";
+```
+
+Whether the store sells the edition for credits. A `creditPrice` counts
+as `accepted`.
+Omitted when absent (wire zero value).
 
 ##### currency?
 
@@ -2562,6 +2582,25 @@ mediaKind: "unspecified" | "audio" | "ebook" | "print";
 
 Carrier of this edition.
 
+##### memberPriceCents?
+
+```ts
+memberPriceCents?: bigint;
+```
+
+Member or cart price in minor units, when the store tells it apart from
+`priceCents`.
+Omitted when absent (wire zero value).
+
+##### memberPriceLabel?
+
+```ts
+memberPriceLabel?: string;
+```
+
+Pre-formatted member price.
+Omitted when absent (wire zero value).
+
 ##### origin
 
 ```ts
@@ -2585,7 +2624,8 @@ Omitted when absent (wire zero value).
 priceCents?: bigint;
 ```
 
-Current price in minor units (cents).
+What someone without an account at the store pays now, in minor units of
+`currency`: cents for most, whole yen for `JPY`, which has none.
 Omitted when absent (wire zero value).
 
 ##### priceLabel?
@@ -2653,6 +2693,35 @@ ratingOverall?: number;
 ```
 
 Aggregate rating when known.
+Omitted when absent (wire zero value).
+
+##### regularPriceCents?
+
+```ts
+regularPriceCents?: bigint;
+```
+
+What `priceCents` is reduced from while a sale open to everyone runs, in
+minor units. Absent when the price is the store's usual one. A member
+price is not a sale.
+Omitted when absent (wire zero value).
+
+##### regularPriceLabel?
+
+```ts
+regularPriceLabel?: string;
+```
+
+Pre-formatted regular price.
+Omitted when absent (wire zero value).
+
+##### saleEndsAt?
+
+```ts
+saleEndsAt?: string;
+```
+
+When the sale ends, as an RFC 3339 time, when the store says.
 Omitted when absent (wire zero value).
 
 ##### sampleUrl?
@@ -14394,7 +14463,7 @@ Store product id of the change.
 ##### status
 
 ```ts
-status: "unknown" | "failed" | "applied" | "refused";
+status: "unknown" | "refused" | "failed" | "applied";
 ```
 
 What happened.
@@ -15579,6 +15648,26 @@ Purchase hint for SPA / CLI purchase deep-links.
 
 #### Properties
 
+##### creditPrice?
+
+```ts
+creditPrice?: bigint;
+```
+
+Whole credits the store takes for the edition. Set it only from what
+the store reports, never as an assumed 1.
+Omitted when absent (wire zero value).
+
+##### creditSale?
+
+```ts
+creditSale?: "unknown" | "accepted" | "refused";
+```
+
+Whether the store sells the edition for credits. A `creditPrice` counts
+as `accepted`.
+Omitted when absent (wire zero value).
+
 ##### currency?
 
 ```ts
@@ -15594,7 +15683,8 @@ Omitted when absent (wire zero value).
 listPriceCents?: bigint;
 ```
 
-List / MSRP price in minor units.
+What someone without an account at the store pays, in minor units: the
+sale price while a sale open to everyone runs.
 Omitted when absent (wire zero value).
 
 ##### listPriceLabel?
@@ -15630,7 +15720,8 @@ Omitted when absent (wire zero value).
 priceCents?: bigint;
 ```
 
-Current price in minor units.
+Current price in minor units of `currency`: cents for most, whole yen
+for `JPY`, which has none.
 Omitted when absent (wire zero value).
 
 ##### priceLabel?
@@ -15649,6 +15740,35 @@ productId: string;
 ```
 
 Storefront product id.
+
+##### regularPriceCents?
+
+```ts
+regularPriceCents?: bigint;
+```
+
+What `listPriceCents` is reduced from while a sale open to everyone runs, in
+minor units. Absent when the price is the store's usual one. A member
+price is not a sale.
+Omitted when absent (wire zero value).
+
+##### regularPriceLabel?
+
+```ts
+regularPriceLabel?: string;
+```
+
+Pre-formatted regular price.
+Omitted when absent (wire zero value).
+
+##### saleEndsAt?
+
+```ts
+saleEndsAt?: string;
+```
+
+When the sale ends, as an RFC 3339 time, when the store says.
+Omitted when absent (wire zero value).
 
 ##### title?
 
@@ -22737,6 +22857,12 @@ Re-exports [CreditLevel](abi.md#creditlevel)
 ### CreditRole
 
 Re-exports [CreditRole](abi.md#creditrole)
+
+***
+
+### CreditSale
+
+Re-exports [CreditSale](abi.md#creditsale)
 
 ***
 

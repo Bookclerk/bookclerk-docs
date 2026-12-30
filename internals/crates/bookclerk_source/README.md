@@ -39,6 +39,7 @@ Product narrative: `docs/plugins/README.md`. Style: `docs/contributing/code-docu
 
 ## Re-exports
 
+- [`bookclerk_storefront::money::money_label`](../bookclerk_storefront/money.md#money_label)
 - [`bookclerk_storefront::audio_extension`](../bookclerk_storefront/README.md#audio_extension)
 - [`bookclerk_storefront::default_preferred_language`](../bookclerk_storefront/README.md#default_preferred_language)
 - [`bookclerk_storefront::extension_from_bytes`](../bookclerk_storefront/README.md#extension_from_bytes)
@@ -56,6 +57,7 @@ Product narrative: `docs/plugins/README.md`. Style: `docs/contributing/code-docu
 - [`bookclerk_storefront::CatalogSortDir`](../bookclerk_storefront/README.md#catalogsortdir)
 - [`bookclerk_storefront::ChapterKind`](../bookclerk_plugin_abi_wire/generated.md#chapterkind)
 - [`bookclerk_storefront::ConfigOptionValue`](../bookclerk_storefront/README.md#configoptionvalue)
+- [`bookclerk_storefront::CreditSale`](../bookclerk_storefront/money.md#creditsale)
 - [`bookclerk_storefront::EntityKind`](../bookclerk_storefront/README.md#entitykind)
 - [`bookclerk_storefront::EntityPage`](../bookclerk_storefront/README.md#entitypage)
 - [`bookclerk_storefront::EntityQuery`](../bookclerk_storefront/README.md#entityquery)
@@ -67,6 +69,7 @@ Product narrative: `docs/plugins/README.md`. Style: `docs/contributing/code-docu
 - [`bookclerk_storefront::ImportCredentialsOptions`](../bookclerk_storefront/README.md#importcredentialsoptions)
 - [`bookclerk_storefront::LoginOptions`](../bookclerk_storefront/README.md#loginoptions)
 - [`bookclerk_storefront::OAuthProgress`](../bookclerk_storefront/README.md#oauthprogress)
+- [`bookclerk_storefront::OfferTerms`](../bookclerk_storefront/money.md#offerterms)
 - [`bookclerk_storefront::PlainAudioPart`](../bookclerk_storefront/README.md#plainaudiopart)
 - [`bookclerk_storefront::PlainFetch`](../bookclerk_storefront/README.md#plainfetch)
 - [`bookclerk_storefront::PriceLookup`](../bookclerk_plugin_abi_wire/generated.md#pricelookup)

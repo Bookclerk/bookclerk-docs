@@ -5493,6 +5493,23 @@ Normalized Discover/library preferences for the authenticated subject.
 - `discover_layout` *[`DiscoverLayout`](#discoverlayout)*, **required** — How Discover shows its shelves.
 - `show_taste_match` *boolean*, **required** — Whether the web app shows how well books match the caller's taste. `taste_match` is sent either way.
 
+## PriceHistory
+
+What a title cost at the stores since the library first saw a price.
+
+- `stores` *array of [`StorePriceHistory`](#storepricehistory)*, **required** — One history per store, in the order the library lists its stores. A store no price is known from is left out.
+
+## PricePeriod
+
+A stretch of time in which a store's price stayed the same.
+
+- `from` *string (date-time)*, **required** — When the store was first seen asking this.
+- `until` *string (date-time)*, **required** — When it was last seen asking this. Between this and the next period's `from` nobody looked.
+- `price_cents` *integer (int64)*, **required** — Price in minor units of the currency; `0` is free.
+- `price_label` *string*, **required** — The price as text.
+- `regular_price_cents` *integer (int64) or null* — The usual price while this was a sale, in minor units.
+- `regular_price_label` *string or null* — The usual price as text.
+
 ## ProfileChanged
 
 JSON body after `PATCH /api/auth/profile`.
@@ -5601,6 +5618,12 @@ A purchase / catalog availability hint (optionally priced at view time).
 - `list_price_label` *string or null* — Human-readable list price from the storefront.
 - `member_price_cents` *integer (int64) or null* — Member / credit price in integer cents when known.
 - `member_price_label` *string or null* — Human-readable member price from the storefront.
+- `regular_price_cents` *integer (int64) or null* — While a sale open to everyone runs, the usual price it lowers, in minor units.
+- `regular_price_label` *string or null* — The store's text for the usual price.
+- `sale_ends_at` *string (date-time) or null* — When the sale ends, when the store says.
+- `credit_price` *integer (int64) or null* — What the title costs in the store's credits, when it states that.
+- `credits_accepted` *boolean or null* — Whether the store sells the title for credits. Omitted when it does not say, or has no credits.
+- `priced_at` *string (date-time) or null* — When the store quoted these prices.
 
 ## PurchaseHintsBatchBody
 
@@ -7005,6 +7028,16 @@ The genre labels one source gave a work.
 - `plugin_key` *string or null* — The storefront plugin of the listing; absent for the work's own metadata.
 - `store` *string or null* — The id of the deployed storefront whose plugin is `plugin_key`, when one is deployed on this node.
 - `labels` *array of string*, **required** — Each label path, its pieces joined with `" > "`.
+
+## StorePriceHistory
+
+What one store asked for a title over time.
+
+- `source` *string*, **required** — Storefront id.
+- `product_id` *string*, **required** — The store's product the prices are for.
+- `member` *boolean*, **required** — Whether these are the prices the caller pays with their account at the store: a member's, and everyone's while the store had no member price.
+- `currency` *string*, **required** — ISO 4217 code of every price here.
+- `periods` *array of [`PricePeriod`](#priceperiod)*, **required** — The prices, oldest first, each for the time nothing changed.
 
 ## StoreSearchLayout
 

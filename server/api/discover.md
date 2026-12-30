@@ -1965,6 +1965,58 @@ Schema:
                         ],
                         "description": "Human-readable member price from the storefront.",
                         "example": "$14.99"
+                      },
+                      "regular_price_cents": {
+                        "type": [
+                          "integer",
+                          "null"
+                        ],
+                        "format": "int64",
+                        "description": "While a sale open to everyone runs, the usual price it lowers, in\nminor units.",
+                        "example": 2999
+                      },
+                      "regular_price_label": {
+                        "type": [
+                          "string",
+                          "null"
+                        ],
+                        "description": "The store's text for the usual price.",
+                        "example": "$29.99"
+                      },
+                      "sale_ends_at": {
+                        "type": [
+                          "string",
+                          "null"
+                        ],
+                        "format": "date-time",
+                        "description": "When the sale ends, when the store says.",
+                        "example": "2027-01-02T23:59:59Z"
+                      },
+                      "credit_price": {
+                        "type": [
+                          "integer",
+                          "null"
+                        ],
+                        "format": "int64",
+                        "description": "What the title costs in the store's credits, when it states that.",
+                        "example": 1
+                      },
+                      "credits_accepted": {
+                        "type": [
+                          "boolean",
+                          "null"
+                        ],
+                        "description": "Whether the store sells the title for credits. Omitted when it does\nnot say, or has no credits.",
+                        "example": true
+                      },
+                      "priced_at": {
+                        "type": [
+                          "string",
+                          "null"
+                        ],
+                        "format": "date-time",
+                        "description": "When the store quoted these prices.",
+                        "example": "2026-12-27T17:30:00Z"
                       }
                     }
                   },
@@ -2916,6 +2968,58 @@ Schema:
                       ],
                       "description": "Human-readable member price from the storefront.",
                       "example": "$14.99"
+                    },
+                    "regular_price_cents": {
+                      "type": [
+                        "integer",
+                        "null"
+                      ],
+                      "format": "int64",
+                      "description": "While a sale open to everyone runs, the usual price it lowers, in\nminor units.",
+                      "example": 2999
+                    },
+                    "regular_price_label": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "description": "The store's text for the usual price.",
+                      "example": "$29.99"
+                    },
+                    "sale_ends_at": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "format": "date-time",
+                      "description": "When the sale ends, when the store says.",
+                      "example": "2027-01-02T23:59:59Z"
+                    },
+                    "credit_price": {
+                      "type": [
+                        "integer",
+                        "null"
+                      ],
+                      "format": "int64",
+                      "description": "What the title costs in the store's credits, when it states that.",
+                      "example": 1
+                    },
+                    "credits_accepted": {
+                      "type": [
+                        "boolean",
+                        "null"
+                      ],
+                      "description": "Whether the store sells the title for credits. Omitted when it does\nnot say, or has no credits.",
+                      "example": true
+                    },
+                    "priced_at": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "format": "date-time",
+                      "description": "When the store quoted these prices.",
+                      "example": "2026-12-27T17:30:00Z"
                     }
                   }
                 },
@@ -3610,7 +3714,13 @@ Status `200`: Prices and availability.
       "list_price_cents": 2999,
       "list_price_label": "$29.99",
       "member_price_cents": 1499,
-      "member_price_label": "$14.99"
+      "member_price_label": "$14.99",
+      "regular_price_cents": 2999,
+      "regular_price_label": "$29.99",
+      "sale_ends_at": "2027-01-02T23:59:59Z",
+      "credit_price": 1,
+      "credits_accepted": true,
+      "priced_at": "2026-12-27T17:30:00Z"
     }
   ],
   "best": {
@@ -3624,7 +3734,13 @@ Status `200`: Prices and availability.
     "list_price_cents": 2999,
     "list_price_label": "$29.99",
     "member_price_cents": 1499,
-    "member_price_label": "$14.99"
+    "member_price_label": "$14.99",
+    "regular_price_cents": 2999,
+    "regular_price_label": "$29.99",
+    "sale_ends_at": "2027-01-02T23:59:59Z",
+    "credit_price": 1,
+    "credits_accepted": true,
+    "priced_at": "2026-12-27T17:30:00Z"
   },
   "member_stores": [
     "libro"
@@ -3740,6 +3856,58 @@ Schema:
             ],
             "description": "Human-readable member price from the storefront.",
             "example": "$14.99"
+          },
+          "regular_price_cents": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "While a sale open to everyone runs, the usual price it lowers, in\nminor units.",
+            "example": 2999
+          },
+          "regular_price_label": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The store's text for the usual price.",
+            "example": "$29.99"
+          },
+          "sale_ends_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time",
+            "description": "When the sale ends, when the store says.",
+            "example": "2027-01-02T23:59:59Z"
+          },
+          "credit_price": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "What the title costs in the store's credits, when it states that.",
+            "example": 1
+          },
+          "credits_accepted": {
+            "type": [
+              "boolean",
+              "null"
+            ],
+            "description": "Whether the store sells the title for credits. Omitted when it does\nnot say, or has no credits.",
+            "example": true
+          },
+          "priced_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time",
+            "description": "When the store quoted these prices.",
+            "example": "2026-12-27T17:30:00Z"
           }
         }
       },
@@ -3839,6 +4007,58 @@ Schema:
               ],
               "description": "Human-readable member price from the storefront.",
               "example": "$14.99"
+            },
+            "regular_price_cents": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "format": "int64",
+              "description": "While a sale open to everyone runs, the usual price it lowers, in\nminor units.",
+              "example": 2999
+            },
+            "regular_price_label": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "description": "The store's text for the usual price.",
+              "example": "$29.99"
+            },
+            "sale_ends_at": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "date-time",
+              "description": "When the sale ends, when the store says.",
+              "example": "2027-01-02T23:59:59Z"
+            },
+            "credit_price": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "format": "int64",
+              "description": "What the title costs in the store's credits, when it states that.",
+              "example": 1
+            },
+            "credits_accepted": {
+              "type": [
+                "boolean",
+                "null"
+              ],
+              "description": "Whether the store sells the title for credits. Omitted when it does\nnot say, or has no credits.",
+              "example": true
+            },
+            "priced_at": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "date-time",
+              "description": "When the store quoted these prices.",
+              "example": "2026-12-27T17:30:00Z"
             }
           }
         },
@@ -4168,7 +4388,13 @@ Status `200`: One result per query, in order.
         "list_price_cents": 2999,
         "list_price_label": "$29.99",
         "member_price_cents": 1499,
-        "member_price_label": "$14.99"
+        "member_price_label": "$14.99",
+        "regular_price_cents": 2999,
+        "regular_price_label": "$29.99",
+        "sale_ends_at": "2027-01-02T23:59:59Z",
+        "credit_price": 1,
+        "credits_accepted": true,
+        "priced_at": "2026-12-27T17:30:00Z"
       },
       "member_stores": [
         "libro"
@@ -4295,6 +4521,58 @@ Schema:
                   ],
                   "description": "Human-readable member price from the storefront.",
                   "example": "$14.99"
+                },
+                "regular_price_cents": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ],
+                  "format": "int64",
+                  "description": "While a sale open to everyone runs, the usual price it lowers, in\nminor units.",
+                  "example": 2999
+                },
+                "regular_price_label": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "The store's text for the usual price.",
+                  "example": "$29.99"
+                },
+                "sale_ends_at": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "format": "date-time",
+                  "description": "When the sale ends, when the store says.",
+                  "example": "2027-01-02T23:59:59Z"
+                },
+                "credit_price": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ],
+                  "format": "int64",
+                  "description": "What the title costs in the store's credits, when it states that.",
+                  "example": 1
+                },
+                "credits_accepted": {
+                  "type": [
+                    "boolean",
+                    "null"
+                  ],
+                  "description": "Whether the store sells the title for credits. Omitted when it does\nnot say, or has no credits.",
+                  "example": true
+                },
+                "priced_at": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "format": "date-time",
+                  "description": "When the store quoted these prices.",
+                  "example": "2026-12-27T17:30:00Z"
                 }
               }
             },
@@ -4394,6 +4672,58 @@ Schema:
                     ],
                     "description": "Human-readable member price from the storefront.",
                     "example": "$14.99"
+                  },
+                  "regular_price_cents": {
+                    "type": [
+                      "integer",
+                      "null"
+                    ],
+                    "format": "int64",
+                    "description": "While a sale open to everyone runs, the usual price it lowers, in\nminor units.",
+                    "example": 2999
+                  },
+                  "regular_price_label": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "description": "The store's text for the usual price.",
+                    "example": "$29.99"
+                  },
+                  "sale_ends_at": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "date-time",
+                    "description": "When the sale ends, when the store says.",
+                    "example": "2027-01-02T23:59:59Z"
+                  },
+                  "credit_price": {
+                    "type": [
+                      "integer",
+                      "null"
+                    ],
+                    "format": "int64",
+                    "description": "What the title costs in the store's credits, when it states that.",
+                    "example": 1
+                  },
+                  "credits_accepted": {
+                    "type": [
+                      "boolean",
+                      "null"
+                    ],
+                    "description": "Whether the store sells the title for credits. Omitted when it does\nnot say, or has no credits.",
+                    "example": true
+                  },
+                  "priced_at": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "date-time",
+                    "description": "When the store quoted these prices.",
+                    "example": "2026-12-27T17:30:00Z"
                   }
                 }
               },
@@ -4567,6 +4897,416 @@ Status `500`: A lookup task was cancelled before it answered.
 
 ```text
 purchase-hints batch task cancelled
+```
+
+Schema:
+
+A `text/plain` body: a string.
+
+Status `503`: The sign-in could not be checked because the library did not answer in time (`session_check_unavailable`). The response carries `Retry-After`; ask again rather than treating the caller as signed out.
+
+```json
+{
+  "error": "session_check_unavailable",
+  "message": "Your sign-in could not be checked yet. Try again in a moment.",
+  "status": 503
+}
+```
+
+Schema:
+
+```json
+{
+  "type": "object",
+  "description": "JSON error object (`error`, `message`, numeric `status`) for API clients.",
+  "required": [
+    "error",
+    "message",
+    "status"
+  ],
+  "properties": {
+    "error": {
+      "type": "string",
+      "description": "Machine slug (same as [`ErrorBody::code`]).",
+      "example": "not_found"
+    },
+    "message": {
+      "type": "string",
+      "description": "Operator-facing explanation.",
+      "example": "That page or resource was not found."
+    },
+    "status": {
+      "type": "integer",
+      "format": "int32",
+      "description": "Numeric HTTP status (duplicates the response status for clients).",
+      "example": 404,
+      "minimum": 0
+    }
+  }
+}
+```
+
+Status `504`: The request ran past the API's time budget.
+
+```text
+request timed out
+```
+
+Schema:
+
+A `text/plain` body: a string.
+
+## `POST /api/discover/price-history`
+
+Returns what one title cost at each store since the library first saw a
+price for it.
+
+Reads only prices the library kept, so no store is asked. Prices are the
+ones the caller pays: a member's where they have an account at the store.
+
+**Access:** The operator, or any library session, including a library card (refused with 403 `transport_insecure` off loopback without TLS, or `clerk_sign_in_unavailable` where remote installs are not served).
+
+**Credentials:** `operatorToken` or `operatorSession` or `portalSession` or `clerkToken`
+
+### Request body
+
+`application/json`: [`PurchaseHintsQuery`](schemas.md#purchasehintsquery)
+
+- `title` *string*, **required** — Display title as shown on the storefront or library card.
+- `authors` *string or null* — Comma-separated author names when the storefront provides them.
+- `asin` *string or null* — Audible / Amazon ASIN when this edition is sold on Audible.
+- `isbn` *string or null* — Canonical ISBN-13 (or ISBN-10 normalized) when published.
+- `candidate_source` *string or null* — Storefront id of the edition that produced this card.
+- `candidate_product_id` *string or null* — Storefront product id of the edition that produced this card.
+- `store_editions` *array of [`StoreEdition`](schemas.md#storeedition)* — Known storefront editions already on the recommendation card.
+- `region` *string or null* — Marketplace / region code (`us`, `uk`, …) for catalog lookups.
+- `preferred_sources` *array of string* — Storefronts the caller has linked accounts for. Treated as **member** pricing when picking `best`; other stores are compared at list / non-member price. Every catalog match is still returned in `hints`.
+
+### Responses
+
+- `200` — One history per store; none when the caller may not see prices. Body: [`PriceHistory`](schemas.md#pricehistory) (`application/json`)
+  - `stores` *array of [`StorePriceHistory`](schemas.md#storepricehistory)*, **required** — One history per store, in the order the library lists its stores. A store no price is known from is left out.
+- `400` — The query is malformed or too large. As `text/plain`, when the body is not syntactically valid JSON. Body: string (`text/plain`)
+- `401` — The caller is not signed in, or the credential is wrong. Body: [`ApiError`](schemas.md#apierror) (`application/json`)
+  - `error` *string*, **required** — Stable machine slug.
+  - `message` *string* — Explanation for people.
+  - `status` *integer* — The HTTP status, repeated.
+- `403` — A signed-in user who must enroll a second factor first gets `mfa_enrollment_required`. A library card sent over plain HTTP from another machine gets `transport_insecure`. A library card sent where the node API is not mounted gets `clerk_sign_in_unavailable`. A write sent with a session cookie but without a matching `Origin` or `Referer` is refused. Body: [`ErrorJson`](schemas.md#errorjson) (`application/json`)
+  - `error` *string*, **required** — Machine slug (same as [`ErrorBody::code`]).
+  - `message` *string*, **required** — Operator-facing explanation.
+  - `status` *integer (int32)*, **required** — Numeric HTTP status (duplicates the response status for clients). At least 0.
+- `413` — The body is larger than 2 MB. Body: string (`text/plain`)
+- `415` — The request did not declare a JSON body. Body: string (`text/plain`)
+- `422` — The JSON does not fit the body: a missing field, a wrong type or an unknown shape. Body: string (`text/plain`)
+- `503` — The sign-in could not be checked because the library did not answer in time (`session_check_unavailable`). The response carries `Retry-After`; ask again rather than treating the caller as signed out. Body: [`ErrorJson`](schemas.md#errorjson) (`application/json`)
+  - `error` *string*, **required** — Machine slug (same as [`ErrorBody::code`]).
+  - `message` *string*, **required** — Operator-facing explanation.
+  - `status` *integer (int32)*, **required** — Numeric HTTP status (duplicates the response status for clients). At least 0.
+- `504` — The request ran past the API's time budget. Body: string (`text/plain`)
+
+### Example request
+
+```console
+$ curl 'http://127.0.0.1:8787/api/discover/price-history' \
+    -X POST \
+    -H 'Authorization: Bearer <operatorToken>' \
+    -H 'Content-Type: application/json' \
+    -d '{"title": "The Left Hand of Darkness"}'
+```
+
+```powershell
+Invoke-RestMethod -Uri 'http://127.0.0.1:8787/api/discover/price-history' `
+    -Method Post `
+    -Headers @{ Authorization = 'Bearer <operatorToken>' } `
+    -ContentType 'application/json' `
+    -Body '{"title": "The Left Hand of Darkness"}'
+```
+
+```python
+import requests
+
+response = requests.post(
+    "http://127.0.0.1:8787/api/discover/price-history",
+    headers={"Authorization": "Bearer <operatorToken>"},
+    json={"title": "The Left Hand of Darkness"},
+)
+print(response.status_code, response.text)
+```
+
+```javascript
+const response = await fetch("http://127.0.0.1:8787/api/discover/price-history", {
+  method: "POST",
+  headers: { Authorization: "Bearer <operatorToken>", "Content-Type": "application/json" },
+  body: JSON.stringify({"title": "The Left Hand of Darkness"}),
+});
+console.log(response.status, await response.text());
+```
+
+```rust
+let client = reqwest::Client::new();
+let response = client
+    .post("http://127.0.0.1:8787/api/discover/price-history")
+    .header("Authorization", "Bearer <operatorToken>")
+    .json(&serde_json::json!({"title": "The Left Hand of Darkness"}))
+    .send()
+    .await?;
+println!("{} {}", response.status(), response.text().await?);
+```
+
+### Example response
+
+Status `200`: One history per store; none when the caller may not see prices.
+
+```json
+{
+  "stores": [
+    {
+      "source": "libro",
+      "product_id": "9780441478125",
+      "member": false,
+      "currency": "USD",
+      "periods": [
+        {
+          "from": "2026-11-24T09:00:00Z",
+          "until": "2026-12-01T21:00:00Z",
+          "price_cents": 499,
+          "price_label": "$4.99"
+        }
+      ]
+    }
+  ]
+}
+```
+
+Schema:
+
+```json
+{
+  "type": "object",
+  "description": "What a title cost at the stores since the library first saw a price.",
+  "required": [
+    "stores"
+  ],
+  "properties": {
+    "stores": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "description": "What one store asked for a title over time.",
+        "required": [
+          "source",
+          "product_id",
+          "member",
+          "currency",
+          "periods"
+        ],
+        "properties": {
+          "source": {
+            "type": "string",
+            "description": "Storefront id.",
+            "example": "libro"
+          },
+          "product_id": {
+            "type": "string",
+            "description": "The store's product the prices are for.",
+            "example": "9780441478125"
+          },
+          "member": {
+            "type": "boolean",
+            "description": "Whether these are the prices the caller pays with their account at the\nstore: a member's, and everyone's while the store had no member price.",
+            "example": false
+          },
+          "currency": {
+            "type": "string",
+            "description": "ISO 4217 code of every price here.",
+            "example": "USD"
+          },
+          "periods": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "description": "A stretch of time in which a store's price stayed the same.",
+              "required": [
+                "from",
+                "until",
+                "price_cents",
+                "price_label"
+              ],
+              "properties": {
+                "from": {
+                  "type": "string",
+                  "format": "date-time",
+                  "description": "When the store was first seen asking this.",
+                  "example": "2026-11-24T09:00:00Z"
+                },
+                "until": {
+                  "type": "string",
+                  "format": "date-time",
+                  "description": "When it was last seen asking this. Between this and the next period's\n`from` nobody looked.",
+                  "example": "2026-12-01T21:00:00Z"
+                },
+                "price_cents": {
+                  "type": "integer",
+                  "format": "int64",
+                  "description": "Price in minor units of the currency; `0` is free.",
+                  "example": 499
+                },
+                "price_label": {
+                  "type": "string",
+                  "description": "The price as text.",
+                  "example": "$4.99"
+                },
+                "regular_price_cents": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ],
+                  "format": "int64",
+                  "description": "The usual price while this was a sale, in minor units.",
+                  "example": 1999
+                },
+                "regular_price_label": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "The usual price as text.",
+                  "example": "$19.99"
+                }
+              }
+            },
+            "description": "The prices, oldest first, each for the time nothing changed."
+          }
+        }
+      },
+      "description": "One history per store, in the order the library lists its stores. A\nstore no price is known from is left out."
+    }
+  }
+}
+```
+
+Status `400`: The query is malformed or too large. As `text/plain`, when the body is not syntactically valid JSON.
+
+```text
+Failed to parse the request body as JSON: expected value at line 1 column 1
+```
+
+Schema:
+
+A `text/plain` body: a string.
+
+Status `401`: The caller is not signed in, or the credential is wrong.
+
+```json
+{
+  "error": "unauthorized",
+  "message": "Sign in to use this, or check the credentials you sent.",
+  "status": 401
+}
+```
+
+Schema:
+
+```json
+{
+  "type": "object",
+  "description": "An error. `error` is a stable slug; bodies the error middleware writes also carry `message` and `status`, and some routes add fields of their own.",
+  "required": [
+    "error"
+  ],
+  "properties": {
+    "error": {
+      "type": "string",
+      "description": "Stable machine slug.",
+      "examples": [
+        "not_found"
+      ]
+    },
+    "message": {
+      "type": "string",
+      "description": "Explanation for people.",
+      "examples": [
+        "That page or resource was not found."
+      ]
+    },
+    "status": {
+      "type": "integer",
+      "description": "The HTTP status, repeated.",
+      "examples": [
+        404
+      ]
+    }
+  }
+}
+```
+
+Status `403`: A signed-in user who must enroll a second factor first gets `mfa_enrollment_required`. A library card sent over plain HTTP from another machine gets `transport_insecure`. A library card sent where the node API is not mounted gets `clerk_sign_in_unavailable`. A write sent with a session cookie but without a matching `Origin` or `Referer` is refused.
+
+```json
+{
+  "error": "clerk_sign_in_unavailable",
+  "message": "This library does not accept clerks on this address.",
+  "status": 403
+}
+```
+
+Schema:
+
+```json
+{
+  "type": "object",
+  "description": "JSON error object (`error`, `message`, numeric `status`) for API clients.",
+  "required": [
+    "error",
+    "message",
+    "status"
+  ],
+  "properties": {
+    "error": {
+      "type": "string",
+      "description": "Machine slug (same as [`ErrorBody::code`]).",
+      "example": "not_found"
+    },
+    "message": {
+      "type": "string",
+      "description": "Operator-facing explanation.",
+      "example": "That page or resource was not found."
+    },
+    "status": {
+      "type": "integer",
+      "format": "int32",
+      "description": "Numeric HTTP status (duplicates the response status for clients).",
+      "example": 404,
+      "minimum": 0
+    }
+  }
+}
+```
+
+Status `413`: The body is larger than 2 MB.
+
+```text
+Failed to buffer the request body: length limit exceeded
+```
+
+Schema:
+
+A `text/plain` body: a string.
+
+Status `415`: The request did not declare a JSON body.
+
+```text
+Expected request with `Content-Type: application/json`
+```
+
+Schema:
+
+A `text/plain` body: a string.
+
+Status `422`: The JSON does not fit the body: a missing field, a wrong type or an unknown shape.
+
+```text
+Failed to deserialize the JSON body into the target type: missing field `title` at line 1 column 2
 ```
 
 Schema:
@@ -5142,6 +5882,58 @@ Schema:
                   ],
                   "description": "Human-readable member price from the storefront.",
                   "example": "$14.99"
+                },
+                "regular_price_cents": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ],
+                  "format": "int64",
+                  "description": "While a sale open to everyone runs, the usual price it lowers, in\nminor units.",
+                  "example": 2999
+                },
+                "regular_price_label": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "The store's text for the usual price.",
+                  "example": "$29.99"
+                },
+                "sale_ends_at": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "format": "date-time",
+                  "description": "When the sale ends, when the store says.",
+                  "example": "2027-01-02T23:59:59Z"
+                },
+                "credit_price": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ],
+                  "format": "int64",
+                  "description": "What the title costs in the store's credits, when it states that.",
+                  "example": 1
+                },
+                "credits_accepted": {
+                  "type": [
+                    "boolean",
+                    "null"
+                  ],
+                  "description": "Whether the store sells the title for credits. Omitted when it does\nnot say, or has no credits.",
+                  "example": true
+                },
+                "priced_at": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "format": "date-time",
+                  "description": "When the store quoted these prices.",
+                  "example": "2026-12-27T17:30:00Z"
                 }
               }
             },
@@ -14309,6 +15101,58 @@ Schema:
                           ],
                           "description": "Human-readable member price from the storefront.",
                           "example": "$14.99"
+                        },
+                        "regular_price_cents": {
+                          "type": [
+                            "integer",
+                            "null"
+                          ],
+                          "format": "int64",
+                          "description": "While a sale open to everyone runs, the usual price it lowers, in\nminor units.",
+                          "example": 2999
+                        },
+                        "regular_price_label": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "description": "The store's text for the usual price.",
+                          "example": "$29.99"
+                        },
+                        "sale_ends_at": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "format": "date-time",
+                          "description": "When the sale ends, when the store says.",
+                          "example": "2027-01-02T23:59:59Z"
+                        },
+                        "credit_price": {
+                          "type": [
+                            "integer",
+                            "null"
+                          ],
+                          "format": "int64",
+                          "description": "What the title costs in the store's credits, when it states that.",
+                          "example": 1
+                        },
+                        "credits_accepted": {
+                          "type": [
+                            "boolean",
+                            "null"
+                          ],
+                          "description": "Whether the store sells the title for credits. Omitted when it does\nnot say, or has no credits.",
+                          "example": true
+                        },
+                        "priced_at": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "format": "date-time",
+                          "description": "When the store quoted these prices.",
+                          "example": "2026-12-27T17:30:00Z"
                         }
                       }
                     },
@@ -18024,6 +18868,58 @@ Schema:
                   ],
                   "description": "Human-readable member price from the storefront.",
                   "example": "$14.99"
+                },
+                "regular_price_cents": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ],
+                  "format": "int64",
+                  "description": "While a sale open to everyone runs, the usual price it lowers, in\nminor units.",
+                  "example": 2999
+                },
+                "regular_price_label": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "The store's text for the usual price.",
+                  "example": "$29.99"
+                },
+                "sale_ends_at": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "format": "date-time",
+                  "description": "When the sale ends, when the store says.",
+                  "example": "2027-01-02T23:59:59Z"
+                },
+                "credit_price": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ],
+                  "format": "int64",
+                  "description": "What the title costs in the store's credits, when it states that.",
+                  "example": 1
+                },
+                "credits_accepted": {
+                  "type": [
+                    "boolean",
+                    "null"
+                  ],
+                  "description": "Whether the store sells the title for credits. Omitted when it does\nnot say, or has no credits.",
+                  "example": true
+                },
+                "priced_at": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "format": "date-time",
+                  "description": "When the store quoted these prices.",
+                  "example": "2026-12-27T17:30:00Z"
                 }
               }
             },
@@ -19867,7 +20763,13 @@ Status `200`: The work as the stores list it.
         "list_price_cents": 2999,
         "list_price_label": "$29.99",
         "member_price_cents": 1499,
-        "member_price_label": "$14.99"
+        "member_price_label": "$14.99",
+        "regular_price_cents": 2999,
+        "regular_price_label": "$29.99",
+        "sale_ends_at": "2027-01-02T23:59:59Z",
+        "credit_price": 1,
+        "credits_accepted": true,
+        "priced_at": "2026-12-27T17:30:00Z"
       }
     ],
     "from_request": true,
@@ -20141,6 +21043,58 @@ Schema:
                 ],
                 "description": "Human-readable member price from the storefront.",
                 "example": "$14.99"
+              },
+              "regular_price_cents": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "format": "int64",
+                "description": "While a sale open to everyone runs, the usual price it lowers, in\nminor units.",
+                "example": 2999
+              },
+              "regular_price_label": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "The store's text for the usual price.",
+                "example": "$29.99"
+              },
+              "sale_ends_at": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "format": "date-time",
+                "description": "When the sale ends, when the store says.",
+                "example": "2027-01-02T23:59:59Z"
+              },
+              "credit_price": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "format": "int64",
+                "description": "What the title costs in the store's credits, when it states that.",
+                "example": 1
+              },
+              "credits_accepted": {
+                "type": [
+                  "boolean",
+                  "null"
+                ],
+                "description": "Whether the store sells the title for credits. Omitted when it does\nnot say, or has no credits.",
+                "example": true
+              },
+              "priced_at": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "format": "date-time",
+                "description": "When the store quoted these prices.",
+                "example": "2026-12-27T17:30:00Z"
               }
             }
           },
@@ -20822,7 +21776,13 @@ Status `200`: The book as the stores list it.
         "list_price_cents": 2999,
         "list_price_label": "$29.99",
         "member_price_cents": 1499,
-        "member_price_label": "$14.99"
+        "member_price_label": "$14.99",
+        "regular_price_cents": 2999,
+        "regular_price_label": "$29.99",
+        "sale_ends_at": "2027-01-02T23:59:59Z",
+        "credit_price": 1,
+        "credits_accepted": true,
+        "priced_at": "2026-12-27T17:30:00Z"
       }
     ],
     "from_request": true,
@@ -21096,6 +22056,58 @@ Schema:
                 ],
                 "description": "Human-readable member price from the storefront.",
                 "example": "$14.99"
+              },
+              "regular_price_cents": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "format": "int64",
+                "description": "While a sale open to everyone runs, the usual price it lowers, in\nminor units.",
+                "example": 2999
+              },
+              "regular_price_label": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "The store's text for the usual price.",
+                "example": "$29.99"
+              },
+              "sale_ends_at": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "format": "date-time",
+                "description": "When the sale ends, when the store says.",
+                "example": "2027-01-02T23:59:59Z"
+              },
+              "credit_price": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "format": "int64",
+                "description": "What the title costs in the store's credits, when it states that.",
+                "example": 1
+              },
+              "credits_accepted": {
+                "type": [
+                  "boolean",
+                  "null"
+                ],
+                "description": "Whether the store sells the title for credits. Omitted when it does\nnot say, or has no credits.",
+                "example": true
+              },
+              "priced_at": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "format": "date-time",
+                "description": "When the store quoted these prices.",
+                "example": "2026-12-27T17:30:00Z"
               }
             }
           },

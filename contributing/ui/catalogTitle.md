@@ -294,6 +294,34 @@ work_key: string;
 
 ***
 
+### OfferTerms
+
+```ts
+type OfferTerms = object;
+```
+
+What an offer says besides its price: a sale and credits.
+
+#### Properties
+
+##### notes
+
+```ts
+notes: string[];
+```
+
+Lines such as `Sale ends Jan 3` and `or 1 credit`.
+
+##### usual
+
+```ts
+usual: string | null;
+```
+
+The usual price a sale lowered, such as `$19.99`; `null` without a sale.
+
+***
+
 ### RuntimeBucket
 
 ```ts
@@ -911,6 +939,29 @@ Single best price for shelf cards (member / primary only — no dual list).
 `string` \| `null`
 
 Display string, or `null` when no prices.
+
+***
+
+### offerTerms()
+
+```ts
+function offerTerms(hint, now?): OfferTerms;
+```
+
+What a store says about a sale and about its credits.
+
+#### Parameters
+
+| Parameter | Type | Description |
+| ------ | ------ | ------ |
+| `hint` | `Pick`\<[`PurchaseHint`](api.md#purchasehint), \| `"regular_price_label"` \| `"sale_ends_at"` \| `"credit_price"` \| `"credits_accepted"`\> | The store's offer. |
+| `now?` | `Date` | The current time; a sale that ended before it is over. |
+
+#### Returns
+
+[`OfferTerms`](#offerterms)
+
+The usual price to strike through, and what to say below.
 
 ***
 

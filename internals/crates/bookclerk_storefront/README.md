@@ -75,6 +75,8 @@ Product narrative: `docs/plugins/README.md`. Style: `docs/contributing/code-docu
 - [`content_kind::is_episode`](content_kind.md#is_episode)
 - [`content_kind::is_podcast_parent`](content_kind.md#is_podcast_parent)
 - [`language::normalize_language`](../bookclerk_language/README.md#normalize_language)
+- [`money::CreditSale`](money.md#creditsale)
+- [`money::OfferTerms`](money.md#offerterms)
 - [`text::decode_html_entities`](text.md#decode_html_entities)
 - [`text::decode_html_entities_cow`](text.md#decode_html_entities_cow)
 - [`text::decode_html_entities_in_place`](text.md#decode_html_entities_in_place)
@@ -89,6 +91,7 @@ Product narrative: `docs/plugins/README.md`. Style: `docs/contributing/code-docu
 - [`abi`](abi.md): Conversions between host storefront types and the typed Cap'n Proto plugin ABI (`bookclerk_plugin_abi`).
 - [`content_kind`](content_kind.md): Content-kind labels storefronts report for podcast shows and episodes.
 - [`listing`](listing.md): Plugin ABI records as resolver listing drafts.
+- [`money`](money.md): Money in a currency's own minor units, and what an offer says beyond its price: the regular price of a sale, when it ends, and the price in credits.
 - [`records`](records.md): Builders and flat views for the structured bibliographic records that `ScanBook` and `CatalogHit` carry on the plugin ABI.
 - [`text`](text.md): Text normalization for storefront / catalog metadata.
 
@@ -148,6 +151,8 @@ pub struct CatalogHit {
     pub price_cents: Option<i64>,
     pub currency: Option<String>,
     pub price_label: Option<String>,
+    pub member_price_cents: Option<i64>,
+    pub member_price_label: Option<String>,
     pub rating_overall: Option<f64>,
     pub rating_count: Option<i64>,
     pub is_abridged: Option<bool>,
@@ -161,6 +166,7 @@ pub struct CatalogHit {
     pub parent_product_id: Option<String>,
     pub rank_hint: Option<u32>,
     pub sample_url: Option<String>,
+    pub terms: OfferTerms,
 }
 ```
 
@@ -189,9 +195,13 @@ second Audnexus / purchase-hint round-trip for Discover detail).
 - `genres`: Genre label paths as the storefront gives them, ladders whole and
   never mapped. Plugins fill this; the host reads [`Self::categories`](#cataloghit).
 - `language`: Content language (BCP-47 or storefront display name).
-- `price_cents`: List / deal price from the same catalog payload (optional).
+- `price_cents`: What someone without an account at the store pays, from the same
+  catalog payload, in minor units.
 - `currency`: ISO 4217 currency code for [`Self::price_cents`](#cataloghit) when priced.
 - `price_label`: Pre-formatted price string for UI (e.g. `$14.95`).
+- `member_price_cents`: What a member pays, in minor units, when the storefront tells it
+  apart from [`Self::price_cents`](#cataloghit).
+- `member_price_label`: Pre-formatted member price.
 - `rating_overall`: Community overall rating (0–5) when the storefront returned it.
 - `rating_count`: Number of star ratings backing [`Self::rating_overall`](#cataloghit) when known.
 - `is_abridged`: `Some(true)` when the storefront marks the title abridged; `Some(false)`
@@ -211,6 +221,7 @@ second Audnexus / purchase-hint round-trip for Discover detail).
 - `sample_url`: Public `https` URL of a short audio sample the storefront offers for
   this edition; `None` when it has none. The host plays it through a
   same-origin path, never by handing the URL to a client.
+- `terms`: The regular price of a sale, and the price in credits.
 
 #### CatalogHit::decode_html_entities
 
@@ -980,6 +991,7 @@ pub struct SourcePurchaseHint {
     pub list_price_label: Option<String>,
     pub member_price_cents: Option<i64>,
     pub member_price_label: Option<String>,
+    pub terms: OfferTerms,
 }
 ```
 
@@ -990,13 +1002,15 @@ URL + optional live price for one storefront edition.
 - `product_id`: Store-native product id for the hinted edition.
 - `title`: Display title when the storefront returns one with the hint.
 - `url`: Deep link to buy / open the title on the storefront.
-- `price_cents`: Primary / best known sell price in minor units (prefer member when dual).
+- `price_cents`: Primary / best known sell price in minor units (prefer member
+  when dual): cents for most currencies, whole yen for `JPY`.
 - `currency`: ISO 4217 currency code for the primary price.
 - `price_label`: Pre-formatted primary price string for UI.
 - `list_price_cents`: Non-member / list / retail price when the storefront shows dual pricing.
 - `list_price_label`: Pre-formatted non-member / list price for dual-price storefronts.
 - `member_price_cents`: Member / subscriber price when distinct from list.
 - `member_price_label`: Pre-formatted member / subscriber price when distinct from list.
+- `terms`: The regular price of a sale, and the price in credits.
 
 #### SourcePurchaseHint::decode_html_entities
 

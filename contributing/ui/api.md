@@ -7471,6 +7471,78 @@ Host of a service the administrator chose; absent for the store plugin's own.
 
 ***
 
+### PriceHistory
+
+What a title cost at the stores since the library first saw a price.
+
+#### Properties
+
+##### stores
+
+```ts
+stores: StorePriceHistory[];
+```
+
+One history per store that has one.
+
+***
+
+### PricePeriod
+
+A stretch of time in which a store's price stayed the same.
+
+#### Properties
+
+##### from
+
+```ts
+from: string;
+```
+
+When the store was first seen asking this, as an ISO 8601 time.
+
+##### price\_cents
+
+```ts
+price_cents: number;
+```
+
+Price in minor units of the store's currency; 0 is free.
+
+##### price\_label
+
+```ts
+price_label: string;
+```
+
+The price as text.
+
+##### regular\_price\_cents?
+
+```ts
+regular_price_cents?: number;
+```
+
+The usual price while this was a sale, in minor units.
+
+##### regular\_price\_label?
+
+```ts
+regular_price_label?: string;
+```
+
+The usual price as text.
+
+##### until
+
+```ts
+until: string;
+```
+
+When it was last seen asking this.
+
+***
+
 ### ProvisioningView
 
 A plugin's guided setup (`[provisioning]` in its `plugin.toml`), as
@@ -7542,6 +7614,22 @@ Live or seeded storefront price / buy URL for a title.
 
 #### Properties
 
+##### credit\_price?
+
+```ts
+credit_price?: number | null;
+```
+
+Price in the store's own membership credits.
+
+##### credits\_accepted?
+
+```ts
+credits_accepted?: boolean | null;
+```
+
+Whether the store takes credits for it; absent when it doesn't say.
+
 ##### currency?
 
 ```ts
@@ -7584,11 +7672,43 @@ price_cents?: number | null;
 price_label?: string | null;
 ```
 
+##### priced\_at?
+
+```ts
+priced_at?: string | null;
+```
+
+When the store quoted these prices, as an ISO 8601 time.
+
 ##### product\_id
 
 ```ts
 product_id: string;
 ```
+
+##### regular\_price\_cents?
+
+```ts
+regular_price_cents?: number | null;
+```
+
+The usual price while the store has it on sale, in minor units.
+
+##### regular\_price\_label?
+
+```ts
+regular_price_label?: string | null;
+```
+
+The usual price as text.
+
+##### sale\_ends\_at?
+
+```ts
+sale_ends_at?: string | null;
+```
+
+When the sale ends, as an ISO 8601 time; absent when the store doesn't say.
 
 ##### source
 
@@ -9496,6 +9616,54 @@ store?: string | null;
 ```
 
 The id of the deployed storefront whose plugin this is, when one is deployed here.
+
+***
+
+### StorePriceHistory
+
+What one store asked for a title over time.
+
+#### Properties
+
+##### currency
+
+```ts
+currency: string;
+```
+
+ISO 4217 code of every price here.
+
+##### member
+
+```ts
+member: boolean;
+```
+
+Whether these are member prices the viewer pays with their account.
+
+##### periods
+
+```ts
+periods: PricePeriod[];
+```
+
+The prices, oldest first; never empty.
+
+##### product\_id
+
+```ts
+product_id: string;
+```
+
+The store's product the prices are for.
+
+##### source
+
+```ts
+source: string;
+```
+
+The store's id.
 
 ***
 
@@ -14326,6 +14494,29 @@ Loads the signed-in user's preferences.
 `Promise`\<[`UserPreferences`](#userpreferences)\>
 
 Normalized [UserPreferences](#userpreferences).
+
+***
+
+### fetchPriceHistory()
+
+```ts
+function fetchPriceHistory(body): Promise<PriceHistory>;
+```
+
+What a title cost at each store, from the prices the library kept. No
+store is asked.
+
+#### Parameters
+
+| Parameter | Type | Description |
+| ------ | ------ | ------ |
+| `body` | [`PurchaseHintsQuery`](#purchasehintsquery) | The title, as for [fetchPurchaseHints](#fetchpurchasehints). |
+
+#### Returns
+
+`Promise`\<[`PriceHistory`](#pricehistory)\>
+
+The histories; none for a viewer who may not see prices.
 
 ***
 

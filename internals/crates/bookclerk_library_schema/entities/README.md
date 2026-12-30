@@ -109,6 +109,7 @@ at the record boundary and uses these entities (`Entity::find`,
 - [`listening_settings`](listening_settings.md): SeaORM entity for `listening_settings`: what one patron set for their listening stats.
 - [`listening_slots`](listening_slots.md): SeaORM entity for `listening_slots`: how long one person listened in one quarter hour of one session (`crate::store::listening_slots` in the library writes and reads it).
 - [`listing_offers`](listing_offers.md): SeaORM entity for the `listing_offers` table (composite primary key).
+- [`listing_price_history`](listing_price_history.md): SeaORM entity for the `listing_price_history` table (composite primary key): the prices a listing had, one row per stretch without a change.
 - [`listing_relations`](listing_relations.md): SeaORM entity for the `listing_relations` table (composite primary key): the titles a store relates to one of its listings ("listeners also enjoyed"), as the `catalog_fill` job last read them.
 - [`metadata_claims`](metadata_claims.md): SeaORM entity for `metadata_claims`: one source's value for one field of one subject (`docs/adr/metadata-claims-and-file-sync.md`). Chapters of an edition are the only field so far (`store::chapters`).
 - [`node_credentials`](node_credentials.md): SeaORM entity for `node_credentials`: the public keys an enrolled branch node proves itself with.

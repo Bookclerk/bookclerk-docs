@@ -733,6 +733,7 @@ is `bytes`. Interfaces are `Protocol` classes with `async` methods.
 | [`CatalogField`](#catalogfield) | constant | Catalog search facet restricting which field the query matches. |
 | [`PriceLookup`](#pricelookup) | constant | How a purchase-hint query names the title to price. |
 | [`Abridgement`](#abridgement) | constant | Whether an edition is abridged. |
+| [`CreditSale`](#creditsale) | constant | Whether a store sells an edition for its membership credits. |
 | [`Explicitness`](#explicitness) | constant | Whether an edition is marked as explicit (adult) content. A patron scope can hide explicit editions; `unknown` and `clean` editions stay visible. |
 | [`FeedKind`](#feedkind) | constant | What kind of list a feed is, so the host can word and place its shelf. |
 | [`OfferedCodec`](#offeredcodec) | constant | Audio codec of a stream a store offers (`QualityOffer.codec`). Spelled as the host's probed codecs are, so an offer compares with a held file. |
@@ -6502,7 +6503,7 @@ One catalog / candidate hit returned by `searchCatalog`,
 - `publishedAt`: Publication date string as provided by the storefront. Omitted when absent (wire zero value).
 - `genres`: Genre labels as the source gives them, ladders whole.
 - `language`: Content language code when known. Omitted when absent (wire zero value).
-- `priceCents`: Current price in minor units (cents). Omitted when absent (wire zero value).
+- `priceCents`: What someone without an account at the store pays now, in minor units of `currency`: cents for most, whole yen for `JPY`, which has none. Omitted when absent (wire zero value).
 - `currency`: ISO currency code for `priceCents`. Omitted when absent (wire zero value).
 - `priceLabel`: Pre-formatted price for display. Omitted when absent (wire zero value).
 - `ratingOverall`: Aggregate rating when known. Omitted when absent (wire zero value).
@@ -6518,6 +6519,13 @@ One catalog / candidate hit returned by `searchCatalog`,
 - `rankHint`: The storefront's own rank for this hit in `searchCatalog` results 1-based position in the store's ordering for the requested sort across all pages (page 2 of 20-hit pages starts at 21), or a store-wide popularity rank when the store has one. 0 means unranked. Catalog search merges stores by it for relevance and popularity sorts and puts unranked hits after ranked ones. Other catalog methods leave it 0. Omitted when absent (wire zero value).
 - `explicitness`: Whether the storefront marks the edition explicit (adult) content.
 - `sampleUrl`: Absolute `https://` URL of a short audio sample of this edition that the storefront offers publicly (a few minutes, in any format the media worker decodes). The host never hands it to a client: a book's details play it through a same-origin path, fetched by a `mediaDownload` plugin with `media = audio` and re-encoded in the media worker. Empty when the store has none. Omitted when absent (wire zero value).
+- `regularPriceCents`: What `priceCents` is reduced from while a sale open to everyone runs, in minor units. Absent when the price is the store's usual one. A member price is not a sale. Omitted when absent (wire zero value).
+- `regularPriceLabel`: Pre-formatted regular price. Omitted when absent (wire zero value).
+- `saleEndsAt`: When the sale ends, as an RFC 3339 time, when the store says. Omitted when absent (wire zero value).
+- `creditPrice`: Whole credits the store takes for the edition. Set it only from what the store reports, never as an assumed 1. Omitted when absent (wire zero value).
+- `creditSale`: Whether the store sells the edition for credits. A `creditPrice` counts as `accepted`. Omitted when absent (wire zero value).
+- `memberPriceCents`: Member or cart price in minor units, when the store tells it apart from `priceCents`. Omitted when absent (wire zero value).
+- `memberPriceLabel`: Pre-formatted member price. Omitted when absent (wire zero value).
 
 ### CatalogHits
 
@@ -6860,13 +6868,18 @@ Purchase hint for SPA / CLI purchase deep-links.
 - `productId`: Storefront product id.
 - `title`: Title when resolved. Omitted when absent (wire zero value).
 - `url`: Purchase or product-page URL. Omitted when absent (wire zero value).
-- `priceCents`: Current price in minor units. Omitted when absent (wire zero value).
+- `priceCents`: Current price in minor units of `currency`: cents for most, whole yen for `JPY`, which has none. Omitted when absent (wire zero value).
 - `currency`: ISO currency code for price fields. Omitted when absent (wire zero value).
 - `priceLabel`: Pre-formatted current price. Omitted when absent (wire zero value).
-- `listPriceCents`: List / MSRP price in minor units. Omitted when absent (wire zero value).
+- `listPriceCents`: What someone without an account at the store pays, in minor units: the sale price while a sale open to everyone runs. Omitted when absent (wire zero value).
 - `listPriceLabel`: Pre-formatted list price. Omitted when absent (wire zero value).
 - `memberPriceCents`: Member / Plus price in minor units. Omitted when absent (wire zero value).
 - `memberPriceLabel`: Pre-formatted member price. Omitted when absent (wire zero value).
+- `regularPriceCents`: What `listPriceCents` is reduced from while a sale open to everyone runs, in minor units. Absent when the price is the store's usual one. A member price is not a sale. Omitted when absent (wire zero value).
+- `regularPriceLabel`: Pre-formatted regular price. Omitted when absent (wire zero value).
+- `saleEndsAt`: When the sale ends, as an RFC 3339 time, when the store says. Omitted when absent (wire zero value).
+- `creditPrice`: Whole credits the store takes for the edition. Set it only from what the store reports, never as an assumed 1. Omitted when absent (wire zero value).
+- `creditSale`: Whether the store sells the edition for credits. A `creditPrice` counts as `accepted`. Omitted when absent (wire zero value).
 
 ### PurchaseHintResult
 
@@ -14498,6 +14511,14 @@ Abridgement = Literal['unknown', 'unabridged', 'abridged']
 ```
 
 Whether an edition is abridged.
+
+### CreditSale
+
+```python
+CreditSale = Literal['unknown', 'accepted', 'refused']
+```
+
+Whether a store sells an edition for its membership credits.
 
 ### Explicitness
 
