@@ -8,6 +8,36 @@ Whether an expression is abridged.
 
 Type: one of `unknown`, `unabridged`, `abridged`
 
+## AccountMailJson
+
+One message in the account-mail log. It never holds the link the
+message carried.
+
+- `mail_id` *string*, **required** — Message id.
+- `kind` *[`AccountMailKind`](#accountmailkind)*, **required** — What it says.
+- `user_id` *integer (int64)*, **required** — The user it is for.
+- `user_name` *string or null* — The user's name, sign-in name or address, the first one set.
+- `plugin_instance_id` *string*, **required** — The notifier instance that sends it.
+- `state` *string*, **required** — What sending it came to, as in the delivery log: `pending`, `accepted`, `delivered`, `ambiguous`, `failed` or `dropped`.
+- `attempts` *integer (int64)*, **required** — Send attempts made.
+- `reason` *string or null* — Why the last attempt failed, or why it was dropped.
+- `report` *[`DeliveryReportJson`](#deliveryreportjson) or null* — What the service said later, for a notifier with `delivery_reports`.
+- `created_at` *string*, **required** — When it was queued (RFC 3339).
+- `updated_at` *string*, **required** — When it last changed (RFC 3339).
+
+## AccountMailKind
+
+What an account-mail message says.
+
+Type: one of `test`, `invite`, `verify_email`, `password_reset`, `password_changed`, `recovery_started`, `recovery_completed`, `recovery_alert`
+
+## AccountMailPage
+
+One page of the account-mail log.
+
+- `messages` *array of [`AccountMailJson`](#accountmailjson)*, **required** — Newest first.
+- `next_cursor` *string or null* — Pass as `cursor` for the next page; `null` on the last page.
+
 ## AccountMailQueued
 
 The answer to a queued account mail.
@@ -27,7 +57,7 @@ Account mail's settings and whether it can be sent.
 - `plugin_instance_id` *string or null* — The notifier instance that sends account mail; `null` when none is chosen.
 - `ready` *boolean*, **required** — Whether invites and verification messages are sent.
 - `not_ready` *[`NotReady`](#notready) or null* — Why not, when not ready.
-- `tested_at` *string (date-time) or null* — When a test message through this instance was last delivered.
+- `tested_at` *string (date-time) or null* — When this instance's service last took a test message.
 
 ## AccountRef
 
@@ -261,6 +291,7 @@ First-party user snapshot attached to `/me` when a `users` row is linked.
 - `email` *string or null* — Optional email; omitted from JSON when unset.
 - `has_password` *boolean*, **required** — True when a local password hash is stored (invite users may be false).
 - `email_verified` *boolean*, **required** — True when the email address was proven by a link mailed to it.
+- `email_problem` *string or null* — What the mail service reported about the address, by the newest account mail to it: `bounced` (it takes no mail) or `complaint` (the mail was marked as spam); omitted from JSON when nothing was.
 - `has_avatar` *boolean*, **required** — True when a JPEG avatar is stored under `files_dir/avatars/{id}.*`.
 - `avatar_source` *string*, **required** — Selected picture source (`auto`, `monogram`, `gravatar`, `upload`, `sso:{id}`).
 - `gravatar_hash` *string or null* — SHA-256 hex of the contact email for Gravatar, when an email is set.
@@ -1488,10 +1519,13 @@ One delivery-log row.
 - `title` *string*, **required** — Its title.
 - `destination_id` *string*, **required** — The destination.
 - `plugin_instance_id` *string*, **required** — The notifier instance.
-- `state` *string*, **required** — `pending`, `delivered`, `failed` or `dropped`.
+- `state` *string*, **required** — What sending it came to: `pending`, `accepted` (the service took it; not proof that it arrived), `delivered` (the recipient's own service has it), `ambiguous` (no answer came, so it may or may not have been sent), `failed` or `dropped`.
 - `attempts` *integer (int64)*, **required** — Send attempts made.
-- `provider_id` *string or null* — The service's id for the delivered message.
+- `provider_id` *string or null* — The service's id for the message.
 - `place` *string or null* — Where the message landed in the service, when its notifier says.
+- `message_id` *string or null* — The id the notifier gave the message, such as an email's `Message-ID`.
+- `report` *[`DeliveryReportJson`](#deliveryreportjson) or null* — What the service said later, for a notifier with `delivery_reports`.
+- `recipients` *array of [`DeliveryRecipientJson`](#deliveryrecipientjson)*, **required** — Each recipient, for a destination that sends to several.
 - `reason` *string or null* — The last failure or retry reason.
 - `created_at` *string*, **required** — When it was made (RFC 3339).
 - `updated_at` *string*, **required** — When it last changed (RFC 3339).
@@ -1502,6 +1536,23 @@ One page of the delivery log.
 
 - `deliveries` *array of [`DeliveryJson`](#deliveryjson)*, **required** — Newest first.
 - `next_cursor` *string or null* — Pass as `cursor` for the next page; `null` on the last page, where paging stops.
+
+## DeliveryRecipientJson
+
+What became of one recipient of a delivery to several.
+
+- `label` *string*, **required** — Masked name of the recipient.
+- `state` *string*, **required** — `accepted`, `delivered`, `ambiguous`, `deferred` or `rejected`.
+- `code` *string or null* — The service's short machine code, when it gave one.
+- `report` *[`DeliveryReportJson`](#deliveryreportjson) or null* — What the service said later.
+
+## DeliveryReportJson
+
+What the service said about a message after it took it.
+
+- `kind` *string*, **required** — `delivered` (the recipient's own service has it), `delayed`, `bounced` (returned for good) or `complaint` (reported as spam).
+- `code` *string or null* — The service's short machine code, when it gave one.
+- `at` *string*, **required** — When it happened (RFC 3339).
 
 ## DeploymentConflict
 
@@ -3771,6 +3822,7 @@ One notifier instance.
 - `personal` *boolean*, **required** — Whether patrons can add their own address on it.
 - `address_fields` *array of [`AddressFieldJson`](#addressfieldjson)*, **required** — What a patron enters for a personal destination.
 - `account_mail` *boolean*, **required** — Whether it can send account mail (invites, email verification and password resets).
+- `delivery_reports` *array of string*, **required** — What it reports about messages after its service took them: `delivered`, `delayed`, `bounced` and `complaint`. Empty for one that hears nothing back, whose log can only say `accepted`.
 
 ## NotReady
 
@@ -7623,6 +7675,7 @@ presence, avatar and connection details for administration.
 
 Includes every field of [`UserSummary`](#usersummary).
 
+- `email_problem` *string or null* — What the mail service reported about the user's address, by the newest account mail to it: `bounced` (it takes no mail) or `complaint` (the mail was marked as spam). Null when nothing was.
 - `online` *boolean*, **required** — Whether the user has a portal session that has not expired.
 - `last_active_at` *string or null* — RFC 3339 time of the most recent activity on an unexpired portal session, when the user is online.
 - `last_seen_at` *string or null* — RFC 3339 time of the last authenticated portal activity; kept after the session ends.

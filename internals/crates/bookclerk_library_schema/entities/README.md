@@ -119,14 +119,17 @@ at the record boundary and uses these entities (`Entity::find`,
 - [`notification_works`](notification_works.md): SeaORM entity for `notification_works`: the works a notice of new books announces.
 - [`notifications`](notifications.md): SeaORM entity for `notifications`: one notification the router accepted, rendered once for every destination and the inbox.
 - [`notify_deliveries`](notify_deliveries.md): SeaORM entity for `notify_deliveries`: the delivery log, one row per notification and destination.
+- [`notify_delivery_recipients`](notify_delivery_recipients.md): SeaORM entity for `notify_delivery_recipients`: what became of each recipient of a delivery to several.
 - [`notify_destinations`](notify_destinations.md): SeaORM entity for `notify_destinations`: where one notifier instance sends, either a library channel or one patron's personal address.
 - [`notify_inbox`](notify_inbox.md): SeaORM entity for `notify_inbox`: a patron-audience notification in its patron's in-app inbox.
 - [`notify_inbox_routes`](notify_inbox_routes.md): SeaORM entity for `notify_inbox_routes`: administrators' routing of one operational notification type to the built-in "In app" target, the inbox of every active Owner and Administrator.
 - [`notify_patron_offers`](notify_patron_offers.md): SeaORM entity for `notify_patron_offers`: a notifier instance patrons may use for one patron notification type.
 - [`notify_patron_prefs`](notify_patron_prefs.md): SeaORM entity for `notify_patron_prefs`: one patron's choice for one patron notification type.
 - [`notify_patron_targets`](notify_patron_targets.md): SeaORM entity for `notify_patron_targets`: a personal destination one patron chose for one patron notification type.
+- [`notify_report_events`](notify_report_events.md): SeaORM entity for `notify_report_events`: delivery reports already applied, so a repeated one changes nothing.
 - [`notify_route_revisions`](notify_route_revisions.md): SeaORM entity for `notify_route_revisions`: a fresh revision written with every replacement of one operational type's routes, so routing can tell that its separate reads of the channel routes and the "In app" route saw one configuration.
 - [`notify_routes`](notify_routes.md): SeaORM entity for `notify_routes`: administrators' routing of one operational notification type to one channel destination.
+- [`notify_sent_ids`](notify_sent_ids.md): SeaORM entity for `notify_sent_ids`: every id a service or its notifier gave a sent message, for each attempt that got one.
 - [`oidc_auth_codes`](oidc_auth_codes.md): SeaORM entity for the `oidc_auth_codes` — short-lived authorization codes (PKCE).
 - [`oidc_clients`](oidc_clients.md): SeaORM entity for the `oidc_clients` — registered OAuth/OIDC clients.
 - [`oidc_refresh_tokens`](oidc_refresh_tokens.md): SeaORM entity for the `oidc_refresh_tokens` — one refresh grant of a user to a client.

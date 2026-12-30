@@ -3240,6 +3240,7 @@ Status `200`: The library's users.
       "email": "sam@example.com",
       "has_password": true,
       "email_verified": false,
+      "email_problem": "bounced",
       "online": true,
       "last_active_at": "2026-10-28T09:15:10+00:00",
       "last_seen_at": "2026-10-28T09:15:10+00:00",
@@ -3379,6 +3380,14 @@ Schema:
               "identities"
             ],
             "properties": {
+              "email_problem": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "What the mail service reported about the user's address, by the\nnewest account mail to it: `bounced` (it takes no mail) or\n`complaint` (the mail was marked as spam). Null when nothing was.",
+                "example": "bounced"
+              },
               "online": {
                 "type": "boolean",
                 "description": "Whether the user has a portal session that has not expired.",

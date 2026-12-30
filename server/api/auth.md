@@ -1105,6 +1105,7 @@ Status `200`: Who the caller is (operator, portal user, or impersonation).
     "email": "sam@example.com",
     "has_password": true,
     "email_verified": false,
+    "email_problem": "bounced",
     "has_avatar": false,
     "avatar_source": "auto",
     "gravatar_hash": "0bc83cb571cd1c50ba6f3e8a78ef1346b6b31bd4d35b8d3dc1f0c8a3b4a9f7e2",
@@ -1310,6 +1311,14 @@ Schema:
               "type": "boolean",
               "description": "True when the email address was proven by a link mailed to it.",
               "example": false
+            },
+            "email_problem": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "description": "What the mail service reported about the address, by the newest\naccount mail to it: `bounced` (it takes no mail) or `complaint` (the\nmail was marked as spam); omitted from JSON when nothing was.",
+              "example": "bounced"
             },
             "has_avatar": {
               "type": "boolean",
@@ -1638,6 +1647,14 @@ Schema:
               "type": "boolean",
               "description": "True when the email address was proven by a link mailed to it.",
               "example": false
+            },
+            "email_problem": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "description": "What the mail service reported about the address, by the newest\naccount mail to it: `bounced` (it takes no mail) or `complaint` (the\nmail was marked as spam); omitted from JSON when nothing was.",
+              "example": "bounced"
             },
             "has_avatar": {
               "type": "boolean",
@@ -9154,6 +9171,7 @@ Status `200`: The profile after the change.
     "email": "sam@example.com",
     "has_password": true,
     "email_verified": false,
+    "email_problem": "bounced",
     "has_avatar": false,
     "avatar_source": "auto",
     "gravatar_hash": "0bc83cb571cd1c50ba6f3e8a78ef1346b6b31bd4d35b8d3dc1f0c8a3b4a9f7e2",
@@ -9234,6 +9252,14 @@ Schema:
           "type": "boolean",
           "description": "True when the email address was proven by a link mailed to it.",
           "example": false
+        },
+        "email_problem": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "What the mail service reported about the address, by the newest\naccount mail to it: `bounced` (it takes no mail) or `complaint` (the\nmail was marked as spam); omitted from JSON when nothing was.",
+          "example": "bounced"
         },
         "has_avatar": {
           "type": "boolean",

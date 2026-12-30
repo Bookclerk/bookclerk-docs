@@ -4198,7 +4198,7 @@ Health flag plus detail.
 ##### send()
 
 ```ts
-send(_params): Promise<NotifySent>;
+send(_params): Promise<NotifySendResult>;
 ```
 
 Delivers one message to one destination. Throw `rate_limited` (with
@@ -4214,9 +4214,12 @@ log `params.message` when `sensitive` is set, nor `addressJson`.
 
 ###### Returns
 
-`Promise`\<[`NotifySent`](generated.md#notifysent)\>
+`Promise`\<[`NotifySendResult`](env.md#notifysendresult)\>
 
-The service's message id, when it gives one.
+The service's message id, when it gives one, and how far the
+  message got: `accepted` (the default) when the service took it,
+  `delivered` only when the recipient's own service is known to have it,
+  `ambiguous` when it may have gone out but the answer was lost.
 
 ##### validateDestination()
 
@@ -7263,7 +7266,7 @@ notify?: SettledTransport;
 notifyToken?: string;
 ```
 
-Granted-channel bearer for `env.NOTIFY.raise`; stripped before dispatch.
+Granted-channel bearer for `env.NOTIFY`; stripped before dispatch.
 
 ##### originToken?
 
@@ -10486,6 +10489,12 @@ Re-exports [NotifyRaised](generated.md#notifyraised)
 ### NotifyRaiseParams
 
 Re-exports [NotifyRaiseParams](generated.md#notifyraiseparams)
+
+***
+
+### NotifyReported
+
+Re-exports [NotifyReported](generated.md#notifyreported)
 
 ***
 

@@ -8,11 +8,15 @@
 | [`ServerDispatch`](#serverdispatch) | struct |  |
 | [`RaiseParams`](#raiseparams) | type alias |  |
 | [`RaiseResults`](#raiseresults) | type alias |  |
+| [`ReportParams`](#reportparams) | type alias |  |
+| [`ReportResults`](#reportresults) | type alias |  |
 
 ## Modules
 
 - [`raise_params`](raise_params.md)
 - [`raise_results`](raise_results.md)
+- [`report_params`](report_params.md)
+- [`report_results`](report_results.md)
 
 ## Traits
 
@@ -25,6 +29,11 @@ pub trait Server: 'static {
         _: RaiseParams,
         _: RaiseResults,
     ) -> impl Future<Output = Result<(), Error>> + 'static;
+    fn report(
+        self: Rc<Self>,
+        _: ReportParams,
+        _: ReportResults,
+    ) -> impl Future<Output = Result<(), Error>> + 'static;
 }
 ```
 
@@ -35,6 +44,16 @@ fn raise(
     self: Rc<Self>,
     _: RaiseParams,
     _: RaiseResults,
+) -> impl Future<Output = Result<(), Error>> + 'static
+```
+
+#### Server::report
+
+```rust
+fn report(
+    self: Rc<Self>,
+    _: ReportParams,
+    _: ReportResults,
 ) -> impl Future<Output = Result<(), Error>> + 'static
 ```
 
@@ -58,6 +77,25 @@ pub fn raise_request(&self) -> Request<Owned, Owned>
 
 ```rust
 pub fn raise_request_with_size_hint(
+    &self,
+    size_hint: MessageSize,
+) -> Request<Owned, Owned>
+```
+
+Creates a request with an allocation hint for its first segment.
+Use the estimated size of the params struct and its contents (as returned by
+`total_size()`), excluding RPC overhead. The message can grow beyond the hint.
+
+#### Client::report_request
+
+```rust
+pub fn report_request(&self) -> Request<Owned, Owned>
+```
+
+#### Client::report_request_with_size_hint
+
+```rust
+pub fn report_request_with_size_hint(
     &self,
     size_hint: MessageSize,
 ) -> Request<Owned, Owned>
@@ -110,4 +148,16 @@ pub type RaiseParams = Params<Owned>;
 
 ```rust
 pub type RaiseResults = Results<Owned>;
+```
+
+### ReportParams
+
+```rust
+pub type ReportParams = Params<Owned>;
+```
+
+### ReportResults
+
+```rust
+pub type ReportResults = Results<Owned>;
 ```

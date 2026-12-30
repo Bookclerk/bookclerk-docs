@@ -158,7 +158,7 @@ is `bytes`. Interfaces are `Protocol` classes with `async` methods.
 | [`MediaDownloader`](#mediadownloader) | class | `mediaDownload` entrypoint: downloads public media (cover images and storefronts' audio samples) on the host's behalf, so the host itself never makes an outbound request to a URL a plugin or a store supplied. The downloader only transports bytes: the host sniffs, decodes and re-encodes every body in its media worker before anything stores or serves it. Network access is limited to what the manifest's `[capabilities.network]` declares. |
 | [`MetadataFiles`](#metadatafiles) | class | `metadataFiles` entrypoint: reads and writes metadata files that sit next to an edition's media (sidecars such as `metadata.json`, OPF, NFO or CUE), one dialect per format. The plugin only converts bytes: the host reads the file, chooses every path and writes the result, so a dialect plugin needs no network or file grants. The manifest's `[metadata_files]` table names each dialect, the file names it reads and the fields it carries, so the host routes a file to a sleeping plugin without starting it. |
 | [`Notifier`](#notifier) | class | `notifier` entrypoint: delivers one host-rendered message to one destination (an email address, a chat webhook, a push subscription). The host decides what is worth a notification, who gets it and which instance carries it; the plugin only sends. Each send is one claimed `notify.send` job, so the host owns retries: a reply of `rate_limited`, `unavailable`, `deadline_exceeded` or `cancelled` is retried (`rate_limited` honouring `details.retryAfterMs`), any other error is a permanent failure for that destination. |
-| [`NotificationRaiser`](#notificationraiser) | class | `NOTIFY` binding: raises a notification type the plugin declared in `[[notifications.types]]`. The host router applies the administrators' routing and each patron's preferences; the raising plugin never learns where the notification went. |
+| [`NotificationRaiser`](#notificationraiser) | class | `NOTIFY` binding: raises a notification type the plugin declared in `[[notifications.types]]`, and takes a notifier's delivery reports. The host router applies the administrators' routing and each patron's preferences; the raising plugin never learns where the notification went. |
 | [`AiModels`](#aimodels) | class | `ai` entrypoint: serves models. The plugin lists the models it serves, each with one task, and runs one model on one input. The host routes every call (its own and other plugins' through the `AI` binding) to the deployed plugin that serves the named model; a model plugin never learns who asked. Bulk work arrives as many `run` calls from a host job, each within the per-call caps. |
 | [`AiRunner`](#airunner) | class | `AI` binding: runs a model by name, as `env.AI.run(model, input)` does on Cloudflare Workers. The host checks the caller's `[ai]` grant for the model's task, applies the call's deadline and the caller's budget, and forwards to the serving plugin's `AiModels.run`. |
 | [`Activity`](#activity) | class | `ACTIVITY` binding: looks up and changes what patrons do with books: wishes, follows, progress, reading status, ratings and reviews. The host makes each change as the patron would, within what that patron may see, and publishes the event for it with this plugin as its origin. Each kind belongs to one consent scope (`activity.wishlist`, `activity.follows`, `activity.progress`, `activity.ratings`, `activity.reviews`); a call whose scope the operator did not approve answers `forbidden`. |
@@ -360,7 +360,13 @@ is `bytes`. Interfaces are `Protocol` classes with `async` methods.
 | [`NotificationMessage`](#notificationmessage) | class | A message the host rendered for one notification. Every link is built from the library's public origin, never from a request. |
 | [`NotifyDestination`](#notifydestination) | class | Where a `Notifier.send` goes. |
 | [`NotifySendParams`](#notifysendparams) | class | Params of `Notifier.send`. |
+| [`NotifyRecipientResult`](#notifyrecipientresult) | class | What happened to one recipient of a message with several. |
 | [`NotifySent`](#notifysent) | class | Success payload of `Notifier.send`. |
+| [`NotifyDeliveryReport`](#notifydeliveryreport) | class | One report about one message. |
+| [`NotifyReportParams`](#notifyreportparams) | class | Params of `NotificationRaiser.report`. |
+| [`NotifyReported`](#notifyreported) | class | Success payload of `NotificationRaiser.report`. |
+| [`NotifyReportReplyOk`](#notifyreportreplyok) | class | `NotifyReportReply` member `ok`. |
+| [`NotifyReportReplyErr`](#notifyreportreplyerr) | class | `NotifyReportReply` member `err`. |
 | [`NotifySendReplyOk`](#notifysendreplyok) | class | `NotifySendReply` member `ok`. |
 | [`NotifySendReplyErr`](#notifysendreplyerr) | class | `NotifySendReply` member `err`. |
 | [`NotifyValidateParams`](#notifyvalidateparams) | class | Params of `Notifier.validateDestination`. |
@@ -739,6 +745,8 @@ is `bytes`. Interfaces are `Protocol` classes with `async` methods.
 | [`NotificationAudience`](#notificationaudience) | constant | Who a notification type is for. The account audience is reserved to the host; a plugin may declare only operational and patron types. |
 | [`NotificationAlertAction`](#notificationalertaction) | constant | Lifecycle step of an alert, for services such as PagerDuty that open and close incidents. |
 | [`NotifyDestinationKind`](#notifydestinationkind) | constant | Kind of destination a `Notifier` sends to. |
+| [`NotifySendState`](#notifysendstate) | constant | How far a message, or one recipient's copy, got when `send` returned. |
+| [`NotifyReportKind`](#notifyreportkind) | constant | What a service reported about a message after it was accepted. |
 | [`NotifyCheckOutcome`](#notifycheckoutcome) | constant | How one deliverability check or piece of advice came out. |
 | [`AiTask`](#aitask) | constant | What a model does. A model has exactly one task, and the task fixes the shape of `AiRunParams.input` and of the reply. |
 | [`AiTextRole`](#aitextrole) | constant | What a text is to an embedding model. Some models embed a search query differently from the documents it is matched against. |
@@ -824,6 +832,7 @@ is `bytes`. Interfaces are `Protocol` classes with `async` methods.
 | [`DownloadResultsReply`](#downloadresultsreply) | constant | Result union of `MediaDownloader.downloadMedia`. |
 | [`MetadataFileParseReply`](#metadatafileparsereply) | constant | Result union of `MetadataFiles.parse`. A file the dialect cannot read is `invalid_params`, so the host records it as unreadable and moves on. |
 | [`MetadataFileRenderReply`](#metadatafilerenderreply) | constant | Result union of `MetadataFiles.render`. |
+| [`NotifyReportReply`](#notifyreportreply) | constant | Result union of `NotificationRaiser.report`. |
 | [`NotifySendReply`](#notifysendreply) | constant | Result union of `Notifier.send`. |
 | [`NotifyValidateReply`](#notifyvalidatereply) | constant | Result union of `Notifier.validateDestination`. An address the plugin refuses is `invalid_params`. |
 | [`NotifyDeliverabilityReply`](#notifydeliverabilityreply) | constant | Result union of `Notifier.checkDeliverability`. |
@@ -1371,7 +1380,7 @@ the binding.
 - `queues`: Named `[[queues.producers]]` bindings: one host-served producer per binding, each sending into the queue the row names. Empty when the manifest declares none.
 - `kv`: Named `[[kv_namespaces]]` bindings: one host-served durable namespace per binding, scoped to this plugin. Empty when the manifest declares none.
 - `sockets`: `SOCKETS`: host-brokered outbound WebSockets that stay open while the guest sleeps; null unless `[sockets]` is declared and granted. Null when the guest does not export this capability.
-- `notify`: `NOTIFY`: raises the notification types the plugin declares in `[[notifications.types]]`; null when it declares none. Null when the guest does not export this capability.
+- `notify`: `NOTIFY`: raises the notification types the plugin declares in `[[notifications.types]]` and takes a notifier's delivery reports; null when it declares neither types nor `[notifier].delivery_reports`. Null when the guest does not export this capability.
 - `network`: `NETWORK`: what the operator granted this plugin's network, including the destination each network setting names and whether it is approved, so a guest can tell an unapproved destination from an unreachable one.
 - `origin`: `ORIGIN`: the library itself, for a relay `ingress` plugin to send the public requests it carries to; null unless the plugin is the library's active relay ingress. Null when the guest does not export this capability.
 - `ai`: `AI`: runs models other plugins serve; null unless `[ai]` names the tasks the plugin calls and the operator granted them. Null when the guest does not export this capability.
@@ -4923,9 +4932,9 @@ class NotificationRaiser(Protocol)
 ```
 
 `NOTIFY` binding: raises a notification type the plugin declared in
-`[[notifications.types]]`. The host router applies the administrators'
-routing and each patron's preferences; the raising plugin never learns
-where the notification went.
+`[[notifications.types]]`, and takes a notifier's delivery reports. The
+host router applies the administrators' routing and each patron's
+preferences; the raising plugin never learns where the notification went.
 
 #### NotificationRaiser.raise_
 
@@ -4942,6 +4951,25 @@ Raise one notification.
 **Returns**
 
 `NotifyRaiseReply`
+
+#### NotificationRaiser.report
+
+```python
+async def report(self, params: NotifyReportParams) -> NotifyReportReply
+```
+
+Report what became of messages this instance sent, as its service told
+it later (a signed webhook, a status poll). Only a notifier that declares
+`[notifier].delivery_reports` may call it, only for the kinds it lists,
+and only about its own instance's messages.
+
+**Args**
+
+- `params`: Reports, oldest first.
+
+**Returns**
+
+`NotifyReportReply`
 
 ### AiModels
 
@@ -8463,6 +8491,22 @@ Params of `Notifier.send`.
 
 - `message`: What to send.
 - `destination`: Where to send it.
+- `recipients`: Recipient keys this attempt is for: the ones an earlier `NotifySent` said were deferred or left unanswered. Empty sends to every recipient. A plugin that never answers recipients never gets any.
+
+### NotifyRecipientResult
+
+```python
+class NotifyRecipientResult(TypedDict)
+```
+
+What happened to one recipient of a message with several.
+
+**Attributes**
+
+- `recipient`: The plugin's own stable key for the recipient, at most `maxNotifyRecipientKeyBytes` of printable ASCII without spaces. Never the address itself: it is stored in the delivery log.
+- `label`: Masked name for administrators (`a***@example.com`); at most `maxNotificationTitleBytes`.
+- `state`: How far this recipient's copy got.
+- `code`: Short machine code of the answer (`550 5.1.1`), at most `maxNotifyCodeBytes` of letters, digits, spaces, `.`, `_` and `-`; never the service's own text. Omitted when absent (wire zero value).
 
 ### NotifySent
 
@@ -8474,8 +8518,84 @@ Success payload of `Notifier.send`.
 
 **Attributes**
 
-- `providerId`: The service's id for the delivered message, when it gives one. Omitted when absent (wire zero value).
+- `providerId`: The service's id for the message, when it gives one. Delivery reports name the message by it or by `messageId`. Omitted when absent (wire zero value).
 - `place`: Where the message landed, as `service:kind:id` (`discord:channel:1234`), when the service says. The library keeps it so another plugin that posts there can tell what is already there. Never a secret, and never the address the message was sent through. Omitted when absent (wire zero value).
+- `state`: How far the message got. Ignored when `recipients` is not empty. `deferred` and `rejected` are not valid here.
+- `messageId`: The id the plugin itself gave the message (an email's `Message-ID`), the same on every attempt with one `notificationId`. It correlates copies and reports; it does not stop a service from delivering twice. Omitted when absent (wire zero value).
+- `recipients`: One entry per recipient tried, at most `maxNotifyRecipients`; empty when the destination is a single recipient the plugin does not name.
+
+### NotifyDeliveryReport
+
+```python
+class NotifyDeliveryReport(TypedDict)
+```
+
+One report about one message.
+
+**Attributes**
+
+- `eventId`: The service's id for this report, at most `maxNotificationFieldBytes`; the host applies each id once per instance.
+- `kind`: What happened.
+- `message`: The `providerId` or `messageId` the send answered.
+- `recipient`: The recipient key it is about; absent for the whole message. Omitted when absent (wire zero value).
+- `code`: Short machine code, as `NotifyRecipientResult.code`. Omitted when absent (wire zero value).
+- `occurredAtMs`: When the service says it happened, in Unix milliseconds; zero when it does not say. The host never stores a time in the future.
+
+### NotifyReportParams
+
+```python
+class NotifyReportParams(TypedDict)
+```
+
+Params of `NotificationRaiser.report`.
+
+**Attributes**
+
+- `reports`: 1 to `maxNotifyReports` reports.
+
+### NotifyReported
+
+```python
+class NotifyReported(TypedDict)
+```
+
+Success payload of `NotificationRaiser.report`.
+
+**Attributes**
+
+- `recorded`: Reports that changed the delivery log.
+- `ignored`: Reports that changed nothing: repeats, or older news than the log has.
+- `unmatched`: `eventId`s that name no message this instance sent. A report can outrun the `send` it is about, so offer these again later (leave the webhook delivery unacknowledged) before giving up.
+
+### NotifyReportReplyOk
+
+```python
+class NotifyReportReplyOk(TypedDict)
+```
+
+`NotifyReportReply` member `ok`.
+
+The reports were read.
+
+**Attributes**
+
+- `kind`: Always `"ok"`.
+- `value`: The reports were read.
+
+### NotifyReportReplyErr
+
+```python
+class NotifyReportReplyErr(TypedDict)
+```
+
+`NotifyReportReply` member `err`.
+
+Typed failure; `code` is a `PluginErrorCode` wire string.
+
+**Attributes**
+
+- `kind`: Always `"err"`.
+- `value`: Typed failure; `code` is a `PluginErrorCode` wire string.
 
 ### NotifySendReplyOk
 
@@ -14481,6 +14601,22 @@ NotifyDestinationKind = Literal['channel', 'personal']
 
 Kind of destination a `Notifier` sends to.
 
+### NotifySendState
+
+```python
+NotifySendState = Literal['accepted', 'delivered', 'ambiguous', 'deferred', 'rejected']
+```
+
+How far a message, or one recipient's copy, got when `send` returned.
+
+### NotifyReportKind
+
+```python
+NotifyReportKind = Literal['delivered', 'delayed', 'bounced', 'complaint']
+```
+
+What a service reported about a message after it was accepted.
+
 ### NotifyCheckOutcome
 
 ```python
@@ -15177,6 +15313,14 @@ MetadataFileRenderReply = Union[MetadataFileRenderReplyOk, MetadataFileRenderRep
 ```
 
 Result union of `MetadataFiles.render`.
+
+### NotifyReportReply
+
+```python
+NotifyReportReply = Union[NotifyReportReplyOk, NotifyReportReplyErr]
+```
+
+Result union of `NotificationRaiser.report`.
 
 ### NotifySendReply
 

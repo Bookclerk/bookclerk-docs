@@ -118,7 +118,7 @@ Semantic rules that cannot be expressed in serde alone live in
 | [`DEFAULT_WORK_FS_BINDING`](#default_work_fs_binding) | constant | Default `binding` for `[work_fs]`. |
 | [`DEFAULT_OAUTH_BINDING`](#default_oauth_binding) | constant | Default `binding` for `[oauth]`. |
 | [`DEFAULT_SOCKETS_BINDING`](#default_sockets_binding) | constant | Default `binding` for `[sockets]`. |
-| [`NOTIFY_BINDING`](#notify_binding) | constant | The `NOTIFY` binding a plugin with `[[notifications.types]]` receives; its name is fixed, so no other binding may take it. |
+| [`NOTIFY_BINDING`](#notify_binding) | constant | The `NOTIFY` binding a plugin with `[[notifications.types]]`, or a notifier with `delivery_reports`, receives; its name is fixed, so no other binding may take it. |
 | [`AI_BINDING`](#ai_binding) | constant | The `AI` binding a plugin with `[ai].calls` receives; its name is fixed, so no other binding may take it. |
 | [`LIBRARY_BINDING`](#library_binding) | constant | `env` name of the `[bindings.library]` binding. |
 | [`DISCOVER_BINDING`](#discover_binding) | constant | `env` name of the `[bindings.discover]` binding. |
@@ -598,6 +598,7 @@ pub struct NotifierManifest {
     pub destinations: Vec<NotifierDestination>,
     pub account_mail: bool,
     pub deliverability_check: bool,
+    pub delivery_reports: Vec<NotifyReportKind>,
     pub formats: Vec<NotifierFormat>,
     pub address_fields: Vec<NotifierAddressField>,
 }
@@ -614,6 +615,10 @@ entrypoint and forbidden without it.
   `email` address field.
 - `deliverability_check`: Whether the plugin implements `Notifier.checkDeliverability`, so the
   instance's settings offer the operator a deliverability check.
+- `delivery_reports`: What the plugin can report about a message after its service accepted
+  it, through `NOTIFY.report`. Empty for a service that says nothing
+  more (plain SMTP), so its messages stay "accepted", never
+  "delivered".
 - `formats`: Body formats the plugin renders; must include `text`.
 - `address_fields`: Fields a personal destination's address holds; required exactly
   when `destinations` names `personal`.
@@ -3218,7 +3223,8 @@ Default `binding` for `[sockets]`.
 pub const NOTIFY_BINDING: &str = "NOTIFY";
 ```
 
-The `NOTIFY` binding a plugin with `[[notifications.types]]` receives;
+The `NOTIFY` binding a plugin with `[[notifications.types]]`, or a
+notifier with `delivery_reports`, receives;
 its name is fixed, so no other binding may take it.
 
 ### AI_BINDING

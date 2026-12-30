@@ -220,6 +220,16 @@ pub fn lock_next_requests(&self, n: u32)
 The next `n` batches are refused with SQLite lock contention before
 anything is applied, the way a busy file lock answers.
 
+#### ProfileStore::yield_next_requests
+
+```rust
+pub fn yield_next_requests(&self, n: u32)
+```
+
+The next `n` batches step aside once before they run, holding no
+lock. A test that polls a write by hand sees it pending there and can
+make another write land first.
+
 #### ProfileStore::aim_faults_at
 
 ```rust

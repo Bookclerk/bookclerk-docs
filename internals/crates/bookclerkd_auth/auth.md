@@ -662,6 +662,7 @@ Implements: `ComposeSchema`, `Debug`, `Serialize`, `ToSchema`
 ```rust
 pub struct UserListEntry {
     pub summary: UserSummary,
+    pub email_problem: Option<String>,
     pub online: bool,
     pub last_active_at: Option<String>,
     pub last_seen_at: Option<String>,
@@ -682,6 +683,9 @@ presence, avatar and connection details for administration.
 **Fields**
 
 - `summary`: The user's profile, role and status.
+- `email_problem`: What the mail service reported about the user's address, by the
+  newest account mail to it: `bounced` (it takes no mail) or
+  `complaint` (the mail was marked as spam). Null when nothing was.
 - `online`: Whether the user has a portal session that has not expired.
 - `last_active_at`: RFC 3339 time of the most recent activity on an unexpired portal
   session, when the user is online.

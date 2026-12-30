@@ -28,9 +28,12 @@ A paused destination is skipped.
 
 | Item | Kind | Summary |
 | --- | --- | --- |
+| [`DeliveryReport`](#deliveryreport) | struct | What a notifier's service reported about a message after it took it. |
+| [`DeliveryRecipient`](#deliveryrecipient) | struct | One recipient of a delivery to several. |
 | [`AccountMailSettings`](#accountmailsettings) | struct | The notifier instance administrators chose for account mail. |
 | [`AccountMailRequest`](#accountmailrequest) | struct | A message to queue: what it says, who it is for and who asked for it. |
 | [`AccountMail`](#accountmail) | struct | One account-mail message and where its delivery stands. |
+| [`AccountMailEntry`](#accountmailentry) | struct | One account mail as the Administrators' log shows it. |
 | [`MintedToken`](#mintedtoken) | struct | The link token an account-mail send mints: the raw value goes into the message once and only its hash is stored. |
 | [`VerifyEmailToken`](#verifyemailtoken) | struct | The token of a verification link, as a patron's browser sends it back: exactly `VERIFY_TOKEN_CHARS` lowercase hex characters. |
 | [`AccountMailSettingsRequest`](#accountmailsettingsrequest) | struct | The body of `PUT /api/notifications/account-mail`, read from a JSON object only, before `AccountMailSettingsRequest::validate` checks it. |
@@ -65,13 +68,17 @@ A paused destination is skipped.
 | [`InboxEntry`](#inboxentry) | struct | One inbox entry. |
 | [`DestinationKind`](#destinationkind) | enum | Whether a destination is a library channel or one patron's address. |
 | [`DeliveryState`](#deliverystate) | enum | Where one delivery stands. |
+| [`SentEffect`](#senteffect) | enum | What recording a sent message came to. |
+| [`ReportEffect`](#reporteffect) | enum | What a delivery report did. |
 | [`AccountMailKind`](#accountmailkind) | enum | What an account-mail message says. |
 | [`PasswordResetFactor`](#passwordresetfactor) | enum | The second factor a reset was checked with. |
 | [`ResetSecondFactor`](#resetsecondfactor) | enum | The second factor a reset is finished with. |
 | [`RecoveryCancel`](#recoverycancel) | enum | Who ended a pending recovery without completing it, as the audit row records it. |
 | [`StallOutcome`](#stalloutcome) | enum | What failing one `StalledSend` did. |
+| [`Remaining`](#remaining) | enum | Who the next attempt of a delivery is for. |
 | [`FailureEffect`](#failureeffect) | enum | What a finished send attempt did to its destination. |
 | [`FailedAttempt`](#failedattempt) | enum | Whether recording a failed delivery spends one more attempt. |
+| [`resends_ambiguous`](#resends_ambiguous) | function | Whether a message for `audience` is sent again after a send that ended with no answer. A patron's never is: their inbox has a copy, and a repeated message is the worse outcome. |
 | [`parse_password_reset_ask`](#parse_password_reset_ask) | function | Parses the body of `POST /api/auth/password-reset` from bytes (sans-IO), for the fuzz target and tests; the route reads the same `PasswordResetAsk` with the JSON extractor. |
 | [`parse_password_reset_link`](#parse_password_reset_link) | function | Parses the body of `POST /api/auth/password-reset/check` from bytes (sans-IO), for the fuzz target and tests; the route reads the same `PasswordResetLink` with the JSON extractor. |
 | [`parse_password_reset_finish`](#parse_password_reset_finish) | function | Parses the body of `POST /api/auth/password-reset/finish` from bytes (sans-IO), for the fuzz target and tests; the route reads the same `PasswordResetFinish` with the JSON extractor. |
@@ -102,6 +109,7 @@ A paused destination is skipped.
 | [`STAFF_ALERTS_NOTIFICATION_TYPE`](#staff_alerts_notification_type) | constant | The patron type that carries `JOB_FAILED_NOTIFICATION_TYPE` and `STORE_SIGN_IN_EXPIRED_NOTIFICATION_TYPE` alerts to an Administrator's or Owner's own address. |
 | [`JOB_FAILED_NOTIFICATION_TYPE`](#job_failed_notification_type) | constant | The operational type raised when a job has failed with no try left. |
 | [`STORE_SIGN_IN_EXPIRED_NOTIFICATION_TYPE`](#store_sign_in_expired_notification_type) | constant | The operational type raised when a scan ends because the store turned an account's saved sign-in down. |
+| [`MAX_AMBIGUOUS_ANSWERS`](#max_ambiguous_answers) | constant | Sends to one recipient that may end with no answer before the host stops trying: an operational or account message goes out once more after the first, since missing it is worse than getting it twice. |
 | [`ACCOUNT_MAIL_RETENTION_DAYS`](#account_mail_retention_days) | constant | How long a delivered or failed account-mail record is kept. |
 | [`EMAIL_VERIFICATION_HOURS`](#email_verification_hours) | constant | How long an email verification link works. |
 | [`INVITE_DAYS`](#invite_days) | constant | How long an emailed invite works, as for every claim ticket. |
@@ -116,6 +124,50 @@ A paused destination is skipped.
 | [`UNSUBSCRIBE_PATH`](#unsubscribe_path) | constant | The path of the one-click unsubscribe routes, before the token. |
 
 ## Structs
+
+### DeliveryReport
+
+```rust
+pub struct DeliveryReport {
+    pub kind: NotifyReportKind,
+    pub code: Option<String>,
+    pub at: String,
+}
+```
+
+What a notifier's service reported about a message after it took it.
+
+**Fields**
+
+- `kind`: What happened.
+- `code`: Short machine code (`550 5.1.1`).
+- `at`: RFC 3339 time it happened.
+
+Implements: `Clone`, `Debug`, `Eq`, `PartialEq`
+
+### DeliveryRecipient
+
+```rust
+pub struct DeliveryRecipient {
+    pub recipient: String,
+    pub label: String,
+    pub state: NotifySendState,
+    pub code: Option<String>,
+    pub report: Option<DeliveryReport>,
+}
+```
+
+One recipient of a delivery to several.
+
+**Fields**
+
+- `recipient`: The notifier's own key; never an address.
+- `label`: Masked name shown to administrators.
+- `state`: How far the copy got.
+- `code`: Machine code of the service's answer.
+- `report`: What the service reported later.
+
+Implements: `Clone`, `Debug`, `Eq`, `PartialEq`
 
 ### AccountMailSettings
 
@@ -172,6 +224,10 @@ pub struct AccountMail {
     pub state: DeliveryState,
     pub attempts: i64,
     pub requested_by: Option<i64>,
+    pub reason: Option<String>,
+    pub report: Option<DeliveryReport>,
+    pub created_at: String,
+    pub updated_at: String,
 }
 ```
 
@@ -189,6 +245,28 @@ One account-mail message and where its delivery stands.
 - `requested_by`: The Administrator who asked for an invite, named in its subject, or
   the account a recovery alert is about; `None` when the library sent
   it on its own or that user is gone.
+- `reason`: Why the last attempt failed or why it was dropped.
+- `report`: What the service reported later.
+- `created_at`: RFC 3339 time it was queued.
+- `updated_at`: RFC 3339 time it last changed.
+
+Implements: `Clone`, `Debug`, `Eq`, `PartialEq`
+
+### AccountMailEntry
+
+```rust
+pub struct AccountMailEntry {
+    pub mail: AccountMail,
+    pub user_name: Option<String>,
+}
+```
+
+One account mail as the Administrators' log shows it.
+
+**Fields**
+
+- `mail`: The message.
+- `user_name`: The user's name, sign-in name or address, the first one set.
 
 Implements: `Clone`, `Debug`, `Eq`, `PartialEq`
 
@@ -990,6 +1068,7 @@ pub struct SendWork {
     pub plugin_instance_id: String,
     pub notification: StoredNotification,
     pub destination: Option<Destination>,
+    pub remaining: Remaining,
 }
 ```
 
@@ -1003,6 +1082,7 @@ Everything one `notify_send` job needs.
 - `plugin_instance_id`: Notifier instance that sends it.
 - `notification`: The notification.
 - `destination`: The destination; `None` when it was removed.
+- `remaining`: Who the next attempt is for.
 
 Implements: `Clone`, `Debug`, `Eq`, `PartialEq`
 
@@ -1020,6 +1100,9 @@ pub struct DeliveryRecord {
     pub attempts: i64,
     pub provider_id: Option<String>,
     pub place: Option<String>,
+    pub message_id: Option<String>,
+    pub report: Option<DeliveryReport>,
+    pub recipients: Vec<DeliveryRecipient>,
     pub reason: Option<String>,
     pub created_at: String,
     pub updated_at: String,
@@ -1038,9 +1121,12 @@ One delivery-log row, joined with what a reader needs to show it.
 - `plugin_instance_id`: Notifier instance.
 - `state`: Where it stands.
 - `attempts`: Attempts made.
-- `provider_id`: The service's id for the delivered message.
+- `provider_id`: The service's id for the message.
 - `place`: Where the message landed in the service (`discord:channel:1234`),
   when its notifier says.
+- `message_id`: The id the notifier gave the message itself.
+- `report`: What the service reported later about the whole message.
+- `recipients`: Each recipient, by key, when the notifier told them apart.
 - `reason`: Last failure or retry reason.
 - `created_at`: RFC 3339 creation time.
 - `updated_at`: RFC 3339 time of the last change.
@@ -1122,7 +1208,9 @@ Implements: `Clone`, `ComposeSchema`, `Copy`, `Debug`, `Deserialize<'de>`, `Eq`,
 ```rust
 pub enum DeliveryState {
     Pending,
+    Accepted,
     Delivered,
+    Ambiguous,
     Failed,
     Dropped,
 }
@@ -1133,7 +1221,10 @@ Where one delivery stands.
 **Variants**
 
 - `Pending`: Waiting for its send job, or between retries.
-- `Delivered`: The notifier delivered it.
+- `Accepted`: The service took responsibility for it (for at least one recipient);
+  whether it arrived is not known unless the service reports it.
+- `Delivered`: The recipient's service itself has it.
+- `Ambiguous`: Handed over with no answer: it may or may not have been accepted.
 - `Failed`: The notifier refused it for good, or it ran out of attempts.
 - `Dropped`: Not sent: its destination was paused or removed, or its notifier
   instance is gone.
@@ -1141,7 +1232,7 @@ Where one delivery stands.
 #### DeliveryState::ALL
 
 ```rust
-pub const ALL: [Self; 4] = _
+pub const ALL: [Self; 6] = _
 ```
 
 Every state, in the order of the `state` column's CHECK list.
@@ -1163,6 +1254,49 @@ pub fn parse(s: &str) -> Option<Self>
 Parses the stored spelling; `None` when unknown.
 
 Implements: `Clone`, `ComposeSchema`, `Copy`, `Debug`, `Deserialize<'de>`, `Eq`, `Hash`, `PartialEq`, `Serialize`, `ToSchema`
+
+### SentEffect
+
+```rust
+pub enum SentEffect {
+    Ended(DeliveryState),
+    Retry { attempts: i64 },
+    Failed(FailureEffect),
+}
+```
+
+What recording a sent message came to.
+
+**Variants**
+
+- `Ended`: The delivery is over, as accepted, delivered or ambiguous.
+- `Retry`: Some recipients (or the whole message, after no answer) are tried
+  again.
+  - `attempts`: Send attempts made, this one included.
+- `Failed`: Every recipient was refused for good; the failure is counted.
+
+Implements: `Clone`, `Copy`, `Debug`, `Eq`, `PartialEq`
+
+### ReportEffect
+
+```rust
+pub enum ReportEffect {
+    Recorded,
+    Ignored,
+    Unmatched,
+}
+```
+
+What a delivery report did.
+
+**Variants**
+
+- `Recorded`: It changed the delivery log.
+- `Ignored`: It was seen before, says less than the log already knows, or doesn't
+  tell which recipients it is about.
+- `Unmatched`: It names no message the instance sent (or several).
+
+Implements: `Clone`, `Copy`, `Debug`, `Eq`, `PartialEq`
 
 ### AccountMailKind
 
@@ -1214,6 +1348,16 @@ pub fn as_str(self) -> &'static str
 ```
 
 The stored spelling.
+
+#### AccountMailKind::carries_link
+
+```rust
+pub fn carries_link(self) -> bool
+```
+
+Whether the message carries a link made for it. Every attempt at one
+makes a new link and voids the last, so only the newest copy is of
+use.
 
 #### AccountMailKind::parse
 
@@ -1330,12 +1474,34 @@ What failing one [`StalledSend`](#stalledsend) did.
 **Variants**
 
 - `NotStalled`: The job was claimed, retried or ended meanwhile; nothing changed.
-- `Cancelled`: The job was cancelled; it had no pending delivery to fail.
+- `Cancelled`: The job was cancelled; it had no pending delivery to fail, or the
+  delivery had already reached somebody and ended as that.
 - `Dropped`: The job was cancelled and its delivery dropped, because the
   destination was already paused; nothing was counted.
 - `Failed`: The job was cancelled and its delivery failed, in one write.
 
 Implements: `Clone`, `Copy`, `Debug`, `Eq`, `PartialEq`
+
+### Remaining
+
+```rust
+pub enum Remaining {
+    Everyone,
+    Only(Vec<String>),
+    Nobody,
+}
+```
+
+Who the next attempt of a delivery is for.
+
+**Variants**
+
+- `Everyone`: Everyone: no recipient is known yet, or the destination has only one.
+- `Only`: The recipients with these keys; never empty.
+- `Nobody`: Nobody: every recipient is settled, the last ones by a report that
+  came while the next attempt waited.
+
+Implements: `Clone`, `Debug`, `Eq`, `PartialEq`
 
 ### FailureEffect
 
@@ -1343,6 +1509,7 @@ Implements: `Clone`, `Copy`, `Debug`, `Eq`, `PartialEq`
 pub enum FailureEffect {
     Counted,
     Paused,
+    Kept(DeliveryState),
 }
 ```
 
@@ -1352,6 +1519,9 @@ What a finished send attempt did to its destination.
 
 - `Counted`: The destination stays active.
 - `Paused`: This failure paused the destination.
+- `Kept`: Nothing was counted: an earlier attempt had reached somebody
+  ([`DeliveryState::Accepted`](#deliverystate)) or may have
+  ([`DeliveryState::Ambiguous`](#deliverystate)), and the delivery ended as that.
 
 Implements: `Clone`, `Copy`, `Debug`, `Eq`, `PartialEq`
 
@@ -1375,6 +1545,21 @@ Whether recording a failed delivery spends one more attempt.
 Implements: `Clone`, `Copy`, `Debug`, `Eq`, `PartialEq`
 
 ## Functions
+
+### resends_ambiguous
+
+```rust
+pub fn resends_ambiguous(audience: NotificationAudience, answers: i64) -> bool
+```
+
+Whether a message for `audience` is sent again after a send that ended
+with no answer. A patron's never is: their inbox has a copy, and a
+repeated message is the worse outcome.
+
+#### Arguments
+
+* `audience` - Who the message is for.
+* `answers` - Sends that ended with no answer so far.
 
 ### parse_password_reset_ask
 
@@ -1737,6 +1922,16 @@ pub const STORE_SIGN_IN_EXPIRED_NOTIFICATION_TYPE: &str = "store_sign_in_expired
 
 The operational type raised when a scan ends because the store turned an
 account's saved sign-in down.
+
+### MAX_AMBIGUOUS_ANSWERS
+
+```rust
+pub const MAX_AMBIGUOUS_ANSWERS: i64 = 2;
+```
+
+Sends to one recipient that may end with no answer before the host stops
+trying: an operational or account message goes out once more after the
+first, since missing it is worse than getting it twice.
 
 ### ACCOUNT_MAIL_RETENTION_DAYS
 

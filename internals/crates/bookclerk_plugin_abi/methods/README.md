@@ -47,6 +47,7 @@ drift tests. Flat `UPPER_SNAKE` aliases live under [`names`](names.md).
 - [`validate_destination`](validate_destination.md): Normalise and check a patron's address on a notifier (Cap'n Proto `Notifier.validateDestination`).
 - [`check_deliverability`](check_deliverability.md): Run the operator's deliverability check on a notifier (Cap'n Proto `Notifier.checkDeliverability`).
 - [`raise`](raise.md): Raise a notification type the plugin declared (Cap'n Proto `NotificationRaiser.raise`).
+- [`report`](report.md): Report what became of messages a notifier sent (Cap'n Proto `NotificationRaiser.report`).
 - [`models`](models.md): List the models a plugin serves (Cap'n Proto `AiModels.models`).
 - [`run`](run.md): Run one model on one input (Cap'n Proto `AiModels.run` on a model plugin, `AiRunner.run` on the `AI` binding).
 - [`provision`](provision.md): Run a guided setup with the operator's grant (Cap'n Proto `Provisioning.provision`).

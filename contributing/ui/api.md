@@ -139,7 +139,7 @@ Whether invites and verification messages are sent.
 tested_at: string | null;
 ```
 
-When a test message last arrived (RFC 3339), or `null`.
+When the mail service last took a test message (RFC 3339), or `null`.
 
 ***
 
@@ -228,6 +228,14 @@ display_name: string | null;
 ```ts
 email?: string | null;
 ```
+
+##### email\_problem?
+
+```ts
+email_problem?: string | null;
+```
+
+`bounced` or `complaint` when mail to the address fails.
 
 ##### email\_verified?
 
@@ -3503,6 +3511,14 @@ display_name: string | null;
 email?: string | null;
 ```
 
+##### email\_problem?
+
+```ts
+email_problem?: string | null;
+```
+
+`bounced` or `complaint` when mail to the address fails.
+
 ##### email\_verified?
 
 ```ts
@@ -4343,6 +4359,14 @@ account_mail: boolean;
 ```
 
 Whether it can send account mail.
+
+##### delivery\_reports
+
+```ts
+delivery_reports: DeliveryReportKind[];
+```
+
+What it reports after its service took a message; empty for nothing.
 
 ##### name
 
@@ -6682,7 +6706,7 @@ The setting key the grant is stored under.
 ##### state
 
 ```ts
-state: "approved" | "pending" | "unset" | "invalid";
+state: "pending" | "approved" | "unset" | "invalid";
 ```
 
 Approval state of the destination.
@@ -13787,6 +13811,34 @@ Resolves when elevation is cleared.
 
 ***
 
+### fetchAccountMailLog()
+
+```ts
+function fetchAccountMailLog(cursor): Promise<{
+  messages: AccountMailView[];
+  next_cursor: string | null;
+}>;
+```
+
+Reads one page of the account mail that was sent, newest first.
+
+#### Parameters
+
+| Parameter | Type | Description |
+| ------ | ------ | ------ |
+| `cursor` | `string` \| `null` | `next_cursor` of the previous page, or `null` for the first. |
+
+#### Returns
+
+`Promise`\<\{
+  `messages`: `AccountMailView`[];
+  `next_cursor`: `string` \| `null`;
+\}\>
+
+The page.
+
+***
+
 ### fetchCatalogListing()
 
 ```ts
@@ -13801,6 +13853,35 @@ server is a branch of (`GET /api/auth/profile/catalog-listing`).
 `Promise`\<[`CatalogListingView`](#cataloglistingview)\>
 
 The choice, and how many libraries it applies to.
+
+***
+
+### fetchDeliveries()
+
+```ts
+function fetchDeliveries(instanceId, cursor): Promise<{
+  deliveries: DeliveryView[];
+  next_cursor: string | null;
+}>;
+```
+
+Reads one page of the messages a notifier sent, newest first.
+
+#### Parameters
+
+| Parameter | Type | Description |
+| ------ | ------ | ------ |
+| `instanceId` | `string` | The notifier's plugin instance id. |
+| `cursor` | `string` \| `null` | `next_cursor` of the previous page, or `null` for the first. |
+
+#### Returns
+
+`Promise`\<\{
+  `deliveries`: `DeliveryView`[];
+  `next_cursor`: `string` \| `null`;
+\}\>
+
+The page.
 
 ***
 

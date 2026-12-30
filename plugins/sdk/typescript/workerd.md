@@ -2492,6 +2492,12 @@ Re-exports [NotifyDeliverabilityReport](generated.md#notifydeliverabilityreport)
 
 ***
 
+### NotifyDeliveryReport
+
+Re-exports [NotifyDeliveryReport](generated.md#notifydeliveryreport)
+
+***
+
 ### NotifyDestination
 
 Re-exports [NotifyDestination](generated.md#notifydestination)
@@ -2516,9 +2522,33 @@ Re-exports [NotifyRaised](generated.md#notifyraised)
 
 ***
 
+### NotifyRecipientResult
+
+Re-exports [NotifyRecipientResult](generated.md#notifyrecipientresult)
+
+***
+
+### NotifyReport
+
+Re-exports [NotifyReport](env.md#notifyreport)
+
+***
+
+### NotifyReported
+
+Re-exports [NotifyReported](generated.md#notifyreported)
+
+***
+
 ### NotifySendParams
 
 Re-exports [NotifySendParams](generated.md#notifysendparams)
+
+***
+
+### NotifySendResult
+
+Re-exports [NotifySendResult](env.md#notifysendresult)
 
 ***
 

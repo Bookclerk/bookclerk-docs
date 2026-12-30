@@ -11161,6 +11161,12 @@ Re-exports [NotifyDeliverabilityReport](generated.md#notifydeliverabilityreport)
 
 ***
 
+### NotifyDeliveryReport
+
+Re-exports [NotifyDeliveryReport](generated.md#notifydeliveryreport)
+
+***
+
 ### NotifyDestination
 
 Re-exports [NotifyDestination](generated.md#notifydestination)
@@ -11197,6 +11203,42 @@ Re-exports [NotifyRaiseReply](generated.md#notifyraisereply)
 
 ***
 
+### NotifyRecipientResult
+
+Re-exports [NotifyRecipientResult](generated.md#notifyrecipientresult)
+
+***
+
+### NotifyReport
+
+Re-exports [NotifyReport](env.md#notifyreport)
+
+***
+
+### NotifyReported
+
+Re-exports [NotifyReported](generated.md#notifyreported)
+
+***
+
+### NotifyReportKind
+
+Re-exports [NotifyReportKind](abi.md#notifyreportkind)
+
+***
+
+### NotifyReportParams
+
+Re-exports [NotifyReportParams](generated.md#notifyreportparams)
+
+***
+
+### NotifyReportReply
+
+Re-exports [NotifyReportReply](generated.md#notifyreportreply)
+
+***
+
 ### NotifySendParams
 
 Re-exports [NotifySendParams](generated.md#notifysendparams)
@@ -11206,6 +11248,18 @@ Re-exports [NotifySendParams](generated.md#notifysendparams)
 ### NotifySendReply
 
 Re-exports [NotifySendReply](generated.md#notifysendreply)
+
+***
+
+### NotifySendResult
+
+Re-exports [NotifySendResult](env.md#notifysendresult)
+
+***
+
+### NotifySendState
+
+Re-exports [NotifySendState](abi.md#notifysendstate)
 
 ***
 

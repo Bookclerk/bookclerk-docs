@@ -22,6 +22,7 @@ vat thread via a command channel.
 | [`GrantedTable`](#grantedtable) | type alias | Invocation-id → granted stubs. |
 | [`MAX_EVENT_PUBLISH_BODY_BYTES`](#max_event_publish_body_bytes) | constant | Largest `/events/publish` request body: a base64 payload at `MAX_EVENT_PAYLOAD_BYTES` plus the envelope fields. |
 | [`MAX_NOTIFY_RAISE_BODY_BYTES`](#max_notify_raise_body_bytes) | constant | Largest `/notify/raise` request body: a raise of up to `maxNotificationFields` fields at their caps with every character JSON-escaped to two bytes (about 70 KiB), plus the envelope. |
+| [`MAX_NOTIFY_REPORT_BODY_BYTES`](#max_notify_report_body_bytes) | constant | Largest `/notify/report` request body: `maxNotifyReports` reports with ids of ordinary length. Longer ids fit in several calls. |
 | [`MAX_AI_RUN_BODY_BYTES`](#max_ai_run_body_bytes) | constant | Largest `/ai/run` request body. The largest ordinary run is speech to text: `maxAiSpeechAudioBytes` of audio is 2.56 MB as base64, plus its hints. `maxAiEmbedTexts` texts at `maxAiEmbedTextBytes` each is 1 MiB of text, and ordinary prose grows little as JSON; a run made mostly of characters that JSON escapes to several bytes can pass the cap and is refused with 413; split it. |
 | [`MAX_EVENT_READ_BODY_BYTES`](#max_event_read_body_bytes) | constant | Largest `/events/read` request body: a cursor plus up to `maxListPage` event types. |
 | [`MAX_QUEUE_SEND_BODY_BYTES`](#max_queue_send_body_bytes) | constant | Largest `/queues/send` request body: a `sendBatch` of base64 bodies. The host producer still caps every message at `MAX_EVENT_PAYLOAD_BYTES` and every batch at `maxListPage`; this only bounds the read. |
@@ -333,6 +334,15 @@ pub const MAX_NOTIFY_RAISE_BODY_BYTES: u32 = _;
 Largest `/notify/raise` request body: a raise of up to
 `maxNotificationFields` fields at their caps with every character
 JSON-escaped to two bytes (about 70 KiB), plus the envelope.
+
+### MAX_NOTIFY_REPORT_BODY_BYTES
+
+```rust
+pub const MAX_NOTIFY_REPORT_BODY_BYTES: u32 = _;
+```
+
+Largest `/notify/report` request body: `maxNotifyReports` reports with
+ids of ordinary length. Longer ids fit in several calls.
 
 ### MAX_AI_RUN_BODY_BYTES
 

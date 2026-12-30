@@ -298,6 +298,7 @@ pub struct AuthMeUser {
     pub email: Option<String>,
     pub has_password: bool,
     pub email_verified: bool,
+    pub email_problem: Option<String>,
     pub has_avatar: bool,
     pub avatar_source: String,
     pub gravatar_hash: Option<String>,
@@ -315,6 +316,9 @@ First-party user snapshot attached to `/me` when a `users` row is linked.
 - `email`: Optional email; omitted from JSON when unset.
 - `has_password`: True when a local password hash is stored (invite users may be false).
 - `email_verified`: True when the email address was proven by a link mailed to it.
+- `email_problem`: What the mail service reported about the address, by the newest
+  account mail to it: `bounced` (it takes no mail) or `complaint` (the
+  mail was marked as spam); omitted from JSON when nothing was.
 - `has_avatar`: True when a JPEG avatar is stored under `files_dir/avatars/{id}.*`.
 - `avatar_source`: Selected picture source (`auto`, `monogram`, `gravatar`, `upload`, `sso:{id}`).
 - `gravatar_hash`: SHA-256 hex of the contact email for Gravatar, when an email is set.

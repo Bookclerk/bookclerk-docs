@@ -85,6 +85,15 @@ pub fn lock_next_requests(&self, n: u32)
 Arms `n` lock-contention refusals: nothing is applied, the caller
 sees `unavailable` naming `SQLITE_BUSY`.
 
+#### ProfileExec::yield_next_requests
+
+```rust
+pub fn yield_next_requests(&self, n: u32)
+```
+
+Arms `n` batches to step aside once before they run, holding no lock,
+so a test that polls the write by hand can let another one go first.
+
 #### ProfileExec::aim_faults_at
 
 ```rust

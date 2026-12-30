@@ -1734,7 +1734,8 @@ notify?: NotificationRaiser | null;
 ```
 
 `NOTIFY`: raises the notification types the plugin declares in
-`[[notifications.types]]`; null when it declares none.
+`[[notifications.types]]` and takes a notifier's delivery reports; null
+when it declares neither types nor `[notifier].delivery_reports`.
 Null when the guest does not export this capability.
 
 ##### origin?
@@ -12015,9 +12016,9 @@ Omitted when absent (wire zero value).
 ### NotificationRaiser
 
 `NOTIFY` binding: raises a notification type the plugin declared in
-`[[notifications.types]]`. The host router applies the administrators'
-routing and each patron's preferences; the raising plugin never learns
-where the notification went.
+`[[notifications.types]]`, and takes a notifier's delivery reports. The
+host router applies the administrators' routing and each patron's
+preferences; the raising plugin never learns where the notification went.
 
 #### Methods
 
@@ -12040,6 +12041,29 @@ Raise one notification.
 `Promise`\<[`NotifyRaiseReply`](#notifyraisereply)\>
 
 [NotifyRaiseReply](#notifyraisereply)
+
+##### report()
+
+```ts
+report(params): Promise<NotifyReportReply>;
+```
+
+Report what became of messages this instance sent, as its service told
+it later (a signed webhook, a status poll). Only a notifier that declares
+`[notifier].delivery_reports` may call it, only for the kinds it lists,
+and only about its own instance's messages.
+
+###### Parameters
+
+| Parameter | Type | Description |
+| ------ | ------ | ------ |
+| `params` | [`NotifyReportParams`](#notifyreportparams) | Reports, oldest first. |
+
+###### Returns
+
+`Promise`\<[`NotifyReportReply`](#notifyreportreply)\>
+
+[NotifyReportReply](#notifyreportreply)
 
 ***
 
@@ -12261,6 +12285,66 @@ One entry per checker, at most `maxDeliverabilityChecks`.
 
 ***
 
+### NotifyDeliveryReport
+
+One report about one message.
+
+#### Properties
+
+##### code?
+
+```ts
+code?: string;
+```
+
+Short machine code, as `NotifyRecipientResult.code`.
+Omitted when absent (wire zero value).
+
+##### eventId
+
+```ts
+eventId: string;
+```
+
+The service's id for this report, at most `maxNotificationFieldBytes`;
+the host applies each id once per instance.
+
+##### kind
+
+```ts
+kind: "delivered" | "delayed" | "bounced" | "complaint";
+```
+
+What happened.
+
+##### message
+
+```ts
+message: string;
+```
+
+The `providerId` or `messageId` the send answered.
+
+##### occurredAtMs
+
+```ts
+occurredAtMs: number;
+```
+
+When the service says it happened, in Unix milliseconds; zero when it
+does not say. The host never stores a time in the future.
+
+##### recipient?
+
+```ts
+recipient?: string;
+```
+
+The recipient key it is about; absent for the whole message.
+Omitted when absent (wire zero value).
+
+***
+
 ### NotifyDestination
 
 Where a `Notifier.send` goes.
@@ -12383,6 +12467,102 @@ Omitted when absent (wire zero value).
 
 ***
 
+### NotifyRecipientResult
+
+What happened to one recipient of a message with several.
+
+#### Properties
+
+##### code?
+
+```ts
+code?: string;
+```
+
+Short machine code of the answer (`550 5.1.1`), at most
+`maxNotifyCodeBytes` of letters, digits, spaces, `.`, `_` and `-`; never
+the service's own text.
+Omitted when absent (wire zero value).
+
+##### label
+
+```ts
+label: string;
+```
+
+Masked name for administrators (`a***@example.com`); at most
+`maxNotificationTitleBytes`.
+
+##### recipient
+
+```ts
+recipient: string;
+```
+
+The plugin's own stable key for the recipient, at most
+`maxNotifyRecipientKeyBytes` of printable ASCII without spaces. Never the
+address itself: it is stored in the delivery log.
+
+##### state
+
+```ts
+state: "accepted" | "delivered" | "ambiguous" | "deferred" | "rejected";
+```
+
+How far this recipient's copy got.
+
+***
+
+### NotifyReported
+
+Success payload of `NotificationRaiser.report`.
+
+#### Properties
+
+##### ignored
+
+```ts
+ignored: number;
+```
+
+Reports that changed nothing: repeats, or older news than the log has.
+
+##### recorded
+
+```ts
+recorded: number;
+```
+
+Reports that changed the delivery log.
+
+##### unmatched
+
+```ts
+unmatched: string[];
+```
+
+`eventId`s that name no message this instance sent. A report can outrun
+the `send` it is about, so offer these again later (leave the webhook
+delivery unacknowledged) before giving up.
+
+***
+
+### NotifyReportParams
+
+Params of `NotificationRaiser.report`.
+
+#### Properties
+
+##### reports
+
+```ts
+reports: NotifyDeliveryReport[];
+```
+
+1 to `maxNotifyReports` reports.
+
+***
+
 ### NotifySendParams
 
 Params of `Notifier.send`.
@@ -12405,6 +12585,16 @@ message: NotificationMessage;
 
 What to send.
 
+##### recipients
+
+```ts
+recipients: string[];
+```
+
+Recipient keys this attempt is for: the ones an earlier `NotifySent`
+said were deferred or left unanswered. Empty sends to every recipient.
+A plugin that never answers recipients never gets any.
+
 ***
 
 ### NotifySent
@@ -12412,6 +12602,17 @@ What to send.
 Success payload of `Notifier.send`.
 
 #### Properties
+
+##### messageId?
+
+```ts
+messageId?: string;
+```
+
+The id the plugin itself gave the message (an email's `Message-ID`), the
+same on every attempt with one `notificationId`. It correlates copies and
+reports; it does not stop a service from delivering twice.
+Omitted when absent (wire zero value).
 
 ##### place?
 
@@ -12431,8 +12632,27 @@ Omitted when absent (wire zero value).
 providerId?: string;
 ```
 
-The service's id for the delivered message, when it gives one.
+The service's id for the message, when it gives one. Delivery reports
+name the message by it or by `messageId`.
 Omitted when absent (wire zero value).
+
+##### recipients
+
+```ts
+recipients: NotifyRecipientResult[];
+```
+
+One entry per recipient tried, at most `maxNotifyRecipients`; empty when
+the destination is a single recipient the plugin does not name.
+
+##### state
+
+```ts
+state: "accepted" | "delivered" | "ambiguous" | "deferred" | "rejected";
+```
+
+How far the message got. Ignored when `recipients` is not empty.
+`deferred` and `rejected` are not valid here.
 
 ***
 
@@ -21462,6 +21682,24 @@ Result union of `NotificationRaiser.raise`.
 
 ***
 
+### NotifyReportReply
+
+```ts
+type NotifyReportReply = 
+  | {
+  kind: "ok";
+  value: NotifyReported;
+}
+  | {
+  kind: "err";
+  value: PluginError;
+};
+```
+
+Result union of `NotificationRaiser.report`.
+
+***
+
 ### NotifySendReply
 
 ```ts
@@ -22655,6 +22893,18 @@ Re-exports [NotifyCheckOutcome](abi.md#notifycheckoutcome)
 ### NotifyDestinationKind
 
 Re-exports [NotifyDestinationKind](abi.md#notifydestinationkind)
+
+***
+
+### NotifyReportKind
+
+Re-exports [NotifyReportKind](abi.md#notifyreportkind)
+
+***
+
+### NotifySendState
+
+Re-exports [NotifySendState](abi.md#notifysendstate)
 
 ***
 

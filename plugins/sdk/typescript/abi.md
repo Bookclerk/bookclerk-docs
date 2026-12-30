@@ -382,6 +382,26 @@ Union of `NOTIFY_DESTINATION_KINDS` wire names.
 
 ***
 
+### NotifyReportKind
+
+```ts
+type NotifyReportKind = typeof NOTIFY_REPORT_KINDS[number];
+```
+
+Union of `NOTIFY_REPORT_KINDS` wire names.
+
+***
+
+### NotifySendState
+
+```ts
+type NotifySendState = typeof NOTIFY_SEND_STATES[number];
+```
+
+Union of `NOTIFY_SEND_STATES` wire names.
+
+***
+
 ### ObjectChangeKind
 
 ```ts
@@ -1962,6 +1982,47 @@ Longest destination address document (`addressJson`), in UTF-8 bytes.
 
 ***
 
+### MAX\_NOTIFY\_CODE\_BYTES
+
+```ts
+const MAX_NOTIFY_CODE_BYTES: 32;
+```
+
+Longest diagnostic code (`550 5.1.1`), in bytes.
+
+***
+
+### MAX\_NOTIFY\_RECIPIENT\_KEY\_BYTES
+
+```ts
+const MAX_NOTIFY_RECIPIENT_KEY_BYTES: 64;
+```
+
+Longest recipient key, in bytes.
+
+***
+
+### MAX\_NOTIFY\_RECIPIENTS
+
+```ts
+const MAX_NOTIFY_RECIPIENTS: 50;
+```
+
+Most `NotifyRecipientResult`s one `Notifier.send` answers, and most
+recipient keys `NotifySendParams.recipients` names.
+
+***
+
+### MAX\_NOTIFY\_REPORTS
+
+```ts
+const MAX_NOTIFY_REPORTS: 100;
+```
+
+Most `NotifyDeliveryReport`s one `NotificationRaiser.report` takes.
+
+***
+
 ### MAX\_OBSERVABILITY\_BATCH\_BYTES
 
 ```ts
@@ -3012,6 +3073,30 @@ const NOTIFY_DESTINATION_KINDS: readonly ["channel", "personal"];
 Kind of destination a `Notifier` sends to.
 
 Ordinal-ordered `NotifyDestinationKind` wire names (index = Cap'n Proto ordinal).
+
+***
+
+### NOTIFY\_REPORT\_KINDS
+
+```ts
+const NOTIFY_REPORT_KINDS: readonly ["delivered", "delayed", "bounced", "complaint"];
+```
+
+What a service reported about a message after it was accepted.
+
+Ordinal-ordered `NotifyReportKind` wire names (index = Cap'n Proto ordinal).
+
+***
+
+### NOTIFY\_SEND\_STATES
+
+```ts
+const NOTIFY_SEND_STATES: readonly ["accepted", "delivered", "ambiguous", "deferred", "rejected"];
+```
+
+How far a message, or one recipient's copy, got when `send` returned.
+
+Ordinal-ordered `NotifySendState` wire names (index = Cap'n Proto ordinal).
 
 ***
 

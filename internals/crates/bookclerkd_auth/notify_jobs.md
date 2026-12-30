@@ -7,7 +7,11 @@ writes one delivery-log row per destination and enqueues its send job.
 Each job sends one notification to one destination through its
 notifier instance and records the outcome on the delivery:
 
-- delivered: the destination's failure count resets;
+- accepted or delivered, for anyone: the destination's failure count
+  resets, and recipients the service put off are tried again alone;
+- no answer after the message was handed over: an operational message is
+  sent once more, a patron's is not (their inbox has it), and one still
+  without an answer ends as ambiguous;
 - `rate_limited` or `unavailable` (or a notifier that could not be
   reached): the job is parked until the service's `Retry-After`, or an
   exponential backoff, without spending a claim; after

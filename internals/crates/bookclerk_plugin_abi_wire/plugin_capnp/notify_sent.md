@@ -61,6 +61,36 @@ pub fn get_place(self) -> Result<Reader<'a>>
 pub fn has_place(&self) -> bool
 ```
 
+#### Reader::get_state
+
+```rust
+pub fn get_state(self) -> Result<NotifySendState, NotInSchema>
+```
+
+#### Reader::get_message_id
+
+```rust
+pub fn get_message_id(self) -> Result<Reader<'a>>
+```
+
+#### Reader::has_message_id
+
+```rust
+pub fn has_message_id(&self) -> bool
+```
+
+#### Reader::get_recipients
+
+```rust
+pub fn get_recipients(self) -> Result<Reader<'a, Owned>>
+```
+
+#### Reader::has_recipients
+
+```rust
+pub fn has_recipients(&self) -> bool
+```
+
 Implements: `Clone`, `Copy`, `Debug`, `From<Reader<'a>>`, `From<StructReader<'a>>`, `FromPointerReader<'a>`, `HasTypeId`, `Imbue<'a>`, `IntoInternalStructReader<'a>`, `SetterInput<Owned>`
 
 ### Builder
@@ -141,6 +171,66 @@ pub fn init_place(self, size: u32) -> Builder<'a>
 
 ```rust
 pub fn has_place(&self) -> bool
+```
+
+#### Builder::get_state
+
+```rust
+pub fn get_state(self) -> Result<NotifySendState, NotInSchema>
+```
+
+#### Builder::set_state
+
+```rust
+pub fn set_state(&mut self, value: NotifySendState)
+```
+
+#### Builder::get_message_id
+
+```rust
+pub fn get_message_id(self) -> Result<Builder<'a>>
+```
+
+#### Builder::set_message_id
+
+```rust
+pub fn set_message_id(&mut self, value: impl SetterInput<Owned>)
+```
+
+#### Builder::init_message_id
+
+```rust
+pub fn init_message_id(self, size: u32) -> Builder<'a>
+```
+
+#### Builder::has_message_id
+
+```rust
+pub fn has_message_id(&self) -> bool
+```
+
+#### Builder::get_recipients
+
+```rust
+pub fn get_recipients(self) -> Result<Builder<'a, Owned>>
+```
+
+#### Builder::set_recipients
+
+```rust
+pub fn set_recipients(&mut self, value: Reader<'_, Owned>) -> Result<()>
+```
+
+#### Builder::init_recipients
+
+```rust
+pub fn init_recipients(self, size: u32) -> Builder<'a, Owned>
+```
+
+#### Builder::has_recipients
+
+```rust
+pub fn has_recipients(&self) -> bool
 ```
 
 Implements: `From<Builder<'a>>`, `From<StructBuilder<'a>>`, `FromPointerBuilder<'a>`, `HasStructSize`, `HasTypeId`, `ImbueMut<'a>`

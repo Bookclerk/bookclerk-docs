@@ -1180,7 +1180,8 @@ Decoded value, or `null` when the key is absent or expired.
 ### NotifyBinding
 
 `NOTIFY` binding, present when `plugin.toml` declares
-`[[notifications.types]]`. The host routes each raise by the
+`[[notifications.types]]`, or for a notifier that declares
+`[notifier].delivery_reports`. The host routes each raise by the
 administrators' rules and each patron's preferences; the plugin never
 learns where it went.
 
@@ -1211,6 +1212,36 @@ The host's notification id.
 PluginError `invalid_params` for an undeclared type or a malformed
   raise, `forbidden` for a patron outside the account scope, `rate_limited`
   past the per-instance raise budget.
+
+##### report()
+
+```ts
+report(reports): Promise<NotifyReported>;
+```
+
+Report what the service says became of messages this instance sent, from
+a `[[webhooks]]` handler that has verified the service's signature. The
+host applies each `eventId` once and in any order.
+
+###### Parameters
+
+| Parameter | Type | Description |
+| ------ | ------ | ------ |
+| `reports` | [`NotifyReport`](#notifyreport)[] | 1 to `MAX_NOTIFY_REPORTS` reports. |
+
+###### Returns
+
+`Promise`\<[`NotifyReported`](generated.md#notifyreported)\>
+
+How many were recorded or ignored, and the `eventId`s that name
+  no message of this instance (offer those again later: a report can
+  outrun the `send` it is about).
+
+###### Throws
+
+PluginError `invalid_params` for a malformed report, `forbidden`
+  for a kind the manifest does not declare, `rate_limited` past the
+  plugin's report budget.
 
 ***
 
@@ -1279,6 +1310,113 @@ patronId?: string;
 
 Patron the notification is for; required for a `patron` type and must be
 inside the invocation's account scope.
+
+***
+
+### NotifyReport
+
+One report a notifier makes through [NotifyBinding.report](#report).
+
+#### Properties
+
+##### code?
+
+```ts
+code?: string;
+```
+
+Short machine code (`5.1.1`), never the service's own text.
+
+##### eventId
+
+```ts
+eventId: string;
+```
+
+The service's id for this report; the host applies each id once per instance.
+
+##### kind
+
+```ts
+kind: "delivered" | "delayed" | "bounced" | "complaint";
+```
+
+What happened; must be listed in `[notifier].delivery_reports`.
+
+##### message
+
+```ts
+message: string;
+```
+
+The `providerId` or `messageId` the send answered.
+
+##### occurredAtMs?
+
+```ts
+occurredAtMs?: number;
+```
+
+When the service says it happened, in Unix milliseconds.
+
+##### recipient?
+
+```ts
+recipient?: string;
+```
+
+Recipient key the report is about; leave out for the whole message.
+
+***
+
+### NotifySendResult
+
+What a notifier's `send` answers: any part of a `NotifySent`.
+
+#### Properties
+
+##### messageId?
+
+```ts
+messageId?: string;
+```
+
+The id the plugin itself gave the message, the same on every attempt.
+
+##### place?
+
+```ts
+place?: string;
+```
+
+Where the message landed, as `service:kind:id` (`discord:channel:1234`),
+when the service says. Never a secret, and never the address.
+
+##### providerId?
+
+```ts
+providerId?: string;
+```
+
+The service's id for the message, when it gives one.
+
+##### recipients?
+
+```ts
+recipients?: NotifyRecipientResult[];
+```
+
+What happened to each recipient of a message with several.
+
+##### state?
+
+```ts
+state?: "accepted" | "delivered" | "ambiguous" | "deferred" | "rejected";
+```
+
+How far the message got; `accepted` when left out. `deferred` and
+`rejected` are for [recipients](#recipients) only: throw an error when the
+whole message was put off or refused.
 
 ***
 

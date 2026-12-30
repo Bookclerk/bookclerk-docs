@@ -751,7 +751,11 @@ Status `200`: The types and notifiers.
           "secret": false
         }
       ],
-      "account_mail": false
+      "account_mail": false,
+      "delivery_reports": [
+        "delivered",
+        "bounced"
+      ]
     }
   ]
 }
@@ -830,7 +834,8 @@ Schema:
           "channel",
           "personal",
           "address_fields",
-          "account_mail"
+          "account_mail",
+          "delivery_reports"
         ],
         "properties": {
           "plugin_instance_id": {
@@ -898,6 +903,17 @@ Schema:
             "type": "boolean",
             "description": "Whether it can send account mail (invites, email verification and\npassword resets).",
             "example": false
+          },
+          "delivery_reports": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "What it reports about messages after its service took them:\n`delivered`, `delayed`, `bounced` and `complaint`. Empty for one that\nhears nothing back, whose log can only say `accepted`.",
+            "example": [
+              "delivered",
+              "bounced"
+            ]
           }
         }
       },
@@ -4972,6 +4988,7 @@ Access: the operator, an Owner or an Administrator.
 ### Parameters
 
 - `destination_id` (query) *string* — Only this destination's deliveries.
+- `plugin_instance_id` (query) *string* — Only what this notifier instance sends.
 - `kind` (query) *[`DestinationKind`](schemas.md#destinationkind)* — Only deliveries to library channels (`channel`), or only those to patrons' own addresses (`personal`). Any other value is refused with a plain-text 400.
 - `cursor` (query) *string* — `next_cursor` of the previous page.
 - `limit` (query) *integer (int64)* — Page size (default 50): a whole number, where 0 is read as 1 and anything from 201 up to 18446744073709551615 as 200; a negative or non-numeric value, or one past 18446744073709551615, is refused with a plain-text 400. A page may hold fewer rows than asked when the library's database returns fewer per read.
@@ -5047,10 +5064,22 @@ Status `200`: One page of deliveries.
       "title": "Test notification",
       "destination_id": "8a7b6c5d-4e3f-4a2b-9c1d-0e9f8a7b6c5d",
       "plugin_instance_id": "3f9c2b7e-1d4a-4c8e-9b2f-6a7d8e9f0a1b",
-      "state": "delivered",
+      "state": "accepted",
       "attempts": 1,
       "provider_id": "1700000000.000200",
       "place": "discord:channel:112233445566778899",
+      "message_id": "1b2c3d4e.8a7b6c5d@example.com",
+      "report": {
+        "kind": "bounced",
+        "code": "5.1.1",
+        "at": "2026-11-21T10:05:00+00:00"
+      },
+      "recipients": [
+        {
+          "label": "o***@example.com",
+          "state": "rejected"
+        }
+      ],
       "reason": "rate_limited: slow down",
       "created_at": "2026-11-21T10:00:00+00:00",
       "updated_at": "2026-11-21T10:00:02+00:00"
@@ -5084,6 +5113,7 @@ Schema:
           "plugin_instance_id",
           "state",
           "attempts",
+          "recipients",
           "created_at",
           "updated_at"
         ],
@@ -5120,8 +5150,8 @@ Schema:
           },
           "state": {
             "type": "string",
-            "description": "`pending`, `delivered`, `failed` or `dropped`.",
-            "example": "delivered"
+            "description": "What sending it came to: `pending`, `accepted` (the service took it;\nnot proof that it arrived), `delivered` (the recipient's own service\nhas it), `ambiguous` (no answer came, so it may or may not have been\nsent), `failed` or `dropped`.",
+            "example": "accepted"
           },
           "attempts": {
             "type": "integer",
@@ -5134,7 +5164,7 @@ Schema:
               "string",
               "null"
             ],
-            "description": "The service's id for the delivered message.",
+            "description": "The service's id for the message.",
             "example": "1700000000.000200"
           },
           "place": {
@@ -5144,6 +5174,116 @@ Schema:
             ],
             "description": "Where the message landed in the service, when its notifier says.",
             "example": "discord:channel:112233445566778899"
+          },
+          "message_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The id the notifier gave the message, such as an email's\n`Message-ID`.",
+            "example": "1b2c3d4e.8a7b6c5d@example.com"
+          },
+          "report": {
+            "oneOf": [
+              {
+                "type": "object",
+                "description": "What the service said later, for a notifier with `delivery_reports`.",
+                "required": [
+                  "kind",
+                  "at"
+                ],
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "description": "`delivered` (the recipient's own service has it), `delayed`,\n`bounced` (returned for good) or `complaint` (reported as spam).",
+                    "example": "bounced"
+                  },
+                  "code": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "description": "The service's short machine code, when it gave one.",
+                    "example": "5.1.1"
+                  },
+                  "at": {
+                    "type": "string",
+                    "description": "When it happened (RFC 3339).",
+                    "example": "2026-11-21T10:05:00+00:00"
+                  }
+                }
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "recipients": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "description": "What became of one recipient of a delivery to several.",
+              "required": [
+                "label",
+                "state"
+              ],
+              "properties": {
+                "label": {
+                  "type": "string",
+                  "description": "Masked name of the recipient.",
+                  "example": "o***@example.com"
+                },
+                "state": {
+                  "type": "string",
+                  "description": "`accepted`, `delivered`, `ambiguous`, `deferred` or `rejected`.",
+                  "example": "rejected"
+                },
+                "code": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "The service's short machine code, when it gave one.",
+                  "example": "550 5.1.1"
+                },
+                "report": {
+                  "oneOf": [
+                    {
+                      "type": "object",
+                      "description": "What the service said later.",
+                      "required": [
+                        "kind",
+                        "at"
+                      ],
+                      "properties": {
+                        "kind": {
+                          "type": "string",
+                          "description": "`delivered` (the recipient's own service has it), `delayed`,\n`bounced` (returned for good) or `complaint` (reported as spam).",
+                          "example": "bounced"
+                        },
+                        "code": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "description": "The service's short machine code, when it gave one.",
+                          "example": "5.1.1"
+                        },
+                        "at": {
+                          "type": "string",
+                          "description": "When it happened (RFC 3339).",
+                          "example": "2026-11-21T10:05:00+00:00"
+                        }
+                      }
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "Each recipient, for a destination that sends to several."
           },
           "reason": {
             "type": [
@@ -5390,7 +5530,7 @@ Access: the operator, an Owner or an Administrator.
   - `plugin_instance_id` *string or null* — The notifier instance that sends account mail; `null` when none is chosen.
   - `ready` *boolean*, **required** — Whether invites and verification messages are sent.
   - `not_ready` *[`NotReady`](schemas.md#notready) or null* — Why not, when not ready.
-  - `tested_at` *string (date-time) or null* — When a test message through this instance was last delivered.
+  - `tested_at` *string (date-time) or null* — When this instance's service last took a test message.
 - `401` — No one is signed in. Body: [`ErrorMessage`](schemas.md#errormessage) (`application/json`)
   - `error` *string*, **required** — What went wrong, as the handler describes it.
 - `403` — The caller is not an Administrator. A signed-in user who must enroll a second factor first gets `mfa_enrollment_required`. Body: [`ErrorMessage`](schemas.md#errormessage) or [`ErrorJson`](schemas.md#errorjson) (`application/json`)
@@ -5499,7 +5639,7 @@ Schema:
         "null"
       ],
       "format": "date-time",
-      "description": "When a test message through this instance was last delivered.",
+      "description": "When this instance's service last took a test message.",
       "example": "2026-11-23T10:00:00Z"
     }
   }
@@ -5697,7 +5837,7 @@ Access: the operator, an Owner or an Administrator.
   - `plugin_instance_id` *string or null* — The notifier instance that sends account mail; `null` when none is chosen.
   - `ready` *boolean*, **required** — Whether invites and verification messages are sent.
   - `not_ready` *[`NotReady`](schemas.md#notready) or null* — Why not, when not ready.
-  - `tested_at` *string (date-time) or null* — When a test message through this instance was last delivered.
+  - `tested_at` *string (date-time) or null* — When this instance's service last took a test message.
 - `400` — The body is malformed, or the instance does not send account mail. As `text/plain`, when the body is not syntactically valid JSON. Body: [`ErrorMessage`](schemas.md#errormessage) (`application/json`); string (`text/plain`)
   - `error` *string*, **required** — What went wrong, as the handler describes it.
 - `401` — No one is signed in. Body: [`ErrorMessage`](schemas.md#errormessage) (`application/json`)
@@ -5822,7 +5962,7 @@ Schema:
         "null"
       ],
       "format": "date-time",
-      "description": "When a test message through this instance was last delivered.",
+      "description": "When this instance's service last took a test message.",
       "example": "2026-11-23T10:00:00Z"
     }
   }
@@ -6071,11 +6211,453 @@ Schema:
 
 A `text/plain` body: a string.
 
+## `GET /api/notifications/account-mail/messages`
+
+Pages the account mail of the last 30 days, newest first: invites,
+verification and reset links, and account notices, with what became of
+each.
+
+Access: the operator, an Owner or an Administrator.
+
+**Access:** The operator, or a signed-in Owner or Administrator.
+
+**Credentials:** `operatorToken` or `operatorSession` or `portalSession`
+
+### Parameters
+
+- `cursor` (query) *string* — `next_cursor` of the previous page.
+- `limit` (query) *integer (int64)* — Page size (default 50), read as the delivery log's `limit` is.
+
+### Responses
+
+- `200` — One page of messages. Body: [`AccountMailPage`](schemas.md#accountmailpage) (`application/json`)
+  - `messages` *array of [`AccountMailJson`](schemas.md#accountmailjson)*, **required** — Newest first.
+  - `next_cursor` *string or null* — Pass as `cursor` for the next page; `null` on the last page.
+- `400` — The cursor is not a valid cursor; pass back this route's own `next_cursor` (JSON). Or `limit` is not a whole number that fits in 64 bits (plain text, from the query parser). Body: [`ErrorMessage`](schemas.md#errormessage) (`application/json`); string (`text/plain`)
+  - `error` *string*, **required** — What went wrong, as the handler describes it.
+- `401` — No one is signed in. Body: [`ErrorMessage`](schemas.md#errormessage) (`application/json`)
+  - `error` *string*, **required** — What went wrong, as the handler describes it.
+- `403` — The caller is not an Administrator. A signed-in user who must enroll a second factor first gets `mfa_enrollment_required`. Body: [`ErrorMessage`](schemas.md#errormessage) or [`ErrorJson`](schemas.md#errorjson) (`application/json`)
+- `500` — The library could not be read. Body: [`ErrorMessage`](schemas.md#errormessage) (`application/json`)
+  - `error` *string*, **required** — What went wrong, as the handler describes it.
+- `503` — The sign-in could not be checked because the library did not answer in time (`session_check_unavailable`). The response carries `Retry-After`; ask again rather than treating the caller as signed out. Body: [`ErrorJson`](schemas.md#errorjson) (`application/json`)
+  - `error` *string*, **required** — Machine slug (same as [`ErrorBody::code`]).
+  - `message` *string*, **required** — Operator-facing explanation.
+  - `status` *integer (int32)*, **required** — Numeric HTTP status (duplicates the response status for clients). At least 0.
+- `504` — The request ran past the API's time budget. Body: string (`text/plain`)
+
+### Example request
+
+```console
+$ curl 'http://127.0.0.1:8787/api/notifications/account-mail/messages' \
+    -H 'Authorization: Bearer <operatorToken>'
+```
+
+```powershell
+Invoke-RestMethod -Uri 'http://127.0.0.1:8787/api/notifications/account-mail/messages' `
+    -Headers @{ Authorization = 'Bearer <operatorToken>' }
+```
+
+```python
+import requests
+
+response = requests.get(
+    "http://127.0.0.1:8787/api/notifications/account-mail/messages",
+    headers={"Authorization": "Bearer <operatorToken>"},
+)
+print(response.status_code, response.text)
+```
+
+```javascript
+const response = await fetch("http://127.0.0.1:8787/api/notifications/account-mail/messages", {
+  headers: { Authorization: "Bearer <operatorToken>" },
+});
+console.log(response.status, await response.text());
+```
+
+```rust
+let client = reqwest::Client::new();
+let response = client
+    .get("http://127.0.0.1:8787/api/notifications/account-mail/messages")
+    .header("Authorization", "Bearer <operatorToken>")
+    .send()
+    .await?;
+println!("{} {}", response.status(), response.text().await?);
+```
+
+### Example response
+
+Status `200`: One page of messages.
+
+```json
+{
+  "messages": [
+    {
+      "mail_id": "1b2c3d4e-5f6a-4b7c-8d9e-0f1a2b3c4d5e",
+      "kind": "test",
+      "user_id": 7,
+      "user_name": "Sam Reader",
+      "plugin_instance_id": "3f9c2b7e-1d4a-4c8e-9b2f-6a7d8e9f0a1b",
+      "state": "accepted",
+      "attempts": 1,
+      "reason": "unavailable: the server could not be reached",
+      "report": {
+        "kind": "bounced",
+        "code": "5.1.1",
+        "at": "2026-11-21T10:05:00+00:00"
+      },
+      "created_at": "2026-11-23T10:00:00+00:00",
+      "updated_at": "2026-11-23T10:00:02+00:00"
+    }
+  ],
+  "next_cursor": "eyJjcmVhdGVkX2F0IjoiMjAyNi0xMS0yMVQxMDowMDowMCswMDowMCIsImlkIjoiOWU4ZCJ9"
+}
+```
+
+Schema:
+
+```json
+{
+  "type": "object",
+  "description": "One page of the account-mail log.",
+  "required": [
+    "messages"
+  ],
+  "properties": {
+    "messages": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "description": "One message in the account-mail log. It never holds the link the\nmessage carried.",
+        "required": [
+          "mail_id",
+          "kind",
+          "user_id",
+          "plugin_instance_id",
+          "state",
+          "attempts",
+          "created_at",
+          "updated_at"
+        ],
+        "properties": {
+          "mail_id": {
+            "type": "string",
+            "description": "Message id.",
+            "example": "1b2c3d4e-5f6a-4b7c-8d9e-0f1a2b3c4d5e"
+          },
+          "kind": {
+            "type": "string",
+            "description": "What it says.",
+            "enum": [
+              "test",
+              "invite",
+              "verify_email",
+              "password_reset",
+              "password_changed",
+              "recovery_started",
+              "recovery_completed",
+              "recovery_alert"
+            ]
+          },
+          "user_id": {
+            "type": "integer",
+            "format": "int64",
+            "description": "The user it is for.",
+            "example": 7
+          },
+          "user_name": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The user's name, sign-in name or address, the first one set.",
+            "example": "Sam Reader"
+          },
+          "plugin_instance_id": {
+            "type": "string",
+            "description": "The notifier instance that sends it.",
+            "example": "3f9c2b7e-1d4a-4c8e-9b2f-6a7d8e9f0a1b"
+          },
+          "state": {
+            "type": "string",
+            "description": "What sending it came to, as in the delivery log: `pending`,\n`accepted`, `delivered`, `ambiguous`, `failed` or `dropped`.",
+            "example": "accepted"
+          },
+          "attempts": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Send attempts made.",
+            "example": 1
+          },
+          "reason": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Why the last attempt failed, or why it was dropped.",
+            "example": "unavailable: the server could not be reached"
+          },
+          "report": {
+            "oneOf": [
+              {
+                "type": "object",
+                "description": "What the service said later, for a notifier with `delivery_reports`.",
+                "required": [
+                  "kind",
+                  "at"
+                ],
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "description": "`delivered` (the recipient's own service has it), `delayed`,\n`bounced` (returned for good) or `complaint` (reported as spam).",
+                    "example": "bounced"
+                  },
+                  "code": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "description": "The service's short machine code, when it gave one.",
+                    "example": "5.1.1"
+                  },
+                  "at": {
+                    "type": "string",
+                    "description": "When it happened (RFC 3339).",
+                    "example": "2026-11-21T10:05:00+00:00"
+                  }
+                }
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "created_at": {
+            "type": "string",
+            "description": "When it was queued (RFC 3339).",
+            "example": "2026-11-23T10:00:00+00:00"
+          },
+          "updated_at": {
+            "type": "string",
+            "description": "When it last changed (RFC 3339).",
+            "example": "2026-11-23T10:00:02+00:00"
+          }
+        }
+      },
+      "description": "Newest first."
+    },
+    "next_cursor": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "Pass as `cursor` for the next page; `null` on the last page.",
+      "example": "eyJjcmVhdGVkX2F0IjoiMjAyNi0xMS0yMVQxMDowMDowMCswMDowMCIsImlkIjoiOWU4ZCJ9"
+    }
+  }
+}
+```
+
+Status `400`: The cursor is not a valid cursor; pass back this route's own `next_cursor` (JSON). Or `limit` is not a whole number that fits in 64 bits (plain text, from the query parser).
+
+```json
+{
+  "error": "invalid page cursor"
+}
+```
+
+Schema:
+
+```json
+{
+  "type": "object",
+  "description": "JSON error object with a single `error` message, written by handlers\nthat report a library or plugin error in their own words.",
+  "required": [
+    "error"
+  ],
+  "properties": {
+    "error": {
+      "type": "string",
+      "description": "What went wrong, as the handler describes it.",
+      "example": "plugin instance 3f9c2b7e-1d4a-4c8e-9b2f-6a7d8e9f0a1b not found"
+    }
+  }
+}
+```
+
+Status `401`: No one is signed in.
+
+```json
+{
+  "error": "sign in first"
+}
+```
+
+Schema:
+
+```json
+{
+  "type": "object",
+  "description": "JSON error object with a single `error` message, written by handlers\nthat report a library or plugin error in their own words.",
+  "required": [
+    "error"
+  ],
+  "properties": {
+    "error": {
+      "type": "string",
+      "description": "What went wrong, as the handler describes it.",
+      "example": "plugin instance 3f9c2b7e-1d4a-4c8e-9b2f-6a7d8e9f0a1b not found"
+    }
+  }
+}
+```
+
+Status `403`: The caller is not an Administrator. A signed-in user who must enroll a second factor first gets `mfa_enrollment_required`.
+
+```json
+{
+  "error": "mfa_enrollment_required",
+  "message": "This server requires a passkey or authenticator app. Set one up to continue, or log out and finish later.",
+  "status": 403
+}
+```
+
+Schema:
+
+```json
+{
+  "anyOf": [
+    {
+      "type": "object",
+      "description": "JSON error object with a single `error` message, written by handlers\nthat report a library or plugin error in their own words.",
+      "required": [
+        "error"
+      ],
+      "properties": {
+        "error": {
+          "type": "string",
+          "description": "What went wrong, as the handler describes it.",
+          "example": "plugin instance 3f9c2b7e-1d4a-4c8e-9b2f-6a7d8e9f0a1b not found"
+        }
+      }
+    },
+    {
+      "type": "object",
+      "description": "JSON error object (`error`, `message`, numeric `status`) for API clients.",
+      "required": [
+        "error",
+        "message",
+        "status"
+      ],
+      "properties": {
+        "error": {
+          "type": "string",
+          "description": "Machine slug (same as [`ErrorBody::code`]).",
+          "example": "not_found"
+        },
+        "message": {
+          "type": "string",
+          "description": "Operator-facing explanation.",
+          "example": "That page or resource was not found."
+        },
+        "status": {
+          "type": "integer",
+          "format": "int32",
+          "description": "Numeric HTTP status (duplicates the response status for clients).",
+          "example": 404,
+          "minimum": 0
+        }
+      }
+    }
+  ]
+}
+```
+
+Status `500`: The library could not be read.
+
+```json
+{
+  "error": "the library could not be read or changed"
+}
+```
+
+Schema:
+
+```json
+{
+  "type": "object",
+  "description": "JSON error object with a single `error` message, written by handlers\nthat report a library or plugin error in their own words.",
+  "required": [
+    "error"
+  ],
+  "properties": {
+    "error": {
+      "type": "string",
+      "description": "What went wrong, as the handler describes it.",
+      "example": "plugin instance 3f9c2b7e-1d4a-4c8e-9b2f-6a7d8e9f0a1b not found"
+    }
+  }
+}
+```
+
+Status `503`: The sign-in could not be checked because the library did not answer in time (`session_check_unavailable`). The response carries `Retry-After`; ask again rather than treating the caller as signed out.
+
+```json
+{
+  "error": "session_check_unavailable",
+  "message": "Your sign-in could not be checked yet. Try again in a moment.",
+  "status": 503
+}
+```
+
+Schema:
+
+```json
+{
+  "type": "object",
+  "description": "JSON error object (`error`, `message`, numeric `status`) for API clients.",
+  "required": [
+    "error",
+    "message",
+    "status"
+  ],
+  "properties": {
+    "error": {
+      "type": "string",
+      "description": "Machine slug (same as [`ErrorBody::code`]).",
+      "example": "not_found"
+    },
+    "message": {
+      "type": "string",
+      "description": "Operator-facing explanation.",
+      "example": "That page or resource was not found."
+    },
+    "status": {
+      "type": "integer",
+      "format": "int32",
+      "description": "Numeric HTTP status (duplicates the response status for clients).",
+      "example": 404,
+      "minimum": 0
+    }
+  }
+}
+```
+
+Status `504`: The request ran past the API's time budget.
+
+```text
+request timed out
+```
+
+Schema:
+
+A `text/plain` body: a string.
+
 ## `POST /api/notifications/account-mail/test`
 
 Sends a test message to the caller's own email address through the
-account-mail notifier. Its delivery marks the notifier tested, which
-self-service password reset requires.
+account-mail notifier. Its service taking the message marks the notifier
+tested, which self-service password reset requires.
 
 Access: an Owner or an Administrator with an email address.
 
@@ -6486,7 +7068,11 @@ Status `200`: The settings.
           "secret": false
         }
       ],
-      "account_mail": false
+      "account_mail": false,
+      "delivery_reports": [
+        "delivered",
+        "bounced"
+      ]
     }
   ]
 }
@@ -6660,7 +7246,8 @@ Schema:
           "channel",
           "personal",
           "address_fields",
-          "account_mail"
+          "account_mail",
+          "delivery_reports"
         ],
         "properties": {
           "plugin_instance_id": {
@@ -6728,6 +7315,17 @@ Schema:
             "type": "boolean",
             "description": "Whether it can send account mail (invites, email verification and\npassword resets).",
             "example": false
+          },
+          "delivery_reports": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "What it reports about messages after its service took them:\n`delivered`, `delayed`, `bounced` and `complaint`. Empty for one that\nhears nothing back, whose log can only say `accepted`.",
+            "example": [
+              "delivered",
+              "bounced"
+            ]
           }
         }
       },

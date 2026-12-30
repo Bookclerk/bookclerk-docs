@@ -135,7 +135,11 @@ the capnpc builders and readers. `$optional` scalars are `Option<T>`
 | [`NotificationMessage`](#notificationmessage) | struct | A message the host rendered for one notification. Every link is built from the library's public origin, never from a request. |
 | [`NotifyDestination`](#notifydestination) | struct | Where a `Notifier.send` goes. |
 | [`NotifySendParams`](#notifysendparams) | struct | Params of `Notifier.send`. |
+| [`NotifyRecipientResult`](#notifyrecipientresult) | struct | What happened to one recipient of a message with several. |
 | [`NotifySent`](#notifysent) | struct | Success payload of `Notifier.send`. |
+| [`NotifyDeliveryReport`](#notifydeliveryreport) | struct | One report about one message. |
+| [`NotifyReportParams`](#notifyreportparams) | struct | Params of `NotificationRaiser.report`. |
+| [`NotifyReported`](#notifyreported) | struct | Success payload of `NotificationRaiser.report`. |
 | [`NotifyValidateParams`](#notifyvalidateparams) | struct | Params of `Notifier.validateDestination`. |
 | [`NotifyValidated`](#notifyvalidated) | struct | Success payload of `Notifier.validateDestination`. |
 | [`NotifyDeliverabilityParams`](#notifydeliverabilityparams) | struct | Params of `Notifier.checkDeliverability`. |
@@ -307,6 +311,8 @@ the capnpc builders and readers. `$optional` scalars are `Option<T>`
 | [`NotificationAudience`](#notificationaudience) | enum | Who a notification type is for. The account audience is reserved to the host; a plugin may declare only operational and patron types. |
 | [`NotificationAlertAction`](#notificationalertaction) | enum | Lifecycle step of an alert, for services such as PagerDuty that open and close incidents. |
 | [`NotifyDestinationKind`](#notifydestinationkind) | enum | Kind of destination a `Notifier` sends to. |
+| [`NotifySendState`](#notifysendstate) | enum | How far a message, or one recipient's copy, got when `send` returned. |
+| [`NotifyReportKind`](#notifyreportkind) | enum | What a service reported about a message after it was accepted. |
 | [`NotifyCheckOutcome`](#notifycheckoutcome) | enum | How one deliverability check or piece of advice came out. |
 | [`AiTask`](#aitask) | enum | What a model does. A model has exactly one task, and the task fixes the shape of `AiRunParams.input` and of the reply. |
 | [`AiTextRole`](#aitextrole) | enum | What a text is to an embedding model. Some models embed a search query differently from the documents it is matched against. |
@@ -653,8 +659,18 @@ the capnpc builders and readers. `$optional` scalars are `Option<T>`
 | [`read_notify_destination`](#read_notify_destination) | function | Decode a `NotifyDestination` from a Cap'n Proto reader. |
 | [`write_notify_send_params`](#write_notify_send_params) | function | Encode a `NotifySendParams` onto a Cap'n Proto builder. |
 | [`read_notify_send_params`](#read_notify_send_params) | function | Decode a `NotifySendParams` from a Cap'n Proto reader. |
+| [`write_notify_recipient_result`](#write_notify_recipient_result) | function | Encode a `NotifyRecipientResult` onto a Cap'n Proto builder. |
+| [`read_notify_recipient_result`](#read_notify_recipient_result) | function | Decode a `NotifyRecipientResult` from a Cap'n Proto reader. |
 | [`write_notify_sent`](#write_notify_sent) | function | Encode a `NotifySent` onto a Cap'n Proto builder. |
 | [`read_notify_sent`](#read_notify_sent) | function | Decode a `NotifySent` from a Cap'n Proto reader. |
+| [`write_notify_delivery_report`](#write_notify_delivery_report) | function | Encode a `NotifyDeliveryReport` onto a Cap'n Proto builder. |
+| [`read_notify_delivery_report`](#read_notify_delivery_report) | function | Decode a `NotifyDeliveryReport` from a Cap'n Proto reader. |
+| [`write_notify_report_params`](#write_notify_report_params) | function | Encode a `NotifyReportParams` onto a Cap'n Proto builder. |
+| [`read_notify_report_params`](#read_notify_report_params) | function | Decode a `NotifyReportParams` from a Cap'n Proto reader. |
+| [`write_notify_reported`](#write_notify_reported) | function | Encode a `NotifyReported` onto a Cap'n Proto builder. |
+| [`read_notify_reported`](#read_notify_reported) | function | Decode a `NotifyReported` from a Cap'n Proto reader. |
+| [`write_notify_report_reply`](#write_notify_report_reply) | function | Encode a `NotifyReportReply` union from a typed result. |
+| [`read_notify_report_reply`](#read_notify_report_reply) | function | Decode a `NotifyReportReply` union into a typed result. |
 | [`write_notify_send_reply`](#write_notify_send_reply) | function | Encode a `NotifySendReply` union from a typed result. |
 | [`read_notify_send_reply`](#read_notify_send_reply) | function | Decode a `NotifySendReply` union into a typed result. |
 | [`write_notify_validate_params`](#write_notify_validate_params) | function | Encode a `NotifyValidateParams` onto a Cap'n Proto builder. |
@@ -4537,6 +4553,7 @@ Implements: `Clone`, `Debug`, `Default`, `Deserialize<'de>`, `Eq`, `PartialEq`, 
 pub struct NotifySendParams {
     pub message: NotificationMessage,
     pub destination: NotifyDestination,
+    pub recipients: Vec<String>,
 }
 ```
 
@@ -4546,6 +4563,37 @@ Params of `Notifier.send`.
 
 - `message`: What to send.
 - `destination`: Where to send it.
+- `recipients`: Recipient keys this attempt is for: the ones an earlier `NotifySent`
+  said were deferred or left unanswered. Empty sends to every recipient.
+  A plugin that never answers recipients never gets any.
+
+Implements: `Clone`, `Debug`, `Default`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`
+
+### NotifyRecipientResult
+
+```rust
+pub struct NotifyRecipientResult {
+    pub recipient: String,
+    pub label: String,
+    pub state: NotifySendState,
+    pub code: Option<String>,
+}
+```
+
+What happened to one recipient of a message with several.
+
+**Fields**
+
+- `recipient`: The plugin's own stable key for the recipient, at most
+  `maxNotifyRecipientKeyBytes` of printable ASCII without spaces. Never the
+  address itself: it is stored in the delivery log.
+- `label`: Masked name for administrators (`a***@example.com`); at most
+  `maxNotificationTitleBytes`.
+- `state`: How far this recipient's copy got.
+- `code`: Short machine code of the answer (`550 5.1.1`), at most
+  `maxNotifyCodeBytes` of letters, digits, spaces, `.`, `_` and `-`; never
+  the service's own text.
+  `None` when absent (wire zero value).
 
 Implements: `Clone`, `Debug`, `Default`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`
 
@@ -4555,6 +4603,9 @@ Implements: `Clone`, `Debug`, `Default`, `Deserialize<'de>`, `Eq`, `PartialEq`, 
 pub struct NotifySent {
     pub provider_id: Option<String>,
     pub place: Option<String>,
+    pub state: NotifySendState,
+    pub message_id: Option<String>,
+    pub recipients: Vec<NotifyRecipientResult>,
 }
 ```
 
@@ -4562,13 +4613,90 @@ Success payload of `Notifier.send`.
 
 **Fields**
 
-- `provider_id`: The service's id for the delivered message, when it gives one.
+- `provider_id`: The service's id for the message, when it gives one. Delivery reports
+  name the message by it or by `messageId`.
   `None` when absent (wire zero value).
 - `place`: Where the message landed, as `service:kind:id`
   (`discord:channel:1234`), when the service says. The library keeps it so
   another plugin that posts there can tell what is already there. Never a
   secret, and never the address the message was sent through.
   `None` when absent (wire zero value).
+- `state`: How far the message got. Ignored when `recipients` is not empty.
+  `deferred` and `rejected` are not valid here.
+- `message_id`: The id the plugin itself gave the message (an email's `Message-ID`), the
+  same on every attempt with one `notificationId`. It correlates copies and
+  reports; it does not stop a service from delivering twice.
+  `None` when absent (wire zero value).
+- `recipients`: One entry per recipient tried, at most `maxNotifyRecipients`; empty when
+  the destination is a single recipient the plugin does not name.
+
+Implements: `Clone`, `Debug`, `Default`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`
+
+### NotifyDeliveryReport
+
+```rust
+pub struct NotifyDeliveryReport {
+    pub event_id: String,
+    pub kind: NotifyReportKind,
+    pub message: String,
+    pub recipient: Option<String>,
+    pub code: Option<String>,
+    pub occurred_at_ms: u64,
+}
+```
+
+One report about one message.
+
+**Fields**
+
+- `event_id`: The service's id for this report, at most `maxNotificationFieldBytes`;
+  the host applies each id once per instance.
+- `kind`: What happened.
+- `message`: The `providerId` or `messageId` the send answered.
+- `recipient`: The recipient key it is about; absent for the whole message.
+  `None` when absent (wire zero value).
+- `code`: Short machine code, as `NotifyRecipientResult.code`.
+  `None` when absent (wire zero value).
+- `occurred_at_ms`: When the service says it happened, in Unix milliseconds; zero when it
+  does not say. The host never stores a time in the future.
+
+Implements: `Clone`, `Debug`, `Default`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`
+
+### NotifyReportParams
+
+```rust
+pub struct NotifyReportParams {
+    pub reports: Vec<NotifyDeliveryReport>,
+}
+```
+
+Params of `NotificationRaiser.report`.
+
+**Fields**
+
+- `reports`: 1 to `maxNotifyReports` reports.
+
+Implements: `Clone`, `Debug`, `Default`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`
+
+### NotifyReported
+
+```rust
+pub struct NotifyReported {
+    pub recorded: u32,
+    pub ignored: u32,
+    pub unmatched: Vec<String>,
+}
+```
+
+Success payload of `NotificationRaiser.report`.
+
+**Fields**
+
+- `recorded`: Reports that changed the delivery log.
+- `ignored`: Reports that changed nothing: repeats, or older news than the log has.
+- `unmatched`: `eventId`s that name no message this instance sent. A report can outrun
+  the `send` it is about, so offer these again later (leave the webhook
+  delivery unacknowledged) before giving up.
 
 Implements: `Clone`, `Debug`, `Default`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`
 
@@ -9291,6 +9419,89 @@ pub fn from_wire_name(name: &str) -> Option<Self>
 Parse a wire name; `None` for unknown strings.
 
 Implements: `Clone`, `Copy`, `Debug`, `Default`, `Deserialize<'de>`, `Eq`, `From<NotifyDestinationKind>`, `Hash`, `PartialEq`, `Serialize`
+
+### NotifySendState
+
+```rust
+pub enum NotifySendState {
+    Accepted,
+    Delivered,
+    Ambiguous,
+    Deferred,
+    Rejected,
+}
+```
+
+How far a message, or one recipient's copy, got when `send` returned.
+
+**Variants**
+
+- `Accepted`: The service or relay took responsibility for it. Whether it arrives is
+  not known yet; this is all SMTP can say.
+- `Delivered`: The recipient's service itself has it (a chat post, a webhook receiver's
+  `2xx`).
+- `Ambiguous`: Everything was handed over but no answer came back, so it may or may not
+  have been accepted. The host sends an operational or account message
+  once more and a patron's not at all.
+- `Deferred`: Not taken now; the host retries this recipient. Only in a
+  `NotifyRecipientResult`: a whole send that must wait answers an error.
+- `Rejected`: Refused for good. Only in a `NotifyRecipientResult`.
+
+#### NotifySendState::wire_name
+
+```rust
+pub fn wire_name(self) -> &'static str
+```
+
+Wire name of this enumerant (matches the TypeScript / Python SDK literal).
+
+#### NotifySendState::from_wire_name
+
+```rust
+pub fn from_wire_name(name: &str) -> Option<Self>
+```
+
+Parse a wire name; `None` for unknown strings.
+
+Implements: `Clone`, `Copy`, `Debug`, `Default`, `Deserialize<'de>`, `Eq`, `From<NotifySendState>`, `Hash`, `PartialEq`, `Serialize`
+
+### NotifyReportKind
+
+```rust
+pub enum NotifyReportKind {
+    Delivered,
+    Delayed,
+    Bounced,
+    Complaint,
+}
+```
+
+What a service reported about a message after it was accepted.
+
+**Variants**
+
+- `Delivered`: It reached the recipient's service.
+- `Delayed`: Still trying, or a temporary bounce.
+- `Bounced`: It was returned for good: the address does not take mail.
+- `Complaint`: The recipient marked it as spam.
+
+#### NotifyReportKind::wire_name
+
+```rust
+pub fn wire_name(self) -> &'static str
+```
+
+Wire name of this enumerant (matches the TypeScript / Python SDK literal).
+
+#### NotifyReportKind::from_wire_name
+
+```rust
+pub fn from_wire_name(name: &str) -> Option<Self>
+```
+
+Parse a wire name; `None` for unknown strings.
+
+Implements: `Clone`, `Copy`, `Debug`, `Default`, `Deserialize<'de>`, `Eq`, `From<NotifyReportKind>`, `Hash`, `PartialEq`, `Serialize`
 
 ### NotifyCheckOutcome
 
@@ -14176,6 +14387,33 @@ Decode a [`NotifySendParams`](#notifysendparams) from a Cap'n Proto reader.
 
 Returns a Cap'n Proto error when a text field is not UTF-8 or a pointer is malformed.
 
+### write_notify_recipient_result
+
+```rust
+pub fn write_notify_recipient_result(
+    b: Builder<'_>,
+    v: &NotifyRecipientResult,
+) -> Result<()>
+```
+
+Encode a [`NotifyRecipientResult`](#notifyrecipientresult) onto a Cap'n Proto builder.
+
+#### Errors
+
+Returns a Cap'n Proto error when a list is too long or a nested field cannot be encoded.
+
+### read_notify_recipient_result
+
+```rust
+pub fn read_notify_recipient_result(r: Reader<'_>) -> Result<NotifyRecipientResult>
+```
+
+Decode a [`NotifyRecipientResult`](#notifyrecipientresult) from a Cap'n Proto reader.
+
+#### Errors
+
+Returns a Cap'n Proto error when a text field is not UTF-8 or a pointer is malformed.
+
 ### write_notify_sent
 
 ```rust
@@ -14199,6 +14437,111 @@ Decode a [`NotifySent`](#notifysent) from a Cap'n Proto reader.
 #### Errors
 
 Returns a Cap'n Proto error when a text field is not UTF-8 or a pointer is malformed.
+
+### write_notify_delivery_report
+
+```rust
+pub fn write_notify_delivery_report(
+    b: Builder<'_>,
+    v: &NotifyDeliveryReport,
+) -> Result<()>
+```
+
+Encode a [`NotifyDeliveryReport`](#notifydeliveryreport) onto a Cap'n Proto builder.
+
+#### Errors
+
+Returns a Cap'n Proto error when a list is too long or a nested field cannot be encoded.
+
+### read_notify_delivery_report
+
+```rust
+pub fn read_notify_delivery_report(r: Reader<'_>) -> Result<NotifyDeliveryReport>
+```
+
+Decode a [`NotifyDeliveryReport`](#notifydeliveryreport) from a Cap'n Proto reader.
+
+#### Errors
+
+Returns a Cap'n Proto error when a text field is not UTF-8 or a pointer is malformed.
+
+### write_notify_report_params
+
+```rust
+pub fn write_notify_report_params(b: Builder<'_>, v: &NotifyReportParams) -> Result<()>
+```
+
+Encode a [`NotifyReportParams`](#notifyreportparams) onto a Cap'n Proto builder.
+
+#### Errors
+
+Returns a Cap'n Proto error when a list is too long or a nested field cannot be encoded.
+
+### read_notify_report_params
+
+```rust
+pub fn read_notify_report_params(r: Reader<'_>) -> Result<NotifyReportParams>
+```
+
+Decode a [`NotifyReportParams`](#notifyreportparams) from a Cap'n Proto reader.
+
+#### Errors
+
+Returns a Cap'n Proto error when a text field is not UTF-8 or a pointer is malformed.
+
+### write_notify_reported
+
+```rust
+pub fn write_notify_reported(b: Builder<'_>, v: &NotifyReported) -> Result<()>
+```
+
+Encode a [`NotifyReported`](#notifyreported) onto a Cap'n Proto builder.
+
+#### Errors
+
+Returns a Cap'n Proto error when a list is too long or a nested field cannot be encoded.
+
+### read_notify_reported
+
+```rust
+pub fn read_notify_reported(r: Reader<'_>) -> Result<NotifyReported>
+```
+
+Decode a [`NotifyReported`](#notifyreported) from a Cap'n Proto reader.
+
+#### Errors
+
+Returns a Cap'n Proto error when a text field is not UTF-8 or a pointer is malformed.
+
+### write_notify_report_reply
+
+```rust
+pub fn write_notify_report_reply(
+    b: Builder<'_>,
+    v: &Result<NotifyReported, PluginError>,
+) -> Result<()>
+```
+
+Encode a `NotifyReportReply` union from a typed result.
+
+#### Errors
+
+Returns a Cap'n Proto error when a nested field cannot be encoded.
+
+### read_notify_report_reply
+
+```rust
+pub fn read_notify_report_reply(
+    r: Reader<'_>,
+) -> Result<Result<NotifyReported, PluginError>>
+```
+
+Decode a `NotifyReportReply` union into a typed result.
+
+#### Errors
+
+Returns a Cap'n Proto error when the discriminant names no known arm or a
+field is malformed. A default (all-zero) union reads as its first arm.
 
 ### write_notify_send_reply
 
@@ -19044,7 +19387,7 @@ when the decoded value does not survive `write_*` then `read_*` intact.
 ### READ_ANY_COUNT
 
 ```rust
-pub const READ_ANY_COUNT: u16 = 348;
+pub const READ_ANY_COUNT: u16 = 353;
 ```
 
 Number of root structs [`read_any_message`](#read_any_message) can decode; selectors are

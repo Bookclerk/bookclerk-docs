@@ -43,6 +43,8 @@ Included at crate root because `capnpc` emits `crate::plugin_capnp` paths.
 | [`NotificationAudience`](#notificationaudience) | enum |  |
 | [`NotificationAlertAction`](#notificationalertaction) | enum |  |
 | [`NotifyDestinationKind`](#notifydestinationkind) | enum |  |
+| [`NotifySendState`](#notifysendstate) | enum |  |
+| [`NotifyReportKind`](#notifyreportkind) | enum |  |
 | [`NotifyCheckOutcome`](#notifycheckoutcome) | enum |  |
 | [`AiTask`](#aitask) | enum |  |
 | [`AiTextRole`](#aitextrole) | enum |  |
@@ -110,6 +112,10 @@ Included at crate root because `capnpc` emits `crate::plugin_capnp` paths.
 | [`MAX_NOTIFICATION_FIELDS`](#max_notification_fields) | constant |  |
 | [`MAX_NOTIFICATION_FIELD_BYTES`](#max_notification_field_bytes) | constant |  |
 | [`MAX_NOTIFIER_ADDRESS_BYTES`](#max_notifier_address_bytes) | constant |  |
+| [`MAX_NOTIFY_RECIPIENTS`](#max_notify_recipients) | constant |  |
+| [`MAX_NOTIFY_RECIPIENT_KEY_BYTES`](#max_notify_recipient_key_bytes) | constant |  |
+| [`MAX_NOTIFY_CODE_BYTES`](#max_notify_code_bytes) | constant |  |
+| [`MAX_NOTIFY_REPORTS`](#max_notify_reports) | constant |  |
 | [`MAX_DELIVERABILITY_CHECKS`](#max_deliverability_checks) | constant |  |
 | [`MAX_DELIVERABILITY_ADVICE`](#max_deliverability_advice) | constant |  |
 | [`DELIVERABILITY_CHECK_DEADLINE_MS`](#deliverability_check_deadline_ms) | constant |  |
@@ -545,7 +551,12 @@ Included at crate root because `capnpc` emits `crate::plugin_capnp` paths.
 - [`notification_message`](notification_message.md)
 - [`notify_destination`](notify_destination.md)
 - [`notify_send_params`](notify_send_params.md)
+- [`notify_recipient_result`](notify_recipient_result.md)
 - [`notify_sent`](notify_sent.md)
+- [`notify_delivery_report`](notify_delivery_report.md)
+- [`notify_report_params`](notify_report_params.md)
+- [`notify_reported`](notify_reported.md)
+- [`notify_report_reply`](notify_report_reply.md)
 - [`notify_send_reply`](notify_send_reply.md)
 - [`notify_validate_params`](notify_validate_params.md)
 - [`notify_validated`](notify_validated.md)
@@ -1319,6 +1330,33 @@ pub enum NotifyDestinationKind {
 
 Implements: `Clone`, `Copy`, `Debug`, `Eq`, `From<NotifyDestinationKind>`, `HasTypeId`, `Introspect`, `PartialEq`, `TryFrom<u16>`
 
+### NotifySendState
+
+```rust
+pub enum NotifySendState {
+    Accepted = 0,
+    Delivered = 1,
+    Ambiguous = 2,
+    Deferred = 3,
+    Rejected = 4,
+}
+```
+
+Implements: `Clone`, `Copy`, `Debug`, `Eq`, `From<NotifySendState>`, `HasTypeId`, `Introspect`, `PartialEq`, `TryFrom<u16>`
+
+### NotifyReportKind
+
+```rust
+pub enum NotifyReportKind {
+    Delivered = 0,
+    Delayed = 1,
+    Bounced = 2,
+    Complaint = 3,
+}
+```
+
+Implements: `Clone`, `Copy`, `Debug`, `Eq`, `From<NotifyReportKind>`, `HasTypeId`, `Introspect`, `PartialEq`, `TryFrom<u16>`
+
 ### NotifyCheckOutcome
 
 ```rust
@@ -1865,6 +1903,30 @@ pub const MAX_NOTIFICATION_FIELD_BYTES: u32 = 1024;
 
 ```rust
 pub const MAX_NOTIFIER_ADDRESS_BYTES: u32 = 4096;
+```
+
+### MAX_NOTIFY_RECIPIENTS
+
+```rust
+pub const MAX_NOTIFY_RECIPIENTS: u32 = 50;
+```
+
+### MAX_NOTIFY_RECIPIENT_KEY_BYTES
+
+```rust
+pub const MAX_NOTIFY_RECIPIENT_KEY_BYTES: u32 = 64;
+```
+
+### MAX_NOTIFY_CODE_BYTES
+
+```rust
+pub const MAX_NOTIFY_CODE_BYTES: u32 = 32;
+```
+
+### MAX_NOTIFY_REPORTS
+
+```rust
+pub const MAX_NOTIFY_REPORTS: u32 = 100;
 ```
 
 ### MAX_DELIVERABILITY_CHECKS

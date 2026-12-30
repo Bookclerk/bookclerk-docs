@@ -61,7 +61,9 @@ Outside the isolate (authoring / unit tests), lightweight stubs stand in for
 | [`AiEntrypoint`](#aientrypoint) | class | `ai` entrypoint: serves models to the host and to plugins with the grant. |
 | [`NotifierEntrypoint`](#notifierentrypoint) | class | `notifier` entrypoint: delivers messages the host already rendered. |
 | [`ObservabilityDestinationEntrypoint`](#observabilitydestinationentrypoint) | class | `observabilityDestination` entrypoint: sends logs, traces and metrics. |
-| [`NotifyBinding`](#notifybinding) | class | `NOTIFY` binding, present when `plugin.toml` declares `[[notifications.types]]`. |
+| [`NotifyBinding`](#notifybinding) | class | `NOTIFY` binding for `[[notifications.types]]` or `[notifier].delivery_reports`. |
+| [`NotifyReport`](#notifyreport) | class | One report a notifier makes through `NotifyBinding.report`. |
+| [`NotifySendResult`](#notifysendresult) | class | What a notifier's `send` answers: any part of a `NotifySent`. |
 | [`OidcEntrypoint`](#oidcentrypoint) | class | `oidc` entrypoint: relying-party client templates and credential verification. |
 | [`PluginError`](#pluginerror) | class | SDK-thrown failure. Unknown wire codes stay on `wire_code`. |
 | [`QueueBatch`](#queuebatch) | class | One `queue(batch)` delivery (`QueueBatch` struct), Workers `MessageBatch`-shaped. |
@@ -3089,7 +3091,7 @@ Liveness / readiness probe (`HealthOk`).
 #### NotifierEntrypoint.send
 
 ```python
-async def send(self, _params: abi.NotifySendParams) -> abi.NotifySent | None
+async def send(self, _params: abi.NotifySendParams) -> NotifySendResult | None
 ```
 
 Deliver one message to one destination (`NotifySent`).
@@ -3098,7 +3100,9 @@ Raise `rate_limited` (with `retryAfterMs` in the details when the
 service says when) or `unavailable` for a failure worth retrying; any
 other error fails this destination. Never log the message when
 `sensitive` is set, nor `addressJson`. `None` means the service
-gave no message id.
+took the message and gave no message id. `state` is `delivered`
+only when the recipient's own service is known to have it, and
+`ambiguous` when it may have gone out but the answer was lost.
 
 #### NotifierEntrypoint.validateDestination
 
@@ -3226,7 +3230,7 @@ destinations keep this default, which answers `unsupported`.
 class NotifyBinding
 ```
 
-`NOTIFY` binding, present when `plugin.toml` declares `[[notifications.types]]`.
+`NOTIFY` binding for `[[notifications.types]]` or `[notifier].delivery_reports`.
 
 The host routes each raise by the administrators' rules and each
 patron's preferences; the plugin never learns where it went. The adapter
@@ -3274,6 +3278,64 @@ Raise one declared notification type (`env.NOTIFY.raise`).
 **Raises**
 
 - `PluginError`: `invalid_params` for an undeclared type or a malformed raise, `forbidden` for a patron outside the account scope, `rate_limited` past the per-instance raise budget.
+
+#### NotifyBinding.report
+
+```python
+async def report(self, reports: list[NotifyReport]) -> abi.NotifyReported
+```
+
+Report what became of messages this instance sent (`env.NOTIFY.report`).
+
+Call it from a `[[webhooks]]` handler that has verified the
+service's signature. The host applies each `eventId` once and in
+any order.
+
+**Args**
+
+- `reports`: 1 to `MAX_NOTIFY_REPORTS` reports; `occurredAtMs` may be left out.
+
+**Returns**
+
+How many were `recorded` or `ignored`, and the `unmatched`
+event ids that name no message of this instance (offer those again
+later: a report can outrun the `send` it is about).
+
+**Raises**
+
+- `PluginError`: `invalid_params` for a malformed report, `forbidden` for a kind the manifest does not declare, `rate_limited` past the plugin's report budget.
+
+### NotifyReport
+
+```python
+class NotifyReport(TypedDict)
+```
+
+One report a notifier makes through [`NotifyBinding.report`](#notifybindingreport).
+
+**Attributes**
+
+- `eventId`: The service's id for this report; the host applies each id once per instance.
+- `kind`: What happened; must be listed in `[notifier].delivery_reports`.
+- `message`: The `providerId` or `messageId` the send answered.
+- `recipient`: Recipient key the report is about; leave out for the whole message.
+- `code`: Short machine code (`5.1.1`), never the service's own text.
+- `occurredAtMs`: When the service says it happened, in Unix milliseconds.
+
+### NotifySendResult
+
+```python
+class NotifySendResult(TypedDict, total=False)
+```
+
+What a notifier's `send` answers: any part of a `NotifySent`.
+
+**Attributes**
+
+- `providerId`: The service's id for the message, when it gives one.
+- `messageId`: The id the plugin itself gave the message, the same on every attempt.
+- `state`: How far the message got; `accepted` when left out. `deferred` and `rejected` are for `recipients` only: raise an error when the whole message was put off or refused.
+- `recipients`: What happened to each recipient of a message with several.
 
 ### OidcEntrypoint
 

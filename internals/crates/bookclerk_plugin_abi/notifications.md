@@ -6,7 +6,8 @@ Three things cross a trust boundary here, and each is checked by sans-IO
 code that the fuzz targets and the host share:
 
 - **A notifier's reply** to `Notifier.send` ([`classify_send_reply`](#classify_send_reply)):
-  delivered, retry later or failed for good. The plugin's error text is
+  sent (and how far it got), retry later or failed for good. The
+  plugin's error text is
   cut to a short single line ([`sanitize_reason`](#sanitize_reason)) before the delivery
   log stores it.
 - **A destination address document** ([`parse_address_document`](#parse_address_document)): the
@@ -18,7 +19,9 @@ code that the fuzz targets and the host share:
 - **A plugin's raise** on the `NOTIFY` binding ([`check_raise_params`](#check_raise_params)):
   a declared type id, labelled fields, an optional patron and a path
   inside the library.
-
+- **A notifier's delivery reports** on the same binding
+  ([`check_report_params`](#check_report_params)): what a service said about messages it had
+  accepted, by message id and event id.
 - **A notifier's deliverability report** ([`check_deliverability_report`](#check_deliverability_report)):
   the checks and advice shown to the operator, bounded and cut to
   single lines, with report links kept only when they are `https`.
@@ -32,11 +35,17 @@ an oversized body or a link to somewhere other than the library.
 | [`AddressFields`](#addressfields) | struct | The `address` object of a patron's `POST /api/me/notifications/destinations` body, as sent: a flat object of strings in which no key is written twice. JSON parsers keep the last of a repeated key, so a repeat is refused instead of silently dropping a value. The notifier's declared fields and `parse_address_document` check it further. |
 | [`NotifyAddress`](#notifyaddress) | struct | A destination address document: a flat JSON object of string values, keyed by the `[[notifier.address_fields]]` keys. Values may be secrets (a push subscription's auth key); the type never prints them. |
 | [`AddressFieldRule`](#addressfieldrule) | struct | One address field a notifier declares in `[[notifier.address_fields]]`. |
+| [`SentMessage`](#sentmessage) | struct | A `Notifier.send` success, checked. |
 | [`NotificationError`](#notificationerror) | enum | Why a notification request, message or reply was refused. |
+| [`WholeState`](#wholestate) | enum | How far a message without named recipients got. |
+| [`SentResult`](#sentresult) | enum | How far a sent message got. |
 | [`SendOutcome`](#sendoutcome) | enum | What the host does with one destination after a `Notifier.send` reply. |
 | [`is_notification_type_id`](#is_notification_type_id) | function | Whether `id` is a local notification type id: `a-z{0,63}`. |
 | [`is_qualified_notification_type`](#is_qualified_notification_type) | function | Whether `id` is a routed notification type id: a host type (`job_failed`) or a plugin type qualified by its plugin id (`ntfy_relay:sync_failed`, plugin ids being `[a-z0-9_]{2,32}`). |
 | [`is_notify_id`](#is_notify_id) | function | Whether `id` is a usable id: 1 to `MAX_NOTIFY_ID_BYTES` bytes of printable ASCII with no space. |
+| [`is_recipient_key`](#is_recipient_key) | function | Whether `key` may name one recipient of a message with several: 1 to `MAX_NOTIFY_RECIPIENT_KEY_BYTES` printable ASCII bytes, no spaces. |
+| [`is_notify_code`](#is_notify_code) | function | Whether `code` is a short machine code (`550 5.1.1`, `mailbox_full`): 1 to `MAX_NOTIFY_CODE_BYTES` ASCII letters, digits, spaces, `.`, `_` and `-`, starting and ending with a letter or digit. The alphabet has no `@`, so an address cannot reach the delivery log as a code. |
+| [`is_service_id`](#is_service_id) | function | Whether `id` may name a message or an event at a service: 1 to `MAX_NOTIFICATION_FIELD_BYTES` bytes of one line without control or layout characters. |
 | [`is_layout_char`](#is_layout_char) | function | Whether `c` breaks a line or reorders text without being a control character: the Unicode line and paragraph separators and the bidirectional marks, embeddings, overrides and isolates. A one-line value refuses them so it shows as written. |
 | [`check_link`](#check_link) | function | Checks an absolute link into the library: `https://host[:port]/...`, or `http://` only to `localhost`, `127.0.0.1` or `[::1]`; no credentials, no whitespace or control characters, at most `MAX_NOTIFICATION_FIELD_BYTES`. |
 | [`check_link_path`](#check_link_path) | function | Checks a path inside the library that the host will prefix with its public origin: starts with one `/`, no `//` at the start, no backslash, whitespace or control characters, at most `MAX_NOTIFICATION_FIELD_BYTES`. |
@@ -47,6 +56,7 @@ an oversized body or a link to somewhere other than the library.
 | [`check_validated`](#check_validated) | function | Checks a `Notifier.validateDestination` answer: a well-formed address document and an optional short single-line label. |
 | [`scoped_patron_id`](#scoped_patron_id) | function | The sans-IO half of the host's patron-scope check on a raise: the library user a raise's `patron_id` names, which the host then looks up as a holder of the invocation's store account. |
 | [`check_raise_params`](#check_raise_params) | function | Checks a raise a plugin sent on its `NOTIFY` binding. Whether the type is one the plugin declared, and whether the patron is inside the invocation's account scope, are the host's checks, since only it knows the manifest and the scope. |
+| [`check_report_params`](#check_report_params) | function | Checks the delivery reports a notifier sent on its `NOTIFY` binding. Whether the plugin declared the kinds, and whether each message is one its instance sent, are the host's checks. An empty `recipient` or `code` counts as absent, as it does on the wire. |
 | [`classify_send_reply`](#classify_send_reply) | function | Turns a `Notifier.send` reply into what the host does next. |
 | [`sanitize_reason`](#sanitize_reason) | function | Cuts a notifier's error text to one line of at most `MAX_NOTIFY_REASON_BYTES` bytes: control characters become spaces and the cut falls on a character boundary. |
 | [`cut_line`](#cut_line) | function | Cuts text to one line of at most `cap` bytes: control, line-separator and bidi characters become spaces, and the text ends before the first character that would pass the cap. The same rule as `sanitize_reason`, at another cap. |
@@ -59,6 +69,8 @@ an oversized body or a link to somewhere other than the library.
 | [`encode_notify_deliverability_reply_bytes`](#encode_notify_deliverability_reply_bytes) | function | Encodes a `NotifyDeliverabilityReply`, the inverse of `decode_notify_deliverability_reply_bytes`. |
 | [`decode_notify_raise_params_bytes`](#decode_notify_raise_params_bytes) | function | Decodes `NotifyRaiseParams` from an unpacked Cap'n Proto message, the form a plugin's raise crosses the plugin boundary in. |
 | [`encode_notify_raise_params_bytes`](#encode_notify_raise_params_bytes) | function | Encodes `NotifyRaiseParams`, the inverse of `decode_notify_raise_params_bytes`. |
+| [`decode_notify_report_params_bytes`](#decode_notify_report_params_bytes) | function | Decodes `NotifyReportParams` from an unpacked Cap'n Proto message, the form a native notifier's delivery reports cross the plugin boundary in. |
+| [`encode_notify_report_params_bytes`](#encode_notify_report_params_bytes) | function | Encodes `NotifyReportParams`, the inverse of `decode_notify_report_params_bytes`. |
 | [`MAX_NOTIFY_ID_BYTES`](#max_notify_id_bytes) | constant | Longest notification id, destination id or patron id, in bytes. Ids are printable ASCII without spaces. |
 | [`MAX_NOTIFICATION_TYPE_ID_BYTES`](#max_notification_type_id_bytes) | constant | Longest local notification type id (`job_failed`), in bytes; type ids follow the ABI identifier rule `a-z{0,63}`. |
 | [`MAX_NOTIFY_ADDRESS_KEYS`](#max_notify_address_keys) | constant | Most keys in one destination address document. |
@@ -155,6 +167,43 @@ One address field a notifier declares in `[[notifier.address_fields]]`.
 
 Implements: `Clone`, `Debug`, `Eq`, `PartialEq`
 
+### SentMessage
+
+```rust
+pub struct SentMessage {
+    pub provider_id: Option<String>,
+    pub message_id: Option<String>,
+    pub place: Option<String>,
+    pub result: SentResult,
+}
+```
+
+A `Notifier.send` success, checked.
+
+**Fields**
+
+- `provider_id`: The service's id for the message; dropped when malformed
+  ([`is_service_id`](#is_service_id)).
+- `message_id`: The id the notifier gave the message itself; dropped when malformed.
+- `place`: Where the message landed (`discord:channel:1234`); dropped when
+  malformed, as an id is.
+- `result`: How far it got.
+
+#### SentMessage::whole
+
+```rust
+pub fn whole(state: WholeState) -> Self
+```
+
+A message without ids or named recipients that got as far as
+`state`.
+
+##### Arguments
+
+* `state` - How far it got.
+
+Implements: `Clone`, `Debug`, `Eq`, `PartialEq`
+
 ## Enums
 
 ### NotificationError
@@ -173,6 +222,8 @@ pub enum NotificationError {
     UnknownAddressField(String),
     AddressKindMismatch,
     TooManyDeliverabilityEntries,
+    BadRecipients,
+    BadReportCount,
 }
 ```
 
@@ -200,14 +251,57 @@ Why a notification request, message or reply was refused.
 - `TooManyDeliverabilityEntries`: A deliverability report lists more than
   [`MAX_DELIVERABILITY_CHECKS`](README.md#max_deliverability_checks) checks or
   [`MAX_DELIVERABILITY_ADVICE`](README.md#max_deliverability_advice) pieces of advice.
+- `BadRecipients`: A send names more than [`MAX_NOTIFY_RECIPIENTS`](README.md#max_notify_recipients) recipients, or one
+  twice.
+- `BadReportCount`: A report call carries no report, or more than [`MAX_NOTIFY_REPORTS`](README.md#max_notify_reports).
 
 Implements: `Clone`, `Debug`, `Display`, `Eq`, `Error`, `From<NotificationError>`, `PartialEq`
+
+### WholeState
+
+```rust
+pub enum WholeState {
+    Accepted,
+    Delivered,
+    Ambiguous,
+}
+```
+
+How far a message without named recipients got.
+
+**Variants**
+
+- `Accepted`: The service took responsibility for it; whether it arrives is not
+  known.
+- `Delivered`: The recipient's service itself has it.
+- `Ambiguous`: Handed over with no answer: it may or may not have been accepted.
+
+Implements: `Clone`, `Copy`, `Debug`, `Eq`, `PartialEq`
+
+### SentResult
+
+```rust
+pub enum SentResult {
+    Whole(WholeState),
+    Recipients(Vec<NotifyRecipientResult>),
+}
+```
+
+How far a sent message got.
+
+**Variants**
+
+- `Whole`: The notifier did not tell recipients apart.
+- `Recipients`: One entry per recipient tried, at least one: well-formed distinct
+  keys, labels cut to one line, malformed codes dropped.
+
+Implements: `Clone`, `Debug`, `Eq`, `PartialEq`
 
 ### SendOutcome
 
 ```rust
 pub enum SendOutcome {
-    Delivered { provider_id: Option<String>, place: Option<String> },
+    Sent(SentMessage),
     Retry { after: Option<Duration>, reason: String },
     Failed { reason: String },
 }
@@ -217,12 +311,8 @@ What the host does with one destination after a `Notifier.send` reply.
 
 **Variants**
 
-- `Delivered`: Delivered; the service's id for the message, when it gave a usable
-  one.
-  - `provider_id`: Service message id, at most [`MAX_NOTIFICATION_FIELD_BYTES`](README.md#max_notification_field_bytes) of
-    printable text; dropped when malformed.
-  - `place`: Where the message landed (`discord:channel:1234`), under the
-    same rules as `provider_id`.
+- `Sent`: The notifier handed the message over, for at least some recipients
+  or without knowing.
 - `Retry`: Try again later.
   - `after`: How long the service asked for, capped at
     [`MAX_NOTIFY_RETRY_AFTER`](#max_notify_retry_after); `None` uses the job's backoff.
@@ -280,6 +370,61 @@ printable ASCII with no space.
 #### Arguments
 
 * `id` - The id to check.
+
+#### Returns
+
+True when the id is well formed.
+
+### is_recipient_key
+
+```rust
+pub fn is_recipient_key(key: &str) -> bool
+```
+
+Whether `key` may name one recipient of a message with several: 1 to
+[`MAX_NOTIFY_RECIPIENT_KEY_BYTES`](README.md#max_notify_recipient_key_bytes) printable ASCII bytes, no spaces.
+
+#### Arguments
+
+* `key` - The recipient key.
+
+#### Returns
+
+True when the key is well formed.
+
+### is_notify_code
+
+```rust
+pub fn is_notify_code(code: &str) -> bool
+```
+
+Whether `code` is a short machine code (`550 5.1.1`,
+`mailbox_full`): 1 to [`MAX_NOTIFY_CODE_BYTES`](README.md#max_notify_code_bytes) ASCII letters, digits,
+spaces, `.`, `_` and `-`, starting and ending with a letter or digit. The
+alphabet has no `@`, so an address cannot reach the delivery log as a
+code.
+
+#### Arguments
+
+* `code` - The code.
+
+#### Returns
+
+True when the code is well formed.
+
+### is_service_id
+
+```rust
+pub fn is_service_id(id: &str) -> bool
+```
+
+Whether `id` may name a message or an event at a service: 1 to
+[`MAX_NOTIFICATION_FIELD_BYTES`](README.md#max_notification_field_bytes) bytes of one line without control or
+[layout](#is_layout_char) characters.
+
+#### Arguments
+
+* `id` - The service's id.
 
 #### Returns
 
@@ -423,8 +568,9 @@ Checks a `Notifier.send` request before it leaves the host.
 
 #### Errors
 
-The message's [`check_message`](#check_message) error, a bad destination id, or an
-address that does not fit the destination kind.
+The message's [`check_message`](#check_message) error, a bad destination id, an
+address that does not fit the destination kind, or a malformed list of
+recipient keys.
 
 ### check_validated
 
@@ -494,6 +640,25 @@ the manifest and the scope.
 
 The first [`NotificationError`](#notificationerror) the raise breaks.
 
+### check_report_params
+
+```rust
+pub fn check_report_params(params: &NotifyReportParams) -> Result<(), NotificationError>
+```
+
+Checks the delivery reports a notifier sent on its `NOTIFY` binding.
+Whether the plugin declared the kinds, and whether each message is one
+its instance sent, are the host's checks. An empty `recipient` or `code`
+counts as absent, as it does on the wire.
+
+#### Arguments
+
+* `params` - The reports.
+
+#### Errors
+
+[`NotificationError::BadReportCount`](#notificationerror), or the first bad id or code.
+
 ### classify_send_reply
 
 ```rust
@@ -505,8 +670,12 @@ Turns a `Notifier.send` reply into what the host does next.
 `rate_limited`, `unavailable`, `deadline_exceeded` and `cancelled` are
 retried, `rate_limited` after the
 service's `retryAfterMs` when it gave one; every other error is a
-permanent failure for this destination. A delivered reply with a
-malformed provider id or place is still delivered, without it.
+permanent failure for this destination. A sent reply with a malformed
+id or place is still sent, without it; recipients past
+[`MAX_NOTIFY_RECIPIENTS`](README.md#max_notify_recipients), repeated or with a malformed key are dropped,
+and a reply left with none of the recipients it named is
+[`WholeState::Ambiguous`](#wholestate). A whole message answered `deferred` or
+`rejected`, which only a recipient may be, is retried or failed.
 
 #### Arguments
 
@@ -739,6 +908,48 @@ Encodes `NotifyRaiseParams`, the inverse of
 #### Arguments
 
 * `params` - The raise to encode.
+
+#### Returns
+
+The message bytes.
+
+#### Errors
+
+Returns the Cap'n Proto error the builder reports.
+
+### decode_notify_report_params_bytes
+
+```rust
+pub fn decode_notify_report_params_bytes(bytes: &[u8]) -> Result<NotifyReportParams>
+```
+
+Decodes `NotifyReportParams` from an unpacked Cap'n Proto message, the
+form a native notifier's delivery reports cross the plugin boundary in.
+
+#### Arguments
+
+* `bytes` - The message bytes.
+
+#### Returns
+
+The reports.
+
+#### Errors
+
+Returns the Cap'n Proto error the reader reports.
+
+### encode_notify_report_params_bytes
+
+```rust
+pub fn encode_notify_report_params_bytes(params: &NotifyReportParams) -> Result<Vec<u8>>
+```
+
+Encodes `NotifyReportParams`, the inverse of
+[`decode_notify_report_params_bytes`](#decode_notify_report_params_bytes).
+
+#### Arguments
+
+* `params` - The reports to encode.
 
 #### Returns
 
