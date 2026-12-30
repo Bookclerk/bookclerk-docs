@@ -3079,7 +3079,8 @@ adapters advertising `pluginDatabases` receive `binding` plus a
 collision-resistant `instanceId` on the public
 [`bookclerk_plugin_abi::DatabaseAdapterConfig`](../bookclerk_plugin_abi_wire/generated.md#databaseadapterconfig). Each provisioned unit
 is recorded in the `plugin_databases` registry (an existing row wins so
-a re-open never re-targets a binding).
+a re-open never re-targets a binding). A SQLite unit is recorded
+relative to the files dir, so it follows a library that moves.
 
 ##### Errors
 
