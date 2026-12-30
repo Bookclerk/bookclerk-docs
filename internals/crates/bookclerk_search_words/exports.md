@@ -17,8 +17,8 @@ interleave while the caller waits for its reads.
 | [`words_output`](#words_output) | function | Where the last call's answer starts. |
 | [`words_output_len`](#words_output_len) | function | Bytes of the last call's answer. |
 | [`words_load`](#words_load) | function | Takes one part of a model from the input: 0 `model.json`, 1 the first 16 bytes of the base rows, 2 their head, 3 the tokenizer, 4 the graph, 5 nothing, to finish. |
-| [`words_plan`](#words_plan) | function | Answers the blocks of the base rows the text in the input needs, as JSON `[{"offset", "bytes"}]`. |
-| [`words_vector`](#words_vector) | function | Answers a text's vector as little-endian 32-bit floats. The input is the text's length in bytes as a little-endian `u32`, the text, then the blocks `words_plan` named, in its order. |
+| [`words_plan`](#words_plan) | function | Answers the blocks of the base rows the text in the input needs, as JSON `[{"offset", "bytes"}]`. `as_role` is 0 for search words, 1 for a text to be found. |
+| [`words_vector`](#words_vector) | function | Answers a text's vector as little-endian 32-bit floats. The input is the text's length in bytes as a little-endian `u32`, the text, then the blocks `words_plan` named for the same role, in its order. |
 
 ## Functions
 
@@ -71,25 +71,26 @@ Takes one part of a model from the input: 0 `model.json`, 1 the first
 ### words_plan
 
 ```rust
-pub extern "C" fn words_plan() -> u32
+pub extern "C" fn words_plan(as_role: u32) -> u32
 ```
 
 Answers the blocks of the base rows the text in the input needs, as JSON
-`[{"offset", "bytes"}]`.
+`[{"offset", "bytes"}]`. `as_role` is 0 for search words, 1 for a text to
+be found.
 
 #### Returns
 
-0, or 1 when there is no model or the input is not UTF-8.
+0, or 1 when there is no model, no such role or the input is not UTF-8.
 
 ### words_vector
 
 ```rust
-pub extern "C" fn words_vector() -> u32
+pub extern "C" fn words_vector(as_role: u32) -> u32
 ```
 
 Answers a text's vector as little-endian 32-bit floats. The input is the
 text's length in bytes as a little-endian `u32`, the text, then the
-blocks [`words_plan`](#words_plan) named, in its order.
+blocks [`words_plan`](#words_plan) named for the same role, in its order.
 
 #### Returns
 

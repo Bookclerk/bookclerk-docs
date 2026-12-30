@@ -7,7 +7,7 @@ One model held in memory, except for its token rows.
 | [`Files`](#files) | struct | The files of a model the caller has to read. |
 | [`Block`](#block) | struct | A stretch of the base rows file. |
 | [`Loading`](#loading) | struct | A model whose files are still coming in. |
-| [`SearchModel`](#searchmodel) | struct | A model ready to run on search words. |
+| [`SearchModel`](#searchmodel) | struct | A model ready to run on search words and on texts to be found. |
 | [`WordsError`](#wordserror) | enum | Why a model could not be loaded or a text not turned into a vector. |
 
 ## Structs
@@ -167,19 +167,20 @@ pub struct SearchModel {
 }
 ```
 
-A model ready to run on search words.
+A model ready to run on search words and on texts to be found.
 
 #### SearchModel::plan
 
 ```rust
-pub fn plan(&self, text: &str) -> Result<Vec<Block>, WordsError>
+pub fn plan(&self, text: &str, role: Role) -> Result<Vec<Block>, WordsError>
 ```
 
 The blocks a text needs, each once, in file order.
 
 ##### Arguments
 
-* `text` - The search words.
+* `text` - The search words, or a text to be found.
+* `role` - Which of the two it is.
 
 ##### Errors
 
@@ -188,14 +189,14 @@ Not for a model [`Loading::finish`](#loadingfinish) accepted.
 #### SearchModel::vector
 
 ```rust
-pub fn vector(&self, text: &str, bytes: &[u8]) -> Result<Vec<f32>, WordsError>
+pub fn vector(&self, text: &str, role: Role, bytes: &[u8]) -> Result<Vec<f32>, WordsError>
 ```
 
 The vector of a text.
 
 ##### Arguments
 
-* `text` - The search words, as [`Self::plan`](#searchmodelplan) got them.
+* `text`, `role` - As [`Self::plan`](#searchmodelplan) got them.
 * `bytes` - The planned blocks' bytes, one after another.
 
 ##### Returns
