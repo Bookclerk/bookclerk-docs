@@ -164,7 +164,7 @@ is `bytes`. Interfaces are `Protocol` classes with `async` methods.
 | [`Activity`](#activity) | class | `ACTIVITY` binding: looks up and changes what patrons do with books: wishes, follows, progress, reading status, ratings and reviews. The host makes each change as the patron would, within what that patron may see, and publishes the event for it with this plugin as its origin. Each kind belongs to one consent scope (`activity.wishlist`, `activity.follows`, `activity.progress`, `activity.ratings`, `activity.reviews`); a call whose scope the operator did not approve answers `forbidden`. |
 | [`Patrons`](#patrons) | class | `PATRONS` binding: the library's patrons, and links between them and accounts elsewhere. A link is made only by the patron, who opens a one-time address, signs in and confirms, so nobody can claim to be someone else. |
 | [`Library`](#library) | class | `LIBRARY` binding: looks up the books the library knows, how far their downloads are, who has them, what their stored audio sounds like and what the stores say about them, and asks for a download. Each part belongs to one consent scope (`library.books`, `library.downloads`, `library.holdings`, `library.fingerprints`, `library.listings`); a call whose scope the operator did not approve answers `forbidden`. |
-| [`Discover`](#discover) | class | `DISCOVER` binding: books in the stores the library is connected to, and what the library recommends to a patron. Prices are never part of an answer, as a patron may not be allowed to see them. |
+| [`Discover`](#discover) | class | `DISCOVER` binding: books in the stores the library is connected to, and what the library recommends to a patron. Only `matches` answers prices, and only to a patron who may see them. |
 | [`EventConsumerSpec`](#eventconsumerspec) | class | One declared event consumer: a `[[events.consumers]]` row the default entrypoint's `event(batch)` handler accepts. |
 | [`PluginCapabilities`](#plugincapabilities) | class | Typed capability declaration returned by `describe()`. The host compares it with `plugin.toml` and the operator grant; widening is rejected at spawn. |
 | [`CatalogCapabilities`](#catalogcapabilities) | class | Catalog behaviours a storefront declares in `describe()`. Catalog search reads them instead of special-casing plugin ids; every flag defaults to false, so a guest that says nothing keeps the plain behaviour. |
@@ -624,6 +624,13 @@ is `bytes`. Interfaces are `Protocol` classes with `async` methods.
 | [`ShelfListReplyOk`](#shelflistreplyok) | class | `ShelfListReply` member `ok`. |
 | [`ShelfListReplyErr`](#shelflistreplyerr) | class | `ShelfListReply` member `err`. |
 | [`ShelfQuery`](#shelfquery) | class | Params of `Discover.shelf`. |
+| [`MatchBook`](#matchbook) | class | A book to match with a patron's taste, by what the plugin knows of it. The more it says, the better the match: a title alone says little. |
+| [`MatchQuery`](#matchquery) | class | Params of `Discover.matches`. |
+| [`BookOffer`](#bookoffer) | class | Where a book is sold. |
+| [`BookMatch`](#bookmatch) | class | How one book goes with a patron. |
+| [`BookMatches`](#bookmatches) | class | Success payload of `Discover.matches`. |
+| [`BookMatchesReplyOk`](#bookmatchesreplyok) | class | `BookMatchesReply` member `ok`. |
+| [`BookMatchesReplyErr`](#bookmatchesreplyerr) | class | `BookMatchesReply` member `err`. |
 | [`FetchedStream`](#fetchedstream) | class | One file of a fetched title, streamed to the host. The host drains the files one at a time in list order, each to `done`, so a guest holds at most one open transfer. |
 | [`PlainFetch`](#plainfetch) | class | Plain (DRM-free) fetch result. Sources always return decrypted media; DRM guests decrypt before responding. |
 | [`FetchTitleReplyOk`](#fetchtitlereplyok) | class | `FetchTitleReply` member `ok`. |
@@ -887,6 +894,7 @@ is `bytes`. Interfaces are `Protocol` classes with `async` methods.
 | [`ListingPageReply`](#listingpagereply) | constant | Result union of `Library.listings`. |
 | [`StoreBookPageReply`](#storebookpagereply) | constant | Result union of `Discover.search` and `Discover.shelf`. A shelf the patron does not have is `not_found`. |
 | [`ShelfListReply`](#shelflistreply) | constant | Result union of `Discover.shelves`. |
+| [`BookMatchesReply`](#bookmatchesreply) | constant | Result union of `Discover.matches`. |
 | [`FetchTitleReply`](#fetchtitlereply) | constant | Result union of `ContentSource.fetchTitle`. |
 | [`DbValue`](#dbvalue) | constant | One typed SQL cell or bind parameter. |
 | [`OptionalColumnReference`](#optionalcolumnreference) | constant | Per-column `REFERENCES` slot in `CreateTableSchema`. |
@@ -5370,8 +5378,8 @@ class Discover(Protocol)
 ```
 
 `DISCOVER` binding: books in the stores the library is connected to, and
-what the library recommends to a patron. Prices are never part of an answer,
-as a patron may not be allowed to see them.
+what the library recommends to a patron. Only `matches` answers prices, and
+only to a patron who may see them.
 
 #### Discover.search
 
@@ -5421,6 +5429,23 @@ The books on one shelf. Needs `discover.shelves:read`.
 **Returns**
 
 `StoreBookPageReply`
+
+#### Discover.matches
+
+```python
+async def matches(self, params: MatchQuery) -> BookMatchesReply
+```
+
+How well books from anywhere, such as a catalog, go with a patron's taste,
+and whether they have them. Needs `discover.matches:read`.
+
+**Args**
+
+- `params`: Whose taste, and the books.
+
+**Returns**
+
+`BookMatchesReply`
 
 ### EventConsumerSpec
 
@@ -12465,6 +12490,112 @@ Params of `Discover.shelf`.
 - `cursor`: The page's cursor of the call before; absent starts over. Omitted when absent (wire zero value).
 - `limit`: Most entries to return, at most `maxStoreBookPage`; 0 means that many. Omitted when absent (wire zero value).
 
+### MatchBook
+
+```python
+class MatchBook(TypedDict)
+```
+
+A book to match with a patron's taste, by what the plugin knows of it. The
+more it says, the better the match: a title alone says little.
+
+**Attributes**
+
+- `asin`: Its Audible ASIN. Omitted when absent (wire zero value).
+- `isbn`: Its ISBN. Omitted when absent (wire zero value).
+- `title`: Its title, never empty.
+- `authors`: Its authors, comma-separated. Omitted when absent (wire zero value).
+- `series`: Its series, comma-separated. Omitted when absent (wire zero value).
+- `genres`: Its genres, comma-separated. Omitted when absent (wire zero value).
+- `description`: Its synopsis. Omitted when absent (wire zero value).
+
+### MatchQuery
+
+```python
+class MatchQuery(TypedDict)
+```
+
+Params of `Discover.matches`.
+
+**Attributes**
+
+- `patronId`: Whose taste. A patron that is disabled or does not exist is refused.
+- `books`: The books, 1 to `maxMatchBooks`, or 1 to `maxOfferBooks` with `withOffers`. Their text takes at most `maxMatchTextBytes` together.
+- `withOffers`: Whether to look up where the patron can buy or hear each book, which asks the stores and takes some seconds.
+
+### BookOffer
+
+```python
+class BookOffer(TypedDict)
+```
+
+Where a book is sold.
+
+**Attributes**
+
+- `pluginKey`: Plugin key of the store.
+- `priceCents`: What the patron pays there in minor units of `currency`, the member price where they have an account; 0 is free.
+- `currency`: ISO 4217 code of the currency.
+- `url`: The store's `https` page of the book. Omitted when absent (wire zero value).
+
+### BookMatch
+
+```python
+class BookMatch(TypedDict)
+```
+
+How one book goes with a patron.
+
+**Attributes**
+
+- `known`: Whether `percent` is known. It is not without a taste of the patron's own or before the library could read the book's text.
+- `percent`: How well the book goes with their taste, 0 to 100; 0 when not known.
+- `held`: Whether the library has it where this patron can see it. Told by ASIN and ISBN alone, so `false` can also mean it is there as another edition.
+- `offers`: The lowest price the stores answered, at most one. Empty without `withOffers`, when no store answered a price, or when the patron may not see prices.
+- `sampleUrl`: A store's public `https` address of an audio sample, when asked `withOffers`. Never a part of the library's own copy. Omitted when absent (wire zero value).
+
+### BookMatches
+
+```python
+class BookMatches(TypedDict)
+```
+
+Success payload of `Discover.matches`.
+
+**Attributes**
+
+- `books`: One for each book, in the order asked.
+
+### BookMatchesReplyOk
+
+```python
+class BookMatchesReplyOk(TypedDict)
+```
+
+`BookMatchesReply` member `ok`.
+
+The matches.
+
+**Attributes**
+
+- `kind`: Always `"ok"`.
+- `value`: The matches.
+
+### BookMatchesReplyErr
+
+```python
+class BookMatchesReplyErr(TypedDict)
+```
+
+`BookMatchesReply` member `err`.
+
+Typed failure; `code` is a `PluginErrorCode` wire string.
+
+**Attributes**
+
+- `kind`: Always `"err"`.
+- `value`: Typed failure; `code` is a `PluginErrorCode` wire string.
+
 ### FetchedStream
 
 ```python
@@ -15819,6 +15950,14 @@ ShelfListReply = Union[ShelfListReplyOk, ShelfListReplyErr]
 ```
 
 Result union of `Discover.shelves`.
+
+### BookMatchesReply
+
+```python
+BookMatchesReply = Union[BookMatchesReplyOk, BookMatchesReplyErr]
+```
+
+Result union of `Discover.matches`.
 
 ### FetchTitleReply
 

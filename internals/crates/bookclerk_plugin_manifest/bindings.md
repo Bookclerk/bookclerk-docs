@@ -15,7 +15,7 @@ rows with the calls it finds in the plugin's sources.
 | [`BindingsManifest`](#bindingsmanifest) | struct | `[bindings]` of `plugin.toml`. |
 | [`LibraryBindings`](#librarybindings) | struct | `[bindings.library.*]`: one row for each part of `env.LIBRARY` the plugin calls. |
 | [`ActivityBindings`](#activitybindings) | struct | `[bindings.activity.*]`: one row for each part of `env.ACTIVITY` the plugin calls. |
-| [`DiscoverBindings`](#discoverbindings) | struct | `[bindings.discover.*]`: one row for each part of `env.DISCOVER` the plugin calls. Both are `read` only. |
+| [`DiscoverBindings`](#discoverbindings) | struct | `[bindings.discover.*]`: one row for each part of `env.DISCOVER` the plugin calls. All are `read` only. |
 | [`BindingRow`](#bindingrow) | struct | One `[bindings]` row for a part whose answers name nobody, or always do. |
 | [`IdentityBindingRow`](#identitybindingrow) | struct | One `[bindings]` row for a part that can also say who an entry is about. |
 | [`BindingAsk`](#bindingask) | struct | One `[bindings]` row, whichever table it is in. |
@@ -138,17 +138,20 @@ Implements: `Clone`, `Debug`, `Default`, `Deserialize<'de>`, `Eq`, `PartialEq`, 
 pub struct DiscoverBindings {
     pub search: Option<BindingRow>,
     pub shelves: Option<BindingRow>,
+    pub matches: Option<BindingRow>,
 }
 ```
 
 `[bindings.discover.*]`: one row for each part of `env.DISCOVER` the
-plugin calls. Both are `read` only.
+plugin calls. All are `read` only.
 
 **Fields**
 
 - `search`: Books in the connected stores, through `env.DISCOVER.search`.
 - `shelves`: What the library recommends to each patron, through
   `env.DISCOVER.shelves`.
+- `matches`: How well books go with a patron's taste, through
+  `env.DISCOVER.matches`.
 
 #### DiscoverBindings::is_default
 

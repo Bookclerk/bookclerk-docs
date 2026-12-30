@@ -75,7 +75,7 @@ RPC). Product spawn requires `plugin.toml` `api_version = 3`. There is no
 | [`ContentSource`](#contentsource) | trait | Storefront content source (not byte `Source`). |
 | [`Database`](#database) | trait | Database factory. Sessions cannot survive suspension. |
 | [`Destination`](#destination) | trait | Destination capability (storage). |
-| [`Discover`](#discover) | trait | Books in the stores and a patron's recommendations, granted on `Bindings::discover`. No answer carries a price. |
+| [`Discover`](#discover) | trait | Books in the stores and a patron's recommendations, granted on `Bindings::discover`. Only `Self::matches` answers prices, to a patron who may see them. |
 | [`EventConsumer`](#eventconsumer) | trait | `[[events.consumers]]` handler (`Entrypoints::event_consumer`). |
 | [`EventPublisher`](#eventpublisher) | trait | `EVENTS` binding: host-served outbox publisher (`Bindings::events`). |
 | [`GuestDatabase`](#guestdatabase) | trait | Host-granted SQL transport for job plugin authors (no `capabilities`). |
@@ -330,6 +330,8 @@ RPC). Product spawn requires `plugin.toml` `api_version = 3`. There is no
 | [`MAX_KV_METADATA_BYTES`](#max_kv_metadata_bytes) | constant | Largest `KvNamespace` metadata JSON text in bytes. |
 | [`MAX_KV_VALUE_BYTES`](#max_kv_value_bytes) | constant | Largest `KvNamespace` value in bytes (a `[[kv_namespaces]]` row may lower its own cap but never raise it past this). |
 | [`MAX_LIST_PAGE`](#max_list_page) | constant | Maximum objects in one `Destination.list` page. |
+| [`MAX_MATCH_BOOKS`](#max_match_books) | constant | Most books one `matches` call of the `DISCOVER` binding asks about. |
+| [`MAX_MATCH_TEXT_BYTES`](#max_match_text_bytes) | constant | Most UTF-8 bytes the text of all books of one `matches` call takes. |
 | [`MAX_MESSAGE_THEME_LOGO_BYTES`](#max_message_theme_logo_bytes) | constant | Largest `MessageThemeLogo.png`, in bytes. |
 | [`MAX_METADATA_AUDIO_FILES`](#max_metadata_audio_files) | constant | Most audio files a `MetadataFiles.render` request names. |
 | [`MAX_METADATA_FILE_BYTES`](#max_metadata_file_bytes) | constant | Largest metadata file `MetadataFiles.parse` reads and `MetadataFiles.render` returns, in bytes. |
@@ -359,6 +361,7 @@ RPC). Product spawn requires `plugin.toml` `api_version = 3`. There is no
 | [`MAX_OBSERVABILITY_QUERY_SKIP_KEYS`](#max_observability_query_skip_keys) | constant | Most `skipKeys` one observability query carries. |
 | [`MAX_OBSERVABILITY_QUERY_SQL_BYTES`](#max_observability_query_sql_bytes) | constant | Largest observability query SQL text, in UTF-8 bytes. |
 | [`MAX_OBSERVABILITY_RETRY_AFTER_MS`](#max_observability_retry_after_ms) | constant | Longest wait an observability retry may ask for, in milliseconds. |
+| [`MAX_OFFER_BOOKS`](#max_offer_books) | constant | Most books one `matches` call asks about with offers. |
 | [`MAX_ORIGIN_HEADERS`](#max_origin_headers) | constant | Most header fields on one `Origin.fetch` request, and separately on its response. |
 | [`MAX_ORIGIN_HEADER_BYTES`](#max_origin_header_bytes) | constant | Largest total UTF-8 bytes of header names and values on one `Origin.fetch` request, and separately on its response. |
 | [`MAX_ORIGIN_REFUSAL_BODY_BYTES`](#max_origin_refusal_body_bytes) | constant | Largest body of an `crate::OriginRefusal`: the library's answer to a WebSocket upgrade it did not accept. A longer body is cut to this. |
@@ -2990,11 +2993,19 @@ pub trait Discover {
     where
         Self: 'async_trait,
         'life0: 'async_trait,;
+    fn matches<'life0, 'async_trait>(
+        &'life0 self,
+        params: MatchQuery,
+    ) -> Pin<Box<dyn Future<Output = Result<BookMatches>> + 'async_trait>>
+    where
+        Self: 'async_trait,
+        'life0: 'async_trait,;
 }
 ```
 
 Books in the stores and a patron's recommendations, granted on
-[`Bindings::discover`](#bindings). No answer carries a price.
+[`Bindings::discover`](#bindings). Only [`Self::matches`](#discovermatches) answers prices, to a patron
+who may see them.
 
 #### Discover::search
 
@@ -3037,6 +3048,21 @@ where
 ```
 
 The books on one of them. Needs `discover.shelves:read`.
+
+#### Discover::matches
+
+```rust
+fn matches<'life0, 'async_trait>(
+    &'life0 self,
+    params: MatchQuery,
+) -> Pin<Box<dyn Future<Output = Result<BookMatches>> + 'async_trait>>
+where
+    Self: 'async_trait,
+    'life0: 'async_trait,
+```
+
+How well books go with a patron's taste, and whether they have them.
+Needs `discover.matches:read`.
 
 Implemented by: `DiscoverClient`
 
@@ -10419,6 +10445,22 @@ pub const MAX_LIST_PAGE: u32 = crate::plugin_capnp::MAX_LIST_PAGE;
 
 Maximum objects in one `Destination.list` page.
 
+### MAX_MATCH_BOOKS
+
+```rust
+pub const MAX_MATCH_BOOKS: u32 = crate::plugin_capnp::MAX_MATCH_BOOKS;
+```
+
+Most books one `matches` call of the `DISCOVER` binding asks about.
+
+### MAX_MATCH_TEXT_BYTES
+
+```rust
+pub const MAX_MATCH_TEXT_BYTES: u32 = crate::plugin_capnp::MAX_MATCH_TEXT_BYTES;
+```
+
+Most UTF-8 bytes the text of all books of one `matches` call takes.
+
 ### MAX_MESSAGE_THEME_LOGO_BYTES
 
 ```rust
@@ -10655,6 +10697,14 @@ pub const MAX_OBSERVABILITY_RETRY_AFTER_MS: u32 = crate::plugin_capnp::MAX_OBSER
 ```
 
 Longest wait an observability retry may ask for, in milliseconds.
+
+### MAX_OFFER_BOOKS
+
+```rust
+pub const MAX_OFFER_BOOKS: u32 = crate::plugin_capnp::MAX_OFFER_BOOKS;
+```
+
+Most books one `matches` call asks about with offers.
 
 ### MAX_ORIGIN_HEADERS
 

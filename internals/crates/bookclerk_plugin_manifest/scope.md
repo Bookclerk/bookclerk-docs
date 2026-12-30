@@ -203,6 +203,7 @@ pub enum ScopeArea {
     ActivityReviews,
     DiscoverSearch,
     DiscoverShelves,
+    DiscoverMatches,
     Patrons,
     Plugins { event: String, from: Option<String> },
 }
@@ -224,6 +225,7 @@ What a scope is about: one leaf of the scope tree.
 - `ActivityReviews`: `activity.reviews`: that a review exists, never its words.
 - `DiscoverSearch`: `discover.search`: books in the stores.
 - `DiscoverShelves`: `discover.shelves`: what the library recommends to each patron.
+- `DiscoverMatches`: `discover.matches`: how books go with each patron's taste.
 - `Patrons`: `patrons`: the patrons by name, and their links to outside accounts.
 - `Plugins`: `plugins.<event>`: an event plugins publish.
   - `event`: Event type (snake_case, not one of the host's).

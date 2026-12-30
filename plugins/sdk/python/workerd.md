@@ -1951,8 +1951,9 @@ class DiscoverBinding
 
 `DISCOVER` binding, present when an Administrator approved any part of it.
 
-A plugin asks for `[bindings.discover.search]` and
-`[bindings.discover.shelves]`. No answer carries a price. Every method
+A plugin asks for `[bindings.discover.search]`,
+`[bindings.discover.shelves]` and `[bindings.discover.matches]`. Only
+`matches` answers prices, to a patron who may see them. Every method
 raises [`PluginError`](#pluginerror) as [`LibraryBinding`](#librarybinding)'s do, with
 `DISCOVER_CALLS_PER_MINUTE` as its budget.
 
@@ -1992,6 +1993,33 @@ Search the stores the library is connected to (`discover.search:read`).
 
 One page, the best first. With `for_patron` it can hold fewer
 books than asked for, or none, while more follow.
+
+#### DiscoverBinding.matches
+
+```python
+async def matches(
+    self,
+    patron_id: str,
+    books: Sequence[abi.MatchBook],
+    *,
+    with_offers: bool=False,
+) -> list[abi.BookMatch]
+```
+
+Say how well books go with a patron's taste (`discover.matches:read`).
+
+Also says whether the library has them where that patron can see it.
+Keep the answer between you and that patron: it tells what they like.
+
+**Args**
+
+- `patron_id`: Whose taste.
+- `books`: The books, from anywhere, at most `MAX_MATCH_BOOKS`.
+- `with_offers`: Also ask the stores where the patron can buy or hear each, for at most `MAX_OFFER_BOOKS` books.
+
+**Returns**
+
+One match for each book, in the order asked.
 
 ### DiscoverShelves
 

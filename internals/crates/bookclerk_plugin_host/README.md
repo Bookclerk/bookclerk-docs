@@ -1074,6 +1074,18 @@ pub trait LibraryServices: Send + Sync {
         'life1: 'async_trait,
         'life2: 'async_trait,
         'life3: 'async_trait,;
+    fn matches<'life0, 'life1, 'life2, 'async_trait>(
+        &'life0 self,
+        library: &'life1 LibraryStore,
+        patron: i64,
+        scope: Option<WorkScope>,
+        query: &'life2 MatchQuery,
+    ) -> Pin<Box<dyn Future<Output = Result<BookMatches, PluginError>> + Send + 'async_trait>>
+    where
+        Self: 'async_trait,
+        'life0: 'async_trait,
+        'life1: 'async_trait,
+        'life2: 'async_trait,;
 }
 ```
 
@@ -1218,6 +1230,38 @@ As [`Self::shelves`](#libraryservicesshelves), with the shelf's id and the check
 
 `not_found` for a shelf the patron does not have, `invalid_cursor`
 for a cursor this did not answer.
+
+#### LibraryServices::matches
+
+```rust
+fn matches<'life0, 'life1, 'life2, 'async_trait>(
+    &'life0 self,
+    library: &'life1 LibraryStore,
+    patron: i64,
+    scope: Option<WorkScope>,
+    query: &'life2 MatchQuery,
+) -> Pin<Box<dyn Future<Output = Result<BookMatches, PluginError>> + Send + 'async_trait>>
+where
+    Self: 'async_trait,
+    'life0: 'async_trait,
+    'life1: 'async_trait,
+    'life2: 'async_trait,
+```
+
+How well books go with a patron's taste, whether the library has them
+for them and, when asked, where they can buy or hear them.
+
+##### Arguments
+
+As [`Self::shelves`](#libraryservicesshelves), with the checked books.
+
+##### Returns
+
+One match for each book, in order.
+
+##### Errors
+
+`unavailable` when the library cannot be read.
 
 ### SocketSink
 

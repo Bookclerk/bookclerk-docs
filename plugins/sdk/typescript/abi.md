@@ -1848,6 +1848,28 @@ Maximum objects in one `Destination.list` page.
 
 ***
 
+### MAX\_MATCH\_BOOKS
+
+```ts
+const MAX_MATCH_BOOKS: 48;
+```
+
+Most books one `Discover.matches` call asks about.
+
+***
+
+### MAX\_MATCH\_TEXT\_BYTES
+
+```ts
+const MAX_MATCH_TEXT_BYTES: 32768;
+```
+
+Most bytes of UTF-8 all text of the books of one `Discover.matches` call
+takes together. Shorten each synopsis to fit: its first paragraph says
+most.
+
+***
+
 ### MAX\_MESSAGE\_THEME\_LOGO\_BYTES
 
 ```ts
@@ -2207,6 +2229,17 @@ const MAX_OBSERVABILITY_RETRY_AFTER_MS: 300000;
 
 Longest wait an `ObservabilityOutcome.retry` may ask for, in milliseconds;
 a longer `retryAfterMs` is cut to it.
+
+***
+
+### MAX\_OFFER\_BOOKS
+
+```ts
+const MAX_OFFER_BOOKS: 5;
+```
+
+Most books one `Discover.matches` call asks about with `withOffers`, since
+the stores are asked for each.
 
 ***
 

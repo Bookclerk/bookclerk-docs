@@ -31,6 +31,8 @@ exists and what they may see are the host's checks: only it knows.
 | [`check_store_search`](#check_store_search) | function | Checks a search of the stores. |
 | [`check_shelf_patron`](#check_shelf_patron) | function | Checks the patron whose shelves are asked for. |
 | [`check_shelf_query`](#check_shelf_query) | function | Checks a lookup of one shelf. |
+| [`check_match_query`](#check_match_query) | function | Checks an ask about how books go with a patron's taste. |
+| [`check_book_matches`](#check_book_matches) | function | Checks what the host answers to `asked`: one match for each book, none over 100 percent, and offers only when they were asked for. |
 | [`check_book_page`](#check_book_page) | function | Checks a page of books. |
 | [`check_name_page`](#check_name_page) | function | Checks a page of names. |
 | [`check_store_book_page`](#check_store_book_page) | function | Checks a page of store books. |
@@ -158,6 +160,7 @@ pub enum LibraryArea {
     Listings,
     Search,
     Shelves,
+    Matches,
 }
 ```
 
@@ -173,6 +176,7 @@ consent scopes.
 - `Listings`: What the stores say about the editions held.
 - `Search`: Books in the stores.
 - `Shelves`: What the library recommends to a patron.
+- `Matches`: How books go with a patron's taste.
 
 #### LibraryArea::LIBRARY
 
@@ -185,7 +189,7 @@ The areas of `env.LIBRARY`.
 #### LibraryArea::DISCOVER
 
 ```rust
-pub const DISCOVER: [Self; 2] = _
+pub const DISCOVER: [Self; 3] = _
 ```
 
 The areas of `env.DISCOVER`.
@@ -377,6 +381,38 @@ Checks a lookup of one shelf.
 
 `invalid_params` for a malformed patron or shelf id or a limit over
 `maxStoreBookPage`; `invalid_cursor` for a malformed cursor.
+
+### check_match_query
+
+```rust
+pub fn check_match_query(params: &MatchQuery) -> Result<i64>
+```
+
+Checks an ask about how books go with a patron's taste.
+
+#### Returns
+
+Whose taste.
+
+#### Errors
+
+`invalid_params` for a malformed patron id, no books or too many, a book
+without a title, a malformed ASIN or ISBN, or more text than
+`maxMatchTextBytes`.
+
+### check_book_matches
+
+```rust
+pub fn check_book_matches(answer: &BookMatches, asked: &MatchQuery) -> Result<()>
+```
+
+Checks what the host answers to `asked`: one match for each book, none
+over 100 percent, and offers only when they were asked for.
+
+#### Errors
+
+`internal`, which is a fault of the host; nothing of the answer reaches
+the plugin.
 
 ### check_book_page
 

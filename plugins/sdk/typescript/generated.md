@@ -1876,6 +1876,118 @@ Omitted when absent (wire zero value).
 
 ***
 
+### BookMatch
+
+How one book goes with a patron.
+
+#### Properties
+
+##### held
+
+```ts
+held: boolean;
+```
+
+Whether the library has it where this patron can see it. Told by ASIN and
+ISBN alone, so `false` can also mean it is there as another edition.
+
+##### known
+
+```ts
+known: boolean;
+```
+
+Whether `percent` is known. It is not without a taste of the patron's own
+or before the library could read the book's text.
+
+##### offers
+
+```ts
+offers: BookOffer[];
+```
+
+The lowest price the stores answered, at most one. Empty without
+`withOffers`, when no store answered a price, or when the patron may not
+see prices.
+
+##### percent
+
+```ts
+percent: number;
+```
+
+How well the book goes with their taste, 0 to 100; 0 when not known.
+
+##### sampleUrl?
+
+```ts
+sampleUrl?: string;
+```
+
+A store's public `https` address of an audio sample, when asked
+`withOffers`. Never a part of the library's own copy.
+Omitted when absent (wire zero value).
+
+***
+
+### BookMatches
+
+Success payload of `Discover.matches`.
+
+#### Properties
+
+##### books
+
+```ts
+books: BookMatch[];
+```
+
+One for each book, in the order asked.
+
+***
+
+### BookOffer
+
+Where a book is sold.
+
+#### Properties
+
+##### currency
+
+```ts
+currency: string;
+```
+
+ISO 4217 code of the currency.
+
+##### pluginKey
+
+```ts
+pluginKey: string;
+```
+
+Plugin key of the store.
+
+##### priceCents
+
+```ts
+priceCents: number;
+```
+
+What the patron pays there in minor units of `currency`, the member price
+where they have an account; 0 is free.
+
+##### url?
+
+```ts
+url?: string;
+```
+
+The store's `https` page of the book.
+Omitted when absent (wire zero value).
+
+***
+
 ### BookPage
 
 Success payload of `Library.search`.
@@ -5087,10 +5199,31 @@ Human-readable probe lines.
 ### Discover
 
 `DISCOVER` binding: books in the stores the library is connected to, and
-what the library recommends to a patron. Prices are never part of an answer,
-as a patron may not be allowed to see them.
+what the library recommends to a patron. Only `matches` answers prices, and
+only to a patron who may see them.
 
 #### Methods
+
+##### matches()
+
+```ts
+matches(params): Promise<BookMatchesReply>;
+```
+
+How well books from anywhere, such as a catalog, go with a patron's taste,
+and whether they have them. Needs `discover.matches:read`.
+
+###### Parameters
+
+| Parameter | Type | Description |
+| ------ | ------ | ------ |
+| `params` | [`MatchQuery`](#matchquery) | Whose taste, and the books. |
+
+###### Returns
+
+`Promise`\<[`BookMatchesReply`](#bookmatchesreply)\>
+
+[BookMatchesReply](#bookmatchesreply)
 
 ##### search()
 
@@ -9959,6 +10092,111 @@ url: string;
 Browser URL the person should open: a path under
 `LoginParams.signIn.path` (the host serves it on the library's origin),
 or an absolute `https://` URL of the provider's own page.
+
+***
+
+### MatchBook
+
+A book to match with a patron's taste, by what the plugin knows of it. The
+more it says, the better the match: a title alone says little.
+
+#### Properties
+
+##### asin?
+
+```ts
+asin?: string;
+```
+
+Its Audible ASIN.
+Omitted when absent (wire zero value).
+
+##### authors?
+
+```ts
+authors?: string;
+```
+
+Its authors, comma-separated.
+Omitted when absent (wire zero value).
+
+##### description?
+
+```ts
+description?: string;
+```
+
+Its synopsis.
+Omitted when absent (wire zero value).
+
+##### genres?
+
+```ts
+genres?: string;
+```
+
+Its genres, comma-separated.
+Omitted when absent (wire zero value).
+
+##### isbn?
+
+```ts
+isbn?: string;
+```
+
+Its ISBN.
+Omitted when absent (wire zero value).
+
+##### series?
+
+```ts
+series?: string;
+```
+
+Its series, comma-separated.
+Omitted when absent (wire zero value).
+
+##### title
+
+```ts
+title: string;
+```
+
+Its title, never empty.
+
+***
+
+### MatchQuery
+
+Params of `Discover.matches`.
+
+#### Properties
+
+##### books
+
+```ts
+books: MatchBook[];
+```
+
+The books, 1 to `maxMatchBooks`, or 1 to `maxOfferBooks` with
+`withOffers`. Their text takes at most `maxMatchTextBytes` together.
+
+##### patronId
+
+```ts
+patronId: string;
+```
+
+Whose taste. A patron that is disabled or does not exist is refused.
+
+##### withOffers
+
+```ts
+withOffers: boolean;
+```
+
+Whether to look up where the patron can buy or hear each book, which asks
+the stores and takes some seconds.
 
 ***
 
@@ -20651,6 +20889,24 @@ type AiRunReply =
 Result union of `AiModels.run` and `AiRunner.run`. A model the plugin
 does not serve is `not_found`; an input for another task is
 `invalid_params`; a caller without the grant gets `forbidden`.
+
+***
+
+### BookMatchesReply
+
+```ts
+type BookMatchesReply = 
+  | {
+  kind: "ok";
+  value: BookMatches;
+}
+  | {
+  kind: "err";
+  value: PluginError;
+};
+```
+
+Result union of `Discover.matches`.
 
 ***
 

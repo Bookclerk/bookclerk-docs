@@ -153,6 +153,9 @@ Included at crate root because `capnpc` emits `crate::plugin_capnp` paths.
 | [`LIBRARY_CALLS_PER_MINUTE`](#library_calls_per_minute) | constant |  |
 | [`DISCOVER_CALLS_PER_MINUTE`](#discover_calls_per_minute) | constant |  |
 | [`MAX_STORE_BOOK_PAGE`](#max_store_book_page) | constant |  |
+| [`MAX_MATCH_BOOKS`](#max_match_books) | constant |  |
+| [`MAX_OFFER_BOOKS`](#max_offer_books) | constant |  |
+| [`MAX_MATCH_TEXT_BYTES`](#max_match_text_bytes) | constant |  |
 | [`MAX_SEARCH_TEXT_BYTES`](#max_search_text_bytes) | constant |  |
 | [`MAX_FINGERPRINT_FILES`](#max_fingerprint_files) | constant |  |
 | [`MAX_FINGERPRINT_READ_BYTES`](#max_fingerprint_read_bytes) | constant |  |
@@ -750,6 +753,12 @@ Included at crate root because `capnpc` emits `crate::plugin_capnp` paths.
 - [`shelf_list`](shelf_list.md)
 - [`shelf_list_reply`](shelf_list_reply.md)
 - [`shelf_query`](shelf_query.md)
+- [`match_book`](match_book.md)
+- [`match_query`](match_query.md)
+- [`book_offer`](book_offer.md)
+- [`book_match`](book_match.md)
+- [`book_matches`](book_matches.md)
+- [`book_matches_reply`](book_matches_reply.md)
 - [`fetched_stream`](fetched_stream.md)
 - [`plain_fetch`](plain_fetch.md)
 - [`fetch_title_reply`](fetch_title_reply.md)
@@ -2166,6 +2175,24 @@ pub const DISCOVER_CALLS_PER_MINUTE: u32 = 20;
 
 ```rust
 pub const MAX_STORE_BOOK_PAGE: u32 = 48;
+```
+
+### MAX_MATCH_BOOKS
+
+```rust
+pub const MAX_MATCH_BOOKS: u32 = 48;
+```
+
+### MAX_OFFER_BOOKS
+
+```rust
+pub const MAX_OFFER_BOOKS: u32 = 5;
+```
+
+### MAX_MATCH_TEXT_BYTES
+
+```rust
+pub const MAX_MATCH_TEXT_BYTES: u32 = 32768;
 ```
 
 ### MAX_SEARCH_TEXT_BYTES

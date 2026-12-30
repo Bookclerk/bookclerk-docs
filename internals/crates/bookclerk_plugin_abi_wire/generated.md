@@ -281,6 +281,11 @@ the capnpc builders and readers. `$optional` scalars are `Option<T>`
 | [`ShelfInfo`](#shelfinfo) | struct | One shelf recommended to a patron. |
 | [`ShelfList`](#shelflist) | struct | Success payload of `Discover.shelves`. |
 | [`ShelfQuery`](#shelfquery) | struct | Params of `Discover.shelf`. |
+| [`MatchBook`](#matchbook) | struct | A book to match with a patron's taste, by what the plugin knows of it. The more it says, the better the match: a title alone says little. |
+| [`MatchQuery`](#matchquery) | struct | Params of `Discover.matches`. |
+| [`BookOffer`](#bookoffer) | struct | Where a book is sold. |
+| [`BookMatch`](#bookmatch) | struct | How one book goes with a patron. |
+| [`BookMatches`](#bookmatches) | struct | Success payload of `Discover.matches`. |
 | [`Entrypoint`](#entrypoint) | enum | Named entrypoint a plugin exports (Cloudflare Workers named-entrypoint analogue). Each value is a capability the host calls over RPC; triggers on the default entrypoint (`event`, `job`) are declared separately. |
 | [`PersonalMatch`](#personalmatch) | enum | How `readPersonalState` and `writePersonalState` name titles. |
 | [`RatingScaleKind`](#ratingscalekind) | enum | What kind of scale a store rates titles on. |
@@ -1056,6 +1061,18 @@ the capnpc builders and readers. `$optional` scalars are `Option<T>`
 | [`read_shelf_list_reply`](#read_shelf_list_reply) | function | Decode a `ShelfListReply` union into a typed result. |
 | [`write_shelf_query`](#write_shelf_query) | function | Encode a `ShelfQuery` onto a Cap'n Proto builder. |
 | [`read_shelf_query`](#read_shelf_query) | function | Decode a `ShelfQuery` from a Cap'n Proto reader. |
+| [`write_match_book`](#write_match_book) | function | Encode a `MatchBook` onto a Cap'n Proto builder. |
+| [`read_match_book`](#read_match_book) | function | Decode a `MatchBook` from a Cap'n Proto reader. |
+| [`write_match_query`](#write_match_query) | function | Encode a `MatchQuery` onto a Cap'n Proto builder. |
+| [`read_match_query`](#read_match_query) | function | Decode a `MatchQuery` from a Cap'n Proto reader. |
+| [`write_book_offer`](#write_book_offer) | function | Encode a `BookOffer` onto a Cap'n Proto builder. |
+| [`read_book_offer`](#read_book_offer) | function | Decode a `BookOffer` from a Cap'n Proto reader. |
+| [`write_book_match`](#write_book_match) | function | Encode a `BookMatch` onto a Cap'n Proto builder. |
+| [`read_book_match`](#read_book_match) | function | Decode a `BookMatch` from a Cap'n Proto reader. |
+| [`write_book_matches`](#write_book_matches) | function | Encode a `BookMatches` onto a Cap'n Proto builder. |
+| [`read_book_matches`](#read_book_matches) | function | Decode a `BookMatches` from a Cap'n Proto reader. |
+| [`write_book_matches_reply`](#write_book_matches_reply) | function | Encode a `BookMatchesReply` union from a typed result. |
+| [`read_book_matches_reply`](#read_book_matches_reply) | function | Decode a `BookMatchesReply` union into a typed result. |
 | [`read_any_message`](#read_any_message) | function | Decodes `bytes` as an unpacked single-segment Cap'n Proto message whose root is the struct `selector` names, through that struct's `read_*` codec, and drops the result. |
 | [`roundtrip_any_message`](#roundtrip_any_message) | function | Decodes `bytes` as the struct `selector` names (as `read_any_message` does), writes the value back through that struct's `write_*` codec, decodes the result and requires it to equal the first value. |
 | [`READ_ANY_COUNT`](#read_any_count) | constant | Number of root structs `read_any_message` can decode; selectors are `0..READ_ANY_COUNT` in schema order. |
@@ -8176,6 +8193,133 @@ Params of `Discover.shelf`.
   `None` when absent (wire zero value).
 - `limit`: Most entries to return, at most `maxStoreBookPage`; 0 means that many.
   `None` when absent (wire zero value).
+
+Implements: `Clone`, `Debug`, `Default`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`
+
+### MatchBook
+
+```rust
+pub struct MatchBook {
+    pub asin: Option<String>,
+    pub isbn: Option<String>,
+    pub title: String,
+    pub authors: Option<String>,
+    pub series: Option<String>,
+    pub genres: Option<String>,
+    pub description: Option<String>,
+}
+```
+
+A book to match with a patron's taste, by what the plugin knows of it. The
+more it says, the better the match: a title alone says little.
+
+**Fields**
+
+- `asin`: Its Audible ASIN.
+  `None` when absent (wire zero value).
+- `isbn`: Its ISBN.
+  `None` when absent (wire zero value).
+- `title`: Its title, never empty.
+- `authors`: Its authors, comma-separated.
+  `None` when absent (wire zero value).
+- `series`: Its series, comma-separated.
+  `None` when absent (wire zero value).
+- `genres`: Its genres, comma-separated.
+  `None` when absent (wire zero value).
+- `description`: Its synopsis.
+  `None` when absent (wire zero value).
+
+Implements: `Clone`, `Debug`, `Default`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`
+
+### MatchQuery
+
+```rust
+pub struct MatchQuery {
+    pub patron_id: String,
+    pub books: Vec<MatchBook>,
+    pub with_offers: bool,
+}
+```
+
+Params of `Discover.matches`.
+
+**Fields**
+
+- `patron_id`: Whose taste. A patron that is disabled or does not exist is refused.
+- `books`: The books, 1 to `maxMatchBooks`, or 1 to `maxOfferBooks` with
+  `withOffers`. Their text takes at most `maxMatchTextBytes` together.
+- `with_offers`: Whether to look up where the patron can buy or hear each book, which asks
+  the stores and takes some seconds.
+
+Implements: `Clone`, `Debug`, `Default`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`
+
+### BookOffer
+
+```rust
+pub struct BookOffer {
+    pub plugin_key: String,
+    pub price_cents: u32,
+    pub currency: String,
+    pub url: Option<String>,
+}
+```
+
+Where a book is sold.
+
+**Fields**
+
+- `plugin_key`: Plugin key of the store.
+- `price_cents`: What the patron pays there in minor units of `currency`, the member price
+  where they have an account; 0 is free.
+- `currency`: ISO 4217 code of the currency.
+- `url`: The store's `https` page of the book.
+  `None` when absent (wire zero value).
+
+Implements: `Clone`, `Debug`, `Default`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`
+
+### BookMatch
+
+```rust
+pub struct BookMatch {
+    pub known: bool,
+    pub percent: u32,
+    pub held: bool,
+    pub offers: Vec<BookOffer>,
+    pub sample_url: Option<String>,
+}
+```
+
+How one book goes with a patron.
+
+**Fields**
+
+- `known`: Whether `percent` is known. It is not without a taste of the patron's own
+  or before the library could read the book's text.
+- `percent`: How well the book goes with their taste, 0 to 100; 0 when not known.
+- `held`: Whether the library has it where this patron can see it. Told by ASIN and
+  ISBN alone, so `false` can also mean it is there as another edition.
+- `offers`: The lowest price the stores answered, at most one. Empty without
+  `withOffers`, when no store answered a price, or when the patron may not
+  see prices.
+- `sample_url`: A store's public `https` address of an audio sample, when asked
+  `withOffers`. Never a part of the library's own copy.
+  `None` when absent (wire zero value).
+
+Implements: `Clone`, `Debug`, `Default`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`
+
+### BookMatches
+
+```rust
+pub struct BookMatches {
+    pub books: Vec<BookMatch>,
+}
+```
+
+Success payload of `Discover.matches`.
+
+**Fields**
+
+- `books`: One for each book, in the order asked.
 
 Implements: `Clone`, `Debug`, `Default`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`
 
@@ -19629,6 +19773,154 @@ Decode a [`ShelfQuery`](#shelfquery) from a Cap'n Proto reader.
 
 Returns a Cap'n Proto error when a text field is not UTF-8 or a pointer is malformed.
 
+### write_match_book
+
+```rust
+pub fn write_match_book(b: Builder<'_>, v: &MatchBook) -> Result<()>
+```
+
+Encode a [`MatchBook`](#matchbook) onto a Cap'n Proto builder.
+
+#### Errors
+
+Returns a Cap'n Proto error when a list is too long or a nested field cannot be encoded.
+
+### read_match_book
+
+```rust
+pub fn read_match_book(r: Reader<'_>) -> Result<MatchBook>
+```
+
+Decode a [`MatchBook`](#matchbook) from a Cap'n Proto reader.
+
+#### Errors
+
+Returns a Cap'n Proto error when a text field is not UTF-8 or a pointer is malformed.
+
+### write_match_query
+
+```rust
+pub fn write_match_query(b: Builder<'_>, v: &MatchQuery) -> Result<()>
+```
+
+Encode a [`MatchQuery`](#matchquery) onto a Cap'n Proto builder.
+
+#### Errors
+
+Returns a Cap'n Proto error when a list is too long or a nested field cannot be encoded.
+
+### read_match_query
+
+```rust
+pub fn read_match_query(r: Reader<'_>) -> Result<MatchQuery>
+```
+
+Decode a [`MatchQuery`](#matchquery) from a Cap'n Proto reader.
+
+#### Errors
+
+Returns a Cap'n Proto error when a text field is not UTF-8 or a pointer is malformed.
+
+### write_book_offer
+
+```rust
+pub fn write_book_offer(b: Builder<'_>, v: &BookOffer) -> Result<()>
+```
+
+Encode a [`BookOffer`](#bookoffer) onto a Cap'n Proto builder.
+
+#### Errors
+
+Returns a Cap'n Proto error when a list is too long or a nested field cannot be encoded.
+
+### read_book_offer
+
+```rust
+pub fn read_book_offer(r: Reader<'_>) -> Result<BookOffer>
+```
+
+Decode a [`BookOffer`](#bookoffer) from a Cap'n Proto reader.
+
+#### Errors
+
+Returns a Cap'n Proto error when a text field is not UTF-8 or a pointer is malformed.
+
+### write_book_match
+
+```rust
+pub fn write_book_match(b: Builder<'_>, v: &BookMatch) -> Result<()>
+```
+
+Encode a [`BookMatch`](#bookmatch) onto a Cap'n Proto builder.
+
+#### Errors
+
+Returns a Cap'n Proto error when a list is too long or a nested field cannot be encoded.
+
+### read_book_match
+
+```rust
+pub fn read_book_match(r: Reader<'_>) -> Result<BookMatch>
+```
+
+Decode a [`BookMatch`](#bookmatch) from a Cap'n Proto reader.
+
+#### Errors
+
+Returns a Cap'n Proto error when a text field is not UTF-8 or a pointer is malformed.
+
+### write_book_matches
+
+```rust
+pub fn write_book_matches(b: Builder<'_>, v: &BookMatches) -> Result<()>
+```
+
+Encode a [`BookMatches`](#bookmatches) onto a Cap'n Proto builder.
+
+#### Errors
+
+Returns a Cap'n Proto error when a list is too long or a nested field cannot be encoded.
+
+### read_book_matches
+
+```rust
+pub fn read_book_matches(r: Reader<'_>) -> Result<BookMatches>
+```
+
+Decode a [`BookMatches`](#bookmatches) from a Cap'n Proto reader.
+
+#### Errors
+
+Returns a Cap'n Proto error when a text field is not UTF-8 or a pointer is malformed.
+
+### write_book_matches_reply
+
+```rust
+pub fn write_book_matches_reply(
+    b: Builder<'_>,
+    v: &Result<BookMatches, PluginError>,
+) -> Result<()>
+```
+
+Encode a `BookMatchesReply` union from a typed result.
+
+#### Errors
+
+Returns a Cap'n Proto error when a nested field cannot be encoded.
+
+### read_book_matches_reply
+
+```rust
+pub fn read_book_matches_reply(r: Reader<'_>) -> Result<Result<BookMatches, PluginError>>
+```
+
+Decode a `BookMatchesReply` union into a typed result.
+
+#### Errors
+
+Returns a Cap'n Proto error when the discriminant names no known arm or a
+field is malformed. A default (all-zero) union reads as its first arm.
+
 ### read_any_message
 
 ```rust
@@ -19681,7 +19973,7 @@ when the decoded value does not survive `write_*` then `read_*` intact.
 ### READ_ANY_COUNT
 
 ```rust
-pub const READ_ANY_COUNT: u16 = 356;
+pub const READ_ANY_COUNT: u16 = 362;
 ```
 
 Number of root structs [`read_any_message`](#read_any_message) can decode; selectors are

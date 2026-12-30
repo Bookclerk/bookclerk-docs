@@ -12,6 +12,8 @@
 | [`ShelvesResults`](#shelvesresults) | type alias |  |
 | [`ShelfParams`](#shelfparams) | type alias |  |
 | [`ShelfResults`](#shelfresults) | type alias |  |
+| [`MatchesParams`](#matchesparams) | type alias |  |
+| [`MatchesResults`](#matchesresults) | type alias |  |
 
 ## Modules
 
@@ -21,6 +23,8 @@
 - [`shelves_results`](shelves_results.md)
 - [`shelf_params`](shelf_params.md)
 - [`shelf_results`](shelf_results.md)
+- [`matches_params`](matches_params.md)
+- [`matches_results`](matches_results.md)
 
 ## Traits
 
@@ -42,6 +46,11 @@ pub trait Server: 'static {
         self: Rc<Self>,
         _: ShelfParams,
         _: ShelfResults,
+    ) -> impl Future<Output = Result<(), Error>> + 'static;
+    fn matches(
+        self: Rc<Self>,
+        _: MatchesParams,
+        _: MatchesResults,
     ) -> impl Future<Output = Result<(), Error>> + 'static;
 }
 ```
@@ -73,6 +82,16 @@ fn shelf(
     self: Rc<Self>,
     _: ShelfParams,
     _: ShelfResults,
+) -> impl Future<Output = Result<(), Error>> + 'static
+```
+
+#### Server::matches
+
+```rust
+fn matches(
+    self: Rc<Self>,
+    _: MatchesParams,
+    _: MatchesResults,
 ) -> impl Future<Output = Result<(), Error>> + 'static
 ```
 
@@ -134,6 +153,25 @@ pub fn shelf_request(&self) -> Request<Owned, Owned>
 
 ```rust
 pub fn shelf_request_with_size_hint(
+    &self,
+    size_hint: MessageSize,
+) -> Request<Owned, Owned>
+```
+
+Creates a request with an allocation hint for its first segment.
+Use the estimated size of the params struct and its contents (as returned by
+`total_size()`), excluding RPC overhead. The message can grow beyond the hint.
+
+#### Client::matches_request
+
+```rust
+pub fn matches_request(&self) -> Request<Owned, Owned>
+```
+
+#### Client::matches_request_with_size_hint
+
+```rust
+pub fn matches_request_with_size_hint(
     &self,
     size_hint: MessageSize,
 ) -> Request<Owned, Owned>
@@ -210,4 +248,16 @@ pub type ShelfParams = Params<Owned>;
 
 ```rust
 pub type ShelfResults = Results<Owned>;
+```
+
+### MatchesParams
+
+```rust
+pub type MatchesParams = Params<Owned>;
+```
+
+### MatchesResults
+
+```rust
+pub type MatchesResults = Results<Owned>;
 ```

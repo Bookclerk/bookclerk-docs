@@ -297,6 +297,16 @@ async find(patronId: string, words: string): Promise<string[]> {
 }
 ```
 
+`this.env.DISCOVER.matches` says how well a book from anywhere goes with a
+patron, for an answer only they see:
+
+```ts
+async suits(patronId: string, book: MatchBook): Promise<string> {
+  const [match] = await this.env.DISCOVER!.matches!({ patronId, books: [book] });
+  return match?.known ? `${match.percent}% match` : "I don't know your taste yet";
+}
+```
+
 `this.env.LIBRARY.fingerprints` lists what the stored audio sounds like and
 reads it in pieces:
 
@@ -2190,8 +2200,9 @@ On the last page with the binding granted: the account's next sync token.
 ### DiscoverBinding
 
 `DISCOVER` binding, present when an Administrator approved
-`[bindings.discover.search]` or `[bindings.discover.shelves]`. No answer
-carries a price.
+`[bindings.discover.search]`, `[bindings.discover.shelves]` or
+`[bindings.discover.matches]`. Only `matches` answers prices, to a patron
+who may see them.
 
 Every method throws a `PluginError` as [LibraryBinding](#librarybinding)'s do, with
 `DISCOVER_CALLS_PER_MINUTE` as its budget.
@@ -2213,6 +2224,28 @@ shelves?: DiscoverShelves;
 What the library recommends to a patron.
 
 #### Methods
+
+##### matches()?
+
+```ts
+matches?(ask): Promise<BookMatch[]>;
+```
+
+Says how well books from anywhere go with a patron's taste, and whether
+the library has them where that patron can see it. Keep the answer
+between you and that patron: it tells what they like.
+
+###### Parameters
+
+| Parameter | Type | Description |
+| ------ | ------ | ------ |
+| `ask` | [`MatchAsk`](#matchask) | Whose taste, and up to `MAX_MATCH_BOOKS` books. With `withOffers`, up to `MAX_OFFER_BOOKS`, and the stores are asked too. |
+
+###### Returns
+
+`Promise`\<[`BookMatch`](generated.md#bookmatch)[]\>
+
+One match for each book, in the order asked.
 
 ##### search()?
 
@@ -5440,6 +5473,16 @@ type LokiValue =
 ```
 
 One Loki stream entry: time in nanoseconds, line and structured metadata.
+
+***
+
+### MatchAsk
+
+```ts
+type MatchAsk = Omit<MatchQuery, "withOffers"> & Partial<Pick<MatchQuery, "withOffers">>;
+```
+
+An ask of `env.DISCOVER.matches`: where the books are sold is optional.
 
 ***
 
@@ -8837,6 +8880,30 @@ Re-exports [BookLookup](generated.md#booklookup)
 
 ***
 
+### BookMatch
+
+Re-exports [BookMatch](generated.md#bookmatch)
+
+***
+
+### BookMatches
+
+Re-exports [BookMatches](generated.md#bookmatches)
+
+***
+
+### BookMatchesReply
+
+Re-exports [BookMatchesReply](generated.md#bookmatchesreply)
+
+***
+
+### BookOffer
+
+Re-exports [BookOffer](generated.md#bookoffer)
+
+***
+
 ### BookPage
 
 Re-exports [BookPage](generated.md#bookpage)
@@ -10694,6 +10761,18 @@ Re-exports [LoginStartReply](generated.md#loginstartreply)
 ### LoginStartResult
 
 Re-exports [LoginStartResult](generated.md#loginstartresult)
+
+***
+
+### MatchBook
+
+Re-exports [MatchBook](generated.md#matchbook)
+
+***
+
+### MatchQuery
+
+Re-exports [MatchQuery](generated.md#matchquery)
 
 ***
 
