@@ -359,6 +359,8 @@ is `bytes`. Interfaces are `Protocol` classes with `async` methods.
 | [`NotificationField`](#notificationfield) | class | One labelled value shown with a notification. |
 | [`NotificationMessage`](#notificationmessage) | class | A message the host rendered for one notification. Every link is built from the library's public origin, never from a request. |
 | [`NotifyDestination`](#notifydestination) | class | Where a `Notifier.send` goes. |
+| [`MessageThemeLogo`](#messagethemelogo) | class | Logo of a `MessageTheme`: a lockup drawn in place of the Bookclerk mark and name at the top of a message. |
+| [`MessageTheme`](#messagetheme) | class | How the library's administrator wants messages to look: values the host read from the library's theme and checked, for a notifier that lays its messages out. It is the same for every recipient and says nothing about them. |
 | [`NotifySendParams`](#notifysendparams) | class | Params of `Notifier.send`. |
 | [`NotifyRecipientResult`](#notifyrecipientresult) | class | What happened to one recipient of a message with several. |
 | [`NotifySent`](#notifysent) | class | Success payload of `Notifier.send`. |
@@ -8493,6 +8495,54 @@ Where a `Notifier.send` goes.
 - `destinationId`: Host id of the destination, stable across sends.
 - `addressJson`: Personal address as a JSON object of the fields the manifest's `[[notifier.address_fields]]` declare; empty for a channel. At most `maxNotifierAddressBytes`. May hold secrets; never logged.
 
+### MessageThemeLogo
+
+```python
+class MessageThemeLogo(TypedDict)
+```
+
+Logo of a `MessageTheme`: a lockup drawn in place of the Bookclerk mark and
+name at the top of a message.
+
+**Attributes**
+
+- `png`: The PNG, at most `maxMessageThemeLogoBytes`; empty when the theme has no logo. The host checked that it is one still image of `width` by `height` pixels. Send it inside the message; there is no URL to link to.
+- `width`: Width in pixels, at most 1024.
+- `height`: Height in pixels, 30 to 1024.
+- `alt`: What the logo says, for readers that do not show it.
+
+### MessageTheme
+
+```python
+class MessageTheme(TypedDict)
+```
+
+How the library's administrator wants messages to look: values the host
+read from the library's theme and checked, for a notifier that lays its
+messages out. It is the same for every recipient and says nothing about
+them.
+
+Colours are `#rrggbb` in lower case. Font stacks are CSS `font-family`
+lists that end in a generic family; no font is fetched for them.
+
+**Attributes**
+
+- `revision`: SHA-256 of the frozen theme, in lower-case hex. Empty when the host gives no theme: every other value is then unset, and the notifier uses its own look.
+- `name`: The theme's name.
+- `page`: Behind everything.
+- `card`: Behind the message.
+- `panel`: Behind an introduction or aside.
+- `text`: Body text and headings.
+- `mutedText`: Secondary text and the footer.
+- `accent`: The rule across the card's top.
+- `line`: Hairlines between fields.
+- `buttonBackground`: The button's fill.
+- `buttonText`: The button's label.
+- `headingFont`: Font stack of headings.
+- `bodyFont`: Font stack of everything else.
+- `cornerRadiusPx`: Corner radius of cards and buttons, in pixels.
+- `logo`: Logo, when the theme has one.
+
 ### NotifySendParams
 
 ```python
@@ -8506,6 +8556,7 @@ Params of `Notifier.send`.
 - `message`: What to send.
 - `destination`: Where to send it.
 - `recipients`: Recipient keys this attempt is for: the ones an earlier `NotifySent` said were deferred or left unanswered. Empty sends to every recipient. A plugin that never answers recipients never gets any.
+- `theme`: How the library's messages look.
 
 ### NotifyRecipientResult
 
@@ -8707,6 +8758,7 @@ Params of `Notifier.checkDeliverability`.
 **Attributes**
 
 - `message`: The host's `test` notification, rendered as a real one is, so the checkers score the plugin's real output.
+- `theme`: How the library's messages look, as `Notifier.send` gets it.
 
 ### NotifyDeliverabilityCheck
 

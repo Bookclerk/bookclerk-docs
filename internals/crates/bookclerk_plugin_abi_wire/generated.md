@@ -134,6 +134,8 @@ the capnpc builders and readers. `$optional` scalars are `Option<T>`
 | [`NotificationField`](#notificationfield) | struct | One labelled value shown with a notification. |
 | [`NotificationMessage`](#notificationmessage) | struct | A message the host rendered for one notification. Every link is built from the library's public origin, never from a request. |
 | [`NotifyDestination`](#notifydestination) | struct | Where a `Notifier.send` goes. |
+| [`MessageThemeLogo`](#messagethemelogo) | struct | Logo of a `MessageTheme`: a lockup drawn in place of the Bookclerk mark and name at the top of a message. |
+| [`MessageTheme`](#messagetheme) | struct | How the library's administrator wants messages to look: values the host read from the library's theme and checked, for a notifier that lays its messages out. It is the same for every recipient and says nothing about them. |
 | [`NotifySendParams`](#notifysendparams) | struct | Params of `Notifier.send`. |
 | [`NotifyRecipientResult`](#notifyrecipientresult) | struct | What happened to one recipient of a message with several. |
 | [`NotifySent`](#notifysent) | struct | Success payload of `Notifier.send`. |
@@ -659,6 +661,10 @@ the capnpc builders and readers. `$optional` scalars are `Option<T>`
 | [`read_notification_message`](#read_notification_message) | function | Decode a `NotificationMessage` from a Cap'n Proto reader. |
 | [`write_notify_destination`](#write_notify_destination) | function | Encode a `NotifyDestination` onto a Cap'n Proto builder. |
 | [`read_notify_destination`](#read_notify_destination) | function | Decode a `NotifyDestination` from a Cap'n Proto reader. |
+| [`write_message_theme_logo`](#write_message_theme_logo) | function | Encode a `MessageThemeLogo` onto a Cap'n Proto builder. |
+| [`read_message_theme_logo`](#read_message_theme_logo) | function | Decode a `MessageThemeLogo` from a Cap'n Proto reader. |
+| [`write_message_theme`](#write_message_theme) | function | Encode a `MessageTheme` onto a Cap'n Proto builder. |
+| [`read_message_theme`](#read_message_theme) | function | Decode a `MessageTheme` from a Cap'n Proto reader. |
 | [`write_notify_send_params`](#write_notify_send_params) | function | Encode a `NotifySendParams` onto a Cap'n Proto builder. |
 | [`read_notify_send_params`](#read_notify_send_params) | function | Decode a `NotifySendParams` from a Cap'n Proto reader. |
 | [`write_notify_recipient_result`](#write_notify_recipient_result) | function | Encode a `NotifyRecipientResult` onto a Cap'n Proto builder. |
@@ -4597,6 +4603,83 @@ Where a `Notifier.send` goes.
 
 Implements: `Clone`, `Debug`, `Default`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`
 
+### MessageThemeLogo
+
+```rust
+pub struct MessageThemeLogo {
+    pub png: Vec<u8>,
+    pub width: u16,
+    pub height: u16,
+    pub alt: String,
+}
+```
+
+Logo of a `MessageTheme`: a lockup drawn in place of the Bookclerk mark and
+name at the top of a message.
+
+**Fields**
+
+- `png`: The PNG, at most `maxMessageThemeLogoBytes`; empty when the theme has no
+  logo. The host checked that it is one still image of `width` by `height`
+  pixels. Send it inside the message; there is no URL to link to.
+- `width`: Width in pixels, at most 1024.
+- `height`: Height in pixels, 30 to 1024.
+- `alt`: What the logo says, for readers that do not show it.
+
+Implements: `Clone`, `Debug`, `Default`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`
+
+### MessageTheme
+
+```rust
+pub struct MessageTheme {
+    pub revision: String,
+    pub name: String,
+    pub page: String,
+    pub card: String,
+    pub panel: String,
+    pub text: String,
+    pub muted_text: String,
+    pub accent: String,
+    pub line: String,
+    pub button_background: String,
+    pub button_text: String,
+    pub heading_font: String,
+    pub body_font: String,
+    pub corner_radius_px: u16,
+    pub logo: MessageThemeLogo,
+}
+```
+
+How the library's administrator wants messages to look: values the host
+read from the library's theme and checked, for a notifier that lays its
+messages out. It is the same for every recipient and says nothing about
+them.
+
+Colours are `#rrggbb` in lower case. Font stacks are CSS `font-family`
+lists that end in a generic family; no font is fetched for them.
+
+**Fields**
+
+- `revision`: SHA-256 of the frozen theme, in lower-case hex. Empty when the host gives
+  no theme: every other value is then unset, and the notifier uses its own
+  look.
+- `name`: The theme's name.
+- `page`: Behind everything.
+- `card`: Behind the message.
+- `panel`: Behind an introduction or aside.
+- `text`: Body text and headings.
+- `muted_text`: Secondary text and the footer.
+- `accent`: The rule across the card's top.
+- `line`: Hairlines between fields.
+- `button_background`: The button's fill.
+- `button_text`: The button's label.
+- `heading_font`: Font stack of headings.
+- `body_font`: Font stack of everything else.
+- `corner_radius_px`: Corner radius of cards and buttons, in pixels.
+- `logo`: Logo, when the theme has one.
+
+Implements: `Clone`, `Debug`, `Default`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`
+
 ### NotifySendParams
 
 ```rust
@@ -4604,6 +4687,7 @@ pub struct NotifySendParams {
     pub message: NotificationMessage,
     pub destination: NotifyDestination,
     pub recipients: Vec<String>,
+    pub theme: MessageTheme,
 }
 ```
 
@@ -4616,6 +4700,7 @@ Params of `Notifier.send`.
 - `recipients`: Recipient keys this attempt is for: the ones an earlier `NotifySent`
   said were deferred or left unanswered. Empty sends to every recipient.
   A plugin that never answers recipients never gets any.
+- `theme`: How the library's messages look.
 
 Implements: `Clone`, `Debug`, `Default`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`
 
@@ -4792,6 +4877,7 @@ Implements: `Clone`, `Debug`, `Default`, `Deserialize<'de>`, `Eq`, `PartialEq`, 
 ```rust
 pub struct NotifyDeliverabilityParams {
     pub message: NotificationMessage,
+    pub theme: MessageTheme,
 }
 ```
 
@@ -4801,6 +4887,7 @@ Params of `Notifier.checkDeliverability`.
 
 - `message`: The host's `test` notification, rendered as a real one is, so the
   checkers score the plugin's real output.
+- `theme`: How the library's messages look, as `Notifier.send` gets it.
 
 Implements: `Clone`, `Debug`, `Default`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`
 
@@ -14484,6 +14571,54 @@ Decode a [`NotifyDestination`](#notifydestination) from a Cap'n Proto reader.
 
 Returns a Cap'n Proto error when a text field is not UTF-8 or a pointer is malformed.
 
+### write_message_theme_logo
+
+```rust
+pub fn write_message_theme_logo(b: Builder<'_>, v: &MessageThemeLogo) -> Result<()>
+```
+
+Encode a [`MessageThemeLogo`](#messagethemelogo) onto a Cap'n Proto builder.
+
+#### Errors
+
+Returns a Cap'n Proto error when a list is too long or a nested field cannot be encoded.
+
+### read_message_theme_logo
+
+```rust
+pub fn read_message_theme_logo(r: Reader<'_>) -> Result<MessageThemeLogo>
+```
+
+Decode a [`MessageThemeLogo`](#messagethemelogo) from a Cap'n Proto reader.
+
+#### Errors
+
+Returns a Cap'n Proto error when a text field is not UTF-8 or a pointer is malformed.
+
+### write_message_theme
+
+```rust
+pub fn write_message_theme(b: Builder<'_>, v: &MessageTheme) -> Result<()>
+```
+
+Encode a [`MessageTheme`](#messagetheme) onto a Cap'n Proto builder.
+
+#### Errors
+
+Returns a Cap'n Proto error when a list is too long or a nested field cannot be encoded.
+
+### read_message_theme
+
+```rust
+pub fn read_message_theme(r: Reader<'_>) -> Result<MessageTheme>
+```
+
+Decode a [`MessageTheme`](#messagetheme) from a Cap'n Proto reader.
+
+#### Errors
+
+Returns a Cap'n Proto error when a text field is not UTF-8 or a pointer is malformed.
+
 ### write_notify_send_params
 
 ```rust
@@ -19508,7 +19643,7 @@ when the decoded value does not survive `write_*` then `read_*` intact.
 ### READ_ANY_COUNT
 
 ```rust
-pub const READ_ANY_COUNT: u16 = 353;
+pub const READ_ANY_COUNT: u16 = 355;
 ```
 
 Number of root structs [`read_any_message`](#read_any_message) can decode; selectors are

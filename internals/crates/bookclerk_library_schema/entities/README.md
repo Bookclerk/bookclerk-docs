@@ -207,6 +207,8 @@ at the record boundary and uses these entities (`Entity::find`,
 - [`taste_row_marks`](taste_row_marks.md): SeaORM entity for `taste_row_marks`: held works whose taste row a write asked to refresh and no refresh has caught up with yet.
 - [`taste_work_row_parts`](taste_work_row_parts.md): SeaORM entity for `taste_work_row_parts`: the later pieces of a `taste_work_rows` title too wide for one piece the database plugin carries.
 - [`taste_work_rows`](taste_work_rows.md): SeaORM entity for `taste_work_rows`: what Discover reads of each work for a taste, kept current work by work.
+- [`theme_logos`](theme_logos.md): SeaORM entity for `theme_logos`: the logo files of `theme_revisions`, one row each so no row is larger than a database plugin may refuse.
+- [`theme_revisions`](theme_revisions.md): SeaORM entity for `theme_revisions`: frozen themes the library uses or used until lately.
 - [`title_request_sources`](title_request_sources.md): SeaORM entity for the `title_request_sources` — per-storefront catalog/pricing snapshot for a wish.
 - [`title_requests`](title_requests.md): SeaORM entity for the `title_requests` table.
 - [`user_invites`](user_invites.md): SeaORM entity for the `user_invites` table entity — admin/operator invite tickets with role.

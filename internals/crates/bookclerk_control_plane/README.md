@@ -184,6 +184,7 @@ them does.
 | [`LibraryContents`](#librarycontents) | struct | What library data an install holds of its own. |
 | [`StorageReach`](#storagereach) | struct | Whether books have somewhere to go in this library. |
 | [`TemplateStrip`](#templatestrip) | struct | What `strip_install_state` removed. |
+| [`ThemeSelection`](#themeselection) | struct | The theme an administrator chose, and where it came from. |
 | [`UploadSession`](#uploadsession) | struct | One offer's upload, as the upload endpoint sees it. |
 | [`PluginArtifact`](#pluginartifact) | struct | One downloadable artifact of a version. |
 | [`PluginInstall`](#plugininstall) | struct | The active version pointer of one plugin key. |
@@ -650,6 +651,13 @@ them does.
 | [`shared_nodes_visible_to`](#shared_nodes_visible_to) | function | The shared nodes (`kind = shared`: this one and its shared branches) `actor` may see, by the rule `remove_shared_node` removes them: the operator or an active Owner sees every one; another active user only the ones they own; an unknown or disabled user none. |
 | [`storage_reach`](#storage_reach) | function | Reads which nodes are set to run a storage destination. |
 | [`strip_install_state`](#strip_install_state) | function | Removes this install's own state from the library so that copies of it can start as installs of their own. |
+| [`current_message_theme`](#current_message_theme) | function | What a message sent now is laid out with: `message_theme` of `current_theme`, or of the classic theme should the send checks refuse it, so that a theme never keeps mail from going out. |
+| [`current_theme`](#current_theme) | function | The theme to show now: the chosen one, or the classic one when none is chosen or the chosen one can't be used. |
+| [`frozen_theme`](#frozen_theme) | function | A frozen theme by its digest, checked again. A theme stays readable for at least `THEME_RETENTION_DAYS` after the library last used it. |
+| [`message_theme`](#message_theme) | function | What a notifier is given to lay messages out with: the theme's email colours and fonts and its logo for light surfaces. |
+| [`reset_theme`](#reset_theme) | function | Goes back to the classic look. |
+| [`select_theme`](#select_theme) | function | Freezes `theme` and makes it the library's look. Choosing the theme in use again repairs its stored copy. |
+| [`selected_theme`](#selected_theme) | function | The theme the library chose, or `None` while it uses the classic one. |
 | [`accounts_owned_by`](#accounts_owned_by) | function | Store accounts linked to `user_id` through any of the user's identities. |
 | [`acquire_titles_of_editions`](#acquire_titles_of_editions) | function | The library titles an acquire by edition queues: for each edition, one title (`books.uuid`) that sells it in an account `requester` may acquire for, and in `account` when one is named. |
 | [`claimant_may_run`](#claimant_may_run) | function | True when a `claimant` may run `job` at all, whatever it is trusted with: a forced, PDF-only, paced, convert or fill acquire runs only on a node that holds the library database, since the host acquire path does none of them (a convert or a fill reads the edition's recorded files; a paced acquire checks and records the account's pace in the library database before each download, `crate::pacing`). An interlibrary request (`JobKind::BranchRequest`) is never run through the routed claim: only its branch claims it, over `requests.claim` (`super::claim_branch_requests`). An ingest batch and a notification send run only on a node that holds the library database, as do a chapter alignment, which records claims in it, a store sync, which reads and writes a patron's reading state there, and an edition match, which reads the held editions and fills them. |
@@ -684,7 +692,7 @@ them does.
 | [`activate_version`](#activate_version) | function | Moves the active pointer of `plugin_key` to `version` (first install, update, or rollback), pins the version's settings schema, and wakes every node. Pointing at the version that is already active is a no-op. |
 | [`add_plugin_version`](#add_plugin_version) | function | Records a version. Installing the same `(plugin_key, version)` again with the same artifact digests is a no-op (`AddVersion::Existing`); different digests under an installed version are refused, so a version never changes content behind a node's cache. |
 | [`approve_version_grant`](#approve_version_grant) | function | Records the operator-approved consent grant on a version. |
-| [`clear_install`](#clear_install) | function | Clears the active pointer (`plugins uninstall`). Version rows stay so the plugin can be re-activated; nodes retire guests whose plugin has no active version and sweep the cache. |
+| [`clear_install`](#clear_install) | function | Clears the active pointer (`plugins uninstall`), and goes back to the classic look when the library uses the plugin's theme. Version rows stay so the plugin can be re-activated; nodes retire guests whose plugin has no active version and sweep the cache. |
 | [`list_installs`](#list_installs) | function | Every active pointer. |
 | [`list_versions`](#list_versions) | function | Every version of `plugin_key` (or of every plugin), newest install first. |
 | [`load_active_version`](#load_active_version) | function | The active version of `plugin_key`, when a pointer names one. |
@@ -934,6 +942,7 @@ them does.
 - `patron_scope::MAX_SCOPE_VALUE_BYTES`
 - `patron_scope::PATRON_SCOPE_NAMESPACE`
 - [`schemas::PluginFamily`](../bookclerk_plugin_manifest/types.md#pluginfamily)
+- `theme::THEME_NAMESPACE`
 - `versions::ARTIFACT_BLOB_SCHEME`
 - `window_books::WindowEntry`
 - `window_books::WindowEntryEdition`
@@ -5974,6 +5983,26 @@ What [`strip_install_state`](#strip_install_state) removed.
 
 Implements: `Clone`, `Copy`, `Debug`, `Eq`, `PartialEq`
 
+### ThemeSelection
+
+```rust
+pub struct ThemeSelection {
+    pub revision: String,
+    pub plugin_key: String,
+    pub version: String,
+}
+```
+
+The theme an administrator chose, and where it came from.
+
+**Fields**
+
+- `revision`: Digest of the frozen theme.
+- `plugin_key`: Plugin key of the package it was read from.
+- `version`: Version of that package.
+
+Implements: `Clone`, `Debug`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`
+
 ### UploadSession
 
 ```rust
@@ -6052,7 +6081,8 @@ One downloadable artifact of a version.
 
 **Fields**
 
-- `target`: Bookclerk target (`linux-x64-gnu`, …; `any` for workerd packages).
+- `target`: Bookclerk target (`linux-x64-gnu`, …; `any` for packages without
+  platform files).
 - `url`: Where nodes fetch the archive: `https:`, `file:`, or
   `blob:sha256:<hex>`.
 - `format`: Archive format (`tar.gz` or `zip`).
@@ -6060,7 +6090,8 @@ One downloadable artifact of a version.
 - `archive_sha256`: Lowercase hex SHA-256 of the archive bytes.
 - `payload_root_sha256`: Payload-root digest of the extracted plugin tree; the cache directory
   is named after it.
-- `executable`: Relative path of the executable inside the plugin root.
+- `executable`: Relative path of the executable inside the plugin root; empty for a
+  theme, which has none.
 
 Implements: `Clone`, `Debug`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`
 
@@ -16008,6 +16039,126 @@ Returns an error, and changes nothing, when `encrypted_secrets`,
 template must never carry sealed secrets or sessions.
 Returns the database error when a statement fails.
 
+### current_message_theme
+
+```rust
+pub async fn current_message_theme(store: &LibraryStore) -> MessageTheme
+```
+
+What a message sent now is laid out with: [`message_theme`](#message_theme) of
+[`current_theme`](#current_theme), or of the classic theme should the send checks refuse
+it, so that a theme never keeps mail from going out.
+
+### current_theme
+
+```rust
+pub async fn current_theme(store: &LibraryStore) -> Arc<Theme>
+```
+
+The theme to show now: the chosen one, or the classic one when none is
+chosen or the chosen one can't be used.
+
+### frozen_theme
+
+```rust
+pub async fn frozen_theme(
+    store: &LibraryStore,
+    revision: &ThemeRevision,
+) -> Result<Option<Arc<Theme>>>
+```
+
+A frozen theme by its digest, checked again. A theme stays readable for
+at least `THEME_RETENTION_DAYS` after the library last used it.
+
+#### Arguments
+
+* `store` - The library database.
+* `revision` - The digest a message or page named.
+
+#### Returns
+
+`None` when no theme with that digest is stored.
+
+#### Errors
+
+Returns the read error, or `LibraryError::Invalid` when the stored
+theme does not pass the format's checks.
+
+### message_theme
+
+```rust
+pub fn message_theme(theme: &Theme) -> MessageTheme
+```
+
+What a notifier is given to lay messages out with: the theme's email
+colours and fonts and its logo for light surfaces.
+
+#### Arguments
+
+* `theme` - The library's theme ([`current_theme`](#current_theme)) or one a message was
+  designed with ([`frozen_theme`](#frozen_theme)).
+
+### reset_theme
+
+```rust
+pub async fn reset_theme(store: &LibraryStore, actor: &ConfigActor) -> Result<bool>
+```
+
+Goes back to the classic look.
+
+#### Returns
+
+Whether the look changed.
+
+#### Errors
+
+As [`select_theme`](#select_theme).
+
+### select_theme
+
+```rust
+pub async fn select_theme(
+    store: &LibraryStore,
+    actor: &ConfigActor,
+    theme: &Theme,
+    plugin_key: &str,
+    version: &str,
+) -> Result<bool>
+```
+
+Freezes `theme` and makes it the library's look. Choosing the theme in use
+again repairs its stored copy.
+
+#### Arguments
+
+* `store` - The library database.
+* `actor` - Who is choosing, for authorization and the audit log.
+* `theme` - The checked theme of the package.
+* `plugin_key` - The package's plugin key.
+* `version` - The package's version.
+
+#### Returns
+
+Whether the look changed, a repair included.
+
+#### Errors
+
+Returns an error when the actor may not write, or
+`LibraryError::Conflict` when the document keeps changing underneath.
+
+### selected_theme
+
+```rust
+pub async fn selected_theme(store: &LibraryStore) -> Result<Option<ThemeSelection>>
+```
+
+The theme the library chose, or `None` while it uses the classic one.
+
+#### Errors
+
+Returns the read error, or an error when the stored document is invalid
+or of an unknown schema.
+
 ### accounts_owned_by
 
 ```rust
@@ -16836,13 +16987,15 @@ pub async fn clear_install(
 ) -> Result<bool>
 ```
 
-Clears the active pointer (`plugins uninstall`). Version rows stay so the
+Clears the active pointer (`plugins uninstall`), and goes back to the
+classic look when the library uses the plugin's theme. Version rows stay so the
 plugin can be re-activated; nodes retire guests whose plugin has no
 active version and sweep the cache.
 
 #### Errors
 
-Returns an error when the actor may not write or the delete fails.
+Returns an error when the actor may not write, or when the delete or
+going back to the classic look fails.
 
 ### list_installs
 

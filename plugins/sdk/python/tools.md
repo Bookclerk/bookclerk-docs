@@ -29,6 +29,7 @@ See `docs/plugins/README.md` for manifest fields and runtime requirements.
 | [`host_env_variable`](#host_env_variable) | function | Return the host variable that carries `name` for `plugin_id`. |
 | [`is_valid_host_env_name`](#is_valid_host_env_name) | function | Return whether `name` may be listed in `[capabilities.host_env]`. |
 | [`is_valid_host_file_path`](#is_valid_host_file_path) | function | Return whether `path` may be listed in `[capabilities.host_files]`. |
+| [`is_package_file`](#is_package_file) | function | Say whether a path stays inside the package. |
 | [`validate_manifest`](#validate_manifest) | function | Validate a parsed `plugin.toml` mapping. |
 | [`binding_scopes`](#binding_scopes) | function | Name the scopes the `[bindings]` rows ask for. |
 | [`check_main_module_source`](#check_main_module_source) | function | Check a workerd main module against the v3 author model. |
@@ -401,6 +402,24 @@ True for `~/<path>`, one of `HOST_PATH_ROOTS` optionally followed
 by `/<path>`, `/<path>` or `C:/<path>`, with no empty, `.` or
 `..` part and no backslash, colon or control character, at most
 200 bytes, and not naming a protected folder.
+
+### is_package_file
+
+```python
+def is_package_file(path: str, extension: str) -> bool
+```
+
+Say whether a path stays inside the package.
+
+**Args**
+
+- `path`: A path as the author wrote it.
+- `extension`: What it must end with, with the dot.
+
+**Returns**
+
+True for at most 200 characters of segments of letters, digits, `.`,
+`_` and `-` joined with `/`, none starting with a dot.
 
 ### validate_manifest
 

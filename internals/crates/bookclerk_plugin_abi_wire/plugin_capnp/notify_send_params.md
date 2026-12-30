@@ -73,6 +73,18 @@ pub fn get_recipients(self) -> Result<Reader<'a>>
 pub fn has_recipients(&self) -> bool
 ```
 
+#### Reader::get_theme
+
+```rust
+pub fn get_theme(self) -> Result<Reader<'a>>
+```
+
+#### Reader::has_theme
+
+```rust
+pub fn has_theme(&self) -> bool
+```
+
 Implements: `Clone`, `Copy`, `Debug`, `From<Reader<'a>>`, `From<StructReader<'a>>`, `FromPointerReader<'a>`, `HasTypeId`, `Imbue<'a>`, `IntoInternalStructReader<'a>`, `SetterInput<Owned>`
 
 ### Builder
@@ -179,6 +191,30 @@ pub fn init_recipients(self, size: u32) -> Builder<'a>
 pub fn has_recipients(&self) -> bool
 ```
 
+#### Builder::get_theme
+
+```rust
+pub fn get_theme(self) -> Result<Builder<'a>>
+```
+
+#### Builder::set_theme
+
+```rust
+pub fn set_theme(&mut self, value: Reader<'_>) -> Result<()>
+```
+
+#### Builder::init_theme
+
+```rust
+pub fn init_theme(self) -> Builder<'a>
+```
+
+#### Builder::has_theme
+
+```rust
+pub fn has_theme(&self) -> bool
+```
+
 Implements: `From<Builder<'a>>`, `From<StructBuilder<'a>>`, `FromPointerBuilder<'a>`, `HasStructSize`, `HasTypeId`, `ImbueMut<'a>`
 
 ### Pipeline
@@ -199,6 +235,12 @@ pub fn get_message(&self) -> Pipeline
 
 ```rust
 pub fn get_destination(&self) -> Pipeline
+```
+
+#### Pipeline::get_theme
+
+```rust
+pub fn get_theme(&self) -> Pipeline
 ```
 
 Implements: `FromTypelessPipeline`

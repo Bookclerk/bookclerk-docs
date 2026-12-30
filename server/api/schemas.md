@@ -347,6 +347,19 @@ HTTPS picture from a linked identity provider.
 - `picture_path` *string or null* — Same-origin 128 px copy of `picture_url` for the web app to show, when this node can sign it.
 - `last_used_at` *string or null* — RFC 3339 last portal-session activity for this identity, when any.
 
+## AvailableThemeJson
+
+One theme the library can choose.
+
+- `key` *string*, **required** — Key to choose it by.
+- `name` *string*, **required** — Its name.
+- `description` *string or null* — What the package says about itself.
+- `version` *string*, **required** — Version of the package.
+- `in_use` *boolean*, **required** — True when the library uses exactly this theme. False for the chosen theme's package once it has another version to apply.
+- `problem` *string or null* — Why it can't be used; `null` when it can.
+- `document` *object or null* — Every value of the theme, in the shape of a package's `theme.json` with nothing left out and each logo as its SHA-256. `null` when the theme can't be used.
+- `logo` *string or null* — Its logo for light surfaces as a `data:` address; `null` without one.
+
 ## AvatarChanged
 
 JSON body after the caller's avatar was stored or removed.
@@ -906,6 +919,12 @@ Body of `PUT /api/me/notifications/choices/{type}`.
 
 - `enabled` *boolean*, **required** — `false` keeps the type in the inbox only.
 - `destination_ids` *array of string* — The caller's own destinations it goes to; at most 32. Left out or empty, the type goes to no destination outside the inbox, even with `enabled: true`; delete the choice to return to the defaults. At most 32 items.
+
+## ChooseThemeBody
+
+`PUT /api/config/themes` body.
+
+- `theme` *[`ThemeChoice`](#themechoice) or null* — The theme to use; `null` for the classic look.
 
 ## ClerkAuthorizeParams
 
@@ -4988,7 +5007,7 @@ A player password as Account settings lists it.
 One downloadable artifact of an installed version, as the API renders
 it.
 
-- `target` *string*, **required** — Bookclerk target (`linux-x64-gnu`, …; `any` for workerd packages).
+- `target` *string*, **required** — Bookclerk target (`linux-x64-gnu`, …; `any` for packages without platform files).
 - `url` *string*, **required** — Where nodes fetch the archive: `https:`, `file:`, or `blob:sha256:<hex>`.
 - `archive_sha256` *string*, **required** — Lowercase hex SHA-256 of the archive bytes.
 - `payload_root_sha256` *string*, **required** — Payload-root digest of the extracted plugin tree.
@@ -5172,7 +5191,7 @@ Operator-facing grant JSON: CPU as cores (not Spec percent).
 `POST /api/config/plugins` body: what the install did.
 
 - `created` *boolean*, **required** — True when the version row was written now; false when the same version with the same artifacts was installed already.
-- `plugin_instance_id` *string*, **required** — Id of the plugin's default instance.
+- `plugin_instance_id` *string or null* — Id of the plugin's default instance; `null` for a theme, which has none.
 - `version` *[`PluginVersionSummary`](#pluginversionsummary)*, **required** — The installed version.
 
 ## PluginInstanceConfigChanged
@@ -5404,7 +5423,7 @@ One installed version of a plugin, as the API renders it.
 - `id` *string*, **required** — Manifest id (display alias).
 - `version` *string*, **required** — Semver package version.
 - `active` *boolean*, **required** — True when this is the plugin's active version.
-- `approved` *boolean*, **required** — True once an operator approved the version's consent request.
+- `approved` *boolean*, **required** — True once an operator approved the version's consent request; always true for a theme, which asks for nothing.
 - `publisher_verified` *boolean*, **required** — True when the publisher was verified at install time.
 - `coordinate` *string*, **required** — Package coordinate the version was resolved from; empty for a local archive.
 - `installed_at` *string*, **required** — RFC 3339 install time.
@@ -6419,6 +6438,15 @@ A series that matched a search.
 - `series` *[`Series`](#series)*, **required** — The series.
 - `books` *array of [`LibraryItem`](#libraryitem)*, **required** — Its items.
 
+## SelectedThemeJson
+
+The theme an administrator chose.
+
+- `key` *string*, **required** — Key of its package.
+- `name` *string*, **required** — Its name.
+- `version` *string*, **required** — Version it was chosen at.
+- `unavailable` *boolean*, **required** — True when the stored copy can't be read and the classic look shows in its place.
+
 ## Series
 
 A series.
@@ -7182,6 +7210,47 @@ The answer to a test send.
 
 - `notification_id` *string*, **required** — The stored test notification.
 - `delivery_id` *string*, **required** — Its delivery; follow it in the delivery log.
+
+## ThemeChoice
+
+A theme from the list, as it was shown.
+
+- `key` *string*, **required** — Its `key`.
+- `version` *string*, **required** — Its `version`, so what is applied is what was looked at.
+
+## ThemeJson
+
+What a page needs to wear the library's look.
+
+- `name` *string*, **required** — The theme's name.
+- `revision` *string*, **required** — Digest of the frozen theme; another value means another look.
+- `classic` *boolean*, **required** — True for the look built into Bookclerk.
+- `logos` *[`ThemeLogosJson`](#themelogosjson) or null* — The library's logo; `null` to show Bookclerk's own.
+- `document` *object*, **required** — Every value of the theme, in the shape of a package's `theme.json` with nothing left out and each logo as its SHA-256.
+
+## ThemeLogoJson
+
+One logo image.
+
+- `url` *string*, **required** — Path of the PNG on this server.
+- `width` *integer (int32)*, **required** — Width in pixels. At least 0.
+- `height` *integer (int32)*, **required** — Height in pixels. At least 0.
+
+## ThemeLogosJson
+
+A theme's logo, for light and dark surfaces.
+
+- `alt` *string*, **required** — Text to show or read out in its place.
+- `light` *[`ThemeLogoJson`](#themelogojson)*, **required** — The logo for light surfaces.
+- `dark` *[`ThemeLogoJson`](#themelogojson)*, **required** — The logo for dark surfaces.
+
+## ThemesResponse
+
+The themes the library can choose from, and its choice.
+
+- `selected` *[`SelectedThemeJson`](#selectedthemejson) or null* — The theme in use; `null` for the classic look.
+- `classic` *object*, **required** — Every value of the theme, in the shape of a package's `theme.json` with nothing left out and each logo as its SHA-256.
+- `themes` *array of [`AvailableThemeJson`](#availablethemejson)*, **required** — Every installed theme, by name.
 
 ## TitleMeta
 

@@ -84,6 +84,7 @@ The crates the hosts are built from. Not a stable API.
 | [`bookclerk_storefront`](bookclerk_storefront/README.md) | Types storefront guests share with the host: DTOs, ABI conversions and listing helpers, with no database, ORM or OpenAPI dependencies |
 | [`bookclerk_tags`](bookclerk_tags/README.md) | Sans-IO readers for metadata embedded in audiobook files (MP4, ID3, FLAC, Ogg) and the tag worker's frames |
 | [`bookclerk_text_model`](bookclerk_text_model/README.md) | Runs a text-embedding model pack: text to token ids, token rows through the cut graph, one unit vector out |
+| [`bookclerk_theme`](bookclerk_theme/README.md) | Data-only theme format: checks a theme.json, compiles it to web CSS and to the values email uses |
 | [`bookclerk_tls`](bookclerk_tls/README.md) | The one rustls crypto provider and HTTP client TLS settings for the Bookclerk hosts |
 | [`bookclerk_transcript`](bookclerk_transcript/README.md) | Transcripts of audiobook audio: preparing decoded audio for a speech model, cutting it at pauses, checking what the model wrote, and the stored transcript file |
 | [`bookclerk_tray`](bookclerk_tray/README.md) | In-process system tray for bookclerkd (opens the web UI in a browser) |

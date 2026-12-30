@@ -70,7 +70,7 @@ One discovered guest (platform, optional, or example).
 - `package`: Cargo / npm package name for this plugin guest.
 - `bin_name`: Compiled binary name when the guest is a native executable.
 - `manifest_name`: Expected `plugin.toml` package name / id.
-- `runtime`: Guest runtime (`native`, `workerd`, `python`, …).
+- `runtime`: Guest runtime (`native`, `workerd`, or `data` for a theme).
 
 Implements: `Clone`, `Debug`
 

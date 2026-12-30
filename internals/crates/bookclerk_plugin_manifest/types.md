@@ -52,6 +52,7 @@ Semantic rules that cannot be expressed in serde alone live in
 | [`EffectiveWorkerdLimits`](#effectiveworkerdlimits) | struct | Concrete limits after applying host defaults and hard caps. |
 | [`ModuleSpec`](#modulespec) | struct | One module entry in `[[modules]]` (workerd script packages). |
 | [`PluginManifest`](#pluginmanifest) | struct | On-disk plugin descriptor (`plugin.toml`, `api_version = 3`). |
+| [`ThemeManifest`](#thememanifest) | struct | `[theme]`: where a theme package keeps its theme. |
 | [`OidcManifest`](#oidcmanifest) | struct | `[[oidc.clients]]` install-time OIDC AS templates. |
 | [`OidcClientToml`](#oidcclienttoml) | struct | One `[[oidc.clients]]` row (snake_case TOML). |
 | [`PluginFamily`](#pluginfamily) | enum | Handler family — how the daemon, CLI, and UI group plugins and which `config.toml` prefix holds their settings. |
@@ -1641,6 +1642,7 @@ pub struct PluginManifest {
     pub metrics: MetricsManifest,
     pub observability: Option<ObservabilityManifest>,
     pub ai: AiManifest,
+    pub theme: Option<ThemeManifest>,
     pub capabilities: CapabilitiesManifest,
     pub cli: Option<CliSchema>,
     pub oidc: OidcManifest,
@@ -1767,6 +1769,8 @@ rejected.
   [`ObservabilityManifest`](#observabilitymanifest).
 - `ai`: Model tasks the plugin serves and calls (`[ai]`); see
   [`AiManifest`](#aimanifest).
+- `theme`: The theme the package holds (`[theme]`): required when
+  `runtime = "data"` and forbidden otherwise; see [`ThemeManifest`](#thememanifest).
 - `capabilities`: Declared network capability (consent has no Wrangler analogue).
 - `cli`: Optional CLI schema advertised to `bookclerk plugins <id>` (from
   `bookclerk-plugin-abi::CliSchema`). Requires the `Cli` entrypoint.
@@ -2143,6 +2147,15 @@ even though the parser accepts its absence.
 
 Returns [`Error::Message`](error.md#error) when `version` is missing or not semver.
 
+#### PluginManifest::runs_guest
+
+```rust
+pub fn runs_guest(&self) -> bool
+```
+
+Whether the package has code the host starts. A theme has none: it is
+never spawned, enrolled, deployed or asked for consent.
+
 #### PluginManifest::reaches_network
 
 ```rust
@@ -2225,7 +2238,8 @@ Resolves the process path to spawn for this guest.
 ##### Returns
 
 `Some(command)` for native guests; `None` for workerd (the host
-resolves the `bookclerk-workerd` helper beside itself).
+resolves the `bookclerk-workerd` helper beside itself) and for
+packages with no guest.
 
 #### PluginManifest::jail_network_need
 
@@ -2247,6 +2261,26 @@ egress leaves as tunnels the host checks, so its jail needs no IP reach.
 ##### Returns
 
 The jail network need the host should apply when spawning the guest.
+
+Implements: `Clone`, `Debug`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`
+
+### ThemeManifest
+
+```rust
+pub struct ThemeManifest {
+    pub file: String,
+}
+```
+
+`[theme]`: where a theme package keeps its theme.
+
+The document's own rules are in the `bookclerk-theme` crate; this table
+only says which file it is.
+
+**Fields**
+
+- `file`: The theme document: a relative path of plain segments ending in
+  `.json`.
 
 Implements: `Clone`, `Debug`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`
 
@@ -2313,6 +2347,7 @@ pub enum PluginFamily {
     Output,
     Database,
     Ingress,
+    Theme,
 }
 ```
 
@@ -2321,7 +2356,8 @@ Handler family — how the daemon, CLI, and UI group plugins and which
 
 Derived from the exported [`Entrypoint`](../bookclerk_plugin_abi_wire/generated.md#entrypoint)s and declared triggers (see
 [`PluginManifest::families`](#pluginmanifestfamilies)); never written to `plugin.toml`. Wire values
-are lowercase (`source`, `integration`, `output`, `database`, `ingress`).
+are lowercase (`source`, `integration`, `output`, `database`, `ingress`,
+`theme`).
 
 **Variants**
 
@@ -2333,11 +2369,13 @@ are lowercase (`source`, `integration`, `output`, `database`, `ingress`).
 - `Database`: Library database backend (`DatabaseAdapter` entrypoint).
 - `Ingress`: Public address provider (`Ingress` entrypoint): a relay or a
   dynamic DNS name for the library.
+- `Theme`: A look for the web app and email (`[theme]`, `runtime = "data"`):
+  files the host reads, with no guest to run.
 
 #### PluginFamily::ALL
 
 ```rust
-pub const ALL: [Self; 5] = _
+pub const ALL: [Self; 6] = _
 ```
 
 Every family in settings-prefix priority order.
@@ -2352,8 +2390,8 @@ Returns the lowercase wire name used in API paths and config prefixes.
 
 ##### Returns
 
-One of `"source"`, `"integration"`, `"output"`, `"database"`, or
-`"ingress"`.
+One of `"source"`, `"integration"`, `"output"`, `"database"`,
+`"ingress"`, or `"theme"`.
 
 #### PluginFamily::parse
 
@@ -2375,6 +2413,7 @@ Implements: `Clone`, `Copy`, `Debug`, `Deserialize<'de>`, `Eq`, `Hash`, `Ord`, `
 pub enum PluginRuntimeKind {
     Native,
     Workerd,
+    Data,
 }
 ```
 
@@ -2395,6 +2434,10 @@ Defaults to [`PluginRuntimeKind::Native`](#pluginruntimekind) when omitted.
   
   Requires a `[workerd]` table. Outbound mode requires non-empty
   `capabilities.network.domains`.
+- `Data`: Files only: the host reads them and never starts anything.
+  
+  Requires a `[theme]` table and allows nothing else that a guest
+  would need (see [`PluginManifest::runs_guest`](#pluginmanifestruns_guest)).
 
 Implements: `Clone`, `Copy`, `Debug`, `Default`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`
 

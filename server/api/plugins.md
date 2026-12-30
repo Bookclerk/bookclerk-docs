@@ -8899,7 +8899,7 @@ Schema:
                 },
                 "approved": {
                   "type": "boolean",
-                  "description": "True once an operator approved the version's consent request.",
+                  "description": "True once an operator approved the version's consent request; always\ntrue for a theme, which asks for nothing.",
                   "example": true
                 },
                 "publisher_verified": {
@@ -8944,7 +8944,7 @@ Schema:
                     "properties": {
                       "target": {
                         "type": "string",
-                        "description": "Bookclerk target (`linux-x64-gnu`, …; `any` for workerd packages).",
+                        "description": "Bookclerk target (`linux-x64-gnu`, …; `any` for packages without platform files).",
                         "example": "linux-x64-gnu"
                       },
                       "url": {
@@ -9170,7 +9170,7 @@ A `text/plain` body: a string.
 
 - `200` — The installed version. Body: [`PluginInstalled`](schemas.md#plugininstalled) (`application/json`)
   - `created` *boolean*, **required** — True when the version row was written now; false when the same version with the same artifacts was installed already.
-  - `plugin_instance_id` *string*, **required** — Id of the plugin's default instance.
+  - `plugin_instance_id` *string or null* — Id of the plugin's default instance; `null` for a theme, which has none.
   - `version` *[`PluginVersionSummary`](schemas.md#pluginversionsummary)*, **required** — The installed version.
 - `400` — The body is invalid: neither or both of `coordinate` and `package`, a malformed coordinate or package name, or a manifest the host rejects. As `text/plain`, when the body is not syntactically valid JSON. Body: [`ErrorMessage`](schemas.md#errormessage) (`application/json`); string (`text/plain`)
   - `error` *string*, **required** — What went wrong, as the handler describes it.
@@ -9282,7 +9282,6 @@ Schema:
   "description": "`POST /api/config/plugins` body: what the install did.",
   "required": [
     "created",
-    "plugin_instance_id",
     "version"
   ],
   "properties": {
@@ -9292,8 +9291,11 @@ Schema:
       "example": true
     },
     "plugin_instance_id": {
-      "type": "string",
-      "description": "Id of the plugin's default instance.",
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "Id of the plugin's default instance; `null` for a theme, which has\nnone.",
       "example": "3f9c2b7e-1d4a-4c8e-9b2f-6a7d8e9f0a1b"
     },
     "version": {
@@ -9334,7 +9336,7 @@ Schema:
         },
         "approved": {
           "type": "boolean",
-          "description": "True once an operator approved the version's consent request.",
+          "description": "True once an operator approved the version's consent request; always\ntrue for a theme, which asks for nothing.",
           "example": true
         },
         "publisher_verified": {
@@ -9379,7 +9381,7 @@ Schema:
             "properties": {
               "target": {
                 "type": "string",
-                "description": "Bookclerk target (`linux-x64-gnu`, …; `any` for workerd packages).",
+                "description": "Bookclerk target (`linux-x64-gnu`, …; `any` for packages without platform files).",
                 "example": "linux-x64-gnu"
               },
               "url": {
@@ -9924,7 +9926,7 @@ Schema:
               },
               "approved": {
                 "type": "boolean",
-                "description": "True once an operator approved the version's consent request.",
+                "description": "True once an operator approved the version's consent request; always\ntrue for a theme, which asks for nothing.",
                 "example": true
               },
               "publisher_verified": {
@@ -9969,7 +9971,7 @@ Schema:
                   "properties": {
                     "target": {
                       "type": "string",
-                      "description": "Bookclerk target (`linux-x64-gnu`, …; `any` for workerd packages).",
+                      "description": "Bookclerk target (`linux-x64-gnu`, …; `any` for packages without platform files).",
                       "example": "linux-x64-gnu"
                     },
                     "url": {

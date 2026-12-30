@@ -1848,6 +1848,16 @@ Maximum objects in one `Destination.list` page.
 
 ***
 
+### MAX\_MESSAGE\_THEME\_LOGO\_BYTES
+
+```ts
+const MAX_MESSAGE_THEME_LOGO_BYTES: 32768;
+```
+
+Largest `MessageThemeLogo.png`, in bytes.
+
+***
+
 ### MAX\_METADATA\_AUDIO\_FILES
 
 ```ts

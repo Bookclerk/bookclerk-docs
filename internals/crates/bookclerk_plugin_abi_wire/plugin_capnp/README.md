@@ -114,6 +114,7 @@ Included at crate root because `capnpc` emits `crate::plugin_capnp` paths.
 | [`MAX_NOTIFICATION_FIELDS`](#max_notification_fields) | constant |  |
 | [`MAX_NOTIFICATION_FIELD_BYTES`](#max_notification_field_bytes) | constant |  |
 | [`MAX_NOTIFIER_ADDRESS_BYTES`](#max_notifier_address_bytes) | constant |  |
+| [`MAX_MESSAGE_THEME_LOGO_BYTES`](#max_message_theme_logo_bytes) | constant |  |
 | [`MAX_NOTIFY_RECIPIENTS`](#max_notify_recipients) | constant |  |
 | [`MAX_NOTIFY_RECIPIENT_KEY_BYTES`](#max_notify_recipient_key_bytes) | constant |  |
 | [`MAX_NOTIFY_CODE_BYTES`](#max_notify_code_bytes) | constant |  |
@@ -552,6 +553,8 @@ Included at crate root because `capnpc` emits `crate::plugin_capnp` paths.
 - [`notification_field`](notification_field.md)
 - [`notification_message`](notification_message.md)
 - [`notify_destination`](notify_destination.md)
+- [`message_theme_logo`](message_theme_logo.md)
+- [`message_theme`](message_theme.md)
 - [`notify_send_params`](notify_send_params.md)
 - [`notify_recipient_result`](notify_recipient_result.md)
 - [`notify_sent`](notify_sent.md)
@@ -1928,6 +1931,12 @@ pub const MAX_NOTIFICATION_FIELD_BYTES: u32 = 1024;
 
 ```rust
 pub const MAX_NOTIFIER_ADDRESS_BYTES: u32 = 4096;
+```
+
+### MAX_MESSAGE_THEME_LOGO_BYTES
+
+```rust
+pub const MAX_MESSAGE_THEME_LOGO_BYTES: u32 = 32768;
 ```
 
 ### MAX_NOTIFY_RECIPIENTS

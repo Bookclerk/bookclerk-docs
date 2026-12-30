@@ -4,6 +4,594 @@ Daemon settings and user preferences.
 
 Back to the [web API reference](README.md).
 
+## `GET /api/theme`
+
+Describes the look the library uses now: its name, its logo and every
+color, font and measure. A theme that can't be read is answered with the
+classic look.
+
+**Access:** No auth layer. Routes that need a caller say so in `security`; the handler checks it.
+
+**Credentials:** none
+
+### Responses
+
+- `200` — The library's look. Body: [`ThemeJson`](schemas.md#themejson) (`application/json`)
+  - `name` *string*, **required** — The theme's name.
+  - `revision` *string*, **required** — Digest of the frozen theme; another value means another look.
+  - `classic` *boolean*, **required** — True for the look built into Bookclerk.
+  - `logos` *[`ThemeLogosJson`](schemas.md#themelogosjson) or null* — The library's logo; `null` to show Bookclerk's own.
+  - `document` *object*, **required** — Every value of the theme, in the shape of a package's `theme.json` with nothing left out and each logo as its SHA-256.
+- `504` — The request ran past the API's time budget. Body: string (`text/plain`)
+
+### Example request
+
+```console
+$ curl 'http://127.0.0.1:8787/api/theme'
+```
+
+```powershell
+Invoke-RestMethod -Uri 'http://127.0.0.1:8787/api/theme'
+```
+
+```python
+import requests
+
+response = requests.get("http://127.0.0.1:8787/api/theme")
+print(response.status_code, response.text)
+```
+
+```javascript
+const response = await fetch("http://127.0.0.1:8787/api/theme");
+console.log(response.status, await response.text());
+```
+
+```rust
+let response = reqwest::get("http://127.0.0.1:8787/api/theme").await?;
+println!("{} {}", response.status(), response.text().await?);
+```
+
+### Example response
+
+Status `200`: The library's look.
+
+```json
+{
+  "name": "Reading room",
+  "revision": "4e5f6a7b8c9d0e1f2a3b4c5d6e7f8091a2b3c4d5e6f708192a3b4c5d6e7f8091",
+  "classic": false,
+  "logos": {
+    "alt": "Reading room",
+    "light": {
+      "url": "/api/theme/logos/4e5f6a7b8c9d0e1f2a3b4c5d6e7f8091a2b3c4d5e6f708192a3b4c5d6e7f8091/light",
+      "width": 240,
+      "height": 60
+    },
+    "dark": {
+      "url": "/api/theme/logos/4e5f6a7b8c9d0e1f2a3b4c5d6e7f8091a2b3c4d5e6f708192a3b4c5d6e7f8091/light",
+      "width": 240,
+      "height": 60
+    }
+  },
+  "document": {
+    "corners": "rounded",
+    "dark": {
+      "accent": "#5aa8a2",
+      "accentText": "#7cc4be",
+      "attention": "#e06a52",
+      "attentionOnText": "#a33b28",
+      "attentionText": "#ec8a75",
+      "bar": "#182430",
+      "card": "#1f2d3a",
+      "cardInset": "#283746",
+      "control": "#2b3a49",
+      "page": "#121c26",
+      "panel": "#1a2834",
+      "panelStrong": "#243240",
+      "scrim": "#000000",
+      "scrimOpacity": 72,
+      "text": "#f3e5c6",
+      "textSoft": "#d4c4a0"
+    },
+    "email": {
+      "accent": "#c84a34",
+      "body": [
+        "Source Sans 3",
+        "-apple-system",
+        "BlinkMacSystemFont",
+        "Segoe UI",
+        "Roboto",
+        "Helvetica",
+        "Arial",
+        "sans-serif"
+      ],
+      "buttonBackground": "#0b3553",
+      "buttonText": "#fbf7ee",
+      "card": "#fffdf7",
+      "heading": [
+        "Literata",
+        "Georgia",
+        "Times New Roman",
+        "serif"
+      ],
+      "line": "#e7d3ac",
+      "mutedText": "#4a5d6b",
+      "page": "#fbf7ee",
+      "panel": "#f3e5c6",
+      "text": "#0b3553"
+    },
+    "light": {
+      "accent": "#3d7f7a",
+      "accentText": "#2a635e",
+      "attention": "#c84a34",
+      "attentionOnText": "#ec8a6f",
+      "attentionText": "#a33b28",
+      "bar": "#fffefa",
+      "card": "#fffefa",
+      "cardInset": "#f6f1e4",
+      "control": "#fffefa",
+      "page": "#fbf7ee",
+      "panel": "#f3e5c6",
+      "panelStrong": "#e7d3ac",
+      "scrim": "#0b3553",
+      "scrimOpacity": 40,
+      "text": "#0b3553",
+      "textSoft": "#1a4a6b"
+    },
+    "name": "Bookclerk classic",
+    "player": {
+      "accent": "#ec8a6f",
+      "bar": "#17222d",
+      "mark": "#f4c95d",
+      "page": "#0d1620",
+      "panel": "#1d2a37",
+      "text": "#fbf7ee",
+      "textSoft": "#d9d3c4"
+    },
+    "schemaVersion": 1,
+    "spacing": "comfortable",
+    "typography": {
+      "body": [
+        "Source Sans 3",
+        "Segoe UI",
+        "Candara",
+        "sans-serif"
+      ],
+      "heading": [
+        "Literata",
+        "Iowan Old Style",
+        "Palatino Linotype",
+        "Palatino",
+        "serif"
+      ]
+    }
+  }
+}
+```
+
+Schema:
+
+```json
+{
+  "type": "object",
+  "description": "What a page needs to wear the library's look.",
+  "required": [
+    "name",
+    "revision",
+    "classic",
+    "document"
+  ],
+  "properties": {
+    "name": {
+      "type": "string",
+      "description": "The theme's name.",
+      "example": "Reading room"
+    },
+    "revision": {
+      "type": "string",
+      "description": "Digest of the frozen theme; another value means another look.",
+      "example": "4e5f6a7b8c9d0e1f2a3b4c5d6e7f8091a2b3c4d5e6f708192a3b4c5d6e7f8091"
+    },
+    "classic": {
+      "type": "boolean",
+      "description": "True for the look built into Bookclerk.",
+      "example": false
+    },
+    "logos": {
+      "oneOf": [
+        {
+          "type": "object",
+          "description": "The library's logo; `null` to show Bookclerk's own.",
+          "required": [
+            "alt",
+            "light",
+            "dark"
+          ],
+          "properties": {
+            "alt": {
+              "type": "string",
+              "description": "Text to show or read out in its place.",
+              "example": "Reading room"
+            },
+            "light": {
+              "type": "object",
+              "description": "The logo for light surfaces.",
+              "required": [
+                "url",
+                "width",
+                "height"
+              ],
+              "properties": {
+                "url": {
+                  "type": "string",
+                  "description": "Path of the PNG on this server.",
+                  "example": "/api/theme/logos/4e5f6a7b8c9d0e1f2a3b4c5d6e7f8091a2b3c4d5e6f708192a3b4c5d6e7f8091/light"
+                },
+                "width": {
+                  "type": "integer",
+                  "format": "int32",
+                  "description": "Width in pixels.",
+                  "example": 240,
+                  "minimum": 0
+                },
+                "height": {
+                  "type": "integer",
+                  "format": "int32",
+                  "description": "Height in pixels.",
+                  "example": 60,
+                  "minimum": 0
+                }
+              }
+            },
+            "dark": {
+              "type": "object",
+              "description": "The logo for dark surfaces.",
+              "required": [
+                "url",
+                "width",
+                "height"
+              ],
+              "properties": {
+                "url": {
+                  "type": "string",
+                  "description": "Path of the PNG on this server.",
+                  "example": "/api/theme/logos/4e5f6a7b8c9d0e1f2a3b4c5d6e7f8091a2b3c4d5e6f708192a3b4c5d6e7f8091/light"
+                },
+                "width": {
+                  "type": "integer",
+                  "format": "int32",
+                  "description": "Width in pixels.",
+                  "example": 240,
+                  "minimum": 0
+                },
+                "height": {
+                  "type": "integer",
+                  "format": "int32",
+                  "description": "Height in pixels.",
+                  "example": 60,
+                  "minimum": 0
+                }
+              }
+            }
+          }
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "document": {
+      "type": "object",
+      "description": "Every value of the theme, in the shape of a package's `theme.json` with nothing left out and each logo as its SHA-256.",
+      "examples": [
+        {
+          "corners": "rounded",
+          "dark": {
+            "accent": "#5aa8a2",
+            "accentText": "#7cc4be",
+            "attention": "#e06a52",
+            "attentionOnText": "#a33b28",
+            "attentionText": "#ec8a75",
+            "bar": "#182430",
+            "card": "#1f2d3a",
+            "cardInset": "#283746",
+            "control": "#2b3a49",
+            "page": "#121c26",
+            "panel": "#1a2834",
+            "panelStrong": "#243240",
+            "scrim": "#000000",
+            "scrimOpacity": 72,
+            "text": "#f3e5c6",
+            "textSoft": "#d4c4a0"
+          },
+          "email": {
+            "accent": "#c84a34",
+            "body": [
+              "Source Sans 3",
+              "-apple-system",
+              "BlinkMacSystemFont",
+              "Segoe UI",
+              "Roboto",
+              "Helvetica",
+              "Arial",
+              "sans-serif"
+            ],
+            "buttonBackground": "#0b3553",
+            "buttonText": "#fbf7ee",
+            "card": "#fffdf7",
+            "heading": [
+              "Literata",
+              "Georgia",
+              "Times New Roman",
+              "serif"
+            ],
+            "line": "#e7d3ac",
+            "mutedText": "#4a5d6b",
+            "page": "#fbf7ee",
+            "panel": "#f3e5c6",
+            "text": "#0b3553"
+          },
+          "light": {
+            "accent": "#3d7f7a",
+            "accentText": "#2a635e",
+            "attention": "#c84a34",
+            "attentionOnText": "#ec8a6f",
+            "attentionText": "#a33b28",
+            "bar": "#fffefa",
+            "card": "#fffefa",
+            "cardInset": "#f6f1e4",
+            "control": "#fffefa",
+            "page": "#fbf7ee",
+            "panel": "#f3e5c6",
+            "panelStrong": "#e7d3ac",
+            "scrim": "#0b3553",
+            "scrimOpacity": 40,
+            "text": "#0b3553",
+            "textSoft": "#1a4a6b"
+          },
+          "name": "Bookclerk classic",
+          "player": {
+            "accent": "#ec8a6f",
+            "bar": "#17222d",
+            "mark": "#f4c95d",
+            "page": "#0d1620",
+            "panel": "#1d2a37",
+            "text": "#fbf7ee",
+            "textSoft": "#d9d3c4"
+          },
+          "schemaVersion": 1,
+          "spacing": "comfortable",
+          "typography": {
+            "body": [
+              "Source Sans 3",
+              "Segoe UI",
+              "Candara",
+              "sans-serif"
+            ],
+            "heading": [
+              "Literata",
+              "Iowan Old Style",
+              "Palatino Linotype",
+              "Palatino",
+              "serif"
+            ]
+          }
+        }
+      ]
+    }
+  }
+}
+```
+
+Status `504`: The request ran past the API's time budget.
+
+```text
+request timed out
+```
+
+Schema:
+
+A `text/plain` body: a string.
+
+## `GET /api/theme.css`
+
+Serves the library's look as a style sheet: the web app's theme variables
+for the light and the dark mode, and the look's `revision` as
+`--library-theme`. It holds only the revision while the library uses the
+classic look, which is built into the web app.
+
+**Access:** No auth layer. Routes that need a caller say so in `security`; the handler checks it.
+
+**Credentials:** none
+
+### Responses
+
+- `200` — The style sheet. Body: string (`text/css; charset=utf-8`)
+- `304` — The caller's copy is current (`If-None-Match`). No body.
+- `504` — The request ran past the API's time budget. Body: string (`text/plain`)
+
+### Example request
+
+```console
+$ curl 'http://127.0.0.1:8787/api/theme.css'
+```
+
+```powershell
+Invoke-RestMethod -Uri 'http://127.0.0.1:8787/api/theme.css'
+```
+
+```python
+import requests
+
+response = requests.get("http://127.0.0.1:8787/api/theme.css")
+print(response.status_code, response.text)
+```
+
+```javascript
+const response = await fetch("http://127.0.0.1:8787/api/theme.css");
+console.log(response.status, await response.text());
+```
+
+```rust
+let response = reqwest::get("http://127.0.0.1:8787/api/theme.css").await?;
+println!("{} {}", response.status(), response.text().await?);
+```
+
+### Example response
+
+Status `200`: The style sheet.
+
+```text
+:root {
+  --library-theme: "ab12";
+}
+:root:root {
+  --color-paper: #fbf7ee;
+}
+
+```
+
+Schema:
+
+A `text/css; charset=utf-8` body: a string.
+
+Status `304`: The caller's copy is current (`If-None-Match`). No body.
+
+Status `504`: The request ran past the API's time budget.
+
+```text
+request timed out
+```
+
+Schema:
+
+A `text/plain` body: a string.
+
+## `GET /api/theme/logos/{revision}/{slot}`
+
+Serves one logo of a theme the library uses or used lately. The address
+carries the theme's digest, so a browser may keep the image for good.
+
+**Access:** No auth layer. Routes that need a caller say so in `security`; the handler checks it.
+
+**Credentials:** none
+
+### Parameters
+
+- `revision` (path) *string*, **required** — The theme's `revision`.
+- `slot` (path) *one of `light`, `dark`*, **required** — Which logo.
+
+### Responses
+
+- `200` — The logo. Body: [`BinaryBody`](schemas.md#binarybody) (`image/png`)
+- `304` — The caller's copy is current (`If-None-Match`). No body.
+- `400` — The slot is neither `light` nor `dark`. Body: string (`text/plain`)
+- `404` — No stored theme with a logo has this revision. Body: [`ErrorJson`](schemas.md#errorjson) (`application/json`)
+  - `error` *string*, **required** — Machine slug (same as [`ErrorBody::code`]).
+  - `message` *string*, **required** — Operator-facing explanation.
+  - `status` *integer (int32)*, **required** — Numeric HTTP status (duplicates the response status for clients). At least 0.
+- `504` — The request ran past the API's time budget. Body: string (`text/plain`)
+
+### Example request
+
+```console
+$ curl 'http://127.0.0.1:8787/api/theme/logos/<revision>/<slot>'
+```
+
+```powershell
+Invoke-RestMethod -Uri 'http://127.0.0.1:8787/api/theme/logos/<revision>/<slot>'
+```
+
+```python
+import requests
+
+response = requests.get("http://127.0.0.1:8787/api/theme/logos/<revision>/<slot>")
+print(response.status_code, response.text)
+```
+
+```javascript
+const response = await fetch("http://127.0.0.1:8787/api/theme/logos/<revision>/<slot>");
+console.log(response.status, await response.text());
+```
+
+```rust
+let response = reqwest::get("http://127.0.0.1:8787/api/theme/logos/<revision>/<slot>").await?;
+println!("{} {}", response.status(), response.text().await?);
+```
+
+### Example response
+
+Status `200`: The logo. The body is binary (`image/png`).
+
+Schema:
+
+A `image/png` body: binary bytes.
+
+Status `304`: The caller's copy is current (`If-None-Match`). No body.
+
+Status `400`: The slot is neither `light` nor `dark`.
+
+```text
+Invalid URL: unknown variant `wide`, expected `light` or `dark`
+```
+
+Schema:
+
+A `text/plain` body: a string.
+
+Status `404`: No stored theme with a logo has this revision.
+
+```json
+{
+  "error": "not_found",
+  "message": "That page or resource was not found.",
+  "status": 404
+}
+```
+
+Schema:
+
+```json
+{
+  "type": "object",
+  "description": "JSON error object (`error`, `message`, numeric `status`) for API clients.",
+  "required": [
+    "error",
+    "message",
+    "status"
+  ],
+  "properties": {
+    "error": {
+      "type": "string",
+      "description": "Machine slug (same as [`ErrorBody::code`]).",
+      "example": "not_found"
+    },
+    "message": {
+      "type": "string",
+      "description": "Operator-facing explanation.",
+      "example": "That page or resource was not found."
+    },
+    "status": {
+      "type": "integer",
+      "format": "int32",
+      "description": "Numeric HTTP status (duplicates the response status for clients).",
+      "example": 404,
+      "minimum": 0
+    }
+  }
+}
+```
+
+Status `504`: The request ran past the API's time budget.
+
+```text
+request timed out
+```
+
+Schema:
+
+A `text/plain` body: a string.
+
 ## `PATCH /api/sharing/library`
 
 Changes what the library lets its patrons see of each other: with
@@ -285,6 +873,1689 @@ Schema:
 ```
 
 Status `503`: The sign-in could not be checked because the library did not answer in time (`session_check_unavailable`); ask again after `Retry-After` seconds.
+
+```json
+{
+  "error": "session_check_unavailable",
+  "message": "Your sign-in could not be checked yet. Try again in a moment.",
+  "status": 503
+}
+```
+
+Schema:
+
+```json
+{
+  "type": "object",
+  "description": "JSON error object (`error`, `message`, numeric `status`) for API clients.",
+  "required": [
+    "error",
+    "message",
+    "status"
+  ],
+  "properties": {
+    "error": {
+      "type": "string",
+      "description": "Machine slug (same as [`ErrorBody::code`]).",
+      "example": "not_found"
+    },
+    "message": {
+      "type": "string",
+      "description": "Operator-facing explanation.",
+      "example": "That page or resource was not found."
+    },
+    "status": {
+      "type": "integer",
+      "format": "int32",
+      "description": "Numeric HTTP status (duplicates the response status for clients).",
+      "example": 404,
+      "minimum": 0
+    }
+  }
+}
+```
+
+Status `504`: The request ran past the API's time budget.
+
+```text
+request timed out
+```
+
+Schema:
+
+A `text/plain` body: a string.
+
+## `GET /api/config/themes`
+
+Lists the installed themes, each with every value for a preview, and says
+which one the library uses.
+
+**Access:** The operator, or a signed-in Administrator, Owner or user allowed to acquire.
+
+**Credentials:** `operatorToken` or `operatorSession` or `portalSession`
+
+### Responses
+
+- `200` — The themes and the choice. Body: [`ThemesResponse`](schemas.md#themesresponse) (`application/json`)
+  - `selected` *[`SelectedThemeJson`](schemas.md#selectedthemejson) or null* — The theme in use; `null` for the classic look.
+  - `classic` *object*, **required** — Every value of the theme, in the shape of a package's `theme.json` with nothing left out and each logo as its SHA-256.
+  - `themes` *array of [`AvailableThemeJson`](schemas.md#availablethemejson)*, **required** — Every installed theme, by name.
+- `401` — The caller is not signed in, or the credential is wrong. Body: [`ApiError`](schemas.md#apierror) (`application/json`)
+  - `error` *string*, **required** — Stable machine slug.
+  - `message` *string* — Explanation for people.
+  - `status` *integer* — The HTTP status, repeated.
+- `403` — The caller's role does not allow this route. A signed-in user who must enroll a second factor first gets `mfa_enrollment_required`. Body: [`ErrorJson`](schemas.md#errorjson) (`application/json`)
+  - `error` *string*, **required** — Machine slug (same as [`ErrorBody::code`]).
+  - `message` *string*, **required** — Operator-facing explanation.
+  - `status` *integer (int32)*, **required** — Numeric HTTP status (duplicates the response status for clients). At least 0.
+- `500` — The installed plugins could not be read. Body: [`ErrorMessage`](schemas.md#errormessage) (`application/json`)
+  - `error` *string*, **required** — What went wrong, as the handler describes it.
+- `503` — The sign-in could not be checked because the library did not answer in time (`session_check_unavailable`). The response carries `Retry-After`; ask again rather than treating the caller as signed out. Body: [`ErrorJson`](schemas.md#errorjson) (`application/json`)
+  - `error` *string*, **required** — Machine slug (same as [`ErrorBody::code`]).
+  - `message` *string*, **required** — Operator-facing explanation.
+  - `status` *integer (int32)*, **required** — Numeric HTTP status (duplicates the response status for clients). At least 0.
+- `504` — The request ran past the API's time budget. Body: string (`text/plain`)
+
+### Example request
+
+```console
+$ curl 'http://127.0.0.1:8787/api/config/themes' \
+    -H 'Authorization: Bearer <operatorToken>'
+```
+
+```powershell
+Invoke-RestMethod -Uri 'http://127.0.0.1:8787/api/config/themes' `
+    -Headers @{ Authorization = 'Bearer <operatorToken>' }
+```
+
+```python
+import requests
+
+response = requests.get(
+    "http://127.0.0.1:8787/api/config/themes",
+    headers={"Authorization": "Bearer <operatorToken>"},
+)
+print(response.status_code, response.text)
+```
+
+```javascript
+const response = await fetch("http://127.0.0.1:8787/api/config/themes", {
+  headers: { Authorization: "Bearer <operatorToken>" },
+});
+console.log(response.status, await response.text());
+```
+
+```rust
+let client = reqwest::Client::new();
+let response = client
+    .get("http://127.0.0.1:8787/api/config/themes")
+    .header("Authorization", "Bearer <operatorToken>")
+    .send()
+    .await?;
+println!("{} {}", response.status(), response.text().await?);
+```
+
+### Example response
+
+Status `200`: The themes and the choice.
+
+```json
+{
+  "selected": {
+    "key": "cargo:https://crates.io#bookclerk-theme-reading-room",
+    "name": "Reading room",
+    "version": "1.0.0",
+    "unavailable": false
+  },
+  "classic": {
+    "corners": "rounded",
+    "dark": {
+      "accent": "#5aa8a2",
+      "accentText": "#7cc4be",
+      "attention": "#e06a52",
+      "attentionOnText": "#a33b28",
+      "attentionText": "#ec8a75",
+      "bar": "#182430",
+      "card": "#1f2d3a",
+      "cardInset": "#283746",
+      "control": "#2b3a49",
+      "page": "#121c26",
+      "panel": "#1a2834",
+      "panelStrong": "#243240",
+      "scrim": "#000000",
+      "scrimOpacity": 72,
+      "text": "#f3e5c6",
+      "textSoft": "#d4c4a0"
+    },
+    "email": {
+      "accent": "#c84a34",
+      "body": [
+        "Source Sans 3",
+        "-apple-system",
+        "BlinkMacSystemFont",
+        "Segoe UI",
+        "Roboto",
+        "Helvetica",
+        "Arial",
+        "sans-serif"
+      ],
+      "buttonBackground": "#0b3553",
+      "buttonText": "#fbf7ee",
+      "card": "#fffdf7",
+      "heading": [
+        "Literata",
+        "Georgia",
+        "Times New Roman",
+        "serif"
+      ],
+      "line": "#e7d3ac",
+      "mutedText": "#4a5d6b",
+      "page": "#fbf7ee",
+      "panel": "#f3e5c6",
+      "text": "#0b3553"
+    },
+    "light": {
+      "accent": "#3d7f7a",
+      "accentText": "#2a635e",
+      "attention": "#c84a34",
+      "attentionOnText": "#ec8a6f",
+      "attentionText": "#a33b28",
+      "bar": "#fffefa",
+      "card": "#fffefa",
+      "cardInset": "#f6f1e4",
+      "control": "#fffefa",
+      "page": "#fbf7ee",
+      "panel": "#f3e5c6",
+      "panelStrong": "#e7d3ac",
+      "scrim": "#0b3553",
+      "scrimOpacity": 40,
+      "text": "#0b3553",
+      "textSoft": "#1a4a6b"
+    },
+    "name": "Bookclerk classic",
+    "player": {
+      "accent": "#ec8a6f",
+      "bar": "#17222d",
+      "mark": "#f4c95d",
+      "page": "#0d1620",
+      "panel": "#1d2a37",
+      "text": "#fbf7ee",
+      "textSoft": "#d9d3c4"
+    },
+    "schemaVersion": 1,
+    "spacing": "comfortable",
+    "typography": {
+      "body": [
+        "Source Sans 3",
+        "Segoe UI",
+        "Candara",
+        "sans-serif"
+      ],
+      "heading": [
+        "Literata",
+        "Iowan Old Style",
+        "Palatino Linotype",
+        "Palatino",
+        "serif"
+      ]
+    }
+  },
+  "themes": [
+    {
+      "key": "cargo:https://crates.io#bookclerk-theme-reading-room",
+      "name": "Reading room",
+      "description": "Oak and green baize, after a library reading room.",
+      "version": "1.1.0",
+      "in_use": true,
+      "problem": null,
+      "document": {
+        "corners": "rounded",
+        "dark": {
+          "accent": "#5aa8a2",
+          "accentText": "#7cc4be",
+          "attention": "#e06a52",
+          "attentionOnText": "#a33b28",
+          "attentionText": "#ec8a75",
+          "bar": "#182430",
+          "card": "#1f2d3a",
+          "cardInset": "#283746",
+          "control": "#2b3a49",
+          "page": "#121c26",
+          "panel": "#1a2834",
+          "panelStrong": "#243240",
+          "scrim": "#000000",
+          "scrimOpacity": 72,
+          "text": "#f3e5c6",
+          "textSoft": "#d4c4a0"
+        },
+        "email": {
+          "accent": "#c84a34",
+          "body": [
+            "Source Sans 3",
+            "-apple-system",
+            "BlinkMacSystemFont",
+            "Segoe UI",
+            "Roboto",
+            "Helvetica",
+            "Arial",
+            "sans-serif"
+          ],
+          "buttonBackground": "#0b3553",
+          "buttonText": "#fbf7ee",
+          "card": "#fffdf7",
+          "heading": [
+            "Literata",
+            "Georgia",
+            "Times New Roman",
+            "serif"
+          ],
+          "line": "#e7d3ac",
+          "mutedText": "#4a5d6b",
+          "page": "#fbf7ee",
+          "panel": "#f3e5c6",
+          "text": "#0b3553"
+        },
+        "light": {
+          "accent": "#3d7f7a",
+          "accentText": "#2a635e",
+          "attention": "#c84a34",
+          "attentionOnText": "#ec8a6f",
+          "attentionText": "#a33b28",
+          "bar": "#fffefa",
+          "card": "#fffefa",
+          "cardInset": "#f6f1e4",
+          "control": "#fffefa",
+          "page": "#fbf7ee",
+          "panel": "#f3e5c6",
+          "panelStrong": "#e7d3ac",
+          "scrim": "#0b3553",
+          "scrimOpacity": 40,
+          "text": "#0b3553",
+          "textSoft": "#1a4a6b"
+        },
+        "name": "Bookclerk classic",
+        "player": {
+          "accent": "#ec8a6f",
+          "bar": "#17222d",
+          "mark": "#f4c95d",
+          "page": "#0d1620",
+          "panel": "#1d2a37",
+          "text": "#fbf7ee",
+          "textSoft": "#d9d3c4"
+        },
+        "schemaVersion": 1,
+        "spacing": "comfortable",
+        "typography": {
+          "body": [
+            "Source Sans 3",
+            "Segoe UI",
+            "Candara",
+            "sans-serif"
+          ],
+          "heading": [
+            "Literata",
+            "Iowan Old Style",
+            "Palatino Linotype",
+            "Palatino",
+            "serif"
+          ]
+        }
+      },
+      "logo": "data:image/png;base64,iVBORw0KGgo="
+    }
+  ]
+}
+```
+
+Schema:
+
+```json
+{
+  "type": "object",
+  "description": "The themes the library can choose from, and its choice.",
+  "required": [
+    "classic",
+    "themes"
+  ],
+  "properties": {
+    "selected": {
+      "oneOf": [
+        {
+          "type": "object",
+          "description": "The theme in use; `null` for the classic look.",
+          "required": [
+            "key",
+            "name",
+            "version",
+            "unavailable"
+          ],
+          "properties": {
+            "key": {
+              "type": "string",
+              "description": "Key of its package.",
+              "example": "cargo:https://crates.io#bookclerk-theme-reading-room"
+            },
+            "name": {
+              "type": "string",
+              "description": "Its name.",
+              "example": "Reading room"
+            },
+            "version": {
+              "type": "string",
+              "description": "Version it was chosen at.",
+              "example": "1.0.0"
+            },
+            "unavailable": {
+              "type": "boolean",
+              "description": "True when the stored copy can't be read and the classic look shows in\nits place.",
+              "example": false
+            }
+          }
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "classic": {
+      "type": "object",
+      "description": "Every value of the theme, in the shape of a package's `theme.json` with nothing left out and each logo as its SHA-256.",
+      "examples": [
+        {
+          "corners": "rounded",
+          "dark": {
+            "accent": "#5aa8a2",
+            "accentText": "#7cc4be",
+            "attention": "#e06a52",
+            "attentionOnText": "#a33b28",
+            "attentionText": "#ec8a75",
+            "bar": "#182430",
+            "card": "#1f2d3a",
+            "cardInset": "#283746",
+            "control": "#2b3a49",
+            "page": "#121c26",
+            "panel": "#1a2834",
+            "panelStrong": "#243240",
+            "scrim": "#000000",
+            "scrimOpacity": 72,
+            "text": "#f3e5c6",
+            "textSoft": "#d4c4a0"
+          },
+          "email": {
+            "accent": "#c84a34",
+            "body": [
+              "Source Sans 3",
+              "-apple-system",
+              "BlinkMacSystemFont",
+              "Segoe UI",
+              "Roboto",
+              "Helvetica",
+              "Arial",
+              "sans-serif"
+            ],
+            "buttonBackground": "#0b3553",
+            "buttonText": "#fbf7ee",
+            "card": "#fffdf7",
+            "heading": [
+              "Literata",
+              "Georgia",
+              "Times New Roman",
+              "serif"
+            ],
+            "line": "#e7d3ac",
+            "mutedText": "#4a5d6b",
+            "page": "#fbf7ee",
+            "panel": "#f3e5c6",
+            "text": "#0b3553"
+          },
+          "light": {
+            "accent": "#3d7f7a",
+            "accentText": "#2a635e",
+            "attention": "#c84a34",
+            "attentionOnText": "#ec8a6f",
+            "attentionText": "#a33b28",
+            "bar": "#fffefa",
+            "card": "#fffefa",
+            "cardInset": "#f6f1e4",
+            "control": "#fffefa",
+            "page": "#fbf7ee",
+            "panel": "#f3e5c6",
+            "panelStrong": "#e7d3ac",
+            "scrim": "#0b3553",
+            "scrimOpacity": 40,
+            "text": "#0b3553",
+            "textSoft": "#1a4a6b"
+          },
+          "name": "Bookclerk classic",
+          "player": {
+            "accent": "#ec8a6f",
+            "bar": "#17222d",
+            "mark": "#f4c95d",
+            "page": "#0d1620",
+            "panel": "#1d2a37",
+            "text": "#fbf7ee",
+            "textSoft": "#d9d3c4"
+          },
+          "schemaVersion": 1,
+          "spacing": "comfortable",
+          "typography": {
+            "body": [
+              "Source Sans 3",
+              "Segoe UI",
+              "Candara",
+              "sans-serif"
+            ],
+            "heading": [
+              "Literata",
+              "Iowan Old Style",
+              "Palatino Linotype",
+              "Palatino",
+              "serif"
+            ]
+          }
+        }
+      ]
+    },
+    "themes": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "description": "One theme the library can choose.",
+        "required": [
+          "key",
+          "name",
+          "version",
+          "in_use"
+        ],
+        "properties": {
+          "key": {
+            "type": "string",
+            "description": "Key to choose it by.",
+            "example": "cargo:https://crates.io#bookclerk-theme-reading-room"
+          },
+          "name": {
+            "type": "string",
+            "description": "Its name.",
+            "example": "Reading room"
+          },
+          "description": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "What the package says about itself.",
+            "example": "Oak and green baize, after a library reading room."
+          },
+          "version": {
+            "type": "string",
+            "description": "Version of the package.",
+            "example": "1.1.0"
+          },
+          "in_use": {
+            "type": "boolean",
+            "description": "True when the library uses exactly this theme. False for the chosen\ntheme's package once it has another version to apply.",
+            "example": true
+          },
+          "problem": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Why it can't be used; `null` when it can.",
+            "example": null
+          },
+          "document": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "description": "Every value of the theme, in the shape of a package's `theme.json` with nothing left out and each logo as its SHA-256. `null` when the theme can't be used.",
+            "examples": [
+              {
+                "corners": "rounded",
+                "dark": {
+                  "accent": "#5aa8a2",
+                  "accentText": "#7cc4be",
+                  "attention": "#e06a52",
+                  "attentionOnText": "#a33b28",
+                  "attentionText": "#ec8a75",
+                  "bar": "#182430",
+                  "card": "#1f2d3a",
+                  "cardInset": "#283746",
+                  "control": "#2b3a49",
+                  "page": "#121c26",
+                  "panel": "#1a2834",
+                  "panelStrong": "#243240",
+                  "scrim": "#000000",
+                  "scrimOpacity": 72,
+                  "text": "#f3e5c6",
+                  "textSoft": "#d4c4a0"
+                },
+                "email": {
+                  "accent": "#c84a34",
+                  "body": [
+                    "Source Sans 3",
+                    "-apple-system",
+                    "BlinkMacSystemFont",
+                    "Segoe UI",
+                    "Roboto",
+                    "Helvetica",
+                    "Arial",
+                    "sans-serif"
+                  ],
+                  "buttonBackground": "#0b3553",
+                  "buttonText": "#fbf7ee",
+                  "card": "#fffdf7",
+                  "heading": [
+                    "Literata",
+                    "Georgia",
+                    "Times New Roman",
+                    "serif"
+                  ],
+                  "line": "#e7d3ac",
+                  "mutedText": "#4a5d6b",
+                  "page": "#fbf7ee",
+                  "panel": "#f3e5c6",
+                  "text": "#0b3553"
+                },
+                "light": {
+                  "accent": "#3d7f7a",
+                  "accentText": "#2a635e",
+                  "attention": "#c84a34",
+                  "attentionOnText": "#ec8a6f",
+                  "attentionText": "#a33b28",
+                  "bar": "#fffefa",
+                  "card": "#fffefa",
+                  "cardInset": "#f6f1e4",
+                  "control": "#fffefa",
+                  "page": "#fbf7ee",
+                  "panel": "#f3e5c6",
+                  "panelStrong": "#e7d3ac",
+                  "scrim": "#0b3553",
+                  "scrimOpacity": 40,
+                  "text": "#0b3553",
+                  "textSoft": "#1a4a6b"
+                },
+                "name": "Bookclerk classic",
+                "player": {
+                  "accent": "#ec8a6f",
+                  "bar": "#17222d",
+                  "mark": "#f4c95d",
+                  "page": "#0d1620",
+                  "panel": "#1d2a37",
+                  "text": "#fbf7ee",
+                  "textSoft": "#d9d3c4"
+                },
+                "schemaVersion": 1,
+                "spacing": "comfortable",
+                "typography": {
+                  "body": [
+                    "Source Sans 3",
+                    "Segoe UI",
+                    "Candara",
+                    "sans-serif"
+                  ],
+                  "heading": [
+                    "Literata",
+                    "Iowan Old Style",
+                    "Palatino Linotype",
+                    "Palatino",
+                    "serif"
+                  ]
+                }
+              }
+            ]
+          },
+          "logo": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Its logo for light surfaces as a `data:` address; `null` without one.",
+            "example": "data:image/png;base64,iVBORw0KGgo="
+          }
+        }
+      },
+      "description": "Every installed theme, by name."
+    }
+  }
+}
+```
+
+Status `401`: The caller is not signed in, or the credential is wrong.
+
+```json
+{
+  "error": "unauthorized",
+  "message": "Sign in to use this, or check the credentials you sent.",
+  "status": 401
+}
+```
+
+Schema:
+
+```json
+{
+  "type": "object",
+  "description": "An error. `error` is a stable slug; bodies the error middleware writes also carry `message` and `status`, and some routes add fields of their own.",
+  "required": [
+    "error"
+  ],
+  "properties": {
+    "error": {
+      "type": "string",
+      "description": "Stable machine slug.",
+      "examples": [
+        "not_found"
+      ]
+    },
+    "message": {
+      "type": "string",
+      "description": "Explanation for people.",
+      "examples": [
+        "That page or resource was not found."
+      ]
+    },
+    "status": {
+      "type": "integer",
+      "description": "The HTTP status, repeated.",
+      "examples": [
+        404
+      ]
+    }
+  }
+}
+```
+
+Status `403`: The caller's role does not allow this route. A signed-in user who must enroll a second factor first gets `mfa_enrollment_required`.
+
+```json
+{
+  "error": "forbidden",
+  "message": "You do not have access to this resource.",
+  "status": 403
+}
+```
+
+Schema:
+
+```json
+{
+  "type": "object",
+  "description": "JSON error object (`error`, `message`, numeric `status`) for API clients.",
+  "required": [
+    "error",
+    "message",
+    "status"
+  ],
+  "properties": {
+    "error": {
+      "type": "string",
+      "description": "Machine slug (same as [`ErrorBody::code`]).",
+      "example": "not_found"
+    },
+    "message": {
+      "type": "string",
+      "description": "Operator-facing explanation.",
+      "example": "That page or resource was not found."
+    },
+    "status": {
+      "type": "integer",
+      "format": "int32",
+      "description": "Numeric HTTP status (duplicates the response status for clients).",
+      "example": 404,
+      "minimum": 0
+    }
+  }
+}
+```
+
+Status `500`: The installed plugins could not be read.
+
+```json
+{
+  "error": "the themes could not be read"
+}
+```
+
+Schema:
+
+```json
+{
+  "type": "object",
+  "description": "JSON error object with a single `error` message, written by handlers\nthat report a library or plugin error in their own words.",
+  "required": [
+    "error"
+  ],
+  "properties": {
+    "error": {
+      "type": "string",
+      "description": "What went wrong, as the handler describes it.",
+      "example": "plugin instance 3f9c2b7e-1d4a-4c8e-9b2f-6a7d8e9f0a1b not found"
+    }
+  }
+}
+```
+
+Status `503`: The sign-in could not be checked because the library did not answer in time (`session_check_unavailable`). The response carries `Retry-After`; ask again rather than treating the caller as signed out.
+
+```json
+{
+  "error": "session_check_unavailable",
+  "message": "Your sign-in could not be checked yet. Try again in a moment.",
+  "status": 503
+}
+```
+
+Schema:
+
+```json
+{
+  "type": "object",
+  "description": "JSON error object (`error`, `message`, numeric `status`) for API clients.",
+  "required": [
+    "error",
+    "message",
+    "status"
+  ],
+  "properties": {
+    "error": {
+      "type": "string",
+      "description": "Machine slug (same as [`ErrorBody::code`]).",
+      "example": "not_found"
+    },
+    "message": {
+      "type": "string",
+      "description": "Operator-facing explanation.",
+      "example": "That page or resource was not found."
+    },
+    "status": {
+      "type": "integer",
+      "format": "int32",
+      "description": "Numeric HTTP status (duplicates the response status for clients).",
+      "example": 404,
+      "minimum": 0
+    }
+  }
+}
+```
+
+Status `504`: The request ran past the API's time budget.
+
+```text
+request timed out
+```
+
+Schema:
+
+A `text/plain` body: a string.
+
+## `PUT /api/config/themes`
+
+Chooses the library's look for every patron's web app and for the email
+Bookclerk sends, or goes back to the classic one. The theme is copied into
+the library, so changing or updating its package changes nothing until it
+is chosen again.
+
+**Access:** The operator, or a signed-in Administrator, Owner or user allowed to acquire.
+
+**Credentials:** `operatorToken` or `operatorSession` or `portalSession`
+
+### Request body
+
+`application/json`: [`ChooseThemeBody`](schemas.md#choosethemebody)
+
+- `theme` *[`ThemeChoice`](schemas.md#themechoice) or null* — The theme to use; `null` for the classic look.
+
+### Responses
+
+- `200` — The themes and the choice after the change. Body: [`ThemesResponse`](schemas.md#themesresponse) (`application/json`)
+  - `selected` *[`SelectedThemeJson`](schemas.md#selectedthemejson) or null* — The theme in use; `null` for the classic look.
+  - `classic` *object*, **required** — Every value of the theme, in the shape of a package's `theme.json` with nothing left out and each logo as its SHA-256.
+  - `themes` *array of [`AvailableThemeJson`](schemas.md#availablethemejson)*, **required** — Every installed theme, by name.
+- `400` — The theme breaks a rule of the format and can't be used. As `text/plain`, when the body is not syntactically valid JSON. Body: [`ErrorMessage`](schemas.md#errormessage) (`application/json`); string (`text/plain`)
+  - `error` *string*, **required** — What went wrong, as the handler describes it.
+- `401` — The caller is not signed in, or the credential is wrong. Body: [`ApiError`](schemas.md#apierror) (`application/json`)
+  - `error` *string*, **required** — Stable machine slug.
+  - `message` *string* — Explanation for people.
+  - `status` *integer* — The HTTP status, repeated.
+- `403` — The caller is no longer an active Owner or Administrator. A signed-in user who must enroll a second factor first gets `mfa_enrollment_required`. A write sent with a session cookie but without a matching `Origin` or `Referer` is refused. Body: [`ErrorMessage`](schemas.md#errormessage) or [`ErrorJson`](schemas.md#errorjson) (`application/json`)
+- `404` — No such theme is installed. Body: [`ErrorMessage`](schemas.md#errormessage) (`application/json`)
+  - `error` *string*, **required** — What went wrong, as the handler describes it.
+- `409` — The package has another version by now, or the choice kept changing; read the list again. Body: [`ErrorMessage`](schemas.md#errormessage) (`application/json`)
+  - `error` *string*, **required** — What went wrong, as the handler describes it.
+- `413` — The body is larger than 2 MB. Body: string (`text/plain`)
+- `415` — The request did not declare a JSON body. Body: string (`text/plain`)
+- `422` — The JSON does not fit the body. Body: string (`text/plain`)
+- `500` — The choice could not be saved. Body: [`ErrorMessage`](schemas.md#errormessage) (`application/json`)
+  - `error` *string*, **required** — What went wrong, as the handler describes it.
+- `503` — The sign-in could not be checked because the library did not answer in time (`session_check_unavailable`). The response carries `Retry-After`; ask again rather than treating the caller as signed out. Body: [`ErrorJson`](schemas.md#errorjson) (`application/json`)
+  - `error` *string*, **required** — Machine slug (same as [`ErrorBody::code`]).
+  - `message` *string*, **required** — Operator-facing explanation.
+  - `status` *integer (int32)*, **required** — Numeric HTTP status (duplicates the response status for clients). At least 0.
+- `504` — The request ran past the API's time budget. Body: string (`text/plain`)
+
+### Example request
+
+```console
+$ curl 'http://127.0.0.1:8787/api/config/themes' \
+    -X PUT \
+    -H 'Authorization: Bearer <operatorToken>' \
+    -H 'Content-Type: application/json' \
+    -d '{}'
+```
+
+```powershell
+Invoke-RestMethod -Uri 'http://127.0.0.1:8787/api/config/themes' `
+    -Method Put `
+    -Headers @{ Authorization = 'Bearer <operatorToken>' } `
+    -ContentType 'application/json' `
+    -Body '{}'
+```
+
+```python
+import requests
+
+response = requests.put(
+    "http://127.0.0.1:8787/api/config/themes",
+    headers={"Authorization": "Bearer <operatorToken>"},
+    json={},
+)
+print(response.status_code, response.text)
+```
+
+```javascript
+const response = await fetch("http://127.0.0.1:8787/api/config/themes", {
+  method: "PUT",
+  headers: { Authorization: "Bearer <operatorToken>", "Content-Type": "application/json" },
+  body: JSON.stringify({}),
+});
+console.log(response.status, await response.text());
+```
+
+```rust
+let client = reqwest::Client::new();
+let response = client
+    .put("http://127.0.0.1:8787/api/config/themes")
+    .header("Authorization", "Bearer <operatorToken>")
+    .json(&serde_json::json!({}))
+    .send()
+    .await?;
+println!("{} {}", response.status(), response.text().await?);
+```
+
+### Example response
+
+Status `200`: The themes and the choice after the change.
+
+```json
+{
+  "selected": {
+    "key": "cargo:https://crates.io#bookclerk-theme-reading-room",
+    "name": "Reading room",
+    "version": "1.0.0",
+    "unavailable": false
+  },
+  "classic": {
+    "corners": "rounded",
+    "dark": {
+      "accent": "#5aa8a2",
+      "accentText": "#7cc4be",
+      "attention": "#e06a52",
+      "attentionOnText": "#a33b28",
+      "attentionText": "#ec8a75",
+      "bar": "#182430",
+      "card": "#1f2d3a",
+      "cardInset": "#283746",
+      "control": "#2b3a49",
+      "page": "#121c26",
+      "panel": "#1a2834",
+      "panelStrong": "#243240",
+      "scrim": "#000000",
+      "scrimOpacity": 72,
+      "text": "#f3e5c6",
+      "textSoft": "#d4c4a0"
+    },
+    "email": {
+      "accent": "#c84a34",
+      "body": [
+        "Source Sans 3",
+        "-apple-system",
+        "BlinkMacSystemFont",
+        "Segoe UI",
+        "Roboto",
+        "Helvetica",
+        "Arial",
+        "sans-serif"
+      ],
+      "buttonBackground": "#0b3553",
+      "buttonText": "#fbf7ee",
+      "card": "#fffdf7",
+      "heading": [
+        "Literata",
+        "Georgia",
+        "Times New Roman",
+        "serif"
+      ],
+      "line": "#e7d3ac",
+      "mutedText": "#4a5d6b",
+      "page": "#fbf7ee",
+      "panel": "#f3e5c6",
+      "text": "#0b3553"
+    },
+    "light": {
+      "accent": "#3d7f7a",
+      "accentText": "#2a635e",
+      "attention": "#c84a34",
+      "attentionOnText": "#ec8a6f",
+      "attentionText": "#a33b28",
+      "bar": "#fffefa",
+      "card": "#fffefa",
+      "cardInset": "#f6f1e4",
+      "control": "#fffefa",
+      "page": "#fbf7ee",
+      "panel": "#f3e5c6",
+      "panelStrong": "#e7d3ac",
+      "scrim": "#0b3553",
+      "scrimOpacity": 40,
+      "text": "#0b3553",
+      "textSoft": "#1a4a6b"
+    },
+    "name": "Bookclerk classic",
+    "player": {
+      "accent": "#ec8a6f",
+      "bar": "#17222d",
+      "mark": "#f4c95d",
+      "page": "#0d1620",
+      "panel": "#1d2a37",
+      "text": "#fbf7ee",
+      "textSoft": "#d9d3c4"
+    },
+    "schemaVersion": 1,
+    "spacing": "comfortable",
+    "typography": {
+      "body": [
+        "Source Sans 3",
+        "Segoe UI",
+        "Candara",
+        "sans-serif"
+      ],
+      "heading": [
+        "Literata",
+        "Iowan Old Style",
+        "Palatino Linotype",
+        "Palatino",
+        "serif"
+      ]
+    }
+  },
+  "themes": [
+    {
+      "key": "cargo:https://crates.io#bookclerk-theme-reading-room",
+      "name": "Reading room",
+      "description": "Oak and green baize, after a library reading room.",
+      "version": "1.1.0",
+      "in_use": true,
+      "problem": null,
+      "document": {
+        "corners": "rounded",
+        "dark": {
+          "accent": "#5aa8a2",
+          "accentText": "#7cc4be",
+          "attention": "#e06a52",
+          "attentionOnText": "#a33b28",
+          "attentionText": "#ec8a75",
+          "bar": "#182430",
+          "card": "#1f2d3a",
+          "cardInset": "#283746",
+          "control": "#2b3a49",
+          "page": "#121c26",
+          "panel": "#1a2834",
+          "panelStrong": "#243240",
+          "scrim": "#000000",
+          "scrimOpacity": 72,
+          "text": "#f3e5c6",
+          "textSoft": "#d4c4a0"
+        },
+        "email": {
+          "accent": "#c84a34",
+          "body": [
+            "Source Sans 3",
+            "-apple-system",
+            "BlinkMacSystemFont",
+            "Segoe UI",
+            "Roboto",
+            "Helvetica",
+            "Arial",
+            "sans-serif"
+          ],
+          "buttonBackground": "#0b3553",
+          "buttonText": "#fbf7ee",
+          "card": "#fffdf7",
+          "heading": [
+            "Literata",
+            "Georgia",
+            "Times New Roman",
+            "serif"
+          ],
+          "line": "#e7d3ac",
+          "mutedText": "#4a5d6b",
+          "page": "#fbf7ee",
+          "panel": "#f3e5c6",
+          "text": "#0b3553"
+        },
+        "light": {
+          "accent": "#3d7f7a",
+          "accentText": "#2a635e",
+          "attention": "#c84a34",
+          "attentionOnText": "#ec8a6f",
+          "attentionText": "#a33b28",
+          "bar": "#fffefa",
+          "card": "#fffefa",
+          "cardInset": "#f6f1e4",
+          "control": "#fffefa",
+          "page": "#fbf7ee",
+          "panel": "#f3e5c6",
+          "panelStrong": "#e7d3ac",
+          "scrim": "#0b3553",
+          "scrimOpacity": 40,
+          "text": "#0b3553",
+          "textSoft": "#1a4a6b"
+        },
+        "name": "Bookclerk classic",
+        "player": {
+          "accent": "#ec8a6f",
+          "bar": "#17222d",
+          "mark": "#f4c95d",
+          "page": "#0d1620",
+          "panel": "#1d2a37",
+          "text": "#fbf7ee",
+          "textSoft": "#d9d3c4"
+        },
+        "schemaVersion": 1,
+        "spacing": "comfortable",
+        "typography": {
+          "body": [
+            "Source Sans 3",
+            "Segoe UI",
+            "Candara",
+            "sans-serif"
+          ],
+          "heading": [
+            "Literata",
+            "Iowan Old Style",
+            "Palatino Linotype",
+            "Palatino",
+            "serif"
+          ]
+        }
+      },
+      "logo": "data:image/png;base64,iVBORw0KGgo="
+    }
+  ]
+}
+```
+
+Schema:
+
+```json
+{
+  "type": "object",
+  "description": "The themes the library can choose from, and its choice.",
+  "required": [
+    "classic",
+    "themes"
+  ],
+  "properties": {
+    "selected": {
+      "oneOf": [
+        {
+          "type": "object",
+          "description": "The theme in use; `null` for the classic look.",
+          "required": [
+            "key",
+            "name",
+            "version",
+            "unavailable"
+          ],
+          "properties": {
+            "key": {
+              "type": "string",
+              "description": "Key of its package.",
+              "example": "cargo:https://crates.io#bookclerk-theme-reading-room"
+            },
+            "name": {
+              "type": "string",
+              "description": "Its name.",
+              "example": "Reading room"
+            },
+            "version": {
+              "type": "string",
+              "description": "Version it was chosen at.",
+              "example": "1.0.0"
+            },
+            "unavailable": {
+              "type": "boolean",
+              "description": "True when the stored copy can't be read and the classic look shows in\nits place.",
+              "example": false
+            }
+          }
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "classic": {
+      "type": "object",
+      "description": "Every value of the theme, in the shape of a package's `theme.json` with nothing left out and each logo as its SHA-256.",
+      "examples": [
+        {
+          "corners": "rounded",
+          "dark": {
+            "accent": "#5aa8a2",
+            "accentText": "#7cc4be",
+            "attention": "#e06a52",
+            "attentionOnText": "#a33b28",
+            "attentionText": "#ec8a75",
+            "bar": "#182430",
+            "card": "#1f2d3a",
+            "cardInset": "#283746",
+            "control": "#2b3a49",
+            "page": "#121c26",
+            "panel": "#1a2834",
+            "panelStrong": "#243240",
+            "scrim": "#000000",
+            "scrimOpacity": 72,
+            "text": "#f3e5c6",
+            "textSoft": "#d4c4a0"
+          },
+          "email": {
+            "accent": "#c84a34",
+            "body": [
+              "Source Sans 3",
+              "-apple-system",
+              "BlinkMacSystemFont",
+              "Segoe UI",
+              "Roboto",
+              "Helvetica",
+              "Arial",
+              "sans-serif"
+            ],
+            "buttonBackground": "#0b3553",
+            "buttonText": "#fbf7ee",
+            "card": "#fffdf7",
+            "heading": [
+              "Literata",
+              "Georgia",
+              "Times New Roman",
+              "serif"
+            ],
+            "line": "#e7d3ac",
+            "mutedText": "#4a5d6b",
+            "page": "#fbf7ee",
+            "panel": "#f3e5c6",
+            "text": "#0b3553"
+          },
+          "light": {
+            "accent": "#3d7f7a",
+            "accentText": "#2a635e",
+            "attention": "#c84a34",
+            "attentionOnText": "#ec8a6f",
+            "attentionText": "#a33b28",
+            "bar": "#fffefa",
+            "card": "#fffefa",
+            "cardInset": "#f6f1e4",
+            "control": "#fffefa",
+            "page": "#fbf7ee",
+            "panel": "#f3e5c6",
+            "panelStrong": "#e7d3ac",
+            "scrim": "#0b3553",
+            "scrimOpacity": 40,
+            "text": "#0b3553",
+            "textSoft": "#1a4a6b"
+          },
+          "name": "Bookclerk classic",
+          "player": {
+            "accent": "#ec8a6f",
+            "bar": "#17222d",
+            "mark": "#f4c95d",
+            "page": "#0d1620",
+            "panel": "#1d2a37",
+            "text": "#fbf7ee",
+            "textSoft": "#d9d3c4"
+          },
+          "schemaVersion": 1,
+          "spacing": "comfortable",
+          "typography": {
+            "body": [
+              "Source Sans 3",
+              "Segoe UI",
+              "Candara",
+              "sans-serif"
+            ],
+            "heading": [
+              "Literata",
+              "Iowan Old Style",
+              "Palatino Linotype",
+              "Palatino",
+              "serif"
+            ]
+          }
+        }
+      ]
+    },
+    "themes": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "description": "One theme the library can choose.",
+        "required": [
+          "key",
+          "name",
+          "version",
+          "in_use"
+        ],
+        "properties": {
+          "key": {
+            "type": "string",
+            "description": "Key to choose it by.",
+            "example": "cargo:https://crates.io#bookclerk-theme-reading-room"
+          },
+          "name": {
+            "type": "string",
+            "description": "Its name.",
+            "example": "Reading room"
+          },
+          "description": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "What the package says about itself.",
+            "example": "Oak and green baize, after a library reading room."
+          },
+          "version": {
+            "type": "string",
+            "description": "Version of the package.",
+            "example": "1.1.0"
+          },
+          "in_use": {
+            "type": "boolean",
+            "description": "True when the library uses exactly this theme. False for the chosen\ntheme's package once it has another version to apply.",
+            "example": true
+          },
+          "problem": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Why it can't be used; `null` when it can.",
+            "example": null
+          },
+          "document": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "description": "Every value of the theme, in the shape of a package's `theme.json` with nothing left out and each logo as its SHA-256. `null` when the theme can't be used.",
+            "examples": [
+              {
+                "corners": "rounded",
+                "dark": {
+                  "accent": "#5aa8a2",
+                  "accentText": "#7cc4be",
+                  "attention": "#e06a52",
+                  "attentionOnText": "#a33b28",
+                  "attentionText": "#ec8a75",
+                  "bar": "#182430",
+                  "card": "#1f2d3a",
+                  "cardInset": "#283746",
+                  "control": "#2b3a49",
+                  "page": "#121c26",
+                  "panel": "#1a2834",
+                  "panelStrong": "#243240",
+                  "scrim": "#000000",
+                  "scrimOpacity": 72,
+                  "text": "#f3e5c6",
+                  "textSoft": "#d4c4a0"
+                },
+                "email": {
+                  "accent": "#c84a34",
+                  "body": [
+                    "Source Sans 3",
+                    "-apple-system",
+                    "BlinkMacSystemFont",
+                    "Segoe UI",
+                    "Roboto",
+                    "Helvetica",
+                    "Arial",
+                    "sans-serif"
+                  ],
+                  "buttonBackground": "#0b3553",
+                  "buttonText": "#fbf7ee",
+                  "card": "#fffdf7",
+                  "heading": [
+                    "Literata",
+                    "Georgia",
+                    "Times New Roman",
+                    "serif"
+                  ],
+                  "line": "#e7d3ac",
+                  "mutedText": "#4a5d6b",
+                  "page": "#fbf7ee",
+                  "panel": "#f3e5c6",
+                  "text": "#0b3553"
+                },
+                "light": {
+                  "accent": "#3d7f7a",
+                  "accentText": "#2a635e",
+                  "attention": "#c84a34",
+                  "attentionOnText": "#ec8a6f",
+                  "attentionText": "#a33b28",
+                  "bar": "#fffefa",
+                  "card": "#fffefa",
+                  "cardInset": "#f6f1e4",
+                  "control": "#fffefa",
+                  "page": "#fbf7ee",
+                  "panel": "#f3e5c6",
+                  "panelStrong": "#e7d3ac",
+                  "scrim": "#0b3553",
+                  "scrimOpacity": 40,
+                  "text": "#0b3553",
+                  "textSoft": "#1a4a6b"
+                },
+                "name": "Bookclerk classic",
+                "player": {
+                  "accent": "#ec8a6f",
+                  "bar": "#17222d",
+                  "mark": "#f4c95d",
+                  "page": "#0d1620",
+                  "panel": "#1d2a37",
+                  "text": "#fbf7ee",
+                  "textSoft": "#d9d3c4"
+                },
+                "schemaVersion": 1,
+                "spacing": "comfortable",
+                "typography": {
+                  "body": [
+                    "Source Sans 3",
+                    "Segoe UI",
+                    "Candara",
+                    "sans-serif"
+                  ],
+                  "heading": [
+                    "Literata",
+                    "Iowan Old Style",
+                    "Palatino Linotype",
+                    "Palatino",
+                    "serif"
+                  ]
+                }
+              }
+            ]
+          },
+          "logo": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Its logo for light surfaces as a `data:` address; `null` without one.",
+            "example": "data:image/png;base64,iVBORw0KGgo="
+          }
+        }
+      },
+      "description": "Every installed theme, by name."
+    }
+  }
+}
+```
+
+Status `400`: The theme breaks a rule of the format and can't be used. As `text/plain`, when the body is not syntactically valid JSON.
+
+```json
+{
+  "error": "theme `reading-room`: light.text on light.page: contrast 2.1, needs 4.5"
+}
+```
+
+Schema:
+
+```json
+{
+  "type": "object",
+  "description": "JSON error object with a single `error` message, written by handlers\nthat report a library or plugin error in their own words.",
+  "required": [
+    "error"
+  ],
+  "properties": {
+    "error": {
+      "type": "string",
+      "description": "What went wrong, as the handler describes it.",
+      "example": "plugin instance 3f9c2b7e-1d4a-4c8e-9b2f-6a7d8e9f0a1b not found"
+    }
+  }
+}
+```
+
+Status `401`: The caller is not signed in, or the credential is wrong.
+
+```json
+{
+  "error": "unauthorized",
+  "message": "Sign in to use this, or check the credentials you sent.",
+  "status": 401
+}
+```
+
+Schema:
+
+```json
+{
+  "type": "object",
+  "description": "An error. `error` is a stable slug; bodies the error middleware writes also carry `message` and `status`, and some routes add fields of their own.",
+  "required": [
+    "error"
+  ],
+  "properties": {
+    "error": {
+      "type": "string",
+      "description": "Stable machine slug.",
+      "examples": [
+        "not_found"
+      ]
+    },
+    "message": {
+      "type": "string",
+      "description": "Explanation for people.",
+      "examples": [
+        "That page or resource was not found."
+      ]
+    },
+    "status": {
+      "type": "integer",
+      "description": "The HTTP status, repeated.",
+      "examples": [
+        404
+      ]
+    }
+  }
+}
+```
+
+Status `403`: The caller is no longer an active Owner or Administrator. A signed-in user who must enroll a second factor first gets `mfa_enrollment_required`. A write sent with a session cookie but without a matching `Origin` or `Referer` is refused.
+
+```json
+{
+  "error": "mfa_enrollment_required",
+  "message": "This server requires a passkey or authenticator app. Set one up to continue, or log out and finish later.",
+  "status": 403
+}
+```
+
+Schema:
+
+```json
+{
+  "anyOf": [
+    {
+      "type": "object",
+      "description": "JSON error object with a single `error` message, written by handlers\nthat report a library or plugin error in their own words.",
+      "required": [
+        "error"
+      ],
+      "properties": {
+        "error": {
+          "type": "string",
+          "description": "What went wrong, as the handler describes it.",
+          "example": "plugin instance 3f9c2b7e-1d4a-4c8e-9b2f-6a7d8e9f0a1b not found"
+        }
+      }
+    },
+    {
+      "type": "object",
+      "description": "JSON error object (`error`, `message`, numeric `status`) for API clients.",
+      "required": [
+        "error",
+        "message",
+        "status"
+      ],
+      "properties": {
+        "error": {
+          "type": "string",
+          "description": "Machine slug (same as [`ErrorBody::code`]).",
+          "example": "not_found"
+        },
+        "message": {
+          "type": "string",
+          "description": "Operator-facing explanation.",
+          "example": "That page or resource was not found."
+        },
+        "status": {
+          "type": "integer",
+          "format": "int32",
+          "description": "Numeric HTTP status (duplicates the response status for clients).",
+          "example": 404,
+          "minimum": 0
+        }
+      }
+    }
+  ]
+}
+```
+
+Status `404`: No such theme is installed.
+
+```json
+{
+  "error": "that theme is not installed"
+}
+```
+
+Schema:
+
+```json
+{
+  "type": "object",
+  "description": "JSON error object with a single `error` message, written by handlers\nthat report a library or plugin error in their own words.",
+  "required": [
+    "error"
+  ],
+  "properties": {
+    "error": {
+      "type": "string",
+      "description": "What went wrong, as the handler describes it.",
+      "example": "plugin instance 3f9c2b7e-1d4a-4c8e-9b2f-6a7d8e9f0a1b not found"
+    }
+  }
+}
+```
+
+Status `409`: The package has another version by now, or the choice kept changing; read the list again.
+
+```json
+{
+  "error": "that theme is at version 1.2.0 now; look at it again"
+}
+```
+
+Schema:
+
+```json
+{
+  "type": "object",
+  "description": "JSON error object with a single `error` message, written by handlers\nthat report a library or plugin error in their own words.",
+  "required": [
+    "error"
+  ],
+  "properties": {
+    "error": {
+      "type": "string",
+      "description": "What went wrong, as the handler describes it.",
+      "example": "plugin instance 3f9c2b7e-1d4a-4c8e-9b2f-6a7d8e9f0a1b not found"
+    }
+  }
+}
+```
+
+Status `413`: The body is larger than 2 MB.
+
+```text
+Failed to buffer the request body: length limit exceeded
+```
+
+Schema:
+
+A `text/plain` body: a string.
+
+Status `415`: The request did not declare a JSON body.
+
+```text
+Expected request with `Content-Type: application/json`
+```
+
+Schema:
+
+A `text/plain` body: a string.
+
+Status `422`: The JSON does not fit the body.
+
+```text
+Failed to deserialize the JSON body into the target type: missing field `theme` at line 1 column 2
+```
+
+Schema:
+
+A `text/plain` body: a string.
+
+Status `500`: The choice could not be saved.
+
+```json
+{
+  "error": "the look could not be saved"
+}
+```
+
+Schema:
+
+```json
+{
+  "type": "object",
+  "description": "JSON error object with a single `error` message, written by handlers\nthat report a library or plugin error in their own words.",
+  "required": [
+    "error"
+  ],
+  "properties": {
+    "error": {
+      "type": "string",
+      "description": "What went wrong, as the handler describes it.",
+      "example": "plugin instance 3f9c2b7e-1d4a-4c8e-9b2f-6a7d8e9f0a1b not found"
+    }
+  }
+}
+```
+
+Status `503`: The sign-in could not be checked because the library did not answer in time (`session_check_unavailable`). The response carries `Retry-After`; ask again rather than treating the caller as signed out.
 
 ```json
 {

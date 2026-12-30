@@ -58,6 +58,7 @@ See `docs/plugins/README.md`, `docs/adr/plugin-workers-rpc-workerd.md`, and
 | [`LiveDeploymentRuntime`](#livedeploymentruntime) | struct | Production runtime: spawn through the existing host adapters and register the session on the live registry. |
 | [`LocalPackage`](#localpackage) | struct | Local archive the reconciler may install when the ledger has no row. |
 | [`DiscoveredPlugin`](#discoveredplugin) | struct | A discovered plugin ready to spawn. |
+| [`DiscoveredTheme`](#discoveredtheme) | struct | A theme package in one of this host's plugin folders. |
 | [`LinkStateDir`](#linkstatedir) | struct | The directory leaf that holds one joined library's plugin state: `link-` and 32 lowercase hex digits (128 bits of the SHA-256 of the library's id, as `PluginKey::fs_id` keeps). An owner picks its own library id, so the digest must be long enough that no library can search for an id that lands in another library's directory. |
 | [`PluginNaming`](#pluginnaming) | struct | What an installed plugin calls itself. |
 | [`EnrolledPlugin`](#enrolledplugin) | struct | One plugin after enrollment on this node. |
@@ -119,6 +120,7 @@ See `docs/plugins/README.md`, `docs/adr/plugin-workers-rpc-workerd.md`, and
 | [`SocketBroker`](#socketbroker) | struct | The host's handle on one plugin instance's socket broker. |
 | [`SpawnPlan`](#spawnplan) | struct | Everything the spawn path needs to start one guest. |
 | [`WorkerdFrontDoor`](#workerdfrontdoor) | struct | Resolved `bookclerk-workerd` launcher and the pinned `workerd` beside it. |
+| [`AvailableTheme`](#availabletheme) | struct | One theme package the library can choose. |
 | [`HostWebhooks`](#hostwebhooks) | struct | The `WEBHOOKS` hook of one session: the library, the deployed instance and the approved rows. |
 | [`WebhookEndpoint`](#webhookendpoint) | struct | What the public route needs to check a request for one webhook of an instance this node runs. |
 | [`SpawnHealth`](#spawnhealth) | enum | Result of spawn plus the health RPC. |
@@ -232,6 +234,7 @@ See `docs/plugins/README.md`, `docs/adr/plugin-workers-rpc-workerd.md`, and
 | [`build_acquire_destinations`](#build_acquire_destinations) | function | Build destination backends for acquire from the deployed output plugins. |
 | [`build_storage_backend`](#build_storage_backend) | function | Build listing/storage backends from the deployed output plugins. |
 | [`discover_plugins`](#discover_plugins) | function | Discover plugins under the configured search directories. |
+| [`discover_themes`](#discover_themes) | function | Finds the theme packages under the configured search directories. |
 | [`first_party_database_kind`](#first_party_database_kind) | function | First-party database adapter kind when provenance + PluginKey match. |
 | [`identity_matches_occupancy`](#identity_matches_occupancy) | function | True when `plugin_key` / `alias` is the occupant named by `spec`. |
 | [`installed_plugin_names`](#installed_plugin_names) | function | What the plugins in this host's plugin folders call themselves. |
@@ -285,11 +288,14 @@ See `docs/plugins/README.md`, `docs/adr/plugin-workers-rpc-workerd.md`, and
 | [`materialize_owner_version`](#materialize_owner_version) | function | `materialize_version` for a version a library deploys to this host: a `blob:` archive is read from the library as usual (the caller fetched it over the owner link and checked its digest), and any other URL is fetched only as an owner `https:` URL (`bookclerk_plugin_catalog::fetch_owner_artifact`: no `file:`, no local or private hosts, every redirect hop checked the same way). |
 | [`materialize_version`](#materialize_version) | function | Makes the active version's tree available under `plugins/.versions/<payload digest>` and returns that path. |
 | [`open_installed_plugin`](#open_installed_plugin) | function | Opens a materialized version tree as a spawnable plugin carrying the version's identity and consent grant. |
+| [`packaged_theme`](#packaged_theme) | function | Reads and checks the theme of an unpacked theme package. |
 | [`sweep_version_cache`](#sweep_version_cache) | function | Removes cached digests not in `keep` and older than `grace`, plus stale version staging directories. Returns how many entries were removed. |
 | [`version_cache_path`](#version_cache_path) | function | Cached tree of one payload-root digest. |
 | [`version_cache_root`](#version_cache_root) | function | Cache root: `<files_dir>/plugins/.versions`. |
 | [`version_consent_request`](#version_consent_request) | function | Consent the version's manifest requests (what `plugins approve` shows). |
 | [`version_grant`](#version_grant) | function | The consent grant recorded on `version`. |
+| [`version_is_approved`](#version_is_approved) | function | Whether an operator has nothing left to approve on `version`: its consent is recorded, or it is a theme and asks for none. |
+| [`version_runs_guest`](#version_runs_guest) | function | Whether `version` has a guest to run, and so capabilities to approve and an instance to configure. A theme has none. |
 | [`configured_alias_occupants`](#configured_alias_occupants) | function | Occupancy (PluginKey, alias, path) under every configured discovery root. |
 | [`install_from_manifest_with_configured_aliases`](#install_from_manifest_with_configured_aliases) | function | Catalog install after `reject_configured_alias_collision`. |
 | [`install_local_archive_with_configured_aliases`](#install_local_archive_with_configured_aliases) | function | Local-archive install after `reject_configured_alias_collision`. |
@@ -333,6 +339,8 @@ See `docs/plugins/README.md`, `docs/adr/plugin-workers-rpc-workerd.md`, and
 | [`recent_spawn_diagnostics`](#recent_spawn_diagnostics) | function | Bounded startup log for the current process. |
 | [`retry_abandoned_acl_journals`](#retry_abandoned_acl_journals) | function | Retry abandoned journals for every plugin under `files_dir/plugin-state`. |
 | [`revoke_plugin_state_before_purge`](#revoke_plugin_state_before_purge) | function | Revoke this plugin's journal before `--purge-state` deletes the directory. |
+| [`available_themes`](#available_themes) | function | Lists the themes the library can choose from, by name. |
+| [`use_theme`](#use_theme) | function | Makes a listed theme the library's look. |
 | [`stop_all_vats`](#stop_all_vats) | function | Stops every running plugin vat and waits for their teardown, plugins first and database adapters last. |
 | [`set_webhook_public_origin`](#set_webhook_public_origin) | function | Sets the origin webhook URLs are built on. |
 | [`webhook_public_origin`](#webhook_public_origin) | function | The origin webhook URLs are built on, when one is set. |
@@ -2468,6 +2476,29 @@ Provenance-qualified key.
 
 Implements: `Clone`, `Debug`
 
+### DiscoveredTheme
+
+```rust
+pub struct DiscoveredTheme {
+    pub manifest: PluginManifest,
+    pub root: PathBuf,
+    pub identity: PluginInstallIdentity,
+}
+```
+
+A theme package in one of this host's plugin folders.
+
+It is not a [`DiscoveredPlugin`]: nothing in it runs, so it has no
+command, grant or instance.
+
+**Fields**
+
+- `manifest`: Its parsed `plugin.toml`.
+- `root`: Folder that holds the package.
+- `identity`: Where it came from, checked against its files.
+
+Implements: `Clone`, `Debug`
+
 ### LinkStateDir
 
 ```rust
@@ -3940,7 +3971,7 @@ pub struct InstalledVersion {
     pub version: PluginVersion,
     pub created: bool,
     pub active: bool,
-    pub instance: PluginInstance,
+    pub instance: Option<PluginInstance>,
 }
 ```
 
@@ -3951,7 +3982,8 @@ What [`install_version`](#install_version) did.
 - `version`: The installed (and maybe approved) version.
 - `created`: False when this exact version was already installed.
 - `active`: True when the version is the plugin's active version afterwards.
-- `instance`: The plugin's default instance.
+- `instance`: The plugin's default instance; `None` for a theme, which has nothing
+  to configure or run.
 
 Implements: `Clone`, `Debug`
 
@@ -6758,6 +6790,32 @@ Returns an error when `dir` lacks `bookclerk-workerd` or `workerd`.
 
 Implements: `Clone`, `Debug`, `Eq`, `PartialEq`
 
+### AvailableTheme
+
+```rust
+pub struct AvailableTheme {
+    pub plugin_key: String,
+    pub id: String,
+    pub name: String,
+    pub description: Option<String>,
+    pub version: String,
+    pub theme: Result<Theme, String>,
+}
+```
+
+One theme package the library can choose.
+
+**Fields**
+
+- `plugin_key`: Canonical plugin key; what a choice names.
+- `id`: Manifest id, which the command line takes.
+- `name`: Manifest name, or the id when it gives none.
+- `description`: What the package says about itself, when it does.
+- `version`: Package version; `0.0.0` for a folder that names none.
+- `theme`: The checked theme, or why the package can't be used.
+
+Implements: `Clone`, `Debug`
+
 ### HostWebhooks
 
 ```rust
@@ -7414,6 +7472,10 @@ pub fn for_manifest(runtime: PluginRuntimeKind, transport: SpawnTransport) -> Se
 ```
 
 Runtime kind a manifest resolves to under `transport`.
+
+A data package never gets here with anything to run
+([`SpawnPlan::resolve_with`](#spawnplanresolve_with) refuses it); it counts as an isolate, the
+stricter answer to both questions asked of a kind.
 
 Implements: `Clone`, `Copy`, `Debug`, `Eq`, `Hash`, `PartialEq`
 
@@ -8666,6 +8728,27 @@ different PluginKeys are also a hard error (invalid installation state). A
 
 Returns [`PluginError`](#pluginerror) on duplicate keys, duplicate aliases, missing binaries, or I/O failures.
 
+Packages with nothing to run are not among them; see [`discover_themes`](#discover_themes).
+
+### discover_themes
+
+```rust
+pub fn discover_themes(config: &Config) -> Vec<DiscoveredTheme>
+```
+
+Finds the theme packages under the configured search directories.
+
+A package that can't be read, or whose identity can't be checked, is
+logged and left out: a broken theme never stops the host.
+
+#### Arguments
+
+* `config` - Names the plugin folders.
+
+#### Returns
+
+The themes sorted by plugin key, each key once (the first folder wins).
+
 ### first_party_database_kind
 
 ```rust
@@ -9590,6 +9673,24 @@ version's identity and consent grant.
 Returns an error when the tree's manifest is unreadable or names another
 plugin, or the version has no approved grant yet.
 
+### packaged_theme
+
+```rust
+pub fn packaged_theme(root: &Path, manifest: &PluginManifest) -> Result<Theme>
+```
+
+Reads and checks the theme of an unpacked theme package.
+
+#### Arguments
+
+* `root` - The package's folder.
+* `manifest` - Its parsed `plugin.toml`.
+
+#### Errors
+
+Returns an error when the package is not a theme, or its theme breaks a
+rule of the format.
+
 ### sweep_version_cache
 
 ```rust
@@ -9654,6 +9755,30 @@ The consent grant recorded on `version`.
 
 Returns an error when no operator has approved the version yet or the
 recorded grant is malformed.
+
+### version_is_approved
+
+```rust
+pub fn version_is_approved(version: &PluginVersion) -> bool
+```
+
+Whether an operator has nothing left to approve on `version`: its consent
+is recorded, or it is a theme and asks for none.
+
+A manifest that does not parse counts as not approved.
+
+### version_runs_guest
+
+```rust
+pub fn version_runs_guest(version: &PluginVersion) -> Result<bool>
+```
+
+Whether `version` has a guest to run, and so capabilities to approve and
+an instance to configure. A theme has none.
+
+#### Errors
+
+Returns an error when the recorded manifest does not parse.
 
 ### configured_alias_occupants
 
@@ -10429,6 +10554,58 @@ A readable journal that is still present is never discarded that way.
 Returns an error when a journal file is still present, when a live session
 holds one, or when a rejected record remains and `discard_rejected` is
 false. Purge then leaves plugin-state in place.
+
+### available_themes
+
+```rust
+pub async fn available_themes(
+    store: &LibraryStore,
+    config: &Config,
+) -> Result<Vec<AvailableTheme>>
+```
+
+Lists the themes the library can choose from, by name.
+
+A package both installed and in a plugin folder is listed once, as
+installed.
+
+#### Arguments
+
+* `store` - The library database.
+* `config` - Names the plugin folders and the files folder installed
+  packages are unpacked under.
+
+#### Errors
+
+Returns an error when the installed plugins can't be read. A single
+package that can't is listed with its reason.
+
+### use_theme
+
+```rust
+pub async fn use_theme(
+    store: &LibraryStore,
+    actor: &ConfigActor,
+    theme: &AvailableTheme,
+) -> Result<bool>
+```
+
+Makes a listed theme the library's look.
+
+#### Arguments
+
+* `store` - The library database.
+* `actor` - Who is choosing.
+* `theme` - An entry of [`available_themes`](#available_themes).
+
+#### Returns
+
+Whether the look changed.
+
+#### Errors
+
+Returns an error when the package can't be used, the actor may not
+choose, or the choice can't be written.
 
 ### stop_all_vats
 

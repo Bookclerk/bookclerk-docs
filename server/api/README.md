@@ -446,7 +446,12 @@ Daemon settings and user preferences.
 
 | Route | Summary |
 | --- | --- |
+| [`GET /api/theme`](settings.md#get-apitheme) | Describes the look the library uses now: its name, its logo and every color, font and measure. A theme that can't be read is answered with the classic look. |
+| [`GET /api/theme.css`](settings.md#get-apithemecss) | Serves the library's look as a style sheet: the web app's theme variables for the light and the dark mode, and the look's `revision` as `--library-theme`. It holds only the revision while the library uses the classic look, which is built into the web app. |
+| [`GET /api/theme/logos/{revision}/{slot}`](settings.md#get-apithemelogosrevisionslot) | Serves one logo of a theme the library uses or used lately. The address carries the theme's digest, so a browser may keep the image for good. |
 | [`PATCH /api/sharing/library`](settings.md#patch-apisharinglibrary) | Changes what the library lets its patrons see of each other: with `places` off, the player shows nobody where anybody else is in a book, with `reviews` off a book's page shows nobody's review but the reader's own, and with `stats` off the Stats page shows nobody anybody else's listening, whatever each patron chose. A switch left out keeps its value. |
+| [`GET /api/config/themes`](settings.md#get-apiconfigthemes) | Lists the installed themes, each with every value for a preview, and says which one the library uses. |
+| [`PUT /api/config/themes`](settings.md#put-apiconfigthemes) | Chooses the library's look for every patron's web app and for the email Bookclerk sends, or goes back to the classic one. The theme is copied into the library, so changing or updating its package changes nothing until it is chosen again. |
 | [`GET /api/settings`](settings.md#get-apisettings) | Returns file-backed and runtime-effective Settings plus per-plugin groups. |
 | [`PATCH /api/settings`](settings.md#patch-apisettings) | Validates, writes, and reloads allowlisted Settings keys under `reload_lock`. |
 | [`GET /api/diagnostics/reports`](settings.md#get-apidiagnosticsreports) | Lists the diagnostics reports this install sent, newest first, with the IDs the collector gave them. |

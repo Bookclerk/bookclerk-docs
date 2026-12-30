@@ -2180,6 +2180,18 @@ Re-exports [MessageParser](README.md#messageparser)
 
 ***
 
+### MessageTheme
+
+Re-exports [MessageTheme](generated.md#messagetheme)
+
+***
+
+### MessageThemeLogo
+
+Re-exports [MessageThemeLogo](generated.md#messagethemelogo-1)
+
+***
+
 ### MetadataAudioFile
 
 Re-exports [MetadataAudioFile](generated.md#metadataaudiofile)

@@ -52,6 +52,7 @@ an oversized body or a link to somewhere other than the library.
 | [`check_message`](#check_message) | function | Checks a message the host rendered before any notifier sees it. |
 | [`parse_address_document`](#parse_address_document) | function | Parses a destination address document. |
 | [`check_address_against_fields`](#check_address_against_fields) | function | Checks an address document against the fields the notifier declares: every required field present and non-blank, no undeclared field. |
+| [`check_message_theme`](#check_message_theme) | function | Checks the look a request carries, so no notifier ever puts something other than a colour, a font list or a still PNG into a message's style. |
 | [`check_send_params`](#check_send_params) | function | Checks a `Notifier.send` request before it leaves the host. |
 | [`check_validated`](#check_validated) | function | Checks a `Notifier.validateDestination` answer: a well-formed address document and an optional short single-line label. |
 | [`scoped_patron_id`](#scoped_patron_id) | function | The sans-IO half of the host's patron-scope check on a raise: the library user a raise's `patron_id` names, which the host then looks up as a holder of the invocation's store account. |
@@ -76,6 +77,9 @@ an oversized body or a link to somewhere other than the library.
 | [`MAX_NOTIFY_ADDRESS_KEYS`](#max_notify_address_keys) | constant | Most keys in one destination address document. |
 | [`MAX_NOTIFY_REASON_BYTES`](#max_notify_reason_bytes) | constant | Longest reason the delivery log keeps from a notifier's error, in bytes. |
 | [`MAX_NOTIFY_RETRY_AFTER`](#max_notify_retry_after) | constant | Longest wait the host honours from a notifier's `retryAfterMs`. A service asking for longer is retried after this long instead. |
+| [`MAX_MESSAGE_THEME_LOGO_PIXELS`](#max_message_theme_logo_pixels) | constant | Largest width and height of a `MessageThemeLogo` in pixels. |
+| [`MIN_MESSAGE_THEME_LOGO_PIXELS`](#min_message_theme_logo_pixels) | constant | Smallest height of a `MessageThemeLogo` in pixels: messages draw it that high. |
+| [`MAX_MESSAGE_THEME_CORNER_PX`](#max_message_theme_corner_px) | constant | Largest corner radius of a `MessageTheme` in pixels. |
 
 ## Structs
 
@@ -222,6 +226,7 @@ pub enum NotificationError {
     UnknownAddressField(String),
     AddressKindMismatch,
     TooManyDeliverabilityEntries,
+    BadTheme(&'static str),
     BadRecipients,
     BadReportCount,
 }
@@ -251,6 +256,7 @@ Why a notification request, message or reply was refused.
 - `TooManyDeliverabilityEntries`: A deliverability report lists more than
   [`MAX_DELIVERABILITY_CHECKS`](README.md#max_deliverability_checks) checks or
   [`MAX_DELIVERABILITY_ADVICE`](README.md#max_deliverability_advice) pieces of advice.
+- `BadTheme`: A theme value is not one the theme format allows; names the value.
 - `BadRecipients`: A send names more than [`MAX_NOTIFY_RECIPIENTS`](README.md#max_notify_recipients) recipients, or one
   twice.
 - `BadReportCount`: A report call carries no report, or more than [`MAX_NOTIFY_REPORTS`](README.md#max_notify_reports).
@@ -554,6 +560,23 @@ every required field present and non-blank, no undeclared field.
 [`NotificationError::MissingAddressField`](#notificationerror) or
 [`NotificationError::UnknownAddressField`](#notificationerror).
 
+### check_message_theme
+
+```rust
+pub fn check_message_theme(theme: &MessageTheme) -> Result<(), NotificationError>
+```
+
+Checks the look a request carries, so no notifier ever puts something
+other than a colour, a font list or a still PNG into a message's style.
+
+#### Arguments
+
+* `theme` - The look; a value without a revision must be all unset.
+
+#### Errors
+
+[`NotificationError::BadTheme`](#notificationerror) naming the value.
+
 ### check_send_params
 
 ```rust
@@ -568,9 +591,10 @@ Checks a `Notifier.send` request before it leaves the host.
 
 #### Errors
 
-The message's [`check_message`](#check_message) error, a bad destination id, an
-address that does not fit the destination kind, or a malformed list of
-recipient keys.
+The message's [`check_message`](#check_message) error, the theme's
+[`check_message_theme`](#check_message_theme) error, a bad destination id, an address that
+does not fit the destination kind, or a malformed list of recipient
+keys.
 
 ### check_validated
 
@@ -1003,3 +1027,29 @@ pub const MAX_NOTIFY_RETRY_AFTER: Duration = _;
 
 Longest wait the host honours from a notifier's `retryAfterMs`. A
 service asking for longer is retried after this long instead.
+
+### MAX_MESSAGE_THEME_LOGO_PIXELS
+
+```rust
+pub const MAX_MESSAGE_THEME_LOGO_PIXELS: u16 = 1024;
+```
+
+Largest width and height of a [`MessageThemeLogo`](../bookclerk_plugin_abi_wire/generated.md#messagethemelogo)
+in pixels.
+
+### MIN_MESSAGE_THEME_LOGO_PIXELS
+
+```rust
+pub const MIN_MESSAGE_THEME_LOGO_PIXELS: u16 = 30;
+```
+
+Smallest height of a [`MessageThemeLogo`](../bookclerk_plugin_abi_wire/generated.md#messagethemelogo) in
+pixels: messages draw it that high.
+
+### MAX_MESSAGE_THEME_CORNER_PX
+
+```rust
+pub const MAX_MESSAGE_THEME_CORNER_PX: u16 = 32;
+```
+
+Largest corner radius of a [`MessageTheme`](../bookclerk_plugin_abi_wire/generated.md#messagetheme) in pixels.

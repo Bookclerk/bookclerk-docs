@@ -90,7 +90,7 @@ See `docs/plugins/registry.md`.
 | [`host_bookclerk_target`](#host_bookclerk_target) | function | Host Bookclerk target for the machine compiling this code. |
 | [`normalize_target`](#normalize_target) | function | Map a rustc triple (or Bookclerk target) to a Bookclerk target name. |
 | [`rust_triple`](#rust_triple) | function | Rustc triple corresponding to a Bookclerk target (for packaging). |
-| [`select_target`](#select_target) | function | Select an artifact entry matching the host (or override) target. |
+| [`select_target`](#select_target) | function | Select an artifact entry matching the host (or override) target, or the `ANY_TARGET` one when no entry names it. |
 | [`max_version`](#max_version) | function | Prefer the greatest release version; if only pre-releases exist, the greatest pre-release. Falls back to lexical max when nothing parses. |
 | [`newest_newer_than`](#newest_newer_than) | function | Newest version strictly greater than `current`, if any. |
 | [`federated_search`](#federated_search) | function | Federated search across configured adapters (static first, then cargo/npm). |
@@ -125,6 +125,7 @@ See `docs/plugins/registry.md`.
 | [`PLUGIN_MUTATION_LOCK_FILE`](#plugin_mutation_lock_file) | constant | Filename under `$BOOKCLERK_FILES_DIR` for the host plugin mutation lock. |
 | [`PAYLOAD_SKIP_NAMES`](#payload_skip_names) | constant | Directory / file names excluded from the immutable payload (host-owned receipts only). Packaged `data/` and `tmp/` are hashed: mutable plugin state lives under `$FILES_DIR/plugin-state/<PluginKey fs-id>/`, not inside the install tree. |
 | [`RECEIPT_FILE`](#receipt_file) | constant | Filename for the receipt beside `plugin.toml`. |
+| [`ANY_TARGET`](#any_target) | constant | Target of a package without platform files, which every host accepts. |
 | [`TARGETS`](#targets) | constant | Canonical Bookclerk install targets (not raw rustc triples). |
 
 ## Modules
@@ -1305,11 +1306,13 @@ One precompiled artifact for a Bookclerk target.
 
 **Fields**
 
-- `target`: Bookclerk target (`linux-x64-gnu`, …) or legacy rustc triple.
+- `target`: Bookclerk target (`linux-x64-gnu`, …; [`ANY_TARGET`](#any_target)
+  for a package without platform files) or legacy rustc triple.
 - `url`: HTTPS download URL (or `file:` for fixtures).
 - `archive_sha256`: Lowercase hex SHA-256 of the archive bytes (required for unattended install).
 - `archive_root`: Path inside the archive to the plugin root (default `.`).
-- `executable`: Relative path to the executable inside the archive root.
+- `executable`: Relative path to the executable inside the archive root. Required for
+  every kind but [`PluginKind::Theme`](#pluginkind), which has none.
 - `executable_sha256`: Optional SHA-256 of the extracted executable.
 
 #### ArtifactTarget::bookclerk_target
@@ -2287,6 +2290,7 @@ pub enum PluginKind {
     Integration,
     Output,
     Database,
+    Theme,
 }
 ```
 
@@ -2298,6 +2302,7 @@ Which Bookclerk surface a plugin implements.
 - `Integration`: Portal / library integration guest (not a content storefront).
 - `Output`: Destination / output guest (local disk, S3, …).
 - `Database`: Library database backend guest (`sqlite`, `postgres`).
+- `Theme`: Look of the web app and email: data only, nothing to run.
 
 #### PluginKind::as_str
 
@@ -3084,7 +3089,8 @@ pub fn select_target<'a, T>(
 ) -> Result<&'a T>
 ```
 
-Select an artifact entry matching the host (or override) target.
+Select an artifact entry matching the host (or override) target, or the
+[`ANY_TARGET`](#any_target) one when no entry names it.
 
 #### Errors
 
@@ -3436,6 +3442,14 @@ pub const RECEIPT_FILE: &str = "receipt.json";
 ```
 
 Filename for the receipt beside `plugin.toml`.
+
+### ANY_TARGET
+
+```rust
+pub const ANY_TARGET: &str = "any";
+```
+
+Target of a package without platform files, which every host accepts.
 
 ### TARGETS
 

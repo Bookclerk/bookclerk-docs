@@ -10128,6 +10128,185 @@ Work kinds the plugin reports.
 
 ***
 
+### MessageTheme
+
+How the library's administrator wants messages to look: values the host
+read from the library's theme and checked, for a notifier that lays its
+messages out. It is the same for every recipient and says nothing about
+them.
+
+Colours are `#rrggbb` in lower case. Font stacks are CSS `font-family`
+lists that end in a generic family; no font is fetched for them.
+
+#### Properties
+
+##### accent
+
+```ts
+accent: string;
+```
+
+The rule across the card's top.
+
+##### bodyFont
+
+```ts
+bodyFont: string;
+```
+
+Font stack of everything else.
+
+##### buttonBackground
+
+```ts
+buttonBackground: string;
+```
+
+The button's fill.
+
+##### buttonText
+
+```ts
+buttonText: string;
+```
+
+The button's label.
+
+##### card
+
+```ts
+card: string;
+```
+
+Behind the message.
+
+##### cornerRadiusPx
+
+```ts
+cornerRadiusPx: number;
+```
+
+Corner radius of cards and buttons, in pixels.
+
+##### headingFont
+
+```ts
+headingFont: string;
+```
+
+Font stack of headings.
+
+##### line
+
+```ts
+line: string;
+```
+
+Hairlines between fields.
+
+##### logo
+
+```ts
+logo: MessageThemeLogo;
+```
+
+Logo, when the theme has one.
+
+##### mutedText
+
+```ts
+mutedText: string;
+```
+
+Secondary text and the footer.
+
+##### name
+
+```ts
+name: string;
+```
+
+The theme's name.
+
+##### page
+
+```ts
+page: string;
+```
+
+Behind everything.
+
+##### panel
+
+```ts
+panel: string;
+```
+
+Behind an introduction or aside.
+
+##### revision
+
+```ts
+revision: string;
+```
+
+SHA-256 of the frozen theme, in lower-case hex. Empty when the host gives
+no theme: every other value is then unset, and the notifier uses its own
+look.
+
+##### text
+
+```ts
+text: string;
+```
+
+Body text and headings.
+
+***
+
+### MessageThemeLogo
+
+Logo of a `MessageTheme`: a lockup drawn in place of the Bookclerk mark and
+name at the top of a message.
+
+#### Properties
+
+##### alt
+
+```ts
+alt: string;
+```
+
+What the logo says, for readers that do not show it.
+
+##### height
+
+```ts
+height: number;
+```
+
+Height in pixels, 30 to 1024.
+
+##### png
+
+```ts
+png: Uint8Array;
+```
+
+The PNG, at most `maxMessageThemeLogoBytes`; empty when the theme has no
+logo. The host checked that it is one still image of `width` by `height`
+pixels. Send it inside the message; there is no URL to link to.
+
+##### width
+
+```ts
+width: number;
+```
+
+Width in pixels, at most 1024.
+
+***
+
 ### MetadataAudioFile
 
 One audio file of the edition a sidecar describes, for formats that name
@@ -12329,6 +12508,14 @@ message: NotificationMessage;
 The host's `test` notification, rendered as a real one is, so the
 checkers score the plugin's real output.
 
+##### theme
+
+```ts
+theme: MessageTheme;
+```
+
+How the library's messages look, as `Notifier.send` gets it.
+
 ***
 
 ### NotifyDeliverabilityReport
@@ -12664,6 +12851,14 @@ recipients: string[];
 Recipient keys this attempt is for: the ones an earlier `NotifySent`
 said were deferred or left unanswered. Empty sends to every recipient.
 A plugin that never answers recipients never gets any.
+
+##### theme
+
+```ts
+theme: MessageTheme;
+```
+
+How the library's messages look.
 
 ***
 

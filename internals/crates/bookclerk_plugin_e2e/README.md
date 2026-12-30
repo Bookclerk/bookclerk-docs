@@ -22,13 +22,14 @@ native-behind-workerd path (CI check `native_gateway`, all three OSes).
 | Item | Kind | Summary |
 | --- | --- | --- |
 | [`StagedScope`](#stagedscope) | enum | Which staged guests a run must check. |
-| [`all_expected_plugins`](#all_expected_plugins) | function | Every first-party plugin id the full installation must contain. |
+| [`all_expected_plugins`](#all_expected_plugins) | function | Every first-party plugin id with a guest that the full installation must contain. Its themes are `EXAMPLE_THEMES`. |
 | [`require_staged`](#require_staged) | function | Whether missing staging prerequisites must fail the run. |
 | [`skip_or_fail`](#skip_or_fail) | function | Skips (local) or panics (required mode) for a missing prerequisite. |
 | [`staged_plugin_dir`](#staged_plugin_dir) | function | Finds the staged directory whose `plugin.toml` declares `id`. |
 | [`PLATFORM_PLUGINS`](#platform_plugins) | constant | Platform guests installed into `$BOOKCLERK_FILES_DIR/plugins/`; always checked. |
 | [`OPTIONAL_PLUGINS`](#optional_plugins) | constant | Optional first-party guests staged under `$BOOKCLERK_PLUGIN_ARTIFACTS`. |
 | [`EXAMPLE_PLUGINS`](#example_plugins) | constant | Reference Echo guests staged under `$BOOKCLERK_PLUGIN_ARTIFACTS`. |
+| [`EXAMPLE_THEMES`](#example_themes) | constant | Example themes staged beside the Echo guests. A theme is data: it is read, never started. |
 | [`STAGED_PLUGINS_ENV`](#staged_plugins_env) | constant | Environment variable selecting a subset of staged guests to check. |
 | [`REQUIRE_STAGED_ENV`](#require_staged_env) | constant | Environment variable turning missing staging prerequisites into failures. |
 
@@ -107,17 +108,30 @@ Whether `id` is checked in this scope.
 
 `true` for platform guests and for ids inside the scope.
 
+#### StagedScope::required_themes
+
+```rust
+pub fn required_themes(&self) -> Vec<&'static str>
+```
+
+Themes that must be discovered for this scope.
+
+##### Returns
+
+Every example theme when full, or the ones the scope names.
+
 #### StagedScope::required_ids
 
 ```rust
 pub fn required_ids(&self) -> Vec<String>
 ```
 
-Ids that must be discovered for this scope.
+Ids of the guests that must be discovered for this scope.
 
 ##### Returns
 
-Platform ids followed by the scoped ids (all expected ids when full).
+Platform ids followed by the scoped ids (all expected ids when full),
+without themes.
 
 Implements: `Clone`, `Debug`, `Eq`, `PartialEq`
 
@@ -129,7 +143,8 @@ Implements: `Clone`, `Debug`, `Eq`, `PartialEq`
 pub fn all_expected_plugins() -> Vec<&'static str>
 ```
 
-Every first-party plugin id the full installation must contain.
+Every first-party plugin id with a guest that the full installation must
+contain. Its themes are [`EXAMPLE_THEMES`](#example_themes).
 
 #### Returns
 
@@ -208,6 +223,15 @@ pub const EXAMPLE_PLUGINS: &[&str] = _;
 ```
 
 Reference Echo guests staged under `$BOOKCLERK_PLUGIN_ARTIFACTS`.
+
+### EXAMPLE_THEMES
+
+```rust
+pub const EXAMPLE_THEMES: &[&str] = _;
+```
+
+Example themes staged beside the Echo guests. A theme is data: it is read,
+never started.
 
 ### STAGED_PLUGINS_ENV
 
