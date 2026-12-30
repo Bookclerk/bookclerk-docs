@@ -67,6 +67,10 @@ assert_eq!(manifest.id, "echo");
 - [`address::is_restricted_hostname`](address.md#is_restricted_hostname)
 - [`address::workerd_network_allow`](address.md#workerd_network_allow)
 - [`address::CidrGrant`](address.md#cidrgrant)
+- [`account_permissions::AccountPermissionManifest`](account_permissions.md#accountpermissionmanifest)
+- [`account_permissions::MAX_ACCOUNT_PERMISSIONS`](account_permissions.md#max_account_permissions)
+- [`account_permissions::MAX_ACCOUNT_PERMISSION_DESCRIPTION_CHARS`](account_permissions.md#max_account_permission_description_chars)
+- [`account_permissions::MAX_ACCOUNT_PERMISSION_TITLE_CHARS`](account_permissions.md#max_account_permission_title_chars)
 - [`bindings::ActivityBindings`](bindings.md#activitybindings)
 - [`bindings::BindingAsk`](bindings.md#bindingask)
 - [`bindings::BindingRow`](bindings.md#bindingrow)
@@ -318,6 +322,7 @@ assert_eq!(manifest.id, "echo");
 
 ## Modules
 
+- [`account_permissions`](account_permissions.md): `[[account_permissions]]`: the outside services a storefront may ask a store account's owner to allow (`docs/plugins/manifest.md`).
 - [`address`](address.md): Address-space policy independent of hostname matching.
 - [`bindings`](bindings.md): `[bindings]`: what a plugin looks up and changes through its `LIBRARY`, `ACTIVITY`, `DISCOVER` and `PATRONS` bindings, and why (`docs/adr/plugin-activity-bindings.md`, `docs/adr/plugin-library-bindings.md`).
 - [`cron`](cron.md): Five-field cron schedules for `[triggers] crons` (Workers `scheduled`).

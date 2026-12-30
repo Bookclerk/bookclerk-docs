@@ -1242,7 +1242,19 @@ One linked store account on the portal Accounts page.
 - `brand` *[`BrandInfo`](#brandinfo) or null* — Storefront or integration brand when a plugin or fallback palette is available.
 - `pace` *[`PaceView`](#paceview)*, **required** — How fast Bookclerk downloads from this account when it starts the downloads itself.
 - `personal_sync` *[`PersonalSyncView`](#personalsyncview) or null* — The patron's own state that syncs with this account; absent when its store syncs none or its plugin is not deployed here.
-- `widevine_device` *[`WidevineDeviceView`](#widevinedeviceview) or null* — The question whether an outside service may be asked for a Widevine device file; absent until a download from the account needed one.
+- `permissions` *array of [`ConnectionPermissionView`](#connectionpermissionview)*, **required** — The outside services a download from this account needed, each with its owner's answer; empty until a download needed one.
+
+## ConnectionPermissionView
+
+Whether a store's plugin may use one outside service with one store
+account (`docs/server/stores.md#outside-services`).
+
+- `permission` *string*, **required** — Key of the permission in the plugin's manifest; names it in the route that answers it.
+- `title` *string*, **required** — The plugin's own short name for what it asks for.
+- `description` *string*, **required** — The plugin's own account of what the service gets and why.
+- `service` *string*, **required** — The outside service, as a plain name or a host name with an optional port; never a URL.
+- `question` *string*, **required** — Id of this question, to send back with the answer; new whenever the service changes.
+- `answer` *string*, **required** — `asked` while the owner has not answered, then `allowed` or `refused`. The plugin may use the service only while it is `allowed`.
 
 ## ConnectionsAdded
 
@@ -4209,9 +4221,6 @@ instead of being silently truncated on the next write.
 - `format` *[`OutputFormat`](#outputformat)*, **required** — Post-acquire packaging format.
 - `copies` *array of [`OutputCopy`](#outputcopy)* — Further copies of every acquired book beside the main output, at most 8; empty keeps one copy. Each needs a quality that suits its format, and none may repeat another or the main output's copy. At most 8 items.
 - `languages` *array of string* — The languages kept from a delivery with an audio stream per language, as language codes (`en`, `es-MX`), at most 16: a copy that holds one stream (MP3, Opus) is written once per language here that every part of an MP4 delivery carries; when none of them is, once in the first language every part carries (the default stream's, when it runs through every part); when no language runs through every part, once from each part's default stream. A code matches by its primary language (`es-MX` keeps any Spanish stream), and a part whose lone stream names no language counts as carrying every language and is copied as it is. The streams of an Ogg delivery are not yet copied apart. None repeats another. Empty keeps every language. At most 16 items.
-- `widevine` *boolean*, **required** — Prefer Widevine/CENC.
-- `xhe_aac` *boolean*, **required** — Prefer xHE-AAC on the Widevine path when offered.
-- `widevine_cdm_provider` *string or null* — Remote L3 CDM provider endpoint URL (`None` = the built-in AudibleCdm provider, empty/`off` disables provisioning).
 - `naming_profile` *[`NamingProfile`](#namingprofile)*, **required** — Named path-template preset.
 - `folder_template` *string or null* — Folder-path template override.
 - `file_template` *string or null* — File-stem template override.
@@ -4235,7 +4244,6 @@ instead of being silently truncated on the next write.
 - `combine_nested_chapter_titles` *boolean*, **required** — Flatten nested chapter titles.
 - `merge_opening_and_end_credits` *boolean*, **required** — Merge opening/end credit chapters into neighbours.
 - `strip_unabridged` *boolean*, **required** — Strip an "Unabridged" suffix from titles used in naming.
-- `strip_audible_brand_audio` *boolean*, **required** — Trim Audible brand intro/outro audio.
 - `download_clips_bookmarks` *boolean*, **required** — Download Audible clips/bookmarks sidecars.
 - `download_speed_limit_kbps` *integer (int32)*, **required** — Fetch speed cap in KB/s (`0` = unlimited). At least 0.
 - `lame` *[`LameConfig`](#lameconfig)*, **required** — LAME encoder knobs.
@@ -4692,6 +4700,12 @@ One page of pending recoveries.
 
 - `recoveries` *array of [`PendingRecovery`](#pendingrecovery)*, **required** — The page, by user id.
 - `next_after` *integer (int64) or null*, **required** — The `after` to pass for the next page: the last user id this page scanned, which may not be the last one listed, since a recovery whose account could not be read is skipped. `null` when the scan found nothing more. Keep asking until it is `null`: a page may be empty with a cursor, and a page shorter than `limit` does not mean the list ended, since the database may cap a page.
+
+## PermissionRequestBody
+
+Body of the permission route.
+
+- `enabled` *boolean*, **required** — Whether the store's plugin may use the service with this account.
 
 ## Permissions
 
@@ -7873,22 +7887,6 @@ the topics a local process committed, whose workers should look for
 work now.
 
 - `topics` *array of [`CommitTopic`](#committopic)*, **required** — The topics to wake. Repeats fold into one; an empty list wakes nothing.
-
-## WidevineDeviceRequestBody
-
-Body of the Widevine device route.
-
-- `enabled` *boolean*, **required** — Whether the service may be asked for a device file.
-
-## WidevineDeviceView
-
-Whether an outside service may be asked for a Widevine device file with
-one store account's sign-in
-(`docs/server/stores.md#the-widevine-cdm`).
-
-- `question` *string*, **required** — Id of this question, to send back with the answer; new whenever the service changes.
-- `answer` *string*, **required** — `asked` while the owner has not answered, then `allowed` or `refused`. Nothing is sent to the service unless it is `allowed`.
-- `service_host` *string or null* — Host name of the service when the library's administrator chose another one; absent for the store plugin's own (AudibleCdm).
 
 ## WindowBooks
 

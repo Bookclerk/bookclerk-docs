@@ -16,7 +16,7 @@ collapsed to [`PluginErrorCode::Internal`](#pluginerrorcode).
 | [`PluginErrorCode`](#pluginerrorcode) | enum | Stable error codes for plugin RPC failures (schema `PluginError.code`). |
 | [`Result`](#result) | type alias | Result alias for ABI operations that fail as `PluginError`. |
 | [`REFRESH_KEPT_ELSEWHERE`](#refresh_kept_elsewhere) | constant | `details.reason` of the `unauthorized` error a storefront answers when it may not refresh an expired sign-in another install keeps (`PluginError::refresh_kept_elsewhere`). |
-| [`CDM_SERVICE_NOT_ALLOWED`](#cdm_service_not_allowed) | constant | `details.reason` of the `forbidden` error a storefront answers when a download needs an outside service that hands out Widevine device files and the account's owner has not allowed it (`PluginError::cdm_service_not_allowed`). |
+| [`ACCOUNT_PERMISSION_NEEDED`](#account_permission_needed) | constant | `details.reason` of the `forbidden` error a storefront answers when a download needs an outside service the account's owner has not allowed (`PluginError::account_permission_needed`). |
 
 ## Structs
 
@@ -198,30 +198,38 @@ pub fn is_refresh_kept_elsewhere(&self) -> bool
 True for a [`Self::refresh_kept_elsewhere`](#pluginerrorrefresh_kept_elsewhere) error: `unauthorized`
 with `details.reason` [`REFRESH_KEPT_ELSEWHERE`](#refresh_kept_elsewhere).
 
-#### PluginError::cdm_service_not_allowed
+#### PluginError::account_permission_needed
 
 ```rust
-pub fn cdm_service_not_allowed(message: impl Into<String>) -> Self
+pub fn account_permission_needed(
+    message: impl Into<String>,
+    needed: &AccountPermission,
+) -> Self
 ```
 
 The [`PluginErrorCode::Forbidden`](#pluginerrorcode) error a storefront answers when a
-download needs a Widevine device file and the host sent no
-`FetchOptions.widevineCdmProvider`: the account's owner has not
-allowed the service, so nothing was sent to it and the host asks the
-owner. `details.reason` is [`CDM_SERVICE_NOT_ALLOWED`](#cdm_service_not_allowed).
+download needs an outside service that is not among
+`FetchTitleParams.accountPermissions`: nothing was sent to it, and the
+host asks the account's owner. `details` holds `reason`
+([`ACCOUNT_PERMISSION_NEEDED`](#account_permission_needed)), `permission` and `service`.
 
 ##### Arguments
 
-* `message` - Human-readable explanation.
+* `message` - Human-readable explanation; never a key of the service.
+* `needed` - The declared permission and the service.
 
-#### PluginError::is_cdm_service_not_allowed
+#### PluginError::needed_account_permission
 
 ```rust
-pub fn is_cdm_service_not_allowed(&self) -> bool
+pub fn needed_account_permission(&self) -> Option<AccountPermission>
 ```
 
-True for a [`Self::cdm_service_not_allowed`](#pluginerrorcdm_service_not_allowed) error: `forbidden` with
-`details.reason` [`CDM_SERVICE_NOT_ALLOWED`](#cdm_service_not_allowed).
+The permission a [`Self::account_permission_needed`](#pluginerroraccount_permission_needed) error asks for.
+
+##### Returns
+
+`None` for every other error, and when the guest named no valid
+permission key or service.
 
 #### PluginError::payload_too_large
 
@@ -468,13 +476,12 @@ pub const REFRESH_KEPT_ELSEWHERE: &str = "refresh_kept_elsewhere";
 may not refresh an expired sign-in another install keeps
 ([`PluginError::refresh_kept_elsewhere`](#pluginerrorrefresh_kept_elsewhere)).
 
-### CDM_SERVICE_NOT_ALLOWED
+### ACCOUNT_PERMISSION_NEEDED
 
 ```rust
-pub const CDM_SERVICE_NOT_ALLOWED: &str = "cdm_service_not_allowed";
+pub const ACCOUNT_PERMISSION_NEEDED: &str = "account_permission_needed";
 ```
 
 `details.reason` of the `forbidden` error a storefront answers when a
-download needs an outside service that hands out Widevine device files
-and the account's owner has not allowed it
-([`PluginError::cdm_service_not_allowed`](#pluginerrorcdm_service_not_allowed)).
+download needs an outside service the account's owner has not allowed
+([`PluginError::account_permission_needed`](#pluginerroraccount_permission_needed)).

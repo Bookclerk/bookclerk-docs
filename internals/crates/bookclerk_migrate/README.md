@@ -313,6 +313,7 @@ Implements: `Clone`, `Debug`, `Default`, `Deserialize<'de>`, `Serialize`
 pub struct ClassicPluginSettings {
     pub books_root: Option<PathBuf>,
     pub audible_bitrate: Option<String>,
+    pub audible_switches: BTreeMap<&'static str, bool>,
 }
 ```
 
@@ -323,6 +324,9 @@ Classic settings that belong to plugin instances rather than `config.toml`.
 - `books_root`: Libation `Books` directory: the `local` destination's `root`.
 - `audible_bitrate`: Libation `FileDownloadQuality` as the Audible plugin's `bitrate`
   (`high` or `normal`).
+- `audible_switches`: The Libation switches the Audible plugin has a setting for, each as
+  that plugin's setting key and value (`AUDIBLE_SWITCHES`). A switch
+  the settings file leaves out is absent.
 
 Implements: `Clone`, `Debug`, `Default`, `Eq`, `PartialEq`
 
@@ -700,7 +704,7 @@ pub fn apply_settings_json(config: &mut Config, settings: &Value) -> ClassicPlug
 
 Apply classic Settings.json keys onto `config`.
 
-Keys that configure a plugin (the books directory, the Audible bitrate)
+Keys that configure a plugin (the books directory, the Audible settings)
 are returned instead so the caller can write them on the plugin instance.
 
 #### Arguments
@@ -722,7 +726,7 @@ Best-effort reverse of [`apply_settings_json`](#apply_settings_json) for Libatio
 #### Arguments
 
 * `config` - Loaded Bookclerk configuration.
-* `plugin_settings` - Books directory and Audible bitrate from the plugin
+* `plugin_settings` - Books directory and Audible settings from the plugin
   instances, when the caller could read them.
 
 #### Returns

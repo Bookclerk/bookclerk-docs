@@ -27,6 +27,7 @@ Product narrative: `docs/plugins/README.md`. Style: `docs/contributing/code-docu
 | [`DownloadOptions`](#downloadoptions) | struct | Options for acquire / fetch packaging and naming. |
 | [`PersonalSyncSummary`](#personalsyncsummary) | struct | What one sync run of one account did. |
 | [`SourceRegistry`](#sourceregistry) | struct | Maps a registry address to an installed `ContentSource`. |
+| [`DeclaredAccountPermission`](#declaredaccountpermission) | struct | One outside service a storefront may ask an account's owner to allow, in the plugin's own words (`[[account_permissions]]`). |
 | [`ScratchDenied`](#scratchdenied) | enum | Why a `ScratchBudget` gave a fetch no more room. |
 | [`PortalAuthMode`](#portalauthmode) | enum | How the connect portal authenticates this source. |
 | [`sync_first_wanted_titles`](#sync_first_wanted_titles) | function | Syncs an account's want-to-read list with its patron's wishlist when the account has never synced, before its first scan. The list is short and the library may take many minutes to arrive, so the patron sees their wishes, and Discover learns from them, right after linking. Later runs leave the list to the sync after the scan (`sync_personal_state`), which knows what the patron has bought since. |
@@ -360,6 +361,7 @@ pub trait ContentSource: Send + Sync {
     fn answers_price_by_isbn(&self) -> bool;
     fn answers_price_by_asin(&self) -> bool;
     fn acquire_pace(&self) -> AcquirePace;
+    fn account_permissions(&self) -> &[DeclaredAccountPermission];
     fn purchase_hint_answers<'life0, 'life1, 'async_trait>(
         &'life0 self,
         opts: &'life1 [PurchaseHintOpts],
@@ -655,7 +657,7 @@ where
 Delete stored credentials for `account_id` (books / account rows kept).
 
 Default: removes `{account}.plugin.auth`, any other `source_auth` secrets
-for the account, common legacy name patterns, and a Widevine `{id}.wvd`.
+for the account, and common legacy name patterns.
 
 #### ContentSource::list_accounts
 
@@ -710,8 +712,7 @@ where
 Fetch everything needed to acquire one title (no storage writes).
 
 `title_id` is the source-native product id (Audible ASIN or Libro ISBN).
-Auth is loaded through `scope`; `opts.files_dir` carries the
-`BOOKCLERK_FILES_DIR` path for CDM / Widevine resolution.
+Auth is loaded through `scope`.
 
 #### ContentSource::answers_store_records
 
@@ -1012,6 +1013,17 @@ storefront when it starts the downloads itself (the manifest's
 `[acquire]` table; see `bookclerk_library::pacing`).
 
 Default: no budget, no gap, the host's default cool-down.
+
+#### ContentSource::account_permissions
+
+```rust
+fn account_permissions(&self) -> &[DeclaredAccountPermission]
+```
+
+The outside services this storefront may ask an account's owner to
+allow (the manifest's `[[account_permissions]]`).
+
+Default: none.
 
 #### ContentSource::purchase_hint_answers
 
@@ -1373,7 +1385,6 @@ Default: empty.
 pub struct FetchOptions {
     pub download: DownloadOptions,
     pub cache_dir: PathBuf,
-    pub files_dir: PathBuf,
     pub budget: Option<Arc<dyn ScratchBudget>>,
     pub cancel: Option<Arc<AtomicBool>>,
     pub resume_dir: Option<PathBuf>,
@@ -1386,9 +1397,6 @@ Options passed to [`crate::ContentSource::fetch_title`](#contentsourcefetch_titl
 
 - `download`: Packaging / naming knobs for this acquire (from `[output]` + destination).
 - `cache_dir`: Absolute directory for scratch downloads for this fetch.
-- `files_dir`: Root files directory (`BOOKCLERK_FILES_DIR`). Used for CDM / Widevine path
-  resolution by Audible. Non-auth operations only; auth is loaded from the
-  `bookclerk_library::LibraryStore` passed directly to the trait method.
 - `budget`: What bounds the bytes the fetch holds in scratch, when bounded: the
   drained files, and while the guest's call runs, what it downloads
   into its own scratch first.
@@ -1523,9 +1531,6 @@ Implements: `Debug`, `Default`
 pub struct DownloadOptions {
     pub quality: AudioQuality,
     pub format: OutputFormat,
-    pub widevine: bool,
-    pub xhe_aac: bool,
-    pub widevine_cdm_provider: Option<String>,
     pub naming_profile: NamingProfile,
     pub folder_template: Option<String>,
     pub file_template: Option<String>,
@@ -1552,7 +1557,6 @@ pub struct DownloadOptions {
     pub combine_nested_chapter_titles: bool,
     pub merge_opening_and_end_credits: bool,
     pub strip_unabridged: bool,
-    pub strip_audible_brand_audio: bool,
     pub download_clips_bookmarks: bool,
     pub download_speed_limit_kbps: u32,
     pub lame: LameConfig,
@@ -1577,9 +1581,6 @@ Audible’s download helpers can overlay the plugin bitrate for a single fetch.
 
 - `quality`: Optional per-fetch audio quality overlay (set by plugins that need it).
 - `format`: Post-download packaging format (M4B / MP3 / passthrough).
-- `widevine`: Prefer Widevine/CENC download when the store offers it.
-- `xhe_aac`: Prefer xHE-AAC on the Widevine path when offered.
-- `widevine_cdm_provider`: Remote L3 CDM provider URL (`None` = classic Libation AudibleCdm; empty/`off` = disable).
 - `naming_profile`: Path-template profile; per-field template overrides win when set.
 - `folder_template`: Optional folder-path template override; `None` uses the naming profile.
 - `file_template`: Optional file-stem template override; `None` uses the naming profile.
@@ -1626,7 +1627,6 @@ Audible’s download helpers can overlay the plugin bitrate for a single fetch.
 - `combine_nested_chapter_titles`: When true, flatten nested chapter titles into a single path segment.
 - `merge_opening_and_end_credits`: When true, merge opening/end credit chapters into adjacent chapters.
 - `strip_unabridged`: When true, strip an "Unabridged" suffix from titles used in naming.
-- `strip_audible_brand_audio`: When true, trim Audible brand intro/outro from the remux window.
 - `download_clips_bookmarks`: When true, download Audible clips/bookmarks sidecars when offered.
 - `download_speed_limit_kbps`: Fetch speed cap in KB/s (`0` = unlimited).
 - `lame`: LAME encoder knobs used when packaging to MP3.
@@ -2024,6 +2024,28 @@ which is logged.
 `(plugin_key, account_id)` of each account.
 
 Implements: `Clone`, `Default`
+
+### DeclaredAccountPermission
+
+```rust
+pub struct DeclaredAccountPermission {
+    pub key: PermissionKey,
+    pub title: String,
+    pub description: String,
+}
+```
+
+One outside service a storefront may ask an account's owner to allow, in
+the plugin's own words (`[[account_permissions]]`).
+
+**Fields**
+
+- `key`: Key the guest names in its errors and the owner's answer is kept
+  under.
+- `title`: What the service is for, as a heading.
+- `description`: What the service would be sent, for the account's owner.
+
+Implements: `Clone`, `Debug`, `Eq`, `PartialEq`
 
 ## Enums
 

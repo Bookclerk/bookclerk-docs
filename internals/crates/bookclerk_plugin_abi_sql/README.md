@@ -23,7 +23,7 @@ constants); the Cap'n Proto codecs for these types stay in
 - [`bookclerk_plugin_abi_wire::PluginError`](../bookclerk_plugin_abi_wire/error.md#pluginerror)
 - [`bookclerk_plugin_abi_wire::PluginErrorCode`](../bookclerk_plugin_abi_wire/error.md#pluginerrorcode)
 - [`bookclerk_plugin_abi_wire::Result`](../bookclerk_plugin_abi_wire/error.md#result)
-- [`bookclerk_plugin_abi_wire::CDM_SERVICE_NOT_ALLOWED`](../bookclerk_plugin_abi_wire/error.md#cdm_service_not_allowed)
+- [`bookclerk_plugin_abi_wire::ACCOUNT_PERMISSION_NEEDED`](../bookclerk_plugin_abi_wire/error.md#account_permission_needed)
 - [`bookclerk_plugin_abi_wire::REFRESH_KEPT_ELSEWHERE`](../bookclerk_plugin_abi_wire/error.md#refresh_kept_elsewhere)
 - [`db_execute::sql_payload_bytes`](db_execute.md#sql_payload_bytes)
 - [`db_execute::sql_payload_exceeds`](db_execute.md#sql_payload_exceeds)

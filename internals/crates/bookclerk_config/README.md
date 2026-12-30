@@ -1846,9 +1846,6 @@ pub struct OutputConfig {
     pub format: OutputFormat,
     pub copies: Vec<OutputCopy>,
     pub languages: Vec<OutputLanguage>,
-    pub widevine: bool,
-    pub xhe_aac: bool,
-    pub widevine_cdm_provider: Option<String>,
     pub naming_profile: NamingProfile,
     pub folder_template: Option<String>,
     pub file_template: Option<String>,
@@ -1874,7 +1871,6 @@ pub struct OutputConfig {
     pub combine_nested_chapter_titles: bool,
     pub merge_opening_and_end_credits: bool,
     pub strip_unabridged: bool,
-    pub strip_audible_brand_audio: bool,
     pub download_clips_bookmarks: bool,
     pub download_speed_limit_kbps: u32,
     pub lame: LameConfig,
@@ -1905,10 +1901,6 @@ in `config.toml`.
   per language here that the delivery carries, at most
   [`crate::MAX_OUTPUT_LANGUAGES`](#max_output_languages). Empty (the default) keeps every
   language.
-- `widevine`: Prefer Widevine/CENC (also enables Adrm→Widevine fallback; the L3 CDM needs the account owner's permission).
-- `xhe_aac`: Prefer xHE-AAC on the Widevine path when offered.
-- `widevine_cdm_provider`: Remote L3 CDM provider. `None` uses classic Libation AudibleCdm; empty/`off` disables.
-  Asked only for accounts whose owner allowed it.
 - `naming_profile`: Named path-template preset (`audiobookshelf` default, or `classic`).
 - `folder_template`: Optional folder-path template override; `None` uses the naming profile default.
 - `file_template`: Optional file-stem template override; `None` uses the naming profile default.
@@ -1939,7 +1931,6 @@ in `config.toml`.
 - `combine_nested_chapter_titles`: When true, flatten nested chapter titles into a single path segment.
 - `merge_opening_and_end_credits`: When true, merge opening/end credit chapters into adjacent content chapters.
 - `strip_unabridged`: When true, strip an "Unabridged" suffix from titles used in naming.
-- `strip_audible_brand_audio`: When true, trim Audible brand intro/outro audio from the remux window.
 - `download_clips_bookmarks`: When true, download Audible clips/bookmarks sidecars when the store offers them.
 - `download_speed_limit_kbps`: Fetch speed cap in KB/s (`0` = unlimited).
 - `lame`: LAME encoder knobs used when packaging to MP3.
@@ -3202,7 +3193,7 @@ Absolute paths are unchanged; relative ones become
 pub fn warn_unsupported_options(&self)
 ```
 
-Warn / note about Widevine / auth encryption setup.
+Warns when `master.key` may not be wrapped by a password.
 
 #### Config::write_toml_file
 
@@ -5822,8 +5813,8 @@ pub fn apply_setting_overrides(config: &mut Config, pairs: &[(&str, &str)])
 
 Apply classic-style `-o Setting=value` overrides onto `config`.
 
-Keys may be classic PascalCase (`UseWidevine`) or dotted TOML paths
-(`output.widevine`). Plugin settings are not `config.toml` keys; they are
+Keys may be classic PascalCase (`CreateCueSheet`) or dotted TOML paths
+(`output.create_cue`). Plugin settings are not `config.toml` keys; they are
 written on the plugin instance (`bookclerk plugins config set`).
 
 ### enforce_storage_key_limits

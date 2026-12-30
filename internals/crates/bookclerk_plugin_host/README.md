@@ -347,6 +347,7 @@ See `docs/plugins/README.md`, `docs/adr/plugin-workers-rpc-workerd.md`, and
 | [`SessionShutdown`](#sessionshutdown) | type alias | Shutdown hook invoked the moment a live session is fenced. |
 | [`ErrorDetails`](#errordetails) | type alias | A guest error's structured detail object (`PluginError.details`). |
 | [`Result`](#result) | type alias | Result alias for `PluginError`. |
+| [`HandedPermissions`](#handedpermissions) | type alias | What the owner of each handed account allows, by account id. |
 | [`GuestDatabaseFactory`](#guestdatabasefactory) | type alias | Send-safe constructor for a per-binding `bookclerk_plugin_sdk::GuestDatabase`. |
 | [`SettingDestinationMap`](#settingdestinationmap) | type alias | Per setting key, the destinations a plugin's instances name now. |
 | [`PATRON_LINK_PATH`](#patron_link_path) | constant | The page of the web app that asks a patron to confirm a link. The token follows as the address's fragment, which browsers never send, so it reaches neither this server's log nor a proxy's. |
@@ -810,7 +811,7 @@ pub trait RefreshedCredentialSink: Send + Sync {
         'life1: 'async_trait,;
     fn latest(&self, account_id: &str) -> Option<Vec<u8>>;
     fn kept_elsewhere_refused(&self, account_id: &str);
-    fn cdm_service_refused(&self, account_id: &str);
+    fn account_permission_needed(&self, account_id: &str, needed: &AccountPermission);
 }
 ```
 
@@ -860,16 +861,15 @@ said a branch keeps (`refreshKeptElsewhere`): the job fails, and its
 runner tells the owner so it asks that branch to refresh. The
 default ignores it.
 
-#### RefreshedCredentialSink::cdm_service_refused
+#### RefreshedCredentialSink::account_permission_needed
 
 ```rust
-fn cdm_service_refused(&self, account_id: &str)
+fn account_permission_needed(&self, account_id: &str, needed: &AccountPermission)
 ```
 
-The guest needed an outside service that hands out Widevine device
-files, which `account_id`'s owner has not allowed: the job fails, and
-its runner tells the owner's library so it asks them. The default
-ignores it.
+The guest needed an outside service `account_id`'s owner has not
+allowed: the job fails, and its runner tells the owner's library so
+it asks them about `needed`. The default ignores it.
 
 ### IngressHost
 
@@ -3302,15 +3302,14 @@ for every guest call: no library is read for credentials, and
 `ContentSource::scan` is refused in favour of
 [`Self::scan_handed`](#externalsourcescan_handed).
 
-#### ExternalSource::with_handed_cdm_services
+#### ExternalSource::with_handed_permissions
 
 ```rust
-pub fn with_handed_cdm_services(self, services: BTreeMap<String, String>) -> Self
+pub fn with_handed_permissions(self, permissions: HandedPermissions) -> Self
 ```
 
-Lets a handed account's fetches use the CDM service its owner
-allowed: `services` maps an account id to the service's wire
-spelling, as the owner's library sent it with the job. An account
+Lets a handed account's fetches use the outside services its owner
+allows, as the owner's library sent them with the job. An account
 that is missing uses none.
 
 #### ExternalSource::scan_handed
@@ -10678,6 +10677,14 @@ pub type Result<T> = Result<T, PluginError>;
 ```
 
 Result alias for [`PluginError`](#pluginerror).
+
+### HandedPermissions
+
+```rust
+pub type HandedPermissions = BTreeMap<String, Vec<AccountPermission>>;
+```
+
+What the owner of each handed account allows, by account id.
 
 ### GuestDatabaseFactory
 

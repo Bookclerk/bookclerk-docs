@@ -10,7 +10,7 @@ outlive any individual store account and must never be touched by
 
 | Item | Kind | Summary |
 | --- | --- | --- |
-| [`INTEGRATION`](#integration) | constant | Store / portal integration accounts (Audible, Libro, Chirp, GA, Widevine). |
+| [`INTEGRATION`](#integration) | constant | Store / portal integration accounts (Audible, Libro, Chirp, GA). |
 | [`OPERATOR`](#operator) | constant | Operator-owned destination / control-plane secrets (S3, …). |
 | [`USER`](#user) | constant | First-party user secrets (TOTP), purged when that user is deleted. |
 | [`PLUGIN_INSTANCE`](#plugin_instance) | constant | Secrets owned by one `bookclerk_control_plane::PluginInstanceId`. |
@@ -23,7 +23,7 @@ outlive any individual store account and must never be touched by
 pub const INTEGRATION: &str = "integration";
 ```
 
-Store / portal integration accounts (Audible, Libro, Chirp, GA, Widevine).
+Store / portal integration accounts (Audible, Libro, Chirp, GA).
 
 ### OPERATOR
 

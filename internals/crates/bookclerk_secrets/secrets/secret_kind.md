@@ -12,7 +12,6 @@ table. `BOOKCLERK_OPERATOR_TOKEN` may override the durable
 | --- | --- | --- |
 | [`SOURCE_AUTH`](#source_auth) | constant | Store / source OAuth credentials (Audible, Libro.fm, Chirp, GA). |
 | [`S3`](#s3) | constant | S3 / object-storage credentials. |
-| [`WIDEVINE`](#widevine) | constant | Widevine L3 CDM device blob of older installs. Nothing writes it now (an account's CDM is kept inside its `SOURCE_AUTH` credentials); revoking an account still deletes it. |
 | [`OPERATOR_TOKEN`](#operator_token) | constant | Daemon HTTP operator API token (Bearer / GUI login). |
 | [`OIDC_SIGNING_KEY`](#oidc_signing_key) | constant | The RSA key the daemon's own OIDC provider signs tokens with (PKCS#8; `name` = `default`). Made on first use; its public half is published at `GET /oidc/jwks`. |
 | [`OIDC_CLIENT`](#oidc_client) | constant | OIDC/OAuth relying-party client secret (`name` = provider id). |
@@ -42,16 +41,6 @@ pub const S3: &str = "s3";
 ```
 
 S3 / object-storage credentials.
-
-### WIDEVINE
-
-```rust
-pub const WIDEVINE: &str = "widevine";
-```
-
-Widevine L3 CDM device blob of older installs. Nothing writes it now
-(an account's CDM is kept inside its [`SOURCE_AUTH`](#source_auth) credentials);
-revoking an account still deletes it.
 
 ### OPERATOR_TOKEN
 

@@ -7087,6 +7087,14 @@ pace: PortalPace;
 
 How fast Bookclerk downloads from this account when it starts the downloads itself.
 
+##### permissions
+
+```ts
+permissions: PortalConnectionPermission[];
+```
+
+Outside services a download from the account needed, each with its owner's answer.
+
 ##### personal\_sync?
 
 ```ts
@@ -7123,14 +7131,61 @@ source: string;
 source_enabled: boolean;
 ```
 
-##### widevine\_device?
+***
+
+### PortalConnectionPermission
+
+Whether a store's plugin may use one outside service with a store account.
+
+#### Properties
+
+##### answer
 
 ```ts
-widevine_device?: PortalWidevineDevice;
+answer: "asked" | "allowed" | "refused";
 ```
 
-Whether an outside service may be asked for a Widevine device file;
-absent until a download from the account needed one.
+`asked` until the account's owner answers; nothing is sent unless `allowed`.
+
+##### description
+
+```ts
+description: string;
+```
+
+The plugin's own account of what the service gets and why.
+
+##### permission
+
+```ts
+permission: string;
+```
+
+Key of the permission in the plugin's manifest; names it in the answering route.
+
+##### question
+
+```ts
+question: string;
+```
+
+Id of this question, sent back with the answer; new when the service changes.
+
+##### service
+
+```ts
+service: string;
+```
+
+Plain name or host of the outside service.
+
+##### title
+
+```ts
+title: string;
+```
+
+The plugin's own short name for what it asks for.
 
 ***
 
@@ -7476,38 +7531,6 @@ open_titles?: boolean;
 
 Whether its titles are free and need no sign-in, so any of them can be
 added with [takeFreeTitle](#takefreetitle). Absent from an older server.
-
-***
-
-### PortalWidevineDevice
-
-Whether an outside service may be asked for a Widevine device file with a store account.
-
-#### Properties
-
-##### answer
-
-```ts
-answer: "asked" | "allowed" | "refused";
-```
-
-`asked` until the account's owner answers; nothing is sent unless `allowed`.
-
-##### question
-
-```ts
-question: string;
-```
-
-Id of this question, sent back with the answer; new when the service changes.
-
-##### service\_host?
-
-```ts
-service_host?: string;
-```
-
-Host of a service the administrator chose; absent for the store plugin's own.
 
 ***
 
@@ -10920,7 +10943,7 @@ description?: string | null;
 
 ###### Inherited from
 
-[`TitleRequest`](#titlerequest).[`description`](#description-7)
+[`TitleRequest`](#titlerequest).[`description`](#description-8)
 
 ##### edition\_id?
 
@@ -11137,7 +11160,7 @@ title: string;
 
 ###### Inherited from
 
-[`TitleRequest`](#titlerequest).[`title`](#title-13)
+[`TitleRequest`](#titlerequest).[`title`](#title-14)
 
 ##### updated\_at
 
@@ -16410,6 +16433,37 @@ The account's pace as it now stands.
 
 ***
 
+### portalSetConnectionPermission()
+
+```ts
+function portalSetConnectionPermission(
+   source, 
+   accountId, 
+   permission, 
+   enabled
+): Promise<PortalConnectionPermission>;
+```
+
+Answers whether a store's plugin may use an outside service with one of the
+caller's store accounts.
+
+#### Parameters
+
+| Parameter | Type | Description |
+| ------ | ------ | ------ |
+| `source` | `string` | Source id or PluginKey from [portalConnections](#portalconnections-1). |
+| `accountId` | `string` | Store account id from [portalConnections](#portalconnections-1). |
+| `permission` | [`PortalConnectionPermission`](#portalconnectionpermission) | The permission as the owner saw it; an answer covers its [PortalConnectionPermission.question](#question) only. |
+| `enabled` | `boolean` | Whether the plugin may use the service. |
+
+#### Returns
+
+`Promise`\<[`PortalConnectionPermission`](#portalconnectionpermission)\>
+
+The question as it now stands.
+
+***
+
 ### portalSetConnectionScan()
 
 ```ts
@@ -16464,37 +16518,6 @@ reviews with one of their store accounts on or off.
 `Promise`\<[`PortalPersonalSync`](#portalpersonalsync)\>
 
 The account's sync as it now stands.
-
-***
-
-### portalSetWidevineDevice()
-
-```ts
-function portalSetWidevineDevice(
-   source, 
-   accountId, 
-   question, 
-   enabled
-): Promise<PortalWidevineDevice>;
-```
-
-Answers whether an outside service may be asked for a Widevine device file
-with one of the caller's store accounts.
-
-#### Parameters
-
-| Parameter | Type | Description |
-| ------ | ------ | ------ |
-| `source` | `string` | Source id or PluginKey from [portalConnections](#portalconnections-1). |
-| `accountId` | `string` | Store account id from [portalConnections](#portalconnections-1). |
-| `question` | `string` | The [PortalWidevineDevice.question](#question) the owner saw. |
-| `enabled` | `boolean` | Whether the service may be asked. |
-
-#### Returns
-
-`Promise`\<[`PortalWidevineDevice`](#portalwidevinedevice)\>
-
-The question as it now stands.
 
 ***
 

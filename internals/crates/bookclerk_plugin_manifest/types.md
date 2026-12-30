@@ -1633,6 +1633,7 @@ pub struct PluginManifest {
     pub media: Option<MediaManifest>,
     pub source_ids: Option<SourceIdsManifest>,
     pub acquire: Option<AcquireManifest>,
+    pub account_permissions: Vec<AccountPermissionManifest>,
     pub metadata_files: Option<MetadataFilesManifest>,
     pub metadata: Option<MetadataManifest>,
     pub notifier: Option<NotifierManifest>,
@@ -1745,6 +1746,9 @@ rejected.
   `metadataFiles` entrypoint; see [`SourceIdsManifest`](#sourceidsmanifest).
 - `acquire`: How fast the host may download from one store account (`[acquire]`):
   optional, storefronts only; see [`AcquireManifest`](#acquiremanifest).
+- `account_permissions`: Outside services an account's owner may be asked to allow
+  (`[[account_permissions]]`): optional, storefronts only; see
+  [`crate::account_permissions`](account_permissions.md).
 - `metadata_files`: Metadata file dialects (`[metadata_files]`): required for plugins
   that export the `metadataFiles` entrypoint and forbidden for every
   other plugin; see [`MetadataFilesManifest`](#metadatafilesmanifest).

@@ -1949,6 +1949,7 @@ Implements: `Debug`
 pub struct HostJobError {
     pub kind: String,
     pub message: String,
+    pub account_permission: Option<AccountPermissionGrant>,
 }
 ```
 
@@ -1959,6 +1960,8 @@ may contain a secret.
 
 - `kind`: Stable error kind recorded on the owner's job row.
 - `message`: Operator-facing message.
+- `account_permission`: The outside service the job needed and its account's owner has not
+  allowed, with [`bookclerk_node_proto::ACCOUNT_PERMISSION_NEEDED`](../bookclerk_node_proto/README.md#account_permission_needed).
 
 #### HostJobError::new
 

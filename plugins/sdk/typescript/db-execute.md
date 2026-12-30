@@ -126,6 +126,38 @@ The cap from `details` first, then from the canonical message;
 
 #### Methods
 
+##### accountPermissionNeeded()
+
+```ts
+static accountPermissionNeeded(
+   message, 
+   permission, 
+   service
+): PluginError;
+```
+
+Builds the `forbidden` error a storefront answers when a download needs
+an outside service that is not among `FetchTitleParams.accountPermissions`.
+Send the service nothing before; the host asks the account's owner.
+
+###### Parameters
+
+| Parameter | Type | Description |
+| ------ | ------ | ------ |
+| `message` | `string` | Operator-facing error text; never a key of the service. |
+| `permission` | `string` | Key of the `[[account_permissions]]` entry. |
+| `service` | `string` | The service as the owner is shown it: a host name or a product name, never a URL. |
+
+###### Returns
+
+[`PluginError`](README.md#pluginerror)
+
+Typed plugin error.
+
+###### Inherited from
+
+[`PluginError`](README.md#pluginerror).[`accountPermissionNeeded`](README.md#accountpermissionneeded)
+
 ##### fromWire()
 
 ```ts

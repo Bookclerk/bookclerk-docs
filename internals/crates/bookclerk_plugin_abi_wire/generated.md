@@ -49,6 +49,7 @@ the capnpc builders and readers. `$optional` scalars are `Option<T>`
 | [`ScanPage`](#scanpage) | struct | One page of an account's scan pass, the result of `ContentSource.scan`. A pass is the run of pages from an empty `cursor` to the page whose `nextCursor` is empty; `syncToken` and `complete` are read from that last page only. A guest that does not page answers the first call with every title, an empty `nextCursor` and `complete = true`. |
 | [`FetchOptions`](#fetchoptions) | struct | Fetch-relevant acquire knobs the host forwards so external load matches in-process. Packaging / naming knobs stay host-side. |
 | [`FetchTitleParams`](#fetchtitleparams) | struct | Params of `ContentSource.fetchTitle`. The plugin answers with plain (DRM-free) streams, which the host drains into its own work folder. The host injects credentials; guests must not open `library.db` or `master.key`. |
+| [`AccountPermissionGrant`](#accountpermissiongrant) | struct | One outside service an account's owner allows (`FetchTitleParams.accountPermissions`). |
 | [`FetchResume`](#fetchresume) | struct | How far an earlier attempt got with one file (`FetchTitleParams.resume`). |
 | [`ChapterMarker`](#chaptermarker) | struct | One chapter marker of a fetched title. |
 | [`SourceAccounts`](#sourceaccounts) | struct | Success payload of `ContentSource.listAccounts`. |
@@ -435,6 +436,8 @@ the capnpc builders and readers. `$optional` scalars are `Option<T>`
 | [`read_fetch_options`](#read_fetch_options) | function | Decode a `FetchOptions` from a Cap'n Proto reader. |
 | [`write_fetch_title_params`](#write_fetch_title_params) | function | Encode a `FetchTitleParams` onto a Cap'n Proto builder. |
 | [`read_fetch_title_params`](#read_fetch_title_params) | function | Decode a `FetchTitleParams` from a Cap'n Proto reader. |
+| [`write_account_permission_grant`](#write_account_permission_grant) | function | Encode a `AccountPermissionGrant` onto a Cap'n Proto builder. |
+| [`read_account_permission_grant`](#read_account_permission_grant) | function | Decode a `AccountPermissionGrant` from a Cap'n Proto reader. |
 | [`write_fetch_resume`](#write_fetch_resume) | function | Encode a `FetchResume` onto a Cap'n Proto builder. |
 | [`read_fetch_resume`](#read_fetch_resume) | function | Decode a `FetchResume` from a Cap'n Proto reader. |
 | [`write_chapter_marker`](#write_chapter_marker) | function | Encode a `ChapterMarker` onto a Cap'n Proto builder. |
@@ -2205,15 +2208,10 @@ Implements: `Clone`, `Debug`, `Default`, `Deserialize<'de>`, `Eq`, `PartialEq`, 
 
 ```rust
 pub struct FetchOptions {
-    pub widevine: bool,
-    pub xhe_aac: bool,
-    pub widevine_cdm_path: Option<String>,
-    pub widevine_cdm_provider: Option<String>,
     pub download_cover: bool,
     pub download_pdf: bool,
     pub cover_size: String,
     pub chapter_layout: String,
-    pub strip_audible_brand_audio: bool,
     pub download_clips_bookmarks: bool,
     pub retain_aax_file: bool,
     pub download_speed_limit_kbps: u32,
@@ -2227,25 +2225,11 @@ in-process. Packaging / naming knobs stay host-side.
 
 **Fields**
 
-- `widevine`: Prefer Widevine/CENC download when the store offers it.
-- `xhe_aac`: Prefer xHE-AAC on the Widevine path when offered.
-- `widevine_cdm_path`: Retired: hosts never send it and guests ignore it. A guest cannot read a
-  path its jail does not hold; a plugin that takes a device file of the
-  operator's declares a `secret` setting.
-  `None` when absent (wire zero value).
-- `widevine_cdm_provider`: The outside service that may hand out a Widevine device file for this
-  account: `default` for the one the plugin knows, or the service's URL.
-  Sent only once the account's owner allowed that service. Empty means they
-  have not: send nothing to any service, and when the download needs a file
-  fail with `forbidden` and `details.reason = "cdm_service_not_allowed"`;
-  the host then asks the owner. `off` means the operator turned it off.
-  `None` when absent (wire zero value).
 - `download_cover`: When true, download a cover image alongside audio.
 - `download_pdf`: When true, hand back the title's companion PDF as a `companionPdf` file
   when the store has one.
 - `cover_size`: Cover image size request (`500`, `1215`, or `native`).
 - `chapter_layout`: Preferred chapter API layout when fetching (`tree` or `flat`).
-- `strip_audible_brand_audio`: When true, trim Audible brand intro/outro from the remux window.
 - `download_clips_bookmarks`: When true, hand back the account's clips and bookmarks for the title as
   an `annotations` file when the store keeps them.
 - `retain_aax_file`: Retired: hosts always send false and guests ignore it. A kept encrypted
@@ -2276,6 +2260,7 @@ pub struct FetchTitleParams {
     pub fetch: FetchOptions,
     pub refresh_kept_elsewhere: bool,
     pub resume: Vec<FetchResume>,
+    pub account_permissions: Vec<AccountPermissionGrant>,
 }
 ```
 
@@ -2297,8 +2282,34 @@ host injects credentials; guests must not open `library.db` or
 - `resume`: Bytes the host already holds from an earlier attempt at this title, per
   file key. Empty on a fresh start. The guest may begin those files'
   bodies at the given offsets (`FetchedStream.startOffset`).
+- `account_permissions`: The outside services this account's owner allows, among the permissions
+  the plugin declares in `\[\[account_permissions\]\]`. A permission that is
+  not here is not allowed: send nothing to its service, and when the
+  download needs it fail with `forbidden`, `details.reason =
+  "account_permission_needed"`, `details.permission` (the declared key) and
+  `details.service`; the host then asks the owner.
 
 Implements: `Clone`, `Debug`, `Default`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`
+
+### AccountPermissionGrant
+
+```rust
+pub struct AccountPermissionGrant {
+    pub permission: String,
+    pub service: String,
+}
+```
+
+One outside service an account's owner allows
+(`FetchTitleParams.accountPermissions`).
+
+**Fields**
+
+- `permission`: Key of the permission, from the plugin's `\[\[account_permissions\]\]`.
+- `service`: The service the owner was shown and allowed, spelled as the guest named it
+  in `details.service`. The answer covers no other service.
+
+Implements: `Clone`, `Debug`, `Default`, `Deserialize<'de>`, `Eq`, `From<AccountPermission>`, `PartialEq`, `Serialize`
 
 ### FetchResume
 
@@ -3145,8 +3156,8 @@ Params of `ContentSource.qualityOffers`: the titles one account holds.
   like, which change what a download gets).
 - `title_ids`: Store product ids, as the account's scan listed them; at most
   `maxListPage`.
-- `fetch`: The fetch options a download would carry (DRM path, xHE-AAC), so the
-  answer names what that download would get.
+- `fetch`: The fetch options a download would carry, so the answer names what that
+  download would get.
 - `refresh_kept_elsewhere`: As `AccountCredential.refreshKeptElsewhere`, for `credentials`.
 
 Implements: `Clone`, `Debug`, `Default`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`
@@ -11683,6 +11694,33 @@ Decode a [`FetchTitleParams`](#fetchtitleparams) from a Cap'n Proto reader.
 
 Returns a Cap'n Proto error when a text field is not UTF-8 or a pointer is malformed.
 
+### write_account_permission_grant
+
+```rust
+pub fn write_account_permission_grant(
+    b: Builder<'_>,
+    v: &AccountPermissionGrant,
+) -> Result<()>
+```
+
+Encode a [`AccountPermissionGrant`](#accountpermissiongrant) onto a Cap'n Proto builder.
+
+#### Errors
+
+Returns a Cap'n Proto error when a list is too long or a nested field cannot be encoded.
+
+### read_account_permission_grant
+
+```rust
+pub fn read_account_permission_grant(r: Reader<'_>) -> Result<AccountPermissionGrant>
+```
+
+Decode a [`AccountPermissionGrant`](#accountpermissiongrant) from a Cap'n Proto reader.
+
+#### Errors
+
+Returns a Cap'n Proto error when a text field is not UTF-8 or a pointer is malformed.
+
 ### write_fetch_resume
 
 ```rust
@@ -19643,7 +19681,7 @@ when the decoded value does not survive `write_*` then `read_*` intact.
 ### READ_ANY_COUNT
 
 ```rust
-pub const READ_ANY_COUNT: u16 = 355;
+pub const READ_ANY_COUNT: u16 = 356;
 ```
 
 Number of root structs [`read_any_message`](#read_any_message) can decode; selectors are

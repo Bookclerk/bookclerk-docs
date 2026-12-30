@@ -50,6 +50,32 @@ expired, fail with `unauthorized` and `details.reason =
 
 ***
 
+### AccountPermissionGrant
+
+One outside service an account's owner allows
+(`FetchTitleParams.accountPermissions`).
+
+#### Properties
+
+##### permission
+
+```ts
+permission: string;
+```
+
+Key of the permission, from the plugin's `[[account_permissions]]`.
+
+##### service
+
+```ts
+service: string;
+```
+
+The service the owner was shown and allowed, spelled as the guest named it
+in `details.service`. The answer covers no other service.
+
+***
+
 ### Activity
 
 `ACTIVITY` binding: looks up and changes what patrons do with books: wishes,
@@ -7153,55 +7179,6 @@ saveMetadataJson: boolean;
 When true, hand back the store's catalog record of the title as a
 `catalogRecord` file.
 
-##### stripAudibleBrandAudio
-
-```ts
-stripAudibleBrandAudio: boolean;
-```
-
-When true, trim Audible brand intro/outro from the remux window.
-
-##### widevine
-
-```ts
-widevine: boolean;
-```
-
-Prefer Widevine/CENC download when the store offers it.
-
-##### widevineCdmPath?
-
-```ts
-widevineCdmPath?: string;
-```
-
-Retired: hosts never send it and guests ignore it. A guest cannot read a
-path its jail does not hold; a plugin that takes a device file of the
-operator's declares a `secret` setting.
-Omitted when absent (wire zero value).
-
-##### widevineCdmProvider?
-
-```ts
-widevineCdmProvider?: string;
-```
-
-The outside service that may hand out a Widevine device file for this
-account: `default` for the one the plugin knows, or the service's URL.
-Sent only once the account's owner allowed that service. Empty means they
-have not: send nothing to any service, and when the download needs a file
-fail with `forbidden` and `details.reason = "cdm_service_not_allowed"`;
-the host then asks the owner. `off` means the operator turned it off.
-Omitted when absent (wire zero value).
-
-##### xheAac
-
-```ts
-xheAac: boolean;
-```
-
-Prefer xHE-AAC on the Widevine path when offered.
-
 ***
 
 ### FetchResume
@@ -7254,6 +7231,19 @@ accountId: string;
 ```
 
 Account whose credentials apply.
+
+##### accountPermissions
+
+```ts
+accountPermissions: AccountPermissionGrant[];
+```
+
+The outside services this account's owner allows, among the permissions
+the plugin declares in `[[account_permissions]]`. A permission that is
+not here is not allowed: send nothing to its service, and when the
+download needs it fail with `forbidden`, `details.reason =
+"account_permission_needed"`, `details.permission` (the declared key) and
+`details.service`; the host then asks the owner.
 
 ##### credentials?
 
@@ -16314,8 +16304,8 @@ Omitted when absent (wire zero value).
 fetch: FetchOptions;
 ```
 
-The fetch options a download would carry (DRM path, xHE-AAC), so the
-answer names what that download would get.
+The fetch options a download would carry, so the answer names what that
+download would get.
 
 ##### refreshKeptElsewhere
 

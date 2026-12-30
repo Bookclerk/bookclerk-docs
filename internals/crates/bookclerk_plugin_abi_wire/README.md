@@ -22,17 +22,21 @@ Bookclerk crate.
 
 ## Re-exports
 
+- [`account_permission::AccountPermission`](account_permission.md#accountpermission)
+- [`account_permission::PermissionKey`](account_permission.md#permissionkey)
+- [`account_permission::ServiceName`](account_permission.md#servicename)
 - [`error::LimitExceeded`](error.md#limitexceeded)
 - [`error::PluginError`](error.md#pluginerror)
 - [`error::PluginErrorCode`](error.md#pluginerrorcode)
 - [`error::Result`](error.md#result)
-- [`error::CDM_SERVICE_NOT_ALLOWED`](error.md#cdm_service_not_allowed)
+- [`error::ACCOUNT_PERMISSION_NEEDED`](error.md#account_permission_needed)
 - [`error::REFRESH_KEPT_ELSEWHERE`](error.md#refresh_kept_elsewhere)
 - [`extensible_config::ExtensibleConfig`](extensible_config.md#extensibleconfig)
 - [`extensible_config::JSON_MEDIA_TYPE`](extensible_config.md#json_media_type)
 
 ## Modules
 
+- [`account_permission`](account_permission.md): An account owner's permission for one outside service (`docs/plugins/abi.md#account-permissions`).
 - [`error`](error.md): Plugin error model shared by host and guests.
 - [`extensible_config`](extensible_config.md): `ExtensibleConfig`: versioned plugin-specific config.
 - [`generated`](generated.md): GENERATED FILE - do not edit. Run `python3 scripts/gen-plugin-abi.py --write` after changing crates/bookclerk-plugin-abi/schema/plugin.capnp.

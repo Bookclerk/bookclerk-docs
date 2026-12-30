@@ -2097,11 +2097,16 @@ Status `200`: Store accounts linked to the caller.
         "pushed_at": "2026-12-16T04:01:00Z",
         "last_error": null
       },
-      "widevine_device": {
-        "question": "6f1c1f0e-6f0b-4a53-9a51-0c6b7d6f3f0a",
-        "answer": "asked",
-        "service_host": "cdm.example.com"
-      }
+      "permissions": [
+        {
+          "permission": "cover_lookup",
+          "title": "Look up covers elsewhere",
+          "description": "Sends the book's title to the service.",
+          "service": "covers.example.com",
+          "question": "6f1c1f0e-6f0b-4a53-9a51-0c6b7d6f3f0a",
+          "answer": "asked"
+        }
+      ]
     }
   ],
   "signing_in": [
@@ -2133,7 +2138,8 @@ Schema:
           "connection_status",
           "source_enabled",
           "scan",
-          "pace"
+          "pace",
+          "permissions"
         ],
         "properties": {
           "account_id": {
@@ -2406,40 +2412,53 @@ Schema:
               }
             ]
           },
-          "widevine_device": {
-            "oneOf": [
-              {
-                "type": "object",
-                "description": "The question whether an outside service may be asked for a Widevine\ndevice file; absent until a download from the account needed one.",
-                "required": [
-                  "question",
-                  "answer"
-                ],
-                "properties": {
-                  "question": {
-                    "type": "string",
-                    "description": "Id of this question, to send back with the answer; new whenever the\nservice changes.",
-                    "example": "6f1c1f0e-6f0b-4a53-9a51-0c6b7d6f3f0a"
-                  },
-                  "answer": {
-                    "type": "string",
-                    "description": "`asked` while the owner has not answered, then `allowed` or\n`refused`. Nothing is sent to the service unless it is `allowed`.",
-                    "example": "asked"
-                  },
-                  "service_host": {
-                    "type": [
-                      "string",
-                      "null"
-                    ],
-                    "description": "Host name of the service when the library's administrator chose\nanother one; absent for the store plugin's own (AudibleCdm).",
-                    "example": "cdm.example.com"
-                  }
+          "permissions": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "description": "Whether a store's plugin may use one outside service with one store\naccount (`docs/server/stores.md#outside-services`).",
+              "required": [
+                "permission",
+                "title",
+                "description",
+                "service",
+                "question",
+                "answer"
+              ],
+              "properties": {
+                "permission": {
+                  "type": "string",
+                  "description": "Key of the permission in the plugin's manifest; names it in the route\nthat answers it.",
+                  "example": "cover_lookup"
+                },
+                "title": {
+                  "type": "string",
+                  "description": "The plugin's own short name for what it asks for.",
+                  "example": "Look up covers elsewhere"
+                },
+                "description": {
+                  "type": "string",
+                  "description": "The plugin's own account of what the service gets and why.",
+                  "example": "Sends the book's title to the service."
+                },
+                "service": {
+                  "type": "string",
+                  "description": "The outside service, as a plain name or a host name with an optional\nport; never a URL.",
+                  "example": "covers.example.com"
+                },
+                "question": {
+                  "type": "string",
+                  "description": "Id of this question, to send back with the answer; new whenever the\nservice changes.",
+                  "example": "6f1c1f0e-6f0b-4a53-9a51-0c6b7d6f3f0a"
+                },
+                "answer": {
+                  "type": "string",
+                  "description": "`asked` while the owner has not answered, then `allowed` or\n`refused`. The plugin may use the service only while it is `allowed`.",
+                  "example": "asked"
                 }
-              },
-              {
-                "type": "null"
               }
-            ]
+            },
+            "description": "The outside services a download from this account needed, each with\nits owner's answer; empty until a download needed one."
           }
         }
       },
@@ -3529,14 +3548,13 @@ Schema:
 
 A `text/plain` body: a string.
 
-## `POST /api/portal/sources/{source}/connections/{account_id}/widevine-device`
+## `POST /api/portal/sources/{source}/connections/{account_id}/permissions/{permission}`
 
-Answers whether an outside service may be asked for a Widevine device
-file with one of the caller's own store accounts.
+Answers whether a store's plugin may use an outside service with one of
+the caller's own store accounts.
 
-Asking sends the service one request signed with the account's sign-in.
-The answer covers the service shown on the account only. A file the
-account already has stays in use after a refusal.
+The answer covers the permission and the service shown on the account
+only: another service is asked about again.
 
 **Access:** No auth layer. Routes that need a caller say so in `security`; the handler checks it.
 
@@ -3546,21 +3564,25 @@ account already has stays in use after a refusal.
 
 - `source` (path) *string*, **required** — Source plugin id or PluginKey.
 - `account_id` (path) *string*, **required** — Store account id.
+- `permission` (path) *string*, **required** — Key of the permission, as the account lists it.
 - `question` (query) *string*, **required** — The `question` the owner was shown. The answer is refused when the account is asked another one by now.
 
 ### Request body
 
-`application/json`: [`WidevineDeviceRequestBody`](schemas.md#widevinedevicerequestbody)
+`application/json`: [`PermissionRequestBody`](schemas.md#permissionrequestbody)
 
-- `enabled` *boolean*, **required** — Whether the service may be asked for a device file.
+- `enabled` *boolean*, **required** — Whether the store's plugin may use the service with this account.
 
 ### Responses
 
-- `200` — The answer was stored; the question as it now stands. Body: [`WidevineDeviceView`](schemas.md#widevinedeviceview) (`application/json`)
+- `200` — The answer was stored; the question as it now stands. Body: [`ConnectionPermissionView`](schemas.md#connectionpermissionview) (`application/json`)
+  - `permission` *string*, **required** — Key of the permission in the plugin's manifest; names it in the route that answers it.
+  - `title` *string*, **required** — The plugin's own short name for what it asks for.
+  - `description` *string*, **required** — The plugin's own account of what the service gets and why.
+  - `service` *string*, **required** — The outside service, as a plain name or a host name with an optional port; never a URL.
   - `question` *string*, **required** — Id of this question, to send back with the answer; new whenever the service changes.
-  - `answer` *string*, **required** — `asked` while the owner has not answered, then `allowed` or `refused`. Nothing is sent to the service unless it is `allowed`.
-  - `service_host` *string or null* — Host name of the service when the library's administrator chose another one; absent for the store plugin's own (AudibleCdm).
-- `400` — The body is not `{"enabled": true|false}`, the account is not linked to this identity, no download has needed the service, or the question is now about another service. Body: [`PortalErrorBody`](schemas.md#portalerrorbody) (`application/json`)
+  - `answer` *string*, **required** — `asked` while the owner has not answered, then `allowed` or `refused`. The plugin may use the service only while it is `allowed`.
+- `400` — The body is not `{"enabled": true|false}`, the account is not linked to this identity, no download has needed the permission, or the question is now about another service. Body: [`PortalErrorBody`](schemas.md#portalerrorbody) (`application/json`)
   - `error` *string*, **required** — Operator-facing error text (no structured code).
 - `401` — The caller is not signed in, or the portal session expired. Body: [`PortalErrorBody`](schemas.md#portalerrorbody) (`application/json`)
   - `error` *string*, **required** — Operator-facing error text (no structured code).
@@ -3577,7 +3599,7 @@ account already has stays in use after a refusal.
 ### Example request
 
 ```console
-$ curl 'http://127.0.0.1:8787/api/portal/sources/<source>/connections/<account_id>/widevine-device?question=string' \
+$ curl 'http://127.0.0.1:8787/api/portal/sources/<source>/connections/<account_id>/permissions/<permission>?question=string' \
     -X POST \
     -b 'bookclerk_portal_session=<portalSession>' \
     -H 'Origin: http://127.0.0.1:8787' \
@@ -3588,7 +3610,7 @@ $ curl 'http://127.0.0.1:8787/api/portal/sources/<source>/connections/<account_i
 ```powershell
 $session = New-Object Microsoft.PowerShell.Commands.WebRequestSession
 $session.Cookies.Add((New-Object System.Net.Cookie('bookclerk_portal_session', '<portalSession>', '/', '127.0.0.1')))
-Invoke-RestMethod -Uri 'http://127.0.0.1:8787/api/portal/sources/<source>/connections/<account_id>/widevine-device?question=string' `
+Invoke-RestMethod -Uri 'http://127.0.0.1:8787/api/portal/sources/<source>/connections/<account_id>/permissions/<permission>?question=string' `
     -Method Post `
     -WebSession $session `
     -Headers @{ Origin = 'http://127.0.0.1:8787' } `
@@ -3600,7 +3622,7 @@ Invoke-RestMethod -Uri 'http://127.0.0.1:8787/api/portal/sources/<source>/connec
 import requests
 
 response = requests.post(
-    "http://127.0.0.1:8787/api/portal/sources/<source>/connections/<account_id>/widevine-device?question=string",
+    "http://127.0.0.1:8787/api/portal/sources/<source>/connections/<account_id>/permissions/<permission>?question=string",
     headers={"Cookie": "bookclerk_portal_session=<portalSession>", "Origin": "http://127.0.0.1:8787"},
     json={"enabled": True},
 )
@@ -3608,7 +3630,7 @@ print(response.status_code, response.text)
 ```
 
 ```javascript
-const response = await fetch("http://127.0.0.1:8787/api/portal/sources/<source>/connections/<account_id>/widevine-device?question=string", {
+const response = await fetch("http://127.0.0.1:8787/api/portal/sources/<source>/connections/<account_id>/permissions/<permission>?question=string", {
   method: "POST",
   headers: { Cookie: "bookclerk_portal_session=<portalSession>", Origin: "http://127.0.0.1:8787", "Content-Type": "application/json" },
   body: JSON.stringify({"enabled": true}),
@@ -3619,7 +3641,7 @@ console.log(response.status, await response.text());
 ```rust
 let client = reqwest::Client::new();
 let response = client
-    .post("http://127.0.0.1:8787/api/portal/sources/<source>/connections/<account_id>/widevine-device?question=string")
+    .post("http://127.0.0.1:8787/api/portal/sources/<source>/connections/<account_id>/permissions/<permission>?question=string")
     .header("Cookie", "bookclerk_portal_session=<portalSession>")
     .header("Origin", "http://127.0.0.1:8787")
     .json(&serde_json::json!({"enabled": true}))
@@ -3634,9 +3656,12 @@ Status `200`: The answer was stored; the question as it now stands.
 
 ```json
 {
+  "permission": "cover_lookup",
+  "title": "Look up covers elsewhere",
+  "description": "Sends the book's title to the service.",
+  "service": "covers.example.com",
   "question": "6f1c1f0e-6f0b-4a53-9a51-0c6b7d6f3f0a",
-  "answer": "asked",
-  "service_host": "cdm.example.com"
+  "answer": "asked"
 }
 ```
 
@@ -3645,12 +3670,36 @@ Schema:
 ```json
 {
   "type": "object",
-  "description": "Whether an outside service may be asked for a Widevine device file with\none store account's sign-in\n(`docs/server/stores.md#the-widevine-cdm`).",
+  "description": "Whether a store's plugin may use one outside service with one store\naccount (`docs/server/stores.md#outside-services`).",
   "required": [
+    "permission",
+    "title",
+    "description",
+    "service",
     "question",
     "answer"
   ],
   "properties": {
+    "permission": {
+      "type": "string",
+      "description": "Key of the permission in the plugin's manifest; names it in the route\nthat answers it.",
+      "example": "cover_lookup"
+    },
+    "title": {
+      "type": "string",
+      "description": "The plugin's own short name for what it asks for.",
+      "example": "Look up covers elsewhere"
+    },
+    "description": {
+      "type": "string",
+      "description": "The plugin's own account of what the service gets and why.",
+      "example": "Sends the book's title to the service."
+    },
+    "service": {
+      "type": "string",
+      "description": "The outside service, as a plain name or a host name with an optional\nport; never a URL.",
+      "example": "covers.example.com"
+    },
     "question": {
       "type": "string",
       "description": "Id of this question, to send back with the answer; new whenever the\nservice changes.",
@@ -3658,26 +3707,18 @@ Schema:
     },
     "answer": {
       "type": "string",
-      "description": "`asked` while the owner has not answered, then `allowed` or\n`refused`. Nothing is sent to the service unless it is `allowed`.",
+      "description": "`asked` while the owner has not answered, then `allowed` or\n`refused`. The plugin may use the service only while it is `allowed`.",
       "example": "asked"
-    },
-    "service_host": {
-      "type": [
-        "string",
-        "null"
-      ],
-      "description": "Host name of the service when the library's administrator chose\nanother one; absent for the store plugin's own (AudibleCdm).",
-      "example": "cdm.example.com"
     }
   }
 }
 ```
 
-Status `400`: The body is not `{"enabled": true|false}`, the account is not linked to this identity, no download has needed the service, or the question is now about another service.
+Status `400`: The body is not `{"enabled": true|false}`, the account is not linked to this identity, no download has needed the permission, or the question is now about another service.
 
 ```json
 {
-  "error": "invalid input: widevine-device body: invalid type: string \"yes\", expected a boolean at line 1 column 16"
+  "error": "invalid input: permission body: invalid type: string \"yes\", expected a boolean at line 1 column 16"
 }
 ```
 

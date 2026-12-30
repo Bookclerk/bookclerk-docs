@@ -164,7 +164,7 @@ pub struct HostJobBindings {
     pub version: PluginVersion,
     pub open: PreparedOpen,
     pub credentials: Vec<AccountCredential>,
-    pub cdm_services: BTreeMap<String, String>,
+    pub account_permissions: HandedPermissions,
 }
 ```
 
@@ -181,8 +181,8 @@ What one handed job's guest is opened with.
 - `open`: `CONFIG` and `SECRETS` for `PluginWorker.open`.
 - `credentials`: Store credentials for the job's accounts, from the owner's handed
   secrets; empty without the `secrets` binding.
-- `cdm_services`: The Widevine device service each handed account's owner allowed, by
-  account id ([`bookclerk_node_proto::WorkJob::cdm_services`](../bookclerk_node_proto/README.md#workjob)).
+- `account_permissions`: The outside services each handed account's owner allows, by account
+  id ([`bookclerk_node_proto::WorkJob::account_permissions`](../bookclerk_node_proto/README.md#workjob)).
 
 Implements: `Debug`, `Drop`
 

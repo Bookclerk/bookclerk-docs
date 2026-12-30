@@ -768,7 +768,7 @@ them does.
 | [`MAX_INTAKE_REF_BYTES`](#max_intake_ref_bytes) | constant | Longest intake storage key or signature a member may carry, in bytes; both are stored in one cell. |
 | [`MAX_REASON_BYTES`](#max_reason_bytes) | constant | Longest outcome reason, in bytes. |
 | [`INGRESS_SCHEMA_VERSION`](#ingress_schema_version) | constant | Schema version of `IngressSettings`. |
-| [`MAX_INSTANCE_SECRET_BYTES`](#max_instance_secret_bytes) | constant | Maximum UTF-8 size of one secret: room for a small key file in base64, such as a Widevine device file. As a JSON string it may be twice this (`replace_instance_config_and_secrets`), so `MAX_INSTANCE_SECRET_REFS` of the largest still fit in one node frame, whatever characters they escape. |
+| [`MAX_INSTANCE_SECRET_BYTES`](#max_instance_secret_bytes) | constant | Maximum UTF-8 size of one secret: room for a small key file in base64, such as a device or certificate file. As a JSON string it may be twice this (`replace_instance_config_and_secrets`), so `MAX_INSTANCE_SECRET_REFS` of the largest still fit in one node frame, whatever characters they escape. |
 | [`MAX_INSTANCE_SECRET_REFS`](#max_instance_secret_refs) | constant | Maximum secret refs in one schema-1 document. |
 | [`MAX_INSTANCE_SETTINGS`](#max_instance_settings) | constant | Maximum settings in one schema-1 document. |
 | [`MAX_INSTANCE_SETTING_BYTES`](#max_instance_setting_bytes) | constant | Maximum UTF-8 size of one string setting. |
@@ -941,6 +941,7 @@ them does.
 - `patron_scope::MAX_SCOPE_RULES`
 - `patron_scope::MAX_SCOPE_VALUE_BYTES`
 - `patron_scope::PATRON_SCOPE_NAMESPACE`
+- [`schemas::AccountPermissionManifest`](../bookclerk_plugin_manifest/account_permissions.md#accountpermissionmanifest)
 - [`schemas::PluginFamily`](../bookclerk_plugin_manifest/types.md#pluginfamily)
 - `theme::THEME_NAMESPACE`
 - `versions::ARTIFACT_BLOB_SCHEME`
@@ -4731,10 +4732,6 @@ pub struct OutputSettingsV1 {
     pub format: OutputFormat,
     pub copies: Vec<OutputCopy>,
     pub languages: Vec<OutputLanguage>,
-    pub widevine: bool,
-    pub xhe_aac: bool,
-    pub retired_widevine_cdm: Option<String>,
-    pub widevine_cdm_provider: Option<String>,
     pub naming_profile: NamingProfile,
     pub folder_template: Option<String>,
     pub file_template: Option<String>,
@@ -4758,7 +4755,6 @@ pub struct OutputSettingsV1 {
     pub combine_nested_chapter_titles: bool,
     pub merge_opening_and_end_credits: bool,
     pub strip_unabridged: bool,
-    pub strip_audible_brand_audio: bool,
     pub download_clips_bookmarks: bool,
     pub retired_retain_aax_file: Option<bool>,
     pub download_speed_limit_kbps: u32,
@@ -4797,13 +4793,6 @@ instead of being silently truncated on the next write.
   carrying every language and is copied as it is. The streams of an
   Ogg delivery are not yet copied apart. None repeats another. Empty
   keeps every language.
-- `widevine`: Prefer Widevine/CENC.
-- `xhe_aac`: Prefer xHE-AAC on the Widevine path when offered.
-- `retired_widevine_cdm`: The retired `.wvd` path, which the Audible plugin's jail never let it
-  read. Read, so a document written before it was removed still loads,
-  and never written or used.
-- `widevine_cdm_provider`: Remote L3 CDM provider endpoint URL (`None` = the built-in AudibleCdm
-  provider, empty/`off` disables provisioning).
 - `naming_profile`: Named path-template preset.
 - `folder_template`: Folder-path template override.
 - `file_template`: File-stem template override.
@@ -4830,7 +4819,6 @@ instead of being silently truncated on the next write.
 - `combine_nested_chapter_titles`: Flatten nested chapter titles.
 - `merge_opening_and_end_credits`: Merge opening/end credit chapters into neighbours.
 - `strip_unabridged`: Strip an "Unabridged" suffix from titles used in naming.
-- `strip_audible_brand_audio`: Trim Audible brand intro/outro audio.
 - `download_clips_bookmarks`: Download Audible clips/bookmarks sidecars.
 - `retired_retain_aax_file`: The retired `RetainAaxFile` setting. Read, so a document written
   before it was removed still loads, and never written or used.
@@ -4916,8 +4904,7 @@ pub fn get(&self, key: &str) -> Option<String>
 Formats one `output.*` key for display.
 
 Enums print their stored (snake_case) name; an unset optional value
-prints as an empty string. A disabled `widevine_cdm_provider` (stored
-empty) prints as `off`, which [`Self::set`](#outputsettingsv1set) reads back as disabled.
+prints as an empty string.
 
 #### OutputSettingsV1::set
 
@@ -5633,7 +5620,7 @@ material.
 
 **Fields**
 
-- `kind`: Secret kind (`source_auth`, `widevine`, ...).
+- `kind`: Secret kind (`source_auth`, ...).
 - `provider`: Plugin key that owns the secret.
 - `account_id`: Store account id.
 - `name`: Logical secret name.
@@ -5766,6 +5753,7 @@ pub struct PinnedPluginSchema {
     pub package_version: String,
     pub schema: SettingsSchema,
     pub families: Vec<PluginFamily>,
+    pub account_permissions: Vec<AccountPermissionManifest>,
     pub recorded_at: String,
     pub recorded_by_node: String,
 }
@@ -5783,6 +5771,8 @@ One `plugin_schemas` row.
 - `families`: Families the pinned version provides (storage is
   [`PluginFamily::Output`](../bookclerk_plugin_manifest/types.md#pluginfamily)), so a write that only makes sense for one
   family can refuse an instance of another.
+- `account_permissions`: Outside services the pinned version may ask an account's owner for,
+  in the manifest's order.
 - `recorded_at`: RFC 3339 time of the last pin.
 - `recorded_by_node`: Node that recorded the last pin.
 
@@ -5797,6 +5787,7 @@ pub struct SchemaPin<'a> {
     pub package_version: &'a str,
     pub schema: &'a SettingsSchema,
     pub families: &'a [PluginFamily],
+    pub account_permissions: &'a [AccountPermissionManifest],
     pub node_id: &'a str,
 }
 ```
@@ -5810,6 +5801,7 @@ Inputs for [`pin_plugin_schema`](#pin_plugin_schema).
 - `package_version`: Semver package version of the local manifest.
 - `schema`: Declared settings.
 - `families`: Families the version provides (`PluginManifest::families`).
+- `account_permissions`: The version's `[[account_permissions]]`.
 - `node_id`: Node recording the pin.
 
 Implements: `Clone`, `Debug`
@@ -18016,7 +18008,7 @@ pub const MAX_INSTANCE_SECRET_BYTES: usize = _;
 ```
 
 Maximum UTF-8 size of one secret: room for a small key file in base64,
-such as a Widevine device file. As a JSON string it may be twice this
+such as a device or certificate file. As a JSON string it may be twice this
 ([`replace_instance_config_and_secrets`](#replace_instance_config_and_secrets)), so [`MAX_INSTANCE_SECRET_REFS`](#max_instance_secret_refs) of the largest
 still fit in one node frame, whatever characters they escape.
 

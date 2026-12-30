@@ -130,9 +130,9 @@ bytes.
 | [`CopyGrantedFrame`](#copygrantedframe) | struct | The fields of a `crate::Body::CopyGranted`, borrowed for `copy_granted_problem`. |
 | [`OfferedChapter`](#offeredchapter) | struct | One chapter of an offered copy (`OfferedFile::chapters`). |
 | [`OfferedFile`](#offeredfile) | struct | One file of a copy a branch offers its library (`crate::Body::CopyOffer`, `crate::Body::CatalogOffer`): what the file is, as the branch's own acquire recorded it, and the digest the library checks the streamed bytes against. |
+| [`AccountPermissionGrant`](#accountpermissiongrant) | struct | One outside service, for one handed account: what its owner allows (`WorkJob::account_permissions`), or what a guest needed (`Body::Fail`). |
 | [`AcquireTarget`](#acquiretarget) | struct | One title an acquire job should fetch on a host (`Body::AcquireTargets`). |
 | [`CallNumber`](#callnumber) | struct | A title's short call number as the owner names it: 1 to `MAX_CALL_NUMBER_BYTES` ASCII letters and digits, so it is safe in any storage key segment. Deserializing anything else fails, which refuses the whole frame. |
-| [`CdmServiceGrant`](#cdmservicegrant) | struct | The Widevine device service one handed account's owner allowed. |
 | [`ClaimFilter`](#claimfilter) | struct | What a host is willing to claim (`claim.filter`). |
 | [`Frame`](#frame) | struct | One frame: the envelope and its body. |
 | [`HeldFence`](#heldfence) | struct | A lease the host still holds when it reconnects (`hello.resume`). |
@@ -421,7 +421,7 @@ bytes.
 | [`MAX_COPY_TOKEN_SECS`](#max_copy_token_secs) | constant | Longest a copy token may be stated to live, in seconds (one day). |
 | [`MAX_OFFERED_CHAPTERS`](#max_offered_chapters) | constant | Most chapters an offer lists, as many as a library's chapter list holds. |
 | [`MAX_OFFERED_CHAPTER_BYTES`](#max_offered_chapter_bytes) | constant | Most bytes the titles of an offer's chapters have together, so the list never crowds the files out of a frame (`crate::MAX_FRAME_BYTES`). |
-| [`CDM_SERVICE_NOT_ALLOWED`](#cdm_service_not_allowed) | constant | `Body::Fail` error kind of a handed job whose guest needed a Widevine device service the account's owner has not allowed (`WorkJob::cdm_services`). |
+| [`ACCOUNT_PERMISSION_NEEDED`](#account_permission_needed) | constant | `Body::Fail` error kind of a handed job whose guest needed an outside service the account's owner has not allowed (`WorkJob::account_permissions`). |
 | [`ITEM_JOB`](#item_job) | constant | Work item kind for jobs. |
 | [`MAX_CALL_NUMBER_BYTES`](#max_call_number_bytes) | constant | Longest call number (see `CallNumber`). |
 | [`MAX_DESTINATION_ID_BYTES`](#max_destination_id_bytes) | constant | Longest destination id. |
@@ -1328,6 +1328,28 @@ SHA-256.
 
 Implements: `Clone`, `Debug`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`
 
+### AccountPermissionGrant
+
+```rust
+pub struct AccountPermissionGrant {
+    pub account_id: String,
+    pub permission: String,
+    pub service: String,
+}
+```
+
+One outside service, for one handed account: what its owner allows
+([`WorkJob::account_permissions`](#workjob)), or what a guest needed
+([`Body::Fail`](#body)).
+
+**Fields**
+
+- `account_id`: The store account.
+- `permission`: Key of the plugin's `[[account_permissions]]` entry.
+- `service`: The service as the account's owner is shown it, never a URL.
+
+Implements: `Clone`, `Debug`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`
+
 ### AcquireTarget
 
 ```rust
@@ -1392,24 +1414,6 @@ pub fn as_str(&self) -> &str
 The id as text.
 
 Implements: `Clone`, `Debug`, `Deserialize<'de>`, `Eq`, `From<CallNumber>`, `PartialEq`, `Serialize`, `TryFrom<String>`
-
-### CdmServiceGrant
-
-```rust
-pub struct CdmServiceGrant {
-    pub account_id: String,
-    pub service: String,
-}
-```
-
-The Widevine device service one handed account's owner allowed.
-
-**Fields**
-
-- `account_id`: The store account.
-- `service`: `default` for the service the plugin knows, or the service's URL.
-
-Implements: `Clone`, `Debug`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`
 
 ### ClaimFilter
 
@@ -1887,7 +1891,7 @@ pub struct WorkJob {
     pub for_node_owner: bool,
     pub scan_tokens: Vec<ScanToken>,
     pub refresh_kept_elsewhere: Vec<String>,
-    pub cdm_services: Vec<CdmServiceGrant>,
+    pub account_permissions: Vec<AccountPermissionGrant>,
     pub trace_parent: Option<String>,
 }
 ```
@@ -1917,10 +1921,10 @@ A job handed to a host.
   that refuses an expired one fails the job with
   [`REFRESH_KEPT_ELSEWHERE`](#refresh_kept_elsewhere) so the owner asks that branch to refresh
   it. Absent means none.
-- `cdm_services`: The Widevine device service each handed account's owner allowed, so
-  the host's guest may ask it for a device file. A guest that needs one
-  for an account that is not listed sends nothing, and the job fails
-  with [`CDM_SERVICE_NOT_ALLOWED`](#cdm_service_not_allowed) so the owner's library asks them.
+- `account_permissions`: The outside services each handed account's owner allows, so the
+  host's guest may use them. A guest that needs one that is not listed
+  for the account sends nothing, and the job fails with
+  [`ACCOUNT_PERMISSION_NEEDED`](#account_permission_needed) so the owner's library asks them.
   Absent means none.
 - `trace_parent`: W3C `traceparent` of the code on the owner that queued the job, so
   the host's run of it joins the same trace. Absent when the job was
@@ -3054,7 +3058,7 @@ secret material.
 
 **Fields**
 
-- `kind`: Secret kind (`source_auth`, `widevine`, ...).
+- `kind`: Secret kind (`source_auth`, ...).
 - `provider`: Plugin key that owns the secret.
 - `account_id`: Store account id.
 - `name`: Logical secret name within that account.
@@ -3751,7 +3755,7 @@ pub enum Body {
     Renewed { lease_secs: u64, cancel: bool },
     Lost { item: String, job_id: String, fence: i64 },
     Complete { job_id: String, fence: i64, detail: Option<String> },
-    Fail { job_id: String, fence: i64, error_kind: String, message: String },
+    Fail { job_id: String, fence: i64, error_kind: String, message: String, account_permission: Option<AccountPermissionGrant> },
     Release { job_id: String, fence: i64, reason: String },
     DeploymentsList { after: Option<String> },
     Deployments { items: Vec<RemoteDeployment>, next: Option<String> },
@@ -3922,6 +3926,9 @@ What a frame says, tagged by `type`.
   - `fence`: Lease generation the host holds.
   - `error_kind`: Stable error kind.
   - `message`: Operator-facing message (never a secret).
+  - `account_permission`: For [`ACCOUNT_PERMISSION_NEEDED`]: the outside service the
+    guest needed and the handed account it needed it for. The owner
+    checks it before it asks anybody.
 - `Release`: Host → owner: give a job back unrun (its operator no longer
   consents to the job's plugin, or its claim timed out before the
   `work` answer arrived). The job returns to pending without spending
@@ -7395,15 +7402,15 @@ pub const MAX_OFFERED_CHAPTER_BYTES: usize = _;
 Most bytes the titles of an offer's chapters have together, so the list
 never crowds the files out of a frame ([`crate::MAX_FRAME_BYTES`](#max_frame_bytes)).
 
-### CDM_SERVICE_NOT_ALLOWED
+### ACCOUNT_PERMISSION_NEEDED
 
 ```rust
-pub const CDM_SERVICE_NOT_ALLOWED: &str = "cdm_service_not_allowed";
+pub const ACCOUNT_PERMISSION_NEEDED: &str = "account_permission_needed";
 ```
 
-[`Body::Fail`](#body) error kind of a handed job whose guest needed a Widevine
-device service the account's owner has not allowed
-([`WorkJob::cdm_services`](#workjob)).
+[`Body::Fail`](#body) error kind of a handed job whose guest needed an outside
+service the account's owner has not allowed
+([`WorkJob::account_permissions`](#workjob)).
 
 ### ITEM_JOB
 

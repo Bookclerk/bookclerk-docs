@@ -26,6 +26,7 @@ Prefer product docs under `docs/plugins/README.md` for jail / capability rules.
 
 - [`bookclerk_plugin_abi::Abridgement`](../../../internals/crates/bookclerk_plugin_abi_wire/generated.md#abridgement)
 - [`bookclerk_plugin_abi::AccountCredential`](../../../internals/crates/bookclerk_plugin_abi_wire/generated.md#accountcredential)
+- [`bookclerk_plugin_abi::AccountPermissionGrant`](../../../internals/crates/bookclerk_plugin_abi_wire/generated.md#accountpermissiongrant)
 - [`bookclerk_plugin_abi::AuthenticateUserParams`](../../../internals/crates/bookclerk_plugin_abi_wire/generated.md#authenticateuserparams)
 - [`bookclerk_plugin_abi::Brand`](../../../internals/crates/bookclerk_plugin_abi_wire/generated.md#brand)
 - [`bookclerk_plugin_abi::CatalogCapabilities`](../../../internals/crates/bookclerk_plugin_abi_wire/generated.md#catalogcapabilities)

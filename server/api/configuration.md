@@ -1257,9 +1257,6 @@ Status `200`: The `core.output` settings.
       "en",
       "es"
     ],
-    "widevine": true,
-    "xhe_aac": false,
-    "widevine_cdm_provider": null,
     "naming_profile": "audiobookshelf",
     "folder_template": "<author>/<title>",
     "file_template": "<title> [<id>]",
@@ -1283,7 +1280,6 @@ Status `200`: The `core.output` settings.
     "combine_nested_chapter_titles": false,
     "merge_opening_and_end_credits": true,
     "strip_unabridged": true,
-    "strip_audible_brand_audio": false,
     "download_clips_bookmarks": false,
     "download_speed_limit_kbps": 0,
     "lame": {
@@ -1377,8 +1373,6 @@ Schema:
           "description": "The settings at that revision (schema version 1).",
           "required": [
             "format",
-            "widevine",
-            "xhe_aac",
             "naming_profile",
             "download_cover",
             "download_pdf",
@@ -1396,7 +1390,6 @@ Schema:
             "combine_nested_chapter_titles",
             "merge_opening_and_end_credits",
             "strip_unabridged",
-            "strip_audible_brand_audio",
             "download_clips_bookmarks",
             "download_speed_limit_kbps",
             "lame",
@@ -1472,24 +1465,6 @@ Schema:
                 "es"
               ],
               "maxItems": 16
-            },
-            "widevine": {
-              "type": "boolean",
-              "description": "Prefer Widevine/CENC.",
-              "example": true
-            },
-            "xhe_aac": {
-              "type": "boolean",
-              "description": "Prefer xHE-AAC on the Widevine path when offered.",
-              "example": false
-            },
-            "widevine_cdm_provider": {
-              "type": [
-                "string",
-                "null"
-              ],
-              "description": "Remote L3 CDM provider endpoint URL (`None` = the built-in AudibleCdm\nprovider, empty/`off` disables provisioning).",
-              "example": null
             },
             "naming_profile": {
               "type": "string",
@@ -1646,11 +1621,6 @@ Schema:
               "type": "boolean",
               "description": "Strip an \"Unabridged\" suffix from titles used in naming.",
               "example": true
-            },
-            "strip_audible_brand_audio": {
-              "type": "boolean",
-              "description": "Trim Audible brand intro/outro audio.",
-              "example": false
             },
             "download_clips_bookmarks": {
               "type": "boolean",
@@ -2020,7 +1990,7 @@ $ curl 'http://127.0.0.1:8787/api/config/domains/core.output' \
     -X PUT \
     -H 'Authorization: Bearer <operatorToken>' \
     -H 'Content-Type: application/json' \
-    -d '{"expected_revision": 12, "document": {"format": "enriched_m4b", "widevine": true, "xhe_aac": false, "naming_profile": "audiobookshelf", "download_cover": true, "download_pdf": true, "create_cue": false, "fixup_metadata": true, "chapter_json": "off", "save_metadata_json": false, "cover_size": "1215", "chapter_layout": "tree", "overwrite_existing": false, "multi_destination": "sync_missing", "bad_book_action": "ask", "split_mp3_max_mb": 100, "minimum_file_duration_minutes": 1, "combine_nested_chapter_titles": false, "merge_opening_and_end_credits": true, "strip_unabridged": true, "strip_audible_brand_audio": false, "download_clips_bookmarks": false, "download_speed_limit_kbps": 0, "lame": {}, "creation_time": "now", "last_write_time": "now", "path_sanitization": "auto", "replacement_characters": [{"find": ":", "replace": " -"}], "max_filename_length": 255}}'
+    -d '{"expected_revision": 12, "document": {"format": "enriched_m4b", "naming_profile": "audiobookshelf", "download_cover": true, "download_pdf": true, "create_cue": false, "fixup_metadata": true, "chapter_json": "off", "save_metadata_json": false, "cover_size": "1215", "chapter_layout": "tree", "overwrite_existing": false, "multi_destination": "sync_missing", "bad_book_action": "ask", "split_mp3_max_mb": 100, "minimum_file_duration_minutes": 1, "combine_nested_chapter_titles": false, "merge_opening_and_end_credits": true, "strip_unabridged": true, "download_clips_bookmarks": false, "download_speed_limit_kbps": 0, "lame": {}, "creation_time": "now", "last_write_time": "now", "path_sanitization": "auto", "replacement_characters": [{"find": ":", "replace": " -"}], "max_filename_length": 255}}'
 ```
 
 ```powershell
@@ -2028,7 +1998,7 @@ Invoke-RestMethod -Uri 'http://127.0.0.1:8787/api/config/domains/core.output' `
     -Method Put `
     -Headers @{ Authorization = 'Bearer <operatorToken>' } `
     -ContentType 'application/json' `
-    -Body '{"expected_revision": 12, "document": {"format": "enriched_m4b", "widevine": true, "xhe_aac": false, "naming_profile": "audiobookshelf", "download_cover": true, "download_pdf": true, "create_cue": false, "fixup_metadata": true, "chapter_json": "off", "save_metadata_json": false, "cover_size": "1215", "chapter_layout": "tree", "overwrite_existing": false, "multi_destination": "sync_missing", "bad_book_action": "ask", "split_mp3_max_mb": 100, "minimum_file_duration_minutes": 1, "combine_nested_chapter_titles": false, "merge_opening_and_end_credits": true, "strip_unabridged": true, "strip_audible_brand_audio": false, "download_clips_bookmarks": false, "download_speed_limit_kbps": 0, "lame": {}, "creation_time": "now", "last_write_time": "now", "path_sanitization": "auto", "replacement_characters": [{"find": ":", "replace": " -"}], "max_filename_length": 255}}'
+    -Body '{"expected_revision": 12, "document": {"format": "enriched_m4b", "naming_profile": "audiobookshelf", "download_cover": true, "download_pdf": true, "create_cue": false, "fixup_metadata": true, "chapter_json": "off", "save_metadata_json": false, "cover_size": "1215", "chapter_layout": "tree", "overwrite_existing": false, "multi_destination": "sync_missing", "bad_book_action": "ask", "split_mp3_max_mb": 100, "minimum_file_duration_minutes": 1, "combine_nested_chapter_titles": false, "merge_opening_and_end_credits": true, "strip_unabridged": true, "download_clips_bookmarks": false, "download_speed_limit_kbps": 0, "lame": {}, "creation_time": "now", "last_write_time": "now", "path_sanitization": "auto", "replacement_characters": [{"find": ":", "replace": " -"}], "max_filename_length": 255}}'
 ```
 
 ```python
@@ -2037,7 +2007,7 @@ import requests
 response = requests.put(
     "http://127.0.0.1:8787/api/config/domains/core.output",
     headers={"Authorization": "Bearer <operatorToken>"},
-    json={"expected_revision": 12, "document": {"format": "enriched_m4b", "widevine": True, "xhe_aac": False, "naming_profile": "audiobookshelf", "download_cover": True, "download_pdf": True, "create_cue": False, "fixup_metadata": True, "chapter_json": "off", "save_metadata_json": False, "cover_size": "1215", "chapter_layout": "tree", "overwrite_existing": False, "multi_destination": "sync_missing", "bad_book_action": "ask", "split_mp3_max_mb": 100, "minimum_file_duration_minutes": 1, "combine_nested_chapter_titles": False, "merge_opening_and_end_credits": True, "strip_unabridged": True, "strip_audible_brand_audio": False, "download_clips_bookmarks": False, "download_speed_limit_kbps": 0, "lame": {}, "creation_time": "now", "last_write_time": "now", "path_sanitization": "auto", "replacement_characters": [{"find": ":", "replace": " -"}], "max_filename_length": 255}},
+    json={"expected_revision": 12, "document": {"format": "enriched_m4b", "naming_profile": "audiobookshelf", "download_cover": True, "download_pdf": True, "create_cue": False, "fixup_metadata": True, "chapter_json": "off", "save_metadata_json": False, "cover_size": "1215", "chapter_layout": "tree", "overwrite_existing": False, "multi_destination": "sync_missing", "bad_book_action": "ask", "split_mp3_max_mb": 100, "minimum_file_duration_minutes": 1, "combine_nested_chapter_titles": False, "merge_opening_and_end_credits": True, "strip_unabridged": True, "download_clips_bookmarks": False, "download_speed_limit_kbps": 0, "lame": {}, "creation_time": "now", "last_write_time": "now", "path_sanitization": "auto", "replacement_characters": [{"find": ":", "replace": " -"}], "max_filename_length": 255}},
 )
 print(response.status_code, response.text)
 ```
@@ -2046,7 +2016,7 @@ print(response.status_code, response.text)
 const response = await fetch("http://127.0.0.1:8787/api/config/domains/core.output", {
   method: "PUT",
   headers: { Authorization: "Bearer <operatorToken>", "Content-Type": "application/json" },
-  body: JSON.stringify({"expected_revision": 12, "document": {"format": "enriched_m4b", "widevine": true, "xhe_aac": false, "naming_profile": "audiobookshelf", "download_cover": true, "download_pdf": true, "create_cue": false, "fixup_metadata": true, "chapter_json": "off", "save_metadata_json": false, "cover_size": "1215", "chapter_layout": "tree", "overwrite_existing": false, "multi_destination": "sync_missing", "bad_book_action": "ask", "split_mp3_max_mb": 100, "minimum_file_duration_minutes": 1, "combine_nested_chapter_titles": false, "merge_opening_and_end_credits": true, "strip_unabridged": true, "strip_audible_brand_audio": false, "download_clips_bookmarks": false, "download_speed_limit_kbps": 0, "lame": {}, "creation_time": "now", "last_write_time": "now", "path_sanitization": "auto", "replacement_characters": [{"find": ":", "replace": " -"}], "max_filename_length": 255}}),
+  body: JSON.stringify({"expected_revision": 12, "document": {"format": "enriched_m4b", "naming_profile": "audiobookshelf", "download_cover": true, "download_pdf": true, "create_cue": false, "fixup_metadata": true, "chapter_json": "off", "save_metadata_json": false, "cover_size": "1215", "chapter_layout": "tree", "overwrite_existing": false, "multi_destination": "sync_missing", "bad_book_action": "ask", "split_mp3_max_mb": 100, "minimum_file_duration_minutes": 1, "combine_nested_chapter_titles": false, "merge_opening_and_end_credits": true, "strip_unabridged": true, "download_clips_bookmarks": false, "download_speed_limit_kbps": 0, "lame": {}, "creation_time": "now", "last_write_time": "now", "path_sanitization": "auto", "replacement_characters": [{"find": ":", "replace": " -"}], "max_filename_length": 255}}),
 });
 console.log(response.status, await response.text());
 ```
@@ -2056,7 +2026,7 @@ let client = reqwest::Client::new();
 let response = client
     .put("http://127.0.0.1:8787/api/config/domains/core.output")
     .header("Authorization", "Bearer <operatorToken>")
-    .json(&serde_json::json!({"expected_revision": 12, "document": {"format": "enriched_m4b", "widevine": true, "xhe_aac": false, "naming_profile": "audiobookshelf", "download_cover": true, "download_pdf": true, "create_cue": false, "fixup_metadata": true, "chapter_json": "off", "save_metadata_json": false, "cover_size": "1215", "chapter_layout": "tree", "overwrite_existing": false, "multi_destination": "sync_missing", "bad_book_action": "ask", "split_mp3_max_mb": 100, "minimum_file_duration_minutes": 1, "combine_nested_chapter_titles": false, "merge_opening_and_end_credits": true, "strip_unabridged": true, "strip_audible_brand_audio": false, "download_clips_bookmarks": false, "download_speed_limit_kbps": 0, "lame": {}, "creation_time": "now", "last_write_time": "now", "path_sanitization": "auto", "replacement_characters": [{"find": ":", "replace": " -"}], "max_filename_length": 255}}))
+    .json(&serde_json::json!({"expected_revision": 12, "document": {"format": "enriched_m4b", "naming_profile": "audiobookshelf", "download_cover": true, "download_pdf": true, "create_cue": false, "fixup_metadata": true, "chapter_json": "off", "save_metadata_json": false, "cover_size": "1215", "chapter_layout": "tree", "overwrite_existing": false, "multi_destination": "sync_missing", "bad_book_action": "ask", "split_mp3_max_mb": 100, "minimum_file_duration_minutes": 1, "combine_nested_chapter_titles": false, "merge_opening_and_end_credits": true, "strip_unabridged": true, "download_clips_bookmarks": false, "download_speed_limit_kbps": 0, "lame": {}, "creation_time": "now", "last_write_time": "now", "path_sanitization": "auto", "replacement_characters": [{"find": ":", "replace": " -"}], "max_filename_length": 255}}))
     .send()
     .await?;
 println!("{} {}", response.status(), response.text().await?);
@@ -2087,9 +2057,6 @@ Status `200`: The settings after the change, or a `replayed: true` note with the
       "en",
       "es"
     ],
-    "widevine": true,
-    "xhe_aac": false,
-    "widevine_cdm_provider": null,
     "naming_profile": "audiobookshelf",
     "folder_template": "<author>/<title>",
     "file_template": "<title> [<id>]",
@@ -2113,7 +2080,6 @@ Status `200`: The settings after the change, or a `replayed: true` note with the
     "combine_nested_chapter_titles": false,
     "merge_opening_and_end_credits": true,
     "strip_unabridged": true,
-    "strip_audible_brand_audio": false,
     "download_clips_bookmarks": false,
     "download_speed_limit_kbps": 0,
     "lame": {
@@ -2209,8 +2175,6 @@ Schema:
               "description": "The settings at that revision (schema version 1).",
               "required": [
                 "format",
-                "widevine",
-                "xhe_aac",
                 "naming_profile",
                 "download_cover",
                 "download_pdf",
@@ -2228,7 +2192,6 @@ Schema:
                 "combine_nested_chapter_titles",
                 "merge_opening_and_end_credits",
                 "strip_unabridged",
-                "strip_audible_brand_audio",
                 "download_clips_bookmarks",
                 "download_speed_limit_kbps",
                 "lame",
@@ -2304,24 +2267,6 @@ Schema:
                     "es"
                   ],
                   "maxItems": 16
-                },
-                "widevine": {
-                  "type": "boolean",
-                  "description": "Prefer Widevine/CENC.",
-                  "example": true
-                },
-                "xhe_aac": {
-                  "type": "boolean",
-                  "description": "Prefer xHE-AAC on the Widevine path when offered.",
-                  "example": false
-                },
-                "widevine_cdm_provider": {
-                  "type": [
-                    "string",
-                    "null"
-                  ],
-                  "description": "Remote L3 CDM provider endpoint URL (`None` = the built-in AudibleCdm\nprovider, empty/`off` disables provisioning).",
-                  "example": null
                 },
                 "naming_profile": {
                   "type": "string",
@@ -2478,11 +2423,6 @@ Schema:
                   "type": "boolean",
                   "description": "Strip an \"Unabridged\" suffix from titles used in naming.",
                   "example": true
-                },
-                "strip_audible_brand_audio": {
-                  "type": "boolean",
-                  "description": "Trim Audible brand intro/outro audio.",
-                  "example": false
                 },
                 "download_clips_bookmarks": {
                   "type": "boolean",

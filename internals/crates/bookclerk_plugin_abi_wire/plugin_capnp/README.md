@@ -440,6 +440,7 @@ Included at crate root because `capnpc` emits `crate::plugin_capnp` paths.
 - [`scan_reply`](scan_reply.md)
 - [`fetch_options`](fetch_options.md)
 - [`fetch_title_params`](fetch_title_params.md)
+- [`account_permission_grant`](account_permission_grant.md)
 - [`fetch_resume`](fetch_resume.md)
 - [`chapter_marker`](chapter_marker.md)
 - [`source_accounts`](source_accounts.md)

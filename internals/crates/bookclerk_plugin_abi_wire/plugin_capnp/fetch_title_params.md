@@ -127,6 +127,18 @@ pub fn get_resume(self) -> Result<Reader<'a, Owned>>
 pub fn has_resume(&self) -> bool
 ```
 
+#### Reader::get_account_permissions
+
+```rust
+pub fn get_account_permissions(self) -> Result<Reader<'a, Owned>>
+```
+
+#### Reader::has_account_permissions
+
+```rust
+pub fn has_account_permissions(&self) -> bool
+```
+
 Implements: `Clone`, `Copy`, `Debug`, `From<Reader<'a>>`, `From<StructReader<'a>>`, `FromPointerReader<'a>`, `HasTypeId`, `Imbue<'a>`, `IntoInternalStructReader<'a>`, `SetterInput<Owned>`
 
 ### Builder
@@ -339,6 +351,30 @@ pub fn init_resume(self, size: u32) -> Builder<'a, Owned>
 
 ```rust
 pub fn has_resume(&self) -> bool
+```
+
+#### Builder::get_account_permissions
+
+```rust
+pub fn get_account_permissions(self) -> Result<Builder<'a, Owned>>
+```
+
+#### Builder::set_account_permissions
+
+```rust
+pub fn set_account_permissions(&mut self, value: Reader<'_, Owned>) -> Result<()>
+```
+
+#### Builder::init_account_permissions
+
+```rust
+pub fn init_account_permissions(self, size: u32) -> Builder<'a, Owned>
+```
+
+#### Builder::has_account_permissions
+
+```rust
+pub fn has_account_permissions(&self) -> bool
 ```
 
 Implements: `From<Builder<'a>>`, `From<StructBuilder<'a>>`, `FromPointerBuilder<'a>`, `HasStructSize`, `HasTypeId`, `ImbueMut<'a>`

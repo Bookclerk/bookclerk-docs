@@ -37,42 +37,6 @@ pub fn reborrow(&self) -> Reader<'_>
 pub fn total_size(&self) -> Result<MessageSize>
 ```
 
-#### Reader::get_widevine
-
-```rust
-pub fn get_widevine(self) -> bool
-```
-
-#### Reader::get_xhe_aac
-
-```rust
-pub fn get_xhe_aac(self) -> bool
-```
-
-#### Reader::get_widevine_cdm_path
-
-```rust
-pub fn get_widevine_cdm_path(self) -> Result<Reader<'a>>
-```
-
-#### Reader::has_widevine_cdm_path
-
-```rust
-pub fn has_widevine_cdm_path(&self) -> bool
-```
-
-#### Reader::get_widevine_cdm_provider
-
-```rust
-pub fn get_widevine_cdm_provider(self) -> Result<Reader<'a>>
-```
-
-#### Reader::has_widevine_cdm_provider
-
-```rust
-pub fn has_widevine_cdm_provider(&self) -> bool
-```
-
 #### Reader::get_download_cover
 
 ```rust
@@ -107,12 +71,6 @@ pub fn get_chapter_layout(self) -> Result<Reader<'a>>
 
 ```rust
 pub fn has_chapter_layout(&self) -> bool
-```
-
-#### Reader::get_strip_audible_brand_audio
-
-```rust
-pub fn get_strip_audible_brand_audio(self) -> bool
 ```
 
 #### Reader::get_download_clips_bookmarks
@@ -177,78 +135,6 @@ pub fn reborrow_as_reader(&self) -> Reader<'_>
 
 ```rust
 pub fn total_size(&self) -> Result<MessageSize>
-```
-
-#### Builder::get_widevine
-
-```rust
-pub fn get_widevine(self) -> bool
-```
-
-#### Builder::set_widevine
-
-```rust
-pub fn set_widevine(&mut self, value: bool)
-```
-
-#### Builder::get_xhe_aac
-
-```rust
-pub fn get_xhe_aac(self) -> bool
-```
-
-#### Builder::set_xhe_aac
-
-```rust
-pub fn set_xhe_aac(&mut self, value: bool)
-```
-
-#### Builder::get_widevine_cdm_path
-
-```rust
-pub fn get_widevine_cdm_path(self) -> Result<Builder<'a>>
-```
-
-#### Builder::set_widevine_cdm_path
-
-```rust
-pub fn set_widevine_cdm_path(&mut self, value: impl SetterInput<Owned>)
-```
-
-#### Builder::init_widevine_cdm_path
-
-```rust
-pub fn init_widevine_cdm_path(self, size: u32) -> Builder<'a>
-```
-
-#### Builder::has_widevine_cdm_path
-
-```rust
-pub fn has_widevine_cdm_path(&self) -> bool
-```
-
-#### Builder::get_widevine_cdm_provider
-
-```rust
-pub fn get_widevine_cdm_provider(self) -> Result<Builder<'a>>
-```
-
-#### Builder::set_widevine_cdm_provider
-
-```rust
-pub fn set_widevine_cdm_provider(&mut self, value: impl SetterInput<Owned>)
-```
-
-#### Builder::init_widevine_cdm_provider
-
-```rust
-pub fn init_widevine_cdm_provider(self, size: u32) -> Builder<'a>
-```
-
-#### Builder::has_widevine_cdm_provider
-
-```rust
-pub fn has_widevine_cdm_provider(&self) -> bool
 ```
 
 #### Builder::get_download_cover
@@ -321,18 +207,6 @@ pub fn init_chapter_layout(self, size: u32) -> Builder<'a>
 
 ```rust
 pub fn has_chapter_layout(&self) -> bool
-```
-
-#### Builder::get_strip_audible_brand_audio
-
-```rust
-pub fn get_strip_audible_brand_audio(self) -> bool
-```
-
-#### Builder::set_strip_audible_brand_audio
-
-```rust
-pub fn set_strip_audible_brand_audio(&mut self, value: bool)
 ```
 
 #### Builder::get_download_clips_bookmarks
