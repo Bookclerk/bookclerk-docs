@@ -2245,7 +2245,7 @@ One follow, as the person sees it.
 
 What a follow follows.
 
-Type: one of `series`, `author`, `narrator`
+Type: one of `series`, `person`
 
 ## FollowRequest
 
@@ -2268,7 +2268,7 @@ Type: one of `genre`, `audience`, `form`, `theme`
 
 ## GenreRowJson
 
-One genre row of a narrator page.
+One genre row of a narrator's page.
 
 - `name` *string*, **required** — The genre label.
 - `work_ids` *array of string*, **required** — The works of `others` in it, in their order there.
@@ -4740,7 +4740,6 @@ Where a biography or picture came from, for its credit line.
 
 - `id` *string*, **required** — The person's id: the one asked for, or the one it merged into.
 - `name` *string*, **required** — Display name.
-- `role` *[`RoleParam`](#roleparam)*, **required** — The role the page lists books in.
 - `store` *[`StoreTextJson`](#storetextjson)*, **required** — What a store says about the person.
 - `about` *[`PersonAboutJson`](#personaboutjson)*, **required** — Their biography and picture, with where each came from.
 - `held` *array of [`WorkSummaryJson`](#worksummaryjson)*, **required** — Their books the library holds, by title.
@@ -4748,9 +4747,11 @@ Where a biography or picture came from, for its credit line.
 - `others` *array of [`Recommendation`](#recommendation)*, **required** — Their other books the pool knows, newest first. A book sold in one of the caller's languages is shown as sold in it.
 - `other_languages` *array of [`LanguageGroupJson`](#languagegroupjson)*, **required** — The books of `held` and `others` in languages the caller does not read, one group a language, most books first. The caller's languages are those of their Discover shelves: the one chosen in Preferences, else the ones they listen in. A book in none of the groups is in one of them, or in a language no store gave.
 - `recordings` *array of [`WorkRecordingsJson`](#workrecordingsjson)*, **required** — What the works of `held` and `others` are recorded as, by work id: each work is listed once above, whatever forms it comes in. A work whose recordings are of no known kind is left out.
-- `collaborators` *array of [`CollaboratorJson`](#collaboratorjson)*, **required** — Who they make books with, most books first, without themselves: on an author page the narrators of their books, on a narrator page the authors they read.
-- `genres` *array of [`GenreRowJson`](#genrerowjson)*, **required** — On a narrator page, the top genres of `others`.
-- `follow` *[`Follow`](#follow) or null* — The caller's follow of the person in this role; absent when they do not follow them.
+- `works` *array of [`PersonWorkJson`](#personworkjson)*, **required** — What they did in each work of `held` and `others`, and the formats it comes in, by work id. A page sorts its books by these: what someone wrote, what they only read, and their comics and podcasts.
+- `read_by` *array of [`CollaboratorJson`](#collaboratorjson)*, **required** — The narrators of the works they wrote, most works first, without themselves.
+- `reads` *array of [`CollaboratorJson`](#collaboratorjson)*, **required** — The authors of the works they read, most works first, without themselves.
+- `genres` *array of [`GenreRowJson`](#genrerowjson)*, **required** — The top genres of `others`, for someone who reads more than they write; empty for anyone else.
+- `follow` *[`Follow`](#follow) or null* — The caller's follow of the person; absent when they do not follow them.
 - `taste_match` *[`MatchPercent`](#matchpercent) or null* — How well the person's books go with the caller's taste together, 0 to 100: the average of the matches known among `held` and `others`; absent when fewer than two are.
 
 ## PersonPictureJson
@@ -4760,6 +4761,12 @@ The picture a person page shows.
 - `image_path` *string*, **required** — Same-origin path of the picture.
 - `source` *[`PersonCreditJson`](#personcreditjson)*, **required** — Where it came from.
 
+## PersonRoleJson
+
+What a person did in a work.
+
+Type: one of `author`, `narrator`
+
 ## PersonSeriesJson
 
 A series on a person page.
@@ -4767,6 +4774,14 @@ A series on a person page.
 - `id` *string*, **required** — The series' id.
 - `name` *string*, **required** — Display name.
 - `work_ids` *array of string*, **required** — The person's books in it that the page shows, each one of `held` or `others`.
+
+## PersonWorkJson
+
+A person's part in one work of their page.
+
+- `work_id` *string*, **required** — The work, one of `held` or `others`.
+- `roles` *array of [`PersonRoleJson`](#personrolejson)*, **required** — What they did in it; both for an author who reads their own book.
+- `formats` *array of [`WorkFormatJson`](#workformatjson)*, **required** — The formats the library or a store has it in, in the order of the format tabs; empty when none is known.
 
 ## PinBody
 
@@ -6283,12 +6298,6 @@ Form body for `POST /oidc/revoke` (RFC 7009-style refresh-token revoke).
 - `token` *string*, **required** — Token to revoke; treated as a refresh token (hashed before lookup). Its whole grant ends.
 - `token_type_hint` *string or null* — Optional hint ignored; this server only stores refresh tokens.
 
-## RoleParam
-
-The role a person page lists.
-
-Type: one of `author`, `narrator`
-
 ## RouteJson
 
 One route: a channel, or the built-in "In app" target, and the least
@@ -6791,6 +6800,7 @@ A cover of a similar series' or person's books.
 
 What a series or person is known for, and the ones most like it.
 
+- `role` *[`PersonRoleJson`](#personrolejson) or null* — What a person is compared as: the role with more of their books, author when both have as many. Absent for a series.
 - `known_for` *[`KnownFor`](#knownfor)*, **required** — Genres and themes its books share, best first. Given whatever `state` is.
 - `state` *[`MeaningState`](#meaningstate)*, **required** — `ready` when `similar` was looked up; otherwise why it is empty.
 - `pending` *boolean*, **required** — Whether store books are still being read by the model: asking again in a few seconds may list more.

@@ -555,6 +555,7 @@ the external guest RPC. This crate owns the greenfield schema
 - `store::cover_fingerprints::MAX_COVER_SCAN`
 - `store::default_track`
 - `store::edition_lookup_backoff`
+- `store::entity_pages::main_role`
 - `store::entity_pages::BrowseKind`
 - `store::entity_pages::EntityBrowseCursor`
 - `store::entity_pages::EntityBrowsePage`

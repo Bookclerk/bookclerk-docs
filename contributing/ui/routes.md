@@ -4,7 +4,7 @@
 
 ### EntityRoute
 
-A series, author or narrator page and the view it was opened from.
+A series or person page.
 
 #### Properties
 
@@ -349,7 +349,9 @@ path so `/discover?ticket=` cannot open the accept-invite form.
 function entityFromPath(pathname): EntityRoute | null;
 ```
 
-Which series, author or narrator page a document path is.
+Which series or person page a document path is. A person has one page;
+`/authors/{id}` and `/narrators/{id}`, their addresses before that, still
+lead to it.
 
 #### Parameters
 
@@ -386,6 +388,29 @@ when it was opened from there (`?from=library`), else Discover.
 [`AppView`](api.md#appview)
 
 `library` or `discover`.
+
+***
+
+### entityRoute()
+
+```ts
+function entityRoute(list, id): EntityRoute;
+```
+
+The page a name of a book or of a Library list opens.
+
+#### Parameters
+
+| Parameter | Type | Description |
+| ------ | ------ | ------ |
+| `list` | [`EntityListKind`](api.md#entitylistkind) | What the name is there. |
+| `id` | `string` | The series' or person's id. |
+
+#### Returns
+
+[`EntityRoute`](#entityroute)
+
+The page.
 
 ***
 
@@ -645,7 +670,7 @@ Normalized pathname.
 function pathForEntity(route): string;
 ```
 
-The document path of a series, author or narrator page.
+The document path of a series or person page.
 
 #### Parameters
 
@@ -657,7 +682,7 @@ The document path of a series, author or narrator page.
 
 `string`
 
-A path such as `/authors/ctb_1`.
+A path such as `/people/ctb_1`.
 
 ***
 

@@ -45,7 +45,7 @@ Outside the isolate (authoring / unit tests), lightweight stubs stand in for
 | [`ActivityBinding`](#activitybinding) | class | `ACTIVITY` binding, present when an Administrator approved any part of it. |
 | [`DiscoverBinding`](#discoverbinding) | class | `DISCOVER` binding, present when an Administrator approved any part of it. |
 | [`DiscoverShelves`](#discovershelves) | class | `env.DISCOVER.shelves`: what the library recommends to a patron. |
-| [`FollowsActivity`](#followsactivity) | class | `env.ACTIVITY.follows`: the series, authors and narrators patrons follow. |
+| [`FollowsActivity`](#followsactivity) | class | `env.ACTIVITY.follows`: the series and people patrons follow. |
 | [`LibraryBinding`](#librarybinding) | class | `LIBRARY` binding, present when an Administrator approved any part of it. |
 | [`LibraryBooks`](#librarybooks) | class | `env.LIBRARY.books`: the books the library has. |
 | [`LibraryDownloads`](#librarydownloads) | class | `env.LIBRARY.downloads`: how far downloads are, and asking for one. |
@@ -2055,7 +2055,7 @@ One page.
 class FollowsActivity(_ActivityPart)
 ```
 
-`env.ACTIVITY.follows`: the series, authors and narrators patrons follow.
+`env.ACTIVITY.follows`: the series and people patrons follow.
 
 #### FollowsActivity.list
 
@@ -2093,12 +2093,12 @@ async def add(
 ) -> abi.ActivityOutcome
 ```
 
-Follow a series, author or narrator (`activity.follows:write`).
+Follow a series or a person (`activity.follows:write`).
 
 **Args**
 
 - `patron_id`: The patron to act for.
-- `kind`: What it is followed as.
+- `kind`: `series` or `person`.
 - `followed_id`: The library's series or person id, as events carry it.
 
 **Returns**
@@ -2121,7 +2121,7 @@ Stop following one (`activity.follows:write`).
 **Args**
 
 - `patron_id`: The patron to act for.
-- `kind`: What it is followed as.
+- `kind`: `series` or `person`.
 - `followed_id`: The library's series or person id.
 
 **Returns**
@@ -2221,7 +2221,7 @@ The book; an episode answers its podcast.
 ```python
 async def names(
     self,
-    kind: abi.ActivityFollowKind,
+    kind: abi.LibraryNameKind,
     *,
     for_patron: str | None=None,
     cursor: str | None=None,

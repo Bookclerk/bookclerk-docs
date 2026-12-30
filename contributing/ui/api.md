@@ -5461,21 +5461,13 @@ about: PersonAbout;
 
 Their biography and picture, with where each came from.
 
-##### collaborators
-
-```ts
-collaborators: Collaborator[];
-```
-
-On an author page the narrators of their books, on a narrator page the authors they read.
-
 ##### follow?
 
 ```ts
 follow?: Follow;
 ```
 
-The caller's follow of the person in this role; absent when none.
+The caller's follow of the person; absent when none.
 
 ##### genres
 
@@ -5483,7 +5475,7 @@ The caller's follow of the person in this role; absent when none.
 genres: object[];
 ```
 
-On a narrator page, the top genres of `others`.
+The top genres of `others`, for someone who reads more than they write.
 
 ###### name
 
@@ -5538,6 +5530,22 @@ others: Recommendation[];
 
 Their other books the pool knows, newest first.
 
+##### read\_by
+
+```ts
+read_by: Collaborator[];
+```
+
+The narrators of what they wrote, most works first, without themselves.
+
+##### reads
+
+```ts
+reads: Collaborator[];
+```
+
+The authors of what they read, most works first, without themselves.
+
 ##### recordings
 
 ```ts
@@ -5545,14 +5553,6 @@ recordings: WorkRecordings[];
 ```
 
 What each work of `held` and `others` is recorded as.
-
-##### role
-
-```ts
-role: "author" | "narrator";
-```
-
-The role the page lists books in.
 
 ##### series
 
@@ -5578,6 +5578,14 @@ taste_match?: number;
 
 The average match of its books with the viewer's taste, 0 to 100;
 absent when fewer than two are known.
+
+##### works
+
+```ts
+works: PersonWork[];
+```
+
+What they did in each work of `held` and `others`, and its formats.
 
 ***
 
@@ -5622,6 +5630,38 @@ work_ids: string[];
 ```
 
 The person's books in it the page shows, each in `held` or `others`.
+
+***
+
+### PersonWork
+
+A person's part in one work of their page.
+
+#### Properties
+
+##### formats
+
+```ts
+formats: WorkFormat[];
+```
+
+The formats the library or a store has it in; empty when none is known.
+
+##### roles
+
+```ts
+roles: PersonRole[];
+```
+
+What they did in it; both for an author who reads their own book.
+
+##### work\_id
+
+```ts
+work_id: string;
+```
+
+The work, in `held` or `others`.
 
 ***
 
@@ -9193,6 +9233,14 @@ pending: boolean;
 
 Whether asking again in a few seconds may list more.
 
+##### role?
+
+```ts
+role?: PersonRole;
+```
+
+What a person is compared as: the role with more of their books. Absent for a series.
+
 ##### similar
 
 ```ts
@@ -11121,7 +11169,7 @@ Library work the wish is for; every wish names one.
 
 ###### Inherited from
 
-[`TitleRequest`](#titlerequest).[`work_id`](#work_id-9)
+[`TitleRequest`](#titlerequest).[`work_id`](#work_id-10)
 
 ##### work\_key
 
@@ -12301,10 +12349,20 @@ How a holder came to hold a listing.
 ### EntityKind
 
 ```ts
-type EntityKind = "series" | "authors" | "narrators";
+type EntityKind = "series" | "people";
 ```
 
-Which pages exist for a series or a person: `/series/{id}`, `/authors/{id}`, `/narrators/{id}`.
+Which pages exist for a series or a person: `/series/{id}` and `/people/{id}`.
+
+***
+
+### EntityListKind
+
+```ts
+type EntityListKind = "series" | "authors" | "narrators";
+```
+
+The Library's lists of series and people; a person can be in both of the last two.
 
 ***
 
@@ -12341,10 +12399,10 @@ The facets whose values are fixed, so the server lists none.
 ### FollowKind
 
 ```ts
-type FollowKind = "series" | "author" | "narrator";
+type FollowKind = "series" | "person";
 ```
 
-What a patron can follow: a series, or a person as author or narrator.
+What a patron can follow: a series, or a person in everything they do.
 
 ***
 
@@ -12526,6 +12584,16 @@ type PersonalSyncField = "position" | "finished" | "ratings" | "review";
 ```
 
 A personal-state field a store syncs.
+
+***
+
+### PersonRole
+
+```ts
+type PersonRole = "author" | "narrator";
+```
+
+What a person does in a work: writes it (or hosts it, for a podcast), or reads it aloud.
 
 ***
 
@@ -14245,7 +14313,7 @@ Reads one page of the Library's series, authors or narrators.
 
 | Parameter | Type | Description |
 | ------ | ------ | ------ |
-| `kind` | [`EntityKind`](#entitykind) | Which list. |
+| `kind` | [`EntityListKind`](#entitylistkind) | Which list. |
 | `format` | [`WorkFormat`](#workformat) \| `null` | Count only the works the library has in this format; `null` for every work. |
 | `cursor?` | `string` | The previous page's `next_cursor`. |
 
@@ -14374,17 +14442,16 @@ Enabled flag, callback URL, and provider rows.
 ### fetchPersonPage()
 
 ```ts
-function fetchPersonPage(id, role): Promise<PersonPage>;
+function fetchPersonPage(id): Promise<PersonPage>;
 ```
 
-Reads an author or narrator page.
+Reads a person's page: what they wrote, read and host.
 
 #### Parameters
 
 | Parameter | Type | Description |
 | ------ | ------ | ------ |
 | `id` | `string` | The person's id. |
-| `role` | `"author"` \| `"narrator"` | Which of their books the page lists. |
 
 #### Returns
 
@@ -14684,8 +14751,8 @@ Whether SPA operator-token login is offered, plus IdP and integration buttons.
 function fetchSimilarEntities(kind, id): Promise<SimilarEntities>;
 ```
 
-Reads what a series, author or narrator is known for and who or what is
-most like it. Slower than the page itself, so ask once that is shown.
+Reads what a series or person is known for and who or what is most like
+it. Slower than the page itself, so ask once that is shown.
 
 #### Parameters
 

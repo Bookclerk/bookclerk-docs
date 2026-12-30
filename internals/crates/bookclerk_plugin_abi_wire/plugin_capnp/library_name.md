@@ -40,7 +40,7 @@ pub fn total_size(&self) -> Result<MessageSize>
 #### Reader::get_kind
 
 ```rust
-pub fn get_kind(self) -> Result<ActivityFollowKind, NotInSchema>
+pub fn get_kind(self) -> Result<LibraryNameKind, NotInSchema>
 ```
 
 #### Reader::get_id
@@ -104,13 +104,13 @@ pub fn total_size(&self) -> Result<MessageSize>
 #### Builder::get_kind
 
 ```rust
-pub fn get_kind(self) -> Result<ActivityFollowKind, NotInSchema>
+pub fn get_kind(self) -> Result<LibraryNameKind, NotInSchema>
 ```
 
 #### Builder::set_kind
 
 ```rust
-pub fn set_kind(&mut self, value: ActivityFollowKind)
+pub fn set_kind(&mut self, value: LibraryNameKind)
 ```
 
 #### Builder::get_id

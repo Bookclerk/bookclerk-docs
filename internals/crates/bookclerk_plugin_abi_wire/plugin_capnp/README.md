@@ -59,6 +59,7 @@ Included at crate root because `capnpc` emits `crate::plugin_capnp` paths.
 | [`MetricsTemporality`](#metricstemporality) | enum |  |
 | [`FinishedState`](#finishedstate) | enum |  |
 | [`PersonalWriteStatus`](#personalwritestatus) | enum |  |
+| [`LibraryNameKind`](#librarynamekind) | enum |  |
 | [`DownloadState`](#downloadstate) | enum |  |
 | [`DownloadFilter`](#downloadfilter) | enum |  |
 | [`DownloadAskOutcome`](#downloadaskoutcome) | enum |  |
@@ -1425,8 +1426,7 @@ Implements: `Clone`, `Copy`, `Debug`, `Eq`, `From<ActivityKind>`, `HasTypeId`, `
 ```rust
 pub enum ActivityFollowKind {
     Series = 0,
-    Author = 1,
-    Narrator = 2,
+    Person = 1,
 }
 ```
 
@@ -1528,6 +1528,18 @@ pub enum PersonalWriteStatus {
 ```
 
 Implements: `Clone`, `Copy`, `Debug`, `Eq`, `From<PersonalWriteStatus>`, `HasTypeId`, `Introspect`, `PartialEq`, `TryFrom<u16>`
+
+### LibraryNameKind
+
+```rust
+pub enum LibraryNameKind {
+    Series = 0,
+    Author = 1,
+    Narrator = 2,
+}
+```
+
+Implements: `Clone`, `Copy`, `Debug`, `Eq`, `From<LibraryNameKind>`, `HasTypeId`, `Introspect`, `PartialEq`, `TryFrom<u16>`
 
 ### DownloadState
 

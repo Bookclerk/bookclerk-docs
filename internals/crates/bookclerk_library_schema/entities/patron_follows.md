@@ -1,7 +1,7 @@
 # bookclerk_library_schema::entities::patron_follows
 
-SeaORM entity for the `patron_follows` table: a series, author or
-narrator one person follows.
+SeaORM entity for the `patron_follows` table: a series or person
+one person follows.
 
 | Item | Kind | Summary |
 | --- | --- | --- |
@@ -42,7 +42,7 @@ Row shape for this table (`DeriveEntityModel`).
   `portal:<id>`).
 - `identity_id`: The portal identity a series follow wishes as; `None` for the
   operator.
-- `entity_kind`: `series`, `author` or `narrator` (`crate::FollowKind`).
+- `entity_kind`: `series` or `person` (`crate::FollowKind`).
 - `entity_id`: The `series` or `contributors` id followed, as it was when followed;
   a merge since is resolved when it is read.
 - `notify`: 1 when a new title sends the person a notification, else 0.

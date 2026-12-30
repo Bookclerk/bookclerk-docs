@@ -302,6 +302,16 @@ Union of `ISOLATION_REQS` wire names.
 
 ***
 
+### LibraryNameKind
+
+```ts
+type LibraryNameKind = typeof LIBRARY_NAME_KINDS[number];
+```
+
+Union of `LIBRARY_NAME_KINDS` wire names.
+
+***
+
 ### LinkCodeKind
 
 ```ts
@@ -648,7 +658,7 @@ make in a minute; later calls answer `rate_limited`.
 ### ACTIVITY\_FOLLOW\_KINDS
 
 ```ts
-const ACTIVITY_FOLLOW_KINDS: readonly ["series", "author", "narrator"];
+const ACTIVITY_FOLLOW_KINDS: readonly ["series", "person"];
 ```
 
 What a follow follows.
@@ -1200,6 +1210,18 @@ const LIBRARY_CALLS_PER_MINUTE: 120;
 
 Most `Library` calls one plugin session may make in a minute; later calls
 answer `rate_limited`.
+
+***
+
+### LIBRARY\_NAME\_KINDS
+
+```ts
+const LIBRARY_NAME_KINDS: readonly ["series", "author", "narrator"];
+```
+
+What a name of the library's books is the name of.
+
+Ordinal-ordered `LibraryNameKind` wire names (index = Cap'n Proto ordinal).
 
 ***
 

@@ -761,6 +761,7 @@ is `bytes`. Interfaces are `Protocol` classes with `async` methods.
 | [`MetricsTemporality`](#metricstemporality) | constant | Aggregation temporality of the sums and histograms in a metrics batch. |
 | [`FinishedState`](#finishedstate) | constant | Whether the account holder marked a title finished on the store. |
 | [`PersonalWriteStatus`](#personalwritestatus) | constant | What happened to one change of `ContentSource.writePersonalState`. |
+| [`LibraryNameKind`](#librarynamekind) | constant | What a name of the library's books is the name of. |
 | [`DownloadState`](#downloadstate) | constant | How far the download of an edition is. A download just asked for shows once its account's pace lets it start; until then the edition keeps the state of the attempt before, or has none. |
 | [`DownloadFilter`](#downloadfilter) | constant | Which downloads `Library.downloads` answers. |
 | [`DownloadAskOutcome`](#downloadaskoutcome) | constant | What came of asking for a download. |
@@ -9214,7 +9215,7 @@ One followed series or person.
 
 **Attributes**
 
-- `kind`: What it is followed as.
+- `kind`: Whether it is a series or a person.
 - `id`: The library's series or person id, as events carry it.
 
 ### PositionSet
@@ -9345,12 +9346,12 @@ class ActivityChangeAddFollow(TypedDict)
 
 `ActivityChange` member `addFollow`.
 
-Follow a series, author or narrator (`activity.follows:write`).
+Follow a series or a person (`activity.follows:write`).
 
 **Attributes**
 
 - `kind`: Always `"addFollow"`.
-- `value`: Follow a series, author or narrator (`activity.follows:write`).
+- `value`: Follow a series or a person (`activity.follows:write`).
 
 ### ActivityChangeRemoveFollow
 
@@ -11694,7 +11695,7 @@ A series, author or narrator.
 **Attributes**
 
 - `kind`: What it is.
-- `id`: The library's id for it, as `ActivityFollowRef` takes it.
+- `id`: The library's id for it, as `ActivityFollowRef` takes it. A person has one id, whether they are named as an author or as a narrator.
 - `name`: Its name.
 
 ### LibraryBook
@@ -14676,7 +14677,7 @@ consent scope.
 ### ActivityFollowKind
 
 ```python
-ActivityFollowKind = Literal['series', 'author', 'narrator']
+ActivityFollowKind = Literal['series', 'person']
 ```
 
 What a follow follows.
@@ -14745,6 +14746,14 @@ PersonalWriteStatus = Literal['unknown', 'applied', 'refused', 'failed']
 ```
 
 What happened to one change of `ContentSource.writePersonalState`.
+
+### LibraryNameKind
+
+```python
+LibraryNameKind = Literal['series', 'author', 'narrator']
+```
+
+What a name of the library's books is the name of.
 
 ### DownloadState
 

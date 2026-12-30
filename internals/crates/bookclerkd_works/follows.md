@@ -1,6 +1,6 @@
 # bookclerkd_works::follows
 
-Follows: the routes that follow a series, author or narrator, a
+Follows: the routes that follow a series or a person, a
 series' "keep wishing", and the `follow_check` job that notifies about
 new titles and keeps those wishes current.
 

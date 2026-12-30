@@ -97,7 +97,7 @@ The part of `activity` a call is about. Each has its own consent scopes.
 **Variants**
 
 - `Wishlist`: Wishes.
-- `Follows`: Followed series, authors and narrators.
+- `Follows`: Followed series and people.
 - `Progress`: Progress and reading status.
 - `Ratings`: Ratings.
 - `Reviews`: Reviews.

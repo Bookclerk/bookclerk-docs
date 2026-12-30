@@ -327,6 +327,7 @@ the capnpc builders and readers. `$optional` scalars are `Option<T>`
 | [`MetricsTemporality`](#metricstemporality) | enum | Aggregation temporality of the sums and histograms in a metrics batch. |
 | [`FinishedState`](#finishedstate) | enum | Whether the account holder marked a title finished on the store. |
 | [`PersonalWriteStatus`](#personalwritestatus) | enum | What happened to one change of `ContentSource.writePersonalState`. |
+| [`LibraryNameKind`](#librarynamekind) | enum | What a name of the library's books is the name of. |
 | [`DownloadState`](#downloadstate) | enum | How far the download of an edition is. A download just asked for shows once its account's pace lets it start; until then the edition keeps the state of the attempt before, or has none. |
 | [`DownloadFilter`](#downloadfilter) | enum | Which downloads `Library.downloads` answers. |
 | [`DownloadAskOutcome`](#downloadaskoutcome) | enum | What came of asking for a download. |
@@ -5310,7 +5311,7 @@ One followed series or person.
 
 **Fields**
 
-- `kind`: What it is followed as.
+- `kind`: Whether it is a series or a person.
 - `id`: The library's series or person id, as events carry it.
 
 Implements: `Clone`, `Debug`, `Default`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`
@@ -7402,7 +7403,7 @@ Implements: `Clone`, `Debug`, `Default`, `Deserialize<'de>`, `Eq`, `PartialEq`, 
 
 ```rust
 pub struct LibraryName {
-    pub kind: ActivityFollowKind,
+    pub kind: LibraryNameKind,
     pub id: String,
     pub name: String,
 }
@@ -7413,7 +7414,8 @@ A series, author or narrator.
 **Fields**
 
 - `kind`: What it is.
-- `id`: The library's id for it, as `ActivityFollowRef` takes it.
+- `id`: The library's id for it, as `ActivityFollowRef` takes it. A person has one
+  id, whether they are named as an author or as a narrator.
 - `name`: Its name.
 
 Implements: `Clone`, `Debug`, `Default`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`
@@ -7457,7 +7459,7 @@ Implements: `Clone`, `Debug`, `Default`, `Deserialize<'de>`, `Eq`, `PartialEq`, 
 
 ```rust
 pub struct NameQuery {
-    pub kind: ActivityFollowKind,
+    pub kind: LibraryNameKind,
     pub for_patron: Option<String>,
     pub cursor: Option<String>,
     pub limit: Option<u32>,
@@ -9715,7 +9717,7 @@ consent scope.
 **Variants**
 
 - `Wish`: A wish for a book (`activity.wishlist`).
-- `Follow`: A followed series, author or narrator (`activity.follows`).
+- `Follow`: A followed series or person (`activity.follows`).
 - `Progress`: How far a patron is in an edition (`activity.progress`).
 - `ReadingStatus`: The shelf a book is on, and whether it is finished (`activity.progress`).
 - `Rating`: A patron's ratings of a book (`activity.ratings`).
@@ -9744,8 +9746,7 @@ Implements: `Clone`, `Copy`, `Debug`, `Default`, `Deserialize<'de>`, `Eq`, `From
 ```rust
 pub enum ActivityFollowKind {
     Series,
-    Author,
-    Narrator,
+    Person,
 }
 ```
 
@@ -9754,8 +9755,7 @@ What a follow follows.
 **Variants**
 
 - `Series`: A series.
-- `Author`: A person, as an author.
-- `Narrator`: A person, as a narrator.
+- `Person`: A person, for everything they write, host or read.
 
 #### ActivityFollowKind::wire_name
 
@@ -10075,6 +10075,42 @@ Parse a wire name; `None` for unknown strings.
 
 Implements: `Clone`, `Copy`, `Debug`, `Default`, `Deserialize<'de>`, `Eq`, `From<PersonalWriteStatus>`, `Hash`, `PartialEq`, `Serialize`
 
+### LibraryNameKind
+
+```rust
+pub enum LibraryNameKind {
+    Series,
+    Author,
+    Narrator,
+}
+```
+
+What a name of the library's books is the name of.
+
+**Variants**
+
+- `Series`: A series.
+- `Author`: A person credited as an author, or as a podcast's host.
+- `Narrator`: A person credited as a narrator.
+
+#### LibraryNameKind::wire_name
+
+```rust
+pub fn wire_name(self) -> &'static str
+```
+
+Wire name of this enumerant (matches the TypeScript / Python SDK literal).
+
+#### LibraryNameKind::from_wire_name
+
+```rust
+pub fn from_wire_name(name: &str) -> Option<Self>
+```
+
+Parse a wire name; `None` for unknown strings.
+
+Implements: `Clone`, `Copy`, `Debug`, `Default`, `Deserialize<'de>`, `Eq`, `From<LibraryNameKind>`, `Hash`, `PartialEq`, `Serialize`
+
 ### DownloadState
 
 ```rust
@@ -10251,7 +10287,7 @@ One change to what a patron does.
 
 - `AddWish`: Wish for a book (`activity.wishlist:write`).
 - `RemoveWish`: Stop wishing for a book (`activity.wishlist:write`).
-- `AddFollow`: Follow a series, author or narrator (`activity.follows:write`).
+- `AddFollow`: Follow a series or a person (`activity.follows:write`).
 - `RemoveFollow`: Stop following one (`activity.follows:write`).
 - `SetPosition`: Set how far the patron is (`activity.progress:write`).
 - `SetFinished`: Mark a book finished or not (`activity.progress:write`).

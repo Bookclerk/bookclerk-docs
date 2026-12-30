@@ -4505,8 +4505,7 @@ Implements: `Clone`, `Copy`, `Debug`, `Deserialize<'de>`, `Eq`, `Hash`, `Ord`, `
 ```rust
 pub enum EntityKind {
     Series,
-    Author,
-    Narrator,
+    Person,
 }
 ```
 
@@ -4515,8 +4514,7 @@ What a person follows.
 **Variants**
 
 - `Series`: A series.
-- `Author`: An author.
-- `Narrator`: A narrator.
+- `Person`: A person: an author, host or narrator.
 
 #### EntityKind::as_str
 

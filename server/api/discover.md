@@ -15635,8 +15635,7 @@ Schema:
               "description": "What is followed.",
               "enum": [
                 "series",
-                "author",
-                "narrator"
+                "person"
               ]
             },
             "id": {
@@ -15894,6 +15893,7 @@ shown.
 ### Responses
 
 - `200` — What it is known for, and the similar series or why there are none. Body: [`SimilarEntitiesJson`](schemas.md#similarentitiesjson) (`application/json`)
+  - `role` *[`PersonRoleJson`](schemas.md#personrolejson) or null* — What a person is compared as: the role with more of their books, author when both have as many. Absent for a series.
   - `known_for` *[`KnownFor`](schemas.md#knownfor)*, **required** — Genres and themes its books share, best first. Given whatever `state` is.
   - `state` *[`MeaningState`](schemas.md#meaningstate)*, **required** — `ready` when `similar` was looked up; otherwise why it is empty.
   - `pending` *boolean*, **required** — Whether store books are still being read by the model: asking again in a few seconds may list more.
@@ -15959,6 +15959,7 @@ Status `200`: What it is known for, and the similar series or why there are none
 
 ```json
 {
+  "role": "author",
   "known_for": {
     "genres": [
       {
@@ -16023,6 +16024,21 @@ Schema:
     "similar"
   ],
   "properties": {
+    "role": {
+      "oneOf": [
+        {
+          "type": "string",
+          "description": "What a person is compared as: the role with more of their books,\nauthor when both have as many. Absent for a series.",
+          "enum": [
+            "author",
+            "narrator"
+          ]
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
     "known_for": {
       "type": "object",
       "description": "Genres and themes its books share, best first. Given whatever\n`state` is.",
@@ -16543,8 +16559,7 @@ Schema:
             "description": "What is followed.",
             "enum": [
               "series",
-              "author",
-              "narrator"
+              "person"
             ]
           },
           "id": {
@@ -16735,7 +16750,9 @@ A `text/plain` body: a string.
 
 ## `PUT /api/follows/{kind}/{id}`
 
-Follows a series, author or narrator, or changes how.
+Follows a series or a person, or changes how.
+
+A person is followed for everything they write, host or read.
 
 A new follow counts only titles the library learns from now on as
 new. With `wish_track`, a series follow also keeps wishing for every
@@ -16769,7 +16786,7 @@ caller's scope admits are wished for.
   - `notify` *boolean*, **required** — Whether a new title sends the person a notification. Only a person with a patron account receives them; the operator and a sign-in with no patron behind it get none.
   - `wish_track` *string or null* — For a series: the recording track key every entry is wished for in (`narration:full:en`); absent when the follow wishes for nothing.
   - `created_at` *string*, **required** — RFC 3339 time the follow was made.
-- `400` — The caller follows too many already, or the series has no such recording track (JSON); a `kind` that is not `series`, `author` or `narrator`, or a body that is not the follow object, is refused as plain text. As `text/plain`, when the body is not syntactically valid JSON. Body: [`ErrorMessage`](schemas.md#errormessage) (`application/json`); string (`text/plain`)
+- `400` — The caller follows too many already, or the series has no such recording track (JSON); a `kind` that is not `series` or `person`, or a body that is not the follow object, is refused as plain text. As `text/plain`, when the body is not syntactically valid JSON. Body: [`ErrorMessage`](schemas.md#errormessage) (`application/json`); string (`text/plain`)
   - `error` *string*, **required** — What went wrong, as the handler describes it.
 - `401` — The session ended. Body: [`ErrorMessage`](schemas.md#errormessage) (`application/json`)
   - `error` *string*, **required** — What went wrong, as the handler describes it.
@@ -16873,8 +16890,7 @@ Schema:
       "description": "What is followed.",
       "enum": [
         "series",
-        "author",
-        "narrator"
+        "person"
       ]
     },
     "id": {
@@ -16909,7 +16925,7 @@ Schema:
 }
 ```
 
-Status `400`: The caller follows too many already, or the series has no such recording track (JSON); a `kind` that is not `series`, `author` or `narrator`, or a body that is not the follow object, is refused as plain text. As `text/plain`, when the body is not syntactically valid JSON.
+Status `400`: The caller follows too many already, or the series has no such recording track (JSON); a `kind` that is not `series` or `person`, or a body that is not the follow object, is refused as plain text. As `text/plain`, when the body is not syntactically valid JSON.
 
 ```json
 {
@@ -17145,7 +17161,7 @@ A `text/plain` body: a string.
 
 ## `DELETE /api/follows/{kind}/{id}`
 
-Stops following a series, author or narrator.
+Stops following a series or a person.
 
 **Access:** The operator, or any library session, including a library card (refused with 403 `transport_insecure` off loopback without TLS, or `clerk_sign_in_unavailable` where remote installs are not served).
 
@@ -17159,7 +17175,7 @@ Stops following a series, author or narrator.
 ### Responses
 
 - `204` — The follow is gone. No body.
-- `400` — A `kind` that is not `series`, `author` or `narrator`, refused as plain text. Body: string (`text/plain`)
+- `400` — A `kind` that is not `series` or `person`, refused as plain text. Body: string (`text/plain`)
 - `401` — The session ended. Body: [`ErrorMessage`](schemas.md#errormessage) (`application/json`)
   - `error` *string*, **required** — What went wrong, as the handler describes it.
 - `403` — A signed-in user who must enroll a second factor first gets `mfa_enrollment_required`. A library card sent over plain HTTP from another machine gets `transport_insecure`. A library card sent where the node API is not mounted gets `clerk_sign_in_unavailable`. A write sent with a session cookie but without a matching `Origin` or `Referer` is refused. Body: [`ErrorJson`](schemas.md#errorjson) (`application/json`)
@@ -17222,10 +17238,10 @@ println!("{} {}", response.status(), response.text().await?);
 
 Status `204`: The follow is gone. No body.
 
-Status `400`: A `kind` that is not `series`, `author` or `narrator`, refused as plain text.
+Status `400`: A `kind` that is not `series` or `person`, refused as plain text.
 
 ```text
-Invalid URL: unknown variant `editor`, expected one of `series`, `author`, `narrator`
+Invalid URL: unknown variant `editor`, expected `series` or `person`
 ```
 
 Schema:
@@ -17557,8 +17573,7 @@ Schema:
           "description": "What is followed.",
           "enum": [
             "series",
-            "author",
-            "narrator"
+            "person"
           ]
         },
         "id": {
@@ -17855,14 +17870,12 @@ month ago, a person lookup is queued and `about.filling` is true.
 ### Parameters
 
 - `id` (path) *string*, **required** — The person's id, as a card, a title or a browse list gives it; an id a merge retired reads the person it merged into.
-- `role` (query) *one of `author`, `narrator`* — `author` (default) or `narrator`.
 
 ### Responses
 
 - `200` — The person page. Body: [`PersonPageJson`](schemas.md#personpagejson) (`application/json`)
   - `id` *string*, **required** — The person's id: the one asked for, or the one it merged into.
   - `name` *string*, **required** — Display name.
-  - `role` *[`RoleParam`](schemas.md#roleparam)*, **required** — The role the page lists books in.
   - `store` *[`StoreTextJson`](schemas.md#storetextjson)*, **required** — What a store says about the person.
   - `about` *[`PersonAboutJson`](schemas.md#personaboutjson)*, **required** — Their biography and picture, with where each came from.
   - `held` *array of [`WorkSummaryJson`](schemas.md#worksummaryjson)*, **required** — Their books the library holds, by title.
@@ -17870,11 +17883,12 @@ month ago, a person lookup is queued and `about.filling` is true.
   - `others` *array of [`Recommendation`](schemas.md#recommendation)*, **required** — Their other books the pool knows, newest first. A book sold in one of the caller's languages is shown as sold in it.
   - `other_languages` *array of [`LanguageGroupJson`](schemas.md#languagegroupjson)*, **required** — The books of `held` and `others` in languages the caller does not read, one group a language, most books first. The caller's languages are those of their Discover shelves: the one chosen in Preferences, else the ones they listen in. A book in none of the groups is in one of them, or in a language no store gave.
   - `recordings` *array of [`WorkRecordingsJson`](schemas.md#workrecordingsjson)*, **required** — What the works of `held` and `others` are recorded as, by work id: each work is listed once above, whatever forms it comes in. A work whose recordings are of no known kind is left out.
-  - `collaborators` *array of [`CollaboratorJson`](schemas.md#collaboratorjson)*, **required** — Who they make books with, most books first, without themselves: on an author page the narrators of their books, on a narrator page the authors they read.
-  - `genres` *array of [`GenreRowJson`](schemas.md#genrerowjson)*, **required** — On a narrator page, the top genres of `others`.
-  - `follow` *[`Follow`](schemas.md#follow) or null* — The caller's follow of the person in this role; absent when they do not follow them.
+  - `works` *array of [`PersonWorkJson`](schemas.md#personworkjson)*, **required** — What they did in each work of `held` and `others`, and the formats it comes in, by work id. A page sorts its books by these: what someone wrote, what they only read, and their comics and podcasts.
+  - `read_by` *array of [`CollaboratorJson`](schemas.md#collaboratorjson)*, **required** — The narrators of the works they wrote, most works first, without themselves.
+  - `reads` *array of [`CollaboratorJson`](schemas.md#collaboratorjson)*, **required** — The authors of the works they read, most works first, without themselves.
+  - `genres` *array of [`GenreRowJson`](schemas.md#genrerowjson)*, **required** — The top genres of `others`, for someone who reads more than they write; empty for anyone else.
+  - `follow` *[`Follow`](schemas.md#follow) or null* — The caller's follow of the person; absent when they do not follow them.
   - `taste_match` *[`MatchPercent`](schemas.md#matchpercent) or null* — How well the person's books go with the caller's taste together, 0 to 100: the average of the matches known among `held` and `others`; absent when fewer than two are.
-- `400` — `role` is neither `author` nor `narrator`. Body: string (`text/plain`)
 - `401` — The session ended. Body: [`ErrorMessage`](schemas.md#errormessage) (`application/json`)
   - `error` *string*, **required** — What went wrong, as the handler describes it.
 - `403` — A signed-in user who must enroll a second factor first gets `mfa_enrollment_required`. A library card sent over plain HTTP from another machine gets `transport_insecure`. A library card sent where the node API is not mounted gets `clerk_sign_in_unavailable`. Body: [`ErrorJson`](schemas.md#errorjson) (`application/json`)
@@ -17938,7 +17952,6 @@ Status `200`: The person page.
 {
   "id": "ctb_5d1f0e4a",
   "name": "James S. A. Corey",
-  "role": "author",
   "store": {
     "description": "Humanity has colonized the solar system.",
     "image_path": "/api/covers/eyJ1IjoiaHR0cHM6Ly9pbWFnZXMuZXhhbXBsZS5jb20vYy5qcGcifQ",
@@ -18115,7 +18128,25 @@ Status `200`: The person page.
       ]
     }
   ],
-  "collaborators": [
+  "works": [
+    {
+      "work_id": "0b8f6a52-3c1d-4e2f-9a7b-6c5d4e3f2a1b",
+      "roles": [
+        "author"
+      ],
+      "formats": [
+        "audiobook"
+      ]
+    }
+  ],
+  "read_by": [
+    {
+      "id": "ctb_5d1f0e4a",
+      "name": "Jefferson Mays",
+      "works": 9
+    }
+  ],
+  "reads": [
     {
       "id": "ctb_5d1f0e4a",
       "name": "Jefferson Mays",
@@ -18151,7 +18182,6 @@ Schema:
   "required": [
     "id",
     "name",
-    "role",
     "store",
     "about",
     "held",
@@ -18159,7 +18189,9 @@ Schema:
     "others",
     "other_languages",
     "recordings",
-    "collaborators",
+    "works",
+    "read_by",
+    "reads",
     "genres"
   ],
   "properties": {
@@ -18172,14 +18204,6 @@ Schema:
       "type": "string",
       "description": "Display name.",
       "example": "James S. A. Corey"
-    },
-    "role": {
-      "type": "string",
-      "description": "The role the page lists books in.",
-      "enum": [
-        "author",
-        "narrator"
-      ]
     },
     "store": {
       "type": "object",
@@ -19424,7 +19448,54 @@ Schema:
       },
       "description": "What the works of `held` and `others` are recorded as, by work id:\neach work is listed once above, whatever forms it comes in. A work\nwhose recordings are of no known kind is left out."
     },
-    "collaborators": {
+    "works": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "description": "A person's part in one work of their page.",
+        "required": [
+          "work_id",
+          "roles",
+          "formats"
+        ],
+        "properties": {
+          "work_id": {
+            "type": "string",
+            "description": "The work, one of `held` or `others`.",
+            "example": "0b8f6a52-3c1d-4e2f-9a7b-6c5d4e3f2a1b"
+          },
+          "roles": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "description": "What a person did in a work.",
+              "enum": [
+                "author",
+                "narrator"
+              ]
+            },
+            "description": "What they did in it; both for an author who reads their own book."
+          },
+          "formats": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "description": "What a work is read or listened to as: a tab of the Library, and a\nchoice on a book's page.",
+              "enum": [
+                "audiobook",
+                "podcast",
+                "ebook",
+                "comic",
+                "print"
+              ]
+            },
+            "description": "The formats the library or a store has it in, in the order of the\nformat tabs; empty when none is known."
+          }
+        }
+      },
+      "description": "What they did in each work of `held` and `others`, and the formats it\ncomes in, by work id. A page sorts its books by these: what someone\nwrote, what they only read, and their comics and podcasts."
+    },
+    "read_by": {
       "type": "array",
       "items": {
         "type": "object",
@@ -19453,13 +19524,44 @@ Schema:
           }
         }
       },
-      "description": "Who they make books with, most books first, without themselves: on an\nauthor page the narrators of their books, on a narrator page the\nauthors they read."
+      "description": "The narrators of the works they wrote, most works first, without\nthemselves."
+    },
+    "reads": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "description": "A person a page names with a count of shared books.",
+        "required": [
+          "id",
+          "name",
+          "works"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The person's id.",
+            "example": "ctb_5d1f0e4a"
+          },
+          "name": {
+            "type": "string",
+            "description": "Display name.",
+            "example": "Jefferson Mays"
+          },
+          "works": {
+            "type": "integer",
+            "description": "Books on the page they are credited on.",
+            "example": 9,
+            "minimum": 0
+          }
+        }
+      },
+      "description": "The authors of the works they read, most works first, without\nthemselves."
     },
     "genres": {
       "type": "array",
       "items": {
         "type": "object",
-        "description": "One genre row of a narrator page.",
+        "description": "One genre row of a narrator's page.",
         "required": [
           "name",
           "work_ids"
@@ -19482,13 +19584,13 @@ Schema:
           }
         }
       },
-      "description": "On a narrator page, the top genres of `others`."
+      "description": "The top genres of `others`, for someone who reads more than they\nwrite; empty for anyone else."
     },
     "follow": {
       "oneOf": [
         {
           "type": "object",
-          "description": "The caller's follow of the person in this role; absent when they do\nnot follow them.",
+          "description": "The caller's follow of the person; absent when they do not follow\nthem.",
           "required": [
             "kind",
             "id",
@@ -19502,8 +19604,7 @@ Schema:
               "description": "What is followed.",
               "enum": [
                 "series",
-                "author",
-                "narrator"
+                "person"
               ]
             },
             "id": {
@@ -19559,16 +19660,6 @@ Schema:
   }
 }
 ```
-
-Status `400`: `role` is neither `author` nor `narrator`.
-
-```text
-Failed to deserialize query string: role: unknown variant `editor`, expected `author` or `narrator`
-```
-
-Schema:
-
-A `text/plain` body: a string.
 
 Status `401`: The session ended.
 
@@ -19749,11 +19840,13 @@ A `text/plain` body: a string.
 
 ## `GET /api/contributors/{id}/similar`
 
-Lists the authors or narrators most like one, and what their books are
-known for.
+Lists the people most like one, and what their books are known for.
 
-Two people are alike when the books they wrote (or read) are, taken
-together, as the library's embedding model reads them. Someone most of
+Two people are alike when the books they wrote are, taken together, as
+the library's embedding model reads them. Someone with more books read
+than written is measured by the ones they read, against other
+narrators; `role` says which, and what they are known for is told from
+the same books. Someone most of
 whose books are also this person's is left out. Otherwise as
 `GET /api/series/{id}/similar`.
 
@@ -19764,16 +19857,15 @@ whose books are also this person's is left out. Otherwise as
 ### Parameters
 
 - `id` (path) *string*, **required** — The person's id; an id a merge retired reads the person it merged into.
-- `role` (query) *one of `author`, `narrator`* — `author` (default) or `narrator`.
 
 ### Responses
 
 - `200` — What their books are known for, and the similar people or why there are none. Body: [`SimilarEntitiesJson`](schemas.md#similarentitiesjson) (`application/json`)
+  - `role` *[`PersonRoleJson`](schemas.md#personrolejson) or null* — What a person is compared as: the role with more of their books, author when both have as many. Absent for a series.
   - `known_for` *[`KnownFor`](schemas.md#knownfor)*, **required** — Genres and themes its books share, best first. Given whatever `state` is.
   - `state` *[`MeaningState`](schemas.md#meaningstate)*, **required** — `ready` when `similar` was looked up; otherwise why it is empty.
   - `pending` *boolean*, **required** — Whether store books are still being read by the model: asking again in a few seconds may list more.
   - `similar` *array of [`SimilarEntityJson`](schemas.md#similarentityjson)*, **required** — The most alike in the library and at the stores, closest first, at most 12.
-- `400` — `role` is neither `author` nor `narrator`. Body: string (`text/plain`)
 - `401` — The session ended. Body: [`ErrorMessage`](schemas.md#errormessage) (`application/json`)
   - `error` *string*, **required** — What went wrong, as the handler describes it.
 - `403` — A signed-in user who must enroll a second factor first gets `mfa_enrollment_required`. A library card sent over plain HTTP from another machine gets `transport_insecure`. A library card sent where the node API is not mounted gets `clerk_sign_in_unavailable`. Body: [`ErrorJson`](schemas.md#errorjson) (`application/json`)
@@ -19835,6 +19927,7 @@ Status `200`: What their books are known for, and the similar people or why ther
 
 ```json
 {
+  "role": "author",
   "known_for": {
     "genres": [
       {
@@ -19899,6 +19992,21 @@ Schema:
     "similar"
   ],
   "properties": {
+    "role": {
+      "oneOf": [
+        {
+          "type": "string",
+          "description": "What a person is compared as: the role with more of their books,\nauthor when both have as many. Absent for a series.",
+          "enum": [
+            "author",
+            "narrator"
+          ]
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
     "known_for": {
       "type": "object",
       "description": "Genres and themes its books share, best first. Given whatever\n`state` is.",
@@ -20126,16 +20234,6 @@ Schema:
   }
 }
 ```
-
-Status `400`: `role` is neither `author` nor `narrator`.
-
-```text
-Failed to deserialize query string: role: unknown variant `editor`, expected `author` or `narrator`
-```
-
-Schema:
-
-A `text/plain` body: a string.
 
 Status `401`: The session ended.
 

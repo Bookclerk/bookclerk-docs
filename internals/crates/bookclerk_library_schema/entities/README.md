@@ -138,7 +138,7 @@ at the record boundary and uses these entities (`Entity::find`,
 - [`operator_sessions`](operator_sessions.md): SeaORM entity for the `operator_sessions` table.
 - [`password_resets`](password_resets.md): SeaORM entity for `password_resets`: the live password-reset link of one user, stored as a hash.
 - [`patron_controls`](patron_controls.md): SeaORM entity for the `patron_controls` table: one Member's overrides of the library's default member controls, set by an Administrator.
-- [`patron_follows`](patron_follows.md): SeaORM entity for the `patron_follows` table: a series, author or narrator one person follows.
+- [`patron_follows`](patron_follows.md): SeaORM entity for the `patron_follows` table: a series or person one person follows.
 - [`patron_links`](patron_links.md): SeaORM entity for `patron_links`: on a branch, the patrons who linked their own account on a library this branch joined (written by `control_plane::record_patron_link`).
 - [`patron_scope_keys`](patron_scope_keys.md): SeaORM entity for the `patron_scope_keys` table: the include and exclude values of a patron scope as rows, so the Library filter joins them instead of binding one parameter per rule.
 - [`patron_scopes`](patron_scopes.md): SeaORM entity for the `patron_scopes` table: a Member's own patron scope, set by an Administrator.

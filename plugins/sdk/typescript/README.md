@@ -2467,7 +2467,7 @@ Omitted when absent (wire zero value).
 
 ### FollowsActivity
 
-`env.ACTIVITY.follows`: the series, authors and narrators patrons follow.
+`env.ACTIVITY.follows`: the series and people patrons follow.
 
 #### Methods
 
@@ -2477,7 +2477,7 @@ Omitted when absent (wire zero value).
 add(follow): Promise<"saved" | "unchanged" | "outdated">;
 ```
 
-Follows a series, author or narrator (`activity.follows:write`).
+Follows a series or a person (`activity.follows:write`).
 
 ###### Parameters
 
@@ -10516,6 +10516,12 @@ Re-exports [LibraryEdition](generated.md#libraryedition)
 ### LibraryName
 
 Re-exports [LibraryName](generated.md#libraryname)
+
+***
+
+### LibraryNameKind
+
+Re-exports [LibraryNameKind](abi.md#librarynamekind)
 
 ***
 

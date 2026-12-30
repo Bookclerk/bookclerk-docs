@@ -218,7 +218,7 @@ What a scope is about: one leaf of the scope tree.
 - `LibraryFingerprints`: `library.fingerprints`: what the stored audio sounds like.
 - `LibraryListings`: `library.listings`: what the stores say about the editions held.
 - `ActivityWishlist`: `activity.wishlist`: wishes.
-- `ActivityFollows`: `activity.follows`: followed series, authors and narrators.
+- `ActivityFollows`: `activity.follows`: followed series and people.
 - `ActivityProgress`: `activity.progress`: progress and reading status.
 - `ActivityRatings`: `activity.ratings`: ratings.
 - `ActivityReviews`: `activity.reviews`: that a review exists, never its words.

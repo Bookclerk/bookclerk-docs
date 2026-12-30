@@ -23,7 +23,7 @@ under *Daemon crates*), never on a crate after it.
 - [`edition_lookup`](edition_lookup.md): The `edition_lookup` job: places the ISBNs of store feed entries under their works through the metadata providers, a batch at a time (see `docs/adr/storefront-feeds.md`).
 - [`embedding`](embedding.md): Text vectors on this node: the embedder Discover uses, and the job that embeds the library after a model lands or changes.
 - [`entity_pages`](entity_pages.md): Series, author and narrator pages, and the Library's browse lists of them.
-- [`follows`](follows.md): Follows: the routes that follow a series, author or narrator, a series' "keep wishing", and the `follow_check` job that notifies about new titles and keeps those wishes current.
+- [`follows`](follows.md): Follows: the routes that follow a series or a person, a series' "keep wishing", and the `follow_check` job that notifies about new titles and keeps those wishes current.
 - [`free_titles`](free_titles.md): Adding a free title to the library: `POST /api/store-books/take` adds a book from an open store, one whose titles cost nothing and need no sign-in (`catalog.openTitles`), and starts its download.
 - [`library_index`](library_index.md): The library's page index (`library_work_rows`), kept current by library events.
 - [`library_meaning`](library_meaning.md): The library by meaning: the half of `GET /api/library/works?q=…` that finds works whose description is about the query (`about`), `GET /api/library/works/{id}/similar` lists the works most like one, and `GET /api/library/works/meaning` says whether each is ready.
@@ -36,7 +36,7 @@ under *Daemon crates*), never on a crate after it.
 - [`routes`](routes.md): The HTTP routes this crate serves, by who may call them.
 - [`search_index`](search_index.md): This node's full-text works search index, kept current by library events.
 - [`search_rerank`](search_rerank.md): Store search results ordered with their meaning.
-- [`similar_entities`](similar_entities.md): What a series, author or narrator is known for, and the ones most like it: `GET /api/series/{id}/similar` and `GET /api/contributors/{id}/similar`.
+- [`similar_entities`](similar_entities.md): What a series or person is known for, and the ones most like it: `GET /api/series/{id}/similar` and `GET /api/contributors/{id}/similar`.
 - [`taste_match`](taste_match.md): The taste match: how well each book of a list goes with the caller's taste, as one percent.
 - [`taste_radar`](taste_radar.md): The taste radar of one book: `POST /api/discover/taste/radar` says how close a book lands to each part of the caller's taste.
 - [`wish_intake`](wish_intake.md): Batched wish intake: `POST /api/wishlist` saves the wish at once with the text and identifiers its card already carries, and the `intake_drain` job asks the stores about it later, together with every other wish made meanwhile.

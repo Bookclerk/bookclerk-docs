@@ -163,10 +163,10 @@ The library's series or person id, as events carry it.
 ##### kind
 
 ```ts
-kind: "author" | "narrator" | "series";
+kind: "series" | "person";
 ```
 
-What it is followed as.
+Whether it is a series or a person.
 
 ***
 
@@ -9153,7 +9153,8 @@ A series, author or narrator.
 id: string;
 ```
 
-The library's id for it, as `ActivityFollowRef` takes it.
+The library's id for it, as `ActivityFollowRef` takes it. A person has one
+id, whether they are named as an author or as a narrator.
 
 ##### kind
 
@@ -22965,6 +22966,12 @@ Re-exports [InvocationPurpose](abi.md#invocationpurpose)
 ### IsolationReq
 
 Re-exports [IsolationReq](abi.md#isolationreq)
+
+***
+
+### LibraryNameKind
+
+Re-exports [LibraryNameKind](abi.md#librarynamekind)
 
 ***
 

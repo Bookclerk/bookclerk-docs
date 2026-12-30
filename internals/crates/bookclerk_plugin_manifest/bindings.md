@@ -117,7 +117,7 @@ plugin calls.
 **Fields**
 
 - `wishlist`: Wishes, through `env.ACTIVITY.wishlist`.
-- `follows`: Followed series, authors and narrators, through `env.ACTIVITY.follows`.
+- `follows`: Followed series and people, through `env.ACTIVITY.follows`.
 - `progress`: Progress and reading status, through `env.ACTIVITY.progress`.
 - `ratings`: Ratings, through `env.ACTIVITY.ratings`.
 - `reviews`: Reviews, through `env.ACTIVITY.reviews`.
