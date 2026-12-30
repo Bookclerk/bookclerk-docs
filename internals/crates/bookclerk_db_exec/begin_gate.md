@@ -15,8 +15,10 @@ Wrapping the engine proxy in a [`BeginGate`](#begingate) closes that gap.
 | [`ReadCaps`](#readcaps) | struct | The result limits a database plugin holds a host's plain proxy read to. |
 | [`BeginGateHandle`](#begingatehandle) | struct | The test's handle on a `BeginGate`: the refusal switch and the count. |
 | [`BeginGate`](#begingate) | struct | An engine proxy whose `begin()` can be refused. |
+| [`StatementPath`](#statementpath) | enum | Which way SeaORM sent a plain statement. |
 | [`with_batch_in_progress`](#with_batch_in_progress) | function | Runs `batch` with every gate open for the transaction it opens. |
-| [`with_uncapped_reads`](#with_uncapped_reads) | function | Runs `read` with plain reads let past the `ReadCaps` set by `BeginGateHandle::cap_reads`: for a test's own look at the tables, which no plugin serves in production. |
+| [`with_uncapped_reads`](#with_uncapped_reads) | function | Runs `read` with plain statements let past the `ReadCaps` and the `StatementCheck` set by `BeginGateHandle::cap_reads` and `BeginGateHandle::check_statements`: for a test's own look at the tables, which no plugin serves in production. |
+| [`StatementCheck`](#statementcheck) | type alias | Refuses a plain statement whose SQL the plugin host would refuse to send. |
 | [`INTERACTIVE_TRANSACTIONS_REFUSED`](#interactive_transactions_refused) | constant | The message the host sees when a guest refuses `begin()`. |
 
 ## Structs
@@ -147,6 +149,17 @@ Holds every plain read outside an atomic batch to `caps` (`None`
 lifts the limits). Batches are held to their own limits by their
 executor.
 
+#### BeginGateHandle::check_statements
+
+```rust
+pub fn check_statements(&self, check: Option<StatementCheck>)
+```
+
+Runs `check` on every plain statement outside an atomic batch before
+the engine sees it (`None` lifts the check). An engine accepts more
+SQL than the contract does, so without this a query can pass its
+test and be refused in production.
+
 Implements: `Clone`, `Debug`
 
 ### BeginGate
@@ -178,6 +191,26 @@ Wraps `inner`. The gate starts open.
 
 Implements: `Debug`, `ProxyDatabaseTrait`
 
+## Enums
+
+### StatementPath
+
+```rust
+pub enum StatementPath {
+    Query,
+    Execute,
+}
+```
+
+Which way SeaORM sent a plain statement.
+
+**Variants**
+
+- `Query`: A statement whose rows the caller reads.
+- `Execute`: A statement the caller only runs.
+
+Implements: `Clone`, `Copy`, `Debug`, `Eq`, `PartialEq`
+
 ## Functions
 
 ### with_batch_in_progress
@@ -198,9 +231,21 @@ where
     F: Future<Output = T>,
 ```
 
-Runs `read` with plain reads let past the [`ReadCaps`](#readcaps) set by
-[`BeginGateHandle::cap_reads`]: for a test's own look at the tables,
-which no plugin serves in production.
+Runs `read` with plain statements let past the [`ReadCaps`](#readcaps) and the
+[`StatementCheck`](#statementcheck) set by [`BeginGateHandle::cap_reads`](#begingatehandlecap_reads) and
+[`BeginGateHandle::check_statements`]: for a test's own look at the
+tables, which no plugin serves in production.
+
+## Type aliases
+
+### StatementCheck
+
+```rust
+pub type StatementCheck = fn(&Statement, StatementPath) -> Result<(), DbErr>;
+```
+
+Refuses a plain statement whose SQL the plugin host would refuse to
+send.
 
 ## Constants
 

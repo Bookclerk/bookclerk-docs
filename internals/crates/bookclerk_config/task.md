@@ -20,9 +20,13 @@ Two kinds of spawn:
   whichever request or startup step happened to start it. That work opens
   a root span ([`root_span!`](README.md#root_span)) for each unit it handles.
 
+[`boxed`](#boxed) starts nothing: it keeps a large awaited future out of its
+caller's stack frame.
+
 | Item | Kind | Summary |
 | --- | --- | --- |
 | [`JoinSetExt`](#joinsetext) | trait | `JoinSet` spawns that keep the caller's current span, as `spawn` and `spawn_blocking` do. |
+| [`boxed`](#boxed) | function | Boxes the future `make` builds, building it in a stack frame of its own. |
 | [`spawn`](#spawn) | function | Spawns `future` on the current Tokio runtime inside the caller's current span. |
 | [`spawn_on`](#spawn_on) | function | Spawns `future` on `handle`'s runtime inside the caller's current span. |
 | [`spawn_detached`](#spawn_detached) | function | Spawns long-lived `future` on the current Tokio runtime outside every span, whatever span the caller is in. |
@@ -92,6 +96,29 @@ The task's abort handle.
 Implemented by: `JoinSet<T>`
 
 ## Functions
+
+### boxed
+
+```rust
+pub fn boxed<F: Future>(make: impl FnOnce() -> F) -> Pin<Box<F>>
+```
+
+Boxes the future `make` builds, building it in a stack frame of its own.
+
+`Box::pin(call(..))` written inside an async function leaves room for the
+whole unboxed future in that function's frame in a debug build, for as long
+as the function runs, and so does a plain `call(..).await`. A function that
+awaits many large futures (one per message kind, say), or several such
+functions nested, can need most of a 2 MiB thread stack that way. Here that
+room goes when this returns.
+
+#### Arguments
+
+* `make` - Builds the future; called once, at once.
+
+#### Returns
+
+The future on the heap, not yet polled.
 
 ### spawn
 

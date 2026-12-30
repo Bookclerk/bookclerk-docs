@@ -11,7 +11,9 @@ after connect. Tests open a library store through
 ## Re-exports
 
 - [`library::open_library`](library.md#open_library)
+- [`library::open_library_unchecked`](library.md#open_library_unchecked)
 - [`library::open_memory`](library.md#open_memory)
+- [`library::open_memory_unchecked`](library.md#open_memory_unchecked)
 - [`sqlite::checkpoint_open_databases`](sqlite.md#checkpoint_open_databases)
 - [`sqlite::drop_unit_files`](sqlite.md#drop_unit_files)
 - [`sqlite::open`](sqlite.md#open)

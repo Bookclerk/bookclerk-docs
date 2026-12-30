@@ -23,7 +23,8 @@ pub async fn open_store(path: &Path) -> Result<LibraryStore>
 Opens SQLite at `path`, creating it with the host schema when missing, and wraps it as a `LibraryStore`.
 
 Prefer this entry point from CLI / tests that need the high-level library
-API rather than a raw [`sea_orm::DatabaseConnection`](https://docs.rs/sea_orm/latest/sea_orm/database/db_connection/struct.DatabaseConnection.html). Production guests use
+API rather than a raw [`sea_orm::DatabaseConnection`](https://docs.rs/sea_orm/latest/sea_orm/database/db_connection/struct.DatabaseConnection.html). Plain statements are
+held to the SQL contract. Production guests use
 [`bookclerk_plugin_database_sqlite::open`](../bookclerk_plugin_database_sqlite/sqlite.md#open).
 
 #### Arguments

@@ -13,6 +13,7 @@ adapter suites.
 | [`ProfileExec`](#profileexec) | struct | Stands in for a database adapter's `executeAtomic`. |
 | [`Profile`](#profile) | enum | A capability advertisement a database plugin may present to the host. |
 | [`engine_error`](#engine_error) | function | Maps an engine error onto the error the guest would answer with: a typed `limit_exceeded` when the message carries one, `deadline_exceeded` when the batch's deadline elapsed, otherwise the adapter's classification of the failure. |
+| [`check_host_statement`](#check_host_statement) | function | Type-checks one plain SeaORM statement against the host schema, as the plugin host's proxy does before it sends the statement to a database plugin. |
 | [`uncapped`](#uncapped) | function | Runs `read`, a test's own look at the tables, past the profile's result limits: the store's reads are held to them, but no plugin serves an assertion in production. |
 
 ## Re-exports
@@ -181,6 +182,30 @@ classification of the failure.
 
 `bookclerk-db-testkit` maps the engine errors of a plugin-owned binding
 database the same way.
+
+### check_host_statement
+
+```rust
+pub fn check_host_statement(
+    statement: &Statement,
+    path: StatementPath,
+) -> Result<(), DbErr>
+```
+
+Type-checks one plain SeaORM statement against the host schema, as the
+plugin host's proxy does before it sends the statement to a database
+plugin.
+
+The in-process engines that tests open accept more SQL than
+`BookclerkSQL` v1 does. They arm this check
+([`check_statements`](../../bookclerk_db_exec/begin_gate.md#begingatehandlecheck_statements)),
+so a query the contract leaves out fails its test instead of failing in
+production.
+
+#### Errors
+
+Returns `sea_orm::DbErr::Custom` naming what the contract refuses, or
+the bind that has no wire value.
 
 ### uncapped
 
