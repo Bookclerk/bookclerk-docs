@@ -5370,7 +5370,7 @@ Settings UI group for one discovered or loaded plugin.
 Body for `POST /api/config/plugins/{key}/versions/{version}/approve`.
 
 - `refuse_scopes` *array of string* — Consent scopes to refuse, such as `activity.progress.identity:read`, besides the ones refused in the plugin's earlier approval. Never one the plugin cannot run without.
-- `reset` *boolean* — Forgets the scopes refused in the plugin's earlier approval, so that only `refuse_scopes` is left out.
+- `reset` *boolean* — Forgets the plugin's earlier approval: the network destinations denied or added in it, a network it turned off and the scopes it refused. Only `refuse_scopes` is left out of the request then.
 
 ## PluginVersionApproved
 

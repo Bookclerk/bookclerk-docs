@@ -274,7 +274,7 @@ See `docs/plugins/README.md`, `docs/adr/plugin-workers-rpc-workerd.md`, and
 | [`scratch_folders`](#scratch_folders) | function | Bookclerk's scratch folders: the default cache and wherever downloads are unpacked. No host file is read from them; unlike the state files, they may sit under a folder a plugin is handed, such as an output root that holds the download folder. |
 | [`state_files`](#state_files) | function | Bookclerk's state where the configuration actually keeps it: the configuration file, the database with its SQLite sidecars, the search index and the log folder, which `PROTECTED_FILES_DIR_ENTRIES` covers only under their default names. |
 | [`add_package_version`](#add_package_version) | function | Verifies `package`, records a `PluginVersion`, and moves the active pointer per `VersionRequest::activate`. |
-| [`approve_version_request`](#approve_version_request) | function | The grant a new approval records on `version`: what its manifest requests, without the scopes the operator refuses. |
+| [`approve_version_request`](#approve_version_request) | function | The grant a new approval records on `version`: what its manifest requests, with the operator's earlier answers kept (`reapprove_grant`) and without the scopes they refuse now. |
 | [`earlier_version_grant`](#earlier_version_grant) | function | The approval a new one of `version` follows: the version's own, or for a version nobody approved yet the newest among the plugin's other versions. |
 | [`enroll_version`](#enroll_version) | function | Creates the default instance of a installed plugin with its schema defaults, as enrollment does for a host-local plugin. Idempotent. |
 | [`grant_covers_version`](#grant_covers_version) | function | True when `grant` still covers everything `version` requests, so an update may carry an earlier approval forward. A widened request, or a new scope the version cannot run without, needs a fresh `plugins approve`. |
@@ -9378,19 +9378,24 @@ pub fn approve_version_request(
 ```
 
 The grant a new approval records on `version`: what its manifest requests,
-without the scopes the operator refuses.
+with the operator's earlier answers kept
+([`reapprove_grant`](#reapprove_grant)) and without the scopes they
+refuse now.
 
 #### Arguments
 
 * `version` - The installed version.
-* `earlier` - The approval this one follows ([`earlier_version_grant`](#earlier_version_grant));
-  an optional scope it refused is refused again. `None` starts afresh.
+* `earlier` - The approval this one follows ([`earlier_version_grant`](#earlier_version_grant)).
+  Destinations it denied, a network it turned off and optional scopes it
+  refused stay that way, and destinations it added stay. `None` takes the
+  request as is.
 * `refused` - Scopes to refuse now.
 
 #### Errors
 
-Returns an error when the recorded manifest or key does not parse, or a
-scope to refuse is one the plugin does not ask for or cannot run without.
+Returns an error when the recorded manifest or key does not parse, a kept
+addition is no longer valid, or a scope to refuse is one the plugin does
+not ask for or cannot run without.
 
 ### earlier_version_grant
 

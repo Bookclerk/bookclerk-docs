@@ -11051,7 +11051,9 @@ A `text/plain` body: a string.
 ## `POST /api/config/plugins/{key}/versions/{version}/approve`
 
 `POST /api/config/plugins/{key}/versions/{version}/approve`: record the
-version's requested consent as approved for every node.
+version's requested consent as approved for every node. Destinations and
+scopes the operator turned down in the plugin's earlier approval stay out,
+and destinations they added stay in, unless `reset` is set.
 
 **Access:** The operator (token or session) only.
 
@@ -11064,12 +11066,12 @@ version's requested consent as approved for every node.
 
 ### Request body
 
-What to leave out; no body approves everything but the scopes refused before. Optional.
+What to leave out; no body approves everything but what the earlier approval denied or refused. Optional.
 
 `application/json`: [`PluginVersionApproval`](schemas.md#pluginversionapproval) or null
 
 - `refuse_scopes` *array of string* — Consent scopes to refuse, such as `activity.progress.identity:read`, besides the ones refused in the plugin's earlier approval. Never one the plugin cannot run without.
-- `reset` *boolean* — Forgets the scopes refused in the plugin's earlier approval, so that only `refuse_scopes` is left out.
+- `reset` *boolean* — Forgets the plugin's earlier approval: the network destinations denied or added in it, a network it turned off and the scopes it refused. Only `refuse_scopes` is left out of the request then.
 
 ### Responses
 
