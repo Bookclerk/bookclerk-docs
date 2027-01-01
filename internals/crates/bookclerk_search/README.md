@@ -414,6 +414,12 @@ pub enum SearchField {
     Author,
     Narrator,
     Series,
+    Publisher,
+    Genre,
+    Subject,
+    Language,
+    Media,
+    Position,
     Identifier,
 }
 ```
@@ -426,6 +432,12 @@ Where a query may ask to look.
 - `Author`: Authors, or a podcast's hosts.
 - `Narrator`: Narrators.
 - `Series`: Series names.
+- `Publisher`: Publisher and imprint names.
+- `Genre`: Genre and category labels.
+- `Subject`: Subject headings.
+- `Language`: Language codes.
+- `Media`: Edition formats.
+- `Position`: Series ordinals.
 - `Identifier`: Product ids, ASINs and ISBNs, whole.
 
 Implements: `Clone`, `Copy`, `Debug`, `Eq`, `PartialEq`

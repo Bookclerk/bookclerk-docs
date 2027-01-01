@@ -130,6 +130,7 @@ the external guest RPC. This crate owns the greenfield schema
 - [`bookclerk_plugin_abi::AdapterBackupOps`](../bookclerk_plugin_abi/backup_ops.md#adapterbackupops)
 - [`bookclerk_plugin_abi::GuestSqlPolicy`](../bookclerk_plugin_abi_sql/guest_sql.md#guestsqlpolicy)
 - [`bookclerk_plugin_abi::SharedAdapterBackupOps`](../bookclerk_plugin_abi/backup_ops.md#sharedadapterbackupops)
+- [`bookclerk_resolve::clean_series_name`](../bookclerk_resolve/labels.md#clean_series_name)
 - [`bookclerk_resolve::Abridgement`](../bookclerk_resolve/kinds.md#abridgement)
 - [`bookclerk_resolve::Entitlement`](../bookclerk_resolve/kinds.md#entitlement)
 - [`bookclerk_resolve::ExpressionKind`](../bookclerk_resolve/kinds.md#expressionkind)
