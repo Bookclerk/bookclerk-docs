@@ -1015,6 +1015,14 @@ Opens a WebSocket to the library for one checked upgrade request.
 
 ```rust
 pub trait LibraryServices: Send + Sync {
+    fn public_book_url<'life0, 'life1, 'async_trait>(
+        &'life0 self,
+        _work_id: &'life1 str,
+    ) -> Pin<Box<dyn Future<Output = Option<String>> + Send + 'async_trait>>
+    where
+        Self: 'async_trait,
+        'life0: 'async_trait,
+        'life1: 'async_trait,;
     fn find_books<'life0, 'life1, 'life2, 'life3, 'async_trait>(
         &'life0 self,
         library: &'life1 LibraryStore,
@@ -1092,6 +1100,22 @@ pub trait LibraryServices: Send + Sync {
 What the running host does for the `LIBRARY` and `DISCOVER` bindings.
 
 Scopes, budgets and parameters are checked before a call arrives here.
+
+#### LibraryServices::public_book_url
+
+```rust
+fn public_book_url<'life0, 'life1, 'async_trait>(
+    &'life0 self,
+    _work_id: &'life1 str,
+) -> Pin<Box<dyn Future<Output = Option<String>> + Send + 'async_trait>>
+where
+    Self: 'async_trait,
+    'life0: 'async_trait,
+    'life1: 'async_trait,
+```
+
+A public, token-free page for a held work the patron may see.
+Hosts that cannot verify a public web app return no link.
 
 #### LibraryServices::find_books
 

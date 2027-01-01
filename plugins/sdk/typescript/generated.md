@@ -1900,15 +1900,25 @@ known: boolean;
 Whether `percent` is known. It is not without a taste of the patron's own
 or before the library could read the book's text.
 
+##### libraryUrl?
+
+```ts
+libraryUrl?: string;
+```
+
+Public HTTPS book page for a visible holding. Requires library.books:read
+and a public web app. No sign-in token. For the asking patron only.
+Omitted when absent (wire zero value).
+
 ##### offers
 
 ```ts
 offers: BookOffer[];
 ```
 
-The lowest price the stores answered, at most one. Empty without
-`withOffers`, when no store answered a price, or when the patron may not
-see prices.
+Up to six quotes for the selected edition, or the best price alone
+without a selected format. Empty for holdings, without `withOffers`,
+when no store answered or when the patron may not see prices.
 
 ##### percent
 
@@ -1952,6 +1962,25 @@ Where a book is sold.
 
 #### Properties
 
+##### audience?
+
+```ts
+audience?: string;
+```
+
+Who may pay this price: public or member. Absent on older hosts.
+Omitted when absent (wire zero value).
+
+##### credits?
+
+```ts
+credits?: number;
+```
+
+Credits the store accepts for this edition for a linked member.
+Never the patron's balance. Absent without confirmed eligibility.
+Omitted when absent (wire zero value).
+
 ##### currency
 
 ```ts
@@ -1959,6 +1988,15 @@ currency: string;
 ```
 
 ISO 4217 code of the currency.
+
+##### observedAt?
+
+```ts
+observedAt?: string;
+```
+
+When the store quoted this amount, in RFC 3339.
+Omitted when absent (wire zero value).
 
 ##### pluginKey
 
@@ -9142,6 +9180,16 @@ kind: "unspecified" | "book" | "podcast";
 
 Book or podcast.
 
+##### libraryUrl?
+
+```ts
+libraryUrl?: string;
+```
+
+Public HTTPS book page for this patron, only on a visible holding.
+Contains no sign-in token. Absent without a public web app.
+Omitted when absent (wire zero value).
+
 ##### names
 
 ```ts
@@ -10127,6 +10175,16 @@ description?: string;
 ```
 
 Its synopsis.
+Omitted when absent (wire zero value).
+
+##### format?
+
+```ts
+format?: string;
+```
+
+Selected edition format (audio, ebook or print). When supplied, only
+offers for this edition are returned.
 Omitted when absent (wire zero value).
 
 ##### genres?

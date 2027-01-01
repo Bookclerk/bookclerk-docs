@@ -1788,6 +1788,7 @@ Implements: `Clone`, `ComposeSchema`, `Debug`, `Eq`, `PartialEq`, `Serialize`, `
 pub struct PurchaseHint {
     pub source: String,
     pub product_id: String,
+    pub matched_recording: bool,
     pub title: Option<String>,
     pub url: Option<String>,
     pub price_cents: Option<i64>,
@@ -1812,6 +1813,9 @@ A purchase / catalog availability hint (optionally priced at view time).
 
 - `source`: Canonical storefront / plugin id (`audible`, `libro`, `chirp`, …).
 - `product_id`: Storefront-native product id (ASIN, ISBN, UUID, …).
+- `matched_recording`: The host matched this product to the queried recording by a listing
+  identifier or the listing pool. Kept only with the in-memory answer
+  for this card. A title match alone never sets it.
 - `title`: Display title as shown on the storefront or library card.
 - `url`: Absolute HTTPS URL.
 - `price_cents`: Primary / best known sell price in minor units (prefer member when dual).

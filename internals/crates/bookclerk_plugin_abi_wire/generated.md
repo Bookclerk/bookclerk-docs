@@ -7548,6 +7548,7 @@ pub struct LibraryBook {
     pub names: Vec<LibraryName>,
     pub editions: Vec<LibraryEdition>,
     pub held: bool,
+    pub library_url: Option<String>,
 }
 ```
 
@@ -7567,6 +7568,9 @@ Success payload of `Library.get`.
 - `editions`: Its editions the library knows.
 - `held`: Whether an account, a branch or a patron here has it. The library also
   knows books it does not have, such as one a patron wishes for.
+- `library_url`: Public HTTPS book page for this patron, only on a visible holding.
+  Contains no sign-in token. Absent without a public web app.
+  `None` when absent (wire zero value).
 
 Implements: `Clone`, `Debug`, `Default`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`
 
@@ -8207,6 +8211,7 @@ pub struct MatchBook {
     pub series: Option<String>,
     pub genres: Option<String>,
     pub description: Option<String>,
+    pub format: Option<String>,
 }
 ```
 
@@ -8227,6 +8232,9 @@ more it says, the better the match: a title alone says little.
 - `genres`: Its genres, comma-separated.
   `None` when absent (wire zero value).
 - `description`: Its synopsis.
+  `None` when absent (wire zero value).
+- `format`: Selected edition format (audio, ebook or print). When supplied, only
+  offers for this edition are returned.
   `None` when absent (wire zero value).
 
 Implements: `Clone`, `Debug`, `Default`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`
@@ -8261,6 +8269,9 @@ pub struct BookOffer {
     pub price_cents: u32,
     pub currency: String,
     pub url: Option<String>,
+    pub audience: Option<String>,
+    pub credits: Option<u32>,
+    pub observed_at: Option<String>,
 }
 ```
 
@@ -8274,6 +8285,13 @@ Where a book is sold.
 - `currency`: ISO 4217 code of the currency.
 - `url`: The store's `https` page of the book.
   `None` when absent (wire zero value).
+- `audience`: Who may pay this price: public or member. Absent on older hosts.
+  `None` when absent (wire zero value).
+- `credits`: Credits the store accepts for this edition for a linked member.
+  Never the patron's balance. Absent without confirmed eligibility.
+  `None` when absent (wire zero value).
+- `observed_at`: When the store quoted this amount, in RFC 3339.
+  `None` when absent (wire zero value).
 
 Implements: `Clone`, `Debug`, `Default`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`
 
@@ -8286,6 +8304,7 @@ pub struct BookMatch {
     pub held: bool,
     pub offers: Vec<BookOffer>,
     pub sample_url: Option<String>,
+    pub library_url: Option<String>,
 }
 ```
 
@@ -8298,11 +8317,14 @@ How one book goes with a patron.
 - `percent`: How well the book goes with their taste, 0 to 100; 0 when not known.
 - `held`: Whether the library has it where this patron can see it. Told by ASIN and
   ISBN alone, so `false` can also mean it is there as another edition.
-- `offers`: The lowest price the stores answered, at most one. Empty without
-  `withOffers`, when no store answered a price, or when the patron may not
-  see prices.
+- `offers`: Up to six quotes for the selected edition, or the best price alone
+  without a selected format. Empty for holdings, without `withOffers`,
+  when no store answered or when the patron may not see prices.
 - `sample_url`: A store's public `https` address of an audio sample, when asked
   `withOffers`. Never a part of the library's own copy.
+  `None` when absent (wire zero value).
+- `library_url`: Public HTTPS book page for a visible holding. Requires library.books:read
+  and a public web app. No sign-in token. For the asking patron only.
   `None` when absent (wire zero value).
 
 Implements: `Clone`, `Debug`, `Default`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`

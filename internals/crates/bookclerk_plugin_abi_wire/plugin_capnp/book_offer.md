@@ -79,6 +79,36 @@ pub fn get_url(self) -> Result<Reader<'a>>
 pub fn has_url(&self) -> bool
 ```
 
+#### Reader::get_audience
+
+```rust
+pub fn get_audience(self) -> Result<Reader<'a>>
+```
+
+#### Reader::has_audience
+
+```rust
+pub fn has_audience(&self) -> bool
+```
+
+#### Reader::get_credits
+
+```rust
+pub fn get_credits(self) -> u32
+```
+
+#### Reader::get_observed_at
+
+```rust
+pub fn get_observed_at(self) -> Result<Reader<'a>>
+```
+
+#### Reader::has_observed_at
+
+```rust
+pub fn has_observed_at(&self) -> bool
+```
+
 Implements: `Clone`, `Copy`, `Debug`, `From<Reader<'a>>`, `From<StructReader<'a>>`, `FromPointerReader<'a>`, `HasTypeId`, `Imbue<'a>`, `IntoInternalStructReader<'a>`, `SetterInput<Owned>`
 
 ### Builder
@@ -195,6 +225,66 @@ pub fn init_url(self, size: u32) -> Builder<'a>
 
 ```rust
 pub fn has_url(&self) -> bool
+```
+
+#### Builder::get_audience
+
+```rust
+pub fn get_audience(self) -> Result<Builder<'a>>
+```
+
+#### Builder::set_audience
+
+```rust
+pub fn set_audience(&mut self, value: impl SetterInput<Owned>)
+```
+
+#### Builder::init_audience
+
+```rust
+pub fn init_audience(self, size: u32) -> Builder<'a>
+```
+
+#### Builder::has_audience
+
+```rust
+pub fn has_audience(&self) -> bool
+```
+
+#### Builder::get_credits
+
+```rust
+pub fn get_credits(self) -> u32
+```
+
+#### Builder::set_credits
+
+```rust
+pub fn set_credits(&mut self, value: u32)
+```
+
+#### Builder::get_observed_at
+
+```rust
+pub fn get_observed_at(self) -> Result<Builder<'a>>
+```
+
+#### Builder::set_observed_at
+
+```rust
+pub fn set_observed_at(&mut self, value: impl SetterInput<Owned>)
+```
+
+#### Builder::init_observed_at
+
+```rust
+pub fn init_observed_at(self, size: u32) -> Builder<'a>
+```
+
+#### Builder::has_observed_at
+
+```rust
+pub fn has_observed_at(&self) -> bool
 ```
 
 Implements: `From<Builder<'a>>`, `From<StructBuilder<'a>>`, `FromPointerBuilder<'a>`, `HasStructSize`, `HasTypeId`, `ImbueMut<'a>`

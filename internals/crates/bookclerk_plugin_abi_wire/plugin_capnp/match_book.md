@@ -121,6 +121,18 @@ pub fn get_description(self) -> Result<Reader<'a>>
 pub fn has_description(&self) -> bool
 ```
 
+#### Reader::get_format
+
+```rust
+pub fn get_format(self) -> Result<Reader<'a>>
+```
+
+#### Reader::has_format
+
+```rust
+pub fn has_format(&self) -> bool
+```
+
 Implements: `Clone`, `Copy`, `Debug`, `From<Reader<'a>>`, `From<StructReader<'a>>`, `FromPointerReader<'a>`, `HasTypeId`, `Imbue<'a>`, `IntoInternalStructReader<'a>`, `SetterInput<Owned>`
 
 ### Builder
@@ -321,6 +333,30 @@ pub fn init_description(self, size: u32) -> Builder<'a>
 
 ```rust
 pub fn has_description(&self) -> bool
+```
+
+#### Builder::get_format
+
+```rust
+pub fn get_format(self) -> Result<Builder<'a>>
+```
+
+#### Builder::set_format
+
+```rust
+pub fn set_format(&mut self, value: impl SetterInput<Owned>)
+```
+
+#### Builder::init_format
+
+```rust
+pub fn init_format(self, size: u32) -> Builder<'a>
+```
+
+#### Builder::has_format
+
+```rust
+pub fn has_format(&self) -> bool
 ```
 
 Implements: `From<Builder<'a>>`, `From<StructBuilder<'a>>`, `FromPointerBuilder<'a>`, `HasStructSize`, `HasTypeId`, `ImbueMut<'a>`
