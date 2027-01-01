@@ -286,6 +286,7 @@ the capnpc builders and readers. `$optional` scalars are `Option<T>`
 | [`BookOffer`](#bookoffer) | struct | Where a book is sold. |
 | [`BookMatch`](#bookmatch) | struct | How one book goes with a patron. |
 | [`BookMatches`](#bookmatches) | struct | Success payload of `Discover.matches`. |
+| [`BookRadarAxis`](#bookradaraxis) | struct | One dimension of a patron's taste compared with the matched book. |
 | [`Entrypoint`](#entrypoint) | enum | Named entrypoint a plugin exports (Cloudflare Workers named-entrypoint analogue). Each value is a capability the host calls over RPC; triggers on the default entrypoint (`event`, `job`) are declared separately. |
 | [`PersonalMatch`](#personalmatch) | enum | How `readPersonalState` and `writePersonalState` name titles. |
 | [`RatingScaleKind`](#ratingscalekind) | enum | What kind of scale a store rates titles on. |
@@ -1073,6 +1074,8 @@ the capnpc builders and readers. `$optional` scalars are `Option<T>`
 | [`read_book_matches`](#read_book_matches) | function | Decode a `BookMatches` from a Cap'n Proto reader. |
 | [`write_book_matches_reply`](#write_book_matches_reply) | function | Encode a `BookMatchesReply` union from a typed result. |
 | [`read_book_matches_reply`](#read_book_matches_reply) | function | Decode a `BookMatchesReply` union into a typed result. |
+| [`write_book_radar_axis`](#write_book_radar_axis) | function | Encode a `BookRadarAxis` onto a Cap'n Proto builder. |
+| [`read_book_radar_axis`](#read_book_radar_axis) | function | Decode a `BookRadarAxis` from a Cap'n Proto reader. |
 | [`read_any_message`](#read_any_message) | function | Decodes `bytes` as an unpacked single-segment Cap'n Proto message whose root is the struct `selector` names, through that struct's `read_*` codec, and drops the result. |
 | [`roundtrip_any_message`](#roundtrip_any_message) | function | Decodes `bytes` as the struct `selector` names (as `read_any_message` does), writes the value back through that struct's `write_*` codec, decodes the result and requires it to equal the first value. |
 | [`READ_ANY_COUNT`](#read_any_count) | constant | Number of root structs `read_any_message` can decode; selectors are `0..READ_ANY_COUNT` in schema order. |
@@ -8246,6 +8249,7 @@ pub struct MatchQuery {
     pub patron_id: String,
     pub books: Vec<MatchBook>,
     pub with_offers: bool,
+    pub radar_limit: Option<u32>,
 }
 ```
 
@@ -8258,6 +8262,9 @@ Params of `Discover.matches`.
   `withOffers`. Their text takes at most `maxMatchTextBytes` together.
 - `with_offers`: Whether to look up where the patron can buy or hear each book, which asks
   the stores and takes some seconds.
+- `radar_limit`: For a single book, request 1 to 6 taste axes for this patron alone.
+  Omit for the match score alone. Requires library.books:read.
+  `None` when absent (wire zero value).
 
 Implements: `Clone`, `Debug`, `Default`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`
 
@@ -8305,6 +8312,8 @@ pub struct BookMatch {
     pub offers: Vec<BookOffer>,
     pub sample_url: Option<String>,
     pub library_url: Option<String>,
+    pub discover_url: Option<String>,
+    pub radar: Vec<BookRadarAxis>,
 }
 ```
 
@@ -8326,6 +8335,13 @@ How one book goes with a patron.
 - `library_url`: Public HTTPS book page for a visible holding. Requires library.books:read
   and a public web app. No sign-in token. For the asking patron only.
   `None` when absent (wire zero value).
+- `discover_url`: Public HTTPS Discover page for a matching store edition the patron does
+  not hold. Requires withOffers, library.books:read and a public web app.
+  No sign-in token. For the asking patron only.
+  `None` when absent (wire zero value).
+- `radar`: Up to radarLimit taste axes comparing this book with the patron.
+  Empty unless requested for a known score with library.books:read.
+  Keep private to the asking patron.
 
 Implements: `Clone`, `Debug`, `Default`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`
 
@@ -8342,6 +8358,26 @@ Success payload of `Discover.matches`.
 **Fields**
 
 - `books`: One for each book, in the order asked.
+
+Implements: `Clone`, `Debug`, `Default`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`
+
+### BookRadarAxis
+
+```rust
+pub struct BookRadarAxis {
+    pub name: String,
+    pub share: u32,
+    pub book_share: u32,
+}
+```
+
+One dimension of a patron's taste compared with the matched book.
+
+**Fields**
+
+- `name`: Display label of 1 to 64 UTF-8 bytes without control characters.
+- `share`: Patron's strength on this axis, from 0 to 1000.
+- `book_share`: Book's strength on this axis, from 0 to 1000.
 
 Implements: `Clone`, `Debug`, `Default`, `Deserialize<'de>`, `Eq`, `PartialEq`, `Serialize`
 
@@ -19943,6 +19979,30 @@ Decode a `BookMatchesReply` union into a typed result.
 Returns a Cap'n Proto error when the discriminant names no known arm or a
 field is malformed. A default (all-zero) union reads as its first arm.
 
+### write_book_radar_axis
+
+```rust
+pub fn write_book_radar_axis(b: Builder<'_>, v: &BookRadarAxis) -> Result<()>
+```
+
+Encode a [`BookRadarAxis`](#bookradaraxis) onto a Cap'n Proto builder.
+
+#### Errors
+
+Returns a Cap'n Proto error when a list is too long or a nested field cannot be encoded.
+
+### read_book_radar_axis
+
+```rust
+pub fn read_book_radar_axis(r: Reader<'_>) -> Result<BookRadarAxis>
+```
+
+Decode a [`BookRadarAxis`](#bookradaraxis) from a Cap'n Proto reader.
+
+#### Errors
+
+Returns a Cap'n Proto error when a text field is not UTF-8 or a pointer is malformed.
+
 ### read_any_message
 
 ```rust
@@ -19995,7 +20055,7 @@ when the decoded value does not survive `write_*` then `read_*` intact.
 ### READ_ANY_COUNT
 
 ```rust
-pub const READ_ANY_COUNT: u16 = 362;
+pub const READ_ANY_COUNT: u16 = 363;
 ```
 
 Number of root structs [`read_any_message`](#read_any_message) can decode; selectors are

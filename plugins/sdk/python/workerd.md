@@ -2003,6 +2003,7 @@ async def matches(
     books: Sequence[abi.MatchBook],
     *,
     with_offers: bool=False,
+    radar_limit: int | None=None,
 ) -> list[abi.BookMatch]
 ```
 
@@ -2016,6 +2017,7 @@ Keep the answer between you and that patron: it tells what they like.
 - `patron_id`: Whose taste.
 - `books`: The books, from anywhere, at most `MAX_MATCH_BOOKS`.
 - `with_offers`: Also ask the stores where the patron can buy or hear each, for at most `MAX_OFFER_BOOKS` books.
+- `radar_limit`: Request 1 to 6 private taste axes for one book. Requires `library.books:read` and a known score.
 
 **Returns**
 

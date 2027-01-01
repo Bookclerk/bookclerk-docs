@@ -67,6 +67,12 @@ pub fn has_books(&self) -> bool
 pub fn get_with_offers(self) -> bool
 ```
 
+#### Reader::get_radar_limit
+
+```rust
+pub fn get_radar_limit(self) -> u32
+```
+
 Implements: `Clone`, `Copy`, `Debug`, `From<Reader<'a>>`, `From<StructReader<'a>>`, `FromPointerReader<'a>`, `HasTypeId`, `Imbue<'a>`, `IntoInternalStructReader<'a>`, `SetterInput<Owned>`
 
 ### Builder
@@ -159,6 +165,18 @@ pub fn get_with_offers(self) -> bool
 
 ```rust
 pub fn set_with_offers(&mut self, value: bool)
+```
+
+#### Builder::get_radar_limit
+
+```rust
+pub fn get_radar_limit(self) -> u32
+```
+
+#### Builder::set_radar_limit
+
+```rust
+pub fn set_radar_limit(&mut self, value: u32)
 ```
 
 Implements: `From<Builder<'a>>`, `From<StructBuilder<'a>>`, `FromPointerBuilder<'a>`, `HasStructSize`, `HasTypeId`, `ImbueMut<'a>`

@@ -759,6 +759,7 @@ Included at crate root because `capnpc` emits `crate::plugin_capnp` paths.
 - [`book_match`](book_match.md)
 - [`book_matches`](book_matches.md)
 - [`book_matches_reply`](book_matches_reply.md)
+- [`book_radar_axis`](book_radar_axis.md)
 - [`fetched_stream`](fetched_stream.md)
 - [`plain_fetch`](plain_fetch.md)
 - [`fetch_title_reply`](fetch_title_reply.md)

@@ -631,6 +631,7 @@ is `bytes`. Interfaces are `Protocol` classes with `async` methods.
 | [`BookMatches`](#bookmatches) | class | Success payload of `Discover.matches`. |
 | [`BookMatchesReplyOk`](#bookmatchesreplyok) | class | `BookMatchesReply` member `ok`. |
 | [`BookMatchesReplyErr`](#bookmatchesreplyerr) | class | `BookMatchesReply` member `err`. |
+| [`BookRadarAxis`](#bookradaraxis) | class | One dimension of a patron's taste compared with the matched book. |
 | [`FetchedStream`](#fetchedstream) | class | One file of a fetched title, streamed to the host. The host drains the files one at a time in list order, each to `done`, so a guest holds at most one open transfer. |
 | [`PlainFetch`](#plainfetch) | class | Plain (DRM-free) fetch result. Sources always return decrypted media; DRM guests decrypt before responding. |
 | [`FetchTitleReplyOk`](#fetchtitlereplyok) | class | `FetchTitleReply` member `ok`. |
@@ -12524,6 +12525,7 @@ Params of `Discover.matches`.
 - `patronId`: Whose taste. A patron that is disabled or does not exist is refused.
 - `books`: The books, 1 to `maxMatchBooks`, or 1 to `maxOfferBooks` with `withOffers`. Their text takes at most `maxMatchTextBytes` together.
 - `withOffers`: Whether to look up where the patron can buy or hear each book, which asks the stores and takes some seconds.
+- `radarLimit`: For a single book, request 1 to 6 taste axes for this patron alone. Omit for the match score alone. Requires library.books:read. Omitted when absent (wire zero value).
 
 ### BookOffer
 
@@ -12559,6 +12561,8 @@ How one book goes with a patron.
 - `offers`: Up to six quotes for the selected edition, or the best price alone without a selected format. Empty for holdings, without `withOffers`, when no store answered or when the patron may not see prices.
 - `sampleUrl`: A store's public `https` address of an audio sample, when asked `withOffers`. Never a part of the library's own copy. Omitted when absent (wire zero value).
 - `libraryUrl`: Public HTTPS book page for a visible holding. Requires library.books:read and a public web app. No sign-in token. For the asking patron only. Omitted when absent (wire zero value).
+- `discoverUrl`: Public HTTPS Discover page for a matching store edition the patron does not hold. Requires withOffers, library.books:read and a public web app. No sign-in token. For the asking patron only. Omitted when absent (wire zero value).
+- `radar`: Up to radarLimit taste axes comparing this book with the patron. Empty unless requested for a known score with library.books:read. Keep private to the asking patron.
 
 ### BookMatches
 
@@ -12601,6 +12605,20 @@ Typed failure; `code` is a `PluginErrorCode` wire string.
 
 - `kind`: Always `"err"`.
 - `value`: Typed failure; `code` is a `PluginErrorCode` wire string.
+
+### BookRadarAxis
+
+```python
+class BookRadarAxis(TypedDict)
+```
+
+One dimension of a patron's taste compared with the matched book.
+
+**Attributes**
+
+- `name`: Display label of 1 to 64 UTF-8 bytes without control characters.
+- `share`: Patron's strength on this axis, from 0 to 1000.
+- `bookShare`: Book's strength on this axis, from 0 to 1000.
 
 ### FetchedStream
 

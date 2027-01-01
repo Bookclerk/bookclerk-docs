@@ -2239,7 +2239,7 @@ between you and that patron: it tells what they like.
 
 | Parameter | Type | Description |
 | ------ | ------ | ------ |
-| `ask` | [`MatchAsk`](#matchask) | Whose taste, and up to `MAX_MATCH_BOOKS` books. With `withOffers`, up to `MAX_OFFER_BOOKS`, and the stores are asked too. |
+| `ask` | [`MatchAsk`](#matchask) | Whose taste, and up to `MAX_MATCH_BOOKS` books. With `withOffers`, up to `MAX_OFFER_BOOKS`, and the stores are asked too. For a single book, `radarLimit` requests 1 to 6 private taste axes when the score is known and the plugin has `library.books:read`. |
 
 ###### Returns
 
@@ -8913,6 +8913,12 @@ Re-exports [BookPage](generated.md#bookpage)
 ### BookPageReply
 
 Re-exports [BookPageReply](generated.md#bookpagereply)
+
+***
+
+### BookRadarAxis
+
+Re-exports [BookRadarAxis](generated.md#bookradaraxis)
 
 ***
 

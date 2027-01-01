@@ -1882,6 +1882,17 @@ How one book goes with a patron.
 
 #### Properties
 
+##### discoverUrl?
+
+```ts
+discoverUrl?: string;
+```
+
+Public HTTPS Discover page for a matching store edition the patron does
+not hold. Requires withOffers, library.books:read and a public web app.
+No sign-in token. For the asking patron only.
+Omitted when absent (wire zero value).
+
 ##### held
 
 ```ts
@@ -1927,6 +1938,16 @@ percent: number;
 ```
 
 How well the book goes with their taste, 0 to 100; 0 when not known.
+
+##### radar
+
+```ts
+radar: BookRadarAxis[];
+```
+
+Up to radarLimit taste axes comparing this book with the patron.
+Empty unless requested for a known score with library.books:read.
+Keep private to the asking patron.
 
 ##### sampleUrl?
 
@@ -2048,6 +2069,38 @@ cursor?: string;
 
 Pass it to read the next page; absent on the last one.
 Omitted when absent (wire zero value).
+
+***
+
+### BookRadarAxis
+
+One dimension of a patron's taste compared with the matched book.
+
+#### Properties
+
+##### bookShare
+
+```ts
+bookShare: number;
+```
+
+Book's strength on this axis, from 0 to 1000.
+
+##### name
+
+```ts
+name: string;
+```
+
+Display label of 1 to 64 UTF-8 bytes without control characters.
+
+##### share
+
+```ts
+share: number;
+```
+
+Patron's strength on this axis, from 0 to 1000.
 
 ***
 
@@ -10246,6 +10299,16 @@ patronId: string;
 ```
 
 Whose taste. A patron that is disabled or does not exist is refused.
+
+##### radarLimit?
+
+```ts
+radarLimit?: number;
+```
+
+For a single book, request 1 to 6 taste axes for this patron alone.
+Omit for the match score alone. Requires library.books:read.
+Omitted when absent (wire zero value).
 
 ##### withOffers
 

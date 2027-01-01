@@ -32,7 +32,7 @@ exists and what they may see are the host's checks: only it knows.
 | [`check_shelf_patron`](#check_shelf_patron) | function | Checks the patron whose shelves are asked for. |
 | [`check_shelf_query`](#check_shelf_query) | function | Checks a lookup of one shelf. |
 | [`check_match_query`](#check_match_query) | function | Checks an ask about how books go with a patron's taste. |
-| [`check_book_matches`](#check_book_matches) | function | Checks what the host answers to `asked`: one match for each book, none over 100 percent, and offers only when they were asked for. |
+| [`check_book_matches`](#check_book_matches) | function | Checks what the host answers to `asked`: one match for each book, none over 100 percent, and offers only when they were asked for. Discover links go with offers for unheld books and library links with holdings. |
 | [`check_book_page`](#check_book_page) | function | Checks a page of books. |
 | [`check_name_page`](#check_name_page) | function | Checks a page of names. |
 | [`check_store_book_page`](#check_store_book_page) | function | Checks a page of store books. |
@@ -397,8 +397,8 @@ Whose taste.
 #### Errors
 
 `invalid_params` for a malformed patron id, no books or too many, a book
-without a title, a malformed ASIN or ISBN, or more text than
-`maxMatchTextBytes`.
+without a title, a malformed ASIN or ISBN, more text than
+`maxMatchTextBytes`, or a radar request for multiple books or an invalid axis count.
 
 ### check_book_matches
 
@@ -407,7 +407,8 @@ pub fn check_book_matches(answer: &BookMatches, asked: &MatchQuery) -> Result<()
 ```
 
 Checks what the host answers to `asked`: one match for each book, none
-over 100 percent, and offers only when they were asked for.
+over 100 percent, and offers only when they were asked for. Discover
+links go with offers for unheld books and library links with holdings.
 
 #### Errors
 

@@ -91,6 +91,30 @@ pub fn get_library_url(self) -> Result<Reader<'a>>
 pub fn has_library_url(&self) -> bool
 ```
 
+#### Reader::get_discover_url
+
+```rust
+pub fn get_discover_url(self) -> Result<Reader<'a>>
+```
+
+#### Reader::has_discover_url
+
+```rust
+pub fn has_discover_url(&self) -> bool
+```
+
+#### Reader::get_radar
+
+```rust
+pub fn get_radar(self) -> Result<Reader<'a, Owned>>
+```
+
+#### Reader::has_radar
+
+```rust
+pub fn has_radar(&self) -> bool
+```
+
 Implements: `Clone`, `Copy`, `Debug`, `From<Reader<'a>>`, `From<StructReader<'a>>`, `FromPointerReader<'a>`, `HasTypeId`, `Imbue<'a>`, `IntoInternalStructReader<'a>`, `SetterInput<Owned>`
 
 ### Builder
@@ -231,6 +255,54 @@ pub fn init_library_url(self, size: u32) -> Builder<'a>
 
 ```rust
 pub fn has_library_url(&self) -> bool
+```
+
+#### Builder::get_discover_url
+
+```rust
+pub fn get_discover_url(self) -> Result<Builder<'a>>
+```
+
+#### Builder::set_discover_url
+
+```rust
+pub fn set_discover_url(&mut self, value: impl SetterInput<Owned>)
+```
+
+#### Builder::init_discover_url
+
+```rust
+pub fn init_discover_url(self, size: u32) -> Builder<'a>
+```
+
+#### Builder::has_discover_url
+
+```rust
+pub fn has_discover_url(&self) -> bool
+```
+
+#### Builder::get_radar
+
+```rust
+pub fn get_radar(self) -> Result<Builder<'a, Owned>>
+```
+
+#### Builder::set_radar
+
+```rust
+pub fn set_radar(&mut self, value: Reader<'_, Owned>) -> Result<()>
+```
+
+#### Builder::init_radar
+
+```rust
+pub fn init_radar(self, size: u32) -> Builder<'a, Owned>
+```
+
+#### Builder::has_radar
+
+```rust
+pub fn has_radar(&self) -> bool
 ```
 
 Implements: `From<Builder<'a>>`, `From<StructBuilder<'a>>`, `FromPointerBuilder<'a>`, `HasStructSize`, `HasTypeId`, `ImbueMut<'a>`
